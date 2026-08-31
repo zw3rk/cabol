@@ -11,14 +11,20 @@ module L = Cabol_common.Ledger_v3
 
 let ( let* ) = Result.bind
 
-let error ~code ~span message = ({ Typed.code; span; message } : Typed.error)
+type staged_error = {
+  detail : Typed.error;
+  origin : Cabol_backend.Diagnostic.origin;
+}
+
+let error ?(origin = Cabol_backend.Diagnostic.Typing) ~code ~span message =
+  { detail = ({ Typed.code; span; message } : Typed.error); origin }
 
 let span_of_line line =
   { S.start_pos = { S.line; column = 1 }; S.end_pos = { S.line; column = 1 } }
 
-let point line column =
+let token_span line column length =
   { S.start_pos = { S.line; column };
-    S.end_pos = { S.line; column } }
+    S.end_pos = { S.line; column = column + length } }
 
 let trim s =
   let n = String.length s in
@@ -53,6 +59,26 @@ let column_of raw needle =
         else find (i + 1)
       in
       find 0
+
+let expand_unexpected_character_span source (span : S.span) =
+  if span.start_pos <> span.end_pos then span
+  else
+    match List.nth_opt (String.split_on_char '\n' source) (span.start_pos.line - 1)
+    with
+    | None -> span
+    | Some line ->
+        let first = span.start_pos.column - 1 in
+        if first < 0 || first >= String.length line then span
+        else
+          let rec token_end index =
+            if index >= String.length line then index
+            else
+              match line.[index] with
+              | ' ' | '\t' | '\r' -> index
+              | _ -> token_end (index + 1)
+          in
+          token_span span.start_pos.line span.start_pos.column
+            (token_end first - first)
 
 let owns (sp : Narrowing.split) = sp.constrs <> []
 
@@ -146,7 +172,7 @@ let ledger_paths (sp : Narrowing.split) =
 
 let exact_path path expected = List.equal String.equal path expected
 
-let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
+let parse_case_body (sp : Narrowing.split) : (case_body, staged_error) result =
   let lines = String.split_on_char '\n' sp.body in
   let constr_of name =
     List.find_opt
@@ -160,9 +186,12 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
       let raw = List.nth lines i in
       match significant raw with
       | None -> refuse_trailing (i + 1)
-      | Some _ ->
+      | Some text ->
+          let column = column_of raw text in
           Error
-            (error ~code:"KARD-E2626" ~span:(span_of_line lineno)
+            (error ~origin:Cabol_backend.Diagnostic.Parser
+               ~code:"KARD-E2626"
+               ~span:(token_span lineno column (String.length text))
                "no significant content is allowed after `other: reject \"...\"`")
   in
   let rec scan i acc current =
@@ -170,11 +199,13 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
       match current with
       | None ->
           Error
-            (error ~code:"KARD-E2626" ~span:(span_of_line sp.first_line)
+            (error ~origin:Cabol_backend.Diagnostic.Parser
+               ~code:"KARD-E2626" ~span:(span_of_line sp.first_line)
                "Constr-case body needs `on <Constr>:` arms and `other: reject`")
       | Some _ ->
           Error
-            (error ~code:"KARD-E2626" ~span:(span_of_line (List.length lines))
+            (error ~origin:Cabol_backend.Diagnostic.Parser
+               ~code:"KARD-E2626" ~span:(span_of_line (List.length lines))
                "Constr-case body ends without `other: reject \"...\"`")
     else
       let lineno = i + 1 in
@@ -193,7 +224,8 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
             match String.index_opt t ':' with
             | None ->
                 Error
-                  (error ~code:"KARD-E2626" ~span:(span_of_line lineno)
+                  (error ~origin:Cabol_backend.Diagnostic.Parser
+                     ~code:"KARD-E2626" ~span:(span_of_line lineno)
                      "expected `on <ConstrName>:`")
             | Some colon ->
                 let name = trim (String.sub t 3 (colon - 3)) in
@@ -201,7 +233,9 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
                 if after <> "" then
                   let col = column_of raw after in
                   Error
-                    (error ~code:"KARD-E2626" ~span:(point lineno col)
+                    (error ~origin:Cabol_backend.Diagnostic.Parser
+                       ~code:"KARD-E2626"
+                       ~span:(token_span lineno col (String.length after))
                        "no text is allowed after `on <ConstrName>:`")
                 else
                   (match constr_of name with
@@ -238,11 +272,13 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
             (match msg, current with
              | None, _ ->
                  Error
-                   (error ~code:"KARD-E2626" ~span:(span_of_line lineno)
+                   (error ~origin:Cabol_backend.Diagnostic.Parser
+                      ~code:"KARD-E2626" ~span:(span_of_line lineno)
                       "expected `other: reject \"...\"`")
              | Some _, None ->
                  Error
-                   (error ~code:"KARD-E2626" ~span:(span_of_line lineno)
+                   (error ~origin:Cabol_backend.Diagnostic.Parser
+                      ~code:"KARD-E2626" ~span:(span_of_line lineno)
                       "`other:` requires at least one `on <Constr>:` arm")
              | Some reject_message, Some (c, buf, line) ->
                  let arms =
@@ -271,18 +307,21 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
                               "declared Constr `%s` has no `on` arm"
                               c.constr_name))
                   | [] ->
-                      let dup =
-                        List.find_opt
-                          (fun n ->
-                            List.length (List.filter (( = ) n) named) > 1)
-                          named
+                      let rec duplicate seen = function
+                        | [] -> None
+                        | (arm : arm_source) :: rest ->
+                            if List.mem arm.constr.constr_name seen then Some arm
+                            else duplicate (arm.constr.constr_name :: seen) rest
+                      in
+                      let dup = duplicate [] arms
                       in
                       (match dup with
-                       | Some n ->
+                       | Some arm ->
                            Error
                              (error ~code:"KARD-E2603"
                                 ~span:(span_of_line lineno)
-                                (Printf.sprintf "duplicate `on %s:` arm" n))
+                                (Printf.sprintf "duplicate `on %s:` arm"
+                                   arm.constr.constr_name))
                        | None -> (
                            match refuse_trailing (i + 1) with
                            | Error e -> Error e
@@ -293,7 +332,8 @@ let parse_case_body (sp : Narrowing.split) : (case_body, Typed.error) result =
             (match current with
              | None ->
                  Error
-                   (error ~code:"KARD-E2626" ~span:(span_of_line lineno)
+                   (error ~origin:Cabol_backend.Diagnostic.Parser
+                      ~code:"KARD-E2626" ~span:(span_of_line lineno)
                       "Constr-case body must begin with `on <ConstrName>:`")
              | Some (c, buf, line) ->
                  Buffer.add_string buf raw;
@@ -449,12 +489,24 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record
     match S.parse padded with
     | Error pe ->
         (* Padding makes [pe.span] absolute in the original source. *)
-        Error (error ~code:"KARD-E2626" ~span:pe.span pe.message)
+        let span =
+          if String.equal pe.message "unexpected character" then
+            expand_unexpected_character_span padded pe.span
+          else pe.span
+        in
+        Error
+          (error ~origin:Cabol_backend.Diagnostic.Parser
+             ~code:"KARD-E2626" ~span pe.message)
     | Ok p -> Ok p
   in
   let* () =
-    Narrowing.typecheck_program ~redeemer_fields:arm.constr.constr_fields sp
-      program
+    match
+      Narrowing.typecheck_program ~redeemer_fields:arm.constr.constr_fields sp
+        program
+    with
+    | Ok () -> Ok ()
+    | Error detail ->
+        Error { detail; origin = Cabol_backend.Diagnostic.Typing }
   in
   let* require =
     let requires_and_rest =
@@ -731,7 +783,8 @@ let build_plan ~path (sp : Narrowing.split) (case : case_body) =
             reject = case.reject_message;
             arms }
 
-let outcome_of_error path (e : Typed.error) =
+let outcome_of_staged_error path (error : staged_error) =
+  let e = error.detail in
   let primary : Cabol_backend.Diagnostic.loc =
     { filename = path;
       line_start = e.span.S.start_pos.S.line;
@@ -742,14 +795,18 @@ let outcome_of_error path (e : Typed.error) =
   { Cabol_backend.Compile.artifacts = None;
     diagnostics =
       [ Cabol_backend.Diagnostic.error ~code:e.code ~message:e.message ~primary
-          ~language_id:"karda" ~origin:Cabol_backend.Diagnostic.Typing () ] }
+          ~language_id:"karda" ~origin:error.origin () ] }
+
+let outcome_of_error path (detail : Typed.error) =
+  outcome_of_staged_error path
+    { detail; origin = Cabol_backend.Diagnostic.Typing }
 
 let compile ~path (sp : Narrowing.split) =
   match parse_case_body sp with
-  | Error e -> outcome_of_error path e
+  | Error e -> outcome_of_staged_error path e
   | Ok case -> (
       match build_plan ~path sp case with
-      | Error e -> outcome_of_error path e
+      | Error e -> outcome_of_staged_error path e
       | Ok plan ->
           Constr_dispatch.compile_plan ~path ~name:"karda-constr-case" plan)
 
