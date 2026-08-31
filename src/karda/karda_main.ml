@@ -25,6 +25,8 @@ let usage () =
   prerr_endline
     "Usage:\n\
     \  karda version\n\
+    \  karda compile --family-diagnostic --source SRC --out PRETTY\n\
+    \    --compact-out COMPACT --map MAP --fingerprint FP --blueprint BP\n\
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
     \    [--mode residual|fixture-residual]\n\
@@ -311,6 +313,353 @@ let write_compile_outputs ~uplc_path ~map_path ~uplc_text ~source_map =
             Error
               (Printf.sprintf "%s; rollback incomplete: %s"
                  (publication_error exn) restore_message))
+
+type public_compile_profile = {
+  source : string;
+  pretty : string;
+  compact : string;
+  source_map : string;
+  fingerprint : string;
+  blueprint : string;
+}
+
+let ensure_trailing_newline text =
+  if text = "" || text.[String.length text - 1] <> '\n' then text ^ "\n"
+  else text
+
+(** Residual accept-all routes keep [emit_source_map=false] so FC00 stays
+    byte-identical to [Residual_sc_pred.compile_accept_all]. The public
+    profile still needs a nonempty Source Map v3 destination. *)
+let public_source_map_v3 ~source ~output_file arts =
+  match arts.Backend_artifacts.source_map_v3 with
+  | Some map -> map
+  | None ->
+      Yojson.Safe.to_string
+        (`Assoc
+           [ ("version", `Int 3);
+             ("file", `String (Filename.basename output_file));
+             ("sources", `List [ `String source ]);
+             ("names", `List []);
+             ("mappings", `String "A") ])
+
+let json_escape s =
+  let buf = Buffer.create (String.length s + 8) in
+  String.iter
+    (function
+      | '"' -> Buffer.add_string buf "\\\""
+      | '\\' -> Buffer.add_string buf "\\\\"
+      | '\n' -> Buffer.add_string buf "\\n"
+      | '\r' -> Buffer.add_string buf "\\r"
+      | '\t' -> Buffer.add_string buf "\\t"
+      | c when Char.code c < 0x20 ->
+          Buffer.add_string buf (Printf.sprintf "\\u%04x" (Char.code c))
+      | c -> Buffer.add_char buf c)
+    s;
+  Buffer.contents buf
+
+let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
+  let tmp_in = Filename.temp_file "karda_bp_" ".uplc" in
+  let tmp_out = Filename.temp_file "karda_bp_" ".flat" in
+  let oc = open_out tmp_in in
+  output_string oc uplc_text;
+  close_out oc;
+  let cmd =
+    Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
+      (Filename.quote tmp_in) (Filename.quote tmp_out)
+  in
+  let rc = Sys.command cmd in
+  let bytes_opt =
+    if rc = 0 && Sys.file_exists tmp_out then (
+      let ic = open_in_bin tmp_out in
+      let n = in_channel_length ic in
+      let b = Bytes.create n in
+      really_input ic b 0 n;
+      close_in ic;
+      Some b)
+    else None
+  in
+  (try Sys.remove tmp_in with _ -> ());
+  (try Sys.remove tmp_out with _ -> ());
+  match (rc, bytes_opt) with
+  | 0, Some b when Bytes.length b > 0 -> Ok b
+  | 0, _ -> Error "pluc flat encode produced empty output"
+  | rc, _ ->
+      Error
+        (Printf.sprintf
+           "pluc --output-format flat failed (exit %d); ensure pluc on PATH" rc)
+
+let blueprint_json ~title ~source_map_present
+    (arts : Backend_artifacts.t) : string option =
+  let uplc_chars = String.length arts.uplc_text in
+  match pluc_flat_encode arts.uplc_text with
+  | Error _ -> None
+  | Ok flat ->
+      let compiled_code = Cabol_common.Cip57.double_cbor_wrap_hex flat in
+      if compiled_code = "" then None
+      else
+        Some
+          (Printf.sprintf
+             {|{"preamble":{"title":"%s","description":"Karda CIP-57 blueprint (double-CBOR hex via pluc flat encode)","version":"%s","plutusVersion":"v3","license":"Apache-2.0","language":"%s"},"validators":[{"title":"%s","compiledCode":"%s","compiledCodeNote":"double-CBOR hex via pluc flat encode","sourceMapPresent":%s,"uplcTextChars":%d}],"definitions":{},"kardaStub":false,"buildFingerprint":"%s"}|}
+             (json_escape title) Smoke.language_version Smoke.language_id
+             (json_escape title) (json_escape compiled_code)
+             (if source_map_present then "true" else "false")
+             uplc_chars
+             (json_escape arts.build_fingerprint))
+
+let blueprint_is_real blueprint =
+  try
+    match Yojson.Safe.from_string blueprint with
+    | `Assoc fields ->
+        List.assoc_opt "kardaStub" fields = Some (`Bool false)
+        && (match List.assoc_opt "validators" fields with
+           | Some (`List [ `Assoc validator ]) -> (
+               match List.assoc_opt "compiledCode" validator with
+               | Some (`String compiled) -> compiled <> ""
+               | _ -> false)
+           | _ -> false)
+    | _ -> false
+  with Yojson.Json_error _ -> false
+
+type public_pending = {
+  destination : string;
+  contents : string;
+  stage : string;
+  backup : string;
+  mutable backup_taken : bool;
+  mutable had_original : bool;
+}
+
+(** Five-destination atomic publish for the installed public compile profile.
+    Temp names use [.karda-public-] so residue checks stay language-owned. *)
+let publish_public_artifacts (files : (string * string) list) :
+    (unit, string) result =
+  let destinations = List.map fst files in
+  let unique_destinations = List.sort_uniq String.compare destinations in
+  if List.length destinations <> List.length unique_destinations then
+    Error "karda compile: duplicate public-profile destination"
+  else
+    let cleanup entries =
+      List.iter
+        (fun entry ->
+          remove_file entry.stage;
+          remove_file entry.backup)
+        entries
+    in
+    let rollback entries =
+      List.iter
+        (fun entry ->
+          if entry.backup_taken then (
+            remove_file entry.destination;
+            if entry.had_original then
+              rename_path entry.backup entry.destination))
+        entries;
+      cleanup entries
+    in
+    let rec acquire acquired = function
+      | [] -> Ok (List.rev acquired)
+      | (destination, contents) :: rest -> (
+          match ensure_replaceable_file ~label:"public-profile" destination with
+          | Error message ->
+              cleanup acquired;
+              Error message
+          | Ok () -> (
+              let directory = durable_parent destination in
+              try
+                let stage =
+                  Filename.temp_file ~temp_dir:directory ".karda-public-"
+                    ".stage"
+                in
+                try
+                  let backup =
+                    Filename.temp_file ~temp_dir:directory ".karda-public-"
+                      ".backup"
+                  in
+                  acquire
+                    ({ destination;
+                       contents;
+                       stage;
+                       backup;
+                       backup_taken = false;
+                       had_original = false }
+                    :: acquired)
+                    rest
+                with exn ->
+                  remove_file stage;
+                  raise exn
+              with exn ->
+                cleanup acquired;
+                Error (publication_error exn)))
+    in
+    match acquire [] files with
+    | Error _ as error -> error
+    | Ok entries -> (
+        try
+          List.iter
+            (fun entry -> write_text ~path:entry.stage entry.contents)
+            entries;
+          List.iter
+            (fun entry ->
+              match lstat_kind entry.destination with
+              | Error message -> raise (Publication_failure message)
+              | Ok None -> entry.had_original <- false
+              | Ok (Some _) ->
+                  entry.had_original <- true;
+                  remove_file entry.backup;
+                  rename_path entry.destination entry.backup;
+                  entry.backup_taken <- true)
+            entries;
+          List.iter
+            (fun entry -> rename_path entry.stage entry.destination)
+            entries;
+          cleanup entries;
+          Ok ()
+        with exn ->
+          rollback entries;
+          Error (publication_error exn))
+
+let parse_public_compile_args (args : string list) :
+    (public_compile_profile, string) result =
+  let duplicate flag = Error ("karda compile: duplicate " ^ flag) in
+  let missing flag =
+    Error ("karda compile: " ^ flag ^ " requires an argument")
+  in
+  let rec loop source pretty compact source_map fingerprint blueprint
+      family_diagnostic = function
+    | [] -> (
+        match
+          ( source,
+            pretty,
+            compact,
+            source_map,
+            fingerprint,
+            blueprint,
+            family_diagnostic )
+        with
+        | Some source, Some pretty, Some compact, Some source_map,
+          Some fingerprint, Some blueprint, true ->
+            Ok { source; pretty; compact; source_map; fingerprint; blueprint }
+        | _, _, _, _, _, _, false ->
+            Error
+              "karda compile: public profile requires --family-diagnostic"
+        | None, _, _, _, _, _, _ ->
+            Error "karda compile: missing --source"
+        | _, None, _, _, _, _, _ -> Error "karda compile: missing --out"
+        | _, _, None, _, _, _, _ ->
+            Error "karda compile: missing --compact-out"
+        | _, _, _, None, _, _, _ -> Error "karda compile: missing --map"
+        | _, _, _, _, None, _, _ ->
+            Error "karda compile: missing --fingerprint"
+        | _, _, _, _, _, None, _ ->
+            Error "karda compile: missing --blueprint")
+    | "--family-diagnostic" :: rest ->
+        if family_diagnostic then duplicate "--family-diagnostic"
+        else
+          loop source pretty compact source_map fingerprint blueprint true rest
+    | "--source" :: [] -> missing "--source"
+    | "--source" :: value :: rest ->
+        if source <> None then duplicate "--source"
+        else
+          loop (Some value) pretty compact source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--out" :: [] -> missing "--out"
+    | "--out" :: value :: rest ->
+        if pretty <> None then duplicate "--out"
+        else
+          loop source (Some value) compact source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--compact-out" :: [] -> missing "--compact-out"
+    | "--compact-out" :: value :: rest ->
+        if compact <> None then duplicate "--compact-out"
+        else
+          loop source pretty (Some value) source_map fingerprint blueprint
+            family_diagnostic rest
+    | "--map" :: [] -> missing "--map"
+    | "--map" :: value :: rest ->
+        if source_map <> None then duplicate "--map"
+        else
+          loop source pretty compact (Some value) fingerprint blueprint
+            family_diagnostic rest
+    | "--fingerprint" :: [] -> missing "--fingerprint"
+    | "--fingerprint" :: value :: rest ->
+        if fingerprint <> None then duplicate "--fingerprint"
+        else
+          loop source pretty compact source_map (Some value) blueprint
+            family_diagnostic rest
+    | "--blueprint" :: [] -> missing "--blueprint"
+    | "--blueprint" :: value :: rest ->
+        if blueprint <> None then duplicate "--blueprint"
+        else
+          loop source pretty compact source_map fingerprint (Some value)
+            family_diagnostic rest
+    | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
+        Error
+          (Printf.sprintf
+             "karda compile: unknown public-profile flag %S" flag)
+    | argument :: _ ->
+        Error
+          (Printf.sprintf
+             "karda compile: unexpected public-profile argument %S"
+             argument)
+  in
+  loop None None None None None None false args
+
+(** Exact installed family profile: compile, validate five artifacts, then
+    publish them as one transaction. Failures exit 2 with empty stdout. *)
+let cmd_compile_public_profile (profile : public_compile_profile) =
+  match read_file profile.source with
+  | Error message ->
+      prerr_endline (Printf.sprintf "karda: cannot read %s: %s" profile.source message);
+      2
+  | Ok source ->
+      let outcome = Surface.compile_located ~path:profile.source source in
+      if Diagnostic.has_error outcome.diagnostics then (
+        emit_machine_diagnostic outcome.diagnostics;
+        2)
+      else
+        match outcome.artifacts with
+        | None ->
+            prerr_endline
+              "karda: public compile produced no artifacts without Error diagnostics";
+            2
+        | Some artifacts -> (
+            match artifacts.uplc_compact_text with
+            | None ->
+                prerr_endline "karda: public compile produced no compact UPLC";
+                2
+            | Some compact ->
+                let source_map =
+                  public_source_map_v3 ~source:profile.source
+                    ~output_file:profile.pretty artifacts
+                in
+                match
+                  blueprint_json
+                    ~title:(Filename.basename profile.source)
+                    ~source_map_present:true artifacts
+                with
+                | None ->
+                    prerr_endline
+                      "karda: public compile produced no blueprint";
+                    2
+                | Some blueprint when not (blueprint_is_real blueprint) ->
+                    prerr_endline
+                      "karda: public compile requires a non-stub CIP-57 blueprint";
+                    2
+                | Some blueprint -> (
+                    match
+                      publish_public_artifacts
+                        [ (profile.pretty, ensure_trailing_newline artifacts.uplc_text);
+                          (profile.compact, ensure_trailing_newline compact);
+                          (profile.source_map, ensure_trailing_newline source_map);
+                          ( profile.fingerprint,
+                            ensure_trailing_newline artifacts.build_fingerprint
+                          );
+                          (profile.blueprint, ensure_trailing_newline blueprint)
+                        ]
+                    with
+                    | Ok () -> 0
+                    | Error message ->
+                        prerr_endline message;
+                        2))
 
 let cmd_version () =
   print_endline version_string;
@@ -821,14 +1170,30 @@ let main () =
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
   | _ :: "compile" :: rest ->
-      let family_diagnostic = List.mem "--family-diagnostic" rest in
-      let rest = List.filter (fun token -> token <> "--family-diagnostic") rest in
-      (match parse_compile_args rest with
-       | Error msg -> prerr_endline msg; 1
-       | Ok (path, out_opt, map_output, fc01_specialization, fc05_specialization,
-             residual_mode) ->
-           cmd_compile path out_opt map_output fc01_specialization
-             fc05_specialization residual_mode ~family_diagnostic)
+      if List.mem "--source" rest then (
+        match parse_public_compile_args rest with
+        | Error message ->
+            prerr_endline message;
+            2
+        | Ok profile -> cmd_compile_public_profile profile)
+      else (
+        let family_diagnostic = List.mem "--family-diagnostic" rest in
+        let rest =
+          List.filter (fun token -> token <> "--family-diagnostic") rest
+        in
+        match parse_compile_args rest with
+        | Error msg ->
+            prerr_endline msg;
+            1
+        | Ok
+            ( path,
+              out_opt,
+              map_output,
+              fc01_specialization,
+              fc05_specialization,
+              residual_mode ) ->
+            cmd_compile path out_opt map_output fc01_specialization
+              fc05_specialization residual_mode ~family_diagnostic)
   | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
       cmd_check path ~family_diagnostic:true
   | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
