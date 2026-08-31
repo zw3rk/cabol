@@ -324,9 +324,10 @@
       "source_discovery": {
         "extension": ".abas",
         "recursive_count": 19,
-        "public_top_level_count": 4,
+        "public_top_level_count": 3,
         "make_target": "examples-adabasic",
         "human_sources": [
+          "examples/adabasic/always_accept.abas",
           "examples/adabasic/fixtures/structured_property_gate.abas",
           "examples/adabasic/identity/multisig_fc03.abas",
           "examples/adabasic/identity/recovery_vault_fc05.abas",
@@ -336,15 +337,14 @@
           "examples/adabasic/legacy/map_sum.abas",
           "examples/adabasic/legacy/sc_outputs_sum.abas",
           "examples/adabasic/legacy/shared_paid_to.abas",
+          "examples/adabasic/legacy/shared_signer_count.abas",
           "examples/adabasic/legacy/structured_property_gate.abas",
           "examples/adabasic/legacy/tx_outputs_host.abas",
           "examples/adabasic/legacy/vault_fixture_residual.abas",
           "examples/adabasic/legacy/vault_host_fold.abas",
           "examples/adabasic/legacy/vault_s3_cancel.abas",
           "examples/adabasic/legacy/vault_s3_residual_sc.abas",
-          "examples/adabasic/shared_paid_to.abas",
           "examples/adabasic/shared_signer.abas",
-          "examples/adabasic/shared_signer_count.abas",
           "examples/adabasic/shared_valid_from.abas"
         ],
         "supplemental_family_count": 13,
@@ -374,6 +374,7 @@
           "examples/adabasic/legacy/map_sum.abas",
           "examples/adabasic/legacy/sc_outputs_sum.abas",
           "examples/adabasic/legacy/shared_paid_to.abas",
+          "examples/adabasic/legacy/shared_signer_count.abas",
           "examples/adabasic/legacy/structured_property_gate.abas",
           "examples/adabasic/legacy/tx_outputs_host.abas",
           "examples/adabasic/legacy/vault_fixture_residual.abas",
@@ -393,8 +394,8 @@
           "id": "adabasic-human-source",
           "source": "examples/adabasic/shared_signer.abas",
           "source_facts": {
-            "length": 104,
-            "sha256": "b4c0347402e45270a0cb771368550826d810043f1877f03f1d481ab58c9958be"
+            "length": 274,
+            "sha256": "0ce1beaf81724fa416e7f9ebd3e3076026726ce34cb5eaebc32a11e7ea1f7835"
           },
           "compile_command": {
             "argv": [
@@ -411,11 +412,11 @@
             "expected_exit": 0,
             "stdout": {
               "mode": "exact",
-              "value": "uplc_text length: 25618 mode=residual stamp=[RESIDUAL-SC] ok\n"
+              "value": "uplc_text length: 29027 mode=residual stamp=[RESIDUAL-SC] ok\n"
             },
             "stderr": {
               "mode": "exact",
-              "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 52 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 57 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 52 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 57 (consider optimizing)\n"
+              "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_2485\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_2479\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_2469\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 60 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 67 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 57 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 64 (consider optimizing)\n"
             },
             "expected_files": [
               "{artifact}"
@@ -423,8 +424,8 @@
           },
           "artifact": {
             "path": "{artifact}",
-            "length": 25619,
-            "sha256": "4d4aebfa3e1587ddf3b94ad743c571254305e9005cd04b3e1e9de37b9cb294d7"
+            "length": 29028,
+            "sha256": "0c0099461db878855b3af56d472b9c8e4d5602ae17e4cf05e62c997c49574bba"
           },
           "version_command": {
             "argv": [
@@ -446,7 +447,7 @@
             }
           },
           "route_evidence": {
-            "compile_stdout": "uplc_text length: 25618 mode=residual stamp=[RESIDUAL-SC] ok\n"
+            "compile_stdout": "uplc_text length: 29027 mode=residual stamp=[RESIDUAL-SC] ok\n"
           }
         }
       ]
@@ -552,8 +553,8 @@
           },
           "artifact": {
             "path": "{artifact}",
-            "length": 58472,
-            "sha256": "24062271ef69a8d286be46b2d487c1e602e445a61907365964861fa98a1ab267"
+            "length": 61029,
+            "sha256": "0ba126026c032051d5d7c5983ed378d63add9ff0a55faa9f7c0afdcc4af33077"
           },
           "version_command": {
             "argv": [
@@ -635,8 +636,8 @@
           "id": "karda-human-source",
           "source": "examples/karda/shared_signer.karda",
           "source_facts": {
-            "length": 192,
-            "sha256": "9bbc3e8ea6f7cbef30a86b72ccbe754063d3cad37f5ab43afee161ca5efc3231"
+            "length": 254,
+            "sha256": "0e5a2c599c5cc51a8c74baeba5a8269a36f66dc77d3cc684cd4f6b1cfa93bcb0"
           },
           "compile_command": {
             "argv": [
@@ -657,7 +658,7 @@
             },
             "stderr": {
               "mode": "exact",
-              "value": ""
+              "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 35 levels (recommended max: 20)\n"
             },
             "expected_files": [
               "{artifact}"
@@ -665,8 +666,8 @@
           },
           "artifact": {
             "path": "{artifact}",
-            "length": 58551,
-            "sha256": "53eed9352c83d90b1218732f22501f179a849cf1af26378df5cd1dfaecca5af1"
+            "length": 3009,
+            "sha256": "5804670e8af282ef4a71e832448a7f56a344133dd4b66eb19dd052d94b7bf614"
           },
           "version_command": {
             "argv": [

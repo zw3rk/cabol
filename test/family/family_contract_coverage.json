@@ -825,16 +825,16 @@
     "equality_group_total": 0,
     "frontend_by_language": {
       "PasCard": 15,
-      "AdaBasic": 15,
+      "AdaBasic": 14,
       "Karda": 15,
       "CardaLog": 15
     },
-    "frontend_total": 60,
+    "frontend_total": 59,
     "implementation_total": 40,
     "source_total": 153,
     "showcase_by_language": {
       "PasCard": 45,
-      "AdaBasic": 17,
+      "AdaBasic": 18,
       "Karda": 7,
       "CardaLog": 16
     }
@@ -1055,6 +1055,22 @@
   "source_rows": [
     [
       "source-000",
+      "examples/adabasic/always_accept.abas",
+      104,
+      "e832f4efa48a69c17c6f2bb3bbce3dc898f582576d9498a2a9ec76d565ad196e",
+      "frontend",
+      null,
+      [],
+      true,
+      null,
+      "unqualified",
+      null,
+      "none",
+      "L0",
+      "census-only"
+    ],
+    [
+      "source-001",
       "examples/adabasic/fixtures/structured_property_gate.abas",
       547,
       "adc68c92fb13029c710babdbab21624c70af333a91fe778689f3b401e051e52f",
@@ -1070,7 +1086,7 @@
       "census-only"
     ],
     [
-      "source-001",
+      "source-002",
       "examples/adabasic/identity/multisig_fc03.abas",
       440,
       "4c95d10eeaca6930c45be9097482102252c4fb44a53323f0ab31bbbe56101e36",
@@ -1086,7 +1102,7 @@
       "census-only"
     ],
     [
-      "source-002",
+      "source-003",
       "examples/adabasic/identity/recovery_vault_fc05.abas",
       660,
       "72346e5c940764397776146cc71e1f3378e38010d74e62a00267769f77f6d813",
@@ -1102,7 +1118,7 @@
       "census-only"
     ],
     [
-      "source-003",
+      "source-004",
       "examples/adabasic/identity/vesting_fc01.abas",
       401,
       "75475080c2fdfe15bba465320a69a052cdc43047bab160de261622c156e726db",
@@ -1118,7 +1134,7 @@
       "census-only"
     ],
     [
-      "source-004",
+      "source-005",
       "examples/adabasic/legacy/hello_gate.abas",
       544,
       "5170359d0648c816a374023797320fe6a098802f5457608d191b084be80758c4",
@@ -1134,7 +1150,7 @@
       "census-only"
     ],
     [
-      "source-005",
+      "source-006",
       "examples/adabasic/legacy/map_for_each.abas",
       604,
       "5702d23c3a0751afb29dfaa12df58c4790a084c1513f3106c0cf2ae2404d5b77",
@@ -1150,7 +1166,7 @@
       "census-only"
     ],
     [
-      "source-006",
+      "source-007",
       "examples/adabasic/legacy/map_sum.abas",
       653,
       "f338bf025fbb7c8d58d00c2f99394d6e602bf5baf9cd3e133b2a1393ffd268d3",
@@ -1166,7 +1182,7 @@
       "census-only"
     ],
     [
-      "source-007",
+      "source-008",
       "examples/adabasic/legacy/sc_outputs_sum.abas",
       891,
       "ca42a3b5cf6aacb77d393fd78b6a3432b2db8c56aa3a4e8737d8458be82e0cc6",
@@ -1182,10 +1198,10 @@
       "census-only"
     ],
     [
-      "source-008",
+      "source-009",
       "examples/adabasic/legacy/shared_paid_to.abas",
-      184,
-      "9ee262aed1c7e8b2d31125b92e43814e3cfe479a330c97e1120641af6e25dbca",
+      369,
+      "176aac0fb1281dd5ca14e012decd6690f9605940f76bc45615802a145996bc85",
       "showcase",
       null,
       [],
@@ -1198,7 +1214,23 @@
       "census-only"
     ],
     [
-      "source-009",
+      "source-010",
+      "examples/adabasic/legacy/shared_signer_count.abas",
+      375,
+      "9eba9d3262959ef8a13f610b7540a19f09f599edc0135dfb585ecf48e59c6a31",
+      "showcase",
+      null,
+      [],
+      true,
+      null,
+      "unqualified",
+      null,
+      "none",
+      "L0",
+      "census-only"
+    ],
+    [
+      "source-011",
       "examples/adabasic/legacy/structured_property_gate.abas",
       626,
       "9e538e26490d04c1a2a7eb293e8ffa6e924a277e84a71c66591d0c369800dc23",
@@ -1214,7 +1246,7 @@
       "census-only"
     ],
     [
-      "source-010",
+      "source-012",
       "examples/adabasic/legacy/tx_outputs_host.abas",
       965,
       "30e6ea4ddbd443c19393a0e4f9bc588e61f9110efdad5058fad1ba12e80cc0e5",
@@ -1230,7 +1262,7 @@
       "census-only"
     ],
     [
-      "source-011",
+      "source-013",
       "examples/adabasic/legacy/vault_fixture_residual.abas",
       1760,
       "0276127d14b0044f5043c92abcd342ce7f1f9ab853943ee931a1b103e77af46e",
@@ -1246,10 +1278,10 @@
       "census-only"
     ],
     [
-      "source-012",
+      "source-014",
       "examples/adabasic/legacy/vault_host_fold.abas",
-      1156,
-      "d114a3f84d8ad65cd91db0395f18ba0922cbd84ba958975178f0cd273647b468",
+      1118,
+      "ee4ec33636d7d6560b290ab2d26fc7ff1b4b5f223d2c8a01afdf5d97a6803583",
       "showcase",
       null,
       [],
@@ -1262,7 +1294,7 @@
       "census-only"
     ],
     [
-      "source-013",
+      "source-015",
       "examples/adabasic/legacy/vault_s3_cancel.abas",
       146,
       "b622a6ab7348e2b05eb38340470b14a26e931d273f126ca63ae9cfbe4f8d4f3c",
@@ -1278,7 +1310,7 @@
       "census-only"
     ],
     [
-      "source-014",
+      "source-016",
       "examples/adabasic/legacy/vault_s3_residual_sc.abas",
       299,
       "f8256fed8011b41f3a4922a8e64779b4bc1afeed473d76d821bcef1ec4571b3c",
@@ -1294,42 +1326,10 @@
       "census-only"
     ],
     [
-      "source-015",
-      "examples/adabasic/shared_paid_to.abas",
-      104,
-      "b59ee09eb9ac29ad6115874a1bbc26f6dcf90494b772f53db6e60041001a2b75",
-      "frontend",
-      null,
-      [],
-      true,
-      null,
-      "unqualified",
-      null,
-      "none",
-      "L0",
-      "census-only"
-    ],
-    [
-      "source-016",
-      "examples/adabasic/shared_signer.abas",
-      104,
-      "b4c0347402e45270a0cb771368550826d810043f1877f03f1d481ab58c9958be",
-      "frontend",
-      null,
-      [],
-      true,
-      null,
-      "unqualified",
-      null,
-      "none",
-      "L0",
-      "census-only"
-    ],
-    [
       "source-017",
-      "examples/adabasic/shared_signer_count.abas",
-      109,
-      "a347af6ed2c1b860f45a55febb8f40877f63358df5a02a2b91fdfd5bafa0a141",
+      "examples/adabasic/shared_signer.abas",
+      274,
+      "0ce1beaf81724fa416e7f9ebd3e3076026726ce34cb5eaebc32a11e7ea1f7835",
       "frontend",
       null,
       [],
@@ -1344,8 +1344,8 @@
     [
       "source-018",
       "examples/adabasic/shared_valid_from.abas",
-      107,
-      "9b0e557ebaedcbeaa91f7702bf68ec35809ea40a58a7202239cf43d7bf94a821",
+      205,
+      "c8e6552eed9f001ba77f1a716ed5b8da4361b85e042fcf1c7b9d75eaeabd4b01",
       "frontend",
       null,
       [],
@@ -1568,8 +1568,8 @@
     [
       "source-032",
       "examples/cardalog/shared_signer.clog",
-      554,
-      "ca2f53fbac41ce3bfea2594877547217c506a71486a4b2e5bcb590fa9137cf47",
+      729,
+      "c978f980bcfae8992fa8ee3f18639a5281c540d0b8d33795b5c000a96a9c48a0",
       "frontend",
       null,
       [],
@@ -2796,8 +2796,8 @@
     [
       "source-101",
       "examples/karda/shared_signer.karda",
-      192,
-      "9bbc3e8ea6f7cbef30a86b72ccbe754063d3cad37f5ab43afee161ca5efc3231",
+      254,
+      "0e5a2c599c5cc51a8c74baeba5a8269a36f66dc77d3cc684cd4f6b1cfa93bcb0",
       "frontend",
       null,
       [],
@@ -3580,8 +3580,8 @@
     [
       "source-150",
       "examples/pascard/shared_signer.pascard",
-      152,
-      "767e855923dd316435adcf5151269ab500d9c510db336766ea66a2fbf9b00b92",
+      240,
+      "795e446114db5998636bb066bbb79621b1f1891568a3c43f2b3d9f8271ab83d4",
       "frontend",
       null,
       [],

@@ -393,6 +393,13 @@ class CensusTests(unittest.TestCase):
         live = law.live_inventory_counts(manifest, src)
         self.assertEqual(live["source_total"], 153)
         self.assertEqual(live["implementation_total"], 40)
+        self.assertEqual(live["frontend_by_language"], {
+            "PasCard": 15, "AdaBasic": 14, "Karda": 15, "CardaLog": 15,
+        })
+        self.assertEqual(live["frontend_total"], 59)
+        self.assertEqual(live["showcase_by_language"], {
+            "PasCard": 45, "AdaBasic": 18, "Karda": 7, "CardaLog": 16,
+        })
         stale_cache = copy.deepcopy(manifest)
         stale_cache["inventory_assertion"]["source_total"] = 999
         with self.assertRaisesRegex(ValueError, "INVENTORY-ASSERTION"):

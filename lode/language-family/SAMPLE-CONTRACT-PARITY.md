@@ -31,7 +31,7 @@ Captured at `2026-08-11T14:45:34Z` from base `204b14f5db67f9f075e0f4434b79fdc6c2
 | Language | Primary sources | Supplemental family sources | Total sources | Top-level sources | Public example target |
 |---|---:|---:|---:|---:|---|
 | PasCard | 48 | 12 | 60 | 7 | `make examples-pascard` |
-| AdaBasic | 19 | 13 | 32 | 4 | `make examples-adabasic` |
+| AdaBasic | 19 | 13 | 32 | 3 | `make examples-adabasic` |
 | CardaLog | 16 | 15 | 31 | 5 | `make examples-cardalog` |
 | Karda | 9 | 13 | 22 | 5 | `make examples-karda` |
 
@@ -63,7 +63,7 @@ These probes are source-census checks, not cell-completeness claims. Each uses t
 | Language | Probe | Source | Compile route |
 |---|---|---|---|
 | PasCard | `pascard-human-source` | `examples/pascard/canonical_claim_v2.pascard` | `stamp=[RESIDUAL-SC] ok` |
-| AdaBasic | `adabasic-human-source` | `examples/adabasic/shared_signer.abas` | `uplc_text length: 25618 mode=residual stamp=[RESIDUAL-SC] ok` |
+| AdaBasic | `adabasic-human-source` | `examples/adabasic/shared_signer.abas` | `uplc_text length: 29027 mode=residual stamp=[RESIDUAL-SC] ok` |
 | CardaLog | `cardalog-human-source` | `examples/cardalog/bounded_auth.clog` | `stamp=[RESIDUAL-SC] ok` |
 | Karda | `karda-human-source` | `examples/karda/shared_signer.karda` | `stamp=[RESIDUAL-SC] ok` |
 
