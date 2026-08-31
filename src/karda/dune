@@ -21,7 +21,8 @@
    fc01_live fc01_live_core fc01_residual fc03_live fc03_live_core fc03_residual
    fc03_residual_core fc05 fc05_cps fc05_live fc05_live_core fc05_residual
    flagship_envelope hex_literal karda karda_cli_honesty karda_tooling narrowing
-   narrowing_impl constr_dispatch constr_dispatch_impl constr_case constr_case_impl output_mask output_mask_residual
+   narrowing_impl constr_dispatch constr_dispatch_impl constr_case constr_case_impl
+   output_mask output_mask_residual public_compile_publish
    reference reference_scalar single_route_internal_test smoke residual_sc
    script_argument script_argument_impl semantic_specialization surface syntax typed
    typed_refusal_boundary typed_schema))

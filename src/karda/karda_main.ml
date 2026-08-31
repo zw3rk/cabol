@@ -492,119 +492,12 @@ let blueprint_is_real blueprint =
     | _ -> false
   with Yojson.Json_error _ -> false
 
-type public_pending = {
-  destination : string;
-  contents : string;
-  stage : string;
-  backup : string;
-  mutable backup_taken : bool;
-  mutable had_original : bool;
-}
-
 (** Five-destination atomic publish for the installed public compile profile.
-    Temp names use [.karda-public-] so residue checks stay language-owned. *)
+    Delegates to {!Cabol_karda.Public_compile_publish} so the executable never
+    carries a test injection control. *)
 let publish_public_artifacts (files : (string * string) list) :
     (unit, string) result =
-  let destinations = List.map fst files in
-  let unique_destinations = List.sort_uniq String.compare destinations in
-  if List.length destinations <> List.length unique_destinations then
-    Error "karda compile: duplicate public-profile destination"
-  else
-    let cleanup entries =
-      List.iter
-        (fun entry ->
-          remove_file entry.stage;
-          remove_file entry.backup)
-        entries
-    in
-    let rollback entries =
-      List.iter
-        (fun entry ->
-          if entry.backup_taken then (
-            remove_file entry.destination;
-            if entry.had_original then
-              rename_path entry.backup entry.destination))
-        entries;
-      cleanup entries
-    in
-    let rec acquire acquired = function
-      | [] -> Ok (List.rev acquired)
-      | (destination, contents) :: rest -> (
-          match ensure_replaceable_file ~label:"public-profile" destination with
-          | Error message ->
-              cleanup acquired;
-              Error message
-          | Ok () -> (
-              let directory = durable_parent destination in
-              try
-                let stage =
-                  Filename.temp_file ~temp_dir:directory ".karda-public-"
-                    ".stage"
-                in
-                try
-                  let backup =
-                    Filename.temp_file ~temp_dir:directory ".karda-public-"
-                      ".backup"
-                  in
-                  acquire
-                    ({ destination;
-                       contents;
-                       stage;
-                       backup;
-                       backup_taken = false;
-                       had_original = false }
-                    :: acquired)
-                    rest
-                with exn ->
-                  remove_file stage;
-                  raise exn
-              with exn ->
-                cleanup acquired;
-                Error (publication_error exn)))
-    in
-    match acquire [] files with
-    | Error _ as error -> error
-    | Ok entries -> (
-        try
-          List.iter
-            (fun entry -> write_text ~path:entry.stage entry.contents)
-            entries;
-          List.iter
-            (fun entry ->
-              match lstat_kind entry.destination with
-              | Error message -> raise (Publication_failure message)
-              | Ok None -> entry.had_original <- false
-              | Ok (Some _) ->
-                  entry.had_original <- true;
-                  remove_file entry.backup;
-                  rename_path entry.destination entry.backup;
-                  entry.backup_taken <- true)
-            entries;
-          (* Test-only rollback-stage inject: KARDA_PUBLIC_FAIL_RENAME_AT=N
-             fails the Nth stage→destination rename (N in 1..5) so retained
-             WO coverage can exercise sentinel restore without racing the
-             filesystem. Unset in production. *)
-          let forced_fail_at =
-            match Sys.getenv_opt "KARDA_PUBLIC_FAIL_RENAME_AT" with
-            | None -> 0
-            | Some raw -> (try int_of_string raw with Failure _ -> 0)
-          in
-          let publish_step = ref 0 in
-          List.iter
-            (fun entry ->
-              incr publish_step;
-              if !publish_step = forced_fail_at then
-                raise
-                  (Sys_error
-                     (Printf.sprintf "injected publish stage %d failure"
-                        forced_fail_at));
-              rename_path entry.stage entry.destination)
-            entries;
-          cleanup entries;
-          Ok ()
-        with exn ->
-          rollback entries;
-          Error (publication_error exn))
+  Public_compile_publish.publish files
 
 let parse_public_compile_args (args : string list) :
     (public_compile_profile, string) result =

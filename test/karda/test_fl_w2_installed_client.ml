@@ -485,6 +485,10 @@ let test_public_api_delta _ =
   assert_equal ~msg:"installed Karda .mli set matches src/karda"
     ~printer:(fun xs -> String.concat ", " xs)
     source_mlis installed_mlis;
+  (* Additive installed modules permitted beyond the source-truth baseline.
+     Public-compile publication mirrors Ada's contract-install seam: production
+     [publish] plus [For_test], never an env switch in the executable. *)
+  let allowed_additive_mlis = [ "public_compile_publish.mli" ] in
   let compare ~label ~base_path ~cur_path ~allow_val_extra =
     let base = baseline base_path in
     let cur = current_rel cur_path in
@@ -534,6 +538,16 @@ let test_public_api_delta _ =
       if String.equal name "surface.mli" then
         compare ~label:"Surface" ~base_path:rel ~cur_path:rel
           ~allow_val_extra:[ "compile_located"; "compile_located_for_output" ]
+      else if List.mem name allowed_additive_mlis then (
+        let baseline_status, _out, _err =
+          run_capture
+            (Printf.sprintf "git -C %s cat-file -e e213f5a39:%s"
+               (Filename.quote project_root) (Filename.quote rel))
+        in
+        assert_bool (name ^ " is additive (absent from baseline)")
+          (baseline_status <> 0);
+        assert_bool (name ^ " exposes production publish")
+          (List.mem "publish" (val_names source_text)))
       else
         assert_equal ~msg:(rel ^ " byte-identical to baseline")
           ~printer:(fun s -> s) (baseline rel) source_text;

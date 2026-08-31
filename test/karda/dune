@@ -204,3 +204,13 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Library For_test seam for public-profile publication rollback stages 2–5.
+(test
+ (name test_public_compile_publish)
+ (modules test_public_compile_publish)
+ (libraries unix ounit2 cabol.karda)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

@@ -776,41 +776,6 @@ let test_preflight_preserves_existing_artifacts _ =
         (Sys.is_directory output.blueprint);
       assert_no_publication_residue root)
 
-let test_forced_publication_failures_restore_sentinels _ =
-  List.iter
-    (fun fail_at ->
-      with_temp_dir (Printf.sprintf "force-fail-%d" fail_at) (fun root ->
-          let output = outputs root in
-          let sentinels =
-            artifact_paths output
-            |> List.mapi (fun index path ->
-                   let sentinel = Printf.sprintf "old-%d\n" (index + 1) in
-                   write path sentinel;
-                   (path, sentinel))
-          in
-          let environment =
-            environment_with_entries
-              [ Printf.sprintf "KARDA_PUBLIC_FAIL_RENAME_AT=%d" fail_at ]
-          in
-          let result = run_compile ~environment ~source output in
-          assert_equal ~printer:string_of_int
-            ~msg:(Printf.sprintf "stage %d: %s" fail_at result.stderr) 2
-            result.status;
-          assert_equal ~msg:(Printf.sprintf "stage %d stdout" fail_at) ""
-            result.stdout;
-          assert_bool "failure retains injected stage"
-            (contains ~needle:
-               (Printf.sprintf "injected publish stage %d failure" fail_at)
-               result.stderr);
-          List.iter
-            (fun (path, sentinel) ->
-              assert_equal
-                ~msg:(Printf.sprintf "stage %d restored %s" fail_at path)
-                sentinel (read path))
-            sentinels;
-          assert_no_publication_residue root))
-    [ 2; 3; 4; 5 ]
-
 let suite =
   "karda-public-compile-profile"
   >::: [
@@ -853,8 +818,6 @@ let suite =
          >:: test_unwritable_parent_preserves_every_destination;
          "publication preflight preserves existing artifacts"
          >:: test_preflight_preserves_existing_artifacts;
-         "forced publication failures 2-5 restore sentinels"
-         >:: test_forced_publication_failures_restore_sentinels;
        ]
 
 let () = run_test_tt_main suite
