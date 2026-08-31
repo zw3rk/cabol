@@ -63,7 +63,7 @@ let build_lowered plan =
                   Fragment.bounded_authorized_signer_count_at_least_in_context
                     ~context
                     ~authorized:plan.eligible_keys ~threshold:1
-                    ~max_signatories:(Z.to_int Plan.max_signatories)
+                    ~max_signatories:(Z.to_int plan.bounds.signatories)
                     ~loop_site:(site "lc2_signatory_walk" plan.spans.signatory)
                     ~membership_site:(site "lc2_allow_minus_deny" plan.spans.allow)
                     ~sum_site:(site "lc2_deny_naf" plan.spans.naf)
