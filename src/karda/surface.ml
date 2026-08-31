@@ -43,6 +43,8 @@
 
 open Cabol_backend
 
+module Structured_refuse = Typed_schema.Structured_refuse
+
 (** {1 Lexing helpers} *)
 
 let is_digit c = c >= '0' && c <= '9'
@@ -110,24 +112,51 @@ let tokenize (line : string) : string list =
   flush ();
   List.rev !toks
 
-(** Non-comment, non-blank lines paired with their 1-based source line number,
-    so a leg that needs a real source location (the minting legs, which build
-    source-mapped fragments) can carry one instead of a synthetic guess.
+(** Significant vector lines: original indent retained for column spans;
+    [text] is the trimmed content the tokenizer matches. A trailing [%]/[//]
+    comment after leg text is stripped first (quote-aware, see
+    {!strip_line_comment}). *)
+type vector_line = { lineno : int; raw : string; text : string }
 
-    A trailing [%]/[//] comment after leg text is stripped first (quote-aware,
-    see {!strip_line_comment}), so whole-line comments still vanish by the
-    blank filter below while inline comments no longer corrupt the leg's
-    tokens. *)
-let vector_noncomment_lines_numbered (src : string) : (int * string) list =
+let vector_noncomment_lines_numbered (src : string) : vector_line list =
   src |> String.split_on_char '\n'
-  |> List.mapi (fun index line -> (index + 1, trim (strip_line_comment line)))
-  |> List.filter (fun (_, s) ->
-         s <> ""
-         && not (is_comment s)
-         && not (String.length s > 0 && s.[0] = '/'))
+  |> List.mapi (fun index line ->
+         let raw = strip_line_comment line in
+         { lineno = index + 1; raw; text = trim raw })
+  |> List.filter (fun (vl : vector_line) ->
+         vl.text <> ""
+         && not (is_comment vl.text)
+         && not (String.length vl.text > 0 && vl.text.[0] = '/'))
 
 let vector_noncomment_lines (src : string) : string list =
-  List.map snd (vector_noncomment_lines_numbered src)
+  List.map (fun (vl : vector_line) -> vl.text) (vector_noncomment_lines_numbered src)
+
+let span_of_vector_line (vl : vector_line) : Structured_refuse.span =
+  Structured_refuse.span_of_line ~line:vl.lineno ~text:vl.raw
+
+(** Half-open span of the first case-insensitive [token] on [raw], retaining
+    leading-whitespace column offsets. Falls back to the whole significant line. *)
+let token_span_on_raw ~(lineno : int) ~(raw : string) ~(token : string) :
+    Structured_refuse.span =
+  let upper_raw = String.uppercase_ascii raw in
+  let upper_tok = String.uppercase_ascii token in
+  let tok_len = String.length upper_tok in
+  let n = String.length upper_raw in
+  let is_boundary i =
+    i = 0
+    ||
+    let c = upper_raw.[i - 1] in
+    c = ' ' || c = '\t' || c = '\r'
+  in
+  let rec find i =
+    if i + tok_len > n then
+      Structured_refuse.span_of_line ~line:lineno ~text:raw
+    else if is_boundary i && String.sub upper_raw i tok_len = upper_tok then
+      Structured_refuse.span ~start_line:lineno ~start_col:(i + 1)
+        ~end_line:lineno ~end_col:(i + 1 + tok_len)
+    else find (i + 1)
+  in
+  find 0
 
 (** Does this line look like a residual-vector leg?
 
@@ -146,6 +175,12 @@ let is_vector_candidate_line (line : string) : bool =
   | "MINT-ONE" :: _ | "AUTHORITY" :: _ ->
       true
   | [ "ASSERT"; _; "IN"; "SIGNERS" ] -> true
+  (* Malformed vector ASSERT near-miss (FL-W2-07): ends with IN SIGNERS. *)
+  | "ASSERT" :: rest
+    when (match List.rev rest with
+          | "SIGNERS" :: "IN" :: _ -> true
+          | _ -> false) ->
+      true
   (* FC00: the empty and-reduction, whitespace-insensitive. *)
   | _ when String.concat "" (tokenize line) = "&/()" -> true
   | _ -> false
@@ -203,13 +238,53 @@ type vector_sc_legs = {
           and a conjunction that constrains something are different programs. *)
   mode : (Backend_artifacts.residual_mode * int) option;
       (** The [MODE RESIDUAL] / [MODE FIXTURE-RESIDUAL] directive, with the
-          line it was stated on. A real parsed directive of the vector
+          1-based line it was stated on. A real parsed directive of the vector
           grammar -- the artifact honesty stamp is never again selected by
           sniffing comment substrings. [None] means the source stated no
           mode and the caller decides. *)
 }
 
+let sr_span (s : Syntax.span) : Structured_refuse.span =
+  Structured_refuse.span
+    ~start_line:s.Syntax.start_pos.Syntax.line
+    ~start_col:s.Syntax.start_pos.Syntax.column
+    ~end_line:s.Syntax.end_pos.Syntax.line
+    ~end_col:s.Syntax.end_pos.Syntax.column
+
+let of_typed ~(origin : Diagnostic.origin) (error : Typed.error) =
+  Structured_refuse.make ~code:error.Typed.code ~span:(sr_span error.Typed.span)
+    ~message:error.Typed.message ~origin
+    ~legacy_invalid_argument:(Typed.string_of_error error) ()
+
 (** Decode a lowercase/uppercase hex digest into bytes; [None] if malformed. *)
+let raise_typed ?(origin = Diagnostic.Typing) (error : Typed.error) =
+  raise (Structured_refuse.Controlled (of_typed ~origin error))
+
+(** Native [span] for [compile_located]; [legacy_span] drives the historical
+    [compile_auto] / [Invalid_argument] text via [Typed.string_of_error]. *)
+let raise_typed_with_legacy ~(origin : Diagnostic.origin)
+    ~(native_span : Structured_refuse.span)
+    ~(legacy_span : Syntax.span) (error : Typed.error) =
+  let legacy_error = { error with Typed.span = legacy_span } in
+  raise
+    (Structured_refuse.Controlled
+       (Structured_refuse.make ~code:error.Typed.code ~span:native_span
+          ~legacy_span:(sr_span legacy_span) ~message:error.Typed.message
+          ~origin
+          ~legacy_invalid_argument:(Typed.string_of_error legacy_error) ()))
+
+let raise_legacy ~(code : string) ~(span : Structured_refuse.span)
+    ~(message : string) ~(origin : Diagnostic.origin) ~(legacy : string) =
+  raise
+    (Structured_refuse.Controlled
+       (Structured_refuse.make ~code ~span ~message ~origin
+          ~legacy_invalid_argument:legacy ()))
+
+let raise_parse (e : Syntax.parse_error) =
+  let legacy = Syntax.string_of_parse_error e in
+  raise_legacy ~code:"KARD-E2001" ~span:(sr_span e.span) ~message:e.message
+    ~origin:Diagnostic.Parser ~legacy
+
 let decode_hex (value : string) : bytes option =
   let n = String.length value in
   if n = 0 || n mod 2 <> 0 then None
@@ -233,10 +308,21 @@ let vector_shape_error =
     [Karda], so a library caller can reach this function directly; gating only
     the CLI's entry point left tabular sources compiling through the library
     whenever they were mixed with a leg that ignores unknown lines. *)
-let parse_vector_sc_legs_unguarded (src : string) :
-    (vector_sc_legs, string) result =
+type vector_scan =
+  | Vector_legs of vector_sc_legs * Structured_refuse.span option
+      (* Private builder_span sidecar: last same-scan conflicting-leg token. *)
+  | Vector_refuse of Structured_refuse.t
+  | Vector_not_mine
+
+(** Scan-time refusal with an explicit diagnostic origin (FL-W2-05). *)
+type vector_pending_refusal = {
+  message : string;
+  origin : Diagnostic.origin;
+}
+
+let parse_vector_sc_legs_unguarded (src : string) : vector_scan =
   let numbered = vector_noncomment_lines_numbered src in
-  let lines = List.map snd numbered in
+  let lines = List.map (fun (vl : vector_line) -> vl.text) numbered in
   let source_has_vector_candidate = has_vector_candidate src in
   let upper s = String.uppercase_ascii s in
   let toks line = tokenize line in
@@ -283,7 +369,14 @@ let parse_vector_sc_legs_unguarded (src : string) :
       ]
   in
   let operator_token s = List.mem s [ "="; "<>"; "<"; ">"; "<="; ">=" ] in
-  if lines = [] then Error "karda vector: empty"
+  (* Empty significant source is a located vector refuse (not shape-error, not
+     a fabricated 1:1-1:2 span from span_of_line on a short message). *)
+  if lines = [] then
+    let msg = "karda vector: empty" in
+    Vector_refuse
+      (Structured_refuse.make ~code:"KARD-E2400"
+         ~span:Structured_refuse.eof_span ~message:msg
+         ~origin:Diagnostic.Parser ~legacy_invalid_argument:msg ())
   else
   let signers = ref [] in
   let valid = ref None in
@@ -297,12 +390,48 @@ let parse_vector_sc_legs_unguarded (src : string) :
   let authority = ref None in
   let mode = ref None in
   let hit = ref false in
-  let refuse = ref None in
+  let refuse = ref (None : vector_pending_refusal option) in
     (* Every branch below is guarded by [!refuse = None], so the last line the
        scanner looked at is the line it refused. Recording it lets the
        rejection say where, which the vector route previously could not: it
        named the offending text but never its position. *)
     let refuse_line = ref None in
+    let refuse_line_text = ref "" in
+    let refuse_span = ref None in
+    let hit_span = ref None in
+    let refuse_is_assert = ref false in
+    let note_refuse ~origin message =
+      if !refuse = None then refuse := Some { message; origin }
+    in
+    let parser_refuse message = note_refuse ~origin:Diagnostic.Parser message in
+    let lowering_refuse message =
+      note_refuse ~origin:Diagnostic.Lowering message
+    in
+    (* Local only: VALID-LOWER / PAID-TO / SIGNER-COUNT token span for the
+       redeemer+validity refuse. Not part of the public [vector_sc_legs]. *)
+    let validity_conj_span = ref None in
+    let builder_span = ref None in
+    let note_hit (vl : vector_line) =
+      hit := true;
+      hit_span := Some (span_of_vector_line vl)
+    in
+    let note_validity_conj ~(token : string) (vl : vector_line) =
+      validity_conj_span :=
+        Some (token_span_on_raw ~lineno:vl.lineno ~raw:vl.raw ~token)
+    in
+    let note_builder ~(token : string) (vl : vector_line) =
+      builder_span :=
+        Some (token_span_on_raw ~lineno:vl.lineno ~raw:vl.raw ~token)
+    in
+    let first_significant_refuse_span (vl : vector_line) =
+      match tokenize vl.raw with
+      | tok :: _ -> token_span_on_raw ~lineno:vl.lineno ~raw:vl.raw ~token:tok
+      | [] -> span_of_vector_line vl
+    in
+    let vacuous_mix_legacy =
+      "karda vector `&/ ()`: the empty reduction constrains nothing and \
+       cannot be combined with a guard leg"
+    in
     let signer_count_mix_error () =
       "karda vector SIGNER-COUNT: cannot mix signer-count with SIGNER, \
        ASSERT ... IN SIGNERS, VALID-LOWER, or PAID-TO"
@@ -335,21 +464,24 @@ let parse_vector_sc_legs_unguarded (src : string) :
       String.concat "" (toks line) = "&/()"
     in
     List.iter
-      (fun (lineno, line) ->
-        if !refuse = None then refuse_line := Some lineno;
+      (fun (vl : vector_line) ->
+        let lineno = vl.lineno in
+        let line = vl.text in
+        if !refuse = None then begin
+          refuse_line := Some lineno;
+          refuse_line_text := vl.raw;
+          refuse_span := Some (first_significant_refuse_span vl)
+        end;
         if !refuse = None then
           let t = List.map upper (toks line) in
           let raw = toks line in
           if is_empty_and_reduce line then begin
-            hit := true;
+            note_hit vl;
             if !vacuous then
-              refuse :=
-                Some "karda vector `&/ ()`: multiple empty-reduction clauses"
+              lowering_refuse
+                "karda vector `&/ ()`: multiple empty-reduction clauses"
             else if has_other_legs () || !signer_count <> None then
-              refuse :=
-                Some
-                  "karda vector `&/ ()`: the empty reduction constrains \
-                   nothing and cannot be combined with a guard leg"
+              lowering_refuse vacuous_mix_legacy
             else vacuous := true
           end
           else if (match t with "MODE" :: _ -> true | _ -> false) then begin
@@ -362,8 +494,7 @@ let parse_vector_sc_legs_unguarded (src : string) :
                changes no policy, only the stamp, so it does not set [hit]
                and a source of MODE lines alone is not a vector program. *)
             if !mode <> None then
-              refuse :=
-                Some "karda vector MODE: multiple MODE directives"
+              lowering_refuse "karda vector MODE: multiple MODE directives"
             else
               match t with
               | [ _; "RESIDUAL" ] ->
@@ -371,48 +502,47 @@ let parse_vector_sc_legs_unguarded (src : string) :
               | [ _; "FIXTURE-RESIDUAL" ] ->
                   mode := Some (Backend_artifacts.Fixture_residual, lineno)
               | _ ->
-                  refuse :=
-                    Some
-                      "karda vector MODE: expected `MODE RESIDUAL` or `MODE \
-                       FIXTURE-RESIDUAL`"
+                  parser_refuse
+                    "karda vector MODE: expected `MODE RESIDUAL` or `MODE \
+                     FIXTURE-RESIDUAL`"
           end
           else if (match t with "REDEEMER-SHA256" :: _ -> true | _ -> false)
           then begin
-            hit := true;
+            note_hit vl;
             if !redeemer_sha256 <> None then
-              refuse := Some "karda vector REDEEMER-SHA256: multiple hashlock clauses"
-            else if has_minting_legs () then refuse := Some (mint_mix_error ())
+              lowering_refuse
+                "karda vector REDEEMER-SHA256: multiple hashlock clauses"
+            else if has_minting_legs () then lowering_refuse (mint_mix_error ())
             else
               match raw with
               | [ _; quoted ] -> (
                   let hex = strip_q quoted in
                   match decode_hex hex with
                   | Some bytes when Bytes.length bytes = 32 ->
+                      note_builder ~token:"REDEEMER-SHA256" vl;
                       redeemer_sha256 := Some hex
                   | Some _ ->
-                      refuse :=
-                        Some
-                          (Printf.sprintf
-                             "karda vector REDEEMER-SHA256: a sha256 digest is \
-                              32 bytes; expected 64 hex characters, got %d (%S)"
-                             (String.length hex / 2) hex)
+                      parser_refuse
+                        (Printf.sprintf
+                           "karda vector REDEEMER-SHA256: a sha256 digest is \
+                            32 bytes; expected 64 hex characters, got %d (%S)"
+                           (String.length hex / 2) hex)
                   | None ->
-                      refuse :=
-                        Some
-                          (Printf.sprintf
-                             "karda vector REDEEMER-SHA256: expected 64 hex \
-                              characters, got %S" hex))
+                      parser_refuse
+                        (Printf.sprintf
+                           "karda vector REDEEMER-SHA256: expected 64 hex \
+                            characters, got %S" hex))
               | _ ->
-                  refuse :=
-                    Some
-                      "karda vector REDEEMER-SHA256: expected `REDEEMER-SHA256 \
-                       \"<hex>\"`"
+                  parser_refuse
+                    "karda vector REDEEMER-SHA256: expected `REDEEMER-SHA256 \
+                     \"<hex>\"`"
           end
           else if (match t with "REDEEMER-IS" :: _ -> true | _ -> false) then begin
-            hit := true;
+            note_hit vl;
             if !redeemer_message <> None then
-              refuse := Some "karda vector REDEEMER-IS: multiple redeemer clauses"
-            else if has_minting_legs () then refuse := Some (mint_mix_error ())
+              lowering_refuse
+                "karda vector REDEEMER-IS: multiple redeemer clauses"
+            else if has_minting_legs () then lowering_refuse (mint_mix_error ())
             else
               (* The message is a quoted string that may contain spaces, so it
                  is taken from the raw line rather than from whitespace
@@ -422,30 +552,31 @@ let parse_vector_sc_legs_unguarded (src : string) :
                   (String.sub line 11 (String.length line - 11))
               in
               let n = String.length after in
-              if n >= 2 && after.[0] = '"' && after.[n - 1] = '"' then
+              if n >= 2 && after.[0] = '"' && after.[n - 1] = '"' then begin
+                note_builder ~token:"REDEEMER-IS" vl;
                 redeemer_message := Some (String.sub after 1 (n - 2))
-              else
-                refuse :=
-                  Some
-                    "karda vector REDEEMER-IS: expected `REDEEMER-IS \
-                     \"<message>\"` with a quoted message"
+              end else
+                parser_refuse
+                  "karda vector REDEEMER-IS: expected `REDEEMER-IS \
+                   \"<message>\"` with a quoted message"
           end
           else if t = [ "MINT-ONE" ] then begin
-            hit := true;
+            note_hit vl;
             if !mint_one <> None then
-              refuse := Some "karda vector MINT-ONE: multiple mint clauses"
+              lowering_refuse "karda vector MINT-ONE: multiple mint clauses"
             else if has_other_legs () || !signer_count <> None || !vacuous
                     || has_redeemer_leg () then
-              refuse := Some (mint_mix_error ())
+              lowering_refuse (mint_mix_error ())
             else mint_one := Some (lineno, line)
           end
           else if (match t with "AUTHORITY" :: _ -> true | _ -> false) then begin
-            hit := true;
+            note_hit vl;
             if !authority <> None then
-              refuse := Some "karda vector AUTHORITY: multiple authority clauses"
+              lowering_refuse
+                "karda vector AUTHORITY: multiple authority clauses"
             else if has_other_legs () || !signer_count <> None || !vacuous
                     || has_redeemer_leg () then
-              refuse := Some (mint_mix_error ())
+              lowering_refuse (mint_mix_error ())
             else
               match raw with
               | [ _; quoted; index ] -> (
@@ -454,62 +585,55 @@ let parse_vector_sc_legs_unguarded (src : string) :
                   | Some value when tx_id <> "" ->
                       authority := Some (lineno, line, tx_id, value)
                   | _ ->
-                      refuse :=
-                        Some
-                          "karda vector AUTHORITY: expected `AUTHORITY \
-                           \"<tx-id>\" <index>` with a non-empty id and a \
-                           non-negative index")
+                      parser_refuse
+                        "karda vector AUTHORITY: expected `AUTHORITY \
+                         \"<tx-id>\" <index>` with a non-empty id and a \
+                         non-negative index")
               | _ ->
-                  refuse :=
-                    Some
-                      "karda vector AUTHORITY: expected `AUTHORITY \
-                       \"<tx-id>\" <index>`"
+                  parser_refuse
+                    "karda vector AUTHORITY: expected `AUTHORITY \
+                     \"<tx-id>\" <index>`"
           end
           else
           match (t, raw) with
           | "SIGNER-COUNT" :: _, _ ->
-              hit := true;
+              note_hit vl;
               if !signer_count <> None then
-                refuse := Some
+                lowering_refuse
                   "karda vector SIGNER-COUNT: multiple signer-count clauses"
               else if has_other_legs () then
-                refuse := Some (signer_count_mix_error ())
+                lowering_refuse (signer_count_mix_error ())
               else
                 (match raw with
                  | _ :: threshold :: of_word :: authorized ->
                      if upper of_word <> "OF" then
-                       refuse :=
-                         Some
-                           "karda vector SIGNER-COUNT: expected `SIGNER-COUNT \
-                            <N> OF <authorized PKH> ...`"
+                       parser_refuse
+                         "karda vector SIGNER-COUNT: expected `SIGNER-COUNT \
+                          <N> OF <authorized PKH> ...`"
                      else
                        (match parse_signer_count_int threshold with
                       | None ->
-                          refuse :=
-                            Some
-                              "karda vector SIGNER-COUNT: threshold must be an \
-                               integer"
+                          parser_refuse
+                            "karda vector SIGNER-COUNT: threshold must be an \
+                             integer"
                       | Some n when n <= 0 ->
-                          refuse :=
-                            Some
-                              "karda vector SIGNER-COUNT: threshold must be \
-                               greater than zero"
+                          lowering_refuse
+                            "karda vector SIGNER-COUNT: threshold must be \
+                             greater than zero"
                       | Some _n when authorized = [] ->
-                          refuse :=
-                            Some
-                              "karda vector SIGNER-COUNT: missing authorized \
-                               PKHs after OF"
+                          lowering_refuse
+                            "karda vector SIGNER-COUNT: missing authorized \
+                             PKHs after OF"
                       | Some n ->
                           if
                             List.exists
                               (fun token -> not (valid_authorized_token token))
                               authorized
                           then
-                            refuse :=
-                              Some
-                                "karda vector SIGNER-COUNT: authorized PKH \
-                                 is malformed; use a bare or properly quoted \
-                                 nonempty token"
+                            parser_refuse
+                              "karda vector SIGNER-COUNT: authorized PKH \
+                               is malformed; use a bare or properly quoted \
+                               nonempty token"
                           else
                             let authorized = List.map strip_q authorized in
                             if
@@ -519,184 +643,244 @@ let parse_vector_sc_legs_unguarded (src : string) :
                                   || operator_token token)
                                 authorized
                             then
-                              refuse :=
-                                Some
-                                  "karda vector SIGNER-COUNT: authorized PKH \
-                                   cannot be a reserved or operator token"
+                              parser_refuse
+                                "karda vector SIGNER-COUNT: authorized PKH \
+                                 cannot be a reserved or operator token"
                             else if List.exists (( = ) "") authorized then
-                              refuse :=
-                                Some
-                                  "karda vector SIGNER-COUNT: authorized PKH \
-                                   must not be empty"
+                              lowering_refuse
+                                "karda vector SIGNER-COUNT: authorized PKH \
+                                 must not be empty"
                             else if
                               List.length
                                 (List.sort_uniq String.compare authorized)
                               <> List.length authorized
                             then
-                              refuse :=
-                                Some
-                                  "karda vector SIGNER-COUNT: duplicate \
-                                   authorized PKH"
+                              lowering_refuse
+                                "karda vector SIGNER-COUNT: duplicate \
+                                 authorized PKH"
                             else if n > List.length authorized then
-                              refuse :=
-                                Some
-                                  "karda vector SIGNER-COUNT: threshold exceeds \
-                                   authorized PKH count"
-                            else signer_count := Some (n, authorized))
+                              lowering_refuse
+                                "karda vector SIGNER-COUNT: threshold exceeds \
+                                 authorized PKH count"
+                            else begin
+                              note_validity_conj ~token:"SIGNER-COUNT" vl;
+                              note_builder ~token:"SIGNER-COUNT" vl;
+                              signer_count := Some (n, authorized)
+                            end)
                  | _ ->
-                     refuse :=
-                       Some
-                         "karda vector SIGNER-COUNT: expected `SIGNER-COUNT \
-                           <N> OF <authorized PKH> ...`")
+                     parser_refuse
+                       "karda vector SIGNER-COUNT: expected `SIGNER-COUNT \
+                         <N> OF <authorized PKH> ...`")
           | [ "JOIN" ], _ | "JOIN" :: _, _ ->
-              refuse :=
-                Some "karda: JOIN is not residual product (use vector paid/signer)"
+              lowering_refuse
+                "karda: JOIN is not residual product (use vector paid/signer)"
           | [ "GROUP"; "BY" ], _ | "GROUP" :: "BY" :: _, _ ->
-              refuse :=
-                Some
-                  "karda: GROUP BY is not residual product (use column residual \
-                   SCHEMA or vector PAID-TO)"
+              lowering_refuse
+                "karda: GROUP BY is not residual product (use column residual \
+                 SCHEMA or vector PAID-TO)"
           | "SIGNER" :: _, _ ->
-              hit := true;
+              note_hit vl;
               (match raw with
                | [ _; pkh ] ->
                    if !signer_count <> None then
-                     refuse := Some (signer_count_mix_error ())
+                     lowering_refuse (signer_count_mix_error ())
                    else signers := strip_q pkh :: !signers
                | _ ->
-                   refuse :=
-                     Some
-                       (if !signer_count <> None then
-                          signer_count_malformed_error line
-                        else "karda vector SIGNER: expected `SIGNER <pkh>`"))
+                   if !signer_count <> None then
+                     lowering_refuse (signer_count_malformed_error line)
+                   else
+                     parser_refuse
+                       "karda vector SIGNER: expected `SIGNER <pkh>`")
           | [ "ASSERT"; _; "IN"; "SIGNERS" ], [ _; pkh; _; _ ] ->
-              hit := true;
+              note_hit vl;
               if !signer_count <> None then
-                refuse := Some (signer_count_mix_error ())
+                lowering_refuse (signer_count_mix_error ())
               else signers := strip_q pkh :: !signers
+          | "ASSERT" :: _, _ ->
+              (* FL-W2-07: any other ASSERT … IN SIGNERS near-miss stays on the
+                 unified vector diagnostic surface (not Migration KARD-E1008).
+                 Span starts at ASSERT (preserving indent) and ends at the
+                 half-open end of the raw line content. *)
+              note_hit vl;
+              refuse_is_assert := true;
+              let tok =
+                token_span_on_raw ~lineno ~raw:vl.raw ~token:"ASSERT"
+              in
+              let full = span_of_vector_line vl in
+              refuse_span :=
+                Some
+                  (Structured_refuse.span ~start_line:lineno
+                     ~start_col:tok.start_pos.column ~end_line:lineno
+                     ~end_col:full.end_pos.column);
+              parser_refuse
+                "karda vector ASSERT: expected `ASSERT <value> IN SIGNERS`"
           | "PAID-TO" :: _, _ -> (
-              hit := true;
+              note_hit vl;
               match (t, raw) with
               | [ "PAID-TO"; _; ">="; _ ], [ _; addr; _; n ] -> (
                   match parse_uint n with
                   | Some need ->
                       if !signer_count <> None then
-                        refuse := Some (signer_count_mix_error ())
+                        lowering_refuse (signer_count_mix_error ())
                       else if !paid <> None then
-                        refuse :=
-                          Some
-                            "karda vector PAID-TO: multiple PAID-TO clauses"
-                      else paid := Some (strip_q addr, need)
+                        lowering_refuse
+                          "karda vector PAID-TO: multiple PAID-TO clauses"
+                      else begin
+                        note_validity_conj ~token:"PAID-TO" vl;
+                        note_builder ~token:"PAID-TO" vl;
+                        paid := Some (strip_q addr, need)
+                      end
                   | None ->
-                      refuse :=
-                        Some
-                          (if !signer_count <> None then
-                             signer_count_malformed_error line
-                           else "karda vector PAID-TO: need non-negative int"))
+                      if !signer_count <> None then
+                        lowering_refuse (signer_count_malformed_error line)
+                      else
+                        parser_refuse
+                          "karda vector PAID-TO: need non-negative int")
               | _ ->
-                  refuse :=
-                    Some
-                      (if !signer_count <> None then
-                         signer_count_malformed_error line
-                       else
-                         "karda vector PAID-TO: expected \
-                          `PAID-TO <address> >= <lovelace>`"))
+                  if !signer_count <> None then
+                    lowering_refuse (signer_count_malformed_error line)
+                  else
+                    parser_refuse
+                      "karda vector PAID-TO: expected \
+                       `PAID-TO <address> >= <lovelace>`")
           | "VALID-LOWER" :: _, _ -> (
-              hit := true;
+              note_hit vl;
               match (t, raw) with
               | [ "VALID-LOWER"; ">="; "DATUM-DEADLINE" ], _ ->
                   if !signer_count <> None then
-                    refuse := Some (signer_count_mix_error ())
+                    lowering_refuse (signer_count_mix_error ())
                   else if !valid <> None || !valid_from_datum then
-                    refuse :=
-                      Some
-                        "karda vector VALID-LOWER: multiple VALID-LOWER clauses"
-                  else valid_from_datum := true
+                    lowering_refuse
+                      "karda vector VALID-LOWER: multiple VALID-LOWER clauses"
+                  else begin
+                    note_validity_conj ~token:"VALID-LOWER" vl;
+                    note_builder ~token:"VALID-LOWER" vl;
+                    valid_from_datum := true
+                  end
               | [ "VALID-LOWER"; ">="; _ ], [ _; _; n ] -> (
                   match parse_uint n with
                   | Some d ->
                       if !signer_count <> None then
-                        refuse := Some (signer_count_mix_error ())
+                        lowering_refuse (signer_count_mix_error ())
                       else if !valid <> None then
-                        refuse :=
-                          Some
-                            "karda vector VALID-LOWER: multiple \
-                             VALID-LOWER clauses"
+                        lowering_refuse
+                          "karda vector VALID-LOWER: multiple \
+                           VALID-LOWER clauses"
                       else if !valid_from_datum then
-                        refuse :=
-                          Some
-                            "karda vector VALID-LOWER: multiple VALID-LOWER \
-                             clauses"
-                      else valid := Some d
+                        lowering_refuse
+                          "karda vector VALID-LOWER: multiple VALID-LOWER \
+                           clauses"
+                      else begin
+                        note_validity_conj ~token:"VALID-LOWER" vl;
+                        valid := Some d
+                      end
                   | None ->
-                      refuse :=
-                        Some
-                          (if !signer_count <> None then
-                             signer_count_malformed_error line
-                           else "karda vector VALID-LOWER: need int"))
+                      if !signer_count <> None then
+                        lowering_refuse (signer_count_malformed_error line)
+                      else parser_refuse "karda vector VALID-LOWER: need int")
               | _ ->
-                  refuse :=
-                    Some
-                      (if !signer_count <> None then
-                         signer_count_malformed_error line
-                       else
-                         "karda vector VALID-LOWER: expected \
-                          `VALID-LOWER >= <slot>`"))
+                  if !signer_count <> None then
+                    lowering_refuse (signer_count_malformed_error line)
+                  else
+                    parser_refuse
+                      "karda vector VALID-LOWER: expected \
+                       `VALID-LOWER >= <slot>`")
           | _ when !hit || source_has_vector_candidate ->
-              refuse :=
-                Some
-                  (if !signer_count <> None then signer_count_malformed_error line
-                   else
-                     Printf.sprintf
-                       "karda vector: unknown line (not ignored): %s" line)
+              if !signer_count <> None then
+                lowering_refuse (signer_count_malformed_error line)
+              else
+                parser_refuse
+                  (Printf.sprintf
+                     "karda vector: unknown line (not ignored): %s" line)
           | _ -> ())
       numbered;
+    (* Scan-time refusals carry explicit [origin]. End-of-scan vacuous/mint mixes
+       that historically raised an unprefixed exact string set [legacy] so the
+       auto wrapper does not add a line prefix. *)
+    let vector_refuse ~code ~origin ?legacy span message =
+      Vector_refuse
+        (Structured_refuse.make ~code ~span ~message ~origin
+           ?legacy_invalid_argument:legacy ())
+    in
     match !refuse with
-    | Some msg ->
-        (* Same "line L, column C" shape the array parser and typed checker
-           use, so one recovery rule serves all three and a reader sees one
-           format. Column 1 rather than a guess: the scanner matches whole
-           lines and does not know where within one the fault lies. *)
-        Error
-          (match !refuse_line with
-          | Some line ->
-              Printf.sprintf "karda vector line %d, column 1: %s" line msg
-          | None -> msg)
+    | Some { message = msg; origin } -> (
+        match (!refuse_line, !refuse_span) with
+        | None, _ | _, None -> Vector_not_mine
+        | Some _lineno, Some span ->
+            let code =
+              if !refuse_is_assert then "KARD-E2410" else "KARD-E2400"
+            in
+            vector_refuse ~code ~origin span msg)
     | None ->
-        if not !hit then Error vector_shape_error
-        else if has_minting_legs () && (has_other_legs () || !signer_count <> None || !vacuous)
-        then Error (mint_mix_error ())
-        else if !vacuous && (has_other_legs () || !signer_count <> None) then
-          (* Caught here as well as at the leg, so source order cannot matter. *)
-          Error
-            "karda vector `&/ ()`: the empty reduction constrains nothing and \
-             cannot be combined with a guard leg"
+        if not !hit then Vector_not_mine
+        else if
+          has_minting_legs ()
+          && (has_other_legs () || !signer_count <> None || !vacuous)
+        then (
+          match !hit_span with
+          | None -> Vector_not_mine
+          | Some span ->
+              let msg = mint_mix_error () in
+              vector_refuse ~code:"KARD-E2400" ~origin:Diagnostic.Lowering
+                ~legacy:msg span msg)
+        else if !vacuous && (has_other_legs () || !signer_count <> None) then (
+          match !hit_span with
+          | None -> Vector_not_mine
+          | Some span ->
+              vector_refuse ~code:"KARD-E2400" ~origin:Diagnostic.Lowering
+                ~legacy:vacuous_mix_legacy span vacuous_mix_legacy)
+        else if
+          has_redeemer_leg ()
+          && (!valid <> None || !paid <> None || !signer_count <> None)
+        then (
+          let msg =
+            "karda vector redeemer: REDEEMER-IS composes with ASSERT ... IN \
+             SIGNERS only; VALID-LOWER, PAID-TO, and SIGNER-COUNT are not yet \
+             wired to this route"
+          in
+          let span =
+            match !validity_conj_span with
+            | Some s -> s
+            | None ->
+                Option.value !hit_span ~default:Structured_refuse.eof_span
+          in
+          vector_refuse ~code:"KARD-E2400" ~origin:Diagnostic.Lowering
+            ~legacy:msg span msg)
         else
-          Ok
-            {
-              signers = List.rev !signers;
-              valid = !valid;
-              paid = !paid;
-              signer_count = !signer_count;
-              redeemer_message = !redeemer_message;
-              redeemer_sha256 = !redeemer_sha256;
-              valid_from_datum = !valid_from_datum;
-              mint_one = !mint_one;
-              authority = !authority;
-              vacuous = !vacuous;
-              mode = !mode;
-            }
+          Vector_legs
+            ( {
+                signers = List.rev !signers;
+                valid = !valid;
+                paid = !paid;
+                signer_count = !signer_count;
+                redeemer_message = !redeemer_message;
+                redeemer_sha256 = !redeemer_sha256;
+                valid_from_datum = !valid_from_datum;
+                mint_one = !mint_one;
+                authority = !authority;
+                vacuous = !vacuous;
+                mode = !mode;
+              },
+              !builder_span )
 
-(** The retirement gate lives here as well as in {!compile_auto}.
+(** Format a vector refusal the way [compile_auto] historically raised it. *)
+let format_vector_refusal (r : Structured_refuse.t) =
+  let line = r.span.start_pos.line in
+  Printf.sprintf "karda vector line %d, column 1: %s" line r.message
 
-    [Surface] has no [.mli] and [Karda] re-exports it wholesale, so a library
-    caller can reach this directly; gating only the CLI's entry point left
-    tabular sources compiling through the library whenever they were mixed
-    with a leg that ignores unknown lines. *)
+(** The retirement gate lives here as well as in {!compile_auto}. *)
 let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
   match Migration.detect src with
   | Some hit -> Error (Typed.string_of_error (Migration.error hit))
-  | None -> parse_vector_sc_legs_unguarded src
+  | None -> (
+      match parse_vector_sc_legs_unguarded src with
+      | Vector_legs (legs, _) -> Ok legs
+      | Vector_refuse r ->
+          Error
+            (match r.legacy_invalid_argument with
+             | Some s -> s
+             | None -> format_vector_refusal r)
+      | Vector_not_mine -> Error vector_shape_error)
 
 (** Single-leg view for tests that still use [parse_vector_sc]. *)
 let parse_vector_sc (src : string) : (vector_sc, string) result =
@@ -741,15 +925,32 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
 
 module Fragment = Cabol_backend.Residual_sc_fragment
 
+(** Prefer a real source line from [legs] over message-length spans. *)
+let span_from_legs ?(builder_span = None) (legs : vector_sc_legs) :
+    Structured_refuse.span =
+  match legs.mint_one with
+  | Some (line, text) -> Structured_refuse.span_of_line ~line ~text
+  | None -> (
+      match legs.authority with
+      | Some (line, text, _, _) -> Structured_refuse.span_of_line ~line ~text
+      | None -> (
+          match builder_span with
+          | Some s -> s
+          | None -> Structured_refuse.eof_span))
+
 (** Compile the FC04 minting legs into one residual.
 
     The legs compose through the fragment success continuation, so
     [AUTHORITY] wraps [MINT-ONE] and a program with both proves both. The
     purpose gate comes from the fragment API, so a Spending context cannot
     satisfy either leg. *)
-let compile_minting_legs ~path ~residual_mode (legs : vector_sc_legs) :
-    Compile.compile_outcome =
-  let fail message = invalid_arg ("karda vector minting: " ^ message) in
+let compile_minting_legs_impl ~path ~residual_mode ?(builder_span = None)
+    (legs : vector_sc_legs) : Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda vector minting: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:(span_from_legs ~builder_span legs)
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
   let loc line =
     { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
       col_start = 0; col_end = 0 }
@@ -807,9 +1008,13 @@ let compile_minting_legs ~path ~residual_mode (legs : vector_sc_legs) :
 
 (** Compile the FC02 legs: exact redeemer message, conjoined with the signer
     legs. Spending purpose, so the ScriptInfo gate proves Constr 1. *)
-let compile_redeemer_legs ~path ~residual_mode (legs : vector_sc_legs) :
-    Compile.compile_outcome =
-  let fail message = invalid_arg ("karda vector redeemer: " ^ message) in
+let compile_redeemer_legs_impl ~path ~residual_mode ?(builder_span = None)
+    (legs : vector_sc_legs) : Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda vector redeemer: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:(span_from_legs ~builder_span legs)
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
   let loc line =
     { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
       col_start = 0; col_end = 0 }
@@ -884,9 +1089,13 @@ let compile_redeemer_legs ~path ~residual_mode (legs : vector_sc_legs) :
 
 (** Compile the FC01 datum-projected deadline leg, conjoined with the signer
     legs. The deadline comes from the Spending datum, not from this source. *)
-let compile_datum_deadline_legs ~path ~residual_mode (legs : vector_sc_legs) :
-    Compile.compile_outcome =
-  let fail message = invalid_arg ("karda vector datum deadline: " ^ message) in
+let compile_datum_deadline_legs_impl ~path ~residual_mode ?(builder_span = None)
+    (legs : vector_sc_legs) : Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda vector datum deadline: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:(span_from_legs ~builder_span legs)
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
   let loc line =
     { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
       col_start = 0; col_end = 0 }
@@ -949,10 +1158,15 @@ let compile_datum_deadline_legs ~path ~residual_mode (legs : vector_sc_legs) :
     beneficiary at field 0, then the deadline at field 1), legs innermost
     (validity, then the signer membership). The route carries the S-02
     spending purpose gate, so a Minting context fails closed. *)
-let compile_family_datum_bound ?(residual_mode = Backend_artifacts.Residual)
+let compile_family_datum_bound_impl
+    ?(residual_mode = Backend_artifacts.Residual)
     ~path (legs : Family_policy.legs) :
     Compile.compile_outcome =
-  let fail message = invalid_arg ("karda family datum bound: " ^ message) in
+  let fail message =
+    let legacy = "karda family datum bound: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
   let loc line =
     { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
       col_start = 0; col_end = 0 }
@@ -1021,6 +1235,26 @@ let compile_family_datum_bound ?(residual_mode = Backend_artifacts.Residual)
   in
   Compile.compile_from_cps config input
 
+let compile_minting_legs ~path ~residual_mode legs =
+  try compile_minting_legs_impl ~path ~residual_mode legs with
+  | Structured_refuse.Controlled error ->
+      Structured_refuse.raise_invalid_argument error
+
+let compile_redeemer_legs ~path ~residual_mode legs =
+  try compile_redeemer_legs_impl ~path ~residual_mode legs with
+  | Structured_refuse.Controlled error ->
+      Structured_refuse.raise_invalid_argument error
+
+let compile_datum_deadline_legs ~path ~residual_mode legs =
+  try compile_datum_deadline_legs_impl ~path ~residual_mode legs with
+  | Structured_refuse.Controlled error ->
+      Structured_refuse.raise_invalid_argument error
+
+let compile_family_datum_bound ?residual_mode ~path legs =
+  try compile_family_datum_bound_impl ?residual_mode ~path legs with
+  | Structured_refuse.Controlled error ->
+      Structured_refuse.raise_invalid_argument error
+
 (** Compile the FC05 two-arm redeemer-action dispatch.
 
     The claim arm is the frozen literal policy — every authorized key signs,
@@ -1037,9 +1271,15 @@ let compile_family_datum_bound ?(residual_mode = Backend_artifacts.Residual)
     branches hand off to [dispatch_redeemer_int_in_context] under the shared
     S-02 Spending gate. *)
 let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
-    ~path ~message (claim : Family_policy.action_branch)
-    (cancel : Family_policy.action_branch) : Compile.compile_outcome =
-  let fail what = invalid_arg ("karda family FC05 dispatch: " ^ what) in
+    ~path ~message ?claim_tag_literal_span ?cancel_tag_literal_span
+    (claim : Family_policy.action_branch) (cancel : Family_policy.action_branch)
+    : Compile.compile_outcome =
+  let fail what =
+    let legacy = "karda family FC05 dispatch: " ^ what in
+    raise_legacy ~code:"KARD-E2400"
+      ~span:(sr_span claim.Family_policy.tag_span)
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
   let get = function
     | Ok value -> value
     | Error error -> fail (Fragment.error_message error)
@@ -1049,21 +1289,28 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
      the artifact never compares against a name the source never enrolled.
      Refused at the selector's own span, which [recognise] carried for
      exactly this. *)
-  let canonical_tag expected (branch : Family_policy.action_branch) =
+  let canonical_tag expected (branch : Family_policy.action_branch)
+      native_tag_span =
     if String.equal branch.Family_policy.tag expected then ()
     else
-      let error : Typed.error =
-        { code = "KARD-E2217"; span = branch.Family_policy.tag_span;
-          message =
-            Printf.sprintf
-              "the FC05 action dispatch selects its first arm with \"CLAIM\" \
-               and its second with \"CANCEL\"; this selector states %S"
-              branch.Family_policy.tag }
+      let message =
+        Printf.sprintf
+          "the FC05 action dispatch selects its first arm with \"CLAIM\" \
+           and its second with \"CANCEL\"; this selector states %S"
+          branch.Family_policy.tag
       in
-      raise (Invalid_argument (Typed.string_of_error error))
+      let error : Typed.error =
+        { code = "KARD-E2217"; span = branch.Family_policy.tag_span; message }
+      in
+      (match native_tag_span with
+       | Some native ->
+           raise_typed_with_legacy ~origin:Diagnostic.Lowering
+             ~native_span:(sr_span native) ~legacy_span:branch.Family_policy.tag_span
+             error
+       | None -> raise_typed ~origin:Diagnostic.Lowering error)
   in
-  canonical_tag "CLAIM" claim;
-  canonical_tag "CANCEL" cancel;
+  canonical_tag "CLAIM" claim claim_tag_literal_span;
+  canonical_tag "CANCEL" cancel cancel_tag_literal_span;
   let span_loc (span : Syntax.span) =
     { Cabol_common.Ast.filename = path;
       line_start = span.Syntax.start_pos.Syntax.line;
@@ -1201,39 +1448,50 @@ let family_require_message (program : Syntax.program) =
   in
   loop program
 
-let compile_vector_sc_legs ?(name = "Karda-vector-sc")
+let compile_vector_sc_legs_impl ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual)
-    ?(path = "karda-surface.karda") (legs : vector_sc_legs) :
-    Compile.compile_outcome =
+    ?(path = "karda-surface.karda") ?(builder_span = None)
+    (legs : vector_sc_legs) : Compile.compile_outcome =
   let _ = name in
   if legs.mint_one <> None || legs.authority <> None then
-    compile_minting_legs ~path ~residual_mode legs
+    compile_minting_legs_impl ~path ~residual_mode ~builder_span legs
   else if legs.redeemer_message <> None || legs.redeemer_sha256 <> None then
-    compile_redeemer_legs ~path ~residual_mode legs
+    compile_redeemer_legs_impl ~path ~residual_mode ~builder_span legs
   else if legs.valid_from_datum then
-    compile_datum_deadline_legs ~path ~residual_mode legs
+    compile_datum_deadline_legs_impl ~path ~residual_mode ~builder_span legs
   else
   if legs.vacuous then
     if legs.signers <> [] || legs.valid <> None || legs.paid <> None
        || legs.signer_count <> None
     then
-      invalid_arg
+      let legacy =
         "karda vector `&/ ()`: the empty reduction constrains nothing and \
          cannot be combined with a guard leg"
+      in
+      raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
+        ~message:legacy ~origin:Diagnostic.Lowering ~legacy
     else Residual_sc_pred.compile_accept_all ~residual_mode ()
   else
   match legs.signer_count with
   | Some (threshold, authorized) ->
       if legs.signers <> [] || legs.valid <> None || legs.paid <> None then
-        invalid_arg
+        let legacy =
           "karda vector SIGNER-COUNT: cannot mix signer-count with SIGNER, \
            ASSERT ... IN SIGNERS, VALID-LOWER, or PAID-TO"
+        in
+        raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
+          ~message:legacy ~origin:Diagnostic.Lowering ~legacy
       else
         Residual_sc_pred.compile_signer_count_ge ~residual_mode ~authorized
           ~threshold ()
   | None ->
       Residual_sc_pred.compile_residual_sc_legs ~residual_mode
         ~signers:legs.signers ?deadline:legs.valid ?paid:legs.paid ()
+
+let compile_vector_sc_legs ?name ?residual_mode ?path legs =
+  try compile_vector_sc_legs_impl ?name ?residual_mode ?path legs with
+  | Structured_refuse.Controlled error ->
+      Structured_refuse.raise_invalid_argument error
 
 let public_fc03_guard_id = "karda-public-fc03"
 let public_fc03_default_path = "karda-surface.karda"
@@ -1243,12 +1501,55 @@ let public_fc05_signer_guard_id = "karda-public-fc05-signers"
 
 type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported ]
 
-(** The family policy shape, gated on the typed check under its own schema.
+(** Bridge private [Family_policy_impl.legs] onto the sealed public
+    [Family_policy.legs] (same pattern as [narrowing_split_of_impl]). *)
+let family_policy_action_branch_of_impl (branch : Family_policy_impl.action_branch)
+    : Family_policy.action_branch =
+  {
+    Family_policy.tag = branch.Family_policy_impl.tag;
+    tag_span = branch.Family_policy_impl.tag_span;
+    authorized = branch.Family_policy_impl.authorized;
+    threshold = branch.Family_policy_impl.threshold;
+    deadline = branch.Family_policy_impl.deadline;
+    paid = branch.Family_policy_impl.paid;
+  }
 
-    The typed check is what proves the projections legal and makes this an L2
-    route rather than a surface pattern match; [Family_policy.recognise] then
-    reads the legs off the syntax, where they are literals. *)
-let family_policy_of (program : Syntax.program) : Family_policy.legs option =
+let family_policy_legs_of_impl (legs : Family_policy_impl.legs) :
+    Family_policy.legs =
+  {
+    Family_policy.authorized = legs.Family_policy_impl.authorized;
+    threshold = legs.Family_policy_impl.threshold;
+    deadline = legs.Family_policy_impl.deadline;
+    beneficiary = legs.Family_policy_impl.beneficiary;
+    deadline_datum = legs.Family_policy_impl.deadline_datum;
+    message = legs.Family_policy_impl.message;
+    sha256 = legs.Family_policy_impl.sha256;
+    authority = legs.Family_policy_impl.authority;
+    mints_one = legs.Family_policy_impl.mints_one;
+    paid = legs.Family_policy_impl.paid;
+    always = legs.Family_policy_impl.always;
+    dispatch =
+      Option.map
+        (fun (claim, cancel) ->
+          ( family_policy_action_branch_of_impl claim,
+            family_policy_action_branch_of_impl cancel ))
+        legs.Family_policy_impl.dispatch;
+  }
+
+(** Private selected-leg locator: typed check + one semantic recogniser in
+    [Family_policy_impl]. Spans name the conjuncts that recogniser selected. *)
+type family_policy_located = {
+  legs : Family_policy.legs;
+  signer_threshold_span : Syntax.span option;
+  authorized_spans : Syntax.span list option;
+  validity_span : Syntax.span option;
+  sha256_span : Syntax.span option;
+  claim_tag_literal_span : Syntax.span option;
+  cancel_tag_literal_span : Syntax.span option;
+}
+
+let family_policy_recognition_of (program : Syntax.program) :
+    family_policy_located option =
   match
     Typed.family_policy_schema ~guard_id:"karda-family-policy"
       ~source:"tx.signatories length"
@@ -1257,7 +1558,32 @@ let family_policy_of (program : Syntax.program) : Family_policy.legs option =
   | Ok schema -> (
       match Typed.check_program ~schema program with
       | Error _ -> None
-      | Ok _ -> Family_policy.recognise program)
+      | Ok _ -> (
+          match Family_policy_impl.recognise_located program with
+          | None -> None
+          | Some r ->
+              Some
+                {
+                  legs = family_policy_legs_of_impl r.Family_policy_impl.legs;
+                  signer_threshold_span =
+                    r.Family_policy_impl.signer_threshold_span;
+                  authorized_spans = r.Family_policy_impl.authorized_spans;
+                  validity_span = r.Family_policy_impl.validity_span;
+                  sha256_span = r.Family_policy_impl.sha256_span;
+                  claim_tag_literal_span =
+                    r.Family_policy_impl.claim_tag_literal_span;
+                  cancel_tag_literal_span =
+                    r.Family_policy_impl.cancel_tag_literal_span;
+                }))
+
+let family_policy_of (program : Syntax.program) : Family_policy.legs option =
+  Option.map (fun (r : family_policy_located) -> r.legs)
+    (family_policy_recognition_of program)
+
+let selected_leg_span (span : Syntax.span option) : Structured_refuse.span =
+  match span with
+  | Some s -> sr_span s
+  | None -> Structured_refuse.eof_span
 
 (** Projections that exist only on {!Typed.minting_array_schema}, not on
     {!Typed.default_schema}. Mentions claim Array_live ownership so minting-
@@ -1299,25 +1625,109 @@ let program_mentions_minting_array (program : Syntax.program) =
       | Syntax.Require_always_accept _ -> false)
     program
 
-let canonical_route (program : Syntax.program) : canonical_route =
+(** Staged Array semantic result carried from routing into compile (FL-W2).
+    Set by {!array_route_staged}; consumed by the [`Array_live] compile arm. *)
+let canonical_array_staged :
+    Array_live_impl.staged_result option ref
+  = ref None
+
+let array_route_staged ~path ~source (program : Syntax.program) :
+    [ `Array_live | `Not_mine ] =
+  canonical_array_staged := None;
+  if program_mentions_minting_array program then (
+    canonical_array_staged :=
+      Some
+        (Array_live_impl.lower_program_staged ~path ~source
+           ~guard_id:"karda-array-live" program);
+    `Array_live)
+  else
+    match Array_live_impl.classify_program_staged program with
+    | Ok ok ->
+        canonical_array_staged :=
+          Some
+            (Ok
+               (Array_live_impl.plan_of_classify ~path ~source
+                  ~guard_id:"karda-array-live" ok));
+        `Array_live
+    | Error _ -> `Not_mine
+
+let canonical_route_unguarded ?(path = "") ?(source = "") (program : Syntax.program)
+    : canonical_route =
   match Semantic_specialization.classify program with
   | Some Semantic_specialization.Fc01 -> `Fc01
   | Some Semantic_specialization.Fc03 -> `Fc03
   | Some Semantic_specialization.Fc05 -> `Fc05
-  | None ->
-      (* Minting-array ownership before default_schema: mention of
-         minting-only projections (including malformed uses), or full
-         Array_live recognition (check + lower + fuse). Unrelated programs
-         keep the K1B default-schema diagnostic. *)
-      if
-        program_mentions_minting_array program
-        || Array_live.recognises_program program
-      then `Array_live
-      else
-        match Typed.check_program program with
-        | Ok _ -> `Unsupported
-        | Error default_error ->
-            raise (Invalid_argument (Typed.string_of_error default_error))
+  | None -> (
+      match array_route_staged ~path ~source program with
+      | `Array_live -> `Array_live
+      | `Not_mine -> (
+          match Typed.check_program program with
+          | Ok _ -> `Unsupported
+          | Error default_error -> raise_typed default_error))
+
+let canonical_route (program : Syntax.program) : canonical_route =
+  (* Public helper keeps [Invalid_argument]; located compile uses
+     [canonical_route_unguarded] so [Controlled] stays structured. *)
+  try canonical_route_unguarded program with
+  | Structured_refuse.Controlled error ->
+      Structured_refuse.raise_invalid_argument error
+
+(** Mirror {!Residual_sc_pred.validate_signer_count_args} as a structured
+    Lowering refusal so [compile_located] never leaks [Invalid_argument].
+    [legacy] is the exact backend [invalid_arg] string for [compile_auto].
+    Threshold refusals use [span] (selected threshold expression); blank /
+    duplicate authorized PKHs use the matching same-scan literal span. *)
+let refuse_family_signer_count_args ~span ~authorized_spans ~authorized
+    ~threshold =
+  let fail ?at msg =
+    let use =
+      match at with
+      | Some s -> sr_span s
+      | None -> selected_leg_span span
+    in
+    raise_legacy ~code:"KARD-E2218" ~span:use ~message:msg
+      ~origin:Diagnostic.Lowering ~legacy:msg
+  in
+  if threshold <= 0 then
+    fail
+      (Printf.sprintf
+         "signer count threshold must be greater than 0 (got %d)" threshold);
+  if authorized = [] then fail "authorized signer list must not be empty";
+  List.iteri
+    (fun index signer ->
+      if String.trim signer = "" then
+        let at =
+          match authorized_spans with
+          | Some spans -> List.nth_opt spans index
+          | None -> None
+        in
+        fail ?at
+          (Printf.sprintf
+             "authorized signer at index %d must not be empty or whitespace-only"
+             index))
+    authorized;
+  let rec check_duplicates seen index = function
+    | [] -> ()
+    | signer :: rest ->
+        if List.mem signer seen then
+          let at =
+            match authorized_spans with
+            | Some spans -> List.nth_opt spans index
+            | None -> None
+          in
+          fail ?at
+            (Printf.sprintf
+               "authorized signer at index %d duplicates an earlier signer: %S"
+               index signer)
+        else check_duplicates (signer :: seen) (index + 1) rest
+  in
+  check_duplicates [] 0 authorized;
+  let m = List.length authorized in
+  if threshold > m then
+    fail
+      (Printf.sprintf
+         "signer count threshold %d exceeds number of authorized signers M=%d"
+         threshold m)
 
 (** A [Diagnostic.loc] for a statement's span, for warnings that point into
     the source the caller compiled. *)
@@ -1340,21 +1750,37 @@ let statement_primary path (statement : Syntax.statement Syntax.located) :
     Otherwise preserve the vector residual SC → TABLE/SCHEMA residual path. A
     source containing a vector candidate never falls back after a vector
     diagnostic. Fixture residual demos stamp Fixture_residual. *)
-let compile_without_header ?(name = "Karda-surface-residual")
-    ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization ?residual_mode (src : string) :
+let compile_without_header_impl ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
+    ?residual_mode ?(located_diagnostics = false) (src : string) :
     Compile.compile_outcome =
-  match Syntax.parse src with
+  (* Parse once for this Surface fallback decision. Family recognition
+     (Typed.check + recognise_located) is memoized once per invocation below.
+     Array_live routes stage one semantic pass at classification time and
+     carry the plan into compile — no recognise-then-lower_source reparsing. *)
+  let parse_result = Syntax.parse src in
+  let family_recognition_memo : family_policy_located option option ref =
+    ref None
+  in
+  let family_recognition_of program =
+    match !family_recognition_memo with
+    | Some cached -> cached
+    | None ->
+        let r = family_policy_recognition_of program in
+        family_recognition_memo := Some r;
+        r
+  in
+  match parse_result with
   | Ok ((_ :: _) as program)
     when Semantic_specialization.classify program = None
-         && family_policy_of program <> None ->
+         && family_recognition_of program <> None ->
       (* The shared family policy shape, which none of the FC01/FC03/FC05
          recognisers matches: they want richer contracts (FC01 additionally
          requires paid_enough >= datum.amount, which no family port states).
          Tried only when those routes decline, so FC00/FC03/FC07 keep the
          canonical lowering they already have. *)
-      (match family_policy_of program with
-       | Some legs when legs.Family_policy.dispatch <> None -> (
+      (match family_recognition_of program with
+       | Some ({ legs; _ } as fp) when legs.Family_policy.dispatch <> None -> (
            (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
               this shape alone (every other leg field is empty when the
               dispatch is set), so this case cannot half-capture another
@@ -1366,9 +1792,14 @@ let compile_without_header ?(name = "Karda-surface-residual")
                compile_family_fc05_dispatch ~path
                  ~residual_mode:
                    (Option.value ~default:Backend_artifacts.Residual residual_mode)
-                 ~message:(family_require_message program) claim cancel
+                 ~message:(family_require_message program)
+                 ?claim_tag_literal_span:
+                   (if located_diagnostics then fp.claim_tag_literal_span else None)
+                 ?cancel_tag_literal_span:
+                   (if located_diagnostics then fp.cancel_tag_literal_span else None)
+                 claim cancel
            | None -> assert false)
-       | Some legs when legs.Family_policy.always ->
+       | Some { legs; _ } when legs.Family_policy.always ->
            (* FC00: the enrolled unconditional policy. The recogniser accepts
               [require_always_accept["..."]] only as the whole program, so
               this case owns the shape alone. It lowers to the same shared,
@@ -1380,14 +1811,15 @@ let compile_without_header ?(name = "Karda-surface-residual")
              ~residual_mode:
                (Option.value ~default:Backend_artifacts.Residual residual_mode)
              ()
-       | Some legs when legs.Family_policy.beneficiary ->
+       | Some { legs; _ } when legs.Family_policy.beneficiary ->
            (* Datum-bound vesting: the beneficiary (and deadline, when stated)
               are read from the datum, not baked into the artifact. The
               recogniser refuses every other combination, so this case owns
               the shape alone. *)
-           compile_family_datum_bound ~path legs
-       | Some legs when legs.Family_policy.authority <> None
-                        || legs.Family_policy.mints_one ->
+           compile_family_datum_bound_impl ~path legs
+       | Some { legs; _ }
+         when legs.Family_policy.authority <> None
+              || legs.Family_policy.mints_one ->
            (* FC04: a MINTING validator, so it carries the Minting purpose
               gate rather than the Spending one.
 
@@ -1403,7 +1835,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
              | Some (tx_id, index, span) -> (
                  match Hex_literal.decode_txid ~span tx_id with
                  | Error error ->
-                     raise (Invalid_argument (Typed.string_of_error error))
+                     raise_typed error
                  | Ok decoded -> Some (decoded, index))
            in
            Cabol_backend.Residual_sc_pred.compile_minting_legs
@@ -1411,43 +1843,59 @@ let compile_without_header ?(name = "Karda-surface-residual")
              ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
              ~mint_one:legs.Family_policy.mints_one
              ?authority ()
-       | Some legs when legs.Family_policy.message <> None
-                        || legs.Family_policy.sha256 <> None ->
+       | Some { legs; signer_threshold_span; validity_span; sha256_span; _ }
+         when legs.Family_policy.message <> None
+              || legs.Family_policy.sha256 <> None ->
            (* Redeemer policy (FC02 / FC06). Composes with signer membership
               only, which is what the shared builder supports, so a validity
-              bound alongside is declined rather than dropped. *)
+              bound alongside is declined rather than dropped. Spans come from
+              the recognition sidecar (selected conjunct), never a whole-
+              program lookalike scan. *)
            if legs.Family_policy.deadline <> None then
-             raise
-               (Invalid_argument
-                  "karda: a redeemer leg with a validity bound is not yet lowered")
-           else if legs.Family_policy.threshold <> List.length legs.Family_policy.authorized
+             let legacy =
+               "karda: a redeemer leg with a validity bound is not yet lowered"
+             in
+             raise_legacy ~code:"KARD-E2216"
+               ~span:(selected_leg_span validity_span) ~message:legacy
+               ~origin:Diagnostic.Lowering ~legacy
+           else if
+             legs.Family_policy.threshold
+             <> List.length legs.Family_policy.authorized
            then
-             raise
-               (Invalid_argument
-                  "karda: a redeemer leg with a signer threshold is not yet lowered")
+             let legacy =
+               "karda: a redeemer leg with a signer threshold is not yet lowered"
+             in
+             raise_legacy ~code:"KARD-E2216"
+               ~span:(selected_leg_span signer_threshold_span) ~message:legacy
+               ~origin:Diagnostic.Lowering ~legacy
            else
              let digest =
                Option.map
-                 (fun (hex, span) ->
+                 (fun (hex, public_span) ->
                    (* A sha256 digest is exactly 32 bytes, so anything that is
                       not 64 hex characters can never equal the digest of any
                       preimage: compiling it would silently produce a
                       never-true comparison. Refuse it here, located at the
                       conjunct that stated it, instead of crashing out of
                       [int_of_string] (or compiling a dead check). *)
+                   let native_span =
+                     Option.value sha256_span ~default:public_span
+                   in
                    match decode_hex hex with
                    | Some bytes when Bytes.length bytes = 32 -> bytes
                    | Some _ | None ->
                        let error : Typed.error =
                          { code = "KARD-E2215";
-                           span;
+                           span = public_span;
                            message =
                              Printf.sprintf
                                "sha256' digest must be 64 hex characters \
                                 (32 bytes), got %S"
                                hex }
                        in
-                       raise (Invalid_argument (Typed.string_of_error error)))
+                       raise_typed_with_legacy ~origin:Diagnostic.Lowering
+                         ~native_span:(sr_span native_span)
+                         ~legacy_span:public_span error)
                  legs.Family_policy.sha256
              in
              Cabol_backend.Residual_sc_pred.compile_redeemer_legs
@@ -1455,8 +1903,8 @@ let compile_without_header ?(name = "Karda-surface-residual")
                ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
                ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
                ?digest ~signers:legs.Family_policy.authorized ()
-       | Some legs when legs.Family_policy.deadline_datum ->
-           compile_datum_deadline_legs ~path
+       | Some { legs; _ } when legs.Family_policy.deadline_datum ->
+           compile_datum_deadline_legs_impl ~path
              ~residual_mode:
                (Option.value ~default:Backend_artifacts.Residual residual_mode)
              {
@@ -1472,7 +1920,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                vacuous = false;
                mode = None;
              }
-       | Some legs ->
+       | Some { legs; signer_threshold_span; authorized_spans; validity_span; _ } ->
            let signers = legs.Family_policy.authorized in
            let deadline = legs.Family_policy.deadline in
            let paid = legs.Family_policy.paid in
@@ -1497,10 +1945,20 @@ let compile_without_header ?(name = "Karda-surface-residual")
            else
              (* A genuine N-of-M threshold cannot be conjoined with a validity
                 bound by the shared builders, so decline rather than drop the
-                bound. *)
+                bound. Span is the selected validity conjunct from recognition. *)
              (match deadline with
-              | Some _ -> raise (Invalid_argument "karda: signer threshold with a validity bound is not yet lowered")
+              | Some _ ->
+                  let legacy =
+                    "karda: signer threshold with a validity bound is not yet lowered"
+                  in
+                  raise_legacy ~code:"KARD-E2216"
+                    ~span:(selected_leg_span validity_span) ~message:legacy
+                    ~origin:Diagnostic.Lowering ~legacy
               | None ->
+                  refuse_family_signer_count_args
+                    ~span:signer_threshold_span ~authorized_spans
+                    ~authorized:signers
+                    ~threshold:legs.Family_policy.threshold;
                   Cabol_backend.Residual_sc_pred.compile_signer_count_ge
                     ~authorized:signers ~threshold:legs.Family_policy.threshold ())
        | None -> assert false)
@@ -1521,10 +1979,10 @@ let compile_without_header ?(name = "Karda-surface-residual")
                     "the enrolled always-accept policy is the whole program: \
                      no binding or further require may sit beside it" }
               in
-              raise (Invalid_argument (Typed.string_of_error error))
+              raise_typed ~origin:Diagnostic.Lowering error
           | _ -> ())
         program;
-      (match canonical_route program with
+      (match canonical_route_unguarded ~path ~source:src program with
        | `Fc01 ->
            (match fc01_specialization with
             | None ->
@@ -1534,18 +1992,18 @@ let compile_without_header ?(name = "Karda-surface-residual")
                     message =
                       "canonical lowering through Surface.compile_auto is not yet supported" }
                 in
-                raise (Invalid_argument (Typed.string_of_error error))
+                raise_typed ~origin:Diagnostic.Lowering error
             | Some specialization ->
                 (match
                    Fc01_live.lower_source ~path ~guard_id:public_fc01_guard_id
                      ~specialization src
                  with
                  | Error error ->
-                     raise (Invalid_argument (Fc01_live.string_of_error error))
+                     raise_typed error
                  | Ok plan ->
                      (match Fc01_live.compile plan with
                       | Error error ->
-                          raise (Invalid_argument (Fc01_live.string_of_error error))
+                          raise_typed ~origin:Diagnostic.Lowering error
                       | Ok compiled ->
                           (* Baking is never silent: the paid leg still takes
                              the beneficiary and the minimum as compile-time
@@ -1574,11 +2032,11 @@ let compile_without_header ?(name = "Karda-surface-residual")
            Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
              ~maximum:(Z.of_int 8) src
          with
-         | Error error -> raise (Invalid_argument (Fc03_live.string_of_error error))
+         | Error error -> raise_typed error
          | Ok plan ->
              (match Fc03_live.compile plan with
               | Error error ->
-                  raise (Invalid_argument (Fc03_live.string_of_error error))
+                  raise_typed ~origin:Diagnostic.Lowering error
               | Ok compiled ->
                   { artifacts = Some (Fc03_live.artifact compiled); diagnostics = [] }))
        | `Fc05 ->
@@ -1590,7 +2048,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
                     message =
                       "canonical lowering through Surface.compile_auto is not yet supported" }
                 in
-                raise (Invalid_argument (Typed.string_of_error error))
+                raise_typed ~origin:Diagnostic.Lowering error
             | Some specialization ->
                 (match
                    Fc05_live.lower_source ~path
@@ -1599,11 +2057,11 @@ let compile_without_header ?(name = "Karda-surface-residual")
                      ~specialization src
                  with
                  | Error error ->
-                     raise (Invalid_argument (Fc05_live.string_of_error error))
+                     raise_typed error
                  | Ok plan ->
                      (match Fc05_live.compile plan with
                       | Error error ->
-                          raise (Invalid_argument (Fc05_live.string_of_error error))
+                          raise_typed ~origin:Diagnostic.Lowering error
                       | Ok compiled ->
                           (* Same honesty note as FC01, plus the signer keys:
                              the shared signer fragment enforces the declared
@@ -1626,22 +2084,28 @@ let compile_without_header ?(name = "Karda-surface-residual")
                                   ~origin:Diagnostic.Lowering ~language_id:"karda" ()
                               ] })))
        | `Array_live ->
-        (* Generic Array-IR fusion: typed Input/Asset idioms via
-           Residual_sc_fragment. Owns well-typed minting-array programs and
-           malformed uses of minting-only projections; preserve located
-           Typed.error from Array_live. *)
-        (match
-           Array_live.lower_source ~path ~guard_id:"karda-array-live" src
-         with
-         | Ok plan -> (
-             match Array_live.compile plan with
-             | Error error ->
-                 raise (Invalid_argument (Array_live.string_of_error error))
-             | Ok compiled ->
-                 { artifacts = Some (Array_live.artifact compiled);
-                   diagnostics = [] })
-         | Error error ->
-             raise (Invalid_argument (Array_live.string_of_error error)))
+        (* Generic Array-IR fusion: consume the staged carrier from
+           {!array_route_staged}; one parse, one semantic pass. *)
+        Fun.protect
+          ~finally:(fun () ->
+            Array_live_impl.surface_compile_array_route := false)
+          (fun () ->
+            Array_live_impl.surface_compile_array_route := true;
+            match !canonical_array_staged with
+            | None -> assert false
+            | Some (Ok plan) -> (
+                match Array_live_impl.compile plan with
+                | Error error ->
+                    raise_typed ~origin:Diagnostic.Lowering error
+                | Ok compiled ->
+                    ({ artifacts = Some (Array_live_impl.artifact compiled);
+                       diagnostics = [] }
+                    : Compile.compile_outcome))
+            | Some (Error (error, `Parser)) ->
+                raise_typed ~origin:Diagnostic.Parser error
+            | Some (Error (error, `Typing)) -> raise_typed error
+            | Some (Error (error, `Lowering)) ->
+                raise_typed ~origin:Diagnostic.Lowering error)
        | `Unsupported ->
         let error : Typed.error =
           { code = "KARD-E2213";
@@ -1649,65 +2113,70 @@ let compile_without_header ?(name = "Karda-surface-residual")
             message =
               "canonical lowering through Surface.compile_auto is not yet supported" }
         in
-        raise (Invalid_argument (Typed.string_of_error error)))
-  | Ok [] | Error _ ->
-      match parse_vector_sc_legs src with
-      | Ok legs ->
+        raise_typed ~origin:Diagnostic.Lowering error)
+  | Ok [] | Error _ -> (
+      match parse_vector_sc_legs_unguarded src with
+      | Vector_legs (legs, builder_span) ->
           let residual_mode =
-            (* The honesty stamp is selected by explicit directives only: the
-               caller's flag (a CLI [--mode]), the source's own [MODE ...]
-               line, or the general default. The old behavior -- sniffing the
-               whole source, comments included, for "fixture-residual" /
-               "mode: fixture" substrings -- is gone: a copied comment must
-               not flip an artifact's class. A flag and a directive that
-               disagree is a located refusal, never a silent pick. *)
             match residual_mode, legs.mode with
             | None, None -> Backend_artifacts.Residual
             | Some mode, None -> mode
             | None, Some (mode, _) -> mode
             | Some mode, Some (declared, _) when mode = declared -> mode
             | Some mode, Some (declared, line) ->
-                let span =
-                  { Syntax.start_pos = { line; column = 1 };
-                    end_pos = { line; column = 1 } }
+                (* Recover the original (comment-stripped) line text so MODE
+                   keeps real half-open columns; do not invent synthetic "MODE".
+                   Historical compile_auto pinned a zero-width point at column
+                   1 of the MODE line — keep that in legacy_span / IA text. *)
+                let raw =
+                  match List.nth_opt (String.split_on_char '\n' src) (line - 1)
+                  with
+                  | Some line_text -> strip_line_comment line_text
+                  | None -> ""
                 in
-                let error : Typed.error =
-                  { code = "KARD-E2470";
-                    span;
-                    message =
-                      Printf.sprintf
-                        "the source declares MODE %s (line %d) but the caller \
-                         requested mode %s; remove one of them"
-                        (Backend_artifacts.string_of_residual_mode declared)
-                        line
-                        (Backend_artifacts.string_of_residual_mode mode) }
+                let native = token_span_on_raw ~lineno:line ~raw ~token:"MODE" in
+                let legacy_span : Syntax.span =
+                  {
+                    start_pos = { line; column = 1 };
+                    end_pos = { line; column = 1 };
+                  }
                 in
-                raise (Invalid_argument (Typed.string_of_error error))
+                let message =
+                  Printf.sprintf
+                    "the source declares MODE %s (line %d) but the caller \
+                     requested mode %s; remove one of them"
+                    (Backend_artifacts.string_of_residual_mode declared)
+                    line
+                    (Backend_artifacts.string_of_residual_mode mode)
+                in
+                raise_typed_with_legacy ~origin:Diagnostic.Lowering
+                  ~native_span:native ~legacy_span
+                  {
+                    Typed.code = "KARD-E2470";
+                    span = legacy_span;
+                    message;
+                  }
           in
-          compile_vector_sc_legs ~name ~residual_mode ~path legs
-      | Error vec_err ->
-          (* R5: fail closed. There is no fallback into the retired table
-             parser, so a malformed array program keeps its own located array
-             diagnostic instead of being misread as migration input.
-
-             Which of the two failures to report matters. The vector scanner
-             is tried second and refuses anything it does not recognise with
-             one generic sentence that names no line. For a canonical array
-             program with a syntax error that sentence is actively
-             misleading: it answers a question the source never asked, and it
-             buries the array parser's own message, which does say where the
-             program went wrong. So when the vector scanner's complaint is
-             merely "this is not a vector program", defer to the array
-             parser's located error. Sources that really are vector-leg form
-             fail some other way and keep their own specific message. *)
-          let vector_shape_rejected =
-            vec_err = vector_shape_error
+          compile_vector_sc_legs_impl ~name ~residual_mode ~path ~builder_span
+            legs
+      | Vector_refuse r ->
+          let legacy =
+            match r.legacy_invalid_argument with
+            | Some s -> s
+            | None -> format_vector_refusal r
           in
-          (match Syntax.parse src with
-           | Error parse_error when vector_shape_rejected ->
-               raise
-                 (Invalid_argument (Syntax.string_of_parse_error parse_error))
-           | _ -> raise (Invalid_argument vec_err))
+          raise
+            (Structured_refuse.Controlled
+               { r with legacy_invalid_argument = Some legacy })
+      | Vector_not_mine -> (
+          (* Reuse [parse_result] — do not call Syntax.parse again. *)
+          match parse_result with
+          | Error parse_error -> raise_parse parse_error
+          | Ok _ ->
+              raise_legacy ~code:"KARD-E2400"
+                ~span:Structured_refuse.eof_span
+                ~message:vector_shape_error ~origin:Diagnostic.Parser
+                ~legacy:vector_shape_error))
 
 (** The whole-source entry: the migration gate, then the narrowing surface,
     then the script-argument header, then the older routes.
@@ -1720,6 +2189,16 @@ let compile_without_header ?(name = "Karda-surface-residual")
     declaration (`ctx: ScriptContext`), a record declaration, or a `$`
     narrowing line, any of which before the program; the previous round's
     signatures are its `purpose:`/`datum:`/`redeemer:` keywords. *)
+let compile_without_header ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization
+    ?fc05_specialization ?residual_mode (src : string) :
+    Compile.compile_outcome =
+  try
+    compile_without_header_impl ~name ~path ?fc01_specialization
+      ?fc05_specialization ?residual_mode src
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.raise_invalid_argument error
+
 let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode (src : string) :
@@ -1728,161 +2207,166 @@ let compile_auto ?(name = "Karda-surface-residual")
      tabular source is reported at its first significant tabular token rather
      than as a downstream array-syntax error. Sources the array language still
      owns are unaffected and keep their own located diagnostics. *)
-  (match Migration.detect src with
-   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
-   | None -> ());
-  match Narrowing.split src with
-  | Error error -> raise (Invalid_argument (Typed.string_of_error error))
-  | Ok (Some split) when Constr_case.owns split ->
-      Constr_case.compile ~path split
-  | Ok (Some split) -> Narrowing.compile ~path split
-  | Ok None -> (
-      match Script_argument.split src with
-      | Error error -> raise (Invalid_argument (Typed.string_of_error error))
-      | Ok (Some split) -> Script_argument.compile ~path split
-      | Ok None ->
-          compile_without_header ~name ~path ?fc01_specialization
-            ?fc05_specialization ?residual_mode src)
+  try
+    (match Migration.detect src with
+     | Some hit ->
+         let legacy = Migration.located ~path hit in
+         raise_legacy ~code:Migration.code ~span:(sr_span (Migration.error hit).span)
+           ~message:(Migration.message hit) ~origin:Diagnostic.Parser ~legacy
+     | None -> ());
+    match Narrowing.split src with
+    | Error error -> raise_typed error
+    | Ok (Some split) when Constr_case.owns split ->
+        Constr_case.compile ~path split
+    | Ok (Some split) -> Narrowing.compile ~path split
+    | Ok None -> (
+        match Script_argument.split src with
+        | Error error -> raise_typed error
+        | Ok (Some split) -> Script_argument.compile ~path split
+        | Ok None ->
+            compile_without_header ~name ~path ?fc01_specialization
+              ?fc05_specialization ?residual_mode src)
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.raise_invalid_argument error
 
-(** {1 The same route, without the exception}
+(** {1 Additive structured compile (FL-W2-01/02/05/07)}
 
-    [compile_auto] reports every rejection by raising [Invalid_argument] with
-    a formatted message. That is its established contract and a good deal of
-    the suite pins it, so it is left alone; changing it is a breaking change
-    to a public API and belongs in its own reviewed step.
+    [compile_auto] keeps its [Invalid_argument] contract for installed callers.
+    [compile_located] never calls [compile_auto] for a controlled rejection, never
+    parses formatted exception text, and never invents a [1:1] salvage span. *)
 
-    It is still the wrong shape for a compiler entry point. An exception is
-    not a diagnostic: it carries no code, no severity and no span that a
-    caller can act on, so an editor or a build tool gets a string it must
-    parse or an unhandled failure it must guess at. The other three family
-    surfaces return [compile_outcome] with a located [Diagnostic], and the
-    qualification ladder asks the same of Karda.
-
-    So this route runs exactly the same compilation and converts the
-    rejection back into the diagnostic it should have been. The location is
-    recovered from the message because that is where it currently lives --
-    [Typed.string_of_error] writes "line L, column C", [Migration.located]
-    writes "path:L:C". Recovering it is salvage, not design: when
-    [compile_auto] is migrated to return diagnostics directly, the spans
-    should be carried structurally and this parsing should be deleted. *)
-
-let recover_line (message : string) : int option =
-  let len = String.length message in
-  (* "line 12, column 4" -- what the typed checker and the parser emit. *)
-  let rec find_word i =
-    if i + 5 > len then None
-    else if String.sub message i 5 = "line " then
-      let rec digits j acc =
-        if j < len && message.[j] >= '0' && message.[j] <= '9' then
-          digits (j + 1) ((acc * 10) + (Char.code message.[j] - 48))
-        else if j > i + 5 then Some acc
-        else None
-      in
-      match digits (i + 5) 0 with Some n when n > 0 -> Some n | _ -> find_word (i + 1)
-    else find_word (i + 1)
+(* [Narrowing.mli] deliberately exposes its own nominal records. Bridge the
+   private implementation value explicitly for [Constr_case]'s public API. *)
+let narrowing_split_of_impl (split : Narrowing_impl.split) : Narrowing.split =
+  let target : Narrowing.target =
+    match split.Narrowing_impl.target with
+    | Narrowing_impl.Decl_v1 -> Narrowing.Decl_v1
+    | Narrowing_impl.Decl_v2 -> Narrowing.Decl_v2
+    | Narrowing_impl.Decl_v3 -> Narrowing.Decl_v3
   in
-  (* "some/path.karda:12:4:" -- what the migration guard emits. *)
-  let rec find_colon i =
-    if i >= len then None
-    else if message.[i] = ':' then
-      let rec digits j acc seen =
-        if j < len && message.[j] >= '0' && message.[j] <= '9' then
-          digits (j + 1) ((acc * 10) + (Char.code message.[j] - 48)) true
-        else if seen && j < len && message.[j] = ':' && acc > 0 then Some acc
-        else None
-      in
-      match digits (i + 1) 0 false with
-      | Some n -> Some n
-      | None -> find_colon (i + 1)
-    else find_colon (i + 1)
+  let rfield (field : Narrowing_impl.rfield) : Narrowing.rfield =
+    {
+      Narrowing.name = field.Narrowing_impl.name;
+      element = field.Narrowing_impl.element;
+      line = field.Narrowing_impl.line;
+      column = field.Narrowing_impl.column;
+    }
   in
-  match find_word 0 with Some n -> Some n | None -> find_colon 0
+  let record_decl (record : Narrowing_impl.record_decl) :
+      Narrowing.record_decl =
+    {
+      Narrowing.record_name = record.Narrowing_impl.record_name;
+      fields = List.map rfield record.Narrowing_impl.fields;
+      line = record.Narrowing_impl.line;
+    }
+  in
+  let constr_decl (constr : Narrowing_impl.constr_decl) :
+      Narrowing.constr_decl =
+    {
+      Narrowing.constr_name = constr.Narrowing_impl.constr_name;
+      tag = constr.Narrowing_impl.tag;
+      constr_fields = List.map rfield constr.Narrowing_impl.constr_fields;
+      line = constr.Narrowing_impl.line;
+    }
+  in
+  let arg_narrowing (narrowing : Narrowing_impl.arg_narrowing) :
+      Narrowing.arg_narrowing =
+    {
+      Narrowing.bound = narrowing.Narrowing_impl.bound;
+      record = record_decl narrowing.Narrowing_impl.record;
+      subject = narrowing.Narrowing_impl.subject;
+      line = narrowing.Narrowing_impl.line;
+    }
+  in
+  {
+    Narrowing.target;
+    arg_name = split.Narrowing_impl.arg_name;
+    arg_line = split.Narrowing_impl.arg_line;
+    records = List.map record_decl split.Narrowing_impl.records;
+    constrs = List.map constr_decl split.Narrowing_impl.constrs;
+    script_variant = split.Narrowing_impl.script_variant;
+    script_bind = split.Narrowing_impl.script_bind;
+    script_line = split.Narrowing_impl.script_line;
+    arg_narrowings = List.map arg_narrowing split.Narrowing_impl.arg_narrowings;
+    body = split.Narrowing_impl.body;
+    first_line = split.Narrowing_impl.first_line;
+  }
 
-let contains_sub (hay : string) (needle : string) : bool =
-  let nh = String.length hay and nn = String.length needle in
-  let rec scan i =
-    if i + nn > nh then false
-    else if String.sub hay i nn = needle then true
-    else scan (i + 1)
-  in
-  nn = 0 || scan 0
+let compile_without_header_located ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
+    ?residual_mode (src : string) : Compile.compile_outcome =
+  try
+    compile_without_header_impl ~name ~path ?fc01_specialization
+      ?fc05_specialization ?residual_mode ~located_diagnostics:true src
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.outcome ~path error
 
-let recover_code (message : string) : string =
-  let len = String.length message in
-  let rec scan i =
-    if i + 6 > len then "KARD-E0000"
-    else if String.sub message i 6 = "KARD-E" then
-      let rec digits j =
-        if j < len && message.[j] >= '0' && message.[j] <= '9' then digits (j + 1)
-        else j
-      in
-      let stop = digits (i + 6) in
-      if stop > i + 6 then String.sub message i (stop - i) else scan (i + 1)
-    else scan (i + 1)
-  in
-  scan 0
+(** True only when [hit] is the ASSERT token of an empty [ASSERT IN SIGNERS]
+    statement — not when some other tabular hit coexists with a later empty
+    ASSERT decoy. Trailing [%]/[//] comments are stripped first so the exact
+    three-token shape matches {!Migration.lex} / the vector scanner without
+    broadening which statements qualify. *)
+let empty_assert_hit (src : string) (hit : Migration.hit) : bool =
+  String.equal hit.Migration.token "ASSERT"
+  &&
+  let lines = String.split_on_char '\n' src in
+  List.exists
+    (fun (index, line) ->
+      let lineno = index + 1 in
+      let stripped = strip_line_comment line in
+      lineno = hit.Migration.line
+      && List.map String.uppercase_ascii (tokenize stripped)
+         = [ "ASSERT"; "IN"; "SIGNERS" ]
+      &&
+      let length = String.length stripped in
+      let start = ref 0 in
+      while
+        !start < length
+        && (stripped.[!start] = ' '
+           || stripped.[!start] = '\t'
+           || stripped.[!start] = '\r')
+      do
+        incr start
+      done;
+      !start + 1 = hit.Migration.column)
+    (List.mapi (fun i line -> (i, line)) lines)
 
 let compile_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode (src : string) : Compile.compile_outcome =
-  (* Constr-case owns structural Typed.error spans: never recover_line. *)
-  (match Migration.detect src with
-   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
-   | None -> ());
-  match Narrowing.split src with
-  | Error error -> Constr_case.outcome_of_error path error
-  | Ok (Some split) when Constr_case.owns split ->
-      Constr_case.compile ~path split
-  | Ok (Some split) -> (
-      match
-        try Ok (Narrowing.compile ~path split) with
-        | Invalid_argument message -> Error message
-      with
-      | Ok outcome -> outcome
-      | Error message ->
-          let code = recover_code message in
-          let origin =
-            if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
-              Cabol_backend.Diagnostic.Typing
-            else Cabol_backend.Diagnostic.Parser
-          in
-          let primary =
-            Option.map
-              (fun line : Cabol_backend.Diagnostic.loc ->
-                { filename = (if contains_sub message path then path else "");
-                  line_start = line; line_end = line; col_start = 1;
-                  col_end = 1 })
-              (recover_line message)
-          in
-          { artifacts = None;
-            diagnostics =
-              [ Cabol_backend.Diagnostic.error ~code ~message ?primary
-                  ~language_id:"karda" ~origin () ] })
-  | Ok None -> (
-      match
-        try
-          Ok
-            (compile_auto ~name ~path ?fc01_specialization ?fc05_specialization
-               ?residual_mode src)
-        with Invalid_argument message -> Error message
-      with
-      | Ok outcome -> outcome
-      | Error message ->
-          let code = recover_code message in
-          let origin =
-            if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
-              Cabol_backend.Diagnostic.Typing
-            else Cabol_backend.Diagnostic.Parser
-          in
-          let primary =
-            Option.map
-              (fun line : Cabol_backend.Diagnostic.loc ->
-                { filename = (if contains_sub message path then path else "");
-                  line_start = line; line_end = line; col_start = 1;
-                  col_end = 1 })
-              (recover_line message)
-          in
-          { artifacts = None;
-            diagnostics =
-              [ Cabol_backend.Diagnostic.error ~code ~message ?primary
-                  ~language_id:"karda" ~origin () ] })
+  try
+    (match Migration.detect src with
+     | Some hit when empty_assert_hit src hit ->
+         (* FL-W2-07: empty ASSERT IN SIGNERS stays tabular for public
+            Migration.detect / compile_auto (KARD-E1008). Additive
+            compile_located hands it to the vector surface for native
+            KARD-E2410 — but only when the Migration hit is that empty
+            ASSERT itself, not an earlier TABLE/ASSERT tabular token. *)
+         ()
+     | Some hit ->
+         raise_legacy ~code:Migration.code
+           ~span:(sr_span (Migration.error hit).span)
+           ~message:(Migration.message hit) ~origin:Diagnostic.Parser
+           ~legacy:(Migration.located ~path hit)
+     | None -> ());
+    (* Private cores so [Controlled] flows natively into [outcome]; public
+       Narrowing / Script_argument facades remain for [compile_auto].
+       [split_structured] maps header [Error]s to [Controlled(Parser)] so
+       malformed declarations are not mislabeled Typing via [raise_typed]. *)
+    match Narrowing_impl.split_structured src with
+    | Some ls ->
+        let public_split = narrowing_split_of_impl ls.split in
+        let outcome =
+          if Constr_case.owns public_split then
+            Constr_case.compile ~path public_split
+          else Narrowing_impl.compile_from_located ~path ls
+        in
+        Narrowing_impl.enrich_be_e011 ~path ~plutus_span:ls.plutus_span outcome
+    | None -> (
+        match Script_argument_impl.split_structured src with
+        | Some ss -> Script_argument_impl.compile_from_structured ~path ss
+        | None ->
+            compile_without_header_located ~name ~path ?fc01_specialization
+              ?fc05_specialization ?residual_mode src)
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.outcome ~path error

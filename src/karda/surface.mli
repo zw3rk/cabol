@@ -56,6 +56,8 @@ val compile_auto :
   ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
   string ->
   Cabol_backend.Compile.compile_outcome
+(** Established installed entry: controlled refusals raise [Invalid_argument].
+    Deprecated for new diagnostic consumers — use {!compile_located}. *)
 
 val compile_located :
   ?name:string ->
@@ -65,6 +67,9 @@ val compile_located :
   ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
   string ->
   Cabol_backend.Compile.compile_outcome
+(** Additive structured compile: native codes, filename, half-open spans, and
+    honest Parser/Typing/Lowering origins. Does not call {!compile_auto} for
+    controlled rejection and does not parse exception text. *)
 
 type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported ]
 
