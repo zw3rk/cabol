@@ -247,3 +247,16 @@
      %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
      (setenv OUNIT_RUNNER sequential
       (run %{test}))))))
+
+; Installed executable contract for the exact family public compile profile.
+(test
+ (name test_public_compile_profile)
+ (modules test_public_compile_profile)
+ (libraries unix ounit2 yojson)
+ (deps
+  (package cabol)
+  ../../examples/family/contracts/FC00-always-accept/cardalog/port.clog)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
