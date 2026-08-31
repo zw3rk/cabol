@@ -1200,9 +1200,24 @@ let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
   let with_paid inner =
     match paid with
     | None -> inner
-    | Some _ ->
-        fail
-          "paid legs are not yet lowered with an owning source map on this route"
+    | Some (addr, need) ->
+        (* Owning Fragment map path for value-paid-to ≥ need (same builder as
+           FC05 claim / family ports). [need] remains [int] on the family-policy
+           surface; the Fragment fold still walks arbitrary-precision lovelace. *)
+        get
+          (Fragment.bounded_value_paid_to_at_least ~scope ~context_var:"ctx"
+             ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
+             ?max_outputs:None
+             ~loop_site:(site "family-sc-paid-loop" 1)
+             ~projection_site:(site "family-sc-paid-projection" 1)
+             ~filter_site:(site "family-sc-paid-filter" 1)
+             ~sum_site:(site "family-sc-paid-sum" 1)
+             ~threshold_site:(site "family-sc-paid-threshold" 1)
+             ~overflow_site:(site "family-sc-paid-overflow" 1)
+             ~reject:
+               "karda: value paid to beneficiary is below the required minimum"
+             ~overflow_reject:"tx.outputs length exceeds the checked bound"
+             ~success:inner)
   in
   let with_valid inner =
     match deadline with
@@ -2307,28 +2322,13 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
              let residual_mode =
                Option.value ~default:Backend_artifacts.Residual residual_mode
              in
-             if signers = [] && deadline <> None && paid = None then
-               (match deadline with
-                | Some slot ->
-                    Residual_sc_pred.compile_validity_lower_ok ~residual_mode
-                      ~deadline:slot ()
-                | None -> assert false)
-             else if signers = [] && deadline = None && paid <> None then
-               (match paid with
-                | Some (addr, need) ->
-                    Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr
-                      ~need ()
-                | None -> assert false)
-             else if legs.Family_policy.threshold = List.length signers then
-               (match paid with
-                | Some _ ->
-                    (* Paid composition still uses the shared residual legs
-                       builder until an owning Fragment map route exists. *)
-                    Cabol_backend.Residual_sc_pred.compile_residual_sc_legs
-                      ~signers ?deadline ?paid ()
-                | None ->
-                    compile_family_sc_legs_impl ~path ~output_file ~residual_mode
-                      ~signers ?deadline ?paid ())
+             if legs.Family_policy.threshold = List.length signers then
+               (* Every enrolled conjunctive family-policy route (signer /
+                  validity / paid, including paid-only) lowers through the
+                  owning Fragment map path so public-profile Source Map v3
+                  names the emitted --out. *)
+               compile_family_sc_legs_impl ~path ~output_file ~residual_mode
+                 ~signers ?deadline ?paid ()
              else
                (* A genuine N-of-M threshold cannot be conjoined with a validity
                   bound by the shared builders, so decline rather than drop the

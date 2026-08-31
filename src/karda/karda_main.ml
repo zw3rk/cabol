@@ -460,15 +460,16 @@ let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
                          "pluc flat encode was killed by signal %d" signal))))
 
 let blueprint_json ~title ~source_map_present
-    (arts : Backend_artifacts.t) : string option =
+    (arts : Backend_artifacts.t) : (string, string) result =
   let uplc_chars = String.length arts.uplc_text in
   match pluc_flat_encode arts.uplc_text with
-  | Error _ -> None
+  | Error cause -> Error ("karda: blueprint tool phase: " ^ cause)
   | Ok flat ->
       let compiled_code = Cabol_common.Cip57.double_cbor_wrap_hex flat in
-      if compiled_code = "" then None
+      if compiled_code = "" then
+        Error "karda: blueprint tool phase: pluc flat encode produced empty compiled code"
       else
-        Some
+        Ok
           (Printf.sprintf
              {|{"preamble":{"title":"%s","description":"Karda CIP-57 blueprint (double-CBOR hex via pluc flat encode)","version":"%s","plutusVersion":"v3","license":"Apache-2.0","language":"%s"},"validators":[{"title":"%s","compiledCode":"%s","compiledCodeNote":"double-CBOR hex via pluc flat encode","sourceMapPresent":%s,"uplcTextChars":%d}],"definitions":{},"kardaStub":false,"buildFingerprint":"%s"}|}
              (json_escape title) Smoke.language_version Smoke.language_id
@@ -579,8 +580,25 @@ let publish_public_artifacts (files : (string * string) list) :
                   rename_path entry.destination entry.backup;
                   entry.backup_taken <- true)
             entries;
+          (* Test-only rollback-stage inject: KARDA_PUBLIC_FAIL_RENAME_AT=N
+             fails the Nth stage→destination rename (N in 1..5) so retained
+             WO coverage can exercise sentinel restore without racing the
+             filesystem. Unset in production. *)
+          let forced_fail_at =
+            match Sys.getenv_opt "KARDA_PUBLIC_FAIL_RENAME_AT" with
+            | None -> 0
+            | Some raw -> (try int_of_string raw with Failure _ -> 0)
+          in
+          let publish_step = ref 0 in
           List.iter
-            (fun entry -> rename_path entry.stage entry.destination)
+            (fun entry ->
+              incr publish_step;
+              if !publish_step = forced_fail_at then
+                raise
+                  (Sys_error
+                     (Printf.sprintf "injected publish stage %d failure"
+                        forced_fail_at));
+              rename_path entry.stage entry.destination)
             entries;
           cleanup entries;
           Ok ()
@@ -734,15 +752,14 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                     ~title:(Filename.basename profile.source)
                     ~source_map_present:true artifacts
                 with
-                | None ->
-                    prerr_endline
-                      "karda: public compile produced no blueprint";
+                | Error message ->
+                    prerr_endline message;
                     2
-                | Some blueprint when not (blueprint_is_real blueprint) ->
+                | Ok blueprint when not (blueprint_is_real blueprint) ->
                     prerr_endline
                       "karda: public compile requires a non-stub CIP-57 blueprint";
                     2
-                | Some blueprint -> (
+                | Ok blueprint -> (
                     match
                       publish_public_artifacts
                         [ (profile.pretty, ensure_trailing_newline artifacts.uplc_text);
