@@ -2,12 +2,18 @@
 
     Residual validators read [ScriptContext Data]; dummy [Unit] is not a
     truthful execution input.  This module selects a teaching fixture for the
-    compiled route or refuses with an explicit honesty stamp. *)
+    compiled route or refuses with an explicit honesty stamp.
+
+    Specialization amounts stay [Z.t] end-to-end: this file never truncates
+    [Z.t] to host [int]. Map-ADA TxOut values and interval bounds are built
+    locally from [Z.t]. FC05 datums are the exact four-field teaching product
+    [Constr 0 [B beneficiary; B custodian; I amount; I deadline]]. *)
 
 open Cabol_uplc.Uplc_ast
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Fix = Cabol_kernel.Sc_fixture
+module P = Cabol_common.Plutus_v3
 
 type route =
   | Teaching_vector
@@ -19,6 +25,36 @@ type route =
 let pluc_apply_of_data (data : data) : string =
   Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
 
+let constr tag fields = Constr (Z.of_int tag, fields)
+let nothing = constr P.Maybe.nothing_tag []
+let no_output_datum = constr P.OutputDatum.no_datum_tag []
+
+(** Chain-shaped ADA-only Value from [Z.t] lovelace — host [int] truncation forbidden. *)
+let map_value_ada ~(lovelace : Z.t) : data =
+  let tn_map = Map [ (B (Bytes.of_string ""), I lovelace) ] in
+  Map [ (B (Bytes.of_string ""), tn_map) ]
+
+let ledger_address ~(pkh : string) : data =
+  constr 0 [ constr 0 [ B (Bytes.of_string pkh) ]; nothing ]
+
+let teaching_txout ~(address : string) ~(lovelace : Z.t) : data =
+  constr P.TxOut.constr_tag
+    [ ledger_address ~pkh:address; map_value_ada ~lovelace; no_output_datum;
+      nothing ]
+
+(** [Interval] with Finite bounds carrying [Z.t] endpoints; closed lower /
+    strict upper, matching teaching fixtures. *)
+let teaching_valid_range ~(lower : Z.t) : data =
+  let upper = Z.add lower (Z.of_int 1_000_000) in
+  let finite t = constr P.Interval.Extended.finite_tag [ I t ] in
+  let bound extended closed =
+    constr P.Interval.Bound.constr_tag [ extended; closed ]
+  in
+  let closure true_tag = constr (if true_tag then 1 else 0) [] in
+  constr P.Interval.constr_tag
+    [ bound (finite lower) (closure true);
+      bound (finite upper) (closure false) ]
+
 let teaching_vector_context () : data =
   Fix.to_script_context_data ~value_encoding:Fix.Map_ada
     ~signatories:[ "cust"; "ben" ] ~validity_lower:2000
@@ -29,28 +65,62 @@ let teaching_fc03_context () : data =
   Fix.to_script_context_data ~signatories:[ "alice"; "bob" ]
     (Fix.c01_accept_fixture ())
 
+(** Conway TxInfo with field classes matching {!Fix.data_txinfo_stub}:
+    lists at 0,1,5,13; outputs at 2; fee Integer at 3; Maps at 4,6,9,10,12;
+    interval at 7; signer list at 8; TxId bytes at 11; Nothing at 14,15. *)
+let teaching_txinfo ~(outputs : data list) ~(signatories : string list)
+    ~(validity_lower : Z.t) : data =
+  let empty_list = DataList [] in
+  let empty_map = Map [] in
+  Constr
+    ( Z.of_int P.TxInfo.constr_tag,
+      [ empty_list;
+        (* 0 inputs *)
+        empty_list;
+        (* 1 reference_inputs *)
+        DataList outputs;
+        (* 2 outputs *)
+        I Z.zero;
+        (* 3 fee *)
+        empty_map;
+        (* 4 mint *)
+        empty_list;
+        (* 5 tx_certs *)
+        empty_map;
+        (* 6 wdrl *)
+        teaching_valid_range ~lower:validity_lower;
+        (* 7 valid_range *)
+        DataList (List.map (fun s -> B (Bytes.of_string s)) signatories);
+        (* 8 signatories *)
+        empty_map;
+        (* 9 redeemers *)
+        empty_map;
+        (* 10 datums *)
+        B (Bytes.of_string "karda-cli-honesty-txid");
+        (* 11 tx id *)
+        empty_map;
+        (* 12 votes *)
+        empty_list;
+        (* 13 proposal_procedures *)
+        nothing;
+        (* 14 current_treasury_amount *)
+        nothing
+        (* 15 treasury_donation *)
+      ] )
+
 let teaching_fc01_context (spec : Fc01_live.specialization) : data =
   let beneficiary =
     Cabol_kernel.Types.Pub_key_hash.to_string spec.Fc01_live.beneficiary
   in
-  let minimum = Z.to_int spec.Fc01_live.minimum in
-  let deadline = Z.to_int spec.Fc01_live.deadline in
-  let empty = DataList [] in
+  let minimum = spec.Fc01_live.minimum in
+  let deadline = spec.Fc01_live.deadline in
   let datum =
-    Constr
-      (Z.zero,
-       [ B (Bytes.of_string beneficiary); I (Z.of_int minimum);
-         I (Z.of_int deadline) ])
-  in
-  let outputs =
-    DataList [ Fix.data_teaching_txout ~address:beneficiary ~lovelace:minimum () ]
+    Constr (Z.zero, [ B (Bytes.of_string beneficiary); I minimum; I deadline ])
   in
   let txinfo =
-    Constr
-      (Z.zero,
-       [ empty; empty; outputs; I Z.zero; empty; empty; empty;
-         Fix.data_teaching_valid_range ~lower:deadline (); DataList [];
-         empty; empty; empty; empty; empty; empty; empty ])
+    teaching_txinfo
+      ~outputs:[ teaching_txout ~address:beneficiary ~lovelace:minimum ]
+      ~signatories:[] ~validity_lower:deadline
   in
   let script_info =
     Constr
@@ -67,25 +137,19 @@ let teaching_fc05_context (spec : Fc05_live.specialization) : data =
   let custodian =
     Cabol_kernel.Types.Pub_key_hash.to_string spec.Fc05_live.custodian
   in
-  let minimum = Z.to_int spec.Fc05_live.minimum in
-  let deadline = Z.to_int spec.Fc05_live.deadline in
-  let empty = DataList [] in
+  let minimum = spec.Fc05_live.minimum in
+  let deadline = spec.Fc05_live.deadline in
+  (* Exact four-field teaching datum matching Fc05_live_core ABI. *)
   let datum =
     Constr
       (Z.zero,
-       [ B (Bytes.of_string beneficiary); I (Z.of_int minimum);
-         B (Bytes.of_string custodian) ])
-  in
-  let outputs =
-    DataList [ Fix.data_teaching_txout ~address:beneficiary ~lovelace:minimum () ]
+       [ B (Bytes.of_string beneficiary); B (Bytes.of_string custodian);
+         I minimum; I deadline ])
   in
   let txinfo =
-    Constr
-      (Z.zero,
-       [ empty; empty; outputs; empty; empty; empty; empty;
-         Fix.data_teaching_valid_range ~lower:deadline ();
-         DataList [ B (Bytes.of_string beneficiary) ]; empty; empty; empty;
-         empty; empty; empty; empty ])
+    teaching_txinfo
+      ~outputs:[ teaching_txout ~address:beneficiary ~lovelace:minimum ]
+      ~signatories:[ beneficiary ] ~validity_lower:deadline
   in
   let script_info =
     Constr
@@ -97,8 +161,6 @@ let teaching_fc05_context (spec : Fc05_live.specialization) : data =
 
 let classify_route ?fc01_specialization ?fc05_specialization (src : string) :
     route =
-  (* Grammar-first with [Surface.compile_auto]: m8 narrowing and the script-
-     argument header precede canonical Syntax.parse and the vector scanner. *)
   match Narrowing.split src with
   | Ok (Some _) -> Teaching_vector
   | Ok None | Error _ -> (

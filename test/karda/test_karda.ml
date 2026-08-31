@@ -6239,8 +6239,8 @@ let public_fc03_artifact ~label out =
   assert_equal ~msg:(label ^ ": no public diagnostics") [] out.diagnostics;
   artifact
 
-(* The live FC01/FC05 public routes carry a KARD-W baking warning (naming
-   what is baked where the source reads the datum) and must carry no Error.
+(* The live FC01/FC05 public routes are datum-bound: specialization must not
+   bake policy operands, so they carry no KARD-W baking warning and no Error.
    [public_fc03_artifact] stays exact-empty because the FC03 route bakes
    nothing. *)
 let public_live_artifact ~label out =
@@ -6249,12 +6249,15 @@ let public_live_artifact ~label out =
     (label ^ ": no Error diagnostics")
     (not (Diagnostic.has_error out.diagnostics));
   assert_bool
-    (label ^ ": carries the KARD-W baking warning")
-    (List.exists
-       (fun (d : Diagnostic.t) ->
-          String.length d.Diagnostic.code >= 8
-          && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
-       out.diagnostics);
+    (label ^ ": carries no KARD-W baking warning")
+    (not
+       (List.exists
+          (fun (d : Diagnostic.t) ->
+             String.length d.Diagnostic.code >= 8
+             && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
+          out.diagnostics));
+  assert_equal ~msg:(label ^ ": no diagnostics once baking is gone")
+    [] out.diagnostics;
   artifact
 
 let test_k1c_public_fc03_surface _ =

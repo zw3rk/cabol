@@ -319,6 +319,7 @@ let compare_operations supplied canonical =
   loop supplied canonical
 
 let lower checked =
+  Compile_stage_probe.emit Lower_fc05;
   match validate_checked_plan checked with
   | Error _ as error -> error
   | Ok () ->

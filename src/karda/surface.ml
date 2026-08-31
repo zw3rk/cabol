@@ -43,6 +43,18 @@
 
 open Cabol_backend
 
+(** Owned parse/check/lowering refusal with a structural {!Typed.error}.
+    [compile_located] turns this into a native diagnostic; [compile_auto]
+    rewrites it to the legacy [Invalid_argument] string at the public
+    boundary only. *)
+let refuse (error : Typed.error) = raise (Typed.Refuse error)
+
+let refuse_parse (parse_error : Syntax.parse_error) =
+  refuse
+    { Typed.code = "KARD-E2000";
+      span = parse_error.Syntax.span;
+      message = parse_error.message }
+
 (** {1 Lexing helpers} *)
 
 let is_digit c = c >= '0' && c <= '9'
@@ -235,6 +247,7 @@ let vector_shape_error =
     whenever they were mixed with a leg that ignores unknown lines. *)
 let parse_vector_sc_legs_unguarded (src : string) :
     (vector_sc_legs, string) result =
+  Compile_stage_probe.emit Vector_parse;
   let numbered = vector_noncomment_lines_numbered src in
   let lines = List.map snd numbered in
   let source_has_vector_candidate = has_vector_candidate src in
@@ -1060,7 +1073,7 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
                and its second with \"CANCEL\"; this selector states %S"
               branch.Family_policy.tag }
       in
-      raise (Invalid_argument (Typed.string_of_error error))
+      refuse error
   in
   canonical_tag "CLAIM" claim;
   canonical_tag "CANCEL" cancel;
@@ -1299,7 +1312,7 @@ let program_mentions_minting_array (program : Syntax.program) =
       | Syntax.Require_always_accept _ -> false)
     program
 
-let canonical_route (program : Syntax.program) : canonical_route =
+let canonical_route_raw (program : Syntax.program) : canonical_route =
   match Semantic_specialization.classify program with
   | Some Semantic_specialization.Fc01 -> `Fc01
   | Some Semantic_specialization.Fc03 -> `Fc03
@@ -1317,341 +1330,554 @@ let canonical_route (program : Syntax.program) : canonical_route =
         match Typed.check_program program with
         | Ok _ -> `Unsupported
         | Error default_error ->
-            raise (Invalid_argument (Typed.string_of_error default_error))
+            refuse default_error
+
+(** Public classifier. Owned default-schema refusals stay as the legacy
+    [Invalid_argument] string; compile paths use {!canonical_route_raw} so
+    [compile_located] can keep structured [Typed.Refuse]. *)
+let canonical_route (program : Syntax.program) : canonical_route =
+  try canonical_route_raw program with
+  | Typed.Refuse error ->
+      raise (Invalid_argument (Typed.string_of_error error))
 
 (** A [Diagnostic.loc] for a statement's span, for warnings that point into
     the source the caller compiled. *)
-let statement_primary path (statement : Syntax.statement Syntax.located) :
-    Diagnostic.loc =
-  { Diagnostic.filename = path;
-    line_start = statement.Syntax.span.Syntax.start_pos.Syntax.line;
-    line_end = statement.Syntax.span.Syntax.end_pos.Syntax.line;
-    col_start = statement.Syntax.span.Syntax.start_pos.Syntax.column - 1;
-    col_end = statement.Syntax.span.Syntax.end_pos.Syntax.column - 1 }
 
-(** The older routes, unchanged: no declaration header was present. Split out
-    so the header dispatch in {!compile_auto} is one decision rather than an
-    interleaving.
+type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
 
-    Prefer the bounded, semantically recognized canonical FC01/FC03/FC05 plan
-    and route it through the existing live teaching-ScriptContext residual.
-    FC01 and FC05 require explicit compile-time teaching specialization; remaining
-    well-typed canonical programs retain the exact K1B fail-closed diagnostic.
-    Otherwise preserve the vector residual SC → TABLE/SCHEMA residual path. A
-    source containing a vector candidate never falls back after a vector
-    diagnostic. Fixture residual demos stamp Fixture_residual. *)
-let compile_without_header ?(name = "Karda-surface-residual")
+type route_control = Auto | Expected of expected_route
+
+(** Shared headerless compilation. [route_control] is the internal prepared-route
+    control used by {!compile_expected_route}: parse once, then force the matching
+    {!compile_owned_fc01} / FC03 / {!compile_owned_fc05} path. Only [Expected]
+    suppresses vector fallback. Not part of the public {!compile_without_header}
+    signature. *)
+let compile_without_header_impl ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization ?residual_mode (src : string) :
+    ?fc05_specialization ?residual_mode ?(route_control = Auto) (src : string) :
     Compile.compile_outcome =
-  match Syntax.parse src with
-  | Ok ((_ :: _) as program)
-    when Semantic_specialization.classify program = None
-         && family_policy_of program <> None ->
-      (* The shared family policy shape, which none of the FC01/FC03/FC05
-         recognisers matches: they want richer contracts (FC01 additionally
-         requires paid_enough >= datum.amount, which no family port states).
-         Tried only when those routes decline, so FC00/FC03/FC07 keep the
-         canonical lowering they already have. *)
-      (match family_policy_of program with
-       | Some legs when legs.Family_policy.dispatch <> None -> (
-           (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
-              this shape alone (every other leg field is empty when the
-              dispatch is set), so this case cannot half-capture another
-              policy. The legs are the source's own literals; the selectors
-              must state CLAIM/CANCEL and the lowering refuses anything else
-              at the selector's span. *)
-           match legs.Family_policy.dispatch with
-           | Some (claim, cancel) ->
-               compile_family_fc05_dispatch ~path
-                 ~residual_mode:
-                   (Option.value ~default:Backend_artifacts.Residual residual_mode)
-                 ~message:(family_require_message program) claim cancel
-           | None -> assert false)
-       | Some legs when legs.Family_policy.always ->
-           (* FC00: the enrolled unconditional policy. The recogniser accepts
-              [require_always_accept["..."]] only as the whole program, so
-              this case owns the shape alone. It lowers to the same shared,
-              purpose-gated accept-all residual the other three family
-              languages use: the program reads the ScriptContext, refuses a
-              non-Spending purpose through the S-02 gate at the shared
-              boundary, and imposes no condition of its own. *)
-           Residual_sc_pred.compile_accept_all
-             ~residual_mode:
-               (Option.value ~default:Backend_artifacts.Residual residual_mode)
-             ()
-       | Some legs when legs.Family_policy.beneficiary ->
-           (* Datum-bound vesting: the beneficiary (and deadline, when stated)
-              are read from the datum, not baked into the artifact. The
-              recogniser refuses every other combination, so this case owns
-              the shape alone. *)
-           compile_family_datum_bound ~path legs
-       | Some legs when legs.Family_policy.authority <> None
-                        || legs.Family_policy.mints_one ->
-           (* FC04: a MINTING validator, so it carries the Minting purpose
-              gate rather than the Spending one.
-
-              Verified blocker (WO-FC03-FC04-KARDA §4): the typed schema only
-              exposes [tx.mint.quantity]; there is no general typed projection
-              for mint policy / token-name / ScriptInfo CurrencySymbol, and
-              [Mask_where] is Output-only. This route still lowers via the
-              shared ScriptInfo-dynamic residual for the recognised proxy
-              shape — it does not qualify L2 exact mint-by-current-policy. *)
-           let authority =
-             match legs.Family_policy.authority with
-             | None -> None
-             | Some (tx_id, index, span) -> (
-                 match Hex_literal.decode_txid ~span tx_id with
-                 | Error error ->
-                     raise (Invalid_argument (Typed.string_of_error error))
-                 | Ok decoded -> Some (decoded, index))
-           in
-           Cabol_backend.Residual_sc_pred.compile_minting_legs
-             ~scope_name:"karda-fc04-mint" ~accept_site:"fc04-accept"
-             ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
-             ~mint_one:legs.Family_policy.mints_one
-             ?authority ()
-       | Some legs when legs.Family_policy.message <> None
-                        || legs.Family_policy.sha256 <> None ->
-           (* Redeemer policy (FC02 / FC06). Composes with signer membership
-              only, which is what the shared builder supports, so a validity
-              bound alongside is declined rather than dropped. *)
-           if legs.Family_policy.deadline <> None then
-             raise
-               (Invalid_argument
-                  "karda: a redeemer leg with a validity bound is not yet lowered")
-           else if legs.Family_policy.threshold <> List.length legs.Family_policy.authorized
-           then
-             raise
-               (Invalid_argument
-                  "karda: a redeemer leg with a signer threshold is not yet lowered")
-           else
-             let digest =
-               Option.map
-                 (fun (hex, span) ->
-                   (* A sha256 digest is exactly 32 bytes, so anything that is
-                      not 64 hex characters can never equal the digest of any
-                      preimage: compiling it would silently produce a
-                      never-true comparison. Refuse it here, located at the
-                      conjunct that stated it, instead of crashing out of
-                      [int_of_string] (or compiling a dead check). *)
-                   match decode_hex hex with
-                   | Some bytes when Bytes.length bytes = 32 -> bytes
-                   | Some _ | None ->
-                       let error : Typed.error =
-                         { code = "KARD-E2215";
-                           span;
-                           message =
-                             Printf.sprintf
-                               "sha256' digest must be 64 hex characters \
-                                (32 bytes), got %S"
-                               hex }
-                       in
-                       raise (Invalid_argument (Typed.string_of_error error)))
-                 legs.Family_policy.sha256
-             in
-             Cabol_backend.Residual_sc_pred.compile_redeemer_legs
-               ~scope_name:"karda-fc02-redeemer" ~accept_site:"fc02-accept"
-               ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
-               ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
-               ?digest ~signers:legs.Family_policy.authorized ()
-       | Some legs when legs.Family_policy.deadline_datum ->
-           compile_datum_deadline_legs ~path
-             ~residual_mode:
-               (Option.value ~default:Backend_artifacts.Residual residual_mode)
-             {
-               signers = legs.Family_policy.authorized;
-               valid = None;
-               paid = None;
-               signer_count = None;
-               redeemer_message = None;
-               redeemer_sha256 = None;
-               valid_from_datum = true;
-               mint_one = None;
-               authority = None;
-               vacuous = false;
-               mode = None;
-             }
-       | Some legs ->
-           let signers = legs.Family_policy.authorized in
-           let deadline = legs.Family_policy.deadline in
-           let paid = legs.Family_policy.paid in
-           let residual_mode =
-             Option.value ~default:Backend_artifacts.Residual residual_mode
-           in
-           if signers = [] && deadline <> None && paid = None then
-             (match deadline with
-              | Some slot ->
-                  Residual_sc_pred.compile_validity_lower_ok ~residual_mode
-                    ~deadline:slot ()
-              | None -> assert false)
-           else if signers = [] && deadline = None && paid <> None then
-             (match paid with
-              | Some (addr, need) ->
-                  Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr
-                    ~need ()
-              | None -> assert false)
-           else if legs.Family_policy.threshold = List.length signers then
-             Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
-               ?deadline ?paid ()
-           else
-             (* A genuine N-of-M threshold cannot be conjoined with a validity
-                bound by the shared builders, so decline rather than drop the
-                bound. *)
-             (match deadline with
-              | Some _ -> raise (Invalid_argument "karda: signer threshold with a validity bound is not yet lowered")
-              | None ->
-                  Cabol_backend.Residual_sc_pred.compile_signer_count_ge
-                    ~authorized:signers ~threshold:legs.Family_policy.threshold ())
-       | None -> assert false)
-  | Ok ((first_statement :: _) as program) ->
-      (* The enrolled always-accept policy reached this arm, so the family
-         recogniser declined the program: something sits beside the policy
-         statement. Dead code or a second policy next to "no condition" says
-         something different from "no condition" -- refuse it where it was
-         written rather than lowering a program only partly understood. *)
-      List.iter
-        (fun (statement : Syntax.statement Syntax.located) ->
-          match statement.Syntax.node with
-          | Syntax.Require_always_accept _ ->
-              let error : Typed.error =
-                { code = "KARD-E2216";
-                  span = statement.Syntax.span;
-                  message =
-                    "the enrolled always-accept policy is the whole program: \
-                     no binding or further require may sit beside it" }
-              in
-              raise (Invalid_argument (Typed.string_of_error error))
-          | _ -> ())
-        program;
-      (match canonical_route program with
-       | `Fc01 ->
-           (match fc01_specialization with
-            | None ->
-                let error : Typed.error =
-                  { code = "KARD-E2213";
-                    span = first_statement.Syntax.span;
-                    message =
-                      "canonical lowering through Surface.compile_auto is not yet supported" }
-                in
-                raise (Invalid_argument (Typed.string_of_error error))
-            | Some specialization ->
-                (match
-                   Fc01_live.lower_source ~path ~guard_id:public_fc01_guard_id
-                     ~specialization src
-                 with
-                 | Error error ->
-                     raise (Invalid_argument (Fc01_live.string_of_error error))
-                 | Ok plan ->
-                     (match Fc01_live.compile plan with
-                      | Error error ->
-                          raise (Invalid_argument (Fc01_live.string_of_error error))
-                      | Ok compiled ->
-                          (* Baking is never silent: the paid leg still takes
-                             the beneficiary and the minimum as compile-time
-                             constants where the source reads
-                             datum.beneficiary / datum.amount (no
-                             bound-variable paid fragment exists in the shared
-                             backend yet). The deadline IS read from the
-                             datum, and the artifact was cross-validated
-                             against the stated specialization -- but the
-                             artifact says so, loudly. *)
-                          { artifacts = Some (Fc01_live.artifact compiled);
-                            diagnostics =
-                              [ Diagnostic.warning ~code:"KARD-W2401"
-                                  ~message:
-                                    ("FC01 live residual bakes the compile-time \
-                                     beneficiary and minimum into the paid-output \
-                                     leg where the source reads the datum; the \
-                                     deadline is enforced from the datum. The \
-                                     baked values were cross-validated against \
-                                     the compiled program at compile time.")
-                                  ~primary:(statement_primary path first_statement)
-                                  ~origin:Diagnostic.Lowering ~language_id:"karda" ()
-                              ] })))
-       | `Fc03 ->
-        (match
-           Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
-             ~maximum:(Z.of_int 8) src
-         with
-         | Error error -> raise (Invalid_argument (Fc03_live.string_of_error error))
-         | Ok plan ->
-             (match Fc03_live.compile plan with
-              | Error error ->
-                  raise (Invalid_argument (Fc03_live.string_of_error error))
-              | Ok compiled ->
-                  { artifacts = Some (Fc03_live.artifact compiled); diagnostics = [] }))
-       | `Fc05 ->
-           (match fc05_specialization with
-            | None ->
-                let error : Typed.error =
-                  { code = "KARD-E2213";
-                    span = first_statement.Syntax.span;
-                    message =
-                      "canonical lowering through Surface.compile_auto is not yet supported" }
-                in
-                raise (Invalid_argument (Typed.string_of_error error))
-            | Some specialization ->
-                (match
-                   Fc05_live.lower_source ~path
-                     ~output_guard_id:public_fc05_output_guard_id
-                     ~signer_guard_id:public_fc05_signer_guard_id
-                     ~specialization src
-                 with
-                 | Error error ->
-                     raise (Invalid_argument (Fc05_live.string_of_error error))
-                 | Ok plan ->
-                     (match Fc05_live.compile plan with
-                      | Error error ->
-                          raise (Invalid_argument (Fc05_live.string_of_error error))
-                      | Ok compiled ->
-                          (* Same honesty note as FC01, plus the signer keys:
-                             the shared signer fragment enforces the declared
-                             signer bound only in its literal-key form, so the
-                             beneficiary/custodian signer legs and the paid
-                             leg bake the CLI values. The deadline is datum
-                             read; the baked values were cross-validated. *)
-                          { artifacts = Some (Fc05_live.artifact compiled);
-                            diagnostics =
-                              [ Diagnostic.warning ~code:"KARD-W2450"
-                                  ~message:
-                                    ("FC05 live residual bakes the compile-time \
-                                     beneficiary, custodian and minimum into the \
-                                     signer and paid-output legs where the source \
-                                     reads the datum; the deadline is enforced \
-                                     from the datum. The baked values were \
-                                     cross-validated against the compiled program \
-                                     at compile time.")
-                                  ~primary:(statement_primary path first_statement)
-                                  ~origin:Diagnostic.Lowering ~language_id:"karda" ()
-                              ] })))
-       | `Array_live ->
-        (* Generic Array-IR fusion: typed Input/Asset idioms via
-           Residual_sc_fragment. Owns well-typed minting-array programs and
-           malformed uses of minting-only projections; preserve located
-           Typed.error from Array_live. *)
-        (match
-           Array_live.lower_source ~path ~guard_id:"karda-array-live" src
-         with
-         | Ok plan -> (
-             match Array_live.compile plan with
-             | Error error ->
-                 raise (Invalid_argument (Array_live.string_of_error error))
-             | Ok compiled ->
-                 { artifacts = Some (Array_live.artifact compiled);
-                   diagnostics = [] })
-         | Error error ->
-             raise (Invalid_argument (Array_live.string_of_error error)))
-       | `Unsupported ->
-        let error : Typed.error =
-          { code = "KARD-E2213";
-            span = first_statement.Syntax.span;
-            message =
-              "canonical lowering through Surface.compile_auto is not yet supported" }
+  let core_spec_fc01 (specialization : Fc01_live.specialization) :
+      Fc01_live_core.specialization =
+    { beneficiary = specialization.Fc01_live.beneficiary;
+      minimum = specialization.Fc01_live.minimum;
+      deadline = specialization.Fc01_live.deadline }
+  in
+  let core_spec_fc05 (specialization : Fc05_live.specialization) :
+      Fc05_live_core.specialization =
+    { beneficiary = specialization.Fc05_live.beneficiary;
+      custodian = specialization.Fc05_live.custodian;
+      minimum = specialization.Fc05_live.minimum;
+      deadline = specialization.Fc05_live.deadline }
+  in
+  let route_miss ~(first_statement : Syntax.statement Syntax.located) =
+    match route_control with
+    | Expected route ->
+        let label =
+          match route with
+          | `Fc01 -> "FC01"
+          | `Fc03 -> "FC03"
+          | `Fc05 -> "FC05"
         in
-        raise (Invalid_argument (Typed.string_of_error error)))
-  | Ok [] | Error _ ->
-      match parse_vector_sc_legs src with
+        { Typed.code = "KARD-E2400";
+          span = first_statement.Syntax.span;
+          message =
+            Printf.sprintf "checked program is not the canonical %s plan" label
+        }
+    | Auto ->
+        { Typed.code = "KARD-E2213";
+          span = first_statement.Syntax.span;
+          message =
+            "canonical lowering through Surface.compile_auto is not yet supported"
+        }
+  in
+  (* After exact checked recognition succeeds, lower/compile failure is final.
+     Pass the original checked program into lower_checked: those cores save the
+     argument as source_checked before normalizing internally. normalize_checked
+     is recognition proof only — never feed its result as source_checked. *)
+  let finish_owned_fc01 ~program specialization checked =
+    let core_spec = core_spec_fc01 specialization in
+    match
+      Fc01_live_core.lower_checked ~path ~guard_id:public_fc01_guard_id
+        ~specialization:core_spec ~source:src program checked
+    with
+    | Error error -> refuse error
+    | Ok plan ->
+        (match Fc01_live_core.compile plan with
+         | Error error -> refuse error
+         | Ok compiled ->
+             ({ artifacts = Some (Fc01_live_core.artifact compiled);
+                diagnostics = [] } : Compile.compile_outcome))
+  in
+  let finish_owned_fc05 ~program specialization checked =
+    let core_spec = core_spec_fc05 specialization in
+    match
+      Fc05_live_core.lower_checked ~path
+        ~output_guard_id:public_fc05_output_guard_id
+        ~signer_guard_id:public_fc05_signer_guard_id
+        ~specialization:core_spec ~source:src program checked
+    with
+    | Error error -> refuse error
+    | Ok plan ->
+        (match Fc05_live_core.compile plan with
+         | Error error -> refuse error
+         | Ok compiled ->
+             ({ artifacts = Some (Fc05_live_core.artifact compiled);
+                diagnostics = [] } : Compile.compile_outcome))
+  in
+  let finish_owned_fc03 ~program checked =
+    match
+      Fc03_live_core.lower_checked ~path ~guard_id:public_fc03_guard_id
+        ~maximum:(Z.of_int 8) ~source:src program checked
+    with
+    | Error error -> refuse error
+    | Ok plan ->
+        (match Fc03_live_core.compile plan with
+         | Error error -> refuse error
+         | Ok compiled ->
+             ({ artifacts = Some (Fc03_live_core.artifact compiled);
+                diagnostics = [] } : Compile.compile_outcome))
+  in
+  (* Exact-route ownership after {!canonical_route_raw}: refuse on any miss. *)
+  let compile_owned_fc01 ~(first_statement : Syntax.statement Syntax.located)
+      program specialization =
+    match
+      Typed.fc01_scalar_schema ~guard_id:public_fc01_guard_id
+        ~source:"tx.outputs length" ()
+    with
+    | Error schema ->
+        refuse
+          { Typed.code = schema.code;
+            span = first_statement.Syntax.span;
+            message = schema.message }
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error error -> refuse error
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc01 checked
+              with
+              | None -> refuse (route_miss ~first_statement)
+              | Some _ ->
+                  finish_owned_fc01 ~program specialization checked))
+  in
+  let compile_owned_fc05 ~(first_statement : Syntax.statement Syntax.located)
+      program specialization =
+    match
+      Typed.fc05_schema ~output_guard_id:public_fc05_output_guard_id
+        ~signer_guard_id:public_fc05_signer_guard_id
+        ~output_source:"tx.outputs length" ~signer_source:"tx.signatories length"
+        ()
+    with
+    | Error schema ->
+        refuse
+          { Typed.code = schema.code;
+            span = first_statement.Syntax.span;
+            message = schema.message }
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error error -> refuse error
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc05 checked
+              with
+              | None -> refuse (route_miss ~first_statement)
+              | Some _ ->
+                  finish_owned_fc05 ~program specialization checked))
+  in
+  let compile_owned_fc03 ~(first_statement : Syntax.statement Syntax.located)
+      program =
+    match
+      Typed.fc03_schema ~guard_id:public_fc03_guard_id
+        ~source:"tx.signatories length" ~maximum:(Z.of_int 8) ()
+    with
+    | Error schema ->
+        refuse
+          { Typed.code = schema.code;
+            span = first_statement.Syntax.span;
+            message = schema.message }
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error error -> refuse error
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc03 checked
+              with
+              | None -> refuse (route_miss ~first_statement)
+              | Some _ -> finish_owned_fc03 ~program checked))
+  in
+  (* Coarse hint only: schema/check/exact recognition miss → None (fall through). *)
+  let attempt_hinted_fc01 program specialization =
+    match
+      Typed.fc01_scalar_schema ~guard_id:public_fc01_guard_id
+        ~source:"tx.outputs length" ()
+    with
+    | Error _ -> None
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error _ -> None
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc01 checked
+              with
+              | None -> None
+              | Some _ ->
+                  Some (finish_owned_fc01 ~program specialization checked)))
+  in
+  let attempt_hinted_fc05 program specialization =
+    match
+      Typed.fc05_schema ~output_guard_id:public_fc05_output_guard_id
+        ~signer_guard_id:public_fc05_signer_guard_id
+        ~output_source:"tx.outputs length" ~signer_source:"tx.signatories length"
+        ()
+    with
+    | Error _ -> None
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error _ -> None
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc05 checked
+              with
+              | None -> None
+              | Some _ ->
+                  Some (finish_owned_fc05 ~program specialization checked)))
+  in
+  let attempt_hinted_fc03 program =
+    match
+      Typed.fc03_schema ~guard_id:public_fc03_guard_id
+        ~source:"tx.signatories length" ~maximum:(Z.of_int 8) ()
+    with
+    | Error _ -> None
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error _ -> None
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc03 checked
+              with
+              | None -> None
+              | Some _ -> Some (finish_owned_fc03 ~program checked)))
+  in
+  match Syntax.parse src with
+  | Ok ((_ :: _) as program) ->
+      let first_statement = List.hd program in
+      let compile_fallback () =
+        if
+          Semantic_specialization.classify program = None
+          && family_policy_of program <> None
+        then
+        (* The shared family policy shape, which none of the FC01/FC03/FC05
+           recognisers matches: they want richer contracts (FC01 additionally
+           requires paid_enough >= datum.amount, which no family port states).
+           Tried only when those routes decline, so FC00/FC03/FC07 keep the
+           canonical lowering they already have. *)
+        (match family_policy_of program with
+         | Some legs when legs.Family_policy.dispatch <> None -> (
+             (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
+                this shape alone (every other leg field is empty when the
+                dispatch is set), so this case cannot half-capture another
+                policy. The legs are the source's own literals; the selectors
+                must state CLAIM/CANCEL and the lowering refuses anything else
+                at the selector's span. *)
+             match legs.Family_policy.dispatch with
+             | Some (claim, cancel) ->
+                 compile_family_fc05_dispatch ~path
+                   ~residual_mode:
+                     (Option.value ~default:Backend_artifacts.Residual residual_mode)
+                   ~message:(family_require_message program) claim cancel
+             | None -> assert false)
+         | Some legs when legs.Family_policy.always ->
+             (* FC00: the enrolled unconditional policy. The recogniser accepts
+                [require_always_accept["..."]] only as the whole program, so
+                this case owns the shape alone. It lowers to the same shared,
+                purpose-gated accept-all residual the other three family
+                languages use: the program reads the ScriptContext, refuses a
+                non-Spending purpose through the S-02 gate at the shared
+                boundary, and imposes no condition of its own. *)
+             Residual_sc_pred.compile_accept_all
+               ~residual_mode:
+                 (Option.value ~default:Backend_artifacts.Residual residual_mode)
+               ()
+         | Some legs when legs.Family_policy.beneficiary ->
+             (* Datum-bound vesting: the beneficiary (and deadline, when stated)
+                are read from the datum, not baked into the artifact. The
+                recogniser refuses every other combination, so this case owns
+                the shape alone. *)
+             compile_family_datum_bound ~path legs
+         | Some legs when legs.Family_policy.authority <> None
+                          || legs.Family_policy.mints_one ->
+             (* FC04: a MINTING validator, so it carries the Minting purpose
+                gate rather than the Spending one.
+
+                Verified blocker (WO-FC03-FC04-KARDA §4): the typed schema only
+                exposes [tx.mint.quantity]; there is no general typed projection
+                for mint policy / token-name / ScriptInfo CurrencySymbol, and
+                [Mask_where] is Output-only. This route still lowers via the
+                shared ScriptInfo-dynamic residual for the recognised proxy
+                shape — it does not qualify L2 exact mint-by-current-policy. *)
+             let authority =
+               match legs.Family_policy.authority with
+               | None -> None
+               | Some (tx_id, index, span) -> (
+                   match Hex_literal.decode_txid ~span tx_id with
+                   | Error error ->
+                       refuse error
+                   | Ok decoded -> Some (decoded, index))
+             in
+             Cabol_backend.Residual_sc_pred.compile_minting_legs
+               ~scope_name:"karda-fc04-mint" ~accept_site:"fc04-accept"
+               ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
+               ~mint_one:legs.Family_policy.mints_one
+               ?authority ()
+         | Some legs when legs.Family_policy.message <> None
+                          || legs.Family_policy.sha256 <> None ->
+             (* Redeemer policy (FC02 / FC06). Composes with signer membership
+                only, which is what the shared builder supports, so a validity
+                bound alongside is declined rather than dropped. *)
+             if legs.Family_policy.deadline <> None then
+               raise
+                 (Invalid_argument
+                    "karda: a redeemer leg with a validity bound is not yet lowered")
+             else if legs.Family_policy.threshold <> List.length legs.Family_policy.authorized
+             then
+               raise
+                 (Invalid_argument
+                    "karda: a redeemer leg with a signer threshold is not yet lowered")
+             else
+               let digest =
+                 Option.map
+                   (fun (hex, span) ->
+                     (* A sha256 digest is exactly 32 bytes, so anything that is
+                        not 64 hex characters can never equal the digest of any
+                        preimage: compiling it would silently produce a
+                        never-true comparison. Refuse it here, located at the
+                        conjunct that stated it, instead of crashing out of
+                        [int_of_string] (or compiling a dead check). *)
+                     match decode_hex hex with
+                     | Some bytes when Bytes.length bytes = 32 -> bytes
+                     | Some _ | None ->
+                         let error : Typed.error =
+                           { code = "KARD-E2215";
+                             span;
+                             message =
+                               Printf.sprintf
+                                 "sha256' digest must be 64 hex characters \
+                                  (32 bytes), got %S"
+                                 hex }
+                         in
+                         refuse error)
+                   legs.Family_policy.sha256
+               in
+               Cabol_backend.Residual_sc_pred.compile_redeemer_legs
+                 ~scope_name:"karda-fc02-redeemer" ~accept_site:"fc02-accept"
+                 ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
+                 ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
+                 ?digest ~signers:legs.Family_policy.authorized ()
+         | Some legs when legs.Family_policy.deadline_datum ->
+             compile_datum_deadline_legs ~path
+               ~residual_mode:
+                 (Option.value ~default:Backend_artifacts.Residual residual_mode)
+               {
+                 signers = legs.Family_policy.authorized;
+                 valid = None;
+                 paid = None;
+                 signer_count = None;
+                 redeemer_message = None;
+                 redeemer_sha256 = None;
+                 valid_from_datum = true;
+                 mint_one = None;
+                 authority = None;
+                 vacuous = false;
+                 mode = None;
+               }
+         | Some legs ->
+             let signers = legs.Family_policy.authorized in
+             let deadline = legs.Family_policy.deadline in
+             let paid = legs.Family_policy.paid in
+             let residual_mode =
+               Option.value ~default:Backend_artifacts.Residual residual_mode
+             in
+             if signers = [] && deadline <> None && paid = None then
+               (match deadline with
+                | Some slot ->
+                    Residual_sc_pred.compile_validity_lower_ok ~residual_mode
+                      ~deadline:slot ()
+                | None -> assert false)
+             else if signers = [] && deadline = None && paid <> None then
+               (match paid with
+                | Some (addr, need) ->
+                    Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr
+                      ~need ()
+                | None -> assert false)
+             else if legs.Family_policy.threshold = List.length signers then
+               Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
+                 ?deadline ?paid ()
+             else
+               (* A genuine N-of-M threshold cannot be conjoined with a validity
+                  bound by the shared builders, so decline rather than drop the
+                  bound. *)
+               (match deadline with
+                | Some _ -> raise (Invalid_argument "karda: signer threshold with a validity bound is not yet lowered")
+                | None ->
+                    Cabol_backend.Residual_sc_pred.compile_signer_count_ge
+                      ~authorized:signers ~threshold:legs.Family_policy.threshold ())
+         | None -> assert false)
+        else
+        (* Canonical FC01/FC03/FC05 / Array_live / unsupported path. *)
+        (* The enrolled always-accept policy reached this arm, so the family
+           recogniser declined the program: something sits beside the policy
+           statement. Dead code or a second policy next to "no condition" says
+           something different from "no condition" -- refuse it where it was
+           written rather than lowering a program only partly understood. *)
+        let () =
+          List.iter
+            (fun (statement : Syntax.statement Syntax.located) ->
+              match statement.Syntax.node with
+              | Syntax.Require_always_accept _ ->
+                  let error : Typed.error =
+                    { code = "KARD-E2216";
+                      span = statement.Syntax.span;
+                      message =
+                        "the enrolled always-accept policy is the whole program: \
+                         no binding or further require may sit beside it" }
+                  in
+                  refuse error
+              | _ -> ())
+            program
+        in
+        (match canonical_route_raw program with
+         | `Fc01 ->
+             (match fc01_specialization with
+              | None -> refuse (route_miss ~first_statement)
+              | Some specialization ->
+                  compile_owned_fc01 ~first_statement:first_statement program specialization)
+
+         | `Fc03 ->
+             compile_owned_fc03 ~first_statement:first_statement program
+         | `Fc05 ->
+             (match fc05_specialization with
+              | None ->
+                  refuse (route_miss ~first_statement)
+              | Some specialization ->
+                  compile_owned_fc05 ~first_statement:first_statement program specialization)
+
+         | `Array_live ->
+          (* Generic Array-IR fusion: typed Input/Asset idioms via
+             Residual_sc_fragment. Owns well-typed minting-array programs and
+             malformed uses of minting-only projections; preserve located
+             Typed.error from Array_live. *)
+          (match
+             Array_live.lower_source ~path ~guard_id:"karda-array-live" src
+           with
+           | Ok plan -> (
+               match Array_live.compile plan with
+               | Error error ->
+                   refuse error
+               | Ok compiled ->
+                   { artifacts = Some (Array_live.artifact compiled);
+                     diagnostics = [] })
+           | Error error ->
+               refuse error)
+         | `Unsupported ->
+          refuse (route_miss ~first_statement))
+
+      in
+      (* Expected-route ownership: one check/lower via compile_owned_*.
+         Otherwise coarse hint only for one-pass FC01/FC03/FC05; exact classify
+         stays on fallback. Schema/check/normalize miss must not become route
+         ownership — fall through. *)
+      (match route_control with
+       | Expected `Fc01 ->
+           (match fc01_specialization with
+            | None -> refuse (route_miss ~first_statement)
+            | Some specialization ->
+                compile_owned_fc01 ~first_statement:first_statement program
+                  specialization)
+       | Expected `Fc03 ->
+           compile_owned_fc03 ~first_statement:first_statement program
+       | Expected `Fc05 ->
+           (match fc05_specialization with
+            | None -> refuse (route_miss ~first_statement)
+            | Some specialization ->
+                compile_owned_fc05 ~first_statement:first_statement program
+                  specialization)
+       | Auto ->
+           (match Semantic_specialization.classify_coarse program with
+            | Some Semantic_specialization.Fc01 ->
+                (match fc01_specialization with
+                 | None -> compile_fallback ()
+                 | Some specialization ->
+                     (match attempt_hinted_fc01 program specialization with
+                      | Some outcome -> outcome
+                      | None -> compile_fallback ()))
+            | Some Semantic_specialization.Fc05 ->
+                (match fc05_specialization with
+                 | None -> compile_fallback ()
+                 | Some specialization ->
+                     (match attempt_hinted_fc05 program specialization with
+                      | Some outcome -> outcome
+                      | None -> compile_fallback ()))
+            | Some Semantic_specialization.Fc03 ->
+                (match attempt_hinted_fc03 program with
+                 | Some outcome -> outcome
+                 | None -> compile_fallback ())
+            | None -> compile_fallback ()))
+
+  | Error parse_error ->
+      (match route_control with
+       | Expected _ ->
+           (* Only Expected suppresses vector fallback; keep the first error. *)
+           refuse_parse parse_error
+       | Auto ->
+           (match parse_vector_sc_legs src with
+            | Ok legs ->
+                let residual_mode =
+                  match residual_mode, legs.mode with
+                  | None, None -> Backend_artifacts.Residual
+                  | Some mode, None -> mode
+                  | None, Some (mode, _) -> mode
+                  | Some mode, Some (declared, _) when mode = declared -> mode
+                  | Some mode, Some (declared, line) ->
+                      let span =
+                        { Syntax.start_pos = { line; column = 1 };
+                          end_pos = { line; column = 1 } }
+                      in
+                      let error : Typed.error =
+                        { code = "KARD-E2470";
+                          span;
+                          message =
+                            Printf.sprintf
+                              "the source declares MODE %s (line %d) but the caller \
+                               requested mode %s; remove one of them"
+                              (Backend_artifacts.string_of_residual_mode declared)
+                              line
+                              (Backend_artifacts.string_of_residual_mode mode) }
+                      in
+                      refuse error
+                in
+                compile_vector_sc_legs ~name ~residual_mode ~path legs
+            | Error vec_err ->
+                (* Keep the first canonical parse error; do not reparse. *)
+                if vec_err = vector_shape_error then refuse_parse parse_error
+                else raise (Invalid_argument vec_err)))
+
+  | Ok [] ->
+      (match route_control with
+       | Expected _ ->
+           refuse
+             { Typed.code = "KARD-E2000";
+               span =
+                 { Syntax.start_pos = { line = 1; column = 1 };
+                   end_pos = { line = 1; column = 1 } };
+               message = "empty program" }
+       | Auto ->
+           (match parse_vector_sc_legs src with
       | Ok legs ->
           let residual_mode =
             (* The honesty stamp is selected by explicit directives only: the
@@ -1682,207 +1908,105 @@ let compile_without_header ?(name = "Karda-surface-residual")
                         line
                         (Backend_artifacts.string_of_residual_mode mode) }
                 in
-                raise (Invalid_argument (Typed.string_of_error error))
+                refuse error
           in
           compile_vector_sc_legs ~name ~residual_mode ~path legs
-      | Error vec_err ->
-          (* R5: fail closed. There is no fallback into the retired table
-             parser, so a malformed array program keeps its own located array
-             diagnostic instead of being misread as migration input.
+      | Error vec_err -> raise (Invalid_argument vec_err)))
 
-             Which of the two failures to report matters. The vector scanner
-             is tried second and refuses anything it does not recognise with
-             one generic sentence that names no line. For a canonical array
-             program with a syntax error that sentence is actively
-             misleading: it answers a question the source never asked, and it
-             buries the array parser's own message, which does say where the
-             program went wrong. So when the vector scanner's complaint is
-             merely "this is not a vector program", defer to the array
-             parser's located error. Sources that really are vector-leg form
-             fail some other way and keep their own specific message. *)
-          let vector_shape_rejected =
-            vec_err = vector_shape_error
-          in
-          (match Syntax.parse src with
-           | Error parse_error when vector_shape_rejected ->
-               raise
-                 (Invalid_argument (Syntax.string_of_parse_error parse_error))
-           | _ -> raise (Invalid_argument vec_err))
 
-(** The whole-source entry: the migration gate, then the narrowing surface,
-    then the script-argument header, then the older routes.
+(** Public headerless compile — unchanged signature. *)
+let compile_without_header ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization
+    ?fc05_specialization ?residual_mode (src : string) :
+    Compile.compile_outcome =
+  compile_without_header_impl ~name ~path ?fc01_specialization
+    ?fc05_specialization ?residual_mode ~route_control:Auto src
 
-    A source that names the one argument and narrows it (see [Narrowing])
-    takes that route alone. A source with the previous round's declaration
-    header (see [Script_argument]) keeps it, unchanged. A source with no
-    declaration lines at all keeps the older routes. The dispatch is decided
-    by signature: the narrowing surface's signatures are an argument
-    declaration (`ctx: ScriptContext`), a record declaration, or a `$`
-    narrowing line, any of which before the program; the previous round's
-    signatures are its `purpose:`/`datum:`/`redeemer:` keywords. *)
+(** Shared compilation body. Owned parse/check/lowering failures raise
+    {!Typed.Refuse} with a structural {!Typed.error}. [compile_auto] rewrites
+    that to the legacy [Invalid_argument] string; [compile_located] keeps the
+    structure. Migration is handled at the public entry points so
+    [compile_auto] can emit [Migration.located ~path] while [compile_located]
+    keeps a structured [Migration.error].
+
+    Narrowing / Script_argument public [compile] calls are wrapped in
+    {!Typed_refusal_boundary.with_structured} so Surface keeps {!Typed.Refuse}
+    while installed clients still see [Invalid_argument]. *)
+let compile_body ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization
+    ?fc05_specialization ?residual_mode ?(route_control = Auto) (src : string) :
+    Compile.compile_outcome =
+  let expected = match route_control with Expected _ -> true | Auto -> false in
+  match Narrowing.split src with
+  | Error error -> refuse error
+  | Ok (Some _) when expected ->
+      refuse
+        { Typed.code = "KARD-E2400";
+          span =
+            { Syntax.start_pos = { line = 1; column = 1 };
+              end_pos = { line = 1; column = 1 } };
+          message = "checked program is not the canonical flagship plan" }
+  | Ok (Some split) when Constr_case.owns split ->
+      Constr_case.compile ~path split
+  | Ok (Some split) ->
+      Typed_refusal_boundary.with_structured (fun () ->
+          Narrowing.compile ~path split)
+  | Ok None -> (
+      match Script_argument.split src with
+      | Error error -> refuse error
+      | Ok (Some _) when expected ->
+          refuse
+            { Typed.code = "KARD-E2400";
+              span =
+                { Syntax.start_pos = { line = 1; column = 1 };
+                  end_pos = { line = 1; column = 1 } };
+              message = "checked program is not the canonical flagship plan" }
+      | Ok (Some split) ->
+          Typed_refusal_boundary.with_structured (fun () ->
+              Script_argument.compile ~path split)
+      | Ok None ->
+          compile_without_header_impl ~name ~path ?fc01_specialization
+            ?fc05_specialization ?residual_mode ~route_control src)
+
 let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode (src : string) :
     Compile.compile_outcome =
-  (* R5: the retired tabular dialect is not Karda. Decide this first, so a
-     tabular source is reported at its first significant tabular token rather
-     than as a downstream array-syntax error. Sources the array language still
-     owns are unaffected and keep their own located diagnostics. *)
-  (match Migration.detect src with
-   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
-   | None -> ());
-  match Narrowing.split src with
-  | Error error -> raise (Invalid_argument (Typed.string_of_error error))
-  | Ok (Some split) when Constr_case.owns split ->
-      Constr_case.compile ~path split
-  | Ok (Some split) -> Narrowing.compile ~path split
-  | Ok None -> (
-      match Script_argument.split src with
-      | Error error -> raise (Invalid_argument (Typed.string_of_error error))
-      | Ok (Some split) -> Script_argument.compile ~path split
-      | Ok None ->
-          compile_without_header ~name ~path ?fc01_specialization
-            ?fc05_specialization ?residual_mode src)
+  match Migration.detect src with
+  | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
+  | None -> (
+      try
+        compile_body ~name ~path ?fc01_specialization ?fc05_specialization
+          ?residual_mode ~route_control:Auto src
+      with Typed.Refuse error ->
+        raise (Invalid_argument (Typed.string_of_error error)))
 
-(** {1 The same route, without the exception}
-
-    [compile_auto] reports every rejection by raising [Invalid_argument] with
-    a formatted message. That is its established contract and a good deal of
-    the suite pins it, so it is left alone; changing it is a breaking change
-    to a public API and belongs in its own reviewed step.
-
-    It is still the wrong shape for a compiler entry point. An exception is
-    not a diagnostic: it carries no code, no severity and no span that a
-    caller can act on, so an editor or a build tool gets a string it must
-    parse or an unhandled failure it must guess at. The other three family
-    surfaces return [compile_outcome] with a located [Diagnostic], and the
-    qualification ladder asks the same of Karda.
-
-    So this route runs exactly the same compilation and converts the
-    rejection back into the diagnostic it should have been. The location is
-    recovered from the message because that is where it currently lives --
-    [Typed.string_of_error] writes "line L, column C", [Migration.located]
-    writes "path:L:C". Recovering it is salvage, not design: when
-    [compile_auto] is migrated to return diagnostics directly, the spans
-    should be carried structurally and this parsing should be deleted. *)
-
-let recover_line (message : string) : int option =
-  let len = String.length message in
-  (* "line 12, column 4" -- what the typed checker and the parser emit. *)
-  let rec find_word i =
-    if i + 5 > len then None
-    else if String.sub message i 5 = "line " then
-      let rec digits j acc =
-        if j < len && message.[j] >= '0' && message.[j] <= '9' then
-          digits (j + 1) ((acc * 10) + (Char.code message.[j] - 48))
-        else if j > i + 5 then Some acc
-        else None
-      in
-      match digits (i + 5) 0 with Some n when n > 0 -> Some n | _ -> find_word (i + 1)
-    else find_word (i + 1)
-  in
-  (* "some/path.karda:12:4:" -- what the migration guard emits. *)
-  let rec find_colon i =
-    if i >= len then None
-    else if message.[i] = ':' then
-      let rec digits j acc seen =
-        if j < len && message.[j] >= '0' && message.[j] <= '9' then
-          digits (j + 1) ((acc * 10) + (Char.code message.[j] - 48)) true
-        else if seen && j < len && message.[j] = ':' && acc > 0 then Some acc
-        else None
-      in
-      match digits (i + 1) 0 false with
-      | Some n -> Some n
-      | None -> find_colon (i + 1)
-    else find_colon (i + 1)
-  in
-  match find_word 0 with Some n -> Some n | None -> find_colon 0
-
-let contains_sub (hay : string) (needle : string) : bool =
-  let nh = String.length hay and nn = String.length needle in
-  let rec scan i =
-    if i + nn > nh then false
-    else if String.sub hay i nn = needle then true
-    else scan (i + 1)
-  in
-  nn = 0 || scan 0
-
-let recover_code (message : string) : string =
-  let len = String.length message in
-  let rec scan i =
-    if i + 6 > len then "KARD-E0000"
-    else if String.sub message i 6 = "KARD-E" then
-      let rec digits j =
-        if j < len && message.[j] >= '0' && message.[j] <= '9' then digits (j + 1)
-        else j
-      in
-      let stop = digits (i + 6) in
-      if stop > i + 6 then String.sub message i (stop - i) else scan (i + 1)
-    else scan (i + 1)
-  in
-  scan 0
-
+(** Additive structured entry. Same route as [compile_auto], but owned
+    refusals stay as native diagnostics with exact spans — no
+    span-from-message salvage. *)
 let compile_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode (src : string) : Compile.compile_outcome =
-  (* Constr-case owns structural Typed.error spans: never recover_line. *)
-  (match Migration.detect src with
-   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
-   | None -> ());
-  match Narrowing.split src with
-  | Error error -> Constr_case.outcome_of_error path error
-  | Ok (Some split) when Constr_case.owns split ->
-      Constr_case.compile ~path split
-  | Ok (Some split) -> (
-      match
-        try Ok (Narrowing.compile ~path split) with
-        | Invalid_argument message -> Error message
-      with
-      | Ok outcome -> outcome
-      | Error message ->
-          let code = recover_code message in
-          let origin =
-            if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
-              Cabol_backend.Diagnostic.Typing
-            else Cabol_backend.Diagnostic.Parser
-          in
-          let primary =
-            Option.map
-              (fun line : Cabol_backend.Diagnostic.loc ->
-                { filename = (if contains_sub message path then path else "");
-                  line_start = line; line_end = line; col_start = 1;
-                  col_end = 1 })
-              (recover_line message)
-          in
-          { artifacts = None;
-            diagnostics =
-              [ Cabol_backend.Diagnostic.error ~code ~message ?primary
-                  ~language_id:"karda" ~origin () ] })
-  | Ok None -> (
-      match
-        try
-          Ok
-            (compile_auto ~name ~path ?fc01_specialization ?fc05_specialization
-               ?residual_mode src)
-        with Invalid_argument message -> Error message
-      with
-      | Ok outcome -> outcome
-      | Error message ->
-          let code = recover_code message in
-          let origin =
-            if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
-              Cabol_backend.Diagnostic.Typing
-            else Cabol_backend.Diagnostic.Parser
-          in
-          let primary =
-            Option.map
-              (fun line : Cabol_backend.Diagnostic.loc ->
-                { filename = (if contains_sub message path then path else "");
-                  line_start = line; line_end = line; col_start = 1;
-                  col_end = 1 })
-              (recover_line message)
-          in
-          { artifacts = None;
-            diagnostics =
-              [ Cabol_backend.Diagnostic.error ~code ~message ?primary
-                  ~language_id:"karda" ~origin () ] })
+  match Migration.detect src with
+  | Some hit -> Constr_case.outcome_of_error path (Migration.error hit)
+  | None -> (
+      try
+        compile_body ~name ~path ?fc01_specialization ?fc05_specialization
+          ?residual_mode ~route_control:Auto src
+      with Typed.Refuse error -> Constr_case.outcome_of_error path error)
+
+(** Thin additive flagship entry: threads [Expected expected_route] through
+    {!compile_body} / {!compile_without_header_impl}. Raises [Invalid_argument]
+    like {!compile_auto}. Does not take [name] or [residual_mode]: Expected
+    ownership never reaches the vector residual that consumes them. *)
+let compile_expected_route ~expected_route
+    ?(path = public_fc03_default_path) ?fc01_specialization
+    ?fc05_specialization (src : string) : Compile.compile_outcome =
+  match Migration.detect src with
+  | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
+  | None -> (
+      try
+        compile_body ~path ?fc01_specialization ?fc05_specialization
+          ~route_control:(Expected expected_route) src
+      with Typed.Refuse error ->
+        raise (Invalid_argument (Typed.string_of_error error)))

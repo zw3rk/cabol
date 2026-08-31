@@ -66,6 +66,20 @@ val compile_located :
   string ->
   Cabol_backend.Compile.compile_outcome
 
+type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
+
+(** Additive one-pass entry for an explicitly owned flagship route. Parses,
+    checks, enforces [expected_route], and lowers exactly once. Raises
+    [Invalid_argument] like {!compile_auto}. Owned Expected routes do not
+    consume [name] or [residual_mode] (vector-only); those options are omitted. *)
+val compile_expected_route :
+  expected_route:expected_route ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
 type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported ]
 
 val canonical_route : Syntax.program -> canonical_route

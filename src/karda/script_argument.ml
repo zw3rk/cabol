@@ -22,7 +22,7 @@ let span_of_line line = point line 1
 
 let error ~code ~span message = ({ Typed.code; span; message } : Typed.error)
 
-let refuse (e : Typed.error) = raise (Invalid_argument (Typed.string_of_error e))
+let refuse (e : Typed.error) = raise (Typed.Refuse e)
 
 (* Stdlib [Result] ships no operators; the backend defines the same pair. *)
 let ( let* ) = Result.bind
@@ -281,7 +281,7 @@ let parse_purpose ~line ~column (text : string) : (purpose, Typed.error) result 
            (Printf.sprintf
               "unknown purpose `%s`; this route lowers spending and minting" text))
 
-let split (src : string) : (split option, Typed.error) result =
+let split_unwrapped (src : string) : (split option, Typed.error) result =
   let lines = String.split_on_char '\n' src in
   let target = ref None in
   let purpose = ref None in
@@ -450,6 +450,10 @@ let split (src : string) : (split option, Typed.error) result =
         Ok
           (Some { header = { target; purpose; datum; redeemer }; body; first_line })
       end
+
+let split (src : string) : (split option, Typed.error) result =
+  try split_unwrapped src with
+  | Typed.Refuse e -> Error e
 
 (* {1 The typed schema, derived from the declaration} *)
 
@@ -816,7 +820,7 @@ let loc_of_span path (span : S.span) : Cabol_common.Ast.loc =
     col_end = span.S.end_pos.S.column;
   }
 
-let compile ~path (sp : split) : Compile.compile_outcome =
+let compile_unwrapped ~path (sp : split) : Compile.compile_outcome =
   let h = sp.header in
   let get = function
     | Ok value -> value
@@ -825,7 +829,10 @@ let compile ~path (sp : split) : Compile.compile_outcome =
   let program =
     match S.parse sp.body with
     | Error parse_error ->
-        raise (Invalid_argument (S.string_of_parse_error parse_error))
+        refuse
+          { Typed.code = "KARD-E2000";
+            span = parse_error.S.span;
+            message = parse_error.message }
     | Ok program -> program
   in
   check_reads h program;
@@ -1012,3 +1019,8 @@ let compile ~path (sp : split) : Compile.compile_outcome =
     }
   in
   Compile.compile_from_cps config input
+
+
+let compile ~path (sp : split) : Compile.compile_outcome =
+  try compile_unwrapped ~path sp with
+  | Typed.Refuse e -> Typed_refusal_boundary.rethrow e

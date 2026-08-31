@@ -672,6 +672,7 @@ let parse_require_always_accept_line ~line_no line =
       | _ -> parse_fail p "expected `require_always_accept`"
 
 let parse source =
+  Compile_stage_probe.emit Canonical_parse;
   let lines = String.split_on_char '\n' source in
   let rec loop line_no acc names = function
     | [] -> Ok (List.rev acc)
