@@ -1505,7 +1505,7 @@ let kernel_purpose_of_variant (v : L.variant_def) :
     artifact serves every agreement: every compared value is read on chain
     from the bound variables, not folded in from the source. *)
 let compile ?(residual_mode = Arts.Residual) ?source_file ?source ?output_file
-    ?(optimization = Cabol_common.Optimization_level.O3) (p : program) :
+    ?(optimization = Cabol_common.Optimization_level.O1) (p : program) :
     Cabol_backend.Compile.compile_outcome =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail m = invalid_arg ("cardalog residual SC narrowing: " ^ m) in

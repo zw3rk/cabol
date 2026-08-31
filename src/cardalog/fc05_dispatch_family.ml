@@ -704,7 +704,7 @@ let config ~optimization =
   }
 
 let compile ?output_file
-    ?(optimization = Cabol_common.Optimization_level.O3) ~filename ~source
+    ?(optimization = Cabol_common.Optimization_level.O1) ~filename ~source
     (program : Checked.program) =
   let outcome_of ~span built =
     let input =

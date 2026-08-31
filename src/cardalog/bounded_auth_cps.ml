@@ -165,7 +165,7 @@ let compile_internal ?output_file ~optimization ~validate plan =
                : Plan.error))
 
 let compile plan =
-  compile_internal ~optimization:Cabol_common.Optimization_level.O3
+  compile_internal ~optimization:Cabol_common.Optimization_level.O1
     ~validate:true plan
 
 module For_tooling = struct

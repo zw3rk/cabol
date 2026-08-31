@@ -477,7 +477,7 @@ let wrong_derived_head_error (checked : Checked.program)
        | _ -> None)
   | _ -> None
 
-let build_checked_authoritative ~filename ~source checked :
+let build_checked_authoritative ~legacy_planner_checks ~filename ~source checked :
     (candidate, structured_error) result =
   (* OX-H11 recursion gate (no invented bounds): every positive recursive
      program is refused. The sole precedence exception is the complete,
@@ -533,6 +533,13 @@ let build_checked_authoritative ~filename ~source checked :
   let allow_declaration = admission.allow_declaration in
   let deny_declaration = admission.deny_declaration in
   let derived_declaration = admission.derived_declaration in
+  let* () =
+    if not legacy_planner_checks then Ok ()
+    else
+      match Planner.schedule_single_rule checked rule with
+      | Ok _ -> Ok ()
+      | Error planner_error -> Error (convert_planner planner_error)
+  in
   let* () = body_shape rule allow_name deny_name "tx_signatory" in
   let decls = declarations checked in
   let* () =
@@ -611,6 +618,16 @@ let build_checked_authoritative ~filename ~source checked :
     | Error e -> Error (convert_reference e)
   in
   let* rule_plan = scheduled_for_predicate analysis derived_name rule.span in
+  let* () =
+    if not legacy_planner_checks then Ok ()
+    else
+      match Planner.plan ~bounds:planner_bounds checked with
+      | Ok canonical when canonical = analysis.planner -> Ok ()
+      | Ok _ ->
+          error "CLOG-LC2-E-PLAN" rule.span
+            "planner authority changed during bounded-auth validation"
+      | Error e -> Error (convert_planner e)
+  in
   let* naf_goal =
     match List.find_opt (fun (goal : Planner.scheduled_goal) -> goal.goal.negated
                                       && goal.goal.atom.predicate = deny_name) rule_plan.goals with
@@ -649,11 +666,13 @@ let build_authoritative ~filename source : (candidate, structured_error) result 
     | Ok program -> Ok program
     | Error check_error -> Error (convert_checked check_error)
   in
-  build_checked_authoritative ~filename ~source checked
+  build_checked_authoritative ~legacy_planner_checks:true ~filename ~source
+    checked
 
 module For_tooling = struct
   let build_checked_structured ~filename ~source checked =
-    build_checked_authoritative ~filename ~source checked
+    build_checked_authoritative ~legacy_planner_checks:false ~filename ~source
+      checked
 end
 
 let build_structured ?(filename = "<string>") source =

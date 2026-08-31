@@ -420,7 +420,7 @@ let family_fragment_config ~seed ~optimization =
   }
 
 let compile_family_fragment ?output_file
-    ?(optimization = Cabol_common.Optimization_level.O3) ~filename ~source ~seed
+    ?(optimization = Cabol_common.Optimization_level.O1) ~filename ~source ~seed
     ~program_name ~params ~body ~error_span fragment =
   let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
   match Fragment.to_source_map_locs ~output_file fragment with
@@ -1889,12 +1889,12 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
       Fc05_dispatch_family.For_tooling.try_compile
         ~output_file:(Option.value output_file ~default:(filename ^ ".uplc"))
         ~optimization:(Option.value optimization
-          ~default:Cabol_common.Optimization_level.O3)
+          ~default:Cabol_common.Optimization_level.O1)
         ~filename ~source checked;
       Fc06_dispatch_family.For_tooling.try_compile
         ~output_file:(Option.value output_file ~default:(filename ^ ".uplc"))
         ~optimization:(Option.value optimization
-          ~default:Cabol_common.Optimization_level.O3)
+          ~default:Cabol_common.Optimization_level.O1)
         ~filename ~source checked;
       try_fc05_claim ?output_file ?optimization ~filename ~source checked;
       try_fc05_cancel ?output_file ?optimization ~filename ~source checked;
