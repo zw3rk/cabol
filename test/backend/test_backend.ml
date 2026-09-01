@@ -835,6 +835,143 @@ let test_s02_residual_c01_purpose_gate _ =
        (Eval_reference.string_of_outcome ev_spend))
     (Eval_reference.is_unit_success ev_spend)
 
+(** FC00 is an empty business conjunction, but it is still a V3 Spending
+    validator.  These helpers keep every mutant on one compiled artifact so
+    the only changed input is the live ScriptContext Data. *)
+let fc00_abi_artifacts () =
+  match (Residual_sc_pred.compile_accept_all ()).artifacts with
+  | Some artifacts -> artifacts
+  | None -> assert_failure "FC00 ABI: compile_accept_all produced no artifact"
+
+let fc00_abi_context_parts () =
+  let context =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  match context with
+  | U.Constr (context_tag, [ txinfo; redeemer; script_info ]) -> (
+      match (txinfo, script_info) with
+      | ( U.Constr (txinfo_tag, txinfo_fields),
+          U.Constr (script_info_tag, script_info_fields) ) ->
+          assert_equal ~msg:"FC00 fixture ScriptContext tag"
+            P.ScriptContext.constr_tag (Z.to_int context_tag);
+          assert_equal ~msg:"FC00 fixture TxInfo tag" P.TxInfo.constr_tag
+            (Z.to_int txinfo_tag);
+          assert_equal ~msg:"FC00 fixture TxInfo arity"
+            (P.TxInfo.treasury_donation + 1)
+            (List.length txinfo_fields);
+          assert_equal ~msg:"FC00 fixture ScriptInfo tag"
+            P.ScriptInfo.spending_tag (Z.to_int script_info_tag);
+          assert_equal ~msg:"FC00 fixture ScriptInfo arity" 2
+            (List.length script_info_fields);
+          ( context_tag,
+            txinfo_tag,
+            txinfo_fields,
+            redeemer,
+            script_info_tag,
+            script_info_fields )
+      | _ -> assert_failure "FC00 ABI: fixture inner fields are not Constr")
+  | _ -> assert_failure "FC00 ABI: fixture is not exact ScriptContext arity 3"
+
+let assert_fc00_abi_success artifacts label context =
+  let outcome = Eval_reference.evaluate_validator_with_data artifacts context in
+  assert_bool
+    (Printf.sprintf "%s: expected unit success; got %s" label
+       (Eval_reference.string_of_outcome outcome))
+    (Eval_reference.is_unit_success outcome)
+
+let assert_fc00_abi_failure artifacts label context =
+  let outcome = Eval_reference.evaluate_validator_with_data artifacts context in
+  assert_bool
+    (Printf.sprintf "%s: expected fail-closed rejection; got %s" label
+       (Eval_reference.string_of_outcome outcome))
+    (Eval_reference.is_failure outcome)
+
+let test_fc00_accept_all_spending_purpose_boundary _ =
+  let artifacts = fc00_abi_artifacts () in
+  let ( context_tag,
+        txinfo_tag,
+        txinfo_fields,
+        redeemer,
+        script_info_tag,
+        script_info_fields ) =
+    fc00_abi_context_parts ()
+  in
+  let context script_info =
+    U.Constr
+      ( context_tag,
+        [ U.Constr (txinfo_tag, txinfo_fields); redeemer; script_info ] )
+  in
+  assert_fc00_abi_success artifacts "canonical Spending"
+    (context (U.Constr (script_info_tag, script_info_fields)));
+  assert_fc00_abi_failure artifacts "wrong Minting purpose"
+    (context
+       (U.Constr
+          ( Z.of_int P.ScriptInfo.minting_tag,
+            [ U.B (Bytes.of_string "fc00-policy") ] )));
+  List.iter
+    (fun (label, script_info) ->
+      assert_fc00_abi_failure artifacts label (context script_info))
+    [ ( "Spending ScriptInfo arity 1",
+        U.Constr
+          (script_info_tag, [ List.hd script_info_fields ]) );
+      ( "Spending ScriptInfo arity 3",
+        U.Constr
+          (script_info_tag, script_info_fields @ [ U.I Z.zero ]) );
+      ( "Spending ScriptInfo non-Constr",
+        U.DataList script_info_fields ) ]
+
+let test_fc00_accept_all_exact_script_context_shape _ =
+  let artifacts = fc00_abi_artifacts () in
+  let ( context_tag,
+        txinfo_tag,
+        txinfo_fields,
+        redeemer,
+        script_info_tag,
+        script_info_fields ) =
+    fc00_abi_context_parts ()
+  in
+  let fields =
+    [ U.Constr (txinfo_tag, txinfo_fields);
+      redeemer;
+      U.Constr (script_info_tag, script_info_fields) ]
+  in
+  List.iter
+    (fun (label, context) -> assert_fc00_abi_failure artifacts label context)
+    [ ( "ScriptContext wrong tag",
+        U.Constr (Z.succ context_tag, fields) );
+      ( "ScriptContext arity 2",
+        U.Constr (context_tag, List.rev (List.tl (List.rev fields))) );
+      ( "ScriptContext arity 4",
+        U.Constr (context_tag, fields @ [ U.I Z.zero ]) );
+      ( "ScriptContext non-Constr", U.DataList fields ) ]
+
+let test_fc00_accept_all_exact_txinfo_shape _ =
+  let artifacts = fc00_abi_artifacts () in
+  let ( context_tag,
+        txinfo_tag,
+        txinfo_fields,
+        redeemer,
+        script_info_tag,
+        script_info_fields ) =
+    fc00_abi_context_parts ()
+  in
+  let context txinfo =
+    U.Constr
+      ( context_tag,
+        [ txinfo; redeemer; U.Constr (script_info_tag, script_info_fields) ] )
+  in
+  let short_fields = List.rev (List.tl (List.rev txinfo_fields)) in
+  List.iter
+    (fun (label, txinfo) ->
+      assert_fc00_abi_failure artifacts label (context txinfo))
+    [ ( "TxInfo wrong tag",
+        U.Constr (Z.succ txinfo_tag, txinfo_fields) );
+      ( "TxInfo arity 15", U.Constr (txinfo_tag, short_fields) );
+      ( "TxInfo arity 17",
+        U.Constr (txinfo_tag, txinfo_fields @ [ U.I Z.zero ]) );
+      ( "TxInfo non-Constr", U.DataList txinfo_fields ) ]
+
 (** DEF-027: chooseList xs a b — empty → a, non-empty → b (deterministic). *)
 let test_def027_choose_list _ =
   let open Cabol_uplc.Uplc_ast in
@@ -2226,6 +2363,12 @@ let suite =
          >:: test_def018_residual_c01_product_multi_axis;
          "S-02: Residual_c01 gated by declared Spending purpose"
          >:: test_s02_residual_c01_purpose_gate;
+         "FC00 ABI: canonical Spending and exact ScriptInfo purpose shape"
+         >:: test_fc00_accept_all_spending_purpose_boundary;
+         "FC00 ABI: exact ScriptContext tag and arity"
+         >:: test_fc00_accept_all_exact_script_context_shape;
+         "FC00 ABI: exact consumed TxInfo tag and arity"
+         >:: test_fc00_accept_all_exact_txinfo_shape;
          "eval: integer division family truncates toward zero"
          >:: test_eval_division_family;
          "eval: bytestring family"
