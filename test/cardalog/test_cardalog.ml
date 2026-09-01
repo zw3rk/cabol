@@ -5297,6 +5297,50 @@ let test_example_shared_signer_ben_exact_pkh_binding _ =
                 assert_failure
                   "shared_signer teaching-ben reject JSON root must be object"))
 
+let shared_fc03_a1_hex =
+  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let shared_fc03_a2_hex =
+  "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+
+let shared_fc03_a3_hex =
+  "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
+
+let test_example_shared_signer_count_exact_pkh_bindings _ =
+  let path =
+    Filename.concat cardalog_project_root
+      "examples/cardalog/shared_signer_count.clog"
+  in
+  let source =
+    let ic = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () -> really_input_string ic (in_channel_length ic))
+  in
+  assert_bool "shared_signer_count binds frozen a1 PaymentKeyHash"
+    (contains_substr source shared_fc03_a1_hex);
+  assert_bool "shared_signer_count binds frozen a2 PaymentKeyHash"
+    (contains_substr source shared_fc03_a2_hex);
+  assert_bool "shared_signer_count binds frozen a3 PaymentKeyHash"
+    (contains_substr source shared_fc03_a3_hex);
+  assert_bool "shared_signer_count must not use teaching atom a1"
+    (not (contains_substr source "authorized_signer(a1)"));
+  assert_bool "shared_signer_count must not use teaching atom a2"
+    (not (contains_substr source "authorized_signer(a2)"));
+  assert_bool "shared_signer_count must not use teaching atom a3"
+    (not (contains_substr source "authorized_signer(a3)"));
+  match Surface.compile ~name:path source with
+  | { Compile.artifacts = None; diagnostics; _ } ->
+      assert_failure
+        (String.concat "; " (List.map Diagnostic.to_string diagnostics))
+  | { Compile.artifacts = Some artifact; _ } ->
+      assert_bool "shared_signer_count artifact retains a1 hex"
+        (contains_substr artifact.uplc_text shared_fc03_a1_hex);
+      assert_bool "shared_signer_count artifact retains a2 hex"
+        (contains_substr artifact.uplc_text shared_fc03_a2_hex);
+      assert_bool "shared_signer_count artifact retains a3 hex"
+        (contains_substr artifact.uplc_text shared_fc03_a3_hex)
+
 let test_example_shared_signer_eval_accepts_ben _ =
   let path =
     Filename.concat cardalog_project_root "examples/cardalog/shared_signer.clog"
@@ -8342,6 +8386,8 @@ let suite =
          >:: test_example_shared_signer_ben_exact_pkh_binding;
          "DEF-021 example shared_signer.clog eval accepts ben"
          >:: test_example_shared_signer_eval_accepts_ben;
+         "DEF-021 example shared_signer_count.clog exact a1/a2/a3 PKH bindings"
+         >:: test_example_shared_signer_count_exact_pkh_bindings;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
