@@ -295,7 +295,6 @@ type datum_shape = {
   ds_name : string;
   ds_var : string;  (* the just(...) variable being narrowed *)
   ds_fields : field_binding list;
-  ds_arity : int;
   ds_line : int;
 }
 
@@ -511,7 +510,10 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
             | [] -> Ok []
             | a :: rest -> (
                 match a with
-                | P_anon -> loop (idx + 1) rest
+                | P_anon -> (
+                    match loop (idx + 1) rest with
+                    | Ok bs -> Ok ({ fr_var = ""; fr_index = idx } :: bs)
+                    | Error m -> Error m)
                 | P_var v -> (
                     match loop (idx + 1) rest with
                     | Ok bs ->
@@ -529,14 +531,14 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                fail lineno m;
                None
            | Ok fields ->
-               if fields = [] then
+               if List.for_all (fun field -> field.fr_var = "") fields then
                  (fail lineno
                     (Printf.sprintf
                        "residual SC surface: %s(%s) narrows nothing — every \
                         position is _; name at least one field"
                        subject name);
                   None)
-               else Some (name, fields, List.length args))
+               else Some (name, fields))
     | other ->
         fail lineno
           (Printf.sprintf
@@ -651,9 +653,8 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                             match d with
                             | P_var v -> (
                                 match parse_shape ~subject:"datum" lineno shape with
-                                | Some (name, fields, arity) ->
-                                    datum :=
-                                      Some (v, name, fields, arity, lineno)
+                                | Some (name, fields) ->
+                                    datum := Some (v, name, fields, lineno)
                                 | None -> ())
                             | other ->
                                 fail lineno
@@ -701,11 +702,9 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                                 match
                                   parse_shape ~subject:"redeemer" lineno shape
                                 with
-                                | Some (name, fields, arity) ->
+                                | Some (name, fields) ->
                                     redeemer :=
-                                      Some
-                                        (ctx_name,
-                                         `Record (name, fields, arity, lineno))
+                                      Some (ctx_name, `Record (name, fields, lineno))
                                 | None -> ())
                           end
                       | _ ->
@@ -981,7 +980,7 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                | None -> []);
               (match !redeemer with
                | Some (c, `Bare (_, l)) -> [ (c, l, "redeemer") ]
-               | Some (c, `Record (_, _, _, l)) -> [ (c, l, "redeemer") ]
+               | Some (c, `Record (_, _, l)) -> [ (c, l, "redeemer") ]
                | None -> []) ]
             |> List.concat
           in
@@ -999,7 +998,7 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                        follow it with datum(%s, name(Fields))"
                       d d,
                     script_line )
-            | None, Some (dv, _, _, _, dline) ->
+            | None, Some (dv, _, _, dline) ->
                 Some
                   ( Printf.sprintf
                       "residual SC surface: the datum goal narrows %s, but \
@@ -1007,7 +1006,7 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                        just(%s) in spending(_, just(%s))"
                       dv dv dv,
                     dline )
-            | Some d, Some (dv, _, _, _, dline) when not (String.equal d dv) ->
+            | Some d, Some (dv, _, _, dline) when not (String.equal d dv) ->
                 Some
                   ( Printf.sprintf
                       "residual SC surface: datum narrows the Maybe payload \
@@ -1044,24 +1043,31 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
           (* The binding table: one entry per name the source binds. *)
           let datum_fields_raw =
             match !datum with
-            | Some (_, name, fields, _, dline) ->
-                List.map
+            | Some (_, name, fields, dline) ->
+                List.filter_map
                   (fun (fr : field_raw) ->
-                    ( fr.fr_var,
-                      Printf.sprintf "datum field %d of %s" (fr.fr_index + 1) name,
-                      dline ))
+                    if fr.fr_var = "" then None
+                    else
+                      Some
+                        ( fr.fr_var,
+                          Printf.sprintf "datum field %d of %s"
+                            (fr.fr_index + 1) name,
+                          dline ))
                   fields
             | None -> []
           in
           let redeemer_fields_raw, redeemer_bare_raw =
             match !redeemer with
-            | Some (_, `Record (name, fields, _, rline)) ->
-                ( List.map
+            | Some (_, `Record (name, fields, rline)) ->
+                ( List.filter_map
                     (fun (fr : field_raw) ->
-                      ( fr.fr_var,
-                        Printf.sprintf "redeemer field %d of %s"
-                          (fr.fr_index + 1) name,
-                        rline ))
+                      if fr.fr_var = "" then None
+                      else
+                        Some
+                          ( fr.fr_var,
+                            Printf.sprintf "redeemer field %d of %s"
+                              (fr.fr_index + 1) name,
+                            rline ))
                     fields,
                 [] )
             | Some (_, `Bare (v, rline)) -> ([], [ (v, "the redeemer", rline) ])
@@ -1428,7 +1434,7 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
               in
               let datum_shape =
                 match !datum with
-                | Some (dv, name, fields, arity, dline) ->
+                | Some (dv, name, fields, dline) ->
                     Some
                       { ds_name = name;
                         ds_var = dv;
@@ -1436,10 +1442,11 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                           List.map
                             (fun (fr : field_raw) ->
                               { fb_var = fr.fr_var;
-                                fb_kind = kind fr.fr_var;
+                                fb_kind =
+                                  (if fr.fr_var = "" then FK.Datum_int
+                                   else kind fr.fr_var);
                                 fb_index = fr.fr_index })
                             fields;
-                        ds_arity = arity;
                         ds_line = dline }
                 | None -> None
               in
@@ -1447,16 +1454,19 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                 match !redeemer with
                 | Some (_, `Bare (v, rline)) ->
                     Some (R_bare { var = v; kind = kind v; line = rline })
-                | Some (_, `Record (name, fields, _, rline)) ->
+                | Some (_, `Record (name, fields, rline)) ->
                     Some
                       (R_record
                          { name;
                            fields =
-                             List.map
+                             List.filter_map
                                (fun (fr : field_raw) ->
-                                 { fb_var = fr.fr_var;
-                                   fb_kind = kind fr.fr_var;
-                                   fb_index = fr.fr_index })
+                                 if fr.fr_var = "" then None
+                                 else
+                                   Some
+                                     { fb_var = fr.fr_var;
+                                       fb_kind = kind fr.fr_var;
+                                       fb_index = fr.fr_index })
                                fields;
                            line = rline })
                 | None -> None
@@ -1664,6 +1674,14 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
   let under_datum body =
     match p.p_datum with
     | Some ds ->
+        let arity =
+          List.fold_left
+            (fun count field -> max count (field.fb_index + 1))
+            0 ds.ds_fields
+        in
+        let fields =
+          List.filter (fun field -> field.fb_var <> "") ds.ds_fields
+        in
         let rec bind remaining bound =
           match remaining with
           | [] -> body bound
@@ -1681,15 +1699,14 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
                 ~body:(fun binder ->
                   bind rest ((fb.fb_var, binder) :: bound))
         in
-        let* fields = bind ds.ds_fields [] in
+        let* fields = bind fields [] in
         Fragment.guard_spending_datum_constr ~scope ~context_var:ctx
-          ~constr_tag:0 ~constr_arity:ds.ds_arity
+          ~constr_tag:0 ~constr_arity:arity
           ~site:(site ("m8-datum-" ^ ds.ds_name ^ "-shape") ds.ds_line)
           ~reject:
             (Printf.sprintf
                "cardalog: datum record %s must be Constr 0 with exactly %d %s"
-               ds.ds_name ds.ds_arity
-               (if ds.ds_arity = 1 then "field" else "fields"))
+               ds.ds_name arity (if arity = 1 then "field" else "fields"))
           ~success:fields
     | None -> body []
   in

@@ -364,13 +364,16 @@ let check_term (variables : variables) (expected : typ)
                   name (string_of_typ previous) (string_of_typ expected))))
   | Syntax.Compound _ -> (
       match expected with
-      | Named _ ->
+      | Named ("script_info_pattern" | "datum_pattern" | "redeemer_pattern") ->
           (* Relational narrowing uses compounds as constructor patterns.
              The enclosing reserved relation owns the nominal type; variables
              inside the pattern are bound structurally by the Out position
              and receive their scalar type at their first typed use. *)
           Ok ({ source = source.node; span = source.span; typ = expected }, variables)
-      | Integer | String -> type_mismatch source.span expected (Named "constructor"))
+      | Integer | String | Named _ ->
+          Error
+            (make_error "CLOG-E2008" source.span
+               "compound term typing is deferred until constructor declarations exist"))
 let rec check_terms variables expected sources span =
   match (expected, sources) with
   | [], [] -> Ok ([], variables)
