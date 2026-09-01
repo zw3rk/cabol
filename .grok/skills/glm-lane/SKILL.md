@@ -152,7 +152,7 @@ The dispatch metadata is `$logdir/<lane>.meta.env`.
 Optional short prompt override only when no WO file:
 
 ```bash
-"$skill_dir/scripts/glm-dispatch.sh" \
+glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
   --cwd "$cwd" --lane "$lane" --task "$task" --branch "$branch" \
   --base "$base" --controller-root "$controller_root" \
   --logdir "$logdir" --sync \
