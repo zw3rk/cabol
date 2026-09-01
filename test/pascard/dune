@@ -165,6 +165,48 @@
    (setenv OUNIT_RUNNER sequential
     (run ./test_ox_e11_nongoal_negatives.exe)))))
 
+; OX-E01/E03/E09 v2-only public route consolidation (RED then GREEN).
+(test
+ (name test_ox_e01_e03_e09_route_consolidation)
+ (modules test_ox_e01_e03_e09_route_consolidation)
+ (libraries cabol.pascard cabol.backend cabol.kernel ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  retired_installed_symbols_probe.ml
+  (glob_files ../../examples/pascard/*.pascard)
+  (glob_files ../../examples/pascard/legacy/*.pascard)
+  (glob_files ../../examples/pascard/legacy/invalid/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC00-always-accept/pascard/*.pascard)
+  (glob_files ../../examples/family/contracts/FC01-vesting/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC02-hello-owner/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC03-multisig-threshold/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC04-nft-mint-one-shot/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC05-vault-claim-cancel/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC06-htlc-hashlock/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC07-gift-simple/pascard/*.pascard))
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(rule
+ (alias ox-e01-e03-e09)
+ (deps
+  test_ox_e01_e03_e09_route_consolidation.exe
+  ../../src/pascard/pascard_main.exe)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_ox_e01_e03_e09_route_consolidation.exe)))))
+
 ; Approved AB-03 + installed public compile profile reconciliation.
 (test
  (name test_approved_public_routes)
