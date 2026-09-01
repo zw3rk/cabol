@@ -847,34 +847,39 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   recursive retained typed-Horn lowering remains outside the declared
   no-on-chain-engine architecture.
 - [ ] **OX-H03 — aggregate retained lowering.** `Count` and `Sum` already
-  parse and type-check. Extend retained residual coverage beyond the existing
-  exact bounded product specializations, or document and test the precise
-  syntax-to-specialization refusal boundary. The audit confirms parse/check/
-  plan/reference execution at 13/15/15 focused cases and exact FC01/FC03/FC05
-  residuals, but no generic aggregate residual. The current refusal is not an
-  honest boundary because it directs rich Horn source to the legacy tiny
-  `Surface.compile` route as “general.” Recommended minimum: approve the
-  declared bounded-specialization architecture, add a stable located refusal
-  for other rich Count/Sum source, and stamp every flagship/native plan,
-  manifest, CLI record, receipt, and public document as
-  `bounded-specialization`. Generic checked-Horn retained lowering is the
-  larger alternative and needs separately frozen Count and Sum subsets. The
-  bounded alternative also needs a frozen refusal code, exact JSON/CLI stamp,
-  and a path-preserving located public seam; GLM must not choose them. Work
-  order: `m8/WO-OX-CARDALOG-BOUNDED-SPECIALIZATION.md`.
+  parse and type-check, but generic retained lowering is absent. The user
+  direction now selects a directly specialized, generic finite checked-Horn
+  compiler rather than an exact-template-only refusal. The first honest slice
+  is acyclic atomic rules, planner-scheduled positive goals, ground
+  lower-stratum NAF, H05 operators, source/derived Set, extensional source Bag,
+  and the current exact bounded Count/Sum forms, rooted at one `entry/0` query.
+  It refuses positive recursion, compound terms, derived Bag, and arbitrary
+  enumeration. Bounds are additive external inputs through
+  `compile_finite_structured` and `cardalog compile --finite`; inline source
+  bounds and default-route replacement remain separate approval-gated
+  follow-ups. The one-argument canonical V3 ABI, real Spending gate, complete
+  runtime cardinality preflight, H11 structured ownership, atomic five-output
+  publication, and anti-template mutants are mandatory. H03 needs no separate
+  approval, but implementation remains frozen until the corrected D123/L4
+  boundary. Work order:
+  `m8/WO-OX-CARDALOG-BOUNDED-SPECIALIZATION.md`.
 - [x] **OX-H04 — output modes.** Checked `Out` modes and their determinism
   rules already have direct typed-Horn coverage. Preserve those tests.
 - [ ] **OX-H05 — comparisons.** Add the reviewed comparison family beyond
-  `>=`/`<=` with exact integer and groundness tests. Existing `>=`/`<=`
-  parse/span/check/schedule/runtime/evidence coverage passes 11/11, including
-  huge and negative `Z.t`, unground, wrong-type, and forged-evidence cases.
-  The smallest coherent extension found in the legacy inventory is
-  `=`, `<>`, `<`, `>`, `<=`, `>=`; operator spelling still needs approval
-  before the CardaLog lane adds the missing four without aliases. Work order:
+  `>=`/`<=` as two distinct families: typed atomic unification `=` and ground
+  atomic disequality `\=`, plus integer arithmetic comparisons `=:=`, `=\=`,
+  `<`, `>`, `=<`, and `>=`. Preserve installed `<=` as a deprecated exact
+  compatibility alias. Reject `<>` and other aliases. Unification needs its
+  own Syntax, Checked, scheduled-goal, planner-evidence, and reference-evidence
+  representation; do not encode it as arithmetic comparison. Existing
+  `>=`/`<=` parse/span/check/schedule/runtime/evidence coverage passes 11/11,
+  including huge and negative `Z.t`, unground, wrong-type, and forged-evidence
+  cases. The installed API expansion is gated by `CL-H05-01` and must land
+  before H03 after the Wave 6 freeze lifts. Work order:
   `m8/WO-OX-CARDALOG-COMPARISONS.md`.
 - [x] **OX-H06 — no multi-stratum on-chain engine.** This is a deliberate
-  totality boundary. Host saturation plus bounded residual specialization is
-  the declared architecture.
+  totality boundary. Direct specialization of finite checked rule sets, not a
+  runtime rule engine, is the declared retained architecture.
 - [x] **OX-H07 — bounded-closure cap.** `Relcore.bounded_closure` reports
   distinct `Converged` and `HitBound` outcomes; retained tests distinguish
   both. Do not use the separate raising saturation helper as evidence for
@@ -973,14 +978,21 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   tests enforce exact public failure with empty stdout/no artifacts, coherent
   successful UPLC and Source Map v3 output, strict diagnostics, and installed
   API preservation. No further H11 code change is required.
-- [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
-  `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
-  a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
-  The strengthened `m8/WO-OX-CARDALOG-REAL-VALUE-WALK.md` freezes one-artifact
-  opposite verdicts, unrelated-asset behavior, duplicate-output bag semantics,
-  exact evaluator classes, and two-level Map structure. It proposes an
-  approval-gated rejection of the formerly accepted teaching shape; that
-  approval is not assumed.
+- [ ] **OX-H12 — canonical V3 Value/ABI repair.** Correct the exported
+  `Cabol_cardalog.Relcore` outputs-sum functions before the corrected D123
+  retry. Add optional `?max_outputs` to both exported paths, but produce no
+  artifact when it is omitted or negative. Enforce exact ScriptContext/TxInfo/
+  TxOut shapes, the real Spending purpose, and a full-list bound preflight
+  before any sufficient-prefix success. Decode only canonical nested
+  `Map CurrencySymbol (Map TokenName Integer)` Value. Empty symbol/name is ADA;
+  matching duplicates and duplicate outputs keep Bag/list sum semantics.
+  Refuse the former teaching `Constr` shape and every malformed inspected
+  branch while skipping malformed data under unrelated currency/token keys.
+  The test matrix includes `N`/`N+1`, sufficient-prefix plus over-bound tail,
+  and all five non-Spending mutants. This is pre-D123 canonical/ABI repair,
+  not Wave 6 expansion. `CL-H12-01` approval is required for the exported
+  behavior correction. Work order:
+  `m8/WO-OX-CARDALOG-REAL-VALUE-WALK.md`.
 
   The required CardaLog GLM lane attempt on 2026-08-23 produced no commit:
   the provider reported limit error 1310 until 2026-08-26 16:38:30. The
@@ -995,13 +1007,14 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   public routes, and separately review installed API removals. PasCard fallback
   and AdaBasic dead exports/`program` remain active work.
 - [ ] **OX-I02 — fixture-bound perception gap.** General lowering must cover
-  every syntax/typed-IR capability the public docs call supported. Keep any
-  remaining exact recognizer labeled as a bounded specialization in CLI,
-  receipts, examples, and readiness tables. The CardaLog audit found missing
-  specialization labels in flagship/bounded plan and manifest JSON, a false
-  “general” diagnostic for the legacy no-selector route, and stale public
-  comments/README text. The recommended H03 bounded-refusal decision closes
-  those claims without pretending to add a generic retained engine. Treat
+  every syntax/typed-IR capability the public docs call supported. The H03
+  direction now requires a first generic finite checked-Horn retained slice:
+  arbitrary admitted names and rule shapes must lower through the checked
+  planner, while unsupported recursion, compound terms, derived Bag, and
+  enumeration fail with stable located diagnostics. Exact recognizers remain
+  labeled specializations, but they cannot define the admitted generic
+  language. The first H03 route is additive and explicit; it does not replace
+  the enrolled or bounded-auth route. Treat
   FL-W-1-12 through FL-W-1-15 and FL-W6-01/06/08/09/11 as part of this row:
   singular routes, source-derived semantics, enforced bounds/purpose,
   canonical V3, shared binding/schema and cryptographic-intrinsic laws,
@@ -1131,17 +1144,17 @@ packets can be prepared first.
   `a0b61932`).
 - [ ] Fail closed on the seven verified ill-typed core CABOL warning paths
   while retaining intentional compatibility warnings (OX-D03).
-- [ ] CardaLog aggregate boundary: ship an honest tested
-  `bounded-specialization` refusal for other rich Count/Sum programs, or fund
-  a generic retained checked-Horn compiler (OX-H03/OX-I02). Recommendation:
-  preserve the declared bounded-specialization/no-on-chain-engine design,
-  freeze `bounded-specialization`, `CLOG-E2801`, an additive located path, the
-  exact JSON key and v1-addition/version-bump policy, and the exact CLI success
-  text plus stdout/stderr stream.
-- [ ] CardaLog comparison spelling. Recommendation: freeze exactly
-  `=`, `<>`, `<`, `>`, `<=`, `>=` without aliases (OX-H05).
-- [ ] Confirm that the H12 real-Value repair may intentionally reject the
-  former publicly reachable `Teaching_constr` input shape (OX-H12).
+- [ ] CardaLog H03 direction is resolved: build the additive external-bounds
+  generic finite checked-Horn slice in the revised work order, not an
+  exact-template-only boundary. No separate H03 approval is pending. Wave 6
+  implementation remains frozen (OX-H03/OX-I02).
+- [ ] Approve `CL-H05-01`: typed atomic `=`/`\=` plus arithmetic `=:=`/`=\=`/
+  `<`/`>`/`=<`/`>=`, with exact deprecated `<=` compatibility and no `<>`
+  alias (OX-H05).
+- [ ] Approve `CL-H12-01`: canonical nested-Map Value, exact V3 shapes,
+  Spending, and explicit `max_outputs`; intentionally remove teaching-Value
+  acceptance and unbounded artifact production. Land before corrected D123
+  (OX-H12).
 - [x] Karda product identity (`OX-G04G06-IDENTITY`): the user's 2026-09-01
   language-family direction selects the bounded retained keyed-array
   programme. Exact specialization remains an optimization, not the admitted

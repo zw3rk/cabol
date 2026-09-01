@@ -712,6 +712,13 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   arguments must enforce Word8 rather than wrap modulo 256. The exact report
   is `GPT56-SOL-XHIGH-HOST-WIDTH-REVIEW-2026-08-30.md`. Three existing wrong
   assertions require explicit approval before correction.
+  **CardaLog H12 pre-D123 repair:** after `CL-H12-01` approval, correct the
+  exported `Relcore` outputs-sum path before the corrected D123 retry. Require
+  explicit `max_outputs`, preflight the full output list before semantic
+  success, enforce exact V3 shapes and Spending, and decode only canonical
+  nested-Map Value. The required mutants include `N`/`N+1`, sufficient prefix
+  plus over-bound tail, and all five non-Spending purposes. This repair does
+  not open Wave 6 and does not close this family-wide row by itself.
 
 - [~] **FL-W-1-15 — Migrate active frozen Spending vectors to canonical V3**
   **Owner:** controller harness + all four FE lanes
@@ -1207,10 +1214,13 @@ Complete FL-W4-01 before FL-W-1-02 emits any publication fact.
 ## Wave 6 — Credible language completeness and ancestor ergonomics
 
 Start this wave after the corrected FC00–FC07/L4 boundary, except for the
-  route, binding, diagnostic, bound, purpose, and canonical-ABI work already
-  promoted to FL-W-1-12…15. “Complete” here means a coherent smart-contract language whose
-supported checked constructs lower to UPLC. It does not mean unrestricted or
-ISO-complete host-language compatibility.
+route, binding, diagnostic, bound, purpose, and canonical-ABI work already
+promoted to FL-W-1-12…15. H12 is one such pre-D123 CardaLog canonical/ABI
+repair after `CL-H12-01` approval. It does not lift the Wave 6 freeze. H03 and
+H05 implementation remain frozen until the corrected boundary. “Complete”
+here means a coherent smart-contract language whose supported checked
+constructs lower to UPLC. It does not mean unrestricted or ISO-complete
+host-language compatibility.
 
 - [ ] **FL-W6-01 — Adopt shared binding, literal, and numeric laws**
   **Owner:** language-family design + all four FE lanes
@@ -1283,16 +1293,34 @@ ISO-complete host-language compatibility.
 
 - [ ] **FL-W6-05 — Generalize CardaLog to finite typed Datalog**
   **Owner:** CardaLog lane
-  **Work:** Lower generic finite acyclic rules, scheduled ground NAF, set/bag
-  multiplicity, and bounded `Count`/`Sum`; then add explicit bounded closure
-  over a finite domain. Keep modes, determinism, and relation syntax as the
-  language's abstraction. Do not add Prolog cut, dynamic databases, cyclic
-  terms, or unbounded search.
-  **Verify:** checked planner and compiled artifact agree on finite reference
-  cases; source constants are extracted rather than recognized by spelling;
-  closure depth and relation cardinality are enforced.
-  **Breaks:** broadening the default compile route needs an explicit route and
-  reviewed migration before it replaces bounded-auth behavior.
+  **Direction:** user-resolved. Build a generic directly specialized finite
+  checked-Horn compiler, not an on-chain rule engine and not an exact-template
+  recognizer. No separate H03 approval is required. Implementation stays
+  frozen until the corrected D123/L4 boundary.
+  **First slice:** through the existing Syntax/Checked/Planner pipeline, lower
+  arbitrary admitted names, multiple acyclic atomic rules, planner-scheduled
+  positive goals, ground lower-stratum NAF, source/derived Set, extensional
+  source Bag, H05 operators, and the current exact bounded Count/Sum forms.
+  Root one Set `det`/`semidet` program at `?- entry().`. Refuse compound terms,
+  positive recursion, derived Bag, and arbitrary query enumeration. Require an
+  additive external nonnegative bound for every relation through
+  `compile_finite_structured` and explicit `cardalog compile --finite`. Reuse
+  H11 structured ownership, one CPS/backend call, atomic five-output
+  publication, canonical V3 Spending ABI, and used-only reserved relations.
+  Keep generic `tx_output` Set/deduplication semantics distinct from H12's
+  Bag/list outputs sum.
+  **Later slices:** derived Bag materialization and explicit bounded closure
+  remain open after the first slice. Inline source-bound syntax is a separate
+  ergonomic change, not part of the first external-bounds route.
+  **Verify:** reference and the same compiled artifact agree; source constants,
+  names, and rule layouts are not template selectors; all relations pass
+  `N`/`N+1` and sufficient-prefix-plus-over-bound-tail tests; malformed V3
+  shapes, all five wrong purposes, forged evidence, and no-write-on-failure
+  mutants pass.
+  **Breaks:** `CL-H05-01` approves the installed operator/unification API that
+  must land first. Inline bound fields and replacement of a default compile
+  route each require later explicit approval. The additive external-bounds
+  H03 route itself does not.
 
 - [ ] **FL-W6-06 — Add locked Data schemas and bounded collections**
   **Owner:** kernel/backend + all four FE lanes

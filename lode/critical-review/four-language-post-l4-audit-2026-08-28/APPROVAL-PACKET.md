@@ -701,9 +701,15 @@ honest L4 in that order.
 
 **Status:** pending user decision.
 
-These five deltas were discovered after the 2026-08-31 decision. The earlier
+These seven deltas were discovered after the 2026-08-31 decision. The earlier
 “Approve all!” covered every ID that existed in this packet at that time. It
 did not pre-approve these later test or installed-API changes.
+
+CardaLog H03 is not an eighth approval item. The user direction already
+selects an additive external-bounds, generic finite checked-Horn retained
+slice rather than an exact-template-only refusal. Its implementation remains
+frozen with Wave 6 until the corrected D123/L4 boundary. Inline bound syntax
+and any default-route replacement remain separate future approval gates.
 
 ### CL-04 — Canonical CardaLog diagnostic ownership and semantic mutant
 
@@ -1141,14 +1147,141 @@ The precise approval phrase is:
 Approve OX-B03-API exactly as specified; keep PREP_CEK qualification pending.
 ```
 
+### CL-H05-01 — CardaLog Horn operators and typed atomic unification
+
+**Recommendation:** Approve.
+
+The installed CardaLog representation currently exposes only these arithmetic
+comparison constructors:
+
+```ocaml
+type comparison_operator =
+  | Greater_equal
+  | Less_equal
+```
+
+The ancestor-shaped vocabulary needs unification and arithmetic comparison to
+remain distinct. Preserve the existing two constructors, retain `<=` as an
+exact deprecated compatibility spelling, and expand the installed surface to:
+
+```ocaml
+type comparison_operator =
+  | Greater_equal
+  | Less_equal
+  | Arithmetic_equal
+  | Arithmetic_not_equal
+  | Less_than
+  | Greater_than
+  | Less_equal_ancestor
+
+type unification_operator =
+  | Unify
+  | Not_unifiable
+
+type unification = {
+  left : term located;
+  operator : unification_operator located;
+  right : term located;
+}
+```
+
+Add a separate unification goal and marker to `Syntax.goal`, `Checked.goal`,
+`Planner.scheduled_goal`, planner schedule evidence, and reference execution
+evidence. The affected installed interfaces are `Syntax`, `Checked`,
+`Planner`, inferred `Planner_schedule`, `Reference_types`, and
+`Reference_executor`. Existing constructors remain, but external exhaustive
+matches can require updates.
+
+The exact source vocabulary is typed atomic unification `=`, ground atomic
+disequality `\=`, and integer arithmetic comparisons `=:=`, `=\=`, `<`, `>`,
+`=<`, and `>=`. Existing `<=` remains accepted and prints exactly as `<=`.
+Canonical `=<` prints exactly as `=<`. Reject `<>`, `==`, `!=`, `/=`, `=>`,
+and word aliases.
+
+The precise approval phrase is:
+
+> **CL-H05-01 — Approve.** Expand the installed CardaLog typed Horn
+> AST/checked/planner/reference API with typed atomic unification `=`, ground
+> atomic disequality `\=`, and canonical integer comparisons `=:=`, `=\=`,
+> `<`, `>`, `=<`, `>=`. Preserve existing `<=` acceptance and exact formatting
+> as a deprecated compatibility alias. Reject `<>` and other aliases. Existing
+> constructors remain, but exhaustive installed-client matches may require
+> updates.
+
+Approval permits H05 after the Wave 6 freeze lifts. H05 must land before H03
+so the first generic retained slice consumes one checked/planner operator
+representation.
+
+### CL-H12-01 — Canonical CardaLog Value walk and bounded exported ABI
+
+**Recommendation:** Approve.
+
+`Cabol_cardalog.Relcore` currently exports these inferred outputs-sum
+signatures without an output bound:
+
+```ocaml
+val compile_residual_sc_outputs_sum :
+  ?config:Backend_config.t ->
+  name:string -> threshold:int -> unit -> Compile.compile_outcome
+
+val eval_residual_sc_outputs_sum :
+  ?config:Backend_config.t ->
+  name:string -> threshold:int ->
+  Sc_fixture.t -> output_lovelaces:int list ->
+  Compile.compile_outcome * Eval_reference.t
+```
+
+Preserve OCaml call syntax by adding one optional argument to each exact
+signature:
+
+```ocaml
+val compile_residual_sc_outputs_sum :
+  ?config:Backend_config.t ->
+  ?max_outputs:int ->
+  name:string -> threshold:int -> unit -> Compile.compile_outcome
+
+val eval_residual_sc_outputs_sum :
+  ?config:Backend_config.t ->
+  ?max_outputs:int ->
+  name:string -> threshold:int ->
+  Sc_fixture.t -> output_lovelaces:int list ->
+  Compile.compile_outcome * Eval_reference.t
+```
+
+`max_outputs = None` returns `CLOG-E2830` with no artifact. A negative value
+returns `CLOG-E2831` with no artifact. No unbounded wrapper remains. The
+compiled path enforces exact ScriptContext/TxInfo/TxOut shapes, real Spending,
+and a full output-list preflight before any sufficient-prefix success. It
+accepts only canonical `Map CurrencySymbol (Map TokenName Integer)` Value.
+Empty symbol/name selects ADA. Duplicate outputs and matching ADA entries
+retain Bag/list sum semantics.
+
+This intentionally removes the former teaching `Constr` Value acceptance and
+unbounded artifact production. It is a canonical V3/ABI repair, not Wave 6
+language expansion. After approval, it must precede the corrected D123 retry.
+The `N`/`N+1`, sufficient-prefix-plus-over-bound-tail, and all five
+non-Spending mutants are required gates.
+
+The precise approval phrase is:
+
+> **CL-H12-01 — Approve.** Correct the exported
+> `Cabol_cardalog.Relcore` outputs-sum path to accept only canonical Plutus V3
+> nested-Map Value, enforce exact ScriptContext/TxInfo/TxOut shape, enforce
+> Spending at runtime, and require an explicit `max_outputs`. Preserve source
+> compatibility by adding optional `?max_outputs`, but produce no artifact
+> when it is omitted. Former teaching-Value acceptance and unbounded behavior
+> are intentionally removed. Duplicate outputs and matching ADA entries retain
+> bag/list sum semantics.
+
 ## Follow-up approval response
 
 The recommended response is:
 
 ```text
-Approve CL-04, KD-06, AB-06, PC-03, and OX-B03-API.
+Approve CL-04, KD-06, AB-06, PC-03, OX-B03-API, CL-H05-01, and CL-H12-01.
 ```
 
 Approval permits only the exact protected assertions and installed type
 additions above. It does not approve unrelated golden churn, a fallback route,
-other API removals, PREP_CEK qualification, or later Wave 6 expansion.
+other API removals, PREP_CEK qualification, or later Wave 6 expansion. H12 is
+the approved pre-D123 canonical/ABI repair; it does not lift that freeze.
