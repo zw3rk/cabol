@@ -393,14 +393,17 @@ let test_cli_family_ports _ =
        [ "compile"; fc05_port_path; "-o"; "/tmp/a4m-fc05.uplc" ], 0);
       ("compile fc06 port",
        [ "compile"; fc06_port_path; "-o"; "/tmp/a4m-fc06.uplc" ], 0);
-      (* Refund PARAMETER stem: typed public CLI has no Refund validator —
-         in-process F06 cells cover seller/deadline; generic routes refuse
-         with canonical ABAS-E2401. *)
-      ("compile refund stem refuses generic",
-       [ "compile"; fc06_refund_path; "-o"; "/tmp/a4m-fc06r.uplc" ], 1);
-      ("eval refund stem refuses generic",
+      ("compile claim support",
+       [ "compile"; fc05_claim_path; "-o"; "/tmp/a4m-fc05c.uplc" ], 0);
+      ("compile cancel support",
+       [ "compile"; fc05_cancel_path; "-o"; "/tmp/a4m-fc05x.uplc" ], 0);
+      ("compile refund support",
+       [ "compile"; fc06_refund_path; "-o"; "/tmp/a4m-fc06r.uplc" ], 0);
+      (* Generic eval has no parameter flags.  It must fail closed rather than
+         invent values for the source-declared Seller and Deadline. *)
+      ("eval refund support is unapplied",
        [ "eval"; fc06_refund_path; "--tx-signer"; "seller";
-         "--tx-validity-lower"; "2000" ], 1);
+         "--tx-validity-lower"; "2000" ], 3);
       ("contract eval cancel cust",
        [ "contract"; "eval"; fc05_cancel_path; "--validator"; "Cancel";
          "--custodian-hex"; cust_hex; "--tx-signer-hex"; cust_hex ], 0);
@@ -420,10 +423,7 @@ let test_cli_family_ports _ =
       assert_bool
         (Printf.sprintf "%s: status=%d out=%S err=%S" label status out err)
         (status = expected);
-      if expected <> 0 && includes label "refuses generic" then
-        assert_bool
-          (Printf.sprintf "%s: stderr must name ABAS-E2401; err=%S" label err)
-          (includes err "ABAS-E2401"))
+      ignore err)
     cases
 
 let test_cli_unknown_action_rejected _ =
