@@ -1,0 +1,305 @@
+(* RED: AdaBasic public D1/D2/D3 route blockers.
+
+   Distinguishes compile failure, success-without-artifact, and semantic
+   mismatch on the exact public compile profile and frozen fc01-claim-accept
+   bytes.  The suite is closed only when every enrolled blocker is gone. *)
+
+open OUnit2
+open Cabol_adabasic
+open Cabol_backend
+open Cabol_uplc.Uplc_ast
+
+let rec find_repo_root directory =
+  let marker =
+    Filename.concat directory
+      "examples/family/contracts/FC01-vesting/adabasic/port.abas"
+  in
+  if Sys.file_exists marker then Some directory
+  else
+    let parent = Filename.dirname directory in
+    if String.equal parent directory then None
+    else find_repo_root parent
+
+let repo_root =
+  match find_repo_root (Sys.getcwd ()) with
+  | Some root -> root
+  | None -> (
+      match find_repo_root (Filename.dirname Sys.argv.(0)) with
+      | Some root -> root
+      | None -> assert_failure "cannot locate repository root")
+
+let resolve name relative candidates =
+  match Sys.getenv_opt name with
+  | Some value when Sys.file_exists value -> value
+  | _ ->
+      let candidates =
+        Filename.concat repo_root relative
+        :: Filename.concat (Sys.getcwd ()) relative
+        :: List.map (Filename.concat (Filename.dirname Sys.argv.(0))) candidates
+      in
+      (match List.find_opt Sys.file_exists candidates with
+       | Some path -> path
+       | None ->
+           assert_failure
+             (Printf.sprintf "%s cannot be resolved (%s)" name relative))
+
+let cli =
+  resolve "ADABASIC_D123_CLI" "_build/default/src/adabasic/adabasic_main.exe"
+    [ "../../src/adabasic/adabasic_main.exe" ]
+
+let frozen_path =
+  resolve "ADABASIC_FROZEN_SEMANTIC" "test/family/frozen_semantic_cases.json"
+    [ "../../../test/family/frozen_semantic_cases.json" ]
+
+let family_source relative =
+  let path = Filename.concat repo_root relative in
+  if Sys.file_exists path then path
+  else
+    let from_cwd = Filename.concat (Sys.getcwd ()) ("../../../" ^ relative) in
+    if Sys.file_exists from_cwd then from_cwd
+    else assert_failure ("missing enrolled source " ^ relative)
+
+let missing_artifact_routes =
+  [ ("FC01/claim", "examples/family/contracts/FC01-vesting/adabasic/claim.abas");
+    ("FC01/refund", "examples/family/contracts/FC01-vesting/adabasic/refund.abas");
+    ("FC02/hello-owner",
+     "examples/family/contracts/FC02-hello-owner/adabasic/port.abas");
+    ("FC03/multisig-threshold",
+     "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas");
+    ("FC04/nft-mint-one-shot",
+     "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas");
+    ("FC07/gift-simple",
+     "examples/family/contracts/FC07-gift-simple/adabasic/port.abas") ]
+
+let fc01_port_path =
+  family_source "examples/family/contracts/FC01-vesting/adabasic/port.abas"
+
+let frozen_claim_accept_id = "fc01-claim-accept"
+
+let frozen_claim_accept_sha =
+  "a9223061e7ee9464b7b8ae439c4b60165be6cacc028fdf02d3254b85c5ca168b"
+
+let read path = In_channel.with_open_bin path In_channel.input_all
+
+let rec remove_tree path =
+  match (Unix.lstat path).Unix.st_kind with
+  | Unix.S_DIR ->
+      Array.iter
+        (fun name -> remove_tree (Filename.concat path name))
+        (Sys.readdir path);
+      Unix.rmdir path
+  | _ -> Unix.unlink path
+
+let with_temp_dir f =
+  let root = Filename.temp_file "adabasic-d123-" "" in
+  Sys.remove root;
+  Unix.mkdir root 0o700;
+  Fun.protect ~finally:(fun () -> if Sys.file_exists root then remove_tree root)
+    (fun () -> f root)
+
+type cli_result = {
+  status : int;
+  stdout : string;
+  stderr : string;
+  pretty : string;
+}
+
+let run_public_compile ~source ~root =
+  let pretty = Filename.concat root "out.uplc" in
+  let compact = Filename.concat root "out.compact.uplc" in
+  let source_map = Filename.concat root "out.uplc.map" in
+  let fingerprint = Filename.concat root "out.fingerprint" in
+  let blueprint = Filename.concat root "out.blueprint" in
+  let stdout_path = Filename.concat root "stdout" in
+  let stderr_path = Filename.concat root "stderr" in
+  let command =
+    String.concat " "
+      (List.map Filename.quote
+         [ cli; "compile"; "--family-diagnostic"; "--source"; source; "--out";
+           pretty; "--compact-out"; compact; "--map"; source_map;
+           "--fingerprint"; fingerprint; "--blueprint"; blueprint ]
+      @ [ ">"; Filename.quote stdout_path; "2>"; Filename.quote stderr_path ])
+  in
+  let status = Sys.command command in
+  { status;
+    stdout = (if Sys.file_exists stdout_path then read stdout_path else "");
+    stderr = (if Sys.file_exists stderr_path then read stderr_path else "");
+    pretty }
+
+let diagnostic_of_stderr stderr =
+  try
+    match Yojson.Safe.from_string stderr with
+    | `Assoc fields ->
+        let code =
+          match List.assoc_opt "code" fields with
+          | Some (`String value) -> Some value
+          | _ -> None
+        in
+        let span =
+          match List.assoc_opt "span" fields with
+          | Some (`Assoc span) ->
+              let integer name =
+                match List.assoc_opt name span with
+                | Some (`Int value) -> Some value
+                | _ -> None
+              in
+              (match
+                 ( integer "line_start", integer "column_start",
+                   integer "line_end", integer "column_end" )
+               with
+               | Some a, Some b, Some c, Some d -> Some (a, b, c, d)
+               | _ -> None)
+          | _ -> None
+        in
+        (code, span)
+    | _ -> (None, None)
+  with Yojson.Json_error _ -> (None, None)
+
+let format_diagnostic stderr =
+  match diagnostic_of_stderr stderr with
+  | Some code, Some (ls, cs, le, ce) ->
+      Printf.sprintf "%s span=(%d,%d,%d,%d) stderr=%S" code ls cs le ce stderr
+  | Some code, None -> Printf.sprintf "%s stderr=%S" code stderr
+  | None, _ -> Printf.sprintf "unstructured stderr=%S" stderr
+
+type compile_class =
+  | Compile_failure of string
+  | Success_without_artifact of string
+  | Compiled
+
+let classify_public_compile route source =
+  with_temp_dir (fun root ->
+      let result = run_public_compile ~source ~root in
+      let pretty_exists = Sys.file_exists result.pretty in
+      if result.status = 0 && pretty_exists && result.stdout = "" then Compiled
+      else if result.status = 0 && not pretty_exists then
+        Success_without_artifact
+          (Printf.sprintf
+             "%s: public compile exited 0 without out.uplc stdout=%S stderr=%S"
+             route result.stdout result.stderr)
+      else
+        Compile_failure
+          (Printf.sprintf
+             "%s: public compile failure status=%d stdout=%S %s pretty=%b"
+             route result.status result.stdout
+             (format_diagnostic result.stderr) pretty_exists))
+
+let hex_digit c =
+  match c with
+  | '0' .. '9' -> Char.code c - Char.code '0'
+  | 'a' .. 'f' -> Char.code c - Char.code 'a' + 10
+  | 'A' .. 'F' -> Char.code c - Char.code 'A' + 10
+  | _ -> assert_failure "invalid frozen hex digit"
+
+let hex_to_bytes hex =
+  assert_bool "even hex" (String.length hex mod 2 = 0);
+  Bytes.init (String.length hex / 2) (fun i ->
+      Char.chr (hex_digit hex.[i * 2] lsl 4 + hex_digit hex.[i * 2 + 1]))
+
+let rec parse_data = function
+  | `List [ `String "b"; `String hex ] -> B (hex_to_bytes hex)
+  | `List [ `String "i"; `Int n ] -> I (Z.of_int n)
+  | `List [ `String "c"; `Int tag; `List fields ] ->
+      Constr (Z.of_int tag, List.map parse_data fields)
+  | `List [ `String "l"; `List items ] -> DataList (List.map parse_data items)
+  | `List [ `String "m"; `List pairs ] ->
+      Map
+        (List.map
+           (function
+             | `List [ key; value ] -> (parse_data key, parse_data value)
+             | _ -> assert_failure "malformed frozen map pair")
+           pairs)
+  | _ -> assert_failure "malformed frozen data node"
+
+let load_fc01_claim_accept () =
+  match Yojson.Safe.from_file frozen_path with
+  | `Assoc fields -> (
+      match List.assoc_opt "semantic_cases" fields with
+      | Some (`List cases) ->
+          let found =
+            List.find_opt
+              (function
+                | `Assoc case -> (
+                    match List.assoc_opt "id" case with
+                    | Some (`String id) -> String.equal id frozen_claim_accept_id
+                    | _ -> false)
+                | _ -> false)
+              cases
+          in
+          (match found with
+          | Some (`Assoc case) ->
+              let sha =
+                match List.assoc_opt "input_sha256" case with
+                | Some (`String value) -> value
+                | _ -> assert_failure "fc01-claim-accept missing input_sha256"
+              in
+              assert_equal ~msg:"frozen fc01-claim-accept bytes"
+                frozen_claim_accept_sha sha;
+              let expected =
+                match List.assoc_opt "expected" case with
+                | Some (`String value) -> value
+                | _ -> assert_failure "fc01-claim-accept missing expected"
+              in
+              assert_equal ~msg:"frozen fc01-claim-accept expected"
+                "success-unit" expected;
+              (match List.assoc_opt "input" case with
+              | Some input -> parse_data input
+              | None -> assert_failure "fc01-claim-accept missing input")
+          | _ -> assert_failure "frozen semantic cases omit fc01-claim-accept")
+      | _ -> assert_failure "frozen semantic_cases missing")
+  | _ -> assert_failure "frozen cases root must be an object"
+
+let compile_fc01_port () =
+  let source = read fc01_port_path in
+  let outcome = Surface.parse_and_compile source in
+  match outcome.Compile.artifacts with
+  | Some artifacts when not (Diagnostic.has_error outcome.diagnostics) ->
+      Ok artifacts
+  | Some _ ->
+      Error
+        (Printf.sprintf
+           "FC01/port: Surface compiled with error diagnostics: %s"
+           (String.concat "; "
+              (List.map Diagnostic.to_string outcome.diagnostics)))
+  | None ->
+      Error
+        (Printf.sprintf "FC01/port: Surface produced no artifact: %s"
+           (String.concat "; "
+              (List.map Diagnostic.to_string outcome.diagnostics)))
+
+let test_d123_public_route_blockers _ =
+  let blockers = ref [] in
+  let add message = blockers := message :: !blockers in
+  List.iter
+    (fun (route, relative) ->
+      let source = family_source relative in
+      match classify_public_compile route source with
+      | Compiled -> ()
+      | Compile_failure message | Success_without_artifact message ->
+          add message)
+    missing_artifact_routes;
+  (match compile_fc01_port () with
+  | Error message -> add message
+  | Ok artifacts ->
+      let input = load_fc01_claim_accept () in
+      let outcome = Eval_reference.evaluate_validator_with_data artifacts input in
+      if not (Eval_reference.is_unit_success outcome) then
+        add
+          (Printf.sprintf
+             "FC01/port: semantic mismatch on %s: expected Accept (success-unit), \
+              actual %s"
+             frozen_claim_accept_id
+             (Eval_reference.string_of_outcome outcome)));
+  match List.rev !blockers with
+  | [] -> ()
+  | blockers ->
+      assert_failure
+        (Printf.sprintf "AdaBasic public D123 blockers (%d):\n%s"
+           (List.length blockers)
+           (String.concat "\n" blockers))
+
+let suite =
+  "adabasic-d123-public-routes"
+  >::: [ "seven enrolled public-route blockers" >:: test_d123_public_route_blockers ]
+
+let () = run_test_tt_main suite

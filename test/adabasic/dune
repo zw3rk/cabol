@@ -511,3 +511,18 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_d123_public_routes)
+ (modules test_d123_public_routes)
+ (libraries cabol.adabasic cabol.backend cabol.uplc cabol.common unix ounit2
+   yojson zarith)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../test/family/frozen_semantic_cases.json
+       (glob_files ../../examples/family/contracts/*/adabasic/*.abas))
+ (action
+  (setenv ADABASIC_D123_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test}))))))
