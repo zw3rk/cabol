@@ -28,12 +28,18 @@
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 
+(library
+ (name karda_family_frozen_data)
+ (wrapped false)
+ (modules family_frozen_data family_strict_json)
+ (libraries yojson cabol.backend cabol.common cabol.uplc))
+
 ; FC07: one public-route artifact must enforce the declared GiftDatum shape.
 (test
  (name test_fc07_datum_arity)
- (modules test_fc07_datum_arity family_frozen_data family_strict_json)
+ (modules test_fc07_datum_arity)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
-   ounit2 yojson)
+   ounit2 yojson karda_family_frozen_data)
  (deps ../../test/family/frozen_semantic_cases.json)
  (package cabol)
  (action
@@ -45,9 +51,9 @@
 ; WO-POSTL4 FC05/FC06 frozen vectors + anti-spec (red-first).
 (test
  (name test_contract_context_fc0506)
- (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
+ (modules test_contract_context_fc0506)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
-   digestif str ounit2 yojson)
+   digestif str ounit2 yojson karda_family_frozen_data)
  (deps
   ../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda
   ../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda
@@ -213,7 +219,7 @@
  (wrapped false)
  (modules public_compile_profile_suite)
  (libraries unix ounit2 yojson cabol.backend cabol.karda cabol.kernel
-   cabol.common))
+   cabol.common cabol.uplc karda_family_frozen_data))
 
 ; Installed executable contract for the exact family public compile profile.
 (test
@@ -224,6 +230,7 @@
  (deps
   (package cabol)
   ../../test/family/family_contract_coverage.json
+  ../../test/family/frozen_semantic_cases.json
   (glob_files ../../examples/family/contracts/*/karda/*.karda))
  (package cabol)
  (action
@@ -239,6 +246,7 @@
  (deps
   (package cabol)
   ../../test/family/family_contract_coverage.json
+  ../../test/family/frozen_semantic_cases.json
   (glob_files ../../examples/family/contracts/*/karda/*.karda))
  (package cabol)
  (action
@@ -255,6 +263,7 @@
   test_l4_public_compile.exe
   (package cabol)
   ../../test/family/family_contract_coverage.json
+  ../../test/family/frozen_semantic_cases.json
   (glob_files ../../examples/family/contracts/*/karda/*.karda))
  (package cabol)
  (action

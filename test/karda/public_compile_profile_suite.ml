@@ -12,6 +12,8 @@
 
 open OUnit2
 
+module U = Cabol_uplc.Uplc_ast
+
 let project_root =
   let rec loop directory =
     if Sys.file_exists (Filename.concat directory "dune-project") then directory
@@ -112,6 +114,14 @@ let route_source route =
   match List.assoc_opt route enrolled_sources with
   | Some path -> path
   | None -> assert_failure ("production census has no route " ^ route)
+
+let fc07_enrolled_source = route_source "FC07/gift-simple"
+
+let frozen_path =
+  match Sys.getenv_opt "KARDA_FROZEN_SEMANTIC" with
+  | Some path when Sys.file_exists path -> path
+  | _ ->
+      Filename.concat project_root "test/family/frozen_semantic_cases.json"
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 
@@ -372,6 +382,221 @@ let test_all_enrolled_routes_are_silent_successes _ =
           assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
           assert_coherent_outputs ~source:route_source output)
         enrolled_sources)
+
+let frozen_case frozen section id =
+  let cases =
+    match section with
+    | `Semantic -> frozen.Family_frozen_data.semantic_cases
+    | `Abi -> frozen.Family_frozen_data.abi_cases
+  in
+  match
+    List.find_opt
+      (fun (case : Family_frozen_data.frozen_case) -> String.equal case.id id)
+      cases
+  with
+  | Some case -> case.input
+  | None -> assert_failure ("missing frozen portfolio case " ^ id)
+
+let map_spending_datum f = function
+  | U.Constr
+      ( outer_tag,
+        [ txinfo; redeemer;
+          U.Constr
+            ( script_tag,
+              [ out_ref; U.Constr (maybe_tag, [ datum ]) ] ) ] ) ->
+      U.Constr
+        ( outer_tag,
+          [ txinfo; redeemer;
+            U.Constr
+              (script_tag, [ out_ref; U.Constr (maybe_tag, [ f datum ]) ]) ] )
+  | _ -> assert_failure "expected frozen Spending ScriptContext with Just datum"
+
+let without_spending_datum = function
+  | U.Constr
+      ( outer_tag,
+        [ txinfo; redeemer;
+          U.Constr (script_tag, [ out_ref; U.Constr (_, [ _datum ]) ]) ] ) ->
+      U.Constr
+        ( outer_tag,
+          [ txinfo; redeemer;
+            U.Constr
+              ( script_tag,
+                [ out_ref;
+                  U.Constr
+                    ( Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag,
+                      [] ) ] ) ] )
+  | _ -> assert_failure "expected frozen Spending ScriptContext with Just datum"
+
+let replace_at index replacement values =
+  List.mapi (fun current value -> if current = index then replacement else value)
+    values
+
+let with_signatories signatories = function
+  | U.Constr
+      ( outer_tag,
+        [ U.Constr (txinfo_tag, txinfo_fields); redeemer; script_info ] ) ->
+      let signatories_data =
+        U.DataList
+          (List.map (fun signer -> U.B (Bytes.of_string signer)) signatories)
+      in
+      U.Constr
+        ( outer_tag,
+          [ U.Constr
+              ( txinfo_tag,
+                replace_at Cabol_common.Plutus_v3.TxInfo.signatories
+                  signatories_data txinfo_fields );
+            redeemer;
+            script_info ] )
+  | _ -> assert_failure "expected frozen ScriptContext and TxInfo constructors"
+
+let verdict_mismatch artifacts (label, accept, input) =
+  let outcome =
+    Cabol_backend.Eval_reference.evaluate_validator_with_data artifacts input
+  in
+  let observed =
+    if accept then Cabol_backend.Eval_reference.is_unit_success outcome
+    else Cabol_backend.Eval_reference.is_failure outcome
+  in
+  if observed then None
+  else
+    Some
+      (Printf.sprintf "%s: wanted %s, got %s" label
+         (if accept then "accept" else "reject")
+         (Cabol_backend.Eval_reference.string_of_outcome outcome))
+
+let assert_fc07_typed_datum_purpose_and_max8 artifacts =
+  let frozen = Family_frozen_data.load frozen_path in
+  let fc07 = frozen_case frozen `Semantic "fc07-accept" in
+  let beneficiary =
+    match fc07 with
+    | U.Constr
+        (_, [ _; _; U.Constr (_, [ _; U.Constr (_, [ U.Constr (_, [ key ]) ]) ]) ]) ->
+        key
+    | _ -> assert_failure "expected frozen FC07 one-field datum"
+  in
+  let cases =
+    [ ("Constr 0 / exactly one beneficiary field", true, fc07);
+      ("missing datum", false, without_spending_datum fc07);
+      ( "wrong datum constructor tag",
+        false,
+        map_spending_datum
+          (function
+            | U.Constr (_, fields) -> U.Constr (Z.one, fields)
+            | _ -> assert_failure "expected frozen FC07 Constr datum")
+          fc07 );
+      ( "zero datum fields",
+        false,
+        map_spending_datum (fun _ -> U.Constr (Z.zero, [])) fc07 );
+      ( "extra datum field",
+        false,
+        map_spending_datum
+          (fun _ -> U.Constr (Z.zero, [ beneficiary; U.I Z.zero ]))
+          fc07 );
+      ( "exact FC01 two-field VestingDatum",
+        false,
+        frozen_case frozen `Semantic "fc01-claim-accept" );
+      ( "exact FC05 four-field VaultDatum",
+        false,
+        frozen_case frozen `Semantic "fc05-claim-accept" );
+      ( "non-Spending purpose",
+        false,
+        frozen_case frozen `Abi "abi-gift-simple-wrong-known-purpose" ) ]
+  in
+  let beneficiary_string =
+    match beneficiary with
+    | U.B bytes -> Bytes.to_string bytes
+    | _ -> assert_failure "expected beneficiary bytes"
+  in
+  let eight =
+    beneficiary_string
+    :: List.init 7 (fun index -> Printf.sprintf "other-%d" index)
+  in
+  let cases =
+    cases
+    @ [ ("MAX8 signatories", true, with_signatories eight fc07);
+        ( "MAX8 + 1 signatories / beneficiary first",
+          false,
+          with_signatories (eight @ [ "overflow" ]) fc07 );
+        ( "MAX8 + 1 signatories / beneficiary last",
+          false,
+          with_signatories
+            (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
+            @ [ beneficiary_string ])
+            fc07 ) ]
+  in
+  let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
+  assert_equal ~printer:(String.concat "\n") [] mismatches
+
+(** Installed public compile of the enrolled FC07 GiftDatum source must
+    publish one five-file artifact with the same bytes as the owned located
+    compile, then enforce exact datum arity, Spending purpose, and MAX8. *)
+let test_enrolled_fc07_installed_route_publishes_typed_artifact _ =
+  with_temp_dir "fc07-enrolled" (fun root ->
+      let source = fc07_enrolled_source in
+      let source_text = read source in
+      assert_bool "enrolled FC07 declares one-field GiftDatum"
+        (contains ~needle:"GiftDatum: [beneficiary: PaymentKeyHash]"
+           source_text);
+      let output = outputs root in
+      let result = run_compile ~source output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
+      assert_equal ~msg:"FC07 stdout" "" result.stdout;
+      assert_equal ~msg:"FC07 stderr" "" result.stderr;
+      assert_coherent_outputs ~source output;
+      let api =
+        Cabol_karda.Surface.compile_located_for_output ~path:source
+          ~output_file:output.pretty source_text
+      in
+      assert_bool "FC07 API compile must succeed without errors"
+        (not (Cabol_backend.Diagnostic.has_error api.diagnostics));
+      let artifacts =
+        match api.artifacts with
+        | Some arts -> arts
+        | None -> assert_failure "FC07 API compile produced no artifacts"
+      in
+      let compact =
+        match artifacts.uplc_compact_text with
+        | Some text -> text
+        | None -> assert_failure "FC07 API missing compact UPLC"
+      in
+      let source_map =
+        match artifacts.source_map_v3 with
+        | Some text -> text
+        | None -> assert_failure "FC07 API missing source map"
+      in
+      assert_equal ~msg:"FC07 pretty is the same API artifact"
+        artifacts.uplc_text (read output.pretty);
+      assert_equal ~msg:"FC07 compact is the same API artifact" compact
+        (read output.compact);
+      assert_equal ~msg:"FC07 map is the same API artifact" source_map
+        (read output.source_map);
+      assert_equal ~msg:"FC07 fingerprint is the same API artifact"
+        artifacts.build_fingerprint (read output.fingerprint);
+      assert_fc07_typed_datum_purpose_and_max8 artifacts)
+
+(** Declared datum arities that cannot hold of one runtime value stay on the
+    owned lowering diagnostic and publish nothing. *)
+let test_fc07_invalid_arity_is_structured_and_artifact_free _ =
+  with_temp_dir "fc07-invalid-arity" (fun root ->
+      let invalid = Filename.concat root "invalid-arity.karda" in
+      write invalid
+        "plutus: v3\n\
+         ctx: ScriptContext\n\
+         GiftDatum: [beneficiary: PaymentKeyHash]\n\
+         VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+         \n\
+         s: Spending $ ctx`script\n\
+         d: GiftDatum $ s`datum\n\
+         v: VestingDatum $ s`datum\n\
+         \n\
+         signed: d`beneficiary in ctx`tx`signatories\n\
+         require[\"gift failed\"] signed\n";
+      let output = outputs root in
+      let result = run_compile ~source:invalid output in
+      assert_no_artifacts output;
+      assert_no_publication_residue root;
+      assert_closed_diagnostic ~expected_code:"KARD-E2615"
+        ~expected_span:(Some (8, 1, 8, 1)) result)
 
 let test_invalid_source_is_closed_and_artifact_free _ =
   with_temp_dir "invalid" (fun root ->
@@ -1159,6 +1384,10 @@ let suite =
          "exact installed five-output profile" >:: test_exact_installed_profile;
          "all ten enrolled routes are silent successes"
          >:: test_all_enrolled_routes_are_silent_successes;
+         "enrolled FC07 installed route publishes one typed artifact"
+         >:: test_enrolled_fc07_installed_route_publishes_typed_artifact;
+         "FC07 invalid datum arity is structured and artifact-free"
+         >:: test_fc07_invalid_arity_is_structured_and_artifact_free;
          "invalid source is closed and artifact-free"
          >:: test_invalid_source_is_closed_and_artifact_free;
          "semantic diagnostic comes from check phase"
