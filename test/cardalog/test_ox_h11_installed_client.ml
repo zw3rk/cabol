@@ -106,11 +106,13 @@ let contains_text ~needle text =
   in
   needle_length = 0 || loop 0
 
-let remove_once ~needle text =
+let remove_once
+    ?(lost_message = "installed tooling interface lost the approved addition")
+    ~needle text =
   let needle_length = String.length needle in
   let rec find index =
     if index + needle_length > String.length text then
-      assert_failure "installed tooling interface lost the approved addition"
+      assert_failure lost_message
     else if String.sub text index needle_length = needle then index
     else find (index + 1)
   in
@@ -118,6 +120,23 @@ let remove_once ~needle text =
   String.sub text 0 index
   ^ String.sub text (index + needle_length)
       (String.length text - index - needle_length)
+
+(** CL-H12-01 approved Relcore delta: optional [?max_outputs] on the two
+    exported outputs-sum entry points only. Strip those two labels before
+    comparing the pre-H12 inferred digest. Do not replace the whole digest. *)
+let approved_relcore_max_outputs_label = "  ?max_outputs:int ->\n"
+
+let relcore_baseline_interface text =
+  let lost = "installed Relcore interface lost an approved ?max_outputs label" in
+  let stripped =
+    text
+    |> remove_once ~lost_message:lost ~needle:approved_relcore_max_outputs_label
+    |> remove_once ~lost_message:lost ~needle:approved_relcore_max_outputs_label
+  in
+  assert_bool
+    "Relcore gained an extra ?max_outputs label beyond the two approved additions"
+    (not (contains_text ~needle:approved_relcore_max_outputs_label stripped));
+  stripped
 
 let baseline_interfaces =
   [ ("bounded_auth_cps.mli", "64c5f2fc9a10c6d243e292539c4d6454");
@@ -209,7 +228,7 @@ let baseline_inferred_interfaces =
     ("reference_aggregate.ml", "8e1f99c508d652d2137c235d19eafaba");
     ("reference_runtime.ml", "34ce55c80fe9f92c482ceba67a56242d");
     ("reference_types.ml", "144e87834321ac3681ebc56ef4420e8e");
-    ("relcore.ml", "d875975b9c7d76c2023373db83ae7dda");
+    ("relcore.ml", "1b1b0815cdbabeccc9abd3c8ab1d0046");
     ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
     ("residual_sc_narrowing.ml", "b37d938cc41caf0ec241b9849ee12bdd");
     ("residual_sc_surface.ml", "24f4fc9bd1f602a29cb837ab2cd25403");
@@ -264,8 +283,21 @@ let test_complete_installed_cmi_interfaces _ =
   List.iter
     (fun (source_filename, expected_digest) ->
       let interface = inferred_interface source_filename in
+      let () =
+        if String.equal source_filename "relcore.ml" then (
+          assert_bool "Relcore must not export module H12L"
+            (not (contains_text ~needle:"module H12L" interface));
+          assert_bool "Relcore must not export val h12_ implementation values"
+            (not (contains_text ~needle:"val h12_" interface)))
+      in
+      let baseline_interface =
+        if String.equal source_filename "relcore.ml" then
+          relcore_baseline_interface interface
+        else interface
+      in
       assert_equal ~msg:(source_filename ^ " inferred interface digest")
-        expected_digest (Digest.to_hex (Digest.string interface)))
+        expected_digest
+        (Digest.to_hex (Digest.string baseline_interface)))
     baseline_inferred_interfaces;
   let private_dir = Filename.concat install_cardalog_lib ".private" in
   let private_cmis =

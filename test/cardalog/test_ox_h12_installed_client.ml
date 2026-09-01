@@ -99,6 +99,46 @@ let contains_text ~needle text =
   in
   needle_length = 0 || loop 0
 
+let count_text ~needle text =
+  let needle_length = String.length needle in
+  let rec loop index acc =
+    if index + needle_length > String.length text then acc
+    else if String.sub text index needle_length = needle then
+      loop (index + needle_length) (acc + 1)
+    else loop (index + 1) acc
+  in
+  if needle_length = 0 then 0 else loop 0 0
+
+let remove_once ~lost_message ~needle text =
+  let needle_length = String.length needle in
+  let rec find index =
+    if index + needle_length > String.length text then
+      assert_failure lost_message
+    else if String.sub text index needle_length = needle then index
+    else find (index + 1)
+  in
+  let index = find 0 in
+  String.sub text 0 index
+  ^ String.sub text (index + needle_length)
+      (String.length text - index - needle_length)
+
+(** CL-H12-01 approved Relcore delta: one optional [?max_outputs] label on
+    each of the two exported outputs-sum entry points. The inferred base
+    digest is the pre-H12 Relcore surface. *)
+let approved_relcore_max_outputs_label = "  ?max_outputs:int ->\n"
+let baseline_relcore_digest = "1b1b0815cdbabeccc9abd3c8ab1d0046"
+
+let relcore_baseline_interface interface =
+  let lost = "installed Relcore interface lost an approved ?max_outputs label" in
+  let stripped =
+    interface
+    |> remove_once ~lost_message:lost ~needle:approved_relcore_max_outputs_label
+    |> remove_once ~lost_message:lost ~needle:approved_relcore_max_outputs_label
+  in
+  assert_bool "Relcore gained an extra ?max_outputs label beyond the two approved additions"
+    (not (contains_text ~needle:approved_relcore_max_outputs_label stripped));
+  stripped
+
 let inferred_relcore () =
   let source = Filename.concat install_cardalog_lib "relcore.ml" in
   assert_bool "relcore.ml installed source exists" (Sys.file_exists source);
@@ -127,12 +167,56 @@ let test_relcore_optional_max_outputs_in_installed_interface _ =
     "dune build @install has not produced lib/cabol/cardalog";
   let interface = inferred_relcore () in
   assert_bool "compile_residual_sc_outputs_sum has ?max_outputs"
-    (contains_text ~needle:"?max_outputs:int ->" interface);
+    (contains_text
+       ~needle:
+         "val compile_residual_sc_outputs_sum :\n  ?config:Cabol_backend.Backend_config.t ->\n  ?max_outputs:int ->"
+       interface);
   assert_bool "eval_residual_sc_outputs_sum has ?max_outputs"
     (contains_text
-       ~needle:"val eval_residual_sc_outputs_sum :\n  ?config:Backend_config.t ->\n  ?max_outputs:int ->"
-       interface
-    || contains_text ~needle:"?max_outputs:int ->" interface)
+       ~needle:
+         "val eval_residual_sc_outputs_sum :\n  ?config:Cabol_backend.Backend_config.t ->\n  ?max_outputs:int ->"
+       interface);
+  assert_equal ~msg:"exactly two approved ?max_outputs labels" ~printer:string_of_int
+    2
+    (count_text ~needle:approved_relcore_max_outputs_label interface)
+
+let test_relcore_hides_h12_implementation_and_keeps_base_helpers _ =
+  skip_if
+    (not
+       (Sys.file_exists
+          (Filename.concat install_cardalog_lib "cabol_cardalog.cmi")))
+    "dune build @install has not produced lib/cabol/cardalog";
+  let interface = inferred_relcore () in
+  assert_bool "Relcore must not export module H12L"
+    (not (contains_text ~needle:"module H12L" interface));
+  assert_bool "Relcore must not export val h12_ implementation values"
+    (not (contains_text ~needle:"val h12_" interface));
+  assert_bool "Relcore must not mention H12L"
+    (not (contains_text ~needle:"H12L" interface));
+  assert_bool "residual_sc_outputs_list remains"
+    (contains_text
+       ~needle:
+         "val residual_sc_outputs_list :\n  Cabol_backend.Cps_builder.span -> (string -> Cps_ast.term) -> Cps_ast.term"
+       interface);
+  assert_bool "residual_txout_lovelace remains"
+    (contains_text
+       ~needle:
+         "val residual_txout_lovelace :\n  Cabol_backend.Cps_builder.span ->\n  txout_var:string -> (string -> Cps_ast.term) -> Cps_ast.term"
+       interface);
+  assert_bool "residual_sc_outputs_sum_body keeps the pre-H12 arity"
+    (contains_text
+       ~needle:
+         "val residual_sc_outputs_sum_body :\n  Cabol_backend.Cps_builder.span ->\n  reject_message:string -> threshold:int -> Cps_ast.term"
+       interface);
+  assert_bool "residual_sc_outputs_sum_body must not grow max_outputs"
+    (not
+       (contains_text
+          ~needle:"reject_message:string -> threshold:int -> max_outputs:int"
+          interface));
+  let baseline = relcore_baseline_interface interface in
+  assert_equal ~msg:"relcore.ml inferred interface digest after approved max_outputs strip"
+    baseline_relcore_digest
+    (Digest.to_hex (Digest.string baseline))
 
 let test_ox_h12_install_client _ =
   skip_if
@@ -174,6 +258,8 @@ let suite =
   >::: [
          "installed Relcore exposes ?max_outputs"
          >:: test_relcore_optional_max_outputs_in_installed_interface;
+         "installed Relcore hides H12L/h12_ and keeps the base helpers"
+         >:: test_relcore_hides_h12_implementation_and_keeps_base_helpers;
          "install client" >:: test_ox_h12_install_client;
        ]
 
