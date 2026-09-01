@@ -101,9 +101,12 @@ glm_four_start_lane() {
     # shellcheck disable=SC1090
     source "$glm_bounded"
     glm_four_abort_lane() {
-      glm_bounded_kill TERM
-      glm_four_write_result "$pane" 143
-      exit 143
+      local cleanup_ec=0 result_ec=143
+      trap - HUP INT TERM
+      glm_bounded_stop_and_wait TERM || cleanup_ec=$?
+      test "$cleanup_ec" -eq 0 || result_ec=125
+      glm_four_write_result "$pane" "$result_ec"
+      exit "$result_ec"
     }
     trap glm_four_abort_lane HUP INT TERM
     GLM_BOUNDED_LOG="$LOGDIR/$pane.manager.log"
@@ -113,7 +116,7 @@ glm_four_start_lane() {
       "${dispatch_args[@]}"
     start_ec=$?
     if test "$start_ec" -ne 0; then
-      glm_bounded_kill TERM
+      glm_bounded_stop_and_wait TERM || true
       glm_four_write_result "$pane" "$start_ec"
       exit "$start_ec"
     fi

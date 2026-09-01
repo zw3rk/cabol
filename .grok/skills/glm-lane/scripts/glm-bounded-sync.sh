@@ -6,6 +6,7 @@ set -euo pipefail
 GLM_BOUNDED_PID=""
 GLM_BOUNDED_PGID=""
 GLM_BOUNDED_WRAPPER_PGID=""
+GLM_BOUNDED_REAP_TERM_POLLS=200
 
 glm_bounded_wrapper_pgid() {
   ps -o pgid= -p "$$" | tr -d ' '
@@ -30,6 +31,13 @@ glm_bounded_start() {
     guard_signal_polls=10
   fi
   guard_signal_polls="${CABOL_FE_SIGNAL_KILL_POLLS:-$guard_signal_polls}"
+  if [[ "$guard_signal_polls" =~ ^[0-9]+$ ]]; then
+    # The outer owner must not return before the guard has completed its own
+    # nested writer TERM/KILL sequence. Keep a two-second scheduling margin.
+    GLM_BOUNDED_REAP_TERM_POLLS="$((guard_signal_polls + 40))"
+  else
+    GLM_BOUNDED_REAP_TERM_POLLS=200
+  fi
 
   GLM_BOUNDED_WRAPPER_PGID="$(glm_bounded_wrapper_pgid)"
   [[ -n "$GLM_BOUNDED_WRAPPER_PGID" ]] || {
@@ -122,10 +130,11 @@ glm_bounded_group_alive() {
 
 # Reap any descendant that survives timeout's own TERM/KILL policy.
 glm_bounded_reap_group() {
-  local i
+  local i term_polls="${GLM_BOUNDED_REAP_TERM_POLLS:-200}"
+  [[ "$term_polls" =~ ^[0-9]+$ ]] || term_polls=200
   if glm_bounded_group_alive; then
     glm_bounded_kill TERM
-    for ((i = 0; i < 20; i++)); do
+    for ((i = 0; i < term_polls; i++)); do
       glm_bounded_group_alive || return 0
       sleep 0.05
     done
@@ -140,6 +149,17 @@ glm_bounded_reap_group() {
     return 1
   fi
   return 0
+}
+
+# Forward a cooperative stop, reap the timeout leader, then wait for every
+# guard/helper in its process group. The guard remains alive while it drains
+# its separately anchored writer group, so this is the synchronous signal
+# boundary required by controller launchers.
+glm_bounded_stop_and_wait() {
+  local signal="${1:-TERM}" cleanup_ec=0
+  glm_bounded_kill "$signal"
+  glm_bounded_reap_group || cleanup_ec=$?
+  return "$cleanup_ec"
 }
 
 glm_bounded_exit_is_timeout() {
