@@ -403,7 +403,7 @@ let test_cli_family_ports _ =
          invent values for the source-declared Seller and Deadline. *)
       ("eval refund support is unapplied",
        [ "eval"; fc06_refund_path; "--tx-signer"; "seller";
-         "--tx-validity-lower"; "2000" ], 2);
+         "--tx-validity-lower"; "2000" ], 3);
       ("contract eval cancel cust",
        [ "contract"; "eval"; fc05_cancel_path; "--validator"; "Cancel";
          "--custodian-hex"; cust_hex; "--tx-signer-hex"; cust_hex ], 0);

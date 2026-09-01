@@ -381,6 +381,8 @@ let test_renames_cannot_select_lowering _ =
           (Surface.parse_and_compile original) in
       let renamed_artifacts = artifacts_of (label ^ " renamed")
           (Surface.parse_and_compile renamed) in
+      assert_equal ~msg:(label ^ " rename UPLC body identity")
+        original_artifacts.uplc_text renamed_artifacts.uplc_text;
       assert_same_verdict (label ^ " rename behavior")
         (public_eval original_artifacts parameters ctx)
         (public_eval renamed_artifacts parameters ctx))
