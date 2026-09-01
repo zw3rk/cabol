@@ -6670,6 +6670,97 @@ let test_narrowing_design_example_one_artifact_many_datums _ =
       assert_equal (Some Backend_artifacts.Fixture_residual)
         fixture_arts.residual_mode)
 
+(** Frozen family PaymentKeyHash bytes used by FC01 claim and FC07 gift.
+    The narrowing source never mentions them; they arrive only in the
+    spending datum and the signatory list. *)
+let frozen_fc01_fc07_ben_hex =
+  "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+
+let frozen_fc01_fc07_attacker_hex =
+  "865a8e2ab14d2dc3b6f68e244b03af75c9bdaa6e0d62b8ae57ca0458"
+
+let frozen_pkh_bytes ~label hex =
+  match Residual_line_dsl.decode_hex hex with
+  | Some bytes when Bytes.length bytes = 28 -> Bytes.to_string bytes
+  | Some bytes ->
+      assert_failure
+        (Printf.sprintf "%s: expected 28-byte PaymentKeyHash, got %d"
+           label (Bytes.length bytes))
+  | None -> assert_failure (label ^ ": invalid PaymentKeyHash hex")
+
+let frozen_fc01_fc07_ben_pkh =
+  frozen_pkh_bytes ~label:"frozen FC01/FC07 beneficiary" frozen_fc01_fc07_ben_hex
+
+let frozen_fc01_fc07_attacker_pkh =
+  frozen_pkh_bytes ~label:"frozen FC01/FC07 attacker"
+    frozen_fc01_fc07_attacker_hex
+
+(** PLUS: the same narrowing artifact that the teaching-atom cases already
+    cover, evaluated against the exact frozen 28-byte hashes. FC01 and FC07
+    share those hashes; FC01 also rejects early, and FC07 still accepts a
+    wrong Constr redeemer (noninterference). *)
+let test_narrowing_frozen_fc01_fc07_pkh_verdicts _ =
+  let arts =
+    assert_surface_residual_artifacts ~label:"narrowing frozen PKH"
+      (Surface.compile narrowing_vesting_source)
+  in
+  let uplc = arts.Backend_artifacts.uplc_text in
+  assert_bool "frozen beneficiary hex is not baked into the UPLC"
+    (not (contains_substr uplc frozen_fc01_fc07_ben_hex));
+  assert_bool "frozen attacker hex is not baked into the UPLC"
+    (not (contains_substr uplc frozen_fc01_fc07_attacker_hex));
+  let eval ctx = Eval_reference.evaluate_validator_with_data arts ctx in
+  let ctx ~beneficiary ~signatories ~validity_lower =
+    record_vesting_context ~beneficiary ~deadline:1000 ~signatories
+      ~validity_lower
+  in
+  let accept =
+    ctx ~beneficiary:frozen_fc01_fc07_ben_pkh
+      ~signatories:[ frozen_fc01_fc07_ben_pkh ] ~validity_lower:1000
+  in
+  let wrong_beneficiary =
+    ctx ~beneficiary:frozen_fc01_fc07_attacker_pkh
+      ~signatories:[ frozen_fc01_fc07_ben_pkh ] ~validity_lower:1000
+  in
+  let wrong_signer =
+    ctx ~beneficiary:frozen_fc01_fc07_ben_pkh
+      ~signatories:[ frozen_fc01_fc07_attacker_pkh ] ~validity_lower:1000
+  in
+  let missing_signer =
+    ctx ~beneficiary:frozen_fc01_fc07_ben_pkh ~signatories:[]
+      ~validity_lower:1000
+  in
+  let early =
+    ctx ~beneficiary:frozen_fc01_fc07_ben_pkh
+      ~signatories:[ frozen_fc01_fc07_ben_pkh ] ~validity_lower:999
+  in
+  let wrong_redeemer =
+    record_with_script_context_field ~index:1 (U.Constr (Z.of_int 1, [])) accept
+  in
+  let observe label want ctx =
+    let outcome = eval ctx in
+    let ok =
+      match want with
+      | `Accept -> Eval_reference.is_unit_success outcome
+      | `Reject -> Eval_reference.is_failure outcome
+    in
+    assert_bool
+      (Printf.sprintf "%s wanted %s, observed %s" label
+         (match want with `Accept -> "accept" | `Reject -> "reject")
+         (Eval_reference.string_of_outcome outcome))
+      ok
+  in
+  observe "FC01 accept" `Accept accept;
+  observe "FC01 wrong beneficiary" `Reject wrong_beneficiary;
+  observe "FC01 wrong signer" `Reject wrong_signer;
+  observe "FC01 missing signer" `Reject missing_signer;
+  observe "FC01 early" `Reject early;
+  observe "FC07 accept" `Accept accept;
+  observe "FC07 wrong beneficiary" `Reject wrong_beneficiary;
+  observe "FC07 wrong signer" `Reject wrong_signer;
+  observe "FC07 missing signer" `Reject missing_signer;
+  observe "FC07 wrong redeemer noninterference" `Accept wrong_redeemer
+
 (** The Maybe is honest, both directions: a program that narrows the datum
     rejects a context whose ScriptInfo carries Nothing, and a program that
     leaves the position as [_] accepts that context — and still accepts one
@@ -7924,6 +8015,8 @@ let suite =
 
          "narrowing view: the design example, one artifact, many datums"
          >:: test_narrowing_design_example_one_artifact_many_datums;
+         "narrowing view: frozen FC01/FC07 28-byte PaymentKeyHash verdicts"
+         >:: test_narrowing_frozen_fc01_fc07_pkh_verdicts;
          "narrowing view: the Maybe is honest, both directions"
          >:: test_narrowing_maybe_honest;
          "narrowing view: scoping rules are located errors"
