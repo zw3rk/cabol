@@ -21,12 +21,15 @@ let rec find_repo_root directory =
     else find_repo_root parent
 
 let repo_root =
+  match Sys.getenv_opt "ADABASIC_D123_ROOT" with
+  | Some root when Sys.file_exists root -> root
+  | _ -> (
   match find_repo_root (Sys.getcwd ()) with
   | Some root -> root
   | None -> (
       match find_repo_root (Filename.dirname Sys.argv.(0)) with
       | Some root -> root
-      | None -> assert_failure "cannot locate repository root")
+      | None -> assert_failure "cannot locate repository root"))
 
 let resolve name relative candidates =
   match Sys.getenv_opt name with

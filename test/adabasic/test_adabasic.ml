@@ -7076,6 +7076,9 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
       "VALIDITY_STARTS_AT_OR_AFTER(" ^ a3a_core_expr_shape validity_lower
       ^ "," ^ a3a_core_expr_shape deadline ^ "):Boolean"
   | Basic_core.Output_paid_to _ | Basic_core.Transaction_signed_by _
+  | Basic_core.Transaction_redeemer_message _
+  | Basic_core.Transaction_authority_spent _
+  | Basic_core.Transaction_mints_exactly_one
   | Basic_core.Transaction_validity_starts_at_or_after _
   | Basic_core.Transaction_validity_starts_after _
   | Basic_core.Value_paid_to_at_least _ | Basic_core.Sha2_256_equals _
@@ -7699,6 +7702,7 @@ let rec a3b_core_type_shape (typ : Basic_core.typ) =
   | Basic_core.Lovelace -> "LOVELACE"
   | Basic_core.TxOutput -> "TXOUTPUT"
   | Basic_core.PaymentKeyHash -> "PAYMENTKEYHASH"
+  | Basic_core.TxId -> "TXID"
   | Basic_core.Credential -> "CREDENTIAL"
   | Basic_core.Enum reference -> "ENUM:" ^ reference.name
   | Basic_core.Record reference -> "RECORD:" ^ reference.name
