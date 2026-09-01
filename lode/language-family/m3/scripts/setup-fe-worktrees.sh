@@ -43,6 +43,8 @@ case "$lane" in
   *) die "invalid lane: $lane" ;;
 esac
 [[ "$task" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || die "invalid task: $task"
+test "$task" != dev \
+  || die "retired shared lane branch is not a task worktree: family/$lane-dev"
 test -n "$path" || die "--path is required"
 test "$branch" = "family/$lane-$task" \
   || die "branch must be family/$lane-$task"

@@ -93,6 +93,8 @@ preflight() {
   esac
   [[ "$task" =~ ^[a-z0-9][a-z0-9._-]*$ ]] \
     || die "invalid task identifier: $task"
+  test "$task" != dev \
+    || die "retired shared lane branch is not a task worktree: family/$lane-dev"
   test -n "$worktree" || die "--path is required"
   test -n "$branch" || die "--branch is required"
   test -n "$base" || die "--base is required"
