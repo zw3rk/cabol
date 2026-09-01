@@ -559,7 +559,9 @@ let test_retired_units_not_installed _ =
         ("installed public dir must not contain " ^ unit_cmi)
         (not (public_install_has unit_cmi)))
     [ "cabol_pascard__Parse_rd.cmi"; "cabol_pascard__Residual_sc_surface.cmi";
-      "cabol_pascard__Smoke.cmi"; "cabol_pascard__Parse.cmi"; "parse.cmi" ]
+      "cabol_pascard__Smoke.cmi"; "cabol_pascard__Parse.cmi"; "parse.cmi";
+      "cabol_pascard__Parser.cmi"; "cabol_pascard__Lexer.cmi";
+      "cabol_pascard__Vesting_portfolio.cmi" ]
 
 let installed_facade_mli () =
   let candidates =
@@ -592,7 +594,12 @@ let test_facade_cmi_has_no_surface_version _ =
   assert_bool "installed facade must not export eval_surface_claim_when"
     (not (contains ~needle:"eval_surface_claim_when" text));
   assert_bool "installed facade must not export module Parse"
-    (not (contains ~needle:"module Parse" text))
+    (not (contains ~needle:"module Parse" text));
+  let bridge_mli = install_pascard_lib // "surface_bridge.mli" in
+  if Sys.file_exists bridge_mli then
+    let bridge_text = read_text bridge_mli in
+    assert_bool "installed Surface_bridge must not export of_string"
+      (not (contains ~needle:"val of_string" bridge_text))
 
 let assert_installed_probe_fails ~label ~compiler ~needles probe =
   let ext = if String.equal compiler "ocamlopt" then ".cmx" else ".cmo" in
@@ -629,8 +636,14 @@ let test_retired_symbol_probe_fails_to_compile _ =
     project_root // "test" // "pascard"
     // "retired_v1_parse_installed_probe.ml"
   in
+  let public_legacy_probe =
+    project_root // "test" // "pascard"
+    // "retired_public_legacy_cmi_probe.ml"
+  in
   assert_bool "surface probe source present" (Sys.file_exists surface_probe);
   assert_bool "v1/Parse probe source present" (Sys.file_exists v1_parse_probe);
+  assert_bool "public legacy CMI probe source present"
+    (Sys.file_exists public_legacy_probe);
   let surface_needles =
     [ "surface_version"; "Parse_rd"; "V1"; "Unbound" ]
   in
@@ -638,12 +651,18 @@ let test_retired_symbol_probe_fails_to_compile _ =
     [ "compile_source_v1"; "compile_file_v1"; "Parse"; "Unbound";
       "compile_surface_claim_when"; "eval_surface_claim_when" ]
   in
+  let public_legacy_needles =
+    [ "of_string"; "Vesting_portfolio"; "Parser"; "Lexer"; "Unbound";
+      "compile_source_v1"; "Parse" ]
+  in
   List.iter
     (fun compiler ->
       assert_installed_probe_fails ~label:"surface" ~compiler
         ~needles:surface_needles surface_probe;
       assert_installed_probe_fails ~label:"v1_parse" ~compiler
-        ~needles:v1_parse_needles v1_parse_probe)
+        ~needles:v1_parse_needles v1_parse_probe;
+      assert_installed_probe_fails ~label:"public_legacy" ~compiler
+        ~needles:public_legacy_needles public_legacy_probe)
     [ "ocamlc"; "ocamlopt" ]
 
 (* —— D. Purpose ledger —— *)
@@ -677,7 +696,42 @@ let test_enrolled_routes_exist _ =
   assert_equal ~msg:"ten enrolled PasCard L4 routes" ~printer:string_of_int 10
     (List.length enrolled_routes)
 
-let test_enrolled_wrong_purpose_is_complete _ =
+let assert_purpose_matrix ~label artifacts selected =
+  List.iter
+    (fun purpose ->
+      let outcome =
+        Eval.evaluate_validator_with_data artifacts (context_of_purpose purpose)
+      in
+      let msg =
+        Printf.sprintf "%s purpose %s (got %s)" label
+          (Purpose.purpose_to_string purpose)
+          (Eval.string_of_outcome outcome)
+      in
+      if purpose = selected then
+        assert_bool (msg ^ " must accept selected purpose")
+          (Eval.is_unit_success outcome)
+      else
+        assert_bool (msg ^ " must reject other purpose") (Eval.is_failure outcome))
+    known_purposes
+
+let arts_of_source ~label source =
+  match P.compile_source source with
+  | { Compile.artifacts = Some arts; _ } -> arts
+  | out ->
+      assert_failure
+        (label ^ " must compile; "
+        ^ String.concat "; "
+            (List.map Diag.to_string out.Compile.diagnostics))
+
+let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
+  assert_purpose_matrix ~label:"spending-accept"
+    (arts_of_source ~label:"spending-accept" spending_accept_source)
+    Purpose.Spending;
+  assert_purpose_matrix ~label:"minting-accept"
+    (arts_of_source ~label:"minting-accept" minting_accept_source)
+    Purpose.Minting
+
+let test_enrolled_purpose_accepts_selected_and_rejects_others _ =
   List.iter
     (fun route ->
       let artifacts = compile_ok ~label:route.id (abs route.rel) in
@@ -696,6 +750,41 @@ let test_enrolled_wrong_purpose_is_complete _ =
               (Eval.is_failure outcome))
         known_purposes)
     enrolled_routes
+
+let fc01_canonical_v2 =
+  {|program CanonicalClaimV2;
+params Context
+begin
+  require Context.Tx.SignedBy(ben);
+  accept
+end.
+|}
+
+let test_public_cmis_cannot_compile_legacy _ =
+  (match Cabol_pascard.Surface_bridge.of_string ~filename:"legacy.pascard"
+           v1_require_tx with
+  | Ok _ ->
+      assert_failure "Surface_bridge.of_string compiled v1 line DSL"
+  | Error _ -> ());
+  (match Cabol_pascard.Surface_bridge.of_string ~filename:"fc01.pascard"
+           fc01_canonical_v2 with
+  | Ok _ ->
+      assert_failure
+        "Surface_bridge.of_string must not admit legacy Menhir FC01"
+  | Error _ -> ());
+  (match Cabol_pascard.Vesting_portfolio.build () with
+  | Ok _ ->
+      assert_failure "Vesting_portfolio.build produced public Wirth artifacts"
+  | Error _ -> ());
+  let from_canonical =
+    Cabol_pascard.Canonical_v2.compile_source v1_require_tx
+  in
+  assert_equal ~msg:"Canonical_v2.compile_source artifacts" None
+    from_canonical.Compile.artifacts;
+  match Cabol_pascard.Recovery_vault.compile_checked_source v1_require_tx with
+  | Ok _ ->
+      assert_failure "Recovery_vault.compile_checked_source compiled v1"
+  | Error _ -> ()
 
 let test_capability_ledger_is_exported _ =
   (* GREEN must publish an internal tested ledger on the product package.
@@ -780,8 +869,12 @@ let suite =
          "v2_parses_spending_and_minting_only"
          >:: test_v2_parses_spending_and_minting_only;
          "enrolled_routes_exist" >:: test_enrolled_routes_exist;
-         "enrolled_wrong_purpose_is_complete"
-         >:: test_enrolled_wrong_purpose_is_complete;
+         "six_purpose_scriptinfo_accepts_selected_and_rejects_others"
+         >:: test_six_purpose_scriptinfo_accepts_selected_and_rejects_others;
+         "enrolled_purpose_accepts_selected_and_rejects_others"
+         >:: test_enrolled_purpose_accepts_selected_and_rejects_others;
+         "public_cmis_cannot_compile_legacy"
+         >:: test_public_cmis_cannot_compile_legacy;
          "capability_ledger_is_exported" >:: test_capability_ledger_is_exported;
          "product_examples_compile_file" >:: test_product_examples_compile_file;
          "public_compile_source_and_file_agree_on_fc00"
