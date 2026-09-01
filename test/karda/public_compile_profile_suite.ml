@@ -127,6 +127,17 @@ let contains ~needle text =
   in
   needle_length = 0 || loop 0
 
+let occurrence_count ~needle text =
+  let needle_length = String.length needle in
+  let rec loop offset count =
+    if needle_length = 0 || offset + needle_length > String.length text then
+      count
+    else if String.sub text offset needle_length = needle then
+      loop (offset + needle_length) (count + 1)
+    else loop (offset + 1) count
+  in
+  loop 0 0
+
 let replace_once ~needle ~replacement text =
   let needle_length = String.length needle in
   let rec find index =
@@ -638,15 +649,66 @@ let compile_text root leaf text =
 let test_source_mutation_changes_public_artifact _ =
   with_temp_dir "mutation" (fun root ->
       let original = read (route_source "FC01/claim") in
-      let mutated =
-        replace_once ~needle:"[\"ben\"]" ~replacement:"[\"cust\"]" original
-      in
+      let target = "unlocked: tx`validity`from >= datum`deadline" in
+      let replacement = "unlocked: tx`validity`from >= 0" in
+      assert_equal ~printer:string_of_int
+        ~msg:"canonical FC01 validity-from target occurs once" 1
+        (occurrence_count ~needle:target original);
+      assert_equal ~printer:string_of_int
+        ~msg:"canonical FC01 validity-from replacement is absent" 0
+        (occurrence_count ~needle:replacement original);
+      let mutated = replace_once ~needle:target ~replacement original in
+      assert_equal ~printer:string_of_int
+        ~msg:"mutant removes the datum deadline comparison" 0
+        (occurrence_count ~needle:target mutated);
+      assert_equal ~printer:string_of_int
+        ~msg:"mutant inserts the constant-zero comparison once" 1
+        (occurrence_count ~needle:replacement mutated);
       let baseline = compile_text root "baseline" original
       and changed = compile_text root "changed" mutated in
       assert_bool "semantic source mutation changes pretty UPLC"
         (read baseline.pretty <> read changed.pretty);
-      assert_bool "semantic source mutation changes fingerprint"
-        (read baseline.fingerprint <> read changed.fingerprint))
+      assert_equal ~msg:"canonical FC01 public fingerprint"
+        ~printer:(fun s -> s) "44ca78bfd268c821ccefc94bb54d33a2"
+        (read baseline.fingerprint);
+      assert_equal ~msg:"mutant FC01 public fingerprint"
+        ~printer:(fun s -> s) "7bef4f938c98bfefce0b12ff36f5f3e6"
+        (read changed.fingerprint);
+      let artifacts label text =
+        let outcome =
+          Cabol_karda.Surface.compile_located ~path:(label ^ ".karda") text
+        in
+        match outcome.artifacts with
+        | Some arts -> arts
+        | None ->
+            assert_failure
+              (label ^ " produced no executable artifact: "
+              ^ String.concat "; "
+                  (List.map Cabol_backend.Diagnostic.to_string
+                     outcome.diagnostics))
+      in
+      let baseline_artifact = artifacts "baseline" original
+      and changed_artifact = artifacts "changed" mutated in
+      let context =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:1000
+          (Cabol_kernel.Sc_fixture.Spending
+             { tx_id = "tx";
+               out_index = 0;
+               redeemer_int = 0;
+               deadline_posix_ms = 5000;
+               lovelace_have = 0;
+               lovelace_need = 0;
+               datum_beneficiary = "ben" })
+      in
+      assert_bool "original validity-from rejects before the datum deadline"
+        (Cabol_backend.Eval_reference.evaluate_validator_with_data
+           baseline_artifact context
+        |> Cabol_backend.Eval_reference.is_failure);
+      assert_bool "constant-zero mutant accepts the same early context"
+        (Cabol_backend.Eval_reference.evaluate_validator_with_data
+           changed_artifact context
+        |> Cabol_backend.Eval_reference.is_unit_success))
 
 let test_filename_and_comment_invariance _ =
   with_temp_dir "invariance" (fun root ->

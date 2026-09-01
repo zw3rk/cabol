@@ -212,7 +212,8 @@
  (name karda_public_compile_profile_suite)
  (wrapped false)
  (modules public_compile_profile_suite)
- (libraries unix ounit2 yojson cabol.backend cabol.karda cabol.common))
+ (libraries unix ounit2 yojson cabol.backend cabol.karda cabol.kernel
+   cabol.common))
 
 ; Installed executable contract for the exact family public compile profile.
 (test
