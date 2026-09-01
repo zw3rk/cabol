@@ -1658,6 +1658,236 @@ let compile_bounded_auth ~input_file =
   | Ok artifact -> Ok artifact
   | Error failure -> Error (format_compile_failure failure)
 
+let public_failure ?span ?(phase = Phase_surface) ~input_file code message =
+  { phase;
+    code;
+    span = Option.value span ~default:(default_failure_span input_file);
+    message }
+
+let public_artifact_of_outcome ~input_file ~source ~output_file outcome =
+  match outcome.Cabol_backend.Compile.artifacts with
+  | None ->
+      Error
+        (failure_of_surface_outcome ~input_file
+           ~fallback_span:(default_failure_span input_file) outcome)
+  | Some artifacts -> (
+      match artifacts.uplc_compact_text, artifacts.source_map_v3 with
+      | None, _ ->
+          Error
+            (public_failure ~input_file "CLOG-PUBLIC-E-COMPACT"
+               "public compile produced no compact UPLC")
+      | _, None ->
+          Error
+            (public_failure ~input_file "CLOG-PUBLIC-E-MAP"
+               "public compile produced no Source Map v3")
+      | Some compact_uplc, Some source_map ->
+          let map_identity =
+            try
+              match Yojson.Safe.from_string source_map with
+              | `Assoc fields -> (
+                  match
+                    List.assoc_opt "file" fields,
+                    List.assoc_opt "sources" fields
+                  with
+                  | Some (`String file), Some (`List [ `String source_name ])
+                    when String.equal file output_file
+                         && String.equal source_name input_file ->
+                      Ok ()
+                  | _ ->
+                      Error
+                        "Source Map v3 must name the exact requested output and input")
+              | _ -> Error "Source Map v3 root must be an object"
+            with Yojson.Json_error message ->
+              Error ("invalid Source Map v3 JSON: " ^ message)
+          in
+          (match map_identity with
+          | Error message ->
+              Error (public_failure ~input_file "CLOG-PUBLIC-E-MAP" message)
+          | Ok () -> (
+              match
+                Cabol_backend.Source_map_v3_reader.validate_generated_text
+                  ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty
+                  ~generated_text:artifacts.uplc_text source_map
+              with
+              | Error error ->
+                  Error
+                    (public_failure ~input_file "CLOG-PUBLIC-E-MAP"
+                       (Cabol_backend.Source_map_v3_reader.error_to_string error))
+              | Ok decoded ->
+                  let source_lines = String.split_on_char '\n' source in
+                  let source_coordinate_is_valid
+                      (mapping :
+                        Cabol_backend.Source_map_v3_reader.named_mapping) =
+                    String.equal mapping.source input_file
+                    && mapping.original_line >= 0
+                    &&
+                    match List.nth_opt source_lines mapping.original_line with
+                    | Some line ->
+                        mapping.original_column >= 0
+                        && mapping.original_column <= String.length line
+                    | None -> false
+                  in
+                  if decoded.named_mappings = [] then
+                    Error
+                      (public_failure ~input_file "CLOG-PUBLIC-E-MAP"
+                         "Source Map v3 has no located named mappings")
+                  else if
+                    not
+                      (List.for_all source_coordinate_is_valid
+                         decoded.named_mappings)
+                  then
+                    Error
+                      (public_failure ~input_file "CLOG-PUBLIC-E-MAP"
+                         "Source Map v3 contains a mapping outside the exact input")
+                  else
+                    Ok
+                      { uplc_text = artifacts.uplc_text;
+                        compact_uplc;
+                        source_map;
+                        build_fingerprint = artifacts.build_fingerprint;
+                        residual_mode = artifacts.residual_mode })))
+
+let checked_failure (error : Checked.error) =
+  { phase = Phase_checked;
+    code = error.code;
+    span = error.span;
+    message = error.message }
+
+let public_typed_compile ~input_file ~source ~output_file =
+  match Syntax.parse ~filename:input_file source with
+  | Error error ->
+      Error
+        { phase = Phase_parse;
+          code = "CLOG-LC2-E-PARSE";
+          span = error.span;
+          message = error.message }
+  | Ok syntax -> (
+      match Checked.check_declarative_program syntax with
+      | Error error -> Error (checked_failure error)
+      | Ok checked ->
+          Cardalog_public_private.with_compile ~checked ~output_file
+            ~optimization:Cabol_common.Optimization_level.O0 (fun () ->
+          match
+            Bounded_auth_plan.build_structured ~filename:input_file source
+          with
+          | Ok candidate -> (
+              match
+                Bounded_auth_cps.compile candidate
+              with
+              | Ok compiled ->
+                  let outcome = Bounded_auth_cps.compile_outcome compiled in
+                  public_artifact_of_outcome ~input_file ~source ~output_file
+                    outcome
+              | Error error -> Error (failure_of_plan_error error))
+          | Error error ->
+              let failure = failure_of_structured_error error in
+              if failure.phase <> Phase_specialization then Error failure
+              else
+                match
+                  Family_ports.try_compile ~filename:input_file source
+                with
+                | None -> Error failure
+                | Some outcome ->
+                    public_artifact_of_outcome ~input_file ~source ~output_file
+                      outcome))
+
+let numbered_source_lines source =
+  String.split_on_char '\n' source
+  |> List.mapi (fun index line -> index + 1, line)
+  |> List.filter (fun (_line, source_line) ->
+         let trimmed = String.trim source_line in
+         trimmed <> "" && trimmed.[0] <> '%' && trimmed.[0] <> '#')
+
+let public_narrowing_compile ~input_file ~source ~output_file =
+  match Residual_sc_narrowing.parse (numbered_source_lines source) with
+  | Error (message, line) ->
+      let line = Option.value line ~default:1 in
+      let span =
+        { Syntax.start_pos = { filename = input_file; line; column = 1 };
+          end_pos = { filename = input_file; line; column = 1 } }
+      in
+      Error
+        (public_failure ~phase:Phase_parse ~span ~input_file "CLOG-SC-NARROW"
+           message)
+  | Ok program ->
+      let outcome =
+        try
+          Ok
+            (Cardalog_public_private.with_output ~source_file:input_file ~source
+               ~output_file ~optimization:Cabol_common.Optimization_level.O0
+               (fun () -> Residual_sc_narrowing.compile program))
+        with Invalid_argument message -> Error message
+      in
+      (match outcome with
+      | Error message ->
+          Error
+            (public_failure ~input_file "CLOG-SC-NARROW" message)
+      | Ok outcome ->
+          public_artifact_of_outcome ~input_file ~source ~output_file outcome)
+
+let public_line_compile ~input_file ~source ~output_file =
+  match Surface.parse source with
+  | Error error ->
+      let span =
+        { Syntax.start_pos =
+            { filename = input_file; line = error.Surface.line; column = 1 };
+          end_pos =
+            { filename = input_file; line = error.Surface.line; column = 1 } }
+      in
+      Error
+        (public_failure ~phase:Phase_parse ~span ~input_file
+           "CLOG-RESIDUAL-SC" (Surface.parse_error_message error))
+  | Ok program -> (
+      let private_program =
+        List.fold_right
+          (fun statement rest ->
+            match statement, rest with
+            | Surface.Cardano { predicate; line }, Some predicates ->
+                let predicate =
+                  match predicate with
+                  | Surface.Clog_always_accept ->
+                      Some Cardalog_public_private.Always_accept
+                  | Surface.Clog_redeemer_message message ->
+                      Some (Cardalog_public_private.Redeemer_message message)
+                  | Surface.Clog_signed_by signer ->
+                      Some (Cardalog_public_private.Signed_by signer)
+                  | Surface.Clog_authority (tx_id, index) ->
+                      Some (Cardalog_public_private.Authority (tx_id, index))
+                  | Surface.Clog_mints_one ->
+                      Some Cardalog_public_private.Mints_one
+                  | _ -> None
+                in
+                Option.map
+                  (fun predicate -> (predicate, line) :: predicates)
+                  predicate
+            | _ -> None)
+          program (Some [])
+      in
+      match
+        Option.bind private_program (fun program ->
+            Cardalog_public_private.compile_cardano_program_public
+              ~filename:input_file ~source ~output_file program)
+      with
+      | None ->
+          Error
+            (public_failure ~input_file "CLOG-LC2-E-SHAPE"
+               "CardaLog source has no supported public compile route")
+      | Some outcome ->
+          public_artifact_of_outcome ~input_file ~source ~output_file outcome)
+
+let compile_public_structured ~input_file ~output_file =
+  match read_file input_file with
+  | Error message ->
+      Error
+        (public_failure ~phase:Phase_io ~input_file "CLOG-E-IO"
+           (Printf.sprintf "cannot read %S: %s" input_file message))
+  | Ok source ->
+      if Family_ports.typed_shape source then
+        public_typed_compile ~input_file ~source ~output_file
+      else if Surface.has_narrowing_header source then
+        public_narrowing_compile ~input_file ~source ~output_file
+      else public_line_compile ~input_file ~source ~output_file
+
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an
    additional checked-structure validation and never infers or changes that

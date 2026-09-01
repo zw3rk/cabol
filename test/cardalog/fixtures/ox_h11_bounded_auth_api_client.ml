@@ -6,6 +6,7 @@
 module Plan = Cabol_cardalog.Bounded_auth_plan
 module Cps = Cabol_cardalog.Bounded_auth_cps
 module Syntax = Cabol_cardalog.Syntax
+module Tooling = Cabol_cardalog.Cardalog_tooling
 
 let (_ : Plan.error -> string) = Plan.format_error
 let (_ : Plan.error -> string) = Plan.string_of_error
@@ -32,6 +33,11 @@ let (_ :
   Plan.build_structured
 
 let (_ : Plan.structured_error -> Plan.error) = Plan.error_of_structured
+
+let (_ :
+      input_file:string -> output_file:string ->
+      (Tooling.compile_artifact, Tooling.compile_failure) result) =
+  Tooling.compile_public_structured
 
 let () =
   assert (String.equal sample_plan_error.code "CLOG-LC2-E-SHAPE");

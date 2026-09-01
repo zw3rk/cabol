@@ -547,22 +547,8 @@ let planner_predicate (planner : Planner.t) kind span =
       error "CLOG-E2510" span
         (Printf.sprintf "planner did not produce `%s`" (relation_name kind))
 
-let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
-    ?validity_lower ?outputs ?redeemer_int source =
-  match Syntax.parse ~filename source with
-  | Error parse_error -> error "CLOG-E2100" parse_error.span parse_error.message
-  | Ok syntax_program ->
-      (match source_syntax_defines_reserved syntax_program with
-      | Some (span, source_kind, name) ->
-          error "CLOG-E2508" span
-            (Printf.sprintf "%s cannot define reserved relation `%s`" source_kind name)
-      | None ->
-          let* checked_program =
-            match Checked.check_declarative_program syntax_program with
-            | Ok checked_program -> Ok checked_program
-            | Error checked_error ->
-                error checked_error.code checked_error.span checked_error.message
-          in
+let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
+    ?redeemer_int checked_program =
           let* registry = validate_registry checked_program in
           let* () =
             match validity_lower, registry.validity_lower with
@@ -698,7 +684,33 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
                   residual_uplc_lowering = Deferred;
                   determinism_solution_validation = Deferred;
                 };
-            })
+            }
+
+let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
+    ?validity_lower ?outputs ?redeemer_int source =
+  match Cardalog_public_private.current () with
+  | Some context ->
+      analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
+        ?redeemer_int context.checked
+  | None -> (
+      match Syntax.parse ~filename source with
+      | Error parse_error ->
+          error "CLOG-E2100" parse_error.span parse_error.message
+      | Ok syntax_program ->
+      match source_syntax_defines_reserved syntax_program with
+      | Some (span, source_kind, name) ->
+          error "CLOG-E2508" span
+            (Printf.sprintf "%s cannot define reserved relation `%s`" source_kind
+               name)
+      | None ->
+          let* checked_program =
+            match Checked.check_declarative_program syntax_program with
+            | Ok checked_program -> Ok checked_program
+            | Error checked_error ->
+                error checked_error.code checked_error.span checked_error.message
+          in
+          analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
+            ?redeemer_int checked_program)
 
 let ordered_raw ~span ~name ~source_occurrence_count entries =
   let entries = List.sort (fun (left, _) (right, _) -> Z.compare left right) entries in
