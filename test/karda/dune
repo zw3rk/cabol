@@ -186,7 +186,8 @@
  (deps
   clients/ox_fl_w2_compile_located_client.ml
   clients/ox_fl_w2_api_compat_client.ml
-  installed_api_baseline.json)
+  installed_api_baseline.json
+  (glob_files fl_w2_api_baseline/*.mli))
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

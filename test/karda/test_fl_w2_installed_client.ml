@@ -582,6 +582,45 @@ let test_public_api_delta _ =
   assert_bool "compile_located_for_output present"
     (List.mem "compile_located_for_output" surface_vals)
 
+(** Supplemental FL-W2 diag-w2 snapshots beside the R4 JSON authority.
+
+    [installed_api_baseline.json] remains the public API delta source of truth.
+    These checked-in 334beefb2 .mli bytes prove clean-archive readable baselines
+    for the legacy byte-identical modules without [git show]. *)
+let test_fl_w2_diag_baseline_snapshots _ =
+  skip_if (not (install_ready ())) "dune build @install missing cabol.karda";
+  let baseline_dir =
+    Filename.concat project_root "test/karda/fl_w2_api_baseline"
+  in
+  let baseline name =
+    let path = Filename.concat baseline_dir name in
+    if not (Sys.file_exists path) then
+      failwith
+        (Printf.sprintf
+           "fl_w2_api_baseline missing %s (no git; diag-w2 snapshot)" name)
+    else read_file path
+  in
+  let current name =
+    read_file (Filename.concat project_root (Filename.concat "src/karda" name))
+  in
+  List.iter
+    (fun name ->
+      assert_equal
+        ~msg:(name ^ " fl_w2_api_baseline byte-identical to src/karda")
+        ~printer:(fun s -> s) (baseline name) (current name))
+    [
+      "narrowing.mli";
+      "script_argument.mli";
+      "family_policy.mli";
+      "array_live.mli";
+    ];
+  (* Pre-R4 surface snapshot must remain readable; R4 additive vals live only
+     in the current/installed surface and the JSON manifest. *)
+  let snap = baseline "surface.mli" in
+  assert_bool "diag surface snapshot has compile_located"
+    (List.mem "compile_located" (val_names snap));
+  assert_bool "diag surface snapshot must not require compile_located_for_output"
+    (not (List.mem "compile_located_for_output" (val_names snap)))
 
 let suite =
   "fl-w2-installed-client"
@@ -593,6 +632,7 @@ let suite =
          "META no helper package" >:: test_meta_no_helper_package;
          "private helper import fails" >:: test_private_helper_import_fails;
          "public API delta" >:: test_public_api_delta;
+         "fl_w2 diag baseline snapshots" >:: test_fl_w2_diag_baseline_snapshots;
        ]
 
 let () = run_test_tt_main suite
