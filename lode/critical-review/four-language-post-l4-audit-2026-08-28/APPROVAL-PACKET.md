@@ -701,7 +701,7 @@ honest L4 in that order.
 
 **Status:** pending user decision.
 
-These four deltas were discovered after the 2026-08-31 decision. The earlier
+These five deltas were discovered after the 2026-08-31 decision. The earlier
 “Approve all!” covered every ID that existed in this packet at that time. It
 did not pre-approve these later test or installed-API changes.
 
@@ -802,14 +802,353 @@ purpose, and MAX8+1 reject. Full PasCard, seven examples, native 4/4, installed
 clients, all four installed profiles, `@install`, clean archive, ACL, and
 `git diff --check` pass.
 
+### OX-B03-API — Narrow the installed Blaster generator facade
+
+**Status:** pending explicit user approval. This row prepares the decision;
+it does not implement the interface and does not close OX-B03.
+
+**Recommendation:** Approve the exact pre-v1 narrowing below. Keep the
+separate PREP_CEK proof-qualification decision pending.
+
+#### Old installed API
+
+At controller base `9b5ecf7cd38f5a9af584f851b0bd7dd0c2b64f2d`,
+`src/blaster_gen.ml` is a three-line unsealed compatibility facade:
+
+```ocaml
+(** Public compatibility facade for Blaster project generation. *)
+include Blaster_scaffold_internal
+```
+
+There is no `src/blaster_gen.mli`. The Nix-built installed CMI
+`Cabol_blaster__Blaster_gen` has interface digest
+`d025fe65d996b0df544c4a8fdb7703b2` and file SHA-256
+`dc0b5da5abef35d332ae6bea23e02ec978dab266e0a1a4c132a6b957ebeb35d3`.
+The complete inferred text has SHA-256
+`f201227f733db281309e82ac2e6abc37f9feaa0db65543e52b4caa11d7c829df`.
+It exports 462 top-level items: six concrete types and 456 values.
+
+The six current type exports are:
+
+```ocaml
+type proof_preparation_profile =
+  Cabol_blaster.Blaster_model_internal.proof_preparation_profile = {
+  recursive_uplc : bool;
+  recursive_list_walker : bool;
+  uplc_text_bytes : int;
+  uplc_text_lines : int;
+  uplc_builtin_count : int;
+}
+type selected_binding_kind =
+  Cabol_blaster.Blaster_model_internal.selected_binding_kind =
+    SelectedUtxoRef
+  | SelectedReferenceInput
+  | SelectedScriptHash
+  | SelectedKeyHash
+  | SelectedByteConstant of Cabol_common.Ast.select_bytes_kind
+  | SelectedData
+  | SelectedAddress of Cabol_common.Ast.select_address_kind
+type lean_field_kind =
+  Cabol_blaster.Blaster_theorem_model_internal.lean_field_kind =
+    LeanBytes
+  | LeanInteger
+  | LeanTxOutRef
+type theorem_field_source =
+  Cabol_blaster.Blaster_theorem_model_internal.theorem_field_source =
+    SourceDatum
+  | SourceRedeemer
+  | SourceReferenceInput of string
+  | SourceCurrentCertificate
+  | SourceCurrentProposalAction
+  | SourceCurrentProposal
+  | SourceCurrentStakeCredential
+  | SourceCurrentVoter
+type theorem_field =
+  Cabol_blaster.Blaster_theorem_model_internal.theorem_field = {
+  theorem_field_name : string;
+  theorem_field_qualifiers : string list;
+  theorem_field_source : theorem_field_source;
+  theorem_field_path : int list;
+  theorem_field_kind : lean_field_kind option;
+}
+type top_level_data_record_source =
+  Cabol_blaster.Blaster_theorem_model_internal.top_level_data_record_source =
+    TopLevelDatum
+  | TopLevelRedeemer
+  | TopLevelReferenceInput of string
+  | TopLevelCurrentCertificate
+  | TopLevelCurrentProposalAction
+  | TopLevelCurrentProposal
+  | TopLevelCurrentStakeCredential
+  | TopLevelCurrentVoter
+```
+
+The 456 current value exports, in inferred-interface order, are:
+
+```text
+ensure_dir write_text_file write_binary_file sanitize_lean_name lower_lean_name lean_string
+json_string hex_char_value hex_byte_values lean_byte_string_literal lean_bytes_from_hex lean_selected_byte_constant
+show_script_purpose theorem_effective_purpose current_policy_id_operand show_source_location loc_filename program_source_filename
+with_source_location validate_theorem_purposes lean_input_constructor show_operand operand_sort_key unique_operands
+operand_function_depth dependency_order_operands show_theorem_comparison_op show_count_expectation show_predicate show_conclusion
+conclusion_direction conclusion_predicates source_location_json source_file_json predicate_required_purpose validate_theorem_predicate_purposes
+validate_theorem_names validate_theorems split_once string_has_prefix string_has_suffix string_contains
+lean_identifier_char string_contains_lean_identifier count_substring count_lines entry_paragraph_is_unconditional_accept txinfo_occurs_bound
+signatories_occurs_bound inputs_occurs_bound reference_inputs_occurs_bound outputs_occurs_bound linkage_occurs_bound_by_name output_value_map_bounds
+input_value_map_bounds mint_value_map_bounds nonrecursive_proof_preparation_profile proof_preparation_profile_of_uplc_text same_identifier assoc_identifier
+selected_utxo_refs find_selected_utxo selected_script_hashes find_selected_script_hash selected_key_hashes find_selected_key_hash
+selected_byte_constants find_selected_byte_constant selected_data_constants find_selected_data_constant selected_address_constants find_selected_address_constant
+selected_reference_inputs find_selected_reference_input show_select_bytes_kind show_select_address_kind selected_binding_declarations validate_unique_selected_bindings
+selected_binding_lean_names validate_unique_selected_binding_lean_names show_selected_binding_kind selected_binding_kind selected_binding_kind_of_operand lean_utxo_ref_literal
+placeholder_integer_name placeholder_pubkey_name placeholder_bytes_name placeholder_token_name_name placeholder_data_name placeholder_script_hash_name
+placeholder_datum_hash_name placeholder_utxo_name placeholder_integer_operand_name placeholder_pubkey_operand_name placeholder_bytes_operand_name placeholder_token_name_operand_name
+placeholder_data_operand_name placeholder_script_hash_operand_name placeholder_datum_hash_operand_name placeholder_utxo_operand_name lean_hash_function_name is_serialise_data_function_name
+is_append_bytestring_function_name is_slice_bytestring_function_name is_cons_bytestring_function_name is_length_bytestring_function_name is_index_bytestring_function_name is_tx_valid_from_function_name
+is_tx_valid_to_function_name lean_binary_integer_function_name binary_integer_function_returns_except is_i_data_function_name is_b_data_function_name is_list_data_function_name
+is_constr_data_function_name is_head_list_function_name is_tail_list_function_name is_null_list_function_name is_un_i_data_function_name is_un_b_data_function_name
+is_value_of_mint_asset_function_name is_value_of_output_asset_function_name is_value_of_input_asset_function_name is_indexed_value_asset_function_name indexed_value_asset_label is_value_spent_of_asset_function_name
+is_value_paid_to_pubkey_function_name is_count_signatures_in_function_name count_signature_pairs_of_args is_value_asset_function_name is_sum_input_value_at_script_function_name is_sum_output_value_at_script_function_name
+is_sum_value_at_script_function_name is_sum_output_value_at_address_function_name is_sum_input_value_at_address_function_name is_count_tx_inputs_at_script_function_name is_count_tx_outputs_at_script_function_name is_count_tx_at_script_function_name
+is_count_tx_outputs_at_address_lovelace_at_least_function_name is_count_tx_inputs_at_address_lovelace_at_least_function_name is_bytestring_to_integer_function_name is_integer_to_bytestring_function_name is_replicate_byte_function_name lean_binary_bitwise_bytestring_function_name
+is_complement_bytestring_function_name lean_integer_shift_bytestring_function_name is_write_bit_bytestring_function_name is_test_bit_bytestring_function_name lean_bool_bytestring_function_name lean_bool_integer_function_name
+lean_bool_data_function_name lean_signature_bool_function_name is_bls_g1_uncompress_function_name is_bls_g1_compress_function_name is_bls_g1_hash_to_group_function_name is_bls_g1_add_function_name
+is_bls_g1_neg_function_name is_bls_g1_scalar_mul_function_name is_bls_g1_equal_function_name is_bls_g2_uncompress_function_name is_bls_g2_compress_function_name is_bls_g2_hash_to_group_function_name
+is_bls_g2_add_function_name is_bls_g2_neg_function_name is_bls_g2_scalar_mul_function_name is_bls_g2_equal_function_name is_bls_miller_loop_function_name is_bls_mul_ml_result_function_name
+is_bls_final_verify_function_name is_bls_bool_function_name is_data_constr_tag_function_name is_data_constr_field_data_function_name is_data_constr_field_int_function_name is_data_constr_field_bytes_function_name
+show_blaster_parameter_kind lean_type_of_blaster_parameter_kind external_parameter_placeholder_name blaster_theorem_parameters external_parameter_kind_of_operand external_parameter_kind_of_theorem
+fail_external_parameter_type lean_integer_operand lean_bytes_operand lean_raw_bytes_operand lean_token_name_operand is_empty_literal_operand
+lean_data_operand lean_contextual_function_body lean_data_constr_field_data_expr lean_data_constr_field_bytes_expr lean_bls_bind2 lean_byte_function_expr
+lean_bls_g1_except_expr lean_bls_g2_except_expr lean_bls_ml_except_expr lean_bls_bool_except_expr lean_bool_function_prop_expr lean_selected_address_data
+selected_utxo_operand_name selected_script_hash_operand_name selected_key_hash_operand_name selected_byte_constant_operand_name selected_asset_name_operand_name selected_datum_hash_operand_name
+lean_pubkey_operand lean_script_hash_operand lean_datum_hash_operand lean_utxo_operand lean_integer_function_expr is_byte_theorem_operand_function_name
+is_integer_theorem_operand_function_name is_contextual_integer_function_name is_late_integer_operand is_integer_dependent_byte_operand is_integer_dependent_operand lean_data_function_expr
+integer_placeholders_of_operand count_expectation_operand integer_placeholders_of_count_expectation bytes_placeholders_of_operand pubkey_placeholders_of_operand token_name_placeholders_of_operand
+data_placeholders_of_operand bls_g1_placeholders_of_operand bls_g2_placeholders_of_operand bls_ml_placeholders_of_operand bls_bool_placeholders_of_function script_hash_placeholders_of_operand
+datum_hash_placeholders_of_operand show_lean_field_kind show_optional_lean_field_kind fail_theorem_field_type fail_unsupported_theorem_operand fail_selected_binding_type
+usage_field_kind picture_field_kind data_description_field_kind data_children child_kind_at tx_out_ref_group_kind
+fields_of_descriptions fields_at_path find_group_in_entries find_group_in_records find_record_by_suffix find_record_by_names
+fields_from_record datum_record_fields redeemer_record_fields selected_reference_input_record_fields top_level_data_record_for_operand current_certificate_record_fields
+current_proposal_record_fields current_stake_credential_record_fields current_voter_record_fields theorem_fields theorem_field normalize_name
+qualifier_chain_matches qualified_theorem_field theorem_field_for_operand lean_nat_list lean_path_accessor lean_data_path_accessor
+int_list_is_prefix theorem_leaf_fields_for_source validate_datum_replacements replacement_for_field lean_data_expr_for_theorem_field lean_datum_from_expr
+datum_replacement_operands unique placeholders_for_predicate function_argument_placeholders function_argument_token_name_placeholders safe_bytes_placeholders_of_function_argument
+value_asset_function_bytes_placeholders function_argument_pubkey_placeholders function_argument_script_hash_placeholders add_function_argument_placeholders placeholders_for_theorem datum_hash_placeholders_for_predicate
+datum_hash_placeholders_for_theorem address_operands_for_predicate address_operands_for_theorem referenced_fields_for_operand datum_from_source_fields referenced_fields_for_predicate
+referenced_fields_for_theorem referenced_selected_reference_input_field_names_for_theorem referenced_selected_reference_input_data_names_for_theorem referenced_selected_reference_input_names_for_theorem referenced_selected_reference_input_names placeholders_for_reference_input_filters
+selected_reference_input_filter_placeholders_for_names selected_reference_input_filter_placeholders lean_script_hash_target lean_selected_reference_input_filter_expr lean_selected_reference_input_declaration selected_reference_input_decls
+placeholders_for_program datum_hash_placeholders_for_program fail_theorem_operand_validation validate_external_parameter_for_theorem validate_field_kind_for_theorem validate_selected_kind_for_theorem
+validate_theorem_field_for_operand validate_unsupported_operand_for_theorem validate_data_like_function_argument validate_bls_g1_operand_with validate_bls_g2_operand_with validate_hash_function_operand
+validate_bytes_operand validate_integer_operand validate_raw_data_operand validate_pubkey_operand validate_bls_g1_operand validate_bls_g2_operand
+validate_bls_ml_operand validate_bls_bool_function_operand validate_bool_function_operand validate_token_name_operand validate_script_hash_operand validate_datum_hash_operand
+validate_data_operand validate_address_operand validate_utxo_operand validate_no_selected_reference_filter_cycle validate_selected_reference_input_filter_operands validate_datum_from_replacements
+validate_bool_function_predicates selected_binding_for_lean_name theorem_field_operand theorem_field_lean_names_for_operand theorem_field_lean_names theorem_field_qualified_lean_names
+theorem_field_for_lean_name validate_placeholder_lean_name_collisions validate_external_parameter_declarations validate_theorem_generation_operands validate_theorem_generation unique_blaster_theorem_parameters
+external_parameter_decl external_parameter_decls spec_source lean_integer_equals lean_bounded_data_count_expr lean_bounded_data_sum_expr
+lean_bounded_data_value_asset_quantity_expr lean_bounded_data_txout_address_asset_quantity_expr lean_bounded_txout_address_asset_quantity_expr lean_bounded_data_txout_script_hash_asset_quantity_expr lean_bounded_txout_script_hash_asset_quantity_expr lean_bounded_data_txin_script_hash_asset_quantity_expr
+lean_bounded_txin_script_hash_asset_quantity_expr lean_native_asset_quantity_in_value_expr lean_bool_prop lean_not_bool_prop lean_prop_and lean_prop_or
+lean_bounded_data_exact_count_prop lean_bounded_data_at_least_count_prop lean_bounded_data_exact_count lean_integer_at_least lean_count_expectation lean_bounded_data_count_expectation
+lean_integer_comparison predicate_expr conclusion_expr theorem_purpose purpose_context_expr purpose_shape_guards
+transparent_singleton_spending_input_guard predicate_needs_bounded_spending_input_context theorem_needs_bounded_spending_input_context transparent_bounded_spending_input_guard theorem_references_spending_datum transparent_singleton_spending_datum_guard
+transparent_bounded_spending_datum_guard transparent_singleton_txout_value_validity_guards theorem_list_length_at_most_guard theorem_context_bound_guards theorem_field_guard_expr proper_prefixes
+theorem_constructor_guard_expr theorem_constructor_guard_exprs theorem_linkage_root_guard_exprs valid_context_guards valid_context_hypothesis_lines hypothesis_lines
+prop_conjunction diagnostic_theorem_name contains_substring diagnostic_definition_body conjunction_projection projection_theorem_params
+source_hypotheses_call_for source_hypotheses_call hypotheses_call source_hypotheses_exprs source_hypotheses_exprs_for indexed_input_predicate_index
+indexed_output_predicate_index max_indexed_output_index theorem_prefers_opaque_output_tail max_indexed_input_index input_datum_record_name input_out_ref_record_name
+output_datum_record_name indexed_input_datum_field_source_facts indexed_output_datum_field_source_facts indexed_output_source_fact_projection_blocks indexed_projection_lemma diagnostic_hypothesis_projection_defs
+theorem_projection_args theorem_have_line theorem_hypothesis_is_integer_equals theorem_source_fact_name theorem_can_clear_projection_facts theorem_can_clear_valid_context_facts
+theorem_should_preserve_valid_context_fact theorem_projection_fact_lines theorem_minting_script_info_split_lines theorem_structural_split_lines diagnostic_theorem_defs theorem_source
+lean_toolchain plutus_core_blaster_rev cardano_ledger_api_blaster_rev lean_blaster_rev lakefile root_source
+prepared_source_with_prep_fuel_with_profile prepared_source_with_prep_fuel prepared_source strip_binder_types prepared_composed_source obligations_source_with_prep_fuel
+obligations_source lean_source_with_prep_fuel lean_source optimize_command_source optimize_source_with_prep_fuel optimize_source
+diagnostics_source_with_prep_fuel diagnostics_source manifest_json_with_prep_fuel_with_profile manifest_json_with_prep_fuel manifest_json readme_source_with_prep_fuel_with_profile
+readme_source_with_prep_fuel readme_source hex_of_bytes single_cbor_wrap_hex generate_with_prep_fuel generate
+```
+
+This old surface lets an installed client call internal helpers such as
+`lean_integer_equals`. It also lets the client construct, inspect, and
+exhaustively destructure `proof_preparation_profile`.
+
+#### Proposed installed API
+
+Add one explicit `src/blaster_gen.mli` with exactly one abstract type and the
+following 20 values. There are 18 callable functions and two string constants
+(`lakefile` and `root_source`). Preserve the inferred polymorphism of ignored
+arguments; narrowing those arguments would be an additional break.
+
+```ocaml
+type proof_preparation_profile
+
+val proof_preparation_profile_of_uplc_text :
+  string -> proof_preparation_profile
+
+val spec_source : program:Cabol_common.Ast.program -> string
+val lakefile : string
+val root_source : string
+
+val prepared_source_with_prep_fuel_with_profile :
+  proof_profile:proof_preparation_profile ->
+  prep_fuel:int ->
+  program:Cabol_common.Ast.program -> artifact_hex:string -> string
+
+val prepared_source_with_prep_fuel :
+  prep_fuel:int ->
+  program:Cabol_common.Ast.program -> artifact_hex:string -> string
+
+val prepared_source :
+  program:Cabol_common.Ast.program -> artifact_hex:string -> string
+
+val prepared_composed_source :
+  ?composed_name:string ->
+  program:Cabol_common.Ast.program ->
+  deep_binders:string ->
+  pin_ctx_app:string -> prep_fuel:int -> unit -> string
+
+val obligations_source_with_prep_fuel :
+  prep_fuel:'a ->
+  program:Cabol_common.Ast.program -> artifact_hex:'b -> string
+
+val obligations_source :
+  program:Cabol_common.Ast.program -> artifact_hex:'a -> string
+
+val lean_source_with_prep_fuel :
+  prep_fuel:'a ->
+  solver_timeout:int ->
+  program:Cabol_common.Ast.program -> artifact_hex:'b -> string
+
+val lean_source :
+  program:Cabol_common.Ast.program -> artifact_hex:'a -> string
+
+val optimize_source_with_prep_fuel :
+  prep_fuel:'a ->
+  program:Cabol_common.Ast.program -> artifact_hex:'b -> string
+
+val diagnostics_source_with_prep_fuel :
+  prep_fuel:'a ->
+  program:Cabol_common.Ast.program -> artifact_hex:'b -> string
+
+val manifest_json_with_prep_fuel_with_profile :
+  proof_profile:proof_preparation_profile ->
+  prep_fuel:int ->
+  solver_timeout:int ->
+  program:Cabol_common.Ast.program ->
+  uplc_file:string -> flat_file:string -> cbor_file:string -> string
+
+val manifest_json_with_prep_fuel :
+  prep_fuel:int ->
+  solver_timeout:int ->
+  program:Cabol_common.Ast.program ->
+  uplc_file:string -> flat_file:string -> cbor_file:string -> string
+
+val manifest_json :
+  program:Cabol_common.Ast.program ->
+  uplc_file:string -> flat_file:string -> cbor_file:string -> string
+
+val readme_source_with_prep_fuel_with_profile :
+  proof_profile:proof_preparation_profile ->
+  prep_fuel:int ->
+  solver_timeout:int ->
+  program:Cabol_common.Ast.program ->
+  uplc_file:string -> flat_file:string -> cbor_file:string -> string
+
+val readme_source :
+  program:Cabol_common.Ast.program ->
+  uplc_file:string -> flat_file:string -> cbor_file:string -> string
+
+val generate_with_prep_fuel :
+  prep_fuel:int ->
+  solver_timeout:int ->
+  program:Cabol_common.Ast.program ->
+  uplc_text:string -> flat_bytes:bytes -> output_dir:string -> unit
+```
+
+The new surface hides 436 values and five types. It also makes
+`proof_preparation_profile` abstract, so its five record fields stop being
+part of the installed contract. It does not change generator behavior or
+generated project bytes.
+
+#### Tracked callers and compatibility
+
+An exact tracked-tree search finds only two direct consumers and exactly the
+20 names retained above:
+
+| Consumer | Retained names used |
+|---|---|
+| `src/cabol.ml` | `generate_with_prep_fuel` |
+| `test/test_blaster_theorem.ml` | `diagnostics_source_with_prep_fuel`, `lakefile`, `lean_source`, `lean_source_with_prep_fuel`, `manifest_json`, `manifest_json_with_prep_fuel`, `manifest_json_with_prep_fuel_with_profile`, `obligations_source`, `obligations_source_with_prep_fuel`, `optimize_source_with_prep_fuel`, `prepared_composed_source`, `prepared_source`, `prepared_source_with_prep_fuel`, `prepared_source_with_prep_fuel_with_profile`, `proof_preparation_profile_of_uplc_text`, `readme_source`, `readme_source_with_prep_fuel_with_profile`, `root_source`, `spec_source` |
+
+No tracked caller accesses a proof-profile field. A set comparison between
+the proposed 20 `val` names and all tracked
+`Cabol_blaster.Blaster_gen.<name>` references is empty. Therefore the current
+repository is source-compatible with this exact interface.
+
+The change is still a public source and binary compatibility break for an
+unknown external installed client that uses any hidden helper, any of the five
+removed types, or the concrete proof-profile record. Existing compiled OCaml
+clients must rebuild after the CMI changes even if they use only retained
+names.
+
+#### Executable evidence
+
+All commands ran in Nix in the isolated worktree at the exact base above.
+
+- `timeout 1200 nix develop -c dune build @install` — exit 0.
+- `ocamlobjinfo _build/install/default/lib/cabol/blaster/cabol_blaster__Blaster_gen.cmi`
+  — unit `Cabol_blaster__Blaster_gen`, interface digest
+  `d025fe65d996b0df544c4a8fdb7703b2`.
+- `ocamlc ... -i` over `include Cabol_blaster.Blaster_gen`, followed by a
+  top-level declaration count — `items=462 types=6 values=456`; the complete
+  inferred text has the SHA-256 recorded above.
+- `git grep -h -o 'Cabol_blaster\.Blaster_gen\.[a-zA-Z0-9_]*' -- src test`
+  with `sort -u` — 20 names. `git grep -l` returns only `src/cabol.ml` and
+  `test/test_blaster_theorem.ml`.
+- A temporary proposed module was sealed by the exact interface above —
+  `PROPOSED_SEAL_COMPILE=PASS`.
+- A temporary client that references all 20 retained values compiled against
+  that sealed module — `PRESERVED_20_CLIENT_COMPILE=PASS`.
+- The same temporary old-surface client compiled against the current
+  installed CMI while calling `lean_integer_equals` and exhaustively matching
+  all five proof-profile fields — `OLD_SURFACE_COMPILE=PASS`.
+- Against the sealed proposed interface, the hidden-helper probe fails with
+  exit 2 and `Unbound value "Ox_b03_proposed_api.lean_integer_equals"`.
+- Against the sealed proposed interface, the exhaustive-profile probe fails
+  with exit 2 and `Unbound record field "recursive_uplc"`.
+
+The temporary proposal text used by these probes is 83 lines, contains
+exactly 20 `val` declarations, and has SHA-256
+`4be5d40b658b9404e793eebfe0b3c34ca4ac04d643a7bb2a9120ab88f2ffb6d3`.
+No production or test file was changed for this decision packet.
+
+#### Decision, fallback, and rollback
+
+Approve because CABOL is pre-v1, every tracked caller is preserved, and the
+current inferred surface exposes hundreds of split-module implementation
+details by accident. Approval authorizes only adding the exact `.mli` above,
+then rebuilding and rerunning the focused generator, byte-identity, installed
+client, `@install`, and bounded Blaster gates. It does not approve PREP_CEK as
+a product proof route and does not by itself close OX-B03.
+
+If source compatibility with unknown external users is required, reject or
+defer this row and keep the current unsealed facade through a versioned
+release boundary. The more costly fallback is a deprecation `.mli` that lists
+all 462 current items before a later removal. If an implemented narrowing
+must be rolled back, remove the new `.mli`, rebuild the install, and rerun the
+same gates; this restores the inferred source surface, but external compiled
+clients still need a rebuild.
+
+The precise approval phrase is:
+
+```text
+Approve OX-B03-API exactly as specified; keep PREP_CEK qualification pending.
+```
+
 ## Follow-up approval response
 
 The recommended response is:
 
 ```text
-Approve CL-04, KD-06, AB-06, and PC-03.
+Approve CL-04, KD-06, AB-06, PC-03, and OX-B03-API.
 ```
 
 Approval permits only the exact protected assertions and installed type
 additions above. It does not approve unrelated golden churn, a fallback route,
-other API removals, or later Wave 6 expansion.
+other API removals, PREP_CEK qualification, or later Wave 6 expansion.
