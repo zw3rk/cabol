@@ -267,10 +267,30 @@ escaped_count="$(find "$escaped_versions" -mindepth 1 | wc -l | tr -d ' ')"
 test "$escaped_count" = 0
 test ! -e "$symlink_parent/.glm-lane.install.lock"
 
+# The process-scoped serialization inode is persistent and must never be
+# retired from owner metadata. Refuse a symlink instead of following it or
+# trying to recover it as though its pathname represented lock ownership.
+guard_parent="$workdir/guard-symlink"
+guard_target="$guard_parent/glm-lane"
+guard_external="$workdir/guard-external"
+mkdir -p "$guard_parent"
+seed_old_target "$guard_target"
+printf 'guard-sentinel\n' >"$guard_external"
+ln -s "$guard_external" "$guard_parent/.glm-lane.install.guard"
+set +e
+"$installer" "$guard_target" >"$workdir/guard-symlink.out" 2>&1
+guard_symlink_ec=$?
+set -e
+test "$guard_symlink_ec" -ne 0
+test -f "$guard_target/old-valid"
+test "$(cat "$guard_external")" = guard-sentinel
+test ! -e "$guard_parent/.glm-lane.install.lock"
+
 # A stale decision is valid only for the exact generation and owner identity
 # that it observed. Pause R1 after it validates stale generation A but before
-# it claims anything. Let R2 retire A and acquire live generation B. R1 must
-# not claim B's owner file, move B's lock directory, or remove B's metadata.
+# it mutates anything. R2 must be excluded until every R1 process that could
+# mutate A is dead. Automatic OS-lock release then lets R2 retire A and publish
+# live generation B. R1 must never claim, move, remove, hide, or change B.
 stale_parent="$workdir/stale-race"
 stale_target="$stale_parent/glm-lane"
 stale_lock="$stale_parent/.glm-lane.install.lock"
@@ -278,12 +298,15 @@ stale_r1_bin="$workdir/stale-r1-bin"
 stale_r2_bin="$workdir/stale-r2-bin"
 stale_r1_pause_once="$workdir/stale-r1-pause-once"
 stale_r1_validated="$workdir/stale-r1-validated"
+stale_r1_mv_pid="$workdir/stale-r1-mv-pid"
 stale_r1_release="$workdir/stale-r1-release"
 stale_r1_mutated="$workdir/stale-r1-mutated"
 stale_r1_claimed_b="$workdir/stale-r1-claimed-b"
 stale_r1_moved_b="$workdir/stale-r1-moved-b"
 stale_r1_removed_b="$workdir/stale-r1-removed-b"
 stale_r1_hid_b="$workdir/stale-r1-hid-b"
+stale_b_live="$workdir/stale-b-live"
+stale_r2_retired_a="$workdir/stale-r2-retired-a"
 stale_r2_paused="$workdir/stale-r2-paused"
 stale_r2_release="$workdir/stale-r2-release"
 stale_successor_owner="$workdir/stale-successor-owner.env"
@@ -302,6 +325,7 @@ printf '%s\n' \
   'case "$src:$dst" in' \
   '  "$GLM_TEST_LOCK/owner.env":"$GLM_TEST_LOCK/owner.env.retired."*)' \
   '    if mkdir "$GLM_TEST_PAUSE_ONCE" 2>/dev/null; then' \
+  '      printf "%s\n" "$$" >"$GLM_TEST_MV_PID"' \
   '      : >"$GLM_TEST_VALIDATED"' \
   '      while ! test -f "$GLM_TEST_R1_RELEASE"; do sleep 0.01; done' \
   '    fi' \
@@ -309,7 +333,7 @@ printf '%s\n' \
   'esac' \
   '"$GLM_TEST_REAL_MV" "$@"' \
   'ec=$?' \
-  'if test "$ec" -eq 0 && test -f "$GLM_TEST_R1_RELEASE"; then' \
+  'if test "$ec" -eq 0 && test -f "$GLM_TEST_B_LIVE"; then' \
   '  case "$src:$dst" in' \
   '    "$GLM_TEST_LOCK/owner.env":"$GLM_TEST_LOCK/owner.env.retired."*)' \
   '      if cmp -s "$GLM_TEST_SUCCESSOR_OWNER" "$dst"; then' \
@@ -327,27 +351,47 @@ printf '%s\n' \
   '#!/bin/sh' \
   '"$GLM_TEST_REAL_RM" "$@"' \
   'ec=$?' \
-  'if test "$ec" -eq 0 && test -f "$GLM_TEST_R1_RELEASE"; then' \
+  'if test "$ec" -eq 0 && test -f "$GLM_TEST_B_LIVE"; then' \
   '  : >"$GLM_TEST_REMOVED_B"' \
   'fi' \
   'exit "$ec"' \
   >"$stale_r1_bin/rm"
 printf '%s\n' \
   '#!/bin/sh' \
+  'src=""' \
+  'dst=""' \
+  'if test "${1:-}" = --; then src="${2:-}"; dst="${3:-}"; else src="${1:-}"; dst="${2:-}"; fi' \
+  '"$GLM_TEST_REAL_MV" "$@"' \
+  'ec=$?' \
+  'if test "$ec" -eq 0; then' \
+  '  case "$src:$dst" in' \
+  '    "$GLM_TEST_LOCK/owner.env":"$GLM_TEST_LOCK/owner.env.retired."*)' \
+  '      if grep -q "^token=$GLM_TEST_TOKEN_A$" "$dst"; then' \
+  '        : >"$GLM_TEST_RETIRED_A"' \
+  '      fi ;;' \
+  '  esac' \
+  'fi' \
+  'exit "$ec"' \
+  >"$stale_r2_bin/mv"
+printf '%s\n' \
+  '#!/bin/sh' \
   ': >"$GLM_TEST_R2_PAUSED"' \
   'while ! test -f "$GLM_TEST_R2_RELEASE"; do sleep 0.01; done' \
   'exec "$GLM_TEST_REAL_CP" "$@"' \
   >"$stale_r2_bin/cp"
-chmod +x "$stale_r1_bin/mv" "$stale_r1_bin/rm" "$stale_r2_bin/cp"
+chmod +x "$stale_r1_bin/mv" "$stale_r1_bin/rm" \
+  "$stale_r2_bin/mv" "$stale_r2_bin/cp"
 PATH="$stale_r1_bin:$PATH" \
   GLM_TEST_PAUSE_ONCE="$stale_r1_pause_once" \
   GLM_TEST_VALIDATED="$stale_r1_validated" \
+  GLM_TEST_MV_PID="$stale_r1_mv_pid" \
   GLM_TEST_R1_RELEASE="$stale_r1_release" \
   GLM_TEST_MUTATED="$stale_r1_mutated" \
   GLM_TEST_CLAIMED_B="$stale_r1_claimed_b" \
   GLM_TEST_MOVED_B="$stale_r1_moved_b" \
   GLM_TEST_REMOVED_B="$stale_r1_removed_b" \
   GLM_TEST_HID_B="$stale_r1_hid_b" \
+  GLM_TEST_B_LIVE="$stale_b_live" \
   GLM_TEST_SUCCESSOR_OWNER="$stale_successor_owner" \
   GLM_TEST_REAL_MV="$real_mv" GLM_TEST_REAL_RM="$real_rm" \
   GLM_TEST_LOCK="$stale_lock" \
@@ -358,11 +402,37 @@ wait_for_file "$stale_r1_validated"
 test "$(awk -F= '$1 == "token" { print $2; exit }' \
   "$stale_lock/owner.env")" = "$stale_token_a"
 PATH="$stale_r2_bin:$PATH" GLM_TEST_REAL_CP="$real_cp" \
+  GLM_TEST_REAL_MV="$real_mv" GLM_TEST_LOCK="$stale_lock" \
+  GLM_TEST_TOKEN_A="$stale_token_a" \
+  GLM_TEST_RETIRED_A="$stale_r2_retired_a" \
   GLM_TEST_R2_PAUSED="$stale_r2_paused" \
   GLM_TEST_R2_RELEASE="$stale_r2_release" \
   "$installer" "$stale_target" >"$workdir/stale-r2.out" 2>&1 &
 stale_r2=$!
 test_pids+=("$stale_r2")
+stale_interleaved=0
+for _ in {1..50}; do
+  if test -f "$stale_r2_paused"; then
+    stale_interleaved=1
+    break
+  fi
+  sleep 0.01
+done
+if test "$stale_interleaved" -eq 0; then
+  # R2 is blocked on the OS guard. Killing only the shell must not release the
+  # inherited lock while its paused mv child can still mutate A.
+  test "$(awk -F= '$1 == "token" { print $2; exit }' \
+    "$stale_lock/owner.env")" = "$stale_token_a"
+  stale_r1_mv_process="$(cat "$stale_r1_mv_pid")"
+  kill -TERM "$stale_r1"
+  sleep 0.1
+  test ! -e "$stale_r2_paused" || {
+    echo "serialization lock was released while R1 mutation child lived" >&2
+    exit 1
+  }
+  kill -TERM "$stale_r1_mv_process" 2>/dev/null || true
+fi
+wait_for_file "$stale_r2_retired_a"
 wait_for_file "$stale_r2_paused"
 cp "$stale_lock/owner.env" "$stale_successor_owner"
 successor_pid="$(awk -F= '$1 == "pid" { print $2; exit }' \
@@ -371,8 +441,11 @@ successor_token="$(awk -F= '$1 == "token" { print $2; exit }' \
   "$stale_successor_owner")"
 test "$successor_token" != "$stale_token_a"
 kill -0 "$successor_pid"
-: >"$stale_r1_release"
-wait_for_file "$stale_r1_mutated"
+: >"$stale_b_live"
+if test "$stale_interleaved" -eq 1; then
+  : >"$stale_r1_release"
+  wait_for_file "$stale_r1_mutated"
+fi
 stale_race_failed=0
 if test -e "$stale_r1_claimed_b"; then
   echo "R1 claimed live successor generation B after validating A" >&2
@@ -405,7 +478,9 @@ set +e
 wait "$stale_r2"
 stale_r2_ec=$?
 set -e
-if test "$stale_r1_ec" -ne 0 || test "$stale_r2_ec" -ne 0; then
+if { test "$stale_interleaved" -eq 1 && test "$stale_r1_ec" -ne 0; } \
+  || { test "$stale_interleaved" -eq 0 && test "$stale_r1_ec" -eq 0; } \
+  || test "$stale_r2_ec" -ne 0; then
   echo "stale install recoverers failed r1=$stale_r1_ec r2=$stale_r2_ec" >&2
   sed -n '1,80p' "$workdir/stale-r1.out" >&2
   sed -n '1,80p' "$workdir/stale-r2.out" >&2

@@ -29,6 +29,10 @@ SHELL_PREFIXES = frozenset(
 )
 NON_EXECUTING_REFERENCES = frozenset({"echo", "printf"})
 NESTED_SHELLS = frozenset({"bash", "sh", "zsh", "ksh", "dash"})
+NESTED_SHELL_OPTIONS_WITH_ARGUMENT = frozenset(
+    {"-O", "+O", "--init-file", "--rcfile"}
+)
+NESTED_SHELL_LONG_OPTIONS_WITH_ARGUMENT = ("--init-file=", "--rcfile=")
 UNCONDITIONAL_OPS = {None, ";"}
 FUNCTION_DEF_NEXT = frozenset({"()", "(", "(){"})
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -46,7 +50,19 @@ def diagnostic(path: Path, line: int, message: str) -> str:
 def is_continued(line: str) -> bool:
     stripped = line.rstrip()
     backslashes = len(stripped) - len(stripped.rstrip("\\"))
-    return backslashes % 2 == 1
+    if backslashes % 2 == 1:
+        return True
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|()")
+    lexer.whitespace_split = True
+    lexer.commenters = "#"
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        # A quoted shell word can continue across a physical newline. Keep the
+        # logical command together so the full-block parse can reject it if the
+        # quote never closes.
+        return True
+    return bool(tokens) and tokens[-1] in {"&&", "||"}
 
 
 def shell_units(command: str) -> list[tuple[str | None, list[str]]]:
@@ -88,15 +104,22 @@ def first_word(tokens: list[str]) -> str:
     return ""
 
 
-def command_name(tokens: list[str]) -> str:
+def command_index(tokens: list[str]) -> int | None:
     index = 0
     while index < len(tokens):
         token = tokens[index]
         if ASSIGNMENT.match(token) or token in SHELL_PREFIXES:
             index += 1
             continue
-        return token.rsplit("/", maxsplit=1)[-1]
-    return ""
+        return index
+    return None
+
+
+def command_name(tokens: list[str]) -> str:
+    index = command_index(tokens)
+    if index is None:
+        return ""
+    return tokens[index].rsplit("/", maxsplit=1)[-1]
 
 
 def is_wait_function_definition(tokens: list[str]) -> bool:
@@ -168,6 +191,12 @@ def nested_shell_texts(tokens: list[str], variables: dict[str, str]) -> list[str
                 token = tokens[cursor]
                 if token == "--":
                     break
+                if token in NESTED_SHELL_OPTIONS_WITH_ARGUMENT:
+                    cursor += 2
+                    continue
+                if token.startswith(NESTED_SHELL_LONG_OPTIONS_WITH_ARGUMENT):
+                    cursor += 1
+                    continue
                 if token == "-c" or (
                     token.startswith("-")
                     and not token.startswith("--")
@@ -287,8 +316,12 @@ def scan_shell_block(
             under_control = bool(controls) or not execution_is_unconditional
             executable = command_name(tokens)
             is_reference = executable in NON_EXECUTING_REFERENCES
+            executable_index = command_index(tokens)
+            executable_tokens = (
+                tokens[executable_index:] if executable_index is not None else []
+            )
             has_dispatch = not is_reference and any(
-                is_dispatch_token(token) for token in tokens
+                is_dispatch_token(token) for token in executable_tokens
             )
             has_start = is_unconditional_start(op, tokens, under_control)
             has_wait = is_unconditional_wait(op, tokens, under_control)
@@ -364,6 +397,7 @@ def scan_text(path: Path, text: str) -> list[str]:
     historical_block = False
     fence_char = ""
     fence_length = 0
+    fence_indent = 0
     commands: list[tuple[int, str]] = []
     command_line = 0
     command_parts: list[str] = []
@@ -405,6 +439,7 @@ def scan_text(path: Path, text: str) -> list[str]:
             historical_block = historical_section
             fence_char = fence[0]
             fence_length = len(fence)
+            fence_indent = len(match.group("indent"))
             commands = []
             command_line = 0
             command_parts = []
@@ -427,16 +462,25 @@ def scan_text(path: Path, text: str) -> list[str]:
             continue
 
         if shell_block:
+            content_line = line
+            stripped_indent = 0
+            while stripped_indent < fence_indent \
+                and stripped_indent < len(content_line) \
+                and content_line[stripped_indent] == " ":
+                stripped_indent += 1
+            content_line = content_line[stripped_indent:]
             if pending_heredocs:
                 delimiter, strip_tabs = pending_heredocs[0]
-                candidate = line.lstrip("\t") if strip_tabs else line
+                candidate = (
+                    content_line.lstrip("\t") if strip_tabs else content_line
+                )
                 if candidate == delimiter:
                     pending_heredocs.pop(0)
                 continue
             if not command_parts:
                 command_line = number
-            command_parts.append(line)
-            if not is_continued(line):
+            command_parts.append(content_line)
+            if not is_continued(content_line):
                 flush_command()
 
     if inside:

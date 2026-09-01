@@ -8,6 +8,7 @@ target_parent="$(dirname -- "$target")"
 target_name="$(basename -- "$target")"
 versions="$target_parent/.glm-lane.versions"
 install_lock="$target_parent/.glm-lane.install.lock"
+serialization_lock="$target_parent/.glm-lane.install.guard"
 stage_root=""
 version=""
 swap_path=""
@@ -21,6 +22,7 @@ stale_owner_pid=""
 stale_owner_started=""
 stale_owner_token=""
 claimed_install_owner=""
+serialization_lock_held=0
 
 test "$target_name" = glm-lane || {
   echo "install target must end in glm-lane: $target" >&2
@@ -103,6 +105,49 @@ new_install_token() {
   token="$(LC_ALL=C od -An -N16 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')"
   [[ "$token" =~ ^[0-9a-f]{32}$ ]] || return 1
   printf '%s\n' "$token"
+}
+
+# Keep one stable inode and let the kernel own its lifetime semantics. The
+# descriptor is intentionally inherited by child commands: if this shell dies
+# while mv(1) is still running, no successor can inspect or mutate the shared
+# install lock until that old mutation has also exited.
+acquire_serialization_lock() {
+  local timeout_seconds="${GLM_LANE_INSTALL_SERIAL_TIMEOUT_SECONDS:-20}"
+  [[ "$timeout_seconds" =~ ^[0-9]+$ ]] || {
+    echo "GLM_LANE_INSTALL_SERIAL_TIMEOUT_SECONDS must be a nonnegative integer" >&2
+    return 2
+  }
+  test ! -L "$serialization_lock" || {
+    echo "glm-lane serialization lock must not be a symlink: $serialization_lock" >&2
+    return 2
+  }
+  exec 9>>"$serialization_lock" || {
+    echo "cannot open glm-lane serialization lock: $serialization_lock" >&2
+    return 2
+  }
+  if test -L "$serialization_lock"; then
+    exec 9>&-
+    echo "glm-lane serialization lock must not be a symlink: $serialization_lock" >&2
+    return 2
+  fi
+  if command -v flock >/dev/null 2>&1; then
+    flock -w "$timeout_seconds" 9 || {
+      exec 9>&-
+      echo "timed out waiting for glm-lane serialization lock: $serialization_lock" >&2
+      return 1
+    }
+  elif command -v lockf >/dev/null 2>&1; then
+    lockf -s -t "$timeout_seconds" 9 || {
+      exec 9>&-
+      echo "timed out waiting for glm-lane serialization lock: $serialization_lock" >&2
+      return 1
+    }
+  else
+    exec 9>&-
+    echo "glm-lane installation requires flock or lockf" >&2
+    return 2
+  fi
+  serialization_lock_held=1
 }
 
 claim_install_lock_generation() {
@@ -267,6 +312,10 @@ cleanup() {
     rmdir -- "$install_lock" 2>/dev/null || true
     lock_held=0
   fi
+  if test "$serialization_lock_held" -eq 1; then
+    exec 9>&-
+    serialization_lock_held=0
+  fi
   test "$cleanup_ec" -eq 0 || {
     echo "glm-lane installer rollback failed; target remains valid but needs inspection" >&2
   }
@@ -283,6 +332,7 @@ trap 'signal_exit 130' INT
 trap 'signal_exit 143' TERM
 
 mkdir -p "$target_parent"
+acquire_serialization_lock
 if test -L "$versions"; then
   echo "glm-lane version root must not be a symlink: $versions" >&2
   exit 2
