@@ -5,6 +5,7 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 setup="$repo_root/lode/language-family/m3/scripts/setup-fe-worktrees.sh"
+guard="$repo_root/lode/language-family/m3/scripts/fe-task-guard.sh"
 mock_writer="$repo_root/scripts/test/family/fixtures/mock_fe_writer.cjs"
 mock_electron="$repo_root/scripts/test/family/fixtures/mock_zcode_electron.sh"
 mock_zcode="$repo_root/scripts/test/family/fixtures/mock_zcode.cjs"
@@ -24,13 +25,17 @@ cleanup() {
     wait "$first_writer" 2>/dev/null || true
   fi
   local pid
-  for pid in "${extra_mock_pids[@]}"; do
-    kill "$pid" 2>/dev/null || true
-  done
-  for pid in "${extra_writer_pids[@]}"; do
-    kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-  done
+  if test "${#extra_mock_pids[@]}" -gt 0; then
+    for pid in "${extra_mock_pids[@]}"; do
+      kill "$pid" 2>/dev/null || true
+    done
+  fi
+  if test "${#extra_writer_pids[@]}" -gt 0; then
+    for pid in "${extra_writer_pids[@]}"; do
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+    done
+  fi
   rm -rf -- "$workdir"
 }
 trap cleanup EXIT
@@ -57,6 +62,53 @@ expect_reject() {
     fail_case "$label" "unsafe invocation was accepted"
   fi
 }
+
+wait_for_file() {
+  local path="$1" polls="${2:-100}" i
+  for ((i = 0; i < polls; i++)); do
+    test -f "$path" && return 0
+    sleep 0.05
+  done
+  return 1
+}
+
+wait_for_exit() {
+  local pid="$1" polls="${2:-100}" i
+  for ((i = 0; i < polls; i++)); do
+    kill -0 "$pid" 2>/dev/null || return 0
+    sleep 0.05
+  done
+  return 1
+}
+
+remove_test_lock() {
+  local lock="$1"
+  test -d "$lock" || return 0
+  find "$lock" -mindepth 1 -maxdepth 1 -type f -delete
+  rmdir -- "$lock" 2>/dev/null || true
+}
+
+# Delay exactly the first child process-start lookup. The production guard
+# sees an ordinary ps executable; this exported test wrapper makes the narrow
+# post-$! / pre-child.env acquisition window deterministic without adding a
+# production-only test hook.
+CABOL_FE_TEST_REAL_PS="$(command -v ps)"
+export CABOL_FE_TEST_REAL_PS
+ps() {
+  local target=""
+  if test "${CABOL_FE_TEST_DELAY_CHILD_LSTART:-0}" = 1 \
+    && test "${1:-}" = -o && test "${2:-}" = 'lstart=' \
+    && test "${3:-}" = -p; then
+    target="${4:-}"
+    if test -n "$target" && test "$target" != "$$" \
+      && mkdir "${CABOL_FE_TEST_DELAY_MARKER}.claim" 2>/dev/null; then
+      printf '%s\n' "$target" >"$CABOL_FE_TEST_DELAY_MARKER"
+      sleep "${CABOL_FE_TEST_DELAY_SECONDS:-3}"
+    fi
+  fi
+  "$CABOL_FE_TEST_REAL_PS" "$@"
+}
+export -f ps
 
 init_repo() {
   local path="$1"
@@ -281,6 +333,122 @@ for forwarded_signal in HUP INT; do
   if test -e "$term_lock"; then
     fail_case "${signal_name}_forward" \
       "writer lock remained after forwarded $forwarded_signal"
+  fi
+done
+
+# The guard knows the direct child as soon as `$!` is assigned. If metadata
+# publication times out, it must terminate and reap that known child before
+# retiring the lock. Otherwise the old child can write through a replacement
+# lock pathname and execute through the successor's launch gate.
+acquire_delay_marker="$workdir/acquire-delay-child.pid"
+acquire_runs="$workdir/acquire-generation-runs"
+acquire_lock="$(git -C "$pascard" rev-parse --git-path cabol-fe-writer.lock)"
+env CABOL_FE_TEST_DELAY_CHILD_LSTART=1 \
+  CABOL_FE_TEST_DELAY_MARKER="$acquire_delay_marker" \
+  CABOL_FE_TEST_DELAY_SECONDS=10 \
+  "$guard" run --lane pascard --task guard-r1 --path "$pascard" \
+  --branch family/pascard-guard-r1 --base "$base_sha" \
+  --controller-root "$controller" -- \
+  /bin/sh -c 'printf "first-start\n" >>"$1"; sleep 30' sh "$acquire_runs" \
+  >"$workdir/acquire-timeout.out" 2>&1 &
+acquire_guard=$!
+extra_writer_pids+=("$acquire_guard")
+if ! wait_for_file "$acquire_delay_marker" 40; then
+  fail_case acquisition_timeout_reap "delayed acquisition child was not observed"
+fi
+acquire_child="$(cat "$acquire_delay_marker" 2>/dev/null || true)"
+test -n "$acquire_child" && extra_mock_pids+=("$acquire_child")
+set +e
+wait "$acquire_guard" 2>/dev/null
+acquire_status=$?
+set -e
+test "$acquire_status" -eq 2 \
+  || fail_case acquisition_timeout_reap "unexpected acquisition status $acquire_status"
+if test -n "$acquire_child" && kill -0 "$acquire_child" 2>/dev/null; then
+  fail_case acquisition_timeout_reap "known acquisition child survived owner exit"
+fi
+if test -e "$acquire_lock"; then
+  fail_case acquisition_timeout_reap "lock remained after acquisition child was reaped"
+fi
+
+# Keep a successor generation alive across the old child's delayed wake-up.
+# A correct guard has already reaped the old child, so only `second-start`
+# can appear. The rejected implementation runs both commands here.
+second_started="$workdir/acquire-second.started"
+env "$guard" run --lane pascard --task guard-r1 --path "$pascard" \
+  --branch family/pascard-guard-r1 --base "$base_sha" \
+  --controller-root "$controller" -- \
+  /bin/sh -c 'printf "second-start\n" >>"$1"; : >"$2"; sleep 15' \
+  sh "$acquire_runs" "$second_started" \
+  >"$workdir/acquire-successor.out" 2>&1 &
+successor_guard=$!
+extra_writer_pids+=("$successor_guard")
+if ! wait_for_file "$second_started" 40; then
+  fail_case acquisition_generation "successor generation did not launch"
+else
+  sleep 11
+fi
+if grep -q '^first-start$' "$acquire_runs" 2>/dev/null; then
+  fail_case acquisition_generation "old acquisition child used successor launch gate"
+fi
+test "$(grep -c '^second-start$' "$acquire_runs" 2>/dev/null || true)" -eq 1 \
+  || fail_case acquisition_generation "successor did not run exactly once"
+kill -TERM "$successor_guard" 2>/dev/null || true
+wait "$successor_guard" 2>/dev/null || true
+if test -n "$acquire_child" && kill -0 "$acquire_child" 2>/dev/null; then
+  kill -KILL "$acquire_child" 2>/dev/null || true
+  wait_for_exit "$acquire_child" 40 || true
+fi
+remove_test_lock "$acquire_lock"
+
+# Signals in the same acquisition window must not block in wait(2). They must
+# produce the conventional status, reap the known child, and leave no lock.
+for acquisition_signal_case in HUP:129 INT:130 TERM:143; do
+  acquisition_signal="${acquisition_signal_case%%:*}"
+  acquisition_expected="${acquisition_signal_case##*:}"
+  acquisition_name="$(printf '%s' "$acquisition_signal" | tr '[:upper:]' '[:lower:]')"
+  acquisition_marker="$workdir/acquire-$acquisition_name-child.pid"
+  acquisition_signal_lock="$(git -C "$karda" rev-parse --git-path cabol-fe-writer.lock)"
+  (
+    if wait_for_file "$acquisition_marker" 80 \
+      && wait_for_file "$acquisition_signal_lock/owner.env" 20; then
+      acquisition_owner="$(awk -F= '$1 == "owner_pid" { print $2; exit }' \
+        "$acquisition_signal_lock/owner.env")"
+      kill -"$acquisition_signal" "$acquisition_owner"
+    else
+      exit 1
+    fi
+  ) &
+  acquisition_sender=$!
+  extra_writer_pids+=("$acquisition_sender")
+  set +e
+  timeout -k 2 8 env CABOL_FE_TEST_DELAY_CHILD_LSTART=1 \
+    CABOL_FE_TEST_DELAY_MARKER="$acquisition_marker" \
+    CABOL_FE_TEST_DELAY_SECONDS=5 \
+    "$guard" run --lane karda --task guard-r1 --path "$karda" \
+    --branch family/karda-guard-r1 --base "$base_sha" \
+    --controller-root "$controller" -- /bin/sh -c 'sleep 30' \
+    >"$workdir/acquire-$acquisition_name.out" 2>&1
+  acquisition_status=$?
+  set -e
+  wait "$acquisition_sender" 2>/dev/null \
+    || fail_case "acquisition_${acquisition_name}" "signal sender failed"
+  test "$acquisition_status" -eq "$acquisition_expected" \
+    || fail_case "acquisition_${acquisition_name}" \
+      "expected $acquisition_expected, got $acquisition_status"
+  acquisition_child="$(cat "$acquisition_marker" 2>/dev/null || true)"
+  test -n "$acquisition_child" && extra_mock_pids+=("$acquisition_child")
+  if test -n "$acquisition_child" \
+    && kill -0 "$acquisition_child" 2>/dev/null; then
+    fail_case "acquisition_${acquisition_name}" \
+      "known acquisition child survived $acquisition_signal"
+    kill -KILL "$acquisition_child" 2>/dev/null || true
+    wait_for_exit "$acquisition_child" 40 || true
+  fi
+  if test -e "$acquisition_signal_lock"; then
+    fail_case "acquisition_${acquisition_name}" \
+      "writer lock remained after $acquisition_signal"
+    remove_test_lock "$acquisition_signal_lock"
   fi
 done
 
@@ -519,6 +687,69 @@ for relative in "${dispatch_work_orders[@]}"; do
   fi
 done
 
+active_identity_docs=(
+  lode/language-family/PROGRAMME-STATUS.md
+  lode/language-family/GOAL-NEXT-BACKLOG.md
+  lode/language-family/GOAL-TIER12-RESIDUAL-COMPLETE.md
+)
+dispatchable_work_orders=(
+  lode/language-family/m8/WO-OX-ADABASIC-CPS-SPANS.md
+  lode/language-family/m8/WO-OX-ADABASIC-NONGOAL-NEGATIVES.md
+  lode/language-family/m8/WO-OX-CARDALOG-AUDIT-EVIDENCE.md
+  lode/language-family/m8/WO-OX-CARDALOG-BOUNDED-SPECIALIZATION.md
+  lode/language-family/m8/WO-OX-CARDALOG-COMPARISONS.md
+  lode/language-family/m8/WO-OX-CARDALOG-CPS-SPANS.md
+  lode/language-family/m8/WO-OX-CARDALOG-REAL-VALUE-WALK.md
+  lode/language-family/m8/WO-OX-KARDA-CPS-SPANS.md
+  lode/language-family/m8/WO-OX-KARDA-G07A-PROCESS.md
+  lode/language-family/m8/WO-OX-KARDA-G07B-PUBLICATION.md
+  lode/language-family/m8/WO-OX-KARDA-MIGRATION-REGRESSIONS.md
+  lode/language-family/m8/WO-OX-PASCARD-AUDIT-PACK.md
+  lode/language-family/m8/WO-OX-PASCARD-CPS-SPANS.md
+  lode/language-family/m8/WO-OX-PASCARD-FC01-CEILINGS.md
+  lode/language-family/m8/WO-OX-PASCARD-MENHIR-CONFLICT.md
+  lode/language-family/m8/WO-OX-PASCARD-NONGOAL-NEGATIVES.md
+  lode/language-family/m8/WO-OX-PASCARD-PROPERTY-FUZZ.md
+  lode/language-family/m8/WO-OX-PASCARD-REAL-VALUE-WALK.md
+)
+for relative in "${active_identity_docs[@]}" "${dispatchable_work_orders[@]}"; do
+  if rg -q \
+    'cabol-(pascard|adabasic|karda|cardalog)([^a-zA-Z0-9_-]|$)|family/(pascard|adabasic|karda|cardalog)-dev' \
+    "$repo_root/$relative"; then
+    fail_case instruction_identity \
+      "active instruction retains retired shared identity: $relative"
+  fi
+done
+if rg -q -F 'GOAL-FULL-M3-FE.md' \
+  "$repo_root/lode/language-family/m3/scripts/fe-worker-pane.sh"; then
+  fail_case instruction_identity \
+    "fe-worker-pane still links the retired shared-lane setup"
+fi
+
+historical_dispatch_files=(
+  lode/language-family/adabasic/WORK-ORDER-M3.md
+  lode/language-family/m3/GOAL-FULL-M3-FE.md
+  lode/language-family/m4/WO-FULL-ADABASIC-W1.md
+  lode/language-family/m4/WO-FULL-CARDALOG-W1.md
+  lode/language-family/m4/WO-FULL-KARDA-W1.md
+  lode/language-family/m4/WO-FULL-PASCARD-W1.md
+  lode/language-family/m6/ASSURANCE-PREVIEW.md
+  lode/language-family/m6/WO-CARDALOG-LC3D-PROPERTY-CLOSURE-LUNA.md
+  lode/language-family/m6/WO-KARDA-K2C-LIVE-EVAL-COST-LUNA.md
+  lode/language-family/m9/WO-SURFACE-RETIREMENT-ADABASIC.md
+  lode/language-family/m9/WO-SURFACE-RETIREMENT-CARDALOG.md
+  lode/language-family/m9/WO-SURFACE-RETIREMENT-KARDA.md
+  lode/language-family/m9/WO-SURFACE-RETIREMENT-PASCARD.md
+)
+for relative in "${historical_dispatch_files[@]}"; do
+  if ! rg -q -F \
+    '**Dispatch status:** Historical record only; not dispatchable.' \
+    "$repo_root/$relative"; then
+    fail_case instruction_identity \
+      "historical shared-lane instruction is not frozen: $relative"
+  fi
+done
+
 for relative in \
   lode/language-family/m4/scripts/dispatch-four-glm.sh \
   lode/language-family/m4/scripts/dispatch-four-glm-short.sh \
@@ -531,11 +762,20 @@ do
   fi
 done
 
-for pid in "${extra_mock_pids[@]}" "${extra_writer_pids[@]}"; do
-  if test -n "$pid" && kill -0 "$pid" 2>/dev/null; then
-    fail_case process_residue "test process remains alive: pid=$pid"
-  fi
-done
+if test "${#extra_mock_pids[@]}" -gt 0; then
+  for pid in "${extra_mock_pids[@]}"; do
+    if test -n "$pid" && kill -0 "$pid" 2>/dev/null; then
+      fail_case process_residue "test process remains alive: pid=$pid"
+    fi
+  done
+fi
+if test "${#extra_writer_pids[@]}" -gt 0; then
+  for pid in "${extra_writer_pids[@]}"; do
+    if test -n "$pid" && kill -0 "$pid" 2>/dev/null; then
+      fail_case process_residue "test process remains alive: pid=$pid"
+    fi
+  done
+fi
 if find "$workdir" -name 'cabol-fe-writer.lock*' -print -quit \
   | grep -q .; then
   fail_case lock_residue "writer lock or retired lock remains in scratch repositories"

@@ -59,9 +59,14 @@ test-family-contract-coverage-self-test: ## Run C32 semantic and structural self
 	@timeout 120 bash scripts/test/family/test_glm_lane_dispatch.sh
 	@timeout 60 bash scripts/test/family/test_glm_canary_env.sh
 	@timeout 120 bash scripts/test/family/test_family_diagnostic_protocol.sh
+	@$(MAKE) --no-print-directory test-fe-worktree-isolation
 
 test-fe-worktree-isolation: ## Verify exact task worktrees and one live FE writer per worktree
-	@timeout 120 bash scripts/test/family/test_fe_worktree_isolation.sh
+	@timeout 180 bash scripts/test/family/test_fe_worktree_isolation.sh
+	@if test -x /bin/bash \
+	  && /bin/bash -c 'test "$${BASH_VERSINFO[0]}" -eq 3'; then \
+	  timeout 180 /bin/bash scripts/test/family/test_fe_worktree_isolation.sh; \
+	fi
 
 test-family-contract-coverage: ## Require every family implementation to reach L4
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --completeness || { code=$$?; test $$code -eq 1; echo "Make maps valid incomplete census to exit 2" >&2; exit 2; }
