@@ -1,7 +1,7 @@
 # WORK ORDER — PasCard PASC-0…3 residual (GLM pane B)
 
-**Dispatch to:** `/Users/angerman/Projects/zw3rk/cabol-pascard`  
-**Branch:** `family/pascard-dev`  
+**Dispatch identity:** the launcher-validated `CABOL_FE_ROOT`,
+`CABOL_FE_TASK`, `CABOL_FE_BRANCH`, and `CABOL_FE_BASE` environment values.
 **ACL (write only):** `src/pascard/` `test/pascard/` `examples/pascard/`  
 **Optional docs (if needed):** `lode/language-family/LANGUAGE-READINESS.md`  
 **Do not write:** `src/kernel` `src/backend` other FEs  
@@ -67,7 +67,7 @@ Goal law: `GOAL-LANGUAGES-AMBITIOUS.md` (anti-early-exit; no TSelect).
 ## How to run (in worktree)
 
 ```bash
-cd /Users/angerman/Projects/zw3rk/cabol-pascard
+cd "$CABOL_FE_ROOT"
 # ensure shell / direnv as for main cabol
 make test-pascard 2>&1 | tee /tmp/pascard-wo.log   # prefer worktree-local log
 ```

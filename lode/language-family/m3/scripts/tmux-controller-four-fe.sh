@@ -17,7 +17,7 @@ echo "============================================================"
 echo
 
 SESSION="${FAMILY_TMUX_SESSION:-cabol-family}"
-ROOT_CTRL="${CABOL_CTRL_ROOT:-/Users/angerman/Projects/zw3rk/cabol}"
+ROOT_CTRL="${CABOL_CTRL_ROOT:?set CABOL_CTRL_ROOT explicitly}"
 ROOT_PC="${CABOL_PASCARD_ROOT:?set CABOL_PASCARD_ROOT to a task worktree}"
 ROOT_AB="${CABOL_ADABASIC_ROOT:?set CABOL_ADABASIC_ROOT to a task worktree}"
 ROOT_KA="${CABOL_KARDA_ROOT:?set CABOL_KARDA_ROOT to a task worktree}"

@@ -14,12 +14,13 @@ GLM implementer (headless zcode in same cwd)
 Lane middle-manager reports tip + verdict to coordinator
     │
     ▼
-Coordinator merges family/*-dev after green gates
+Coordinator merges reviewed `family/<lane>-<task>` tips after green gates
 ```
 
 ## Middle-manager **does**
 
-1. Own the lane cwd ACL and worktree tip hygiene.
+1. Own one exact `cabol-<lane>-<task>` cwd and
+   `family/<lane>-<task>` tip under the lane ACL.
 2. Turn coordinator asks into **bounded WORK ORDERs** (one slice each).
 3. Source `glm-bounded-sync.sh`; dispatch `glm-dispatch.sh --sync` with
    `glm_bounded_start` and a wall-clock timeout.
@@ -33,6 +34,7 @@ Coordinator merges family/*-dev after green gates
 
 - Implement large FE surfaces in the controller tree.
 - Four GLMs on one cwd.
+- Dispatch to retired shared `cabol-<lane>` / `family/<lane>-dev` lanes.
 - Mark programme / ambitious goals complete.
 - Merge to integration (coordinator merges).
 - Trust empty GLM logs: check `git log base..HEAD` and tests.

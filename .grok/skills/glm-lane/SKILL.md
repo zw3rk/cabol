@@ -49,7 +49,8 @@ Scripts:
 
 ## Hard rules (all roles)
 
-1. **One GLM cwd per lane.** Never four GLMs on one tree.
+1. **One GLM cwd per task.** Use only `cabol-<lane>-<task>` linked worktrees
+   on `family/<lane>-<task>`. Shared lane worktrees and branches are retired.
 2. **ACL:** GLM and middle-manager only write paths listed in the WORK ORDER.
 3. **No Co-authored-by / Generated-by** trailers on commits.
 4. **Never** `update_goal(completed)` or claim multi-session goals done from a lane.
@@ -63,7 +64,8 @@ Scripts:
 
 For each lane (example: pascard / adabasic / karda / cardalog):
 
-1. Ensure worktree exists and is on the right branch (project: `m3/scripts/setup-fe-worktrees.sh`).
+1. Create or verify the exact task worktree with all five explicit arguments
+   to `m3/scripts/setup-fe-worktrees.sh`.
 2. Write or point at WORK ORDER files (use template).
 3. `spawn_subagent` with:
 
@@ -84,7 +86,7 @@ prompt: |
   1) <path-or-inline WO>
 
   For each WO:
-    1. Write WO file under cwd if needed (e.g. .glm-wo/WO-….md)
+    1. Keep the WO in the controller tree or another controller-owned path.
     2. Dispatch GLM via scripts/glm-bounded-sync.sh + glm-dispatch.sh --sync
     3. Wait via glm_bounded_wait
     4. Review via scripts/glm-review-prep.sh + make test
@@ -113,16 +115,20 @@ Do **not** implement FE packages in the controller cwd when project law forbids 
 ### B1 — Snapshot base tip
 
 ```bash
-cwd="$PWD"   # must already be the lane worktree
-base=$(git rev-parse --short HEAD)
+controller_root="<absolute-controller-root>"
+cwd="$PWD"   # must already be cabol-<lane>-<task>
+task="<task>"
+branch="family/<lane>-<task>"
+base="<exact-40-hex-controller-base>"
 lane="<lane-name>"
 logdir="${GLM_LOGDIR:-${TMPDIR:-/tmp}/glm-lane-$(id -u)/${lane}-$(date +%Y%m%d-%H%M%S)}"
-mkdir -p "$logdir" .glm-wo
+mkdir -p "$logdir"
 ```
 
 ### B2 — Materialize WORK ORDER
 
-Write `.glm-wo/WO-<slice>.md` from the template. Keep acceptance testable and non-goals explicit.
+Write `WO-<slice>.md` in the controller tree from the template. Keep acceptance
+testable and non-goals explicit. Do not copy the WO into the FE worktree.
 
 ### B3 — Dispatch GLM in a bounded synchronous process group
 
@@ -132,7 +138,11 @@ source "$skill_dir/scripts/glm-bounded-sync.sh"
 glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
   --cwd "$cwd" \
   --lane "$lane" \
-  --wo "$cwd/.glm-wo/WO-<slice>.md" \
+  --task "$task" \
+  --branch "$branch" \
+  --base "$base" \
+  --controller-root "$controller_root" \
+  --wo "$controller_root/path/to/WO-<slice>.md" \
   --logdir "$logdir" \
   --sync
 ```
@@ -143,7 +153,9 @@ Optional short prompt override only when no WO file:
 
 ```bash
 "$skill_dir/scripts/glm-dispatch.sh" \
-  --cwd "$cwd" --lane "$lane" --logdir "$logdir" --sync \
+  --cwd "$cwd" --lane "$lane" --task "$task" --branch "$branch" \
+  --base "$base" --controller-root "$controller_root" \
+  --logdir "$logdir" --sync \
   --prompt "GLM lane $lane: … ACL … make test-… green; commit; exit."
 ```
 
@@ -205,12 +217,12 @@ Return the fixed block from the spawn prompt (`VERDICT` / `TIP` / `TESTS` / …)
 
 ## CABOL language-family defaults (when in that monorepo)
 
-| Lane | Worktree env / default path | ACL | Test |
-|------|-----------------------------|-----|------|
-| pascard | `CABOL_PASCARD_ROOT` / `…/cabol-pascard` | `src/pascard test/pascard examples/pascard` | `make test-pascard` |
-| adabasic | `CABOL_ADABASIC_ROOT` / `…/cabol-adabasic` | `src/adabasic test/adabasic` | `make test-adabasic` |
-| karda | `CABOL_KARDA_ROOT` / `…/cabol-karda` | `src/karda test/karda` | `make test-karda` |
-| cardalog | `CABOL_CARDALOG_ROOT` / `…/cabol-cardalog` | `src/cardalog test/cardalog` | `make test-cardalog` |
+| Lane | Required task path | ACL | Test |
+|------|--------------------|-----|------|
+| pascard | `CABOL_PASCARD_ROOT=…/cabol-pascard-<task>` | `src/pascard test/pascard examples/pascard` | `make test-pascard` |
+| adabasic | `CABOL_ADABASIC_ROOT=…/cabol-adabasic-<task>` | `src/adabasic test/adabasic` | `make test-adabasic` |
+| karda | `CABOL_KARDA_ROOT=…/cabol-karda-<task>` | `src/karda test/karda` | `make test-karda` |
+| cardalog | `CABOL_CARDALOG_ROOT=…/cabol-cardalog-<task>` | `src/cardalog test/cardalog` | `make test-cardalog` |
 
 ZCode:
 
@@ -240,7 +252,8 @@ skill_dir=$HOME/.grok/skills/glm-lane
 # dispatch
 source "$skill_dir/scripts/glm-bounded-sync.sh"
 glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
-  --cwd "$WT" --lane pascard --wo "$WT/.glm-wo/WO.md" \
+  --cwd "$WT" --lane pascard --task "$TASK" --branch "$BRANCH" \
+  --base "$BASE" --controller-root "$CTRL" --wo "$CTRL/path/to/WO.md" \
   --logdir "$LOGDIR" --sync
 glm_bounded_wait
 # review dossier + tests

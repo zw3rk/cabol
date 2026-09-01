@@ -78,8 +78,9 @@ Coordinator (Grok main, …/cabol)
         │ glm-lane skill│               │               │
         ▼               ▼               ▼               ▼
      GLM (zcode)     GLM (zcode)     GLM (zcode)     GLM (zcode)
-     cabol-pascard   cabol-adabasic  cabol-karda     cabol-cardalog
-     family/*-dev    family/*-dev    family/*-dev    family/*-dev
+     cabol-pascard-  cabol-adabasic- cabol-karda-    cabol-cardalog-
+       <task>          <task>          <task>          <task>
+     family/<lane>-<task> (one exact branch and worktree for each current task)
 ```
 
 ### Skill (do not reinvent)
@@ -108,10 +109,10 @@ Coordinator (Grok main, …/cabol)
 
 | Lane | Path | Branch | ACL (write) | Test |
 |------|------|--------|-------------|------|
-| PasCard | `…/cabol-pascard` | `family/pascard-dev` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
-| AdaBasic | `…/cabol-adabasic` | `family/adabasic-dev` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
-| Karda | `…/cabol-karda` | `family/karda-dev` | `src/karda` `test/karda` | `make test-karda` |
-| CardaLog | `…/cabol-cardalog` | `family/cardalog-dev` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
+| PasCard | `…/cabol-pascard-<task>` | `family/pascard-<task>` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
+| AdaBasic | `…/cabol-adabasic-<task>` | `family/adabasic-<task>` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
+| Karda | `…/cabol-karda-<task>` | `family/karda-<task>` | `src/karda` `test/karda` | `make test-karda` |
+| CardaLog | `…/cabol-cardalog-<task>` | `family/cardalog-<task>` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
 
 Setup: `m3/scripts/setup-fe-worktrees.sh`.  
 Middle-manager spawn template: §6 and `glm-lane` Mode A.

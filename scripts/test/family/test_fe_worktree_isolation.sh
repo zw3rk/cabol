@@ -234,6 +234,56 @@ if test -e "$term_lock"; then
   fail_case term_forward "writer lock remained after forwarded TERM and wait"
 fi
 
+for forwarded_signal in HUP INT; do
+  signal_name="$(printf '%s' "$forwarded_signal" | tr '[:upper:]' '[:lower:]')"
+  signal_marker="$workdir/$signal_name-writer.marker"
+  signal_seen="$workdir/$signal_name-forwarded.marker"
+  (
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      if test -f "$term_lock/owner.env" && test -f "$signal_marker"; then
+        signal_guard="$(awk -F= '$1 == "owner_pid" { print $2; exit }' \
+          "$term_lock/owner.env")"
+        kill -"$forwarded_signal" "$signal_guard"
+        exit
+      fi
+      sleep 0.05
+    done
+    exit 1
+  ) &
+  signal_sender=$!
+  extra_writer_pids+=("$signal_sender")
+  set +e
+  env CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
+    CABOL_FE_TASK=guard-r1 CABOL_FE_BRANCH=family/pascard-guard-r1 \
+    CABOL_FE_BASE="$base_sha" ZCODE_BIN="$mock_writer" \
+    MOCK_FE_WRITER_MODE=hold MOCK_FE_WRITER_MARKER="$signal_marker" \
+    MOCK_FE_WRITER_TERM_MARKER="$signal_seen" \
+    "$pascard_tui" >"$workdir/$signal_name-writer.out" 2>&1
+  signal_status=$?
+  set -e
+  wait "$signal_sender" || \
+    fail_case "${signal_name}_forward" "signal sender did not find the guard"
+  signal_child="$(cat "$signal_marker" 2>/dev/null || true)"
+  test -n "$signal_child" && extra_mock_pids+=("$signal_child")
+  if ! grep -q "^SIG${forwarded_signal}:$signal_child$" "$signal_seen" 2>/dev/null; then
+    fail_case "${signal_name}_forward" \
+      "guard did not forward $forwarded_signal to mock writer"
+  fi
+  if kill -0 "$signal_child" 2>/dev/null; then
+    fail_case "${signal_name}_forward" \
+      "guard did not wait for mock writer after $forwarded_signal"
+    kill -TERM "$signal_child" 2>/dev/null || true
+  fi
+  case "$forwarded_signal:$signal_status" in
+    HUP:129 | INT:130) ;;
+    *) fail_case "${signal_name}_forward" "unexpected guard status $signal_status" ;;
+  esac
+  if test -e "$term_lock"; then
+    fail_case "${signal_name}_forward" \
+      "writer lock remained after forwarded $forwarded_signal"
+  fi
+done
+
 # SIGKILL cannot be forwarded. The durable lock metadata must therefore keep
 # both normal launch and explicit recovery closed while the orphan is alive.
 kill_marker="$workdir/kill-writer.marker"
@@ -303,6 +353,22 @@ if ! test -d "$lock_path"; then
   fail_case acquisition_window_recovery \
     "explicit recovery removed a lock with incomplete owner metadata"
 else
+  rmdir -- "$lock_path"
+fi
+
+mkdir -p "$lock_path"
+printf '%s\n' 'format=2' 'state=acquiring' 'owner_pid=999999' \
+  'owner_started=Mon Jan 1 00:00:00 2001' 'token=dead-acquirer' \
+  >"$lock_path/owner.env"
+expect_reject killed_acquirer_recovery env CABOL_CTRL_ROOT="$controller" \
+  CABOL_KARDA_ROOT="$karda" CABOL_FE_TASK=guard-r1 \
+  CABOL_FE_BRANCH=family/karda-guard-r1 CABOL_FE_BASE="$base_sha" \
+  CABOL_FE_RECOVER_STALE_LOCK=1 ZCODE_BIN="$mock_writer" "$karda_tui"
+if ! test -d "$lock_path"; then
+  fail_case killed_acquirer_recovery \
+    "explicit recovery removed a dead acquiring-state lock"
+else
+  rm -f -- "$lock_path/owner.env"
   rmdir -- "$lock_path"
 fi
 
@@ -390,6 +456,37 @@ for relative in "${guarded_scripts[@]}"; do
     fail_case guard_wiring "missing central guard reference in $relative"
   fi
 done
+
+expect_reject retired_pascard_canary \
+  "$repo_root/lode/language-family/m4/scripts/pascard-canary-1800.sh"
+expect_reject retired_adabasic_work_order \
+  "$repo_root/lode/language-family/adabasic/run-work-order.sh"
+for label in retired_pascard_canary retired_adabasic_work_order; do
+  if ! rg -q 'is retired' "$workdir/$label.out"; then
+    fail_case "$label" "retired launcher did not give migration guidance"
+  fi
+done
+
+# Keep the inventory derived from executable content, so a new live ZCode/GLM
+# entry point cannot bypass the central guard by being absent from this list.
+while IFS= read -r relative; do
+  relative="${relative#./}"
+  case "$relative" in
+    .grok/skills/glm-lane/scripts/glm-canary-env.sh \
+      | .grok/skills/glm-lane/scripts/glm-wait.sh)
+      continue
+      ;;
+  esac
+  if ! rg -q -F 'fe-task-guard.sh' "$repo_root/$relative"; then
+    fail_case launcher_census "unguarded discovered launcher: $relative"
+  fi
+done < <(
+  cd "$repo_root"
+  rg --hidden -l --glob '*.sh' --glob '!.git/**' \
+    --glob '!scripts/test/**' --glob '!lode/critical-review/**' \
+    --glob '!lode/archive/**' \
+    '(zcode\.cjs|ZCode\.app|glm-dispatch\.sh|zrun|--mode yolo)' . | sort
+)
 for relative in \
   lode/language-family/m4/scripts/dispatch-four-glm.sh \
   lode/language-family/m4/scripts/dispatch-four-glm-short.sh \
@@ -421,6 +518,28 @@ for relative in "${dispatch_work_orders[@]}"; do
     fail_case work_order_identity "retired shared lane identity remains in $relative"
   fi
 done
+
+for relative in \
+  lode/language-family/m4/scripts/dispatch-four-glm.sh \
+  lode/language-family/m4/scripts/dispatch-four-glm-short.sh \
+  lode/language-family/m4/scripts/dispatch-programme-glm.sh
+do
+  if ! rg -q 'CABOL_FE_ROOT="\$cwd".*CABOL_FE_TASK="\$task"' \
+    "$repo_root/$relative"; then
+    fail_case work_order_identity \
+      "launcher does not pass validated task identity to worker: $relative"
+  fi
+done
+
+for pid in "${extra_mock_pids[@]}" "${extra_writer_pids[@]}"; do
+  if test -n "$pid" && kill -0 "$pid" 2>/dev/null; then
+    fail_case process_residue "test process remains alive: pid=$pid"
+  fi
+done
+if find "$workdir" -name 'cabol-fe-writer.lock*' -print -quit \
+  | grep -q .; then
+  fail_case lock_residue "writer lock or retired lock remains in scratch repositories"
+fi
 
 if test "$failures" -ne 0; then
   printf 'FE worktree isolation: %d failure(s)\n' "$failures" >&2

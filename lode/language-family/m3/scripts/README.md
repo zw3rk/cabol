@@ -51,9 +51,21 @@ export CABOL_PASCARD_BASE="$base"
 ```
 
 The guard stores its lock in the linked worktree's Git administrative area,
-not in the tracked tree. A live lock rejects a second writer. A dead lock also
-rejects by default. After you verify that its recorded PID is dead, set
-`CABOL_FE_RECOVER_STALE_LOCK=1` for one explicit recovery attempt.
+not in the tracked tree. It records the guard, direct child, and isolated child
+process group with process-start identities. A live identity rejects a second
+writer. A complete dead lock also rejects by default. After you verify that all
+recorded identities are dead, set `CABOL_FE_RECOVER_STALE_LOCK=1` for one
+explicit recovery attempt.
+
+An incomplete lock can mean the guard died while it acquired the lock. The
+automatic recovery flag does not remove it because an unrecorded child can
+still be starting. A controller must inspect `owner.env`, `child.env`, the
+recorded PIDs/PGID, and `ps -ax -o pid=,ppid=,pgid=,stat=,command=`. Stop and
+reap every verified writer process first. Then resolve the exact lock path with
+`git -C <task-root> rev-parse --git-path cabol-fe-writer.lock` and move that one
+directory to a controller-owned quarantine for later inspection. Never use a
+broad recursive remove. Never recover an incomplete lock while process
+ownership is uncertain.
 
 ## Experimental four-FE layout
 
@@ -67,13 +79,14 @@ Optional env overrides:
 | Variable | Default |
 |----------|---------|
 | `FAMILY_TMUX_SESSION` | `cabol-family` |
-| `CABOL_CTRL_ROOT` | main cabol checkout |
+| `CABOL_CTRL_ROOT` | Explicit controller checkout |
 | `CABOL_<LANE>_ROOT` | Exact `cabol-<lane>-<task>` linked worktree |
 | `CABOL_<LANE>_TASK` | Task suffix used by path and branch |
 | `CABOL_<LANE>_BRANCH` | Exact `family/<lane>-<task>` branch |
 | `CABOL_<LANE>_BASE` | Exact 40-hex controller base |
 | `CABOL_FE_CONTROLLER_ROOT` | FE repository root for m4 dispatchers; defaults to `CABOL_CTRL_ROOT` |
 | `CABOL_FE_RECOVER_STALE_LOCK` | Set to `1` only for reviewed stale-lock recovery |
+| `CABOL_FE_SIGNAL_KILL_POLLS` | 50 ms polls before an isolated writer group escalates to KILL (default 100) |
 | `ZCODE_BIN` | ZCode app `zcode.cjs` |
 
 ## Verify FE smokes (no tmux required)

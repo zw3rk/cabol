@@ -1,6 +1,6 @@
 # WO — AdaBasic ABAS-0 EVALUATE surface — SHORT
 
-cwd: /Users/angerman/Projects/zw3rk/cabol-adabasic
+cwd/task/branch/base: launcher-validated `CABOL_FE_*` environment values
 ACL: src/adabasic test/adabasic only
 
 ## Do now

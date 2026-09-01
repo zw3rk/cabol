@@ -1,7 +1,7 @@
 # WORK ORDER — AdaBasic ABAS-0…2 residual (GLM pane A)
 
-**cwd:** `/Users/angerman/Projects/zw3rk/cabol-adabasic`  
-**branch:** `family/adabasic-dev`  
+**Dispatch identity:** the launcher-validated `CABOL_FE_ROOT`,
+`CABOL_FE_TASK`, `CABOL_FE_BRANCH`, and `CABOL_FE_BASE` environment values.
 **ACL write only:** `src/adabasic/` `test/adabasic/` `examples/adabasic/` (create examples dir if needed)  
 **Do not touch:** other FE packages, `src/kernel`, `src/backend`
 

@@ -33,13 +33,19 @@ dispatch() {
   test -n "$branch" || { echo "$branch_var is required" >&2; return 2; }
   test -n "$base" || { echo "$base_var is required" >&2; return 2; }
   test -f "$wo" || { echo "work order missing: $wo" >&2; return 2; }
+  if grep -Eq 'cabol-(pascard|adabasic|karda|cardalog)([^a-zA-Z0-9_-]|$)|family/(pascard|adabasic|karda|cardalog)-dev' "$wo"; then
+    echo "work order contains a retired shared lane identity: $wo" >&2
+    return 2
+  fi
   "$GUARD" check --lane "$pane" --task "$task" --path "$cwd" \
     --branch "$branch" --base "$base" --controller-root "$FE_CTRL"
   local log="$LOGDIR/${pane}.log"
   local pidf="$LOGDIR/${pane}.pid"
   local prompt
   prompt=$(cat "$wo")
-  prompt="You are GLM FE pane ${pane}. Read and execute the WORK ORDER below.
+  prompt="You are GLM FE pane ${pane}.
+Validated task identity: path=${cwd} task=${task} branch=${branch} base=${base}.
+Read and execute the WORK ORDER below.
 Work ONLY under ACL in the WO. Commit often. Run the make test target named in the WO.
 Do not mark the ambitious multi-language goal complete.
 
@@ -51,7 +57,9 @@ ${prompt}"
       --branch "$branch" --base "$base" --controller-root "$FE_CTRL")
     test "${CABOL_FE_RECOVER_STALE_LOCK:-0}" = 1 \
       && guard_args+=(--recover-stale-lock)
-    guard_args+=(-- stdbuf -oL -eL env ELECTRON_RUN_AS_NODE=1 \
+    guard_args+=(-- stdbuf -oL -eL env \
+      CABOL_FE_LANE="$pane" CABOL_FE_ROOT="$cwd" CABOL_FE_TASK="$task" \
+      CABOL_FE_BRANCH="$branch" CABOL_FE_BASE="$base" ELECTRON_RUN_AS_NODE=1 \
       "$ZAPP" "$ZJS" --cwd "$cwd" --mode yolo --prompt "$prompt")
     "$GUARD" "${guard_args[@]}"
   ) >"$log" 2>&1 &

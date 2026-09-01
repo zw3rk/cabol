@@ -10,10 +10,12 @@ if (mode === "hold") {
     process.exit(2);
   }
   fs.writeFileSync(marker, String(process.pid));
-  process.on("SIGTERM", () => {
-    if (termMarker) fs.writeFileSync(termMarker, String(process.pid));
-    setTimeout(() => process.exit(0), 150);
-  });
+  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+    process.on(signal, () => {
+      if (termMarker) fs.writeFileSync(termMarker, `${signal}:${process.pid}`);
+      setTimeout(() => process.exit(0), 150);
+    });
+  }
   setTimeout(() => process.exit(0), 30000);
 } else {
   process.stdout.write("mock FE writer: ok\n");

@@ -1,6 +1,6 @@
 # WO — CardaLog CLOG-2 recovery-vault strengthen — SHORT
 
-cwd: /Users/angerman/Projects/zw3rk/cabol-cardalog
+cwd/task/branch/base: launcher-validated `CABOL_FE_*` environment values
 ACL: src/cardalog test/cardalog only
 
 ## Do now

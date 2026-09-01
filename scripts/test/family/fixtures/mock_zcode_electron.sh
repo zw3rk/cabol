@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mock ZCode electron entry for glm-dispatch regression tests.
-# Set MOCK_GLM_MODE: ok | zero | fail | slow | hang | stubborn | commit
+# Set MOCK_GLM_MODE: ok | zero | fail | slow | hang | stubborn | orphan | commit
 set -euo pipefail
 
 if [[ -n "${MOCK_GLM_PIDFILE:-}" ]]; then
@@ -48,8 +48,21 @@ case "${MOCK_GLM_MODE:-ok}" in
       sleep 1 || true
     done
     ;;
+  orphan)
+    [[ -n "${MOCK_GLM_ORPHAN_PIDFILE:-}" ]] || {
+      echo "mock-zcode: MOCK_GLM_ORPHAN_PIDFILE is required" >&2
+      exit 2
+    }
+    (
+      trap '' HUP
+      echo "$BASHPID" >"$MOCK_GLM_ORPHAN_PIDFILE"
+      exec sleep "${MOCK_GLM_HANG_SECONDS:-120}"
+    ) &
+    echo "mock-zcode: direct child exited; descendant remains"
+    ;;
   commit)
-    if [[ -n "$CWD" && -d "$CWD/.git" ]]; then
+    if [[ -n "$CWD" ]] \
+      && git -C "$CWD" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
       git -C "$CWD" commit --allow-empty -m "mock glm lane commit" >/dev/null 2>&1 || true
     fi
     echo "mock-zcode: committed"

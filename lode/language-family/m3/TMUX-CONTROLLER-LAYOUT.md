@@ -42,8 +42,8 @@ Controller drives, monitors, and supervises A–D. GLM is high/max offload for i
 `GOAL-DRIVE-FOUR-FE.md` (monitor + instruct + steer GLM via zcode panes
 until A3/C3/D3 + PasCard post-surface bars are green).
 
-**Live session (2026-08-06):** window `0:13` named `ctrl+ABCD` —
-controller `%23`, A `%30`, B `%31` (cwd `cabol-pascard`), C `%32`, D `%33`.
+**Historical session (2026-08-06; shared cwd now retired):** window `0:13`
+named `ctrl+ABCD` — controller `%23`, A `%30`, B `%31`, C `%32`, D `%33`.
 Grok **supervises only**; FE code is always GLM via `zrun` in those panes.
 Controller-side FE implementation is a process bug, not a fallback.
 
@@ -98,10 +98,13 @@ See also `PROTOTYPE-FE-ACL.md`.
 ## How to start controller+B (preferred)
 
 ```bash
-# PasCard worktree (once)
-git worktree add /Users/angerman/Projects/zw3rk/cabol-pascard family/pascard-dev
-# keep in sync with audit:
-#   cd cabol-pascard && git merge audit/2026-06-17-findings
+# PasCard task worktree
+base=$(git rev-parse HEAD)
+bash lode/language-family/m3/scripts/setup-fe-worktrees.sh \
+  --lane pascard --task '<task>' \
+  --path /Users/angerman/Projects/zw3rk/cabol-pascard-'<task>' \
+  --branch family/pascard-'<task>' --base "$base"
+# Export the five values printed by setup before starting tmux.
 
 ./lode/language-family/m3/scripts/tmux-controller-pascard.sh
 
@@ -116,9 +119,8 @@ git worktree add /Users/angerman/Projects/zw3rk/cabol-pascard family/pascard-dev
 ./lode/language-family/m3/scripts/tmux-controller-four-fe.sh
 ```
 
-A/C/D default cwd = main cabol repo (`CABOL_CTRL_ROOT`). Override with
-`CABOL_ADABASIC_ROOT` / `CABOL_KARDA_ROOT` / `CABOL_CARDALOG_ROOT` if using
-worktrees later.
+A/B/C/D require explicit task-qualified root, task, branch, and base values.
+The launcher rejects the controller checkout and retired shared lane paths.
 
 ## How to run test-frontends
 
