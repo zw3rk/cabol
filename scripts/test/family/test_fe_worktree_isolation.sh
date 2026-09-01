@@ -885,7 +885,29 @@ while IFS= read -r relative; do
     continue
   fi
   missing_dispatch_identity="$(awk -v file="$relative" '
+    function inspect_command(    command_start) {
+      if (!shell_block || command !~ /glm-dispatch\.sh/) return
+      command_start = command_line
+      if (command !~ /glm_bounded_start[[:space:]]/) {
+        print file ":" command_start ": direct dispatch lacks glm_bounded_start"
+      }
+    }
+    function append_command(line, line_number,    continued) {
+      if (command == "") command_line = line_number
+      command = command "\n" line
+      continued = (line ~ /\\[[:space:]]*$/)
+      if (!continued) {
+        inspect_command()
+        command = ""
+        command_line = 0
+      }
+    }
     function inspect(    missing) {
+      if (command != "") {
+        inspect_command()
+        command = ""
+        command_line = 0
+      }
       if (shell_block && has_zcode && has_yolo) {
         print file ":" start ": raw write-capable ZCode invocation"
       }
@@ -908,6 +930,8 @@ while IFS= read -r relative; do
         has_zcode = 0
         has_yolo = 0
         shell_block = 0
+        command = ""
+        command_line = 0
       } else {
         inside = 1
         start = NR
@@ -916,6 +940,8 @@ while IFS= read -r relative; do
         has_zcode = 0
         has_yolo = 0
         shell_block = ($0 ~ /^```(bash|sh|zsh)[[:space:]]*$/)
+        command = ""
+        command_line = 0
       }
       next
     }
@@ -924,6 +950,7 @@ while IFS= read -r relative; do
       if ($0 ~ /glm-dispatch\.sh/) has_dispatch = 1
       if ($0 ~ /(zcode\.cjs|ZCODE_CJS)/) has_zcode = 1
       if ($0 ~ /--mode[[:space:]]+yolo/) has_yolo = 1
+      if (shell_block) append_command($0, NR)
     }
     END { if (inside) inspect() }
   ' "$repo_root/$relative")"
