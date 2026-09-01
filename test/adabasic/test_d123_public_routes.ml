@@ -211,6 +211,78 @@ let rec parse_data = function
            pairs)
   | _ -> assert_failure "malformed frozen data node"
 
+type semantic_case = {
+  id : string;
+  expected : string;
+  input : data;
+}
+
+let frozen_cases ~policy ~variant =
+  let fail location = assert_failure ("invalid frozen cases at " ^ location) in
+  let string location = function `String value -> value | _ -> fail location in
+  let cases =
+    match Yojson.Safe.from_file frozen_path with
+    | `Assoc fields -> (
+        match List.assoc_opt "semantic_cases" fields with
+        | Some (`List cases) -> cases
+        | _ -> fail "$.semantic_cases")
+    | _ -> fail "$"
+  in
+  cases
+  |> List.filter_map (function
+       | `Assoc fields ->
+           let field name = List.assoc_opt name fields in
+           if
+             field "policy" = Some (`String policy)
+             && field "variant" = Some (`String variant)
+           then
+             Some
+               { id = string "id" (Option.get (field "id"));
+                 expected = string "expected" (Option.get (field "expected"));
+                 input = parse_data (Option.get (field "input")) }
+           else None
+       | _ -> fail "$.semantic_cases[]")
+
+let compile_route route relative =
+  let path = family_source relative in
+  (match classify_public_compile route path with
+  | Compiled -> ()
+  | Compile_failure message | Success_without_artifact message ->
+      assert_failure message);
+  let source = read path in
+  let outcome =
+    Adabasic_canonical_cli.compile_source_for_output
+      ~output_file:(path ^ ".uplc") ~filename:path source
+  in
+  match outcome.Compile.artifacts with
+  | Some artifacts when not (Diagnostic.has_error outcome.diagnostics) ->
+      artifacts
+  | _ ->
+      assert_failure
+        (route ^ ": public API compile failed: "
+        ^ String.concat "; "
+            (List.map Diagnostic.to_string outcome.diagnostics))
+
+let assert_frozen_vectors ~route ~policy ~variant artifacts =
+  let cases = frozen_cases ~policy ~variant in
+  assert_bool (route ^ ": frozen vector set is nonempty") (cases <> []);
+  List.iter
+    (fun case ->
+      let actual =
+        Eval_reference.evaluate_validator_with_data artifacts case.input
+      in
+      let matches =
+        match case.expected with
+        | "success-unit" -> Eval_reference.is_unit_success actual
+        | "validator-failure" -> Eval_reference.is_failure actual
+        | expected -> assert_failure (case.id ^ ": unknown expected " ^ expected)
+      in
+      assert_bool
+        (Printf.sprintf "%s/%s: expected %s, got %s" route case.id
+           case.expected (Eval_reference.string_of_outcome actual))
+        matches)
+    cases
+
 let load_fc01_claim_accept () =
   match Yojson.Safe.from_file frozen_path with
   | `Assoc fields -> (
@@ -267,6 +339,58 @@ let compile_fc01_port () =
            (String.concat "; "
               (List.map Diagnostic.to_string outcome.diagnostics)))
 
+let test_fc01_claim_public_route _ =
+  let route = "FC01/claim" in
+  let artifacts =
+    compile_route route
+      "examples/family/contracts/FC01-vesting/adabasic/claim.abas"
+  in
+  assert_frozen_vectors ~route ~policy:"FC01" ~variant:"vesting-claim"
+    artifacts
+
+let test_fc01_port_public_route _ =
+  let route = "FC01/port" in
+  let artifacts =
+    compile_route route
+      "examples/family/contracts/FC01-vesting/adabasic/port.abas"
+  in
+  assert_frozen_vectors ~route ~policy:"FC01" ~variant:"vesting-claim"
+    artifacts
+
+let test_fc02_exact_message_and_signer_public_route _ =
+  let route = "FC02/hello-owner" in
+  let artifacts =
+    compile_route route
+      "examples/family/contracts/FC02-hello-owner/adabasic/port.abas"
+  in
+  assert_frozen_vectors ~route ~policy:"FC02" ~variant:"hello-owner" artifacts
+
+let test_fc03_boolean_two_of_three_public_route _ =
+  let route = "FC03/multisig-threshold" in
+  let artifacts =
+    compile_route route
+      "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas"
+  in
+  assert_frozen_vectors ~route ~policy:"FC03" ~variant:"multisig-threshold"
+    artifacts
+
+let test_fc04_minting_authority_public_route _ =
+  let route = "FC04/nft-mint-one-shot" in
+  let artifacts =
+    compile_route route
+      "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas"
+  in
+  assert_frozen_vectors ~route ~policy:"FC04" ~variant:"nft-mint-one-shot"
+    artifacts
+
+let test_fc07_datum_beneficiary_public_route _ =
+  let route = "FC07/gift-simple" in
+  let artifacts =
+    compile_route route
+      "examples/family/contracts/FC07-gift-simple/adabasic/port.abas"
+  in
+  assert_frozen_vectors ~route ~policy:"FC07" ~variant:"gift-simple" artifacts
+
 let test_d123_public_route_blockers _ =
   let blockers = ref [] in
   let add message = blockers := message :: !blockers in
@@ -300,6 +424,16 @@ let test_d123_public_route_blockers _ =
 
 let suite =
   "adabasic-d123-public-routes"
-  >::: [ "seven enrolled public-route blockers" >:: test_d123_public_route_blockers ]
+  >::: [ "FC01 claim direct datum route" >:: test_fc01_claim_public_route;
+         "FC01 port direct datum route" >:: test_fc01_port_public_route;
+         "FC02 exact redeemer message and owner signer"
+         >:: test_fc02_exact_message_and_signer_public_route;
+         "FC03 general Boolean 2-of-3 signer tree"
+         >:: test_fc03_boolean_two_of_three_public_route;
+         "FC04 MINTING authority and exact-one-mint"
+         >:: test_fc04_minting_authority_public_route;
+         "FC07 direct datum beneficiary signer"
+         >:: test_fc07_datum_beneficiary_public_route;
+         "all enrolled public-route blockers" >:: test_d123_public_route_blockers ]
 
 let () = run_test_tt_main suite

@@ -16,6 +16,7 @@ module Arts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
 module Diagnostic = Cabol_backend.Diagnostic
 module Eval_reference = Cabol_backend.Eval_reference
+module Source_map = Cabol_backend.Source_map_v3_reader
 
 let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
 let other_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0c"
@@ -72,6 +73,15 @@ let eval ~filename source signatories =
 
 let diagnostic_text outcome =
   String.concat "; " (List.map Diagnostic.to_string outcome.Compile.diagnostics)
+
+let contains ~needle text =
+  let needle_length = String.length needle in
+  let rec loop index =
+    index + needle_length <= String.length text
+    &&
+    (String.sub text index needle_length = needle || loop (index + 1))
+  in
+  needle_length = 0 || loop 0
 
 let assert_compiles ~filename source =
   let outcome = compile ~filename source in
@@ -148,21 +158,92 @@ let malformed_typed_source literal =
       "END CONTRACT";
       "" ]
 
-let assert_located_typed_failure literal =
-  match
-    Check.check_source ~filename:"bad-typed.abas"
+let assert_located_typed_failure ~literal ~column_end ~message =
+  let filename = "bad-typed.abas" in
+  let outcome =
+    Cli.compile_source_for_output ~output_file:"bad-typed.uplc" ~filename
       (malformed_typed_source literal)
-  with
-  | Ok _ -> assert_failure ("malformed typed keyhash checked: " ^ literal)
-  | Error error ->
-      assert_equal ~msg:"initializer diagnostic line" 4 error.span.start.line;
-      assert_equal ~msg:"initializer diagnostic filename" "bad-typed.abas"
-        error.span.start.filename
+  in
+  assert_equal ~msg:"malformed literal publishes no artifacts" None
+    outcome.Compile.artifacts;
+  match outcome.Compile.diagnostics with
+  | [ diagnostic ] ->
+      assert_equal ~msg:"route-level native diagnostic code" "ABAS-E2233"
+        diagnostic.Diagnostic.code;
+      assert_equal ~msg:"route-level diagnostic ownership" Diagnostic.Typing
+        diagnostic.origin;
+      assert_equal ~msg:"exact route-level message" ~printer:(fun value -> value)
+        (Printf.sprintf "bad-typed.abas:4:31: [ABAS-E2233] %s" message)
+        diagnostic.message;
+      (match diagnostic.primary with
+       | Some primary ->
+           assert_equal ~msg:"initializer diagnostic filename" filename
+             primary.filename;
+           assert_equal ~msg:"exact initializer span" (4, 31, 4, column_end)
+             ( primary.line_start, primary.col_start, primary.line_end,
+               primary.col_end )
+       | None -> assert_failure "ABAS-E2233 needs an initializer span")
+  | diagnostics ->
+      assert_failure
+        (Printf.sprintf "expected one ABAS-E2233 diagnostic, got %d: %s"
+           (List.length diagnostics) (diagnostic_text outcome))
 
 let test_typed_keyhash_literal_shape_failures _ =
-  assert_located_typed_failure (String.make 55 'a');
-  assert_located_typed_failure (String.make 55 'a' ^ "z");
-  assert_located_typed_failure (String.make 58 'a')
+  assert_located_typed_failure ~literal:(String.make 55 'a') ~column_end:88
+    ~message:
+      "a PaymentKeyHash literal is a quoted string of exactly 56 hexadecimal characters (28 bytes); 55 characters given";
+  assert_located_typed_failure ~literal:(String.make 55 'a' ^ "z")
+    ~column_end:89
+    ~message:
+      "a PaymentKeyHash literal must contain only hexadecimal characters";
+  assert_located_typed_failure ~literal:(String.make 58 'a') ~column_end:91
+    ~message:
+      "a PaymentKeyHash literal is a quoted string of exactly 56 hexadecimal characters (28 bytes); 58 characters given"
+
+let test_explain_and_checked_core_retain_typed_binding _ =
+  let contract = checked_contract ~filename:"typed-retention.abas" typed_source in
+  (match (only_validator contract).body with
+   | { Core.node = Core.Bind (binding, value); _ } :: _ ->
+       assert_equal Core.Const binding.kind;
+       assert_equal Core.PaymentKeyHash binding.typ;
+       (match value.Core.node with
+        | Core.Keyhash bytes -> assert_equal ben_signer (Bytes.to_string bytes)
+        | _ -> assert_failure "checked Core lost the nominal keyhash literal")
+   | _ -> assert_failure "checked Core lost the typed CONST binding");
+  (match Cli.explain_source ~filename:"typed-retention.abas" typed_source with
+   | Error error -> assert_failure (Syntax.error_to_string error)
+   | Ok explained ->
+       assert_bool "explain retains the typed CONST statement"
+         (contains
+            ~needle:("CONST Ben AS PAYMENTKEYHASH = \"" ^ ben_hex ^ "\"")
+            explained);
+       assert_bool "explain retains the REQUIRE use of Ben"
+         (contains ~needle:"REQUIRE TRANSACTION_SIGNED_BY(Ben)" explained));
+  ignore (assert_compiles ~filename:"typed-retention.abas" typed_source)
+
+let test_require_use_site_source_map _ =
+  let filename = "typed-map.abas" in
+  let artifacts = assert_compiles ~filename typed_source in
+  let source_map =
+    match artifacts.Arts.source_map_v3 with
+    | Some value -> value
+    | None -> assert_failure "typed compile produced no Source Map v3"
+  in
+  let decoded =
+    match Source_map.decode ~empty_policy:Source_map.Require_nonempty source_map with
+    | Ok value -> value
+    | Error error -> assert_failure (Source_map.error_to_string error)
+  in
+  assert_bool "typed REQUIRE map has named mappings"
+    (decoded.named_mappings <> []);
+  List.iter
+    (fun (mapping : Source_map.named_mapping) ->
+      assert_equal ~msg:"typed map source identity" filename mapping.source;
+      assert_equal ~msg:"REQUIRE source line is zero-based" 4
+        mapping.original_line;
+      assert_equal ~msg:"REQUIRE source column follows CABOL's mapped column" 1
+        mapping.original_column)
+    decoded.named_mappings
 
 let test_formatter_roundtrip_preserves_typed_const _ =
   match Cli.format_source ~filename:"typed-format.abas" typed_source with
@@ -212,6 +293,10 @@ let suite =
          >:: test_checked_core_keeps_nominal_and_raw_literals;
          "typed PaymentKeyHash rejects malformed quoted literals"
          >:: test_typed_keyhash_literal_shape_failures;
+         "compile-only normalization preserves explain and checked Core"
+         >:: test_explain_and_checked_core_retain_typed_binding;
+         "typed signer source map freezes the REQUIRE use site"
+         >:: test_require_use_site_source_map;
          "formatter roundtrip preserves typed CONST"
          >:: test_formatter_roundtrip_preserves_typed_const ]
 

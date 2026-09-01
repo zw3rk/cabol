@@ -298,13 +298,6 @@ let test_exact_installed_profile _ =
       assert_equal ~msg:"positive stderr" "" result.stderr;
       assert_coherent_outputs ~source output)
 
-let retired_route = function
-  | "FC01/claim" | "FC01/refund" | "FC02/hello-owner"
-  | "FC03/multisig-threshold" | "FC04/nft-mint-one-shot"
-  | "FC07/gift-simple" ->
-      true
-  | _ -> false
-
 let diagnostic_code_and_span stderr =
   match Yojson.Safe.from_string stderr with
   | `Assoc fields ->
@@ -324,7 +317,7 @@ let diagnostic_code_and_span stderr =
       (code, span)
   | _ -> assert_failure "diagnostic root must be an object"
 
-let test_enrolled_routes_follow_canonical_retirement _ =
+let test_enrolled_routes_compile_canonically _ =
   with_temp_dir "routes" (fun root ->
       List.iteri
         (fun index (cell, route_source) ->
@@ -334,29 +327,12 @@ let test_enrolled_routes_follow_canonical_retirement _ =
           let result = run_compile ~source:route_source output in
           let message = cell ^ ": " ^ result.stderr in
           assert_equal ~msg:(cell ^ " stdout") "" result.stdout;
-          if retired_route cell then (
-            assert_equal ~printer:string_of_int ~msg:message 2 result.status;
-            assert_no_artifacts output;
-            assert_equal ~msg:(cell ^ " native located retirement")
-              ("ABAS-CLI-LEGACY-RETIRE", (1, 1, 1, 8))
-              (diagnostic_code_and_span result.stderr))
-          else (
-            assert_equal ~printer:string_of_int ~msg:message 0 result.status;
-            assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
-            assert_coherent_outputs ~source:route_source output))
+          assert_equal ~printer:string_of_int ~msg:message 0 result.status;
+          assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
+          assert_coherent_outputs ~source:route_source output)
         enrolled_sources)
 
-let invalid_owner route =
-  match route with
-  | "FC00/always-accept" | "FC05/vault-claim-cancel"
-  | "FC06/htlc-hashlock" ->
-      ("ABAS-E-UNSUPPORTED-CHAR", 2)
-  | "FC01/port" -> ("ABAS-SC-NARROW", 1)
-  | "FC01/claim" | "FC01/refund" | "FC02/hello-owner"
-  | "FC03/multisig-threshold" | "FC04/nft-mint-one-shot"
-  | "FC07/gift-simple" ->
-      ("ABAS-CLI-LEGACY-RETIRE", 8)
-  | _ -> assert_failure ("missing invalid owner for " ^ route)
+let invalid_owner _route = ("ABAS-E-UNSUPPORTED-CHAR", 2)
 
 let test_all_enrolled_invalid_routes_are_owned _ =
   with_temp_dir "invalid-routes" (fun root ->
@@ -378,13 +354,11 @@ let test_all_enrolled_invalid_routes_are_owned _ =
             && List.length (String.split_on_char '\n' result.stderr) = 2);
           let expected_code, expected_column_end = invalid_owner route in
           let expected_line =
-            if retired_route route then 1
-            else
-              2
-              + String.fold_left
-                  (fun count character ->
-                    if character = '\n' then count + 1 else count)
-                  0 original
+            2
+            + String.fold_left
+                (fun count character ->
+                  if character = '\n' then count + 1 else count)
+                0 original
           in
           match Yojson.Safe.from_string result.stderr with
           | `Assoc fields ->
@@ -404,6 +378,19 @@ let test_all_enrolled_invalid_routes_are_owned _ =
               | _ -> assert_failure (route ^ " invalid diagnostic needs span"))
           | _ -> assert_failure (route ^ " invalid diagnostic must be JSON"))
         enrolled_sources)
+
+let test_true_legacy_program_remains_retired _ =
+  with_temp_dir "legacy-program" (fun root ->
+      let legacy = Filename.concat root "legacy.abas" in
+      write legacy "PROGRAM Legacy\nACCEPT\n";
+      let output = outputs root in
+      let result = run_compile ~source:legacy output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
+      assert_equal ~msg:"legacy stdout" "" result.stdout;
+      assert_no_artifacts output;
+      assert_equal ~msg:"true PROGRAM has the located retirement diagnostic"
+        ("ABAS-CLI-LEGACY-RETIRE", (1, 1, 1, 8))
+        (diagnostic_code_and_span result.stderr))
 
 let test_invalid_source_is_closed_and_artifact_free _ =
   with_temp_dir "invalid" (fun root ->
@@ -1105,10 +1092,12 @@ let suite =
   "adabasic-public-compile-profile"
   >::: [
          "exact installed five-output profile" >:: test_exact_installed_profile;
-         "enrolled routes follow canonical retirement"
-         >:: test_enrolled_routes_follow_canonical_retirement;
+         "enrolled routes compile through the canonical public profile"
+         >:: test_enrolled_routes_compile_canonically;
          "all ten enrolled invalid routes are phase-owned"
          >:: test_all_enrolled_invalid_routes_are_owned;
+         "true legacy PROGRAM remains retired"
+         >:: test_true_legacy_program_remains_retired;
          "invalid source is closed and artifact-free"
          >:: test_invalid_source_is_closed_and_artifact_free;
          "semantic diagnostic comes from compile phase"
