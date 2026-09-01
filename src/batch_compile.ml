@@ -25,12 +25,19 @@ let print_validation_errors file errors =
     errors;
   !has_errors
 
-let print_type_warnings warnings =
+let print_type_errors issues =
   List.iter
     (fun (w : Cabol_validation.Type_checker.warning) ->
-      Printf.eprintf "%s:%d:%d: warning: [%s] %s\n" w.w_loc.filename
+      Printf.eprintf "%s:%d:%d: error: [%s] %s\n" w.w_loc.filename
         w.w_loc.line_start w.w_loc.col_start w.w_code w.w_message)
-    warnings
+    issues
+
+let require_type_safe program =
+  match Cabol_validation.Type_checker.check_program program with
+  | [] -> Ok ()
+  | issues ->
+      print_type_errors issues;
+      Error "type checking failed"
 
 let print_midnight_diagnostic (diag : Cabol_midnight.Midnight_ir.diagnostic) =
   let severity = Cabol_midnight.Midnight_ir.severity_to_string diag.severity in
@@ -50,13 +57,10 @@ let load_midnight_official_serializer_pin = function
 let validate_for_batch file program =
   match Cabol_validation.Validator.validate_program program with
   | Cabol_validation.Validator.Valid ->
-      print_type_warnings (Cabol_validation.Type_checker.check_program program);
-      Ok ()
+      require_type_safe program
   | Cabol_validation.Validator.Invalid errors ->
       if print_validation_errors file errors then Error "validation failed"
-      else (
-        print_type_warnings (Cabol_validation.Type_checker.check_program program);
-        Ok ())
+      else require_type_safe program
 
 let build_source_map_locs ~program ~synthetic_loc_map ~output_file :
     Cabol_backend.Backend_input.source_map_locs =

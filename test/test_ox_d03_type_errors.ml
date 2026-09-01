@@ -320,13 +320,63 @@ MAIN.
 END CONTRACT COMPATIBILITY-WARNINGS.
 |}
 
+(* [validate_program] deliberately returns [Valid] when it sees only
+   compatibility diagnostics. Add one unrelated hard error here so its public
+   result also carries the warning records and we can pin their severities. *)
+let classified_compatibility_diagnostics_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. COMPAT_WARNINGS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS_COUNTER PIC 9 VALUE 0.
+01 DISPLAY-VALUE PIC ZZZ VALUE 0.
+
+LINKAGE SECTION.
+01 ARG-A.
+01 ARG-B.
+01 ARG-C.
+01 ARG-D.
+
+PROCEDURE DIVISION.
+ENTRY-POINT EMPTY-ENTRY.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT DIFFERENT-NAME.
+|}
+
 let compatibility_warnings_stay_nonblocking _ =
   let program = parse ~filename:"compatibility.cabol" compatibility_source in
   assert_equal Cabol_validation.Validator.Valid
     (Cabol_validation.Validator.validate_program program);
   assert_equal ~printer:string_of_int 0
     (List.length (Type_checker.check_program program));
-  ignore (Cabol_cps.Transform.transform_program program)
+  ignore (Cabol_cps.Transform.transform_program program);
+  let classified =
+    parse ~filename:"classified-compatibility.cabol"
+      classified_compatibility_diagnostics_source
+  in
+  match Cabol_validation.Validator.validate_program classified with
+  | Cabol_validation.Validator.Valid ->
+      assert_failure "the deliberate END CONTRACT mismatch must be an error"
+  | Cabol_validation.Validator.Invalid diagnostics ->
+      let assert_warning code =
+        match
+          List.find_opt
+            (fun (diagnostic : Cabol_validation.Validator.validation_error) ->
+              diagnostic.code = code)
+            diagnostics
+        with
+        | None -> assert_failure ("missing compatibility diagnostic " ^ code)
+        | Some diagnostic ->
+            assert_equal Cabol_validation.Validator.Warning diagnostic.severity
+      in
+      List.iter assert_warning [ "NAMING001"; "DATA004"; "PROC003"; "LINK002" ]
 
 let suite =
   "OX-D03 fail-closed type boundary"

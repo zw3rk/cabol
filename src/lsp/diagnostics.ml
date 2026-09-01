@@ -125,13 +125,12 @@ let diagnostic_of_validation_error
     ~code:(`String err.code)
     ~message:err.message
 
-(* Translate Cabol_validation.Type_checker warnings. Always
-   classified as Warning (per the type_checker contract — it never
-   blocks compilation). *)
-let diagnostic_of_type_warning (w : Cabol_validation.Type_checker.warning) =
+(* The installed checker record keeps its historical [warning] name, but every
+   issue it emits is an unsafe scalar-category error and blocks UPLC output. *)
+let diagnostic_of_type_error (w : Cabol_validation.Type_checker.warning) =
   Diagnostic.create ()
     ~range:(Lsp_protocol.ast_loc_to_range w.w_loc)
-    ~severity:DiagnosticSeverity.Warning
+    ~severity:DiagnosticSeverity.Error
     ~source:"cabol-types"
     ~code:(`String w.w_code)
     ~message:w.w_message
@@ -179,10 +178,10 @@ let analyze_document ~filename content =
             | Cabol_validation.Validator.Invalid errors ->
                 List.map diagnostic_of_validation_error errors
           in
-          (* Type-checker warnings. *)
+          (* Unsafe type errors. *)
           let type_diags =
             try
-              List.map diagnostic_of_type_warning
+              List.map diagnostic_of_type_error
                 (Cabol_validation.Type_checker.check_program prog)
             with _ -> []
           in
@@ -191,6 +190,8 @@ let analyze_document ~filename content =
              guard etc.). No loc available, so attach to document
              head. *)
           let cps_diags =
+            if type_diags <> [] then []
+            else
             try
               let cps_prog = Cabol_cps.Transform.transform_program prog in
               (* CPS well-formedness. *)

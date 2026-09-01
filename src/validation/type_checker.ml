@@ -4,8 +4,11 @@
     categories, builds a symbol table, and checks that arithmetic operations
     have numeric operands and MOVEs are type-compatible.
 
-    All type violations are reported as warnings to avoid breaking existing
-    contracts — the UPLC codegen will still proceed. *)
+    The legacy public record is still named [warning] for installed API
+    compatibility. Every issue produced by this module is nevertheless an
+    unsafe type error: allowing lowering to continue can feed integers, byte
+    strings, or raw Data to the wrong UPLC builtin. Public UPLC-producing
+    boundaries therefore reject a non-empty result from [check_program]. *)
 
 open Cabol_common.Ast
 
@@ -143,7 +146,9 @@ let rec expr_type (tbl : sym_table) (expr : arithmetic_expr) : field_type option
 
 (* ── Type checking ──────────────────────────────────────────────────── *)
 
-(** Mutable list of warnings accumulated during type checking. *)
+(** Mutable list of type issues accumulated during type checking. The public
+    name is retained for source compatibility; callers must treat every entry
+    as an error. *)
 type warning = {
   w_loc : loc;
   w_code : string;
@@ -155,7 +160,7 @@ let warnings : warning list ref = ref []
 let add_warning loc code message =
   warnings := { w_loc = loc; w_code = code; w_message = message } :: !warnings
 
-(** Check that an operand is numeric. Emits a warning if not. *)
+(** Check that an operand is numeric. Emits an unsafe type issue if not. *)
 let expect_numeric tbl loc (context : string) (op : operand) =
   match operand_type tbl op with
   | Some Alphanumeric ->
@@ -250,7 +255,7 @@ and check_optional_stmts tbl = function
   | Some stmts -> List.iter (check_statement tbl) stmts
   | None -> ()
 
-(** Type-check an entire program. Returns a list of warnings. *)
+(** Type-check an entire program. A non-empty result is a compile error. *)
 let check_program (program : program) : warning list =
   warnings := [];
   let tbl = build_sym_table program in

@@ -5684,6 +5684,20 @@ let transform_program_unlocked
 let transform_program_with_locations prog =
   Utils.with_compiler_state_lock
     (fun () ->
+      (* OX-D03: an AST with a known scalar-category mismatch cannot enter
+         lowering. The legacy type checker result is named [warning] for
+         installed API compatibility, but each current TYPE001..TYPE006 path
+         is proven to emit an invalid UPLC builtin application. Keeping this
+         guard at the public CPS seam also protects library callers that do
+         not use the CLI/LSP validation chain. *)
+      (match Cabol_validation.Type_checker.check_program prog with
+      | [] -> ()
+      | issue :: _ ->
+          Error.raise
+            (Located
+               ( Some issue.w_loc,
+                 Printf.sprintf "error: [%s] %s" issue.w_code
+                   issue.w_message )));
       let program = transform_program_unlocked prog in
       let locations =
         Hashtbl.fold
