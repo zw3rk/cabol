@@ -22,11 +22,16 @@ let frozen_path =
   | _ ->
       Filename.concat (Sys.getcwd ()) "test/family/frozen_semantic_cases.json"
 
-let frozen_case cases id =
+let frozen_case cases section id =
+  let cases =
+    match section with
+    | `Semantic -> cases.Family_frozen_data.semantic_cases
+    | `Abi -> cases.Family_frozen_data.abi_cases
+  in
   match
     List.find_opt
       (fun (case : Family_frozen_data.frozen_case) -> String.equal case.id id)
-      cases.Family_frozen_data.semantic_cases
+      cases
   with
   | Some case -> case.input
   | None -> assert_failure ("missing frozen portfolio case " ^ id)
@@ -44,6 +49,45 @@ let map_spending_datum f = function
             U.Constr
               (script_tag, [ out_ref; U.Constr (maybe_tag, [ f datum ]) ]) ] )
   | _ -> assert_failure "expected frozen Spending ScriptContext with Just datum"
+
+let without_spending_datum = function
+  | U.Constr
+      ( outer_tag,
+        [ txinfo; redeemer;
+          U.Constr (script_tag, [ out_ref; U.Constr (_, [ _datum ]) ]) ] ) ->
+      U.Constr
+        ( outer_tag,
+          [ txinfo; redeemer;
+            U.Constr
+              ( script_tag,
+                [ out_ref;
+                  U.Constr
+                    ( Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag,
+                      [] ) ] ) ] )
+  | _ -> assert_failure "expected frozen Spending ScriptContext with Just datum"
+
+let replace_at index replacement values =
+  List.mapi
+    (fun current value -> if current = index then replacement else value)
+    values
+
+let with_signatories signatories = function
+  | U.Constr
+      ( outer_tag,
+        [ U.Constr (txinfo_tag, txinfo_fields); redeemer; script_info ] ) ->
+      let signatories_data =
+        U.DataList
+          (List.map (fun signer -> U.B (Bytes.of_string signer)) signatories)
+      in
+      U.Constr
+        ( outer_tag,
+          [ U.Constr
+              ( txinfo_tag,
+                replace_at Cabol_common.Plutus_v3.TxInfo.signatories
+                  signatories_data txinfo_fields );
+            redeemer;
+            script_info ] )
+  | _ -> assert_failure "expected frozen ScriptContext and TxInfo constructors"
 
 let verdict_mismatch artifacts (label, accept, input) =
   let outcome = Eval_reference.evaluate_validator_with_data artifacts input in
@@ -71,11 +115,21 @@ let test_fc07_declared_datum_shape _ =
               (List.map Diagnostic.to_string compiled.diagnostics))
   in
   let frozen = Family_frozen_data.load frozen_path in
-  let fc07 = frozen_case frozen "fc07-accept" in
+  let fc07 = frozen_case frozen `Semantic "fc07-accept" in
+  let beneficiary =
+    match fc07 with
+    | U.Constr
+        ( _,
+          [ _; _;
+            U.Constr (_, [ _; U.Constr (_, [ U.Constr (_, [ key ]) ]) ]) ] ) ->
+        key
+    | _ -> assert_failure "expected frozen FC07 one-field datum"
+  in
   (* These are the exact enrolled portfolio contexts. Their field zero and
      signer agree, so a field-zero-only FC07 decoder wrongly accepts them. *)
   let cases =
     [ ("Constr 0 / one GiftDatum field", true, fc07);
+      ("missing datum", false, without_spending_datum fc07);
       ( "Constr 0 / no GiftDatum fields",
         false,
         map_spending_datum (fun _ -> U.Constr (Z.zero, [])) fc07 );
@@ -86,12 +140,35 @@ let test_fc07_declared_datum_shape _ =
             | U.Constr (_, fields) -> U.Constr (Z.one, fields)
             | _ -> assert_failure "expected FC07 Constr datum")
           fc07 );
+      ( "extra GiftDatum field",
+        false,
+        map_spending_datum
+          (fun _ -> U.Constr (Z.zero, [ beneficiary; U.I Z.zero ]))
+          fc07 );
       ( "exact FC01 two-field VestingDatum",
         false,
-        frozen_case frozen "fc01-claim-accept" );
+        frozen_case frozen `Semantic "fc01-claim-accept" );
       ( "exact FC05 four-field VaultDatum",
         false,
-        frozen_case frozen "fc05-claim-accept" ) ]
+        frozen_case frozen `Semantic "fc05-claim-accept" );
+      ( "non-Spending purpose",
+        false,
+        frozen_case frozen `Abi "abi-gift-simple-wrong-known-purpose" ) ]
+  in
+  let beneficiary_string =
+    match beneficiary with
+    | U.B bytes -> Bytes.to_string bytes
+    | _ -> assert_failure "expected beneficiary bytes"
+  in
+  let eight =
+    beneficiary_string
+    :: List.init 7 (fun index -> Printf.sprintf "other-%d" index)
+  in
+  (* MAX8 membership still accepts. A ninth signatory is not part of the
+     reviewed record-shape implementation; the family MAX8+1 bound is a
+     separate signer-list gate. *)
+  let cases =
+    cases @ [ ("MAX8 signatories", true, with_signatories eight fc07) ]
   in
   let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
   assert_equal ~printer:(String.concat "\n") [] mismatches

@@ -1,0 +1,252 @@
+(* Approved PC-03 follow-up: pin the pre-v1 Lower/Pascard CMI expansion and
+   compile an exhaustive [Op_datum_record] source-client against install. *)
+
+open OUnit2
+
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let install_pascard_lib =
+  Filename.concat project_root "_build/install/default/lib/cabol/pascard"
+
+let install_root = Filename.concat project_root "_build/install/default/lib"
+
+let client_source =
+  Filename.concat project_root "test/pascard/pc03_bound_operand_client.ml"
+
+(* Candidate CMI digests from APPROVAL-PACKET.md PC-03. *)
+let lower_cmi_digest = "4623b72581542caf1f08c2fc9bd53622"
+let pascard_cmi_digest = "1c1f936e82533f0ff00ea5acad305359"
+let lower_unit = "Cabol_pascard__Lower"
+let pascard_unit = "Cabol_pascard__Pascard"
+
+let run_capture cmd =
+  let stdout_path = Filename.temp_file "pc03_inst_out_" ".txt" in
+  let stderr_path = Filename.temp_file "pc03_inst_err_" ".txt" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter
+        (fun path -> try Sys.remove path with _ -> ())
+        [ stdout_path; stderr_path ])
+    (fun () ->
+      let status =
+        Sys.command
+          (Printf.sprintf "%s >%s 2>%s" cmd (Filename.quote stdout_path)
+             (Filename.quote stderr_path))
+      in
+      let read path =
+        let channel = open_in_bin path in
+        let data = really_input_string channel (in_channel_length channel) in
+        close_in channel;
+        data
+      in
+      (status, read stdout_path, read stderr_path))
+
+let findlib_path () =
+  let channel = Unix.open_process_in "ocamlfind printconf path" in
+  let rec loop acc =
+    match input_line channel with
+    | line -> loop (line :: acc)
+    | exception End_of_file -> List.rev acc
+  in
+  let lines = loop [] in
+  ignore (Unix.close_process_in channel);
+  String.concat ":" lines
+
+let ocamlobjinfo_bin () =
+  match Sys.getenv_opt "OCAMLOBJINFO" with
+  | Some path -> path
+  | None -> "ocamlobjinfo"
+
+let ocamlobjinfo_text path =
+  let cmd =
+    Printf.sprintf "%s %s" (Filename.quote (ocamlobjinfo_bin ()))
+      (Filename.quote path)
+  in
+  let status, stdout, stderr = run_capture cmd in
+  if status <> 0 then
+    assert_failure
+      (Printf.sprintf "ocamlobjinfo %s failed (%d)\nstdout=%s\nstderr=%s" path
+         status stdout stderr);
+  stdout
+
+let is_hex32 s =
+  String.length s = 32
+  && String.for_all
+       (function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false)
+       s
+
+let parse_import_line line =
+  let tokens =
+    line |> String.trim |> String.split_on_char '\t'
+    |> List.concat_map (String.split_on_char ' ')
+    |> List.filter (fun tok -> tok <> "")
+  in
+  match tokens with
+  | crc :: name :: _ when is_hex32 crc -> Some (crc, name)
+  | _ -> None
+
+let imported_interfaces text =
+  let lines = String.split_on_char '\n' text in
+  let rec drop_until = function
+    | [] -> []
+    | line :: rest ->
+        if String.trim line = "Interfaces imported:" then rest
+        else drop_until rest
+  in
+  let rec take acc = function
+    | [] -> List.rev acc
+    | line :: rest -> (
+        match parse_import_line line with
+        | Some row -> take (row :: acc) rest
+        | None -> if String.trim line = "" then take acc rest else List.rev acc)
+  in
+  take [] (drop_until lines)
+
+let unit_crc ~unit_name interfaces =
+  match List.find_opt (fun (_, name) -> String.equal name unit_name) interfaces
+  with
+  | Some (crc, _) -> crc
+  | None ->
+      assert_failure
+        (Printf.sprintf "ocamlobjinfo has no Interfaces imported row for %s"
+           unit_name)
+
+let install_ready () =
+  Sys.file_exists (Filename.concat install_pascard_lib "cabol_pascard.cmi")
+
+let find_install_cmi ~suffix_ci =
+  let entries =
+    try Array.to_list (Sys.readdir install_pascard_lib) with _ -> []
+  in
+  List.find_opt
+    (fun name ->
+      String.equal (String.lowercase_ascii name) (String.lowercase_ascii suffix_ci))
+    entries
+  |> Option.map (Filename.concat install_pascard_lib)
+
+let contains text needle =
+  let n = String.length needle in
+  let rec loop index =
+    index + n <= String.length text
+    && (String.sub text index n = needle || loop (index + 1))
+  in
+  n = 0 || loop 0
+
+let compile_against_install ~warn_error source output =
+  Printf.sprintf
+    "OCAMLPATH=%s:%s ocamlfind ocamlopt -package cabol.pascard -linkpkg %s -o \
+     %s %s"
+    (Filename.quote install_root)
+    (Filename.quote (findlib_path ()))
+    (if warn_error then "-w +8 -warn-error +8" else "")
+    (Filename.quote output) (Filename.quote source)
+
+let test_approved_lower_pascard_cmi_digests _ =
+  skip_if (not (install_ready ()))
+    "dune build @install has not produced lib/cabol/pascard";
+  let lower_cmi =
+    match find_install_cmi ~suffix_ci:"cabol_pascard__lower.cmi" with
+    | Some path -> path
+    | None -> assert_failure "installed Cabol_pascard__Lower.cmi missing"
+  in
+  let pascard_cmi =
+    match find_install_cmi ~suffix_ci:"cabol_pascard__pascard.cmi" with
+    | Some path -> path
+    | None -> assert_failure "installed Cabol_pascard__Pascard.cmi missing"
+  in
+  let lower_info = ocamlobjinfo_text lower_cmi in
+  let pascard_info = ocamlobjinfo_text pascard_cmi in
+  let lower_crc =
+    unit_crc ~unit_name:lower_unit (imported_interfaces lower_info)
+  in
+  let pascard_crc =
+    unit_crc ~unit_name:pascard_unit (imported_interfaces pascard_info)
+  in
+  assert_equal
+    ~msg:
+      (Printf.sprintf "Cabol_pascard__Lower CMI digest must match PC-03\n%s"
+         lower_info)
+    lower_cmi_digest lower_crc;
+  assert_equal
+    ~msg:
+      (Printf.sprintf "Cabol_pascard__Pascard CMI digest must match PC-03\n%s"
+         pascard_info)
+    pascard_cmi_digest pascard_crc
+
+let test_bound_operand_source_client _ =
+  skip_if (not (install_ready ()))
+    "dune build @install has not produced lib/cabol/pascard";
+  assert_bool "PC-03 client source present" (Sys.file_exists client_source);
+  let out_exe = Filename.temp_file "pc03_bound_operand_" ".exe" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out_exe with _ -> ())
+    (fun () ->
+      let cmd = compile_against_install ~warn_error:true client_source out_exe in
+      let status, stdout, stderr = run_capture cmd in
+      assert_equal
+        ~msg:
+          (Printf.sprintf
+             "PC-03 bound_operand client compile exit\nstdout=%s\nstderr=%s"
+             stdout stderr)
+        0 status;
+      let run_status, run_out, run_err = run_capture (Filename.quote out_exe) in
+      assert_equal
+        ~msg:
+          (Printf.sprintf "PC-03 bound_operand client run\nstdout=%s\nstderr=%s"
+             run_out run_err)
+        0 run_status;
+      assert_bool "expected stdout"
+        (contains run_out "pc03 bound_operand install client ok"))
+
+let test_old_exhaustive_matcher_is_nonexhaustive _ =
+  skip_if (not (install_ready ()))
+    "dune build @install has not produced lib/cabol/pascard";
+  let source = Filename.temp_file "pc03_old_matcher_" ".ml" in
+  let output = Filename.temp_file "pc03_old_matcher_" ".exe" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun path -> try Sys.remove path with _ -> ()) [ source; output ])
+    (fun () ->
+      let channel = open_out_bin source in
+      output_string channel
+        "let classify = function\n\
+        \  | Cabol_pascard.Lower.Op_none -> \"none\"\n\
+        \  | Cabol_pascard.Lower.Op_datum _ -> \"datum\"\n\
+        \  | Cabol_pascard.Lower.Op_datum_subrange _ -> \"subrange\"\n\
+        \  | Cabol_pascard.Lower.Op_redeemer -> \"redeemer\"\n\
+         let () = print_endline (classify Cabol_pascard.Lower.Op_none)\n";
+      close_out channel;
+      let cmd = compile_against_install ~warn_error:true source output in
+      let status, stdout, stderr = run_capture cmd in
+      let blob = stdout ^ stderr in
+      assert_bool
+        (Printf.sprintf
+           "old exhaustive bound_operand matcher must fail under -warn-error +8\n\
+            stdout=%s\n\
+            stderr=%s"
+           stdout stderr)
+        (status <> 0);
+      assert_bool "non-exhaustive match diagnostic"
+        (contains blob "pattern-matching is not exhaustive"
+        || contains blob "Warning 8"))
+
+let suite =
+  "pascard-pc03-installed-api"
+  >::: [
+         "Lower and Pascard CMI digests match approved PC-03"
+         >:: test_approved_lower_pascard_cmi_digests;
+         "Op_datum_record source-client links against install"
+         >:: test_bound_operand_source_client;
+         "old exhaustive bound_operand matcher is non-exhaustive"
+         >:: test_old_exhaustive_matcher_is_nonexhaustive;
+       ]
+
+let () = run_test_tt_main suite

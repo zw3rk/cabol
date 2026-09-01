@@ -84,7 +84,7 @@
 (test
  (name test_fc07_datum_arity)
  (modules test_fc07_datum_arity family_frozen_data family_strict_json)
- (libraries cabol.pascard cabol.backend cabol.uplc ounit2 yojson)
+ (libraries cabol.pascard cabol.backend cabol.uplc cabol.common ounit2 yojson)
  (deps
   ../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard
   ../../test/family/frozen_semantic_cases.json)
@@ -266,6 +266,17 @@
   ../../examples/pascard/v2_set_members_client.ml
   ../../examples/pascard/v2_teaching_validity_datum_client.ml
   (package cabol))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Approved PC-03 Lower.Op_datum_record / datum_record_shape CMI + source-client.
+(test
+ (name test_pc03_installed_api)
+ (modules test_pc03_installed_api)
+ (libraries unix ounit2)
+ (deps pc03_bound_operand_client.ml (package cabol))
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
