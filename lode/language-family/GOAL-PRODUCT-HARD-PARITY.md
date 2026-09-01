@@ -221,7 +221,7 @@ START:
 ### Middle-manager spawn template
 
 ```
-Load skill: $HOME/.grok/skills/glm-lane/SKILL.md
+Load skill: <controller-root>/.grok/skills/glm-lane/SKILL.md
 
 You are MIDDLE-MANAGER for lane <NAME>, not the implementer.
 cwd = isolated worktree. ACL: <paths>. Test: make test-<name>.

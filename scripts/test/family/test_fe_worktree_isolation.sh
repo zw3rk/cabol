@@ -672,7 +672,7 @@ expect_accept dispatch_four env CABOL_CTRL_ROOT="$repo_root" \
   "$dispatch_log"
 
 for lane in pascard adabasic karda cardalog; do
-  pidfile="$dispatch_log/$lane.pid"
+  pidfile="$dispatch_log/$lane.manager.pid"
   if ! test -f "$pidfile"; then
     fail_case dispatch_four "missing dispatcher PID for $lane"
     continue
@@ -713,9 +713,7 @@ guarded_scripts=(
   lode/language-family/m3/scripts/zcode-karda-tui.sh
   lode/language-family/m3/scripts/zcode-cardalog-tui.sh
   lode/language-family/m3/scripts/tmux-controller-four-fe.sh
-  lode/language-family/m4/scripts/dispatch-four-glm.sh
-  lode/language-family/m4/scripts/dispatch-four-glm-short.sh
-  lode/language-family/m4/scripts/dispatch-programme-glm.sh
+  lode/language-family/m4/scripts/dispatch-four-bounded.sh
   lode/language-family/m4/scripts/pascard-canary-1800.sh
   lode/language-family/adabasic/run-work-order.sh
 )
@@ -760,6 +758,9 @@ for relative in \
   lode/language-family/m4/scripts/dispatch-four-glm-short.sh \
   lode/language-family/m4/scripts/dispatch-programme-glm.sh
 do
+  if ! rg -q -F 'dispatch-four-bounded.sh' "$repo_root/$relative"; then
+    fail_case launcher_census "launcher does not source bounded owner: $relative"
+  fi
   if rg -q 'cp[[:space:]]+.*\$wo' "$repo_root/$relative"; then
     fail_case work_order_copy "work-order copy remains in $relative"
   fi
@@ -875,96 +876,14 @@ done < <(
     lode .grok | sort
 )
 
-# Check every executable shell example, not a hand-maintained file list. Any
-# fenced shell block that invokes glm-dispatch must carry the complete task
-# identity required by fe-task-guard. A raw write-capable ZCode invocation is
-# never a supported bypass.
-while IFS= read -r relative; do
-  if rg -q -F '**Dispatch status:** Historical record only; not dispatchable.' \
-    "$repo_root/$relative"; then
-    continue
-  fi
-  missing_dispatch_identity="$(awk -v file="$relative" '
-    function inspect_command(    command_start) {
-      if (!shell_block || command !~ /glm-dispatch\.sh/) return
-      command_start = command_line
-      if (command !~ /glm_bounded_start[[:space:]]/) {
-        print file ":" command_start ": direct dispatch lacks glm_bounded_start"
-      }
-    }
-    function append_command(line, line_number,    continued) {
-      if (command == "") command_line = line_number
-      command = command "\n" line
-      continued = (line ~ /\\[[:space:]]*$/)
-      if (!continued) {
-        inspect_command()
-        command = ""
-        command_line = 0
-      }
-    }
-    function inspect(    missing) {
-      if (command != "") {
-        inspect_command()
-        command = ""
-        command_line = 0
-      }
-      if (shell_block && has_zcode && has_yolo) {
-        print file ":" start ": raw write-capable ZCode invocation"
-      }
-      if (!has_dispatch || !shell_block) return
-      missing = ""
-      if (block !~ /--task([[:space:]]|\\|$)/) missing = missing " --task"
-      if (block !~ /--branch([[:space:]]|\\|$)/) missing = missing " --branch"
-      if (block !~ /--base([[:space:]]|\\|$)/) missing = missing " --base"
-      if (block !~ /--controller-root([[:space:]]|\\|$)/) {
-        missing = missing " --controller-root"
-      }
-      if (missing != "") print file ":" start ":" missing
-    }
-    /^```/ {
-      if (inside) {
-        inspect()
-        inside = 0
-        block = ""
-        has_dispatch = 0
-        has_zcode = 0
-        has_yolo = 0
-        shell_block = 0
-        command = ""
-        command_line = 0
-      } else {
-        inside = 1
-        start = NR
-        block = ""
-        has_dispatch = 0
-        has_zcode = 0
-        has_yolo = 0
-        shell_block = ($0 ~ /^```(bash|sh|zsh)[[:space:]]*$/)
-        command = ""
-        command_line = 0
-      }
-      next
-    }
-    inside {
-      block = block "\n" $0
-      if ($0 ~ /glm-dispatch\.sh/) has_dispatch = 1
-      if ($0 ~ /(zcode\.cjs|ZCODE_CJS)/) has_zcode = 1
-      if ($0 ~ /--mode[[:space:]]+yolo/) has_yolo = 1
-      if (shell_block) append_command($0, NR)
-    }
-    END { if (inside) inspect() }
-  ' "$repo_root/$relative")"
-  if test -n "$missing_dispatch_identity"; then
-    fail_case dispatch_instruction_census \
-      "incomplete task identity in $missing_dispatch_identity"
-  fi
-done < <(
-  cd "$repo_root"
-  rg --hidden -l --glob '*.md' --glob '!lode/archive/**' \
-    --glob '!lode/critical-review/**' \
-    --glob '!lode/language-family/packages/**' \
-    '(glm-dispatch\.sh|zcode\.cjs|ZCODE_CJS)' lode .grok | sort
-)
+# The standalone census owns the complete git-derived live Markdown inventory,
+# root files, CommonMark shell fences, command-local identity, and one matching
+# wait for every bounded start. Run the same production gate under Bash 3 and 5.
+dispatch_census_out="$workdir/dispatch-census.out"
+if ! python3 "$repo_root/scripts/test/family/check_glm_dispatch_docs.py" \
+  --repo "$repo_root" >"$dispatch_census_out" 2>&1; then
+  fail_case dispatch_instruction_census "$(cat "$dispatch_census_out")"
+fi
 
 while IFS= read -r relative; do
   if ! rg -q -F '**Dispatch status:** Historical record only; not dispatchable.' \
@@ -985,10 +904,16 @@ for relative in \
   lode/language-family/m4/scripts/dispatch-four-glm-short.sh \
   lode/language-family/m4/scripts/dispatch-programme-glm.sh
 do
-  if ! rg -q 'CABOL_FE_ROOT="\$cwd".*CABOL_FE_TASK="\$task"' \
-    "$repo_root/$relative"; then
+  if ! rg -q -F 'dispatch-four-bounded.sh' "$repo_root/$relative"; then
     fail_case work_order_identity \
-      "launcher does not pass validated task identity to worker: $relative"
+      "launcher does not use the shared exact-identity owner: $relative"
+  fi
+done
+for required in glm_bounded_start glm_bounded_wait --task --branch --base --controller-root; do
+  if ! rg -q -F -- "$required" \
+    "$repo_root/lode/language-family/m4/scripts/dispatch-four-bounded.sh"; then
+    fail_case work_order_identity \
+      "shared bounded launcher is missing $required"
   fi
 done
 

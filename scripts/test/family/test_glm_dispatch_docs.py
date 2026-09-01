@@ -116,6 +116,17 @@ glm_bounded_wait
             "before the next glm_bounded_start",
         )
 
+    def test_wait_before_start_does_not_satisfy_start(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_wait; glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base "$BASE" --controller-root "$CTRL"
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
     def test_document_preamble_can_classify_history(self) -> None:
         text = """\
 # Completed dispatch record

@@ -130,10 +130,17 @@ These block “language done” claims that depend on chain context:
 2. Controller **writes WORK ORDERs** (acceptance tests + paths + non-goals)
    and **dispatches** through the exact-worktree guard in that cwd:
    ```bash
-   .grok/skills/glm-lane/scripts/glm-dispatch.sh --sync \
+   skill_dir="$CABOL_CTRL_ROOT/.grok/skills/glm-lane"
+   source "$skill_dir/scripts/glm-bounded-sync.sh"
+   glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
      --lane pascard --task "$task" --cwd "$CABOL_PASCARD_ROOT" \
      --branch "$branch" --base "$base" --controller-root "$CABOL_CTRL_ROOT" \
-     --wo path/to/WORK-ORDER.md
+     --wo path/to/WORK-ORDER.md --sync
+   set +e
+   glm_bounded_wait
+   dispatch_ec=$?
+   set -e
+   test "$dispatch_ec" -eq 0
    ```
 3. Controller **merges** after green `make test-<fe>` and updates
    `LANGUAGE-READINESS.md`.

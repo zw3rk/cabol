@@ -25,14 +25,14 @@ Read once per session:
 - `references/middle-manager-protocol.md`
 - `references/work-order-template.md`
 
-## Resolve skill dir
+## Resolve the authoritative skill dir
+
+The reviewed skill in the controller repository is authoritative. Do not fall
+back to an installed or lane-worktree copy when it is missing or stale.
 
 ```bash
-skill_dir="${GLM_LANE_SKILL_DIR:-$HOME/.grok/skills/glm-lane}"
-# Project override if present:
-if [[ -f "$(git rev-parse --show-toplevel 2>/dev/null)/.grok/skills/glm-lane/SKILL.md" ]]; then
-  skill_dir="$(git rev-parse --show-toplevel)/.grok/skills/glm-lane"
-fi
+controller_root="${CABOL_CTRL_ROOT:?set CABOL_CTRL_ROOT to the controller repository}"
+skill_dir="$controller_root/.grok/skills/glm-lane"
 test -f "$skill_dir/SKILL.md"
 chmod +x "$skill_dir/scripts/"*.sh
 ```
@@ -46,6 +46,7 @@ Scripts:
 | `scripts/glm-wait.sh` | Retired; fails with migration guidance |
 | `scripts/glm-status.sh` | Poll one logdir or meta |
 | `scripts/glm-review-prep.sh` | Build review dossier + optional test run |
+| `scripts/install-reviewed-skill.sh` | Atomically refresh the installed client mirror from this repository skill |
 
 ## Hard rules (all roles)
 
@@ -75,8 +76,8 @@ cwd: <absolute worktree path>
 capability_mode: all
 description: "lane-<name> middle-manager"
 prompt: |
-  Load and follow skill: $HOME/.grok/skills/glm-lane/SKILL.md
-  (or <repo>/.grok/skills/glm-lane/SKILL.md if present).
+  Load and follow skill: <controller-root>/.grok/skills/glm-lane/SKILL.md.
+  This repository copy is authoritative; do not fall back to ~/.grok.
 
   You are the MIDDLE-MANAGER for lane <name>, not the implementer.
   Cwd is already the isolated worktree. ACL: <paths>.
@@ -133,7 +134,7 @@ testable and non-goals explicit. Do not copy the WO into the FE worktree.
 ### B3 — Dispatch GLM in a bounded synchronous process group
 
 ```bash
-skill_dir="${GLM_LANE_SKILL_DIR:-$HOME/.grok/skills/glm-lane}"
+skill_dir="$controller_root/.grok/skills/glm-lane"
 source "$skill_dir/scripts/glm-bounded-sync.sh"
 glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
   --cwd "$cwd" \
@@ -145,6 +146,15 @@ glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
   --wo "$controller_root/path/to/WO-<slice>.md" \
   --logdir "$logdir" \
   --sync
+set +e
+glm_bounded_wait
+dispatch_ec=$?
+set -e
+case "$dispatch_ec" in
+  0) ;;
+  124|137) echo "bounded GLM timeout" >&2; exit "$dispatch_ec" ;;
+  *) echo "GLM dispatch failed: $dispatch_ec" >&2; exit "$dispatch_ec" ;;
+esac
 ```
 
 The dispatch metadata is `$logdir/<lane>.meta.env`.
@@ -157,21 +167,18 @@ glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
   --base "$base" --controller-root "$controller_root" \
   --logdir "$logdir" --sync \
   --prompt "GLM lane $lane: … ACL … make test-… green; commit; exit."
-```
-
-### B4 — Wait
-
-```bash
 set +e
 glm_bounded_wait
 dispatch_ec=$?
 set -e
-case "$dispatch_ec" in
-  0) ;;
-  124|137) echo "bounded GLM timeout" >&2; exit "$dispatch_ec" ;;
-  *) echo "GLM dispatch failed: $dispatch_ec" >&2; exit "$dispatch_ec" ;;
-esac
+test "$dispatch_ec" -eq 0
 ```
+
+### B4 — Wait
+
+Each B3 example calls the matching `glm_bounded_wait` in the same shell and
+handles its exit status. Do not put work between start and wait, and do not
+start another dispatch before the wait completes.
 
 On **timeout (124)** or empty tip delta: read log tail; if HTTP 524 / hang, **shorten WO** and re-dispatch once. Do not thrash.
 
@@ -248,14 +255,19 @@ Project helpers (optional): `lode/language-family/m4/scripts/dispatch-programme-
 ## Quick reference
 
 ```bash
-skill_dir=$HOME/.grok/skills/glm-lane
+controller_root="${CABOL_CTRL_ROOT:?set CABOL_CTRL_ROOT}"
+skill_dir="$controller_root/.grok/skills/glm-lane"
 # dispatch
 source "$skill_dir/scripts/glm-bounded-sync.sh"
 glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
   --cwd "$WT" --lane pascard --task "$TASK" --branch "$BRANCH" \
   --base "$BASE" --controller-root "$CTRL" --wo "$CTRL/path/to/WO.md" \
   --logdir "$LOGDIR" --sync
+set +e
 glm_bounded_wait
+dispatch_ec=$?
+set -e
+test "$dispatch_ec" -eq 0
 # review dossier + tests
 $skill_dir/scripts/glm-review-prep.sh --cwd "$WT" --base "$BASE" --log "$LOGDIR/pascard.log" \
   --test-cmd "make test-pascard" --out "$LOGDIR/pascard-review.md"

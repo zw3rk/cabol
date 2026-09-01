@@ -5,9 +5,11 @@
 **Authority:** `lode/language-family/GOAL-LANGUAGES-AMBITIOUS.md` §4,
 `GOAL-PROGRAMME-FULL.md` ROLE SPLIT, `m3/scripts/fe-worker-pane.sh`.
 
-**Middle-manager skill:** `~/.grok/skills/glm-lane/SKILL.md` (also
-`.grok/skills/glm-lane/` in this repo). Coordinator spawns one subagent per
-lane; that subagent **dispatches GLM** via `glm-dispatch.sh`, **waits**,
+**Middle-manager skill:** the reviewed repository copy at
+`.grok/skills/glm-lane/SKILL.md` is authoritative. The installed
+`~/.grok/skills/glm-lane` tree is only a synchronized client mirror.
+Coordinator spawns one subagent per lane; that subagent **dispatches GLM** via
+`glm-dispatch.sh`, **waits**,
 **reviews** (`glm-review-prep.sh` + `make test-<lane>`), then reports.
 Do not skip review. Slash: `/glm-lane`.
 
@@ -33,10 +35,17 @@ Do not skip review. Slash: `/glm-lane`.
 - **Dispatch** FE work as a bounded WORK ORDER to an exact task worktree via
   the guarded `glm-lane` launcher:
   ```bash
-  .grok/skills/glm-lane/scripts/glm-dispatch.sh --sync \
+  skill_dir="$CABOL_CTRL_ROOT/.grok/skills/glm-lane"
+  source "$skill_dir/scripts/glm-bounded-sync.sh"
+  glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
     --lane pascard --task "$task" --cwd "$CABOL_PASCARD_ROOT" \
     --branch "$CABOL_PASCARD_BRANCH" --base "$CABOL_PASCARD_BASE" \
-    --controller-root "$CABOL_CTRL_ROOT" --wo path/to/WORK-ORDER.md
+    --controller-root "$CABOL_CTRL_ROOT" --wo path/to/WORK-ORDER.md --sync
+  set +e
+  glm_bounded_wait
+  dispatch_ec=$?
+  set -e
+  test "$dispatch_ec" -eq 0
   ```
   Create it with the explicit arguments in `m3/scripts/README.md`.
 - **Concurrent four-lane FE:** 

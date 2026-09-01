@@ -46,7 +46,11 @@ cleanup() {
         ;;
     esac
   done < <(find "$workdir" -type f -name '*.pid' -print 2>/dev/null)
-  rm -rf -- "$workdir"
+  if test "${GLM_TEST_KEEP_WORKDIR:-0}" = 1; then
+    echo "kept launcher test workdir: $workdir" >&2
+  else
+    rm -rf -- "$workdir"
+  fi
 }
 trap cleanup EXIT
 
@@ -123,13 +127,22 @@ run_stubborn_case() {
 }
 
 run_success_case() {
-  local launcher="$1" label="$2" logdir lane
+  local launcher="$1" label="$2" logdir lane ec
   logdir="$workdir/$label"
   rm -rf -- "$mock_piddir"
   mkdir -p "$mock_piddir" "$logdir"
   export MOCK_GLM_MODE=ok
+  export GLM_LANE_TIMEOUT_SECONDS=5
+  set +e
   timeout --kill-after=2s 15 "$launcher" "$logdir" \
     >"$workdir/$label.out" 2>&1
+  ec=$?
+  set -e
+  if test "$ec" -ne 0; then
+    echo "$label: expected success, got $ec" >&2
+    sed -n '1,240p' "$workdir/$label.out" >&2
+    return 1
+  fi
   for lane in "${lanes[@]}"; do
     grep -q '^EXIT=0$' "$logdir/$lane.result.env"
     # shellcheck disable=SC1090
@@ -160,6 +173,7 @@ run_success_case "${launchers[0]}" success
 rm -rf -- "$mock_piddir"
 mkdir -p "$mock_piddir"
 export MOCK_GLM_MODE=ok MOCK_GLM_MODE_ADABASIC=fail
+export GLM_LANE_TIMEOUT_SECONDS=5
 aggregate_log="$workdir/aggregate"
 set +e
 timeout --kill-after=2s 15 "${launchers[1]}" "$aggregate_log" \

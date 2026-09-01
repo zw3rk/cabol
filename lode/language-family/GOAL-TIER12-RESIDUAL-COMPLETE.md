@@ -92,7 +92,8 @@ Coordinator (Grok, …/cabol)
 
 ### Skill
 
-**Load:** `~/.grok/skills/glm-lane/SKILL.md` (or repo `.grok/skills/glm-lane/`).
+**Load:** `<controller-root>/.grok/skills/glm-lane/SKILL.md`. The controller
+repository copy is authoritative; do not fall back to `~/.grok`.
 
 ### GLM implementer (glm-5.2)
 
@@ -279,7 +280,7 @@ ORCHESTRATION (mandatory):
 - Spawn ONE middle-manager subagent per lane concurrently
   (cwd = cabol-{pascard,adabasic,karda,cardalog}).
 - Each middle-manager MUST load skill glm-lane
-  (~/.grok/skills/glm-lane/SKILL.md):
+  (`<controller-root>/.grok/skills/glm-lane/SKILL.md`, the authority):
   short WORK ORDERs → glm-dispatch → glm-wait → glm-review-prep +
   make test-<lane> → PASS/FAIL. Max 2 repair WOs per slice.
 - GLM implementer: headless zcode yolo under ACL; target **GLM 5.2**
@@ -300,7 +301,7 @@ START:
 ### Middle-manager spawn prompt (template)
 
 ```
-Load and obey skill: $HOME/.grok/skills/glm-lane/SKILL.md
+Load and obey skill: <controller-root>/.grok/skills/glm-lane/SKILL.md
 
 You are MIDDLE-MANAGER for lane <NAME>, not the implementer.
 cwd is the isolated worktree. ACL: <paths>. Test: make test-<name>.
