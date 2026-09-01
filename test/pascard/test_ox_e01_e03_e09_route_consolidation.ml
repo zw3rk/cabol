@@ -761,26 +761,14 @@ end.
 |}
 
 let test_public_cmis_cannot_compile_legacy _ =
-  (match Cabol_pascard.Surface_bridge.of_string ~filename:"legacy.pascard"
-           v1_require_tx with
-  | Ok _ ->
-      assert_failure "Surface_bridge.of_string compiled v1 line DSL"
-  | Error _ -> ());
-  (match Cabol_pascard.Surface_bridge.of_string ~filename:"fc01.pascard"
-           fc01_canonical_v2 with
-  | Ok _ ->
-      assert_failure
-        "Surface_bridge.of_string must not admit legacy Menhir FC01"
-  | Error _ -> ());
-  (match Cabol_pascard.Vesting_portfolio.build () with
-  | Ok _ ->
-      assert_failure "Vesting_portfolio.build produced public Wirth artifacts"
-  | Error _ -> ());
   let from_canonical =
     Cabol_pascard.Canonical_v2.compile_source v1_require_tx
   in
   assert_equal ~msg:"Canonical_v2.compile_source artifacts" None
     from_canonical.Compile.artifacts;
+  let from_v2_file = Cabol_pascard.Canonical_v2.compile_source fc01_canonical_v2 in
+  assert_bool "canonical v2 still compiles product v2"
+    (Option.is_some from_v2_file.Compile.artifacts);
   match Cabol_pascard.Recovery_vault.compile_checked_source v1_require_tx with
   | Ok _ ->
       assert_failure "Recovery_vault.compile_checked_source compiled v1"

@@ -29,6 +29,8 @@
 (copy_files# ../../../src/pascard/nongoal.ml)
 (copy_files# ../../../src/pascard/nongoal.mli)
 (copy_files# ../../../src/pascard/residual_sc_surface.ml)
+(copy_files# ../../../src/pascard/vesting_portfolio.ml)
+(copy_files# ../../../src/pascard/vesting_portfolio.mli)
 
 (library
  (name pascard_legacy_regression)
@@ -38,5 +40,5 @@
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.cps cabol.common
    cabol.uplc zarith unix)
  (modules lexer parser parse parse_checked parse_rd parse_rd_core parse_rd_diag
-   parse_diag parse_type_meta subrange_typing nongoal residual_sc_surface
-   pascard_legacy))
+   parse_diag parse_type_meta subrange_typing nongoal residual_sc_surface smoke
+   vesting_portfolio pascard_legacy))

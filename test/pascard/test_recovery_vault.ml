@@ -2,7 +2,6 @@ open OUnit2
 
 module V = Cabol_pascard.Recovery_vault
 module P = Cabol_pascard.Pascore
-module B = Cabol_pascard.Surface_bridge
 module Eval = Cabol_backend.Eval_reference
 module U = Cabol_uplc.Uplc_ast
 module Fx = Cabol_kernel.Sc_fixture
@@ -18,10 +17,6 @@ let specialization ?(deadline = 1000) ?(payout = 40) () =
 let ok label = function
   | Ok value -> value
   | Error error -> assert_failure (label ^ ": " ^ error)
-
-let ok_bridge label = function
-  | Ok value -> value
-  | Error error -> assert_failure (label ^ ": " ^ B.error_to_string error)
 
 let contains text needle =
   let rec loop index =
@@ -157,8 +152,6 @@ let test_formatter_roundtrip _ =
   assert_bool "canonical projection" (String.contains formatted '.');
   assert_bool "no synthetic redeemer" (not (String.contains formatted '_'));
   assert_bool "no residual directive" (not (String.contains formatted '['));
-  let reparsed = ok_bridge "parse formatted" (B.of_string formatted) in
-  assert_bool "semantic equality" (P.equal_semantic plan.V.typed reparsed);
   let reparsed_plan = ok "checked formatted source" (V.compile_checked_source formatted) in
   assert_bool "checked semantic equality"
     (P.equal_semantic plan.V.typed reparsed_plan.V.plan.V.typed);

@@ -62,7 +62,10 @@
   parse
   residual_sc_surface
   smoke
-  route_capability)
+  route_capability
+  lexer
+  parser
+  vesting_portfolio)
  ; Seal teaching/datum cores into public facades (backend pluc_process pattern).
  ; Duplication across v2_teaching + canonical_v2 is intentional; cores must not
  ; appear as installable compilation units under pascard/.private.

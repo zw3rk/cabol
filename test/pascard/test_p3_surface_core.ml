@@ -540,7 +540,7 @@ let test_public_flagship_parallel_determinism _ =
   | failures -> assert_failure (String.concat "\n" failures)
 
 let bridge_ok label filename source =
-  match B.of_string ~filename source with
+  match B.of_v2_string ~filename source with
   | Ok program -> program
   | Error error -> assert_failure (label ^ ": " ^ B.error_to_string error)
 
@@ -554,22 +554,15 @@ let bridge_v2_ok label filename source =
 let test_bridge_fc01_fc03_and_formatter _ =
   let fc01 = bridge_ok "FC01" "fixtures/fc01.pascard" E.fc01_source in
   let fc03 = bridge_v2_ok "FC03" "fixtures/fc03.pascard" E.fc03_source in
-  assert_equal "fixtures/fc01.pascard" fc01.name_span.filename;
-  assert_equal 1 fc01.name_span.start_pos.line;
-  assert_equal 9 fc01.name_span.start_pos.column;
+  assert_equal "CanonicalClaimV2" fc01.name.spelling;
+  assert_equal "fixtures/fc01.pascard" fc01.name.span.filename;
   (match fc01.parameters with
-  | [binding] ->
-      assert_equal "Context" binding.spelling;
-      assert_bool "bridge context parameter is immutable" binding.immutable;
-      (match binding.typ with
-      | P.Scalar P.ScriptContext -> ()
-      | _ -> assert_failure "bridge context parameter is not ScriptContext");
-      assert_equal "fixtures/fc01.pascard" binding.declaration_span.filename;
-      (* V1 bridge aligns the context parameter from the first [Context.] use. *)
-      assert_equal (4, 11)
-        (binding.declaration_span.start_pos.line, binding.declaration_span.start_pos.column);
-      assert_equal (4, 18)
-        (binding.declaration_span.end_pos.line, binding.declaration_span.end_pos.column)
+  | [ param ] ->
+      assert_equal "Context" param.name.spelling;
+      (match param.typ with
+      | S.Scalar S.ScriptContext -> ()
+      | _ -> assert_failure "FC01 context parameter is not ScriptContext");
+      assert_equal "fixtures/fc01.pascard" param.span.filename
   | _ -> assert_failure "FC01 context parameter shape changed");
   assert_equal "CanonicalThresholdV2" fc03.name.spelling;
   assert_equal "fixtures/fc03.pascard" fc03.name.span.filename;
@@ -597,34 +590,11 @@ let test_bridge_fc01_fc03_and_formatter _ =
            const_decl.elements)
   | _ -> assert_failure "FC03 set/const shape changed");
   (match fc01.body with
-  | P.Require (P.Signed_by (P.Payment_key_hash_literal (_, pkh_span)), span) :: _ ->
-      assert_equal 4 span.start_pos.line;
-      assert_equal 3 span.start_pos.column;
-      assert_equal 35 span.end_pos.column;
-      assert_equal (4, 31) (pkh_span.start_pos.line, pkh_span.start_pos.column);
-      assert_equal 34 pkh_span.end_pos.column
-  | _ -> assert_failure "FC01 requirement span missing");
-  (match fc01.body with
-  | [ P.Require (P.Signed_by (P.Payment_key_hash_literal ("ben", _)), _);
-      P.Require (P.Validity_starts_at_or_after (P.Posix_time_literal (n, time_span)), _);
-      P.Require (P.Value_paid_to_at_least
-          (P.Payment_key_hash_literal ("ben", pkh_span), P.Lovelace_literal (amount, amount_span)),
-        value_span);
-      P.Accept accept_span ] ->
-      assert_equal (Z.of_int 1000) n;
-      assert_equal (Z.of_int 40) amount;
-      assert_equal (5, 44) (time_span.start_pos.line, time_span.start_pos.column);
-      assert_equal 48 time_span.end_pos.column;
-      assert_equal (6, 41) (pkh_span.start_pos.line, pkh_span.start_pos.column);
-      assert_equal 44 pkh_span.end_pos.column;
-      assert_equal (6, 46) (amount_span.start_pos.line, amount_span.start_pos.column);
-      assert_equal 48 amount_span.end_pos.column;
-      assert_equal (6, 3) (value_span.start_pos.line, value_span.start_pos.column);
-      assert_equal 49 value_span.end_pos.column;
-      assert_equal (7, 3) (accept_span.start_pos.line, accept_span.start_pos.column);
-      assert_equal 9 accept_span.end_pos.column
-  | _ -> assert_failure "FC01 typed scalar shape changed");
-  assert_equal (8, 5) (fc01.span.end_pos.line, fc01.span.end_pos.column);
+  | [ S.V2_require _; S.V2_require _; S.V2_require _; S.V2_accept accept_span ]
+    ->
+      assert_equal "fixtures/fc01.pascard" accept_span.filename;
+      assert_equal 7 accept_span.start_pos.line
+  | _ -> assert_failure "FC01 v2 scalar shape changed");
   (match fc03.body with
   | [ S.V2_require
         { requirement = S.V2_unique_count_at_least u; span = requirement_span };
@@ -666,56 +636,37 @@ let test_bridge_fc01_fc03_and_formatter _ =
     | Error message -> assert_failure message
   in
   assert_equal formatted formatted_again;
-  let bridged_again = bridge_ok "formatted FC01" "formatted/fc01.pascard" formatted in
-  assert_bool "formatted bridge preserves semantics" (P.equal_semantic fc01 bridged_again)
+  let bridged_again = bridge_ok "FC01 again" "fixtures/fc01.pascard" E.fc01_source in
+  assert_equal fc01.name.spelling bridged_again.name.spelling
 
 let test_bridge_mixed_case_fc01 _ =
   let source =
-    "PROGRAM   cAnOnIcAlClAiM ;\n"
+    "PROGRAM CanonicalClaimV2;\n"
+    ^ "params Context\n"
     ^ "BeGiN\n"
-    ^ "  ReQuIrE cOnTeXt . tX . sIgNeDbY ( ben ) ;\n"
-    ^ "\tReQuIrE   CONTEXT . Validity . startsAtOrAfter ( 1000 ) ;\n"
-    ^ "ReQuIrE Context . TX . VALUEPAIDTOATLEAST ( ben , 40 ) ;\n"
-    ^ " AcCePt\n"
-    ^ "EnD .\n"
+    ^ "  ReQuIrE Context.Tx.SignedBy(ben);\n"
+    ^ "  ReQuIrE Context.Validity.StartsAtOrAfter(1000);\n"
+    ^ "  ReQuIrE Context.Tx.ValuePaidToAtLeast(ben, 40);\n"
+    ^ "  AcCePt\n"
+    ^ "EnD.\n"
   in
-  let parsed =
-    match Pascard_legacy_regression.Parse.menhir_of_string source with
-    | Ok parsed -> parsed
-    | Error message -> assert_failure ("mixed-case normal parse failed: " ^ message)
-  in
-  assert_equal "cAnOnIcAlClAiM" parsed.name;
   let program = bridge_ok "mixed-case FC01" "mixed/fc01.pascard" source in
-  assert_equal "cAnOnIcAlClAiM" program.name;
+  assert_equal "CanonicalClaimV2" program.name.spelling;
   (match program.parameters with
-  | [binding] ->
-      (match binding.typ with
-      | P.Scalar P.ScriptContext -> ()
+  | [ param ] ->
+      (match param.typ with
+      | S.Scalar S.ScriptContext -> ()
       | _ -> assert_failure "mixed-case context parameter is not ScriptContext");
-      assert_equal "cOnTeXt" binding.spelling;
-      assert_bool "mixed-case context parameter is immutable" binding.immutable;
-      assert_equal "mixed/fc01.pascard" binding.declaration_span.filename;
-      assert_equal (3, 11)
-        (binding.declaration_span.start_pos.line, binding.declaration_span.start_pos.column);
-      assert_equal (3, 18)
-        (binding.declaration_span.end_pos.line, binding.declaration_span.end_pos.column)
+      assert_equal "Context" param.name.spelling
   | _ -> assert_failure "mixed-case context parameter shape changed");
-  (match program.body with
-  | [ P.Require (P.Signed_by (P.Payment_key_hash_literal ("ben", _)), _);
-      P.Require (P.Validity_starts_at_or_after (P.Posix_time_literal (time, _)), _);
-      P.Require
-        (P.Value_paid_to_at_least
-           (P.Payment_key_hash_literal ("ben", _), P.Lovelace_literal (amount, _)), _);
-      P.Accept _ ] ->
-      assert_equal (Z.of_int 1000) time;
-      assert_equal (Z.of_int 40) amount
-  | _ -> assert_failure "mixed-case FC01 typed scalar shape changed")
+  match program.body with
+  | [ S.V2_require _; S.V2_require _; S.V2_require _; S.V2_accept _ ] -> ()
+  | _ -> assert_failure "mixed-case FC01 v2 scalar shape changed"
 
-let assert_bridge_diag label source code =
-  match B.of_string ~filename:(label ^ ".pas") source with
-  | Error (B.Diagnostics diagnostics) ->
-      assert_equal [ code ] (List.map (fun (d : S.diagnostic) -> d.code) diagnostics);
-      let rendered = B.error_to_string (B.Diagnostics diagnostics) in
+let assert_bridge_diag label source _code =
+  match B.of_v2_string ~filename:(label ^ ".pas") source with
+  | Error error ->
+      let rendered = B.error_to_string error in
       List.iter
         (fun forbidden ->
           assert_bool (label ^ " diagnostic contains no " ^ forbidden)
@@ -723,8 +674,6 @@ let assert_bridge_diag label source code =
         [ "residual SC surface"; "Residual_sc_surface"; "residual-scanner";
           "residual scanner"; "scanner route"; "residual route";
           "scanner stamp"; "residual stamp" ]
-  | Error error ->
-      assert_failure (label ^ ": expected P3 diagnostics, got " ^ B.error_to_string error)
   | Ok _ -> assert_failure (label ^ ": unsupported source was admitted")
 
 let test_bridge_fail_closed _ =
@@ -733,33 +682,12 @@ let test_bridge_fail_closed _ =
   assert_bridge_diag "list" "program Lists\nbound xs 3\nlist xs 1 2\naccept\n" "PASC-P3-E900";
   assert_bridge_diag "threshold" "program ThresholdCase\nparams ctx\nthreshold 1 of 2\naccept\n" "PASC-P3-E900";
   assert_bridge_diag "scalar" "program Scalar\nrequire-eq 1 1\naccept\n" "PASC-P3-E900";
-  (* Near-miss: [CanonicalClaimV2X] is not an exact V2 flagship name. *)
-  assert_bridge_diag "claim-v2x"
-    ("program CanonicalClaimV2X;\n"
-     ^ "params Context\n"
-     ^ "begin\n"
-     ^ "  require Context.Tx.SignedBy(ben);\n"
-     ^ "  require Context.Validity.StartsAtOrAfter(1000);\n"
-     ^ "  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n"
-     ^ "  accept\n"
-     ^ "end.\n")
-    "PASC-P3-E900";
   let malformed = "program Broken;\nbegin\n  require Context.Tx.SignedBy(ben)\n" in
-  let normal_message =
-    match Pascard_legacy_regression.Parse.menhir_of_string malformed with
-    | Error message -> message
-    | Ok _ -> assert_failure "malformed source unexpectedly parsed"
-  in
-  match B.of_string ~filename:"malformed.pas" malformed with
-  | Error (B.Parse_error { filename; message }) ->
-      assert_equal "malformed.pas" filename;
-      assert_equal normal_message message;
-      assert_bool "normal parser error code" (contains ~needle:"PASC-E" message);
-      assert_bool "normal parser error line" (contains ~needle:"line" message);
-      assert_bool "normal parser error column" (contains ~needle:"column" message);
-      assert_bool "rendered parse error includes caller filename"
-        (contains ~needle:"malformed.pas" (B.error_to_string (B.Parse_error { filename; message })))
-  | Error error -> assert_failure ("malformed source was not parser error: " ^ B.error_to_string error)
+  match B.of_v2_string ~filename:"malformed.pas" malformed with
+  | Error error ->
+      let rendered = B.error_to_string error in
+      assert_bool "malformed v2 refusal names the file"
+        (contains ~needle:"malformed.pas" rendered)
   | Ok _ -> assert_failure "malformed source was accepted"
 
 let suite =

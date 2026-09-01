@@ -1427,3 +1427,25 @@ let of_string ?(filename = "<input>") source =
               match Surface_resolve.resolve surface with
               | Ok program -> Ok program
               | Error diagnostics -> Error (Diagnostics diagnostics)))
+
+let parse_fc05_recovery ?(filename = "<input>") source =
+  match of_string ~filename source with
+  | Error _ as error -> error
+  | Ok program ->
+      if
+        String.equal
+          (String.lowercase_ascii program.P.name)
+          "canonicalrecoveryvault"
+        || String.equal
+             (String.lowercase_ascii program.P.name)
+             "canonicalrecoveryvaultv2"
+      then Ok program
+      else
+        Error
+          (Parse_error
+             {
+               filename;
+               message =
+                 "legacy Surface_bridge.of_string is retired; only the FC05 \
+                  recovery vault remains";
+             })

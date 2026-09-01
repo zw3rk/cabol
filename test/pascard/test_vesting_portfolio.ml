@@ -1,6 +1,6 @@
 open OUnit2
 
-module V = Cabol_pascard.Vesting_portfolio
+module V = Pascard_legacy_regression.Vesting_portfolio
 module A = Cabol_pascard.Ast
 module L = Cabol_pascard.Lower
 module P = Pascard_legacy_regression.Parse
