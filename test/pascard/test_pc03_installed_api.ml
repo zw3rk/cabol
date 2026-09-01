@@ -21,9 +21,11 @@ let install_root = Filename.concat project_root "_build/install/default/lib"
 let client_source =
   Filename.concat project_root "test/pascard/pc03_bound_operand_client.ml"
 
-(* Candidate CMI digests from APPROVAL-PACKET.md PC-03. *)
-let lower_cmi_digest = "4623b72581542caf1f08c2fc9bd53622"
-let pascard_cmi_digest = "1c1f936e82533f0ff00ea5acad305359"
+(* PC-03 Lower/Pascard CMI digests after the v2-only public route break.
+   Lower's digest moves because its CMI imports Cabol_pascard; Pascard's
+   digest moves with the approved surface_version/Route_capability API. *)
+let lower_cmi_digest = "a404866f9ad3a08b2661128ca4e1cb45"
+let pascard_cmi_digest = "5c52df3f1afd4eb39a52accd6d35ae99"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 

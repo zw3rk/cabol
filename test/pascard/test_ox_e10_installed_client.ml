@@ -73,6 +73,9 @@ let test_ox_e10_install_client _ =
       "cabol_pascard__parse_diag.cmi";
       "cabol_pascard__parse_rd_diag.cmi";
       "cabol_pascard__parse_rd_core.cmi";
+      "cabol_pascard__parse_rd.cmi";
+      "cabol_pascard__residual_sc_surface.cmi";
+      "cabol_pascard__smoke.cmi";
     ]
   in
   List.iter

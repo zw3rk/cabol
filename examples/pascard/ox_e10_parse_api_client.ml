@@ -113,63 +113,17 @@ let (_ :
       Cabol_backend.Compile.compile_outcome) =
   Pascard.compile_program_with_source_located
 
-(* Installed Parse_rd keeps exact HEAD result types (no .mli narrowing). *)
-let (_ : string -> (Cabol_pascard.Ast.program, string) result) =
-  Cabol_pascard.Parse_rd.of_string
-
-let (_ : string -> (Cabol_pascard.Ast.program, string) result) =
-  Cabol_pascard.Parse_rd.of_file
-
-let (_ : string -> bool) = Cabol_pascard.Parse_rd.source_has_begin_kw
-
-let (_ : string -> bool) = Cabol_pascard.Parse_rd.looks_like_wirth
-
-(* Pre-OX-E10 public source compatibility: exact Smoke signature and the
-   structural program-header behavior it exposed. *)
-let (_ : string -> bool) =
-  Cabol_pascard.Smoke.public_v2_same_name_non_candidate
-
-let () =
-  let is_non_candidate =
-    Cabol_pascard.Smoke.public_v2_same_name_non_candidate
-  in
-  let cases =
-    [ ("program CanonicalClaim;\nbegin\nend.", true);
-      ("\nprogram CANONICALTHRESHOLD;\nbegin\nend.", true);
-      ("(* CanonicalClaimV2 *)\nprogram LegacyClaim;\nbegin\nend.", true);
-      ("program CanonicalClaimV2;\nbegin\nend.", false);
-      ("program Other;\nbegin\nend.", false);
-      ("not a program", false) ]
-  in
-  List.iter
-    (fun (source, expected) ->
-      if Bool.equal (is_non_candidate source) expected |> not then (
-        prerr_endline
-          "ox_e10_installed: public_v2_same_name_non_candidate behavior drift";
-        exit 1))
-    cases
-
-let (_ : string -> (Cabol_pascard.Ast.program, string) result) =
-  Cabol_pascard.Parse_rd.wirth_of_string
-
-let (_ : string -> (Cabol_pascard.Ast.program, string) result) =
-  Cabol_pascard.Parse_rd.line_oriented_of_string
-
-(* Historical err: optional line only — no filename/code/text labels. *)
-let (_ : ?line:int -> string -> ('a, string) result) =
-  Cabol_pascard.Parse_rd.err
-
-let (_ : Cabol_pascard.Parse_rd.nline -> string option) =
-  Cabol_pascard.Parse_rd.first_kw
+(* Public parse/compile remain the product surface. Retired Parse_rd / Smoke
+   name-dispatch helpers must not be required of installed clients. *)
+let (_ : string -> (Pascard.Ast.program, string) result) =
+  Pascard.Parse.of_string
 
 let (_ :
-      Cabol_pascard.Parse_rd.body_item list ->
-      (Cabol_pascard.Ast.stmt, string) result) =
-  Cabol_pascard.Parse_rd.assemble_body
-
-let (_ : string list) = Cabol_pascard.Parse_rd.builtin_type_names
-
-let (_ : (string * int) list ref) = Cabol_pascard.Parse_rd.current_bounds_rd
+      ?config:Cabol_backend.Backend_config.t ->
+      ?purpose:Cabol_kernel.Script_context.purpose option ->
+      string ->
+      Cabol_backend.Compile.compile_outcome) =
+  Pascard.compile_source
 
 (* Exact HEAD AST constructors (line / tuple forms) plus located twins. *)
 let (_ : Pascard.Ast.cardano_predicate) =

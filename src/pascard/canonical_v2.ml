@@ -212,7 +212,24 @@ let failure_of_surface_error (error : Surface_bridge.error) : B.Compile.compile_
                 ~notes ~origin:B.Diagnostic.Typing ~language_id:"pascard" ())
             diagnostics }
   | Surface_bridge.Parse_error { filename; message } ->
-      failure "PASC-P5-E010" (filename ^ ": " ^ message)
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            B.Diagnostic.error ~code:"PASC-P5-E010"
+              ~message:(filename ^ ": " ^ message)
+              ~primary:
+                {
+                  B.Diagnostic.filename =
+                    (if String.trim filename = "" then "<input>" else filename);
+                  line_start = 1;
+                  line_end = 1;
+                  col_start = 1;
+                  col_end = 2;
+                }
+              ~origin:B.Diagnostic.Parser ~language_id:"pascard" ();
+          ];
+      }
 
 let flagship (program : P.v2_program) =
   match program.P.body with

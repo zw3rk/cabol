@@ -1495,13 +1495,10 @@ let test_cli_source_map_atomic_publish _ =
   let pre =
     Cabol_pascard.Pascard.compile_file ~output_file:mapless_uplc mapless_src
   in
-  assert_bool "mapless route: no compile errors"
-    (not (Diag.has_error pre.Cabol_backend.Compile.diagnostics));
-  (match pre.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "mapless route: expected artifacts"
-  | Some arts ->
-      assert_equal ~msg:"mapless route: source_map_v3=None" None
-        arts.Arts.source_map_v3);
+  assert_bool "retired mapless line DSL is a public v2 error"
+    (Diag.has_error pre.Cabol_backend.Compile.diagnostics);
+  assert_equal ~msg:"retired mapless line DSL has no public artifacts" None
+    pre.Cabol_backend.Compile.artifacts;
   write_bin mapless_uplc sentinel_uplc;
   write_bin mapless_map sentinel_map;
   write_bin stdout_path "STALE-STDOUT\n";

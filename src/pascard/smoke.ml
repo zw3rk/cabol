@@ -768,64 +768,18 @@ let compile_parsed_source ?config ?purpose ?(filename = "<input>") ?output_file
   | diags when Diagnostic.has_error diags ->
       { artifacts = None; diagnostics = diags }
   | _ ->
-  (* adv0821 S3 (dispatch honesty): the general compiler route gets FIRST
-     refusal. [compile_program] is the arbiter of what PasCard accepts — it
-     owns the grammar's lowering and its diagnostics — so it runs before the
-     contract-specific routes below, and its diagnostics are never replaced
-     by a fast-path's opinion.
-
-     Equivalences that make the reorder behavior-preserving on the shapes the
-     old fixture-first dispatch used to win:
-     - the canonical FC01/FC03 shapes lower to exactly the [Lower.Scalar] /
-       [Lower.Threshold] plans the old candidate predicates demanded, and
-       the typed route and the general route finish in the same
-       [compile_cardano_plan] call on the same plan, so the general route
-       serves them directly with byte-identical artifacts (pinned by the
-       PC-ID-02 canonical/legacy agreement tests). The typed fast-path
-       dispatch on literal fixture values is deleted, not reordered.
-     - the residual line-DSL shapes compile through the same
-       [Residual_sc_pred] builders on both routes, and remain reachable
-       through [compile_source]'s parse-error branch (the line DSL and its
-       MODE directives are outside the Menhir grammar), so their established
-       diagnostics and stamps survive unchanged there.
-     - the FC05 recovery vault is a contract-specific route for a shape the
-       general lower refuses ("canonical Cardano program permits only
-       require predicates followed by accept"), so it still runs — but only
-     after the general route has refused, never ahead of it. *)
-  match
-    (match detailed with
-    | Some d ->
-        compile_program_with_source_located ?config ?purpose ~filename
-          ?output_file ~source:src
-          ~plutus_primary:
-            (Parse_checked.plutus_primary_of_detailed ~filename d)
-          prog
-    | None ->
-        compile_program_with_source ?config ?purpose ~filename ?output_file
-          ~source:src prog)
-  with
-  | { artifacts = Some _; _ } as out -> out
-  | { artifacts = None; _ } as general_out -> (
-      (* The general compiler refused; its diagnostics stay primary. The
-         recovery vault may still compile the one exact FC05 shape it owns.
-         When it also refuses, try Canonical V2 (exact flagship admission —
-         near-misses stay rejected) before the residual scanner's opinion is
-         appended as a SECONDARY diagnostic. *)
-      match Recovery_vault.compile_checked_source src with
-      | Ok compiled ->
-          { artifacts = Some compiled.artifact.backend; diagnostics = [] }
-      | Error _ -> (
-          match Canonical_v2.compile_source ?config ?purpose src with
-          | { artifacts = Some _; _ } as vault_out -> vault_out
-          | _ -> (
-              match Residual_sc_surface.classify ?purpose src with
-              | Residual_sc_surface.Classified_error (msg, line) ->
-                  let scanner = Residual_sc_surface.error_outcome ?line msg in
-                  {
-                    general_out with
-                    diagnostics = general_out.diagnostics @ scanner.diagnostics;
-                  }
-              | _ -> general_out)))
+  (* Script-record owner: Menhir-checked program lowers once. Refusal is
+     final — no recovery-vault, canonical-v2, or residual fallback. *)
+  match detailed with
+  | Some d ->
+      compile_program_with_source_located ?config ?purpose ~filename
+        ?output_file ~source:src
+        ~plutus_primary:
+          (Parse_checked.plutus_primary_of_detailed ~filename d)
+        prog
+  | None ->
+      compile_program_with_source ?config ?purpose ~filename ?output_file
+        ~source:src prog
 
 (** Grammar/scanner fallback helpers. *)
 let parse_error_outcome ?notes msg : Compile.compile_outcome =
@@ -1077,112 +1031,60 @@ let compile_source_v1 ?config ?purpose ?(filename = "<input>") (src : string) :
   | Some hit -> nongoal_outcome hit
   | None -> (
       match Parse_checked.of_string_detailed ~filename src with
-      | Ok d ->
-          compile_parsed_source ?config ?purpose ~filename ~detailed:d src
-            (Parse_checked.program_of_detailed d)
+      | Ok d -> (
+          match
+            compile_parsed_source ?config ?purpose ~filename ~detailed:d src
+              (Parse_checked.program_of_detailed d)
+          with
+          | { artifacts = Some _; _ } as out -> out
+          | { artifacts = None; _ } as general_out -> (
+              match Recovery_vault.compile_checked_source src with
+              | Ok compiled ->
+                  {
+                    artifacts = Some compiled.artifact.backend;
+                    diagnostics = [];
+                  }
+              | Error _ -> (
+                  match Canonical_v2.compile_source ?config ?purpose src with
+                  | { artifacts = Some _; _ } as vault_out -> vault_out
+                  | _ -> (
+                      match Residual_sc_surface.classify ?purpose src with
+                      | Residual_sc_surface.Classified_error (msg, line) ->
+                          let scanner =
+                            Residual_sc_surface.error_outcome ?line msg
+                          in
+                          {
+                            general_out with
+                            diagnostics =
+                              general_out.diagnostics @ scanner.diagnostics;
+                          }
+                      | _ -> general_out))))
       | Error err -> compile_source_grammar_miss_fallback ?purpose err src)
 
 let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
     (src : string) : Compile.compile_outcome =
-  (* Mandatory OX-E11 preflight: before script-argument, Canonical V2, Menhir,
-     or residual fallbacks so none can bypass a dedicated non-goal hit. *)
+  (* Singular v2 owner (OX-E03/E09): nongoal preflight, then exactly one
+     parser. Script-record tokens go to Menhir; every other source goes to
+     Canonical V2. The chosen owner's error is final — no residual, RD,
+     recovery-vault, or Menhir-after-canonical fallback. *)
   match Nongoal.detect ~filename src with
   | Some hit -> nongoal_outcome hit
   | None ->
-  if looks_like_script_argument_surface src then
-    match Parse_checked.of_string_detailed ~filename src with
-    | Ok d ->
-        compile_parsed_source ?config ?purpose ~filename ?output_file
-          ~detailed:d src (Parse_checked.program_of_detailed d)
-    | Error err -> compile_source_grammar_miss_fallback ?purpose err src
-  else
-    match
-      Canonical_v2.compile_source ?config ?purpose ~filename ?output_file src
-    with
-    | { artifacts = Some _; _ } as out -> out
-    | v2_out -> (
-        let grammar_line =
-          match v2_out.diagnostics with
-          | d :: _ ->
-              Option.map
-                (fun loc -> loc.Diagnostic.line_start)
-                d.Diagnostic.primary
-          | [] -> None
-        in
-        if looks_like_menhir_structured_surface src then
-          (* Line-form scalar require-* (no begin / no when) stays fail-closed
-             on public V2 after Canonical V2 refuses — every program name.
-             When-bind without begin still falls through to residual via
-             grammar-miss. Explicit [~surface_version:V1] accepts residual. *)
-          if
-            Diagnostic.has_error v2_out.diagnostics
-            && line_form_scalar_require_surface src
-          then v2_out
-          else
-            match Parse_checked.of_string_detailed ~filename src with
-            | Ok d ->
-                compile_parsed_source ?config ?purpose ~filename ?output_file
-                  ~detailed:d src (Parse_checked.program_of_detailed d)
-            | Error err ->
-                compile_source_grammar_miss_fallback ?purpose err src
-        else
-          match Residual_sc_surface.try_compile ?purpose src with
-          | Some ({ artifacts = Some _; _ } as out) ->
-              if line_form_require_tx_surface src then v2_out else out
-          | Some scanner_out -> (
-              let scanner_line =
-                List.find_map
-                  (fun (d : Diagnostic.t) ->
-                     Option.map (fun loc -> loc.Diagnostic.line_start) d.primary)
-                  scanner_out.diagnostics
-              in
-              match (grammar_line, scanner_line) with
-              | Some gl, Some sl when sl < gl -> (
-                  (* Scanner complained earlier: keep full structured V2
-                     diagnostics as primary ownership; annotate the first
-                     canonical diagnostic and append scanner secondaries. *)
-                  match v2_out.diagnostics with
-                  | [] -> scanner_out
-                  | first :: rest ->
-                      let note =
-                        Printf.sprintf
-                          "the residual line-scanner (line %d) also rejects \
-                           this source: %s"
-                          sl
-                          (String.concat "; "
-                             (List.map Diagnostic.to_string
-                                scanner_out.diagnostics))
-                      in
-                      let first =
-                        {
-                          first with
-                          Diagnostic.notes = first.Diagnostic.notes @ [ note ];
-                        }
-                      in
-                      {
-                        artifacts = None;
-                        diagnostics =
-                          (first :: rest) @ scanner_out.diagnostics;
-                      })
-              | Some gl, Some sl when sl = gl ->
-                  (* Same-line tie: scanner stays primary; append the full
-                     structured canonical diagnostics (never rebuild PC-PARSE). *)
-                  {
-                    scanner_out with
-                    diagnostics =
-                      scanner_out.diagnostics @ v2_out.diagnostics;
-                  }
-              | _ -> scanner_out)
-          | None ->
-              if Diagnostic.has_error v2_out.diagnostics then v2_out
-              else
-                parse_error_outcome
-                  "PasCard: canonical v2 did not accept this source")
+      if looks_like_script_argument_surface src then
+        match Parse_checked.of_string_detailed ~filename src with
+        | Ok d ->
+            compile_parsed_source ?config ?purpose ~filename ?output_file
+              ~detailed:d src (Parse_checked.program_of_detailed d)
+        | Error err ->
+            {
+              artifacts = None;
+              diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
+            }
+      else
+        Canonical_v2.compile_source ?config ?purpose ~filename ?output_file src
 
-let compile_source ?config ?purpose ?(surface_version = V2) (src : string) =
-  match surface_version with
-  | V2 -> compile_source_v2 ?config ?purpose src
-  | V1 -> compile_source_v1 ?config ?purpose src
+let compile_source ?config ?purpose (src : string) =
+  compile_source_v2 ?config ?purpose src
 
 (** Static admission check — no backend compile / no UPLC emit.
 
@@ -1277,26 +1179,7 @@ let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
   | None ->
       if looks_like_script_argument_surface src then
         menhir_check_source ~filename src
-      else (
-        match Canonical_v2.parse ~filename src with
-        | Ok _ -> Canonical_v2.check_source ~filename src
-        | Error v2_err ->
-            if looks_like_menhir_structured_surface src then (
-              if line_form_scalar_require_surface src then
-                diagnostics_of_bridge_error ~filename v2_err
-              else
-                match Parse_checked.of_string_detailed ~filename src with
-                | Ok d -> Parse_checked.validate_detailed ~filename d
-                | Error _ -> diagnostics_of_bridge_error ~filename v2_err)
-            else if line_form_require_tx_surface src then
-              diagnostics_of_bridge_error ~filename v2_err
-            else (
-              match Residual_sc_surface.classify src with
-              | Residual_sc_surface.Classified_residual _ -> []
-              | Residual_sc_surface.Classified_error (msg, line) ->
-                  (Residual_sc_surface.error_outcome ?line msg).diagnostics
-              | Residual_sc_surface.Classified_not_residual ->
-                  menhir_check_source ~filename src))
+      else Canonical_v2.check_source ~filename src
 
 let check_file (path : string) : Diagnostic.t list =
   match
@@ -1313,7 +1196,24 @@ let check_file (path : string) : Diagnostic.t list =
 (** Parse [path] then compile via grammar-first public route.
 
     I/O or parse failure → [artifacts = None] + [PC-PARSE] Error. *)
-let compile_file ?config ?purpose ?(surface_version = V2) ?output_file (path : string) :
+let compile_file_v1 ?config ?purpose ?output_file:_ (path : string) :
+    Compile.compile_outcome =
+  match
+    try Ok (In_channel.with_open_text path In_channel.input_all) with
+    | Sys_error msg -> Error msg
+  with
+  | Error msg ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            Diagnostic.error ~code:"PC-PARSE" ~message:msg ~language_id
+              ~origin:Diagnostic.Parser ();
+          ];
+      }
+  | Ok src -> compile_source_v1 ?config ?purpose ~filename:path src
+
+let compile_file ?config ?purpose ?output_file (path : string) :
     Compile.compile_outcome =
   match
     try Ok (In_channel.with_open_text path In_channel.input_all) with
@@ -1325,15 +1225,20 @@ let compile_file ?config ?purpose ?(surface_version = V2) ?output_file (path : s
         diagnostics =
           [
             Diagnostic.error ~code:"PC-PARSE" ~message:msg
-              ~language_id ~origin:Diagnostic.Parser ();
+              ~language_id ~origin:Diagnostic.Parser
+              ~primary:
+                {
+                  Diagnostic.filename = path;
+                  line_start = 1;
+                  line_end = 1;
+                  col_start = 1;
+                  col_end = 2;
+                }
+              ();
           ];
       }
-  | Ok src -> (
-      match surface_version with
-      | V2 ->
-          compile_source_v2 ?config ?purpose ~filename:path ?output_file src
-      | V1 ->
-          compile_source_v1 ?config ?purpose ~filename:path src)
+  | Ok src ->
+      compile_source_v2 ?config ?purpose ~filename:path ?output_file src
 
 (** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), …), Accept))].
 
@@ -3596,7 +3501,7 @@ let surface_claim_when_source ?(max_amount = 100) () : string =
     compiled residual. *)
 let compile_surface_claim_when ?(max_amount = 100) () : Compile.compile_outcome
     =
-  compile_source (surface_claim_when_source ~max_amount ())
+  compile_source_v1 (surface_claim_when_source ~max_amount ())
 
 (** W15 / PASC-1: evaluate the real surface [when Claim(amount)] residual on a
     product [Data] blob ([claim] is the program's sole argument). Returns the
@@ -3611,7 +3516,7 @@ let eval_surface_claim_when
     Compile.compile_outcome * Eval_reference.t =
   let out =
     match surface_source with
-    | Some src -> compile_source src
+    | Some src -> compile_source_v1 src
     | None -> compile_surface_claim_when ~max_amount ()
   in
   let ev =

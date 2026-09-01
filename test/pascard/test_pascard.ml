@@ -13,12 +13,12 @@ open OUnit2
 open Cabol_backend
 open Cabol_pascard
 
-(** Internal v1/residual compile routes retained for regression tests only. *)
+(** In-tree residual/Wirth regression only. Public compile_source/file is v2. *)
 let compile_v1_source ?config ?purpose src =
-  Pascard.compile_source ~surface_version:Pascard.V1 ?config ?purpose src
+  Pascard.compile_source_v1 ?config ?purpose src
 
 let compile_v1_file ?config ?purpose ?output_file path =
-  Pascard.compile_file ~surface_version:Pascard.V1 ?config ?purpose ?output_file path
+  Pascard.compile_file_v1 ?config ?purpose ?output_file path
 
 let contains_substr hay needle =
   let n = String.length needle in
@@ -7687,8 +7687,10 @@ let test_pc_id06_canonical_diagnostics _ =
        [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ])
     cases;
   let duplicate_type_source =
-    "program P;\nparams ctx\ntype Status = (Ready);\ntype Status = (Busy);\n\
-     begin\naccept\nend."
+    "program P;\nplutus v3\npurpose spending\ntype Status = (Ready);\n\
+     type Status = (Busy);\ntype Datum record x:Integer\n\
+     params Context: ScriptContext of Datum\nredeemer _\nbegin\n  \
+     require Context.Validity.StartsAtOrAfter(Context.Datum.x);\n  accept\nend."
   in
   let dup_file = "pc_id06_dup_status.pascard" in
   List.iter
@@ -7716,7 +7718,7 @@ let test_pc_id06_canonical_diagnostics _ =
   | Some loc ->
       assert_equal ~msg:"duplicate type name: filename" ~printer:(fun s -> s)
         dup_file loc.filename;
-      assert_equal ~msg:"duplicate type name: line" ~printer:string_of_int 4
+      assert_equal ~msg:"duplicate type name: line" ~printer:string_of_int 5
         loc.line_start;
       assert_equal ~msg:"duplicate type name: col_start" ~printer:string_of_int
         6 loc.col_start;

@@ -7,7 +7,7 @@ module B = Cabol_pascard.Surface_bridge
 module E = Cabol_pascard.Flagship_envelope
 module Ast = Cabol_pascard.Ast
 module L = Cabol_pascard.Lower
-module Smoke = Cabol_pascard.Smoke
+module Smoke = Cabol_pascard.Pascard
 module Arts = Cabol_backend.Backend_artifacts
 module Eval = Cabol_backend.Eval_reference
 module Fixture = Cabol_kernel.Sc_fixture
@@ -104,7 +104,7 @@ let artifact_of_outcome label outcome =
   | None -> assert_failure (label ^ ": no artifact")
 
 let compile_v1_source ?config ?purpose src =
-  Smoke.compile_source ~surface_version:Smoke.V1 ?config ?purpose src
+  Cabol_pascard.Pascard.compile_source_v1 ?config ?purpose src
 
 let assert_public_v2_rejects label source =
   let outcome = Smoke.compile_source source in

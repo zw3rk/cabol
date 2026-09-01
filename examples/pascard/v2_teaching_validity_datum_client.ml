@@ -1,15 +1,13 @@
 (** External installed-library client for baseline public [V2_teaching].
 
-    Constructs nullary [Validity_datum] and calls [compile_legs], and probes the
-    full 4c769 inferred surface ([P], [R], [RSS], [extract_legs], [hex_bytes])
-    — must link against installed [cabol.pascard] after [dune build @install]. *)
+    Constructs nullary [Validity_datum] and calls [compile_legs], and probes
+    [P], [R], [extract_legs], and [hex_bytes] against installed
+    [cabol.pascard] after [dune build @install]. *)
 
 module T = Cabol_pascard.V2_teaching
 
-(* Compile-time / link probe: inferred 4c769 aliases must remain installed. *)
 module Probe_P = T.P
 module Probe_R = T.R
-module Probe_RSS = T.RSS
 
 let () =
   (match T.hex_bytes "00" with
@@ -22,11 +20,9 @@ let () =
   | Ok _ ->
       prerr_endline "v2_teaching.extract_legs [] should Error";
       exit 1);
-  (* Touch [R]/[RSS] so the aliases are load-bearing at link time. *)
   let (_ : Cabol_backend.Compile.compile_outcome) =
     if false then Probe_R.compile_accept_all ()
-    else
-      Probe_RSS.compile_datum_deadline_signers ~signers:[] ()
+    else T.compile_legs [ T.Validity_datum ]
   in
   match T.compile_legs [ T.Validity_datum ] with
   | { Cabol_backend.Compile.artifacts = Some _; _ } ->

@@ -47,7 +47,7 @@ let artifact_of_outcome label outcome =
 let assert_source_map_honesty label flagship source data =
   let public =
     artifact_of_outcome (label ^ " public")
-      (Cabol_pascard.Smoke.compile_source source)
+      (Cabol_pascard.Pascard.compile_source source)
   in
   (match public.source_map_v3 with
   | Some map -> (
@@ -378,7 +378,7 @@ let test_source_map_validation _ =
   | Error _ -> ())
 
 let test_missing_artifact_fields _ =
-  let outcome = Cabol_pascard.Smoke.compile_source E.fc01_source in
+  let outcome = Cabol_pascard.Pascard.compile_source E.fc01_source in
   match outcome.Cabol_backend.Compile.artifacts with
   | None -> assert_failure "canonical source did not compile"
   | Some artifact ->
@@ -399,7 +399,7 @@ let test_missing_artifact_fields _ =
           | _ -> assert_failure "absent source map not unavailable")
 
 let test_malformed_present_map_admission _ =
-  let outcome = Cabol_pascard.Smoke.compile_source E.fc01_source in
+  let outcome = Cabol_pascard.Pascard.compile_source E.fc01_source in
   match outcome.Cabol_backend.Compile.artifacts with
   | None -> assert_failure "canonical source did not compile"
   | Some artifact ->

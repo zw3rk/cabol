@@ -1,15 +1,11 @@
-(** Baseline public v2 teaching surface (installed) — frozen at 4c769021d.
+(** Baseline public v2 teaching surface.
 
-    The 4c769 module had no [.mli]; its inferred install surface exported
-    [P], [R], [RSS], [hex_bytes], [leg_of_predicate], and [extract_legs] in
-    addition to [leg] / [compile_legs] / [compile_typed]. This explicit [.mli]
-    preserves that full surface (no retirement). [compile_legs] stays
-    compositional via the sealed private teaching core; located / purpose-span
-    machinery remains core-only. Canonical_v2 embeds the same sealed core. *)
+    [compile_legs] / [compile_typed] stay compositional through the sealed
+    private teaching core. Residual line-DSL helpers are not a public product
+    compile route. *)
 
 module P = Pascore
 module R = Cabol_backend.Residual_sc_pred
-module RSS = Residual_sc_surface
 
 val hex_bytes : string -> bytes option
 

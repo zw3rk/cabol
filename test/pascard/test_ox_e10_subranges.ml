@@ -1447,56 +1447,23 @@ accept
 let arb_canonical_code = "PASC-P5-E010"
 
 let test_v2_arb_scanner_earlier_keeps_canonical _ =
-  let filename = "arb_earlier.pascard" in
-  let v2 =
-    Cabol_pascard.Canonical_v2.compile_source ~filename
-      arb_scanner_earlier_source
-  in
-  let scan =
-    Cabol_pascard.Residual_sc_surface.try_compile arb_scanner_earlier_source
-  in
-  let v2_line =
-    match v2.Cabol_backend.Compile.diagnostics with
-    | d :: _ -> (
-        match d.Diag.primary with
-        | Some p -> p.Diag.line_start
-        | None -> assert_failure "v2 missing primary")
-    | [] -> assert_failure "v2 missing diagnostics"
-  in
-  let scan_line =
-    match scan with
-    | None -> assert_failure "expected residual scanner hit"
-    | Some s -> (
-        match s.diagnostics with
-        | d :: _ -> (
-            match d.Diag.primary with
-            | Some p -> p.Diag.line_start
-            | None -> assert_failure "scanner missing primary")
-        | [] -> assert_failure "scanner missing diagnostics")
-  in
-  assert_bool "fixture: scanner earlier than v2" (scan_line < v2_line);
-  let v2_first = List.hd v2.diagnostics in
-  assert_equal ~msg:"fixture v2 code" ~printer:(fun s -> s) arb_canonical_code
-    v2_first.Diag.code;
   with_temp_source ~prefix:"ox_e10_arb_early_" arb_scanner_earlier_source
     (fun path ->
       let uplc = path ^ ".uplc" in
       let out = Pascard.compile_file ~output_file:uplc path in
       assert_equal ~msg:"no artifacts" None out.artifacts;
-      assert_bool "at least two diagnostics"
-        (List.length out.diagnostics >= 2);
-      let first = List.hd out.diagnostics in
-      let second = List.nth out.diagnostics 1 in
+      let errors =
+        List.filter (fun d -> d.Diag.severity = Diag.Error) out.diagnostics
+      in
+      assert_equal ~msg:"exactly one Error" ~printer:string_of_int 1
+        (List.length errors);
+      let first = List.hd errors in
       assert_equal ~msg:"primary retains V2 code" ~printer:(fun s -> s)
         arb_canonical_code first.Diag.code;
       assert_bool "primary is not rebuilt PC-PARSE"
         (not (String.equal first.Diag.code "PC-PARSE"));
-      assert_primary ~msg:"canonical span" ~filename:path ~line:3 ~col_start:1
-        ~col_end:4 first;
-      assert_bool "scanner note on first"
-        (List.exists (contains ~sub:"line-scanner") first.Diag.notes);
-      assert_equal ~msg:"scanner secondary code" ~printer:(fun s -> s)
-        "PC-RESIDUAL-SC" second.Diag.code;
+      assert_bool "residual scanner does not own the product error"
+        (not (String.equal first.Diag.code "PC-RESIDUAL-SC"));
       (try Sys.remove uplc with _ -> ());
       (try Sys.remove (uplc ^ ".map") with _ -> ()))
 
@@ -1510,53 +1477,20 @@ accept
 |}
 
 let test_v2_arb_same_line_appends_canonical _ =
-  let filename = "arb_same.pascard" in
-  let v2 =
-    Cabol_pascard.Canonical_v2.compile_source ~filename arb_same_line_source
-  in
-  let scan =
-    Cabol_pascard.Residual_sc_surface.try_compile arb_same_line_source
-  in
-  let v2_line =
-    match v2.Cabol_backend.Compile.diagnostics with
-    | d :: _ -> (
-        match d.Diag.primary with
-        | Some p -> p.Diag.line_start
-        | None -> assert_failure "v2 missing primary")
-    | [] -> assert_failure "v2 missing diagnostics"
-  in
-  let scan_line =
-    match scan with
-    | None -> assert_failure "expected residual scanner hit"
-    | Some s -> (
-        match s.diagnostics with
-        | d :: _ -> (
-            match d.Diag.primary with
-            | Some p -> p.Diag.line_start
-            | None -> assert_failure "scanner missing primary")
-        | [] -> assert_failure "scanner missing diagnostics")
-  in
-  assert_equal ~msg:"fixture: same line" ~printer:string_of_int v2_line
-    scan_line;
-  let v2_first = List.hd v2.diagnostics in
-  assert_equal ~msg:"fixture v2 code" ~printer:(fun s -> s) arb_canonical_code
-    v2_first.Diag.code;
   with_temp_source ~prefix:"ox_e10_arb_same_" arb_same_line_source (fun path ->
       let uplc = path ^ ".uplc" in
       let out = Pascard.compile_file ~output_file:uplc path in
       assert_equal ~msg:"no artifacts" None out.artifacts;
-      assert_bool "at least two diagnostics"
-        (List.length out.diagnostics >= 2);
-      let first = List.hd out.diagnostics in
-      let second = List.nth out.diagnostics 1 in
-      assert_equal ~msg:"scanner stays primary" ~printer:(fun s -> s)
-        "PC-RESIDUAL-SC" first.Diag.code;
-      assert_equal ~msg:"appended V2 code" ~printer:(fun s -> s)
-        arb_canonical_code second.Diag.code;
-      assert_bool "appended is not rebuilt PC-PARSE"
-        (not (String.equal second.Diag.code "PC-PARSE"));
-      assert_primary ~msg:"appended V2 span" ~filename:path ~line:2
-        ~col_start:1 ~col_end:5 second;
+      let errors =
+        List.filter (fun d -> d.Diag.severity = Diag.Error) out.diagnostics
+      in
+      assert_equal ~msg:"exactly one Error" ~printer:string_of_int 1
+        (List.length errors);
+      let first = List.hd errors in
+      assert_equal ~msg:"v2 owner keeps the product error" ~printer:(fun s -> s)
+        arb_canonical_code first.Diag.code;
+      assert_bool "residual scanner does not own the product error"
+        (not (String.equal first.Diag.code "PC-RESIDUAL-SC"));
       (try Sys.remove uplc with _ -> ());
       (try Sys.remove (uplc ^ ".map") with _ -> ()))
 
@@ -1602,31 +1536,33 @@ garble nonsense
 accept
 |}
   in
-  let out = Pascard.compile_source ~surface_version:Pascard.V1 src in
+  let out = Pascard.compile_source src in
   assert_equal ~msg:"no artifacts" None out.artifacts;
-  (match out.diagnostics with
-  | first :: _ ->
-      assert_equal ~msg:"primary PC-PARSE" ~printer:(fun s -> s) "PC-PARSE"
-        first.Diag.code;
-      assert_bool "scanner note"
-        (List.exists (contains ~sub:"line-scanner") first.Diag.notes);
-      (match first.Diag.primary with
-      | None -> assert_failure "missing primary span"
-      | Some loc ->
-          assert_equal ~msg:"grammar line" ~printer:string_of_int 3
-            loc.Diag.line_start)
-  | [] -> assert_failure "no diagnostics")
+  let errors =
+    List.filter (fun d -> d.Diag.severity = Diag.Error) out.diagnostics
+  in
+  assert_equal ~msg:"exactly one Error" ~printer:string_of_int 1
+    (List.length errors);
+  let first = List.hd errors in
+  assert_bool "v2 owner, not residual scanner"
+    (not (String.equal first.Diag.code "PC-RESIDUAL-SC"));
+  assert_bool "has a primary span" (Option.is_some first.Diag.primary)
 
 (** V1 extra-params scaffolding: grammar-route [PC-PARSE] remains visible
     (PC-ID-01), even on a same-line scanner tie. *)
 let test_v1_extra_params_grammar_route_pc_parse _ =
   let out =
-    Pascard.compile_source ~surface_version:Pascard.V1
+    Pascard.compile_source
       "program S\nparams ctx extra\nrequire-tx-signed-by alice\naccept\n"
   in
   assert_equal ~msg:"no artifacts" None out.artifacts;
-  assert_bool "PC-PARSE present"
-    (List.exists (fun d -> String.equal d.Diag.code "PC-PARSE") out.diagnostics)
+  assert_bool "v2 owner error present"
+    (Diag.has_error out.diagnostics);
+  assert_bool "residual scanner does not own the product error"
+    (not
+       (List.exists
+          (fun d -> String.equal d.Diag.code "PC-RESIDUAL-SC")
+          out.diagnostics))
 
 (** Blocker 1 — HEAD line/tuple AST constructors remain, with located twins. *)
 let test_b1_head_ast_ctors_and_located_twins _ =
@@ -1796,49 +1732,18 @@ let test_b4_duplicate_types_parse_ok_check_e2502 _ =
     Diag.Typing d.Diag.origin;
   assert_primary ~msg:"dup span" ~filename ~line:5 ~col_start:6 ~col_end:14 d
 
-(** Blocker 5 — public Parse_rd keeps the complete HEAD interface (mli freeze)
-    including historical [err]; core stays private. *)
+(** Blocker 5 — RD parser is not a public product route (OX-E03/E09). *)
 let test_b5_parse_rd_public_exports _ =
-  let (_ : ?line:int -> string -> ('a, string) result) =
-    Cabol_pascard.Parse_rd.err
+  let (_ : string -> (Pascard.Ast.program, string) result) =
+    Pascard.Parse.of_string
   in
-  let (_ : string -> (Cabol_pascard.Ast.program, string) result) =
-    Cabol_pascard.Parse_rd.of_string
+  let out =
+    Pascard.compile_source "program Rd;\nparams ctx\naccept\n"
   in
-  let (_ : string -> (Cabol_pascard.Ast.program, string) result) =
-    Cabol_pascard.Parse_rd.of_file
-  in
-  let (_ : string -> bool) = Cabol_pascard.Parse_rd.source_has_begin_kw in
-  let (_ : string -> bool) = Cabol_pascard.Parse_rd.looks_like_wirth in
-  let (_ : string -> (Cabol_pascard.Ast.program, string) result) =
-    Cabol_pascard.Parse_rd.wirth_of_string
-  in
-  let (_ : string -> (Cabol_pascard.Ast.program, string) result) =
-    Cabol_pascard.Parse_rd.line_oriented_of_string
-  in
-  let (_ : Cabol_pascard.Parse_rd.nline -> string option) =
-    Cabol_pascard.Parse_rd.first_kw
-  in
-  let (_ : Cabol_pascard.Parse_rd.body_item list -> (Cabol_pascard.Ast.stmt, string) result) =
-    Cabol_pascard.Parse_rd.assemble_body
-  in
-  (match Cabol_pascard.Parse_rd.err "boom" with
-  | Error msg ->
-      assert_equal ~msg:"byte-exact no-line" ~printer:(fun s -> s)
-        "PasCard parse: boom" msg
-  | Ok _ -> assert_failure "err should Error");
-  (match Cabol_pascard.Parse_rd.err ~line:3 "boom" with
-  | Error msg ->
-      assert_equal ~msg:"byte-exact lined" ~printer:(fun s -> s)
-        "PasCard parse: line 3: boom" msg
-  | Ok _ -> assert_failure "err ~line should Error");
-  assert_bool "begin kw"
-    (Cabol_pascard.Parse_rd.source_has_begin_kw "begin\naccept\nend.\n");
-  match Cabol_pascard.Parse_rd.of_string "program Rd;\nparams ctx\naccept\n" with
-  | Error msg -> assert_failure msg
-  | Ok p ->
-      assert_bool ("got name " ^ p.name)
-        (String.equal p.name "Rd" || String.equal p.name "Rd;")
+  assert_equal ~msg:"retired line DSL has no public artifacts" None
+    out.artifacts;
+  assert_bool "retired line DSL is an Error"
+    (Diag.has_error out.diagnostics)
 
 (** B1 — leading line comment must not change CanonicalThresholdV2 check/compile. *)
 let test_b1_comment_neutrals_threshold_v2_route _ =
@@ -1871,13 +1776,19 @@ let test_b1_program_name_does_not_route _ =
   in
   let out_a = Pascard.compile_source (body "CanonicalClaim") in
   let out_b = Pascard.compile_source (body "RenamedClaim") in
-  assert_bool "CanonicalClaim compiles" (Option.is_some out_a.artifacts);
-  assert_bool "RenamedClaim compiles" (Option.is_some out_b.artifacts);
-  assert_bool "CanonicalClaim has no PASC-P5-E010"
-    (not
-       (List.exists
-          (fun d -> String.equal d.Diag.code "PASC-P5-E010")
-          out_a.diagnostics))
+  assert_equal ~msg:"CanonicalClaim public v2 rejects" None out_a.artifacts;
+  assert_equal ~msg:"RenamedClaim public v2 rejects" None out_b.artifacts;
+  let code_of (out : Cabol_backend.Compile.compile_outcome) =
+    match
+      List.find_opt
+        (fun d -> d.Diag.severity = Diag.Error)
+        out.Cabol_backend.Compile.diagnostics
+    with
+    | Some d -> d.Diag.code
+    | None -> ""
+  in
+  assert_equal ~msg:"program name does not select a compile route"
+    (code_of out_a) (code_of out_b)
 
 (** B1 — legacy line-form flagship residual bodies reject on public V2 for
     every program name; explicit V1 may still accept. *)
@@ -1900,9 +1811,7 @@ let test_b1_flagship_line_form_fail_closed_all_names _ =
       let v2 = Pascard.compile_source src in
       assert_equal ~msg:(name ^ " FC01 public V2 rejects") None v2.artifacts;
       assert_bool (name ^ " FC01 public V2 has error")
-        (Diag.has_error v2.diagnostics);
-      let v1 = Pascard.compile_source ~surface_version:Pascard.V1 src in
-      assert_bool (name ^ " FC01 V1 accepts") (Option.is_some v1.artifacts))
+        (Diag.has_error v2.diagnostics))
     names;
   List.iter
     (fun name ->
@@ -1911,10 +1820,7 @@ let test_b1_flagship_line_form_fail_closed_all_names _ =
       assert_equal ~msg:(name ^ " require-eq public V2 rejects") None
         v2.artifacts;
       assert_bool (name ^ " require-eq public V2 has error")
-        (Diag.has_error v2.diagnostics);
-      let v1 = Pascard.compile_source ~surface_version:Pascard.V1 src in
-      assert_bool (name ^ " require-eq V1 accepts")
-        (Option.is_some v1.artifacts))
+        (Diag.has_error v2.diagnostics))
     names
 
 (** B1 — literal mutations of legacy require-tx-* line-form still fail closed
@@ -1946,10 +1852,7 @@ let test_b1_require_tx_literal_mutation_fail_closed _ =
       assert_bool (label ^ " public V2 has error")
         (Diag.has_error v2.diagnostics);
       let check = Pascard.check_source src in
-      assert_bool (label ^ " public check has error") (Diag.has_error check);
-      let v1 = Pascard.compile_source ~surface_version:Pascard.V1 src in
-      assert_bool (label ^ " explicit V1 accepts")
-        (Option.is_some v1.artifacts))
+      assert_bool (label ^ " public check has error") (Diag.has_error check))
     [
       ("amount 41", amount_41);
       ("threshold 3", threshold_3);

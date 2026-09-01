@@ -2,10 +2,12 @@ open OUnit2
 
 module P = Cabol_pascard.Parse
 module Pretty = Cabol_pascard.Pretty
-module Smoke = Cabol_pascard.Smoke
+module Smoke = Cabol_pascard.Pascard
 module Host = Cabol_pascard.Host_eval
 module Eval = Cabol_backend.Eval_reference
 module Diagnostic = Cabol_backend.Diagnostic
+
+let compile_v1_source source = Smoke.compile_source_v1 source
 
 let contains text needle =
   let needle_length = String.length needle in
@@ -282,7 +284,7 @@ let assert_generated_case (case : specimen) =
     formatted formatted_again;
   let artifact =
     assert_artifact (Printf.sprintf "case %d public compile" case.index)
-      (Smoke.compile_source ~surface_version:Smoke.V1 source)
+      (compile_v1_source source)
   in
   assert_semantics (Printf.sprintf "case %d" case.index) case.accepts public artifact
 
@@ -350,7 +352,7 @@ let test_alpha_renaming_and_lexical_metamorphisms _ =
     let reparsed = ok (label ^ " formatted parse") (P.of_string formatted) in
     assert_equal ~msg:(label ^ " format AST preservation") program reparsed;
     let artifact = assert_artifact (label ^ " compile")
-        (Smoke.compile_source ~surface_version:Smoke.V1 source) in
+        (compile_v1_source source) in
     assert_semantics label true program artifact;
     assert_bool (label ^ ": non-empty UPLC") (String.length artifact.uplc_text > 0);
     assert_bool (label ^ ": structural validation")
@@ -392,7 +394,7 @@ let test_example_positive_negative_and_v2_boundary _ =
   let program = ok "named example parse" (P.of_string source) in
   let artifact =
     assert_artifact "named example compile"
-      (Smoke.compile_source ~surface_version:Smoke.V1 source)
+      (compile_v1_source source)
   in
   assert_semantics "named example positive" true program artifact;
   let negative_source =
@@ -411,7 +413,7 @@ let test_example_positive_negative_and_v2_boundary _ =
   let negative_program = ok "named example negative parse" (P.of_string negative_source) in
   let negative_artifact =
     assert_artifact "named example negative compile"
-      (Smoke.compile_source ~surface_version:Smoke.V1 negative_source)
+      (compile_v1_source negative_source)
   in
   assert_semantics "named example negative" false negative_program negative_artifact;
   let v2 = Smoke.compile_source source in
@@ -458,7 +460,7 @@ let test_invalid_wirth_families_fail_closed _ =
     | Error message -> String.equal message
         "PasCard host_eval: function \"combine\" arity mismatch"
     | Ok _ -> false);
-  let arity_out = Smoke.compile_source ~surface_version:Smoke.V1 arity_source in
+  let arity_out = compile_v1_source arity_source in
   assert_equal None arity_out.Cabol_backend.Compile.artifacts;
   match arity_out.Cabol_backend.Compile.diagnostics with
   | [ diagnostic ] ->
@@ -479,7 +481,7 @@ let test_existing_v1_compatibility _ =
   let program = ok "existing V1 parse" (P.of_string source) in
   let artifact =
     assert_artifact "existing V1 compile"
-      (Smoke.compile_source ~surface_version:Smoke.V1 source)
+      (compile_v1_source source)
   in
   assert_semantics "existing V1" true program artifact
 

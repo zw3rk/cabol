@@ -779,18 +779,18 @@ let test_v2_default_and_v1_internal_purpose _ =
   let v2_artifact = artifact "v2 default FC01"
       (Cabol_pascard.Pascard.compile_source fc01_source) in
   let explicit_v2 = artifact "v2 explicit FC01"
-      (Cabol_pascard.Pascard.compile_source ~surface_version:Cabol_pascard.Pascard.V2
-         fc01_source) in
+      (Cabol_pascard.Pascard.compile_source fc01_source) in
   assert_same_artifacts "v2 default/explicit" v2_artifact explicit_v2;
   let v1_line =
     "program LegacyClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\n\
      require-tx-value-paid-to ben 40\naccept\n"
   in
-  let v1_artifact = artifact "internal v1 line DSL"
-      (Cabol_pascard.Pascard.compile_source ~surface_version:Cabol_pascard.Pascard.V1
-         v1_line) in
-  assert_bool "internal v1 path still available for regression"
-    (String.length v1_artifact.uplc_text > 0);
+  let v1_out = Cabol_pascard.Pascard.compile_source v1_line in
+  assert_equal ~msg:"public v2 refuses retired line DSL" None
+    v1_out.Cabol_backend.Compile.artifacts;
+  assert_bool "public v2 line DSL has an error"
+    (Cabol_backend.Diagnostic.has_error
+       v1_out.Cabol_backend.Compile.diagnostics);
   let spending = artifact "v2 explicit Spending"
       (V2.compile_source ~purpose:(Some Cabol_kernel.Script_context.Spending)
          ~filename:"purpose-v2.pascard" fc03_source) in

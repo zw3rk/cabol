@@ -11,7 +11,21 @@ val language_id : string
 (** Frontend version string for this skeleton. *)
 val language_version : string
 
-type surface_version = V1 | V2
+(** Enrolled public-route purpose ledger (OX-E01). Internal product metadata;
+    not a second compile entry. *)
+module Route_capability : sig
+  type purpose_claim = Enforced of Cabol_kernel.Script_context.purpose
+
+  type enrolled = {
+    id : string;
+    rel_source : string;
+    required_purpose : Cabol_kernel.Script_context.purpose;
+    parsed_purposes : Cabol_kernel.Script_context.purpose list;
+    claim : purpose_claim;
+  }
+
+  val enrolled : enrolled list
+end
 
 module Canonical_v2 : sig
   type flagship = Fc01 | Fc03
@@ -793,11 +807,10 @@ val compile_program_with_source_located :
   Ast.program ->
   Cabol_backend.Compile.compile_outcome
 
-(** Parse source then compile via grammar-first public route. *)
+(** Parse source then compile through the singular Menhir v2 product route. *)
 val compile_source :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
-  ?surface_version:surface_version ->
   string ->
   Cabol_backend.Compile.compile_outcome
 
@@ -808,13 +821,27 @@ val check_source :
 
 val check_file : string -> Cabol_backend.Diagnostic.t list
 
-(** Parse [path] then [compile_program].
+(** Parse [path] then compile through the singular Menhir v2 product route.
 
-    I/O or parse failure → [artifacts = None] + [PC-PARSE] Error. *)
+    I/O or parse failure → [artifacts = None] + one located v2 Error. *)
 val compile_file :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
-  ?surface_version:surface_version ->
+  ?output_file:string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Retired line/Wirth compiler for in-tree residual regression. Not used by
+    [compile_file], [compile_source], [check_*], or the CLI. *)
+val compile_source_v1 :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+val compile_file_v1 :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?output_file:string ->
   string ->
   Cabol_backend.Compile.compile_outcome

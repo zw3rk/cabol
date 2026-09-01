@@ -12,11 +12,13 @@ open OUnit2
 
 module B = Cabol_pascard.Surface_bridge
 module V2 = Cabol_pascard.Canonical_v2
-module Smoke = Cabol_pascard.Smoke
+module Smoke = Cabol_pascard.Pascard
 module Pascard = Cabol_pascard.Pascard
 module S = Cabol_pascard.Surface_ast
 module D = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
+
+let compile_host source = Pascard.compile_source_v1 source
 
 let contains ~sub s =
   let n = String.length s and m = String.length sub in
@@ -140,10 +142,8 @@ let assert_smoke_reject ~msg expect source =
 
 let assert_v1_source_reject ~msg expect source =
   let expect = { expect with filename = "<input>" } in
-  assert_compile_reject ~msg ~route:"Smoke.compile_source V1" expect
-    (Smoke.compile_source ~surface_version:Smoke.V1 source);
-  assert_compile_reject ~msg ~route:"Pascard.compile_source V1" expect
-    (Pascard.compile_source ~surface_version:Pascard.V1 source)
+  assert_compile_reject ~msg ~route:"host Parse.of_string" expect
+    (compile_host source)
 
 (** Located public [compile_file] routes on a fresh temp path. *)
 let assert_compile_file_reject ~msg expect source =
@@ -151,14 +151,8 @@ let assert_compile_file_reject ~msg expect source =
       let expect = { expect with filename = path } in
       assert_compile_reject ~msg ~route:"Pascard.compile_file" expect
         (Pascard.compile_file path);
-      assert_compile_reject ~msg ~route:"Smoke.compile_file" expect
-        (Smoke.compile_file path);
       assert_compile_reject ~msg ~route:"Canonical_v2.compile_file" expect
-        (V2.compile_file path);
-      assert_compile_reject ~msg ~route:"Pascard.compile_file V1" expect
-        (Pascard.compile_file ~surface_version:Pascard.V1 path);
-      assert_compile_reject ~msg ~route:"Smoke.compile_file V1" expect
-        (Smoke.compile_file ~surface_version:Smoke.V1 path))
+        (V2.compile_file path))
 
 type cli_result = { status : int; stdout : string; stderr : string }
 
@@ -283,21 +277,12 @@ let assert_not_codes ~msg ~codes source =
     | Error e -> B.error_to_string e
   in
   let smoke = Smoke.compile_source source in
-  let smoke_v1 = Smoke.compile_source ~surface_version:Smoke.V1 source in
   let smoke_text =
-    String.concat "\n"
-      (List.map D.to_string smoke.diagnostics
-      @ List.map D.to_string smoke_v1.diagnostics)
+    String.concat "\n" (List.map D.to_string smoke.diagnostics)
   in
   let file_text =
     with_temp_source ~prefix:"ox_e11_boundary_" source (fun path ->
-        let outs =
-          [ Pascard.compile_file path;
-            Smoke.compile_file path;
-            Pascard.compile_file ~surface_version:Pascard.V1 path;
-            Smoke.compile_file ~surface_version:Smoke.V1 path;
-          ]
-        in
+        let outs = [ Pascard.compile_file path ] in
         String.concat "\n"
           (List.concat_map
              (fun (o : Compile.compile_outcome) ->
@@ -331,20 +316,11 @@ let assert_library_accept ?(surface = Canonical_v2) ~msg source =
       with_temp_source ~prefix:"ox_e11_ok_" source (fun path ->
           assert_outcome_accept ~msg ~route:"Pascard.compile_file"
             (Pascard.compile_file path);
-          assert_outcome_accept ~msg ~route:"Smoke.compile_file"
-            (Smoke.compile_file path);
           assert_outcome_accept ~msg ~route:"Canonical_v2.compile_file"
             (V2.compile_file path))
   | Wirth_v1 ->
-      assert_outcome_accept ~msg ~route:"Smoke.compile_source V1"
-        (Smoke.compile_source ~surface_version:Smoke.V1 source);
-      assert_outcome_accept ~msg ~route:"Pascard.compile_source V1"
-        (Pascard.compile_source ~surface_version:Pascard.V1 source);
-      with_temp_source ~prefix:"ox_e11_wirth_" source (fun path ->
-          assert_outcome_accept ~msg ~route:"Pascard.compile_file V1"
-            (Pascard.compile_file ~surface_version:Pascard.V1 path);
-          assert_outcome_accept ~msg ~route:"Smoke.compile_file V1"
-            (Smoke.compile_file ~surface_version:Smoke.V1 path));
+      assert_outcome_accept ~msg ~route:"host Parse.of_string"
+        (compile_host source);
       assert_not_codes ~msg:(msg ^ " no E2405") ~codes:[ "PASC-E2405" ] source
 
 (* ------------------------------------------------------------------ *)

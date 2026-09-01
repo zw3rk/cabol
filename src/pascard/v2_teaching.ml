@@ -7,7 +7,6 @@
 
 module P = Pascore
 module R = Cabol_backend.Residual_sc_pred
-module RSS = Residual_sc_surface
 
 let hex_bytes hex =
   let n = String.length hex in

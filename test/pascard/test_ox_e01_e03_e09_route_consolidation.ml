@@ -596,7 +596,16 @@ let test_capability_ledger_is_exported _ =
   List.iter
     (fun name ->
       assert_bool ("facade exports " ^ name) (contains ~needle:name text))
-    [ "Route_capability"; "enrolled"; "required_purpose" ]
+    [ "Route_capability"; "enrolled"; "required_purpose" ];
+  assert_equal ~msg:"ledger covers ten enrolled routes" ~printer:string_of_int
+    (List.length enrolled_routes)
+    (List.length P.Route_capability.enrolled);
+  List.iter2
+    (fun expected actual ->
+      assert_equal ~msg:(expected.id ^ " id") expected.id actual.P.Route_capability.id;
+      assert_equal ~msg:(expected.id ^ " required") expected.required
+        actual.P.Route_capability.required_purpose)
+    enrolled_routes P.Route_capability.enrolled
 
 (* —— E. Product examples still compile on the singular v2 route —— *)
 
