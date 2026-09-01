@@ -16,6 +16,11 @@ that delta is appended here and passes the recorded canonical-only rejection,
 identity, and generated-file checks. It does not permit a new semantic choice
 or unrelated golden churn.
 
+**Third decision recorded:** 2026-09-02. The user said **“You have all the
+approvals you need. Drive this to full completion!”** This approves the two
+newly exposed, concrete closeout decisions `AB-07` and `RB-01` below. It does
+not approve unrelated API, fixture, golden, or language-surface changes.
+
 **Controller baseline at latest reconciliation:** `467626709`
 
 **Scope:** only the exact test expectations, generated map candidates,
@@ -40,6 +45,35 @@ remove, or change an authority.
 `CV3-02` is approved under the strict mechanical-delta condition recorded
 above. The candidate must still be completed, recorded, and verified before
 the protected generated files are committed.
+
+## Shared retained-route bounds
+
+### RB-01 — One explicit bound profile for every enrolled list/map walk
+
+**Recommendation:** Approve. **Decision:** Approved by the third recorded
+decision.
+
+| Protected boundary | Old expectation | New expectation | Reason and executable evidence required |
+|---|---|---|---|
+| Enrolled signatory walks | Several retained routes omit `max_signatories`; an early match can accept an over-bound tail. | Set `S = 8`. Preflight the complete signatory list before membership or threshold success. | FC03 already freezes `MAX 8`. For every signatory behavior: eight with the needed item last accepts; nine with the needed item last rejects; early success plus an unrelated ninth item rejects. |
+| FC05 Claim output walk | Several retained routes omit `max_outputs`; an early sufficient payment can accept an over-bound tail. | Set `O = 8`. Preflight all Claim outputs before payment success. Cancel does not inspect outputs. | The accepted AdaBasic FC05 surface already states `UP TO 8`. Eight with the needed output last accepts; nine with it last rejects; early sufficient payment plus a ninth output rejects. A valid Cancel with nine outputs accepts. |
+| FC04 authority-input walk | Retained mint routes pass `max_inputs=None`. | Set `I = 64`. Preflight the complete input list before authority success. | The limit bounds on-chain work while allowing realistic transactions. Test authority last at 64, authority last at 65, and authority first followed by an over-bound tail. |
+| FC04 outer mint-policy map walk | Retained mint routes pass `max_policies=None`. A cap of eight would reject an existing valid Karda case with more than eight unrelated policies. | Set `P = 64`. Preflight the complete outer policy map. Keep the current-policy inner token map exact-singleton rule. | The limit bounds on-chain work without regressing the accepted unrelated-policy case. Test current policy last at 64, last at 65, and valid first followed by an over-bound tail. |
+| Shared backend API | The bounds live as scattered optional arguments. Missing values still compile unbounded artifacts. | Add one tracked installed backend profile containing `max_signatories=8`, `max_outputs=8`, `max_inputs=64`, and `max_policies=64`, plus strict bounded route entrypoints. Preserve old unbounded helpers only as compatibility/teaching seams; no enrolled route may call them. | A controller RED/GREEN proves all four N/N+1/over-bound-tail families. Each FE then proves that all ten enrolled installed routes consume the shared profile. This is an additive pre-v1 installed API change and a one-time rebuild boundary for precompiled OCaml clients. |
+| Runtime purpose gates | Existing route gates often test only one generic wrong known purpose. | Execute all five wrong purposes for each of the ten enrolled routes. | Use canonical V3 ScriptInfo tags/arities: Minting `0/1`, Spending `1/2`, Rewarding `2/1`, Certifying `3/2`, Voting `4/1`, Proposing `5/2`. Each incompatible purpose must reject in the emitted retained UPLC. |
+
+The limits apply only to variable-length ledger data that an enrolled contract
+walks. They do not cap fixed ScriptContext/ScriptInfo constructor fields,
+fixed datum/redeemer fields, byte strings, integers, or the FC04 current-policy
+inner map beyond its existing exact-singleton semantic check.
+
+Every boundary assertion must execute retained UPLC. A host/reference
+precheck is not evidence. Each installed artifact must first be shown
+byte-identical to the direct lowerer artifact. The per-language minimum is 40
+dynamic bound assertions, 50 wrong-purpose executions, ten source-purpose
+mutations, and ten installed/direct identities. Final D1/D2/D3 composition
+alone may refresh tracked roots, canonical vectors, maps, fingerprints, or
+blueprints.
 
 ## AdaBasic
 
@@ -110,6 +144,20 @@ freeze.
 | A4e A4c map chars | 3083 | 3057 | Clean rejected `a6deb503e` and rebuilt candidate produce 3057; other artifact assertions pass. |
 | A4e A4d map chars | 7499 | 7444 | Same baseline reproduction; no semantic artifact change. |
 | A4f FC01 map chars | 2651 | 2624 | Same baseline reproduction; no semantic artifact change. |
+
+### AB-07 — Basic_ir source API stability with one rebuild boundary
+
+**Recommendation:** Approve. **Decision:** Approved by the third recorded
+decision.
+
+| Protected boundary | Old expectation | New expectation | Reason and executable evidence |
+|---|---|---|---|
+| AdaBasic OX-B05 installed `Basic_ir.cmi` | Require raw byte identity with base `504370356`, SHA-256 `4f19ef25bb65b7b8f022b3e9817f0db6671b37c011940c1797350a87e449357f`. | Require the exact 29-name public CMI inventory; exact complete `ocamlc -i` interfaces for all seven inferred public units; exact installed `.mli` inventory/content; positive bytecode/native source clients; and negative retired/private imports. | The required exhaustive `TLocated` walker changes only OCaml 5.3.0 typedtree UIDs in the inferred CMI. Every exported name, type, constructor, record label, optional argument, and module remains unchanged. Canonical `Basic_ir` interface output is byte-identical at 5,829 bytes, SHA-256 `cf8c180c59072675ccf9459392513b2472f909e2fe1409404378fab0e0523210`. Raw CMI SHA also varies across equivalent build invocations, so it is not the correct source-API contract. |
+
+This is an explicit one-time rebuild boundary for precompiled OCaml clients.
+Fresh source clients remain compatible. Do not claim zero-rebuild binary
+compatibility, and do not use this approval to add a public module or callable
+API.
 
 ## PasCard
 
