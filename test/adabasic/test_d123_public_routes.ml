@@ -10,26 +10,24 @@ open Cabol_backend
 open Cabol_uplc.Uplc_ast
 
 let rec find_repo_root directory =
+  let project = Filename.concat directory "dune-project" in
   let marker =
     Filename.concat directory
       "examples/family/contracts/FC01-vesting/adabasic/port.abas"
   in
-  if Sys.file_exists marker then Some directory
+  if Sys.file_exists project && Sys.file_exists marker then Some directory
   else
     let parent = Filename.dirname directory in
     if String.equal parent directory then None
     else find_repo_root parent
 
 let repo_root =
-  match Sys.getenv_opt "ADABASIC_D123_ROOT" with
-  | Some root when Sys.file_exists root -> root
-  | _ -> (
   match find_repo_root (Sys.getcwd ()) with
   | Some root -> root
   | None -> (
-      match find_repo_root (Filename.dirname Sys.argv.(0)) with
+      match find_repo_root (Filename.dirname Sys.executable_name) with
       | Some root -> root
-      | None -> assert_failure "cannot locate repository root"))
+      | None -> assert_failure "cannot locate repository root")
 
 let resolve name relative candidates =
   match Sys.getenv_opt name with
