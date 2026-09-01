@@ -2198,6 +2198,28 @@ let field_index (record : record_decl) (name : string) : int =
   in
   loop 0 record.fields
 
+type record_constr_schema = {
+  constr_tag : int;
+  constr_arity : int;
+  constr_elements : L.element list;
+}
+
+(** Ordinary declared records use the Plutus Data product encoding. The
+    declaration fixes the complete schema: tag 0, exactly one field per
+    declaration entry, and the ordered element decoders. Keep this derivation
+    next to field indexing so the shape guard and projections cannot acquire
+    separate schema rules. *)
+let record_constr_schema (record : record_decl) =
+  { constr_tag = 0;
+    constr_arity = List.length record.fields;
+    constr_elements =
+      List.map (fun (field : rfield) -> field.element) record.fields }
+
+(** Shared live-list ceiling used by the canonical Karda routes. Membership
+    checks validate the complete list before searching it, so a matching key
+    near either end cannot hide a ninth signer. *)
+let max_live_signatories = 8
+
 let line_indent_of indents line =
   match List.assoc_opt line indents with
   | Some n -> n
@@ -2312,6 +2334,35 @@ let compile_unwrapped ~path ?script_constr_span ~(line_indent : int -> int)
       (F.unit_success ~scope
          ~site:(span_site "narrow-accept" (point require_line 1)))
   in
+  (* Every datum cast addresses the same inline Spending datum. Equal runtime
+     schemas are aliases and need one guard. Incompatible schemas are a source
+     contradiction, so reject the later cast instead of emitting a residual
+     whose nested guards can never all succeed. *)
+  let datum_schema =
+    let rec collect seen = function
+      | [] -> seen
+      | (narrowing : arg_narrowing) :: rest -> (
+          match narrowing.subject with
+          | `Redeemer -> collect seen rest
+          | `Datum ->
+              let schema = record_constr_schema narrowing.record in
+              match seen with
+              | None -> collect (Some (schema, narrowing.record.line)) rest
+              | Some (expected, _) when expected = schema -> collect seen rest
+              | Some (expected, _) ->
+                  refuse_lowering
+                    (error ~code:"KARD-E2615"
+                       ~span:(span_of_line narrowing.line)
+                       (Printf.sprintf
+                          "the datum was already narrowed as Constr %d with %d \
+                           fields; `%s` declares Constr %d with %d fields; the \
+                           tag, arity, and ordered element types must agree"
+                          expected.constr_tag expected.constr_arity
+                          narrowing.record.record_name schema.constr_tag
+                          schema.constr_arity)))
+    in
+    collect None sp.arg_narrowings
+  in
   (* The leaves the legs read, in first-use order. Each becomes exactly one
      binding; the binder names are computable before the calls that reserve
      them, which the legs need -- the name and the reservation agree by
@@ -2393,7 +2444,12 @@ let compile_unwrapped ~path ?script_constr_span ~(line_indent : int -> int)
     List.fold_left
       (fun acc (leaf, span) ->
         get_at span
-          (F.signer_present_bound ~scope ~context_var:"ctx"
+          (F.signer_present_bound_with_max
+             ~max_signatories:max_live_signatories
+             ~overflow_site:(span_site "narrow-signers-max8" span)
+             ~overflow_reject:
+               "karda: tx.signatories length exceeds the checked bound"
+             ~scope ~context_var:"ctx"
              ~pkh_var:(binder_of_leaf leaf)
              ~site:(span_site "narrow-signer-bound" span)
              ~reject:"karda: the named key did not sign" ~success:acc))
@@ -2498,6 +2554,22 @@ let compile_unwrapped ~path ?script_constr_span ~(line_indent : int -> int)
       after_bound
       (List.rev ordered_leaves)
   in
+  (* A datum cast states a complete declared-record schema, not merely the
+     positions the body happens to read. Validate its product tag and exact
+     arity once, outside all datum-field projections. *)
+  let shape_guarded_fragment =
+    match datum_schema with
+    | None -> bound_fragment
+    | Some (schema, line) ->
+        let span = span_of_line line in
+        get_at span
+          (F.guard_spending_datum_constr ~scope ~context_var:"ctx"
+             ~constr_tag:schema.constr_tag ~constr_arity:schema.constr_arity
+             ~site:(span_site "narrow-datum-schema" span)
+             ~reject:
+               "karda: datum constructor shape does not match its declaration"
+             ~success:bound_fragment)
+  in
   (* The script narrowing is the gate: outermost, because the outermost
      declared purpose is the program's. *)
   let fragment =
@@ -2511,7 +2583,7 @@ let compile_unwrapped ~path ?script_constr_span ~(line_indent : int -> int)
            (Printf.sprintf
               "karda: the script does not run for the %s purpose"
               sp.script_variant)
-         ~success:bound_fragment)
+         ~success:shape_guarded_fragment)
   in
   let cps_program =
     Cps_builder.program ~name:"karda-narrowing" ~params:[ "ctx" ]

@@ -193,6 +193,46 @@ let test_design_example_compiles _ =
      = Some Cabol_backend.Backend_artifacts.Residual);
   assert_bool "uplc text present" (String.length (uplc_text arts) > 0)
 
+(** Two casts can give the same datum schema different local type names. The
+    live route keeps one structural guard and both aliases remain usable. *)
+let test_identical_datum_schema_aliases _ =
+  let source =
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Gift: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+     GiftAlias: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+     \n\
+     s: Spending $ ctx`script\n\
+     gift: Gift $ s`datum\n\
+     alias: GiftAlias $ s`datum\n\
+     \n\
+     signed: gift`beneficiary in ctx`tx`signatories\n\
+     unlocked: ctx`tx`validity`from >= alias`deadline\n\
+     require[\"gift\"] signed & unlocked"
+  in
+  let arts = artifacts_of (M.compile_located ~path source) in
+  accepts arts
+    (vesting_context ~beneficiary:"ben" ~deadline:1000
+       ~signatories:[ "ben" ] ~validity_lower:1000)
+
+(** The same runtime datum cannot simultaneously have two declared field
+    counts. Reject the second incompatible cast instead of publishing a
+    residual whose nested shape guards can never all pass. *)
+let test_incompatible_datum_schema_aliases_are_located _ =
+  expect_diagnostic
+    "plutus: v3\n\
+     ctx: ScriptContext\n\
+     Gift: [beneficiary: PaymentKeyHash]\n\
+     Vesting: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+     \n\
+     s: Spending $ ctx`script\n\
+     gift: Gift $ s`datum\n\
+     vesting: Vesting $ s`datum\n\
+     \n\
+     signed: gift`beneficiary in ctx`tx`signatories\n\
+     require[\"gift\"] signed"
+    ~code:"KARD-E2615" ~line:8
+
 (** A leg takes what it needs and the path to it is written in the source:
     the membership and the bound above read `ctx`tx`signatories` and
     `ctx`tx`validity`from`, and nothing short-form exists. A source that
@@ -792,6 +832,9 @@ let test_validity_bound_is_least_index_field _ctx =
 let suite =
   "narrowing" >::: [
     "design example compiles" >:: test_design_example_compiles;
+    "identical datum schema aliases" >:: test_identical_datum_schema_aliases;
+    "incompatible datum schema aliases are located" >::
+      test_incompatible_datum_schema_aliases_are_located;
     "signatories derivation is canonical (index, name, shape agree)" >::
       test_signatories_derivation_is_canonical;
     "validity bound is the least-index Ledger_v3 field" >::

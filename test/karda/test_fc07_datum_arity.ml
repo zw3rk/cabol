@@ -168,9 +168,15 @@ let test_same_artifact_exact_shape_purpose_and_max8 _ =
   let cases =
     cases
     @ [ ("MAX8 signatories", true, with_signatories eight fc07);
-        ( "MAX8 + 1 signatories",
+        ( "MAX8 + 1 signatories / beneficiary first",
           false,
-          with_signatories (eight @ [ "overflow" ]) fc07 ) ]
+          with_signatories (eight @ [ "overflow" ]) fc07 );
+        ( "MAX8 + 1 signatories / beneficiary last",
+          false,
+          with_signatories
+            (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
+            @ [ beneficiary_string ])
+            fc07 ) ]
   in
   let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
   assert_equal ~printer:(String.concat "\n") [] mismatches
