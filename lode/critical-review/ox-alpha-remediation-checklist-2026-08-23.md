@@ -446,7 +446,7 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   would break. Approval is required before the shared compile/run/CPS/
   blueprint/batch/LSP boundary makes these located errors. Naming, data-style,
   procedure, and linkage compatibility diagnostics remain warnings.
-- [ ] **OX-D04 — live-chain conformance corpus.** Add Cardano-serialized V3
+- [x] **OX-D04 — live-chain conformance corpus.** Add Cardano-serialized V3
   ScriptContext fixtures for every field shape used by CABOL and the four
   frontend residual routes. Cross-check decode and verdict behavior with an
   independent ledger implementation. The synthetic prerequisite is repaired
@@ -466,7 +466,21 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   [Plutus V3 node tests](https://github.com/IntersectMBO/cardano-node-tests/blob/e1275f9d4efac35a6ac4ea8f50189bf329c9c769/cardano_node_tests/tests/tests_plutus_v3/test_mint_build.py)
   construct and submit transactions against an active cluster. Neither source
   supplies a checked-in live raw-transaction/resolved-UTxO/protocol trace
-  bundle, so using either alone would not close this row.
+  bundle, so using either alone would not close this row. **Closed 2026-09-02:**
+  `lode/critical-review/ox-d04-live-chain-conformance-2026-09-02/` preserves
+  two named preprod Conway transactions and all seven transactions that supply
+  their regular/reference UTxOs. The official Mithril v2 client certified all
+  nine transaction ids and their signed block/slot inclusions. All nine
+  transported transaction bodies are bound to those identities by
+  BLAKE2b-256. The two target transactions are also reconstructed byte for
+  byte from official-node ChainDB blocks whose header and body hashes match
+  their certified inclusions. An exact official
+  `cardano-ledger` 6176e413 extractor, the official hybrid Byron/Shelley clock,
+  and epoch-310 protocol parameters derive five V3 `ScriptContext` values.
+  CABOL's independent decoder projects the exact live signer, interval,
+  TxInfo, nested-Map Value, and Spending/Minting/Rewarding shapes. Compiled
+  residual signer, validity, and value predicates agree on positive and
+  one-boundary-negative verdicts; corrupted serialized values fail closed.
 - [ ] **OX-D05 — per-language editor tooling.** Define the shared LSP seam and
   deliver language-aware diagnostics/navigation for the frontend routes, or
   obtain explicit acceptance of the multi-year deferment. CABOL-only LSP
@@ -1101,10 +1115,11 @@ packets can be prepared first.
   one bounded `cabol.family.diagnostic/v1` JSON record plus LF, closed schema
   for code and full start/end span. Substrate: `Family_diagnostic_v1`; FE
   route binding and D3 comparison remain open (OX-A07).
-- [ ] Live-chain corpus authority: nominate a named Conway transaction and
+- [x] Live-chain corpus authority: two named preprod Conway transactions and
   provide or authorize capture of its raw transaction, resolved input and
   reference UTxOs, slot/time, protocol parameters, and official-ledger
-  derivation trace (OX-D04).
+  derivation trace are preserved in
+  `lode/critical-review/ox-d04-live-chain-conformance-2026-09-02/` (OX-D04).
 - [x] AdaBasic dead teaching-library removal is approved by D-A in
   `SURFACE-RETIREMENT-POLICY.md` (2026-08-27). Re-home live semantic coverage,
   then remove the dead installed modules and exports (OX-B07/OX-F03).

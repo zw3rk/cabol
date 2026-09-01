@@ -1,7 +1,7 @@
 # OX-D04 live-chain conformance corpus
 
 Status: evidence and official-ledger derivation complete; CABOL independent
-decode gate added in this branch.
+decode, projection, and verdict gates added in this branch.
 
 This is not synthetic evidence. The corpus contains two real Plutus V3
 transactions from Cardano preprod, all seven transactions that provide their
@@ -17,11 +17,24 @@ transaction's signed block hash, block number, and slot. The final result has
 `non_certified_transactions: []`; it is preserved verbatim in
 `evidence/mithril-certify-v2.jsonl`.
 
-Koios supplied the raw CBOR transport because Mithril certifies transaction
-ids, not transaction bytes. Koios is **not** an authority in this dossier.
-`verify_provenance.py` slices the exact raw CBOR transaction body and computes
-Cardano's BLAKE2b-256 transaction id. All nine computed ids equal the nine
-Mithril-certified ids. A byte change therefore breaks the official identity.
+Koios supplied the initial raw-CBOR transport. Koios is **not** an authority in
+this dossier. `verify_provenance.py` slices each exact transaction body and
+computes Cardano's BLAKE2b-256 transaction id. All nine bodies equal the nine
+Mithril-certified identities. This authorizes the source outputs used to build
+the resolved UTxO: outputs are in the transaction body. It does not authorize
+unrelated source-transaction witness bytes, which the derivation never uses.
+
+The two target transactions have a stronger boundary. The official
+`cardano-node:11.0.1` image synced a Mithril-restored ChainDB through slot
+132,589,785. `evidence/a4d04d-block.cborhex` and
+`evidence/e9b92d-block.cborhex` are the exact Conway blocks extracted from that
+official ChainDB. The verifier recomputes each block-header hash and requires
+the Mithril-certified block hash, recomputes the segregated-witness block-body
+hash committed by that header, then reconstructs the target from its body,
+witness, validity flag, and auxiliary data. Both reconstructed transactions
+are byte-for-byte equal to the transported CBOR. Thus all target bytes used by
+the official ledger derivation, including redeemers and datums, have direct
+official-ChainDB authority.
 
 Primary sources:
 
@@ -41,6 +54,11 @@ block 5,125,782, slot 132,588,417. Its resolved regular inputs are:
 - `020dc2e7902bd9ef4e0d3bfa1d84062715d7888957a2f1aea920ceb4eb7681f6#0`
 - `d9b26b73fb3e4b82d300024ee76db14b6a8811b70bc1c2b1b5fde7c0758639e5#0`
 
+It has no reference inputs. Its collateral input is
+`9083249d5d298d13e4a4af62977fd5103f6369ab00bcc8562bfaab6afc9dd116#0`.
+Collateral is present in the raw transaction but is not an input to the
+successful Plutus V3 `TxInfo` derivation.
+
 It yields one V3 Spending context. It covers the signed-by, finite validity
 range, multi-asset output, datum, redeemer, transaction-id, input, and output
 shapes used by the CABOL/family residual routes.
@@ -51,18 +69,21 @@ is in block
 block 5,125,842, slot 132,589,745. Its resolved regular inputs are:
 
 - `0f4b2614c3093a6d0bd3c7b1e1fbffc67e6d1d0bdbaa3cc35b41791b0f0f2c5e#4`
-- `45b2db056e3ab3c2b97ac504f342c9e783fae1701f05bfe6259efb9e04d39b7d#0`
 - `c930219ac8124cfffefe07eb577f6895d962a5ce03759ccc77ef86d20e417eae#2`
 
 Its resolved reference inputs are:
 
+- `45b2db056e3ab3c2b97ac504f342c9e783fae1701f05bfe6259efb9e04d39b7d#0`
 - `52248549703460f1c2538d1ecdb9dbba0749f98983576bcc956f348c246ac4f0#0`
 - `52248549703460f1c2538d1ecdb9dbba0749f98983576bcc956f348c246ac4f0#2`
 - `ca50ae63a4e887487d73955b785a031838b5920282a0011993df5bc31d489a00#0`
 
+Its collateral input is also
+`0f4b2614c3093a6d0bd3c7b1e1fbffc67e6d1d0bdbaa3cc35b41791b0f0f2c5e#4`.
+
 It yields one V3 Spending context, two V3 Minting contexts, and one V3
 Rewarding context. The shared rich `TxInfo` adds non-empty reference-input,
-mint, withdrawal, redeemer-map, datum-map, and multi-input shapes.
+mint, withdrawal, redeemer-map, and multi-input shapes.
 
 ## Slot/time and protocol trace
 
@@ -95,6 +116,31 @@ It opened a Mithril-certified epoch-310 restore and returned protocol version
 11.0, complete V1/V2/V3 cost models (332/332/350 parameters), and the remaining
 parameters preserved in `evidence/protocol-parameters.json`. Both targets are
 in epoch 310.
+
+The ChainDB capture used this reproducible bounded restore command for snapshot
+`d98937f2521c040962797d65a45cac4a5350208a7bfe1fbaab9c71e1a3d0e90b`
+(certificate `32acbb8d549812b34096ae159c999ab8550f34d54eb3deb37448e764370ab6bf`,
+immutable 6135), including its certified ancillary files:
+
+```sh
+AGGREGATOR_ENDPOINT=https://aggregator.release-preprod.api.mithril.network/aggregator \
+GENESIS_VERIFICATION_KEY="$(curl --fail --silent --show-error \
+  https://raw.githubusercontent.com/IntersectMBO/mithril/main/mithril-infra/configuration/release-preprod/genesis.vkey)" \
+ANCILLARY_VERIFICATION_KEY="$(curl --fail --silent --show-error \
+  https://raw.githubusercontent.com/IntersectMBO/mithril/main/mithril-infra/configuration/release-preprod/ancillary.vkey)" \
+timeout 1800 mithril-client cardano-db download \
+  d98937f2521c040962797d65a45cac4a5350208a7bfe1fbaab9c71e1a3d0e90b \
+  --backend v2 --start 6135 --end 6135 --include-ancillary \
+  --download-dir /var/tmp/cabol-d04-db
+```
+
+The restored tip was block 5,125,612 at slot 132,584,502. The official node
+then synced the short range containing both targets. Node 11.0.1 repeatedly
+exited with its internal `ClosedDBError` while copying volatile blocks, so the
+capture used bounded restarts and stopped after its persisted tip passed both
+target slots. This node defect does not enter the evidence chain: the checked-in
+blocks must still satisfy their Mithril-certified header hashes and their
+header-committed block-body hashes on every offline gate.
 
 ## Exact certification command
 
@@ -130,9 +176,19 @@ the exact official ledger commit. It:
 4. calls `toPlutusTxInfoForPurpose SPlutusV3` and `toPlutusArgs SPlutusV3`;
 5. serializes `PV3.toData context` with the official Plutus API.
 
+Before deriving contexts, it emits the regular, reference, and collateral
+input sets decoded by the official ledger. This makes the classifications
+above part of the reproducible derivation trace instead of a
+transport-provider interpretation.
+
 Build from a fresh exact official clone by adding the extractor directory as a
 package in that clone's `cabal.project.local`, then use its executable on
 `evidence/raw-transactions.koios-transport.json`. The two invocations are:
+
+```sh
+timeout 300 nix develop /path/to/cardano-ledger-6176e413 -c \
+  cabal build ox-d04-extract
+```
 
 ```sh
 ox-d04-extract raw-transactions.koios-transport.json \
@@ -151,14 +207,18 @@ ox-d04-extract raw-transactions.koios-transport.json \
 
 The five serialized outputs are pinned by decoded-byte length and SHA-256 in
 `verify_provenance.py` and decoded independently by CABOL's
-`Plutus_data_cbor` module. The bounded gate also corrupts constructor and byte
-boundaries and requires fail-closed results.
+`Plutus_data_cbor` module. CABOL then projects exact transaction ids, input and
+reference-input counts, signatories, finite/negative-infinite validity,
+nested-Map lovelace values, and purpose tags. The bounded gate also corrupts
+constructor and byte boundaries and requires fail-closed results.
 
 ## Local gates
 
 ```sh
 nix develop -c make test-ox-d04-live-chain
 nix develop -c make test-kernel
+nix develop -c make test-backend
+nix develop -c make test-family-portfolio
 git diff --check
 ```
 

@@ -10,6 +10,7 @@
   spending
   purpose_view
   sc_fixture
+  plutus_data_cbor
   data_project
   sc_predicates
   interval

@@ -7,6 +7,7 @@ module Script_context = Script_context
 module Spending = Spending
 module Purpose_view = Purpose_view
 module Sc_fixture = Sc_fixture
+module Plutus_data_cbor = Plutus_data_cbor
 module Data_project = Data_project
 module Sc_predicates = Sc_predicates
 module Interval = Interval

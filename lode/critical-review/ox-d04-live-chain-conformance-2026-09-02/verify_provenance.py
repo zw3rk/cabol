@@ -130,6 +130,23 @@ CONTEXT_FIXTURES = {
     ),
 }
 
+OFFICIAL_BLOCKS = {
+    "a4d04d-block.cborhex": (
+        "dda22727f1434509a08a258329b3cfb9a2c40c9b876582e143d25565ee0840b0",
+        5125782,
+        132588417,
+        "a4d04df82d7ee75090a670d5972a5f2e39471a502f709f4469d4c21afeb6c83a",
+        0,
+    ),
+    "e9b92d-block.cborhex": (
+        "6139c229cb8618715de75ebfb72518e54520ad82b4eff665907d49b2d75addf5",
+        5125842,
+        132589745,
+        "e9b92de3376f0d75cd1ababc2be8b729f7c571ff44d246d5db4d6788663748f6",
+        8,
+    ),
+}
+
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -199,6 +216,112 @@ def transaction_body(raw_transaction: bytes) -> bytes:
     return raw_transaction[body_start : skip_cbor_item(raw_transaction, body_start)]
 
 
+def array_items(data: bytes, offset: int) -> list[tuple[int, int]]:
+    major, length, cursor = cbor_head(data, offset)
+    if major != 4:
+        raise ValueError(f"expected CBOR array at {offset}")
+    items: list[tuple[int, int]] = []
+    if length is None:
+        while cursor < len(data) and data[cursor] != 255:
+            end = skip_cbor_item(data, cursor)
+            items.append((cursor, end))
+            cursor = end
+        if cursor == len(data):
+            raise ValueError("unterminated indefinite array")
+        return items
+    for _ in range(length):
+        end = skip_cbor_item(data, cursor)
+        items.append((cursor, end))
+        cursor = end
+    return items
+
+
+def uint_item(data: bytes, item: tuple[int, int]) -> int:
+    start, end = item
+    major, value, cursor = cbor_head(data, start)
+    if major != 0 or value is None or cursor != end:
+        raise ValueError(f"expected unsigned integer at {start}")
+    return value
+
+
+def bytes_item(data: bytes, item: tuple[int, int]) -> bytes:
+    start, end = item
+    major, length, cursor = cbor_head(data, start)
+    if major != 2 or length is None or cursor + length != end:
+        raise ValueError(f"expected definite byte string at {start}")
+    return data[cursor:end]
+
+
+def indexed_auxiliary_data(data: bytes, item: tuple[int, int]) -> dict[int, bytes]:
+    start, _end = item
+    major, length, cursor = cbor_head(data, start)
+    if major != 5 or length is None:
+        raise ValueError("block auxiliary data must be a definite map")
+    values: dict[int, bytes] = {}
+    for _ in range(length):
+        key_end = skip_cbor_item(data, cursor)
+        key = uint_item(data, (cursor, key_end))
+        value_end = skip_cbor_item(data, key_end)
+        values[key] = data[key_end:value_end]
+        cursor = value_end
+    return values
+
+
+def verify_official_block(
+    path: Path,
+    expected_block_hash: str,
+    expected_block_number: int,
+    expected_slot: int,
+    expected_transaction_id: str,
+    expected_transaction_index: int,
+    transported: dict[str, bytes],
+) -> None:
+    encoded = bytes.fromhex(path.read_text())
+    outer = array_items(encoded, 0)
+    assert len(outer) == 2 and uint_item(encoded, outer[0]) == 7
+    block = array_items(encoded, outer[1][0])
+    assert len(block) == 5 and outer[1][1] == len(encoded)
+
+    header_bytes = encoded[block[0][0] : block[0][1]]
+    assert hashlib.blake2b(header_bytes, digest_size=32).hexdigest() == expected_block_hash
+    header = array_items(encoded, block[0][0])
+    header_body = array_items(encoded, header[0][0])
+    assert uint_item(encoded, header_body[0]) == expected_block_number
+    assert uint_item(encoded, header_body[1]) == expected_slot
+
+    # Official Alonzo/Conway segregated-witness block-body hash: hash each of
+    # the four encoded groups, concatenate those hashes, then hash once more.
+    expected_body_hash = bytes_item(encoded, header_body[7])
+    body_parts = [encoded[start:end] for start, end in block[1:]]
+    body_part_hashes = b"".join(
+        hashlib.blake2b(part, digest_size=32).digest() for part in body_parts
+    )
+    assert hashlib.blake2b(body_part_hashes, digest_size=32).digest() == expected_body_hash
+
+    bodies = array_items(encoded, block[1][0])
+    witnesses = array_items(encoded, block[2][0])
+    assert len(bodies) == len(witnesses)
+    index = expected_transaction_index
+    body_start, body_end = bodies[index]
+    assert hashlib.blake2b(
+        encoded[body_start:body_end], digest_size=32
+    ).hexdigest() == expected_transaction_id
+
+    invalid = {uint_item(encoded, item) for item in array_items(encoded, block[4][0])}
+    auxiliary = indexed_auxiliary_data(encoded, block[3])
+    witness_start, witness_end = witnesses[index]
+    reconstructed = b"".join(
+        (
+            bytes([0x84]),
+            encoded[body_start:body_end],
+            encoded[witness_start:witness_end],
+            bytes([0xF4 if index in invalid else 0xF5]),
+            auxiliary.get(index, bytes([0xF6])),
+        )
+    )
+    assert reconstructed == transported[expected_transaction_id]
+
+
 def load_certification() -> dict[str, tuple[str, int, int]]:
     records = [json.loads(line) for line in (EVIDENCE / "mithril-certify-v2.jsonl").read_text().splitlines()]
     results = [record for record in records if "certified_transactions" in record]
@@ -229,6 +352,9 @@ def verify() -> None:
         raw = transported[transaction_id]
         assert (len(raw), sha256(raw)) == (expected_length, expected_sha256)
         assert hashlib.blake2b(transaction_body(raw), digest_size=32).hexdigest() == transaction_id
+
+    for name, block in OFFICIAL_BLOCKS.items():
+        verify_official_block(EVIDENCE / name, *block, transported)
 
     assert load_certification() == SIGNED_INCLUSIONS
     assert preprod_posix_time(SIGNED_INCLUSIONS[
@@ -265,4 +391,7 @@ def verify() -> None:
 
 if __name__ == "__main__":
     verify()
-    print("OX-D04 provenance: 9 certified transactions and 5 derived V3 contexts OK")
+    print(
+        "OX-D04 provenance: 9 certified transaction bodies, 2 official full "
+        "transactions, and 5 derived V3 contexts OK"
+    )

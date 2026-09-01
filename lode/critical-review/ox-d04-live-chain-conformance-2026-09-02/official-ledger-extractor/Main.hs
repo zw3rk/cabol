@@ -24,7 +24,7 @@ import Cardano.Ledger.Conway.Core
 import Cardano.Ledger.Conway.TxBody (conwayRedeemerPointerInverse)
 import Cardano.Ledger.Plutus.Language (PlutusArgs (..), SLanguage (..))
 import Cardano.Ledger.State (UTxO (..))
-import Cardano.Ledger.TxIn (TxIn (..))
+import Cardano.Ledger.TxIn (TxIn (..), txInToText)
 import Cardano.Slotting.EpochInfo (EpochInfo (..))
 import Cardano.Slotting.Slot (EpochNo (..), EpochSize (..), SlotNo (..))
 import Cardano.Slotting.Time
@@ -40,13 +40,16 @@ import qualified Data.ByteString.Char8 as BS
 import qualified Data.ByteString.Lazy as BSL
 import Data.Foldable (toList)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TextEncoding
+import qualified Data.Text.IO as TextIO
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Lens.Micro ((^.))
 import qualified PlutusLedgerApi.V3 as PV3
 import System.Environment (getArgs)
+import System.IO (stderr)
 
 data TxCbor = TxCbor
   { txHash :: !Text
@@ -85,6 +88,13 @@ outputsOf tx =
         (\ix txout -> (TxIn txid (TxIx ix), txout))
         [0 ..]
         (toList (body ^. outputsTxBodyL))
+
+traceInputs :: Text -> Set.Set TxIn -> IO ()
+traceInputs label inputs =
+  TextIO.hPutStrLn stderr $
+    label
+      <> ": "
+      <> Text.intercalate ", " (map txInToText (Set.toAscList inputs))
 
 -- Preprod began with four 21,600-slot Byron epochs at 20 seconds per slot.
 -- Shelley epoch 4 starts at global slot 86,400; subsequent epochs contain
@@ -135,6 +145,9 @@ main = do
               , ltiMemoizedSubTransactions = mempty
               }
           redeemers = Map.toList (target ^. witsTxL . rdmrsTxWitsL . unRedeemersL)
+      traceInputs "regular inputs" (body ^. inputsTxBodyL)
+      traceInputs "reference inputs" (body ^. referenceInputsTxBodyL)
+      traceInputs "collateral inputs" (body ^. collateralInputsTxBodyL)
       forM_ redeemers $ \(purposeIx, (redeemer, _exUnits)) -> do
         purposeItem <- case conwayRedeemerPointerInverse body purposeIx of
           SNothing -> fail ("unresolved redeemer pointer: " <> show purposeIx)

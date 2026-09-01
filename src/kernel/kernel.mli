@@ -34,8 +34,9 @@ module Value : module type of Value
 
 (** KERN-003: Plutus V3 ScriptContext sketch (wraps [Cabol_common.Plutus_v3]).
 
-    Purpose tags + layout indices are live re-exports; Data decoding remains
-    pending later extract from CPS. Purpose-typed spending view is [Spending]. *)
+    Purpose tags + layout indices are live re-exports. The independent
+    serialized-Data decoder is [Plutus_data_cbor]. Purpose-typed spending view
+    is [Spending]. *)
 module Script_context : module type of Script_context
 
 (** KERN-002b: purpose-local host views (Spending full; others stub). *)
@@ -43,6 +44,9 @@ module Purpose_view : module type of Purpose_view
 
 (** S-SC: ScriptContext-shaped fixtures (Data skeleton + host materialize). *)
 module Sc_fixture : module type of Sc_fixture
+
+(** OX-D04: independent fail-closed Plutus Data CBOR decoder. *)
+module Plutus_data_cbor : module type of Plutus_data_cbor
 
 (** S2: Constr field projection from Plutus Data (host; no FE TSelect). *)
 module Data_project : module type of Data_project

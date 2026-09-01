@@ -225,7 +225,9 @@ Current-truth claim boundaries after the wave:
   tags; every walk fails closed; signatories are derived via canonical
   `Plutus_v3.TxInfo` indices everywhere (no raw `~n:8/7/2` tails). Remaining
   fence: the walks cover the fields the bounded policies use, not every
-  TxInfo field, and a live-chain conformance corpus is still future work.
+  TxInfo field. OX-D04 now pins five official-ledger-derived contexts from two
+  Mithril-certified preprod Conway transactions and independently decodes,
+  projects, and evaluates every field shape used by these bounded walks.
 - **S2/S3 — no silent requirement drops.** The PasCard fixture/residual
   route refuses (located error naming both requirements) instead of silently
   dropping a signer next to `require-mints-one`; the `Invalid_argument`
@@ -318,7 +320,7 @@ count-dispatch fixtures close the fixed compact gates at **30,326 < 40k** and
 
 | Bar | Status | Evidence | Residual / narrow |
 |-----|--------|----------|-------------------|
-| **S-SC** ScriptContext fixture Data → host views | **done** | `Sc_fixture` materializes Spending (+ Minting) host views from fixture Data; **Just VestingDatum** in ScriptInfo; deadline/beneficiary roundtrip ≡ `Host_codec` product Constr 0; FEs use `No_fields` / no TSelect. *(Updated 2026-08-21, S1: fixtures are now **ledger-shaped**, built from canonical `Plutus_v3` constructor tags — the teaching-ABI fixture shapes are gone; residual walks decode the same real shapes and fail closed.)* | **Narrow residual (not S-SC bar):** walks/fixtures cover the fields the bounded policies use, not every live-chain TxInfo field (richer fields, multi-input) — a live-chain conformance corpus remains future work |
+| **S-SC** ScriptContext fixture Data → host views | **done** | `Sc_fixture` materializes Spending (+ Minting) host views from fixture Data; **Just VestingDatum** in ScriptInfo; deadline/beneficiary roundtrip ≡ `Host_codec` product Constr 0; FEs use `No_fields` / no TSelect. *(Updated 2026-09-02, OX-D04: five official-ledger-derived V3 contexts from two Mithril-certified preprod transactions independently pin the real signer, finite/negative-infinite interval, nested-Map Value, multi-input/reference-input, and Spending/Minting/Rewarding shapes. Exact residual accept/reject boundaries pass.)* | **Narrow residual (not S-SC bar):** the bounded walks cover their declared fields, not every possible live-chain TxInfo or governance value |
 | **S-BE009** residual growth | **done** | Claimed showcases call `Eval_reference.evaluate_validator`: PasCard C01/C06 live SC; **AdaBasic** C01 SC + EVALUATE (`Surface.eval_c01_sc_fixture` / `Basic_ir.evaluate_program`); **CardaLog** recovery-vault accept unit + reject Failure; **Karda** library residual accept/reject; CABOL family C01 via `test/family/test_c01_agreement`. Residuals: PEq/PLt/PLte/PAdd, Force/Delay, ifThenElse | **Narrow residual:** public BE-009 suite completeness / unclaimed IR classes still grow outside this goal |
 | **S-036** C01 agreement PasCard↔CABOL | **done** | `test/family/test_c01_agreement.ml` — both sides **Eval_reference** (accept unit + deadline reject Failure); Class A on family fixtures; `m4/scripts/c01-agreement.sh` **pass=5** (executes OUnit, not name-echo); teaching vectors doc | **Narrow residual:** same *binary* ScriptContext Data CEK inputs (NR-SC-DATA-CEK); *(updated 2026-08-21, S1: the shared fixtures are ledger-shaped now — the old "teaching constants" fence no longer describes the fixture shapes; flat inject via `with_sc_fixture` remains the host path)* |
 | **S-032** Class A family set | **done** | Dedicated family C00–C06 + `c01_vesting_reject`; Class A harness **8/8** backend≡legacy | Deeper SC-backed policy bodies = future corpus, not Class A identity bar |

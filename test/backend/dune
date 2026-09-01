@@ -8,6 +8,13 @@
             cabol.parser ounit2 str)
  (package cabol))
 
+(test
+ (name test_ox_d04_live_chain)
+ (modules test_ox_d04_live_chain)
+ (deps (glob_files ../kernel/fixtures/ox-d04-live-chain/*))
+ (libraries cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol))
+
 (tests
  (names test_residual_sc_fragment)
  (modules test_residual_sc_fragment)
