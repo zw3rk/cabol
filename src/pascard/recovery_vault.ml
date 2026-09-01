@@ -211,7 +211,7 @@ let extract_typed path source (typed : P.program) =
 
 let build ?(path = "<canonical-recovery-vault>") specialization =
   let* source = canonical_source specialization in
-  match B.parse_fc05_recovery ~filename:path source with
+  match Parse.parse_fc05_recovery ~filename:path source with
   | Error error -> Error (error_of_bridge error)
   | Ok typed ->
       let* plan = extract_typed path source typed in
@@ -275,7 +275,7 @@ let format (plan : plan) =
           typed.name context.spelling declaration.nominal.spelling first_constructor
           second_constructor entry.context.spelling first_branch second_branch
       in
-      (match B.parse_fc05_recovery ~filename:plan.path formatted with
+      (match Parse.parse_fc05_recovery ~filename:plan.path formatted with
        | Error error -> Error (error_of_bridge error)
        | Ok reparsed when P.equal_semantic reparsed typed -> Ok formatted
        | Ok _ -> Error "FC05 formatter output does not resolve to the typed plan")
@@ -406,7 +406,7 @@ let build_fragment (plan : plan) =
   | _ -> Error "FC05 fragment builder received a non-canonical typed plan"
 
 let compile ?output_file (plan : plan) =
-  match B.parse_fc05_recovery ~filename:plan.path plan.source with
+  match Parse.parse_fc05_recovery ~filename:plan.path plan.source with
   | Error error -> Error (error_of_bridge error)
   | Ok typed ->
       let* rebuilt = extract_typed plan.path plan.source typed in
@@ -458,7 +458,7 @@ let compile_source ?(path = "<canonical-recovery-vault>") specialization =
   compile plan
 
 let compile_checked_source ?(path = "<canonical-recovery-vault>") source =
-  match B.parse_fc05_recovery ~filename:path source with
+  match Parse.parse_fc05_recovery ~filename:path source with
   | Error error -> Error (error_of_bridge error)
   | Ok typed ->
       let* plan = extract_typed path source typed in

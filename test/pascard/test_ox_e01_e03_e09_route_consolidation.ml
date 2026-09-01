@@ -646,12 +646,18 @@ let test_retired_symbol_probe_fails_to_compile _ =
     project_root // "test" // "pascard"
     // "retired_parse_fc05_recovery_probe.ml"
   in
+  let ast_equality_probe =
+    project_root // "test" // "pascard"
+    // "retired_pascard_ast_type_equality_probe.ml"
+  in
   assert_bool "surface probe source present" (Sys.file_exists surface_probe);
   assert_bool "v1/Parse probe source present" (Sys.file_exists v1_parse_probe);
   assert_bool "public legacy CMI probe source present"
     (Sys.file_exists public_legacy_probe);
   assert_bool "parse_fc05_recovery probe source present"
     (Sys.file_exists parse_fc05_probe);
+  assert_bool "Pascard.Ast type-equality probe source present"
+    (Sys.file_exists ast_equality_probe);
   let surface_needles =
     [ "surface_version"; "Parse_rd"; "V1"; "Unbound" ]
   in
@@ -664,6 +670,9 @@ let test_retired_symbol_probe_fails_to_compile _ =
       "compile_source_v1"; "Parse" ]
   in
   let parse_fc05_needles = [ "parse_fc05_recovery"; "Unbound" ] in
+  let ast_equality_needles =
+    [ "Pascard.Ast"; "Cabol_pascard.Ast"; "This expression has type" ]
+  in
   List.iter
     (fun compiler ->
       assert_installed_probe_fails ~label:"surface" ~compiler
@@ -673,7 +682,9 @@ let test_retired_symbol_probe_fails_to_compile _ =
       assert_installed_probe_fails ~label:"public_legacy" ~compiler
         ~needles:public_legacy_needles public_legacy_probe;
       assert_installed_probe_fails ~label:"parse_fc05_recovery" ~compiler
-        ~needles:parse_fc05_needles parse_fc05_probe)
+        ~needles:parse_fc05_needles parse_fc05_probe;
+      assert_installed_probe_fails ~label:"pascard_ast_type_equality" ~compiler
+        ~needles:ast_equality_needles ast_equality_probe)
     [ "ocamlc"; "ocamlopt" ]
 
 (* —— D. Purpose ledger —— *)
@@ -832,6 +843,72 @@ let test_product_examples_compile_file _ =
       ignore (compile_ok ~label:name path))
     product_examples
 
+(* Public installed compilation units after the approved route-consolidation
+   removals relative to 62e52606b: Parse, Lexer, Parser, and Vesting_portfolio
+   CMIs are gone. No Surface_bridge_impl and no new public parse API. *)
+let approved_public_cmi_basenames =
+  [
+    "cabol_pascard.cmi";
+    "cabol_pascard__assign.cmi";
+    "cabol_pascard__ast.cmi";
+    "cabol_pascard__bound_coll.cmi";
+    "cabol_pascard__canonical_v2.cmi";
+    "cabol_pascard__datum_bound.cmi";
+    "cabol_pascard__family_fc_residual.cmi";
+    "cabol_pascard__flagship_envelope.cmi";
+    "cabol_pascard__host_codec.cmi";
+    "cabol_pascard__host_eval.cmi";
+    "cabol_pascard__lower.cmi";
+    "cabol_pascard__pascard.cmi";
+    "cabol_pascard__pascore.cmi";
+    "cabol_pascard__pretty.cmi";
+    "cabol_pascard__recovery_vault.cmi";
+    "cabol_pascard__residual_sc.cmi";
+    "cabol_pascard__script_record.cmi";
+    "cabol_pascard__surface_ast.cmi";
+    "cabol_pascard__surface_bridge.cmi";
+    "cabol_pascard__surface_resolve.cmi";
+    "cabol_pascard__v2_teaching.cmi";
+  ]
+
+let test_installed_cmi_inventory_against_approved_base _ =
+  skip_if
+    (not (Sys.file_exists (install_pascard_lib // "cabol_pascard.cmi")))
+    "dune build @install has not produced lib/cabol/pascard";
+  let installed =
+    public_install_entries ()
+    |> List.filter (fun name -> Filename.check_suffix (basename_ci name) ".cmi")
+    |> List.map basename_ci
+    |> List.sort String.compare
+  in
+  let approved = List.sort String.compare approved_public_cmi_basenames in
+  assert_equal
+    ~msg:
+      (Printf.sprintf
+         "installed CMI inventory must match 62e52606b minus approved removals\n\
+          installed=%s\n\
+          approved=%s"
+         (String.concat "," installed) (String.concat "," approved))
+    approved installed;
+  let facade = read_text (installed_facade_mli ()) in
+  assert_bool "facade keeps explicit copied Ast signature"
+    (contains ~needle:"module Ast : sig" facade);
+  assert_bool "facade must not use module Ast = Ast"
+    (not (contains ~needle:"module Ast = Ast" facade));
+  let bridge_mli = install_pascard_lib // "surface_bridge.mli" in
+  assert_bool "installed surface_bridge.mli present" (Sys.file_exists bridge_mli);
+  let bridge_text = read_text bridge_mli in
+  assert_bool "Surface_bridge keeps of_v2_string"
+    (contains ~needle:"val of_v2_string" bridge_text);
+  assert_bool "Surface_bridge keeps of_v2_bridged"
+    (contains ~needle:"val of_v2_bridged" bridge_text);
+  assert_bool "Surface_bridge keeps error_to_string"
+    (contains ~needle:"val error_to_string" bridge_text);
+  assert_bool "Surface_bridge of_string remains removed"
+    (not (contains ~needle:"val of_string" bridge_text));
+  assert_bool "Surface_bridge must not add parse_fc05_recovery"
+    (not (contains ~needle:"parse_fc05_recovery" bridge_text))
+
 let test_public_compile_source_and_file_agree_on_fc00 _ =
   let path = abs "examples/family/contracts/FC00-always-accept/pascard/port.pascard" in
   let source = read_text path in
@@ -861,6 +938,8 @@ let suite =
          "cli_compiles_product_examples_without_version_flags"
          >:: test_cli_compiles_product_examples_without_version_flags;
          "retired_units_not_installed" >:: test_retired_units_not_installed;
+         "installed_cmi_inventory_against_approved_base"
+         >:: test_installed_cmi_inventory_against_approved_base;
          "facade_cmi_has_no_surface_version"
          >:: test_facade_cmi_has_no_surface_version;
          "retired_symbol_probe_fails_to_compile"

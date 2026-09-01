@@ -70,3 +70,10 @@ val desugar_cardano_bools : Ast.stmt -> Ast.stmt
     [if not SignedBy then reject] / [require (SignedBy)] to
     [Require_cardano] followed by [accept], so the residual compile
     route fires. Idempotent. *)
+
+val parse_fc05_recovery :
+  ?filename:string ->
+  string ->
+  (Pascore.program, Surface_bridge.error) result
+(** Private FC05 recovery-vault admission (Wirth/Menhir then located
+    surface). Not installed. Arbitrary v1/FC01/FC03 source is [Error]. *)

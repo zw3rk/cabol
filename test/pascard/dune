@@ -180,6 +180,7 @@
   retired_v1_parse_installed_probe.ml
   retired_public_legacy_cmi_probe.ml
   retired_parse_fc05_recovery_probe.ml
+  retired_pascard_ast_type_equality_probe.ml
   (glob_files ../../examples/pascard/*.pascard)
   (glob_files ../../examples/pascard/legacy/*.pascard)
   (glob_files ../../examples/pascard/legacy/invalid/*.pascard)
@@ -314,6 +315,7 @@
   ../../examples/pascard/v2_const_elements_client.ml
   ../../examples/pascard/v2_set_members_client.ml
   ../../examples/pascard/v2_teaching_validity_datum_client.ml
+  ../../examples/pascard/surface_bridge_public_client.ml
   (package cabol))
  (package cabol)
  (action

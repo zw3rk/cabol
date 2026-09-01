@@ -21,15 +21,17 @@ let install_root = Filename.concat project_root "_build/install/default/lib"
 let client_source =
   Filename.concat project_root "test/pascard/pc03_bound_operand_client.ml"
 
-(* PC-03 Lower/Pascard CMI digests after the v2-only public route break.
-   Lower's digest moves because its CMI imports Cabol_pascard; Pascard's
-   digest moves with the approved Parse/v1/surface-helper/Route_capability
-   removals. The facade keeps the explicit copied Ast signature (not
-   [module Ast = Ast]). *)
+(* PC-03 Lower/Pascard/Surface_bridge CMI digests after the v2-only public
+   route break. Lower/Pascard move when Cabol_pascard imports change.
+   Pascard keeps the explicit copied Ast signature (not [module Ast = Ast]).
+   Surface_bridge moves only with the approved [of_string] removal — it must
+   not export [parse_fc05_recovery]. *)
 let lower_cmi_digest = "a404866f9ad3a08b2661128ca4e1cb45"
-let pascard_cmi_digest = "6fd2b5e124121bda6fec4078079c0e1a"
+let pascard_cmi_digest = "82833170e7b2de044734990ab40d753e"
+let surface_bridge_cmi_digest = "baeae83e99cde885cda60e63ab8c5df8"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
+let surface_bridge_unit = "Cabol_pascard__Surface_bridge"
 
 let run_capture cmd =
   let stdout_path = Filename.temp_file "pc03_inst_out_" ".txt" in
@@ -174,6 +176,15 @@ let test_approved_lower_pascard_cmi_digests _ =
   let pascard_crc =
     unit_crc ~unit_name:pascard_unit (imported_interfaces pascard_info)
   in
+  let bridge_cmi =
+    match find_install_cmi ~suffix_ci:"cabol_pascard__surface_bridge.cmi" with
+    | Some path -> path
+    | None -> assert_failure "installed Cabol_pascard__Surface_bridge.cmi missing"
+  in
+  let bridge_info = ocamlobjinfo_text bridge_cmi in
+  let bridge_crc =
+    unit_crc ~unit_name:surface_bridge_unit (imported_interfaces bridge_info)
+  in
   assert_equal
     ~msg:
       (Printf.sprintf "Cabol_pascard__Lower CMI digest must match PC-03\n%s"
@@ -183,7 +194,15 @@ let test_approved_lower_pascard_cmi_digests _ =
     ~msg:
       (Printf.sprintf "Cabol_pascard__Pascard CMI digest must match PC-03\n%s"
          pascard_info)
-    pascard_cmi_digest pascard_crc
+    pascard_cmi_digest pascard_crc;
+  assert_equal
+    ~msg:
+      (Printf.sprintf
+         "Cabol_pascard__Surface_bridge CMI digest must match PC-03\n%s"
+         bridge_info)
+    surface_bridge_cmi_digest bridge_crc;
+  assert_bool "installed Surface_bridge CMI must not mention parse_fc05_recovery"
+    (not (contains bridge_info "parse_fc05_recovery"))
 
 let test_bound_operand_source_client _ =
   skip_if (not (install_ready ()))

@@ -29,6 +29,10 @@ let validity_datum_client_source =
   Filename.concat project_root
     "examples/pascard/v2_teaching_validity_datum_client.ml"
 
+let surface_bridge_client_source =
+  Filename.concat project_root
+    "examples/pascard/surface_bridge_public_client.ml"
+
 let run_capture cmd =
   let stdout_path = Filename.temp_file "install_client_out_" ".txt" in
   let stderr_path = Filename.temp_file "install_client_err_" ".txt" in
@@ -115,6 +119,11 @@ let test_validity_datum_client_links_against_install _ =
   compile_and_run_install_client ~label:"validity_datum"
     ~source:validity_datum_client_source
     ~expect_stdout:"v2_teaching.Validity_datum compile_legs ok"
+
+let test_surface_bridge_public_client_links_against_install _ =
+  compile_and_run_install_client ~label:"surface_bridge_public"
+    ~source:surface_bridge_client_source
+    ~expect_stdout:"surface_bridge public of_v2_string ok"
 
 (** Case-insensitive, symlink-following scan of the install tree and
     [_build/default/cabol.install] for sealed/non-public units that must not
@@ -230,6 +239,8 @@ let suite =
          >:: test_set_members_client_links_against_install;
          "compile/link Validity_datum compile_legs against install"
          >:: test_validity_datum_client_links_against_install;
+         "compile/link public Surface_bridge of_v2_string against install"
+         >:: test_surface_bridge_public_client_links_against_install;
          "private cores absent from install tree and cabol.install"
          >:: test_private_cores_absent_from_install;
          "retired residual/Parse_rd/Smoke units are not public"

@@ -15,12 +15,6 @@ type error =
 
 val error_to_string : error -> string
 
-(** Admit the one FC05 canonical recovery-vault source into PasCore.
-    Not a general legacy parse. Arbitrary v1/Wirth/FC01/FC03 input is
-    [Error]. *)
-val parse_fc05_recovery :
-  ?filename:string -> string -> (Pascore.program, error) result
-
 (** Explicit located P5 entry production.  This is not used by the frozen v1
     parser; it consumes the Pascal-shaped v2 tokens structurally. *)
 val of_v2_string :
