@@ -2531,8 +2531,32 @@ let test_script_record_one_artifact_many_datums _ =
                   { purpose = Cabol_kernel.Script_context.Spending;
                     target = Pascard.Ast.Cardano_uplc_v3;
                     redeemer = Pascard.Ast.Redeemer_ignored;
-                    signer = Pascard.Lower.Op_datum ("beneficiary", 0);
-                    validity = Pascard.Lower.Op_datum ("deadline", 1);
+                    signer =
+                      Pascard.Lower.Op_datum_record
+                        {
+                          field = "beneficiary";
+                          index = 0;
+                          record_shape =
+                            {
+                              record_name = "VestingDatum";
+                              constr_tag = 0;
+                              field_count = 2;
+                            };
+                          subrange = None;
+                        };
+                    validity =
+                      Pascard.Lower.Op_datum_record
+                        {
+                          field = "deadline";
+                          index = 1;
+                          record_shape =
+                            {
+                              record_name = "VestingDatum";
+                              constr_tag = 0;
+                              field_count = 2;
+                            };
+                          subrange = None;
+                        };
                     gated = false })) -> ()
         | Ok (Pascard.Lower.Cardano other) ->
             assert_failure
@@ -3151,8 +3175,32 @@ let test_narrowing_design_example_compiles _ =
                  { purpose = Cabol_kernel.Script_context.Spending;
                    target = Pascard.Ast.Cardano_uplc_v3;
                    redeemer = Pascard.Ast.Redeemer_ignored;
-                   signer = Pascard.Lower.Op_datum ("beneficiary", 0);
-                   validity = Pascard.Lower.Op_datum ("deadline", 1);
+                   signer =
+                     Pascard.Lower.Op_datum_record
+                       {
+                         field = "beneficiary";
+                         index = 0;
+                         record_shape =
+                           {
+                             record_name = "VestingDatum";
+                             constr_tag = 0;
+                             field_count = 2;
+                           };
+                         subrange = None;
+                       };
+                   validity =
+                     Pascard.Lower.Op_datum_record
+                       {
+                         field = "deadline";
+                         index = 1;
+                         record_shape =
+                           {
+                             record_name = "VestingDatum";
+                             constr_tag = 0;
+                             field_count = 2;
+                           };
+                         subrange = None;
+                       };
                    gated = true })) -> ()
        | other ->
            assert_failure
@@ -3210,7 +3258,19 @@ let assert_gated_signer_plan ~label p =
             { purpose = Cabol_kernel.Script_context.Spending;
               target = Pascard.Ast.Cardano_uplc_v3;
               redeemer = Pascard.Ast.Redeemer_ignored;
-              signer = Pascard.Lower.Op_datum ("beneficiary", 0);
+              signer =
+                Pascard.Lower.Op_datum_record
+                  {
+                    field = "beneficiary";
+                    index = 0;
+                    record_shape =
+                      {
+                        record_name = "VestingDatum";
+                        constr_tag = 0;
+                        field_count = 2;
+                      };
+                    subrange = None;
+                  };
               validity = Pascard.Lower.Op_none;
               gated = true })) ->
       ()

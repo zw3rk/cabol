@@ -133,7 +133,8 @@ let guard_of_purpose (purpose : Cabol_kernel.Script_context.purpose) :
   | Proposing -> Residual_sc_fragment.Guard_proposing
 
 let is_datum_op = function
-  | Lower.Op_datum _ | Lower.Op_datum_subrange _ -> true
+  | Lower.Op_datum _ | Lower.Op_datum_subrange _ | Lower.Op_datum_record _ ->
+      true
   | Lower.Op_none | Lower.Op_redeemer -> false
 
 let lowering_error (error : Residual_sc_fragment.error) : Diagnostic.t =
@@ -188,7 +189,8 @@ let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
     let deadline_var =
       match validity with
       | Lower.Op_redeemer -> red_var
-      | Lower.Op_datum _ | Lower.Op_datum_subrange _ -> ddl_var
+      | Lower.Op_datum _ | Lower.Op_datum_subrange _
+      | Lower.Op_datum_record _ -> ddl_var
       | Lower.Op_none -> None
     in
     let* valid =
@@ -214,7 +216,8 @@ let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
     let signer_var =
       match signer with
       | Lower.Op_redeemer -> red_var
-      | Lower.Op_datum _ | Lower.Op_datum_subrange _ -> ben_var
+      | Lower.Op_datum _ | Lower.Op_datum_subrange _
+      | Lower.Op_datum_record _ -> ben_var
       | Lower.Op_none -> None
     in
     match signer_var with
@@ -249,25 +252,33 @@ let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
   let specs =
     (match signer with
      | Lower.Op_datum (name, index) ->
-         [ (name, index, F.Datum_bytes, None) ]
+         [ (name, index, F.Datum_bytes, None, None) ]
      | Lower.Op_datum_subrange (name, index, _) ->
-         [ (name, index, F.Datum_bytes, None) ]
+         [ (name, index, F.Datum_bytes, None, None) ]
+     | Lower.Op_datum_record
+         { field; index; record_shape; subrange = _ } ->
+         [ (field, index, F.Datum_bytes, None, Some record_shape) ]
      | Lower.Op_none | Lower.Op_redeemer -> [])
     @ (match validity with
        | Lower.Op_datum (name, index) ->
-           [ (name, index, F.Datum_int, None) ]
+           [ (name, index, F.Datum_int, None, None) ]
        | Lower.Op_datum_subrange (name, index, sr) ->
-           [ (name, index, F.Datum_int, Some sr) ]
+           [ (name, index, F.Datum_int, Some sr, None) ]
+       | Lower.Op_datum_record { field; index; record_shape; subrange } ->
+           [ (field, index, F.Datum_int, subrange, Some record_shape) ]
        | Lower.Op_none | Lower.Op_redeemer -> [])
-    |> List.stable_sort (fun (_, i, _, _) (_, j, _, _) -> compare i j)
+    |> List.stable_sort (fun (_, i, _, _, _) (_, j, _, _, _) -> compare i j)
   in
   let rec bind_fields
-      (rest : (string * int * F.datum_element * Lower.datum_subrange option) list)
+      (rest :
+        (string * int * F.datum_element * Lower.datum_subrange option
+        * Lower.datum_record_shape option)
+        list)
       ~(ben_var : string option) ~(ddl_var : string option) :
       (F.fragment, F.error) result =
     match rest with
     | [] -> with_redeemer (fun red_var -> legs ~ben_var ~ddl_var ~red_var)
-    | (name, index, element, sr) :: remaining ->
+    | (name, index, element, sr, _) :: remaining ->
         let field_site =
           match sr with
           | Some bounds ->
@@ -329,28 +340,36 @@ let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
                   ~success:inner)
   in
   let* fields_fragment = bind_fields specs ~ben_var:None ~ddl_var:None in
-  (* Declaration-derived Constr arity from params-selected record, carried
-     on [datum_subrange.record_field_count] — never max-used-index. *)
-  let declared_arity =
+  (* Declaration-derived Constr tag/arity from the params-selected record —
+     never inferred from the selected field or maximum used index. The
+     subrange fallback retains compatibility for callers of the older public
+     [Op_datum_subrange] constructor. *)
+  let declared_shape =
     List.find_map
       (function
-        | (_, _, _, Some (sr : Lower.datum_subrange)) ->
-            Some sr.record_field_count
+        | (_, _, _, _, Some shape) -> Some shape
+        | (_, _, _, Some (sr : Lower.datum_subrange), None) ->
+            Some
+              {
+                Lower.record_name = "<legacy-subrange-record>";
+                constr_tag = 0;
+                field_count = sr.record_field_count;
+              }
         | _ -> None)
       specs
   in
   let* fragment =
-    match declared_arity with
-    | Some constr_arity when constr_arity > 0 ->
-        F.guard_spending_datum_constr ~scope ~context_var:"ctx" ~constr_tag:0
-          ~constr_arity
+    match declared_shape with
+    | Some shape ->
+        F.guard_spending_datum_constr ~scope ~context_var:"ctx"
+          ~constr_tag:shape.constr_tag ~constr_arity:shape.field_count
           ~site:
             (site
                (site_name ~category:"grd" "pascard.script-record.datum-constr")
                ~line:1)
           ~reject:"pascard: datum constructor shape mismatch"
           ~success:fields_fragment
-    | _ -> Ok fields_fragment
+    | None -> Ok fields_fragment
   in
   if gated then
     F.declare_purpose ~purpose:guard ~scope ~context_var:"ctx"

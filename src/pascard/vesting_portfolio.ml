@@ -191,6 +191,8 @@ let plan_label = function
         | Lower.Op_datum (field, index)
         | Lower.Op_datum_subrange (field, index, _) ->
             Printf.sprintf "datum(%s,%d)" field index
+        | Lower.Op_datum_record { field; index; _ } ->
+            Printf.sprintf "datum(%s,%d)" field index
       in
       Printf.sprintf
         "Script_record(purpose=%s,target=%s,redeemer=%s,signer=%s,validity=%s)"

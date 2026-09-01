@@ -329,7 +329,19 @@ module Lower : sig
     | Op_none
     | Op_datum of string * int
     | Op_datum_subrange of string * int * datum_subrange
+    | Op_datum_record of {
+        field : string;
+        index : int;
+        record_shape : datum_record_shape;
+        subrange : datum_subrange option;
+      }
     | Op_redeemer
+
+  and datum_record_shape = {
+    record_name : string;
+    constr_tag : int;
+    field_count : int;
+  }
 
   and datum_subrange = {
     lower : Z.t;

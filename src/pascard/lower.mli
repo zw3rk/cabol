@@ -102,8 +102,22 @@ and bound_operand =
       (** (field name, 0-based index). *)
   | Op_datum_subrange of string * int * datum_subrange
       (** Additive: datum int field with inclusive subrange decoder. *)
+  | Op_datum_record of {
+      field : string;
+      index : int;
+      record_shape : datum_record_shape;
+      subrange : datum_subrange option;
+    }
+      (** Datum field resolved from a declared record, with its exact Data
+          constructor shape and optional Integer subrange. *)
   | Op_redeemer
       (** The value bound by [redeemer <name>: bytes|int]. *)
+
+and datum_record_shape = {
+  record_name : string;
+  constr_tag : int;
+  field_count : int;
+}
 
 and datum_subrange = {
   lower : Z.t;
