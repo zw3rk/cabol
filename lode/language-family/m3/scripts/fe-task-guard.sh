@@ -369,6 +369,7 @@ recover_existing_lock() {
 run_locked() {
   local path_real owner_status child_metadata child_metadata_tmp owner_pgid
   local child_pid_tmp signal_polls i child_token child_format actual_pgid
+  local writer_lock_acquired=0 writer_pending_signal="" writer_pending_status=0
   test "${#command_args[@]}" -gt 0 || die "run requires a command after --"
   signal_polls="${CABOL_FE_SIGNAL_KILL_POLLS:-100}"
   [[ "$signal_polls" =~ ^[0-9]+$ ]] \
@@ -382,9 +383,40 @@ run_locked() {
     recover_existing_lock "$path_real"
   fi
 
+  # A bounded owner can signal this guard at any point. Record signals while
+  # the lock is being published, before a writer child exists, so Bash cannot
+  # die in the small interval between mkdir and installing the full drain
+  # handler. The pending signal is handled synchronously below.
+  record_acquisition_signal() {
+    if test -z "$writer_pending_signal"; then
+      writer_pending_signal="$1"
+      writer_pending_status="$2"
+    fi
+    return 0
+  }
+
+  cleanup_acquisition_lock() {
+    test "$writer_lock_acquired" -eq 1 || return 0
+    if test "$writer_decision_fd_open" -eq 1; then
+      exec 9>&-
+      writer_decision_fd_open=0
+    fi
+    rm -f -- "$writer_lock_path/owner.env.tmp.$$"
+    if test -n "$writer_lock_token"; then
+      rm -f -- "$writer_lock_path/decision.$writer_lock_token"
+    fi
+    rm -f -- "$writer_lock_path/owner.env"
+    rmdir -- "$writer_lock_path" 2>/dev/null || true
+  }
+
+  trap cleanup_acquisition_lock EXIT
+  trap 'record_acquisition_signal HUP 129' HUP
+  trap 'record_acquisition_signal INT 130' INT
+  trap 'record_acquisition_signal TERM 143' TERM
   if ! mkdir -- "$writer_lock_path" 2>/dev/null; then
     die "writer lock raced for $path_real"
   fi
+  writer_lock_acquired=1
   writer_owner_started="$(process_started "$$")"
   test -n "$writer_owner_started" || die "cannot identify guard process $$"
   writer_lock_token="$(new_lock_token)"
@@ -525,12 +557,19 @@ run_locked() {
 
   forward_and_wait() {
     local signal="$1" status="$2"
+    # timeout and the manager can both send TERM to the same bounded group.
+    # Ignore repeats while the first handler drains the generation-anchored
+    # writer; a recursive trap can otherwise race two lock retirements.
+    trap '' HUP INT TERM
     terminate_and_reap_known "$signal"
     exit "$status"
   }
   trap 'forward_and_wait HUP 129' HUP
   trap 'forward_and_wait INT 130' INT
   trap 'forward_and_wait TERM 143' TERM
+  if test -n "$writer_pending_signal"; then
+    forward_and_wait "$writer_pending_signal" "$writer_pending_status"
+  fi
 
   child_metadata="$writer_lock_path/child.env"
   owner_pgid="$(ps -o pgid= -p "$$" | awk '{$1=$1; print; exit}')"

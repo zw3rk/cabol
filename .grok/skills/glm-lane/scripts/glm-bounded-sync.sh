@@ -19,24 +19,41 @@ glm_bounded_start() {
   local dispatch="$2"
   local kill_after="${GLM_BOUNDED_KILL_AFTER_SECONDS:-10}"
   local guard_signal_polls=""
+  local minimum_timeout_grace="" timeout_kill_after=""
   shift 2
 
   # The FE guard owns a nested, generation-anchored writer process group.
   # Give it time to forward TERM and reap that group, but make its KILL
-  # escalation finish before GNU timeout kills the guard itself. Use half of
-  # timeout's grace so scheduler load cannot consume the cleanup margin.
-  if [[ "$kill_after" =~ ^[0-9]+$ && "$kill_after" -gt 0 ]]; then
-    guard_signal_polls="$((kill_after * 5))"
-  else
-    guard_signal_polls=10
-  fi
+  # escalation finish before GNU timeout kills the guard itself. Reserve only
+  # one quarter of the requested grace for writer polling; the outer timeout
+  # grace below is enlarged when needed to protect lock retirement.
+  [[ "$kill_after" =~ ^[0-9]+$ && "$kill_after" -gt 0 ]] || {
+    echo "glm-bounded-sync: GLM_BOUNDED_KILL_AFTER_SECONDS must be positive" >&2
+    return 2
+  }
+  guard_signal_polls="$((kill_after * 5))"
   guard_signal_polls="${CABOL_FE_SIGNAL_KILL_POLLS:-$guard_signal_polls}"
   if [[ "$guard_signal_polls" =~ ^[0-9]+$ ]]; then
     # The outer owner must not return before the guard has completed its own
-    # nested writer TERM/KILL sequence. Keep a two-second scheduling margin.
+    # nested writer TERM/KILL sequence. Keep a ten-second lower bound for the
+    # acquisition trap and atomic lock retirement under scheduler load.
     GLM_BOUNDED_REAP_TERM_POLLS="$((guard_signal_polls + 40))"
+    if test "$GLM_BOUNDED_REAP_TERM_POLLS" -lt 200; then
+      GLM_BOUNDED_REAP_TERM_POLLS=200
+    fi
   else
     GLM_BOUNDED_REAP_TERM_POLLS=200
+  fi
+  # GNU timeout's KILL grace must outlive the guard's nested writer cleanup.
+  # Round the 50ms poll budget up to seconds, then preserve at least ten seconds
+  # for acquisition teardown and atomic lock retirement under scheduler load.
+  minimum_timeout_grace="$(( (GLM_BOUNDED_REAP_TERM_POLLS + 19) / 20 ))"
+  if test "$minimum_timeout_grace" -lt 10; then
+    minimum_timeout_grace=10
+  fi
+  timeout_kill_after="$kill_after"
+  if test "$timeout_kill_after" -lt "$minimum_timeout_grace"; then
+    timeout_kill_after="$minimum_timeout_grace"
   fi
 
   GLM_BOUNDED_WRAPPER_PGID="$(glm_bounded_wrapper_pgid)"
@@ -47,11 +64,11 @@ glm_bounded_start() {
 
   if [[ -n "${GLM_BOUNDED_LOG:-}" ]]; then
     CABOL_FE_SIGNAL_KILL_POLLS="$guard_signal_polls" \
-      timeout --kill-after="${kill_after}s" "$timeout_sec" "$dispatch" "$@" \
+      timeout --kill-after="${timeout_kill_after}s" "$timeout_sec" "$dispatch" "$@" \
         >>"$GLM_BOUNDED_LOG" 2>&1 &
   else
     CABOL_FE_SIGNAL_KILL_POLLS="$guard_signal_polls" \
-      timeout --kill-after="${kill_after}s" "$timeout_sec" "$dispatch" "$@" &
+      timeout --kill-after="${timeout_kill_after}s" "$timeout_sec" "$dispatch" "$@" &
   fi
   GLM_BOUNDED_PID=$!
   glm_bounded_refresh_pgid
@@ -122,8 +139,8 @@ glm_bounded_wait() {
 # deliberately group-based: the timeout leader can exit before a descendant.
 glm_bounded_group_alive() {
   [[ -n "$GLM_BOUNDED_PGID" ]] || return 1
-  ps -ax -o pgid= | awk -v pg="$GLM_BOUNDED_PGID" '
-    $1 == pg { found=1 }
+  ps -ax -o pgid=,stat= | awk -v pg="$GLM_BOUNDED_PGID" '
+    $1 == pg && $2 !~ /^Z/ { found=1 }
     END { exit !found }
   '
 }
