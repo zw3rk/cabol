@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Deterministically verify the captured OX-D04 authority bundle.
+
+This script does not replace Mithril certificate verification.  The README
+gives the exact official-client command for that network operation.  It proves
+that the transported raw CBOR hashes to every certified transaction id and
+that the checked-in derivation inputs and outputs have not changed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+
+DOSSIER = Path(__file__).resolve().parent
+EVIDENCE = DOSSIER / "evidence"
+ROOT = DOSSIER.parents[2]
+CONTEXTS = ROOT / "test/kernel/fixtures/ox-d04-live-chain"
+
+RAW_TRANSACTIONS = {
+    "020dc2e7902bd9ef4e0d3bfa1d84062715d7888957a2f1aea920ceb4eb7681f6": (
+        1103,
+        "905b41b784ec04827ae57537afb8cb17bbed5da14cc9ee963ae612d9b8ff38ba",
+    ),
+    "0f4b2614c3093a6d0bd3c7b1e1fbffc67e6d1d0bdbaa3cc35b41791b0f0f2c5e": (
+        1751,
+        "dff1d057d1de1d548e9ac5f36de23bd8fe3ff3c0ff30519c805bb11da20af3a5",
+    ),
+    "45b2db056e3ab3c2b97ac504f342c9e783fae1701f05bfe6259efb9e04d39b7d": (
+        4953,
+        "bd0d81de126dd331deea1ca948d75275d835f2cf10f23d304cc3b956cb2ed385",
+    ),
+    "52248549703460f1c2538d1ecdb9dbba0749f98983576bcc956f348c246ac4f0": (
+        11154,
+        "897700b5e081986c15d50cbc60d73b3364af1b1586fce1ed328946439f46c3df",
+    ),
+    "a4d04df82d7ee75090a670d5972a5f2e39471a502f709f4469d4c21afeb6c83a": (
+        7742,
+        "2c03fdedb4ecd14d60d3c8c461de347663fb50221103a82ab695795fd158d052",
+    ),
+    "c930219ac8124cfffefe07eb577f6895d962a5ce03759ccc77ef86d20e417eae": (
+        2084,
+        "7326476e381d1624d7356a55a9dc33fd081a4863d6ae6da1569de6470c9e9827",
+    ),
+    "ca50ae63a4e887487d73955b785a031838b5920282a0011993df5bc31d489a00": (
+        10436,
+        "b690e5e5ef579c717cc554420c7d587558c8a10561c63c84edac837a4f2ea5a0",
+    ),
+    "d9b26b73fb3e4b82d300024ee76db14b6a8811b70bc1c2b1b5fde7c0758639e5": (
+        7789,
+        "6322da528353115332d675db5ada064ede8d66dac8705decec6da9b0aa62e284",
+    ),
+    "e9b92de3376f0d75cd1ababc2be8b729f7c571ff44d246d5db4d6788663748f6": (
+        1695,
+        "04be607a5335748380816b1ad3a35c83c4180d06c63a0d723cfda514e0ee3074",
+    ),
+}
+
+SIGNED_INCLUSIONS = {
+    "52248549703460f1c2538d1ecdb9dbba0749f98983576bcc956f348c246ac4f0": (
+        "e2758fa45cf181671a24a540ca57ebb0466f6f773991e03bd09ac36270effce3",
+        4308112,
+        112271908,
+    ),
+    "ca50ae63a4e887487d73955b785a031838b5920282a0011993df5bc31d489a00": (
+        "c0fd211bff9de215907988c8611d91c57f81a757d0edb9df947bd23a857ff369",
+        4362763,
+        113784834,
+    ),
+    "c930219ac8124cfffefe07eb577f6895d962a5ce03759ccc77ef86d20e417eae": (
+        "329332f23af0136a545ac679ea7a7ae4346ac4266ba8df42ab99a366892dc611",
+        4364226,
+        113825841,
+    ),
+    "45b2db056e3ab3c2b97ac504f342c9e783fae1701f05bfe6259efb9e04d39b7d": (
+        "10e43151965ee2550aad588ff5a70e23f279db060ae3f2d47c5ca29d5fc34a99",
+        4372151,
+        114036837,
+    ),
+    "d9b26b73fb3e4b82d300024ee76db14b6a8811b70bc1c2b1b5fde7c0758639e5": (
+        "9068e4055158892f45953ad643e7bafabb497622b04a7673d0cae8c6ca935a5a",
+        5125591,
+        132584165,
+    ),
+    "020dc2e7902bd9ef4e0d3bfa1d84062715d7888957a2f1aea920ceb4eb7681f6": (
+        "af9fd5d4ab233d96994a978a316bad0094a3ff2e9f7fe3216ec2371347986b97",
+        5125780,
+        132588275,
+    ),
+    "a4d04df82d7ee75090a670d5972a5f2e39471a502f709f4469d4c21afeb6c83a": (
+        "dda22727f1434509a08a258329b3cfb9a2c40c9b876582e143d25565ee0840b0",
+        5125782,
+        132588417,
+    ),
+    "0f4b2614c3093a6d0bd3c7b1e1fbffc67e6d1d0bdbaa3cc35b41791b0f0f2c5e": (
+        "a4c6500f717c05e019098d56849efdb0944c2414c75fcc9513f5a5a7f3f79920",
+        5125831,
+        132589387,
+    ),
+    "e9b92de3376f0d75cd1ababc2be8b729f7c571ff44d246d5db4d6788663748f6": (
+        "6139c229cb8618715de75ebfb72518e54520ad82b4eff665907d49b2d75addf5",
+        5125842,
+        132589745,
+    ),
+}
+
+CONTEXT_FIXTURES = {
+    "a4d04d-spending-0.cborhex": (
+        2729,
+        "ae5761f6bb12bfe63bb8256a28ebb31548c618bf2aa928984d3fc6ae7daa7a20",
+    ),
+    "e9b92d-minting-0.cborhex": (
+        3044,
+        "5d0547c412a7292fce62587423686d7739274bb3eb61cd3fc9ece215ff3beebd",
+    ),
+    "e9b92d-minting-1.cborhex": (
+        3044,
+        "f03201dfcecde1a0901a78c58e32ebadd86282d7a58e7aa75640fa00e937cc00",
+    ),
+    "e9b92d-rewarding-0.cborhex": (
+        3474,
+        "e4c82dd722303898d1afc2b2cf53e7b9404e575a58c4b5af04e31e14f56f60ce",
+    ),
+    "e9b92d-spending-1.cborhex": (
+        3130,
+        "abf2e9b1d1a9d6786d8bc04cfd2baf344f98d8bf16ee067c23fedbca93671448",
+    ),
+}
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def cbor_head(data: bytes, offset: int) -> tuple[int, int | None, int]:
+    if offset >= len(data):
+        raise ValueError("truncated CBOR header")
+    initial = data[offset]
+    major, additional = initial >> 5, initial & 31
+    offset += 1
+    if additional < 24:
+        return major, additional, offset
+    width = {24: 1, 25: 2, 26: 4, 27: 8}.get(additional)
+    if width is None:
+        return major, None, offset
+    end = offset + width
+    if end > len(data):
+        raise ValueError("truncated CBOR argument")
+    return major, int.from_bytes(data[offset:end], "big"), end
+
+
+def skip_cbor_item(data: bytes, offset: int) -> int:
+    major, argument, cursor = cbor_head(data, offset)
+    if major in (0, 1, 7):
+        return cursor
+    if major in (2, 3):
+        if argument is None:
+            while cursor < len(data) and data[cursor] != 255:
+                cursor = skip_cbor_item(data, cursor)
+            if cursor == len(data):
+                raise ValueError("unterminated indefinite string")
+            return cursor + 1
+        end = cursor + argument
+        if end > len(data):
+            raise ValueError("truncated CBOR string")
+        return end
+    if major == 4:
+        if argument is None:
+            while cursor < len(data) and data[cursor] != 255:
+                cursor = skip_cbor_item(data, cursor)
+            if cursor == len(data):
+                raise ValueError("unterminated indefinite array")
+            return cursor + 1
+        for _ in range(argument):
+            cursor = skip_cbor_item(data, cursor)
+        return cursor
+    if major == 5:
+        if argument is None:
+            while cursor < len(data) and data[cursor] != 255:
+                cursor = skip_cbor_item(data, skip_cbor_item(data, cursor))
+            if cursor == len(data):
+                raise ValueError("unterminated indefinite map")
+            return cursor + 1
+        for _ in range(argument):
+            cursor = skip_cbor_item(data, skip_cbor_item(data, cursor))
+        return cursor
+    if major == 6:
+        return skip_cbor_item(data, cursor)
+    raise ValueError(f"unsupported CBOR major type {major} at {offset}")
+
+
+def transaction_body(raw_transaction: bytes) -> bytes:
+    major, length, body_start = cbor_head(raw_transaction, 0)
+    if major != 4 or length not in (3, 4):
+        raise ValueError("transaction must be a three- or four-field CBOR array")
+    return raw_transaction[body_start : skip_cbor_item(raw_transaction, body_start)]
+
+
+def load_certification() -> dict[str, tuple[str, int, int]]:
+    records = [json.loads(line) for line in (EVIDENCE / "mithril-certify-v2.jsonl").read_text().splitlines()]
+    results = [record for record in records if "certified_transactions" in record]
+    if len(results) != 1 or results[0]["non_certified_transactions"] != []:
+        raise AssertionError("captured Mithril result is incomplete")
+    return {
+        record["transaction_hash"]: (
+            record["block_hash"],
+            record["block_number"],
+            record["slot_number"],
+        )
+        for record in results[0]["certified_transactions"]
+    }
+
+
+def preprod_posix_time(slot: int) -> int:
+    relative = slot * 20 if slot < 86400 else (86400 * 20) + (slot - 86400)
+    return 1654041600 + relative
+
+
+def verify() -> None:
+    rows: list[dict[str, Any]] = json.loads(
+        (EVIDENCE / "raw-transactions.koios-transport.json").read_text()
+    )
+    transported = {row["tx_hash"]: bytes.fromhex(row["cbor"]) for row in rows}
+    assert set(transported) == set(RAW_TRANSACTIONS)
+    for transaction_id, (expected_length, expected_sha256) in RAW_TRANSACTIONS.items():
+        raw = transported[transaction_id]
+        assert (len(raw), sha256(raw)) == (expected_length, expected_sha256)
+        assert hashlib.blake2b(transaction_body(raw), digest_size=32).hexdigest() == transaction_id
+
+    assert load_certification() == SIGNED_INCLUSIONS
+    assert preprod_posix_time(SIGNED_INCLUSIONS[
+        "a4d04df82d7ee75090a670d5972a5f2e39471a502f709f4469d4c21afeb6c83a"
+    ][2]) == 1788271617
+    assert preprod_posix_time(SIGNED_INCLUSIONS[
+        "e9b92de3376f0d75cd1ababc2be8b729f7c571ff44d246d5db4d6788663748f6"
+    ][2]) == 1788272945
+
+    byron = json.loads((EVIDENCE / "byron-genesis.json").read_text())
+    shelley = json.loads((EVIDENCE / "shelley-genesis.json").read_text())
+    assert byron["startTime"] == 1654041600
+    assert byron["blockVersionData"]["slotDuration"] == "20000"
+    assert shelley["systemStart"] == "2022-06-01T00:00:00Z"
+    assert shelley["epochLength"] == 432000
+    assert shelley["slotLength"] == 1
+
+    tip = json.loads((EVIDENCE / "protocol-parameters-tip.json").read_text())
+    assert (tip["epoch"], tip["slot"], tip["slotInEpoch"]) == (310, 132584502, 306102)
+    assert 86400 + ((tip["epoch"] - 4) * 432000) + tip["slotInEpoch"] == tip["slot"]
+
+    parameters = json.loads((EVIDENCE / "protocol-parameters.json").read_text())
+    assert parameters["protocolVersion"] == {"major": 11, "minor": 0}
+    assert {name: len(model) for name, model in parameters["costModels"].items()} == {
+        "PlutusV1": 332,
+        "PlutusV2": 332,
+        "PlutusV3": 350,
+    }
+
+    for name, (expected_length, expected_sha256) in CONTEXT_FIXTURES.items():
+        context = bytes.fromhex((CONTEXTS / name).read_text().strip())
+        assert (len(context), sha256(context)) == (expected_length, expected_sha256)
+
+
+if __name__ == "__main__":
+    verify()
+    print("OX-D04 provenance: 9 certified transactions and 5 derived V3 contexts OK")

@@ -1,0 +1,10 @@
+{
+    "block": 5125612,
+    "epoch": 310,
+    "era": "Conway",
+    "hash": "1c60c28b207470a64dd9986815d9981f4babcf0ab90f3196881f632d0c39f10e",
+    "slot": 132584502,
+    "slotInEpoch": 306102,
+    "slotsToEpochEnd": 125898,
+    "syncProgress": "99.99"
+}
