@@ -1,4 +1,4 @@
-(* External installed-library client for public Surface_bridge.
+(* Test-only external installed-library client for public Surface_bridge.
    Built against [cabol.pascard] after [dune build @install].
    Pins the approved public values only: error_to_string, of_v2_string,
    of_v2_bridged. Must not mention of_string or parse_fc05_recovery. *)

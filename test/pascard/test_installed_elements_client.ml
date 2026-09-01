@@ -31,7 +31,7 @@ let validity_datum_client_source =
 
 let surface_bridge_client_source =
   Filename.concat project_root
-    "examples/pascard/surface_bridge_public_client.ml"
+    "test/pascard/surface_bridge_public_client.ml"
 
 let run_capture cmd =
   let stdout_path = Filename.temp_file "install_client_out_" ".txt" in

@@ -549,6 +549,30 @@ let public_install_has needle =
     (fun name -> String.equal (basename_ci name) (basename_ci needle))
     (public_install_entries ())
 
+let rec collect_install_tree_paths path =
+  let paths = ref [ path ] in
+  (match Unix.stat path with
+  | { st_kind = S_DIR; _ } ->
+      Array.iter
+        (fun name ->
+          if name <> "." && name <> ".." then
+            paths :=
+              collect_install_tree_paths (path // name) @ !paths)
+        (Sys.readdir path)
+  | _ -> ());
+  !paths
+
+let artifact_stem path =
+  let name = basename_ci (Filename.basename path) in
+  match String.index_opt name '.' with
+  | None -> name
+  | Some index -> String.sub name 0 index
+
+let retired_install_stems =
+  [ "parse"; "smoke"; "parse_rd"; "parse_rd_diag";
+    "cabol_pascard__parse"; "cabol_pascard__smoke";
+    "cabol_pascard__parse_rd"; "cabol_pascard__parse_rd_diag" ]
+
 let test_retired_units_not_installed _ =
   skip_if
     (not (Sys.file_exists (install_pascard_lib // "cabol_pascard.cmi")))
@@ -561,7 +585,18 @@ let test_retired_units_not_installed _ =
     [ "cabol_pascard__Parse_rd.cmi"; "cabol_pascard__Residual_sc_surface.cmi";
       "cabol_pascard__Smoke.cmi"; "cabol_pascard__Parse.cmi"; "parse.cmi";
       "cabol_pascard__Parser.cmi"; "cabol_pascard__Lexer.cmi";
-      "cabol_pascard__Vesting_portfolio.cmi" ]
+      "cabol_pascard__Vesting_portfolio.cmi" ];
+  let recursive_hits =
+    collect_install_tree_paths install_pascard_lib
+    |> List.filter (fun path -> List.mem (artifact_stem path) retired_install_stems)
+    |> List.sort String.compare
+  in
+  assert_equal
+    ~msg:
+      (Printf.sprintf
+         "installed tree, including .private, must contain no retired Parse/Smoke/RD artifacts; hits=%s"
+         (String.concat "; " recursive_hits))
+    [] recursive_hits
 
 let installed_facade_mli () =
   let candidates =
@@ -627,6 +662,33 @@ let assert_installed_probe_fails ~label ~compiler ~needles probe =
         (Printf.sprintf "%s %s probe names a retired identifier" compiler label)
         (List.exists (fun needle -> contains ~needle stderr) needles))
 
+let private_client_failure ~label ~compiler ~needles probe =
+  let mode = if String.equal compiler "ocamlopt" then "native" else "byte" in
+  with_temp_dir ("private_" ^ label ^ "_" ^ mode) (fun temp_dir ->
+      let staged_source = temp_dir // "client.ml" in
+      let executable = temp_dir // ("client." ^ mode) in
+      write_text staged_source (read_text probe);
+      let cmd =
+        Printf.sprintf
+          "cd %s && OCAMLPATH=%s:%s ocamlfind %s -package cabol.pascard -I %s -linkpkg -o %s %s"
+          (quote temp_dir) (quote install_root) (quote (findlib_path ()))
+          compiler (quote (install_pascard_lib // ".private"))
+          (quote executable) (quote staged_source)
+      in
+      let status, stdout, stderr = run_capture cmd in
+      if status = 0 then
+        Some
+          (Printf.sprintf
+             "%s %s unexpectedly compiled and linked with explicit .private -I\ncommand=%s\nstdout=%s\nstderr=%s"
+             compiler label cmd stdout stderr)
+      else if List.exists (fun needle -> contains ~needle stderr) needles then
+        None
+      else
+        Some
+          (Printf.sprintf
+             "%s %s failed for the wrong reason; expected a retired unit/value in stderr\ncommand=%s\nstdout=%s\nstderr=%s"
+             compiler label cmd stdout stderr))
+
 let test_retired_symbol_probe_fails_to_compile _ =
   skip_if
     (not (Sys.file_exists (install_pascard_lib // "cabol_pascard.cmi")))
@@ -686,6 +748,38 @@ let test_retired_symbol_probe_fails_to_compile _ =
       assert_installed_probe_fails ~label:"pascard_ast_type_equality" ~compiler
         ~needles:ast_equality_needles ast_equality_probe)
     [ "ocamlc"; "ocamlopt" ]
+
+let test_private_retired_clients_cannot_compile_or_link _ =
+  skip_if
+    (not (Sys.file_exists (install_pascard_lib // "cabol_pascard.cmi")))
+    "dune build @install has not produced lib/cabol/pascard";
+  let probes =
+    [ ("parse_fc05", "retired_private_parse_fc05_client.ml",
+       [ "Cabol_pascard__Parse"; "parse_fc05_recovery"; "Unbound" ]);
+      ("smoke_v1", "retired_private_smoke_v1_client.ml",
+       [ "Cabol_pascard__Smoke"; "compile_source_v1"; "Unbound" ]);
+      ("parse_rd", "retired_private_parse_rd_client.ml",
+       [ "Cabol_pascard__Parse_rd"; "Unbound" ]);
+      ("parse_rd_diag", "retired_private_parse_rd_diag_client.ml",
+       [ "Cabol_pascard__Parse_rd_diag"; "Unbound" ]) ]
+  in
+  let failures =
+    List.concat_map
+      (fun compiler ->
+        List.filter_map
+          (fun (label, basename, needles) ->
+            let probe = project_root // "test" // "pascard" // basename in
+            if not (Sys.file_exists probe) then
+              Some (label ^ " private probe source is missing: " ^ probe)
+            else private_client_failure ~label ~compiler ~needles probe)
+          probes)
+      [ "ocamlc"; "ocamlopt" ]
+  in
+  assert_equal
+    ~msg:
+      ("all bytecode/native private clients must fail to compile or link:\n"
+      ^ String.concat "\n---\n" failures)
+    [] failures
 
 (* —— D. Purpose ledger —— *)
 
@@ -944,6 +1038,8 @@ let suite =
          >:: test_facade_cmi_has_no_surface_version;
          "retired_symbol_probe_fails_to_compile"
          >:: test_retired_symbol_probe_fails_to_compile;
+         "private_retired_clients_cannot_compile_or_link"
+         >:: test_private_retired_clients_cannot_compile_or_link;
          "v2_parses_spending_and_minting_only"
          >:: test_v2_parses_spending_and_minting_only;
          "enrolled_routes_exist" >:: test_enrolled_routes_exist;
