@@ -848,6 +848,86 @@ let span_tuple_of_cli_json fields =
         integer "column_end" )
   | _ -> assert_failure "CLI diagnostic span must be an object"
 
+let string_of_origin = function
+  | Cabol_backend.Diagnostic.Parser -> "Parser"
+  | Cabol_backend.Diagnostic.Resolver -> "Resolver"
+  | Cabol_backend.Diagnostic.Typing -> "Typing"
+  | Cabol_backend.Diagnostic.Domain -> "Domain"
+  | Cabol_backend.Diagnostic.Lowering -> "Lowering"
+  | Cabol_backend.Diagnostic.Backend -> "Backend"
+  | Cabol_backend.Diagnostic.Artifact -> "Artifact"
+
+(** Inverse of {!Cabol_common.Cip57.double_cbor_wrap_hex}: peel two major-type-2
+    bytestring headers and return the inner Flat payload. *)
+let hex_digit c =
+  match c with
+  | '0' .. '9' -> Char.code c - Char.code '0'
+  | 'a' .. 'f' -> 10 + Char.code c - Char.code 'a'
+  | 'A' .. 'F' -> 10 + Char.code c - Char.code 'A'
+  | _ -> assert_failure (Printf.sprintf "invalid hex digit %C" c)
+
+let hex_to_bytes hex =
+  let length = String.length hex in
+  assert_bool "compiledCode hex length is even" (length mod 2 = 0);
+  let bytes = Bytes.create (length / 2) in
+  for index = 0 to (length / 2) - 1 do
+    let hi = hex_digit hex.[index * 2] in
+    let lo = hex_digit hex.[(index * 2) + 1] in
+    Bytes.set bytes index (Char.chr ((hi lsl 4) lor lo))
+  done;
+  bytes
+
+let read_cbor_bytestring bytes offset =
+  let length = Bytes.length bytes in
+  assert_bool "CBOR bytes remain" (offset < length);
+  let header = Char.code (Bytes.get bytes offset) in
+  let major = header lsr 5 in
+  assert_equal ~msg:"CBOR major type is bytestring" ~printer:string_of_int 2
+    major;
+  let additional = header land 0x1f in
+  let payload_offset, payload_length =
+    if additional < 24 then (offset + 1, additional)
+    else if additional = 24 then (
+      assert_bool "CBOR 1-byte length remains" (offset + 2 <= length);
+      (offset + 2, Char.code (Bytes.get bytes (offset + 1))))
+    else if additional = 25 then (
+      assert_bool "CBOR 2-byte length remains" (offset + 3 <= length);
+      let hi = Char.code (Bytes.get bytes (offset + 1)) in
+      let lo = Char.code (Bytes.get bytes (offset + 2)) in
+      (offset + 3, (hi lsl 8) lor lo))
+    else if additional = 26 then (
+      assert_bool "CBOR 4-byte length remains" (offset + 5 <= length);
+      let b0 = Char.code (Bytes.get bytes (offset + 1)) in
+      let b1 = Char.code (Bytes.get bytes (offset + 2)) in
+      let b2 = Char.code (Bytes.get bytes (offset + 3)) in
+      let b3 = Char.code (Bytes.get bytes (offset + 4)) in
+      ( offset + 5,
+        (b0 lsl 24) lor (b1 lsl 16) lor (b2 lsl 8) lor b3 ))
+    else assert_failure "unsupported CBOR bytestring length form"
+  in
+  assert_bool "CBOR payload fits"
+    (payload_offset + payload_length <= length);
+  ( Bytes.sub bytes payload_offset payload_length,
+    payload_offset + payload_length )
+
+let unwrap_double_cbor_compiled_code hex =
+  let outer = hex_to_bytes hex in
+  let inner, after_outer = read_cbor_bytestring outer 0 in
+  assert_equal ~msg:"outer CBOR consumes all compiledCode bytes"
+    ~printer:string_of_int (Bytes.length outer) after_outer;
+  let flat, after_inner = read_cbor_bytestring inner 0 in
+  assert_equal ~msg:"inner CBOR consumes all wrapped Flat bytes"
+    ~printer:string_of_int (Bytes.length inner) after_inner;
+  flat
+
+(** Independent Aiken-produced FC00 Flat identity (Aiken 1.1.21 encode equals
+    contained pluc encoder). Provenance recorded in handoff; not a runtime
+    Aiken dependency. *)
+let fc00_aiken_flat_byte_length = 162
+
+let fc00_aiken_flat_sha256 =
+  "8571ffec027731a87cb6e4e54a9d1a3797c0ad6de18ea86a014e0cc85456c85e"
+
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
 let test_published_bytes_match_api_artifacts_exactly _ =
@@ -927,7 +1007,7 @@ let test_blueprint_compiled_code_matches_wrap_flat_of_api_pretty _ =
             expected compiled)
 
 let compare_structured_with_cli ~label ~source_text ~expected_code
-    ~expected_span () =
+    ~expected_span ~expected_origin () =
   with_temp_dir label (fun root ->
       let invalid = Filename.concat root (label ^ ".karda") in
       write invalid source_text;
@@ -944,6 +1024,8 @@ let compare_structured_with_cli ~label ~source_text ~expected_code
       in
       assert_equal ~msg:(label ^ " structured code") expected_code
         diagnostic.code;
+      assert_equal ~msg:(label ^ " structured origin")
+        ~printer:string_of_origin expected_origin diagnostic.origin;
       let structured_span =
         match diagnostic.primary with
         | Some loc -> span_tuple_of_loc loc
@@ -962,19 +1044,52 @@ let compare_structured_with_cli ~label ~source_text ~expected_code
             (span_tuple_of_cli_json fields)
       | _ -> assert_failure (label ^ ": CLI diagnostic not JSON object"))
 
-(** R3 MEDIUM: structured compile_located_for_output diagnostics match CLI
-    stderr JSON code/span for the three enrolled invalid cases. *)
+(** R4: structured origins + CLI code/span for syntax/check/lowering. *)
 let test_structured_diagnostics_match_cli_json _ =
   compare_structured_with_cli ~label:"diag-syntax"
     ~source_text:(read source ^ "\n@@@\n") ~expected_code:"KARD-E2001"
-    ~expected_span:(17, 1, 17, 1) ();
+    ~expected_span:(17, 1, 17, 1)
+    ~expected_origin:Cabol_backend.Diagnostic.Parser ();
   compare_structured_with_cli ~label:"diag-check"
     ~source_text:"ok: tx`signatories = 1\nrequire[\"typed\"] ok\n"
-    ~expected_code:"KARD-E2304" ~expected_span:(1, 5, 1, 23) ();
+    ~expected_code:"KARD-E2304" ~expected_span:(1, 5, 1, 23)
+    ~expected_origin:Cabol_backend.Diagnostic.Typing ();
   compare_structured_with_cli ~label:"diag-lowering"
     ~source_text:
       "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n"
-    ~expected_code:"KARD-E2216" ~expected_span:(1, 1, 1, 25) ()
+    ~expected_code:"KARD-E2216" ~expected_span:(1, 1, 1, 25)
+    ~expected_origin:Cabol_backend.Diagnostic.Lowering ()
+
+(** R4 HIGH: unwrap FC00 compiledCode Flat and pin Aiken-independent golden
+    size/sha256 (pluc encoder bytes preserved; no pluc parse-only oracle). *)
+let test_fc00_unwrapped_flat_matches_aiken_golden_hash _ =
+  with_temp_dir "fc00-flat-golden" (fun root ->
+      let output = outputs root in
+      let result = run_compile ~source output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
+      let compiled =
+        match Yojson.Safe.from_file output.blueprint with
+        | `Assoc fields -> (
+            match List.assoc_opt "validators" fields with
+            | Some (`List [ `Assoc validator ]) -> (
+                match List.assoc_opt "compiledCode" validator with
+                | Some (`String hex) -> hex
+                | _ -> assert_failure "blueprint compiledCode absent")
+            | _ -> assert_failure "blueprint validators shape")
+        | _ -> assert_failure "blueprint root"
+      in
+      let flat = unwrap_double_cbor_compiled_code compiled in
+      assert_equal ~msg:"FC00 unwrapped Flat byte length"
+        ~printer:string_of_int fc00_aiken_flat_byte_length (Bytes.length flat);
+      assert_equal ~msg:"FC00 unwrapped Flat sha256 (Aiken 1.1.21 / pluc)"
+        ~printer:(fun s -> s) fc00_aiken_flat_sha256
+        (Cabol_common.Sha256.hex_bytes flat);
+      match pluc_flat_encode (read output.pretty) with
+      | Error cause -> assert_failure ("pluc flat of published pretty: " ^ cause)
+      | Ok pluc_flat ->
+          assert_equal ~msg:"unwrapped compiledCode Flat == pluc encoder Flat"
+            ~printer:(fun b -> Cabol_common.Sha256.hex_bytes b)
+            pluc_flat flat)
 
 let suite =
   "karda-public-compile-profile"
@@ -1022,6 +1137,8 @@ let suite =
          >:: test_published_bytes_match_api_artifacts_exactly;
          "blueprint compiledCode matches wrap flat of API pretty"
          >:: test_blueprint_compiled_code_matches_wrap_flat_of_api_pretty;
-         "structured diagnostics match CLI JSON code and span"
+         "structured diagnostics match CLI JSON code span and origin"
          >:: test_structured_diagnostics_match_cli_json;
+         "FC00 unwrapped Flat matches Aiken golden size and sha256"
+         >:: test_fc00_unwrapped_flat_matches_aiken_golden_hash;
        ]
