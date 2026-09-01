@@ -321,6 +321,46 @@ let unary_hex_pkh_facts (checked : Checked.program) =
       | _ -> None)
     checked
 
+let decl_sig_of (d : Checked.declaration) : decl_sig =
+  {
+    name = d.name;
+    arguments =
+      List.map
+        (fun (a : Checked.declaration_argument) -> a.typ, a.mode)
+        d.arguments;
+    determinism = d.determinism;
+    multiplicity = d.multiplicity;
+  }
+
+let tx_signatory_sig =
+  {
+    name = "tx_signatory";
+    arguments = [ (pkh, Checked.Out) ];
+    determinism = Checked.Nondet;
+    multiplicity = Checked.Set;
+  }
+
+let tx_validity_lower_sig =
+  {
+    name = "tx_validity_lower";
+    arguments = [ (ty_int, Checked.Out) ];
+    determinism = Checked.Semidet;
+    multiplicity = Checked.Set;
+  }
+
+let is_tx_relation name =
+  match name with
+  | "tx_signatory" | "tx_validity_lower" | "tx_output" | "tx_redeemer_message"
+  | "tx_redeemer_constr" | "tx_redeemer_int" ->
+      true
+  | _ -> false
+
+let is_var_term t =
+  match term_id t with Some (Tid_var _) -> true | _ -> false
+
+let string_literal_term (t : Checked.term) =
+  match t.source with Syntax.String_literal s -> Some s | _ -> None
+
 (** Ground a key variable via a unary fact predicate, or accept an atom
     literal that equals that fact. A mismatched atom (e.g. head [attacker]
     with fact [buyer(buyer)]) must refuse — never launder the fact into an
@@ -651,6 +691,7 @@ let compile_custodian_cancel_fragment_exact ?output_file ?optimization ~filename
 let compile_signer_only_fragment_exact ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(sig_goal : Checked.goal) ~signer =
   let site = fragment_site ~input_file:filename in
+  let head_param = head_name rule in
   let head_pred_span = rule.head.source.predicate.span in
   let sig_pred_span = sig_goal.atom.source.predicate.span in
   match Fragment.make_scope "cardalog-family-signer-only" with
@@ -670,7 +711,7 @@ let compile_signer_only_fragment_exact ?output_file ?optimization ~filename ~sou
           ~body:(fun context ->
             match
               Fragment.unit_success ~scope
-                ~site:(site "fc01_refund" head_pred_span)
+                ~site:(site head_param head_pred_span)
             with
             | Error e -> Error e
             | Ok finish ->
@@ -693,13 +734,13 @@ let compile_signer_only_fragment_exact ?output_file ?optimization ~filename ~sou
             Cps_builder.letcont body_sp k [ "tx_signatory" ]
               (Fragment.term fragment)
               (Cps_builder.cont_app head_sp k
-                 [ Cps_builder.var head_sp "fc01_refund" ])
+                 [ Cps_builder.var head_sp head_param ])
           in
           Some
             (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-signer-only-v1"
                ~program_name:"CardaLog-family-signer-only"
-               ~params:[ "fc01_refund" ] ~body ~error_span:rule.head.span
+               ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
 
 let compile_validity_only_fragment_exact ?output_file ?optimization ~filename ~source
@@ -876,7 +917,8 @@ let compile_signer_validity_fragment_exact ?output_file ?optimization ~filename
   compile_signer_and_validity_fragment_exact ?output_file ?optimization ~filename
     ~source
     ~seed:"cardalog-family-signer-validity-v1"
-    ~program_name:"CardaLog-family-signer-validity" ~head_param:"fc01_claim"
+    ~program_name:"CardaLog-family-signer-validity"
+    ~head_param:(head_name rule)
     ~rule ~sig_goal ~lower_goal ~signer ~deadline ~cmp_operator_span
     ~reject_signer:"signer-validity: required signer missing"
     ~reject_validity:"signer-validity: validity lower before bound"
@@ -1660,36 +1702,24 @@ let try_signer_validity_exact ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match rules checked with
   | [ rule ]
-    when residual_program_ok checked rule
-           ~declaration_sigs:
-             [
-               {
-                 name = "tx_signatory";
-                 arguments = [ (pkh, Checked.Out) ];
-                 determinism = Checked.Nondet;
-                 multiplicity = Checked.Set;
-               };
-               {
-                 name = "tx_validity_lower";
-                 arguments = [ (ty_int, Checked.Out) ];
-                 determinism = Checked.Semidet;
-                 multiplicity = Checked.Set;
-               };
-               {
-                 name = "fc01_claim";
-                 arguments = [ (ty_int, Checked.Out) ];
-                 determinism = Checked.Semidet;
-                 multiplicity = Checked.Set;
-               };
-             ]
-           ~fact_predicates:[]
-           ~body_slots:
-             [
-               Atom_slot { predicate = "tx_signatory"; arity = 1 };
-               Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
-               Comparison_ge_slot;
-             ]
-           ~required_head:"fc01_claim" -> (
+    when (not (is_tx_relation (head_name rule)))
+         && (match find_declaration checked (head_name rule) with
+             | Some head_d ->
+                 residual_program_ok checked rule
+                   ~declaration_sigs:
+                     [
+                       tx_signatory_sig; tx_validity_lower_sig;
+                       decl_sig_of head_d;
+                     ]
+                   ~fact_predicates:[]
+                   ~body_slots:
+                     [
+                       Atom_slot { predicate = "tx_signatory"; arity = 1 };
+                       Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
+                       Comparison_ge_slot;
+                     ]
+                   ~required_head:(head_name rule)
+             | None -> false) -> (
       match sole_arg rule.head, rule.body with
       | Some head_lower, [ sig_goal; lower_goal; cmp_goal ] -> (
           match
@@ -1726,135 +1756,91 @@ let try_signer_validity_exact ?output_file ?optimization ~filename ~source
       | _ -> None)
   | _ -> None
 
-let unary_pkh_decl name =
-  {
-    name;
-    arguments = [ (pkh, Checked.Out) ];
-    determinism = Checked.Semidet;
-    multiplicity = Checked.Set;
-  }
-
-let unary_pkh_decl_in name =
-  { (unary_pkh_decl name) with
-    arguments = [ (pkh, Checked.In) ];
-    determinism = Checked.Semidet }
-
 let try_signer_validity_from_fact ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match unary_hex_pkh_facts checked, rules checked with
   | [ (fact_pred, signer, _) ], [ rule ] ->
-      let base_sigs =
-        [
-          {
-            name = "tx_signatory";
-            arguments = [ (pkh, Checked.Out) ];
-            determinism = Checked.Nondet;
-            multiplicity = Checked.Set;
-          };
-          {
-            name = "tx_validity_lower";
-            arguments = [ (ty_int, Checked.Out) ];
-            determinism = Checked.Semidet;
-            multiplicity = Checked.Set;
-          };
-          {
-            name = "fc01_claim";
-            arguments = [ (ty_int, Checked.Out) ];
-            determinism = Checked.Semidet;
-            multiplicity = Checked.Set;
-          };
-        ]
-      in
-      let with_out = unary_pkh_decl fact_pred :: base_sigs in
-      let with_in = unary_pkh_decl_in fact_pred :: base_sigs in
-      if
-        (residual_program_ok checked rule ~declaration_sigs:with_out
-           ~fact_predicates:[ fact_pred ]
-           ~body_slots:
-             [
-               Atom_slot { predicate = fact_pred; arity = 1 };
-               Atom_slot { predicate = "tx_signatory"; arity = 1 };
-               Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
-               Comparison_ge_slot;
-             ]
-           ~required_head:"fc01_claim"
-        || residual_program_ok checked rule ~declaration_sigs:with_in
-             ~fact_predicates:[ fact_pred ]
-             ~body_slots:
+      let head = head_name rule in
+      if is_tx_relation head then None
+      else
+        (match
+           find_declaration checked head, find_declaration checked fact_pred
+         with
+         | Some head_d, Some fact_d ->
+             let sigs =
                [
-                 Atom_slot { predicate = fact_pred; arity = 1 };
-                 Atom_slot { predicate = "tx_signatory"; arity = 1 };
-                 Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
-                 Comparison_ge_slot;
+                 decl_sig_of fact_d; tx_signatory_sig; tx_validity_lower_sig;
+                 decl_sig_of head_d;
                ]
-             ~required_head:"fc01_claim")
-      then
-        match sole_arg rule.head, rule.body with
-        | Some head_lower, [ fact_goal; sig_goal; lower_goal; cmp_goal ] -> (
-            match
-              ( sole_arg fact_goal.atom,
-                sole_arg sig_goal.atom,
-                sole_arg lower_goal.atom,
-                cmp_goal.comparison )
-            with
-            | ( Some fact_key,
-                Some sig_key,
-                Some lower_key,
-                Some
-                  {
-                    left = lower_left;
-                    operator = Syntax.Greater_equal;
-                    right = lower_right;
-                    source = cmp_source;
-                    _;
-                  } )
-              when same_term fact_key sig_key
-                   && same_term head_lower lower_key
-                   && same_term lower_key lower_left
-                   && (match term_id fact_key with
-                       | Some (Tid_var _) -> true
-                       | _ -> false) -> (
-                match int_literal lower_right with
-                | Some bound -> (
-                    match int_of_z_finite bound with
-                    | Some deadline ->
-                        compile_signer_validity_fragment_exact ?output_file
-                          ?optimization ~filename ~source rule ~sig_goal
-                          ~lower_goal ~signer ~deadline
-                          ~cmp_operator_span:cmp_source.operator.span
-                    | None ->
-                        Some
-                          (refused_int_out_of_range ~span:cmp_goal.span
-                             ~label:"FC01 claim deadline" bound))
-                | None -> None)
-            | _ -> None)
-        | _ -> None
-      else None
+             in
+             if
+               residual_program_ok checked rule ~declaration_sigs:sigs
+                 ~fact_predicates:[ fact_pred ]
+                 ~body_slots:
+                   [
+                     Atom_slot { predicate = fact_pred; arity = 1 };
+                     Atom_slot { predicate = "tx_signatory"; arity = 1 };
+                     Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
+                     Comparison_ge_slot;
+                   ]
+                 ~required_head:head
+             then
+               match sole_arg rule.head, rule.body with
+               | Some head_lower, [ fact_goal; sig_goal; lower_goal; cmp_goal ]
+                 -> (
+                   match
+                     ( sole_arg fact_goal.atom,
+                       sole_arg sig_goal.atom,
+                       sole_arg lower_goal.atom,
+                       cmp_goal.comparison )
+                   with
+                   | ( Some fact_key,
+                       Some sig_key,
+                       Some lower_key,
+                       Some
+                         {
+                           left = lower_left;
+                           operator = Syntax.Greater_equal;
+                           right = lower_right;
+                           source = cmp_source;
+                           _;
+                         } )
+                     when same_term fact_key sig_key && is_var_term fact_key
+                          && same_term head_lower lower_key
+                          && same_term lower_key lower_left -> (
+                       match int_literal lower_right with
+                       | Some bound -> (
+                           match int_of_z_finite bound with
+                           | Some deadline ->
+                               compile_signer_validity_fragment_exact
+                                 ?output_file ?optimization ~filename ~source
+                                 rule ~sig_goal ~lower_goal ~signer ~deadline
+                                 ~cmp_operator_span:cmp_source.operator.span
+                           | None ->
+                               Some
+                                 (refused_int_out_of_range ~span:cmp_goal.span
+                                    ~label:"validity deadline" bound))
+                       | None -> None)
+                   | _ -> None)
+               | _ -> None
+             else None
+         | _ -> None)
   | _ -> None
 
 let try_signer_only_exact ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match rules checked with
   | [ rule ]
-    when residual_program_ok checked rule
-           ~declaration_sigs:
-             [
-               {
-                 name = "tx_signatory";
-                 arguments = [ (pkh, Checked.Out) ];
-                 determinism = Checked.Nondet;
-                 multiplicity = Checked.Set;
-               };
-               {
-                 name = "fc01_refund";
-                 arguments = [ (pkh, Checked.Out) ];
-                 determinism = Checked.Semidet;
-                 multiplicity = Checked.Set;
-               };
-             ]
-           ~fact_predicates:[]
-           ~body_slots:[ Atom_slot { predicate = "tx_signatory"; arity = 1 } ]
-           ~required_head:"fc01_refund" -> (
+    when (not (is_tx_relation (head_name rule)))
+         && (match find_declaration checked (head_name rule) with
+             | Some head_d ->
+                 residual_program_ok checked rule
+                   ~declaration_sigs:[ tx_signatory_sig; decl_sig_of head_d ]
+                   ~fact_predicates:[]
+                   ~body_slots:
+                     [ Atom_slot { predicate = "tx_signatory"; arity = 1 } ]
+                   ~required_head:(head_name rule)
+             | None -> false) -> (
       match sole_arg rule.head, rule.body with
       | Some head_key, [ sig_goal ] -> (
           match sole_arg sig_goal.atom with
@@ -1872,55 +1858,154 @@ let try_signer_only_from_fact ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match unary_hex_pkh_facts checked, rules checked with
   | [ (fact_pred, signer, _) ], [ rule ] ->
-      let base_sigs =
-        [
-          {
-            name = "tx_signatory";
-            arguments = [ (pkh, Checked.Out) ];
-            determinism = Checked.Nondet;
-            multiplicity = Checked.Set;
-          };
-          {
-            name = "fc01_refund";
-            arguments = [ (pkh, Checked.Out) ];
-            determinism = Checked.Semidet;
-            multiplicity = Checked.Set;
-          };
-        ]
-      in
-      let with_out = unary_pkh_decl fact_pred :: base_sigs in
-      let with_in = unary_pkh_decl_in fact_pred :: base_sigs in
-      if
-        residual_program_ok checked rule ~declaration_sigs:with_out
-          ~fact_predicates:[ fact_pred ]
-          ~body_slots:
-            [
-              Atom_slot { predicate = fact_pred; arity = 1 };
-              Atom_slot { predicate = "tx_signatory"; arity = 1 };
-            ]
-          ~required_head:"fc01_refund"
-        || residual_program_ok checked rule ~declaration_sigs:with_in
-             ~fact_predicates:[ fact_pred ]
-             ~body_slots:
+      let head = head_name rule in
+      if is_tx_relation head then None
+      else
+        (match
+           find_declaration checked head, find_declaration checked fact_pred
+         with
+         | Some head_d, Some fact_d ->
+             let sigs =
+               [ decl_sig_of fact_d; tx_signatory_sig; decl_sig_of head_d ]
+             in
+             if
+               residual_program_ok checked rule ~declaration_sigs:sigs
+                 ~fact_predicates:[ fact_pred ]
+                 ~body_slots:
+                   [
+                     Atom_slot { predicate = fact_pred; arity = 1 };
+                     Atom_slot { predicate = "tx_signatory"; arity = 1 };
+                   ]
+                 ~required_head:head
+             then
+               match sole_arg rule.head, rule.body with
+               | Some head_key, [ fact_goal; sig_goal ] -> (
+                   match sole_arg fact_goal.atom, sole_arg sig_goal.atom with
+                   | Some fact_key, Some sig_key
+                     when same_term head_key fact_key
+                          && same_term fact_key sig_key && is_var_term fact_key
+                     ->
+                       compile_signer_only_fragment_exact ?output_file
+                         ?optimization ~filename ~source rule ~sig_goal ~signer
+                   | _ -> None)
+               | _ -> None
+             else None
+         | _ -> None)
+  | _ -> None
+
+let compile_signer_message_fragment_exact ?output_file ?optimization ~filename
+    ~source (rule : Checked.rule) ~(sig_goal : Checked.goal)
+    ~(msg_goal : Checked.goal) ~signer ~message =
+  let site = fragment_site ~input_file:filename in
+  let head_param = head_name rule in
+  let head_pred_span = rule.head.source.predicate.span in
+  let sig_pred_span = sig_goal.atom.source.predicate.span in
+  let msg_pred_span = msg_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-signer-message" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "signer-message scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"tx_signatory"
+          ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
+          ~stable_projection_site:
+            (Some (site "redeemer_message_projection" msg_pred_span))
+          ~reject:(head_param ^ ": malformed ScriptContext")
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site head_param head_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish -> (
+                match
+                  Fragment.redeemer_message_is ~scope ~context_var:"tx_signatory"
+                    ~message:(Bytes.of_string message)
+                    ~site:(site "redeemer_message" msg_pred_span)
+                    ~reject:(head_param ^ ": redeemer message does not match")
+                    ~success:finish
+                with
+                | Error e -> Error e
+                | Ok after_msg ->
+                    Fragment.signer_present_in_context ~context
+                      ~pkh:(Bytes.of_string signer)
+                      ~site:(site "tx_signatory" sig_pred_span)
+                      ~reject:(head_param ^ ": required signer missing")
+                      ~success:after_msg ()))
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "signer-message fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          let body =
+            live_identity_body ~filename ~head_param ~head_span:head_pred_span
+              ~context_var:"tx_signatory" ~context_span:sig_pred_span
+              ~middles:[ ("redeemer_message", msg_pred_span) ]
+              fragment
+          in
+          Some
+            (compile_family_fragment_exact ?output_file ?optimization ~filename
+               ~source ~seed:"cardalog-family-signer-message-v1"
+               ~program_name:("CardaLog-family-" ^ head_param)
+               ~params:[ head_param ] ~body ~error_span:rule.head.span fragment))
+
+let try_signer_message_from_fact ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
+  match unary_hex_pkh_facts checked, rules checked with
+  | [ (fact_pred, signer, _) ], [ rule ] ->
+      let head = head_name rule in
+      if is_tx_relation head then None
+      else
+        (match
+           ( find_declaration checked head,
+             find_declaration checked fact_pred,
+             find_declaration checked "tx_redeemer_message" )
+         with
+         | Some head_d, Some fact_d, Some msg_d ->
+             let sigs =
                [
-                 Atom_slot { predicate = fact_pred; arity = 1 };
-                 Atom_slot { predicate = "tx_signatory"; arity = 1 };
+                 decl_sig_of fact_d; tx_signatory_sig; decl_sig_of msg_d;
+                 decl_sig_of head_d;
                ]
-             ~required_head:"fc01_refund"
-      then
-        match sole_arg rule.head, rule.body with
-        | Some head_key, [ fact_goal; sig_goal ] -> (
-            match sole_arg fact_goal.atom, sole_arg sig_goal.atom with
-            | Some fact_key, Some sig_key
-              when same_term head_key fact_key && same_term fact_key sig_key
-                   && (match term_id fact_key with
-                       | Some (Tid_var _) -> true
-                       | _ -> false) ->
-                compile_signer_only_fragment_exact ?output_file ?optimization
-                  ~filename ~source rule ~sig_goal ~signer
-            | _ -> None)
-        | _ -> None
-      else None
+             in
+             if
+               residual_program_ok checked rule ~declaration_sigs:sigs
+                 ~fact_predicates:[ fact_pred ]
+                 ~body_slots:
+                   [
+                     Atom_slot { predicate = fact_pred; arity = 1 };
+                     Atom_slot { predicate = "tx_signatory"; arity = 1 };
+                     Atom_slot { predicate = "tx_redeemer_message"; arity = 1 };
+                   ]
+                 ~required_head:head
+             then
+               match sole_arg rule.head, rule.body with
+               | Some head_key, [ fact_goal; sig_goal; msg_goal ] -> (
+                   match
+                     ( sole_arg fact_goal.atom,
+                       sole_arg sig_goal.atom,
+                       sole_arg msg_goal.atom )
+                   with
+                   | Some fact_key, Some sig_key, Some msg_term
+                     when same_term head_key fact_key
+                          && same_term fact_key sig_key && is_var_term fact_key
+                     -> (
+                       match string_literal_term msg_term with
+                       | Some message ->
+                           compile_signer_message_fragment_exact ?output_file
+                             ?optimization ~filename ~source rule ~sig_goal
+                             ~msg_goal ~signer ~message
+                       | None -> None)
+                   | _ -> None)
+               | _ -> None
+             else None
+         | _ -> None)
   | _ -> None
 
 let try_paid_sum_exact ?output_file ?optimization ~filename ~source
@@ -2183,6 +2268,8 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
         checked;
       try_signer_only_exact ?output_file ?optimization ~filename ~source checked;
       try_signer_only_from_fact ?output_file ?optimization ~filename ~source
+        checked;
+      try_signer_message_from_fact ?output_file ?optimization ~filename ~source
         checked;
       try_paid_sum_exact ?output_file ?optimization ~filename ~source checked;
       try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
