@@ -387,7 +387,8 @@ let build_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
               F.with_decoded_context ~purpose:F.Guard_spending ~scope
                 ~context_var:"ctx"
                 ~decoder_use_site:
-                  (site_of ~name:"teaching.context" purpose_span)
+                  { F.stable_name = "teaching.context";
+                    loc = ast_loc_of_span purpose_span }
                 ~stable_projection_site:None
                 ~reject:"pascard-teaching: malformed Spending ScriptContext"
                 ~body:(fun _context -> Ok terminal)
