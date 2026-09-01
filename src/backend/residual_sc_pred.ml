@@ -8,6 +8,7 @@
 open Cabol_cps
 
 module P = Cabol_common.Plutus_v3
+module Fragment = Residual_sc_fragment
 
 let language_id = "cabol"
 let language_version = "0.0.0"
@@ -1133,22 +1134,53 @@ let eval_value_paid_to_ge ~(addr : string) ~(need : int)
 (** Alias for address-filtered sum residual. *)
 let eval_first_out_paid_ge = eval_value_paid_to_ge
 
-(** The empty conjunction: bind the context, constrain nothing, halt on unit.
-
-    This is the residual behind an FC00 always-accept route. It imposes no
-    ScriptContext guard at all — it does not read the context, so it is not a
-    ScriptContext decision. What it does share with the other residuals here is
-    that the on-chain program produces the outcome; the host never folds a
-    boolean and emits it as a constant. *)
+(** The empty business conjunction still consumes a complete V3 Spending
+    ScriptContext.  Reuse the shared decoder so FC00 has the same exact outer
+    ScriptContext and TxInfo shape boundary as every composed fragment route.
+    The callback adds no business condition; it succeeds only after decoding
+    and the Spending purpose gate have both succeeded. *)
 let residual_accept_all () : Cps_ast.program =
-  let sp = span_for "CABOL-residual-accept-all" in
+  let loc line : Cabol_common.Ast.loc =
+    { filename = "CABOL-residual-accept-all";
+      line_start = line;
+      line_end = line;
+      col_start = 0;
+      col_end = 0 }
+  in
+  let decoder_site : Fragment.site =
+    { stable_name = "fc00-context-decode"; loc = loc 1 }
+  in
+  let accept_site : Fragment.site =
+    { stable_name = "fc00-accept"; loc = loc 2 }
+  in
+  let unwrap = function
+    | Ok value -> value
+    | Error e ->
+        invalid_arg
+          (Printf.sprintf "%s: %s" (Fragment.error_code e)
+             (Fragment.error_message e))
+  in
+  let scope = unwrap (Fragment.make_scope "fc00-accept-all") in
+  let success = unwrap (Fragment.unit_success ~scope ~site:accept_site) in
+  let decoded =
+    unwrap
+      (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+         ~context_var:"ctx" ~decoder_use_site:decoder_site
+         ~stable_projection_site:None
+         ~reject:"FC00: malformed Spending ScriptContext"
+         ~body:(fun _context -> Ok success))
+  in
   Cps_builder.program ~name:"CABOL-residual-accept-all" ~params:[ "ctx" ]
-    ~body:(Cps_builder.halt sp (Cps_builder.unit sp))
+    ~body:(Fragment.term decoded)
     ()
 
 let compile_accept_all ?(residual_mode = Backend_artifacts.Residual) () :
     Compile.compile_outcome =
-  compile_program ~residual_mode (residual_accept_all ())
+  (* [Fragment.term] has already discharged the decoder's mandatory Spending
+     gate.  Suppress the older compile_program wrapper here so the shared gate
+     is emitted exactly once. *)
+  compile_program ~residual_mode ~consumes_script_context:false
+    (residual_accept_all ())
 
 (** Compile-only residual SC programs (no eval). W8 FE surface routing. *)
 let compile_signer_member ?(residual_mode = Backend_artifacts.Residual)
