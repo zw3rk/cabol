@@ -4,8 +4,10 @@ import copy
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 CHECKER = ROOT / "scripts/test/family/check_family_contract_coverage.py"
@@ -437,6 +439,30 @@ class CensusTests(unittest.TestCase):
         bad = copy.deepcopy(manifest)
         bad["reference_rows"][0][1] = "comparison/not-live.ak"
         with self.assertRaises(ValueError): law.aiken_rows(bad, tracked)
+
+    def test_inventory_falls_back_in_a_clean_git_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = [
+                "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
+                "examples/adabasic/sample.abas",
+                "examples/family/contracts/FC00-always-accept/CABOL.md",
+                "examples/notes.txt",
+                "comparison/reference.ak",
+                "comparison/README.md",
+            ]
+            for relative in files:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(relative)
+            unrelated = root / "_build/generated.karda"
+            unrelated.parent.mkdir(parents=True)
+            unrelated.write_text("not archive inventory")
+
+            failure = subprocess.CalledProcessError(128, ["git", "ls-files", "-z"])
+            with mock.patch.object(law, "ROOT", root), \
+                 mock.patch.object(law.subprocess, "check_output", side_effect=failure):
+                self.assertEqual(sorted(files), law.tracked_files())
 
     def test_implementation_source_topology_attacks(self):
         manifest = law.load_manifest()
