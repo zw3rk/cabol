@@ -22,6 +22,7 @@ let plutus_v3_uplc_version = (1, 1, 0)
 (** Helper to extract field path from nested TSelect *)
 let rec extract_field_path term =
   match term with
+  | TLocated (_, term) -> extract_field_path term
   | TSelect (inner, field) -> 
       (match extract_field_path inner with
        | Some (record_name, path) -> Some (record_name, path @ [field])
@@ -243,6 +244,7 @@ let generate_value _env = function
 
 (** Generate UPLC term from CPS term *)
 let rec generate_term env = function
+  | TLocated (_, term) -> generate_term env term
   | TValue v -> generate_value env v
   | TVar x ->
       Var (Env.lookup_var x env)
@@ -272,13 +274,19 @@ let rec generate_term env = function
       generate_term env' body
   | TApp (f, args) -> (
       (* Special case for builtin lambda application *)
-      match (f, args) with
-      | TValue (VBuiltin "lambda"), [ TVar param; body ] ->
+      match (Cabol_cps.Cps_ast.strip_locations f, args) with
+      | TValue (VBuiltin "lambda"), [ param_term; body ] -> (
+          match Cabol_cps.Cps_ast.strip_locations param_term with
+          | TVar param ->
           (* Transform (builtin:lambda param body) into Lambda.
              Sanitize the parameter name consistently with TVar references
              so the binder and uses agree (e.g., "I" → "I_v" everywhere). *)
           let name = fresh_cps_name param in
           Lambda (name, generate_term (Env.bind_var param name env) body)
+          | _ ->
+              let f_term = generate_term env f in
+              let args_terms = List.map (generate_term env) args in
+              List.fold_left (fun acc arg -> Apply (acc, arg)) f_term args_terms)
       | _ ->
           (* Normal function application *)
           let f_term = generate_term env f in

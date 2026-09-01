@@ -60,6 +60,7 @@ let rec fold_term (f : 'a -> Cps_ast.term -> 'a) (acc : 'a)
     (t : Cps_ast.term) : 'a =
   let acc = f acc t in
   match t with
+  | Cps_ast.TLocated (_, term) -> fold_term f acc term
   | Cps_ast.TValue _ | Cps_ast.TVar _ | Cps_ast.TError _ -> acc
   | Cps_ast.TLet (_, t1, t2) -> fold_term f (fold_term f acc t1) t2
   | Cps_ast.TLetCont (_, _, t1, t2) -> fold_term f (fold_term f acc t1) t2

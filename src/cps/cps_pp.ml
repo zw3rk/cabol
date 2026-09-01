@@ -117,6 +117,7 @@ let pp_primop fmt = function
 
 (** Print a term *)
 let rec pp_term fmt = function
+  | TLocated (_, term) -> pp_term fmt term
   | TValue v -> pp_value fmt v
   | TVar x -> fprintf fmt "%s" x
   | TLet (x, e1, e2) ->

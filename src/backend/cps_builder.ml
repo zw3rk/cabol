@@ -1,8 +1,9 @@
 (** Span-aware CPS constructors (BE-005).
 
     Under [No_fields] there is deliberately no [TSelect] constructor —
-    see [cps_builder.mli]. Spans are mandatory on the API but not yet
-    stored in [Cps_ast.term]. *)
+    see [cps_builder.mli]. Phase A keeps these established constructors
+    explicitly unlocated; Phase B will switch them to [TLocated] only in the
+    coordinated frontend integration window. *)
 
 open Cabol_cps
 
@@ -17,8 +18,8 @@ let synthetic_span ?(filename = "<cps-builder>") () : span =
     col_end = 0;
   }
 
-(* Spans are accepted for API stability / future attribution; discard
-   until Cps_ast carries locations. The [_] keeps the contract visible. *)
+(* Phase A deliberately accepts and discards spans. The [_] keeps the
+   compatibility contract visible until the coordinated Phase B flip. *)
 let[@inline] ignore_span (_span : span) = ()
 
 let unit span =
