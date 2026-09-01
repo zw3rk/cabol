@@ -658,7 +658,7 @@
             },
             "stderr": {
               "mode": "exact",
-              "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 35 levels (recommended max: 20)\n"
+              "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 52 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 57 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 52 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 57 (consider optimizing)\n"
             },
             "expected_files": [
               "{artifact}"
@@ -666,8 +666,8 @@
           },
           "artifact": {
             "path": "{artifact}",
-            "length": 3009,
-            "sha256": "5804670e8af282ef4a71e832448a7f56a344133dd4b66eb19dd052d94b7bf614"
+            "length": 24895,
+            "sha256": "7d87b00c8ecf189513fdfd3697933d6ff545e868ce5fcd629acda363e9b4b24f"
           },
           "version_command": {
             "argv": [
