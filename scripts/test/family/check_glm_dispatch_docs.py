@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -20,31 +21,16 @@ EXCLUDED_PREFIXES = (
 SHELL_LANGUAGES = {"bash", "sh", "shell", "zsh"}
 FENCE_OPEN = re.compile(r"^(?P<indent> {0,3})(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
 DISPATCH = re.compile(r"glm-dispatch\.sh(?:[\"']|\s|$)")
-BOUNDED_START = re.compile(r"(?:^|[^A-Za-z0-9_])glm_bounded_start(?:[^A-Za-z0-9_]|$)")
-BOUNDED_WAIT = re.compile(r"(?:^|[^A-Za-z0-9_])glm_bounded_wait(?:[^A-Za-z0-9_]|$)")
 RAW_ZCODE = re.compile(r"(?:zcode\.cjs|ZCODE_CJS)")
-YOLO = re.compile(r"--mode\s+yolo(?:\s|$)")
 IDENTITY_FLAGS = ("--task", "--branch", "--base", "--controller-root")
+SHELL_CONTROL = frozenset({";", ";;", ";&", ";;&", "&", "&&", "|", "||", "(", ")"})
+SHELL_PREFIXES = frozenset({"!", "if", "then", "elif", "while", "until", "do"})
+NON_EXECUTING_REFERENCES = frozenset({"echo", "printf"})
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 
 def diagnostic(path: Path, line: int, message: str) -> str:
     return f"{path.as_posix()}:{line}: {message}"
-
-
-def is_historical_document(lines: list[str]) -> bool:
-    """Accept only an explicit document-preamble historical classification."""
-
-    heading_seen = False
-    for line in lines:
-        if HISTORICAL_MARKER in line:
-            return True
-        if FENCE_OPEN.match(line):
-            return False
-        if re.match(r"^ {0,3}#{1,6}(?:\s|$)", line):
-            if heading_seen:
-                return False
-            heading_seen = True
-    return False
 
 
 def is_continued(line: str) -> bool:
@@ -53,8 +39,53 @@ def is_continued(line: str) -> bool:
     return backslashes % 2 == 1
 
 
-def has_flag(command: str, flag: str) -> bool:
-    return re.search(rf"(?:^|\s){re.escape(flag)}(?:=|\s|\\|$)", command) is not None
+def shell_segments(command: str) -> list[list[str]]:
+    """Return executable command segments with comments and quoting resolved."""
+
+    normalized = re.sub(r"\\\r?\n", " ", command)
+    lexer = shlex.shlex(normalized, posix=True, punctuation_chars=";&|()")
+    lexer.whitespace_split = True
+    lexer.commenters = "#"
+    segments: list[list[str]] = []
+    segment: list[str] = []
+    for token in lexer:
+        if token in SHELL_CONTROL:
+            if segment:
+                segments.append(segment)
+                segment = []
+        else:
+            segment.append(token)
+    if segment:
+        segments.append(segment)
+    return segments
+
+
+def command_name(tokens: list[str]) -> str:
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if ASSIGNMENT.match(token) or token in SHELL_PREFIXES:
+            index += 1
+            continue
+        return token.rsplit("/", maxsplit=1)[-1]
+    return ""
+
+
+def is_dispatch_token(token: str) -> bool:
+    return token.rsplit("/", maxsplit=1)[-1] == "glm-dispatch.sh"
+
+
+def has_flag(tokens: list[str], flag: str) -> bool:
+    return any(token == flag or token.startswith(flag + "=") for token in tokens)
+
+
+def has_yolo_mode(tokens: list[str]) -> bool:
+    for index, token in enumerate(tokens):
+        if token == "--mode" and index + 1 < len(tokens) and tokens[index + 1] == "yolo":
+            return True
+        if token == "--mode=yolo":
+            return True
+    return False
 
 
 def scan_shell_block(path: Path, commands: list[tuple[int, str]], end_line: int) -> list[str]:
@@ -62,36 +93,45 @@ def scan_shell_block(path: Path, commands: list[tuple[int, str]], end_line: int)
     pending_start = 0
 
     for line, command in commands:
-        has_dispatch = DISPATCH.search(command) is not None
-        has_start = BOUNDED_START.search(command) is not None
+        try:
+            segments = shell_segments(command)
+        except ValueError as error:
+            if DISPATCH.search(command) or "glm_bounded_" in command:
+                errors.append(diagnostic(path, line, f"cannot parse shell command: {error}"))
+            continue
 
-        if RAW_ZCODE.search(command) and YOLO.search(command):
-            errors.append(diagnostic(path, line, "raw write-capable ZCode invocation"))
+        for tokens in segments:
+            executable = command_name(tokens)
+            is_reference = executable in NON_EXECUTING_REFERENCES
+            has_dispatch = not is_reference and any(is_dispatch_token(token) for token in tokens)
+            has_start = executable == "glm_bounded_start"
+            has_wait = executable == "glm_bounded_wait"
 
-        if has_dispatch and not has_start:
-            errors.append(
-                diagnostic(path, line, "direct dispatch lacks glm_bounded_start")
-            )
+            if not is_reference and any(RAW_ZCODE.search(token) for token in tokens) \
+                and has_yolo_mode(tokens):
+                errors.append(diagnostic(path, line, "raw write-capable ZCode invocation"))
 
-        if has_dispatch and has_start:
-            missing = [flag for flag in IDENTITY_FLAGS if not has_flag(command, flag)]
-            if missing:
+            if has_dispatch and not has_start:
                 errors.append(
-                    diagnostic(
-                        path,
-                        line,
-                        "dispatch command lacks " + " ".join(missing),
-                    )
+                    diagnostic(path, line, "direct dispatch lacks glm_bounded_start")
                 )
-        events = [(match.start(), "wait") for match in BOUNDED_WAIT.finditer(command)]
-        if has_dispatch:
-            events.extend(
-                (match.start(), "start") for match in BOUNDED_START.finditer(command)
-            )
-        for _, event in sorted(events):
-            if event == "wait":
+
+            if has_dispatch and has_start:
+                missing = [flag for flag in IDENTITY_FLAGS if not has_flag(tokens, flag)]
+                if missing:
+                    errors.append(
+                        diagnostic(
+                            path,
+                            line,
+                            "dispatch command lacks " + " ".join(missing),
+                        )
+                    )
+
+            if has_wait:
                 if pending_start:
                     pending_start = 0
+                continue
+            if not (has_dispatch and has_start):
                 continue
             if pending_start:
                 errors.append(
@@ -117,12 +157,12 @@ def scan_shell_block(path: Path, commands: list[tuple[int, str]], end_line: int)
 
 def scan_text(path: Path, text: str) -> list[str]:
     lines = text.splitlines()
-    if is_historical_document(lines):
-        return []
 
     errors: list[str] = []
     inside = False
     shell_block = False
+    historical_section = False
+    historical_block = False
     fence_char = ""
     fence_length = 0
     commands: list[tuple[int, str]] = []
@@ -138,6 +178,11 @@ def scan_text(path: Path, text: str) -> list[str]:
 
     for number, line in enumerate(lines, start=1):
         if not inside:
+            if re.match(r"^ {0,3}#{1,6}(?:\s|$)", line):
+                historical_section = False
+            if HISTORICAL_MARKER in line:
+                historical_section = True
+                continue
             match = FENCE_OPEN.match(line)
             if match is None:
                 continue
@@ -150,6 +195,7 @@ def scan_text(path: Path, text: str) -> list[str]:
             language = info.split(maxsplit=1)[0].lower() if info else ""
             inside = True
             shell_block = language in SHELL_LANGUAGES
+            historical_block = historical_section
             fence_char = fence[0]
             fence_length = len(fence)
             commands = []
@@ -162,10 +208,11 @@ def scan_text(path: Path, text: str) -> list[str]:
         )
         if closing:
             flush_command()
-            if shell_block:
+            if shell_block and not historical_block:
                 errors.extend(scan_shell_block(path, commands, number))
             inside = False
             shell_block = False
+            historical_block = False
             fence_char = ""
             fence_length = 0
             commands = []
@@ -180,7 +227,7 @@ def scan_text(path: Path, text: str) -> list[str]:
 
     if inside:
         flush_command()
-        if shell_block:
+        if shell_block and not historical_block:
             errors.extend(scan_shell_block(path, commands, len(lines) + 1))
     return errors
 
