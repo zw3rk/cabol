@@ -1014,7 +1014,7 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   `_build_iso2/`, and `_build_iso3/`; do not delete them to manufacture a
   clean-tree claim.
 
-- [ ] **OX-I05 — Source Map v3 must describe the exact emitted UPLC.** The
+- [x] **OX-I05 — Source Map v3 must describe the exact emitted UPLC.** The
   fifth CardaLog H11 review proved that one route generated mappings for
   `Span_final_complete` text, discarded that text, and attached the map to a
   different `Uplc_pp` document. Controller RED `d59b6505` exposed a separate
@@ -1044,6 +1044,19 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   sizes. Then require the shared emitted-text validator on every published
   frontend map route and run all language, family, example-map, golden-map,
   and install gates. A changed golden is not evidence by itself.
+
+  **Closure (`b31924916`, 2026-09-01):** coherent RED/GREEN commits preserve
+  both physical sides of every preprocessed byte boundary. Lexer starts are
+  right-biased and ends are left-biased, so COPY, REPLACE, SUPPRESS,
+  zero-length, collision, multibyte, and EOF spans map to the exact physical
+  source. All 608 CABOL inputs retain byte-identical preprocessed text; no
+  UPLC, Flat, or CBOR bytes changed. The approved 43-map rebaseline retains
+  all 48,825 source/name provenance records and repairs 5,642 non-monotone
+  generated lines. Focused 6/6, checker mutants, golden 86/86, 93 examples
+  and 83 tracked map pairs, backend, all four frontend gates, `@install`,
+  clean archive, and `git diff --check` pass. A fresh GPT-5.6-sol xhigh review
+  found no HIGH or MEDIUM issue and returned **APPROVE**; see
+  `four-language-post-l4-audit-2026-08-28/SOURCE-MAP-ORIGIN-FINAL-CLEARED-APPROVE-2026-09-01.md`.
 
 ## Decisions that require the user
 
