@@ -23,9 +23,11 @@ let client_source =
 
 (* PC-03 Lower/Pascard CMI digests after the v2-only public route break.
    Lower's digest moves because its CMI imports Cabol_pascard; Pascard's
-   digest moves with the approved surface_version/Route_capability API. *)
+   digest moves with the approved Parse/v1/surface-helper/Route_capability
+   removals. The facade keeps the explicit copied Ast signature (not
+   [module Ast = Ast]). *)
 let lower_cmi_digest = "a404866f9ad3a08b2661128ca4e1cb45"
-let pascard_cmi_digest = "b38598061cc6341b42dde0b6a7244312"
+let pascard_cmi_digest = "6fd2b5e124121bda6fec4078079c0e1a"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 

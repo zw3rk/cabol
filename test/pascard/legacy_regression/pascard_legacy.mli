@@ -1,9 +1,10 @@
 (** Test-only residual Parse + v1 compile. Not installed. *)
 
 module Parse : sig
-  val of_string : string -> (Cabol_pascard.Ast.program, string) result
-  val of_file : string -> (Cabol_pascard.Ast.program, string) result
-  val menhir_of_string : string -> (Cabol_pascard.Ast.program, string) result
+  val of_string : string -> (Cabol_pascard.Pascard.Ast.program, string) result
+  val of_file : string -> (Cabol_pascard.Pascard.Ast.program, string) result
+  val menhir_of_string :
+    string -> (Cabol_pascard.Pascard.Ast.program, string) result
   val line_number_from_loc : string -> int option
 end
 

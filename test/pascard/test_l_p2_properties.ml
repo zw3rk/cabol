@@ -1,9 +1,9 @@
 open OUnit2
 
 module P = Pascard_legacy_regression.Parse
-module Pretty = Cabol_pascard.Pretty
 module Smoke = Cabol_pascard.Pascard
-module Host = Cabol_pascard.Host_eval
+module Pretty = Smoke.Pretty
+module Host = Smoke.Host_eval
 module Eval = Cabol_backend.Eval_reference
 module Diagnostic = Cabol_backend.Diagnostic
 

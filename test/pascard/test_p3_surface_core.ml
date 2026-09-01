@@ -620,7 +620,7 @@ let test_bridge_fc01_fc03_and_formatter _ =
     | Error message -> assert_failure message
   in
   let formatted =
-    match Cabol_pascard.Pretty.wirth_program parsed with
+    match Smoke.Pretty.wirth_program parsed with
     | Ok source -> source
     | Error message -> assert_failure message
   in
@@ -631,7 +631,7 @@ let test_bridge_fc01_fc03_and_formatter _ =
   in
   assert_equal parsed reparsed;
   let formatted_again =
-    match Cabol_pascard.Pretty.wirth_program reparsed with
+    match Smoke.Pretty.wirth_program reparsed with
     | Ok source -> source
     | Error message -> assert_failure message
   in

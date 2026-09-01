@@ -1,8 +1,8 @@
 open OUnit2
 
 module E = Cabol_pascard.Flagship_envelope
-module Ast = Cabol_pascard.Ast
-module Lower = Cabol_pascard.Lower
+module Ast = Cabol_pascard.Pascard.Ast
+module Lower = Cabol_pascard.Pascard.Lower
 module Fixture = Cabol_kernel.Sc_fixture
 module Arts = Cabol_backend.Backend_artifacts
 module U = Cabol_uplc.Uplc_ast

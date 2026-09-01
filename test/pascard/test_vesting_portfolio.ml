@@ -1,10 +1,10 @@
 open OUnit2
 
 module V = Pascard_legacy_regression.Vesting_portfolio
-module A = Cabol_pascard.Ast
-module L = Cabol_pascard.Lower
+module A = Cabol_pascard.Pascard.Ast
+module L = Cabol_pascard.Pascard.Lower
 module P = Pascard_legacy_regression.Parse
-module Pretty = Cabol_pascard.Pretty
+module Pretty = Cabol_pascard.Pascard.Pretty
 
 let get_report = function
   | Ok report -> report
