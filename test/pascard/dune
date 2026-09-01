@@ -41,7 +41,7 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
-; Enrolled FC00 public compile vs exact frozen ABI bytes (red-first).
+; Enrolled FC00 public compile vs exact frozen ABI bytes (regression).
 (test
  (name test_fc00_public_abi)
  (modules test_fc00_public_abi family_frozen_data family_strict_json)

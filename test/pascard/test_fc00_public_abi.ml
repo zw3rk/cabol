@@ -1,4 +1,4 @@
-(* Red-first: enrolled FC00 through the public compile route must fail closed
+(* Regression: enrolled FC00 through the public compile route must fail closed
    on the canonical Plutus V3 ScriptContext ABI.
 
    A valid Spending context still accepts. The exact frozen malformed consumed
@@ -6,10 +6,9 @@
    compiles the enrolled public source and evaluates the frozen Data bytes;
    it does not change the vector or its approved outcome.
 
-   Shape fail-closed is Residual_sc_pred.compile_accept_all (substrate, the
-   explicit .mli). This frontend must not wrap a local decoder. Until that
-   shared commit is integrated, the malformed-consumed-TxInfo assertion stays
-   honestly RED. *)
+   Shape fail-closed is defined by Residual_sc_pred.compile_accept_all through
+   the shared residual fragment decoder. This frontend must reuse that decoder,
+   not wrap a local one. *)
 
 open OUnit2
 open Cabol_pascard
