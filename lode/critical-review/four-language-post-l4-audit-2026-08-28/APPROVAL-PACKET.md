@@ -699,7 +699,14 @@ honest L4 in that order.
 
 ## Follow-up decision packet — 2026-09-01
 
-**Status:** pending user decision.
+**Status:** approved by the user on 2026-09-01.
+
+The user approved the complete recommended response in the immediate decision
+context: “You have all the approvals you need. Drive this to full completion!”
+This records approval of exactly `CL-04`, `KD-06`, `AB-06`, `PC-03`,
+`OX-B03-API`, `CL-H05-01`, and `CL-H12-01` under the scope limit at the end of
+this packet. It is not approval for unrelated churn, PREP_CEK qualification,
+or a push.
 
 These seven deltas were discovered after the 2026-08-31 decision. The earlier
 “Approve all!” covered every ID that existed in this packet at that time. It
@@ -810,8 +817,8 @@ clients, all four installed profiles, `@install`, clean archive, ACL, and
 
 ### OX-B03-API — Narrow the installed Blaster generator facade
 
-**Status:** pending explicit user approval. This row prepares the decision;
-it does not implement the interface and does not close OX-B03.
+**Status:** approved by the user on 2026-09-01. The approval does not implement
+the interface, qualify PREP_CEK, or close OX-B03.
 
 **Recommendation:** Approve the exact pre-v1 narrowing below. Keep the
 separate PREP_CEK proof-qualification decision pending.

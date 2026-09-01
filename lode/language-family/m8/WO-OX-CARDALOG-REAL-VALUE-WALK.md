@@ -12,8 +12,8 @@
 
 **Finding:** `OX-H12`
 
-**Dispatch state:** **PRE-D123 REPAIR — dispatch only after `CL-H12-01`
-approval, then land before the corrected D123 retry.**
+**Dispatch state:** **APPROVED PRE-D123 REPAIR — `CL-H12-01` was approved on
+2026-09-01; dispatch now and land before the corrected D123 retry.**
 
 **Wave:** canonical/ABI repair; this is not Wave 6 language expansion.
 
@@ -212,7 +212,8 @@ Record exact commands and results. Do not claim a test that was not run.
 - Write only `src/cardalog/**`, `test/cardalog/**`, and
   `examples/cardalog/**` in the CardaLog worktree.
 - Do not edit controller substrate or dossier files from the FE lane.
-- Stop without `CL-H12-01` approval.
+- `CL-H12-01` approval was recorded on 2026-09-01. Stop if a requested change
+  exceeds its exact scope.
 - Stop if canonical ledger evidence contradicts the selected V3 tags or field
   counts, or if the repair requires a public route, enrolled-byte, native
   identity, or portfolio-record change.

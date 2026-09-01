@@ -15,7 +15,8 @@
 **Dispatch state:** **FROZEN — do not dispatch before the corrected D123/L4
 portfolio gate.**
 
-**Approval gate:** `CL-H05-01` must be approved before installed API changes.
+**Approval gate:** `CL-H05-01` was approved on 2026-09-01. The corrected
+D123/L4 portfolio gate still freezes dispatch.
 
 ## Objective
 
@@ -246,7 +247,8 @@ Record exact commands and results. Do not claim a test that was not run.
 - Write only `src/cardalog/**`, `test/cardalog/**`, and
   `examples/cardalog/**` in the CardaLog worktree.
 - Do not edit controller substrate or dossier files from the FE lane.
-- Stop without `CL-H05-01` approval.
+- `CL-H05-01` approval was recorded on 2026-09-01. Stop if a requested change
+  exceeds its exact scope.
 - Stop if the work requires removing `<=`, changing an existing constructor,
   accepting compound/cyclic unification, replacing a public route, or changing
   canonical V3 ABI policy.

@@ -1116,7 +1116,9 @@ packets can be prepared first.
   D-A in `SURFACE-RETIREMENT-POLICY.md` (2026-08-27). Finish the contract
   namespace, remove `program`, and reject inline unterminated IF forms
   (OX-F04/OX-F05).
-- [ ] Blaster installed API narrowing to a small explicit `.mli` (OX-B03).
+- [x] Blaster installed API narrowing to a small explicit `.mli` is approved
+  as `OX-B03-API` on 2026-09-01. Implementation and review remain tracked by
+  the open OX-B03 finding.
 - [ ] Blaster proof qualification: approve a trust review of the green
   `BLASTER_LAKE_PREP_CEK=1` path for use as the bounded product gate, or
   require another semantic-preserving fix for the default CTF-01 `Prepared`
@@ -1148,13 +1150,14 @@ packets can be prepared first.
   generic finite checked-Horn slice in the revised work order, not an
   exact-template-only boundary. No separate H03 approval is pending. Wave 6
   implementation remains frozen (OX-H03/OX-I02).
-- [ ] Approve `CL-H05-01`: typed atomic `=`/`\=` plus arithmetic `=:=`/`=\=`/
-  `<`/`>`/`=<`/`>=`, with exact deprecated `<=` compatibility and no `<>`
-  alias (OX-H05).
-- [ ] Approve `CL-H12-01`: canonical nested-Map Value, exact V3 shapes,
-  Spending, and explicit `max_outputs`; intentionally remove teaching-Value
-  acceptance and unbounded artifact production. Land before corrected D123
-  (OX-H12).
+- [x] `CL-H05-01` approved on 2026-09-01: typed atomic `=`/`\=` plus
+  arithmetic `=:=`/`=\=`/`<`/`>`/`=<`/`>=`, with exact deprecated `<=`
+  compatibility and no `<>` alias (OX-H05). Implementation remains frozen
+  until the corrected D123/L4 boundary.
+- [x] `CL-H12-01` approved on 2026-09-01: canonical nested-Map Value, exact V3
+  shapes, Spending, and explicit `max_outputs`; intentionally remove
+  teaching-Value acceptance and unbounded artifact production. Land before
+  corrected D123 (OX-H12).
 - [x] Karda product identity (`OX-G04G06-IDENTITY`): the user's 2026-09-01
   language-family direction selects the bounded retained keyed-array
   programme. Exact specialization remains an optimization, not the admitted
