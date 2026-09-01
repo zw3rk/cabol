@@ -652,7 +652,8 @@ let test_hostile_filename_success_same_uplc _ =
     (not (contains host_err meta_code))
 
 let test_parse_phase_residual_sc_is_final _ =
-  (* Phase_parse must not fall through to Surface. *)
+  (* Canonical syntax accepts tx_signed_by(cust). Checked owns the undeclared
+     relation; the residual-SC scanner must not rewrite it as LC2-PARSE. *)
   with_temp_source ~prefix:"ox_h11_parse_" residual_sc_parse_source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
       let map = uplc ^ ".map" in
@@ -660,11 +661,20 @@ let test_parse_phase_residual_sc_is_final _ =
       let compile =
         run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
       in
-      assert_bool "parse-phase residual SC exits nonzero" (compile.status <> 0);
-      assert_equal ~msg:"parse-phase stdout empty" "" compile.stdout;
+      assert_bool "checked undeclared relation exits nonzero"
+        (compile.status <> 0);
+      assert_equal ~msg:"checked undeclared stdout empty" "" compile.stdout;
       let diag = parse_public_diagnostic ~command:"compile" compile.stderr in
-      assert_equal ~msg:"parse-phase preserves LC2-PARSE" generic_parse_code
+      assert_equal ~msg:"checked undeclared relation code" undeclared_code
         diag.code;
+      assert_equal ~printer:string_of_int ~msg:"tx_signed_by span line" 2
+        diag.line;
+      assert_equal ~printer:string_of_int ~msg:"tx_signed_by span column" 1
+        diag.column;
+      assert_equal ~printer:string_of_int ~msg:"tx_signed_by span end line" 2
+        diag.end_line;
+      assert_equal ~printer:string_of_int ~msg:"tx_signed_by span end column" 13
+        diag.end_column;
       assert_no_artifacts ~uplc ~map)
 
 let assert_compile_refuses_no_artifacts source =

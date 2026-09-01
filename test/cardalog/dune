@@ -327,7 +327,8 @@
 (test
  (name test_l4_public_compile)
  (modules test_l4_public_compile)
- (libraries cardalog_public_compile_test_support cabol.cardalog unix ounit2 yojson)
+ (libraries cardalog_public_compile_test_support cabol.cardalog cabol.backend
+   cabol.kernel unix ounit2 yojson)
  (deps
   (package cabol)
   ../../test/family/family_contract_coverage.json

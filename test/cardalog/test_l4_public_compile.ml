@@ -39,6 +39,14 @@ let span_of_fields route = function
         int_field route "column_end" span )
   | _ -> assert_failure (route ^ " diagnostic span must be an object")
 
+let string_of_span (line_start, column_start, line_end, column_end) =
+  Printf.sprintf "%d:%d-%d:%d" line_start column_start line_end column_end
+
+let string_of_json_string = function
+  | Some (`String value) -> value
+  | Some json -> Yojson.Safe.to_string json
+  | None -> "<absent>"
+
 let assert_closed_failure ~route ~expected_code ~expected_span result output =
   assert_equal ~printer:string_of_int ~msg:(route ^ ": " ^ result.stderr) 2
     result.status;
@@ -55,14 +63,15 @@ let assert_closed_failure ~route ~expected_code ~expected_span result output =
       assert_equal ~msg:(route ^ " schema")
         (Some (`String "cabol.family.diagnostic/v1"))
         (List.assoc_opt "schema" fields);
-      assert_equal ~msg:(route ^ " code") (Some (`String expected_code))
-        (List.assoc_opt "code" fields);
+      assert_equal ~printer:string_of_json_string ~msg:(route ^ " code")
+        (Some (`String expected_code)) (List.assoc_opt "code" fields);
       let actual_span =
         match List.assoc_opt "span" fields with
         | Some span -> span_of_fields route span
         | None -> assert_failure (route ^ " diagnostic needs span")
       in
-      assert_equal ~msg:(route ^ " exact native span") expected_span actual_span
+      assert_equal ~printer:string_of_span ~msg:(route ^ " exact native span")
+        expected_span actual_span
   | _ -> assert_failure (route ^ " family diagnostic root must be an object")
 
 let checked_source =
@@ -182,15 +191,15 @@ let test_residual_whitespace_probe_has_exact_native_span _ =
 
 let invalid_route_expectations =
   [ ("FC00/always-accept", ("CLOG-RESIDUAL-SC", (4, 1, 4, 1)));
-    ("FC01/claim", ("CLOG-LC2-E-PARSE", (8, 1, 8, 1)));
-    ("FC01/port", ("CLOG-SC-NARROW", (11, 1, 11, 1)));
-    ("FC01/refund", ("CLOG-LC2-E-PARSE", (7, 1, 7, 1)));
-    ("FC02/hello-owner", ("CLOG-RESIDUAL-SC", (5, 1, 5, 1)));
+    ("FC01/claim", ("CLOG-LC2-E-PARSE", (11, 1, 11, 1)));
+    ("FC01/port", ("CLOG-LC2-E-PARSE", (11, 1, 11, 1)));
+    ("FC01/refund", ("CLOG-LC2-E-PARSE", (10, 1, 10, 1)));
+    ("FC02/hello-owner", ("CLOG-LC2-E-PARSE", (11, 1, 11, 1)));
     ("FC03/multisig-threshold", ("CLOG-LC2-E-PARSE", (15, 1, 15, 1)));
     ("FC04/nft-mint-one-shot", ("CLOG-RESIDUAL-SC", (6, 1, 6, 1)));
     ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
     ("FC06/htlc-hashlock", ("CLOG-LC2-E-PARSE", (26, 1, 26, 1)));
-    ("FC07/gift-simple", ("CLOG-LC2-E-PARSE", (11, 1, 11, 1))) ]
+    ("FC07/gift-simple", ("CLOG-LC2-E-PARSE", (10, 1, 10, 1))) ]
 
 let test_all_enrolled_invalid_routes_are_owned _ =
   with_temp_dir "invalid-routes" (fun root ->
@@ -243,19 +252,73 @@ let test_direct_public_route_matches_installed_route _ =
                 (String.trim (read output.fingerprint)))
         enrolled_sources)
 
+let frozen_fc01_ben_hex =
+  "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+
+let frozen_fc01_ben_pkh =
+  match Cabol_backend.Residual_line_dsl.decode_hex frozen_fc01_ben_hex with
+  | Some bytes when Bytes.length bytes = 28 -> Bytes.to_string bytes
+  | Some bytes ->
+      assert_failure
+        (Printf.sprintf "frozen FC01 beneficiary: expected 28 bytes, got %d"
+           (Bytes.length bytes))
+  | None -> assert_failure "frozen FC01 beneficiary hex is invalid"
+
+let compile_surface_artifact label source =
+  let outcome = Cabol_cardalog.Surface.compile ~name:label source in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ ": "
+        ^ String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics))
+
+let early_fc01_claim_context =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~signatories:[ frozen_fc01_ben_pkh ] ~validity_lower:999
+    (Cabol_kernel.Sc_fixture.Spending
+       { tx_id = String.make 32 't';
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = 1000;
+         lovelace_have = 0;
+         lovelace_need = 0;
+         datum_beneficiary = frozen_fc01_ben_pkh
+       })
+
 let test_semantic_mutation_changes_public_artifact _ =
   with_temp_dir "mutation" (fun root ->
       let original = read (route_source "FC01/claim") in
       let mutated =
-        replace_once ~needle:"Lower >= 1000" ~replacement:"Lower >= 1001"
-          original
+        original
+        |> replace_once ~needle:"From >= Deadline" ~replacement:"From >= 0"
+        |> replace_once ~needle:"vesting_datum(Beneficiary, Deadline)"
+             ~replacement:"vesting_datum(Beneficiary, _)"
       in
       let baseline = compile_text root "baseline" original
       and changed = compile_text root "changed" mutated in
       assert_bool "semantic mutation changes pretty UPLC"
         (read baseline.pretty <> read changed.pretty);
       assert_bool "semantic mutation changes fingerprint"
-        (read baseline.fingerprint <> read changed.fingerprint))
+        (read baseline.fingerprint <> read changed.fingerprint);
+      let original_arts = compile_surface_artifact "fc01-claim-original" original
+      and mutated_arts = compile_surface_artifact "fc01-claim-mutant" mutated in
+      let original_outcome =
+        Cabol_backend.Eval_reference.evaluate_validator_with_data original_arts
+          early_fc01_claim_context
+      and mutated_outcome =
+        Cabol_backend.Eval_reference.evaluate_validator_with_data mutated_arts
+          early_fc01_claim_context
+      in
+      assert_bool
+        ("original FC01 claim rejects lower 999 vs deadline 1000; got "
+        ^ Cabol_backend.Eval_reference.string_of_outcome original_outcome)
+        (Cabol_backend.Eval_reference.is_failure original_outcome);
+      assert_bool
+        ("mutant From >= 0 accepts the same early context; got "
+        ^ Cabol_backend.Eval_reference.string_of_outcome mutated_outcome)
+        (Cabol_backend.Eval_reference.is_unit_success mutated_outcome))
 
 let test_filename_and_comment_invariance _ =
   with_temp_dir "invariance" (fun root ->
