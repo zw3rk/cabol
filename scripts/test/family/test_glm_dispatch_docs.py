@@ -247,6 +247,75 @@ true || glm_bounded_wait
             "bounded dispatch lacks matching glm_bounded_wait",
         )
 
+    def test_newline_or_wait_does_not_satisfy_start(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base x --controller-root c
+true ||
+  glm_bounded_wait
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
+    def test_newline_and_wait_does_not_satisfy_start(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base x --controller-root c
+false &&
+  glm_bounded_wait
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
+    def test_bash_O_before_c_direct_dispatch_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+bash -O extglob -c './glm-dispatch.sh --sync --task t --branch b --base x --controller-root c'
+```
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_bash_rcfile_before_c_direct_dispatch_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+bash --rcfile /dev/null -c './glm-dispatch.sh --sync --task t --branch b --base x --controller-root c'
+```
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_indented_commonmark_heredoc_does_not_hide_dispatch(self) -> None:
+        self.assert_rejected(
+            """\
+- Run:
+   ```bash
+   cat <<'EOF'
+   harmless
+   EOF
+   ./glm-dispatch.sh --sync --task t --branch b --base x --controller-root c
+   ```
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_assignment_then_printf_reference_is_accepted(self) -> None:
+        text = """\
+```bash
+dispatcher=./glm-dispatch.sh
+printf '%s\\n' "$dispatcher"
+```
+"""
+        self.assertEqual([], self.errors(text))
+
     def test_wait_definition_does_not_satisfy_start(self) -> None:
         self.assert_rejected(
             """\

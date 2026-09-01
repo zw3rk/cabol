@@ -276,13 +276,14 @@ stale_target="$stale_parent/glm-lane"
 stale_lock="$stale_parent/.glm-lane.install.lock"
 stale_r1_bin="$workdir/stale-r1-bin"
 stale_r2_bin="$workdir/stale-r2-bin"
-stale_r1_env="$workdir/stale-r1-bash-env"
-stale_r1_debug_once="$workdir/stale-r1-debug-once"
+stale_r1_pause_once="$workdir/stale-r1-pause-once"
 stale_r1_validated="$workdir/stale-r1-validated"
 stale_r1_release="$workdir/stale-r1-release"
+stale_r1_mutated="$workdir/stale-r1-mutated"
 stale_r1_claimed_b="$workdir/stale-r1-claimed-b"
 stale_r1_moved_b="$workdir/stale-r1-moved-b"
 stale_r1_removed_b="$workdir/stale-r1-removed-b"
+stale_r1_hid_b="$workdir/stale-r1-hid-b"
 stale_r2_paused="$workdir/stale-r2-paused"
 stale_r2_release="$workdir/stale-r2-release"
 stale_successor_owner="$workdir/stale-successor-owner.env"
@@ -294,30 +295,28 @@ printf '%s\n' 'pid=999999' 'started=Mon Jan 1 00:00:00 2001' \
   "token=$stale_token_a" \
   >"$stale_lock/owner.env"
 printf '%s\n' \
-  'set -T' \
-  'glm_test_pause_before_stale_claim() {' \
-  '  case "${BASH_COMMAND:-}" in' \
-  '    retire_stale_install_lock*)' \
-  '      if mkdir "$GLM_TEST_DEBUG_ONCE" 2>/dev/null; then' \
-  '        : >"$GLM_TEST_VALIDATED"' \
-  '        while ! test -f "$GLM_TEST_R1_RELEASE"; do sleep 0.01; done' \
-  '      fi' \
-  '      ;;' \
-  '  esac' \
-  '}' \
-  'trap glm_test_pause_before_stale_claim DEBUG' \
-  >"$stale_r1_env"
-printf '%s\n' \
   '#!/bin/sh' \
   'src=""' \
   'dst=""' \
   'if test "${1:-}" = --; then src="${2:-}"; dst="${3:-}"; else src="${1:-}"; dst="${2:-}"; fi' \
+  'case "$src:$dst" in' \
+  '  "$GLM_TEST_LOCK/owner.env":"$GLM_TEST_LOCK/owner.env.retired."*)' \
+  '    if mkdir "$GLM_TEST_PAUSE_ONCE" 2>/dev/null; then' \
+  '      : >"$GLM_TEST_VALIDATED"' \
+  '      while ! test -f "$GLM_TEST_R1_RELEASE"; do sleep 0.01; done' \
+  '    fi' \
+  '    ;;' \
+  'esac' \
   '"$GLM_TEST_REAL_MV" "$@"' \
   'ec=$?' \
   'if test "$ec" -eq 0 && test -f "$GLM_TEST_R1_RELEASE"; then' \
   '  case "$src:$dst" in' \
   '    "$GLM_TEST_LOCK/owner.env":"$GLM_TEST_LOCK/owner.env.retired."*)' \
-  '      : >"$GLM_TEST_CLAIMED_B" ;;' \
+  '      if cmp -s "$GLM_TEST_SUCCESSOR_OWNER" "$dst"; then' \
+  '        : >"$GLM_TEST_CLAIMED_B"' \
+  '        test -e "$src" || : >"$GLM_TEST_HID_B"' \
+  '      fi' \
+  '      : >"$GLM_TEST_MUTATED" ;;' \
   '    "$GLM_TEST_LOCK":"$GLM_TEST_LOCK.stale."*)' \
   '      : >"$GLM_TEST_MOVED_B" ;;' \
   '  esac' \
@@ -340,13 +339,16 @@ printf '%s\n' \
   'exec "$GLM_TEST_REAL_CP" "$@"' \
   >"$stale_r2_bin/cp"
 chmod +x "$stale_r1_bin/mv" "$stale_r1_bin/rm" "$stale_r2_bin/cp"
-BASH_ENV="$stale_r1_env" PATH="$stale_r1_bin:$PATH" \
-  GLM_TEST_DEBUG_ONCE="$stale_r1_debug_once" \
+PATH="$stale_r1_bin:$PATH" \
+  GLM_TEST_PAUSE_ONCE="$stale_r1_pause_once" \
   GLM_TEST_VALIDATED="$stale_r1_validated" \
   GLM_TEST_R1_RELEASE="$stale_r1_release" \
+  GLM_TEST_MUTATED="$stale_r1_mutated" \
   GLM_TEST_CLAIMED_B="$stale_r1_claimed_b" \
   GLM_TEST_MOVED_B="$stale_r1_moved_b" \
   GLM_TEST_REMOVED_B="$stale_r1_removed_b" \
+  GLM_TEST_HID_B="$stale_r1_hid_b" \
+  GLM_TEST_SUCCESSOR_OWNER="$stale_successor_owner" \
   GLM_TEST_REAL_MV="$real_mv" GLM_TEST_REAL_RM="$real_rm" \
   GLM_TEST_LOCK="$stale_lock" \
   "$installer" "$stale_target" >"$workdir/stale-r1.out" 2>&1 &
@@ -370,10 +372,7 @@ successor_token="$(awk -F= '$1 == "token" { print $2; exit }' \
 test "$successor_token" != "$stale_token_a"
 kill -0 "$successor_pid"
 : >"$stale_r1_release"
-for _ in {1..200}; do
-  test -e "$stale_r1_removed_b" && break
-  sleep 0.01
-done
+wait_for_file "$stale_r1_mutated"
 stale_race_failed=0
 if test -e "$stale_r1_claimed_b"; then
   echo "R1 claimed live successor generation B after validating A" >&2
@@ -385,6 +384,10 @@ if test -e "$stale_r1_moved_b"; then
 fi
 if test -e "$stale_r1_removed_b"; then
   echo "R1 removed live successor generation B after validating A" >&2
+  stale_race_failed=1
+fi
+if test -e "$stale_r1_hid_b"; then
+  echo "R1 hid live successor generation B after validating A" >&2
   stale_race_failed=1
 fi
 if ! test -d "$stale_lock" || ! cmp -s "$stale_successor_owner" \
