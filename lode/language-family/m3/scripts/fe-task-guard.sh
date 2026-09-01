@@ -7,6 +7,9 @@ usage() {
 usage:
   fe-task-guard.sh check --lane LANE --task TASK --path PATH \
     --branch BRANCH --base 40_HEX_SHA [--controller-root PATH]
+  fe-task-guard.sh recover --recover-stale-lock --lane LANE --task TASK \
+    --path PATH --branch BRANCH --base 40_HEX_SHA \
+    [--controller-root PATH]
   fe-task-guard.sh run [--recover-stale-lock] --lane LANE --task TASK \
     --path PATH --branch BRANCH --base 40_HEX_SHA \
     [--controller-root PATH] -- COMMAND [ARG...]
@@ -301,7 +304,8 @@ retire_writer_lock() {
 
 recover_existing_lock() {
   local path_real="$1" owner="$writer_lock_path/owner.env"
-  local format state owner_pid owner_started token child child_pgid child_isolated
+  local format state owner_pid owner_started token child child_format child_token
+  local child_pid child_started child_pgid child_isolated
 
   test -d "$writer_lock_path" \
     || die "writer lock path is not a directory: $writer_lock_path"
@@ -342,28 +346,47 @@ recover_existing_lock() {
   process_identity_alive "$owner_pid" "$owner_started" \
     && die "live writer lock for $path_real (pid=$owner_pid)"
 
-  # During acquisition there may be an unrecorded child that has not reached
-  # its launch gate. A dead owner is not enough evidence to delete this lock.
-  test "$state" = running \
-    || die "incomplete writer lock for $path_real; inspect it before recovery"
   child="$writer_lock_path/child.env"
   test -f "$child" \
     || die "missing child metadata for $path_real; inspect it before recovery"
   if test "$format" = 3; then
-    lock_has_live_child "$token" \
-      && die "live writer child or process group for $path_real"
+    child_format="$(metadata_value "$child" format || true)"
+    child_token="$(metadata_value "$child" token || true)"
+    child_pid="$(metadata_value "$child" child_pid || true)"
+    child_started="$(metadata_value "$child" child_started || true)"
     child_pgid="$(metadata_value "$child" child_pgid || true)"
     child_isolated="$(metadata_value "$child" child_group_isolated || true)"
-    if test "$child_isolated" = 1 && process_group_alive "$child_pgid"; then
+    test "$child_format" = 3 && test "$child_token" = "$token" \
+      && [[ "$child_pid" =~ ^[0-9]+$ ]] && test -n "$child_started" \
+      && test "$child_pgid" = "$child_pid" && test "$child_isolated" = 1 \
+      || die "invalid writer child generation for $path_real"
+    lock_has_live_child "$token" \
+      && die "live writer child or process group for $path_real"
+    if process_group_alive "$child_pgid"; then
       die "unverifiable writer process group for $path_real; inspect it before recovery"
     fi
-  elif lock_has_live_child; then
-    die "live writer child or process group for $path_real"
+  else
+    test "$state" = running \
+      || die "incomplete writer lock for $path_real; inspect it before recovery"
+    lock_has_live_child \
+      && die "live writer child or process group for $path_real"
   fi
   test "$recover_stale" -eq 1 \
     || die "stale writer lock for $path_real; retry with --recover-stale-lock"
   retire_writer_lock "$writer_lock_path" \
     || die "could not retire stale writer lock: $writer_lock_path"
+}
+
+recover_lock() {
+  local path_real
+  test "$recover_stale" -eq 1 || usage
+  test "${#command_args[@]}" -eq 0 || usage
+  preflight 0
+  path_real="$(canonical_dir "$worktree")"
+  writer_lock_path="$(absolute_git_path "$path_real" cabol-fe-writer.lock)" \
+    || die "cannot resolve writer lock path"
+  test -e "$writer_lock_path" || return 0
+  recover_existing_lock "$path_real"
 }
 
 run_locked() {
@@ -783,6 +806,7 @@ case "$action" in
     test "${#command_args[@]}" -eq 0 || usage
     preflight 1
     ;;
+  recover) recover_lock ;;
   run) run_locked ;;
   *) usage ;;
 esac

@@ -80,6 +80,26 @@ glm_four_write_result() {
   mv -- "$result.tmp" "$result"
 }
 
+glm_four_recover_timed_out_acquisition() {
+  local pane="$1" cwd="$2" task="$3" branch="$4" base="$5"
+  local lock state=""
+  lock="$(git -C "$cwd" rev-parse --git-path cabol-fe-writer.lock)" \
+    || return 1
+  test -e "$lock" || return 0
+  if test -f "$lock/owner.env"; then
+    state="$(awk -F= '$1 == "state" { print $2; exit }' \
+      "$lock/owner.env")"
+  fi
+  if test "$state" != acquiring; then
+    echo "timed-out $pane left a non-acquiring writer lock: $lock" >&2
+    return 1
+  fi
+  timeout --kill-after=2s 8 "$CABOL_FE_GUARD" recover \
+    --recover-stale-lock --lane "$pane" --task "$task" --path "$cwd" \
+    --branch "$branch" --base "$base" --controller-root "$FE_CTRL"
+  test ! -e "$lock"
+}
+
 glm_four_start_lane() {
   local pane="$1" wo="$2" cwd task branch base manager_pid
   local dispatch_args=()
@@ -122,6 +142,11 @@ glm_four_start_lane() {
     fi
     glm_bounded_wait
     dispatch_ec=$?
+    if glm_bounded_exit_is_timeout "$dispatch_ec" \
+      && ! glm_four_recover_timed_out_acquisition \
+        "$pane" "$cwd" "$task" "$branch" "$base"; then
+      dispatch_ec=125
+    fi
     set -e
     trap - HUP INT TERM
     glm_four_write_result "$pane" "$dispatch_ec"
