@@ -258,11 +258,7 @@ env CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
   "$pascard_tui" >"$workdir/term-writer.out" 2>&1 &
 term_guard=$!
 extra_writer_pids+=("$term_guard")
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  test -f "$term_marker" && break
-  sleep 0.1
-done
-if ! test -f "$term_marker"; then
+if ! wait_for_file "$term_marker" 60; then
   fail_case term_forward "mock writer did not start"
 else
   term_child="$(cat "$term_marker")"

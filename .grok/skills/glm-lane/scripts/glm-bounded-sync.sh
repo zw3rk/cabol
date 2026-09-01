@@ -17,7 +17,18 @@ glm_bounded_start() {
   local timeout_sec="$1"
   local dispatch="$2"
   local kill_after="${GLM_BOUNDED_KILL_AFTER_SECONDS:-10}"
+  local guard_signal_polls=""
   shift 2
+
+  # The FE guard owns a nested, generation-anchored writer process group.
+  # Give it time to forward TERM and reap that group, but make its KILL
+  # escalation finish before GNU timeout kills the guard itself.
+  if [[ "$kill_after" =~ ^[0-9]+$ && "$kill_after" -gt 0 ]]; then
+    guard_signal_polls="$((kill_after * 10))"
+  else
+    guard_signal_polls=10
+  fi
+  guard_signal_polls="${CABOL_FE_SIGNAL_KILL_POLLS:-$guard_signal_polls}"
 
   GLM_BOUNDED_WRAPPER_PGID="$(glm_bounded_wrapper_pgid)"
   [[ -n "$GLM_BOUNDED_WRAPPER_PGID" ]] || {
@@ -26,10 +37,12 @@ glm_bounded_start() {
   }
 
   if [[ -n "${GLM_BOUNDED_LOG:-}" ]]; then
-    timeout --kill-after="${kill_after}s" "$timeout_sec" "$dispatch" "$@" \
-      >>"$GLM_BOUNDED_LOG" 2>&1 &
+    CABOL_FE_SIGNAL_KILL_POLLS="$guard_signal_polls" \
+      timeout --kill-after="${kill_after}s" "$timeout_sec" "$dispatch" "$@" \
+        >>"$GLM_BOUNDED_LOG" 2>&1 &
   else
-    timeout --kill-after="${kill_after}s" "$timeout_sec" "$dispatch" "$@" &
+    CABOL_FE_SIGNAL_KILL_POLLS="$guard_signal_polls" \
+      timeout --kill-after="${kill_after}s" "$timeout_sec" "$dispatch" "$@" &
   fi
   GLM_BOUNDED_PID=$!
   glm_bounded_refresh_pgid

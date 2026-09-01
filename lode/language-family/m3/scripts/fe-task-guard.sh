@@ -59,10 +59,14 @@ writer_child_started=""
 writer_child_pgid=""
 writer_child_group_isolated=0
 writer_child_reaped=0
+writer_child_detached=0
 writer_child_pid_file=""
 writer_launch_file=""
 writer_command_status_file=""
-writer_drain_file=""
+writer_decision_file=""
+writer_decision_ready_file=""
+writer_decision_fd_open=0
+writer_decision_sent=0
 
 parse_args() {
   while test "$#" -gt 0; do
@@ -282,7 +286,7 @@ retire_writer_lock() {
     name="${entry##*/}"
     case "$name" in
       owner.env | child.env | child.pid.* | launch.* | command.status.* \
-        | drain.*) ;;
+        | drain.* | decision.* | decision.ready.*) ;;
       *) return 1 ;;
     esac
   done
@@ -387,8 +391,16 @@ run_locked() {
   writer_child_pid_file="$writer_lock_path/child.pid.$writer_lock_token"
   writer_launch_file="$writer_lock_path/launch.$writer_lock_token"
   writer_command_status_file="$writer_lock_path/command.status.$writer_lock_token"
-  writer_drain_file="$writer_lock_path/drain.$writer_lock_token"
+  writer_decision_file="$writer_lock_path/decision.$writer_lock_token"
+  writer_decision_ready_file="$writer_lock_path/decision.ready.$writer_lock_token"
   write_owner_metadata acquiring "$path_real"
+  mkfifo -- "$writer_decision_file" \
+    || die "cannot create writer supervisor decision channel"
+  # A read/write parent descriptor lets the child open its read side without
+  # an acquisition race. The child closes the inherited copy before waiting,
+  # so an abruptly dead owner still produces EOF.
+  exec 9<>"$writer_decision_file"
+  writer_decision_fd_open=1
 
   direct_child_running() {
     local state
@@ -416,11 +428,17 @@ run_locked() {
   release_supervisor_if_drained() {
     token_file_matches "$writer_command_status_file" "$writer_lock_token" \
       || return 0
+    token_file_matches "$writer_decision_ready_file" "$writer_lock_token" \
+      || return 0
+    test "$writer_decision_sent" -eq 0 || return 0
+    test "$writer_decision_fd_open" -eq 1 || return 0
     test "$writer_child_group_isolated" = 1 || return 0
     process_identity_alive "$writer_child_pid" "$writer_child_started" \
       || return 0
     if ! process_group_has_other_member "$writer_child_pgid" "$writer_child_pid"; then
-      write_generation_gate "$writer_drain_file" || true
+      if printf 'drain\n' >&9; then
+        writer_decision_sent=1
+      fi
     fi
   }
 
@@ -488,12 +506,19 @@ run_locked() {
     fi
     if test -n "${writer_lock_token:-}" \
       && test "$current" = "$writer_lock_token"; then
-      if test -n "${writer_child_pid:-}" && test "$writer_child_reaped" -eq 0; then
+      if test -n "${writer_child_pid:-}" \
+        && test "$writer_child_reaped" -eq 0 \
+        && test "$writer_child_detached" -eq 0; then
         terminate_and_reap_known TERM
       fi
-      if ! lock_has_live_child "$writer_lock_token"; then
+      if test "$writer_child_detached" -eq 0 \
+        && ! lock_has_live_child "$writer_lock_token"; then
         retire_writer_lock "$writer_lock_path" 2>/dev/null || true
       fi
+    fi
+    if test "$writer_decision_fd_open" -eq 1; then
+      exec 9>&-
+      writer_decision_fd_open=0
     fi
   }
   trap cleanup_writer_lock EXIT
@@ -517,6 +542,23 @@ run_locked() {
     local_child_group_isolated=0
     local_command_pid=""
     local_command_status=125
+    local_decision=""
+
+    local_group_has_other_member() {
+      local result
+      # With monitor mode enabled for this probe, ps/awk run in a separate
+      # process group and therefore do not count themselves as writer
+      # descendants. The supervisor remains the original group leader.
+      set +e
+      ps -axo pid=,pgid=,stat= 2>/dev/null \
+        | awk -v wanted="$local_child_pgid" -v excluded="$local_child_pid" '
+            $2 == wanted && $1 != excluded && $3 !~ /^Z/ { found = 1 }
+            END { exit(found ? 0 : 1) }
+          '
+      result=$?
+      set -e
+      return "$result"
+    }
 
     while ! token_file_matches "$writer_child_pid_file" "$writer_lock_token"; do
       lock_generation_is_current "$writer_lock_token" || exit 125
@@ -559,7 +601,7 @@ run_locked() {
     trap ':' HUP INT TERM
     set +m
     /bin/sh -c 'trap - HUP INT TERM 2>/dev/null || trap 1 2 15; exec "$@"' \
-      cabol-fe-writer "${command_args[@]}" &
+      cabol-fe-writer "${command_args[@]}" 9>&- &
     local_command_pid=$!
     while :; do
       set +e
@@ -577,12 +619,35 @@ run_locked() {
       >"$local_status_tmp"
     lock_generation_is_current "$writer_lock_token" || exit 125
     mv -f -- "$local_status_tmp" "$writer_command_status_file"
-    while ! token_file_matches "$writer_drain_file" "$writer_lock_token"; do
-      lock_generation_is_current "$writer_lock_token" || exit 125
-      process_identity_alive "$$" "$writer_owner_started" || exit 125
-      sleep 0.01
-    done
-    exit "$local_command_status"
+
+    # Open and announce the decision wait using shell builtins only. Once the
+    # ready token is visible, the process group contains the supervisor plus
+    # only real surviving writer descendants; no supervisor ps/awk/sleep
+    # helper can be mistaken for one of them.
+    # Keep the inherited read/write descriptor only long enough to make this
+    # read-side open nonblocking if the owner died before the command ended.
+    # Writer commands never inherit it. Closing it after opening fd 8 makes a
+    # dead owner observable as EOF.
+    exec 8<"$writer_decision_file"
+    exec 9>&-
+    printf 'token=%s\n' "$writer_lock_token" >"$writer_decision_ready_file"
+    if IFS= read -r local_decision <&8; then
+      :
+    else
+      local_decision=owner-gone
+    fi
+    exec 8<&-
+    case "$local_decision" in
+      drain) exit "$local_command_status" ;;
+      detach | owner-gone)
+        # A deliberate detach or an untrappable owner death leaves this
+        # generation anchor alive until every ordinary descendant drains.
+        set -m
+        while local_group_has_other_member; do sleep 0.05; done
+        exit "$local_command_status"
+        ;;
+      *) exit 125 ;;
+    esac
   ) &
   writer_child_pid=$!
 
@@ -627,7 +692,31 @@ run_locked() {
     || die "writer child launch generation changed"
 
   while process_identity_alive "$writer_child_pid" "$writer_child_started"; do
-    release_supervisor_if_drained
+    if token_file_matches "$writer_command_status_file" "$writer_lock_token"; then
+      owner_status="$(metadata_value "$writer_command_status_file" status || true)"
+      [[ "$owner_status" =~ ^[0-9]+$ ]] && test "$owner_status" -le 255 \
+        || die "writer command status was not recorded"
+      if test "$writer_decision_sent" -eq 0; then
+        for ((i = 0; i < 200; i++)); do
+          token_file_matches "$writer_decision_ready_file" "$writer_lock_token" \
+            && break
+          direct_child_running || break
+          sleep 0.01
+        done
+        token_file_matches "$writer_decision_ready_file" "$writer_lock_token" \
+          || die "writer supervisor did not enter its decision wait"
+        if process_group_has_other_member \
+          "$writer_child_pgid" "$writer_child_pid"; then
+          printf 'detach\n' >&9 \
+            || die "cannot detach writer supervisor"
+          writer_decision_sent=1
+          writer_child_detached=1
+          return "$owner_status"
+        fi
+        printf 'drain\n' >&9 || die "cannot drain writer supervisor"
+        writer_decision_sent=1
+      fi
+    fi
     sleep 0.01
   done
   reap_known_child

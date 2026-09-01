@@ -82,7 +82,11 @@ The process-group claim covers the writer and ordinary descendants that stay
 in the initial private group. Deliberate `setpgid`, `setpgrp`, `setsid`,
 daemonization, or an equivalent escape is outside this guard's containment
 claim. The one-writer lock still remains fail-closed while its generation
-anchor is live.
+anchor is live. If the direct writer exits while an ordinary descendant stays
+in that group, synchronous dispatch returns the direct writer's status, the
+anchor keeps the lock live until the group drains, and the dead lock then
+requires explicit recovery. This preserves the established dispatcher
+contract without opening a second-writer interval.
 
 ## Experimental four-FE layout
 
