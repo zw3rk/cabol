@@ -34,6 +34,12 @@ let includes text part =
     in
     loop 0
 
+let fc04_purpose_surface_is_honest ~src ~status =
+  includes src "authority_spent("
+  && includes src "mints_exactly_one."
+  && includes status
+       "purpose implied by residual mint legs + backend Minting gate."
+
 let decode_hex hex =
   match Residual_line_dsl.decode_hex hex with
   | Some bytes -> Bytes.to_string bytes
@@ -146,16 +152,18 @@ let test_fc04_port_exact_public_route _ =
 
 let test_fc04_purpose_surface_honesty _ =
   let src = read_file (env "CARDALOG_FC04_PORT") in
-  let has_native_minting_declaration = includes src ":- purpose(minting)." in
-  if not has_native_minting_declaration then (
-    assert_bool "line-only route carries authority_spent"
-      (includes src "authority_spent(");
-    assert_bool "line-only route carries mints_exactly_one"
-      (includes src "mints_exactly_one.");
-    let status = read_file (env "CARDALOG_FC04_STATUS") in
-    assert_bool "STATUS states the exact implied-purpose boundary"
-      (includes status
-         "Purpose is implied by residual mint legs plus the backend Minting gate."))
+  assert_bool "line-only route carries authority_spent"
+    (includes src "authority_spent(");
+  assert_bool "line-only route carries mints_exactly_one"
+    (includes src "mints_exactly_one.");
+  let status = read_file (env "CARDALOG_FC04_STATUS") in
+  assert_bool "STATUS states the exact implied-purpose boundary"
+    (fc04_purpose_surface_is_honest ~src ~status)
+
+let test_fc04_fake_purpose_comment_does_not_qualify _ =
+  let src = "% :- purpose(minting).\n" in
+  assert_bool "fake purpose comment cannot replace the absent STATUS text"
+    (not (fc04_purpose_surface_is_honest ~src ~status:""))
 
 let test_malformed_56_hex_located _ =
   let bad = String.make 55 '0' ^ "g" in
@@ -250,6 +258,8 @@ let suite =
          "FC03 port exact public route" >:: test_fc03_port_exact_public_route;
          "FC04 port exact public route" >:: test_fc04_port_exact_public_route;
          "FC04 purpose surface honesty" >:: test_fc04_purpose_surface_honesty;
+         "FC04 fake purpose comment does not qualify"
+         >:: test_fc04_fake_purpose_comment_does_not_qualify;
          "malformed 56-hex located" >:: test_malformed_56_hex_located;
          "malformed 64-hex located" >:: test_malformed_64_hex_located;
          "decoded bytes with quote/punctuation" >:: test_decoded_bytes_with_quote_punctuation;
