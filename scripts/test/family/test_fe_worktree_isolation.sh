@@ -12,6 +12,8 @@ workdir="$(mktemp -d "${TMPDIR:-/tmp}/cabol-fe-isolation.XXXXXX")"
 failures=0
 first_writer=""
 first_mock_pid=""
+extra_writer_pids=()
+extra_mock_pids=()
 
 cleanup() {
   if test -n "$first_mock_pid" && kill -0 "$first_mock_pid" 2>/dev/null; then
@@ -21,6 +23,14 @@ cleanup() {
     kill "$first_writer" 2>/dev/null || true
     wait "$first_writer" 2>/dev/null || true
   fi
+  local pid
+  for pid in "${extra_mock_pids[@]}"; do
+    kill "$pid" 2>/dev/null || true
+  done
+  for pid in "${extra_writer_pids[@]}"; do
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
   rm -rf -- "$workdir"
 }
 trap cleanup EXIT
@@ -184,7 +194,118 @@ fi
 first_writer=""
 first_mock_pid=""
 
+# A cooperative guard termination must reach the writer and wait for it
+# before releasing the one-writer lock.
+term_marker="$workdir/term-writer.marker"
+term_seen="$workdir/term-forwarded.marker"
+env CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
+  CABOL_FE_TASK=guard-r1 CABOL_FE_BRANCH=family/pascard-guard-r1 \
+  CABOL_FE_BASE="$base_sha" ZCODE_BIN="$mock_writer" \
+  MOCK_FE_WRITER_MODE=hold MOCK_FE_WRITER_MARKER="$term_marker" \
+  MOCK_FE_WRITER_TERM_MARKER="$term_seen" \
+  "$pascard_tui" >"$workdir/term-writer.out" 2>&1 &
+term_guard=$!
+extra_writer_pids+=("$term_guard")
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  test -f "$term_marker" && break
+  sleep 0.1
+done
+if ! test -f "$term_marker"; then
+  fail_case term_forward "mock writer did not start"
+else
+  term_child="$(cat "$term_marker")"
+  extra_mock_pids+=("$term_child")
+  kill -TERM "$term_guard" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    kill -0 "$term_child" 2>/dev/null || break
+    sleep 0.05
+  done
+  if ! test -f "$term_seen"; then
+    fail_case term_forward "guard did not forward TERM to mock writer"
+  fi
+  if kill -0 "$term_child" 2>/dev/null; then
+    fail_case term_forward "guard released control before mock writer exited"
+    kill -TERM "$term_child" 2>/dev/null || true
+  fi
+fi
+wait "$term_guard" 2>/dev/null || true
+term_lock="$(git -C "$pascard" rev-parse --git-path cabol-fe-writer.lock)"
+if test -e "$term_lock"; then
+  fail_case term_forward "writer lock remained after forwarded TERM and wait"
+fi
+
+# SIGKILL cannot be forwarded. The durable lock metadata must therefore keep
+# both normal launch and explicit recovery closed while the orphan is alive.
+kill_marker="$workdir/kill-writer.marker"
+env CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
+  CABOL_FE_TASK=guard-r1 CABOL_FE_BRANCH=family/pascard-guard-r1 \
+  CABOL_FE_BASE="$base_sha" ZCODE_BIN="$mock_writer" \
+  MOCK_FE_WRITER_MODE=hold MOCK_FE_WRITER_MARKER="$kill_marker" \
+  "$pascard_tui" >"$workdir/kill-writer.out" 2>&1 &
+kill_guard=$!
+extra_writer_pids+=("$kill_guard")
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  test -f "$kill_marker" && break
+  sleep 0.1
+done
+if ! test -f "$kill_marker"; then
+  fail_case killed_guard_live_child "mock writer did not start"
+else
+  kill_child="$(cat "$kill_marker")"
+  extra_mock_pids+=("$kill_child")
+  kill -KILL "$kill_guard" 2>/dev/null || true
+  wait "$kill_guard" 2>/dev/null || true
+  if ! kill -0 "$kill_child" 2>/dev/null; then
+    fail_case killed_guard_live_child "SIGKILL did not leave the test child alive"
+  fi
+  expect_reject killed_guard_normal_reject env CABOL_CTRL_ROOT="$controller" \
+    CABOL_PASCARD_ROOT="$pascard" CABOL_FE_TASK=guard-r1 \
+    CABOL_FE_BRANCH=family/pascard-guard-r1 CABOL_FE_BASE="$base_sha" \
+    ZCODE_BIN="$mock_writer" MOCK_FE_WRITER_MODE=ok "$pascard_tui"
+  expect_reject killed_guard_recovery_reject env CABOL_CTRL_ROOT="$controller" \
+    CABOL_PASCARD_ROOT="$pascard" CABOL_FE_TASK=guard-r1 \
+    CABOL_FE_BRANCH=family/pascard-guard-r1 CABOL_FE_BASE="$base_sha" \
+    CABOL_FE_RECOVER_STALE_LOCK=1 ZCODE_BIN="$mock_writer" \
+    MOCK_FE_WRITER_MODE=ok "$pascard_tui"
+  if ! test -d "$term_lock"; then
+    fail_case killed_guard_live_child "lock disappeared while recorded writer child was alive"
+  fi
+  kill -TERM "$kill_child" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    kill -0 "$kill_child" 2>/dev/null || break
+    sleep 0.05
+  done
+  if kill -0 "$kill_child" 2>/dev/null; then
+    fail_case killed_guard_live_child "orphan mock writer did not exit"
+    kill -KILL "$kill_child" 2>/dev/null || true
+  fi
+  expect_accept killed_guard_recovery_after_exit env \
+    CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
+    CABOL_FE_TASK=guard-r1 CABOL_FE_BRANCH=family/pascard-guard-r1 \
+    CABOL_FE_BASE="$base_sha" CABOL_FE_RECOVER_STALE_LOCK=1 \
+    ZCODE_BIN="$mock_writer" MOCK_FE_WRITER_MODE=ok "$pascard_tui"
+  if test -e "$term_lock"; then
+    fail_case killed_guard_recovery_after_exit "lock remained after orphan exited and recovery completed"
+  fi
+fi
+
 lock_path="$(git -C "$karda" rev-parse --git-path cabol-fe-writer.lock)"
+mkdir -p "$lock_path"
+expect_reject acquisition_window_normal env CABOL_CTRL_ROOT="$controller" \
+  CABOL_KARDA_ROOT="$karda" CABOL_FE_TASK=guard-r1 \
+  CABOL_FE_BRANCH=family/karda-guard-r1 CABOL_FE_BASE="$base_sha" \
+  ZCODE_BIN="$mock_writer" "$karda_tui"
+expect_reject acquisition_window_recovery env CABOL_CTRL_ROOT="$controller" \
+  CABOL_KARDA_ROOT="$karda" CABOL_FE_TASK=guard-r1 \
+  CABOL_FE_BRANCH=family/karda-guard-r1 CABOL_FE_BASE="$base_sha" \
+  CABOL_FE_RECOVER_STALE_LOCK=1 ZCODE_BIN="$mock_writer" "$karda_tui"
+if ! test -d "$lock_path"; then
+  fail_case acquisition_window_recovery \
+    "explicit recovery removed a lock with incomplete owner metadata"
+else
+  rmdir -- "$lock_path"
+fi
+
 mkdir -p "$lock_path"
 printf 'pid=999999\n' >"$lock_path/owner.env"
 expect_reject stale_lock env CABOL_CTRL_ROOT="$controller" \
@@ -249,8 +370,10 @@ if test -e "$copied_wo"; then
 fi
 
 guarded_scripts=(
+  .grok/skills/glm-lane/scripts/glm-dispatch.sh
   lode/language-family/m3/scripts/setup-fe-worktrees.sh
   lode/language-family/m3/scripts/fe-worker-pane.sh
+  lode/language-family/m3/scripts/tmux-controller-pascard.sh
   lode/language-family/m3/scripts/zcode-pascard-tui.sh
   lode/language-family/m3/scripts/zcode-adabasic-tui.sh
   lode/language-family/m3/scripts/zcode-karda-tui.sh
@@ -259,6 +382,8 @@ guarded_scripts=(
   lode/language-family/m4/scripts/dispatch-four-glm.sh
   lode/language-family/m4/scripts/dispatch-four-glm-short.sh
   lode/language-family/m4/scripts/dispatch-programme-glm.sh
+  lode/language-family/m4/scripts/pascard-canary-1800.sh
+  lode/language-family/adabasic/run-work-order.sh
 )
 for relative in "${guarded_scripts[@]}"; do
   if ! rg -q -F 'fe-task-guard.sh' "$repo_root/$relative"; then
@@ -272,6 +397,28 @@ for relative in \
 do
   if rg -q 'cp[[:space:]]+.*\$wo' "$repo_root/$relative"; then
     fail_case work_order_copy "work-order copy remains in $relative"
+  fi
+done
+
+dispatch_work_orders=(
+  lode/language-family/m4/WO-PASCARD-PASC03.md
+  lode/language-family/m4/WO-ADABASIC-ABAS.md
+  lode/language-family/m4/WO-KARDA-KARD.md
+  lode/language-family/m4/WO-CARDALOG-CLOG.md
+  lode/language-family/m4/WO-PASCARD-SLICE.md
+  lode/language-family/m4/WO-ADABASIC-SLICE.md
+  lode/language-family/m4/WO-KARDA-SLICE.md
+  lode/language-family/m4/WO-CARDALOG-SLICE.md
+  lode/language-family/m4/WO-PROGRAMME-PASCARD.md
+  lode/language-family/m4/WO-PROGRAMME-ADABASIC.md
+  lode/language-family/m4/WO-PROGRAMME-KARDA.md
+  lode/language-family/m4/WO-PROGRAMME-CARDALOG.md
+)
+for relative in "${dispatch_work_orders[@]}"; do
+  if rg -q \
+    'cabol-(pascard|adabasic|karda|cardalog)([^a-zA-Z0-9_-]|$)|family/(pascard|adabasic|karda|cardalog)-dev' \
+    "$repo_root/$relative"; then
+    fail_case work_order_identity "retired shared lane identity remains in $relative"
   fi
 done
 
