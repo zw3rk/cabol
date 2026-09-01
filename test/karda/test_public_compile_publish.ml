@@ -209,6 +209,139 @@ let forced_absent_and_mixed_cases =
         forced_failure_case ~layout:"mixed" ~initial:mixed_initial fail_at ])
     [ 2; 3; 4; 5 ]
 
+let make_files root initial =
+  List.mapi
+    (fun index initial ->
+      let destination =
+        Filename.concat root (Printf.sprintf "artifact-%d" (index + 1))
+      in
+      (match initial with
+      | Absent -> ()
+      | Existing original -> write destination original);
+      (destination, initial, Printf.sprintf "new-%d\n" (index + 1)))
+    initial
+
+let publish_for_test ~label ~rename files =
+  match
+    P.For_test.publish ~rename
+      (List.map
+         (fun (destination, _initial, contents) -> (destination, contents))
+         files)
+  with
+  | result -> result
+  | exception exn ->
+      assert_failure
+        (Printf.sprintf "%s leaked %s instead of returning Error" label
+           (Printexc.to_string exn))
+
+let assert_publication_error ~label ~needle = function
+  | Ok () -> assert_failure (label ^ " unexpectedly succeeded")
+  | Error message ->
+      assert_bool (label ^ " retains the injected failure")
+        (contains ~needle message)
+
+let post_effect_publish_case fail_at =
+  Printf.sprintf "post-effect publish stage %d is fully rolled back" fail_at
+  >:: fun _ ->
+  with_temp_dir (Printf.sprintf "post-effect-stage-%d" fail_at) (fun root ->
+      let initial =
+        List.init 5 (fun index ->
+            if index + 1 = fail_at then Absent
+            else if index mod 2 = 0 then
+              Existing
+                (Printf.sprintf "old-%d\000binary\r\n\255" (index + 1))
+            else Absent)
+      in
+      let files = make_files root initial in
+      let publish_step = ref 0 in
+      let injected =
+        Printf.sprintf "injected post-effect publish stage %d failure" fail_at
+      in
+      let rename source destination =
+        if is_suffix ".stage" source then (
+          incr publish_step;
+          Unix.rename source destination;
+          if !publish_step = fail_at then raise (Sys_error injected))
+        else Unix.rename source destination
+      in
+      publish_for_test
+        ~label:(Printf.sprintf "post-effect publish stage %d" fail_at)
+        ~rename files
+      |> assert_publication_error
+           ~label:(Printf.sprintf "post-effect publish stage %d" fail_at)
+           ~needle:injected;
+      assert_exact_workspace
+        ~label:(Printf.sprintf "post-effect publish stage %d" fail_at)
+        root files)
+
+let test_post_effect_first_backup_is_fully_rolled_back _ =
+  with_temp_dir "post-effect-first-backup" (fun root ->
+      let initial =
+        [ Existing "first-original\000binary\r\n\255";
+          Absent;
+          Existing "third-original\n";
+          Absent;
+          Existing "fifth-original\000" ]
+      in
+      let files = make_files root initial in
+      let backup_step = ref 0 in
+      let injected = "injected post-effect first backup failure" in
+      let rename source destination =
+        if is_suffix ".backup" destination then (
+          incr backup_step;
+          Unix.rename source destination;
+          if !backup_step = 1 then raise (Sys_error injected))
+        else Unix.rename source destination
+      in
+      publish_for_test ~label:"post-effect first backup" ~rename files
+      |> assert_publication_error ~label:"post-effect first backup"
+           ~needle:injected;
+      assert_exact_workspace ~label:"post-effect first backup" root files)
+
+type restore_failure_timing = Before_effect | After_effect
+
+let restore_exception_case timing =
+  let timing_label =
+    match timing with
+    | Before_effect -> "pre-effect"
+    | After_effect -> "post-effect"
+  in
+  Printf.sprintf "%s restore exception is contained" timing_label >:: fun _ ->
+  with_temp_dir (timing_label ^ "-restore") (fun root ->
+      let initial =
+        List.init 5 (fun index ->
+            Existing
+              (Printf.sprintf "old-%d\000restore\r\n\255" (index + 1)))
+      in
+      let files = make_files root initial in
+      let publish_step = ref 0 in
+      let restore_step = ref 0 in
+      let publish_injected = "injected publish failure requiring restore" in
+      let restore_injected =
+        Printf.sprintf "injected %s restore failure" timing_label
+      in
+      let rename source destination =
+        if is_suffix ".stage" source then (
+          incr publish_step;
+          if !publish_step = 2 then raise (Sys_error publish_injected)
+          else Unix.rename source destination)
+        else if is_suffix ".backup" source then (
+          incr restore_step;
+          if !restore_step = 1 then (
+            (match timing with
+            | Before_effect -> ()
+            | After_effect -> Unix.rename source destination);
+            raise (Sys_error restore_injected))
+          else Unix.rename source destination)
+        else Unix.rename source destination
+      in
+      publish_for_test ~label:(timing_label ^ " restore") ~rename files
+      |> assert_publication_error ~label:(timing_label ^ " restore")
+           ~needle:publish_injected;
+      assert_exact_workspace ~label:(timing_label ^ " restore") root files)
+
+let post_effect_publish_cases = List.init 5 (fun index -> post_effect_publish_case (index + 1))
+
 let suite =
   "karda-public-compile-publish"
   >::: ([
@@ -216,7 +349,12 @@ let suite =
           >:: test_success_replaces_files_and_cleans_temporaries;
           "publish failures at stages two through five restore all destinations"
           >:: test_forced_stages_two_through_five_restore_sentinels;
+          "post-effect first backup is fully rolled back"
+          >:: test_post_effect_first_backup_is_fully_rolled_back;
+          restore_exception_case Before_effect;
+          restore_exception_case After_effect;
         ]
-       @ forced_absent_and_mixed_cases)
+       @ forced_absent_and_mixed_cases
+       @ post_effect_publish_cases)
 
 let () = run_test_tt_main suite
