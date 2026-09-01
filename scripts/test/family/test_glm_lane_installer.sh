@@ -181,4 +181,52 @@ target_is_valid "$concurrent_target"
 diff -qr "$repo_skill" "$concurrent_target"
 test ! -e "$concurrent_parent/.glm-lane.install.lock"
 
+# A contender must not retire the lock in the short interval between atomic
+# mkdir and owner.env publication. Pause the first owner in that exact gap.
+publication_parent="$workdir/publication"
+publication_target="$publication_parent/glm-lane"
+publication_bin="$workdir/publication-bin"
+publication_pauses="$workdir/publication-pauses"
+publication_lock="$publication_parent/.glm-lane.install.lock"
+mkdir -p "$publication_parent" "$publication_bin" "$publication_pauses"
+seed_old_target "$publication_target"
+real_mkdir="$(command -v mkdir)"
+printf '%s\n' \
+  '#!/bin/sh' \
+  'last=""' \
+  'for arg in "$@"; do last="$arg"; done' \
+  '"$GLM_TEST_REAL_MKDIR" "$@"' \
+  'ec=$?' \
+  'if test "$ec" -eq 0 && test "$last" = "$GLM_TEST_LOCK"; then' \
+  '  : >"$GLM_TEST_PAUSE_DIR/$$"' \
+  '  sleep 1' \
+  'fi' \
+  'exit "$ec"' \
+  >"$publication_bin/mkdir"
+chmod +x "$publication_bin/mkdir"
+PATH="$publication_bin:$PATH" GLM_TEST_REAL_MKDIR="$real_mkdir" \
+  GLM_TEST_LOCK="$publication_lock" GLM_TEST_PAUSE_DIR="$publication_pauses" \
+  "$installer" "$publication_target" >"$workdir/publication-1.out" 2>&1 &
+publication_first=$!
+test_pids+=("$publication_first")
+for _ in {1..200}; do
+  test "$(find "$publication_pauses" -type f | wc -l | tr -d ' ')" = 1 && break
+  sleep 0.01
+done
+test "$(find "$publication_pauses" -type f | wc -l | tr -d ' ')" = 1
+PATH="$publication_bin:$PATH" GLM_TEST_REAL_MKDIR="$real_mkdir" \
+  GLM_TEST_LOCK="$publication_lock" GLM_TEST_PAUSE_DIR="$publication_pauses" \
+  "$installer" "$publication_target" >"$workdir/publication-2.out" 2>&1 &
+publication_second=$!
+test_pids+=("$publication_second")
+sleep 0.2
+test "$(find "$publication_pauses" -type f | wc -l | tr -d ' ')" = 1 || {
+  echo "contender retired an install lock before owner publication" >&2
+  exit 1
+}
+wait "$publication_first"
+wait "$publication_second"
+diff -qr "$repo_skill" "$publication_target"
+test ! -e "$publication_lock"
+
 echo "glm-lane installer transaction: PASS"
