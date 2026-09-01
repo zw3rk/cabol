@@ -2,9 +2,13 @@
 
 **Lane:** CardaLog (pane D)
 
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
+**Cwd / worktree:**
+`/Users/angerman/Projects/zw3rk/cabol-cardalog-ox-h12-r1`
 
-**Branch:** `family/cardalog-dev`
+**Branch:** `family/cardalog-ox-h12-r1`
+
+**Base:** controller `master` after the approval and task-identity commits;
+the dispatcher must record the exact 40-hex base in its guard arguments.
 
 **ACL (write only):** `src/cardalog`, `test/cardalog`
 
