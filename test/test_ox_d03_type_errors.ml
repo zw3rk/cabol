@@ -226,69 +226,99 @@ let assert_no_files root =
   in
   assert_equal ~printer:(String.concat ", ") [] produced
 
-let assert_failed_with_type_error ~label ~expected_code ~expected_message
-    (code, output) =
+let assert_failed_with_type_error ~label ~expected_location ~expected_code
+    ~expected_message (code, output) =
   assert_equal ~printer:string_of_int ~msg:(label ^ " exit") 1 code;
+  assert_bool (label ^ " missing exact location: " ^ output)
+    (contains output expected_location);
   assert_bool (label ^ " missing stable code: " ^ output)
     (contains output ("error: [" ^ expected_code ^ "]"));
   assert_bool (label ^ " missing stable message: " ^ output)
     (contains output expected_message)
 
 let public_cli_boundaries _ =
-  let case = List.hd unsafe_cases in
   with_temp_tree "public-boundaries" (fun root ->
-      let input = Filename.concat root "unsafe.cabol" in
-      let compile_out = Filename.concat root "compile.uplc" in
+      List.iter
+        (fun case ->
+          let input = Filename.concat root (case.name ^ ".cabol") in
+          let compile_out = Filename.concat root (case.name ^ ".uplc") in
+          let source_text =
+            source ~contract:(String.uppercase_ascii case.name) case.statement
+          in
+          write_file input source_text;
+          assert_failed_with_type_error ~label:("compile/" ^ case.name)
+            ~expected_location:
+              (Printf.sprintf "%s:%d:4" input
+                 (statement_line source_text case.statement))
+            ~expected_code:case.code ~expected_message:case.message
+            (run_cli [ "compile"; input; "-o"; compile_out ]);
+          assert_bool (case.name ^ ": compile must not publish UPLC")
+            (not (Sys.file_exists compile_out)))
+        unsafe_cases;
+      let case = List.hd unsafe_cases in
+      let input = Filename.concat root "other-public-boundaries.cabol" in
       let blueprint_out = Filename.concat root "contract.json" in
       let batch_out = Filename.concat root "batch" in
       let source_text = source ~contract:"OX-D03-BOUNDARY" case.statement in
       write_file input source_text;
+      let expected_location =
+        Printf.sprintf "%s:%d:4" input
+          (statement_line source_text case.statement)
+      in
       let expected code =
-        assert_failed_with_type_error ~expected_code:case.code
+        assert_failed_with_type_error ~expected_location
+          ~expected_code:case.code
           ~expected_message:case.message code
       in
-      expected ~label:"compile"
-        (run_cli [ "compile"; input; "-o"; compile_out ]);
       expected ~label:"cps" (run_cli [ "cps"; input ]);
       expected ~label:"run" (run_cli [ "run"; input ]);
       expected ~label:"blueprint"
         (run_cli [ "blueprint"; input; "-o"; blueprint_out ]);
       expected ~label:"batch"
         (run_cli [ "batch"; input; "--output-dir"; batch_out ]);
-      assert_bool "compile must not publish UPLC" (not (Sys.file_exists compile_out));
       assert_bool "blueprint must not publish JSON"
         (not (Sys.file_exists blueprint_out));
       assert_no_files batch_out)
 
 let lsp_boundaries _ =
-  let case = List.hd unsafe_cases in
-  let filename = "lsp-unsafe.cabol" in
-  let text = source ~contract:"OX-D03-LSP" case.statement in
-  let _, diagnostics =
-    Cabol_lsp.Diagnostics.analyze_document ~filename text
-  in
-  (match diagnostics with
-  | [ diagnostic ] ->
-      assert_equal ~printer:(fun value -> value) case.message diagnostic.message;
-      assert_equal (Some Lsp.Types.DiagnosticSeverity.Error)
-        diagnostic.severity;
-      assert_equal (Some (`String case.code)) diagnostic.code;
-      assert_equal ~printer:string_of_int
-        (statement_line text case.statement - 1)
-        diagnostic.range.start.line;
-      assert_equal ~printer:string_of_int 4 diagnostic.range.start.character
-  | _ ->
-      assert_failure
-        (Printf.sprintf "expected one LSP type error, got %d"
-           (List.length diagnostics)));
-  match Cabol_lsp.Compile_helper.compile_to_uplc ~filename text with
-  | Error (Cabol_lsp.Compile_helper.Cps_error message) ->
-      assert_bool ("LSP compile missing stable code: " ^ message)
-        (contains message ("error: [" ^ case.code ^ "]"));
-      assert_bool ("LSP compile missing stable message: " ^ message)
-        (contains message case.message)
-  | Error _ -> assert_failure "LSP compile returned the wrong error stage"
-  | Ok _ -> assert_failure "LSP compile returned artifacts for unsafe source"
+  List.iter
+    (fun case ->
+      let filename = "lsp-" ^ case.name ^ ".cabol" in
+      let text =
+        source ~contract:("LSP-" ^ String.uppercase_ascii case.name)
+          case.statement
+      in
+      let line = statement_line text case.statement in
+      let _, diagnostics =
+        Cabol_lsp.Diagnostics.analyze_document ~filename text
+      in
+      (match diagnostics with
+      | [ diagnostic ] ->
+          assert_equal ~printer:(fun value -> value) case.message
+            diagnostic.message;
+          assert_equal (Some Lsp.Types.DiagnosticSeverity.Error)
+            diagnostic.severity;
+          assert_equal (Some (`String case.code)) diagnostic.code;
+          assert_equal ~printer:string_of_int (line - 1)
+            diagnostic.range.start.line;
+          assert_equal ~printer:string_of_int 4
+            diagnostic.range.start.character
+      | _ ->
+          assert_failure
+            (Printf.sprintf "%s: expected one LSP type error, got %d" case.name
+               (List.length diagnostics)));
+      match Cabol_lsp.Compile_helper.compile_to_uplc ~filename text with
+      | Error (Cabol_lsp.Compile_helper.Cps_error message) ->
+          assert_bool ("LSP compile missing exact location: " ^ message)
+            (contains message (Printf.sprintf "%s:%d:4" filename line));
+          assert_bool ("LSP compile missing stable code: " ^ message)
+            (contains message ("error: [" ^ case.code ^ "]"));
+          assert_bool ("LSP compile missing stable message: " ^ message)
+            (contains message case.message)
+      | Error _ -> assert_failure "LSP compile returned the wrong error stage"
+      | Ok _ ->
+          assert_failure "LSP compile returned artifacts for unsafe source")
+    unsafe_cases
 
 let compatibility_source =
   {|IDENTIFICATION DIVISION.
