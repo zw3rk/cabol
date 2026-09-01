@@ -398,6 +398,23 @@ let test_explain_typed_txid_canonical_hex _ =
   assert_public_explain_typed_txid ~filename:"explain-txid-mixed.abas"
     ~literal:txid_mixed_hex ~first:(Some '\000') ~last:(Some '\n') ()
 
+let test_explain_preserves_bytestring_literal _ =
+  match
+    Cli.explain_source ~filename:"explain-raw-bytes.abas"
+      standalone_untyped_raw_source
+  with
+  | Error error -> assert_failure (Syntax.error_to_string error)
+  | Ok explained ->
+      assert_bool "ByteString CONST keeps quoted source bytes"
+        (contains
+           ~needle:("CONST Raw AS BYTESTRING = \"" ^ ben_hex ^ "\"")
+           explained);
+      assert_bool "ByteString CONST is not hex-decoded"
+        (not
+           (contains
+              ~needle:("CONST Raw AS BYTESTRING = \"" ^ ben_signer ^ "\"")
+              explained))
+
 let test_explain_and_checked_core_retain_typed_binding _ =
   let contract = checked_contract ~filename:"typed-retention.abas" typed_source in
   (match (only_validator contract).body with
@@ -499,6 +516,8 @@ let suite =
          >:: test_explain_and_checked_core_retain_typed_binding;
          "public explain reprints typed TxId as canonical hex"
          >:: test_explain_typed_txid_canonical_hex;
+         "public explain keeps ByteString quoted source bytes"
+         >:: test_explain_preserves_bytestring_literal;
          "typed signer source map freezes the REQUIRE use site"
          >:: test_require_use_site_source_map;
          "formatter roundtrip preserves typed CONST"

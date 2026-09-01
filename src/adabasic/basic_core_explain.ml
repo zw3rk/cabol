@@ -75,6 +75,13 @@ let precedence (node : Basic_core.expr_node) =
 let quote_string value =
   "\"" ^ String.concat "\"\"" (String.split_on_char '"' value) ^ "\""
 
+let hex_bytes bytes =
+  String.concat ""
+    (List.init (Bytes.length bytes) (fun i ->
+         Printf.sprintf "%02x" (Char.code (Bytes.get bytes i))))
+
+let quote_hex bytes = "\"" ^ hex_bytes bytes ^ "\""
+
 let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
   let own_precedence = precedence value.node in
   let text =
@@ -82,17 +89,18 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Basic_core.Int number -> Z.to_string number
     | Bool true -> "TRUE"
     | Bool false -> "FALSE"
-    | Bytes_literal bytes -> quote_string (Bytes.to_string bytes)
+    | Bytes_literal bytes ->
+        (* Render from the nominal type: TxId is canonical lowercase hex.
+           Other byte literals keep their quoted source-byte rendering. *)
+        (match value.typ with
+         | Basic_core.TxId -> quote_hex bytes
+         | _ -> quote_string (Bytes.to_string bytes))
     | Name binding -> binding.declared_name
     | Enum_constructor constructor -> constructor.name
     (* Source-stated literals render back in their canonical literal form:
        a deadline as its posix-ms integer, a keyhash as the 56-hex string. *)
     | Time number -> Z.to_string number
-    | Keyhash bytes ->
-        Printf.sprintf "\"%s\""
-          (String.concat ""
-             (List.init (Bytes.length bytes) (fun i ->
-                  Printf.sprintf "%02x" (Char.code (Bytes.get bytes i)))))
+    | Keyhash bytes -> quote_hex bytes
     | Signer_present { signers; signer } ->
         Printf.sprintf "SIGNER_PRESENT(%s, %s)" (expression signers)
           (expression signer)
