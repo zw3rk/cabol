@@ -71,6 +71,21 @@ val compile_located :
     honest Parser/Typing/Lowering origins. Does not call {!compile_auto} for
     controlled rejection and does not parse exception text. *)
 
+(** Narrow additive entry for the installed public compile profile: same
+    structured diagnostics as {!compile_located}, but stamps owning Source Map
+    v3 [file] to the exact pretty UPLC destination. Does not extend the
+    established {!compile_auto} / {!compile_located} /
+    {!compile_without_header} signatures. *)
+val compile_located_for_output :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  output_file:string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
 type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
 
 (** Additive one-pass entry for an explicitly owned flagship route. Parses,

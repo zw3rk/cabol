@@ -668,8 +668,8 @@ let build_fragment value =
                  | Error fragment_error -> fragment_failure value fragment_error
                  | Ok fragment -> Ok fragment)))))
 
-let source_map value fragment =
-  match F.to_source_map_locs ~output_file:(value.path ^ ".uplc") fragment with
+let source_map ~output_file value fragment =
+  match F.to_source_map_locs ~output_file fragment with
   | Ok locations -> Ok locations
   | Error fragment_error -> fragment_failure value fragment_error
 
@@ -777,7 +777,10 @@ let cross_validate_specialization value artifact =
 
 
 
-let compile value =
+let compile ?(output_file : string option) value =
+  let output_file =
+    Option.value output_file ~default:(value.path ^ ".uplc")
+  in
   (* Final validation before fragment construction inspects the retained
      checked program and Array-IR plan only ({!validate_plan_shape}); it does
      not call {!Fc05.lower} again. *)
@@ -788,7 +791,7 @@ let compile value =
         Cps_builder.program ~name:"karda-fc05-live" ~params:[ "ctx" ]
           ~body:(F.term fragment) ()
       in
-      (match source_map value fragment with
+      (match source_map ~output_file value fragment with
        | Error value -> Error value
        | Ok source_map_locs ->
            let input =

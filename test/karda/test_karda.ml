@@ -7452,17 +7452,24 @@ let test_fc00_port_compiles_to_shared_accept_all _ =
   let artifact = assert_surface_artifacts ~label:"FC00 port" out in
   assert_equal ~msg:"FC00 port residual mode" (Some Backend_artifacts.Residual)
     artifact.residual_mode;
-  (* Not a threshold lowering: the artifact is byte-identical to the shared
-     accept-all builder the other family languages route through, so the
-     purpose gate is the one decision the program makes. *)
-  let shared = Residual_sc_pred.compile_accept_all () in
-  (match shared.artifacts with
-   | None -> assert_failure "shared accept-all builder produced no artifact"
-   | Some shared_artifact ->
-       assert_equal
-         ~msg:"FC00 port must be the shared accept-all artifact, not a threshold"
-         ~printer:(fun s -> String.length s |> string_of_int)
-         shared_artifact.uplc_text artifact.uplc_text);
+  (* Owning FC00 compile emits a genuine Source Map v3 for the public profile
+     while remaining a purpose-gated accept-all residual (eval coverage below). *)
+  (match artifact.source_map_v3 with
+   | None -> assert_failure "FC00 port must emit a Source Map v3"
+   | Some map -> (
+       match
+         Cabol_backend.Source_map_v3.validate_generated_text
+           ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
+           ~generated_text:artifact.uplc_text map
+       with
+       | Ok decoded ->
+           assert_bool "FC00 map locates into source"
+             (decoded.Cabol_backend.Source_map_v3.stats.located_segment_count > 0);
+           assert_bool "FC00 map is not a generated-column-only stub"
+             (decoded.named_mappings <> [])
+       | Error error ->
+           assert_failure
+             (Cabol_backend.Source_map_v3.error_to_string error)));
   (* Materially smaller than the retired ~56k threshold pipeline. *)
   assert_bool "FC00 artifact is materially smaller than the 56k threshold pipeline"
     (String.length artifact.uplc_text < 8_000)

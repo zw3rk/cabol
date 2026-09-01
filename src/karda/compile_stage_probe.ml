@@ -11,6 +11,7 @@ type event =
   | Lower_fc01
   | Lower_fc03
   | Lower_fc05
+  | Lower_family
 
 let string_of_event = function
   | Canonical_parse -> "Canonical_parse"
@@ -19,6 +20,7 @@ let string_of_event = function
   | Lower_fc01 -> "Lower_fc01"
   | Lower_fc03 -> "Lower_fc03"
   | Lower_fc05 -> "Lower_fc05"
+  | Lower_family -> "Lower_family"
 
 let string_of_events events =
   String.concat " " (List.map string_of_event events)

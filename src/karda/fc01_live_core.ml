@@ -481,7 +481,10 @@ let cross_validate_specialization plan artifact =
           context it was configured for"
          (Cabol_backend.Eval_reference.string_of_outcome outcome))
 
-let compile plan =
+let compile ?(output_file : string option) plan =
+  let output_file =
+    Option.value output_file ~default:(plan.path ^ ".uplc")
+  in
   match validate_retained ~guard_id:plan.guard_id ~maximum:plan.maximum
           plan.checked plan.array_plan with
   | Error error -> Error error
@@ -494,7 +497,7 @@ let compile plan =
                ~params:[ "ctx" ] ~body:(F.term fragment) ()
            in
            let source_map_result =
-             F.to_source_map_locs ~output_file:(plan.path ^ ".uplc") fragment
+             F.to_source_map_locs ~output_file fragment
            in
            (match source_map_result with
             | Error error -> fragment_error plan error

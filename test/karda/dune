@@ -182,10 +182,74 @@
 (test
  (name test_fl_w2_installed_client)
  (modules test_fl_w2_installed_client)
- (libraries ounit2 unix str)
+ (libraries ounit2 unix str yojson)
  (deps
   clients/ox_fl_w2_compile_located_client.ml
-  clients/ox_fl_w2_api_compat_client.ml)
+  clients/ox_fl_w2_api_compat_client.ml
+  installed_api_baseline.json)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Shared public compile-profile suite (helpers + suite; no run_test_tt_main).
+(library
+ (name karda_public_compile_profile_suite)
+ (wrapped false)
+ (modules public_compile_profile_suite)
+ (libraries unix ounit2 yojson cabol.backend cabol.karda cabol.common))
+
+; Installed executable contract for the exact family public compile profile.
+(test
+ (name test_public_compile_profile)
+ (modules test_public_compile_profile)
+ (libraries ounit2 karda_public_compile_profile_suite)
+ (locks karda_public_compile_profile)
+ (deps
+  (package cabol)
+  ../../test/family/family_contract_coverage.json
+  (glob_files ../../examples/family/contracts/*/karda/*.karda))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; WO-named alias of the same public compile-profile suite.
+(test
+ (name test_l4_public_compile)
+ (modules test_l4_public_compile)
+ (libraries ounit2 karda_public_compile_profile_suite)
+ (locks karda_public_compile_profile)
+ (deps
+  (package cabol)
+  ../../test/family/family_contract_coverage.json
+  (glob_files ../../examples/family/contracts/*/karda/*.karda))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Direct assertion that the WO-named executable exists and passes.
+(test
+ (name test_l4_public_compile_gate)
+ (modules test_l4_public_compile_gate)
+ (libraries unix ounit2)
+ (locks karda_public_compile_profile)
+ (deps
+  test_l4_public_compile.exe
+  (package cabol)
+  ../../test/family/family_contract_coverage.json
+  (glob_files ../../examples/family/contracts/*/karda/*.karda))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Library For_test seam for public-profile publication rollback stages 2–5.
+(test
+ (name test_public_compile_publish)
+ (modules test_public_compile_publish)
+ (libraries unix ounit2 cabol_karda_public_publish)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

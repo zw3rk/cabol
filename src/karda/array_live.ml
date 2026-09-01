@@ -7,7 +7,9 @@ type plan = Array_live_impl.plan
 type compiled = Array_live_impl.compiled
 
 let lower_source = Array_live_impl.lower_source
-let compile = Array_live_impl.compile
+
+let compile plan = Array_live_impl.compile plan
+
 let array_plan = Array_live_impl.array_plan
 let checked_program = Array_live_impl.checked_program
 let source = Array_live_impl.source
