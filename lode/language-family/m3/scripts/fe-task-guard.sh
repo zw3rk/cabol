@@ -631,18 +631,27 @@ run_locked() {
     exec 8<"$writer_decision_file"
     exec 9>&-
     printf 'token=%s\n' "$writer_lock_token" >"$writer_decision_ready_file"
-    if IFS= read -r local_decision <&8; then
-      :
-    else
-      local_decision=owner-gone
-    fi
+    # Do not rely on FIFO EOF alone. A leaked write descriptor must not keep
+    # this generation anchor alive forever after an untrappable owner death.
+    # Monitor mode puts the identity probe in a different process group, so
+    # the live owner cannot mistake it for a surviving writer descendant.
+    set -m
+    while :; do
+      if IFS= read -r -t 1 local_decision <&8; then
+        break
+      fi
+      if ! process_identity_alive "$$" "$writer_owner_started"; then
+        local_decision=owner-gone
+        break
+      fi
+      sleep 0.01
+    done
     exec 8<&-
     case "$local_decision" in
       drain) exit "$local_command_status" ;;
       detach | owner-gone)
         # A deliberate detach or an untrappable owner death leaves this
         # generation anchor alive until every ordinary descendant drains.
-        set -m
         while local_group_has_other_member; do sleep 0.05; done
         exit "$local_command_status"
         ;;

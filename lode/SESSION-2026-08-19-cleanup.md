@@ -1,5 +1,7 @@
 # Session 2026-08-19 — branch & worktree cleanup
 
+**Dispatch status:** Historical record only; not dispatchable.
+
 Consolidated the repository from **170 branches / 171 worktrees** to
 **12 branches / 5 worktrees**. Trunk (`audit/2026-06-17-findings`, tip
 `27b329b6`) untouched apart from this session doc; `dune build` and
