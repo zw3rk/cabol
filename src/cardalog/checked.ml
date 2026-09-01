@@ -170,6 +170,67 @@ let checked_declaration
 let declaration_signature declaration =
   { arguments = List.map checked_argument declaration.Syntax.arguments }
 
+let syntax_type_of_checked = function
+  | Integer -> Syntax.Integer
+  | String -> Syntax.String
+  | Named name -> Syntax.Named name
+
+let syntax_mode_of_checked = function In -> Syntax.In | Out -> Syntax.Out
+
+let implicit_argument span (typ, mode) : declaration_argument =
+  let source : Syntax.argument =
+    { typ = { node = syntax_type_of_checked typ; span };
+      mode = { node = syntax_mode_of_checked mode; span } }
+  in
+  { source; span; typ; mode }
+
+let implicit_signature span arguments =
+  { arguments = List.map (implicit_argument span) arguments }
+
+let narrowing_relation_signatures span =
+  let named name = Named name in
+  [ ("plutus", [ (named "plutus_version", In) ]);
+    ("context", [ (named "script_context", Out) ]);
+    ("residual_sc", []);
+    ("script",
+     [ (named "script_context", Out); (named "script_info_pattern", Out) ]);
+    ("datum", [ (named "datum", In); (named "datum_pattern", Out) ]);
+    ("redeemer",
+     [ (named "script_context", In); (named "redeemer_pattern", Out) ]);
+    ("tx", [ (named "script_context", In); (named "tx_info", Out) ]);
+    ("signatories",
+     [ (named "tx_info", In); (named "signatory_list", Out) ]);
+    ("member",
+     [ (named "payment_key_hash", In); (named "signatory_list", In) ]);
+    ("validity_from", [ (named "tx_info", In); (Integer, Out) ]);
+    ("mints_exactly_one", []);
+    ("authority_spent", [ (String, In); (Integer, In) ]);
+    ("always_accept", []);
+    ("accept", []) ]
+  |> List.fold_left
+       (fun environment (name, arguments) ->
+         StringMap.add name (implicit_signature span arguments) environment)
+       StringMap.empty
+
+let goal_predicate (goal : Syntax.goal Syntax.located) =
+  match goal.node.comparison with
+  | Some _ -> None
+  | None -> Some goal.node.atom.node.predicate.node
+
+let uses_narrowing_relations (source : Syntax.program) =
+  List.exists
+    (fun (statement : Syntax.statement Syntax.located) ->
+      match statement.node with
+      | Syntax.Query goals ->
+          List.exists
+            (fun goal ->
+              match goal_predicate goal with
+              | Some ("context" | "script") -> true
+              | _ -> false)
+            goals
+      | Syntax.Predicate _ | Syntax.Fact _ | Syntax.Rule _ -> false)
+    source
+
 let collect_declarations (source : Syntax.program) :
     (signature StringMap.t, error) result =
   let add_statement environment (statement : Syntax.statement Syntax.located) =
@@ -186,11 +247,18 @@ let collect_declarations (source : Syntax.program) :
             (StringMap.add name (declaration_signature declaration) environment)
     | Syntax.Fact _ | Syntax.Rule _ | Syntax.Query _ -> Ok environment
   in
+  let initial =
+    if uses_narrowing_relations source then
+      match source with
+      | statement :: _ -> narrowing_relation_signatures statement.span
+      | [] -> StringMap.empty
+    else StringMap.empty
+  in
   List.fold_left
     (fun result statement ->
       let* environment = result in
       add_statement environment statement)
-    (Ok StringMap.empty) source
+    (Ok initial) source
 
 let signature_for (environment : signature StringMap.t)
     (predicate : string Syntax.located) ~arity : (signature, error) result =
@@ -294,10 +362,15 @@ let check_term (variables : variables) (expected : typ)
                (Printf.sprintf
                   "variable `%s` was previously used as %s and is used as %s here"
                   name (string_of_typ previous) (string_of_typ expected))))
-  | Syntax.Compound _ ->
-      Error
-        (make_error "CLOG-E2008" source.span
-           "compound term typing is deferred until constructor declarations exist")
+  | Syntax.Compound _ -> (
+      match expected with
+      | Named _ ->
+          (* Relational narrowing uses compounds as constructor patterns.
+             The enclosing reserved relation owns the nominal type; variables
+             inside the pattern are bound structurally by the Out position
+             and receive their scalar type at their first typed use. *)
+          Ok ({ source = source.node; span = source.span; typ = expected }, variables)
+      | Integer | String -> type_mismatch source.span expected (Named "constructor"))
 let rec check_terms variables expected sources span =
   match (expected, sources) with
   | [], [] -> Ok ([], variables)
@@ -615,6 +688,30 @@ let check_positive_outputs (bound : bound)
     (arguments : declaration_argument list)
     (sources : Syntax.term Syntax.located list) (span : Syntax.span) :
     (bound, error) result =
+  let anonymous_pattern_name name =
+    String.length name > 0 && name.[0] = '_'
+  in
+  let rec bind_pattern call_bound seen (source : Syntax.term Syntax.located) =
+    match source.node with
+    | Syntax.Variable name when anonymous_pattern_name name ->
+        Ok (call_bound, seen)
+    | Syntax.Variable name
+      when not (StringSet.mem name call_bound)
+           && not (StringSet.mem name seen) ->
+        Ok (StringSet.add name call_bound, StringSet.add name seen)
+    | Syntax.Variable _ ->
+        Error
+          (make_error "CLOG-E2009" source.span
+             "positive out pattern variables must be fresh")
+    | Syntax.Compound { arguments; _ } ->
+        List.fold_left
+          (fun result argument ->
+            let* call_bound, seen = result in
+            bind_pattern call_bound seen argument)
+          (Ok (call_bound, seen)) arguments
+    | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ ->
+        Ok (call_bound, seen)
+  in
   let rec loop call_bound seen arguments sources =
     match (arguments, sources) with
     | [], [] -> Ok call_bound
@@ -628,6 +725,11 @@ let check_positive_outputs (bound : bound)
                    && not (StringSet.mem name seen) ->
                 loop (StringSet.add name call_bound) (StringSet.add name seen)
                   arguments sources
+            | Syntax.Compound _ as pattern ->
+                let* call_bound, seen =
+                  bind_pattern call_bound seen { source with node = pattern }
+                in
+                loop call_bound seen arguments sources
             | _ ->
                 Error
                   (make_error "CLOG-E2009" source.span

@@ -522,28 +522,36 @@ and parse_terms parser =
           fail tok.span "expected `,` or `)` between terms"
     in
     more [ parse_term parser ]
-let parse_atom parser =
+let parse_atom ?(allow_bare = false) parser =
   let name, name_span = expect_ident parser "a lower-case predicate name" in
   if not (is_lower_identifier name) then
     fail name_span (invalid_lower_identifier_message ~kind:"predicate name" name)
   else ();
-  if not (is_token (current parser).kind Left_paren) then
-    let tok = current parser in
-    fail tok.span
-      (Printf.sprintf "expected `(` after predicate `%s`, found %s" name
-         (token_name tok.kind))
-  else ();
-  let _open = advance parser in
-  let arguments, close_span = parse_terms parser in
-  located
-    {
-      predicate = located name name_span;
-      arguments;
-    }
-    {
-      start_pos = name_span.start_pos;
-      end_pos = close_span.end_pos;
-    }
+  if allow_bare && not (is_token (current parser).kind Left_paren) then
+    located
+      { predicate = located name name_span; arguments = [] }
+      name_span
+  else begin
+    let () =
+      if not (is_token (current parser).kind Left_paren) then
+        let tok = current parser in
+        fail tok.span
+          (Printf.sprintf "expected `(` after predicate `%s`, found %s" name
+             (token_name tok.kind))
+      else ()
+    in
+    let _open = advance parser in
+    let arguments, close_span = parse_terms parser in
+    located
+      {
+        predicate = located name name_span;
+        arguments;
+      }
+      {
+        start_pos = name_span.start_pos;
+        end_pos = close_span.end_pos;
+      }
+  end
 let parse_aggregate_goal parser ~negated ~start_span =
   let builtin_tok =
     expect parser
@@ -673,17 +681,30 @@ let parse_goal parser =
         else atom.span
       in
       located { negated; atom; aggregate = None; comparison = None } span
+  | Ident name
+    when is_lower_identifier name
+         && (match token_at parser 1 with
+            | Some (Comma | Dot) -> true
+            | _ -> false) ->
+      let atom = parse_atom ~allow_bare:true parser in
+      let span =
+        if negated then
+          { start_pos = start_span.start_pos; end_pos = atom.span.end_pos }
+        else atom.span
+      in
+      located { negated; atom; aggregate = None; comparison = None } span
   | _ -> parse_comparison_goal parser ~negated ~start_span
 
-let parse_goals parser =
-  let first = parse_goal parser in
+let parse_goals_after_first parser first =
   let rec more acc =
     match (current parser).kind with
     | Comma ->
-        ignore (advance parser);
+        let comma = advance parser in
         if is_token (current parser).kind Dot then
           let tok = current parser in
           fail tok.span "expected a goal after `,`"
+        else if is_token (current parser).kind Neck then
+          (first :: List.rev acc, comma.span)
         else
           let goal = parse_goal parser in
           more (goal :: acc)
@@ -694,6 +715,20 @@ let parse_goals parser =
         fail tok.span "expected `,` or `.` between goals"
   in
   more []
+
+let parse_goals parser =
+  parse_goals_after_first parser (parse_goal parser)
+
+let goal_of_atom (atom : atom located) : goal located =
+  located
+    { negated = false; atom; aggregate = None; comparison = None }
+    atom.span
+
+let finish_goal_list parser context fallback_span =
+  match (current parser).kind with
+  | Dot -> (advance parser).span
+  | Neck -> fallback_span
+  | _ -> expect_dot parser context |> fun token -> token.span
 
 let parse_arguments parser =
   if is_token (current parser).kind Right_paren then
@@ -820,7 +855,7 @@ let parse_predicate_decl parser =
     }
 
 let parse_clause parser =
-  let atom = parse_atom parser in
+  let atom = parse_atom ~allow_bare:true parser in
   match (current parser).kind with
   | Dot ->
       let dot = advance parser in
@@ -833,9 +868,14 @@ let parse_clause parser =
         fail tok.span "expected a goal after `:-`"
       else ();
       let body, _next_span = parse_goals parser in
-      let dot = expect_dot parser "rule" in
+      let dot = finish_goal_list parser "rule" _next_span in
       located (Rule { head = atom; body })
-        { start_pos = atom.span.start_pos; end_pos = dot.span.end_pos }
+        { start_pos = atom.span.start_pos; end_pos = dot.end_pos }
+  | Comma ->
+      let goals, next_span = parse_goals_after_first parser (goal_of_atom atom) in
+      let dot = finish_goal_list parser "relational goal list" next_span in
+      located (Query goals)
+        { start_pos = atom.span.start_pos; end_pos = dot.end_pos }
   | Colon ->
       let tok = current parser in
       fail tok.span "expected `:-` neck after rule head, found lone `:`"
@@ -853,10 +893,25 @@ let parse_query parser =
     let tok = current parser in
     fail tok.span "expected a goal after `?-`"
   else ();
-  let goals, _next_span = parse_goals parser in
-  let dot = expect_dot parser "source query" in
+  let goals, next_span = parse_goals parser in
+  let dot = finish_goal_list parser "source query" next_span in
   located (Query goals)
-    { start_pos = query_tok.span.start_pos; end_pos = dot.span.end_pos }
+    { start_pos = query_tok.span.start_pos; end_pos = dot.end_pos }
+
+let parse_directive parser =
+  let directive_tok =
+    expect parser
+      (function Neck -> true | _ -> false)
+      "directive punctuation `:-`"
+  in
+  if is_token (current parser).kind Dot then
+    let tok = current parser in
+    fail tok.span "expected a goal after `:-`"
+  else ();
+  let goals, next_span = parse_goals parser in
+  let dot = finish_goal_list parser "source directive" next_span in
+  located (Query goals)
+    { start_pos = directive_tok.span.start_pos; end_pos = dot.end_pos }
 
 let parse_statement parser =
   match (current parser).kind with
@@ -865,9 +920,7 @@ let parse_statement parser =
   | Question ->
       let tok = current parser in
       fail tok.span "expected `?-` query punctuation, found `?`"
-  | Neck ->
-      let tok = current parser in
-      fail tok.span "expected `?-` query punctuation, found `:-`"
+  | Neck -> parse_directive parser
   | Eof ->
       let tok = current parser in
       fail tok.span "expected a predicate declaration, fact, rule, or query"
@@ -882,6 +935,39 @@ let parse_tokens tokens =
   statements []
 
 exception Validation_failure of parse_error
+
+let narrowing_goal_name = function
+  | "script" | "datum" | "redeemer" | "tx" | "signatories" | "member"
+  | "validity_from" -> true
+  | _ -> false
+
+let program_has_narrowing_header program =
+  List.exists
+    (fun (statement : statement located) ->
+      match statement.node with
+      | Query goals ->
+          List.exists
+            (fun goal ->
+              match goal.node.comparison with
+              | Some _ -> false
+              | None ->
+                  let name = goal.node.atom.node.predicate.node in
+                  String.equal name "context" || String.equal name "script")
+            goals
+      | Fact atom -> String.equal atom.node.predicate.node "script"
+      | Predicate _ | Rule _ -> false)
+    program
+
+let normalize_narrowing_goal_statements program =
+  if not (program_has_narrowing_header program) then program
+  else
+    List.map
+      (fun (statement : statement located) ->
+        match statement.node with
+        | Fact atom when narrowing_goal_name atom.node.predicate.node ->
+            { statement with node = Query [ goal_of_atom atom ] }
+        | Predicate _ | Fact _ | Rule _ | Query _ -> statement)
+      program
 
 let validate_program program =
   let arities = Hashtbl.create 16 in
@@ -934,7 +1020,9 @@ let validate_program program =
 
 let parse ?(filename = "<string>") source =
   try
-    let program = parse_tokens (lex ~filename source) in
+    let program =
+      parse_tokens (lex ~filename source) |> normalize_narrowing_goal_statements
+    in
     validate_program program
   with
   | Lex_failure error -> Error error

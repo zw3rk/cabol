@@ -1799,31 +1799,47 @@ let numbered_source_lines source =
          trimmed <> "" && trimmed.[0] <> '%' && trimmed.[0] <> '#')
 
 let public_narrowing_compile ~input_file ~source ~output_file =
-  match Residual_sc_narrowing.parse (numbered_source_lines source) with
-  | Error (message, line) ->
-      let line = Option.value line ~default:1 in
-      let span =
-        { Syntax.start_pos = { filename = input_file; line; column = 1 };
-          end_pos = { filename = input_file; line; column = 1 } }
-      in
+  match Syntax.parse ~filename:input_file source with
+  | Error error ->
       Error
-        (public_failure ~phase:Phase_parse ~span ~input_file "CLOG-SC-NARROW"
-           message)
-  | Ok program ->
-      let outcome =
-        try
-          Ok
-            (Cardalog_public_private.with_output ~source_file:input_file ~source
-               ~output_file ~optimization:Cabol_common.Optimization_level.O0
-               (fun () -> Residual_sc_narrowing.compile program))
-        with Invalid_argument message -> Error message
-      in
-      (match outcome with
-      | Error message ->
-          Error
-            (public_failure ~input_file "CLOG-SC-NARROW" message)
-      | Ok outcome ->
-          public_artifact_of_outcome ~input_file ~source ~output_file outcome)
+        { phase = Phase_parse;
+          code = "CLOG-LC2-E-PARSE";
+          span = error.span;
+          message = error.message }
+  | Ok syntax -> (
+      match Checked.check_declarative_program syntax with
+      | Error error -> Error (checked_failure error)
+      | Ok checked -> (
+          match Residual_sc_narrowing.parse (numbered_source_lines source) with
+          | Error (message, line) ->
+              let line = Option.value line ~default:1 in
+              let span =
+                { Syntax.start_pos = { filename = input_file; line; column = 1 };
+                  end_pos = { filename = input_file; line; column = 1 } }
+              in
+              Error
+                (public_failure ~phase:Phase_parse ~span ~input_file
+                   "CLOG-SC-NARROW" message)
+          | Ok program ->
+              let outcome =
+                try
+                  Ok
+                    (Cardalog_public_private.with_compile ~checked ~output_file
+                       ~optimization:Cabol_common.Optimization_level.O0
+                       (fun () ->
+                         Cardalog_public_private.with_output
+                           ~source_file:input_file ~source ~output_file
+                           ~optimization:Cabol_common.Optimization_level.O0
+                           (fun () -> Residual_sc_narrowing.compile program)))
+                with Invalid_argument message -> Error message
+              in
+              (match outcome with
+              | Error message ->
+                  Error
+                    (public_failure ~input_file "CLOG-SC-NARROW" message)
+              | Ok outcome ->
+                  public_artifact_of_outcome ~input_file ~source ~output_file
+                    outcome)))
 
 let public_line_compile ~input_file ~source ~output_file =
   match Surface.parse source with

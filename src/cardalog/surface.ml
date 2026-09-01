@@ -800,13 +800,19 @@ let typed_no_route_message : string =
 let diagnose_parse_error (src : string) (line_error : parse_error) :
     parse_error =
   match Syntax.parse ~filename:"<cardalog>" src with
-  | Ok _ ->
-      let line =
-        match typed_declaration_line src with
-        | Some l -> l
-        | None -> if line_error.line > 0 then line_error.line else 1
-      in
-      { line; msg = typed_no_route_message; raw = source_line src line }
+  | Ok _ -> (
+      match (typed_declaration_line src, typed_query_line src) with
+      | None, None ->
+          (* Bare facts are valid in both grammars. Successful parsing alone
+             must not transfer their semantic diagnostics to the typed route. *)
+          line_error
+      | declaration_line, query_line ->
+          let line =
+            match declaration_line with
+            | Some line -> line
+            | None -> Option.value query_line ~default:1
+          in
+          { line; msg = typed_no_route_message; raw = source_line src line })
   | Error typed_error ->
       let typed_line = typed_error.Syntax.span.Syntax.start_pos.Syntax.line in
       let prefer_typed =
@@ -1617,10 +1623,17 @@ let has_narrowing_header (src : string) : bool =
 let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
     Compile.compile_outcome =
   if has_narrowing_header src then
-    match Residual_sc_surface.try_compile src with
-    | Some out -> out
-    | None ->
-        invalid_arg "cardalog surface: narrowing-view program did not compile"
+    match Syntax.parse ~filename:name src with
+    | Error error ->
+        invalid_arg
+          (Printf.sprintf "CLOG-LC2-E-PARSE: %s"
+             (Syntax.format_error error))
+    | Ok _syntax -> (
+        match Residual_sc_surface.try_compile src with
+        | Some out -> out
+        | None ->
+            invalid_arg
+              "cardalog surface: canonical narrowing program did not compile")
   else if typed_declaration_line src <> None then
     match Syntax.parse ~filename:name src with
     | Error typed_error ->

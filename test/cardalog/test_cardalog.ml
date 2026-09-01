@@ -6922,13 +6922,22 @@ let test_narrowing_declarations_removed _ =
        script(Ctx, spending(_, _))"
       ^ goal )
     ~line:3 "the purpose is the narrowing";
-  assert_c7_located_error ~label:"narrowing refuses datum_type"
-    ( ":- plutus(v3).\n\
-       :- context(Ctx).\n\
-       script(Ctx, spending(_, _)),\n\
-       datum_type(v, b(B)::bytes)."
-      ^ goal )
-    ~line:4 "datum_type is the record view's";
+  (try
+     ignore
+       (Surface.compile
+          ( ":- plutus(v3).\n\
+             :- context(Ctx).\n\
+             script(Ctx, spending(_, _)),\n\
+             datum_type(v, b(B)::bytes)."
+            ^ goal ));
+     assert_failure "syntax-invalid narrowing datum_type should reject"
+   with Invalid_argument msg ->
+     assert_bool "narrowing datum_type stops at canonical syntax"
+       (contains_substr msg "CLOG-LC2-E-PARSE");
+     assert_bool "narrowing datum_type parse error is precisely located"
+       (contains_substr msg "CardaLog-surface-residual:4:19");
+     assert_bool "narrowing datum_type keeps the canonical parser message"
+       (contains_substr msg "expected `,` or `)` between terms"));
   assert_c7_located_error ~label:"narrowing refuses the datum ignore marker"
     ( ":- plutus(v3).\n\
        :- context(Ctx).\n\
@@ -7437,14 +7446,14 @@ let test_member_without_residual_sc _ =
        (eval
           (record_vesting_context ~beneficiary:"ben" ~deadline:1000
              ~signatories:[ "cust" ] ~validity_lower:2000)));
-  (* Backend signer_present is an unbounded first-match walk: the 9th matching
-     signer is a member. *)
+  (* The family ScriptContext boundary is MAX 8. Membership must validate the
+     complete cardinality before an early or late match can accept. *)
   let ninth = "s9" in
   let nine =
     [ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8"; ninth ]
   in
-  assert_bool "9th matching signer membership succeeds when walks are unbounded"
-    (Eval_reference.is_unit_success
+  assert_bool "nine signers reject at the MAX8 boundary"
+    (Eval_reference.is_failure
        (eval
           (record_vesting_context ~beneficiary:ninth ~deadline:1000
              ~signatories:nine ~validity_lower:2000)))
