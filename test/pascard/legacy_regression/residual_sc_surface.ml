@@ -1,4 +1,4 @@
-(** W8/W11: PasCard residual SC surface → Residual_sc_pred.
+(** Test-only W8/W11 PasCard residual SC surface → Residual_sc_pred.
 
     Residual-SC-only programs (line surface; not full Menhir):
 

@@ -12,4 +12,4 @@ module Datum_bound = Datum_bound
 module Script_record = Script_record
 module Canonical_v2 = Canonical_v2
 module Route_capability = Route_capability
-include Smoke
+include Product_compile

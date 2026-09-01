@@ -84,7 +84,7 @@ let compile_source_v1 ?config ?purpose ?(filename = "<input>") (src : string) :
   match Nongoal.detect ~filename src with
   | Some hit -> nongoal_outcome hit
   | None -> (
-      match Parse_checked.of_string_detailed ~filename src with
+      match Legacy_parse_checked.of_string_detailed ~filename src with
       | Error err -> compile_source_grammar_miss_fallback ?purpose err src
       | Ok detailed ->
           let typing = Parse_checked.validate_detailed ~filename detailed in

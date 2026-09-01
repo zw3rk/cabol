@@ -322,7 +322,7 @@ let measure ~flagship ~scenario ~expected ~source ~fixture_data =
         match Canonical_v2.parse ~filename:(flagship_name flagship ^ ".pascard") source with
         | Error error -> Error ("v2 parser proof failed: " ^ Surface_bridge.error_to_string error)
         | Ok _ ->
-            let public_outcome = Smoke.compile_source source in
+            let public_outcome = Product_compile.compile_source source in
             (match
                successful_artifact ~route:"public Canonical_v2.compile_source"
                  public_outcome

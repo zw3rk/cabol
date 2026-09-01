@@ -1,10 +1,8 @@
-(** Private detailed Menhir parse + OX-E10 Typing validation.
+(** Product-only detailed Menhir parse + OX-E10 Typing validation.
 
-    Owns the parse lock, [Parse_type_meta] lifecycle, RD fallback, and
-    [Subrange_typing.validate] (via [validate_detailed] only). Public
-    [Parse] unwraps to [Ast.program] syntax-only — duplicate-type-name
-    checking and Subrange Typing run on check/compile via
-    [validate_detailed], never on the program-only path. *)
+    Owns the parse lock, [Parse_type_meta] lifecycle, and
+    [Subrange_typing.validate]. The installed product has no RD fallback and
+    no program-only parse facade. *)
 
 open Ast
 module Diagnostic = Cabol_backend.Diagnostic
@@ -215,45 +213,6 @@ let post_resolve (p : program) : program =
   let p = p |> resolve_schema_locks |> resolve_tag_patterns in
   { p with body = desugar_cardano_bools p.body }
 
-let has_line_loc (msg : string) : bool =
-  let n = String.length msg in
-  let rec scan i =
-    if i + 5 > n then false
-    else if String.sub msg i 5 = "line " then true
-    else scan (i + 1)
-  in
-  scan 0
-[@@warning "-32"]
-
-let line_number_from_loc (msg : string) : int option =
-  let n = String.length msg in
-  let rec find i =
-    if i + 5 > n then None
-    else if String.sub msg i 5 = "line " then digits (i + 5) (i + 5)
-    else find (i + 1)
-  and digits start i =
-    if i < n && msg.[i] >= '0' && msg.[i] <= '9' then digits start (i + 1)
-    else if i = start then None
-    else int_of_string_opt (String.sub msg start (i - start))
-  in
-  find 0
-
-(** First "column N" in a parse-error message (Menhir often reports 0-based).
-    Retained for public string-facing callers only — the static-check path
-    never consults this. *)
-let column_number_from_loc (msg : string) : int option =
-  let n = String.length msg in
-  let rec find i =
-    if i + 7 > n then None
-    else if String.sub msg i 7 = "column " then digits (i + 7) (i + 7)
-    else find (i + 1)
-  and digits start i =
-    if i < n && msg.[i] >= '0' && msg.[i] <= '9' then digits start (i + 1)
-    else if i = start then None
-    else int_of_string_opt (String.sub msg start (i - start))
-  in
-  find 0
-
 let parse_mutex = Mutex.create ()
 
 let with_parse_lock f =
@@ -300,9 +259,8 @@ let diagnostic_of_parse_error = Parse_diag.to_diagnostic
 
 let string_of_parse_error = Parse_diag.to_string
 
-(** Private detailed Menhir result: program plus the type/field location
-    table captured under the same lock. Public [of_string] / [menhir_of_string]
-    / [of_file] unwrap to [Ast.program] only. *)
+(** Detailed Menhir result: program plus the type/field location table
+    captured under the same lock. *)
 let menhir_of_string_detailed_unlocked ?(filename = "<input>") (src : string) :
     (detailed, parse_error) result =
   match Nongoal.detect ~filename src with
@@ -350,9 +308,8 @@ let menhir_of_string_detailed_unlocked ?(filename = "<input>") (src : string) :
             else if String.trim pos.pos_fname <> "" then pos.pos_fname
             else "<input>"
           in
-          (* Lexer unexpected-character faults are [PASC-E1001] so PC-ID-05
-             RD fallback can distinguish them from generic [Parser.Error]
-             ([PASC-E2001]) and from owned grammar [Parse_diag] codes. *)
+          (* Lexer unexpected-character faults have a stable code distinct
+             from generic [Parser.Error] and owned grammar diagnostics. *)
           Error
             {
               Parse_diag.code = "PASC-E1001";
@@ -386,78 +343,3 @@ let menhir_of_string_detailed_unlocked ?(filename = "<input>") (src : string) :
 let menhir_of_string_detailed ?(filename = "<input>") (src : string) :
     (detailed, parse_error) result =
   with_parse_lock (fun () -> menhir_of_string_detailed_unlocked ~filename src)
-
-(** Program-only unwrap: format structured parse errors. Typing admissions
-    (including duplicate type names) run via [validate_detailed] on check /
-    compile — not on the public syntax-only parse unwrap. *)
-let program_of_detailed_public ~(filename : string) (d : detailed) :
-    (program, string) result =
-  let _ = filename in
-  Ok (program_of_detailed d)
-
-let menhir_of_string_unlocked ?(filename = "<input>") (src : string) :
-    (program, string) result =
-  match menhir_of_string_detailed_unlocked ~filename src with
-  | Error e -> Error (string_of_parse_error e)
-  | Ok d -> program_of_detailed_public ~filename d
-
-let menhir_of_string ?(filename = "<input>") (src : string) :
-    (program, string) result =
-  with_parse_lock (fun () -> menhir_of_string_unlocked ~filename src)
-
-let of_string_detailed_unlocked ?(filename = "<input>") (src : string) :
-    (detailed, parse_error) result =
-  match menhir_of_string_detailed_unlocked ~filename src with
-  | Ok _ as ok -> ok
-  | Error menhir_err as err ->
-      (* PC-ID-05: keep located [PASC-E1001] for Wirth [begin…] input.
-         Legacy line-oriented sources without a real [BEGIN_KW] get the
-         actionable RD fallback ("accept takes no arguments"). *)
-      if
-        (not (String.equal menhir_err.code "PASC-E1001"))
-        || Parse_rd.source_has_begin_kw src
-      then err
-      else
-        match Parse_rd_diag.of_string src with
-        | Error rd_err ->
-            let e =
-              if
-                String.trim rd_err.filename = ""
-                || String.equal rd_err.filename "<input>"
-              then { rd_err with filename }
-              else rd_err
-            in
-            Error e
-        (* HEAD PC-ID-05: RD acceptance does not override a located Menhir
-           [PASC-E1001]; only an RD rejection replaces the diagnostic. *)
-        | Ok _ -> err
-
-let of_string_detailed ?(filename = "<input>") (src : string) :
-    (detailed, parse_error) result =
-  with_parse_lock (fun () -> of_string_detailed_unlocked ~filename src)
-
-let of_string_unlocked ?(filename = "<input>") (src : string) :
-    (program, string) result =
-  match of_string_detailed_unlocked ~filename src with
-  | Error e -> Error (string_of_parse_error e)
-  | Ok d -> program_of_detailed_public ~filename d
-
-let of_string ?(filename = "<input>") (src : string) :
-    (program, string) result =
-  with_parse_lock (fun () -> of_string_unlocked ~filename src)
-
-let of_file_detailed (path : string) : (detailed, parse_error) result =
-  match
-    try Ok (In_channel.with_open_text path In_channel.input_all) with
-    | Sys_error msg -> Error (Parse_diag.io_error ~filename:path msg)
-  with
-  | Error e -> Error e
-  | Ok src -> of_string_detailed ~filename:path src
-
-let of_file (path : string) : (program, string) result =
-  match
-    try Ok (In_channel.with_open_text path In_channel.input_all) with
-    | Sys_error msg -> Error (Printf.sprintf "PasCard parse: %s" msg)
-  with
-  | Error m -> Error m
-  | Ok src -> of_string ~filename:path src

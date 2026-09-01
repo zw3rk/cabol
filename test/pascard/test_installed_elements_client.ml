@@ -146,6 +146,20 @@ let forbidden_install_needles =
     "v2_teaching_core";
     "cli_atomic_publish";
     "pascard_cli_support";
+    "cabol_pascard__parse.";
+    "cabol_pascard__parse_rd.";
+    "cabol_pascard__parse_rd_core.";
+    "cabol_pascard__parse_rd_diag.";
+    "cabol_pascard__residual_sc_surface.";
+    "cabol_pascard__smoke.";
+    "cabol_pascard__vesting_portfolio.";
+    "pascard/parse.";
+    "pascard/parse_rd.";
+    "pascard/parse_rd_core.";
+    "pascard/parse_rd_diag.";
+    "pascard/residual_sc_surface.";
+    "pascard/smoke.";
+    "pascard/vesting_portfolio.";
   ]
 
 let collect_install_paths root =
@@ -180,8 +194,7 @@ let find_install_cmi ~suffix_ci =
     entries
   |> Option.map (Filename.concat install_pascard_lib)
 
-(** Residual_sc_surface is private (OX-E03/E09). It must not appear as a
-    public installed compilation unit. *)
+(** Retired residual/v1 units must not appear as installed compilation units. *)
 let test_residual_sc_surface_cmi_matches_base _ =
   skip_if
     (not

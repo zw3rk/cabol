@@ -569,9 +569,13 @@ let artifact_stem path =
   | Some index -> String.sub name 0 index
 
 let retired_install_stems =
-  [ "parse"; "smoke"; "parse_rd"; "parse_rd_diag";
+  [ "parse"; "smoke"; "parse_rd"; "parse_rd_core"; "parse_rd_diag";
+    "residual_sc_surface"; "vesting_portfolio";
     "cabol_pascard__parse"; "cabol_pascard__smoke";
-    "cabol_pascard__parse_rd"; "cabol_pascard__parse_rd_diag" ]
+    "cabol_pascard__parse_rd"; "cabol_pascard__parse_rd_core";
+    "cabol_pascard__parse_rd_diag";
+    "cabol_pascard__residual_sc_surface";
+    "cabol_pascard__vesting_portfolio" ]
 
 let test_retired_units_not_installed _ =
   skip_if
@@ -594,7 +598,7 @@ let test_retired_units_not_installed _ =
   assert_equal
     ~msg:
       (Printf.sprintf
-         "installed tree, including .private, must contain no retired Parse/Smoke/RD artifacts; hits=%s"
+         "installed tree, including .private, must contain no retired FC05/v1 parser/compiler artifacts; hits=%s"
          (String.concat "; " recursive_hits))
     [] recursive_hits
 
@@ -890,6 +894,35 @@ let test_public_cmis_cannot_compile_legacy _ =
       assert_failure "Recovery_vault.compile_checked_source compiled v1"
   | Error _ -> ()
 
+let test_recovery_vault_is_current_v2_adapter _ =
+  let module Vault = Cabol_pascard.Recovery_vault in
+  let specialization : Vault.specialization =
+    { beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string "beneficiary";
+      custodian = Cabol_kernel.Types.Pub_key_hash.of_string "custodian";
+      deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
+      minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
+  in
+  match Vault.compile_source ~path:"public-v2-recovery.pascard" specialization with
+  | Error message ->
+      assert_failure ("public Recovery_vault v2 adapter failed: " ^ message)
+  | Ok compiled ->
+      assert_equal ~msg:"adapter retains specialization" specialization
+        compiled.Vault.plan.specialization;
+      let direct = P.compile_source compiled.Vault.plan.source in
+      (match direct.Compile.artifacts with
+       | None ->
+           assert_failure
+             ("direct public v2 route rejected adapter source: "
+             ^ String.concat "; "
+                 (List.map Diag.to_string direct.Compile.diagnostics))
+       | Some artifact ->
+           assert_equal ~msg:"adapter and public route pretty UPLC identity"
+             artifact.Cabol_backend.Backend_artifacts.uplc_text
+             compiled.Vault.artifact.backend.uplc_text;
+           assert_equal ~msg:"adapter and public route fingerprint identity"
+             artifact.Cabol_backend.Backend_artifacts.build_fingerprint
+             compiled.Vault.artifact.fingerprint)
+
 let test_capability_ledger_is_exported _ =
   (* GREEN must publish an internal tested ledger on the product package.
      The RED assertion is that the enrolled table is executable here and that
@@ -1049,6 +1082,8 @@ let suite =
          >:: test_enrolled_purpose_accepts_selected_and_rejects_others;
          "public_cmis_cannot_compile_legacy"
          >:: test_public_cmis_cannot_compile_legacy;
+         "recovery_vault_is_current_v2_adapter"
+         >:: test_recovery_vault_is_current_v2_adapter;
          "capability_ledger_is_exported" >:: test_capability_ledger_is_exported;
          "product_examples_compile_file" >:: test_product_examples_compile_file;
          "public_compile_source_and_file_agree_on_fc00"

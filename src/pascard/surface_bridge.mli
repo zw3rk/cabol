@@ -1,10 +1,8 @@
-(** Strict post-parse bridge for the canonical FC01/FC03 Wirth scalar forms.
+(** Strict v2 token bridge into [Surface_resolve].
 
-    [of_string] first calls [Parse.menhir_of_string].  Only a successful
-    exact legacy AST is then aligned with the existing lexer and admitted to
-    [Surface_resolve].  The current normal parser stores source integers in
-    host [int] fields; the bridge therefore uses [Z.of_int] honestly and does
-    not yet admit arbitrary-precision source literals. *)
+    The bridge consumes Pascal-shaped v2 tokens structurally and retains
+    source spans for diagnostics and set expressions. It has no legacy Wirth
+    or FC05 recovery admission entry. *)
 
 type error =
   | Parse_error of {

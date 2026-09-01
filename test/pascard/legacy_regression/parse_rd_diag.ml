@@ -1,4 +1,4 @@
-(** Private structured RD / line-oriented parse seam (PASC-0).
+(** Test-only structured RD / line-oriented parse seam (PASC-0).
 
     Not installed. Returns [Parse_diag.t] with real line spans. Shares the
     single {!Parse_rd_core} authority with the public string [Parse_rd].

@@ -1,8 +1,8 @@
-(** PasCard vertical smoke: hand CPS / host AST / line surface →
+(** PasCard product compiler: host AST and singular v2 source route →
     [Compile.compile_from_cps].
 
     Gate 3 + C01 steps 1–5+: product track produces UPLC without the CABOL
-    surface frontend. Line-oriented [Parse] only; no field access. *)
+    surface frontend. Source compilation has one v2 route; no v1/RD fallback. *)
 
 open Cabol_backend
 
@@ -10,8 +10,6 @@ let language_id = "pascard"
 
 (* W5 / PASC-6 freeze stamp (matches examples/pascard/AUDIT-FREEZE.md). *)
 let language_version = "0.1.0-rc1"
-
-type surface_version = V1 | V2
 
 (** Surface schema → kernel [Schema.t] (field order preserved). *)
 let schema_to_kernel (s : Ast.schema_decl) : Cabol_kernel.Schema.t =
@@ -781,10 +779,6 @@ let compile_parsed_source ?config ?purpose ?(filename = "<input>") ?output_file
       compile_program_with_source ?config ?purpose ~filename ?output_file
         ~source:src prog
 
-(** Grammar/scanner fallback helpers. *)
-let parse_error_outcome ?notes msg : Compile.compile_outcome =
-  { artifacts = None; diagnostics = [ Diagnostic.error ~code:"PC-PARSE" ~message:msg ?notes ~language_id ~origin:Diagnostic.Parser () ] }
-
 let nongoal_outcome (hit : Nongoal.hit) : Compile.compile_outcome =
   let span = hit.Nongoal.span in
   {
@@ -861,205 +855,6 @@ let looks_like_script_argument_surface (src : string) : bool =
     | _ :: rest -> has_params_scriptcontext rest
   in
   has_plutus state || has_with_as_do state || has_params_scriptcontext state
-
-(** Legacy line-form [require-tx-*] without Wirth [begin] — public V2 keeps
-    Canonical V2's refusal for every program name and every operand spelling.
-    Explicit [~surface_version:V1] still accepts residual. *)
-let line_form_require_tx_surface (src : string) : bool =
-  if Parse_rd.source_has_begin_kw src then false
-  else
-    let has_require_tx = ref false in
-    let () =
-      fold_surface_tokens src
-        ~f:(fun () tok ->
-          match tok with
-          | Parser.REQUIRE_TX_SIGNED_BY | Parser.REQUIRE_TX_SIGNER_COUNT
-          | Parser.REQUIRE_TX_LOWER_BOUND | Parser.REQUIRE_TX_VALUE_PAID_TO
-          | Parser.REQUIRE_TX_REDEEMER_MESSAGE | Parser.REQUIRE_TX_REDEEMER_SHA256
-            ->
-              has_require_tx := true
-          | _ -> ())
-        ()
-    in
-    !has_require_tx
-
-(** Line-form scalar [require-eq]/[require-le]… without Wirth [begin] or
-    case/when structure — public V2 keeps Canonical V2's refusal for every
-    program name; explicit V1 still accepts residual. *)
-let line_form_scalar_require_surface (src : string) : bool =
-  if Parse_rd.source_has_begin_kw src then false
-  else
-    let has_scalar_req = ref false in
-    let has_case_shape = ref false in
-    let () =
-      fold_surface_tokens src
-        ~f:(fun () tok ->
-          match tok with
-          | Parser.REQUIRE_EQ | Parser.REQUIRE_NE | Parser.REQUIRE_LT
-          | Parser.REQUIRE_LE | Parser.REQUIRE_GT | Parser.REQUIRE_GE
-          | Parser.REQUIRE_BETWEEN | Parser.REQUIRE_TRUE | Parser.REQUIRE_FALSE
-            ->
-              has_scalar_req := true
-          | Parser.WHEN | Parser.END_CASE | Parser.CASE | Parser.VARIANT
-          | Parser.OTHERWISE ->
-              has_case_shape := true
-          | _ -> ())
-        ()
-    in
-    !has_scalar_req && not !has_case_shape
-
-(** Menhir AST surface (when-bind, typed variants, require-eq/le) — token
-    ownership, not raw substring. *)
-let looks_like_menhir_structured_surface (src : string) : bool =
-  let seen_type = ref false in
-  fold_surface_tokens src ~f:(fun acc tok ->
-      match tok with
-      | Parser.WHEN | Parser.END_CASE | Parser.REQUIRE_EQ | Parser.REQUIRE_LE ->
-          true
-      | Parser.TYPE ->
-          seen_type := true;
-          acc
-      | Parser.VARIANT when !seen_type -> true
-      | _ -> acc)
-    false
-
-(** Compatibility wrapper for the pre-OX-E10 public [Smoke] surface.
-    The current router no longer needs this predicate, but installed clients
-    can still depend on its structural program-header classification. *)
-let public_v2_same_name_non_candidate (src : string) : bool =
-  let header_name =
-    try
-      let lexbuf = Lexing.from_string src in
-      let rec skip () =
-        match Lexer.token lexbuf with
-        | Parser.NEWLINE -> skip ()
-        | token -> token
-      in
-      match skip () with
-      | Parser.PROGRAM -> (
-          match skip () with
-          | Parser.IDENT spelling -> Some spelling
-          | _ -> None)
-      | _ -> None
-    with _ -> None
-  in
-  match header_name with
-  | None -> false
-  | Some spelling ->
-      let n = String.lowercase_ascii spelling in
-      String.equal n "canonicalclaim"
-      || String.equal n "canonicalthreshold"
-      || String.equal n "legacyclaim"
-
-let compile_source_grammar_miss_fallback ?purpose
-    (grammar_err : Parse_checked.parse_error) src =
-  (* Historical V1 public compile surface: generic Menhir [Parser.Error] is
-     [PASC-E2001] at the structured seam (OX-E10 check keeps that code), but
-     residual arbitration / goldens expect [PC-PARSE] with the same span.
-     Owned [Parse_diag] codes (E21xx/E22xx/…) and lexer [PASC-E1001] stay. *)
-  let grammar_diag =
-    let d = Parse_checked.diagnostic_of_parse_error grammar_err in
-    if String.equal d.Diagnostic.code "PASC-E2001" then
-      (* Remap generic Menhir [Parser.Error] to historical [PC-PARSE] while
-         keeping the structured primary span; embed [line N:] in the message
-         so legacy goldens that scan [message] still see a location. *)
-      {
-        d with
-        Diagnostic.code = "PC-PARSE";
-        message =
-          Printf.sprintf "line %d: %s" grammar_err.Parse_diag.line_start
-            d.message;
-      }
-    else d
-  in
-  let grammar_line = grammar_err.Parse_diag.line_start in
-  match Residual_sc_surface.try_compile ?purpose src with
-  | Some ({ artifacts = Some _; _ } as out) -> out
-  | Some ({ artifacts = None; diagnostics } as out) -> (
-      let scanner_line =
-        List.find_map
-          (fun (d : Diagnostic.t) ->
-             Option.map (fun loc -> loc.Diagnostic.line_start) d.primary)
-          diagnostics
-      in
-      match (Some grammar_line, scanner_line) with
-      | Some gl, Some sl when sl < gl ->
-          (* Earlier scanner complaint than the grammar failure: grammar stays
-             primary (adv0821). Append scanner diagnostics as secondary so
-             PC-RESIDUAL-SC remains observable without a same-line primary swap. *)
-          let grammar : Compile.compile_outcome =
-            {
-              artifacts = None;
-              diagnostics =
-                [
-                  {
-                    grammar_diag with
-                    Diagnostic.notes =
-                      grammar_diag.Diagnostic.notes
-                      @ [
-                          Printf.sprintf
-                            "the residual line-scanner (line %d) also rejects \
-                             this source: %s"
-                            sl
-                            (String.concat "; "
-                               (List.map Diagnostic.to_string diagnostics));
-                        ];
-                  };
-                ];
-            }
-          in
-          {
-            grammar with
-            diagnostics = grammar.diagnostics @ diagnostics;
-          }
-      | Some gl, Some sl when sl = gl ->
-          (* Same-line tie: scanner stays primary; append parse secondary so
-             extra-params grammar refusals remain visible without swapping MODE
-             ownership. *)
-          {
-            out with
-            diagnostics = out.diagnostics @ [ grammar_diag ];
-          }
-      | _ -> out)
-  | None ->
-      ({ artifacts = None; diagnostics = [ grammar_diag ] }
-        : Compile.compile_outcome)
-
-let compile_source_v1 ?config ?purpose ?(filename = "<input>") (src : string) :
-    Compile.compile_outcome =
-  match Nongoal.detect ~filename src with
-  | Some hit -> nongoal_outcome hit
-  | None -> (
-      match Parse_checked.of_string_detailed ~filename src with
-      | Ok d -> (
-          match
-            compile_parsed_source ?config ?purpose ~filename ~detailed:d src
-              (Parse_checked.program_of_detailed d)
-          with
-          | { artifacts = Some _; _ } as out -> out
-          | { artifacts = None; _ } as general_out -> (
-              match Recovery_vault.compile_checked_source src with
-              | Ok compiled ->
-                  {
-                    artifacts = Some compiled.artifact.backend;
-                    diagnostics = [];
-                  }
-              | Error _ -> (
-                  match Canonical_v2.compile_source ?config ?purpose src with
-                  | { artifacts = Some _; _ } as vault_out -> vault_out
-                  | _ -> (
-                      match Residual_sc_surface.classify ?purpose src with
-                      | Residual_sc_surface.Classified_error (msg, line) ->
-                          let scanner =
-                            Residual_sc_surface.error_outcome ?line msg
-                          in
-                          {
-                            general_out with
-                            diagnostics =
-                              general_out.diagnostics @ scanner.diagnostics;
-                          }
-                      | _ -> general_out))))
-      | Error err -> compile_source_grammar_miss_fallback ?purpose err src)
 
 let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
     (src : string) : Compile.compile_outcome =
@@ -1192,26 +987,6 @@ let check_file (path : string) : Diagnostic.t list =
           ~origin:Diagnostic.Parser ();
       ]
   | Ok src -> check_source ~filename:path src
-
-(** Parse [path] then compile via grammar-first public route.
-
-    I/O or parse failure → [artifacts = None] + [PC-PARSE] Error. *)
-let compile_file_v1 ?config ?purpose ?output_file:_ (path : string) :
-    Compile.compile_outcome =
-  match
-    try Ok (In_channel.with_open_text path In_channel.input_all) with
-    | Sys_error msg -> Error msg
-  with
-  | Error msg ->
-      {
-        artifacts = None;
-        diagnostics =
-          [
-            Diagnostic.error ~code:"PC-PARSE" ~message:msg ~language_id
-              ~origin:Diagnostic.Parser ();
-          ];
-      }
-  | Ok src -> compile_source_v1 ?config ?purpose ~filename:path src
 
 let compile_file ?config ?purpose ?output_file (path : string) :
     Compile.compile_outcome =
@@ -3460,69 +3235,6 @@ let eval_residual_project_claim_amount (claim : Cabol_uplc.Uplc_ast.data) :
     match out.artifacts with
     | None ->
         Eval_reference.Failure "compile residual_project_claim_amount failed"
-    | Some arts -> Eval_reference.evaluate_validator_with_data arts claim
-  in
-  (out, ev)
-
-(** {1 W15 / PASC-1: real surface when-bind residual path} *)
-
-(** W15 / PASC-1: surface source for the [when Claim(amount)] residual shape.
-
-    The scrutinee [claim] is the program's Data parameter; the surface
-    [when Claim(amount)] arm binds field 0 of the Claim payload to [amount],
-    and [require-le amount MAX] residual-lowers to an on-chain [PLte]. This
-    is the source that [compile_surface_claim_when] parses and lowers — the
-    residual is no longer a hand-built stand-in but the real
-    parse → lower → compile path. [max_amount] is baked into the source so
-    changing it changes the residual (anti-theater). *)
-let surface_claim_when_source ?(max_amount = 100) () : string =
-  Printf.sprintf
-    "program PasCard-surface-claim-when\n\
-     params claim\n\
-     purpose spending\n\
-     type VestingAction variant Claim Refund\n\
-     case claim\n\
-     when Claim(amount)\n\
-     \  require-le amount %d\n\
-     \  accept\n\
-     when Refund\n\
-     \  reject refund\n\
-     end-case\n"
-    max_amount
-
-(** W15 / PASC-1: compile the real surface [when Claim(amount)] residual.
-
-    Parses the surface source (built from [max_amount]) and lowers it through
-    the product [Lower] path. The residual [UnConstrData]s the applied
-    [claim] Constr, reads the tag via [PFstPair], and on tag 0 (Claim)
-    projects field 0 amount via [PSndPair]→[PHeadList]→[PUnIData], then
-    [PLte amount max] under [TIf]; tag 1 (Refund) rejects. Anti-theater:
-    [max_amount] is in the source, so a different max yields a different
-    compiled residual. *)
-let compile_surface_claim_when ?(max_amount = 100) () : Compile.compile_outcome
-    =
-  compile_source_v1 (surface_claim_when_source ~max_amount ())
-
-(** W15 / PASC-1: evaluate the real surface [when Claim(amount)] residual on a
-    product [Data] blob ([claim] is the program's sole argument). Returns the
-    compile outcome plus the CEK reference result. Accepts iff the blob is a
-    Claim (tag 0) whose field-0 amount is ≤ [max_amount] (default [100]);
-    rejects (Failure) otherwise. The optional [surface_source] is accepted
-    for callers that want to override the default source (it is parsed and
-    lowered the same way). *)
-let eval_surface_claim_when
-    ?(max_amount = 100) ?surface_source
-    (claim : Cabol_uplc.Uplc_ast.data) :
-    Compile.compile_outcome * Eval_reference.t =
-  let out =
-    match surface_source with
-    | Some src -> compile_source_v1 src
-    | None -> compile_surface_claim_when ~max_amount ()
-  in
-  let ev =
-    match out.artifacts with
-    | None ->
-        Eval_reference.Failure "compile surface_claim_when residual failed"
     | Some arts -> Eval_reference.evaluate_validator_with_data arts claim
   in
   (out, ev)

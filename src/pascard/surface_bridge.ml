@@ -662,4 +662,3 @@ let of_v2_string ?(filename = "<input>") source =
   match of_v2_bridged ~filename source with
   | Ok { program; _ } -> Ok program
   | Error error -> Error error
-

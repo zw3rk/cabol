@@ -7,7 +7,7 @@
     [PASC-P5-E010] fallthrough.
 
     This module owns its tokenizer (retaining [NEWLINE]) and returns a
-    neutral [hit]. Callers ([Surface_bridge], [Smoke], [Parse]) convert hits
+    neutral [hit]. Product parser/compiler callers convert hits
     into route diagnostics. When several exclusions appear, [detect] reports
     the earliest source span. Non-recursive [function]/[procedure] forms,
     including a later main-program call of the same name, are not hits. *)

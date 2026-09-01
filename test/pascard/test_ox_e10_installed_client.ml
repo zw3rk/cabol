@@ -1,6 +1,6 @@
 (* Compiles the OX-E10 install client against installed cabol.pascard only.
-   Proves Ast.Subrange + public check/compile; private parse seams stay
-   unusable from outside the library (cmi under .private/). *)
+   Proves Ast.Subrange + public check/compile, current compiler internals stay
+   private, and retired v1/RD units are absent from the full install tree. *)
 
 open OUnit2
 
@@ -64,13 +64,16 @@ let test_ox_e10_install_client _ =
           (Filename.concat install_pascard_lib "cabol_pascard.cmi")))
     "dune build @install has not produced lib/cabol/pascard";
   assert_bool "client source present" (Sys.file_exists client_source);
-  (* Private-module .cmi must live under .private/, not as public units. *)
-  let private_needles =
+  let retained_private_needles =
     [
       "cabol_pascard__parse_type_meta.cmi";
       "cabol_pascard__parse_checked.cmi";
       "cabol_pascard__subrange_typing.cmi";
       "cabol_pascard__parse_diag.cmi";
+    ]
+  in
+  let retired_needles =
+    [
       "cabol_pascard__parse_rd_diag.cmi";
       "cabol_pascard__parse_rd_core.cmi";
       "cabol_pascard__parse_rd.cmi";
@@ -79,21 +82,19 @@ let test_ox_e10_install_client _ =
       "cabol_pascard__smoke.cmi";
     ]
   in
+  let entries =
+    try Array.to_list (Sys.readdir install_pascard_lib) with _ -> []
+  in
+  let private_entries =
+    try
+      Array.to_list (Sys.readdir (Filename.concat install_pascard_lib ".private"))
+    with _ -> []
+  in
   List.iter
     (fun needle ->
       let public = Filename.concat install_pascard_lib needle in
       let priv =
         Filename.concat (Filename.concat install_pascard_lib ".private") needle
-      in
-      (* dune may use mixed-case module suffixes; scan dir. *)
-      let entries =
-        try Array.to_list (Sys.readdir install_pascard_lib) with _ -> []
-      in
-      let private_entries =
-        try
-          Array.to_list
-            (Sys.readdir (Filename.concat install_pascard_lib ".private"))
-        with _ -> []
       in
       let public_hit =
         List.exists (fun e -> String.equal (basename_ci e) needle) entries
@@ -110,7 +111,19 @@ let test_ox_e10_install_client _ =
       assert_bool
         (Printf.sprintf "private install must contain %s (path %s)" needle priv)
         private_hit)
-    private_needles;
+    retained_private_needles;
+  List.iter
+    (fun needle ->
+      let installed =
+        List.exists (fun entry -> String.equal (basename_ci entry) needle) entries
+        || List.exists
+             (fun entry -> String.equal (basename_ci entry) needle)
+             private_entries
+      in
+      assert_bool
+        (Printf.sprintf "full install tree must not contain retired %s" needle)
+        (not installed))
+    retired_needles;
   let out_exe = Filename.temp_file "ox_e10_inst_" ".exe" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove out_exe with _ -> ())

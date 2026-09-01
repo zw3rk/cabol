@@ -1,4 +1,4 @@
-(** PasCard line-oriented surface (PASC-0 progressive grammar).
+(** Test-only PasCard line-oriented surface (PASC-0 progressive grammar).
 
     Keywords are case-insensitive. Blank lines and [#]/[//] line comments are
     skipped.

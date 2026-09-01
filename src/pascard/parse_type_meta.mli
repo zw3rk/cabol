@@ -1,6 +1,6 @@
 (** Private Menhir type/field location metadata.
 
-    Lifecycle is owned by [Parse]'s serialized Menhir entry: [reset] before
+    Lifecycle is owned by [Parse_checked]'s serialized Menhir entry: [reset] before
     [Parser.main], [take] on success / [reset] on every error path, always
     before the parse lock is released. Outside that window the table must
     stay empty; compile/check receive an explicit [t]. *)

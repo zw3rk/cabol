@@ -1,15 +1,44 @@
-(** Public PasCard Parse facade — program-only entry points.
+(** Test-only PasCard Parse facade — program-only regression entry points.
 
     Detailed Menhir + type-meta capture lives in private [Parse_checked]. *)
 
-let of_string src = Parse_checked.of_string ~filename:"<input>" src
+let unwrap_program = function
+  | Ok detailed -> Ok (Parse_checked.program_of_detailed detailed)
+  | Error error -> Error (Parse_checked.string_of_parse_error error)
 
-let of_file = Parse_checked.of_file
+let of_string_named ~filename source =
+  Legacy_parse_checked.of_string_detailed ~filename source |> unwrap_program
 
-let menhir_of_string src =
-  Parse_checked.menhir_of_string ~filename:"<input>" src
+let of_string source = of_string_named ~filename:"<input>" source
 
-let line_number_from_loc = Parse_checked.line_number_from_loc
+let of_file path =
+  match
+    try Ok (In_channel.with_open_text path In_channel.input_all) with
+    | Sys_error message -> Error ("PasCard parse: " ^ message)
+  with
+  | Error _ as error -> error
+  | Ok source -> of_string_named ~filename:path source
+
+let menhir_of_string source =
+  Parse_checked.menhir_of_string_detailed ~filename:"<input>" source
+  |> unwrap_program
+
+let line_number_from_loc message =
+  let length = String.length message in
+  let rec find index =
+    if index + 5 > length then None
+    else if String.sub message index 5 = "line " then
+      digits (index + 5) (index + 5)
+    else find (index + 1)
+  and digits start index =
+    if
+      index < length && message.[index] >= '0' && message.[index] <= '9'
+    then digits start (index + 1)
+    else if index = start then None
+    else int_of_string_opt (String.sub message start (index - start))
+  in
+  find 0
+
 let desugar_cardano_bools = Parse_checked.desugar_cardano_bools
 
 (** Private FC05 recovery / Wirth admission. Not installed.

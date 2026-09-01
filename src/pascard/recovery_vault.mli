@@ -1,8 +1,6 @@
-(** Source-associated canonical FC05 recovery vault.
-
-    This module is intentionally narrower than the general PasCard compiler:
-    its only admission route is the strict Menhir-to-located-surface bridge,
-    and its only backend route is the shared residual ScriptContext fragment. *)
+(** Source-associated canonical FC05 recovery vault over the current v2
+    parser/compiler route.  The retired FC05 parser and v1 compiler live only
+    in the non-installed regression library. *)
 
 type specialization = {
   beneficiary : Cabol_kernel.Types.Pub_key_hash.t;
@@ -14,7 +12,7 @@ type specialization = {
 type plan = private {
   path : string;
   source : string;
-  typed : Pascore.program;
+  typed : Pascore.v2_program;
   specialization : specialization;
   action_tags : (string * int) list;
 }
@@ -64,7 +62,6 @@ val evaluate_artifact : artifact -> Cabol_uplc.Uplc_ast.data -> Cabol_backend.Ev
 val evaluate : compiled -> Cabol_uplc.Uplc_ast.data -> Cabol_backend.Eval_reference.t
 val source_map_evidence : artifact -> (source_site list, string) result
 
-(** Test-only pure source-map classification seam. *)
 module For_test : sig
   val source_map_evidence :
     string ->
@@ -78,4 +75,5 @@ val measure_artifact :
   artifact ->
   claim_data:Cabol_uplc.Uplc_ast.data ->
   cancel_data:Cabol_uplc.Uplc_ast.data -> measurement_evidence
+
 val error_of_bridge : Surface_bridge.error -> string

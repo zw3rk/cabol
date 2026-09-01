@@ -21,14 +21,14 @@ let install_root = Filename.concat project_root "_build/install/default/lib"
 let client_source =
   Filename.concat project_root "test/pascard/pc03_bound_operand_client.ml"
 
-(* PC-03 Lower/Pascard/Surface_bridge CMI digests after the v2-only public
-   route break. Lower/Pascard move when Cabol_pascard imports change.
+(* PC-03 Lower/Pascard/Surface_bridge CMI digests after the FC05/v1 test-only
+   split. These move when the wrapped Cabol_pascard module inventory changes.
    Pascard keeps the explicit copied Ast signature (not [module Ast = Ast]).
    Surface_bridge moves only with the approved [of_string] removal — it must
    not export [parse_fc05_recovery]. *)
-let lower_cmi_digest = "a404866f9ad3a08b2661128ca4e1cb45"
-let pascard_cmi_digest = "82833170e7b2de044734990ab40d753e"
-let surface_bridge_cmi_digest = "baeae83e99cde885cda60e63ab8c5df8"
+let lower_cmi_digest = "971271093369c881741aa3b763637fb7"
+let pascard_cmi_digest = "95c1d80b4041c905ab13b29a14de8008"
+let surface_bridge_cmi_digest = "cccb474bea8a15b423e51365169cf088"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 let surface_bridge_unit = "Cabol_pascard__Surface_bridge"

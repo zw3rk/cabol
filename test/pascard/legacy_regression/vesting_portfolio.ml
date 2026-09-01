@@ -1,4 +1,4 @@
-(** Honest dual-artifact vesting claim/refund portfolio. *)
+(** Test-only honest dual-artifact vesting claim/refund portfolio. *)
 
 (* CONTRACT-SPECIFIC MODULE (adv0821 S3 fence — do not generalize).
 

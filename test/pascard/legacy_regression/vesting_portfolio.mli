@@ -1,4 +1,4 @@
-(** Honest dual-artifact vesting claim/refund portfolio.
+(** Test-only honest dual-artifact vesting claim/refund portfolio.
 
     [build] is the only admission entry point. It admits the two fixed Wirth
     programs, retains and reuses one first artifact for all scenarios of each

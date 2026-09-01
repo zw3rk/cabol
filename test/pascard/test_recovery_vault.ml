@@ -1,6 +1,6 @@
 open OUnit2
 
-module V = Cabol_pascard.Recovery_vault
+module V = Pascard_legacy_regression.Recovery_vault
 module P = Cabol_pascard.Pascore
 module Eval = Cabol_backend.Eval_reference
 module U = Cabol_uplc.Uplc_ast

@@ -1,4 +1,4 @@
-(** PasCard line-oriented surface with multi-line case/if (PASC-0).
+(** Test-only PasCard line-oriented surface with multi-line case/if (PASC-0).
 
     See [parse.mli]. Errors include [line N:] when a physical line is known.
 

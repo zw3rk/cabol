@@ -4,7 +4,8 @@
    FC01 claim, the FC03 threshold, and the FC05 recovery vault — checked
    against strict token-walk alignments over those fixed sources. It is a
    recognizer for those [flagship] shapes plus their typed lowering, not a
-   general PasCard compiler; the public route is grammar-first via [Smoke.compile_source_v2]. *)
+   general PasCard compiler; the public route is grammar-first via
+   [Product_compile.compile_source]. *)
 
 module S = Surface_ast
 module P = Pascore

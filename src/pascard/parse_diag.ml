@@ -2,7 +2,7 @@
 
     Codes and spans are supplied explicitly at the raise site (lexer
     positions or Menhir [$startpos]/[$endpos]), never recovered by scanning
-    formatted exception text. Public [Parse] formats with [to_string] only
+    formatted exception text. Test-only legacy parsing formats with [to_string]
     after a [t] exists. *)
 
 type t = {

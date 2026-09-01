@@ -1031,12 +1031,13 @@ let wirth_program (p : program) : (string, string) result =
   match Wirth.render p with
   | Error _ as error -> error
   | Ok source -> (
-      match Parse.of_string source with
+      match Parse_checked.menhir_of_string_detailed source with
       | Error msg ->
           Error
             ("PasCard Wirth formatter: generated source did not reparse: "
-            ^ msg)
-      | Ok reparsed when reparsed = p -> Ok source
+            ^ Parse_checked.string_of_parse_error msg)
+      | Ok detailed when Parse_checked.program_of_detailed detailed = p ->
+          Ok source
       | Ok _ ->
           Error
             "PasCard Wirth formatter: generated source would change AST \

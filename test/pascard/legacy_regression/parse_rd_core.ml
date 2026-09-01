@@ -1,4 +1,4 @@
-(** Shared recursive-descent PasCard parser core (PASC-0).
+(** Test-only recursive-descent PasCard parser core (PASC-0).
 
     Parameterized by an error sink so the historical installed string API
     and the private structured [Parse_diag] path share one authority. *)

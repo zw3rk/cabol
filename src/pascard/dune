@@ -24,27 +24,21 @@
   lower
   lexer
   parser
-  parse_rd_core
-  parse_rd
-  parse_rd_diag
   parse_type_meta
   parse_diag
   subrange_typing
   parse_checked
-  parse
-  smoke
+  product_compile
   pretty
   host_eval
   host_codec
   bound_coll
   residual_sc
-  residual_sc_surface
   datum_bound
   script_record
   family_fc_residual
-  recovery_vault
   measurement_tools
-  vesting_portfolio
+  recovery_vault
   flagship_envelope
   flagship_process
   route_capability)
@@ -52,20 +46,14 @@
   flagship_process
   measurement_tools
   nongoal
-  parse_rd
-  parse_rd_core
   parse_type_meta
   parse_diag
-  parse_rd_diag
   subrange_typing
   parse_checked
-  parse
-  residual_sc_surface
-  smoke
+  product_compile
   route_capability
   lexer
-  parser
-  vesting_portfolio)
+  parser)
  ; Seal teaching/datum cores into public facades (backend pluc_process pattern).
  ; Duplication across v2_teaching + canonical_v2 is intentional; cores must not
  ; appear as installable compilation units under pascard/.private.

@@ -1476,7 +1476,7 @@ let validate_no_unreachable_after_terminal (s : Ast.stmt) :
   validate s
 
 let lower_program (p : Ast.program) : (lowered_program, string) result =
-  let p = { p with Ast.body = Parse.desugar_cardano_bools p.body } in
+  let p = { p with Ast.body = Parse_checked.desugar_cardano_bools p.body } in
   match validate_no_unreachable_after_terminal p.body with
   | Error _ as error -> error
   | Ok () ->

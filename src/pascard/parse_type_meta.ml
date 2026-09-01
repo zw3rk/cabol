@@ -1,6 +1,6 @@
 (** Private parse-time type/field location table for OX-E10 Typing spans.
 
-    Filled only while the Menhir parse lock is held. [Parse] resets before
+    Filled only while the Menhir parse lock is held. [Parse_checked] resets before
     [Parser.main], then [take]s immediately after success (or [reset]s on
     every error path) before releasing the lock. Callers outside that
     window must never [take]/[reset]/[snapshot] ambient state — they
