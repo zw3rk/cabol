@@ -104,6 +104,83 @@ let parse_string ?(filename = "<string>") source =
           (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename pos
              ("Unexpected error: " ^ Printexc.to_string e)))
 
+(** Parse transformed text while exposing physical source positions to
+    Menhir.  Before each lex call we restore the lexer's transformed offset;
+    after it returns we replace only the public token positions with origins.
+    This keeps ocamllex state coherent while every [$startpos]/[$endpos]
+    consumed by the grammar names the original main file or copybook. *)
+let parse_preprocessed preprocessed =
+  with_parse_lock (fun () ->
+    let source = Preprocessor.preprocessed_text preprocessed in
+    let initial_origin = Preprocessor.start_origin_at preprocessed 0 in
+    let lexbuf = Lexer.from_string initial_origin.filename source in
+    let raw_start = ref lexbuf.Lexing.lex_start_p in
+    let raw_current = ref lexbuf.Lexing.lex_curr_p in
+    let physical_position
+        (origin_at : Preprocessor.preprocessed -> int -> Preprocessor.origin)
+        position =
+      let (origin : Preprocessor.origin) =
+        origin_at preprocessed position.Lexing.pos_cnum
+      in
+      {
+        Lexing.pos_fname = origin.filename;
+        pos_lnum = origin.line;
+        pos_bol = 0;
+        pos_cnum = origin.column;
+      }
+    in
+    let next_token lexbuf =
+      lexbuf.Lexing.lex_start_p <- !raw_start;
+      lexbuf.Lexing.lex_curr_p <- !raw_current;
+      let token = Lexer.next_token lexbuf in
+      raw_start := lexbuf.Lexing.lex_start_p;
+      raw_current := lexbuf.Lexing.lex_curr_p;
+      lexbuf.Lexing.lex_start_p <-
+        physical_position Preprocessor.start_origin_at !raw_start;
+      lexbuf.Lexing.lex_curr_p <-
+        physical_position Preprocessor.end_origin_at !raw_current;
+      token
+    in
+    let source_line position =
+      try
+        let channel = open_in position.Lexing.pos_fname in
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr channel)
+          (fun () ->
+            let rec nth line =
+              let text = input_line channel in
+              if line = position.pos_lnum then text else nth (line + 1)
+            in
+            nth 1)
+      with _ -> ""
+    in
+    try Ok (Parser.program next_token lexbuf) with
+    | Lexer.LexError (message, raw_position) ->
+        let position =
+          physical_position Preprocessor.start_origin_at raw_position
+        in
+        Error
+          (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR"
+             position.pos_fname position ("Lexical error: " ^ message))
+    | Parser.Error ->
+        let position = lexbuf.Lexing.lex_curr_p in
+        let enhanced_message =
+          Syntax_helper.format_syntax_error position.pos_fname position
+            "Syntax error" (source_line position)
+        in
+        Error
+          (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR"
+             position.pos_fname position enhanced_message)
+    | Failure message ->
+        let position = lexbuf.Lexing.lex_curr_p in
+        Error (make_error position.pos_fname position message)
+    | exception_ ->
+        let position = lexbuf.Lexing.lex_curr_p in
+        Error
+          (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED"
+             position.pos_fname position
+             ("Unexpected error: " ^ Printexc.to_string exception_)))
+
 (** Parse a file containing CABOL source code (without preprocessing) *)
 let parse_file_raw filename =
   try
@@ -164,9 +241,9 @@ let parse_file ?(copy_dirs = []) filename =
     close_in channel;
     
     (* Preprocess to expand COPY statements *)
-    let preprocessed = 
+    let preprocessed =
       try
-        Preprocessor.preprocess_file ~copy_dirs ~filename ~content
+        Preprocessor.preprocess_file_with_origins ~copy_dirs ~filename ~content
       with
       | Preprocessor.CopyFileNotFound name ->
           raise (Failure (Printf.sprintf "Copybook not found: %s" name))
@@ -176,7 +253,7 @@ let parse_file ?(copy_dirs = []) filename =
     in
     
     (* Parse preprocessed content *)
-    let result = parse_string ~filename preprocessed in
+    let result = parse_preprocessed preprocessed in
     (* Expand blockchain types after parsing *)
     match result with
     | Ok program -> Ok (Type_expansion.expand_program program)

@@ -25,6 +25,74 @@ class AuditError(ValueError):
     pass
 
 
+# These two fixtures were generated from preprocessed line numbers.  Their
+# accepted candidates must move every old provenance tuple to the exact
+# physical source site.  All other fixtures retain provenance byte-for-byte.
+PROVENANCE_REPAIRS: dict[
+    str, dict[tuple[str, int, int], tuple[str, int, int]]
+] = {
+    "test_copy_suppressing": {
+        (
+            "test/golden/sourcemaps/test_copy_suppressing/"
+            "test_copy_suppressing.cabol",
+            19,
+            10,
+        ): (
+            "test/golden/sourcemaps/test_copy_suppressing/"
+            "test_copy_suppressing.cabol",
+            18,
+            10,
+        ),  # SCRIPT-INFO, before COPY inserted three lines
+        (
+            "test/golden/sourcemaps/test_copy_suppressing/"
+            "test_copy_suppressing.cabol",
+            25,
+            7,
+        ): (
+            "test/golden/sourcemaps/test_copy_suppressing/"
+            "test_copy_suppressing.cabol",
+            24,
+            7,
+        ),  # MAIN-LOGIC, after SUPPRESS removed two lines
+    },
+    "test_replace_directive": {
+        (
+            "test/golden/sourcemaps/test_replace_directive/"
+            "test_replace_directive.cabol",
+            24,
+            10,
+        ): (
+            "test/golden/sourcemaps/test_replace_directive/"
+            "test_replace_directive.cabol",
+            27,
+            10,
+        ),  # SCRIPT-INFO, after removed REPLACE directives
+        (
+            "test/golden/sourcemaps/test_replace_directive/"
+            "test_replace_directive.cabol",
+            29,
+            7,
+        ): (
+            "test/golden/sourcemaps/test_replace_directive/"
+            "test_replace_directive.cabol",
+            32,
+            7,
+        ),  # MAIN-LOGIC
+        (
+            "test/golden/sourcemaps/test_replace_directive/"
+            "test_replace_directive.cabol",
+            31,
+            11,
+        ): (
+            "test/golden/sourcemaps/test_replace_directive/"
+            "test_replace_directive.cabol",
+            34,
+            11,
+        ),  # MOVE / WS-TEST-VALUE use site
+    },
+}
+
+
 def load_strict_json(path: Path) -> dict[str, Any]:
     def reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
@@ -131,6 +199,70 @@ def provenance(segments: Iterable[Segment]) -> Counter[tuple[Any, ...]]:
     return Counter(segment[2:] for segment in segments)
 
 
+def expected_provenance(
+    fixture: str, golden_segments: Iterable[Segment]
+) -> Counter[tuple[Any, ...]]:
+    repairs = PROVENANCE_REPAIRS.get(fixture, {})
+    expected: Counter[tuple[Any, ...]] = Counter()
+    for _, _, source, line, column, name in golden_segments:
+        if source is not None and line is not None and column is not None:
+            source, line, column = repairs.get(
+                (source, line, column), (source, line, column)
+            )
+        expected[(source, line, column, name)] += 1
+    return expected
+
+
+def validate_provenance(
+    path: Path,
+    fixture: str,
+    candidate_segments: Iterable[Segment],
+    golden_segments: Iterable[Segment],
+) -> None:
+    actual = provenance(candidate_segments)
+    expected = expected_provenance(fixture, golden_segments)
+    if actual != expected:
+        missing = expected - actual
+        unexpected = actual - expected
+        raise AuditError(
+            f"{path}: original source/name provenance differs from the exact "
+            f"physical-source repair (missing={sum(missing.values())}, "
+            f"unexpected={sum(unexpected.values())})"
+        )
+
+
+def validate_original_positions(path: Path, segments: Iterable[Segment]) -> None:
+    source_lines: dict[str, list[bytes]] = {}
+    for _, _, source, line, column, _ in segments:
+        if source is None:
+            continue
+        if line is None or column is None:
+            raise AuditError(f"{path}: sourced segment has missing origin coordinates")
+        if source not in source_lines:
+            source_path = Path(source)
+            if not source_path.is_file():
+                raise AuditError(f"{path}: mapped source does not exist: {source}")
+            source_lines[source] = source_path.read_bytes().split(b"\n")
+        lines = source_lines[source]
+        if not 0 <= line < len(lines):
+            raise AuditError(f"{path}: original line {line} is outside {source}")
+        if not 0 <= column < len(lines[line]):
+            raise AuditError(
+                f"{path}: original {line}:{column} is outside {source} line length "
+                f"{len(lines[line])}"
+            )
+        source_byte = lines[line][column]
+        if source_byte in b" \t\r\f\v":
+            raise AuditError(
+                f"{path}: original {line}:{column} points to whitespace in {source}"
+            )
+        if source_byte & 0xC0 == 0x80:
+            raise AuditError(
+                f"{path}: original {line}:{column} points inside a UTF-8 code point "
+                f"in {source}"
+            )
+
+
 def validate_generated_positions(path: Path, segments: list[Segment], text: bytes) -> int:
     line_bytes = text.split(b"\n")
     columns_by_line: dict[int, list[int]] = defaultdict(list)
@@ -185,8 +317,10 @@ def compare_candidate(candidate_map: Path) -> tuple[int, int]:
             f"{candidate_map}: segment count changed from {len(golden_segments)} "
             f"to {len(candidate_segments)}"
         )
-    if provenance(candidate_segments) != provenance(golden_segments):
-        raise AuditError(f"{candidate_map}: original source/name provenance changed")
+    validate_provenance(
+        candidate_map, candidate_map.parent.name, candidate_segments, golden_segments
+    )
+    validate_original_positions(candidate_map, candidate_segments)
 
     validate_generated_positions(candidate_map, candidate_segments, emitted)
     old_columns: dict[int, list[int]] = defaultdict(list)
@@ -264,11 +398,13 @@ def self_test() -> None:
         candidate_uplc = fixture / "tiny.pretty.uplc"
         candidate_uplc.write_bytes(b"abc\n")
         Path(f"{candidate_uplc}.golden").write_bytes(b"abc\n")
+        source = fixture / "tiny.cabol"
+        source.write_text(" ab\n  cd\n")
         base = {
             "version": 3,
             "file": "tiny.pretty.uplc",
             "sourceRoot": "",
-            "sources": ["tiny.cabol"],
+            "sources": [str(source)],
             "names": ["x"],
         }
         golden = dict(base)
@@ -308,6 +444,80 @@ def self_test() -> None:
             assert "monotone" in str(error)
         else:
             raise AssertionError("non-monotone candidate passed")
+
+        main_source = (
+            "test/golden/sourcemaps/test_copy_suppressing/"
+            "test_copy_suppressing.cabol"
+        )
+        golden_segments = [(0, 0, main_source, 19, 10, "x")]
+        repaired_segments = [(0, 0, main_source, 18, 10, "x")]
+        validate_provenance(
+            candidate_map, "test_copy_suppressing", repaired_segments, golden_segments
+        )
+        for label, mutant in (
+            ("missing origin", [(0, 0, None, None, None, None)]),
+            ("wrong source", [(0, 0, "copybook.cpy", 18, 10, "x")]),
+            ("shifted coordinate", [(0, 0, main_source, 18, 11, "x")]),
+        ):
+            try:
+                validate_provenance(
+                    candidate_map, "test_copy_suppressing", mutant, golden_segments
+                )
+            except AuditError:
+                pass
+            else:
+                raise AssertionError(f"{label} provenance mutant passed")
+
+        # A repair is source-qualified.  A copybook can have the same line and
+        # byte column as the main file without inheriting the main-file move.
+        copy_source = "copybooks/colliding_site.cpy"
+        collision_golden = [
+            (0, 0, main_source, 19, 10, "main"),
+            (0, 1, copy_source, 19, 10, "copy"),
+        ]
+        collision_repaired = [
+            (0, 0, main_source, 18, 10, "main"),
+            (0, 1, copy_source, 19, 10, "copy"),
+        ]
+        validate_provenance(
+            candidate_map,
+            "test_copy_suppressing",
+            collision_repaired,
+            collision_golden,
+        )
+        collision_mutant = [
+            (0, 0, main_source, 18, 10, "main"),
+            (0, 1, copy_source, 18, 10, "copy"),
+        ]
+        try:
+            validate_provenance(
+                candidate_map,
+                "test_copy_suppressing",
+                collision_mutant,
+                collision_golden,
+            )
+        except AuditError:
+            pass
+        else:
+            raise AssertionError("source-collision repair mutant passed")
+
+        # Source Map v3 columns are byte offsets.  The ASCII x starts at byte
+        # column two even though it is the second Unicode code point.
+        utf8_source = fixture / "utf8.cabol"
+        utf8_source.write_bytes("\u00e9x\n".encode("utf-8"))
+        validate_original_positions(
+            candidate_map,
+            [(0, 0, str(utf8_source), 0, 2, "utf8-byte-column")],
+        )
+        try:
+            validate_original_positions(
+                candidate_map,
+                [(0, 0, str(utf8_source), 0, 1, "utf8-shifted-column")],
+            )
+        except AuditError as error:
+            assert "inside a UTF-8 code point" in str(error)
+        else:
+            raise AssertionError("UTF-8 continuation-byte column mutant passed")
 
 
 def main() -> int:
