@@ -20,6 +20,7 @@ let typ_equal left right =
     | Basic_core.PosixTime, Basic_core.PosixTime
     | Basic_core.Lovelace, Basic_core.Lovelace
     | Basic_core.PaymentKeyHash, Basic_core.PaymentKeyHash
+    | Basic_core.TxId, Basic_core.TxId
     | Basic_core.Credential, Basic_core.Credential
     | Basic_core.TxOutput, Basic_core.TxOutput
     | Basic_core.ScriptContext, Basic_core.ScriptContext -> true
@@ -104,7 +105,7 @@ let rec valid_type declarations span typ =
   match typ with
   | Basic_core.Integer | Basic_core.Boolean | Basic_core.ByteString
   | Basic_core.PosixTime | Basic_core.Lovelace | Basic_core.PaymentKeyHash
-  | Basic_core.Credential | Basic_core.ScriptContext ->
+  | Basic_core.TxId | Basic_core.Credential | Basic_core.ScriptContext ->
       Ok ()
   | Basic_core.TxOutput ->
       invalid "TxOutput is context-only and may not occur in an ordinary type"
@@ -249,7 +250,8 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
            || typ_equal expression.typ Basic_core.Lovelace then Ok ()
         else bad expression.span "integer expression type is inconsistent"
     | Basic_core.Bytes_literal _ ->
-        if typ_equal expression.typ Basic_core.ByteString then Ok ()
+        if typ_equal expression.typ Basic_core.ByteString
+           || typ_equal expression.typ Basic_core.TxId then Ok ()
         else bad expression.span "bytes expression type is inconsistent"
     | Basic_core.Time _ ->
         if typ_equal expression.typ Basic_core.PosixTime then Ok ()
@@ -389,6 +391,30 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
            when typ_equal signer.typ Basic_core.PaymentKeyHash
                 && typ_equal expression.typ Basic_core.Boolean -> Ok ()
          | Ok () -> bad expression.span "TRANSACTION_SIGNED_BY type is inconsistent")
+    | Basic_core.Transaction_redeemer_message { message } ->
+        (match check message with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal message.typ Basic_core.ByteString
+                && typ_equal expression.typ Basic_core.Boolean -> Ok ()
+         | Ok () ->
+             bad expression.span
+               "TRANSACTION_REDEEMER_MESSAGE type is inconsistent")
+    | Basic_core.Transaction_authority_spent { tx_id; index } ->
+        (match check tx_id, check index with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (), Ok ()
+           when typ_equal tx_id.typ Basic_core.TxId
+                && typ_equal index.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean -> Ok ()
+         | Ok (), Ok () ->
+             bad expression.span
+               "TRANSACTION_AUTHORITY_SPENT type is inconsistent")
+    | Basic_core.Transaction_mints_exactly_one ->
+        if typ_equal expression.typ Basic_core.Boolean then Ok ()
+        else
+          bad expression.span
+            "TRANSACTION_MINTS_EXACTLY_ONE type is inconsistent"
     | Basic_core.Transaction_validity_starts_at_or_after { deadline } ->
         (match check deadline with
          | Error error -> Error error

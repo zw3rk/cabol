@@ -22,6 +22,7 @@ let use_before_assignment = "ABAS-E2205"
 let type_mismatch = "ABAS-E2206"
 let invalid_operator = "ABAS-E2207"
 let invalid_condition = "ABAS-E2208"
+let invalid_txid_literal = "ABAS-E2241"
 let immutable_assignment = "ABAS-E2209"
 let invalid_for_each_iterable = "ABAS-E2235"
 let invalid_for_each_body = "ABAS-E2236"
@@ -649,6 +650,18 @@ and check_const_initializer resolver
       | None ->
           mismatch Basic_core.PaymentKeyHash
             "a quoted string of exactly 56 hexadecimal characters (28 bytes)")
+  | Some Basic_core.TxId, String hex when String.length hex <> 64 ->
+      error_at source.span invalid_txid_literal
+        (Printf.sprintf
+           "a TxId literal is a quoted string of exactly 64 hexadecimal characters (32 bytes); %d characters given"
+           (String.length hex))
+  | Some Basic_core.TxId, String hex -> (
+      match Cabol_backend.Residual_line_dsl.decode_hex hex with
+      | Some bytes when Bytes.length bytes = 32 ->
+          Ok (expr source.span Basic_core.TxId (Basic_core.Bytes_literal bytes))
+      | _ ->
+          error_at source.span invalid_txid_literal
+            "a TxId literal must contain only hexadecimal characters")
   | Some Basic_core.PosixTime, Integer value ->
       Ok (expr source.span Basic_core.PosixTime (Basic_core.Time value))
   | Some Basic_core.Lovelace, Integer value when Z.sign value >= 0 ->
@@ -662,6 +675,9 @@ and check_const_initializer resolver
   | Some Basic_core.PaymentKeyHash, _ ->
       mismatch Basic_core.PaymentKeyHash
         "a quoted string of exactly 56 hexadecimal characters (28 bytes)"
+  | Some Basic_core.TxId, _ ->
+      mismatch Basic_core.TxId
+        "a quoted string of exactly 64 hexadecimal characters (32 bytes)"
   | Some Basic_core.ByteString, _ ->
       mismatch Basic_core.ByteString "a quoted string literal"
   | Some Basic_core.PosixTime, _ ->

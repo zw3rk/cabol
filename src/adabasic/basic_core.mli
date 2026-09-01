@@ -12,6 +12,7 @@ type typ =
   | PosixTime
   | Lovelace
   | PaymentKeyHash
+  | TxId
   | Credential
   | TxOutput
   | ScriptContext
@@ -158,6 +159,9 @@ and expr_node =
   | Validity_starts_at_or_after of { validity_lower : expr; deadline : expr }
   | Output_paid_to of { output : expr; beneficiary : expr }
   | Transaction_signed_by of { signer : expr }
+  | Transaction_redeemer_message of { message : expr }
+  | Transaction_authority_spent of { tx_id : expr; index : expr }
+  | Transaction_mints_exactly_one
   | Transaction_validity_starts_at_or_after of { deadline : expr }
   | Transaction_validity_starts_after of { deadline : expr }
   | Value_paid_to_at_least of { beneficiary : expr; minimum : expr }

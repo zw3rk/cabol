@@ -1,0 +1,586 @@
+(** General residual lowering for checked transaction predicates.
+
+    This module owns semantic Core shapes only. It does not inspect source
+    paths, source bytes, contract names, or validator names. *)
+
+module Core = Basic_core
+module Fragment = Cabol_backend.Residual_sc_fragment
+module Builder = Cabol_backend.Cps_builder
+module Input = Cabol_backend.Backend_input
+module Config = Cabol_backend.Backend_config
+module Artifacts = Cabol_backend.Backend_artifacts
+module Compile = Cabol_backend.Compile
+module Runtime = Basic_signer_runtime
+
+let ( let* ) = Result.bind
+
+type attempt =
+  | Not_applicable
+  | Compiled of Compile.compile_outcome
+  | Lowering_error of Syntax.error
+
+let malformed_core = "ABAS-CORE-RESIDUAL"
+let backend_failure = "ABAS-CORE-BACKEND"
+let max_context_signatories = 8
+let max_context_inputs = 8
+let max_context_mint_policies = 8
+
+let error_at span code message = Error { Syntax.code; span; message }
+
+let site stable_name span : Fragment.site =
+  { stable_name; loc = Runtime.backend_loc span }
+
+let fragment_result span result =
+  Result.map_error
+    (fun error ->
+      { Syntax.code = backend_failure; span;
+        message =
+          Fragment.error_code error ^ ": " ^ Fragment.error_message error })
+    result
+
+let kernel_purpose = function
+  | Core.Spending -> Cabol_kernel.Script_context.Spending
+  | Core.Minting -> Cabol_kernel.Script_context.Minting
+  | Core.Certifying -> Cabol_kernel.Script_context.Certifying
+  | Core.Rewarding -> Cabol_kernel.Script_context.Rewarding
+  | Core.Voting -> Cabol_kernel.Script_context.Voting
+  | Core.Proposing -> Cabol_kernel.Script_context.Proposing
+
+let guard_purpose = function
+  | Core.Spending -> Fragment.Guard_spending
+  | Core.Minting -> Fragment.Guard_minting
+  | Core.Certifying -> Fragment.Guard_certifying
+  | Core.Rewarding -> Fragment.Guard_rewarding
+  | Core.Voting -> Fragment.Guard_voting
+  | Core.Proposing -> Fragment.Guard_proposing
+
+let backend_config () =
+  let config = Config.default () in
+  { config with
+    language_id = "adabasic";
+    language_version = "checked-core-residual";
+    compiler_version = "adabasic-checked-core-residual";
+    deterministic_seed = "adabasic-checked-core-residual";
+    emit_source_map = true;
+    residual_mode = Some Artifacts.Residual }
+
+let compile_fragment ~output_file ~filename ~source
+    (contract : Core.contract) (validator : Core.validator) fragment =
+  let* locs =
+    fragment_result validator.span
+      (Fragment.to_source_map_locs ~output_file fragment)
+  in
+  let program =
+    Builder.program ~name:contract.name ~params:[ "ctx" ]
+      ~body:(Fragment.term fragment) ()
+  in
+  let input =
+    { Input.program;
+      source_files = [ { path = filename; content = Some source } ];
+      field_strategy = Input.No_fields;
+      language_id = "adabasic";
+      language_version = "checked-core-residual";
+      purpose = Some (kernel_purpose validator.purpose);
+      source_map_locs = Some locs }
+  in
+  Ok (Compile.compile_from_cps (backend_config ()) input)
+
+let rec strip (expression : Core.expr) =
+  match expression.node with
+  | Core.Parenthesized inner -> strip inner
+  | _ -> expression
+
+let bytes_literal expected (expression : Core.expr) =
+  let expression = strip expression in
+  match expression.node with
+  | Core.Bytes_literal bytes when expression.typ = expected -> Some bytes
+  | _ -> None
+
+let keyhash_literal expression =
+  let expression = strip expression in
+  match expression.node with
+  | Core.Keyhash bytes when expression.typ = Core.PaymentKeyHash -> Some bytes
+  | _ -> None
+
+let nonnegative_host_int (expression : Core.expr) =
+  let expression = strip expression in
+  match expression.node with
+  | Core.Int value
+    when expression.typ = Core.Integer && Z.sign value >= 0
+         && Z.fits_int value ->
+      Some (Z.to_int value)
+  | _ -> None
+
+type requirement =
+  | Signer of bytes
+  | Redeemer_message of bytes
+  | Authority of bytes * int
+  | Mints_exactly_one
+
+let requirement (expression : Core.expr) =
+  let expression = strip expression in
+  match expression.node with
+  | Core.Transaction_signed_by { signer } ->
+      Option.map (fun pkh -> Signer pkh) (keyhash_literal signer)
+  | Core.Transaction_redeemer_message { message } ->
+      Option.map
+        (fun bytes -> Redeemer_message bytes)
+        (bytes_literal Core.ByteString message)
+  | Core.Transaction_authority_spent { tx_id; index } -> (
+      match bytes_literal Core.TxId tx_id, nonnegative_host_int index with
+      | Some tx_id, Some index when Bytes.length tx_id = 32 ->
+          Some (Authority (tx_id, index))
+      | _ -> None)
+  | Core.Transaction_mints_exactly_one -> Some Mints_exactly_one
+  | _ -> None
+
+let body_without_script_narrowing (validator : Core.validator) =
+  match validator.context, validator.body with
+  | Some _,
+    [ { Core.node = Core.With_as (_, Core.Enum _, body); _ } ] ->
+      Some body
+  | None, body -> Some body
+  | _ -> None
+
+let requirement_body (validator : Core.validator) =
+  match body_without_script_narrowing validator with
+  | None -> None
+  | Some body -> (
+      match List.rev body with
+      | { Core.node = Core.Accept; span = accept_span; _ } :: reversed ->
+          let rec collect result novel signer = function
+            | [] -> Some (List.rev result, novel, signer, accept_span)
+            | ({ Core.node = Core.Require expression; _ } as statement) :: rest
+              -> (
+                match requirement expression with
+                | None -> None
+                | Some requirement ->
+                    let novel =
+                      novel
+                      ||
+                      match requirement with
+                      | Redeemer_message _ | Authority _ | Mints_exactly_one ->
+                          true
+                      | Signer _ -> false
+                    in
+                    let signer =
+                      match requirement with Signer pkh -> Some pkh | _ -> signer
+                    in
+                    collect ((statement, requirement) :: result) novel signer
+                      rest)
+            | _ -> None
+          in
+          collect [] false None (List.rev reversed)
+      | _ -> None)
+
+let requirement_allowed purpose = function
+  | Signer _ | Redeemer_message _ -> purpose = Core.Spending
+  | Authority _ | Mints_exactly_one -> purpose = Core.Minting
+
+let lower_requirement ~scope (statement : Core.statement) requirement success =
+  let require_site = site (Printf.sprintf "require-%d" statement.id) statement.span in
+  match requirement with
+  | Signer pkh ->
+      fragment_result statement.span
+        (Fragment.signer_present ~scope ~context_var:"ctx" ~pkh
+           ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~success)
+  | Redeemer_message message ->
+      fragment_result statement.span
+        (Fragment.redeemer_message_is ~scope ~context_var:"ctx" ~message
+           ~site:require_site
+           ~reject:"AdaBasic redeemer message REQUIRE failed" ~success)
+  | Authority (tx_id, index) ->
+      fragment_result statement.span
+        (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+           ~tx_id ~index ~max_inputs:max_context_inputs ~site:require_site
+           ~reject:"AdaBasic authority REQUIRE failed" ~success)
+  | Mints_exactly_one ->
+      fragment_result statement.span
+        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
+           ~max_policies:max_context_mint_policies ~site:require_site
+           ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~success)
+
+let lower_requirement_body ~output_file ~filename ~source
+    (contract : Core.contract) (validator : Core.validator) requirements
+    signer accept_span =
+  let* scope =
+    fragment_result validator.span
+      (Fragment.make_scope "adabasic-checked-core")
+  in
+  let* success =
+    fragment_result accept_span
+      (Fragment.unit_success ~scope ~site:(site "accept" accept_span))
+  in
+  let* requirements =
+    List.fold_right
+      (fun (statement, requirement) result ->
+        let* success = result in
+        lower_requirement ~scope statement requirement success)
+      requirements (Ok success)
+  in
+  let* bounded =
+    match signer, validator.purpose with
+    | Some pkh, Core.Spending ->
+        fragment_result validator.span
+          (Fragment.bounded_authorized_signer_count_at_least ~scope
+             ~context_var:"ctx" ~authorized:[ pkh ] ~threshold:0
+             ~max_signatories:max_context_signatories
+             ~loop_site:(site "signatory-bound-loop" validator.span)
+             ~membership_site:(site "signatory-bound-membership" validator.span)
+             ~sum_site:(site "signatory-bound-sum" validator.span)
+             ~threshold_site:(site "signatory-bound-check" validator.span)
+             ~overflow_site:(site "signatory-bound-overflow" validator.span)
+             ~reject:"AdaBasic signatory-bound guard failed"
+             ~overflow_reject:
+               "AdaBasic signatory list exceeds approved MAX 8"
+             ~success:requirements)
+    | _ -> Ok requirements
+  in
+  let* fragment =
+    fragment_result validator.span
+      (Fragment.declare_purpose ~purpose:(guard_purpose validator.purpose)
+         ~scope ~context_var:"ctx" ~site:(site "purpose" validator.span)
+         ~reject:"AdaBasic validator purpose mismatch" ~success:bounded)
+  in
+  compile_fragment ~output_file ~filename ~source contract validator fragment
+
+type name_supply = {
+  mutable next : int;
+  mutable locations : (string * Cabol_common.Ast.loc) list;
+}
+
+let fresh supply label span =
+  let name = Printf.sprintf "adabasic_core_%s_%d" label supply.next in
+  supply.next <- supply.next + 1;
+  supply.locations <- (name, Runtime.backend_loc span) :: supply.locations;
+  name
+
+let lambda parameter body =
+  Cabol_cps.Cps_ast.TApp
+    ( Cabol_cps.Cps_ast.TValue (Cabol_cps.Cps_ast.VBuiltin "lambda"),
+      [ Cabol_cps.Cps_ast.TVar parameter; body ] )
+
+let fix body =
+  Cabol_cps.Cps_ast.TApp
+    ( Cabol_cps.Cps_ast.TValue (Cabol_cps.Cps_ast.VBuiltin "fix"),
+      [ body ] )
+
+let boolean_signer_condition expression =
+  let rec check compound (expression : Core.expr) =
+    let expression = strip expression in
+    match expression.node with
+    | Core.Transaction_signed_by { signer } ->
+        Option.map (fun pkh -> (compound, [ pkh ])) (keyhash_literal signer)
+    | Core.Binary ((Core.And | Core.Or), left, right) -> (
+        match check true left, check true right with
+        | Some (_, left), Some (_, right) -> Some (true, left @ right)
+        | _ -> None)
+    | _ -> None
+  in
+  match check false expression with
+  | Some (true, keys) when keys <> [] -> Some keys
+  | _ -> None
+
+let boolean_body (validator : Core.validator) =
+  match body_without_script_narrowing validator with
+  | Some
+      [ { Core.node = Core.Require condition; span = require_span; _ };
+        { Core.node = Core.Accept; span = accept_span; _ } ]
+    when validator.purpose = Core.Spending -> (
+      match boolean_signer_condition condition with
+      | Some keys -> Some (condition, keys, require_span, accept_span)
+      | None -> None)
+  | _ -> None
+
+let contains_function supply span =
+  let sp = Runtime.builder_span span in
+  let self = fresh supply "contains_self" span in
+  let needle = fresh supply "contains_needle" span in
+  let xs = fresh supply "contains_xs" span in
+  let callback = fresh supply "contains_callback" span in
+  let null_k = fresh supply "contains_null_k" span in
+  let is_null = fresh supply "contains_is_null" span in
+  let head_k = fresh supply "contains_head_k" span in
+  let head = fresh supply "contains_head" span in
+  let bytes_k = fresh supply "contains_bytes_k" span in
+  let head_bytes = fresh supply "contains_head_bytes" span in
+  let equal_k = fresh supply "contains_equal_k" span in
+  let equal = fresh supply "contains_equal" span in
+  let tail_k = fresh supply "contains_tail_k" span in
+  let tail = fresh supply "contains_tail" span in
+  let walk =
+    Builder.letcont sp null_k [ is_null ]
+      (Builder.if_ sp (Builder.var sp is_null)
+         (Builder.app sp (Builder.var sp callback) [ Builder.bool sp false ])
+         (Builder.letcont sp head_k [ head ]
+            (Builder.letcont sp bytes_k [ head_bytes ]
+               (Builder.letcont sp equal_k [ equal ]
+                  (Builder.if_ sp (Builder.var sp equal)
+                     (Builder.app sp (Builder.var sp callback)
+                        [ Builder.bool sp true ])
+                     (Builder.letcont sp tail_k [ tail ]
+                        (Builder.app sp (Builder.var sp self)
+                           [ Builder.var sp needle; Builder.var sp tail;
+                             Builder.var sp callback ])
+                        (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+                           [ Builder.var sp xs ] tail_k)))
+                  (Builder.prim sp Cabol_cps.Cps_ast.PEqualsByteString
+                     [ Builder.var sp needle; Builder.var sp head_bytes ]
+                     equal_k))
+               (Builder.prim sp Cabol_cps.Cps_ast.PUnBData
+                  [ Builder.var sp head ] bytes_k))
+            (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
+               [ Builder.var sp xs ] head_k)))
+      (Builder.prim sp Cabol_cps.Cps_ast.PNullList [ Builder.var sp xs ] null_k)
+  in
+  fix
+    (lambda self
+       (lambda needle (lambda xs (lambda callback walk))))
+
+let rec lower_boolean supply ~contains_var ~signers_var
+    (expression : Core.expr) continue =
+  let expression = strip expression in
+  let sp = Runtime.builder_span expression.span in
+  match expression.node with
+  | Core.Transaction_signed_by { signer } -> (
+      match keyhash_literal signer with
+      | None -> invalid_arg "checked Boolean signer lost its keyhash literal"
+      | Some pkh ->
+          let result = fresh supply "boolean_leaf_result" expression.span in
+          Builder.app sp (Builder.var sp contains_var)
+            [ Builder.value sp (Cabol_cps.Cps_ast.VByteString (Bytes.copy pkh));
+              Builder.var sp signers_var;
+              lambda result (continue (Builder.var sp result)) ])
+  | Core.Binary (Core.And, left, right) ->
+      lower_boolean supply ~contains_var ~signers_var left (fun left_result ->
+          Builder.if_ sp left_result
+            (lower_boolean supply ~contains_var ~signers_var right continue)
+            (continue (Builder.bool sp false)))
+  | Core.Binary (Core.Or, left, right) ->
+      lower_boolean supply ~contains_var ~signers_var left (fun left_result ->
+          Builder.if_ sp left_result (continue (Builder.bool sp true))
+            (lower_boolean supply ~contains_var ~signers_var right continue))
+  | _ -> invalid_arg "unsupported checked Boolean residual node"
+
+let bounded_signatories supply span ~signers_var body =
+  let sp = Runtime.builder_span span in
+  let self = fresh supply "bound_self" span in
+  let xs = fresh supply "bound_xs" span in
+  let remaining = fresh supply "bound_remaining" span in
+  let null_k = fresh supply "bound_null_k" span in
+  let is_null = fresh supply "bound_is_null" span in
+  let exhausted_k = fresh supply "bound_exhausted_k" span in
+  let exhausted = fresh supply "bound_exhausted" span in
+  let tail_k = fresh supply "bound_tail_k" span in
+  let tail = fresh supply "bound_tail" span in
+  let decrement_k = fresh supply "bound_decrement_k" span in
+  let decremented = fresh supply "bound_decremented" span in
+  let walk =
+    Builder.letcont sp null_k [ is_null ]
+      (Builder.if_ sp (Builder.var sp is_null) body
+         (Builder.letcont sp exhausted_k [ exhausted ]
+            (Builder.if_ sp (Builder.var sp exhausted)
+               (Builder.error sp
+                  "AdaBasic signatory list exceeds approved MAX 8")
+               (Builder.letcont sp tail_k [ tail ]
+                  (Builder.letcont sp decrement_k [ decremented ]
+                     (Builder.app sp (Builder.var sp self)
+                        [ Builder.var sp tail; Builder.var sp decremented ])
+                     (Builder.prim sp Cabol_cps.Cps_ast.PSub
+                        [ Builder.var sp remaining; Builder.int sp 1 ]
+                        decrement_k))
+                  (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+                     [ Builder.var sp xs ] tail_k)))
+            (Builder.prim sp Cabol_cps.Cps_ast.PLte
+               [ Builder.var sp remaining; Builder.int sp 0 ] exhausted_k)))
+      (Builder.prim sp Cabol_cps.Cps_ast.PNullList [ Builder.var sp xs ] null_k)
+  in
+  let loop = fresh supply "bound_loop" span in
+  Builder.let_ sp loop (fix (lambda self (lambda xs (lambda remaining walk))))
+    (Builder.app sp (Builder.var sp loop)
+       [ Builder.var sp signers_var; Builder.int sp max_context_signatories ])
+
+let exact_list supply span ~label ~from_var ~expected body =
+  let sp = Runtime.builder_span span in
+  let rec tails index current =
+    if index = expected then
+      let null_k = fresh supply (label ^ "_shape_null_k") span in
+      let is_null = fresh supply (label ^ "_shape_is_null") span in
+      Builder.letcont sp null_k [ is_null ]
+        (Builder.if_ sp (Builder.var sp is_null) body
+           (Builder.error sp (label ^ " has the wrong field count")))
+        (Builder.prim sp Cabol_cps.Cps_ast.PNullList
+           [ Builder.var sp current ] null_k)
+    else
+      let tail_k = fresh supply (label ^ "_shape_tail_k") span in
+      let tail = fresh supply (label ^ "_shape_tail") span in
+      Builder.letcont sp tail_k [ tail ] (tails (index + 1) tail)
+        (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+           [ Builder.var sp current ] tail_k)
+  in
+  tails 0 from_var
+
+let list_field supply span ~label ~from_var ~index ~field_var body =
+  let sp = Runtime.builder_span span in
+  let rec tails remaining current =
+    if remaining = 0 then
+      let head_k = fresh supply (label ^ "_head_k") span in
+      Builder.letcont sp head_k [ field_var ] body
+        (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
+           [ Builder.var sp current ] head_k)
+    else
+      let tail_k = fresh supply (label ^ "_tail_k") span in
+      let tail = fresh supply (label ^ "_tail") span in
+      Builder.letcont sp tail_k [ tail ] (tails (remaining - 1) tail)
+        (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+           [ Builder.var sp current ] tail_k)
+  in
+  tails index from_var
+
+let decode_signatories supply span ~context_var ~signers_var body =
+  let sp = Runtime.builder_span span in
+  let sc_pair_k = fresh supply "context_unconstr_k" span in
+  let sc_pair = fresh supply "context_pair" span in
+  let sc_tag_k = fresh supply "context_tag_k" span in
+  let sc_tag = fresh supply "context_tag" span in
+  let sc_equal_k = fresh supply "context_tag_equal_k" span in
+  let sc_equal = fresh supply "context_tag_equal" span in
+  let sc_fields_k = fresh supply "context_fields_k" span in
+  let sc_fields = fresh supply "context_fields" span in
+  let txinfo = fresh supply "txinfo" span in
+  let tx_pair_k = fresh supply "txinfo_unconstr_k" span in
+  let tx_pair = fresh supply "txinfo_pair" span in
+  let tx_tag_k = fresh supply "txinfo_tag_k" span in
+  let tx_tag = fresh supply "txinfo_tag" span in
+  let tx_equal_k = fresh supply "txinfo_tag_equal_k" span in
+  let tx_equal = fresh supply "txinfo_tag_equal" span in
+  let tx_fields_k = fresh supply "txinfo_fields_k" span in
+  let tx_fields = fresh supply "txinfo_fields" span in
+  let signers_data = fresh supply "signatories_data" span in
+  let signers_k = fresh supply "signatories_list_k" span in
+  let after_signers =
+    Builder.letcont sp signers_k [ signers_var ] body
+      (Builder.prim sp Cabol_cps.Cps_ast.PUnListData
+         [ Builder.var sp signers_data ] signers_k)
+  in
+  let tx_fields_body =
+    exact_list supply span ~label:"TxInfo" ~from_var:tx_fields
+      ~expected:(Cabol_kernel.Script_context.Layout.TxInfo.treasury_donation + 1)
+      (list_field supply span ~label:"signatories" ~from_var:tx_fields
+         ~index:Cabol_kernel.Script_context.Layout.TxInfo.signatories
+         ~field_var:signers_data after_signers)
+  in
+  let tx_decode =
+    Builder.letcont sp tx_pair_k [ tx_pair ]
+      (Builder.letcont sp tx_tag_k [ tx_tag ]
+         (Builder.letcont sp tx_equal_k [ tx_equal ]
+            (Builder.if_ sp (Builder.var sp tx_equal)
+               (Builder.letcont sp tx_fields_k [ tx_fields ] tx_fields_body
+                  (Builder.prim sp Cabol_cps.Cps_ast.PSndPair
+                     [ Builder.var sp tx_pair ] tx_fields_k))
+               (Builder.error sp "TxInfo constructor tag mismatch"))
+            (Builder.prim sp Cabol_cps.Cps_ast.PEq
+               [ Builder.var sp tx_tag;
+                 Builder.int sp Cabol_kernel.Script_context.Layout.TxInfo.constr_tag ]
+               tx_equal_k))
+         (Builder.prim sp Cabol_cps.Cps_ast.PFstPair
+            [ Builder.var sp tx_pair ] tx_tag_k))
+      (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+         [ Builder.var sp txinfo ] tx_pair_k)
+  in
+  let sc_fields_body =
+    exact_list supply span ~label:"ScriptContext" ~from_var:sc_fields
+      ~expected:
+        (Cabol_kernel.Script_context.Layout.ScriptContext.script_info_idx + 1)
+      (list_field supply span ~label:"txinfo" ~from_var:sc_fields
+         ~index:Cabol_kernel.Script_context.Layout.ScriptContext.txinfo_idx
+         ~field_var:txinfo tx_decode)
+  in
+  Builder.letcont sp sc_pair_k [ sc_pair ]
+    (Builder.letcont sp sc_tag_k [ sc_tag ]
+       (Builder.letcont sp sc_equal_k [ sc_equal ]
+          (Builder.if_ sp (Builder.var sp sc_equal)
+             (Builder.letcont sp sc_fields_k [ sc_fields ] sc_fields_body
+                (Builder.prim sp Cabol_cps.Cps_ast.PSndPair
+                   [ Builder.var sp sc_pair ] sc_fields_k))
+             (Builder.error sp "ScriptContext constructor tag mismatch"))
+          (Builder.prim sp Cabol_cps.Cps_ast.PEq
+             [ Builder.var sp sc_tag;
+               Builder.int sp
+                 Cabol_kernel.Script_context.Layout.ScriptContext.constr_tag ]
+             sc_equal_k))
+       (Builder.prim sp Cabol_cps.Cps_ast.PFstPair
+          [ Builder.var sp sc_pair ] sc_tag_k))
+    (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+       [ Builder.var sp context_var ] sc_pair_k)
+
+let compile_boolean ~output_file ~filename ~source (contract : Core.contract)
+    (validator : Core.validator) condition require_span accept_span =
+  let supply = { next = 0; locations = [] } in
+  let context_var = "ctx" in
+  let signers_var = fresh supply "signatories" require_span in
+  let contains_var = fresh supply "contains" require_span in
+  let accept_sp = Runtime.builder_span accept_span in
+  let condition_body =
+    lower_boolean supply ~contains_var ~signers_var condition (fun result ->
+        Builder.if_ (Runtime.builder_span condition.span) result
+          (Builder.halt accept_sp (Builder.unit accept_sp))
+          (Builder.error (Runtime.builder_span condition.span)
+             "AdaBasic Boolean REQUIRE failed"))
+  in
+  let checked =
+    Builder.let_ (Runtime.builder_span require_span) contains_var
+      (contains_function supply require_span)
+      (bounded_signatories supply require_span ~signers_var condition_body)
+  in
+  let decoded =
+    decode_signatories supply require_span ~context_var ~signers_var checked
+  in
+  let body =
+    Cabol_backend.Purpose_gate.gate_term
+      ~sp:(Runtime.builder_span validator.span) ~context_var
+      ~reject:"AdaBasic validator purpose mismatch"
+      ~purpose:Cabol_backend.Purpose_gate.Spending ~body:decoded
+  in
+  let program =
+    Builder.program ~name:contract.name ~params:[ context_var ] ~body ()
+  in
+  let locations = List.rev supply.locations in
+  let locs =
+    { Input.loc_map = locations;
+      use_locs = locations;
+      use_site_names = List.map fst locations;
+      output_file }
+  in
+  let input =
+    { Input.program;
+      source_files = [ { path = filename; content = Some source } ];
+      field_strategy = Input.No_fields;
+      language_id = "adabasic";
+      language_version = "checked-core-boolean";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = Some locs }
+  in
+  Compile.compile_from_cps (backend_config ()) input
+
+let try_compile ~output_file ~filename ~source (contract : Core.contract)
+    (validator : Core.validator) =
+  match boolean_body validator with
+  | Some (condition, _keys, require_span, accept_span) ->
+      Compiled
+        (compile_boolean ~output_file ~filename ~source contract validator
+           condition require_span accept_span)
+  | None -> (
+  match requirement_body validator with
+  | Some (requirements, true, signer, accept_span)
+    when List.for_all
+           (fun (_, requirement) ->
+             requirement_allowed validator.purpose requirement)
+           requirements -> (
+      match
+        lower_requirement_body ~output_file ~filename ~source contract validator
+          requirements signer accept_span
+      with
+      | Ok outcome -> Compiled outcome
+      | Error error -> Lowering_error error)
+  | _ -> Not_applicable)

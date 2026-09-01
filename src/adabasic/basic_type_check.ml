@@ -24,7 +24,7 @@ let max_static_collection_bound = Z.of_int 256
 let builtin_type_names =
   [ "integer"; "int"; "boolean"; "bool"; "bytestring"; "bytes";
     "posixtime"; "lovelace"; "paymentkeyhash"; "pubkeyhash";
-    "credential"; "txoutput" ]
+    "txid"; "credential"; "txoutput" ]
 
 let error_at span code message = Error { code; message; span }
 let key name = String.lowercase_ascii name
@@ -37,6 +37,7 @@ let builtin_type spelling =
   | "posixtime" -> Some Basic_core.PosixTime
   | "lovelace" -> Some Basic_core.Lovelace
   | "paymentkeyhash" | "pubkeyhash" -> Some Basic_core.PaymentKeyHash
+  | "txid" -> Some Basic_core.TxId
   | "credential" -> Some Basic_core.Credential
   | "txoutput" -> Some Basic_core.TxOutput
   | "scriptcontext" -> Some Basic_core.ScriptContext

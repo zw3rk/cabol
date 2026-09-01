@@ -10,6 +10,7 @@ type value =
   | Boolean of bool
   | ByteString of string
   | PaymentKeyHash of string
+  | TxId of string
   | Credential of string
   | PosixTime of Z.t
   | Lovelace of Z.t
@@ -93,6 +94,7 @@ let normalize_value declarations expected value span trace =
     | Basic_core.Boolean, Boolean b -> Ok (Boolean b, trace)
     | Basic_core.ByteString, ByteString s -> Ok (ByteString s, trace)
     | Basic_core.PaymentKeyHash, PaymentKeyHash s -> Ok (PaymentKeyHash s, trace)
+    | Basic_core.TxId, TxId s -> Ok (TxId s, trace)
     | Basic_core.Credential, Credential s -> Ok (Credential s, trace)
     | Basic_core.PosixTime, PosixTime n -> Ok (PosixTime n, trace)
     | Basic_core.Lovelace, Lovelace n when Z.sign n >= 0 ->
@@ -184,6 +186,7 @@ let normalize_value declarations expected value span trace =
     | Basic_core.Boolean, _ -> bad "expected a Boolean value"
     | Basic_core.ByteString, _ -> bad "expected a ByteString value"
     | Basic_core.PaymentKeyHash, _ -> bad "expected a PaymentKeyHash value"
+    | Basic_core.TxId, _ -> bad "expected a TxId value"
     | Basic_core.Credential, _ -> bad "expected a Credential value"
     | Basic_core.PosixTime, _ -> bad "expected a PosixTime value"
     | Basic_core.Lovelace, _ -> bad "expected a Lovelace value"
@@ -207,6 +210,7 @@ let rec value_equal left right =
   | Boolean a, Boolean b -> Bool.equal a b
   | ByteString a, ByteString b
   | PaymentKeyHash a, PaymentKeyHash b
+  | TxId a, TxId b
   | Credential a, Credential b -> String.equal a b
   | Enum a, Enum b ->
       String.equal (key a.type_name) (key b.type_name)
@@ -270,7 +274,9 @@ let execute ?context declarations function_index (validator : Basic_core.validat
             else finish (Integer n) trace
         | Basic_core.Bool b -> finish (Boolean b) trace
         | Basic_core.Bytes_literal bytes ->
-            finish (ByteString (Bytes.to_string bytes)) trace
+            if e.typ = Basic_core.TxId then
+              finish (TxId (Bytes.to_string bytes)) trace
+            else finish (ByteString (Bytes.to_string bytes)) trace
         (* Source-stated literals (review item 4): a PosixTime deadline and
            a 56-hex PaymentKeyHash evaluate as their plain values. *)
         | Basic_core.Time n -> finish (PosixTime n) trace
@@ -348,6 +354,11 @@ let execute ?context declarations function_index (validator : Basic_core.validat
                   | Ok (_, trace) ->
                       fail trace e.span malformed_core
                         "TRANSACTION_SIGNED_BY signer was not PaymentKeyHash"))
+        | Basic_core.Transaction_redeemer_message _
+        | Basic_core.Transaction_authority_spent _
+        | Basic_core.Transaction_mints_exactly_one ->
+            fail trace e.span malformed_core
+              "residual transaction intrinsic is not evaluated by Basic_eval"
         | Basic_core.Transaction_validity_starts_at_or_after { deadline } ->
             (match context with
              | None -> fail trace e.span malformed_core
@@ -616,6 +627,9 @@ let execute ?context declarations function_index (validator : Basic_core.validat
       let require_label (expression : Basic_core.expr) accepted =
         match expression.node with
         | Basic_core.Transaction_signed_by _ -> "require-signer"
+        | Basic_core.Transaction_redeemer_message _ -> "require-redeemer"
+        | Basic_core.Transaction_authority_spent _ -> "require-authority"
+        | Basic_core.Transaction_mints_exactly_one -> "require-mint"
         | Basic_core.Transaction_validity_starts_at_or_after _ ->
             "require-validity"
         | Basic_core.Binary (_, left, right)

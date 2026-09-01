@@ -130,6 +130,8 @@ let rec first_signer_present_expression (expression : Core.expr) =
        | None -> first_signer_present_expression right)
   | Core.Validity_starts_at_or_after _ -> None
   | Core.Output_paid_to _ | Core.Transaction_signed_by _
+  | Core.Transaction_redeemer_message _ | Core.Transaction_authority_spent _
+  | Core.Transaction_mints_exactly_one
   | Core.Transaction_validity_starts_at_or_after _
   | Core.Transaction_validity_starts_after _
   | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _

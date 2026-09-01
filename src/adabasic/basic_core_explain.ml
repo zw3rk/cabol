@@ -18,6 +18,7 @@ let type_name = function
   | PosixTime -> "POSIXTIME"
   | Lovelace -> "LOVELACE"
   | PaymentKeyHash -> "PAYMENTKEYHASH"
+  | TxId -> "TXID"
   | Credential -> "CREDENTIAL"
   | TxOutput -> "TXOUTPUT"
   | ScriptContext -> "SCRIPTCONTEXT"
@@ -56,6 +57,8 @@ let precedence (node : Basic_core.expr_node) =
   | Keyhash _
   | Signer_present _ | Validity_starts_at_or_after _ | Output_paid_to _
   | Transaction_signed_by _ | Transaction_validity_starts_at_or_after _
+  | Transaction_redeemer_message _ | Transaction_authority_spent _
+  | Transaction_mints_exactly_one
   | Transaction_validity_starts_after _
   | Value_paid_to_at_least _ | Sha2_256_equals _
   | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
@@ -101,6 +104,12 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
           (expression beneficiary)
     | Transaction_signed_by { signer } ->
         Printf.sprintf "TRANSACTION_SIGNED_BY(%s)" (expression signer)
+    | Transaction_redeemer_message { message } ->
+        Printf.sprintf "TRANSACTION_REDEEMER_MESSAGE(%s)" (expression message)
+    | Transaction_authority_spent { tx_id; index } ->
+        Printf.sprintf "TRANSACTION_AUTHORITY_SPENT(%s, %s)"
+          (expression tx_id) (expression index)
+    | Transaction_mints_exactly_one -> "TRANSACTION_MINTS_EXACTLY_ONE()"
     | Transaction_validity_starts_at_or_after { deadline } ->
         Printf.sprintf "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(%s)"
           (expression deadline)

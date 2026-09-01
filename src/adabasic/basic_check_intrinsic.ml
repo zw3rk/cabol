@@ -12,6 +12,9 @@ let has_signer_name = "has_signer"
 let validity_starts_at_or_after_name = "validity_starts_at_or_after"
 let output_paid_to_name = "output_paid_to"
 let transaction_signed_by_name = "transaction_signed_by"
+let transaction_redeemer_message_name = "transaction_redeemer_message"
+let transaction_authority_spent_name = "transaction_authority_spent"
+let transaction_mints_exactly_one_name = "transaction_mints_exactly_one"
 let transaction_validity_starts_at_or_after_name =
   "transaction_validity_starts_at_or_after"
 let transaction_validity_starts_after_name =
@@ -39,6 +42,12 @@ let transaction_signed_by_function_collision =
   "ABAS-A4G-E-FUNCTION-COLLISION"
 let transaction_validity_function_collision =
   "ABAS-A4G-E-FUNCTION-COLLISION"
+let transaction_redeemer_message_arity = "ABAS-E2242"
+let transaction_redeemer_message_type = "ABAS-E2243"
+let transaction_authority_spent_arity = "ABAS-E2244"
+let transaction_authority_spent_txid_type = "ABAS-E2245"
+let transaction_authority_spent_index_type = "ABAS-E2246"
+let transaction_mints_exactly_one_arity = "ABAS-E2247"
 
 let error_at span code message = Error { code; message; span }
 
@@ -57,6 +66,15 @@ let is_output_paid_to (callee : identifier) =
 let is_transaction_signed_by (callee : identifier) =
   String.equal (key callee.spelling) transaction_signed_by_name
 
+let is_transaction_redeemer_message (callee : identifier) =
+  String.equal (key callee.spelling) transaction_redeemer_message_name
+
+let is_transaction_authority_spent (callee : identifier) =
+  String.equal (key callee.spelling) transaction_authority_spent_name
+
+let is_transaction_mints_exactly_one (callee : identifier) =
+  String.equal (key callee.spelling) transaction_mints_exactly_one_name
+
 let is_transaction_validity_starts_at_or_after (callee : identifier) =
   String.equal (key callee.spelling) transaction_validity_starts_at_or_after_name
 
@@ -73,6 +91,9 @@ let is_intrinsic callee =
   is_signer_present callee || is_has_signer callee
   || is_validity_starts_at_or_after callee
   || is_output_paid_to callee || is_transaction_signed_by callee
+  || is_transaction_redeemer_message callee
+  || is_transaction_authority_spent callee
+  || is_transaction_mints_exactly_one callee
   || is_transaction_validity_starts_at_or_after callee
   || is_transaction_validity_starts_after callee
   || is_value_paid_to_at_least callee || is_sha2_256_eq callee
@@ -105,6 +126,24 @@ let reserved_function_collision (name : identifier) =
     Some
       (transaction_signed_by_function_collision,
        Printf.sprintf "FUNCTION name %S is reserved for TRANSACTION_SIGNED_BY"
+         name.spelling)
+  else if is_transaction_redeemer_message name then
+    Some
+      (transaction_signed_by_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for TRANSACTION_REDEEMER_MESSAGE"
+         name.spelling)
+  else if is_transaction_authority_spent name then
+    Some
+      (transaction_signed_by_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for TRANSACTION_AUTHORITY_SPENT"
+         name.spelling)
+  else if is_transaction_mints_exactly_one name then
+    Some
+      (transaction_signed_by_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for TRANSACTION_MINTS_EXACTLY_ONE"
          name.spelling)
   else if is_transaction_validity_starts_at_or_after name then
     Some
@@ -296,6 +335,57 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
     | _ ->
         error_at source.span transaction_signed_by_arity
           "TRANSACTION_SIGNED_BY expects exactly 1 argument"
+  else if is_transaction_redeemer_message callee then
+    match arguments with
+    | [ ({ Syntax_ast.node = String value; _ } as message_source) ] ->
+        Ok
+          ({ Core.node =
+               Core.Transaction_redeemer_message
+                 { message =
+                     { Core.node = Core.Bytes_literal (Bytes.of_string value);
+                       typ = Core.ByteString; span = message_source.span } };
+             typ = Core.Boolean; span = source.span } : Core.expr)
+    | [ message_source ] ->
+        (match check message_source with
+         | Error error -> Error error
+         | Ok message when message.Core.typ <> Core.ByteString ->
+             error_at message_source.span transaction_redeemer_message_type
+               "TRANSACTION_REDEEMER_MESSAGE expects a ByteString"
+         | Ok message ->
+             Ok
+               ({ Core.node = Core.Transaction_redeemer_message { message };
+                  typ = Core.Boolean; span = source.span } : Core.expr))
+    | _ ->
+        error_at source.span transaction_redeemer_message_arity
+          "TRANSACTION_REDEEMER_MESSAGE expects exactly 1 argument"
+  else if is_transaction_authority_spent callee then
+    match arguments with
+    | [ tx_id_source; index_source ] ->
+        (match check tx_id_source, check index_source with
+         | Error error, _ | _, Error error -> Error error
+         | Ok tx_id, Ok _index when tx_id.Core.typ <> Core.TxId ->
+             error_at tx_id_source.span transaction_authority_spent_txid_type
+               "TRANSACTION_AUTHORITY_SPENT first argument must be TxId"
+         | Ok _tx_id, Ok index when index.Core.typ <> Core.Integer ->
+             error_at index_source.span transaction_authority_spent_index_type
+               "TRANSACTION_AUTHORITY_SPENT second argument must be Integer"
+         | Ok tx_id, Ok index ->
+             Ok
+               ({ Core.node =
+                    Core.Transaction_authority_spent { tx_id; index };
+                  typ = Core.Boolean; span = source.span } : Core.expr))
+    | _ ->
+        error_at source.span transaction_authority_spent_arity
+          "TRANSACTION_AUTHORITY_SPENT expects exactly 2 arguments"
+  else if is_transaction_mints_exactly_one callee then
+    match arguments with
+    | [] ->
+        Ok
+          ({ Core.node = Core.Transaction_mints_exactly_one;
+             typ = Core.Boolean; span = source.span } : Core.expr)
+    | _ ->
+        error_at source.span transaction_mints_exactly_one_arity
+          "TRANSACTION_MINTS_EXACTLY_ONE expects no arguments"
   else if is_value_paid_to_at_least callee then
     (* CONTEXT residual paid leg: bounded_value_paid_to_at_least_bound reads
        beneficiary and minimum from datum-bound variables — not OUTPUT_PAID_TO

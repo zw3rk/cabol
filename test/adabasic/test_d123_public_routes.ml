@@ -196,6 +196,72 @@ let hex_to_bytes hex =
   Bytes.init (String.length hex / 2) (fun i ->
       Char.chr (hex_digit hex.[i * 2] lsl 4 + hex_digit hex.[i * 2 + 1]))
 
+let bytes_of_hex hex = Bytes.to_string (hex_to_bytes hex)
+
+let fc04_authority_txid = bytes_of_hex (String.make 64 '1')
+
+let fc04_current_policy =
+  bytes_of_hex "717796d2566de37baac32a515e85fe32a0c14219fe990675b1438c76"
+
+let fc07_beneficiary =
+  bytes_of_hex "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+
+let eval artifacts input =
+  Eval_reference.evaluate_validator_with_data artifacts input
+
+let assert_unit_success label artifacts input =
+  let outcome = eval artifacts input in
+  assert_bool
+    (Printf.sprintf "%s: expected success-unit, got %s" label
+       (Eval_reference.string_of_outcome outcome))
+    (Eval_reference.is_unit_success outcome)
+
+let assert_validator_failure label artifacts input =
+  let outcome = eval artifacts input in
+  assert_bool
+    (Printf.sprintf "%s: expected validator-failure, got %s" label
+       (Eval_reference.string_of_outcome outcome))
+    (Eval_reference.is_failure outcome)
+
+let fc04_context ~entries ~input_refs =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries)
+    ~input_refs
+    (Cabol_kernel.Sc_fixture.Minting
+       { currency_symbol = fc04_current_policy;
+         redeemer_int = 0;
+         lovelace_have = 0;
+         lovelace_need = 0 })
+
+let fc07_context signatories =
+  let context =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+      (Cabol_kernel.Sc_fixture.Spending
+         { tx_id = String.make 32 '\x11';
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 0;
+           lovelace_have = 0;
+           lovelace_need = 0;
+           datum_beneficiary = fc07_beneficiary })
+  in
+  match context with
+  | Constr
+      ( context_tag,
+        [ txinfo; redeemer;
+          Constr (script_info_tag, [ tx_out_ref; Constr (just_tag, [ _ ]) ]) ]
+      ) ->
+      Constr
+        ( context_tag,
+          [ txinfo; redeemer;
+            Constr
+              ( script_info_tag,
+                [ tx_out_ref;
+                  Constr
+                    (just_tag, [ Constr (Z.zero, [ B (Bytes.of_string fc07_beneficiary) ]) ])
+                ] ) ] )
+  | _ -> assert_failure "fixture did not produce a Spending ScriptContext"
+
 let rec parse_data = function
   | `List [ `String "b"; `String hex ] -> B (hex_to_bytes hex)
   | `List [ `String "i"; `Int n ] -> I (Z.of_int n)
@@ -381,7 +447,31 @@ let test_fc04_minting_authority_public_route _ =
       "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas"
   in
   assert_frozen_vectors ~route ~policy:"FC04" ~variant:"nft-mint-one-shot"
-    artifacts
+    artifacts;
+  let one_token = [ (fc04_current_policy, [ ("nft", 1) ]) ] in
+  let authority = (fc04_authority_txid, 0) in
+  let unrelated_inputs count =
+    List.init count (fun index ->
+        (String.make 32 (Char.chr (index + 2)), index + 1))
+  in
+  assert_unit_success "FC04 accepts exactly MAX8 inputs" artifacts
+    (fc04_context ~entries:one_token
+       ~input_refs:(authority :: unrelated_inputs 7));
+  assert_validator_failure "FC04 rejects MAX8+1 inputs" artifacts
+    (fc04_context ~entries:one_token
+       ~input_refs:(authority :: unrelated_inputs 8));
+  let unrelated_policies count =
+    List.init count (fun index ->
+        (String.make 28 (Char.chr (index + 2)), [ ("other", 2) ]))
+  in
+  assert_unit_success "FC04 accepts exactly MAX8 mint policies" artifacts
+    (fc04_context
+       ~entries:(one_token @ unrelated_policies 7)
+       ~input_refs:[ authority ]);
+  assert_validator_failure "FC04 rejects MAX8+1 mint policies" artifacts
+    (fc04_context
+       ~entries:(one_token @ unrelated_policies 8)
+       ~input_refs:[ authority ])
 
 let test_fc07_datum_beneficiary_public_route _ =
   let route = "FC07/gift-simple" in
@@ -389,7 +479,11 @@ let test_fc07_datum_beneficiary_public_route _ =
     compile_route route
       "examples/family/contracts/FC07-gift-simple/adabasic/port.abas"
   in
-  assert_frozen_vectors ~route ~policy:"FC07" ~variant:"gift-simple" artifacts
+  assert_frozen_vectors ~route ~policy:"FC07" ~variant:"gift-simple" artifacts;
+  assert_unit_success "FC07 direct datum accepts exactly MAX8 signatories"
+    artifacts (fc07_context (List.init 8 (fun _ -> fc07_beneficiary)));
+  assert_validator_failure "FC07 direct datum rejects MAX8+1 signatories"
+    artifacts (fc07_context (List.init 9 (fun _ -> fc07_beneficiary)))
 
 let test_d123_public_route_blockers _ =
   let blockers = ref [] in

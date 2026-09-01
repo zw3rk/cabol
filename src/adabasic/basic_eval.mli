@@ -16,6 +16,7 @@ type value =
   | Boolean of bool
   | ByteString of string
   | PaymentKeyHash of string
+  | TxId of string
   | Credential of string
   | PosixTime of Z.t
   | Lovelace of Z.t

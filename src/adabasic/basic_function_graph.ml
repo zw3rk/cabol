@@ -20,6 +20,11 @@ let rec function_calls (expression : Basic_core.expr) =
   | Basic_core.Output_paid_to { output; beneficiary } ->
       function_calls output @ function_calls beneficiary
   | Basic_core.Transaction_signed_by { signer } -> function_calls signer
+  | Basic_core.Transaction_redeemer_message { message } ->
+      function_calls message
+  | Basic_core.Transaction_authority_spent { tx_id; index } ->
+      function_calls tx_id @ function_calls index
+  | Basic_core.Transaction_mints_exactly_one -> []
   | Basic_core.Transaction_validity_starts_at_or_after { deadline } ->
       function_calls deadline
   | Basic_core.Transaction_validity_starts_after { deadline } ->

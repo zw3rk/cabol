@@ -20,6 +20,7 @@ module Source_map = Cabol_backend.Source_map_v3_reader
 
 let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
 let other_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0c"
+let tx_id_hex = String.make 64 '1'
 
 let decode_hex hex =
   assert_bool ("expected 56-hex, got " ^ hex) (String.length hex = 56);
@@ -60,6 +61,32 @@ let standalone_untyped_raw_source =
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
       "CONST Raw = \"" ^ ben_hex ^ "\"";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
+let typed_txid_source literal =
+  String.concat "\n"
+    [ "CONTRACT TypedTxId";
+      "TARGET Cardano.PlutusV3";
+      "VALIDATOR Main MINTING";
+      "CONST Authority AS TxId = \"" ^ literal ^ "\"";
+      "REQUIRE TRANSACTION_AUTHORITY_SPENT(Authority, 0)";
+      "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
+let raw_txid_source =
+  String.concat "\n"
+    [ "CONTRACT RawTxId";
+      "TARGET Cardano.PlutusV3";
+      "VALIDATOR Main MINTING";
+      "CONST Authority = \"" ^ tx_id_hex ^ "\"";
+      "REQUIRE TRANSACTION_AUTHORITY_SPENT(Authority, 0)";
+      "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()";
       "ACCEPT";
       "END VALIDATOR";
       "END CONTRACT";
@@ -200,6 +227,77 @@ let test_typed_keyhash_literal_shape_failures _ =
     ~message:
       "a PaymentKeyHash literal is a quoted string of exactly 56 hexadecimal characters (28 bytes); 58 characters given"
 
+let assert_located_txid_failure ~literal ~column_end ~message =
+  let filename = "bad-txid.abas" in
+  let outcome =
+    Cli.compile_source_for_output ~output_file:"bad-txid.uplc" ~filename
+      (typed_txid_source literal)
+  in
+  assert_equal ~msg:"malformed TxId publishes no artifacts" None
+    outcome.Compile.artifacts;
+  match outcome.Compile.diagnostics with
+  | [ diagnostic ] ->
+      assert_equal ~msg:"TxId diagnostic code" "ABAS-E2241"
+        diagnostic.Diagnostic.code;
+      assert_equal ~msg:"TxId diagnostic ownership" Diagnostic.Typing
+        diagnostic.origin;
+      assert_equal ~msg:"exact TxId route-level message"
+        ~printer:(fun value -> value)
+        (Printf.sprintf "bad-txid.abas:4:27: [ABAS-E2241] %s" message)
+        diagnostic.message;
+      (match diagnostic.primary with
+       | Some primary ->
+           assert_equal ~msg:"exact TxId initializer span" (4, 27, 4, column_end)
+             ( primary.line_start, primary.col_start, primary.line_end,
+               primary.col_end )
+       | None -> assert_failure "ABAS-E2241 needs an initializer span")
+  | diagnostics ->
+      assert_failure
+        (Printf.sprintf "expected one ABAS-E2241 diagnostic, got %d: %s"
+           (List.length diagnostics) (diagnostic_text outcome))
+
+let test_typed_txid_literal_shape_failures _ =
+  assert_located_txid_failure ~literal:(String.make 63 '1') ~column_end:92
+    ~message:
+      "a TxId literal is a quoted string of exactly 64 hexadecimal characters (32 bytes); 63 characters given";
+  assert_located_txid_failure ~literal:(String.make 63 '1' ^ "g")
+    ~column_end:93
+    ~message:"a TxId literal must contain only hexadecimal characters"
+
+let test_checked_core_keeps_nominal_txid_and_rejects_raw_bytes _ =
+  let contract =
+    checked_contract ~filename:"typed-txid.abas" (typed_txid_source tx_id_hex)
+  in
+  (match (only_validator contract).body with
+   | { Core.node = Core.Bind (binding, value); _ } :: _ ->
+       assert_equal Core.Const binding.kind;
+       assert_equal Core.TxId binding.typ;
+       assert_equal Core.TxId value.typ;
+       (match value.Core.node with
+        | Core.Bytes_literal bytes ->
+            assert_equal 32 (Bytes.length bytes);
+            (match Cabol_backend.Residual_line_dsl.decode_hex tx_id_hex with
+             | Some expected -> assert_equal expected bytes
+             | None -> assert_failure "test TxId fixture is not hexadecimal")
+        | _ -> assert_failure "typed TxId CONST lost its decoded bytes")
+   | _ -> assert_failure "typed TxId CONST did not keep Core Bind");
+  let outcome =
+    Cli.compile_source_for_output ~output_file:"raw-txid.uplc"
+      ~filename:"raw-txid.abas" raw_txid_source
+  in
+  assert_equal ~msg:"raw bytes do not compile as TxId" None
+    outcome.Compile.artifacts;
+  match outcome.Compile.diagnostics with
+  | [ diagnostic ] ->
+      assert_equal "ABAS-E2245" diagnostic.Diagnostic.code;
+      assert_equal Diagnostic.Typing diagnostic.origin;
+      assert_equal
+        "raw-txid.abas:5:37: [ABAS-E2245] TRANSACTION_AUTHORITY_SPENT first argument must be TxId"
+        diagnostic.message
+  | _ ->
+      assert_failure
+        ("expected one raw-byte/TxId diagnostic: " ^ diagnostic_text outcome)
+
 let test_explain_and_checked_core_retain_typed_binding _ =
   let contract = checked_contract ~filename:"typed-retention.abas" typed_source in
   (match (only_validator contract).body with
@@ -293,6 +391,10 @@ let suite =
          >:: test_checked_core_keeps_nominal_and_raw_literals;
          "typed PaymentKeyHash rejects malformed quoted literals"
          >:: test_typed_keyhash_literal_shape_failures;
+         "typed TxId rejects malformed quoted literals"
+         >:: test_typed_txid_literal_shape_failures;
+         "checked Core keeps nominal TxId and rejects raw bytes"
+         >:: test_checked_core_keeps_nominal_txid_and_rejects_raw_bytes;
          "compile-only normalization preserves explain and checked Core"
          >:: test_explain_and_checked_core_retain_typed_binding;
          "typed signer source map freezes the REQUIRE use site"

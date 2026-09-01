@@ -9,7 +9,6 @@ module Artifacts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
 
 module Runtime = Basic_signer_runtime
-module String_map = Map.Make (String)
 
 type error = Syntax.error
 
@@ -47,16 +46,21 @@ let guard_purpose = function
 
 let datum_element typ =
   match typ with
-  | Core.PaymentKeyHash | Core.ByteString -> Ok Fragment.Datum_bytes
+  | Core.PaymentKeyHash | Core.TxId | Core.ByteString -> Ok Fragment.Datum_bytes
   | Core.PosixTime | Core.Lovelace | Core.Integer -> Ok Fragment.Datum_int
   | _ -> Error `Unsupported
 
-type nest = {
-  record : Core.record_declaration;
-  match_path : Core.expr;
-  arms : Core.match_arm list;
-  default_body : Core.statement list;
-}
+type nest =
+  | Direct_datum of {
+      record : Core.record_declaration;
+      body : Core.statement list;
+    }
+  | Matched_redeemer of {
+      record : Core.record_declaration;
+      match_path : Core.expr;
+      arms : Core.match_arm list;
+      default_body : Core.statement list;
+    }
 
 let find_record_in_contract (contract : Core.contract) (ref : Core.type_ref) =
   List.find_map
@@ -71,8 +75,13 @@ let find_record_in_contract (contract : Core.contract) (ref : Core.type_ref) =
 
 let name_binding (expression : Core.expr) =
   match expression.Core.node with
-  | Core.Name binding -> Some binding.Core.declared_name
+  | Core.Name binding -> Some binding
   | _ -> None
+
+let same_binding (left : Core.binding) (right : Core.binding) =
+  left.kind = right.kind && left.typ = right.typ
+  && String.equal left.declared_name right.declared_name
+  && left.span = right.span
 
 let parse_nest (contract : Core.contract) (body : Core.statement list) :
     (nest, error) result =
@@ -88,10 +97,10 @@ let parse_nest (contract : Core.contract) (body : Core.statement list) :
       | Some record -> (
           match inner with
           | [ { Core.node = Core.Match_as (path, arms, default_body); _ } ] ->
-              Ok { record; match_path = path; arms; default_body }
-          | _ ->
-              error_at contract.span malformed_core
-                "CONTEXT validator expects WITH DATUM then MATCH REDEEMER"))
+              Ok
+                (Matched_redeemer
+                   { record; match_path = path; arms; default_body })
+          | body -> Ok (Direct_datum { record; body })))
   | _ ->
       error_at contract.span malformed_core
         "CONTEXT validator body must be WITH … SCRIPT, WITH DATUM, MATCH REDEEMER"
@@ -106,12 +115,11 @@ let arm_prefix (statements : Core.statement list) span =
       error_at span malformed_core
         "CONTEXT MATCH arm must end with ACCEPT"
 
-let key name = String.lowercase_ascii name
-
-let resolve_var binders name =
-  match String_map.find_opt (key name) binders with
-  | Some binder -> binder
-  | None -> name
+let resolve_var binders binding =
+  List.find_map
+    (fun (candidate, variable) ->
+      if same_binding candidate binding then Some variable else None)
+    binders
 
 let lower_require scope binders ~leg_prefix span success (expression : Core.expr) =
   match expression.Core.node with
@@ -120,70 +128,100 @@ let lower_require scope binders ~leg_prefix span success (expression : Core.expr
       | None ->
           error_at span malformed_core
             "TRANSACTION_SIGNED_BY must name a visible binding"
-      | Some pkh_var ->
-          fragment_result span
-            (Fragment.signer_present_bound_with_max
-               ~max_signatories:max_context_signatories
-               ~overflow_site:
-                 (fragment_site (leg_prefix ^ "-signer-overflow") span)
-               ~overflow_reject:
-                 "AdaBasic CONTEXT signatory list exceeds approved MAX 8"
-               ~scope ~context_var:"ctx"
-               ~pkh_var:(resolve_var binders pkh_var)
-               ~site:(fragment_site (leg_prefix ^ "-signer") span)
-               ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success))
+      | Some binding -> (
+          match resolve_var binders binding with
+          | None ->
+              error_at signer.span malformed_core
+                "TRANSACTION_SIGNED_BY does not name an exact live field binding"
+          | Some pkh_var ->
+              fragment_result span
+                (Fragment.signer_present_bound_with_max
+                   ~max_signatories:max_context_signatories
+                   ~overflow_site:
+                     (fragment_site (leg_prefix ^ "-signer-overflow") span)
+                   ~overflow_reject:
+                     "AdaBasic CONTEXT signatory list exceeds approved MAX 8"
+                   ~scope ~context_var:"ctx" ~pkh_var
+                   ~site:(fragment_site (leg_prefix ^ "-signer") span)
+                   ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success)))
   | Core.Transaction_validity_starts_at_or_after { deadline } -> (
       match name_binding deadline with
       | None ->
           error_at span malformed_core
             "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER must name a visible binding"
-      | Some deadline_var ->
-          fragment_result span
-            (Fragment.validity_starts_at_or_after_bound ~scope
-               ~context_var:"ctx" ~deadline_var:(resolve_var binders deadline_var)
-               ~site:(fragment_site (leg_prefix ^ "-validity") span)
-               ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~success))
+      | Some binding -> (
+          match resolve_var binders binding with
+          | None ->
+              error_at deadline.span malformed_core
+                "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER does not name an exact live field binding"
+          | Some deadline_var ->
+              fragment_result span
+                (Fragment.validity_starts_at_or_after_bound ~scope
+                   ~context_var:"ctx" ~deadline_var
+                   ~site:(fragment_site (leg_prefix ^ "-validity") span)
+                   ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~success)))
   | Core.Transaction_validity_starts_after { deadline } -> (
       match name_binding deadline with
       | None ->
           error_at span malformed_core
             "TRANSACTION_VALIDITY_STARTS_AFTER must name a visible binding"
-      | Some deadline_var ->
-          fragment_result span
-            (Fragment.validity_starts_after_bound ~scope ~context_var:"ctx"
-               ~deadline_var:(resolve_var binders deadline_var)
-               ~site:(fragment_site (leg_prefix ^ "-validity-after") span)
-               ~reject:"AdaBasic CONTEXT strict validity REQUIRE failed"
-               ~success))
+      | Some binding -> (
+          match resolve_var binders binding with
+          | None ->
+              error_at deadline.span malformed_core
+                "TRANSACTION_VALIDITY_STARTS_AFTER does not name an exact live field binding"
+          | Some deadline_var ->
+              fragment_result span
+                (Fragment.validity_starts_after_bound ~scope ~context_var:"ctx"
+                   ~deadline_var
+                   ~site:(fragment_site (leg_prefix ^ "-validity-after") span)
+                   ~reject:"AdaBasic CONTEXT strict validity REQUIRE failed"
+                   ~success)))
   | Core.Value_paid_to_at_least { beneficiary; minimum } -> (
       match name_binding beneficiary, name_binding minimum with
-      | Some beneficiary_var, Some minimum_var ->
-          fragment_result span
-            (Fragment.bounded_value_paid_to_at_least_bound ~scope
-               ~context_var:"ctx"
-               ~beneficiary_var:(resolve_var binders beneficiary_var)
-               ~minimum_var:(resolve_var binders minimum_var)
-               ~max_outputs:8
-               ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
-               ~projection_site:(fragment_site (leg_prefix ^ "-paid-project") span)
-               ~filter_site:(fragment_site (leg_prefix ^ "-paid-filter") span)
-               ~sum_site:(fragment_site (leg_prefix ^ "-paid-sum") span)
-               ~threshold_site:(fragment_site (leg_prefix ^ "-paid-threshold") span)
-               ~overflow_site:(fragment_site (leg_prefix ^ "-paid-overflow") span)
-               ~reject:"AdaBasic CONTEXT paid REQUIRE failed"
-               ~overflow_reject:"AdaBasic CONTEXT output overflow" ~success)
+      | Some beneficiary_binding, Some minimum_binding -> (
+          match
+            resolve_var binders beneficiary_binding,
+            resolve_var binders minimum_binding
+          with
+          | Some beneficiary_var, Some minimum_var ->
+              fragment_result span
+                (Fragment.bounded_value_paid_to_at_least_bound ~scope
+                   ~context_var:"ctx" ~beneficiary_var ~minimum_var
+                   ~max_outputs:8
+                   ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
+                   ~projection_site:
+                     (fragment_site (leg_prefix ^ "-paid-project") span)
+                   ~filter_site:(fragment_site (leg_prefix ^ "-paid-filter") span)
+                   ~sum_site:(fragment_site (leg_prefix ^ "-paid-sum") span)
+                   ~threshold_site:
+                     (fragment_site (leg_prefix ^ "-paid-threshold") span)
+                   ~overflow_site:
+                     (fragment_site (leg_prefix ^ "-paid-overflow") span)
+                   ~reject:"AdaBasic CONTEXT paid REQUIRE failed"
+                   ~overflow_reject:"AdaBasic CONTEXT output overflow" ~success)
+          | _ ->
+              error_at span malformed_core
+                "VALUE_PAID_TO_AT_LEAST does not name exact live field bindings")
       | _ ->
           error_at span malformed_core
             "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and minimum bindings")
   | Core.Sha2_256_equals { preimage; digest } -> (
       match name_binding preimage, name_binding digest with
-      | Some preimage_var, Some digest_var ->
-          fragment_result span
-            (Fragment.sha2_256_bound_equals ~scope ~context_var:"ctx"
-               ~preimage_var:(resolve_var binders preimage_var)
-               ~digest_var:(resolve_var binders digest_var)
-               ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
-               ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+      | Some preimage_binding, Some digest_binding -> (
+          match
+            resolve_var binders preimage_binding,
+            resolve_var binders digest_binding
+          with
+          | Some preimage_var, Some digest_var ->
+              fragment_result span
+                (Fragment.sha2_256_bound_equals ~scope ~context_var:"ctx"
+                   ~preimage_var ~digest_var
+                   ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
+                   ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+          | _ ->
+              error_at span malformed_core
+                "SHA2_256_EQ does not name exact live field bindings")
       | _ ->
           error_at span malformed_core
             "SHA2_256_EQ must name visible preimage and digest bindings")
@@ -229,9 +267,11 @@ let lower_arm ~scope ~datum_binders (arm : Core.match_arm) =
           | Ok element ->
               let site = fragment_site "redeemer-field" field.span in
               let binder = Fragment.redeemer_field_binder ~scope ~site ~index in
-              let binders =
-                String_map.add (key field.field_name) binder binders
+              let binding : Core.binding =
+                { declared_name = field.field_name; typ = field.typ;
+                  kind = Core.Parameter; span = field.span }
               in
+              let binders = (binding, binder) :: binders in
               let* inner = bind_fields (index + 1) binders rest in
               fragment_result arm.span
                 (Fragment.with_redeemer_field ~purpose:Fragment.Guard_spending
@@ -244,7 +284,8 @@ let lower_arm ~scope ~datum_binders (arm : Core.match_arm) =
 let tag_int tag =
   if Z.sign tag < 0 || not (Z.fits_int tag) then None else Some (Z.to_int tag)
 
-let lower_match ~scope ~purpose ~datum_binders (nest : nest) =
+let lower_match ~scope ~purpose ~datum_binders ~(match_path : Core.expr)
+    ~(arms : Core.match_arm list) ~(default_body : Core.statement list) =
   let* branches =
     List.fold_left
       (fun acc (arm : Core.match_arm) ->
@@ -261,35 +302,35 @@ let lower_match ~scope ~purpose ~datum_binders (nest : nest) =
                  constr_site = fragment_site arm.constr.constr_name arm.span;
                  constr_branch = branch_fragment }
               :: reversed))
-      (Ok []) nest.arms
+      (Ok []) arms
   in
   let* () =
-    match nest.default_body with
+    match default_body with
     | [ { Core.node = Core.Reject _; _ } ] -> Ok ()
     | [ { Core.node = Core.Accept; span; _ } ] ->
         error_at span malformed_core
           "WHEN OTHER must REJECT; ACCEPT is not valid for CONTEXT MATCH defaults"
     | [] ->
-        error_at nest.match_path.span malformed_core
+        error_at match_path.span malformed_core
           "WHEN OTHER must be exactly one REJECT statement"
     | { span; _ } :: _ ->
         error_at span malformed_core
           "WHEN OTHER must be exactly one REJECT statement"
   in
   let reject_message =
-    match nest.default_body with
+    match default_body with
     | [ { Core.node = Core.Reject message; _ } ] -> message
     | _ -> "AdaBasic CONTEXT unknown or malformed redeemer action"
   in
-  fragment_result nest.match_path.span
+  fragment_result match_path.span
     (Fragment.dispatch_redeemer_constr ~purpose ~scope ~context_var:"ctx"
-       ~projection_site:(fragment_site "redeemer-project" nest.match_path.span)
+       ~projection_site:(fragment_site "redeemer-project" match_path.span)
        ~branches:(List.rev branches)
-       ~dispatch_site:(fragment_site "redeemer-dispatch" nest.match_path.span)
+       ~dispatch_site:(fragment_site "redeemer-dispatch" match_path.span)
        ~reject:reject_message)
 
 let nest_datum_fields ~scope (record : Core.record_declaration) body =
-  let rec walk index (binders : string String_map.t) = function
+  let rec walk index binders = function
     | [] -> body binders
     | (field : Core.record_field) :: rest -> (
         match datum_element field.typ with
@@ -302,7 +343,11 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
               fragment_site ("datum-" ^ field.field_name) field.span
             in
             let binder = Fragment.datum_field_binder ~scope ~site ~index in
-            let binders = String_map.add (key field.field_name) binder binders in
+            let binding : Core.binding =
+              { declared_name = field.field_name; typ = field.typ;
+                kind = Core.Parameter; span = field.span }
+            in
+            let binders = (binding, binder) :: binders in
             (* Evaluate the body first so Syntax errors (e.g. WHEN OTHER ACCEPT)
                keep their original code/span instead of being re-wrapped as
                ABAS-CTX-BACKEND at the outer datum-field site. *)
@@ -315,7 +360,7 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
                       field.field_name)
                  ~body:(fun _ -> Ok inner)))
   in
-  walk 0 String_map.empty record.fields
+  walk 0 [] record.fields
 
 let lower_validator (contract : Core.contract) (validator : Core.validator) =
   if validator.context = None then
@@ -333,15 +378,36 @@ let lower_validator (contract : Core.contract) (validator : Core.validator) =
            (Printf.sprintf "adabasic-context-%s"
               (String.lowercase_ascii validator.name)))
     in
-    let* inner =
-      nest_datum_fields ~scope nest.record (fun datum_binders ->
-          lower_match ~scope ~purpose ~datum_binders nest)
+    let record, lower_body =
+      match nest with
+      | Matched_redeemer
+          { record; match_path; arms; default_body } ->
+          ( record,
+            fun datum_binders ->
+              lower_match ~scope ~purpose ~datum_binders ~match_path ~arms
+                ~default_body )
+      | Direct_datum { record; body } ->
+          ( record,
+            fun datum_binders ->
+              match List.rev body with
+              | { Core.node = Core.Accept; span = accept_span; _ } :: reversed ->
+                  let* success =
+                    fragment_result accept_span
+                      (Fragment.unit_success ~scope
+                         ~site:(fragment_site "datum-accept" accept_span))
+                  in
+                  lower_requires scope datum_binders ~leg_prefix:"datum"
+                    success (List.rev reversed)
+              | _ ->
+                  error_at validator.span malformed_core
+                    "direct datum body must end with ACCEPT" )
     in
-    let arity = List.length nest.record.fields in
-    fragment_result nest.record.span
+    let* inner = nest_datum_fields ~scope record lower_body in
+    let arity = List.length record.fields in
+    fragment_result record.span
       (Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
          ~constr_tag:0 ~constr_arity:arity
-         ~site:(fragment_site "datum-constr" nest.record.span)
+         ~site:(fragment_site "datum-constr" record.span)
          ~reject:"AdaBasic CONTEXT datum constructor shape mismatch"
          ~success:inner)
 

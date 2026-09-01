@@ -837,6 +837,9 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Name _ | Core.Signer_present _
     | Core.Validity_starts_at_or_after _ | Core.Output_paid_to _
     | Core.Transaction_signed_by _
+    | Core.Transaction_redeemer_message _
+    | Core.Transaction_authority_spent _
+    | Core.Transaction_mints_exactly_one
     | Core.Transaction_validity_starts_at_or_after _
     | Core.Transaction_validity_starts_after _
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
@@ -872,6 +875,15 @@ let normalize_compile_constants (contract : Core.contract) =
               beneficiary = expression constants beneficiary }
       | Core.Transaction_signed_by { signer } ->
           Core.Transaction_signed_by { signer = expression constants signer }
+      | Core.Transaction_redeemer_message { message } ->
+          Core.Transaction_redeemer_message
+            { message = expression constants message }
+      | Core.Transaction_authority_spent { tx_id; index } ->
+          Core.Transaction_authority_spent
+            { tx_id = expression constants tx_id;
+              index = expression constants index }
+      | Core.Transaction_mints_exactly_one ->
+          Core.Transaction_mints_exactly_one
       | Core.Transaction_validity_starts_at_or_after { deadline } ->
           Core.Transaction_validity_starts_at_or_after
             { deadline = expression constants deadline }
@@ -1011,6 +1023,14 @@ let compile_checked_contract ~output_file ~filename source
       in
       e2401_outcome ~span:primary
   | [ validator ] -> (
+      match
+        Basic_core_residual.try_compile ~output_file ~filename ~source contract
+          validator
+      with
+      | Basic_core_residual.Compiled outcome -> outcome
+      | Basic_core_residual.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_core_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          A valid non-Spending CONTEXT must not reach a more specific lowerer
          and replace frozen ABAS-E2402 with a structural error or artifact. *)

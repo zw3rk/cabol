@@ -8,6 +8,7 @@ let rec same_type left right =
   | Basic_core.PosixTime, Basic_core.PosixTime
   | Basic_core.Lovelace, Basic_core.Lovelace
   | Basic_core.PaymentKeyHash, Basic_core.PaymentKeyHash
+  | Basic_core.TxId, Basic_core.TxId
   | Basic_core.Credential, Basic_core.Credential
   | Basic_core.TxOutput, Basic_core.TxOutput
   | Basic_core.ScriptContext, Basic_core.ScriptContext -> true
