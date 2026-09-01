@@ -600,6 +600,26 @@ else
   rmdir -- "$lock_path"
 fi
 
+# Format 3 records the isolated child generation before the launch gate. Once
+# both exact identities and the recorded group are dead, bounded-launcher
+# cleanup can safely retire this acquisition-only lock.
+mkdir -p "$lock_path"
+printf '%s\n' 'format=3' 'state=acquiring' 'owner_pid=999999' \
+  'owner_started=Mon Jan 1 00:00:00 2001' 'token=dead-v3-acquirer' \
+  >"$lock_path/owner.env"
+printf '%s\n' 'format=3' 'token=dead-v3-acquirer' 'child_pid=999998' \
+  'child_started=Mon Jan 1 00:00:00 2001' 'child_pgid=999998' \
+  'child_group_isolated=1' >"$lock_path/child.env"
+expect_accept killed_v3_acquirer_recovery "$guard" recover \
+  --recover-stale-lock --lane karda --task guard-r1 --path "$karda" \
+  --branch family/karda-guard-r1 --base "$base_sha" \
+  --controller-root "$controller"
+if test -e "$lock_path"; then
+  fail_case killed_v3_acquirer_recovery \
+    "verified dead format-3 acquisition lock remained after recovery"
+  remove_test_lock "$lock_path"
+fi
+
 # A dead recorded child plus a live process that happens to own the numeric
 # PGID is not proof that the live process belongs to this lock generation.
 # Recovery must fail closed and must never signal that unrelated group.
