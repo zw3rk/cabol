@@ -293,14 +293,17 @@
  (libraries cabol.cardalog cabol.backend cabol.kernel ounit2)
  (deps
   ../../examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
-  ../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog)
+  ../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog
+  ../../examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md)
  (action
   (setenv CARDALOG_FC03_PORT
     %{dep:../../examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog}
    (setenv CARDALOG_FC04_PORT
      %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
-     (setenv OUNIT_RUNNER sequential
-      (run %{test}))))))
+     (setenv CARDALOG_FC04_STATUS
+       %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md}
+      (setenv OUNIT_RUNNER sequential
+       (run %{test})))))))
 
 ; FC07: canonical parser ownership and exact relational datum shape.
 (test
