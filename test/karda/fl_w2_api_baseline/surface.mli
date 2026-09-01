@@ -1,0 +1,110 @@
+(** Karda surface — the public array-language source route.
+
+    Canonical array syntax ({!Syntax.parse}) and vector-leg sugar share one
+    compile entry point ({!compile_auto}).  The retired tabular dialect is
+    rejected at {!Migration} before any parser runs.  The unguarded vector
+    leg parser is internal to this module and is not part of the installed
+    API. *)
+
+type vector_sc =
+  | Vec_signer of string
+  | Vec_paid of string * int
+  | Vec_valid of int
+  | Vec_signer_count of { threshold : int; authorized : string list }
+
+type vector_sc_legs = {
+  signers : string list;
+  valid : int option;
+  paid : (string * int) option;
+  signer_count : (int * string list) option;
+  redeemer_message : string option;
+  redeemer_sha256 : string option;
+  valid_from_datum : bool;
+  mint_one : (int * string) option;
+  authority : (int * string * string * int) option;
+  vacuous : bool;
+  mode : (Cabol_backend.Backend_artifacts.residual_mode * int) option;
+}
+
+val public_fc03_guard_id : string
+val public_fc03_default_path : string
+val public_fc01_guard_id : string
+val public_fc05_output_guard_id : string
+val public_fc05_signer_guard_id : string
+
+val parse_vector_sc_legs : string -> (vector_sc_legs, string) result
+val parse_vector_sc : string -> (vector_sc, string) result
+
+val compile_vector_sc :
+  ?name:string ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  vector_sc ->
+  Cabol_backend.Compile.compile_outcome
+
+val compile_vector_sc_legs :
+  ?name:string ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?path:string ->
+  vector_sc_legs ->
+  Cabol_backend.Compile.compile_outcome
+
+val compile_auto :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+val compile_located :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported ]
+
+val canonical_route : Syntax.program -> canonical_route
+
+val decode_hex : string -> bytes option
+
+val vector_shape_error : string
+
+val family_policy_of : Syntax.program -> Family_policy.legs option
+
+val compile_without_header :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+val compile_minting_legs :
+  path:string ->
+  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  vector_sc_legs ->
+  Cabol_backend.Compile.compile_outcome
+
+val compile_redeemer_legs :
+  path:string ->
+  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  vector_sc_legs ->
+  Cabol_backend.Compile.compile_outcome
+
+val compile_datum_deadline_legs :
+  path:string ->
+  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  vector_sc_legs ->
+  Cabol_backend.Compile.compile_outcome
+
+val compile_family_datum_bound :
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  path:string ->
+  Family_policy.legs ->
+  Cabol_backend.Compile.compile_outcome
