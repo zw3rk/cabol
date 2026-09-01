@@ -27,7 +27,7 @@ R5 retired the tabular dialect. The public Karda route — library and CLI — r
 - 29 implementations at L0: root mismatch.
 - 11 implementations at L0: no accepted source review.
 
-Machine facts recorded for 53 sources: 51 reach their policy through a route that rejects malformed and semantically invalid input with a located diagnostic, and each carries an artifact digest and 12 vector outcomes checked against the policy the census owns.
+Machine facts recorded for 53 sources: 53 reach their policy through a route that rejects malformed and semantically invalid input with a located diagnostic, and each carries an artifact digest and 12 vector outcomes checked against the policy the census owns.
 
 - FC05/AdaBasic/cancel: compiled and measured, but is not selected as qualifying implementation evidence.
 - FC05/AdaBasic/claim: compiled and measured, but is not selected as qualifying implementation evidence.
