@@ -849,7 +849,17 @@
       "4d24d6c83088d49ba357f7de6704d71051bf6e206047b1f524f7baa08f4bf713",
       "2e93172e52d12015a1eca270381e631cf8d3dba9809c9f52a1ac53cefb5fa650",
       "af92349e5e94ead06f3247cadcd589efba121d46c8cf089097ecb1751d36e95c"
-    ]
+    ],
+    "retired_family_vector_encodings": {
+      "labels": [
+        "retired-partial-v3-root-d3ce34bb",
+        "retired-teaching-spending-scriptinfo-resolved-txout",
+        "retired-teaching-output-datum-wrapper",
+        "retired-inverted-validity-closure",
+        "retired-bare-treasury-zero"
+      ],
+      "semantic_root": "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f"
+    }
   },
   "reference_rows": [
     [
@@ -1031,9 +1041,9 @@
   "semantic_assertion": {
     "abi_case_ids_sha256": "51568d207d34021478092508b61e81bfc48367a694c2125734d9a9af71b767ab",
     "abi_cases": 54,
-    "abi_root": "5557cdb658e78c3b3838a879933fe47be772336576165ef531d6192ca57f2f43",
-    "bases_root": "e92438a1983f5bbe7cdbcd682b35aed518c041d1553180a6324964190e21cfaa",
-    "expected_semantic_root": "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f",
+    "abi_root": "5544cee3704a2cd7b9be625cd0ee0d882073eac40f594e612a4db46e4c9fcd2e",
+    "bases_root": "97e303b9f6268cfc696f47f324b2b8e27397c09d3fed13a47a114d844a163a7f",
+    "expected_semantic_root": "1afb71b30db7b7d7ec21019e5341c2d9abd1289b07f8cb6db91982a7aba94db6",
     "policy_roots": [
       "6792b6dee5a2c58dec2d6bf9d3d0812533567bc3e153fa7e3b933f0773956872",
       "8c3259e7e2c1682620ec531c57aa953b67c4fb9406346ac78856fd9fe7928d14",
@@ -1047,10 +1057,10 @@
     "policy_table_root": "8286adaaeef7c481c60bd8066c62b0eb9b2fbb7c3dbba7e2e638e0fcefb6babb",
     "semantic_case_ids_sha256": "6cf9bededeb2042c2580a94b472f515bbf902a0f9fc306bcc6b320e499317e7f",
     "semantic_cases": 77,
-    "semantic_root": "d3ce34bb124582561326bba675252371fcd47013b151c4d53a465b69fa8db93f",
+    "semantic_root": "1afb71b30db7b7d7ec21019e5341c2d9abd1289b07f8cb6db91982a7aba94db6",
     "total_cases": 131,
-    "vector_root": "02ed0a979e2e3f68afbfc455533424f7926a7edfddcaaf6506080e92b4e60a67",
-    "vector_schema_root": "b82833f34554cfe54c14e752b496b96871575739da7ae7def47c6b9ca57c3f8a"
+    "vector_root": "115ff37353c52bddf55463494984485036ca2a9b59c19f0226b04c58f10faae2",
+    "vector_schema_root": "368a9e3acef28f87d93d8fd4a5a7cce1b915beae8fb2a4678e26915423524a1b"
   },
   "source_rows": [
     [
