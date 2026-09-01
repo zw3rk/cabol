@@ -41,6 +41,18 @@ lock_owner_alive() {
   test -n "$actual" && test "$actual" = "$started"
 }
 
+lock_owner_stale() {
+  local owner="$install_lock/owner.env" pid started
+  # An absent or partial owner file is the live acquisition window, not proof
+  # of a stale lock. Only complete identity metadata can authorize retirement.
+  test -f "$owner" || return 1
+  pid="$(awk -F= '$1 == "pid" { print $2; exit }' "$owner")"
+  started="$(awk -F= '$1 == "started" { sub(/^[^=]*=/, ""); print; exit }' "$owner")"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  test -n "$started" || return 1
+  ! lock_owner_alive
+}
+
 acquire_install_lock() {
   local i polls="${GLM_LANE_INSTALL_LOCK_POLLS:-400}" stale
   [[ "$polls" =~ ^[0-9]+$ ]] || {
@@ -54,7 +66,7 @@ acquire_install_lock() {
         >"$install_lock/owner.env"
       return 0
     fi
-    if test -d "$install_lock" && ! lock_owner_alive; then
+    if test -d "$install_lock" && lock_owner_stale; then
       stale="$install_lock.stale.$$.$RANDOM"
       if mv -- "$install_lock" "$stale" 2>/dev/null; then
         rm -f -- "$stale/owner.env"
