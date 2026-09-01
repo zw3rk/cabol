@@ -2369,7 +2369,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                         "the enrolled always-accept policy is the whole program: \
                          no binding or further require may sit beside it" }
                   in
-                  refuse error
+                  raise_typed ~origin:Diagnostic.Lowering error
               | _ -> ())
             program
         in
