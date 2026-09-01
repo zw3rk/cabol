@@ -79,7 +79,10 @@ export CABOL_FE_CONTROLLER_ROOT="$controller"
 export ZCODE_ELECTRON="$mock_electron"
 export ZCODE_CJS="$mock_zcode"
 export MOCK_GLM_PIDDIR="$mock_piddir"
-export GLM_LANE_TIMEOUT_SECONDS=1
+# Bash 3.2 needs more than one second to publish four generation-anchored
+# writer groups under load. Keep the case bounded, but time the stubborn mock
+# after acquisition instead of interrupting owner metadata publication.
+export GLM_LANE_TIMEOUT_SECONDS=5
 export GLM_BOUNDED_KILL_AFTER_SECONDS=1
 
 assert_no_residue() {
@@ -160,7 +163,7 @@ run_signal_case() {
     return 1
   }
 
-  for _ in {1..200}; do
+  for _ in {1..1000}; do
     test "$(find "$mock_piddir" -type f -name '*.pid' | wc -l | tr -d ' ')" = 4 \
       && break
     sleep 0.01

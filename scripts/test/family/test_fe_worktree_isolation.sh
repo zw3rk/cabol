@@ -136,7 +136,11 @@ ps() {
     if test -n "$target" && test "$target" != "$$" \
       && mkdir "${CABOL_FE_TEST_DELAY_MARKER}.claim" 2>/dev/null; then
       printf '%s\n' "$target" >"$CABOL_FE_TEST_DELAY_MARKER"
-      sleep "${CABOL_FE_TEST_DELAY_SECONDS:-3}"
+      if test -n "${CABOL_FE_TEST_DELAY_RELEASE:-}"; then
+        while ! test -f "$CABOL_FE_TEST_DELAY_RELEASE"; do sleep 0.05; done
+      else
+        sleep "${CABOL_FE_TEST_DELAY_SECONDS:-3}"
+      fi
     fi
   fi
   "$CABOL_FE_TEST_REAL_PS" "$@"
@@ -249,12 +253,9 @@ env CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
   MOCK_FE_WRITER_MODE=hold MOCK_FE_WRITER_MARKER="$live_marker" \
   "$pascard_tui" >"$workdir/live-first.out" 2>&1 &
 first_writer=$!
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  test -f "$live_marker" && break
-  sleep 0.1
-done
-if ! test -f "$live_marker"; then
+if ! wait_for_file "$live_marker" 200; then
   fail_case duplicate_live_writer "first writer did not start"
+  kill -TERM "$first_writer" 2>/dev/null || true
 else
   expect_reject duplicate_live_writer env CABOL_CTRL_ROOT="$controller" \
     CABOL_PASCARD_ROOT="$pascard" CABOL_FE_TASK=guard-r1 \
@@ -291,16 +292,14 @@ env CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
   "$pascard_tui" >"$workdir/term-writer.out" 2>&1 &
 term_guard=$!
 extra_writer_pids+=("$term_guard")
-if ! wait_for_file "$term_marker" 60; then
+if ! wait_for_file "$term_marker" 200; then
   fail_case term_forward "mock writer did not start"
+  kill -TERM "$term_guard" 2>/dev/null || true
 else
   term_child="$(cat "$term_marker")"
   extra_mock_pids+=("$term_child")
   kill -TERM "$term_guard" 2>/dev/null || true
-  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-    kill -0 "$term_child" 2>/dev/null || break
-    sleep 0.05
-  done
+  wait_for_exit "$term_child" 100 || true
   if ! test -f "$term_seen"; then
     fail_case term_forward "guard did not forward TERM to mock writer"
   fi
@@ -320,7 +319,7 @@ for forwarded_signal in HUP INT; do
   signal_marker="$workdir/$signal_name-writer.marker"
   signal_seen="$workdir/$signal_name-forwarded.marker"
   (
-    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    for ((signal_poll = 0; signal_poll < 200; signal_poll++)); do
       if test -f "$term_lock/owner.env" && test -f "$signal_marker"; then
         signal_guard="$(awk -F= '$1 == "owner_pid" { print $2; exit }' \
           "$term_lock/owner.env")"
@@ -370,11 +369,12 @@ done
 # retiring the lock. Otherwise the old child can write through a replacement
 # lock pathname and execute through the successor's launch gate.
 acquire_delay_marker="$workdir/acquire-delay-child.pid"
+acquire_delay_release="$workdir/acquire-delay-release"
 acquire_runs="$workdir/acquire-generation-runs"
 acquire_lock="$(git -C "$pascard" rev-parse --git-path cabol-fe-writer.lock)"
 env CABOL_FE_TEST_DELAY_CHILD_LSTART=1 \
   CABOL_FE_TEST_DELAY_MARKER="$acquire_delay_marker" \
-  CABOL_FE_TEST_DELAY_SECONDS=10 \
+  CABOL_FE_TEST_DELAY_RELEASE="$acquire_delay_release" \
   "$guard" run --lane pascard --task guard-r1 --path "$pascard" \
   --branch family/pascard-guard-r1 --base "$base_sha" \
   --controller-root "$controller" -- \
@@ -382,7 +382,7 @@ env CABOL_FE_TEST_DELAY_CHILD_LSTART=1 \
   >"$workdir/acquire-timeout.out" 2>&1 &
 acquire_guard=$!
 extra_writer_pids+=("$acquire_guard")
-if ! wait_for_file "$acquire_delay_marker" 40; then
+if ! wait_for_file "$acquire_delay_marker" 200; then
   fail_case acquisition_timeout_reap "delayed acquisition child was not observed"
 fi
 acquire_child="$(cat "$acquire_delay_marker" 2>/dev/null || true)"
@@ -491,12 +491,10 @@ env CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
   "$pascard_tui" >"$workdir/kill-writer.out" 2>&1 &
 kill_guard=$!
 extra_writer_pids+=("$kill_guard")
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  test -f "$kill_marker" && break
-  sleep 0.1
-done
-if ! test -f "$kill_marker"; then
+if ! wait_for_file "$kill_marker" 200; then
   fail_case killed_guard_live_child "mock writer did not start"
+  kill -TERM "$kill_guard" 2>/dev/null || true
+  wait "$kill_guard" 2>/dev/null || true
 else
   kill_child="$(cat "$kill_marker")"
   extra_mock_pids+=("$kill_child")
@@ -539,10 +537,7 @@ else
     fail_case killed_guard_live_child "lock disappeared while recorded writer child was alive"
   fi
   kill -TERM "$kill_child" 2>/dev/null || true
-  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-    kill -0 "$kill_child" 2>/dev/null || break
-    sleep 0.05
-  done
+  wait_for_exit "$kill_child" 100 || true
   if kill -0 "$kill_child" 2>/dev/null; then
     fail_case killed_guard_live_child "orphan mock writer did not exit"
     kill -KILL "$kill_child" 2>/dev/null || true
@@ -732,7 +727,7 @@ else
     "$karda_tui" >"$workdir/race-successor.out" 2>&1 &
   race_b=$!
   extra_writer_pids+=("$race_b")
-  wait_for_file "$race_b_marker" 40 || true
+  wait_for_file "$race_b_marker" 200 || true
   race_successor_pid=""
   if test -f "$race_b_marker"; then
     race_successor_pid="$(cat "$race_b_marker")"

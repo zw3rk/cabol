@@ -279,7 +279,9 @@ export MOCK_GLM_PIDFILE="$mock_pidfile"
 LOGDIR="$workdir/stubborn-timeout"
 mkdir -p "$LOGDIR"
 started_at="$(date +%s)"
-glm_bounded_start 1 "$dispatch" "${TASK_ARGS[@]}" \
+# Give Bash 3.2 enough time to publish the writer generation before exercising
+# the stubborn-command timeout and forced group reap.
+glm_bounded_start 5 "$dispatch" "${TASK_ARGS[@]}" \
   --recover-stale-lock --prompt "stubborn probe" --logdir "$LOGDIR" --sync
 mock_pid="$(wait_for_mock_pid "$mock_pidfile")"
 assert_guard_child_pgid "$mock_pid" "stubborn mock GLM"
@@ -292,7 +294,7 @@ case "$ec" in
   124 | 137) ;;
   *) echo "stubborn timeout: expected 124/137, got $ec" >&2; exit 1 ;;
 esac
-test "$elapsed" -lt 8
+test "$elapsed" -lt 12
 sleep 0.5
 assert_mock_dead "$mock_pidfile" "stubborn-timeout cleanup"
 if glm_bounded_group_alive; then

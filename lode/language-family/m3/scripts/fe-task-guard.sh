@@ -578,8 +578,28 @@ run_locked() {
     fi
   }
 
+  # Keep the unreaped supervisor PID as the process-group generation anchor
+  # until every ordinary descendant has observed the already-sent KILL. A
+  # descendant can remain runnable for a short scheduler interval after the
+  # supervisor exits; reaping the anchor first would let the guard return
+  # while that old writer group is still visible.
+  wait_for_known_group_drain() {
+    local drain_polls="$signal_polls"
+    test "$writer_child_group_isolated" = 1 || return 0
+    test "$writer_child_pgid" = "$writer_child_pid" || return 0
+    if test "$drain_polls" -lt 40; then
+      drain_polls=40
+    fi
+    for ((i = 0; i < drain_polls; i++)); do
+      process_group_has_other_member \
+        "$writer_child_pgid" "$writer_child_pid" || return 0
+      sleep 0.05
+    done
+    return 1
+  }
+
   terminate_and_reap_known() {
-    local signal="$1"
+    local signal="$1" drain_ec=0
     test -n "${writer_child_pid:-}" || return 0
     test "$writer_child_reaped" -eq 0 || return 0
     signal_known_child "$signal"
@@ -591,7 +611,9 @@ run_locked() {
     if direct_child_running; then
       signal_known_child KILL
     fi
+    wait_for_known_group_drain || drain_ec=$?
     reap_known_child
+    return "$drain_ec"
   }
 
   cleanup_writer_lock() {
