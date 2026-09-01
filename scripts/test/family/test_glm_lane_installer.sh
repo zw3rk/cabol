@@ -22,6 +22,7 @@ trap cleanup EXIT
 test -x "$installer"
 real_mv="$(command -v mv)"
 real_diff="$(command -v diff)"
+real_cp="$(command -v cp)"
 
 seed_old_target() {
   local target="$1"
@@ -113,7 +114,9 @@ concurrent_target="$concurrent_parent/glm-lane"
 concurrent_bin="$workdir/concurrent-bin"
 concurrent_invalid="$workdir/concurrent.invalid"
 concurrent_stop="$workdir/concurrent.stop"
+concurrent_pauses="$workdir/concurrent-pauses"
 mkdir -p "$concurrent_parent" "$concurrent_bin"
+mkdir -p "$concurrent_pauses"
 seed_old_target "$concurrent_target"
 printf '%s\n' \
   '#!/bin/sh' \
@@ -124,7 +127,13 @@ printf '%s\n' \
   'if test "$ec" -eq 0 && test "$source_path" = "$GLM_TEST_TARGET"; then sleep 1; fi' \
   'exit "$ec"' \
   >"$concurrent_bin/mv"
-chmod +x "$concurrent_bin/mv"
+printf '%s\n' \
+  '#!/bin/sh' \
+  ': >"$GLM_TEST_PAUSE_DIR/$$"' \
+  'sleep 1' \
+  'exec "$GLM_TEST_REAL_CP" "$@"' \
+  >"$concurrent_bin/cp"
+chmod +x "$concurrent_bin/mv" "$concurrent_bin/cp"
 (
   while ! test -f "$concurrent_stop"; do
     if ! target_is_valid "$concurrent_target"; then
@@ -137,14 +146,26 @@ chmod +x "$concurrent_bin/mv"
 monitor_pid=$!
 test_pids+=("$monitor_pid")
 PATH="$concurrent_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
+  GLM_TEST_REAL_CP="$real_cp" GLM_TEST_PAUSE_DIR="$concurrent_pauses" \
   GLM_TEST_TARGET="$concurrent_target" \
   "$installer" "$concurrent_target" >"$workdir/concurrent-1.out" 2>&1 &
 first_pid=$!
+for _ in {1..200}; do
+  test "$(find "$concurrent_pauses" -type f | wc -l | tr -d ' ')" = 1 && break
+  sleep 0.01
+done
+test "$(find "$concurrent_pauses" -type f | wc -l | tr -d ' ')" = 1
 PATH="$concurrent_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
+  GLM_TEST_REAL_CP="$real_cp" GLM_TEST_PAUSE_DIR="$concurrent_pauses" \
   GLM_TEST_TARGET="$concurrent_target" \
   "$installer" "$concurrent_target" >"$workdir/concurrent-2.out" 2>&1 &
 second_pid=$!
 test_pids+=("$first_pid" "$second_pid")
+sleep 0.2
+test "$(find "$concurrent_pauses" -type f | wc -l | tr -d ' ')" = 1 || {
+  echo "concurrent installers entered the copy phase together" >&2
+  exit 1
+}
 set +e
 wait "$first_pid"
 first_ec=$?
