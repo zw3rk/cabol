@@ -1,0 +1,4 @@
+(test
+ (name test_located_cps)
+ (libraries cabol.common cabol.cps cabol.uplc cabol.backend cabol.kernel
+            ounit2))
