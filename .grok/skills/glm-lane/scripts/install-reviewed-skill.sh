@@ -15,11 +15,20 @@ backup=""
 lock_held=0
 swapped=0
 committed=0
+published_new=0
+lock_token=""
 
 test "$target_name" = glm-lane || {
   echo "install target must end in glm-lane: $target" >&2
   exit 2
 }
+case "$target" in
+  /*) ;;
+  *)
+    echo "install target must be an absolute path: $target" >&2
+    exit 2
+    ;;
+esac
 test -f "$repo_skill/SKILL.md" || {
   echo "repository skill missing: $repo_skill" >&2
   exit 2
@@ -53,26 +62,94 @@ lock_owner_stale() {
   ! lock_owner_alive
 }
 
+new_install_token() {
+  local token
+  token="$(LC_ALL=C od -An -N16 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')"
+  [[ "$token" =~ ^[0-9a-f]{32}$ ]] || return 1
+  printf '%s\n' "$token"
+}
+
+install_metadata_value() {
+  local file="$1" key="$2"
+  test -f "$file" || return 1
+  awk -F= -v key="$key" '$1 == key {
+    sub(/^[^=]*=/, "")
+    print
+    exit
+  }' "$file"
+}
+
+claim_install_lock_generation() {
+  local owner="$install_lock/owner.env" expected claim claimed
+  test -f "$owner" || return 1
+  test ! -L "$install_lock" || return 1
+  expected="$(install_metadata_value "$owner" token || true)"
+  if test -n "$expected"; then
+    claim="$install_lock/owner.env.retired.$expected.$$"
+    mv -- "$owner" "$claim" || return 1
+    claimed="$(install_metadata_value "$claim" token || true)"
+    if test "$claimed" != "$expected"; then
+      mv -- "$claim" "$owner" 2>/dev/null || true
+      return 1
+    fi
+  else
+    claim="$install_lock/owner.env.retired.legacy.$$"
+    mv -- "$owner" "$claim" || return 1
+    claimed="$(install_metadata_value "$claim" token || true)"
+    if test -n "$claimed"; then
+      mv -- "$claim" "$owner" 2>/dev/null || true
+      return 1
+    fi
+  fi
+}
+
+restore_install_owner_env() {
+  local entry
+  for entry in "$install_lock"/owner.env.retired.*; do
+    test -f "$entry" || continue
+    mv -- "$entry" "$install_lock/owner.env" 2>/dev/null || true
+    return 0
+  done
+}
+
+retire_stale_install_lock() {
+  local stale
+  claim_install_lock_generation || return 1
+  stale="$install_lock.stale.$$.$RANDOM"
+  if ! mv -- "$install_lock" "$stale" 2>/dev/null; then
+    restore_install_owner_env
+    return 1
+  fi
+  rm -f -- "$stale"/owner.env "$stale"/owner.env.retired.*
+  rmdir -- "$stale" 2>/dev/null || true
+}
+
 acquire_install_lock() {
-  local i polls="${GLM_LANE_INSTALL_LOCK_POLLS:-400}" stale
+  local i polls="${GLM_LANE_INSTALL_LOCK_POLLS:-400}" token
   [[ "$polls" =~ ^[0-9]+$ ]] || {
     echo "GLM_LANE_INSTALL_LOCK_POLLS must be a nonnegative integer" >&2
     return 2
   }
   for ((i = 0; i <= polls; i++)); do
+    if test -L "$install_lock"; then
+      echo "glm-lane install lock must not be a symlink: $install_lock" >&2
+      return 2
+    fi
     if mkdir -- "$install_lock" 2>/dev/null; then
       lock_held=1
-      printf 'pid=%s\nstarted=%s\n' "$$" "$(process_started "$$")" \
+      token="$(new_install_token)" || {
+        rmdir -- "$install_lock" 2>/dev/null || true
+        lock_held=0
+        echo "cannot create glm-lane install lock token" >&2
+        return 2
+      }
+      lock_token="$token"
+      printf 'pid=%s\nstarted=%s\ntoken=%s\n' "$$" "$(process_started "$$")" "$token" \
         >"$install_lock/owner.env"
       return 0
     fi
     if test -d "$install_lock" && lock_owner_stale; then
-      stale="$install_lock.stale.$$.$RANDOM"
-      if mv -- "$install_lock" "$stale" 2>/dev/null; then
-        rm -f -- "$stale/owner.env"
-        rmdir -- "$stale" 2>/dev/null || true
-        continue
-      fi
+      retire_stale_install_lock && continue
     fi
     test "$i" -lt "$polls" && sleep 0.05
   done
@@ -136,6 +213,14 @@ cleanup() {
   if test -n "$swap_path" && test -L "$swap_path"; then
     rm -f -- "$swap_path"
   fi
+  if test "$committed" -eq 0 && test "$published_new" -eq 1; then
+    if test -L "$target"; then
+      rm -f -- "$target"
+    elif test -e "$target"; then
+      rm -f -- "$target"
+    fi
+    published_new=0
+  fi
   if test "$committed" -eq 0 && test -n "$version" && test -d "$version" \
     && ! target_points_to_version; then
     case "$version" in
@@ -148,7 +233,7 @@ cleanup() {
     esac
   fi
   if test "$lock_held" -eq 1; then
-    rm -f -- "$install_lock/owner.env"
+    rm -f -- "$install_lock/owner.env" "$install_lock"/owner.env.retired.*
     rmdir -- "$install_lock" 2>/dev/null || true
     lock_held=0
   fi
@@ -168,8 +253,36 @@ trap 'signal_exit 130' INT
 trap 'signal_exit 143' TERM
 
 mkdir -p "$target_parent"
+if test -L "$versions"; then
+  echo "glm-lane version root must not be a symlink: $versions" >&2
+  exit 2
+fi
+if test -L "$install_lock"; then
+  echo "glm-lane install lock must not be a symlink: $install_lock" >&2
+  exit 2
+fi
 acquire_install_lock
+if test -L "$versions" || test -L "$install_lock"; then
+  echo "glm-lane control path must not be a symlink" >&2
+  exit 2
+fi
 mkdir -p "$versions"
+if test -L "$versions"; then
+  echo "glm-lane version root must not be a symlink: $versions" >&2
+  exit 2
+fi
+parent_real="$(cd -- "$target_parent" && pwd -P)" || {
+  echo "cannot resolve install parent: $target_parent" >&2
+  exit 2
+}
+versions_real="$(cd -- "$versions" && pwd -P)" || {
+  echo "cannot resolve glm-lane version root: $versions" >&2
+  exit 2
+}
+if test "$versions_real" != "$parent_real/.glm-lane.versions"; then
+  echo "glm-lane version root escaped the install parent: $versions_real" >&2
+  exit 2
+fi
 stage_root="$(mktemp -d "$versions/.install.XXXXXX")"
 stage="$stage_root/glm-lane"
 cp -R "$repo_skill" "$stage"
@@ -188,6 +301,7 @@ if test -e "$target" || test -L "$target"; then
   swapped=1
 else
   mv -- "$swap_path" "$target"
+  published_new=1
   swap_path=""
 fi
 

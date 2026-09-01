@@ -26,6 +26,9 @@ IDENTITY_FLAGS = ("--task", "--branch", "--base", "--controller-root")
 SHELL_CONTROL = frozenset({";", ";;", ";&", ";;&", "&", "&&", "|", "||", "(", ")"})
 SHELL_PREFIXES = frozenset({"!", "if", "then", "elif", "while", "until", "do"})
 NON_EXECUTING_REFERENCES = frozenset({"echo", "printf"})
+NESTED_SHELLS = frozenset({"bash", "sh", "zsh", "ksh", "dash"})
+UNCONDITIONAL_OPS = {None, ";"}
+FUNCTION_DEF_NEXT = frozenset({"()", "(", "(){"})
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 
@@ -39,25 +42,43 @@ def is_continued(line: str) -> bool:
     return backslashes % 2 == 1
 
 
-def shell_segments(command: str) -> list[list[str]]:
-    """Return executable command segments with comments and quoting resolved."""
+def shell_units(command: str) -> list[tuple[str | None, list[str]]]:
+    """Return (operator, tokens) units with comments and quoting resolved."""
 
     normalized = re.sub(r"\\\r?\n", " ", command)
     lexer = shlex.shlex(normalized, posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     lexer.commenters = "#"
-    segments: list[list[str]] = []
+    units: list[tuple[str | None, list[str]]] = []
     segment: list[str] = []
+    last_op: str | None = None
     for token in lexer:
         if token in SHELL_CONTROL:
             if segment:
-                segments.append(segment)
+                units.append((last_op, segment))
                 segment = []
+            last_op = token
         else:
             segment.append(token)
     if segment:
-        segments.append(segment)
-    return segments
+        units.append((last_op, segment))
+    return units
+
+
+def shell_segments(command: str) -> list[list[str]]:
+    """Return executable command segments with comments and quoting resolved."""
+
+    return [tokens for _, tokens in shell_units(command)]
+
+
+def first_word(tokens: list[str]) -> str:
+    index = 0
+    while index < len(tokens):
+        if ASSIGNMENT.match(tokens[index]):
+            index += 1
+            continue
+        return tokens[index]
+    return ""
 
 
 def command_name(tokens: list[str]) -> str:
@@ -69,6 +90,58 @@ def command_name(tokens: list[str]) -> str:
             continue
         return token.rsplit("/", maxsplit=1)[-1]
     return ""
+
+
+def is_wait_function_definition(tokens: list[str]) -> bool:
+    index = 0
+    while index < len(tokens) and ASSIGNMENT.match(tokens[index]):
+        index += 1
+    if index >= len(tokens):
+        return False
+    if tokens[index] == "function":
+        return (
+            index + 1 < len(tokens)
+            and tokens[index + 1].rstrip("()") == "glm_bounded_wait"
+        )
+    if tokens[index] != "glm_bounded_wait":
+        return False
+    return index + 1 < len(tokens) and tokens[index + 1] in FUNCTION_DEF_NEXT
+
+
+def is_unconditional_wait(op: str | None, tokens: list[str]) -> bool:
+    if op not in UNCONDITIONAL_OPS:
+        return False
+    if is_wait_function_definition(tokens):
+        return False
+    return first_word(tokens) == "glm_bounded_wait"
+
+
+def is_unconditional_start(op: str | None, tokens: list[str]) -> bool:
+    if op not in UNCONDITIONAL_OPS:
+        return False
+    return first_word(tokens) == "glm_bounded_start"
+
+
+def nested_shell_texts(tokens: list[str]) -> list[str]:
+    texts: list[str] = []
+    index = 0
+    while index < len(tokens):
+        name = tokens[index].rsplit("/", maxsplit=1)[-1]
+        if name in NESTED_SHELLS:
+            cursor = index + 1
+            while cursor < len(tokens):
+                token = tokens[cursor]
+                if token == "-c" and cursor + 1 < len(tokens):
+                    texts.append(tokens[cursor + 1])
+                    break
+                if token.startswith("-") and token != "-c":
+                    cursor += 1
+                    continue
+                break
+        elif name == "eval" and index + 1 < len(tokens):
+            texts.append(" ".join(tokens[index + 1 :]))
+        index += 1
+    return texts
 
 
 def is_dispatch_token(token: str) -> bool:
@@ -94,18 +167,20 @@ def scan_shell_block(path: Path, commands: list[tuple[int, str]], end_line: int)
 
     for line, command in commands:
         try:
-            segments = shell_segments(command)
+            units = shell_units(command)
         except ValueError as error:
             if DISPATCH.search(command) or "glm_bounded_" in command:
                 errors.append(diagnostic(path, line, f"cannot parse shell command: {error}"))
             continue
 
-        for tokens in segments:
+        for op, tokens in units:
             executable = command_name(tokens)
             is_reference = executable in NON_EXECUTING_REFERENCES
-            has_dispatch = not is_reference and any(is_dispatch_token(token) for token in tokens)
-            has_start = executable == "glm_bounded_start"
-            has_wait = executable == "glm_bounded_wait"
+            has_dispatch = not is_reference and any(
+                is_dispatch_token(token) for token in tokens
+            )
+            has_start = is_unconditional_start(op, tokens)
+            has_wait = is_unconditional_wait(op, tokens)
 
             if not is_reference and any(RAW_ZCODE.search(token) for token in tokens) \
                 and has_yolo_mode(tokens):
@@ -130,19 +205,20 @@ def scan_shell_block(path: Path, commands: list[tuple[int, str]], end_line: int)
             if has_wait:
                 if pending_start:
                     pending_start = 0
-                continue
-            if not (has_dispatch and has_start):
-                continue
-            if pending_start:
-                errors.append(
-                    diagnostic(
-                        path,
-                        pending_start,
-                        "bounded dispatch lacks matching glm_bounded_wait "
-                        "before the next glm_bounded_start",
+            elif has_dispatch and has_start:
+                if pending_start:
+                    errors.append(
+                        diagnostic(
+                            path,
+                            pending_start,
+                            "bounded dispatch lacks matching glm_bounded_wait "
+                            "before the next glm_bounded_start",
+                        )
                     )
-                )
-            pending_start = line
+                pending_start = line
+
+            for nested in nested_shell_texts(tokens):
+                errors.extend(scan_shell_block(path, [(line, nested)], line))
 
     if pending_start:
         errors.append(

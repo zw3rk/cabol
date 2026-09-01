@@ -282,8 +282,45 @@ lock_has_live_child() {
   test "$format" = 2 && test "$isolated" = 1 && process_group_alive "$pgid"
 }
 
+claim_lock_generation() {
+  local lock="$1" expected_token="${2:-}"
+  local owner="$lock/owner.env" claim format current claimed
+  test -f "$owner" || return 1
+  format="$(metadata_value "$owner" format || true)"
+  current="$(metadata_value "$owner" token || true)"
+  if test -n "$expected_token"; then
+    test "$current" = "$expected_token" || return 1
+    claim="$lock/owner.env.retired.$expected_token.$$"
+    mv -- "$owner" "$claim" || return 1
+    claimed="$(metadata_value "$claim" token || true)"
+    if test "$claimed" != "$expected_token"; then
+      mv -- "$claim" "$owner" 2>/dev/null || true
+      return 1
+    fi
+  else
+    test -z "$format" && test -z "$current" || return 1
+    claim="$lock/owner.env.retired.legacy.$$"
+    mv -- "$owner" "$claim" || return 1
+    format="$(metadata_value "$claim" format || true)"
+    current="$(metadata_value "$claim" token || true)"
+    if test -n "$format" || test -n "$current"; then
+      mv -- "$claim" "$owner" 2>/dev/null || true
+      return 1
+    fi
+  fi
+}
+
+restore_claimed_owner_env() {
+  local lock="$1" entry
+  for entry in "$lock"/owner.env.retired.*; do
+    test -f "$entry" || continue
+    mv -- "$entry" "$lock/owner.env" 2>/dev/null || true
+    return 0
+  done
+}
+
 retire_writer_lock() {
-  local lock="$1" tomb entry name
+  local lock="$1" expected_token="${2:-}" tomb entry name
   for entry in "$lock"/* "$lock"/.[!.]* "$lock"/..?*; do
     test -e "$entry" || continue
     name="${entry##*/}"
@@ -293,8 +330,12 @@ retire_writer_lock() {
       *) return 1 ;;
     esac
   done
+  claim_lock_generation "$lock" "$expected_token" || return 1
   tomb="$lock.retired.$$.$RANDOM"
-  mv -- "$lock" "$tomb" || return 1
+  if ! mv -- "$lock" "$tomb"; then
+    restore_claimed_owner_env "$lock"
+    return 1
+  fi
   for entry in "$tomb"/* "$tomb"/.[!.]* "$tomb"/..?*; do
     test -e "$entry" || continue
     rm -f -- "$entry"
@@ -373,7 +414,7 @@ recover_existing_lock() {
   fi
   test "$recover_stale" -eq 1 \
     || die "stale writer lock for $path_real; retry with --recover-stale-lock"
-  retire_writer_lock "$writer_lock_path" \
+  retire_writer_lock "$writer_lock_path" "$token" \
     || die "could not retire stale writer lock: $writer_lock_path"
 }
 
@@ -568,7 +609,8 @@ run_locked() {
       fi
       if test "$writer_child_detached" -eq 0 \
         && ! lock_has_live_child "$writer_lock_token"; then
-        retire_writer_lock "$writer_lock_path" 2>/dev/null || true
+        retire_writer_lock "$writer_lock_path" "$writer_lock_token" \
+          2>/dev/null || true
       fi
     fi
     if test "$writer_decision_fd_open" -eq 1; then
@@ -778,10 +820,10 @@ run_locked() {
           || die "writer supervisor did not enter its decision wait"
         if process_group_has_other_member \
           "$writer_child_pgid" "$writer_child_pid"; then
-          printf 'detach\n' >&9 \
-            || die "cannot detach writer supervisor"
-          writer_decision_sent=1
-          writer_child_detached=1
+          # Normal return must drain ordinary descendants and the lock.
+          # Do not detach: terminate the isolated group, reap, then let
+          # EXIT retire this generation.
+          terminate_and_reap_known TERM
           return "$owner_status"
         fi
         printf 'drain\n' >&9 || die "cannot drain writer supervisor"

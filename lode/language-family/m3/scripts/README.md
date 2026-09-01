@@ -81,12 +81,14 @@ ownership is uncertain.
 The process-group claim covers the writer and ordinary descendants that stay
 in the initial private group. Deliberate `setpgid`, `setpgrp`, `setsid`,
 daemonization, or an equivalent escape is outside this guard's containment
-claim. The one-writer lock still remains fail-closed while its generation
-anchor is live. If the direct writer exits while an ordinary descendant stays
-in that group, synchronous dispatch returns the direct writer's status, the
-anchor keeps the lock live until the group drains, and the dead lock then
-requires explicit recovery. This preserves the established dispatcher
-contract without opening a second-writer interval.
+claim. The one-writer lock remains fail-closed while its generation
+anchor is live. On normal synchronous return the guard terminates ordinary
+descendants in that group, reaps the supervisor, and retires the lock before
+the parent returns. Timeout, HUP, INT, and TERM handling do the same. An
+untrappable owner death (SIGKILL) still leaves a complete dead lock that
+requires explicit recovery after every recorded identity has exited.
+Stale recovery retires only the claimed generation, so a delayed recoverer
+cannot move a successor lock.
 
 ## Experimental four-FE layout
 

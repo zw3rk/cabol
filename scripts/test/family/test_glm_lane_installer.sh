@@ -67,7 +67,7 @@ make_interrupt_shims() {
 
 wait_for_file() {
   local file="$1" i
-  for ((i = 0; i < 200; i++)); do
+  for ((i = 0; i < 500; i++)); do
     test -f "$file" && return 0
     sleep 0.01
   done
@@ -270,11 +270,12 @@ test ! -e "$symlink_parent/.glm-lane.install.lock"
 stale_parent="$workdir/stale-race"
 stale_target="$stale_parent/glm-lane"
 stale_lock="$stale_parent/.glm-lane.install.lock"
-stale_bin="$workdir/stale-race-bin"
+stale_mv_bin="$workdir/stale-mv-bin"
+stale_cp_bin="$workdir/stale-cp-bin"
 stale_paused="$workdir/stale-r1.paused"
 stale_claim="$workdir/stale-r1.claim"
 stale_copy_pauses="$workdir/stale-copy-pauses"
-mkdir -p "$stale_parent" "$stale_bin" "$stale_copy_pauses"
+mkdir -p "$stale_parent" "$stale_mv_bin" "$stale_cp_bin" "$stale_copy_pauses"
 seed_old_target "$stale_target"
 mkdir -- "$stale_lock"
 printf '%s\n' 'pid=999999' 'started=Mon Jan 1 00:00:00 2001' \
@@ -295,24 +296,23 @@ printf '%s\n' \
   '  esac' \
   'fi' \
   'exec "$GLM_TEST_REAL_MV" "$@"' \
-  >"$stale_bin/mv"
+  >"$stale_mv_bin/mv"
 printf '%s\n' \
   '#!/bin/sh' \
   ': >"$GLM_TEST_PAUSE_DIR/$$"' \
   'sleep 3' \
   'exec "$GLM_TEST_REAL_CP" "$@"' \
-  >"$stale_bin/cp"
-chmod +x "$stale_bin/mv" "$stale_bin/cp"
-PATH="$stale_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
+  >"$stale_cp_bin/cp"
+chmod +x "$stale_mv_bin/mv" "$stale_cp_bin/cp"
+PATH="$stale_mv_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
   GLM_TEST_LOCK="$stale_lock" GLM_TEST_PAUSED="$stale_paused" \
   GLM_TEST_CLAIM="$stale_claim" \
   "$installer" "$stale_target" >"$workdir/stale-r1.out" 2>&1 &
 stale_r1=$!
 test_pids+=("$stale_r1")
 wait_for_file "$stale_paused"
-PATH="$stale_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
-  GLM_TEST_REAL_CP="$real_cp" GLM_TEST_PAUSE_DIR="$stale_copy_pauses" \
-  GLM_TEST_LOCK="$stale_lock" \
+PATH="$stale_cp_bin:$PATH" GLM_TEST_REAL_CP="$real_cp" \
+  GLM_TEST_PAUSE_DIR="$stale_copy_pauses" \
   "$installer" "$stale_target" >"$workdir/stale-r2.out" 2>&1 &
 stale_r2=$!
 test_pids+=("$stale_r2")
@@ -325,7 +325,10 @@ if test -f "$stale_lock/owner.env"; then
   successor_owner="$(awk -F= '$1 == "pid" { print $2; exit }' \
     "$stale_lock/owner.env")"
 fi
+set +e
 wait "$stale_r1"
+stale_r1_ec=$?
+set -e
 if test -n "$successor_owner" && kill -0 "$successor_owner" 2>/dev/null; then
   if ! test -d "$stale_lock"; then
     echo "stale recoverer retired a live successor install lock" >&2
@@ -335,7 +338,16 @@ if test -n "$successor_owner" && kill -0 "$successor_owner" 2>/dev/null; then
     "$stale_lock/owner.env" 2>/dev/null || true)"
   test "$current_owner" = "$successor_owner"
 fi
+set +e
 wait "$stale_r2"
+stale_r2_ec=$?
+set -e
+if test "$stale_r1_ec" -ne 0 || test "$stale_r2_ec" -ne 0; then
+  echo "stale install recoverers failed r1=$stale_r1_ec r2=$stale_r2_ec" >&2
+  sed -n '1,80p' "$workdir/stale-r1.out" >&2
+  sed -n '1,80p' "$workdir/stale-r2.out" >&2
+  exit 1
+fi
 diff -qr "$repo_skill" "$stale_target"
 test ! -e "$stale_lock"
 
