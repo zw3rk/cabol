@@ -15,6 +15,7 @@ first_writer=""
 first_mock_pid=""
 extra_writer_pids=()
 extra_mock_pids=()
+extra_supervisor_pids=()
 
 cleanup() {
   if test -n "$first_mock_pid" && kill -0 "$first_mock_pid" 2>/dev/null; then
@@ -34,6 +35,11 @@ cleanup() {
     for pid in "${extra_writer_pids[@]}"; do
       kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
+    done
+  fi
+  if test "${#extra_supervisor_pids[@]}" -gt 0; then
+    for pid in "${extra_supervisor_pids[@]}"; do
+      kill "$pid" 2>/dev/null || true
     done
   fi
   rm -rf -- "$workdir"
@@ -467,6 +473,14 @@ if ! test -f "$kill_marker"; then
 else
   kill_child="$(cat "$kill_marker")"
   extra_mock_pids+=("$kill_child")
+  kill_supervisor="$(awk -F= '$1 == "child_pid" { print $2; exit }' \
+    "$term_lock/child.env")"
+  if ! [[ "$kill_supervisor" =~ ^[0-9]+$ ]]; then
+    fail_case killed_guard_supervisor_reap \
+      "writer supervisor identity was not recorded before owner SIGKILL"
+  else
+    extra_supervisor_pids+=("$kill_supervisor")
+  fi
   kill -KILL "$kill_guard" 2>/dev/null || true
   wait "$kill_guard" 2>/dev/null || true
   if ! kill -0 "$kill_child" 2>/dev/null; then
@@ -492,6 +506,12 @@ else
   if kill -0 "$kill_child" 2>/dev/null; then
     fail_case killed_guard_live_child "orphan mock writer did not exit"
     kill -KILL "$kill_child" 2>/dev/null || true
+  fi
+  if test -n "${kill_supervisor:-}" \
+    && ! wait_for_exit "$kill_supervisor" 40; then
+    fail_case killed_guard_supervisor_reap \
+      "orphan writer supervisor survived after its process group drained"
+    kill -KILL "$kill_supervisor" 2>/dev/null || true
   fi
   expect_accept killed_guard_recovery_after_exit env \
     CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
@@ -808,7 +828,57 @@ done < <(
     --glob '!lode/critical-review/**' \
     --glob '!lode/language-family/packages/**' \
     'cabol-(pascard|adabasic|karda|cardalog)([^a-zA-Z0-9_-]|$)|family/(pascard|adabasic|karda|cardalog)-dev' \
-    lode/language-family .grok | sort
+    lode .grok | sort
+)
+
+# Check every executable shell example, not a hand-maintained file list. Any
+# fenced shell block that invokes glm-dispatch must carry the complete task
+# identity required by fe-task-guard.
+while IFS= read -r relative; do
+  missing_dispatch_identity="$(awk -v file="$relative" '
+    function inspect(    missing) {
+      if (!has_dispatch || !shell_block) return
+      missing = ""
+      if (block !~ /--task([[:space:]]|\\|$)/) missing = missing " --task"
+      if (block !~ /--branch([[:space:]]|\\|$)/) missing = missing " --branch"
+      if (block !~ /--base([[:space:]]|\\|$)/) missing = missing " --base"
+      if (block !~ /--controller-root([[:space:]]|\\|$)/) {
+        missing = missing " --controller-root"
+      }
+      if (missing != "") print file ":" start ":" missing
+    }
+    /^```/ {
+      if (inside) {
+        inspect()
+        inside = 0
+        block = ""
+        has_dispatch = 0
+        shell_block = 0
+      } else {
+        inside = 1
+        start = NR
+        block = ""
+        has_dispatch = 0
+        shell_block = ($0 ~ /^```(bash|sh|zsh)[[:space:]]*$/)
+      }
+      next
+    }
+    inside {
+      block = block "\n" $0
+      if ($0 ~ /glm-dispatch\.sh/) has_dispatch = 1
+    }
+    END { if (inside) inspect() }
+  ' "$repo_root/$relative")"
+  if test -n "$missing_dispatch_identity"; then
+    fail_case dispatch_instruction_census \
+      "incomplete task identity in $missing_dispatch_identity"
+  fi
+done < <(
+  cd "$repo_root"
+  rg --hidden -l --glob '*.md' --glob '!lode/archive/**' \
+    --glob '!lode/critical-review/**' \
+    --glob '!lode/language-family/packages/**' \
+    'glm-dispatch\.sh' lode .grok | sort
 )
 
 for relative in \
