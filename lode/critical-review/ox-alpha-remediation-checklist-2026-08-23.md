@@ -745,6 +745,14 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   Boolean-binding DAG and an independent reference/generic differential; then
   separately compare reference/generic/specialized behavior on existing FC
   programs. Do not claim the whole row closed from that first slice.
+  **Product direction (2026-09-01):** the user's governing language-family
+  requirement resolves this identity choice in favor of bounded, retained
+  generic keyed-array semantics. Karda must remain as ergonomic as its array-
+  language ancestor wherever a finite UPLC cost boundary is available. Exact
+  FC recognizers may remain optimizations, but they must not be the admission
+  path. Wave-6 implementation remains frozen until the current post-L4
+  boundary closes. The first implementation slice and its retained ABI/bound
+  still require independent review before dispatch.
 - [ ] **OX-G05 — apply-at-depth `.`.** Specify, then implement, the reserved
   `.` operation in parsing, typed shape checks, lowering, source maps, and
   opposite-verdict tests. `.` is only a reserved spelling today;
@@ -763,6 +771,12 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   smallest honest product slice is one live ScriptContext output-Value sum,
   one artifact over multiple array lengths, reference/IR/UPLC agreement, real
   PluC CPU/memory at 0/1/max, and controlled pre-PluC rejection at max+1.
+  The 2026-09-01 product direction rejects a host-baked-only closure. Start
+  with a retained length bound of eight over arrays decoded from live Plutus
+  V3 `ScriptContext` data; reject nine before evaluation. The gate must prove
+  reference evaluator = array IR interpreter = retained UPLC on identical
+  bytes and must record real `pluc` CPU/memory at 0/1/8. This is the proposed
+  first bound, not approval to raise it or change `compile_auto`'s API.
 - [ ] **OX-G07 — serializer/CLI follow-ons.** Unify the serializer process
   boundary, truthful live-context eval/cost, package naming/cleanup, and map
   output policy under bounded argv execution. Split this dependency chain:
@@ -1128,10 +1142,14 @@ packets can be prepared first.
   `=`, `<>`, `<`, `>`, `<=`, `>=` without aliases (OX-H05).
 - [ ] Confirm that the H12 real-Value repair may intentionally reject the
   former publicly reachable `Teaching_constr` input shape (OX-H12).
-- [ ] Karda product identity: retain exact specialization, or fund the full
-  keyed-array retained programme. G04/G06 cannot be dispatched as generic
-  completion until this is explicit. If funded, freeze the runtime source/ABI
-  and maximum retained-array bound too (OX-G04/OX-G06).
+- [x] Karda product identity (`OX-G04G06-IDENTITY`): the user's 2026-09-01
+  language-family direction selects the bounded retained keyed-array
+  programme. Exact specialization remains an optimization, not the admitted
+  language. Implementation stays frozen until the post-L4 boundary closes.
+- [ ] Freeze the first Karda generic retained ABI and bound (`OX-G06-ABI`).
+  Current proposal: live Plutus V3 `ScriptContext` arrays, maximum length
+  eight, pre-PluC rejection at nine, and reference/IR/UPLC plus real 0/1/8
+  cost evidence. This is separate from the resolved product identity.
 - [ ] Freeze Karda apply-at-depth syntax, precedence, rank/depth semantics,
   supported functions, bounds/costs, relationship to `'`, `.z`/`.Q`, and
   contiguous `a.b` compatibility before implementation (OX-G05).
