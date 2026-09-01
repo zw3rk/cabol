@@ -164,11 +164,18 @@ let test_fc07_declared_datum_shape _ =
     beneficiary_string
     :: List.init 7 (fun index -> Printf.sprintf "other-%d" index)
   in
-  (* MAX8 membership still accepts. A ninth signatory is not part of the
-     reviewed record-shape implementation; the family MAX8+1 bound is a
-     separate signer-list gate. *)
   let cases =
-    cases @ [ ("MAX8 signatories", true, with_signatories eight fc07) ]
+    cases
+    @ [ ("MAX8 signatories", true, with_signatories eight fc07);
+        ( "MAX8 + 1 signatories / beneficiary first",
+          false,
+          with_signatories (eight @ [ "overflow" ]) fc07 );
+        ( "MAX8 + 1 signatories / beneficiary last",
+          false,
+          with_signatories
+            (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
+            @ [ beneficiary_string ])
+            fc07 ) ]
   in
   let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
   assert_equal ~printer:(String.concat "\n") [] mismatches
