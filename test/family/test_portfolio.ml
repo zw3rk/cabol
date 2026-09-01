@@ -44,13 +44,62 @@ let decode_hex_exact label hex =
   | Some bytes -> Bytes.to_string bytes
   | None -> assert_failure (label ^ ": invalid frozen hex")
 
+let c32_credential name =
+  let digest =
+    Cabol_common.Sha256.sha256_bytes
+      (Bytes.of_string ("c32.credential:" ^ name))
+  in
+  if Bytes.length digest < 28 then
+    assert_failure ("c32.credential:" ^ name ^ " digest is shorter than 28 bytes");
+  Bytes.sub_string digest 0 28
+
+let pin_credential name hex =
+  let computed = c32_credential name in
+  let pinned = decode_hex_exact ("c32.credential:" ^ name) hex in
+  if not (String.equal computed pinned) then
+    assert_failure
+      ("c32.credential:" ^ name ^ " drifted from the frozen 28-byte PKH");
+  if String.length pinned <> 28 then
+    assert_failure ("c32.credential:" ^ name ^ " is not 28 bytes");
+  if String.equal pinned name then
+    assert_failure ("c32.credential:" ^ name ^ " collapsed to the teaching atom");
+  pinned
+
+let frozen_ben =
+  pin_credential "ben"
+    "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+
+let frozen_cust =
+  pin_credential "cust"
+    "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let frozen_other =
+  pin_credential "other"
+    "865a8e2ab14d2dc3b6f68e244b03af75c9bdaa6e0d62b8ae57ca0458"
+
+let frozen_owner =
+  pin_credential "owner"
+    "0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898"
+
+let frozen_buyer =
+  pin_credential "buyer"
+    "a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24"
+
+let frozen_seller =
+  pin_credential "seller"
+    "a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6"
+
 let fc03_a1 =
-  decode_hex_exact "FC03 a1"
+  pin_credential "a1"
     "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 
 let fc03_a2 =
-  decode_hex_exact "FC03 a2"
+  pin_credential "a2"
     "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+
+let fc03_a3 =
+  pin_credential "a3"
+    "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
 
 let fc04_authority_txid =
   decode_hex_exact "FC04 authority TxId" (String.make 64 '1')
@@ -67,6 +116,40 @@ let sc ~signatories ~validity_lower ~output_addrs =
   Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
     ~output_addrs fx
 
+let spending_just_datum_beneficiary = function
+  | Cabol_uplc.Uplc_ast.Constr
+      ( _,
+        [ _; _;
+          Cabol_uplc.Uplc_ast.Constr
+            ( info_tag,
+              [ _;
+                Cabol_uplc.Uplc_ast.Constr
+                  ( just_tag,
+                    [ Cabol_uplc.Uplc_ast.Constr
+                        (_, Cabol_uplc.Uplc_ast.B beneficiary :: _) ] ) ] ) ] )
+    when Z.equal info_tag
+           (Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag)
+         && Z.equal just_tag
+              (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag) ->
+      Bytes.to_string beneficiary
+  | _ -> assert_failure "expected Spending Just datum beneficiary bytes"
+
+let enrolled_fc01_fixture ?(deadline = 1000) ?(beneficiary = frozen_ben) () =
+  Cabol_kernel.Sc_fixture.Spending
+    { tx_id = "c01tx";
+      out_index = 0;
+      redeemer_int = 0;
+      deadline_posix_ms = deadline;
+      lovelace_have = 10;
+      lovelace_need = 5;
+      datum_beneficiary = beneficiary }
+
+let enrolled_fc01_ctx ~signatories ~validity_lower ~output_addrs
+    ?(deadline = 1000) ?(beneficiary = frozen_ben) () =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
+    ~output_addrs
+    (enrolled_fc01_fixture ~deadline ~beneficiary ())
+
 let assert_arts ~label out =
   match out.Compile.artifacts with
   | None ->
@@ -80,6 +163,53 @@ let assert_arts ~label out =
       a
 
 let eval_arts arts sc = Eval_reference.evaluate_validator_with_data arts sc
+
+let test_sc_helper_binds_enrolled_frozen_pkh _ =
+  List.iter
+    (fun (name, frozen) ->
+      assert_equal ~printer:string_of_int
+        ~msg:("c32.credential:" ^ name ^ " is 28 bytes") 28 (String.length frozen);
+      assert_bool ("c32.credential:" ^ name ^ " is not the teaching atom")
+        (not (String.equal frozen name)))
+    [ ("ben", frozen_ben); ("cust", frozen_cust); ("other", frozen_other);
+      ("owner", frozen_owner); ("buyer", frozen_buyer); ("seller", frozen_seller);
+      ("a1", fc03_a1); ("a2", fc03_a2); ("a3", fc03_a3) ];
+  let ctx =
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 50) ]
+  in
+  assert_equal ~printer:(Printf.sprintf "%S")
+    ~msg:"portfolio sc helper must carry enrolled c32.credential:ben datum, not teaching ben or c01_beneficiary_pkh"
+    frozen_ben (spending_just_datum_beneficiary ctx)
+
+let test_fc01_four_languages_enrolled_frozen_pkh _ =
+  List.iter
+    (fun (label, compile, parts) ->
+      let a = assert_arts ~label (compile (read_file (fam_path parts))) in
+      let accept =
+        enrolled_fc01_ctx ~signatories:[ frozen_ben ] ~validity_lower:2000
+          ~output_addrs:[ (frozen_ben, 50) ] ()
+      in
+      let teaching_signer =
+        enrolled_fc01_ctx ~signatories:[ "ben" ] ~validity_lower:2000
+          ~output_addrs:[ (frozen_ben, 50) ] ()
+      in
+      assert_bool (label ^ " + enrolled frozen PKH")
+        (Eval_reference.is_unit_success (eval_arts a accept));
+      assert_bool (label ^ " − teaching ben vs enrolled datum")
+        (Eval_reference.is_failure (eval_arts a teaching_signer)))
+    [ ( "FC01 pascard",
+        (fun s -> Cabol_pascard.Pascard.compile_source s),
+        [ "contracts"; "FC01-vesting"; "pascard"; "port.pascard" ] );
+      ( "FC01 adabasic",
+        (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
+        [ "contracts"; "FC01-vesting"; "adabasic"; "port.abas" ] );
+      ( "FC01 cardalog",
+        (fun s -> Cabol_cardalog.Surface.compile s),
+        [ "contracts"; "FC01-vesting"; "cardalog"; "port.clog" ] );
+      ( "FC01 karda",
+        (fun s -> Cabol_karda.Surface.compile_auto s),
+        [ "contracts"; "FC01-vesting"; "karda"; "port.karda" ] ) ]
 
 (** {1 FC01 vesting residual SC ×4 FE} *)
 
@@ -1449,6 +1579,10 @@ let test_defects_file_exists _ =
 let suite =
   "family-portfolio"
   >::: [
+         "enrolled FC01 datum is frozen PKH"
+         >:: test_sc_helper_binds_enrolled_frozen_pkh;
+         "FC01 four languages enrolled frozen PKH"
+         >:: test_fc01_four_languages_enrolled_frozen_pkh;
          "FC01 pascard vesting residual −/+" >:: test_fc01_pascard;
          "FC01 adabasic vesting residual −/+" >:: test_fc01_adabasic;
          "FC01 cardalog vesting residual" >:: test_fc01_cardalog;

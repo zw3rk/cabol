@@ -5,6 +5,52 @@ module Eval = Cabol_backend.Eval_reference
 module U = Cabol_uplc.Uplc_ast
 module Fixture = Cabol_kernel.Sc_fixture
 
+let decode_hex_exact label hex =
+  match Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure (label ^ ": invalid frozen hex")
+
+let c32_credential name =
+  let digest =
+    Cabol_common.Sha256.sha256_bytes
+      (Bytes.of_string ("c32.credential:" ^ name))
+  in
+  if Bytes.length digest < 28 then
+    assert_failure ("c32.credential:" ^ name ^ " digest is shorter than 28 bytes");
+  Bytes.sub_string digest 0 28
+
+let pin_credential name hex =
+  let computed = c32_credential name in
+  let pinned = decode_hex_exact ("c32.credential:" ^ name) hex in
+  if not (String.equal computed pinned) then
+    assert_failure
+      ("c32.credential:" ^ name ^ " drifted from the frozen 28-byte PKH");
+  pinned
+
+let frozen_ben =
+  pin_credential "ben"
+    "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+
+let frozen_cust =
+  pin_credential "cust"
+    "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let spending_just_datum_beneficiary = function
+  | U.Constr
+      ( _,
+        [ _; _;
+          U.Constr
+            ( info_tag,
+              [ _;
+                U.Constr
+                  ( just_tag, [ U.Constr (_, U.B beneficiary :: _) ] ) ] ) ] )
+    when Z.equal info_tag
+           (Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag)
+         && Z.equal just_tag
+              (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag) ->
+      Bytes.to_string beneficiary
+  | _ -> assert_failure "expected Spending Just datum beneficiary bytes"
+
 let get_result label show = function
   | Ok value -> value
   | Error error -> assert_failure (label ^ ": " ^ show error)
@@ -270,6 +316,21 @@ let cardalog_context ~redeemer_int ~signatories ~outputs ~validity_lower =
          deadline_posix_ms = validity_lower; lovelace_have = 0; lovelace_need = 0;
          datum_beneficiary = "ben" })
 
+let test_cardalog_context_binds_enrolled_frozen_pkh _ =
+  assert_equal ~printer:string_of_int 28 (String.length frozen_ben);
+  assert_equal ~printer:string_of_int 28 (String.length frozen_cust);
+  assert_bool "teaching atom ben is not the enrolled PKH"
+    (not (String.equal frozen_ben "ben"));
+  assert_bool "teaching atom cust is not the enrolled PKH"
+    (not (String.equal frozen_cust "cust"));
+  let ctx =
+    cardalog_context ~redeemer_int:0 ~signatories:[ frozen_ben ]
+      ~outputs:[ (frozen_ben, 5) ] ~validity_lower:100
+  in
+  assert_equal ~printer:(Printf.sprintf "%S")
+    ~msg:"CardaLog native identity must carry enrolled c32.credential:ben datum, not teaching ben"
+    frozen_ben (spending_just_datum_beneficiary ctx)
+
 let assert_cardalog_identity label source filename
     (metadata : Cabol_cardalog.Fc03_live_cps.metadata)
     (artifacts : Cabol_cardalog.Fc03_live_cps.artifact_view)
@@ -509,6 +570,8 @@ let suite =
   "native identity"
   >::: [ "PasCard FC03/FC05" >:: test_pascard;
          "AdaBasic FC03/FC05" >:: test_adabasic;
+         "CardaLog enrolled frozen PKH datum"
+         >:: test_cardalog_context_binds_enrolled_frozen_pkh;
          "CardaLog FC03/FC05" >:: test_cardalog;
          "Karda FC03/FC05" >:: test_karda ]
 

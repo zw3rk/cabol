@@ -122,6 +122,54 @@ let replace_assoc key value fields =
 
 let parse_coverage () = Yojson.Safe.from_string (read coverage_path)
 
+(** Every census [source_rows] entry, including AdaBasic source-041 and
+    CardaLog source-033, must match the checked-in file bytes and SHA-256.
+    [Runner.load_file] only re-reads enrolled compile bindings, so this is
+    the no-refresh-bypass pin for the full inventory. *)
+let test_census_source_rows_match_tree_without_refresh _ =
+  let loaded = Runner.load_file ~repo_root coverage_path |> get_ok in
+  let enrolled =
+    Runner.routes loaded
+    |> List.map (fun route -> Runner.Route.compile_source route |> Runner.Source.id)
+  in
+  assert_bool "AdaBasic source-041 is an enrolled compile source"
+    (List.mem "source-041" enrolled);
+  let json_int location = function
+    | `Int value -> value
+    | `Intlit text -> int_of_string text
+    | _ -> assert_failure (location ^ ": expected an integer")
+  in
+  let seen = Hashtbl.create 64 in
+  (match parse_coverage () with
+   | `Assoc fields -> (
+       match List.assoc "source_rows" fields with
+       | `List rows ->
+           List.iteri
+             (fun index row ->
+               let location = Printf.sprintf "$.source_rows[%d]" index in
+               match row with
+               | `List
+                   (`String id :: `String path :: length_json :: `String digest
+                    :: _) ->
+                   Hashtbl.add seen id ();
+                   let file = Filename.concat repo_root path in
+                   let payload = read file in
+                   assert_equal ~printer:string_of_int
+                     ~msg:(id ^ " " ^ path ^ " census length")
+                     (json_int (location ^ ".bytes") length_json)
+                     (String.length payload);
+                   assert_equal ~printer:Fun.id
+                     ~msg:(id ^ " " ^ path ^ " census SHA-256") digest
+                     (Cabol_common.Sha256.hex_string payload)
+               | _ -> assert_failure (location ^ " source row shape"))
+             rows
+       | _ -> assert_failure "source_rows shape")
+   | _ -> assert_failure "coverage root is not an object");
+  List.iter
+    (fun id ->
+      assert_bool (id ^ " is present in source_rows") (Hashtbl.mem seen id))
+    [ "source-033"; "source-041" ]
+
 let mutate_root key mutate =
   match parse_coverage () with
   | `Assoc fields ->
@@ -472,6 +520,8 @@ let suite =
   "l4-public-route-runner" >::: [
     "exact authoritative matrix" >:: test_loads_exact_authoritative_matrix;
     "exact compile source bytes" >:: test_binds_exact_compile_source_bytes;
+    "exact census source rows without refresh"
+    >:: test_census_source_rows_match_tree_without_refresh;
     "duplicate JSON key" >:: test_rejects_duplicate_json_key;
     "route count and duplicate" >:: test_rejects_wrong_route_count_and_duplicate;
     "unknown route and source" >:: test_rejects_unknown_route_and_source;
