@@ -17,6 +17,10 @@ swapped=0
 committed=0
 published_new=0
 lock_token=""
+stale_owner_pid=""
+stale_owner_started=""
+stale_owner_token=""
+claimed_install_owner=""
 
 test "$target_name" = glm-lane || {
   echo "install target must end in glm-lane: $target" >&2
@@ -38,35 +42,13 @@ process_started() {
   ps -o lstart= -p "$1" 2>/dev/null | awk '{$1=$1; print; exit}'
 }
 
-lock_owner_alive() {
-  local owner="$install_lock/owner.env" pid started actual
-  test -f "$owner" || return 1
-  pid="$(awk -F= '$1 == "pid" { print $2; exit }' "$owner")"
-  started="$(awk -F= '$1 == "started" { sub(/^[^=]*=/, ""); print; exit }' "$owner")"
+owner_identity_alive() {
+  local pid="$1" started="$2" actual
   [[ "$pid" =~ ^[0-9]+$ ]] || return 1
   test -n "$started" || return 1
   kill -0 "$pid" 2>/dev/null || return 1
   actual="$(process_started "$pid")"
   test -n "$actual" && test "$actual" = "$started"
-}
-
-lock_owner_stale() {
-  local owner="$install_lock/owner.env" pid started
-  # An absent or partial owner file is the live acquisition window, not proof
-  # of a stale lock. Only complete identity metadata can authorize retirement.
-  test -f "$owner" || return 1
-  pid="$(awk -F= '$1 == "pid" { print $2; exit }' "$owner")"
-  started="$(awk -F= '$1 == "started" { sub(/^[^=]*=/, ""); print; exit }' "$owner")"
-  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-  test -n "$started" || return 1
-  ! lock_owner_alive
-}
-
-new_install_token() {
-  local token
-  token="$(LC_ALL=C od -An -N16 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')"
-  [[ "$token" =~ ^[0-9a-f]{32}$ ]] || return 1
-  printf '%s\n' "$token"
 }
 
 install_metadata_value() {
@@ -79,48 +61,95 @@ install_metadata_value() {
   }' "$file"
 }
 
-claim_install_lock_generation() {
-  local owner="$install_lock/owner.env" expected claim claimed
+install_owner_matches() {
+  local owner="$1" expected_pid="$2" expected_started="$3" expected_token="$4"
+  local actual_pid actual_started actual_token
   test -f "$owner" || return 1
+  test ! -L "$owner" || return 1
+  actual_pid="$(install_metadata_value "$owner" pid || true)"
+  actual_started="$(install_metadata_value "$owner" started || true)"
+  actual_token="$(install_metadata_value "$owner" token || true)"
+  test "$actual_pid" = "$expected_pid" \
+    && test "$actual_started" = "$expected_started" \
+    && test "$actual_token" = "$expected_token"
+}
+
+lock_owner_stale() {
+  local owner="$install_lock/owner.env" pid started token
+  stale_owner_pid=""
+  stale_owner_started=""
+  stale_owner_token=""
+  # An absent or partial owner file is the live acquisition window, not proof
+  # of a stale lock. Only complete identity metadata can authorize retirement.
+  test -f "$owner" || return 1
+  test ! -L "$owner" || return 1
+  pid="$(install_metadata_value "$owner" pid || true)"
+  started="$(install_metadata_value "$owner" started || true)"
+  token="$(install_metadata_value "$owner" token || true)"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  test -n "$started" || return 1
+  [[ "$token" =~ ^[0-9a-f]{32}$ ]] || return 1
+  owner_identity_alive "$pid" "$started" && return 1
+  # A pathname change during validation can only reject this observation. It
+  # must never replace the identity that made the stale decision.
+  install_owner_matches "$owner" "$pid" "$started" "$token" || return 1
+  stale_owner_pid="$pid"
+  stale_owner_started="$started"
+  stale_owner_token="$token"
+}
+
+new_install_token() {
+  local token
+  token="$(LC_ALL=C od -An -N16 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')"
+  [[ "$token" =~ ^[0-9a-f]{32}$ ]] || return 1
+  printf '%s\n' "$token"
+}
+
+claim_install_lock_generation() {
+  local expected_pid="$1" expected_started="$2" expected_token="$3"
+  local owner="$install_lock/owner.env" claim
+  claimed_install_owner=""
   test ! -L "$install_lock" || return 1
-  expected="$(install_metadata_value "$owner" token || true)"
-  if test -n "$expected"; then
-    claim="$install_lock/owner.env.retired.$expected.$$"
-    mv -- "$owner" "$claim" || return 1
-    claimed="$(install_metadata_value "$claim" token || true)"
-    if test "$claimed" != "$expected"; then
-      mv -- "$claim" "$owner" 2>/dev/null || true
-      return 1
-    fi
-  else
-    claim="$install_lock/owner.env.retired.legacy.$$"
-    mv -- "$owner" "$claim" || return 1
-    claimed="$(install_metadata_value "$claim" token || true)"
-    if test -n "$claimed"; then
-      mv -- "$claim" "$owner" 2>/dev/null || true
-      return 1
-    fi
+  # This pathname read can only confirm the exact stale observation supplied
+  # by lock_owner_stale. A successor generation is never adopted here.
+  install_owner_matches "$owner" "$expected_pid" "$expected_started" \
+    "$expected_token" || return 1
+  claim="$install_lock/owner.env.retired.$expected_token.$$"
+  if test -e "$claim" || test -L "$claim"; then
+    return 1
   fi
+  mv -- "$owner" "$claim" || return 1
+  # The pathname could change between the confirmation and rename. Validate
+  # the claimed file itself before its identity can authorize a lock move.
+  if ! install_owner_matches "$claim" "$expected_pid" "$expected_started" \
+    "$expected_token"; then
+    if ! test -e "$owner" && ! test -L "$owner"; then
+      mv -- "$claim" "$owner" 2>/dev/null || true
+    fi
+    return 1
+  fi
+  claimed_install_owner="$claim"
 }
 
 restore_install_owner_env() {
-  local entry
-  for entry in "$install_lock"/owner.env.retired.*; do
-    test -f "$entry" || continue
-    mv -- "$entry" "$install_lock/owner.env" 2>/dev/null || true
-    return 0
-  done
+  local claim="$1" owner="$install_lock/owner.env"
+  test -f "$claim" || return 1
+  test ! -e "$owner" && test ! -L "$owner" || return 1
+  mv -- "$claim" "$owner" 2>/dev/null
 }
 
 retire_stale_install_lock() {
-  local stale
-  claim_install_lock_generation || return 1
+  local expected_pid="$1" expected_started="$2" expected_token="$3"
+  local stale claim_name
+  claim_install_lock_generation "$expected_pid" "$expected_started" \
+    "$expected_token" || return 1
+  claim_name="${claimed_install_owner##*/}"
   stale="$install_lock.stale.$$.$RANDOM"
   if ! mv -- "$install_lock" "$stale" 2>/dev/null; then
-    restore_install_owner_env
+    restore_install_owner_env "$claimed_install_owner" || true
     return 1
   fi
-  rm -f -- "$stale"/owner.env "$stale"/owner.env.retired.*
+  rm -f -- "$stale/$claim_name"
   rmdir -- "$stale" 2>/dev/null || true
 }
 
@@ -149,7 +178,8 @@ acquire_install_lock() {
       return 0
     fi
     if test -d "$install_lock" && lock_owner_stale; then
-      retire_stale_install_lock && continue
+      retire_stale_install_lock "$stale_owner_pid" "$stale_owner_started" \
+        "$stale_owner_token" && continue
     fi
     test "$i" -lt "$polls" && sleep 0.05
   done

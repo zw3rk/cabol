@@ -23,6 +23,7 @@ test -x "$installer"
 real_mv="$(command -v mv)"
 real_diff="$(command -v diff)"
 real_cp="$(command -v cp)"
+real_rm="$(command -v rm)"
 
 seed_old_target() {
   local target="$1"
@@ -295,11 +296,14 @@ printf '%s\n' 'pid=999999' 'started=Mon Jan 1 00:00:00 2001' \
 printf '%s\n' \
   'set -T' \
   'glm_test_pause_before_stale_claim() {' \
-  '  if test "${BASH_COMMAND:-}" = retire_stale_install_lock \
-      && mkdir "$GLM_TEST_DEBUG_ONCE" 2>/dev/null; then' \
-  '    : >"$GLM_TEST_VALIDATED"' \
-  '    while ! test -f "$GLM_TEST_R1_RELEASE"; do sleep 0.01; done' \
-  '  fi' \
+  '  case "${BASH_COMMAND:-}" in' \
+  '    retire_stale_install_lock*)' \
+  '      if mkdir "$GLM_TEST_DEBUG_ONCE" 2>/dev/null; then' \
+  '        : >"$GLM_TEST_VALIDATED"' \
+  '        while ! test -f "$GLM_TEST_R1_RELEASE"; do sleep 0.01; done' \
+  '      fi' \
+  '      ;;' \
+  '  esac' \
   '}' \
   'trap glm_test_pause_before_stale_claim DEBUG' \
   >"$stale_r1_env"
@@ -343,7 +347,7 @@ BASH_ENV="$stale_r1_env" PATH="$stale_r1_bin:$PATH" \
   GLM_TEST_CLAIMED_B="$stale_r1_claimed_b" \
   GLM_TEST_MOVED_B="$stale_r1_moved_b" \
   GLM_TEST_REMOVED_B="$stale_r1_removed_b" \
-  GLM_TEST_REAL_MV="$real_mv" GLM_TEST_REAL_RM="$(command -v rm)" \
+  GLM_TEST_REAL_MV="$real_mv" GLM_TEST_REAL_RM="$real_rm" \
   GLM_TEST_LOCK="$stale_lock" \
   "$installer" "$stale_target" >"$workdir/stale-r1.out" 2>&1 &
 stale_r1=$!

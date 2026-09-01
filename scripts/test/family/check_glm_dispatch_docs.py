@@ -24,12 +24,19 @@ DISPATCH = re.compile(r"glm-dispatch\.sh(?:[\"']|\s|$)")
 RAW_ZCODE = re.compile(r"(?:zcode\.cjs|ZCODE_CJS)")
 IDENTITY_FLAGS = ("--task", "--branch", "--base", "--controller-root")
 SHELL_CONTROL = frozenset({";", ";;", ";&", ";;&", "&", "&&", "|", "||", "(", ")"})
-SHELL_PREFIXES = frozenset({"!", "if", "then", "elif", "while", "until", "do"})
+SHELL_PREFIXES = frozenset(
+    {"!", "if", "then", "elif", "else", "while", "until", "for", "select", "do"}
+)
 NON_EXECUTING_REFERENCES = frozenset({"echo", "printf"})
 NESTED_SHELLS = frozenset({"bash", "sh", "zsh", "ksh", "dash"})
 UNCONDITIONAL_OPS = {None, ";"}
 FUNCTION_DEF_NEXT = frozenset({"()", "(", "(){"})
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+VARIABLE_REFERENCE = re.compile(
+    r"^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})$"
+)
+CONTROL_OPEN = frozenset({"if", "while", "until", "for", "select", "case"})
+CONTROL_CLOSE = {"fi": "if", "done": "loop", "esac": "case", "}": "function"}
 
 
 def diagnostic(path: Path, line: int, message: str) -> str:
@@ -108,21 +115,49 @@ def is_wait_function_definition(tokens: list[str]) -> bool:
     return index + 1 < len(tokens) and tokens[index + 1] in FUNCTION_DEF_NEXT
 
 
-def is_unconditional_wait(op: str | None, tokens: list[str]) -> bool:
-    if op not in UNCONDITIONAL_OPS:
+def is_unconditional_wait(
+    op: str | None, tokens: list[str], under_control: bool = False
+) -> bool:
+    if op not in UNCONDITIONAL_OPS or under_control:
         return False
     if is_wait_function_definition(tokens):
         return False
     return first_word(tokens) == "glm_bounded_wait"
 
 
-def is_unconditional_start(op: str | None, tokens: list[str]) -> bool:
-    if op not in UNCONDITIONAL_OPS:
+def is_unconditional_start(
+    op: str | None, tokens: list[str], under_control: bool = False
+) -> bool:
+    if op not in UNCONDITIONAL_OPS or under_control:
         return False
     return first_word(tokens) == "glm_bounded_start"
 
 
-def nested_shell_texts(tokens: list[str]) -> list[str]:
+def resolve_static_text(text: str, variables: dict[str, str]) -> str:
+    match = VARIABLE_REFERENCE.fullmatch(text)
+    if match is None:
+        return text
+    name = match.group(1) or match.group(2)
+    return variables.get(name, text)
+
+
+def update_static_variables(tokens: list[str], variables: dict[str, str]) -> None:
+    """Remember only standalone literal assignments; forget dynamic values."""
+
+    if not tokens or not all(ASSIGNMENT.match(token) for token in tokens):
+        if command_name(tokens) == "unset":
+            for name in tokens[1:]:
+                variables.pop(name, None)
+        return
+    for assignment in tokens:
+        name, value = assignment.split("=", maxsplit=1)
+        if "$" in value or "`" in value:
+            variables.pop(name, None)
+        else:
+            variables[name] = value
+
+
+def nested_shell_texts(tokens: list[str], variables: dict[str, str]) -> list[str]:
     texts: list[str] = []
     index = 0
     while index < len(tokens):
@@ -131,17 +166,76 @@ def nested_shell_texts(tokens: list[str]) -> list[str]:
             cursor = index + 1
             while cursor < len(tokens):
                 token = tokens[cursor]
-                if token == "-c" and cursor + 1 < len(tokens):
-                    texts.append(tokens[cursor + 1])
+                if token == "--":
                     break
-                if token.startswith("-") and token != "-c":
+                if token == "-c" or (
+                    token.startswith("-")
+                    and not token.startswith("--")
+                    and "c" in token[1:]
+                ):
+                    if cursor + 1 < len(tokens):
+                        texts.append(resolve_static_text(tokens[cursor + 1], variables))
+                    break
+                if token.startswith("-"):
                     cursor += 1
                     continue
                 break
         elif name == "eval" and index + 1 < len(tokens):
-            texts.append(" ".join(tokens[index + 1 :]))
+            arguments = [
+                resolve_static_text(token, variables)
+                for token in tokens[index + 1 :]
+                if token != "--"
+            ]
+            texts.append(" ".join(arguments))
         index += 1
     return texts
+
+
+def control_opener(tokens: list[str]) -> str | None:
+    word = first_word(tokens)
+    if word in CONTROL_OPEN:
+        return "loop" if word in {"while", "until", "for", "select"} else word
+    index = 0
+    while index < len(tokens) and ASSIGNMENT.match(tokens[index]):
+        index += 1
+    if index >= len(tokens):
+        return None
+    if tokens[index] == "function":
+        return "function"
+    if index + 1 < len(tokens) and tokens[index + 1] in FUNCTION_DEF_NEXT:
+        return "function"
+    return None
+
+
+def close_control(tokens: list[str], controls: list[str]) -> None:
+    closer = CONTROL_CLOSE.get(first_word(tokens))
+    if closer is None:
+        return
+    for index in range(len(controls) - 1, -1, -1):
+        if controls[index] == closer:
+            del controls[index:]
+            return
+
+
+def heredoc_delimiters(command: str) -> list[tuple[str, bool]]:
+    """Return shell here-document delimiters in consumption order."""
+
+    normalized = re.sub(r"\\\r?\n", " ", command)
+    lexer = shlex.shlex(normalized, posix=True, punctuation_chars=";&|()<>")
+    lexer.whitespace_split = True
+    lexer.commenters = "#"
+    tokens = list(lexer)
+    delimiters: list[tuple[str, bool]] = []
+    for index, token in enumerate(tokens):
+        if token != "<<" or index + 1 >= len(tokens):
+            continue
+        delimiter = tokens[index + 1]
+        strip_tabs = delimiter.startswith("-")
+        if strip_tabs:
+            delimiter = delimiter[1:]
+        if delimiter:
+            delimiters.append((delimiter, strip_tabs))
+    return delimiters
 
 
 def is_dispatch_token(token: str) -> bool:
@@ -161,9 +255,21 @@ def has_yolo_mode(tokens: list[str]) -> bool:
     return False
 
 
-def scan_shell_block(path: Path, commands: list[tuple[int, str]], end_line: int) -> list[str]:
+def scan_shell_block(
+    path: Path,
+    commands: list[tuple[int, str]],
+    end_line: int,
+    *,
+    execution_is_unconditional: bool = True,
+    recursion_depth: int = 0,
+) -> list[str]:
     errors: list[str] = []
     pending_start = 0
+    variables: dict[str, str] = {}
+    controls: list[str] = []
+
+    if recursion_depth > 8:
+        return [diagnostic(path, end_line, "nested shell command exceeds scan depth")]
 
     for line, command in commands:
         try:
@@ -174,13 +280,18 @@ def scan_shell_block(path: Path, commands: list[tuple[int, str]], end_line: int)
             continue
 
         for op, tokens in units:
+            close_control(tokens, controls)
+            opener = control_opener(tokens)
+            if opener is not None:
+                controls.append(opener)
+            under_control = bool(controls) or not execution_is_unconditional
             executable = command_name(tokens)
             is_reference = executable in NON_EXECUTING_REFERENCES
             has_dispatch = not is_reference and any(
                 is_dispatch_token(token) for token in tokens
             )
-            has_start = is_unconditional_start(op, tokens)
-            has_wait = is_unconditional_wait(op, tokens)
+            has_start = is_unconditional_start(op, tokens, under_control)
+            has_wait = is_unconditional_wait(op, tokens, under_control)
 
             if not is_reference and any(RAW_ZCODE.search(token) for token in tokens) \
                 and has_yolo_mode(tokens):
@@ -217,8 +328,20 @@ def scan_shell_block(path: Path, commands: list[tuple[int, str]], end_line: int)
                     )
                 pending_start = line
 
-            for nested in nested_shell_texts(tokens):
-                errors.extend(scan_shell_block(path, [(line, nested)], line))
+            for nested in nested_shell_texts(tokens, variables):
+                errors.extend(
+                    scan_shell_block(
+                        path,
+                        [(line, nested)],
+                        line,
+                        execution_is_unconditional=(
+                            not under_control and op in UNCONDITIONAL_OPS
+                        ),
+                        recursion_depth=recursion_depth + 1,
+                    )
+                )
+
+            update_static_variables(tokens, variables)
 
     if pending_start:
         errors.append(
@@ -244,11 +367,19 @@ def scan_text(path: Path, text: str) -> list[str]:
     commands: list[tuple[int, str]] = []
     command_line = 0
     command_parts: list[str] = []
+    pending_heredocs: list[tuple[str, bool]] = []
 
     def flush_command() -> None:
-        nonlocal command_line, command_parts
+        nonlocal command_line, command_parts, pending_heredocs
         if command_parts:
-            commands.append((command_line, "\n".join(command_parts)))
+            command = "\n".join(command_parts)
+            commands.append((command_line, command))
+            try:
+                pending_heredocs.extend(heredoc_delimiters(command))
+            except ValueError:
+                # scan_shell_block reports relevant shell parse failures with
+                # the command's source location.
+                pass
         command_line = 0
         command_parts = []
 
@@ -277,6 +408,7 @@ def scan_text(path: Path, text: str) -> list[str]:
             commands = []
             command_line = 0
             command_parts = []
+            pending_heredocs = []
             continue
 
         closing = re.match(
@@ -295,6 +427,12 @@ def scan_text(path: Path, text: str) -> list[str]:
             continue
 
         if shell_block:
+            if pending_heredocs:
+                delimiter, strip_tabs = pending_heredocs[0]
+                candidate = line.lstrip("\t") if strip_tabs else line
+                if candidate == delimiter:
+                    pending_heredocs.pop(0)
+                continue
             if not command_parts:
                 command_line = number
             command_parts.append(line)
