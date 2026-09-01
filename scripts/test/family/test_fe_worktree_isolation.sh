@@ -16,8 +16,14 @@ first_mock_pid=""
 extra_writer_pids=()
 extra_mock_pids=()
 extra_supervisor_pids=()
+kill_fifo_fd_open=0
+forced_env_bash_log=""
 
 cleanup() {
+  if test "$kill_fifo_fd_open" -eq 1; then
+    exec 7>&-
+    kill_fifo_fd_open=0
+  fi
   if test -n "$first_mock_pid" && kill -0 "$first_mock_pid" 2>/dev/null; then
     kill "$first_mock_pid" 2>/dev/null || true
   fi
@@ -51,6 +57,27 @@ fail_case() {
   printf 'FAIL %s: %s\n' "$label" "$detail" >&2
   failures=$((failures + 1))
 }
+
+# When Make starts this driver with macOS Bash 3.2, force every
+# /usr/bin/env bash child (including the production guard) through the same
+# interpreter. Record the resolved script arguments so the gate proves the
+# guard itself crossed this boundary.
+if test "${BASH_VERSINFO[0]}" -eq 3; then
+  env_bash_dir="$workdir/bash3-env"
+  forced_env_bash_log="$workdir/bash3-env.log"
+  mkdir -p "$env_bash_dir"
+  printf '%s\n' \
+    '#!/bin/sh' \
+    'printf "%s\n" "${1:-}" >>"$CABOL_FE_ENV_BASH_LOG"' \
+    'exec "$CABOL_FE_REAL_ENV_BASH" "$@"' \
+    >"$env_bash_dir/bash"
+  chmod +x "$env_bash_dir/bash"
+  CABOL_FE_ENV_BASH_LOG="$forced_env_bash_log"
+  CABOL_FE_REAL_ENV_BASH=/bin/bash
+  export CABOL_FE_ENV_BASH_LOG CABOL_FE_REAL_ENV_BASH
+  PATH="$env_bash_dir:$PATH"
+  export PATH
+fi
 
 expect_accept() {
   local label="$1"
@@ -481,6 +508,19 @@ else
   else
     extra_supervisor_pids+=("$kill_supervisor")
   fi
+  kill_token="$(awk -F= '$1 == "token" { print $2; exit }' \
+    "$term_lock/owner.env")"
+  kill_decision_fifo="$term_lock/decision.$kill_token"
+  if ! test -p "$kill_decision_fifo"; then
+    fail_case killed_guard_supervisor_reap \
+      "writer supervisor decision FIFO was not published"
+  else
+    # Hold an independent write descriptor after the owner dies. The old
+    # supervisor relied only on FIFO EOF and leaked forever after its writer
+    # group drained. The bounded owner-identity probe must release it.
+    exec 7<>"$kill_decision_fifo"
+    kill_fifo_fd_open=1
+  fi
   kill -KILL "$kill_guard" 2>/dev/null || true
   wait "$kill_guard" 2>/dev/null || true
   if ! kill -0 "$kill_child" 2>/dev/null; then
@@ -512,6 +552,10 @@ else
     fail_case killed_guard_supervisor_reap \
       "orphan writer supervisor survived after its process group drained"
     kill -KILL "$kill_supervisor" 2>/dev/null || true
+  fi
+  if test "$kill_fifo_fd_open" -eq 1; then
+    exec 7>&-
+    kill_fifo_fd_open=0
   fi
   expect_accept killed_guard_recovery_after_exit env \
     CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
@@ -833,8 +877,13 @@ done < <(
 
 # Check every executable shell example, not a hand-maintained file list. Any
 # fenced shell block that invokes glm-dispatch must carry the complete task
-# identity required by fe-task-guard.
+# identity required by fe-task-guard. A raw write-capable ZCode invocation is
+# never a supported bypass.
 while IFS= read -r relative; do
+  if rg -q -F '**Dispatch status:** Historical record only; not dispatchable.' \
+    "$repo_root/$relative"; then
+    continue
+  fi
   missing_dispatch_identity="$(awk -v file="$relative" '
     function inspect(    missing) {
       if (!has_dispatch || !shell_block) return
@@ -866,6 +915,10 @@ while IFS= read -r relative; do
     inside {
       block = block "\n" $0
       if ($0 ~ /glm-dispatch\.sh/) has_dispatch = 1
+      if (shell_block && $0 ~ /(zcode\.cjs|ZCODE_CJS)/ \
+          && $0 ~ /--mode[[:space:]]+yolo/) {
+        print file ":" start ": raw write-capable ZCode invocation"
+      }
     }
     END { if (inside) inspect() }
   ' "$repo_root/$relative")"
@@ -878,7 +931,21 @@ done < <(
   rg --hidden -l --glob '*.md' --glob '!lode/archive/**' \
     --glob '!lode/critical-review/**' \
     --glob '!lode/language-family/packages/**' \
-    'glm-dispatch\.sh' lode .grok | sort
+    '(glm-dispatch\.sh|zcode\.cjs|ZCODE_CJS)' lode .grok | sort
+)
+
+while IFS= read -r relative; do
+  if ! rg -q -F '**Dispatch status:** Historical record only; not dispatchable.' \
+    "$repo_root/$relative"; then
+    fail_case work_order_location_census \
+      "live FE instruction permits a lane-local work order: $relative"
+  fi
+done < <(
+  cd "$repo_root"
+  rg --hidden -l --glob '*.md' --glob '!lode/archive/**' \
+    --glob '!lode/critical-review/**' \
+    --glob '!lode/language-family/packages/**' \
+    'or (lane|worktree) `?\.glm-wo/' lode/language-family .grok | sort
 )
 
 for relative in \
@@ -910,6 +977,11 @@ fi
 if find "$workdir" -name 'cabol-fe-writer.lock*' -print -quit \
   | grep -q .; then
   fail_case lock_residue "writer lock or retired lock remains in scratch repositories"
+fi
+if test -n "$forced_env_bash_log" \
+  && ! rg -q -F 'fe-task-guard.sh' "$forced_env_bash_log"; then
+  fail_case bash3_guard_boundary \
+    "Bash 3.2 gate did not execute the production guard through /bin/bash"
 fi
 
 if test "$failures" -ne 0; then

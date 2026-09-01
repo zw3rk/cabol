@@ -55,9 +55,9 @@ case "${MOCK_GLM_MODE:-ok}" in
     }
     (
       trap '' HUP
-      echo "$BASHPID" >"$MOCK_GLM_ORPHAN_PIDFILE"
       exec sleep "${MOCK_GLM_HANG_SECONDS:-120}"
     ) &
+    echo "$!" >"$MOCK_GLM_ORPHAN_PIDFILE"
     echo "mock-zcode: direct child exited; descendant remains"
     ;;
   commit)
