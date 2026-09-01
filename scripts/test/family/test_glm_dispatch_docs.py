@@ -102,6 +102,66 @@ glm_bounded_wait
             "dispatch command lacks --task --branch --base --controller-root",
         )
 
+    def test_identity_flags_in_comment_are_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  # --task t --branch b --base "$BASE" --controller-root "$CTRL"
+glm_bounded_wait
+```
+""",
+            "dispatch command lacks --task --branch --base --controller-root",
+        )
+
+    def test_identity_flags_after_semicolon_are_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync; \\
+  echo --task t --branch b --base "$BASE" --controller-root "$CTRL"
+glm_bounded_wait
+```
+""",
+            "dispatch command lacks --task --branch --base --controller-root",
+        )
+
+    def test_wait_in_comment_does_not_satisfy_start(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base "$BASE" --controller-root "$CTRL" \\
+  # glm_bounded_wait
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
+    def test_quoted_wait_does_not_satisfy_start(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base "$BASE" --controller-root "$CTRL"
+printf '%s\\n' "glm_bounded_wait"
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
+    def test_echoed_wait_does_not_satisfy_start(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base "$BASE" --controller-root "$CTRL"
+echo glm_bounded_wait
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
     def test_second_start_before_wait_is_rejected(self) -> None:
         self.assert_rejected(
             """\
@@ -151,6 +211,26 @@ glm_bounded_wait; glm_bounded_start 10 ./glm-dispatch.sh --sync \\
 ## Old appendix
 
 **Dispatch status:** Historical record only; not dispatchable.
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_historical_section_does_not_mask_later_active_section(self) -> None:
+        self.assert_rejected(
+            """\
+# Mixed runbook
+
+> **Dispatch status:** Historical record only; not dispatchable.
+
+```bash
+./glm-dispatch.sh --sync
+```
+
+## Current command
+
+```bash
+./glm-dispatch.sh --sync
+```
 """,
             "direct dispatch lacks glm_bounded_start",
         )

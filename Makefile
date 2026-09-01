@@ -45,7 +45,7 @@ test: ## Run all tests, example compiles, and published artifact identity gates
 	@$(MAKE) --no-print-directory test-family-contract-coverage-audit
 	@$(MAKE) --no-print-directory test-language-sample-parity-audit
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installed-client install-glm-lane-skill test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site
 
 emit-cell-evidence: ## Record qualification evidence for every family source
 	@timeout 900 dune exec test/family/emit_cell_evidence.exe 2>/dev/null
@@ -59,6 +59,7 @@ test-family-contract-coverage-self-test: ## Run C32 semantic and structural self
 	@$(MAKE) --no-print-directory test-glm-dispatch-docs
 	@timeout 300 bash scripts/test/family/test_glm_lane_dispatch.sh
 	@$(MAKE) --no-print-directory test-glm-four-launchers
+	@$(MAKE) --no-print-directory test-glm-installer
 	@timeout 60 bash scripts/test/family/test_glm_canary_env.sh
 	@timeout 120 bash scripts/test/family/test_family_diagnostic_protocol.sh
 	@$(MAKE) --no-print-directory test-fe-worktree-isolation
@@ -69,6 +70,9 @@ test-glm-dispatch-docs: ## Check every tracked live Markdown GLM dispatch exampl
 
 test-glm-four-launchers: ## Prove all concurrent GLM launchers bound and reap every lane
 	@timeout 90 bash scripts/test/family/test_glm_four_launchers.sh
+
+test-glm-installer: ## Prove glm-lane installation is serialized and interruption-safe
+	@timeout 60 bash scripts/test/family/test_glm_lane_installer.sh
 
 test-glm-installed-client: ## Verify and mock-dispatch through the installed glm-lane client
 	@timeout 30 bash scripts/test/family/test_glm_lane_installed_client.sh

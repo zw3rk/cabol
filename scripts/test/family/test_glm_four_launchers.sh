@@ -126,6 +126,97 @@ run_stubborn_case() {
   assert_no_residue "$label"
 }
 
+process_group_alive() {
+  local pgid="$1"
+  ps -ax -o pgid=,stat= | awk -v wanted="$pgid" '
+    $1 == wanted && $2 !~ /^Z/ { found=1 }
+    END { exit !found }
+  '
+}
+
+run_signal_case() {
+  local launcher="$1" label="$2" signal="$3" expected_ec="$4"
+  local logdir lane pid manager_pid timeout_pid writer_pgid timeout_pgid
+  local launcher_pid launcher_pgid ec
+  local manager_pids=() writer_pgids=() timeout_pgids=()
+  logdir="$workdir/$label"
+  rm -rf -- "$mock_piddir"
+  mkdir -p "$mock_piddir" "$logdir"
+  export MOCK_GLM_MODE=stubborn
+  export GLM_LANE_TIMEOUT_SECONDS=30
+  export GLM_BOUNDED_KILL_AFTER_SECONDS=1
+
+  # A noninteractive shell starts background jobs with SIGINT ignored. Reset it
+  # in a dedicated process group before exec so the launcher receives every
+  # signal exactly as a foreground controller would.
+  set -m
+  /bin/bash -c 'trap - INT; exec "$@"' glm-signal-launcher \
+    "$launcher" "$logdir" >"$workdir/$label.out" 2>&1 &
+  launcher_pid=$!
+  set +m
+  launcher_pgid="$(ps -o pgid= -p "$launcher_pid" | tr -d ' ')"
+  test "$launcher_pgid" = "$launcher_pid" || {
+    echo "$label: launcher did not receive a dedicated process group" >&2
+    return 1
+  }
+
+  for _ in {1..200}; do
+    test "$(find "$mock_piddir" -type f -name '*.pid' | wc -l | tr -d ' ')" = 4 \
+      && break
+    sleep 0.01
+  done
+  test "$(find "$mock_piddir" -type f -name '*.pid' | wc -l | tr -d ' ')" = 4 \
+    || { echo "$label: four stubborn children did not start" >&2; return 1; }
+
+  for lane in "${lanes[@]}"; do
+    pid="$(cat "$mock_piddir/$lane.pid")"
+    writer_pgid="$(ps -o pgid= -p "$pid" | tr -d ' ')"
+    manager_pid="$(cat "$logdir/$lane.manager.pid")"
+    timeout_pid="$(ps -ax -o ppid=,pid= | awk -v parent="$manager_pid" \
+      '$1 == parent { print $2; exit }')"
+    test -n "$writer_pgid" || { echo "$label: no writer pgid for $lane" >&2; return 1; }
+    test -n "$timeout_pid" || { echo "$label: no timeout pid for $lane" >&2; return 1; }
+    timeout_pgid="$(ps -o pgid= -p "$timeout_pid" | tr -d ' ')"
+    test -n "$timeout_pgid" || { echo "$label: no timeout pgid for $lane" >&2; return 1; }
+    manager_pids+=("$manager_pid")
+    writer_pgids+=("$writer_pgid")
+    timeout_pgids+=("$timeout_pgid")
+  done
+
+  kill -"$signal" "$launcher_pid"
+  set +e
+  wait "$launcher_pid"
+  ec=$?
+  set -e
+  test "$ec" -eq "$expected_ec" || {
+    echo "$label: expected parent exit $expected_ec, got $ec" >&2
+    return 1
+  }
+
+  for manager_pid in "${manager_pids[@]}"; do
+    if kill -0 "$manager_pid" 2>/dev/null; then
+      echo "$label: manager remains after parent return: $manager_pid" >&2
+      return 1
+    fi
+  done
+  for writer_pgid in "${writer_pgids[@]}"; do
+    if process_group_alive "$writer_pgid"; then
+      echo "$label: writer process group remains after parent return: $writer_pgid" >&2
+      return 1
+    fi
+  done
+  for timeout_pgid in "${timeout_pgids[@]}"; do
+    if process_group_alive "$timeout_pgid"; then
+      echo "$label: timeout process group remains after parent return: $timeout_pgid" >&2
+      return 1
+    fi
+  done
+  for lane in "${lanes[@]}"; do
+    grep -q '^EXIT=143$' "$logdir/$lane.result.env"
+  done
+  assert_no_residue "$label"
+}
+
 run_success_case() {
   local launcher="$1" label="$2" logdir lane ec
   logdir="$workdir/$label"
@@ -167,6 +258,18 @@ for launcher in "${launchers[@]}"; do
   index=$((index + 1))
   run_stubborn_case "$launcher" "stubborn-$index"
 done
+
+signals=(HUP INT TERM)
+signal_exits=(129 130 143)
+index=0
+for launcher in "${launchers[@]}"; do
+  for signal_index in 0 1 2; do
+    index=$((index + 1))
+    run_signal_case "$launcher" "signal-$index" \
+      "${signals[$signal_index]}" "${signal_exits[$signal_index]}"
+  done
+done
+
 run_success_case "${launchers[0]}" success
 
 # One lane failure must not prevent the parent from harvesting the other three.
