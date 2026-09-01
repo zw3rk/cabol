@@ -52,6 +52,12 @@ let fc01_refund_alias_bound =
 let frozen_path =
   port_path "CARDALOG_FROZEN_SEMANTIC" "test/family/frozen_semantic_cases.json"
 
+let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+let attacker_hex = "865a8e2ab14d2dc3b6f68e244b03af75c9bdaa6e0d62b8ae57ca0458"
+
+let write path contents =
+  Out_channel.with_open_bin path (fun channel -> output_string channel contents)
+
 let compile_path path =
   let source = read_file path in
   let out =
@@ -69,6 +75,35 @@ let compile_path path =
       assert_bool "residual"
         (arts.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
       arts
+
+let with_temp_source label source k =
+  let path = Filename.temp_file ("cardalog-" ^ label ^ "-") ".clog" in
+  write path source;
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () -> k path)
+
+let compile_text label source = with_temp_source label source compile_path
+
+let compile_refused label source =
+  with_temp_source label source (fun path ->
+      match
+        try
+          match (M.compile ~name:path source).Compile.artifacts with
+          | Some _ -> `Compiled
+          | None -> `No_artifact
+        with Invalid_argument _ -> `Refused
+      with
+      | `Compiled -> assert_failure (label ^ " unexpectedly compiled")
+      | `Refused | `No_artifact -> ())
+
+let claim_body extras goals =
+  Printf.sprintf
+    "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+     pred tx_validity_lower(integer::out) is semidet.\n\
+     %s\
+     unlocked(Lower) :- %s tx_validity_lower(Lower), Lower >= 1000.\n"
+    extras goals
 
 type verdict = Accept | Reject
 
@@ -147,6 +182,85 @@ let test_alias_fc01_refund_accepts _ =
   let accept = case_by_id frozen.semantic_cases "fc01-refund-accept" in
   observe ~want:Accept arts accept.id accept.input
 
+let test_unrelated_hex_string_fact_does_not_authorize _ =
+  compile_refused "unrelated-hex-string"
+    (claim_body
+       (Printf.sprintf
+          "pred decoy(string::in) is semidet.\n\
+           pred unlocked(integer::out) is semidet.\n\
+           decoy(\"%s\").\n"
+          ben_hex)
+       "decoy(Key), tx_signatory(Key),")
+
+let test_mismatched_variable_does_not_compile _ =
+  compile_refused "mismatched-variable"
+    (claim_body
+       (Printf.sprintf
+          "pred payee(payment_key_hash::in) is semidet.\n\
+           pred unlocked(integer::out) is semidet.\n\
+           payee(\"%s\").\n"
+          ben_hex)
+       "payee(A), tx_signatory(B),")
+
+let test_wrong_fact_type_does_not_compile _ =
+  compile_refused "wrong-fact-type"
+    (claim_body
+       (Printf.sprintf
+          "pred payee(string::in) is semidet.\n\
+           pred unlocked(integer::out) is semidet.\n\
+           payee(\"%s\").\n"
+          ben_hex)
+       "payee(Key), tx_signatory(Key),")
+
+let test_wrong_fact_mode_does_not_compile _ =
+  compile_refused "wrong-fact-mode"
+    (claim_body
+       (Printf.sprintf
+          "pred payee(payment_key_hash::out) is semidet.\n\
+           pred unlocked(integer::out) is semidet.\n\
+           payee(\"%s\").\n"
+          ben_hex)
+       "payee(Key), tx_signatory(Key),")
+
+let test_attacker_key_rejects_approved_accept _ =
+  let arts =
+    compile_text "attacker-key"
+      (claim_body
+         (Printf.sprintf
+            "pred payee(payment_key_hash::in) is semidet.\n\
+             pred unlocked(integer::out) is semidet.\n\
+             payee(\"%s\").\n"
+            attacker_hex)
+         "payee(Key), tx_signatory(Key),")
+  in
+  let frozen = Family_frozen_data.load frozen_path in
+  let accept = case_by_id frozen.semantic_cases "fc01-claim-accept" in
+  observe ~want:Reject arts accept.id accept.input
+
+let test_extra_pkh_fact_does_not_compile _ =
+  compile_refused "extra-pkh-fact"
+    (claim_body
+       (Printf.sprintf
+          "pred payee(payment_key_hash::in) is semidet.\n\
+           pred other(payment_key_hash::in) is semidet.\n\
+           pred unlocked(integer::out) is semidet.\n\
+           payee(\"%s\").\n\
+           other(\"%s\").\n"
+          ben_hex attacker_hex)
+       "payee(Key), tx_signatory(Key),")
+
+let test_extra_rule_does_not_compile _ =
+  compile_refused "extra-rule"
+    (claim_body
+       (Printf.sprintf
+          "pred payee(payment_key_hash::in) is semidet.\n\
+           pred unlocked(integer::out) is semidet.\n\
+           pred extra(payment_key_hash::out) is semidet.\n\
+           payee(\"%s\").\n\
+           extra(X) :- tx_signatory(X).\n"
+          ben_hex)
+       "payee(Key), tx_signatory(Key),")
+
 let suite =
   "cardalog-scriptcontext-abi-semantics"
   >::: [
@@ -164,6 +278,17 @@ let suite =
          >:: test_alias_fc01_claim_accepts;
          "aliased FC01 refund head/fact approved accept accepts"
          >:: test_alias_fc01_refund_accepts;
+         "unrelated hex string fact does not authorize"
+         >:: test_unrelated_hex_string_fact_does_not_authorize;
+         "mismatched fact/signatory variables do not compile"
+         >:: test_mismatched_variable_does_not_compile;
+         "wrong fact type does not compile" >:: test_wrong_fact_type_does_not_compile;
+         "wrong fact mode does not compile" >:: test_wrong_fact_mode_does_not_compile;
+         "attacker hex fact rejects approved accept"
+         >:: test_attacker_key_rejects_approved_accept;
+         "extra pkh hex fact does not compile"
+         >:: test_extra_pkh_fact_does_not_compile;
+         "extra rule does not compile" >:: test_extra_rule_does_not_compile;
        ]
 
 let () = run_test_tt_main suite
