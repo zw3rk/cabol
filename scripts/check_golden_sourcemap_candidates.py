@@ -25,6 +25,22 @@ class AuditError(ValueError):
     pass
 
 
+# These two fixtures were generated from preprocessed line numbers.  Their
+# accepted candidates must move every old provenance tuple to the exact
+# physical source site.  All other fixtures retain provenance byte-for-byte.
+PROVENANCE_REPAIRS: dict[str, dict[tuple[int, int], tuple[int, int]]] = {
+    "test_copy_suppressing": {
+        (19, 10): (18, 10),  # SCRIPT-INFO, before COPY inserted three lines
+        (25, 7): (24, 7),    # MAIN-LOGIC, after SUPPRESS removed two lines
+    },
+    "test_replace_directive": {
+        (24, 10): (27, 10),  # SCRIPT-INFO, after removed REPLACE directives
+        (29, 7): (32, 7),    # MAIN-LOGIC
+        (31, 11): (34, 11),  # MOVE / WS-TEST-VALUE use site
+    },
+}
+
+
 def load_strict_json(path: Path) -> dict[str, Any]:
     def reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
@@ -131,6 +147,62 @@ def provenance(segments: Iterable[Segment]) -> Counter[tuple[Any, ...]]:
     return Counter(segment[2:] for segment in segments)
 
 
+def expected_provenance(
+    fixture: str, golden_segments: Iterable[Segment]
+) -> Counter[tuple[Any, ...]]:
+    repairs = PROVENANCE_REPAIRS.get(fixture, {})
+    expected: Counter[tuple[Any, ...]] = Counter()
+    for _, _, source, line, column, name in golden_segments:
+        if source is not None and line is not None and column is not None:
+            line, column = repairs.get((line, column), (line, column))
+        expected[(source, line, column, name)] += 1
+    return expected
+
+
+def validate_provenance(
+    path: Path,
+    fixture: str,
+    candidate_segments: Iterable[Segment],
+    golden_segments: Iterable[Segment],
+) -> None:
+    actual = provenance(candidate_segments)
+    expected = expected_provenance(fixture, golden_segments)
+    if actual != expected:
+        missing = expected - actual
+        unexpected = actual - expected
+        raise AuditError(
+            f"{path}: original source/name provenance differs from the exact "
+            f"physical-source repair (missing={sum(missing.values())}, "
+            f"unexpected={sum(unexpected.values())})"
+        )
+
+
+def validate_original_positions(path: Path, segments: Iterable[Segment]) -> None:
+    source_lines: dict[str, list[str]] = {}
+    for _, _, source, line, column, _ in segments:
+        if source is None:
+            continue
+        if line is None or column is None:
+            raise AuditError(f"{path}: sourced segment has missing origin coordinates")
+        if source not in source_lines:
+            source_path = Path(source)
+            if not source_path.is_file():
+                raise AuditError(f"{path}: mapped source does not exist: {source}")
+            source_lines[source] = source_path.read_text().splitlines()
+        lines = source_lines[source]
+        if not 0 <= line < len(lines):
+            raise AuditError(f"{path}: original line {line} is outside {source}")
+        if not 0 <= column < len(lines[line]):
+            raise AuditError(
+                f"{path}: original {line}:{column} is outside {source} line length "
+                f"{len(lines[line])}"
+            )
+        if lines[line][column].isspace():
+            raise AuditError(
+                f"{path}: original {line}:{column} points to whitespace in {source}"
+            )
+
+
 def validate_generated_positions(path: Path, segments: list[Segment], text: bytes) -> int:
     line_bytes = text.split(b"\n")
     columns_by_line: dict[int, list[int]] = defaultdict(list)
@@ -185,8 +257,10 @@ def compare_candidate(candidate_map: Path) -> tuple[int, int]:
             f"{candidate_map}: segment count changed from {len(golden_segments)} "
             f"to {len(candidate_segments)}"
         )
-    if provenance(candidate_segments) != provenance(golden_segments):
-        raise AuditError(f"{candidate_map}: original source/name provenance changed")
+    validate_provenance(
+        candidate_map, candidate_map.parent.name, candidate_segments, golden_segments
+    )
+    validate_original_positions(candidate_map, candidate_segments)
 
     validate_generated_positions(candidate_map, candidate_segments, emitted)
     old_columns: dict[int, list[int]] = defaultdict(list)
@@ -264,11 +338,13 @@ def self_test() -> None:
         candidate_uplc = fixture / "tiny.pretty.uplc"
         candidate_uplc.write_bytes(b"abc\n")
         Path(f"{candidate_uplc}.golden").write_bytes(b"abc\n")
+        source = fixture / "tiny.cabol"
+        source.write_text(" ab\n  cd\n")
         base = {
             "version": 3,
             "file": "tiny.pretty.uplc",
             "sourceRoot": "",
-            "sources": ["tiny.cabol"],
+            "sources": [str(source)],
             "names": ["x"],
         }
         golden = dict(base)
@@ -308,6 +384,25 @@ def self_test() -> None:
             assert "monotone" in str(error)
         else:
             raise AssertionError("non-monotone candidate passed")
+
+        golden_segments = [(0, 0, "main.cabol", 19, 10, "x")]
+        repaired_segments = [(0, 0, "main.cabol", 18, 10, "x")]
+        validate_provenance(
+            candidate_map, "test_copy_suppressing", repaired_segments, golden_segments
+        )
+        for label, mutant in (
+            ("missing origin", [(0, 0, None, None, None, None)]),
+            ("wrong source", [(0, 0, "copybook.cpy", 18, 10, "x")]),
+            ("shifted coordinate", [(0, 0, "main.cabol", 18, 11, "x")]),
+        ):
+            try:
+                validate_provenance(
+                    candidate_map, "test_copy_suppressing", mutant, golden_segments
+                )
+            except AuditError:
+                pass
+            else:
+                raise AssertionError(f"{label} provenance mutant passed")
 
 
 def main() -> int:

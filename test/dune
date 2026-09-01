@@ -1,6 +1,6 @@
 (test
  (name test_replacing_fix)
- (libraries cabol_preprocessor ounit2 str)
+ (libraries cabol_preprocessor cabol_parser cabol_common ounit2 str)
  (modules test_replacing_fix))
 
 (test
