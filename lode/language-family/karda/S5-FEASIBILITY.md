@@ -1,5 +1,8 @@
 # S5 — Karda ArrayCore Feasibility Note
 
+> **Dispatch status:** Historical record only; not dispatchable. The branch
+> below records the completed spike and must not be reused for new work.
+
 **Status:** spike (M3) — 2026-08-06
 **Branch:** `family/karda-dev`
 **Scope:** assess whether Karda's bulk-array/obligation story is feasible as an

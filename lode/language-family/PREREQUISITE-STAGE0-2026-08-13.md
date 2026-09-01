@@ -1,5 +1,8 @@
 # Four-language prerequisite Stage 0 — red inventory
 
+> **Dispatch status:** Historical record only; not dispatchable. Any shared
+> lane path below records this dated inventory and is not current setup.
+
 **Status:** inventory only. This is not a parity claim and does not promote a
 cell. All sixteen required cells remain test-only.
 

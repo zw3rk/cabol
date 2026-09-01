@@ -1,8 +1,8 @@
 # WORK ORDER — CardaLog / make the bounded-specialization boundary honest
 
 **Lane:** `cardalog`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
-**Branch:** `family/cardalog-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog-bounded-specialization-r1`
+**Branch:** `family/cardalog-bounded-specialization-r1`
 **ACL (write only):** `src/cardalog`, `test/cardalog`, `examples/cardalog`
 **Test target:** `make test-cardalog`
 **Planning base:** `f1153f91`; re-pin the reviewed lane tip before dispatch

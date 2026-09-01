@@ -1,5 +1,8 @@
 # Wave 7 — living status (deep idiom + vault S2)
 
+> **Dispatch status:** Historical record only; not dispatchable. “Living”
+> described Wave 7 itself; the recorded shared lane tips are now frozen facts.
+
 **Goal:** Wave 7 deep dual-parse + vault S2  
 **Authority:** [`GOAL-WAVE6-IDIOM-SURFACES.md`](./GOAL-WAVE6-IDIOM-SURFACES.md) remaining IDs; Gemini redesign  
 **Baseline closed:** Wave 6 gating cut (`WAVE6-STATUS.md` — 6A W6-001…005, dual-parse first batch, vault S1)  

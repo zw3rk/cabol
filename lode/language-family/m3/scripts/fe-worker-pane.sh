@@ -9,8 +9,8 @@ ZJS="${ZCODE_CJS:-/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 GUARD="$SCRIPT_DIR/fe-task-guard.sh"
 
-# Prefer dedicated worktrees so parallel GLM panes never share one cwd.
-# Setup: see GOAL-FULL-M3-FE.md (family/*-dev branches under cabol-*).
+# Every invocation uses one task-qualified worktree and branch. See
+# GOAL-PROGRAMME-FULL.md; fe-task-guard.sh enforces the exact identity.
 case "$PANE" in
   pascard)
     CWD="${CABOL_PASCARD_ROOT:?set CABOL_PASCARD_ROOT to a task worktree}"

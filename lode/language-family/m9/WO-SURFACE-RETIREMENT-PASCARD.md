@@ -1,5 +1,8 @@
 # WORK ORDER — PasCard surface retirement (v2 only)
 
+> **Dispatch status:** Historical record only; not dispatchable. This accepted
+> retirement packet records its original lane identity; do not rerun it there.
+
 **Lane:** PasCard
 **Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
 **Branch:** `family/pascard-dev`

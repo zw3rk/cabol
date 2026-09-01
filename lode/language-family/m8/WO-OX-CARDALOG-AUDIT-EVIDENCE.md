@@ -1,8 +1,8 @@
 # WORK ORDER — CardaLog / prepare CLOG-7 external-review evidence
 
 **Lane:** `cardalog`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
-**Branch:** `family/cardalog-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog-audit-evidence-r1`
+**Branch:** `family/cardalog-audit-evidence-r1`
 **ACL (write only):** `test/cardalog` only, including its Dune file and existing audit docs
 **Test target:** `make test-cardalog`
 **Planning base:** `f1153f91`; re-pin the reviewed lane tip before dispatch

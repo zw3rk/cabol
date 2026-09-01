@@ -1,5 +1,8 @@
 # M6 assurance preview pack (outline)
 
+> **Dispatch status:** Historical record only; not dispatchable. Any shared
+> lane identity below records the preview state and is not current setup.
+
 **Updated:** 2026-08-06  
 **Status:** Preview outline — not independent senior review complete.
 

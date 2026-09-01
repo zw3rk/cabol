@@ -1,8 +1,8 @@
 # WORK ORDER — PasCard / restore honest FC01 post-S1 ceilings
 
 **Lane:** `pascard`
-**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
-**Branch:** `family/pascard-dev`
+**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-pascard-fc01-ceilings-r1`
+**Branch:** `family/pascard-fc01-ceilings-r1`
 **ACL (write only):** `src/pascard/flagship_envelope.ml`,
 `test/pascard/test_flagship_envelope.ml`
 **Test target:** `make test-pascard`

@@ -1,5 +1,8 @@
 # CABOL Language Family — state briefing for Gemini (pre–Wave 8)
 
+> **Dispatch status:** Historical record only; not dispatchable. Any shared
+> lane identity below records the dated briefing and is not current setup.
+
 **Date:** 2026-08-08  
 **Purpose:** Single self-contained briefing for external design feedback (Gemini) and for embarking on **Wave 8**.  
 **Audience:** Design critics who know Plutus/UPLC but may not know this tree.  

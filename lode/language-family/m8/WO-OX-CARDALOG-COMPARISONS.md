@@ -1,8 +1,8 @@
 # WORK ORDER — CardaLog / complete the six integer comparisons
 
 **Lane:** `cardalog`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
-**Branch:** `family/cardalog-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog-comparisons-r1`
+**Branch:** `family/cardalog-comparisons-r1`
 **ACL (write only):** `src/cardalog`, `test/cardalog`
 **Test target:** `make test-cardalog`
 **Planning base:** `f1153f91`; re-pin the reviewed lane tip before dispatch

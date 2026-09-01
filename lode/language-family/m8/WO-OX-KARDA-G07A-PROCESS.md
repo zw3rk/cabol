@@ -1,8 +1,8 @@
 # WORK ORDER — Karda G07A / one contained process boundary
 
 **Lane:** `karda`
-**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-karda`
-**Branch:** `family/karda-dev`
+**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-karda-g07a-process-r1`
+**Branch:** `family/karda-g07a-process-r1`
 **Planning base:** accepted `WO-OX-KARDA-G07S-OS-SUBSTRATE` tip; re-pin before
 dispatch
 **Test target:** `make test-karda`

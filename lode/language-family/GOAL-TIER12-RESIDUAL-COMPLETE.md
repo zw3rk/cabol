@@ -86,7 +86,8 @@ Coordinator (Grok, …/cabol)
         ▼               ▼               ▼               ▼
      GLM 5.2         GLM 5.2         GLM 5.2         GLM 5.2
      (zcode yolo)    (zcode yolo)    (zcode yolo)    (zcode yolo)
-     cabol-pascard   cabol-adabasic  cabol-karda     cabol-cardalog
+     cabol-pascard-  cabol-adabasic- cabol-karda-    cabol-cardalog-
+     <task>           <task>          <task>          <task>
 ```
 
 ### Skill
@@ -130,12 +131,14 @@ to a different implementer without noting it in `TIER12-RESIDUAL-STATUS.md`.
 
 | Lane | Path | Branch | ACL (write) | Test |
 |------|------|--------|-------------|------|
-| PasCard | `…/cabol-pascard` | `family/pascard-dev` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
-| AdaBasic | `…/cabol-adabasic` | `family/adabasic-dev` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
-| Karda | `…/cabol-karda` | `family/karda-dev` | `src/karda` `test/karda` | `make test-karda` |
-| CardaLog | `…/cabol-cardalog` | `family/cardalog-dev` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
+| PasCard | `…/cabol-pascard-<task>` | `family/pascard-<task>` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
+| AdaBasic | `…/cabol-adabasic-<task>` | `family/adabasic-<task>` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
+| Karda | `…/cabol-karda-<task>` | `family/karda-<task>` | `src/karda` `test/karda` | `make test-karda` |
+| CardaLog | `…/cabol-cardalog-<task>` | `family/cardalog-<task>` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
 
-Setup: `m3/scripts/setup-fe-worktrees.sh`. Sync worktrees from controller before each wave.
+Setup: `m3/scripts/setup-fe-worktrees.sh` with an exact lane, task, path,
+branch, and base SHA. Each task gets a new worktree; never sync a later task
+into an earlier task's cwd.
 
 ---
 

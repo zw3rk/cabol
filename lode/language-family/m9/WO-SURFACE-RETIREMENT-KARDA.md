@@ -1,5 +1,8 @@
 # WORK ORDER — Karda surface retirement (canonical array + honest CLI)
 
+> **Dispatch status:** Historical record only; not dispatchable. This accepted
+> retirement packet records its original lane identity; do not rerun it there.
+
 **Lane:** Karda
 **Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-karda`
 **Branch:** `family/karda-dev`

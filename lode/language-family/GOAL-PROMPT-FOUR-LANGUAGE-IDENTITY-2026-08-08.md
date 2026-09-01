@@ -1,3 +1,6 @@
+> **Dispatch status:** Historical record only; not dispatchable. This dated
+> prompt preserves its original lane wording and must not be run as setup.
+
 Implement the four-language identity repair programme for PasCard, AdaBasic,
 CardaLog, and Karda. Preserve the working Cardano residual/UPLC substrate, but
 make each public source language genuinely resemble its intended language.

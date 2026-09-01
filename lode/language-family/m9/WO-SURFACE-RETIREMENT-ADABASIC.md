@@ -1,5 +1,8 @@
 # WORK ORDER — AdaBasic surface retirement (canonical only)
 
+> **Dispatch status:** Historical record only; not dispatchable. This accepted
+> retirement packet records its original lane identity; do not rerun it there.
+
 **Lane:** AdaBasic
 **Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-adabasic`
 **Branch:** `family/adabasic-dev`

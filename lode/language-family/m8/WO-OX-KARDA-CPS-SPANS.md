@@ -1,8 +1,8 @@
 # WORK ORDER — Karda / replace fabricated map locations
 
 **Lane:** `karda`
-**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-karda`
-**Branch:** `family/karda-dev`
+**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-karda-cps-spans-r1`
+**Branch:** `family/karda-cps-spans-r1`
 **ACL (write only):** `src/karda`, `test/karda`, `examples/karda`
 **Planning state:** dispatch only after the reviewed located-CPS substrate is
 merged and the lane is re-pinned to that integration base

@@ -1,5 +1,8 @@
 # /goal — Full M3 four-FE vertical completion (not the short spike)
 
+> **Dispatch status:** Historical record only; not dispatchable. The shared
+> lane setup below is retained as history, not as an operational instruction.
+
 > **Superseded as programme bar:** for the **entire** language-family plan
 > (M0→M6 residual), use **`../GOAL-PROGRAMME-FULL.md`**. This file is a
 > **nested phase** only (M3 FE verticals). Completing it is not programme done.

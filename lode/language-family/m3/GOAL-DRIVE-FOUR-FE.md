@@ -1,5 +1,8 @@
 # /goal — Drive four FE lanes to completion (Grok controller)
 
+> **Dispatch status:** Historical record only; not dispatchable. The pane and
+> worktree layout below records the prototype drive and is not current setup.
+
 > **Scope note (2026-08-06):** This file is the **early prototype spike**
 > (A1–A3 / C1–C3 / D1–D3 + PasCard host bridges) only.
 >

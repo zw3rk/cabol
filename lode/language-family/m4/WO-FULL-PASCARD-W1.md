@@ -1,5 +1,8 @@
 # WORK ORDER — PasCard full-completion wave 1
 
+> **Dispatch status:** Historical record only; not dispatchable. The shared
+> worktree identity below describes the completed wave and must not be reused.
+
 **Lane:** pascard · **cwd:** cabol-pascard · **ACL:** src/pascard test/pascard examples/pascard  
 **Test:** `make test-pascard`  
 **Goal:** GOAL-FOUR-LANGUAGES-COMPLETE.md §3.1

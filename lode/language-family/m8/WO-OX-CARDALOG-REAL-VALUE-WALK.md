@@ -1,8 +1,8 @@
 # WORK ORDER — CardaLog / replace legacy teaching-Value walk
 
 **Lane:** `cardalog`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
-**Branch:** `family/cardalog-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog-real-value-walk-r1`
+**Branch:** `family/cardalog-real-value-walk-r1`
 **ACL (write only):** `src/cardalog`, `test/cardalog`
 **Test target:** `make test-cardalog`
 **Planning base:** `f1153f91`; re-pin the reviewed lane tip before dispatch
