@@ -80,6 +80,23 @@
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
 
+; FC07 public source must reject other declared-record datum shapes.
+(test
+ (name test_fc07_datum_arity)
+ (modules test_fc07_datum_arity family_frozen_data family_strict_json)
+ (libraries cabol.pascard cabol.backend cabol.uplc ounit2 yojson)
+ (deps
+  ../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+  ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv PASCARD_FC07_PORT
+   %{dep:../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard}
+   (setenv PASCARD_FROZEN_SEMANTIC
+    %{dep:../../test/family/frozen_semantic_cases.json}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; OX-E05 real nested-Map Value walk (shipped residual_project_output_lovelace).
 (test
  (name test_ox_e05_real_value_walk)

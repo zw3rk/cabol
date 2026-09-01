@@ -1,0 +1,102 @@
+(* Public FC07 route: one compiled artifact must enforce the declared
+   [GiftDatum] Constr tag and field count before it reads [beneficiary]. *)
+
+open OUnit2
+open Cabol_pascard
+open Cabol_backend
+
+module U = Cabol_uplc.Uplc_ast
+
+let read_file path = In_channel.with_open_text path In_channel.input_all
+
+let port_path =
+  match Sys.getenv_opt "PASCARD_FC07_PORT" with
+  | Some path when Sys.file_exists path -> path
+  | _ ->
+      Filename.concat (Sys.getcwd ())
+        "examples/family/contracts/FC07-gift-simple/pascard/port.pascard"
+
+let frozen_path =
+  match Sys.getenv_opt "PASCARD_FROZEN_SEMANTIC" with
+  | Some path when Sys.file_exists path -> path
+  | _ ->
+      Filename.concat (Sys.getcwd ()) "test/family/frozen_semantic_cases.json"
+
+let frozen_case cases id =
+  match
+    List.find_opt
+      (fun (case : Family_frozen_data.frozen_case) -> String.equal case.id id)
+      cases.Family_frozen_data.semantic_cases
+  with
+  | Some case -> case.input
+  | None -> assert_failure ("missing frozen portfolio case " ^ id)
+
+let map_spending_datum f = function
+  | U.Constr
+      ( outer_tag,
+        [ txinfo; redeemer;
+          U.Constr
+            ( script_tag,
+              [ out_ref; U.Constr (maybe_tag, [ datum ]) ] ) ] ) ->
+      U.Constr
+        ( outer_tag,
+          [ txinfo; redeemer;
+            U.Constr
+              (script_tag, [ out_ref; U.Constr (maybe_tag, [ f datum ]) ]) ] )
+  | _ -> assert_failure "expected frozen Spending ScriptContext with Just datum"
+
+let verdict_mismatch artifacts (label, accept, input) =
+  let outcome = Eval_reference.evaluate_validator_with_data artifacts input in
+  let observed =
+    if accept then Eval_reference.is_unit_success outcome
+    else Eval_reference.is_failure outcome
+  in
+  if observed then None
+  else
+    Some
+      (Printf.sprintf "%s: wanted %s, got %s" label
+         (if accept then "accept" else "reject")
+         (Eval_reference.string_of_outcome outcome))
+
+let test_fc07_declared_datum_shape _ =
+  let source = read_file port_path in
+  let compiled = Pascard.compile_source source in
+  let artifacts =
+    match compiled.Compile.artifacts with
+    | Some artifacts -> artifacts
+    | None ->
+        assert_failure
+          ("FC07 public source did not compile: "
+          ^ String.concat "; "
+              (List.map Diagnostic.to_string compiled.diagnostics))
+  in
+  let frozen = Family_frozen_data.load frozen_path in
+  let fc07 = frozen_case frozen "fc07-accept" in
+  (* These are the exact enrolled portfolio contexts. Their field zero and
+     signer agree, so a field-zero-only FC07 decoder wrongly accepts them. *)
+  let cases =
+    [ ("Constr 0 / one GiftDatum field", true, fc07);
+      ( "Constr 0 / no GiftDatum fields",
+        false,
+        map_spending_datum (fun _ -> U.Constr (Z.zero, [])) fc07 );
+      ( "Constr 1 / one GiftDatum field",
+        false,
+        map_spending_datum
+          (function
+            | U.Constr (_, fields) -> U.Constr (Z.one, fields)
+            | _ -> assert_failure "expected FC07 Constr datum")
+          fc07 );
+      ( "exact FC01 two-field VestingDatum",
+        false,
+        frozen_case frozen "fc01-claim-accept" );
+      ( "exact FC05 four-field VaultDatum",
+        false,
+        frozen_case frozen "fc05-claim-accept" ) ]
+  in
+  let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
+  assert_equal ~printer:(String.concat "\n") [] mismatches
+
+let () =
+  run_test_tt_main
+    ("FC07 declared datum arity"
+    >::: [ "same public artifact" >:: test_fc07_declared_datum_shape ])
