@@ -172,11 +172,64 @@ bash -c './glm-dispatch.sh --sync --task t --branch b --base x --controller-root
             "direct dispatch lacks glm_bounded_start",
         )
 
+    def test_bash_xec_direct_dispatch_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+bash -xec './glm-dispatch.sh --sync --task t --branch b --base x --controller-root c'
+```
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_command_bash_lc_direct_dispatch_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+command bash -lc './glm-dispatch.sh --sync --task t --branch b --base x --controller-root c'
+```
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
     def test_eval_direct_dispatch_is_rejected(self) -> None:
         self.assert_rejected(
             """\
 ```bash
 eval './glm-dispatch.sh --sync --task t --branch b --base x --controller-root c'
+```
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_static_variable_eval_direct_dispatch_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+cmd='./glm-dispatch.sh --sync --task t --branch b --base x --controller-root c'
+eval "$cmd"
+```
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_command_static_variable_eval_direct_dispatch_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+cmd='./glm-dispatch.sh --sync --task t --branch b --base x --controller-root c'
+command eval "$cmd"
+```
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_static_variable_bash_c_direct_dispatch_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+cmd='./glm-dispatch.sh --sync --task t --branch b --base x --controller-root c'
+bash -c "$cmd"
 ```
 """,
             "direct dispatch lacks glm_bounded_start",
@@ -213,6 +266,48 @@ glm_bounded_wait() { :; }
 glm_bounded_start 10 ./glm-dispatch.sh --sync \\
   --task t --branch b --base x --controller-root c
 if true; then glm_bounded_wait; fi
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
+    def test_multiline_false_if_wait_does_not_satisfy_start(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base x --controller-root c
+if false; then
+  glm_bounded_wait
+fi
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
+    def test_multiline_false_while_wait_does_not_satisfy_start(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base x --controller-root c
+while false; do
+  glm_bounded_wait
+done
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
+    def test_heredoc_wait_data_does_not_satisfy_start(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base x --controller-root c
+cat <<'EOF'
+glm_bounded_wait
+EOF
 ```
 """,
             "bounded dispatch lacks matching glm_bounded_wait",
