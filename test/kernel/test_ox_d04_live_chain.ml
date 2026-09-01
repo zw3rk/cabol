@@ -205,6 +205,20 @@ let test_corruptions_fail_closed _ctxt =
   | Error _ -> ()
   | Ok _ -> assert_failure "invalid hex unexpectedly decoded")
 
+let test_hex_error_byte_offsets _ctxt =
+  let assert_error source expected =
+    match Decoder.bytes_of_hex source with
+    | Error error ->
+        assert_equal ~printer:Fun.id expected (Decoder.error_to_string error)
+    | Ok _ -> assert_failure (Printf.sprintf "%S unexpectedly decoded" source)
+  in
+  assert_error "00g0"
+    "Plutus Data CBOR byte 1: invalid hexadecimal digit";
+  assert_error "00 \n\t0g"
+    "Plutus Data CBOR byte 1: invalid hexadecimal digit";
+  assert_error "00 \n f\t"
+    "Plutus Data CBOR byte 1: hex input ends with an incomplete byte"
+
 let assert_signatories context expected =
   match Cabol_kernel.Sc_predicates.project_signatories_from_ctx context with
   | Error error -> assert_failure error
@@ -300,6 +314,7 @@ let suite =
   >::: [ "official ledger contexts decode"
          >:: test_official_ledger_contexts_decode;
          "corrupted bytes fail closed" >:: test_corruptions_fail_closed;
+         "hex errors report decoded-byte offsets" >:: test_hex_error_byte_offsets;
          "a4d04d CABOL projections" >:: test_a4d04d_projections;
          "e9b92d CABOL projections" >:: test_e9b92d_projections ]
 
