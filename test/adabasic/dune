@@ -526,3 +526,11 @@
      %{dep:../../test/family/frozen_semantic_cases.json}
      (setenv OUNIT_RUNNER sequential
       (run %{test}))))))
+
+(test
+ (name test_typed_immutable_const)
+ (modules test_typed_immutable_const)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
