@@ -1,0 +1,9 @@
+% Test-local FC07: allow_member binds the exact 28-byte payment key hash.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred allow_member(payment_key_hash::in) is semidet.
+pred blocked_member(payment_key_hash::in) is semidet.
+pred authorized_now(payment_key_hash::out) is semidet.
+
+allow_member("82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b").
+
+authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).

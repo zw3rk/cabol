@@ -1,0 +1,3 @@
+% Test-local FC02: quoted 56-hex signer, same residual legs as the enrolled port.
+tx_redeemer_message("Hello, World!").
+tx_signed_by("0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898").

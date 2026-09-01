@@ -83,9 +83,11 @@ let compile_cardano_program_public ~filename ~source ~output_file
             Fragment.unit_success ~scope ~site:(site "fc00-accept" line)
           in
           let* fragment =
-            Fragment.declare_purpose ~purpose:Fragment.Guard_spending ~scope
-              ~context_var:"ctx" ~site:(site "fc00-purpose" line)
-              ~reject:"FC00 requires the Spending purpose" ~success
+            Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+              ~scope ~context_var:"ctx"
+              ~decoder_use_site:(site "fc00-script-context" line)
+              ~stable_projection_site:None
+              ~reject:"malformed ScriptContext" ~body:(fun _context -> Ok success)
           in
           Ok
             ("CardaLog-public-FC00", Cabol_kernel.Script_context.Spending,
@@ -95,13 +97,24 @@ let compile_cardano_program_public ~filename ~source ~output_file
           Some
             (
           let ( let* ) = Result.bind in
+          let* signer_bytes =
+            match
+              Cabol_backend.Residual_line_dsl.normalize_source_keyhash
+                ~line:signer_line signer
+            with
+            | Ok key -> Ok key
+            | Error (msg, _) ->
+                Error
+                  { Fragment.code = "CLOG-E2013";
+                    message = msg }
+          in
           let* scope = Fragment.scope "cardalog-public-fc02" in
           let* success =
             Fragment.unit_success ~scope ~site:(site "fc02-accept" message_line)
           in
           let* signed =
             Fragment.signer_present ~scope ~context_var:"ctx"
-              ~pkh:(Bytes.of_string signer)
+              ~pkh:(Bytes.of_string signer_bytes)
               ~site:(site "fc02-signer" signer_line)
               ~reject:"FC02 requires the owner signer" ~success
           in

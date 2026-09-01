@@ -294,6 +294,33 @@ let key_string (t : Checked.term) =
   | Some (Tid_atom name) -> Some name
   | _ -> None
 
+(** Ground payment_key_hash bytes for residual lowering. Quoted 56-hex
+    decodes to 28 bytes. An atom stays that atom's bytes. *)
+let key_bytes (t : Checked.term) =
+  match t.source with
+  | Syntax.String_literal value -> (
+      match Checked.decode_payment_key_hash_literal value with
+      | Ok bytes -> Some bytes
+      | Error _ -> None)
+  | Syntax.Atom name -> Some name
+  | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.Compound _ -> None
+
+let unary_hex_pkh_facts (checked : Checked.program) =
+  List.filter_map
+    (function
+      | { Checked.form = Checked.Fact atom; _ } -> (
+          match atom.arguments with
+          | [ arg ] -> (
+              match arg.source with
+              | Syntax.String_literal hex -> (
+                  match Checked.decode_payment_key_hash_literal hex with
+                  | Ok bytes -> Some (atom.predicate, bytes, atom.span)
+                  | Error _ -> None)
+              | _ -> None)
+          | _ -> None)
+      | _ -> None)
+    checked
+
 (** Ground a key variable via a unary fact predicate, or accept an atom
     literal that equals that fact. A mismatched atom (e.g. head [attacker]
     with fact [buyer(buyer)]) must refuse — never launder the fact into an
@@ -1682,7 +1709,7 @@ let try_signer_validity_exact ?output_file ?optimization ~filename ~source
                 } )
             when same_term head_lower lower_key
                  && same_term lower_key lower_left -> (
-              match key_string sig_key, int_literal lower_right with
+              match key_bytes sig_key, int_literal lower_right with
               | Some signer, Some bound -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
@@ -1697,6 +1724,112 @@ let try_signer_validity_exact ?output_file ?optimization ~filename ~source
               | _ -> None)
           | _ -> None)
       | _ -> None)
+  | _ -> None
+
+let unary_pkh_decl name =
+  {
+    name;
+    arguments = [ (pkh, Checked.Out) ];
+    determinism = Checked.Semidet;
+    multiplicity = Checked.Set;
+  }
+
+let unary_pkh_decl_in name =
+  { (unary_pkh_decl name) with
+    arguments = [ (pkh, Checked.In) ];
+    determinism = Checked.Semidet }
+
+let try_signer_validity_from_fact ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
+  match unary_hex_pkh_facts checked, rules checked with
+  | [ (fact_pred, signer, _) ], [ rule ] ->
+      let base_sigs =
+        [
+          {
+            name = "tx_signatory";
+            arguments = [ (pkh, Checked.Out) ];
+            determinism = Checked.Nondet;
+            multiplicity = Checked.Set;
+          };
+          {
+            name = "tx_validity_lower";
+            arguments = [ (ty_int, Checked.Out) ];
+            determinism = Checked.Semidet;
+            multiplicity = Checked.Set;
+          };
+          {
+            name = "fc01_claim";
+            arguments = [ (ty_int, Checked.Out) ];
+            determinism = Checked.Semidet;
+            multiplicity = Checked.Set;
+          };
+        ]
+      in
+      let with_out = unary_pkh_decl fact_pred :: base_sigs in
+      let with_in = unary_pkh_decl_in fact_pred :: base_sigs in
+      if
+        (residual_program_ok checked rule ~declaration_sigs:with_out
+           ~fact_predicates:[ fact_pred ]
+           ~body_slots:
+             [
+               Atom_slot { predicate = fact_pred; arity = 1 };
+               Atom_slot { predicate = "tx_signatory"; arity = 1 };
+               Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
+               Comparison_ge_slot;
+             ]
+           ~required_head:"fc01_claim"
+        || residual_program_ok checked rule ~declaration_sigs:with_in
+             ~fact_predicates:[ fact_pred ]
+             ~body_slots:
+               [
+                 Atom_slot { predicate = fact_pred; arity = 1 };
+                 Atom_slot { predicate = "tx_signatory"; arity = 1 };
+                 Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
+                 Comparison_ge_slot;
+               ]
+             ~required_head:"fc01_claim")
+      then
+        match sole_arg rule.head, rule.body with
+        | Some head_lower, [ fact_goal; sig_goal; lower_goal; cmp_goal ] -> (
+            match
+              ( sole_arg fact_goal.atom,
+                sole_arg sig_goal.atom,
+                sole_arg lower_goal.atom,
+                cmp_goal.comparison )
+            with
+            | ( Some fact_key,
+                Some sig_key,
+                Some lower_key,
+                Some
+                  {
+                    left = lower_left;
+                    operator = Syntax.Greater_equal;
+                    right = lower_right;
+                    source = cmp_source;
+                    _;
+                  } )
+              when same_term fact_key sig_key
+                   && same_term head_lower lower_key
+                   && same_term lower_key lower_left
+                   && (match term_id fact_key with
+                       | Some (Tid_var _) -> true
+                       | _ -> false) -> (
+                match int_literal lower_right with
+                | Some bound -> (
+                    match int_of_z_finite bound with
+                    | Some deadline ->
+                        compile_signer_validity_fragment_exact ?output_file
+                          ?optimization ~filename ~source rule ~sig_goal
+                          ~lower_goal ~signer ~deadline
+                          ~cmp_operator_span:cmp_source.operator.span
+                    | None ->
+                        Some
+                          (refused_int_out_of_range ~span:cmp_goal.span
+                             ~label:"FC01 claim deadline" bound))
+                | None -> None)
+            | _ -> None)
+        | _ -> None
+      else None
   | _ -> None
 
 let try_signer_only_exact ?output_file ?optimization ~filename ~source
@@ -1726,13 +1859,68 @@ let try_signer_only_exact ?output_file ?optimization ~filename ~source
       | Some head_key, [ sig_goal ] -> (
           match sole_arg sig_goal.atom with
           | Some sig_key when same_term head_key sig_key -> (
-              match key_string sig_key with
+              match key_bytes sig_key with
               | Some signer ->
                   compile_signer_only_fragment_exact ?output_file ?optimization
                     ~filename ~source rule ~sig_goal ~signer
               | None -> None)
           | _ -> None)
       | _ -> None)
+  | _ -> None
+
+let try_signer_only_from_fact ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
+  match unary_hex_pkh_facts checked, rules checked with
+  | [ (fact_pred, signer, _) ], [ rule ] ->
+      let base_sigs =
+        [
+          {
+            name = "tx_signatory";
+            arguments = [ (pkh, Checked.Out) ];
+            determinism = Checked.Nondet;
+            multiplicity = Checked.Set;
+          };
+          {
+            name = "fc01_refund";
+            arguments = [ (pkh, Checked.Out) ];
+            determinism = Checked.Semidet;
+            multiplicity = Checked.Set;
+          };
+        ]
+      in
+      let with_out = unary_pkh_decl fact_pred :: base_sigs in
+      let with_in = unary_pkh_decl_in fact_pred :: base_sigs in
+      if
+        residual_program_ok checked rule ~declaration_sigs:with_out
+          ~fact_predicates:[ fact_pred ]
+          ~body_slots:
+            [
+              Atom_slot { predicate = fact_pred; arity = 1 };
+              Atom_slot { predicate = "tx_signatory"; arity = 1 };
+            ]
+          ~required_head:"fc01_refund"
+        || residual_program_ok checked rule ~declaration_sigs:with_in
+             ~fact_predicates:[ fact_pred ]
+             ~body_slots:
+               [
+                 Atom_slot { predicate = fact_pred; arity = 1 };
+                 Atom_slot { predicate = "tx_signatory"; arity = 1 };
+               ]
+             ~required_head:"fc01_refund"
+      then
+        match sole_arg rule.head, rule.body with
+        | Some head_key, [ fact_goal; sig_goal ] -> (
+            match sole_arg fact_goal.atom, sole_arg sig_goal.atom with
+            | Some fact_key, Some sig_key
+              when same_term head_key fact_key && same_term fact_key sig_key
+                   && (match term_id fact_key with
+                       | Some (Tid_var _) -> true
+                       | _ -> false) ->
+                compile_signer_only_fragment_exact ?output_file ?optimization
+                  ~filename ~source rule ~sig_goal ~signer
+            | _ -> None)
+        | _ -> None
+      else None
   | _ -> None
 
 let try_paid_sum_exact ?output_file ?optimization ~filename ~source
@@ -1991,7 +2179,11 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
       try_fc06_refund_exact ?output_file ?optimization ~filename ~source checked;
       try_signer_count_exact ?output_file ?optimization ~filename ~source checked;
       try_signer_validity_exact ?output_file ?optimization ~filename ~source checked;
+      try_signer_validity_from_fact ?output_file ?optimization ~filename ~source
+        checked;
       try_signer_only_exact ?output_file ?optimization ~filename ~source checked;
+      try_signer_only_from_fact ?output_file ?optimization ~filename ~source
+        checked;
       try_paid_sum_exact ?output_file ?optimization ~filename ~source checked;
       try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
     ]

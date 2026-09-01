@@ -1,8 +1,7 @@
-(* RED: public CardaLog compile/eval of enrolled FC00 and FC01 claim.
+(* Public compile/eval of FC00 ABI fail-closed and explicit PKH bindings.
 
-   Frozen outcomes stay approved: the malformed consumed TxInfo/ScriptInfo
-   ABI vector must reject, and fc01-claim-accept must accept. Controls that
-   already match stay pinned. *)
+   Teaching atoms stay ordinary Horn constants. Frozen 28-byte credentials
+   are introduced by quoted 56-hex facts or literals, then used as variables. *)
 
 open OUnit2
 open Cabol_backend
@@ -26,9 +25,25 @@ let fc00_port =
   port_path "CARDALOG_FC00_PORT"
     "examples/family/contracts/FC00-always-accept/cardalog/port.clog"
 
-let fc01_claim_port =
+let fc01_claim_enrolled =
   port_path "CARDALOG_FC01_CLAIM"
     "examples/family/contracts/FC01-vesting/cardalog/claim.clog"
+
+let fc01_claim_bound =
+  port_path "CARDALOG_FC01_CLAIM_BOUND"
+    "test/cardalog/fixtures/fc01_claim_bound.clog"
+
+let fc01_refund_bound =
+  port_path "CARDALOG_FC01_REFUND_BOUND"
+    "test/cardalog/fixtures/fc01_refund_bound.clog"
+
+let fc02_bound =
+  port_path "CARDALOG_FC02_BOUND"
+    "test/cardalog/fixtures/fc02_bound.clog"
+
+let fc07_bound =
+  port_path "CARDALOG_FC07_BOUND"
+    "test/cardalog/fixtures/fc07_bound.clog"
 
 let frozen_path =
   port_path "CARDALOG_FROZEN_SEMANTIC" "test/family/frozen_semantic_cases.json"
@@ -86,12 +101,36 @@ let test_fc00_malformed_consumed_field_rejects _ =
   observe ~want:Accept arts accept.id accept.input;
   observe ~want:Reject arts malformed.id malformed.input
 
-let test_fc01_claim_accept_accepts _ =
-  let arts = compile_path fc01_claim_port in
+let test_enrolled_fc01_claim_atom_is_not_a_hidden_hash _ =
+  let arts = compile_path fc01_claim_enrolled in
+  let frozen = Family_frozen_data.load frozen_path in
+  let accept = case_by_id frozen.semantic_cases "fc01-claim-accept" in
+  observe ~want:Reject arts accept.id accept.input
+
+let test_bound_fc01_claim_accepts _ =
+  let arts = compile_path fc01_claim_bound in
   let frozen = Family_frozen_data.load frozen_path in
   let accept = case_by_id frozen.semantic_cases "fc01-claim-accept" in
   let early = case_by_id frozen.semantic_cases "fc01-claim-early" in
   observe ~want:Reject arts early.id early.input;
+  observe ~want:Accept arts accept.id accept.input
+
+let test_bound_fc01_refund_accepts _ =
+  let arts = compile_path fc01_refund_bound in
+  let frozen = Family_frozen_data.load frozen_path in
+  let accept = case_by_id frozen.semantic_cases "fc01-refund-accept" in
+  observe ~want:Accept arts accept.id accept.input
+
+let test_bound_fc02_accepts _ =
+  let arts = compile_path fc02_bound in
+  let frozen = Family_frozen_data.load frozen_path in
+  let accept = case_by_id frozen.semantic_cases "fc02-accept" in
+  observe ~want:Accept arts accept.id accept.input
+
+let test_bound_fc07_accepts _ =
+  let arts = compile_path fc07_bound in
+  let frozen = Family_frozen_data.load frozen_path in
+  let accept = case_by_id frozen.semantic_cases "fc07-accept" in
   observe ~want:Accept arts accept.id accept.input
 
 let suite =
@@ -99,8 +138,14 @@ let suite =
   >::: [
          "FC00 malformed consumed TxInfo/ScriptInfo field rejects"
          >:: test_fc00_malformed_consumed_field_rejects;
-         "FC01 claim approved accept accepts"
-         >:: test_fc01_claim_accept_accepts;
+         "enrolled FC01 claim atom is not a hidden family hash"
+         >:: test_enrolled_fc01_claim_atom_is_not_a_hidden_hash;
+         "bound FC01 claim approved accept accepts"
+         >:: test_bound_fc01_claim_accepts;
+         "bound FC01 refund approved accept accepts"
+         >:: test_bound_fc01_refund_accepts;
+         "bound FC02 approved accept accepts" >:: test_bound_fc02_accepts;
+         "bound FC07 approved accept accepts" >:: test_bound_fc07_accepts;
        ]
 
 let () = run_test_tt_main suite

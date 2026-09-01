@@ -1437,6 +1437,7 @@ let cardano_policy_legs (prog : program) : cardano_predicate list option =
 let compile_cardano_policy (legs : cardano_predicate list) :
     Compile.compile_outcome option =
   let module R = Cabol_backend.Residual_sc_pred in
+  let module Dsl = Cabol_backend.Residual_line_dsl in
   let count f = List.length (List.filter f legs) in
   let repeated =
     count (function Clog_lower_bound _ -> true | _ -> false) > 1
@@ -1448,9 +1449,22 @@ let compile_cardano_policy (legs : cardano_predicate list) :
     || count (function Clog_always_accept -> true | _ -> false) > 1
     || count (function Clog_mints_one -> true | _ -> false) > 1
   in
-  let signers =
+  let signers_raw =
     List.filter_map (function Clog_signed_by s -> Some s | _ -> None) legs
   in
+  let signers =
+    let rec loop acc = function
+      | [] -> Some (List.rev acc)
+      | s :: rest -> (
+          match Dsl.normalize_source_keyhash ~line:0 s with
+          | Ok key -> loop (key :: acc) rest
+          | Error _ -> None)
+    in
+    match loop [] signers_raw with
+    | Some keys -> keys
+    | None -> []
+  in
+  let signers_ok = List.length signers = List.length signers_raw in
   let deadline =
     List.find_map (function Clog_lower_bound n -> Some n | _ -> None) legs
   in
@@ -1483,10 +1497,15 @@ let compile_cardano_policy (legs : cardano_predicate list) :
       with _ -> None
   in
   if repeated then None
+  else if not signers_ok then None
   else
     match legs with
     | [] -> None
-    | [ Clog_always_accept ] -> Some (R.compile_accept_all ())
+    | [ Clog_always_accept ] ->
+        Cardalog_public_private.compile_cardano_program_public
+          ~filename:"CardaLog-surface-residual" ~source:"always_accept.\n"
+          ~output_file:"CardaLog-surface-residual.uplc"
+          [ Cardalog_public_private.Always_accept, 1 ]
     | _ when List.exists (function Clog_always_accept -> true | _ -> false) legs
       ->
         None
@@ -1646,6 +1665,10 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
     match parse src with
     | Ok prog -> (
         match cardano_policy_legs prog with
+        | Some [ Clog_always_accept ] ->
+            Cardalog_public_private.compile_cardano_program_public
+              ~filename:name ~source:src ~output_file:(name ^ ".uplc")
+              [ Cardalog_public_private.Always_accept, 1 ]
         | Some legs -> compile_cardano_policy legs
         | None -> None)
     | Error _ -> None

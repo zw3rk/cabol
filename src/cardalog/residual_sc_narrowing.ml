@@ -1561,10 +1561,18 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
         (fun (i, acc) (leg, line) ->
           match leg with
           | M_lit key ->
+              let pkh =
+                match
+                  Cabol_backend.Residual_line_dsl.normalize_source_keyhash
+                    ~line key
+                with
+                | Ok bytes -> bytes
+                | Error _ -> key
+              in
               ( i + 1,
                 get
                   (Fragment.signer_present ~scope ~context_var:ctx
-                     ~pkh:(Bytes.of_string key)
+                     ~pkh:(Bytes.of_string pkh)
                      ~site:(site ("m8-member-" ^ string_of_int i) line)
                      ~reject:"cardalog: the required signer is absent"
                      ~success:acc) )
@@ -1664,16 +1672,19 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
            under_redeemer ~bound (fun bound ->
                Ok (with_authority (with_mint (core bound))))))
   in
-  (* The narrowing's purpose, stated where nothing can override it. *)
+  (* Canonical V3 ScriptContext shape plus the narrowed purpose, even when
+     a rule does not inspect every field. *)
   let fragment =
     get
-      (Fragment.declare_purpose ~purpose:guard ~scope ~context_var:ctx
-         ~site:(site "m8-purpose" p.p_script_line)
+      (Fragment.with_decoded_context ~purpose:guard ~scope ~context_var:ctx
+         ~decoder_use_site:(site "m8-script-context" p.p_script_line)
+         ~stable_projection_site:None
          ~reject:
            (Printf.sprintf
-              "cardalog: the script does not run for the %s purpose"
+              "cardalog: malformed ScriptContext or the script does not run \
+               for the %s purpose"
               p.p_variant.L.variant_name)
-         ~success:inner)
+         ~body:(fun _context -> Ok inner))
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"cardalog-m8-narrowing"

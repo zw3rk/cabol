@@ -1940,7 +1940,12 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
          of try_compile. A located refusal names the leg and its rule. *)
       Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
         (Dsl.always_accept_mix_message cardalog_fe)
-    else R.compile_accept_all ~residual_mode ()
+    else
+      Cardalog_public_private.compile_cardano_program_public
+        ~filename:"cardalog-residual-sc.clog" ~source:"always_accept.\n"
+        ~output_file:"cardalog-residual-sc.clog.uplc"
+        [ Cardalog_public_private.Always_accept, 1 ]
+      |> Option.value ~default:(R.compile_accept_all ~residual_mode ())
   else if
     List.exists
       (function Redeemer_message _ | Redeemer_sha256 _ -> true | _ -> false)
@@ -2216,13 +2221,12 @@ let compile_record_view ?(residual_mode = Arts.Residual) (rp : record_program) =
            facts"
       else
         get
-          (Fragment.declare_purpose ~purpose:guard ~scope ~context_var:"ctx"
-             ~site:(site "record-always-accept" 1)
-             ~reject:
-               (match rp.rp_purpose with
-                | Record_spending -> "S-02: script purpose is not Spending"
-                | Record_minting -> "S-02: script purpose is not Minting")
-             ~success:inner)
+          (Fragment.with_decoded_context ~purpose:guard ~scope
+             ~context_var:"ctx"
+             ~decoder_use_site:(site "record-always-accept" 1)
+             ~stable_projection_site:None
+             ~reject:"malformed ScriptContext"
+             ~body:(fun _context -> Ok inner))
     else inner
   in
   let program =
