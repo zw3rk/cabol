@@ -125,12 +125,13 @@ let diagnostic_of_validation_error
     ~code:(`String err.code)
     ~message:err.message
 
-(* The installed checker record keeps its historical [warning] name, but every
-   issue it emits is an unsafe scalar-category error and blocks UPLC output. *)
-let diagnostic_of_type_error (w : Cabol_validation.Type_checker.warning) =
+(* Map Cabol_validation.Type_checker warnings to LSP errors
+   Unsafe issues stop compilation and use Error severity in the LSP.
+   Keep the legacy API. *)
+let diagnostic_of_type_warning (w : Cabol_validation.Type_checker.warning) =
   Diagnostic.create ()
     ~range:(Lsp_protocol.ast_loc_to_range w.w_loc)
-    ~severity:DiagnosticSeverity.Error
+    ~severity:(DiagnosticSeverity.Error)
     ~source:"cabol-types"
     ~code:(`String w.w_code)
     ~message:w.w_message
@@ -181,7 +182,7 @@ let analyze_document ~filename content =
           (* Unsafe type errors. *)
           let type_diags =
             try
-              List.map diagnostic_of_type_error
+              List.map diagnostic_of_type_warning
                 (Cabol_validation.Type_checker.check_program prog)
             with _ -> []
           in
