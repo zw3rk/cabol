@@ -154,6 +154,16 @@
  (deps (glob_files fixtures/*.clog))
  (package cabol))
 
+; OX-H12 canonical nested-Map Value walk and bounded exported ABI.
+(test
+ (name test_ox_h12_real_value_walk)
+ (modules test_ox_h12_real_value_walk)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; OX-H11 remediation: installed three-field Bounded_auth_plan.error pin.
 (test
  (name test_ox_h11_installed_client)

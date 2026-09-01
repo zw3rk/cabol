@@ -3084,18 +3084,16 @@ let test_l2_sc_residual_uplc_no_host_constant _ =
 
 (** {1 DEF-003 — residual SC outputs-list LOVELACE SUM} *)
 
-(** DEF-003 contexts: the relcore outputs-sum walk is the FENCED legacy
-    teaching walk (it decodes only the [Constr 0 [I lov]] Value form — see
-    DEBT-S1-LEGACY-WALKS), so these tests build their contexts locally
-    with [~value_encoding:Teaching_constr]. The shared-fragment walks'
-    chain-shaped equivalents live in the S1 backend/kernel tests. *)
+(** DEF-003 contexts: canonical nested-Map Value (OX-H12). Teaching Constr
+    Values are a fail-closed negative, not an accepted encoding. *)
 let def003_context ~output_lovelaces =
-  Cabol_kernel.Sc_fixture.to_script_context_data
-    ~value_encoding:Teaching_constr ~output_lovelaces
+  Cabol_kernel.Sc_fixture.to_script_context_data ~output_lovelaces
     (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
 
 let def003_eval ~name ~threshold ~output_lovelaces =
-  let out = Relcore.compile_residual_sc_outputs_sum ~name ~threshold () in
+  let out =
+    Relcore.compile_residual_sc_outputs_sum ~name ~threshold ~max_outputs:8 ()
+  in
   let ev =
     match out.artifacts with
     | None -> Eval_reference.Failure "DEF-003 compile failed"
@@ -3130,7 +3128,12 @@ let test_def003_sc_outputs_sum_accept _ =
       assert_bool "DEF-003: nullList in UPLC" (contains_substr u "nulllist");
       assert_bool "DEF-003: addInteger in UPLC" (contains_substr u "addinteger");
       assert_bool "DEF-003: lessThanEqualsInteger in UPLC"
-        (contains_substr u "lessthanequalsinteger"));
+        (contains_substr u "lessthanequalsinteger");
+      assert_bool "DEF-003: unMapData in UPLC (canonical nested-Map Value)"
+        (contains_substr u "unmapdata");
+      assert_bool "DEF-003: unBData in UPLC" (contains_substr u "unbdata");
+      assert_bool "DEF-003: equalsByteString in UPLC"
+        (contains_substr u "equalsbytestring"));
   assert_bool
     (Printf.sprintf "DEF-003 accept [6;4] sum 10 ≥ 5 unit; got %s"
        (Eval_reference.string_of_outcome ev))
