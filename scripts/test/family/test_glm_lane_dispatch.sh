@@ -267,6 +267,7 @@ set -e
 test "$ec" -eq 124
 sleep 0.5
 assert_mock_dead "$mock_pidfile" "slow-timeout cleanup"
+test ! -e "$writer_lock"
 unset MOCK_GLM_PIDFILE MOCK_GLM_HANG_SECONDS
 
 # 9) A TERM-resistant CLI is force-killed within the bounded grace period.
@@ -297,6 +298,7 @@ if glm_bounded_group_alive; then
   echo "stubborn-timeout cleanup: process group $GLM_BOUNDED_PGID survived" >&2
   exit 1
 fi
+test ! -e "$writer_lock"
 unset MOCK_GLM_PIDFILE GLM_BOUNDED_KILL_AFTER_SECONDS
 
 echo "glm lane dispatch regression: PASS"

@@ -8,7 +8,6 @@ if [[ -z "$mock_pidfile" && -n "${MOCK_GLM_PIDDIR:-}" ]]; then
   mock_pidfile="$MOCK_GLM_PIDDIR/${CABOL_FE_LANE:-unknown}.pid"
 fi
 if [[ -n "$mock_pidfile" ]]; then
-  mkdir -p "$(dirname "$mock_pidfile")"
   echo $$ >"$mock_pidfile"
 fi
 

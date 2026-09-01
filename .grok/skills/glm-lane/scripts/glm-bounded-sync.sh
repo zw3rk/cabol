@@ -22,9 +22,10 @@ glm_bounded_start() {
 
   # The FE guard owns a nested, generation-anchored writer process group.
   # Give it time to forward TERM and reap that group, but make its KILL
-  # escalation finish before GNU timeout kills the guard itself.
+  # escalation finish before GNU timeout kills the guard itself. Use half of
+  # timeout's grace so scheduler load cannot consume the cleanup margin.
   if [[ "$kill_after" =~ ^[0-9]+$ && "$kill_after" -gt 0 ]]; then
-    guard_signal_polls="$((kill_after * 10))"
+    guard_signal_polls="$((kill_after * 5))"
   else
     guard_signal_polls=10
   fi
