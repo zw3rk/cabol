@@ -6,6 +6,15 @@ repo_skill="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 target="${1:-$HOME/.grok/skills/glm-lane}"
 target_parent="$(dirname -- "$target")"
 target_name="$(basename -- "$target")"
+versions="$target_parent/.glm-lane.versions"
+install_lock="$target_parent/.glm-lane.install.lock"
+stage_root=""
+version=""
+swap_path=""
+backup=""
+lock_held=0
+swapped=0
+committed=0
 
 test "$target_name" = glm-lane || {
   echo "install target must end in glm-lane: $target" >&2
@@ -15,42 +24,174 @@ test -f "$repo_skill/SKILL.md" || {
   echo "repository skill missing: $repo_skill" >&2
   exit 2
 }
-mkdir -p "$target_parent"
-stage_root="$(mktemp -d "$target_parent/.glm-lane.install.XXXXXX")"
-stage="$stage_root/glm-lane"
-backup=""
+
+process_started() {
+  ps -o lstart= -p "$1" 2>/dev/null | awk '{$1=$1; print; exit}'
+}
+
+lock_owner_alive() {
+  local owner="$install_lock/owner.env" pid started actual
+  test -f "$owner" || return 1
+  pid="$(awk -F= '$1 == "pid" { print $2; exit }' "$owner")"
+  started="$(awk -F= '$1 == "started" { sub(/^[^=]*=/, ""); print; exit }' "$owner")"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  test -n "$started" || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  actual="$(process_started "$pid")"
+  test -n "$actual" && test "$actual" = "$started"
+}
+
+acquire_install_lock() {
+  local i polls="${GLM_LANE_INSTALL_LOCK_POLLS:-400}" stale
+  [[ "$polls" =~ ^[0-9]+$ ]] || {
+    echo "GLM_LANE_INSTALL_LOCK_POLLS must be a nonnegative integer" >&2
+    return 2
+  }
+  for ((i = 0; i <= polls; i++)); do
+    if mkdir -- "$install_lock" 2>/dev/null; then
+      lock_held=1
+      printf 'pid=%s\nstarted=%s\n' "$$" "$(process_started "$$")" \
+        >"$install_lock/owner.env"
+      return 0
+    fi
+    if test -d "$install_lock" && ! lock_owner_alive; then
+      stale="$install_lock.stale.$$.$RANDOM"
+      if mv -- "$install_lock" "$stale" 2>/dev/null; then
+        rm -f -- "$stale/owner.env"
+        rmdir -- "$stale" 2>/dev/null || true
+        continue
+      fi
+    fi
+    test "$i" -lt "$polls" && sleep 0.05
+  done
+  echo "timed out waiting for glm-lane install lock: $install_lock" >&2
+  return 1
+}
+
+# Exchange two existing paths in one filesystem operation. This keeps the
+# client target valid while transitioning a legacy directory or a prior
+# version symlink. Both supported calls are atomic rename-exchange primitives.
+atomic_swap_paths() {
+  python3 - "$1" "$2" <<'PY'
+import ctypes
+import os
+import platform
+import sys
+
+left = os.fsencode(sys.argv[1])
+right = os.fsencode(sys.argv[2])
+libc = ctypes.CDLL(None, use_errno=True)
+
+if sys.platform == "darwin":
+    rename = libc.renameatx_np
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int,
+                       ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
+    result = rename(-2, left, -2, right, 0x00000002)  # AT_FDCWD, RENAME_SWAP
+elif sys.platform.startswith("linux") and hasattr(libc, "renameat2"):
+    rename = libc.renameat2
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int,
+                       ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
+    result = rename(-100, left, -100, right, 0x00000002)  # RENAME_EXCHANGE
+else:
+    raise SystemExit(f"atomic path exchange is unsupported on {platform.system()}")
+
+if result != 0:
+    error = ctypes.get_errno()
+    raise OSError(error, os.strerror(error), sys.argv[1], sys.argv[2])
+PY
+}
+
+target_points_to_version() {
+  local target_real version_real
+  test -d "$target" || return 1
+  test -d "$version" || return 1
+  target_real="$(cd -- "$target" && pwd -P)"
+  version_real="$(cd -- "$version" && pwd -P)"
+  test "$target_real" = "$version_real"
+}
 
 cleanup() {
-  if test -d "$stage_root"; then
-    rm -rf -- "$stage_root"
-  fi
-}
-trap cleanup EXIT
+  local cleanup_ec=0
+  trap - HUP INT TERM EXIT
 
+  # Before commit, restore the old target with another indivisible exchange.
+  if test "$swapped" -eq 1 && test -e "$target" && test -e "$swap_path"; then
+    atomic_swap_paths "$target" "$swap_path" || cleanup_ec=$?
+    test "$cleanup_ec" -eq 0 && swapped=0
+  fi
+  if test -n "$swap_path" && test -L "$swap_path"; then
+    rm -f -- "$swap_path"
+  fi
+  if test "$committed" -eq 0 && test -n "$version" && test -d "$version" \
+    && ! target_points_to_version; then
+    case "$version" in
+      "$versions"/glm-lane.*) rm -rf -- "$version" ;;
+    esac
+  fi
+  if test -n "$stage_root" && test -d "$stage_root"; then
+    case "$stage_root" in
+      "$versions"/.install.*) rm -rf -- "$stage_root" ;;
+    esac
+  fi
+  if test "$lock_held" -eq 1; then
+    rm -f -- "$install_lock/owner.env"
+    rmdir -- "$install_lock" 2>/dev/null || true
+    lock_held=0
+  fi
+  test "$cleanup_ec" -eq 0 || {
+    echo "glm-lane installer rollback failed; target remains valid but needs inspection" >&2
+  }
+}
+
+signal_exit() {
+  local status="$1"
+  exit "$status"
+}
+
+trap cleanup EXIT
+trap 'signal_exit 129' HUP
+trap 'signal_exit 130' INT
+trap 'signal_exit 143' TERM
+
+mkdir -p "$target_parent"
+acquire_install_lock
+mkdir -p "$versions"
+stage_root="$(mktemp -d "$versions/.install.XXXXXX")"
+stage="$stage_root/glm-lane"
 cp -R "$repo_skill" "$stage"
 chmod +x "$stage/scripts/"*.sh
+diff -qr "$repo_skill" "$stage"
+
+version="$versions/glm-lane.$(date -u +%Y%m%dT%H%M%SZ).$$.$RANDOM"
+mv -- "$stage" "$version"
+rmdir -- "$stage_root"
+stage_root=""
+swap_path="$target_parent/.glm-lane.swap.$$.$RANDOM"
+ln -s "$version" "$swap_path"
 
 if test -e "$target" || test -L "$target"; then
-  backup="$target_parent/glm-lane.previous.$(date -u +%Y%m%dT%H%M%SZ).$$"
-  mv -- "$target" "$backup"
-fi
-if ! mv -- "$stage" "$target"; then
-  if test -n "$backup" && ! test -e "$target"; then
-    mv -- "$backup" "$target"
-  fi
-  exit 1
+  atomic_swap_paths "$target" "$swap_path"
+  swapped=1
+else
+  mv -- "$swap_path" "$target"
+  swap_path=""
 fi
 
 if ! diff -qr "$repo_skill" "$target"; then
   echo "installed skill verification failed: $target" >&2
-  failed="$target_parent/glm-lane.failed.$(date -u +%Y%m%dT%H%M%SZ).$$"
-  mv -- "$target" "$failed"
-  if test -n "$backup"; then
-    mv -- "$backup" "$target"
-  fi
-  echo "failed client retained at: $failed" >&2
   exit 1
 fi
+
+if test "$swapped" -eq 1; then
+  backup="$target_parent/glm-lane.previous.$(date -u +%Y%m%dT%H%M%SZ).$$"
+  mv -- "$swap_path" "$backup"
+  swap_path=""
+  swapped=0
+fi
+committed=1
+
 echo "installed reviewed glm-lane client: $target"
 if test -n "$backup"; then
   echo "previous client retained at: $backup"
