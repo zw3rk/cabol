@@ -696,3 +696,120 @@ worktree. Each lane reruns focused, full lane, portfolio, installed-client,
 and `git diff --check` gates before cleared review. The controller then closes
 public compile routes, D1/D2/D3 execution, independent evidence review, and
 honest L4 in that order.
+
+## Follow-up decision packet — 2026-09-01
+
+**Status:** pending user decision.
+
+These four deltas were discovered after the 2026-08-31 decision. The earlier
+“Approve all!” covered every ID that existed in this packet at that time. It
+did not pre-approve these later test or installed-API changes.
+
+### CL-04 — Canonical CardaLog diagnostic ownership and semantic mutant
+
+**Recommendation:** Approve.
+
+The canonical parser and checker now own the public narrowing route. Retaining
+the old scanner codes or scanner-renumbered spans would require the forbidden
+fallback route. The source compiler behavior is already green at
+`201d4d2fa`; only the exact protected test oracle remains uncommitted.
+
+| Protected assertion | Old expectation | New expectation | Reason and executable evidence |
+|---|---|---|---|
+| FC01 claim invalid source | `CLOG-LC2-E-PARSE`, `8:1-8:1` | Same code, `11:1-11:1` | The old scanner counted only nonblank/noncomment rows. Canonical Syntax reports the actual appended `@@@` position. |
+| FC01 port invalid source | `CLOG-SC-NARROW`, `11:1-11:1` | `CLOG-LC2-E-PARSE`, `11:1-11:1` | The invalid token is a terminal canonical syntax error. Scanner ownership would require fallback. |
+| FC01 refund invalid source | `CLOG-LC2-E-PARSE`, `7:1-7:1` | Same code, `10:1-10:1` | Replaces scanner row numbering with the true source position. |
+| FC02 hello-owner invalid source | `CLOG-RESIDUAL-SC`, `5:1-5:1` | `CLOG-LC2-E-PARSE`, `11:1-11:1` | The current frozen source is a typed declarative program; Syntax owns the appended invalid token. |
+| FC07 gift-simple invalid source | `CLOG-LC2-E-PARSE`, `11:1-11:1` | Same code, `10:1-10:1` | The current frozen source has eight lines. The canonical parser reports the true inserted-token position. |
+| Public semantic mutant | Replace absent `Lower >= 1000` with `Lower >= 1001`. | Require one exact `From >= Deadline`, replace it with `From >= 0`, and make the now-unused datum slot `_`. | The old mutation was vacuous. With deadline 1000 and validity lower 999, the original rejects and the mutant accepts; pretty UPLC and fingerprint differ. |
+| H11 legacy relation | `CLOG-LC2-E-PARSE`; no exact span. | Checked undeclared-relation `CLOG-E2001`, `2:1-2:13`. | `tx_signed_by(cust).` is valid canonical syntax. Checked semantics, not a scanner parse error, owns the undeclared relation. |
+| Assertion support | No diagnostic printers or runtime witness libraries. | Add printers and the backend/kernel test libraries. | Improves failure output and runs the opposite-verdict witness; it changes no expected product behavior. |
+
+Focused invalid-route, semantic-mutant, and H11 tests pass. Full
+`make test-cardalog` passes, including installed clients 2/2, public profile
+10/10, H11 60/60, and examples. The installed inferred interface digest stays
+`b37d938cc41caf0ec241b9849ee12bdd`; no `.mli`, public type, or variant changes.
+
+### KD-06 — Replace the stale Karda FC01 public mutation
+
+**Recommendation:** Approve.
+
+| Old expectation | New expectation | Reason and executable evidence |
+|---|---|---|
+| Replace `["ben"]` with `["cust"]` in the canonical FC01 claim source. Both strings occur zero times, so the public-profile gate stops before compilation. | Require one exact ``unlocked: tx`validity`from >= datum`deadline`` and replace it with ``unlocked: tx`validity`from >= 0``. | The canonical source now binds the beneficiary through the datum rather than a literal list. Both sources compile through the installed five-output public profile. Pretty UPLC differs and the fingerprint changes `44ca78bfd268c821ccefc94bb54d33a2` to `7bef4f938c98bfefce0b12ff36f5f3e6`. With signer `ben`, validity lower 1000, and datum deadline 5000, the original rejects and the mutant accepts. |
+
+The old target/replacement counts are 0/0. The new target/replacement counts
+are 1/0. The compile and runtime proofs both passed under bounded 600-second
+Nix commands. This repairs a pre-existing test failure; it is not part of the
+Karda FC07 implementation candidate.
+
+### AB-06 — AdaBasic pre-v1 typed-core installed API expansion
+
+**Recommendation:** Approve the clean pre-v1 break.
+
+The canonical D1/D2/D3 sources require the checked core to retain typed
+constants and transaction predicates. The final public type additions are:
+
+- `Syntax_ast.declaration`: `Typed_const`;
+- `Basic_core.typ`: `TxId`;
+- `Basic_core.expr_node`: `Bytes_literal`,
+  `Transaction_redeemer_message`, `Transaction_authority_spent`, and
+  `Transaction_mints_exactly_one`;
+- `Basic_eval.value`: `TxId`.
+
+| Installed interface | Old digest on `master` | Final digest |
+|---|---|---|
+| `syntax_ast.mli` | `6f0b655a97fcea8ab71b4a320c7d8033` | `2680ad4b711bc8ac20bbaff3acdb6174` |
+| `basic_core.mli` | `421bc57fdb33ef6666d0f0fcda36ab8b` | `5aa61a9f11ace1fef62a842bd1a435e8` |
+| `basic_eval.mli` | `b8305c67afb0f65ae62dd89e3c65cdca` | `9d4a4d5a0b01f3f06822e1b0c4c94c4f` |
+
+An old exhaustive matcher is intentionally not source-compatible under
+`-warn-error +8`. The project is not public and these installed AST/core types
+have no versioned v1 stability promise. Approval chooses truthful first-class
+typed IR over a private duplicate representation. If rejected, the candidate
+needs a separate versioned/private-core redesign before integration.
+
+The candidate passes D1/D2/D3 8/8, typed constants 9/9, L4 28/28, main
+270/270, examples, native 4/4, all installed source profiles, and `@install`.
+Its only full-lane failure is the intentionally unchanged exact API digest
+gate described here.
+
+### PC-03 — PasCard declared-record operand installed API expansion
+
+**Recommendation:** Approve the clean pre-v1 break.
+
+The source lowerer must retain the complete declared datum schema rather than
+only the selected field index. The candidate adds:
+
+- `Lower.bound_operand.Op_datum_record` with field, index, declared record
+  shape, and optional subrange;
+- `Lower.datum_record_shape` with record name, constructor tag, and exact
+  field count.
+
+| Installed interface | Old CMI digest | Candidate CMI digest |
+|---|---|---|
+| `Cabol_pascard__Lower` | `136e7aecfad7ab5d09f8a29bb0a1ebc9` | `4623b72581542caf1f08c2fc9bd53622` |
+| `Cabol_pascard__Pascard` | `071b9dffd28a61dd64a7f91d30cc9e8f` | `1c1f936e82533f0ff00ea5acad305359` |
+
+An old exhaustive `bound_operand` matcher becomes non-exhaustive under
+`-warn-error +8`. Approval makes the public lower plan truthfully represent
+the source-declared Data schema before v1. If rejected, a substantial private
+enriched-plan channel must be designed and reviewed instead.
+
+One public FC07 artifact now accepts only `Constr 0` with exactly one field;
+wrong tag, zero/extra fields, exact FC01/FC05 datum shapes, absent datum, wrong
+purpose, and MAX8+1 reject. Full PasCard, seven examples, native 4/4, installed
+clients, all four installed profiles, `@install`, clean archive, ACL, and
+`git diff --check` pass.
+
+## Follow-up approval response
+
+The recommended response is:
+
+```text
+Approve CL-04, KD-06, AB-06, and PC-03.
+```
+
+Approval permits only the exact protected assertions and installed type
+additions above. It does not approve unrelated golden churn, a fallback route,
+other API removals, or later Wave 6 expansion.
