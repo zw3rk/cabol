@@ -1734,253 +1734,300 @@ let eval_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int)
   in
   (out, ev)
 
-(** {1 DEF-003 — residual SC outputs-list LOVELACE SUM (Tier-12 product-hard)}
+(** {1 DEF-003 / OX-H12 — residual SC outputs-list ADA SUM}
 
     L2 projects the SC REDEEMER axis and compares it to a threshold; that is
     "redeemer-only". DEF-003 advances the CardaLog SC residual to project the
-    TxInfo OUTPUTS LIST (field 2) out of the shared [Sc_fixture] ScriptContext
-    Data blob AT UPLC RUNTIME and SUM every output's lovelace, then accept iff
-    [need ≤ sum_outs]. This is the CardaLog SC outputs-list sum path: the
-    decision term reads the outputs list off the Data via BE-009 primops and
-    folds it with a recursive Z-combinator loop, so two SC blobs with
-    different multi-output lovelace lists ([6;4] sum 10 vs [2;1] sum 3) yield
-    opposite outcomes. NOT redeemer-only: the distinguishing axis is the
-    outputs list sum.
+    TxInfo OUTPUTS LIST off the shared ScriptContext Data blob at UPLC
+    runtime and SUM every output's canonical ADA, then accept iff
+    [need ≤ sum_outs]. OX-H12 repairs the walk:
 
-    Teaching convention (see [Kernel.Sc_fixture.to_script_context_data] /
-    [data_txinfo_stub]): SC = [Constr 0 [TxInfo; redeemer; scriptInfo]],
-    TxInfo = [Constr tag [inputs; refInputs; OUTPUTS; fee; …]], outputs =
-    [DataList [TxOut; …]], TxOut = [Constr 0 [B addr; Value; …]], Value =
-    [Constr 0 [I lovelace]]. Primop walk to reach the outputs list:
+    - Value is only [Map CurrencySymbol (Map TokenName Integer)];
+    - ScriptContext / TxInfo / TxOut / Spending shapes are exact and taken
+      from [Cabol_kernel.Script_context.Layout] (no private ledger table);
+    - [max_outputs] is required; omitted → [CLOG-E2830], negative →
+      [CLOG-E2831], no unbounded live path;
+    - the full output list is preflighted before semantic success;
+    - duplicate outputs and matching ADA entries use Bag/list sum.
 
-{v
-ctx → PUnConstrData → Pair(0, [txInfo; redeemer; scriptInfo])
-PSndPair           → [txInfo; redeemer; scriptInfo]
-PHeadList          → txInfo
-PUnConstrData      → Pair(tag, [inputs; refInputs; outputs; fee; …])
-PSndPair           → ti_fields
-PTailList          → after_inputs        skip field 0
-PTailList          → after_refinputs     skip field 1
-PHeadList          → outputs_data        field 2 = Data (DataList _)
-PUnListData        → out_list            List Data of TxOut Data
-v}
+    Artifact size is O(1) in [max_outputs]: the bound is a runtime counter,
+    not an unrolled residual. *)
 
-    Then a recursive Z-combinator ([VBuiltin "fix"]) walks [out_list]:
-    per step [nullList out_list] → if nil, compare [need ≤ acc]; else
-    [headList]→[unConstrData]→[sndPair]→[tailList]→[headList]→[unConstrData]
-    →[sndPair]→[headList]→[unIData] projects one TxOut's lovelace into [n],
-    [addInteger acc n], and recurses on [tailList out_list]. Uses only primops
-    already in the BE-009 CEK fragment. *)
+module H12L = Cabol_kernel.Script_context.Layout
 
-(** Project the TxInfo OUTPUTS LIST (field 2) off the SC Data blob into the
-    continuation [k_list] as a bound [List Data] of TxOut Data.
+let h12_shape_reject = "residual sc-outputs-sum: malformed ScriptContext"
+let h12_overflow_reject =
+  "residual sc-outputs-sum: output list exceeds max_outputs"
 
-    The walk mirrors [residual_sc_redeemer_body] down to [sc_fields], then
-    skips two TxInfo fields (inputs, refInputs) and [headList]s the outputs
-    field (2), then [unListData]s the [DataList] into a walkable [List Data]. *)
-let residual_sc_outputs_list (sp : Cps_builder.span)
-    (k_list : string -> Cps_ast.term) : Cps_ast.term =
-  Cps_builder.letcont sp "k_def3_uc" [ "sc_pair" ]
-    (* sc_pair → [txInfo; redeemer; scriptInfo] *)
-    (Cps_builder.letcont sp "k_def3_snd" [ "sc_fields" ]
-       (* Head → txInfo *)
-       (Cps_builder.letcont sp "k_def3_tx" [ "txinfo" ]
-          (* txinfo → Pair(tag, [inputs; refInputs; outputs; fee; …]) *)
-          (Cps_builder.letcont sp "k_def3_ti_uc" [ "ti_pair" ]
-             (* Snd → ti_fields *)
-             (Cps_builder.letcont sp "k_def3_ti_snd" [ "ti_fields" ]
-                (* skip inputs (0) *)
-                (Cps_builder.letcont sp "k_def3_t1" [ "after_inputs" ]
-                   (* skip refInputs (1) *)
-                   (Cps_builder.letcont sp "k_def3_t2" [ "after_refinputs" ]
-                      (* outputs (2) = Data (DataList _) *)
-                      (Cps_builder.letcont sp "k_def3_out_data"
-                        [ "outputs_data" ]
-                        (* UnListData → out_list (unwrap DataList → List Data) *)
-                        (Cps_builder.letcont sp "k_def3_out_list" [ "out_list" ]
-                           (k_list "out_list")
-                           (Cps_builder.prim sp Cps_ast.PUnListData
-                              [ Cps_builder.var sp "outputs_data" ]
-                              "k_def3_out_list"))
-                        (Cps_builder.prim sp Cps_ast.PHeadList
-                           [ Cps_builder.var sp "after_refinputs" ]
-                           "k_def3_out_data"))
-                   (Cps_builder.prim sp Cps_ast.PTailList
-                      [ Cps_builder.var sp "after_inputs" ] "k_def3_t2"))
-                (Cps_builder.prim sp Cps_ast.PTailList
-                   [ Cps_builder.var sp "ti_fields" ] "k_def3_t1"))
-             (Cps_builder.prim sp Cps_ast.PSndPair
-                [ Cps_builder.var sp "ti_pair" ] "k_def3_ti_snd"))
-          (Cps_builder.prim sp Cps_ast.PUnConstrData
-             [ Cps_builder.var sp "txinfo" ] "k_def3_ti_uc"))
-       (Cps_builder.prim sp Cps_ast.PHeadList
-          [ Cps_builder.var sp "sc_fields" ] "k_def3_tx"))
-    (Cps_builder.prim sp Cps_ast.PSndPair
-       [ Cps_builder.var sp "sc_pair" ] "k_def3_snd"))
-    (Cps_builder.prim sp Cps_ast.PUnConstrData
-       [ Cps_builder.var sp "ctx" ] "k_def3_uc")
+let h12_bound_error ~code ~message ~name () : Compile.compile_outcome =
+  {
+    artifacts = None;
+    diagnostics =
+      [
+        Diagnostic.error ~code ~message ~primary:(span_for name)
+          ~origin:Diagnostic.Domain ~language_id:"cardalog" ();
+      ];
+  }
 
-(** Project one TxOut's lovelace (Integer) from a TxOut [Data] value into [k].
-
-    TxOut = [Constr 0 [B addr; Value; …]], Value = [Constr 0 [I lovelace]].
-    Walk: [unConstrData]→[sndPair]→[tailList]→[headList] (Value, field 1) →
-    [unConstrData]→[sndPair]→[headList] (I lovelace) → [unIData] → Integer. *)
-let residual_txout_lovelace (sp : Cps_builder.span) ~(txout_var : string)
-    (k_continue : string -> Cps_ast.term) : Cps_ast.term =
-  Cps_builder.letcont sp "k_def3_to_uc" [ "txout_pair" ]
-    (* Snd → txout_fields = [addr; Value; …] *)
-    (Cps_builder.letcont sp "k_def3_to_snd" [ "txout_fields" ]
-       (* Tail → after_addr (skip field 0 addr) *)
-       (Cps_builder.letcont sp "k_def3_to_t" [ "after_addr" ]
-          (* Head → field 1 Value = Data (Constr 0 [I lovelace]) *)
-          (Cps_builder.letcont sp "k_def3_val_data" [ "value_data" ]
-             (* Value → Pair(tag, [I lovelace]) *)
-             (Cps_builder.letcont sp "k_def3_val_uc" [ "value_pair" ]
-                (* Snd → value_fields = [I lovelace] *)
-                (Cps_builder.letcont sp "k_def3_val_snd" [ "value_fields" ]
-                   (* Head → I lovelace Data *)
-                   (Cps_builder.letcont sp "k_def3_lov_data" [ "lovelace_data" ]
-                      (* UnIData → n : Integer *)
-                      (Cps_builder.letcont sp "k_def3_n" [ "n" ]
-                         (k_continue "n")
-                         (Cps_builder.prim sp Cps_ast.PUnIData
-                            [ Cps_builder.var sp "lovelace_data" ] "k_def3_n"))
-                      (Cps_builder.prim sp Cps_ast.PHeadList
-                         [ Cps_builder.var sp "value_fields" ]
-                         "k_def3_lov_data"))
-                   (Cps_builder.prim sp Cps_ast.PSndPair
-                      [ Cps_builder.var sp "value_pair" ] "k_def3_val_snd"))
-             (Cps_builder.prim sp Cps_ast.PUnConstrData
-                [ Cps_builder.var sp "value_data" ] "k_def3_val_uc"))
-          (Cps_builder.prim sp Cps_ast.PHeadList
-             [ Cps_builder.var sp "after_addr" ] "k_def3_val_data"))
-       (Cps_builder.prim sp Cps_ast.PTailList
-          [ Cps_builder.var sp "txout_fields" ] "k_def3_to_t"))
-    (Cps_builder.prim sp Cps_ast.PSndPair
-       [ Cps_builder.var sp "txout_pair" ] "k_def3_to_snd"))
-    (Cps_builder.prim sp Cps_ast.PUnConstrData
-       [ Cps_builder.var sp txout_var ] "k_def3_to_uc")
-
-(** Recursive Z-combinator walk over the SC outputs list that SUMS each
-    TxOut's lovelace into an accumulator and accepts iff
-    [need ≤ sum_outs]. The loop body recurses via [TApp (TVar "self", …)];
-    the [VBuiltin "fix"] Z combinator supplies the self-reference (same
-    mechanism as [Residual_list_rec.recursive_sum_program]).
-
-    Bound: [Eval_reference.max_steps] (CEK step budget). UPLC size is O(1)
-    in the outputs list length — the walk is not unrolled at compile time. *)
-let residual_sc_outputs_sum_body (sp : Cps_builder.span)
-    ~(reject_message : string) ~(threshold : int) : Cps_ast.term =
-  (* Project the outputs [List Data] off the SC, then fold it recursively. *)
-  residual_sc_outputs_list sp (fun list_var ->
-      (* The recursive walk: fix (λself. λxs. λacc.
-         if nullList xs then (threshold ≤ acc ? halt : error)
-         else headList xs → lovelace n; self (tailList xs) (acc + n)) *)
-      let walk_body : Cps_ast.term =
-        Cps_builder.letcont sp "k_def3_null" [ "is_nil" ]
-          (Cps_builder.if_ sp (Cps_builder.var sp "is_nil")
-             (* nil: accept iff threshold ≤ acc *)
-             (Cps_builder.letcont sp "k_def3_ge" [ "ok" ]
-                (Cps_builder.if_ sp (Cps_builder.var sp "ok")
-                   (Cps_builder.halt sp (Cps_builder.unit sp))
-                   (Cps_builder.error sp reject_message))
-                (Cps_builder.prim sp Cps_ast.PLte
-                   [ Cps_builder.int sp threshold;
-                     Cps_builder.var sp "acc" ]
-                   "k_def3_ge"))
-             (* cons: headList xs → txout Data; project its lovelace into n;
-                recurse on tailList xs with acc+n. *)
-             (Cps_builder.letcont sp "k_def3_hd" [ "txout" ]
-                (residual_txout_lovelace sp ~txout_var:"txout" (fun n_var ->
-                     Cps_builder.letcont sp "k_def3_tl" [ "tl" ]
-                       (Cps_builder.letcont sp "k_def3_add" [ "acc2" ]
-                          (Cps_ast.TApp
-                             ( Cps_ast.TVar "self",
-                               [ Cps_builder.var sp "tl";
-                                 Cps_builder.var sp "acc2" ] ))
-                          (Cps_builder.prim sp Cps_ast.PAdd
-                             [ Cps_builder.var sp "acc";
-                               Cps_builder.var sp n_var ]
-                             "k_def3_add"))
-                       (Cps_builder.prim sp Cps_ast.PTailList
-                          [ Cps_builder.var sp "xs" ] "k_def3_tl")))
-                (Cps_builder.prim sp Cps_ast.PHeadList
-                   [ Cps_builder.var sp "xs" ] "k_def3_hd")))
-          (Cps_builder.prim sp Cps_ast.PNullList
-             [ Cps_builder.var sp "xs" ] "k_def3_null")
-      in
-      let fix_term : Cps_ast.term =
+let h12_fix3 ~self ~xs ~acc body =
+  Cps_ast.TApp
+    ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+      [
         Cps_ast.TApp
-          ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+          ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
             [
+              Cps_ast.TVar self;
               Cps_ast.TApp
                 ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
-                  [ Cps_ast.TVar "self";
+                  [
+                    Cps_ast.TVar xs;
                     Cps_ast.TApp
                       ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
-                        [ Cps_ast.TVar "xs";
-                          Cps_ast.TApp
-                            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
-                              [ Cps_ast.TVar "acc"; walk_body ] );
-                        ] );
+                        [ Cps_ast.TVar acc; body ] );
                   ] );
-            ] )
+            ] );
+      ] )
+
+(** Count the whole outputs list against [max_outputs] before any threshold
+    success. Remaining ≤ 0 on a cons cell is overflow. *)
+let h12_preflight sp ~list_var ~max_outputs ~on_ok =
+  let walk_body =
+    Cps_builder.letcont sp "h12pf_nil_k" [ "h12pf_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "h12pf_nil") on_ok
+         (Cps_builder.letcont sp "h12pf_over_k" [ "h12pf_over" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "h12pf_over")
+               (Cps_builder.error sp h12_overflow_reject)
+               (Cps_builder.letcont sp "h12pf_tl_k" [ "h12pf_tl" ]
+                  (Cps_builder.letcont sp "h12pf_rem2_k" [ "h12pf_rem2" ]
+                     (Cps_ast.TApp
+                        ( Cps_ast.TVar "h12pf_self",
+                          [
+                            Cps_builder.var sp "h12pf_tl";
+                            Cps_builder.var sp "h12pf_rem2";
+                          ] ))
+                     (Cps_builder.prim sp Cps_ast.PSub
+                        [
+                          Cps_builder.var sp "h12pf_rem";
+                          Cps_builder.int sp 1;
+                        ]
+                        "h12pf_rem2_k"))
+                  (Cps_builder.prim sp Cps_ast.PTailList
+                     [ Cps_builder.var sp "h12pf_xs" ] "h12pf_tl_k")))
+            (Cps_builder.prim sp Cps_ast.PLte
+               [ Cps_builder.var sp "h12pf_rem"; Cps_builder.int sp 0 ]
+               "h12pf_over_k")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "h12pf_xs" ] "h12pf_nil_k")
+  in
+  Cps_ast.TLet
+    ( "h12pf_loop",
+      h12_fix3 ~self:"h12pf_self" ~xs:"h12pf_xs" ~acc:"h12pf_rem" walk_body,
+      Cps_ast.TApp
+        ( Cps_ast.TVar "h12pf_loop",
+          [
+            Cps_builder.var sp list_var;
+            Cps_builder.int sp max_outputs;
+          ] ) )
+
+let h12_sum_walk sp ~list_var ~threshold ~reject_message =
+  let walk_body =
+    Cps_builder.letcont sp "h12sum_nil_k" [ "h12sum_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "h12sum_nil")
+         (Cps_builder.letcont sp "h12sum_ge_k" [ "h12sum_ok" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "h12sum_ok")
+               (Cps_builder.halt sp (Cps_builder.unit sp))
+               (Cps_builder.error sp reject_message))
+            (Cps_builder.prim sp Cps_ast.PLte
+               [
+                 Cps_builder.int sp threshold;
+                 Cps_builder.var sp "h12sum_acc";
+               ]
+               "h12sum_ge_k"))
+         (Cps_builder.letcont sp "h12sum_hd_k" [ "h12sum_txout" ]
+            (Canonical_value_cps.project_txout_ada_into sp ~prefix:"h12to"
+               ~txout_var:"h12sum_txout" ~reject:h12_shape_reject
+               ~k_have:"h12sum_have_k"
+               (Cps_builder.letcont sp "h12sum_tl_k" [ "h12sum_tl" ]
+                  (Cps_builder.letcont sp "h12sum_add_k" [ "h12sum_acc2" ]
+                     (Cps_ast.TApp
+                        ( Cps_ast.TVar "h12sum_self",
+                          [
+                            Cps_builder.var sp "h12sum_tl";
+                            Cps_builder.var sp "h12sum_acc2";
+                          ] ))
+                     (Cps_builder.prim sp Cps_ast.PAdd
+                        [
+                          Cps_builder.var sp "h12sum_acc";
+                          Cps_builder.var sp "have";
+                        ]
+                        "h12sum_add_k"))
+                  (Cps_builder.prim sp Cps_ast.PTailList
+                     [ Cps_builder.var sp "h12sum_xs" ] "h12sum_tl_k")))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "h12sum_xs" ] "h12sum_hd_k")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "h12sum_xs" ] "h12sum_nil_k")
+  in
+  Cps_ast.TLet
+    ( "h12sum_loop",
+      h12_fix3 ~self:"h12sum_self" ~xs:"h12sum_xs" ~acc:"h12sum_acc" walk_body,
+      Cps_ast.TApp
+        ( Cps_ast.TVar "h12sum_loop",
+          [ Cps_builder.var sp list_var; Cps_builder.int sp 0 ] ) )
+
+let h12_after_txinfo_fields sp ~threshold ~max_outputs ~reject_message =
+  Canonical_value_cps.exact_list sp ~from_var:"h12ti_fields"
+    ~expected:(H12L.TxInfo.treasury_donation + 1) ~reject:h12_shape_reject
+    ~prefix:"h12ti"
+    ~project:(fun index ->
+      if index = H12L.TxInfo.outputs then Some ("h12ti_outs_k", "h12ti_outs")
+      else None)
+    (Cps_builder.letcont sp "h12ti_unlist_k" [ "h12_out_list" ]
+       (h12_preflight sp ~list_var:"h12_out_list" ~max_outputs
+          ~on_ok:
+            (h12_sum_walk sp ~list_var:"h12_out_list" ~threshold
+               ~reject_message))
+       (Cps_builder.prim sp Cps_ast.PUnListData
+          [ Cps_builder.var sp "h12ti_outs" ] "h12ti_unlist_k"))
+
+let h12_after_spending_fields sp ~threshold ~max_outputs ~reject_message =
+  Cps_builder.letcont sp "h12ti_uc_k" [ "h12ti_pair" ]
+    (Cps_builder.letcont sp "h12ti_tag_k" [ "h12ti_tag" ]
+       (Cps_builder.letcont sp "h12ti_tag_ok_k" [ "h12ti_tag_ok" ]
+          (Cps_builder.if_ sp (Cps_builder.var sp "h12ti_tag_ok")
+             (Cps_builder.letcont sp "h12ti_fields_k" [ "h12ti_fields" ]
+                (h12_after_txinfo_fields sp ~threshold ~max_outputs
+                   ~reject_message)
+                (Cps_builder.prim sp Cps_ast.PSndPair
+                   [ Cps_builder.var sp "h12ti_pair" ] "h12ti_fields_k"))
+             (Cps_builder.error sp h12_shape_reject))
+          (Cps_builder.prim sp Cps_ast.PEq
+             [
+               Cps_builder.var sp "h12ti_tag";
+               Cps_builder.int sp H12L.TxInfo.constr_tag;
+             ]
+             "h12ti_tag_ok_k"))
+       (Cps_builder.prim sp Cps_ast.PFstPair
+          [ Cps_builder.var sp "h12ti_pair" ] "h12ti_tag_k"))
+    (Cps_builder.prim sp Cps_ast.PUnConstrData
+       [ Cps_builder.var sp "h12sc_txinfo" ] "h12ti_uc_k")
+
+let h12_after_script_info sp ~threshold ~max_outputs ~reject_message =
+  Cps_builder.letcont sp "h12si_uc_k" [ "h12si_pair" ]
+    (Cps_builder.letcont sp "h12si_tag_k" [ "h12si_tag" ]
+       (Cps_builder.letcont sp "h12si_tag_ok_k" [ "h12si_tag_ok" ]
+          (Cps_builder.if_ sp (Cps_builder.var sp "h12si_tag_ok")
+             (Cps_builder.letcont sp "h12si_fields_k" [ "h12si_fields" ]
+                (Canonical_value_cps.exact_list sp ~from_var:"h12si_fields"
+                   ~expected:(H12L.ScriptInfo.Spending.maybe_datum_idx + 1)
+                   ~reject:h12_shape_reject ~prefix:"h12si"
+                   ~project:(fun _ -> None)
+                   (h12_after_spending_fields sp ~threshold ~max_outputs
+                      ~reject_message))
+                (Cps_builder.prim sp Cps_ast.PSndPair
+                   [ Cps_builder.var sp "h12si_pair" ] "h12si_fields_k"))
+             (Cps_builder.error sp h12_shape_reject))
+          (Cps_builder.prim sp Cps_ast.PEq
+             [
+               Cps_builder.var sp "h12si_tag";
+               Cps_builder.int sp H12L.ScriptInfo.spending_tag;
+             ]
+             "h12si_tag_ok_k"))
+       (Cps_builder.prim sp Cps_ast.PFstPair
+          [ Cps_builder.var sp "h12si_pair" ] "h12si_tag_k"))
+    (Cps_builder.prim sp Cps_ast.PUnConstrData
+       [ Cps_builder.var sp "h12sc_si" ] "h12si_uc_k")
+
+let residual_sc_outputs_sum_body (sp : Cps_builder.span)
+    ~(reject_message : string) ~(threshold : int) ~(max_outputs : int) :
+    Cps_ast.term =
+  Cps_builder.letcont sp "h12sc_uc_k" [ "h12sc_pair" ]
+    (Cps_builder.letcont sp "h12sc_tag_k" [ "h12sc_tag" ]
+       (Cps_builder.letcont sp "h12sc_tag_ok_k" [ "h12sc_tag_ok" ]
+          (Cps_builder.if_ sp (Cps_builder.var sp "h12sc_tag_ok")
+             (Cps_builder.letcont sp "h12sc_fields_k" [ "h12sc_fields" ]
+                (Canonical_value_cps.exact_list sp ~from_var:"h12sc_fields"
+                   ~expected:(H12L.ScriptContext.script_info_idx + 1)
+                   ~reject:h12_shape_reject ~prefix:"h12sc"
+                   ~project:(fun index ->
+                     if index = H12L.ScriptContext.txinfo_idx then
+                       Some ("h12sc_txinfo_k", "h12sc_txinfo")
+                     else if index = H12L.ScriptContext.script_info_idx then
+                       Some ("h12sc_si_k", "h12sc_si")
+                     else None)
+                   (h12_after_script_info sp ~threshold ~max_outputs
+                      ~reject_message))
+                (Cps_builder.prim sp Cps_ast.PSndPair
+                   [ Cps_builder.var sp "h12sc_pair" ] "h12sc_fields_k"))
+             (Cps_builder.error sp h12_shape_reject))
+          (Cps_builder.prim sp Cps_ast.PEq
+             [
+               Cps_builder.var sp "h12sc_tag";
+               Cps_builder.int sp H12L.ScriptContext.constr_tag;
+             ]
+             "h12sc_tag_ok_k"))
+       (Cps_builder.prim sp Cps_ast.PFstPair
+          [ Cps_builder.var sp "h12sc_pair" ] "h12sc_tag_k"))
+    (Cps_builder.prim sp Cps_ast.PUnConstrData
+       [ Cps_builder.var sp "ctx" ] "h12sc_uc_k")
+
+(** Compile a residual that walks canonical V3 nested-Map Value, enforces
+    exact ScriptContext/TxInfo/TxOut/Spending shapes, preflights
+    [max_outputs], and accepts iff [threshold ≤ ADA sum]. Omitted
+    [max_outputs] is [CLOG-E2830]; a negative bound is [CLOG-E2831]. *)
+let compile_residual_sc_outputs_sum ?config ?max_outputs ~(name : string)
+    ~(threshold : int) () : Compile.compile_outcome =
+  match max_outputs with
+  | None ->
+      h12_bound_error ~code:"CLOG-E2830"
+        ~message:
+          "max_outputs is required for the residual ScriptContext \
+           outputs-sum path; omitted bound produces no artifact"
+        ~name ()
+  | Some n when n < 0 ->
+      h12_bound_error ~code:"CLOG-E2831"
+        ~message:
+          "max_outputs must be non-negative; negative bound produces no \
+           artifact"
+        ~name ()
+  | Some max_outputs ->
+      let sp = span_for name in
+      let reject_message =
+        Printf.sprintf
+          "residual sc-outputs-sum: outputs sum < threshold %d" threshold
       in
-      Cps_ast.TLet
-        ( "loop",
-          fix_term,
-          Cps_ast.TApp
-            ( Cps_ast.TVar "loop",
-              [ Cps_builder.var sp list_var; Cps_builder.int sp 0 ] ) ))
+      let body =
+        residual_sc_outputs_sum_body sp ~reject_message ~threshold
+          ~max_outputs
+      in
+      let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
+      let config = Option.value config ~default:(cardalog_residual_config ()) in
+      let input : Backend_input.t =
+        {
+          program;
+          source_files = [];
+          field_strategy = No_fields;
+          language_id = "cardalog";
+          language_version = "0.0.0";
+          purpose = Some Cabol_kernel.Script_context.Spending;
+          source_map_locs = None;
+        }
+      in
+      Compile.compile_from_cps config input
 
-(** Compile a residual that projects the OUTPUTS LIST off the shared SC Data
-    blob AT UPLC RUNTIME, SUMS every output's lovelace with a recursive
-    Z-combinator walk, and accepts iff [threshold ≤ sum_outs]. The host does
-    NOT sum the outputs; the decision term is residual (every primop is
-    reduced by BE-009 [Eval_reference.evaluate_validator_with_data]). Stamped
-    [language_id = "cardalog"]. NOT redeemer-only: the distinguishing axis is
-    the outputs-list lovelace sum. *)
-let compile_residual_sc_outputs_sum ?config ~(name : string) ~(threshold : int)
-    () : Compile.compile_outcome =
-  let sp = span_for name in
-  let reject_message =
-    Printf.sprintf "residual sc-outputs-sum: outputs sum < threshold %d" threshold
-  in
-  let body =
-    residual_sc_outputs_sum_body sp ~reject_message ~threshold
-  in
-  let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
-  let config = Option.value config ~default:(cardalog_residual_config ()) in
-  let input : Backend_input.t =
-    {
-      program;
-      source_files = [];
-      field_strategy = No_fields;
-      language_id = "cardalog";
-      language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = None;
-    }
-  in
-  Compile.compile_from_cps config input
-
-(** BE-009 observational (DEF-003 SC outputs-list sum): compile the residual
-    then evaluate it against a [Sc_fixture.t] ScriptContext [Data] blob via
-    [Eval_reference.evaluate_validator_with_data].
-
-    Accept iff the outputs list's summed lovelace reaches [threshold], folded
-    at UPLC runtime from the SC Data blob. Multi-output fixtures
-    ([a1_multi_output_accept_ctx] = [6;4] sum 10; [a1_multi_output_reject_ctx]
-    = [2;1] sum 3) yield opposite outcomes on the same compiled residual at
-    the same threshold — the CardaLog SC outputs-list sum path. *)
-let eval_residual_sc_outputs_sum ?config ~(name : string) ~(threshold : int)
-    (fx : Cabol_kernel.Sc_fixture.t)
+(** BE-009 observational (DEF-003 / OX-H12 SC outputs-list ADA sum). *)
+let eval_residual_sc_outputs_sum ?config ?max_outputs ~(name : string)
+    ~(threshold : int) (fx : Cabol_kernel.Sc_fixture.t)
     ~(output_lovelaces : int list) :
     Compile.compile_outcome * Eval_reference.t =
-  let out = compile_residual_sc_outputs_sum ?config ~name ~threshold () in
+  let out =
+    compile_residual_sc_outputs_sum ?config ?max_outputs ~name ~threshold ()
+  in
   let ev =
     match out.artifacts with
-    | None -> Eval_reference.Failure "CardaLog SC outputs-sum residual compile failed"
+    | None ->
+        Eval_reference.Failure
+          "CardaLog SC outputs-sum residual compile failed"
     | Some arts ->
         let ctx =
           Cabol_kernel.Sc_fixture.to_script_context_data ~output_lovelaces fx

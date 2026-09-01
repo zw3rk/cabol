@@ -209,7 +209,7 @@ let baseline_inferred_interfaces =
     ("reference_aggregate.ml", "8e1f99c508d652d2137c235d19eafaba");
     ("reference_runtime.ml", "34ce55c80fe9f92c482ceba67a56242d");
     ("reference_types.ml", "144e87834321ac3681ebc56ef4420e8e");
-    ("relcore.ml", "1b1b0815cdbabeccc9abd3c8ab1d0046");
+    ("relcore.ml", "d875975b9c7d76c2023373db83ae7dda");
     ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
     ("residual_sc_narrowing.ml", "b37d938cc41caf0ec241b9849ee12bdd");
     ("residual_sc_surface.ml", "24f4fc9bd1f602a29cb837ab2cd25403");
@@ -219,7 +219,8 @@ let baseline_inferred_interfaces =
 let remove_private_wrapper_alias text =
   text |> String.split_on_char '\n'
   |> List.filter (fun line ->
-         not (contains_text ~needle:"Cardalog_public_private" line))
+         not (contains_text ~needle:"Cardalog_public_private" line)
+         && not (contains_text ~needle:"Canonical_value_cps" line))
   |> String.concat "\n"
 
 let inferred_interface source_filename =
@@ -273,7 +274,11 @@ let test_complete_installed_cmi_interfaces _ =
     |> List.sort String.compare
   in
   assert_equal ~msg:"complete private CardaLog CMI inventory"
-    [ "cabol_cardalog__Cardalog_public_private.cmi" ] private_cmis;
+    [
+      "cabol_cardalog__Canonical_value_cps.cmi";
+      "cabol_cardalog__Cardalog_public_private.cmi";
+    ]
+    private_cmis;
   with_temp_directory (fun directory ->
       let client = Filename.concat directory "private_client.ml" in
       let channel = open_out_bin client in

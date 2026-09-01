@@ -139,14 +139,6 @@ let set_output_values values ctx =
       | _ -> assert_failure "H12: TxOut is not Constr [addr; Value; …]")
     ctx
 
-let map_output_value f ctx =
-  map_txouts (fun _i o ->
-      match o with
-      | U.Constr (tag, addr :: value :: rest) ->
-          U.Constr (tag, addr :: f value :: rest)
-      | _ -> assert_failure "H12: TxOut is not Constr [addr; Value; …]")
-    ctx
-
 let with_txout_tag tag ctx =
   map_txouts (fun _i o ->
       match o with

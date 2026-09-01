@@ -172,6 +172,14 @@
  (deps fixtures/ox_h11_bounded_auth_api_client.ml)
  (package cabol))
 
+; OX-H12 installed Relcore optional max_outputs + E2830/E2831 client.
+(test
+ (name test_ox_h12_installed_client)
+ (modules test_ox_h12_installed_client)
+ (libraries ounit2 unix)
+ (deps fixtures/ox_h12_relcore_api_client.ml)
+ (package cabol))
+
 ; OX-H11 remediation: real CLI UPLC/map atomic publication transaction.
 (test
  (name test_ox_h11_cli_atomic_publication)
