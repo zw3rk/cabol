@@ -2,10 +2,12 @@
 
 | Script | Purpose |
 |--------|---------|
-| `zcode-pascard-tui.sh` | Pane B: zcode TUI in PasCard worktree (`CABOL_PASCARD_ROOT`) |
-| `zcode-adabasic-tui.sh` | Pane A: AdaBasic prototype TUI (default: main cabol repo) |
-| `zcode-karda-tui.sh` | Pane C: Karda prototype TUI (default: main cabol repo) |
-| `zcode-cardalog-tui.sh` | Pane D: CardaLog prototype TUI (default: main cabol repo) |
+| `setup-fe-worktrees.sh` | Create or verify one exact task worktree |
+| `fe-task-guard.sh` | Validate task identity and hold its one-writer lock |
+| `zcode-pascard-tui.sh` | Pane B: guarded PasCard task TUI |
+| `zcode-adabasic-tui.sh` | Pane A: guarded AdaBasic task TUI |
+| `zcode-karda-tui.sh` | Pane C: guarded Karda task TUI |
+| `zcode-cardalog-tui.sh` | Pane D: guarded CardaLog task TUI |
 | `tmux-controller-pascard.sh` | **Preferred:** top controller + bottom PasCard TUI |
 | `tmux-controller-four-fe.sh` | **EXPERIMENTAL:** controller + A B C D (smoke prototypes only) |
 
@@ -13,16 +15,45 @@ Full 5-pane layout gates: see `../TMUX-CONTROLLER-LAYOUT.md`.
 
 Each FE script exports `CABOL_FE_PANE` (`adabasic` / `pascard` / `karda` / `cardalog`).
 
-## Preferred start (controller + B)
+## Create one task worktree
 
 ```bash
-# PasCard worktree (once)
-git worktree add /Users/angerman/Projects/zw3rk/cabol-pascard family/pascard-dev
+base=$(git rev-parse HEAD)
+bash lode/language-family/m3/scripts/setup-fe-worktrees.sh \
+  --lane pascard \
+  --task fc07-arity-r1 \
+  --path /Users/angerman/Projects/zw3rk/cabol-pascard-fc07-arity-r1 \
+  --branch family/pascard-fc07-arity-r1 \
+  --base "$base"
+```
+
+The command prints the five exports needed by launchers. The task, branch,
+and path must use the exact `LANE-TASK` naming shown above. The base must be a
+lowercase 40-hex commit and must remain an ancestor of the task branch.
+
+Default `cabol-{pascard,adabasic,karda,cardalog}` paths and `family/*-dev`
+branches are not dispatch targets. Launchers do not fall back to the controller
+checkout. They reject dirty, detached, foreign-repository, wrong-branch, and
+stale-base worktrees before starting ZCode.
+
+## Start a guarded writer
+
+```bash
+export CABOL_CTRL_ROOT=/Users/angerman/Projects/zw3rk/cabol
+export CABOL_PASCARD_ROOT=/Users/angerman/Projects/zw3rk/cabol-pascard-fc07-arity-r1
+export CABOL_PASCARD_TASK=fc07-arity-r1
+export CABOL_PASCARD_BRANCH=family/pascard-fc07-arity-r1
+export CABOL_PASCARD_BASE="$base"
 
 ./lode/language-family/m3/scripts/tmux-controller-pascard.sh
 # Or only PasCard TUI:
 ./lode/language-family/m3/scripts/zcode-pascard-tui.sh
 ```
+
+The guard stores its lock in the linked worktree's Git administrative area,
+not in the tracked tree. A live lock rejects a second writer. A dead lock also
+rejects by default. After you verify that its recorded PID is dead, set
+`CABOL_FE_RECOVER_STALE_LOCK=1` for one explicit recovery attempt.
 
 ## Experimental four-FE layout
 
@@ -37,10 +68,12 @@ Optional env overrides:
 |----------|---------|
 | `FAMILY_TMUX_SESSION` | `cabol-family` |
 | `CABOL_CTRL_ROOT` | main cabol checkout |
-| `CABOL_PASCARD_ROOT` | `…/cabol-pascard` |
-| `CABOL_ADABASIC_ROOT` | `$CABOL_CTRL_ROOT` |
-| `CABOL_KARDA_ROOT` | `$CABOL_CTRL_ROOT` |
-| `CABOL_CARDALOG_ROOT` | `$CABOL_CTRL_ROOT` |
+| `CABOL_<LANE>_ROOT` | Exact `cabol-<lane>-<task>` linked worktree |
+| `CABOL_<LANE>_TASK` | Task suffix used by path and branch |
+| `CABOL_<LANE>_BRANCH` | Exact `family/<lane>-<task>` branch |
+| `CABOL_<LANE>_BASE` | Exact 40-hex controller base |
+| `CABOL_FE_CONTROLLER_ROOT` | FE repository root for m4 dispatchers; defaults to `CABOL_CTRL_ROOT` |
+| `CABOL_FE_RECOVER_STALE_LOCK` | Set to `1` only for reviewed stale-lock recovery |
 | `ZCODE_BIN` | ZCode app `zcode.cjs` |
 
 ## Verify FE smokes (no tmux required)

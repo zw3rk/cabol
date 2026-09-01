@@ -10,8 +10,17 @@ mock_electron="$repo_root/scripts/test/family/fixtures/mock_zcode_electron.sh"
 mock_zcode="$repo_root/scripts/test/family/fixtures/mock_zcode.cjs"
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/cabol-fe-isolation.XXXXXX")"
 failures=0
+first_writer=""
+first_mock_pid=""
 
 cleanup() {
+  if test -n "$first_mock_pid" && kill -0 "$first_mock_pid" 2>/dev/null; then
+    kill "$first_mock_pid" 2>/dev/null || true
+  fi
+  if test -n "$first_writer"; then
+    kill "$first_writer" 2>/dev/null || true
+    wait "$first_writer" 2>/dev/null || true
+  fi
   rm -rf -- "$workdir"
 }
 trap cleanup EXIT
@@ -108,6 +117,19 @@ expect_reject stale_base env CABOL_CTRL_ROOT="$controller" \
   CABOL_FE_BRANCH=family/adabasic-guard-r1 CABOL_FE_BASE="$newer_sha" \
   ZCODE_BIN="$mock_writer" "$adabasic_tui"
 
+foreign_controller="$workdir/foreign-controller"
+foreign_parent="$workdir/foreign-lanes"
+foreign_adabasic="$foreign_parent/cabol-adabasic-foreign-r1"
+init_repo "$foreign_controller"
+foreign_base="$(git -C "$foreign_controller" rev-parse HEAD)"
+mkdir -p "$foreign_parent"
+git -C "$foreign_controller" worktree add -q \
+  -b family/adabasic-foreign-r1 "$foreign_adabasic" "$foreign_base"
+expect_reject foreign_repository env CABOL_CTRL_ROOT="$controller" \
+  CABOL_ADABASIC_ROOT="$foreign_adabasic" CABOL_FE_TASK=foreign-r1 \
+  CABOL_FE_BRANCH=family/adabasic-foreign-r1 CABOL_FE_BASE="$foreign_base" \
+  ZCODE_BIN="$mock_writer" "$adabasic_tui"
+
 printf 'dirty\n' >>"$adabasic/tracked.txt"
 expect_reject dirty_worktree env CABOL_CTRL_ROOT="$controller" \
   CABOL_ADABASIC_ROOT="$adabasic" CABOL_FE_TASK=guard-r1 \
@@ -134,7 +156,23 @@ else
     CABOL_FE_BRANCH=family/pascard-guard-r1 CABOL_FE_BASE="$base_sha" \
     ZCODE_BIN="$mock_writer" MOCK_FE_WRITER_MODE=ok "$pascard_tui"
 fi
-wait "$first_writer" || fail_case duplicate_live_writer "first writer failed"
+if test -f "$live_marker"; then
+  first_mock_pid="$(cat "$live_marker")"
+  kill "$first_mock_pid" 2>/dev/null || true
+fi
+wait "$first_writer" 2>/dev/null || true
+if test -n "$first_mock_pid" && kill -0 "$first_mock_pid" 2>/dev/null; then
+  fail_case duplicate_live_writer "mock writer survived kill/wait"
+fi
+if test -n "$first_writer" && kill -0 "$first_writer" 2>/dev/null; then
+  fail_case duplicate_live_writer "guard process survived wait"
+fi
+live_lock="$(git -C "$pascard" rev-parse --git-path cabol-fe-writer.lock)"
+if test -e "$live_lock"; then
+  fail_case duplicate_live_writer "writer lock remained after child exit"
+fi
+first_writer=""
+first_mock_pid=""
 
 lock_path="$(git -C "$karda" rev-parse --git-path cabol-fe-writer.lock)"
 mkdir -p "$lock_path"
@@ -154,6 +192,7 @@ fi
 dispatch_log="$workdir/dispatch-log"
 mkdir -p "$dispatch_log"
 expect_accept dispatch_four env CABOL_CTRL_ROOT="$repo_root" \
+  CABOL_FE_CONTROLLER_ROOT="$controller" \
   CABOL_WORKTREE_BASE="$lane_base" \
   CABOL_PASCARD_ROOT="$pascard" CABOL_PASCARD_TASK=guard-r1 \
   CABOL_PASCARD_BRANCH=family/pascard-guard-r1 CABOL_PASCARD_BASE="$base_sha" \
@@ -166,6 +205,33 @@ expect_accept dispatch_four env CABOL_CTRL_ROOT="$repo_root" \
   ZCODE_ELECTRON="$mock_electron" ZCODE_CJS="$mock_zcode" MOCK_GLM_MODE=ok \
   "$repo_root/lode/language-family/m4/scripts/dispatch-four-glm.sh" \
   "$dispatch_log"
+
+for lane in pascard adabasic karda cardalog; do
+  pidfile="$dispatch_log/$lane.pid"
+  if ! test -f "$pidfile"; then
+    fail_case dispatch_four "missing dispatcher PID for $lane"
+    continue
+  fi
+  dispatch_pid="$(cat "$pidfile")"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    kill -0 "$dispatch_pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  if kill -0 "$dispatch_pid" 2>/dev/null; then
+    kill "$dispatch_pid" 2>/dev/null || true
+    fail_case dispatch_four "mock dispatcher survived for $lane"
+  fi
+  case "$lane" in
+    pascard) lane_path="$pascard" ;;
+    adabasic) lane_path="$adabasic" ;;
+    karda) lane_path="$karda" ;;
+    cardalog) lane_path="$cardalog" ;;
+  esac
+  lane_lock="$(git -C "$lane_path" rev-parse --git-path cabol-fe-writer.lock)"
+  if test -e "$lane_lock"; then
+    fail_case dispatch_four "writer lock remained for $lane"
+  fi
+done
 
 copied_wo="$lane_base/cabol-pascard/lode/language-family/m4/WO-PASCARD-PASC03.md"
 if test -e "$copied_wo"; then
@@ -187,6 +253,15 @@ guarded_scripts=(
 for relative in "${guarded_scripts[@]}"; do
   if ! rg -q -F 'fe-task-guard.sh' "$repo_root/$relative"; then
     fail_case guard_wiring "missing central guard reference in $relative"
+  fi
+done
+for relative in \
+  lode/language-family/m4/scripts/dispatch-four-glm.sh \
+  lode/language-family/m4/scripts/dispatch-four-glm-short.sh \
+  lode/language-family/m4/scripts/dispatch-programme-glm.sh
+do
+  if rg -q 'cp[[:space:]]+.*\$wo' "$repo_root/$relative"; then
+    fail_case work_order_copy "work-order copy remains in $relative"
   fi
 done
 

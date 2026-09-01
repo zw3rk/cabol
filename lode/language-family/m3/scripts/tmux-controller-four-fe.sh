@@ -18,15 +18,45 @@ echo
 
 SESSION="${FAMILY_TMUX_SESSION:-cabol-family}"
 ROOT_CTRL="${CABOL_CTRL_ROOT:-/Users/angerman/Projects/zw3rk/cabol}"
-ROOT_PC="${CABOL_PASCARD_ROOT:-/Users/angerman/Projects/zw3rk/cabol-pascard}"
-# Prefer dedicated worktrees (GOAL-FULL-M3-FE.md). Fallback to main only if missing.
-ROOT_AB="${CABOL_ADABASIC_ROOT:-/Users/angerman/Projects/zw3rk/cabol-adabasic}"
-ROOT_KA="${CABOL_KARDA_ROOT:-/Users/angerman/Projects/zw3rk/cabol-karda}"
-ROOT_CL="${CABOL_CARDALOG_ROOT:-/Users/angerman/Projects/zw3rk/cabol-cardalog}"
-[[ -d "$ROOT_AB" ]] || ROOT_AB="$ROOT_CTRL"
-[[ -d "$ROOT_KA" ]] || ROOT_KA="$ROOT_CTRL"
-[[ -d "$ROOT_CL" ]] || ROOT_CL="$ROOT_CTRL"
+ROOT_PC="${CABOL_PASCARD_ROOT:?set CABOL_PASCARD_ROOT to a task worktree}"
+ROOT_AB="${CABOL_ADABASIC_ROOT:?set CABOL_ADABASIC_ROOT to a task worktree}"
+ROOT_KA="${CABOL_KARDA_ROOT:?set CABOL_KARDA_ROOT to a task worktree}"
+ROOT_CL="${CABOL_CARDALOG_ROOT:?set CABOL_CARDALOG_ROOT to a task worktree}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+GUARD="$SCRIPT_DIR/fe-task-guard.sh"
+
+check_lane() {
+  local lane="$1" path="$2" task="$3" branch="$4" base="$5"
+  "$GUARD" check --lane "$lane" --task "$task" --path "$path" \
+    --branch "$branch" --base "$base" --controller-root "$ROOT_CTRL"
+}
+
+: "${CABOL_PASCARD_TASK:?set CABOL_PASCARD_TASK}"
+: "${CABOL_PASCARD_BRANCH:?set CABOL_PASCARD_BRANCH}"
+: "${CABOL_PASCARD_BASE:?set CABOL_PASCARD_BASE}"
+: "${CABOL_ADABASIC_TASK:?set CABOL_ADABASIC_TASK}"
+: "${CABOL_ADABASIC_BRANCH:?set CABOL_ADABASIC_BRANCH}"
+: "${CABOL_ADABASIC_BASE:?set CABOL_ADABASIC_BASE}"
+: "${CABOL_KARDA_TASK:?set CABOL_KARDA_TASK}"
+: "${CABOL_KARDA_BRANCH:?set CABOL_KARDA_BRANCH}"
+: "${CABOL_KARDA_BASE:?set CABOL_KARDA_BASE}"
+: "${CABOL_CARDALOG_TASK:?set CABOL_CARDALOG_TASK}"
+: "${CABOL_CARDALOG_BRANCH:?set CABOL_CARDALOG_BRANCH}"
+: "${CABOL_CARDALOG_BASE:?set CABOL_CARDALOG_BASE}"
+
+check_lane pascard "$ROOT_PC" "$CABOL_PASCARD_TASK" \
+  "$CABOL_PASCARD_BRANCH" "$CABOL_PASCARD_BASE"
+check_lane adabasic "$ROOT_AB" "$CABOL_ADABASIC_TASK" \
+  "$CABOL_ADABASIC_BRANCH" "$CABOL_ADABASIC_BASE"
+check_lane karda "$ROOT_KA" "$CABOL_KARDA_TASK" \
+  "$CABOL_KARDA_BRANCH" "$CABOL_KARDA_BASE"
+check_lane cardalog "$ROOT_CL" "$CABOL_CARDALOG_TASK" \
+  "$CABOL_CARDALOG_BRANCH" "$CABOL_CARDALOG_BASE"
+
+export CABOL_PASCARD_ROOT CABOL_PASCARD_TASK CABOL_PASCARD_BRANCH CABOL_PASCARD_BASE
+export CABOL_ADABASIC_ROOT CABOL_ADABASIC_TASK CABOL_ADABASIC_BRANCH CABOL_ADABASIC_BASE
+export CABOL_KARDA_ROOT CABOL_KARDA_TASK CABOL_KARDA_BRANCH CABOL_KARDA_BASE
+export CABOL_CARDALOG_ROOT CABOL_CARDALOG_TASK CABOL_CARDALOG_BRANCH CABOL_CARDALOG_BASE
 echo "cwd map: A=$ROOT_AB B=$ROOT_PC C=$ROOT_KA D=$ROOT_CL"
 
 if tmux has-session -t "$SESSION" 2>/dev/null; then

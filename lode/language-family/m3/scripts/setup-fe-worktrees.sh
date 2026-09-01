@@ -1,54 +1,86 @@
 #!/usr/bin/env bash
-# Create per-FE git worktrees so parallel GLM panes do not share one cwd.
-# See: ../GOAL-FULL-M3-FE.md
+# Create or verify one exact FE task worktree. Default shared lanes are retired.
 set -euo pipefail
 
 BASE="${CABOL_WORKTREE_BASE:-/Users/angerman/Projects/zw3rk}"
 CTRL="${CABOL_CTRL_ROOT:-$BASE/cabol}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+GUARD="$SCRIPT_DIR/fe-task-guard.sh"
 
-cd "$CTRL"
+usage() {
+  cat >&2 <<'EOF'
+usage: setup-fe-worktrees.sh --lane LANE --task TASK --path PATH \
+  --branch family/LANE-TASK --base 40_HEX_SHA
+EOF
+  exit 2
+}
 
-ensure_branch() {
-  local b="$1"
-  if git rev-parse --verify "$b" >/dev/null 2>&1; then
-    echo "branch exists: $b"
+die() {
+  printf 'FE worktree setup: %s\n' "$*" >&2
+  exit 2
+}
+
+lane=""
+task=""
+path=""
+branch=""
+base=""
+while test "$#" -gt 0; do
+  test "$#" -ge 2 || usage
+  case "$1" in
+    --lane) lane="$2" ;;
+    --task) task="$2" ;;
+    --path) path="$2" ;;
+    --branch) branch="$2" ;;
+    --base) base="$2" ;;
+    *) usage ;;
+  esac
+  shift 2
+done
+
+case "$lane" in
+  pascard | adabasic | karda | cardalog) ;;
+  *) die "invalid lane: $lane" ;;
+esac
+[[ "$task" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || die "invalid task: $task"
+test -n "$path" || die "--path is required"
+test "$branch" = "family/$lane-$task" \
+  || die "branch must be family/$lane-$task"
+[[ "$base" =~ ^[0-9a-f]{40}$ ]] \
+  || die "base must be an exact lowercase 40-hex commit"
+trimmed_path="${path%/}"
+test "$trimmed_path" != "$BASE/cabol-$lane" \
+  || die "default shared lane path is retired: $path"
+test "${trimmed_path##*/}" = "cabol-$lane-$task" \
+  || die "path basename must be cabol-$lane-$task"
+test -x "$GUARD" || die "central guard is not executable: $GUARD"
+test -d "$CTRL" || die "controller root does not exist: $CTRL"
+
+resolved_base="$(git -C "$CTRL" rev-parse --verify "$base^{commit}" 2>/dev/null)" \
+  || die "base commit is unavailable: $base"
+test "$resolved_base" = "$base" || die "base did not resolve exactly: $base"
+
+if test -e "$path"; then
+  test -d "$path" || die "path exists and is not a directory: $path"
+else
+  if git -C "$CTRL" show-ref --verify --quiet "refs/heads/$branch"; then
+    git -C "$CTRL" merge-base --is-ancestor "$base" "$branch" \
+      || die "existing branch does not contain base: $branch"
+    git -C "$CTRL" worktree add "$path" "$branch"
   else
-    git branch "$b"
-    echo "created branch: $b @ $(git rev-parse --short HEAD)"
+    git -C "$CTRL" worktree add -b "$branch" "$path" "$base"
   fi
-}
-
-ensure_worktree() {
-  local path="$1" branch="$2"
-  if [[ -d "$path" ]]; then
-    echo "worktree exists: $path"
-    return 0
-  fi
-  git worktree add "$path" "$branch"
-  echo "added worktree: $path ($branch)"
-}
-
-ensure_branch family/adabasic-dev
-ensure_branch family/karda-dev
-ensure_branch family/cardalog-dev
-# pascard branch often already present
-if ! git rev-parse --verify family/pascard-dev >/dev/null 2>&1; then
-  git branch family/pascard-dev
 fi
 
-ensure_worktree "$BASE/cabol-adabasic" family/adabasic-dev
-ensure_worktree "$BASE/cabol-karda" family/karda-dev
-ensure_worktree "$BASE/cabol-cardalog" family/cardalog-dev
-ensure_worktree "$BASE/cabol-pascard" family/pascard-dev
+"$GUARD" check --lane "$lane" --task "$task" --path "$path" \
+  --branch "$branch" --base "$base" --controller-root "$CTRL"
 
+upper_lane="$(printf '%s' "$lane" | tr '[:lower:]' '[:upper:]')"
 cat <<EOF
-
-Export for this shell / tmux:
+Export for this task:
   export CABOL_CTRL_ROOT=$CTRL
-  export CABOL_ADABASIC_ROOT=$BASE/cabol-adabasic
-  export CABOL_PASCARD_ROOT=$BASE/cabol-pascard
-  export CABOL_KARDA_ROOT=$BASE/cabol-karda
-  export CABOL_CARDALOG_ROOT=$BASE/cabol-cardalog
-
-Then restart FE panes with fe-worker-pane.sh (see GOAL-FULL-M3-FE.md).
+  export CABOL_${upper_lane}_ROOT=$path
+  export CABOL_${upper_lane}_TASK=$task
+  export CABOL_${upper_lane}_BRANCH=$branch
+  export CABOL_${upper_lane}_BASE=$base
 EOF

@@ -9,7 +9,7 @@ if (mode === "hold") {
     process.exit(2);
   }
   fs.writeFileSync(marker, String(process.pid));
-  setTimeout(() => process.exit(0), 1500);
+  setTimeout(() => process.exit(0), 30000);
 } else {
   process.stdout.write("mock FE writer: ok\n");
 }
