@@ -153,6 +153,16 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   slot order, the `root-id:relative-path` logical-source separator, and the
   macOS-invalid attempt to create an invalid-UTF-8 directory name. Actual D1
   execution of these plans and D2/D3 receipt construction remain open.
+  Candidate `564659479` then composed the forty routes in a private controller
+  seam and reported 80 D1 cases plus 568 retained observations per generation.
+  Cleared review rejected that result. The gate executed ignored sibling
+  `_build/install` binaries that were not bound to the checked commit, bypassed
+  seven stale source digests with `refresh_source_identity:true`, and had no
+  self-contained clean-checkout/archive execution. It also accepted any
+  nonzero invalid-route exit and discarded the forty R5 roots. Preserve the
+  complete verdict in
+  `D123-LIVE-R1-CLEARED-REVIEW-2026-09-01.md`; do not credit its green count as
+  exact-route evidence.
 
 - [ ] **FL-W-1-03 — Bind actual retained bytes and outcomes**
   **Owner:** controller
@@ -186,6 +196,12 @@ APIs, Karda `compile_auto`, mandatory bounds, or CardaLog's default route.
   retain canonical compact tagged JSON and the exact single PluC `--arg`
   token for all 77 semantic plus 54 ABI cases. Their 3/3 gate also passes from
   a clean `git archive`; the retained bytes are not yet sealed into R3.
+  Candidate `564659479` did execute real PluC, but its retained-byte authority
+  was not closed: `input_sha256` was parsed without validation, cases were
+  selected by ID without policy/variant/digest checks, an input-byte mutation
+  was allowed to reseal under a different root, and no context-byte mutant
+  existed. Cleared review therefore returned REQUEST CHANGES; see
+  `D123-LIVE-R1-CLEARED-REVIEW-2026-09-01.md`.
 
 - [ ] **FL-W-1-04 — Remove fabricated artifact facts**
   **Owner:** controller
