@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Regression tests for the tracked-Markdown GLM dispatch census."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+CHECKER_PATH = REPO_ROOT / "scripts/test/family/check_glm_dispatch_docs.py"
+
+
+def load_checker():
+    spec = importlib.util.spec_from_file_location("check_glm_dispatch_docs", CHECKER_PATH)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load {CHECKER_PATH}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class MarkdownDispatchCensusTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.checker = load_checker()
+
+    def errors(self, text: str, name: str = "fixture.md") -> list[str]:
+        return [str(error) for error in self.checker.scan_text(Path(name), text)]
+
+    def assert_rejected(self, text: str, needle: str) -> None:
+        errors = self.errors(text)
+        self.assertTrue(errors, "unsafe fixture was accepted")
+        self.assertTrue(
+            any(needle in error for error in errors),
+            f"expected diagnostic containing {needle!r}; got {errors!r}",
+        )
+
+    def test_indented_backtick_direct_dispatch_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+- Dispatch:
+   ```bash
+   skill/scripts/glm-dispatch.sh --sync \\
+     --task t --branch family/pascard-t --base "$BASE" \\
+     --controller-root "$CTRL"
+   ```
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_indented_tilde_direct_dispatch_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+  ~~~~sh
+  ./glm-dispatch.sh --sync --task t --branch b --base "$BASE" \\
+    --controller-root "$CTRL"
+  ~~~~
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_bounded_start_without_wait_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base "$BASE" --controller-root "$CTRL"
+```
+""",
+            "bounded dispatch lacks matching glm_bounded_wait",
+        )
+
+    def test_complete_start_and_matching_wait_is_accepted(self) -> None:
+        text = """\
+```bash
+source "$skill/scripts/glm-bounded-sync.sh"
+glm_bounded_start 10 "$skill/scripts/glm-dispatch.sh" --sync \\
+  --task "$task" --branch "$branch" --base "$base" \\
+  --controller-root "$controller_root"
+set +e
+glm_bounded_wait
+dispatch_ec=$?
+set -e
+test "$dispatch_ec" -eq 0
+```
+"""
+        self.assertEqual([], self.errors(text))
+
+    def test_identity_flags_must_be_on_dispatch_command(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+printf '%s' --task --branch --base --controller-root
+glm_bounded_start 10 ./glm-dispatch.sh --sync
+glm_bounded_wait
+```
+""",
+            "dispatch command lacks --task --branch --base --controller-root",
+        )
+
+    def test_second_start_before_wait_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```bash
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t --branch b --base "$BASE" --controller-root "$CTRL"
+glm_bounded_start 10 ./glm-dispatch.sh --sync \\
+  --task t2 --branch b2 --base "$BASE" --controller-root "$CTRL"
+glm_bounded_wait
+```
+""",
+            "before the next glm_bounded_start",
+        )
+
+    def test_document_preamble_can_classify_history(self) -> None:
+        text = """\
+# Completed dispatch record
+
+> **Dispatch status:** Historical record only; not dispatchable.
+
+```bash
+./glm-dispatch.sh --sync
+```
+"""
+        self.assertEqual([], self.errors(text))
+
+    def test_late_history_marker_does_not_mask_active_section(self) -> None:
+        self.assert_rejected(
+            """\
+# Current instructions
+
+```bash
+./glm-dispatch.sh --sync
+```
+
+## Old appendix
+
+**Dispatch status:** Historical record only; not dispatchable.
+""",
+            "direct dispatch lacks glm_bounded_start",
+        )
+
+    def test_raw_write_capable_zcode_is_rejected(self) -> None:
+        self.assert_rejected(
+            """\
+```zsh
+ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZCODE_CJS" --mode yolo
+```
+""",
+            "raw write-capable ZCode invocation",
+        )
+
+    def test_repo_inventory_includes_root_claude(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="glm-doc-census-") as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / "CLAUDE.md").write_text(
+                "```bash\n./glm-dispatch.sh --sync\n```\n", encoding="utf-8"
+            )
+            nested = root / "lode/safe.md"
+            nested.parent.mkdir(parents=True)
+            nested.write_text("# Safe\n", encoding="utf-8")
+            subprocess.run(
+                ["git", "-C", str(root), "add", "CLAUDE.md", "lode/safe.md"],
+                check=True,
+            )
+            errors = [str(error) for error in self.checker.scan_repo(root)]
+            self.assertTrue(any("CLAUDE.md:2:" in error for error in errors), errors)
+
+
+if __name__ == "__main__":
+    unittest.main()

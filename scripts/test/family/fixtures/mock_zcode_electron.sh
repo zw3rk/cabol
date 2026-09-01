@@ -3,8 +3,13 @@
 # Set MOCK_GLM_MODE: ok | zero | fail | slow | hang | stubborn | orphan | commit
 set -euo pipefail
 
-if [[ -n "${MOCK_GLM_PIDFILE:-}" ]]; then
-  echo $$ >"$MOCK_GLM_PIDFILE"
+mock_pidfile="${MOCK_GLM_PIDFILE:-}"
+if [[ -z "$mock_pidfile" && -n "${MOCK_GLM_PIDDIR:-}" ]]; then
+  mock_pidfile="$MOCK_GLM_PIDDIR/${CABOL_FE_LANE:-unknown}.pid"
+fi
+if [[ -n "$mock_pidfile" ]]; then
+  mkdir -p "$(dirname "$mock_pidfile")"
+  echo $$ >"$mock_pidfile"
 fi
 
 shift || true # zcode.cjs path (ignored)
@@ -25,7 +30,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-case "${MOCK_GLM_MODE:-ok}" in
+mock_mode_var="MOCK_GLM_MODE_$(printf '%s' "${CABOL_FE_LANE:-}" \
+  | tr '[:lower:]' '[:upper:]')"
+mock_mode="${!mock_mode_var:-${MOCK_GLM_MODE:-ok}}"
+
+case "$mock_mode" in
   zero)
     ;;
   fail)
