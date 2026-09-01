@@ -83,9 +83,9 @@ let baseline_interfaces =
     ("basic_check.mli", "b03f32dc14df3b693b51fcbd9b62c8db");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     ("basic_context_residual.mli", "2c47de9818607c3e1f7a3fde16595c6d");
-    ("basic_core.mli", "dadf58004deebaef9f2ceef3b7c23534");
+    ("basic_core.mli", "5aa61a9f11ace1fef62a842bd1a435e8");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
-    ("basic_eval.mli", "b8305c67afb0f65ae62dd89e3c65cdca");
+    ("basic_eval.mli", "9d4a4d5a0b01f3f06822e1b0c4c94c4f");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     ("basic_fc03_residual.mli", "9eb7ea1664b9e1001bfd461050357e4b");
     ("basic_fc05_residual.mli", "b5d69f1f0461c597ff302627f9274a55");
