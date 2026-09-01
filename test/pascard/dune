@@ -179,6 +179,7 @@
   retired_installed_symbols_probe.ml
   retired_v1_parse_installed_probe.ml
   retired_public_legacy_cmi_probe.ml
+  retired_parse_fc05_recovery_probe.ml
   (glob_files ../../examples/pascard/*.pascard)
   (glob_files ../../examples/pascard/legacy/*.pascard)
   (glob_files ../../examples/pascard/legacy/invalid/*.pascard)

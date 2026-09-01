@@ -599,7 +599,9 @@ let test_facade_cmi_has_no_surface_version _ =
   if Sys.file_exists bridge_mli then
     let bridge_text = read_text bridge_mli in
     assert_bool "installed Surface_bridge must not export of_string"
-      (not (contains ~needle:"val of_string" bridge_text))
+      (not (contains ~needle:"val of_string" bridge_text));
+    assert_bool "installed Surface_bridge must not export parse_fc05_recovery"
+      (not (contains ~needle:"parse_fc05_recovery" bridge_text))
 
 let assert_installed_probe_fails ~label ~compiler ~needles probe =
   let ext = if String.equal compiler "ocamlopt" then ".cmx" else ".cmo" in
@@ -640,10 +642,16 @@ let test_retired_symbol_probe_fails_to_compile _ =
     project_root // "test" // "pascard"
     // "retired_public_legacy_cmi_probe.ml"
   in
+  let parse_fc05_probe =
+    project_root // "test" // "pascard"
+    // "retired_parse_fc05_recovery_probe.ml"
+  in
   assert_bool "surface probe source present" (Sys.file_exists surface_probe);
   assert_bool "v1/Parse probe source present" (Sys.file_exists v1_parse_probe);
   assert_bool "public legacy CMI probe source present"
     (Sys.file_exists public_legacy_probe);
+  assert_bool "parse_fc05_recovery probe source present"
+    (Sys.file_exists parse_fc05_probe);
   let surface_needles =
     [ "surface_version"; "Parse_rd"; "V1"; "Unbound" ]
   in
@@ -655,6 +663,7 @@ let test_retired_symbol_probe_fails_to_compile _ =
     [ "of_string"; "Vesting_portfolio"; "Parser"; "Lexer"; "Unbound";
       "compile_source_v1"; "Parse" ]
   in
+  let parse_fc05_needles = [ "parse_fc05_recovery"; "Unbound" ] in
   List.iter
     (fun compiler ->
       assert_installed_probe_fails ~label:"surface" ~compiler
@@ -662,7 +671,9 @@ let test_retired_symbol_probe_fails_to_compile _ =
       assert_installed_probe_fails ~label:"v1_parse" ~compiler
         ~needles:v1_parse_needles v1_parse_probe;
       assert_installed_probe_fails ~label:"public_legacy" ~compiler
-        ~needles:public_legacy_needles public_legacy_probe)
+        ~needles:public_legacy_needles public_legacy_probe;
+      assert_installed_probe_fails ~label:"parse_fc05_recovery" ~compiler
+        ~needles:parse_fc05_needles parse_fc05_probe)
     [ "ocamlc"; "ocamlopt" ]
 
 (* —— D. Purpose ledger —— *)
