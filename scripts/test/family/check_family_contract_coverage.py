@@ -1119,7 +1119,9 @@ CONJUNCT_CONTROLS = [
 
 def tracked_files():
     try:
-        raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+        raw = subprocess.check_output(
+            ["git", "ls-files", "-z"], cwd=ROOT, stderr=subprocess.DEVNULL
+        )
     except (FileNotFoundError, subprocess.CalledProcessError):
         # A clean `git archive` has no repository metadata.  The census only
         # consumes tracked paths below examples/ and comparison/, so those two
