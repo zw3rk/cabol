@@ -239,7 +239,8 @@ let remove_private_wrapper_alias text =
   text |> String.split_on_char '\n'
   |> List.filter (fun line ->
          not (contains_text ~needle:"Cardalog_public_private" line)
-         && not (contains_text ~needle:"Canonical_value_cps" line))
+         && not (contains_text ~needle:"Canonical_value_cps" line)
+         && not (contains_text ~needle:"Residual_sc_outputs_sum_cps" line))
   |> String.concat "\n"
 
 let inferred_interface source_filename =
@@ -309,6 +310,7 @@ let test_complete_installed_cmi_interfaces _ =
     [
       "cabol_cardalog__Canonical_value_cps.cmi";
       "cabol_cardalog__Cardalog_public_private.cmi";
+      "cabol_cardalog__Residual_sc_outputs_sum_cps.cmi";
     ]
     private_cmis;
   with_temp_directory (fun directory ->

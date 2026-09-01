@@ -1751,225 +1751,32 @@ let eval_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int)
     - duplicate outputs and matching ADA entries use Bag/list sum.
 
     Artifact size is O(1) in [max_outputs]: the bound is a runtime counter,
-    not an unrolled residual. *)
+    not an unrolled residual.
 
-module H12L = Cabol_kernel.Script_context.Layout
+    The pre-H12 inferred helpers remain as fail-closed compatibility stubs.
+    They keep the old signatures and never teach Constr Values or walk an
+    unbounded outputs list. The live bounded walk lives in the private
+    [Residual_sc_outputs_sum_cps] module. *)
 
-let h12_shape_reject = "residual sc-outputs-sum: malformed ScriptContext"
-let h12_overflow_reject =
-  "residual sc-outputs-sum: output list exceeds max_outputs"
+let residual_sc_outputs_list (sp : Cps_builder.span)
+    (k_list : string -> Cps_ast.term) : Cps_ast.term =
+  ignore k_list;
+  Cps_builder.error sp
+    "residual sc-outputs-list: teaching and unbounded walks are closed"
 
-let h12_bound_error ~code ~message ~name () : Compile.compile_outcome =
-  {
-    artifacts = None;
-    diagnostics =
-      [
-        Diagnostic.error ~code ~message ~primary:(span_for name)
-          ~origin:Diagnostic.Domain ~language_id:"cardalog" ();
-      ];
-  }
-
-let h12_fix3 ~self ~xs ~acc body =
-  Cps_ast.TApp
-    ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
-      [
-        Cps_ast.TApp
-          ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
-            [
-              Cps_ast.TVar self;
-              Cps_ast.TApp
-                ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
-                  [
-                    Cps_ast.TVar xs;
-                    Cps_ast.TApp
-                      ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
-                        [ Cps_ast.TVar acc; body ] );
-                  ] );
-            ] );
-      ] )
-
-(** Count the whole outputs list against [max_outputs] before any threshold
-    success. Remaining ≤ 0 on a cons cell is overflow. *)
-let h12_preflight sp ~list_var ~max_outputs ~on_ok =
-  let walk_body =
-    Cps_builder.letcont sp "h12pf_nil_k" [ "h12pf_nil" ]
-      (Cps_builder.if_ sp (Cps_builder.var sp "h12pf_nil") on_ok
-         (Cps_builder.letcont sp "h12pf_over_k" [ "h12pf_over" ]
-            (Cps_builder.if_ sp (Cps_builder.var sp "h12pf_over")
-               (Cps_builder.error sp h12_overflow_reject)
-               (Cps_builder.letcont sp "h12pf_tl_k" [ "h12pf_tl" ]
-                  (Cps_builder.letcont sp "h12pf_rem2_k" [ "h12pf_rem2" ]
-                     (Cps_ast.TApp
-                        ( Cps_ast.TVar "h12pf_self",
-                          [
-                            Cps_builder.var sp "h12pf_tl";
-                            Cps_builder.var sp "h12pf_rem2";
-                          ] ))
-                     (Cps_builder.prim sp Cps_ast.PSub
-                        [
-                          Cps_builder.var sp "h12pf_rem";
-                          Cps_builder.int sp 1;
-                        ]
-                        "h12pf_rem2_k"))
-                  (Cps_builder.prim sp Cps_ast.PTailList
-                     [ Cps_builder.var sp "h12pf_xs" ] "h12pf_tl_k")))
-            (Cps_builder.prim sp Cps_ast.PLte
-               [ Cps_builder.var sp "h12pf_rem"; Cps_builder.int sp 0 ]
-               "h12pf_over_k")))
-      (Cps_builder.prim sp Cps_ast.PNullList
-         [ Cps_builder.var sp "h12pf_xs" ] "h12pf_nil_k")
-  in
-  Cps_ast.TLet
-    ( "h12pf_loop",
-      h12_fix3 ~self:"h12pf_self" ~xs:"h12pf_xs" ~acc:"h12pf_rem" walk_body,
-      Cps_ast.TApp
-        ( Cps_ast.TVar "h12pf_loop",
-          [
-            Cps_builder.var sp list_var;
-            Cps_builder.int sp max_outputs;
-          ] ) )
-
-let h12_sum_walk sp ~list_var ~threshold ~reject_message =
-  let walk_body =
-    Cps_builder.letcont sp "h12sum_nil_k" [ "h12sum_nil" ]
-      (Cps_builder.if_ sp (Cps_builder.var sp "h12sum_nil")
-         (Cps_builder.letcont sp "h12sum_ge_k" [ "h12sum_ok" ]
-            (Cps_builder.if_ sp (Cps_builder.var sp "h12sum_ok")
-               (Cps_builder.halt sp (Cps_builder.unit sp))
-               (Cps_builder.error sp reject_message))
-            (Cps_builder.prim sp Cps_ast.PLte
-               [
-                 Cps_builder.int sp threshold;
-                 Cps_builder.var sp "h12sum_acc";
-               ]
-               "h12sum_ge_k"))
-         (Cps_builder.letcont sp "h12sum_hd_k" [ "h12sum_txout" ]
-            (Canonical_value_cps.project_txout_ada_into sp ~prefix:"h12to"
-               ~txout_var:"h12sum_txout" ~reject:h12_shape_reject
-               ~k_have:"h12sum_have_k"
-               (Cps_builder.letcont sp "h12sum_tl_k" [ "h12sum_tl" ]
-                  (Cps_builder.letcont sp "h12sum_add_k" [ "h12sum_acc2" ]
-                     (Cps_ast.TApp
-                        ( Cps_ast.TVar "h12sum_self",
-                          [
-                            Cps_builder.var sp "h12sum_tl";
-                            Cps_builder.var sp "h12sum_acc2";
-                          ] ))
-                     (Cps_builder.prim sp Cps_ast.PAdd
-                        [
-                          Cps_builder.var sp "h12sum_acc";
-                          Cps_builder.var sp "have";
-                        ]
-                        "h12sum_add_k"))
-                  (Cps_builder.prim sp Cps_ast.PTailList
-                     [ Cps_builder.var sp "h12sum_xs" ] "h12sum_tl_k")))
-            (Cps_builder.prim sp Cps_ast.PHeadList
-               [ Cps_builder.var sp "h12sum_xs" ] "h12sum_hd_k")))
-      (Cps_builder.prim sp Cps_ast.PNullList
-         [ Cps_builder.var sp "h12sum_xs" ] "h12sum_nil_k")
-  in
-  Cps_ast.TLet
-    ( "h12sum_loop",
-      h12_fix3 ~self:"h12sum_self" ~xs:"h12sum_xs" ~acc:"h12sum_acc" walk_body,
-      Cps_ast.TApp
-        ( Cps_ast.TVar "h12sum_loop",
-          [ Cps_builder.var sp list_var; Cps_builder.int sp 0 ] ) )
-
-let h12_after_txinfo_fields sp ~threshold ~max_outputs ~reject_message =
-  Canonical_value_cps.exact_list sp ~from_var:"h12ti_fields"
-    ~expected:(H12L.TxInfo.treasury_donation + 1) ~reject:h12_shape_reject
-    ~prefix:"h12ti"
-    ~project:(fun index ->
-      if index = H12L.TxInfo.outputs then Some ("h12ti_outs_k", "h12ti_outs")
-      else None)
-    (Cps_builder.letcont sp "h12ti_unlist_k" [ "h12_out_list" ]
-       (h12_preflight sp ~list_var:"h12_out_list" ~max_outputs
-          ~on_ok:
-            (h12_sum_walk sp ~list_var:"h12_out_list" ~threshold
-               ~reject_message))
-       (Cps_builder.prim sp Cps_ast.PUnListData
-          [ Cps_builder.var sp "h12ti_outs" ] "h12ti_unlist_k"))
-
-let h12_after_spending_fields sp ~threshold ~max_outputs ~reject_message =
-  Cps_builder.letcont sp "h12ti_uc_k" [ "h12ti_pair" ]
-    (Cps_builder.letcont sp "h12ti_tag_k" [ "h12ti_tag" ]
-       (Cps_builder.letcont sp "h12ti_tag_ok_k" [ "h12ti_tag_ok" ]
-          (Cps_builder.if_ sp (Cps_builder.var sp "h12ti_tag_ok")
-             (Cps_builder.letcont sp "h12ti_fields_k" [ "h12ti_fields" ]
-                (h12_after_txinfo_fields sp ~threshold ~max_outputs
-                   ~reject_message)
-                (Cps_builder.prim sp Cps_ast.PSndPair
-                   [ Cps_builder.var sp "h12ti_pair" ] "h12ti_fields_k"))
-             (Cps_builder.error sp h12_shape_reject))
-          (Cps_builder.prim sp Cps_ast.PEq
-             [
-               Cps_builder.var sp "h12ti_tag";
-               Cps_builder.int sp H12L.TxInfo.constr_tag;
-             ]
-             "h12ti_tag_ok_k"))
-       (Cps_builder.prim sp Cps_ast.PFstPair
-          [ Cps_builder.var sp "h12ti_pair" ] "h12ti_tag_k"))
-    (Cps_builder.prim sp Cps_ast.PUnConstrData
-       [ Cps_builder.var sp "h12sc_txinfo" ] "h12ti_uc_k")
-
-let h12_after_script_info sp ~threshold ~max_outputs ~reject_message =
-  Cps_builder.letcont sp "h12si_uc_k" [ "h12si_pair" ]
-    (Cps_builder.letcont sp "h12si_tag_k" [ "h12si_tag" ]
-       (Cps_builder.letcont sp "h12si_tag_ok_k" [ "h12si_tag_ok" ]
-          (Cps_builder.if_ sp (Cps_builder.var sp "h12si_tag_ok")
-             (Cps_builder.letcont sp "h12si_fields_k" [ "h12si_fields" ]
-                (Canonical_value_cps.exact_list sp ~from_var:"h12si_fields"
-                   ~expected:(H12L.ScriptInfo.Spending.maybe_datum_idx + 1)
-                   ~reject:h12_shape_reject ~prefix:"h12si"
-                   ~project:(fun _ -> None)
-                   (h12_after_spending_fields sp ~threshold ~max_outputs
-                      ~reject_message))
-                (Cps_builder.prim sp Cps_ast.PSndPair
-                   [ Cps_builder.var sp "h12si_pair" ] "h12si_fields_k"))
-             (Cps_builder.error sp h12_shape_reject))
-          (Cps_builder.prim sp Cps_ast.PEq
-             [
-               Cps_builder.var sp "h12si_tag";
-               Cps_builder.int sp H12L.ScriptInfo.spending_tag;
-             ]
-             "h12si_tag_ok_k"))
-       (Cps_builder.prim sp Cps_ast.PFstPair
-          [ Cps_builder.var sp "h12si_pair" ] "h12si_tag_k"))
-    (Cps_builder.prim sp Cps_ast.PUnConstrData
-       [ Cps_builder.var sp "h12sc_si" ] "h12si_uc_k")
+let residual_txout_lovelace (sp : Cps_builder.span) ~(txout_var : string)
+    (k_continue : string -> Cps_ast.term) : Cps_ast.term =
+  ignore txout_var;
+  ignore k_continue;
+  Cps_builder.error sp
+    "residual txout-lovelace: teaching Constr Value walks are closed"
 
 let residual_sc_outputs_sum_body (sp : Cps_builder.span)
-    ~(reject_message : string) ~(threshold : int) ~(max_outputs : int) :
-    Cps_ast.term =
-  Cps_builder.letcont sp "h12sc_uc_k" [ "h12sc_pair" ]
-    (Cps_builder.letcont sp "h12sc_tag_k" [ "h12sc_tag" ]
-       (Cps_builder.letcont sp "h12sc_tag_ok_k" [ "h12sc_tag_ok" ]
-          (Cps_builder.if_ sp (Cps_builder.var sp "h12sc_tag_ok")
-             (Cps_builder.letcont sp "h12sc_fields_k" [ "h12sc_fields" ]
-                (Canonical_value_cps.exact_list sp ~from_var:"h12sc_fields"
-                   ~expected:(H12L.ScriptContext.script_info_idx + 1)
-                   ~reject:h12_shape_reject ~prefix:"h12sc"
-                   ~project:(fun index ->
-                     if index = H12L.ScriptContext.txinfo_idx then
-                       Some ("h12sc_txinfo_k", "h12sc_txinfo")
-                     else if index = H12L.ScriptContext.script_info_idx then
-                       Some ("h12sc_si_k", "h12sc_si")
-                     else None)
-                   (h12_after_script_info sp ~threshold ~max_outputs
-                      ~reject_message))
-                (Cps_builder.prim sp Cps_ast.PSndPair
-                   [ Cps_builder.var sp "h12sc_pair" ] "h12sc_fields_k"))
-             (Cps_builder.error sp h12_shape_reject))
-          (Cps_builder.prim sp Cps_ast.PEq
-             [
-               Cps_builder.var sp "h12sc_tag";
-               Cps_builder.int sp H12L.ScriptContext.constr_tag;
-             ]
-             "h12sc_tag_ok_k"))
-       (Cps_builder.prim sp Cps_ast.PFstPair
-          [ Cps_builder.var sp "h12sc_pair" ] "h12sc_tag_k"))
-    (Cps_builder.prim sp Cps_ast.PUnConstrData
-       [ Cps_builder.var sp "ctx" ] "h12sc_uc_k")
+    ~(reject_message : string) ~(threshold : int) : Cps_ast.term =
+  ignore reject_message;
+  ignore threshold;
+  Cps_builder.error sp
+    "residual sc-outputs-sum: unbounded body is closed; compile with max_outputs"
 
 (** Compile a residual that walks canonical V3 nested-Map Value, enforces
     exact ScriptContext/TxInfo/TxOut/Spending shapes, preflights
@@ -1977,19 +1784,29 @@ let residual_sc_outputs_sum_body (sp : Cps_builder.span)
     [max_outputs] is [CLOG-E2830]; a negative bound is [CLOG-E2831]. *)
 let compile_residual_sc_outputs_sum ?config ?max_outputs ~(name : string)
     ~(threshold : int) () : Compile.compile_outcome =
+  let bound_error ~code ~message () : Compile.compile_outcome =
+    {
+      artifacts = None;
+      diagnostics =
+        [
+          Diagnostic.error ~code ~message ~primary:(span_for name)
+            ~origin:Diagnostic.Domain ~language_id:"cardalog" ();
+        ];
+    }
+  in
   match max_outputs with
   | None ->
-      h12_bound_error ~code:"CLOG-E2830"
+      bound_error ~code:"CLOG-E2830"
         ~message:
           "max_outputs is required for the residual ScriptContext \
            outputs-sum path; omitted bound produces no artifact"
-        ~name ()
+        ()
   | Some n when n < 0 ->
-      h12_bound_error ~code:"CLOG-E2831"
+      bound_error ~code:"CLOG-E2831"
         ~message:
           "max_outputs must be non-negative; negative bound produces no \
            artifact"
-        ~name ()
+        ()
   | Some max_outputs ->
       let sp = span_for name in
       let reject_message =
@@ -1997,7 +1814,7 @@ let compile_residual_sc_outputs_sum ?config ?max_outputs ~(name : string)
           "residual sc-outputs-sum: outputs sum < threshold %d" threshold
       in
       let body =
-        residual_sc_outputs_sum_body sp ~reject_message ~threshold
+        Residual_sc_outputs_sum_cps.body sp ~reject_message ~threshold
           ~max_outputs
       in
       let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
