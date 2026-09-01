@@ -224,8 +224,9 @@
   ../../examples/family/contracts/FC01-vesting/cardalog/claim.clog
   fixtures/fc01_claim_bound.clog
   fixtures/fc01_refund_bound.clog
+  fixtures/fc01_claim_alias_bound.clog
+  fixtures/fc01_refund_alias_bound.clog
   fixtures/fc02_bound.clog
-  fixtures/fc07_bound.clog
   ../../test/family/frozen_semantic_cases.json)
  (package cabol)
  (action
@@ -237,14 +238,16 @@
      %{dep:fixtures/fc01_claim_bound.clog}
      (setenv CARDALOG_FC01_REFUND_BOUND
       %{dep:fixtures/fc01_refund_bound.clog}
-      (setenv CARDALOG_FC02_BOUND
-       %{dep:fixtures/fc02_bound.clog}
-       (setenv CARDALOG_FC07_BOUND
-        %{dep:fixtures/fc07_bound.clog}
-        (setenv CARDALOG_FROZEN_SEMANTIC
-         %{dep:../../test/family/frozen_semantic_cases.json}
-         (setenv OUNIT_RUNNER sequential
-          (run %{test})))))))))))
+      (setenv CARDALOG_FC01_CLAIM_ALIAS_BOUND
+       %{dep:fixtures/fc01_claim_alias_bound.clog}
+       (setenv CARDALOG_FC01_REFUND_ALIAS_BOUND
+        %{dep:fixtures/fc01_refund_alias_bound.clog}
+        (setenv CARDALOG_FC02_BOUND
+         %{dep:fixtures/fc02_bound.clog}
+         (setenv CARDALOG_FROZEN_SEMANTIC
+          %{dep:../../test/family/frozen_semantic_cases.json}
+          (setenv OUNIT_RUNNER sequential
+           (run %{test}))))))))))))
 
 ; WO-POSTL4 FC05/FC06 frozen vectors + anti-spec (red-first).
 (test

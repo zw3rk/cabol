@@ -1,0 +1,8 @@
+% Same FC01 refund shape with a different fact and head — no fc01_refund/custodian tokens.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred trustee(payment_key_hash::in) is semidet.
+pred refund(payment_key_hash::out) is semidet.
+
+trustee("08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4").
+
+refund(Key) :- trustee(Key), tx_signatory(Key).

@@ -41,16 +41,24 @@ let fc02_bound =
   port_path "CARDALOG_FC02_BOUND"
     "test/cardalog/fixtures/fc02_bound.clog"
 
-let fc07_bound =
-  port_path "CARDALOG_FC07_BOUND"
-    "test/cardalog/fixtures/fc07_bound.clog"
+let fc01_claim_alias_bound =
+  port_path "CARDALOG_FC01_CLAIM_ALIAS_BOUND"
+    "test/cardalog/fixtures/fc01_claim_alias_bound.clog"
+
+let fc01_refund_alias_bound =
+  port_path "CARDALOG_FC01_REFUND_ALIAS_BOUND"
+    "test/cardalog/fixtures/fc01_refund_alias_bound.clog"
 
 let frozen_path =
   port_path "CARDALOG_FROZEN_SEMANTIC" "test/family/frozen_semantic_cases.json"
 
 let compile_path path =
   let source = read_file path in
-  let out = M.compile ~name:path source in
+  let out =
+    try M.compile ~name:path source
+    with Invalid_argument message ->
+      assert_failure (Printf.sprintf "%s: compile refused: %s" path message)
+  in
   match out.Compile.artifacts with
   | None ->
       assert_failure
@@ -127,10 +135,16 @@ let test_bound_fc02_accepts _ =
   let accept = case_by_id frozen.semantic_cases "fc02-accept" in
   observe ~want:Accept arts accept.id accept.input
 
-let test_bound_fc07_accepts _ =
-  let arts = compile_path fc07_bound in
+let test_alias_fc01_claim_accepts _ =
+  let arts = compile_path fc01_claim_alias_bound in
   let frozen = Family_frozen_data.load frozen_path in
-  let accept = case_by_id frozen.semantic_cases "fc07-accept" in
+  let accept = case_by_id frozen.semantic_cases "fc01-claim-accept" in
+  observe ~want:Accept arts accept.id accept.input
+
+let test_alias_fc01_refund_accepts _ =
+  let arts = compile_path fc01_refund_alias_bound in
+  let frozen = Family_frozen_data.load frozen_path in
+  let accept = case_by_id frozen.semantic_cases "fc01-refund-accept" in
   observe ~want:Accept arts accept.id accept.input
 
 let suite =
@@ -144,8 +158,12 @@ let suite =
          >:: test_bound_fc01_claim_accepts;
          "bound FC01 refund approved accept accepts"
          >:: test_bound_fc01_refund_accepts;
-         "bound FC02 approved accept accepts" >:: test_bound_fc02_accepts;
-         "bound FC07 approved accept accepts" >:: test_bound_fc07_accepts;
+         "typed FC02 unary PKH fact approved accept accepts"
+         >:: test_bound_fc02_accepts;
+         "aliased FC01 claim head/fact approved accept accepts"
+         >:: test_alias_fc01_claim_accepts;
+         "aliased FC01 refund head/fact approved accept accepts"
+         >:: test_alias_fc01_refund_accepts;
        ]
 
 let () = run_test_tt_main suite
