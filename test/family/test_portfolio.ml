@@ -776,6 +776,55 @@ let test_fc07_all_fe _ =
     (fun s -> Cabol_karda.Surface.compile_auto s)
     (fam_path [ "contracts"; "FC07-gift-simple"; "karda"; "port.karda" ])
 
+(** Enrolled family Karda FC07 must go through [Surface.compile_auto] and
+    enforce one-field GiftDatum. The shared signed-late-paid vector is the
+    two-field vesting envelope; extra fields must reject. *)
+let test_fc07_karda_compile_auto_enforces_one_field_gift_datum _ =
+  let path =
+    fam_path [ "contracts"; "FC07-gift-simple"; "karda"; "port.karda" ]
+  in
+  let a =
+    assert_arts ~label:"FC07 karda enrolled compile_auto"
+      (Cabol_karda.Surface.compile_auto (read_file path))
+  in
+  let ctx datum =
+    let base =
+      sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+        ~output_addrs:[ (frozen_ben, 1) ]
+    in
+    with_redeemer_and_script_info ~redeemer:(U.I Z.zero)
+      ~script_info:(spending_script_info_with_datum datum) base
+  in
+  let missing =
+    let base =
+      sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+        ~output_addrs:[ (frozen_ben, 1) ]
+    in
+    with_redeemer_and_script_info ~redeemer:(U.I Z.zero)
+      ~script_info:spending_script_info_nothing base
+  in
+  let one_field = gift_datum () in
+  let vesting_two_field =
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 50) ]
+  in
+  assert_equal ~printer:string_of_int 1
+    (spending_just_datum_arity (ctx one_field));
+  assert_equal ~printer:string_of_int 2
+    (spending_just_datum_arity vesting_two_field);
+  assert_bool "one-field GiftDatum accepts"
+    (Eval_reference.is_unit_success (eval_arts a (ctx one_field)));
+  assert_bool "missing datum rejects"
+    (Eval_reference.is_failure (eval_arts a missing));
+  assert_bool "tag mismatch rejects"
+    (Eval_reference.is_failure
+       (eval_arts a
+          (ctx (U.Constr (Z.one, [ U.B (Bytes.of_string frozen_ben) ])))));
+  assert_bool "zero fields reject"
+    (Eval_reference.is_failure (eval_arts a (ctx (U.Constr (Z.zero, [])))));
+  assert_bool "extra field / two-field vesting rejects"
+    (Eval_reference.is_failure (eval_arts a vesting_two_field))
+
 (** {1 FC05 vault claim composite + cancel} *)
 
 let test_fc05_vault_claim_pascard _ =
@@ -1417,6 +1466,8 @@ let suite =
          "FC03 cardalog multisig threshold residual" >:: test_fc03_cardalog;
          "FC03 karda multisig threshold residual" >:: test_fc03_karda;
          "FC07 gift residual ×4 FE" >:: test_fc07_all_fe;
+         "FC07 karda compile_auto exact one-field GiftDatum"
+         >:: test_fc07_karda_compile_auto_enforces_one_field_gift_datum;
          "FC05 vault claim residual pascard" >:: test_fc05_vault_claim_pascard;
          "FC05 vault cancel residual pascard" >:: test_fc05_cancel_pascard;
          "shared examples exist in every language"
