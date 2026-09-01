@@ -908,7 +908,7 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   layout is now 20 suites and 12 examples. Evidence preparation is frozen in
   `m8/WO-OX-CARDALOG-AUDIT-EVIDENCE.md`, but all eight boxes remain external-
   reviewer work.
-- [ ] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
+- [x] **OX-H11 — prohibited Prolog features.** Cut, assert/retract, call/1,
   cyclic terms, and unbounded DFS are architecturally excluded, but the
   retained repair is not yet safe. Four GPT-5.6-sol xhigh reviews rejected
   the isolated `cabol-cardalog-ox-h11` branch. The fourth review of the full
@@ -949,6 +949,16 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   accepted routes have coordinate/provenance/semantic-site coverage, the
   factual coordinate corrections are approved, and a seventh cleared review
   approves the exact clean branch.
+  **Closed 2026-09-01:** semantic repair `bc48a2d56`, fixed-suite census
+  `975aae9ce`, preserved cleared review `e488d7534`, and reviewed public-profile
+  integration `f8a1efd81` are all ancestors of controller `e86d609fb`.
+  `CARDALOG-H11-CLEARED-REVIEW-2026-08-31.md` records the independent approval.
+  A fresh controller audit ran `make test-cardalog` (667/667 plus five
+  examples), portfolio (27/27), native identity (4/4), route runner (12/12),
+  and the installed public compile profile successfully. The retained H11
+  tests enforce exact public failure with empty stdout/no artifacts, coherent
+  successful UPLC and Source Map v3 output, strict diagnostics, and installed
+  API preservation. No further H11 code change is required.
 - [ ] **OX-H12 — legacy teaching-Value walk.** Port the second family copy in
   `src/cardalog/relcore.ml` to the shared real nested-Map Value semantics, with
   a chain-shaped positive and malformed/teaching-shape fail-closed negatives.
