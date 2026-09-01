@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+# OX-C03: controller launchers accept only exact, clean task worktrees and
+# serialize writers without copying controller work orders into FE trees.
+set -euo pipefail
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
+setup="$repo_root/lode/language-family/m3/scripts/setup-fe-worktrees.sh"
+mock_writer="$repo_root/scripts/test/family/fixtures/mock_fe_writer.cjs"
+mock_electron="$repo_root/scripts/test/family/fixtures/mock_zcode_electron.sh"
+mock_zcode="$repo_root/scripts/test/family/fixtures/mock_zcode.cjs"
+workdir="$(mktemp -d "${TMPDIR:-/tmp}/cabol-fe-isolation.XXXXXX")"
+failures=0
+
+cleanup() {
+  rm -rf -- "$workdir"
+}
+trap cleanup EXIT
+
+fail_case() {
+  local label="$1" detail="$2"
+  printf 'FAIL %s: %s\n' "$label" "$detail" >&2
+  failures=$((failures + 1))
+}
+
+expect_accept() {
+  local label="$1"
+  shift
+  if ! "$@" >"$workdir/${label}.out" 2>&1; then
+    fail_case "$label" "safe invocation was rejected"
+    sed -n '1,80p' "$workdir/${label}.out" >&2
+  fi
+}
+
+expect_reject() {
+  local label="$1"
+  shift
+  if "$@" >"$workdir/${label}.out" 2>&1; then
+    fail_case "$label" "unsafe invocation was accepted"
+  fi
+}
+
+init_repo() {
+  local path="$1"
+  mkdir -p "$path"
+  git -C "$path" init -q -b master
+  git -C "$path" config user.email "fe-isolation@example.com"
+  git -C "$path" config user.name "FE isolation test"
+  printf 'baseline\n' >"$path/tracked.txt"
+  git -C "$path" add tracked.txt
+  git -C "$path" commit -q -m baseline
+}
+
+controller="$workdir/controller"
+lane_base="$workdir/lanes"
+plain_base="$workdir/plain"
+init_repo "$controller"
+base_sha="$(git -C "$controller" rev-parse HEAD)"
+mkdir -p "$lane_base" "$plain_base"
+
+for lane in pascard adabasic karda cardalog; do
+  task_path="$lane_base/cabol-$lane-guard-r1"
+  git -C "$controller" worktree add -q -b "family/$lane-guard-r1" \
+    "$task_path" "$base_sha"
+done
+
+git -C "$controller" commit -q --allow-empty -m "controller moved"
+newer_sha="$(git -C "$controller" rev-parse HEAD)"
+
+for lane in pascard adabasic karda cardalog; do
+  mkdir -p "$plain_base/cabol-$lane"
+done
+plain_task="$plain_base/cabol-adabasic-plain-r1"
+mkdir -p "$plain_task"
+expect_reject plain_dir env \
+  CABOL_CTRL_ROOT="$controller" CABOL_WORKTREE_BASE="$plain_base" \
+  "$setup" --lane adabasic --task plain-r1 --path "$plain_task" \
+  --branch family/adabasic-plain-r1 --base "$base_sha"
+
+# The old setup script ignores the explicit task arguments. Let it create its
+# legacy default worktrees in this disposable repository so later dispatch
+# probes can prove the controller-to-FE work-order copy.
+expect_accept exact_setup env \
+  CABOL_CTRL_ROOT="$controller" CABOL_WORKTREE_BASE="$lane_base" \
+  "$setup" --lane adabasic --task guard-r1 \
+  --path "$lane_base/cabol-adabasic-guard-r1" \
+  --branch family/adabasic-guard-r1 --base "$base_sha"
+
+adabasic="$lane_base/cabol-adabasic-guard-r1"
+pascard="$lane_base/cabol-pascard-guard-r1"
+karda="$lane_base/cabol-karda-guard-r1"
+cardalog="$lane_base/cabol-cardalog-guard-r1"
+adabasic_tui="$repo_root/lode/language-family/m3/scripts/zcode-adabasic-tui.sh"
+pascard_tui="$repo_root/lode/language-family/m3/scripts/zcode-pascard-tui.sh"
+karda_tui="$repo_root/lode/language-family/m3/scripts/zcode-karda-tui.sh"
+
+expect_reject controller_fallback env -u CABOL_ADABASIC_ROOT \
+  CABOL_CTRL_ROOT="$controller" CABOL_FE_TASK=guard-r1 \
+  CABOL_FE_BRANCH=family/adabasic-guard-r1 CABOL_FE_BASE="$base_sha" \
+  ZCODE_BIN="$mock_writer" "$adabasic_tui"
+
+expect_reject wrong_ref env CABOL_CTRL_ROOT="$controller" \
+  CABOL_ADABASIC_ROOT="$adabasic" CABOL_FE_TASK=guard-r1 \
+  CABOL_FE_BRANCH=family/adabasic-wrong-r1 CABOL_FE_BASE="$base_sha" \
+  ZCODE_BIN="$mock_writer" "$adabasic_tui"
+
+expect_reject stale_base env CABOL_CTRL_ROOT="$controller" \
+  CABOL_ADABASIC_ROOT="$adabasic" CABOL_FE_TASK=guard-r1 \
+  CABOL_FE_BRANCH=family/adabasic-guard-r1 CABOL_FE_BASE="$newer_sha" \
+  ZCODE_BIN="$mock_writer" "$adabasic_tui"
+
+printf 'dirty\n' >>"$adabasic/tracked.txt"
+expect_reject dirty_worktree env CABOL_CTRL_ROOT="$controller" \
+  CABOL_ADABASIC_ROOT="$adabasic" CABOL_FE_TASK=guard-r1 \
+  CABOL_FE_BRANCH=family/adabasic-guard-r1 CABOL_FE_BASE="$base_sha" \
+  ZCODE_BIN="$mock_writer" "$adabasic_tui"
+git -C "$adabasic" restore -- tracked.txt
+
+live_marker="$workdir/live-writer.marker"
+env CABOL_CTRL_ROOT="$controller" CABOL_PASCARD_ROOT="$pascard" \
+  CABOL_FE_TASK=guard-r1 CABOL_FE_BRANCH=family/pascard-guard-r1 \
+  CABOL_FE_BASE="$base_sha" ZCODE_BIN="$mock_writer" \
+  MOCK_FE_WRITER_MODE=hold MOCK_FE_WRITER_MARKER="$live_marker" \
+  "$pascard_tui" >"$workdir/live-first.out" 2>&1 &
+first_writer=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  test -f "$live_marker" && break
+  sleep 0.1
+done
+if ! test -f "$live_marker"; then
+  fail_case duplicate_live_writer "first writer did not start"
+else
+  expect_reject duplicate_live_writer env CABOL_CTRL_ROOT="$controller" \
+    CABOL_PASCARD_ROOT="$pascard" CABOL_FE_TASK=guard-r1 \
+    CABOL_FE_BRANCH=family/pascard-guard-r1 CABOL_FE_BASE="$base_sha" \
+    ZCODE_BIN="$mock_writer" MOCK_FE_WRITER_MODE=ok "$pascard_tui"
+fi
+wait "$first_writer" || fail_case duplicate_live_writer "first writer failed"
+
+lock_path="$(git -C "$karda" rev-parse --git-path cabol-fe-writer.lock)"
+mkdir -p "$lock_path"
+printf 'pid=999999\n' >"$lock_path/owner.env"
+expect_reject stale_lock env CABOL_CTRL_ROOT="$controller" \
+  CABOL_KARDA_ROOT="$karda" CABOL_FE_TASK=guard-r1 \
+  CABOL_FE_BRANCH=family/karda-guard-r1 CABOL_FE_BASE="$base_sha" \
+  ZCODE_BIN="$mock_writer" "$karda_tui"
+expect_accept stale_lock_recovery env CABOL_CTRL_ROOT="$controller" \
+  CABOL_KARDA_ROOT="$karda" CABOL_FE_TASK=guard-r1 \
+  CABOL_FE_BRANCH=family/karda-guard-r1 CABOL_FE_BASE="$base_sha" \
+  CABOL_FE_RECOVER_STALE_LOCK=1 ZCODE_BIN="$mock_writer" "$karda_tui"
+if test -e "$lock_path"; then
+  fail_case stale_lock_recovery "writer lock remained after explicit recovery"
+fi
+
+dispatch_log="$workdir/dispatch-log"
+mkdir -p "$dispatch_log"
+expect_accept dispatch_four env CABOL_CTRL_ROOT="$repo_root" \
+  CABOL_WORKTREE_BASE="$lane_base" \
+  CABOL_PASCARD_ROOT="$pascard" CABOL_PASCARD_TASK=guard-r1 \
+  CABOL_PASCARD_BRANCH=family/pascard-guard-r1 CABOL_PASCARD_BASE="$base_sha" \
+  CABOL_ADABASIC_ROOT="$adabasic" CABOL_ADABASIC_TASK=guard-r1 \
+  CABOL_ADABASIC_BRANCH=family/adabasic-guard-r1 CABOL_ADABASIC_BASE="$base_sha" \
+  CABOL_KARDA_ROOT="$karda" CABOL_KARDA_TASK=guard-r1 \
+  CABOL_KARDA_BRANCH=family/karda-guard-r1 CABOL_KARDA_BASE="$base_sha" \
+  CABOL_CARDALOG_ROOT="$cardalog" CABOL_CARDALOG_TASK=guard-r1 \
+  CABOL_CARDALOG_BRANCH=family/cardalog-guard-r1 CABOL_CARDALOG_BASE="$base_sha" \
+  ZCODE_ELECTRON="$mock_electron" ZCODE_CJS="$mock_zcode" MOCK_GLM_MODE=ok \
+  "$repo_root/lode/language-family/m4/scripts/dispatch-four-glm.sh" \
+  "$dispatch_log"
+
+copied_wo="$lane_base/cabol-pascard/lode/language-family/m4/WO-PASCARD-PASC03.md"
+if test -e "$copied_wo"; then
+  fail_case work_order_copy "controller work order was copied into FE worktree"
+fi
+
+guarded_scripts=(
+  lode/language-family/m3/scripts/setup-fe-worktrees.sh
+  lode/language-family/m3/scripts/fe-worker-pane.sh
+  lode/language-family/m3/scripts/zcode-pascard-tui.sh
+  lode/language-family/m3/scripts/zcode-adabasic-tui.sh
+  lode/language-family/m3/scripts/zcode-karda-tui.sh
+  lode/language-family/m3/scripts/zcode-cardalog-tui.sh
+  lode/language-family/m3/scripts/tmux-controller-four-fe.sh
+  lode/language-family/m4/scripts/dispatch-four-glm.sh
+  lode/language-family/m4/scripts/dispatch-four-glm-short.sh
+  lode/language-family/m4/scripts/dispatch-programme-glm.sh
+)
+for relative in "${guarded_scripts[@]}"; do
+  if ! rg -q -F 'fe-task-guard.sh' "$repo_root/$relative"; then
+    fail_case guard_wiring "missing central guard reference in $relative"
+  fi
+done
+
+if test "$failures" -ne 0; then
+  printf 'FE worktree isolation: %d failure(s)\n' "$failures" >&2
+  exit 1
+fi
+
+echo "FE worktree isolation: PASS"
