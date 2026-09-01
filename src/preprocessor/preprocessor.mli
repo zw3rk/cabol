@@ -24,6 +24,27 @@ exception CircularCopy of string list
     @return Preprocessed source with COPY statements expanded *)
 val preprocess_file : copy_dirs:string list -> filename:string -> content:string -> string
 
+type origin = {
+  filename : string;
+  line : int;
+  column : int;
+}
+(** Exact physical source position for one transformed-text byte boundary. *)
+
+type preprocessed
+(** Transformed text with a total origin map for all byte boundaries. *)
+
+val preprocess_file_with_origins :
+  copy_dirs:string list -> filename:string -> content:string -> preprocessed
+(** Preprocess a file while retaining main-file and copybook origins through
+    COPY, SUPPRESSING, COPY REPLACING, and REPLACE directives. *)
+
+val preprocessed_text : preprocessed -> string
+(** Return the transformed text. *)
+
+val origin_at : preprocessed -> int -> origin
+(** Return the physical origin of a transformed byte boundary. *)
+
 (** [preprocess_string ~copy_dirs content] preprocesses a string of CABOL source,
     expanding all COPY statements.
     @param copy_dirs List of directories to search for copybooks
