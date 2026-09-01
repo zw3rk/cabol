@@ -169,10 +169,12 @@
 (test
  (name test_ox_e01_e03_e09_route_consolidation)
  (modules test_ox_e01_e03_e09_route_consolidation)
- (libraries cabol.pascard cabol.backend cabol.kernel ounit2 unix)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc cabol.common
+   ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
   retired_installed_symbols_probe.ml
+  retired_v1_parse_installed_probe.ml
   (glob_files ../../examples/pascard/*.pascard)
   (glob_files ../../examples/pascard/legacy/*.pascard)
   (glob_files ../../examples/pascard/legacy/invalid/*.pascard)

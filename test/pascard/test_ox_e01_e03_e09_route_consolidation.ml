@@ -18,6 +18,8 @@ module Compile = Cabol_backend.Compile
 module Eval = Cabol_backend.Eval_reference
 module Fx = Cabol_kernel.Sc_fixture
 module Purpose = Cabol_kernel.Script_context
+module U = Cabol_uplc.Uplc_ast
+module Pv3 = Cabol_common.Plutus_v3
 
 let project_root =
   let rec loop directory =
@@ -113,42 +115,47 @@ type enrolled = {
   id : string;
   rel : string;
   required : Purpose.purpose;
+  parsed_purposes : Purpose.purpose list;
+  claim : P.Route_capability.purpose_claim;
 }
 
+let spending_and_minting = [ Purpose.Spending; Purpose.Minting ]
+
+let spending_enforced id rel : enrolled =
+  { id;
+    rel;
+    required = Purpose.Spending;
+    parsed_purposes = spending_and_minting;
+    claim = P.Route_capability.Enforced Purpose.Spending }
+
+let minting_enforced id rel : enrolled =
+  { id;
+    rel;
+    required = Purpose.Minting;
+    parsed_purposes = spending_and_minting;
+    claim = P.Route_capability.Enforced Purpose.Minting }
+
 let enrolled_routes : enrolled list =
-  [ { id = "FC00";
-      rel = "examples/family/contracts/FC00-always-accept/pascard/port.pascard";
-      required = Purpose.Spending };
-    { id = "FC01-claim";
-      rel = "examples/family/contracts/FC01-vesting/pascard/claim.pascard";
-      required = Purpose.Spending };
-    { id = "FC01-port";
-      rel = "examples/family/contracts/FC01-vesting/pascard/port.pascard";
-      required = Purpose.Spending };
-    { id = "FC01-refund";
-      rel = "examples/family/contracts/FC01-vesting/pascard/refund.pascard";
-      required = Purpose.Spending };
-    { id = "FC02";
-      rel = "examples/family/contracts/FC02-hello-owner/pascard/port.pascard";
-      required = Purpose.Spending };
-    { id = "FC03";
-      rel =
-        "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard";
-      required = Purpose.Spending };
-    { id = "FC04";
-      rel =
-        "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard";
-      required = Purpose.Minting };
-    { id = "FC05";
-      rel =
-        "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard";
-      required = Purpose.Spending };
-    { id = "FC06";
-      rel = "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard";
-      required = Purpose.Spending };
-    { id = "FC07";
-      rel = "examples/family/contracts/FC07-gift-simple/pascard/port.pascard";
-      required = Purpose.Spending } ]
+  [ spending_enforced "FC00"
+      "examples/family/contracts/FC00-always-accept/pascard/port.pascard";
+    spending_enforced "FC01-claim"
+      "examples/family/contracts/FC01-vesting/pascard/claim.pascard";
+    spending_enforced "FC01-port"
+      "examples/family/contracts/FC01-vesting/pascard/port.pascard";
+    spending_enforced "FC01-refund"
+      "examples/family/contracts/FC01-vesting/pascard/refund.pascard";
+    spending_enforced "FC02"
+      "examples/family/contracts/FC02-hello-owner/pascard/port.pascard";
+    spending_enforced "FC03"
+      "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard";
+    minting_enforced "FC04"
+      "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard";
+    spending_enforced "FC05"
+      "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard";
+    spending_enforced "FC06"
+      "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard";
+    spending_enforced "FC07"
+      "examples/family/contracts/FC07-gift-simple/pascard/port.pascard" ]
 
 let product_examples =
   [ "canonical_claim_v2.pascard"; "canonical_threshold_v2.pascard";
@@ -181,12 +188,76 @@ let minting_data () =
          lovelace_have = 0;
          lovelace_need = 0 })
 
-let context_of_purpose = function
-  | Purpose.Spending -> spending_data ()
-  | Purpose.Minting -> minting_data ()
-  | Purpose.Rewarding | Purpose.Certifying | Purpose.Voting | Purpose.Proposing
-    ->
-      minting_data ()
+let script_info_shape = function
+  | Purpose.Spending -> (Pv3.ScriptInfo.spending_tag, 2)
+  | Purpose.Minting -> (Pv3.ScriptInfo.minting_tag, 1)
+  | Purpose.Rewarding -> (Pv3.ScriptInfo.rewarding_tag, 1)
+  | Purpose.Certifying -> (Pv3.ScriptInfo.certifying_tag, 2)
+  | Purpose.Voting -> (Pv3.ScriptInfo.voting_tag, 1)
+  | Purpose.Proposing -> (Pv3.ScriptInfo.proposing_tag, 2)
+
+let pubkey_credential pkh =
+  U.Constr (Z.zero, [ U.B (Bytes.of_string pkh) ])
+
+let dummy_tx_cert = U.Constr (Z.zero, [ pubkey_credential "cert-cred" ])
+
+let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
+
+let dummy_proposal_procedure =
+  U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ])
+
+let script_info_of_purpose purpose =
+  let tag, _arity = script_info_shape purpose in
+  match purpose with
+  | Purpose.Spending -> (
+      match spending_data () with
+      | U.Constr (_, [ _; _; ((U.Constr _) as script_info) ]) -> script_info
+      | _ -> assert_failure "spending fixture is not a ScriptContext Constr")
+  | Purpose.Minting ->
+      U.Constr
+        ( Z.of_int tag,
+          [ U.B (Bytes.of_string (String.make 28 'p')) ] )
+  | Purpose.Rewarding ->
+      U.Constr (Z.of_int tag, [ pubkey_credential "reward-cred" ])
+  | Purpose.Certifying ->
+      U.Constr (Z.of_int tag, [ U.I Z.zero; dummy_tx_cert ])
+  | Purpose.Voting -> U.Constr (Z.of_int tag, [ dummy_voter ])
+  | Purpose.Proposing ->
+      U.Constr (Z.of_int tag, [ U.I Z.zero; dummy_proposal_procedure ])
+
+let with_script_info script_info =
+  match spending_data () with
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
+
+let assert_exact_script_info_shape ~label purpose data =
+  let expected_tag, expected_arity = script_info_shape purpose in
+  match data with
+  | U.Constr (_, [ _; _; U.Constr (tag, fields) ]) ->
+      assert_equal
+        ~msg:(label ^ ": ScriptInfo constructor tag")
+        ~printer:string_of_int expected_tag (Z.to_int tag);
+      assert_equal
+        ~msg:(label ^ ": ScriptInfo constructor arity")
+        ~printer:string_of_int expected_arity (List.length fields)
+  | _ ->
+      assert_failure
+        (label ^ ": expected ScriptContext Constr [txinfo; redeemer; ScriptInfo]")
+
+let context_of_purpose purpose =
+  let data =
+    match purpose with
+    | Purpose.Spending -> spending_data ()
+    | Purpose.Minting -> minting_data ()
+    | Purpose.Rewarding | Purpose.Certifying | Purpose.Voting
+    | Purpose.Proposing ->
+        with_script_info (script_info_of_purpose purpose)
+  in
+  assert_exact_script_info_shape
+    ~label:("context " ^ Purpose.purpose_to_string purpose)
+    purpose data;
+  data
 
 let compile_ok ~label path =
   let outcome = P.compile_file path in
@@ -305,6 +376,27 @@ let test_legacy_line_dsl_cannot_compile _ =
     [ "v1-accept", v1_line_accept; "v1-require-tx", v1_require_tx;
       "v1-require-eq", v1_require_eq; "wirth-begin", wirth_begin_no_params;
       "wirth-line", wirth_line_comments ]
+
+let test_no_public_helper_compiles_legacy _ =
+  (* Direct public v1 helpers and Parse must not compile legacy input.
+     GREEN removes the symbols; this assertion is the RED proof that the
+     still-exported helpers currently produce artifacts. *)
+  let from_v1_source = P.compile_source_v1 v1_require_tx in
+  assert_equal ~msg:"compile_source_v1 artifacts" None
+    from_v1_source.Compile.artifacts;
+  with_temp_dir "v1_file_legacy" (fun root ->
+      let src_path = root // "legacy.pascard" in
+      write_text src_path v1_require_tx;
+      let from_v1_file = P.compile_file_v1 src_path in
+      assert_equal ~msg:"compile_file_v1 artifacts" None
+        from_v1_file.Compile.artifacts);
+  (match P.Parse.of_string v1_require_tx with
+  | Ok _ -> assert_failure "Pascard.Parse.of_string compiled legacy input"
+  | Error _ -> ());
+  match Cabol_pascard.Parse.of_string v1_require_tx with
+  | Ok _ ->
+      assert_failure "Cabol_pascard.Parse.of_string compiled legacy input"
+  | Error _ -> ()
 
 let is_pascard name = Filename.check_suffix name ".pascard"
 
@@ -479,7 +571,8 @@ let test_retired_units_not_installed _ =
         ("installed public dir must not contain " ^ unit_cmi)
         (not (public_install_has unit_cmi)))
     [ "cabol_pascard__Parse_rd.cmi"; "cabol_pascard__Residual_sc_surface.cmi";
-      "cabol_pascard__Smoke.cmi" ]
+      "cabol_pascard__Smoke.cmi"; "cabol_pascard__Parse.cmi"; "parse.cmi";
+      "parse.mli"; "parse.ml" ]
 
 let installed_facade_mli () =
   let candidates =
@@ -502,36 +595,69 @@ let test_facade_cmi_has_no_surface_version _ =
   assert_bool "installed compile_file must not take surface_version"
     (not
        (contains ~needle:"val compile_file" text
-       && contains ~needle:"?surface_version:surface_version" text))
+       && contains ~needle:"?surface_version:surface_version" text));
+  assert_bool "installed facade must not export compile_source_v1"
+    (not (contains ~needle:"compile_source_v1" text));
+  assert_bool "installed facade must not export compile_file_v1"
+    (not (contains ~needle:"compile_file_v1" text));
+  assert_bool "installed facade must not export compile_surface_claim_when"
+    (not (contains ~needle:"compile_surface_claim_when" text));
+  assert_bool "installed facade must not export eval_surface_claim_when"
+    (not (contains ~needle:"eval_surface_claim_when" text));
+  assert_bool "installed facade must not export module Parse"
+    (not (contains ~needle:"module Parse" text))
+
+let assert_installed_probe_fails ~label ~compiler ~needles probe =
+  let ext = if String.equal compiler "ocamlopt" then ".cmx" else ".cmo" in
+  let out = Filename.temp_file ("retired_probe_" ^ label ^ "_") ext in
+  let obj = Filename.remove_extension out ^ ".o" in
+  let cmi = Filename.remove_extension out ^ ".cmi" in
+  Fun.protect
+    ~finally:(fun () -> List.iter remove_path [ out; obj; cmi ])
+    (fun () ->
+      let cmd =
+        Printf.sprintf
+          "OCAMLPATH=%s:%s ocamlfind %s -package cabol.pascard -c -o %s %s"
+          (quote install_root) (quote (findlib_path ())) compiler (quote out)
+          (quote probe)
+      in
+      let status, stdout, stderr = run_capture cmd in
+      assert_bool
+        (Printf.sprintf
+           "%s %s probe must fail to compile\nstdout=%s\nstderr=%s" compiler
+           label stdout stderr)
+        (status <> 0);
+      assert_bool
+        (Printf.sprintf "%s %s probe names a retired identifier" compiler label)
+        (List.exists (fun needle -> contains ~needle stderr) needles))
 
 let test_retired_symbol_probe_fails_to_compile _ =
   skip_if
     (not (Sys.file_exists (install_pascard_lib // "cabol_pascard.cmi")))
     "dune build @install has not produced lib/cabol/pascard";
-  let probe =
+  let surface_probe =
     project_root // "test" // "pascard" // "retired_installed_symbols_probe.ml"
   in
-  assert_bool "probe source present" (Sys.file_exists probe);
-  let out_cmo = Filename.temp_file "retired_probe_" ".cmo" in
-  Fun.protect
-    ~finally:(fun () -> remove_path out_cmo)
-    (fun () ->
-      let cmd =
-        Printf.sprintf
-          "OCAMLPATH=%s:%s ocamlfind ocamlc -package cabol.pascard -c -o %s %s"
-          (quote install_root) (quote (findlib_path ())) (quote out_cmo)
-          (quote probe)
-      in
-      let status, stdout, stderr = run_capture cmd in
-      assert_bool
-        ("retired probe must fail to compile\nstdout=" ^ stdout ^ "\nstderr="
-       ^ stderr)
-        (status <> 0);
-      assert_bool "probe mentions a retired identifier"
-        (contains ~needle:"surface_version" stderr
-        || contains ~needle:"Parse_rd" stderr
-        || contains ~needle:"V1" stderr
-        || contains ~needle:"Unbound" stderr))
+  let v1_parse_probe =
+    project_root // "test" // "pascard"
+    // "retired_v1_parse_installed_probe.ml"
+  in
+  assert_bool "surface probe source present" (Sys.file_exists surface_probe);
+  assert_bool "v1/Parse probe source present" (Sys.file_exists v1_parse_probe);
+  let surface_needles =
+    [ "surface_version"; "Parse_rd"; "V1"; "Unbound" ]
+  in
+  let v1_parse_needles =
+    [ "compile_source_v1"; "compile_file_v1"; "Parse"; "Unbound";
+      "compile_surface_claim_when"; "eval_surface_claim_when" ]
+  in
+  List.iter
+    (fun compiler ->
+      assert_installed_probe_fails ~label:"surface" ~compiler
+        ~needles:surface_needles surface_probe;
+      assert_installed_probe_fails ~label:"v1_parse" ~compiler
+        ~needles:v1_parse_needles v1_parse_probe)
+    [ "ocamlc"; "ocamlopt" ]
 
 (* —— D. Purpose ledger —— *)
 
@@ -600,11 +726,26 @@ let test_capability_ledger_is_exported _ =
   assert_equal ~msg:"ledger covers ten enrolled routes" ~printer:string_of_int
     (List.length enrolled_routes)
     (List.length P.Route_capability.enrolled);
+  let purpose_list_printer purposes =
+    String.concat "," (List.map Purpose.purpose_to_string purposes)
+  in
+  let claim_printer = function
+    | P.Route_capability.Enforced purpose ->
+        "Enforced " ^ Purpose.purpose_to_string purpose
+  in
   List.iter2
     (fun expected actual ->
-      assert_equal ~msg:(expected.id ^ " id") expected.id actual.P.Route_capability.id;
-      assert_equal ~msg:(expected.id ^ " required") expected.required
-        actual.P.Route_capability.required_purpose)
+      assert_equal ~msg:(expected.id ^ " id") expected.id
+        actual.P.Route_capability.id;
+      assert_equal ~msg:(expected.id ^ " rel_source") expected.rel
+        actual.P.Route_capability.rel_source;
+      assert_equal ~msg:(expected.id ^ " required_purpose") expected.required
+        actual.P.Route_capability.required_purpose;
+      assert_equal ~msg:(expected.id ^ " parsed_purposes")
+        ~printer:purpose_list_printer expected.parsed_purposes
+        actual.P.Route_capability.parsed_purposes;
+      assert_equal ~msg:(expected.id ^ " claim") ~printer:claim_printer
+        expected.claim actual.P.Route_capability.claim)
     enrolled_routes P.Route_capability.enrolled
 
 (* —— E. Product examples still compile on the singular v2 route —— *)
@@ -635,6 +776,8 @@ let test_public_compile_source_and_file_agree_on_fc00 _ =
 let suite =
   "ox-e01-e03-e09-route-consolidation"
   >::: [ "legacy_line_dsl_cannot_compile" >:: test_legacy_line_dsl_cannot_compile;
+         "no_public_helper_compiles_legacy"
+         >:: test_no_public_helper_compiles_legacy;
          "legacy_archive_cannot_compile" >:: test_legacy_archive_cannot_compile;
          "malformed_v2_cannot_escape" >:: test_malformed_v2_cannot_escape;
          "cli_rejects_retired_flags" >:: test_cli_rejects_retired_flags;
