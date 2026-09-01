@@ -6364,7 +6364,10 @@ let rec a2a_item_shape (item : Syntax_ast.item) =
         | Syntax_ast.Let (name, value) ->
             "LET:" ^ name.spelling ^ "=" ^ a2a_expr_shape value
         | Syntax_ast.Const (name, value) ->
-            "CONST:" ^ name.spelling ^ "=" ^ a2a_expr_shape value)
+            "CONST:" ^ name.spelling ^ "=" ^ a2a_expr_shape value
+        | Syntax_ast.Typed_const (name, type_name, value) ->
+            "TYPED_CONST:" ^ name.spelling ^ ":" ^ type_name.spelling ^ "="
+            ^ a2a_expr_shape value)
   | Syntax_ast.Statement statement ->
       (match statement.node with
         | Syntax_ast.Require value -> "REQ:" ^ a2a_expr_shape value
@@ -7057,6 +7060,8 @@ let a3a_binding_shape (binding : Basic_core.binding) =
 let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   match expression.node with
   | Basic_core.Int value -> "I:" ^ Z.to_string value
+  | Basic_core.Bytes_literal value ->
+      "BYTES:" ^ string_of_int (Bytes.length value)
   | Basic_core.Time value -> "T:" ^ Z.to_string value
   | Basic_core.Keyhash _ -> "K:56hex"
   | Basic_core.Bool value -> "B:" ^ string_of_bool value
@@ -8234,7 +8239,10 @@ and a3c_item_shape (item : Syntax_ast.item) =
        | Syntax_ast.Let (name, value) ->
            "LET(" ^ name.spelling ^ "=" ^ a3c_expression_shape value ^ ")"
        | Syntax_ast.Const (name, value) ->
-           "CONST(" ^ name.spelling ^ "=" ^ a3c_expression_shape value ^ ")")
+           "CONST(" ^ name.spelling ^ "=" ^ a3c_expression_shape value ^ ")"
+       | Syntax_ast.Typed_const (name, type_name, value) ->
+           "TYPED_CONST(" ^ name.spelling ^ ":" ^ type_name.spelling ^ "="
+           ^ a3c_expression_shape value ^ ")")
   | Syntax_ast.Statement statement ->
       (match statement.node with
        | Syntax_ast.Require value ->

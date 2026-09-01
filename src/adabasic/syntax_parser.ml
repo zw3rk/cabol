@@ -130,6 +130,20 @@ let parse_declaration (tokens : Syntax.token list) =
              (Declaration
                 { node = Let (name, value);
                   span = span_of_expr let_token value }))
+  | const_token :: name :: as_token :: type_token :: equal :: rhs when
+      is_keyword Syntax.Const const_token
+      && is_keyword Syntax.As as_token
+      && token_is_operator Syntax.Equal equal ->
+      (match identifier_of_token name, type_name_of_token type_token,
+             Expression_parser.parse_full_expression
+               ~fallback:(point_at_stop equal.span) rhs with
+       | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+           Error error
+       | Ok name, Ok type_name, Ok value ->
+           Ok
+             (Declaration
+                { node = Typed_const (name, type_name, value);
+                  span = span_of_expr const_token value }))
   | const_token :: name :: equal :: rhs when
       is_keyword Syntax.Const const_token
       && token_is_operator Syntax.Equal equal ->
@@ -142,6 +156,9 @@ let parse_declaration (tokens : Syntax.token list) =
              (Declaration
                 { node = Const (name, value);
                   span = span_of_expr const_token value }))
+  | const_token :: _ when is_keyword Syntax.Const const_token ->
+      error_at const_token.span malformed
+        "malformed CONST; expected CONST name = literal or CONST name AS Type = literal"
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
 
 let parse_assignment (tokens : Syntax.token list) =

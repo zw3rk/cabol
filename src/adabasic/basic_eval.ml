@@ -265,8 +265,12 @@ let execute ?context declarations function_index (validator : Basic_core.validat
           | Ok (value, trace) -> ok trace value
         in
         match e.node with
-        | Basic_core.Int n -> finish (Integer n) trace
+        | Basic_core.Int n ->
+            if e.typ = Basic_core.Lovelace then finish (Lovelace n) trace
+            else finish (Integer n) trace
         | Basic_core.Bool b -> finish (Boolean b) trace
+        | Basic_core.Bytes_literal bytes ->
+            finish (ByteString (Bytes.to_string bytes)) trace
         (* Source-stated literals (review item 4): a PosixTime deadline and
            a 56-hex PaymentKeyHash evaluate as their plain values. *)
         | Basic_core.Time n -> finish (PosixTime n) trace

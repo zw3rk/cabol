@@ -77,6 +77,7 @@ type declaration_node =
   | Dim of identifier * type_name
   | Let of identifier * expr
   | Const of identifier * expr
+  | Typed_const of identifier * type_name * expr
 
 type declaration = {
   node : declaration_node;

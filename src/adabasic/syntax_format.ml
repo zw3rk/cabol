@@ -151,7 +151,10 @@ let rec item_lines level (item : item) =
            | Let (name, value) ->
                "LET " ^ name.spelling ^ " = " ^ expression value
            | Const (name, value) ->
-               "CONST " ^ name.spelling ^ " = " ^ expression value) ]
+               "CONST " ^ name.spelling ^ " = " ^ expression value
+           | Typed_const (name, type_name, value) ->
+               "CONST " ^ name.spelling ^ " AS " ^ type_name.spelling
+               ^ " = " ^ expression value) ]
   | Statement statement -> statement_lines level statement
 
 and block_lines level (block : block) =

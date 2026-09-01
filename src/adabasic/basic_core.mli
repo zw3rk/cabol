@@ -144,6 +144,9 @@ type expr = {
 and expr_node =
   | Int of Z.t
   | Bool of bool
+  | Bytes_literal of bytes
+      (** A quoted ByteString literal. It is nominally distinct from
+          [Keyhash], including when its contents happen to be 56 hex digits. *)
   | Name of binding
   | Enum_constructor of enum_constructor
   (* Source-stated policy values (review item 4): a PosixTime literal

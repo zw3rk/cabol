@@ -139,6 +139,7 @@ type expr = {
 and expr_node =
   | Int of Z.t
   | Bool of bool
+  | Bytes_literal of bytes
   | Name of binding
   | Enum_constructor of enum_constructor
   (* 2026-08-22 adversarial review item 4 (FC01 source values): typed

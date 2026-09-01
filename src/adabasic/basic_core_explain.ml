@@ -51,7 +51,8 @@ let unary_operator = function
 
 let precedence (node : Basic_core.expr_node) =
   match node with
-  | Basic_core.Int _ | Bool _ | Name _ | Enum_constructor _ | Time _
+  | Basic_core.Int _ | Bool _ | Bytes_literal _ | Name _
+  | Enum_constructor _ | Time _
   | Keyhash _
   | Signer_present _ | Validity_starts_at_or_after _ | Output_paid_to _
   | Transaction_signed_by _ | Transaction_validity_starts_at_or_after _
@@ -78,6 +79,7 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Basic_core.Int number -> Z.to_string number
     | Bool true -> "TRUE"
     | Bool false -> "FALSE"
+    | Bytes_literal bytes -> quote_string (Bytes.to_string bytes)
     | Name binding -> binding.declared_name
     | Enum_constructor constructor -> constructor.name
     (* Source-stated literals render back in their canonical literal form:

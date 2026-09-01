@@ -11,7 +11,8 @@ let undefined_identifier = "ABAS-E2103"
 let error_at span code message = Error { code; message; span }
 
 let declaration_name = function
-  | Dim (name, _) | Let (name, _) | Const (name, _) -> name
+  | Dim (name, _) | Let (name, _) | Const (name, _)
+  | Typed_const (name, _, _) -> name
 
 let rec collect_items declared = function
   | [] -> Ok declared
@@ -72,7 +73,8 @@ let rec validate_items declared = function
   | Declaration declaration :: rest ->
       (match declaration.node with
        | Dim _ -> validate_items declared rest
-       | Let (_, expression) | Const (_, expression) ->
+       | Let (_, expression) | Const (_, expression)
+       | Typed_const (_, _, expression) ->
            (match validate_expr declared expression with
             | Error error -> Error error
             | Ok () -> validate_items declared rest))

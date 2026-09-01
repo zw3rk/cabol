@@ -245,8 +245,12 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
   let rec check (expression : Basic_core.expr) =
     match expression.node with
     | Basic_core.Int _ ->
-        if typ_equal expression.typ Basic_core.Integer then Ok ()
+        if typ_equal expression.typ Basic_core.Integer
+           || typ_equal expression.typ Basic_core.Lovelace then Ok ()
         else bad expression.span "integer expression type is inconsistent"
+    | Basic_core.Bytes_literal _ ->
+        if typ_equal expression.typ Basic_core.ByteString then Ok ()
+        else bad expression.span "bytes expression type is inconsistent"
     | Basic_core.Time _ ->
         if typ_equal expression.typ Basic_core.PosixTime then Ok ()
         else bad expression.span "time expression type is inconsistent"

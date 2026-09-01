@@ -823,8 +823,184 @@ let format_source ~filename source =
 
 let explain_source ~filename source = Basic_core_explain.explain_source ~filename source
 
+(** Compile routes recognize structural validator bodies. Checked immutable
+    literals stay as [Bind] nodes for explain and host evaluation, but those
+    nodes must not hide the structure from a residual route. This pass is
+    private to compilation: it substitutes only an exact checked binding
+    identity and never performs a case-folded name lookup. *)
+let normalize_compile_constants (contract : Core.contract) =
+  let rec literal (expression : Core.expr) =
+    match expression.node with
+    | Core.Int _ | Core.Bool _ | Core.Bytes_literal _
+    | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _ -> true
+    | Core.Parenthesized inner -> literal inner
+    | Core.Name _ | Core.Signer_present _
+    | Core.Validity_starts_at_or_after _ | Core.Output_paid_to _
+    | Core.Transaction_signed_by _
+    | Core.Transaction_validity_starts_at_or_after _
+    | Core.Transaction_validity_starts_after _
+    | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
+    | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
+    | Core.Unary _ | Core.Binary _ -> false
+  in
+  let find_constant
+      (constants : (Core.binding * Core.expr) list)
+      (binding : Core.binding) =
+    List.find_map
+      (fun (candidate, value) ->
+        if same_binding candidate binding then Some value else None)
+      constants
+  in
+  let rec expression constants (source : Core.expr) =
+    let node =
+      match source.node with
+      | Core.Name binding -> (
+          match find_constant constants binding with
+          | Some value -> value.Core.node
+          | None -> source.node)
+      | Core.Signer_present { signers; signer } ->
+          Core.Signer_present
+            { signers = expression constants signers;
+              signer = expression constants signer }
+      | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
+          Core.Validity_starts_at_or_after
+            { validity_lower = expression constants validity_lower;
+              deadline = expression constants deadline }
+      | Core.Output_paid_to { output; beneficiary } ->
+          Core.Output_paid_to
+            { output = expression constants output;
+              beneficiary = expression constants beneficiary }
+      | Core.Transaction_signed_by { signer } ->
+          Core.Transaction_signed_by { signer = expression constants signer }
+      | Core.Transaction_validity_starts_at_or_after { deadline } ->
+          Core.Transaction_validity_starts_at_or_after
+            { deadline = expression constants deadline }
+      | Core.Transaction_validity_starts_after { deadline } ->
+          Core.Transaction_validity_starts_after
+            { deadline = expression constants deadline }
+      | Core.Value_paid_to_at_least { beneficiary; minimum } ->
+          Core.Value_paid_to_at_least
+            { beneficiary = expression constants beneficiary;
+              minimum = expression constants minimum }
+      | Core.Sha2_256_equals { preimage; digest } ->
+          Core.Sha2_256_equals
+            { preimage = expression constants preimage;
+              digest = expression constants digest }
+      | Core.Call (signature, arguments) ->
+          Core.Call (signature, List.map (expression constants) arguments)
+      | Core.Field_projection (receiver, field) ->
+          Core.Field_projection (expression constants receiver, field)
+      | Core.Parenthesized inner ->
+          Core.Parenthesized (expression constants inner)
+      | Core.Unary (operator, inner) ->
+          Core.Unary (operator, expression constants inner)
+      | Core.Binary (operator, left, right) ->
+          Core.Binary
+            ( operator,
+              expression constants left,
+              expression constants right )
+      | Core.Int _ | Core.Bool _ | Core.Bytes_literal _
+      | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
+      | Core.Transaction_outputs _ -> source.node
+    in
+    match source.node, node with
+    | Core.Name binding, _ -> (
+        match find_constant constants binding with
+        | Some value -> value
+        | None -> { source with node })
+    | _ -> { source with node }
+  in
+  let rec statement_list constants statements =
+    match statements with
+    | [] -> ([], constants)
+    | (source : Core.statement) :: rest ->
+        let keep node constants =
+          let tail, constants = statement_list constants rest in
+          ({ source with node } :: tail, constants)
+        in
+        (match source.node with
+         | Core.Bind (binding, value) ->
+             let value = expression constants value in
+             if binding.kind = Core.Const && literal value then
+               statement_list ((binding, value) :: constants) rest
+             else keep (Core.Bind (binding, value)) constants
+         | Core.Assign (binding, value) ->
+             keep (Core.Assign (binding, expression constants value)) constants
+         | Core.If (test, then_body, else_body) ->
+             let then_body, _ = statement_list constants then_body in
+             let else_body, _ = statement_list constants else_body in
+             keep
+               (Core.If
+                  (expression constants test, then_body, else_body))
+               constants
+         | Core.Select (scrutinee, cases, default_body) ->
+             let cases =
+               List.map
+                 (fun (case : Core.case) ->
+                   let body, _ = statement_list constants case.body in
+                   { case with
+                     pattern = expression constants case.pattern;
+                     body })
+                 cases
+             in
+             let default_body =
+               Option.map
+                 (fun body -> fst (statement_list constants body))
+                 default_body
+             in
+             keep
+               (Core.Select
+                  (expression constants scrutinee, cases, default_body))
+               constants
+         | Core.For_each (binding, iterable, body) ->
+             let body, _ = statement_list constants body in
+             keep
+               (Core.For_each
+                  (binding, expression constants iterable, body))
+               constants
+         | Core.Reduce_transaction_outputs reduction ->
+             keep
+               (Core.Reduce_transaction_outputs
+                  { reduction with
+                    predicate = expression constants reduction.predicate;
+                    contribution =
+                      expression constants reduction.contribution })
+               constants
+         | Core.Require condition ->
+             keep (Core.Require (expression constants condition)) constants
+         | Core.With_as (path, typ, body) ->
+             let body, _ = statement_list constants body in
+             keep
+               (Core.With_as (expression constants path, typ, body))
+               constants
+         | Core.Match_as (path, arms, default_body) ->
+             let arms =
+               List.map
+                 (fun (arm : Core.match_arm) ->
+                   let body, _ = statement_list constants arm.body in
+                   { arm with body })
+                 arms
+             in
+             let default_body, _ = statement_list constants default_body in
+             keep
+               (Core.Match_as
+                  (expression constants path, arms, default_body))
+               constants
+         | Core.Declare _ | Core.Accept | Core.Reject _ ->
+             keep source.node constants)
+  in
+  let validators =
+    List.map
+      (fun (validator : Core.validator) ->
+        let body, _ = statement_list [] validator.body in
+        { validator with body })
+      contract.validators
+  in
+  { contract with validators }
+
 let compile_checked_contract ~output_file ~filename source
     (contract : Core.contract) =
+  let contract = normalize_compile_constants contract in
   match contract.validators with
   | [] -> e2401_outcome ~span:contract.span
   | _ :: _ :: _ as validators ->

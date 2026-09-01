@@ -83,7 +83,7 @@ let baseline_interfaces =
     ("basic_check.mli", "b03f32dc14df3b693b51fcbd9b62c8db");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     ("basic_context_residual.mli", "2c47de9818607c3e1f7a3fde16595c6d");
-    ("basic_core.mli", "421bc57fdb33ef6666d0f0fcda36ab8b");
+    ("basic_core.mli", "dadf58004deebaef9f2ceef3b7c23534");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_eval.mli", "b8305c67afb0f65ae62dd89e3c65cdca");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
@@ -96,7 +96,7 @@ let baseline_interfaces =
     ("basic_type_check.mli", "c5e833edc577678d880a586d8c62ec77");
     ("residual.mli", "286c5ee54a9c85153bd7ffafdbde051e");
     ("syntax.mli", "60c2128dda849d59dfadd5d9fe9340fb");
-    ("syntax_ast.mli", "6f0b655a97fcea8ab71b4a320c7d8033");
+    ("syntax_ast.mli", "2680ad4b711bc8ac20bbaff3acdb6174");
     ("syntax_expression_parser.mli", "c1df50df46e9eb0b918a2f54574b410c");
     ("syntax_for_parser.mli", "2c76211e36db133b8f8542ee59b80005");
     ("syntax_format.mli", "2682e047bb37e9451cc5a82578837027");

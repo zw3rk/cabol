@@ -616,39 +616,113 @@ and check_item resolver
            check_binding_declaration resolver ~functions environment scope_keys
             assigned next_id declaration name source Basic_core.Let
        | Const (name, source) ->
-           check_binding_declaration resolver ~functions environment scope_keys
-            assigned next_id declaration name source Basic_core.Const)
+           check_const_declaration resolver ~functions environment scope_keys
+             assigned next_id declaration name None source
+       | Typed_const (name, type_name, source) ->
+           check_const_declaration resolver ~functions environment scope_keys
+             assigned next_id declaration name (Some type_name) source)
   | Statement source ->
       check_statement resolver ~functions ~validator_purpose environment scope_keys
         assigned next_id source
+and check_const_initializer resolver
+    ?(functions : function_environment = String_map.empty) environment assigned
+    ?declared_type (source : Syntax_ast.expr) =
+  let mismatch typ expected =
+    error_at source.span type_mismatch
+      (Printf.sprintf "CONST AS %s requires %s"
+         (Basic_core.typ_name typ) expected)
+  in
+  match declared_type, source.node with
+  | None, String value ->
+      Ok
+        (expr source.span Basic_core.ByteString
+           (Basic_core.Bytes_literal (Bytes.of_string value)))
+  | None, _ -> check_expr resolver ~functions environment assigned source
+  | Some Basic_core.ByteString, String value ->
+      Ok
+        (expr source.span Basic_core.ByteString
+           (Basic_core.Bytes_literal (Bytes.of_string value)))
+  | Some Basic_core.PaymentKeyHash, String _ -> (
+      match Basic_check_intrinsic.keyhash_literal source with
+      | Some (Ok value) -> Ok value
+      | Some (Error error) -> Error error
+      | None ->
+          mismatch Basic_core.PaymentKeyHash
+            "a quoted string of exactly 56 hexadecimal characters (28 bytes)")
+  | Some Basic_core.PosixTime, Integer value ->
+      Ok (expr source.span Basic_core.PosixTime (Basic_core.Time value))
+  | Some Basic_core.Lovelace, Integer value when Z.sign value >= 0 ->
+      Ok (expr source.span Basic_core.Lovelace (Basic_core.Int value))
+  | Some Basic_core.Integer, Integer value ->
+      Ok (expr source.span Basic_core.Integer (Basic_core.Int value))
+  | Some Basic_core.Boolean, Boolean value ->
+      Ok (expr source.span Basic_core.Boolean (Basic_core.Bool value))
+  | Some (Basic_core.Enum _ as typ), Identifier name ->
+      constructor_expr resolver ~expected:typ source.span name
+  | Some Basic_core.PaymentKeyHash, _ ->
+      mismatch Basic_core.PaymentKeyHash
+        "a quoted string of exactly 56 hexadecimal characters (28 bytes)"
+  | Some Basic_core.ByteString, _ ->
+      mismatch Basic_core.ByteString "a quoted string literal"
+  | Some Basic_core.PosixTime, _ ->
+      mismatch Basic_core.PosixTime "an integer literal"
+  | Some Basic_core.Lovelace, Integer _ ->
+      mismatch Basic_core.Lovelace "a non-negative integer literal"
+  | Some Basic_core.Lovelace, _ ->
+      mismatch Basic_core.Lovelace "a non-negative integer literal"
+  | Some Basic_core.Integer, _ ->
+      mismatch Basic_core.Integer "an integer literal"
+  | Some Basic_core.Boolean, _ ->
+      mismatch Basic_core.Boolean "a Boolean literal"
+  | Some typ, _ ->
+      mismatch typ "a literal of that type"
+and bind_checked_declaration environment scope_keys assigned next_id
+    (declaration : Syntax_ast.declaration) (name : Syntax_ast.identifier)
+    kind (value : Basic_core.expr) =
+  let binding =
+    { Basic_core.declared_name = name.spelling; typ = value.Basic_core.typ;
+      kind; span = declaration.span }
+  in
+  match add_binding environment scope_keys assigned binding name.span with
+  | Error error -> Error error
+  | Ok (environment, assigned) ->
+      let assigned = String_set.add (key name.spelling) assigned in
+      let checked, next_id =
+        next_statement next_id declaration.span
+          (Basic_core.Bind (binding, value))
+      in
+      Ok
+        { statements = [ checked ]; environment;
+          scope_keys = String_set.add (key name.spelling) scope_keys;
+          assigned; falls_through = true; next_id }
+and check_const_declaration resolver
+    ?(functions : function_environment = String_map.empty) environment scope_keys
+    assigned next_id declaration name declared_type_name source =
+  let checked_type =
+    match declared_type_name with
+    | None -> Ok None
+    | Some type_name ->
+        Result.map (fun typ -> Some typ) (parse_type resolver type_name)
+  in
+  match checked_type with
+  | Error error -> Error error
+  | Ok declared_type -> (
+      match
+        check_const_initializer resolver ~functions environment assigned
+          ?declared_type source
+      with
+      | Error error -> Error error
+      | Ok value ->
+          bind_checked_declaration environment scope_keys assigned next_id
+            declaration name Basic_core.Const value)
 and check_binding_declaration resolver
    ?(functions : function_environment = String_map.empty) environment scope_keys
    assigned next_id declaration name source kind =
-          (match check_expr resolver ~functions environment assigned source with
-            | Error error -> Error error
-            | Ok value ->
-                let binding =
-                  { Basic_core.declared_name = name.spelling; typ = value.typ;
-                    kind; span = declaration.span }
-                in
-                (match
-                   add_binding environment scope_keys assigned binding name.span
-                 with
-                 | Error error -> Error error
-                 | Ok (environment, assigned) ->
-                     let assigned =
-                       String_set.add (key name.spelling) assigned
-                     in
-                     let checked, next_id =
-                       next_statement next_id declaration.span
-                         (Basic_core.Bind (binding, value))
-                     in
-                     Ok
-                       { statements = [ checked ]; environment;
-                         scope_keys =
-                           String_set.add (key name.spelling) scope_keys;
-                         assigned;
-                         falls_through = true; next_id }))
+  match check_expr resolver ~functions environment assigned source with
+  | Error error -> Error error
+  | Ok value ->
+      bind_checked_declaration environment scope_keys assigned next_id
+        declaration name kind value
 and check_with_as resolver ~functions ~validator_purpose environment scope_keys
     assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
     (type_name : Syntax_ast.type_name) (items : Syntax_ast.item list) =

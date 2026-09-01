@@ -134,7 +134,8 @@ let rec first_signer_present_expression (expression : Core.expr) =
   | Core.Transaction_validity_starts_after _
   | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
   | Core.Transaction_outputs _ -> None
-  | Core.Bool _ | Core.Int _ | Core.Name _ | Core.Enum_constructor _
+  | Core.Bool _ | Core.Int _ | Core.Bytes_literal _ | Core.Name _
+  | Core.Enum_constructor _
   | Core.Time _ | Core.Keyhash _
   | Core.Call _ | Core.Field_projection _ | Core.Unary _ -> None
 

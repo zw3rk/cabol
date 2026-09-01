@@ -140,9 +140,16 @@ let is_signer_list_type = function
    Reuses the shared line-DSL decoder (same 56-hex rule as the CLI route). *)
 let keyhash_literal (source : Syntax_ast.expr) =
   match source.node with
+  | String hex when String.length hex <> 56 ->
+      Some
+        (error_at source.span signer_present_signer_type
+           (Printf.sprintf
+              "a PaymentKeyHash literal is a quoted string of exactly 56 \
+               hexadecimal characters (28 bytes); %d characters given"
+              (String.length hex)))
   | String hex -> (
       match Cabol_backend.Residual_line_dsl.decode_hex hex with
-      | Some bytes when String.length hex = 56 && Bytes.length bytes = 28 ->
+      | Some bytes when Bytes.length bytes = 28 ->
           Some
             (Ok
                { Core.node = Core.Keyhash bytes; typ = Core.PaymentKeyHash;
@@ -150,10 +157,8 @@ let keyhash_literal (source : Syntax_ast.expr) =
       | _ ->
           Some
             (error_at source.span signer_present_signer_type
-               (Printf.sprintf
-                  "a PaymentKeyHash literal is a quoted string of exactly 56 \
-                   hexadecimal characters (28 bytes); %d characters given"
-                  (String.length hex))))
+               "a PaymentKeyHash literal must contain only hexadecimal \
+                characters"))
   | _ -> None
 
 (* A PosixTime deadline stated as an integer literal (posix-ms). *)
