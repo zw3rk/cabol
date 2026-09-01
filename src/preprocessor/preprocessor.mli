@@ -43,7 +43,16 @@ val preprocessed_text : preprocessed -> string
 (** Return the transformed text. *)
 
 val origin_at : preprocessed -> int -> origin
-(** Return the physical origin of a transformed byte boundary. *)
+(** Return the right-biased physical origin of a transformed byte boundary.
+    This preserves the original additive API and is the correct origin for a
+    token that starts at the boundary. *)
+
+val start_origin_at : preprocessed -> int -> origin
+(** Return the right-biased origin for a token start. *)
+
+val end_origin_at : preprocessed -> int -> origin
+(** Return the left-biased origin for a token end.  It can differ from
+    [start_origin_at] where preprocessing joins discontinuous source spans. *)
 
 (** [preprocess_string ~copy_dirs content] preprocesses a string of CABOL source,
     expanding all COPY statements.

@@ -320,9 +320,11 @@ let preprocess_file ~copy_dirs ~filename ~content =
       failwith (sprintf "Circular COPY dependency detected: %s" 
         (String.concat " -> " (List.rev files)))
 
-(** A byte-boundary origin table for preprocessed text.  [origins] has
-    [String.length text + 1] entries so lexer start and end positions both
-    map back to physical source positions. *)
+(** A byte-boundary origin table for preprocessed text.  Each table has
+    [String.length text + 1] entries.  A transformed boundary can join two
+    discontinuous physical spans, so its left and right origins must remain
+    distinct: token ends use [left_origins], while token starts use
+    [right_origins]. *)
 type origin = {
   filename : string;
   line : int;
@@ -331,14 +333,15 @@ type origin = {
 
 type preprocessed = {
   text : string;
-  origins : origin array;
+  left_origins : origin array;
+  right_origins : origin array;
 }
 
 let source_text ~filename text =
   let line = ref 1 in
   let column = ref 0 in
-  let origins = Array.make (String.length text + 1)
-      { filename; line = 1; column = 0 }
+  let origins =
+    Array.make (String.length text + 1) { filename; line = 1; column = 0 }
   in
   for offset = 0 to String.length text do
     origins.(offset) <- { filename; line = !line; column = !column };
@@ -349,17 +352,22 @@ let source_text ~filename text =
       end else
         incr column
   done;
-  { text; origins }
+  { text; left_origins = Array.copy origins; right_origins = origins }
 
 let constant_origin_text origin text =
-  { text; origins = Array.make (String.length text + 1) origin }
+  {
+    text;
+    left_origins = Array.make (String.length text + 1) origin;
+    right_origins = Array.make (String.length text + 1) origin;
+  }
 
 let sub_text located offset length =
   if offset < 0 || length < 0 || offset + length > String.length located.text then
     invalid_arg "Preprocessor.sub_text";
   {
     text = String.sub located.text offset length;
-    origins = Array.sub located.origins offset (length + 1);
+    left_origins = Array.sub located.left_origins offset (length + 1);
+    right_origins = Array.sub located.right_origins offset (length + 1);
   }
 
 let concat_text pieces =
@@ -370,27 +378,51 @@ let concat_text pieces =
   | [] -> invalid_arg "Preprocessor.concat_text: no origin-bearing pieces"
   | first :: _ ->
       let buffer = Buffer.create length in
-      let origins = Array.make (length + 1) first.origins.(0) in
+      let left_origins = Array.make (length + 1) first.left_origins.(0) in
+      let right_origins = Array.make (length + 1) first.right_origins.(0) in
       let offset = ref 0 in
+      let first_piece = ref true in
       List.iter
         (fun piece ->
           Buffer.add_string buffer piece.text;
-          Array.blit piece.origins 0 origins !offset (Array.length piece.origins);
+          let piece_length = String.length piece.text in
+          if !first_piece then begin
+            left_origins.(0) <- piece.left_origins.(0);
+            right_origins.(0) <- piece.right_origins.(0);
+            first_piece := false
+          end else
+            (* Keep the origin immediately before the join, but replace the
+               origin immediately after it.  This also handles zero-length
+               pieces that retain a removed directive or suppressed suffix's
+               physical EOF. *)
+            right_origins.(!offset) <- piece.right_origins.(0);
+          if piece_length > 0 then begin
+            Array.blit piece.left_origins 1 left_origins (!offset + 1)
+              piece_length;
+            Array.blit piece.right_origins 1 right_origins (!offset + 1)
+              piece_length
+          end;
           offset := !offset + String.length piece.text)
         pieces;
-      { text = Buffer.contents buffer; origins }
+      { text = Buffer.contents buffer; left_origins; right_origins }
 
 let replacement_text located start_pos end_pos replacement =
   let old_length = end_pos - start_pos in
   let new_length = String.length replacement in
-  let origins = Array.make (new_length + 1) located.origins.(start_pos) in
+  let left_origins =
+    Array.make (new_length + 1) located.left_origins.(start_pos)
+  in
+  let right_origins =
+    Array.make (new_length + 1) located.right_origins.(start_pos)
+  in
   for offset = 0 to new_length do
     let old_offset =
       if new_length = 0 then 0 else (offset * old_length) / new_length
     in
-    origins.(offset) <- located.origins.(start_pos + old_offset)
+    left_origins.(offset) <- located.left_origins.(start_pos + old_offset);
+    right_origins.(offset) <- located.right_origins.(start_pos + old_offset)
   done;
-  { text = replacement; origins }
+  { text = replacement; left_origins; right_origins }
 
 let apply_replacements_located replacements located =
   List.fold_left
@@ -431,11 +463,17 @@ let apply_suppressing_located suppressions located =
   let rec lines pieces start_pos position =
     if position = String.length located.text then
       let line = sub_text located start_pos (position - start_pos) in
-      List.rev (if suppressed line.text then pieces else line :: pieces)
+      let piece =
+        if suppressed line.text then sub_text located position 0 else line
+      in
+      List.rev (piece :: pieces)
     else if located.text.[position] = '\n' then
       let line = sub_text located start_pos (position - start_pos + 1) in
-      lines (if suppressed line.text then pieces else line :: pieces)
-        (position + 1) (position + 1)
+      let next_position = position + 1 in
+      let piece =
+        if suppressed line.text then sub_text located next_position 0 else line
+      in
+      lines (piece :: pieces) next_position next_position
     else
       lines pieces start_pos (position + 1)
   in
@@ -492,7 +530,7 @@ let rec preprocess_located_content ~copy_dirs ~seen located =
       let suffix =
         sub_text current end_pos (String.length current.text - end_pos)
       in
-      let statement_origin = current.origins.(start_pos) in
+      let statement_origin = current.right_origins.(start_pos) in
       let expanded =
         try expand_copy_located ~copy_dirs ~seen stmt
         with exn ->
@@ -543,10 +581,18 @@ let preprocess_file_with_origins ~copy_dirs ~filename ~content =
 
 let preprocessed_text preprocessed = preprocessed.text
 
-let origin_at preprocessed offset =
-  if offset < 0 || offset >= Array.length preprocessed.origins then
+let check_origin_offset preprocessed offset =
+  if offset < 0 || offset >= Array.length preprocessed.right_origins then
     invalid_arg "Preprocessor.origin_at";
-  preprocessed.origins.(offset)
+  offset
+
+let start_origin_at preprocessed offset =
+  preprocessed.right_origins.(check_origin_offset preprocessed offset)
+
+let end_origin_at preprocessed offset =
+  preprocessed.left_origins.(check_origin_offset preprocessed offset)
+
+let origin_at = start_origin_at
 
 (** Clear the cache *)
 let clear_cache () =

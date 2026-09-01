@@ -112,12 +112,16 @@ let parse_string ?(filename = "<string>") source =
 let parse_preprocessed preprocessed =
   with_parse_lock (fun () ->
     let source = Preprocessor.preprocessed_text preprocessed in
-    let initial_origin = Preprocessor.origin_at preprocessed 0 in
+    let initial_origin = Preprocessor.start_origin_at preprocessed 0 in
     let lexbuf = Lexer.from_string initial_origin.filename source in
     let raw_start = ref lexbuf.Lexing.lex_start_p in
     let raw_current = ref lexbuf.Lexing.lex_curr_p in
-    let physical_position position =
-      let origin = Preprocessor.origin_at preprocessed position.Lexing.pos_cnum in
+    let physical_position
+        (origin_at : Preprocessor.preprocessed -> int -> Preprocessor.origin)
+        position =
+      let (origin : Preprocessor.origin) =
+        origin_at preprocessed position.Lexing.pos_cnum
+      in
       {
         Lexing.pos_fname = origin.filename;
         pos_lnum = origin.line;
@@ -131,8 +135,10 @@ let parse_preprocessed preprocessed =
       let token = Lexer.next_token lexbuf in
       raw_start := lexbuf.Lexing.lex_start_p;
       raw_current := lexbuf.Lexing.lex_curr_p;
-      lexbuf.Lexing.lex_start_p <- physical_position !raw_start;
-      lexbuf.Lexing.lex_curr_p <- physical_position !raw_current;
+      lexbuf.Lexing.lex_start_p <-
+        physical_position Preprocessor.start_origin_at !raw_start;
+      lexbuf.Lexing.lex_curr_p <-
+        physical_position Preprocessor.end_origin_at !raw_current;
       token
     in
     let source_line position =
@@ -150,7 +156,9 @@ let parse_preprocessed preprocessed =
     in
     try Ok (Parser.program next_token lexbuf) with
     | Lexer.LexError (message, raw_position) ->
-        let position = physical_position raw_position in
+        let position =
+          physical_position Preprocessor.start_origin_at raw_position
+        in
         Error
           (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR"
              position.pos_fname position ("Lexical error: " ^ message))
