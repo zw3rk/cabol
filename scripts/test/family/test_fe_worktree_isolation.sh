@@ -674,6 +674,97 @@ if test -e "$lock_path"; then
   fail_case stale_lock_recovery "writer lock remained after explicit recovery"
 fi
 
+# Two recoverers must not retire a successor generation. Pause only the first
+# directory move of this lock path; a live writer started in that window must
+# still own the lock after the delayed recoverer resumes.
+race_bin="$workdir/race-mv-bin"
+race_paused="$workdir/race-r1.paused"
+race_claim="$workdir/race-r1.claim"
+race_b_marker="$workdir/race-successor.marker"
+mkdir -p "$race_bin"
+printf '%s\n' \
+  '#!/bin/sh' \
+  'src=""' \
+  'dst=""' \
+  'if test "${1:-}" = --; then src="${2:-}"; dst="${3:-}"; else src="${1:-}"; dst="${2:-}"; fi' \
+  'if test "$src" = "$GLM_TEST_LOCK"; then' \
+  '  case "$dst" in' \
+  '    *.retired.*|*.stale.*)' \
+  '      if mkdir "$GLM_TEST_CLAIM" 2>/dev/null; then' \
+  '        : >"$GLM_TEST_PAUSED"' \
+  '        sleep 2' \
+  '      fi' \
+  '      ;;' \
+  '  esac' \
+  'fi' \
+  'exec /bin/mv "$@"' \
+  >"$race_bin/mv"
+chmod +x "$race_bin/mv"
+mkdir -p "$lock_path"
+printf '%s\n' 'format=3' 'state=running' 'owner_pid=999999' \
+  'owner_started=Mon Jan 1 00:00:00 2001' 'token=race-gen-a' \
+  >"$lock_path/owner.env"
+printf '%s\n' 'format=3' 'token=race-gen-a' 'child_pid=999998' \
+  'child_started=Mon Jan 1 00:00:00 2001' 'child_pgid=999998' \
+  'child_group_isolated=1' >"$lock_path/child.env"
+PATH="$race_bin:$PATH" GLM_TEST_LOCK="$lock_path" \
+  GLM_TEST_PAUSED="$race_paused" GLM_TEST_CLAIM="$race_claim" \
+  "$guard" recover --recover-stale-lock --lane karda --task guard-r1 \
+  --path "$karda" --branch family/karda-guard-r1 --base "$base_sha" \
+  --controller-root "$controller" \
+  >"$workdir/race-r1.out" 2>&1 &
+race_r1=$!
+extra_writer_pids+=("$race_r1")
+if ! wait_for_file "$race_paused" 80; then
+  fail_case successor_generation_race "delayed recoverer did not pause at lock retirement"
+  kill -TERM "$race_r1" 2>/dev/null || true
+else
+  set +e
+  "$guard" recover --recover-stale-lock --lane karda --task guard-r1 \
+    --path "$karda" --branch family/karda-guard-r1 --base "$base_sha" \
+    --controller-root "$controller" \
+    >"$workdir/race-r2.out" 2>&1
+  set -e
+  env CABOL_CTRL_ROOT="$controller" CABOL_KARDA_ROOT="$karda" \
+    CABOL_FE_TASK=guard-r1 CABOL_FE_BRANCH=family/karda-guard-r1 \
+    CABOL_FE_BASE="$base_sha" ZCODE_BIN="$mock_writer" \
+    MOCK_FE_WRITER_MODE=hold MOCK_FE_WRITER_MARKER="$race_b_marker" \
+    "$karda_tui" >"$workdir/race-successor.out" 2>&1 &
+  race_b=$!
+  extra_writer_pids+=("$race_b")
+  wait_for_file "$race_b_marker" 40 || true
+  race_successor_pid=""
+  if test -f "$race_b_marker"; then
+    race_successor_pid="$(cat "$race_b_marker")"
+    extra_mock_pids+=("$race_successor_pid")
+  fi
+  wait "$race_r1" 2>/dev/null || true
+  if test -n "$race_successor_pid" \
+    && kill -0 "$race_successor_pid" 2>/dev/null; then
+    if ! test -d "$lock_path"; then
+      fail_case successor_generation_race \
+        "stale recoverer retired a live successor lock generation"
+    else
+      race_token="$(awk -F= '$1 == "token" { print $2; exit }' \
+        "$lock_path/owner.env" 2>/dev/null || true)"
+      if test "$race_token" = race-gen-a; then
+        fail_case successor_generation_race \
+          "successor writer is live under the retired generation token"
+      fi
+    fi
+    kill -TERM "$race_successor_pid" 2>/dev/null || true
+    wait_for_exit "$race_successor_pid" 40 || true
+  fi
+  kill -TERM "$race_b" 2>/dev/null || true
+  wait "$race_b" 2>/dev/null || true
+  if test -n "$race_successor_pid" && kill -0 "$race_successor_pid" 2>/dev/null; then
+    kill -KILL "$race_successor_pid" 2>/dev/null || true
+  fi
+  remove_test_lock "$lock_path"
+  find "$workdir" -name 'cabol-fe-writer.lock.retired.*' -prune -exec rm -rf {} + \
+    2>/dev/null || true
+fi
+
 dispatch_log="$workdir/dispatch-log"
 mkdir -p "$dispatch_log"
 expect_accept dispatch_four env CABOL_CTRL_ROOT="$repo_root" \

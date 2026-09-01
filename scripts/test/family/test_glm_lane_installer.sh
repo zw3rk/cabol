@@ -229,4 +229,114 @@ wait "$publication_second"
 diff -qr "$repo_skill" "$publication_target"
 test ! -e "$publication_lock"
 
+# A relative target must be rejected and must not leave a public path.
+relative_root="$workdir/relative"
+mkdir -p "$relative_root/client"
+set +e
+(
+  cd "$relative_root"
+  "$installer" "client/glm-lane"
+) >"$workdir/relative.out" 2>&1
+relative_ec=$?
+set -e
+test "$relative_ec" -ne 0
+if test -e "$relative_root/client/glm-lane" \
+  || test -L "$relative_root/client/glm-lane"; then
+  echo "relative install left a public target" >&2
+  exit 1
+fi
+if test -e "$relative_root/client/.glm-lane.versions"; then
+  echo "relative install left a version root" >&2
+  exit 1
+fi
+
+# A symlinked version root must not publish outside the target parent.
+symlink_parent="$workdir/symlink-parent"
+escaped_versions="$workdir/escaped-versions"
+mkdir -p "$symlink_parent" "$escaped_versions"
+seed_old_target "$symlink_parent/glm-lane"
+ln -s "$escaped_versions" "$symlink_parent/.glm-lane.versions"
+set +e
+"$installer" "$symlink_parent/glm-lane" >"$workdir/versions-symlink.out" 2>&1
+versions_symlink_ec=$?
+set -e
+test "$versions_symlink_ec" -ne 0
+test -f "$symlink_parent/glm-lane/old-valid"
+escaped_count="$(find "$escaped_versions" -mindepth 1 | wc -l | tr -d ' ')"
+test "$escaped_count" = 0
+test ! -e "$symlink_parent/.glm-lane.install.lock"
+
+# Two stale-lock recoverers must not retire a successor install lock.
+stale_parent="$workdir/stale-race"
+stale_target="$stale_parent/glm-lane"
+stale_lock="$stale_parent/.glm-lane.install.lock"
+stale_bin="$workdir/stale-race-bin"
+stale_paused="$workdir/stale-r1.paused"
+stale_claim="$workdir/stale-r1.claim"
+stale_copy_pauses="$workdir/stale-copy-pauses"
+mkdir -p "$stale_parent" "$stale_bin" "$stale_copy_pauses"
+seed_old_target "$stale_target"
+mkdir -- "$stale_lock"
+printf '%s\n' 'pid=999999' 'started=Mon Jan 1 00:00:00 2001' \
+  >"$stale_lock/owner.env"
+printf '%s\n' \
+  '#!/bin/sh' \
+  'src=""' \
+  'dst=""' \
+  'if test "${1:-}" = --; then src="${2:-}"; dst="${3:-}"; else src="${1:-}"; dst="${2:-}"; fi' \
+  'if test "$src" = "$GLM_TEST_LOCK"; then' \
+  '  case "$dst" in' \
+  '    *.stale.*|*.retired.*)' \
+  '      if mkdir "$GLM_TEST_CLAIM" 2>/dev/null; then' \
+  '        : >"$GLM_TEST_PAUSED"' \
+  '        sleep 2' \
+  '      fi' \
+  '      ;;' \
+  '  esac' \
+  'fi' \
+  'exec "$GLM_TEST_REAL_MV" "$@"' \
+  >"$stale_bin/mv"
+printf '%s\n' \
+  '#!/bin/sh' \
+  ': >"$GLM_TEST_PAUSE_DIR/$$"' \
+  'sleep 3' \
+  'exec "$GLM_TEST_REAL_CP" "$@"' \
+  >"$stale_bin/cp"
+chmod +x "$stale_bin/mv" "$stale_bin/cp"
+PATH="$stale_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
+  GLM_TEST_LOCK="$stale_lock" GLM_TEST_PAUSED="$stale_paused" \
+  GLM_TEST_CLAIM="$stale_claim" \
+  "$installer" "$stale_target" >"$workdir/stale-r1.out" 2>&1 &
+stale_r1=$!
+test_pids+=("$stale_r1")
+wait_for_file "$stale_paused"
+PATH="$stale_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
+  GLM_TEST_REAL_CP="$real_cp" GLM_TEST_PAUSE_DIR="$stale_copy_pauses" \
+  GLM_TEST_LOCK="$stale_lock" \
+  "$installer" "$stale_target" >"$workdir/stale-r2.out" 2>&1 &
+stale_r2=$!
+test_pids+=("$stale_r2")
+for _ in {1..200}; do
+  test "$(find "$stale_copy_pauses" -type f | wc -l | tr -d ' ')" -ge 1 && break
+  sleep 0.01
+done
+successor_owner=""
+if test -f "$stale_lock/owner.env"; then
+  successor_owner="$(awk -F= '$1 == "pid" { print $2; exit }' \
+    "$stale_lock/owner.env")"
+fi
+wait "$stale_r1"
+if test -n "$successor_owner" && kill -0 "$successor_owner" 2>/dev/null; then
+  if ! test -d "$stale_lock"; then
+    echo "stale recoverer retired a live successor install lock" >&2
+    exit 1
+  fi
+  current_owner="$(awk -F= '$1 == "pid" { print $2; exit }' \
+    "$stale_lock/owner.env" 2>/dev/null || true)"
+  test "$current_owner" = "$successor_owner"
+fi
+wait "$stale_r2"
+diff -qr "$repo_skill" "$stale_target"
+test ! -e "$stale_lock"
+
 echo "glm-lane installer transaction: PASS"

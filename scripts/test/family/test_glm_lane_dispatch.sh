@@ -21,7 +21,18 @@ source "$bounded"
 touch "$mock_zjs"
 
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/glm-lane-test.XXXXXX")"
-cleanup() { rm -rf -- "$workdir"; }
+cleanup() {
+  local pid
+  if test -n "${MOCK_GLM_ORPHAN_PIDFILE:-}" \
+    && test -f "$MOCK_GLM_ORPHAN_PIDFILE"; then
+    pid="$(cat "$MOCK_GLM_ORPHAN_PIDFILE" 2>/dev/null || true)"
+    if [[ "$pid" =~ ^[0-9]+$ ]] && test "$pid" != 57540; then
+      kill -TERM "$pid" 2>/dev/null || true
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
+  fi
+  rm -rf -- "$workdir"
+}
 trap cleanup EXIT
 
 init_repo() {
@@ -145,8 +156,8 @@ assert_contains "$out" "sync done lane=pascard" "different-file WO"
 dest="$LANE_CWD/.glm-wo/$(basename "$diff_wo")"
 test ! -e "$dest"
 
-# 3) Recovery remains closed when the guarded ZCode process exits but a
-# descendant in its recorded process group is still alive.
+# 3) Normal synchronous return must drain ordinary descendants and the lock
+# before the parent returns. A later writer must not need stale recovery.
 export MOCK_GLM_MODE=orphan
 orphan_pidfile="$workdir/mock-orphan.pid"
 export MOCK_GLM_ORPHAN_PIDFILE="$orphan_pidfile"
@@ -154,34 +165,24 @@ LOGDIR="$workdir/orphan-descendant"
 mkdir -p "$LOGDIR"
 "$dispatch" "${TASK_ARGS[@]}" --prompt "orphan probe" \
   --logdir "$LOGDIR" --sync >/dev/null
-orphan_pid="$(wait_for_mock_pid "$orphan_pidfile")"
 writer_lock="$(git -C "$LANE_CWD" rev-parse --git-path cabol-fe-writer.lock)"
-test -d "$writer_lock"
-set +e
-"$dispatch" "${TASK_ARGS[@]}" --prompt "must reject live descendant" \
-  --logdir "$workdir/orphan-normal-reject" --sync >/dev/null 2>&1
-normal_ec=$?
-"$dispatch" "${TASK_ARGS[@]}" --recover-stale-lock \
-  --prompt "must reject live descendant recovery" \
-  --logdir "$workdir/orphan-recovery-reject" --sync >/dev/null 2>&1
-recovery_ec=$?
-set -e
-test "$normal_ec" -ne 0
-test "$recovery_ec" -ne 0
-test -d "$writer_lock"
-kill -TERM "$orphan_pid" 2>/dev/null || true
-for _ in {1..20}; do
-  kill -0 "$orphan_pid" 2>/dev/null || break
-  sleep 0.05
-done
-kill -0 "$orphan_pid" 2>/dev/null \
-  && { echo "orphan descendant did not exit" >&2; exit 1; }
+if test -f "$orphan_pidfile"; then
+  orphan_pid="$(cat "$orphan_pidfile")"
+  if [[ "$orphan_pid" =~ ^[0-9]+$ ]] && kill -0 "$orphan_pid" 2>/dev/null; then
+    echo "ordinary descendant remained after synchronous dispatch" >&2
+    kill -TERM "$orphan_pid" 2>/dev/null || true
+    exit 1
+  fi
+fi
+if test -d "$writer_lock"; then
+  echo "writer lock remained after synchronous dispatch drained" >&2
+  exit 1
+fi
 export MOCK_GLM_MODE=ok
-"$dispatch" "${TASK_ARGS[@]}" --recover-stale-lock \
-  --prompt "recovery after descendant exit" \
-  --logdir "$workdir/orphan-recovered" --sync >/dev/null
-test ! -e "$writer_lock"
 unset MOCK_GLM_ORPHAN_PIDFILE
+"$dispatch" "${TASK_ARGS[@]}" --prompt "next writer after drained descendant" \
+  --logdir "$workdir/orphan-next-writer" --sync >/dev/null
+test ! -e "$writer_lock"
 
 # 4) Sync zero-byte log fails.
 export MOCK_GLM_MODE=zero
