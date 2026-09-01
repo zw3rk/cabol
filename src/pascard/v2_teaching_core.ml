@@ -375,6 +375,25 @@ let build_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
             ~site:(site_of ~name:"teaching.accept" accept_span)
         with
         | Error err -> Error (Frag err)
+        | Ok terminal
+          when legs = []
+               && purpose = Cabol_kernel.Script_context.Spending -> (
+            (* FC00 is the empty business conjunction, but it still consumes
+               one exact Plutus V3 Spending ScriptContext.  Use the same
+               shared decoder as [Residual_sc_pred.compile_accept_all]: it
+               validates the outer Context and TxInfo shapes, then records
+               the ScriptInfo Spending gate which [F.term] emits once. *)
+            match
+              F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                ~context_var:"ctx"
+                ~decoder_use_site:
+                  (site_of ~name:"teaching.context" purpose_span)
+                ~stable_projection_site:None
+                ~reject:"pascard-teaching: malformed Spending ScriptContext"
+                ~body:(fun _context -> Ok terminal)
+            with
+            | Error err -> Error (Frag err)
+            | Ok fragment -> Ok fragment)
         | Ok terminal -> (
             let body =
               List.fold_left
