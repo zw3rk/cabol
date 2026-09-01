@@ -1,7 +1,17 @@
 (test
  (name test_replacing_fix)
  (libraries cabol_preprocessor cabol_parser cabol_common ounit2 str)
- (modules test_replacing_fix))
+ (modules test_replacing_fix)
+ (deps
+  ../copybooks/test_suppress.cpy
+  golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.cabol
+  golden/sourcemaps/test_replace_directive/test_replace_directive.cabol
+  fixtures/source_origin/replace_adjacent.cabol
+  fixtures/source_origin/collision.cabol
+  fixtures/source_origin/origin_collision.cpy)
+ (action
+  (chdir %{workspace_root}
+   (run %{test}))))
 
 (test
  (name test_features)

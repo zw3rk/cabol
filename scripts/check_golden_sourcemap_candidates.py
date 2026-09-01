@@ -404,6 +404,52 @@ def self_test() -> None:
             else:
                 raise AssertionError(f"{label} provenance mutant passed")
 
+        # A repair is source-qualified.  A copybook can have the same line and
+        # byte column as the main file without inheriting the main-file move.
+        main_source = (
+            "test/golden/sourcemaps/test_copy_suppressing/"
+            "test_copy_suppressing.cabol"
+        )
+        copy_source = "copybooks/colliding_site.cpy"
+        collision_golden = [
+            (0, 0, main_source, 19, 10, "main"),
+            (0, 1, copy_source, 19, 10, "copy"),
+        ]
+        collision_repaired = [
+            (0, 0, main_source, 18, 10, "main"),
+            (0, 1, copy_source, 19, 10, "copy"),
+        ]
+        validate_provenance(
+            candidate_map,
+            "test_copy_suppressing",
+            collision_repaired,
+            collision_golden,
+        )
+        collision_mutant = [
+            (0, 0, main_source, 18, 10, "main"),
+            (0, 1, copy_source, 18, 10, "copy"),
+        ]
+        try:
+            validate_provenance(
+                candidate_map,
+                "test_copy_suppressing",
+                collision_mutant,
+                collision_golden,
+            )
+        except AuditError:
+            pass
+        else:
+            raise AssertionError("source-collision repair mutant passed")
+
+        # Source Map v3 columns are byte offsets.  The ASCII x starts at byte
+        # column two even though it is the second Unicode code point.
+        utf8_source = fixture / "utf8.cabol"
+        utf8_source.write_bytes("\u00e9x\n".encode("utf-8"))
+        validate_original_positions(
+            candidate_map,
+            [(0, 0, str(utf8_source), 0, 2, "utf8-byte-column")],
+        )
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
