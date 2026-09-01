@@ -28,6 +28,20 @@
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 
+; FC07: one public-route artifact must enforce the declared GiftDatum shape.
+(test
+ (name test_fc07_datum_arity)
+ (modules test_fc07_datum_arity family_frozen_data family_strict_json)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 yojson)
+ (deps ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv KARDA_FROZEN_SEMANTIC
+   %{dep:../../test/family/frozen_semantic_cases.json}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; WO-POSTL4 FC05/FC06 frozen vectors + anti-spec (red-first).
 (test
  (name test_contract_context_fc0506)
