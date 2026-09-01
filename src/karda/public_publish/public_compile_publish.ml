@@ -7,6 +7,7 @@ type pending = {
   backup : string;
   mutable backup_taken : bool;
   mutable had_original : bool;
+  mutable published : bool;
 }
 
 exception Publication_failure of string
@@ -70,7 +71,8 @@ let publish_with_rename rename (files : (string * string) list) :
         (fun entry ->
           if entry.backup_taken then (
             remove_file entry.destination;
-            if entry.had_original then rename entry.backup entry.destination))
+            if entry.had_original then rename entry.backup entry.destination)
+          else if entry.published then remove_file entry.destination)
         entries;
       cleanup entries
     in
@@ -99,7 +101,8 @@ let publish_with_rename rename (files : (string * string) list) :
                        stage;
                        backup;
                        backup_taken = false;
-                       had_original = false }
+                       had_original = false;
+                       published = false }
                     :: acquired)
                     rest
                 with exn ->
@@ -128,7 +131,9 @@ let publish_with_rename rename (files : (string * string) list) :
                   entry.backup_taken <- true)
             entries;
           List.iter
-            (fun entry -> rename entry.stage entry.destination)
+            (fun entry ->
+              rename entry.stage entry.destination;
+              entry.published <- true)
             entries;
           cleanup entries;
           Ok ()
