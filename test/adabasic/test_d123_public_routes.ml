@@ -263,6 +263,66 @@ let fc07_context signatories =
                 ] ) ] )
   | _ -> assert_failure "fixture did not produce a Spending ScriptContext"
 
+let replace_fc07_datum maybe_datum signatories =
+  match fc07_context signatories with
+  | Constr
+      ( context_tag,
+        [ txinfo; redeemer;
+          Constr (script_info_tag, [ tx_out_ref; _current_datum ]) ] ) ->
+      Constr
+        ( context_tag,
+          [ txinfo; redeemer;
+            Constr (script_info_tag, [ tx_out_ref; maybe_datum ]) ] )
+  | _ -> assert_failure "fixture lost its Spending datum position"
+
+let general_boolean_source =
+  let literal character = String.make 56 character in
+  String.concat "\n"
+    [ "CONTRACT GeneralBoolean";
+      "TARGET Cardano.PlutusV3";
+      "VALIDATOR Main SPENDING";
+      "CONST A AS PaymentKeyHash = \"" ^ literal 'a' ^ "\"";
+      "CONST B AS PaymentKeyHash = \"" ^ literal 'b' ^ "\"";
+      "CONST C AS PaymentKeyHash = \"" ^ literal 'c' ^ "\"";
+      "CONST D AS PaymentKeyHash = \"" ^ literal 'd' ^ "\"";
+      "REQUIRE TRANSACTION_SIGNED_BY(A) OR (TRANSACTION_SIGNED_BY(B) AND (TRANSACTION_SIGNED_BY(C) OR TRANSACTION_SIGNED_BY(D)))";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
+let test_general_boolean_non_threshold_tree _ =
+  let outcome =
+    Adabasic_canonical_cli.compile_source_for_output
+      ~output_file:"general-boolean.uplc" ~filename:"general-boolean.abas"
+      general_boolean_source
+  in
+  let artifacts =
+    match outcome.Compile.artifacts with
+    | Some artifacts when not (Diagnostic.has_error outcome.diagnostics) ->
+        artifacts
+    | _ ->
+        assert_failure
+          ("general Boolean compile failed: "
+          ^ String.concat "; "
+              (List.map Diagnostic.to_string outcome.diagnostics))
+  in
+  let key character = bytes_of_hex (String.make 56 character) in
+  let context signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  assert_unit_success "general Boolean accepts its left leaf" artifacts
+    (context [ key 'a' ]);
+  assert_unit_success "general Boolean accepts nested B AND C" artifacts
+    (context [ key 'b'; key 'c' ]);
+  assert_unit_success "general Boolean accepts nested B AND D" artifacts
+    (context [ key 'b'; key 'd' ]);
+  assert_validator_failure "general Boolean rejects B alone" artifacts
+    (context [ key 'b' ]);
+  assert_validator_failure "general Boolean rejects C OR D without B" artifacts
+    (context [ key 'c'; key 'd' ])
+
 let rec parse_data = function
   | `List [ `String "b"; `String hex ] -> B (hex_to_bytes hex)
   | `List [ `String "i"; `Int n ] -> I (Z.of_int n)
@@ -484,7 +544,13 @@ let test_fc07_datum_beneficiary_public_route _ =
   assert_unit_success "FC07 direct datum accepts exactly MAX8 signatories"
     artifacts (fc07_context (List.init 8 (fun _ -> fc07_beneficiary)));
   assert_validator_failure "FC07 direct datum rejects MAX8+1 signatories"
-    artifacts (fc07_context (List.init 9 (fun _ -> fc07_beneficiary)))
+    artifacts (fc07_context (List.init 9 (fun _ -> fc07_beneficiary)));
+  assert_validator_failure "FC07 direct datum rejects absent datum" artifacts
+    (replace_fc07_datum (Constr (Z.one, [])) [ fc07_beneficiary ]);
+  assert_validator_failure "FC07 direct datum rejects wrong datum arity"
+    artifacts
+    (replace_fc07_datum (Constr (Z.zero, [ I Z.zero; I Z.one ]))
+       [ fc07_beneficiary ])
 
 let test_d123_public_route_blockers _ =
   let blockers = ref [] in
@@ -525,6 +591,8 @@ let suite =
          >:: test_fc02_exact_message_and_signer_public_route;
          "FC03 general Boolean 2-of-3 signer tree"
          >:: test_fc03_boolean_two_of_three_public_route;
+         "general Boolean signer tree is not a threshold recognizer"
+         >:: test_general_boolean_non_threshold_tree;
          "FC04 MINTING authority and exact-one-mint"
          >:: test_fc04_minting_authority_public_route;
          "FC07 direct datum beneficiary signer"
