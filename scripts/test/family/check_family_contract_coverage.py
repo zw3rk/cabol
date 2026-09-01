@@ -1118,7 +1118,25 @@ CONJUNCT_CONTROLS = [
 
 
 def tracked_files():
-    raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+    try:
+        raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        # A clean `git archive` has no repository metadata.  The census only
+        # consumes tracked paths below examples/ and comparison/, so those two
+        # archive-owned trees are the complete deterministic fallback.  Do not
+        # mask a broken Git checkout: fallback is valid only when .git is absent.
+        if (ROOT / ".git").exists():
+            raise
+        inventory = []
+        for relative_root in ("examples", "comparison"):
+            directory = ROOT / relative_root
+            if directory.exists():
+                inventory.extend(
+                    path.relative_to(ROOT).as_posix()
+                    for path in directory.rglob("*")
+                    if path.is_file() or path.is_symlink()
+                )
+        return sorted(inventory)
     return [item.decode() for item in raw.split(b"\0") if item]
 
 
