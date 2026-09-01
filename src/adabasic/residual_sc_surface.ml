@@ -3336,15 +3336,16 @@ type narrow_binders = {
   b_policy : string option;
 }
 
-let compile_narrowing_program ?(residual_mode = Arts.Residual)
-    (rs : resolved_narrowing) =
+let compile_narrowing_program ?(residual_mode = Arts.Residual) ?output_file
+    ?filename ?source (rs : resolved_narrowing) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail message =
     invalid_arg ("adabasic narrowing: " ^ message)
   in
   let loc line =
     {
-      Cabol_common.Ast.filename = "adabasic-residual-sc.abas";
+      Cabol_common.Ast.filename =
+        Option.value filename ~default:"adabasic-residual-sc.abas";
       line_start = line;
       line_end = line;
       col_start = 0;
@@ -3561,6 +3562,12 @@ let compile_narrowing_program ?(residual_mode = Arts.Residual)
     Cabol_backend.Cps_builder.program ~name:"adabasic-scriptcontext-narrowing"
       ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
   in
+  let source_map_locs =
+    match output_file with
+    | None -> None
+    | Some output_file ->
+        Some (get (Fragment.to_source_map_locs ~output_file fragment))
+  in
   let config =
     let c = Cabol_backend.Backend_config.default () in
     {
@@ -3569,19 +3576,22 @@ let compile_narrowing_program ?(residual_mode = Arts.Residual)
       language_id = "adabasic";
       language_version = "0.0.0";
       pretty = true;
-      emit_source_map = false;
+      emit_source_map = Option.is_some source_map_locs;
       residual_mode = Some residual_mode;
     }
   in
   let input : Cabol_backend.Backend_input.t =
     {
       program;
-      source_files = [];
+      source_files =
+        (match filename, source with
+        | Some path, Some content -> [ { path; content = Some content } ]
+        | _ -> []);
       field_strategy = No_fields;
       language_id = "adabasic";
       language_version = "0.0.0";
       purpose = Some rs.rs_purpose;
-      source_map_locs = None;
+      source_map_locs;
     }
   in
   Cabol_backend.Compile.compile_from_cps config input
@@ -3591,7 +3601,7 @@ let compile_narrowing_program ?(residual_mode = Arts.Residual)
 let error_outcome ?line ?(code = "ABAS-RESIDUAL-SC") ?(filename = "") msg =
   Dsl.error_outcome ~code ~language_id:"adabasic" ?line ~filename msg
 
-let try_compile ?residual_mode (src : string) =
+let try_compile ?residual_mode ?output_file ?filename (src : string) =
   (* S4: the honesty stamp is selected by an explicit caller flag and/or the
      source's parsed MODE directive — never by comment text. The directive is
      pulled out of the numbered lines once, here, so every route below sees a
@@ -3623,7 +3633,8 @@ let try_compile ?residual_mode (src : string) =
                     Some
                       (Dsl.guarding_route ~code:"ABAS-SC-NARROW"
                          ~language_id:"adabasic" (fun () ->
-                              compile_narrowing_program ~residual_mode resolved)))
+                              compile_narrowing_program ~residual_mode
+                                ?output_file ?filename ~source:src resolved)))
           else if is_record_candidate src then
             (* The record route is tried before the legacy scanner: its
                declarations (PLUTUS / DATUM TYPE / CONTEXT / REDEEMER lines)

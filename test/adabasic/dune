@@ -476,12 +476,13 @@
 
 ; Installed executable contract for the exact family public compile profile.
 (test
- (name test_public_compile_profile)
- (modules test_public_compile_profile)
- (libraries unix ounit2 yojson)
+ (name test_l4_public_compile)
+ (modules test_l4_public_compile)
+ (libraries cabol.adabasic adabasic_public_profile_private cabol.backend cabol.common unix ounit2 yojson)
  (deps
   (package cabol)
-  ../../examples/family/contracts/FC00-always-accept/adabasic/port.abas)
+  ../../test/family/family_contract_coverage.json
+  (glob_files ../../examples/family/contracts/*/adabasic/*.abas))
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

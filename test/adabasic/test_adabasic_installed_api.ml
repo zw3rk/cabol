@@ -22,6 +22,8 @@ let install_root = Filename.concat project_root "_build/install/default/lib"
 let installed_facade =
   Filename.concat install_root "cabol/adabasic/cabol_adabasic.cmi"
 
+let installed_api_dir = Filename.concat install_root "cabol/adabasic"
+
 let read path = In_channel.with_open_bin path In_channel.input_all
 
 type command_result = { status : int; stdout : string; stderr : string }
@@ -74,7 +76,54 @@ let compile source output =
        (Filename.quote install_root) (Filename.quote path)
        (Filename.quote output) (Filename.quote source))
 
+let baseline_interfaces =
+  [ ("adabasic.mli", "0331c720bef2b8a22aebdd5083963b18");
+    ("adabasic_canonical_cli.mli", "f8bdf70507abfe4ad7adbd27953e33d1");
+    ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
+    ("basic_check.mli", "b03f32dc14df3b693b51fcbd9b62c8db");
+    ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
+    ("basic_context_residual.mli", "2c47de9818607c3e1f7a3fde16595c6d");
+    ("basic_core.mli", "421bc57fdb33ef6666d0f0fcda36ab8b");
+    ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
+    ("basic_eval.mli", "b8305c67afb0f65ae62dd89e3c65cdca");
+    ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
+    ("basic_fc03_residual.mli", "9eb7ea1664b9e1001bfd461050357e4b");
+    ("basic_fc05_residual.mli", "b5d69f1f0461c597ff302627f9274a55");
+    ("basic_fc06_residual.mli", "bf9a33ef5a184b18fe53cf9c526d5859");
+    ("basic_function_graph.mli", "72198c7b6105c6c0899d4ec35cdc6339");
+    ("basic_pluc_measurement.mli", "adf9c553565b928f0b9b39a0954a0b91");
+    ("basic_source_map_evidence.mli", "3149e76976b8227576b9cd18807896da");
+    ("basic_type_check.mli", "c5e833edc577678d880a586d8c62ec77");
+    ("residual.mli", "286c5ee54a9c85153bd7ffafdbde051e");
+    ("syntax.mli", "60c2128dda849d59dfadd5d9fe9340fb");
+    ("syntax_ast.mli", "6f0b655a97fcea8ab71b4a320c7d8033");
+    ("syntax_expression_parser.mli", "c1df50df46e9eb0b918a2f54574b410c");
+    ("syntax_for_parser.mli", "2c76211e36db133b8f8542ee59b80005");
+    ("syntax_format.mli", "2682e047bb37e9451cc5a82578837027");
+    ("syntax_function_parser.mli", "968a5a38c6712e9180d1da8e823d9e7f");
+    ("syntax_nongoal.mli", "18761198c0d2fedaa15effbf84aa0a3b");
+    ("syntax_parser.mli", "c87bcc28ef095f1c5fff7ba02134aeda");
+    ("syntax_type_parser.mli", "f5a8f7d988cb5ba63af6f88e9bd1e2c2") ]
+
+let assert_exact_installed_interfaces () =
+  let installed =
+    Sys.readdir installed_api_dir |> Array.to_list
+    |> List.filter (fun filename -> Filename.check_suffix filename ".mli")
+    |> List.sort String.compare
+  and expected =
+    List.map fst baseline_interfaces |> List.sort String.compare
+  in
+  assert_equal ~msg:"complete installed AdaBasic interface inventory" expected
+    installed;
+  List.iter
+    (fun (filename, expected_digest) ->
+      let actual = read (Filename.concat installed_api_dir filename) in
+      assert_equal ~msg:(filename ^ " exact baseline digest") expected_digest
+        (Digest.to_hex (Digest.string actual)))
+    baseline_interfaces
+
 let test_supported_facade_compiles_and_runs _ =
+  assert_exact_installed_interfaces ();
   let client =
     {|
 module A = Cabol_adabasic.Adabasic
