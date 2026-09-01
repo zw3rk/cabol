@@ -24,6 +24,41 @@
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 
+; Test-local bound accept vectors + FC04/FC05 public compile profile.
+(test
+ (name test_family_public_blockers)
+ (modules test_family_public_blockers family_frozen_data family_strict_json)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix yojson)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_FROZEN_SEMANTIC
+    %{dep:../../test/family/frozen_semantic_cases.json}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Enrolled FC00 public compile vs exact frozen ABI bytes (red-first).
+(test
+ (name test_fc00_public_abi)
+ (modules test_fc00_public_abi family_frozen_data family_strict_json)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 yojson)
+ (deps
+  ../../examples/family/contracts/FC00-always-accept/pascard/port.pascard
+  ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv PASCARD_FC00_PORT
+    %{dep:../../examples/family/contracts/FC00-always-accept/pascard/port.pascard}
+   (setenv PASCARD_FROZEN_SEMANTIC
+    %{dep:../../test/family/frozen_semantic_cases.json}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; WO-POSTL4 FC05/FC06 frozen vectors + rename/anti-spec (red-first).
 (test
  (name test_contract_context_fc0506)

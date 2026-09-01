@@ -74,5 +74,5 @@
 (executable
  (public_name pascard)
  (name pascard_main)
- (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel unix)
  (modules pascard_main))

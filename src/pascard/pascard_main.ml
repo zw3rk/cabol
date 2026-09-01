@@ -213,9 +213,29 @@ type public_compile_profile = {
   blueprint : string;
 }
 
+(** The CPS optimizer writes substitution counts to stderr. The public
+    compile profile must keep stderr empty on success, so optimizer noise is
+    silenced for the compile call only. Structured family diagnostics are
+    emitted afterwards on the restored stderr (see
+    [emit_machine_diagnostic] below). *)
+let with_silenced_stderr f =
+  flush stderr;
+  let err_fd = Unix.descr_of_out_channel stderr in
+  let saved = Unix.dup err_fd in
+  let devnull = Unix.openfile Filename.null [ Unix.O_WRONLY ] 0o666 in
+  Unix.dup2 devnull err_fd;
+  Unix.close devnull;
+  Fun.protect
+    ~finally:(fun () ->
+      flush stderr;
+      Unix.dup2 saved err_fd;
+      Unix.close saved)
+    f
+
 let cmd_compile_public_profile (profile : public_compile_profile) =
   let outcome =
-    Pascard.compile_file ~output_file:profile.pretty profile.source
+    with_silenced_stderr (fun () ->
+        Pascard.compile_file ~output_file:profile.pretty profile.source)
   in
   if Diagnostic.has_error outcome.diagnostics then (
     emit_machine_diagnostic outcome.diagnostics;
