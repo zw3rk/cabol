@@ -213,6 +213,27 @@
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 
+; D123 R1: public compile/eval of enrolled FC00 + FC01 claim frozen vectors.
+(test
+ (name test_scriptcontext_abi_semantics)
+ (modules test_scriptcontext_abi_semantics family_frozen_data family_strict_json)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 yojson)
+ (deps
+  ../../examples/family/contracts/FC00-always-accept/cardalog/port.clog
+  ../../examples/family/contracts/FC01-vesting/cardalog/claim.clog
+  ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv CARDALOG_FC00_PORT
+    %{dep:../../examples/family/contracts/FC00-always-accept/cardalog/port.clog}
+   (setenv CARDALOG_FC01_CLAIM
+    %{dep:../../examples/family/contracts/FC01-vesting/cardalog/claim.clog}
+    (setenv CARDALOG_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
 ; WO-POSTL4 FC05/FC06 frozen vectors + anti-spec (red-first).
 (test
  (name test_contract_context_fc0506)
