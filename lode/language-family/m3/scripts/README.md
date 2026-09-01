@@ -51,11 +51,22 @@ export CABOL_PASCARD_BASE="$base"
 ```
 
 The guard stores its lock in the linked worktree's Git administrative area,
-not in the tracked tree. It records the guard, direct child, and isolated child
-process group with process-start identities. A live identity rejects a second
-writer. A complete dead lock also rejects by default. After you verify that all
-recorded identities are dead, set `CABOL_FE_RECOVER_STALE_LOCK=1` for one
-explicit recovery attempt.
+not in the tracked tree. Format 3 binds `owner.env`, the parent-published
+direct-child PID, `child.env`, the launch gate, command status, and drain gate
+to one random 128-bit generation token. The unreaped direct child stays as the
+isolated process-group leader until its ordinary descendants exit. Before a
+group signal, the guard stops and rechecks that leader; this pins the PGID
+generation and prevents a numeric-PGID reuse from targeting an unrelated
+process. A live identity rejects a second writer. A complete dead lock also
+rejects by default. After you verify that all recorded identities are dead,
+set `CABOL_FE_RECOVER_STALE_LOCK=1` for one explicit recovery attempt. Legacy
+format-2 locks remain readable only for conservative recovery.
+
+Timeout, HUP, INT, TERM, and EXIT handling always terminates and reaps a known
+`$!` child before it retires the lock. The child checks the generation token
+before it publishes metadata or crosses the launch gate, so a delayed child
+cannot enter a replacement lock. The script and its regression suite run on
+both macOS Bash 3.2 and current Bash.
 
 An incomplete lock can mean the guard died while it acquired the lock. The
 automatic recovery flag does not remove it because an unrecorded child can
@@ -66,6 +77,12 @@ reap every verified writer process first. Then resolve the exact lock path with
 directory to a controller-owned quarantine for later inspection. Never use a
 broad recursive remove. Never recover an incomplete lock while process
 ownership is uncertain.
+
+The process-group claim covers the writer and ordinary descendants that stay
+in the initial private group. Deliberate `setpgid`, `setpgrp`, `setsid`,
+daemonization, or an equivalent escape is outside this guard's containment
+claim. The one-writer lock still remains fail-closed while its generation
+anchor is live.
 
 ## Experimental four-FE layout
 

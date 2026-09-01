@@ -540,6 +540,46 @@ else
   rmdir -- "$lock_path"
 fi
 
+# A dead recorded child plus a live process that happens to own the numeric
+# PGID is not proof that the live process belongs to this lock generation.
+# Recovery must fail closed and must never signal that unrelated group.
+reused_group_signal="$workdir/reused-group.signal"
+set -m
+(
+  trap 'printf "signalled\n" >"$reused_group_signal"; exit 0' HUP INT TERM
+  while :; do sleep 1; done
+) &
+reused_group_pid=$!
+set +m
+extra_mock_pids+=("$reused_group_pid")
+reused_group_pgid="$(ps -o pgid= -p "$reused_group_pid" \
+  | awk '{$1=$1; print; exit}')"
+if test "$reused_group_pgid" != "$reused_group_pid"; then
+  fail_case reused_group_recovery "sentinel did not receive an isolated group"
+else
+  mkdir -p "$lock_path"
+  printf '%s\n' 'format=3' 'state=running' 'owner_pid=999999' \
+    'owner_started=Mon Jan 1 00:00:00 2001' 'token=reused-group' \
+    >"$lock_path/owner.env"
+  printf '%s\n' 'format=3' 'token=reused-group' 'child_pid=999998' \
+    'child_started=Mon Jan 1 00:00:00 2001' \
+    "child_pgid=$reused_group_pgid" 'child_group_isolated=1' \
+    >"$lock_path/child.env"
+  expect_reject reused_group_recovery env CABOL_CTRL_ROOT="$controller" \
+    CABOL_KARDA_ROOT="$karda" CABOL_FE_TASK=guard-r1 \
+    CABOL_FE_BRANCH=family/karda-guard-r1 CABOL_FE_BASE="$base_sha" \
+    CABOL_FE_RECOVER_STALE_LOCK=1 ZCODE_BIN="$mock_writer" "$karda_tui"
+  if ! kill -0 "$reused_group_pid" 2>/dev/null \
+    || test -f "$reused_group_signal"; then
+    fail_case reused_group_recovery \
+      "recovery signalled an unrelated reused process group"
+  fi
+  rm -f -- "$lock_path/child.env" "$lock_path/owner.env"
+  rmdir -- "$lock_path"
+fi
+kill -TERM "$reused_group_pid" 2>/dev/null || true
+wait "$reused_group_pid" 2>/dev/null || true
+
 mkdir -p "$lock_path"
 printf 'pid=999999\n' >"$lock_path/owner.env"
 expect_reject stale_lock env CABOL_CTRL_ROOT="$controller" \
@@ -578,9 +618,9 @@ for lane in pascard adabasic karda cardalog; do
     continue
   fi
   dispatch_pid="$(cat "$pidfile")"
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
+  for ((dispatch_poll = 0; dispatch_poll < 60; dispatch_poll++)); do
     kill -0 "$dispatch_pid" 2>/dev/null || break
-    sleep 0.1
+    sleep 0.05
   done
   if kill -0 "$dispatch_pid" 2>/dev/null; then
     kill "$dispatch_pid" 2>/dev/null || true
@@ -749,6 +789,31 @@ for relative in "${historical_dispatch_files[@]}"; do
       "historical shared-lane instruction is not frozen: $relative"
   fi
 done
+
+# Cover the complete live documentation tree, not only the launchers and WOs
+# known when this regression was written. Package snapshots are immutable
+# archival payloads. The one AdaBasic match is a product-binary name, not a
+# worktree identity. Every other retained shared identity must be explicitly
+# frozen as history; a new operational instruction therefore fails closed.
+while IFS= read -r relative; do
+  relative="${relative#./}"
+  case "$relative" in
+    lode/language-family/adabasic/AUDIT-PREVIEW.md) continue ;;
+  esac
+  if ! rg -q -F \
+    '**Dispatch status:** Historical record only; not dispatchable.' \
+    "$repo_root/$relative"; then
+    fail_case instruction_census \
+      "unclassified shared-lane identity remains in $relative"
+  fi
+done < <(
+  cd "$repo_root"
+  rg --hidden -l --glob '*.md' --glob '!lode/archive/**' \
+    --glob '!lode/critical-review/**' \
+    --glob '!lode/language-family/packages/**' \
+    'cabol-(pascard|adabasic|karda|cardalog)([^a-zA-Z0-9_-]|$)|family/(pascard|adabasic|karda|cardalog)-dev' \
+    lode/language-family .grok | sort
+)
 
 for relative in \
   lode/language-family/m4/scripts/dispatch-four-glm.sh \

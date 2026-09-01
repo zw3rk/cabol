@@ -109,7 +109,7 @@ GUARD_ARGS=(run --lane "$LANE" --task "$TASK" --path "$CWD" \
 GUARD_ARGS+=(-- "${GLM_COMMAND[@]}")
 
 set +e
-CABOL_FE_SIGNAL_KILL_POLLS="${CABOL_FE_SIGNAL_KILL_POLLS:-10}" \
+CABOL_FE_SIGNAL_KILL_POLLS="${CABOL_FE_SIGNAL_KILL_POLLS:-100}" \
   "$GUARD" "${GUARD_ARGS[@]}" >"$LOG" 2>&1
 ec=$?
 set -e

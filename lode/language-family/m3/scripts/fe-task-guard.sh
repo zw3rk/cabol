@@ -58,6 +58,11 @@ writer_child_pid=""
 writer_child_started=""
 writer_child_pgid=""
 writer_child_group_isolated=0
+writer_child_reaped=0
+writer_child_pid_file=""
+writer_launch_file=""
+writer_command_status_file=""
+writer_drain_file=""
 
 parse_args() {
   while test "$#" -gt 0; do
@@ -174,10 +179,13 @@ process_started() {
 }
 
 process_identity_alive() {
-  local pid="$1" started="$2" actual
+  local pid="$1" started="$2" actual state
   [[ "$pid" =~ ^[0-9]+$ ]] || return 1
   test -n "$started" || return 1
   kill -0 "$pid" 2>/dev/null || return 1
+  state="$(ps -o stat= -p "$pid" 2>/dev/null | awk '{$1=$1; print; exit}')"
+  test -n "$state" || return 1
+  case "$state" in Z*) return 1 ;; esac
   actual="$(process_started "$pid")"
   test -n "$actual" && test "$actual" = "$started"
 }
@@ -192,11 +200,45 @@ process_group_alive() {
       '
 }
 
+process_group_has_other_member() {
+  local pgid="$1" excluded_pid="$2"
+  [[ "$pgid" =~ ^[0-9]+$ ]] || return 1
+  [[ "$excluded_pid" =~ ^[0-9]+$ ]] || return 1
+  ps -axo pid=,pgid=,stat= 2>/dev/null \
+    | awk -v wanted="$pgid" -v excluded="$excluded_pid" '
+        $2 == wanted && $1 != excluded && $3 !~ /^Z/ { found = 1 }
+        END { exit(found ? 0 : 1) }
+      '
+}
+
+lock_generation_is_current() {
+  local expected="$1" current=""
+  test -f "$writer_lock_path/owner.env" || return 1
+  current="$(metadata_value "$writer_lock_path/owner.env" token || true)"
+  test -n "$expected" && test "$current" = "$expected"
+}
+
+token_file_matches() {
+  local file="$1" expected="$2" current=""
+  test -f "$file" || return 1
+  current="$(metadata_value "$file" token || true)"
+  test -n "$expected" && test "$current" = "$expected"
+}
+
+new_lock_token() {
+  local token
+  token="$(LC_ALL=C od -An -N16 -tx1 /dev/urandom 2>/dev/null \
+    | tr -d ' \n')"
+  [[ "$token" =~ ^[0-9a-f]{32}$ ]] \
+    || die "cannot create writer lock generation token"
+  printf '%s\n' "$token"
+}
+
 write_owner_metadata() {
   local state="$1" path_real="$2"
   local temporary="$writer_lock_path/owner.env.tmp.$$"
   printf '%s\n' \
-    'format=2' \
+    'format=3' \
     "state=$state" \
     "owner_pid=$$" \
     "owner_started=$writer_owner_started" \
@@ -210,14 +252,27 @@ write_owner_metadata() {
 }
 
 lock_has_live_child() {
-  local child="$writer_lock_path/child.env" pid started pgid isolated
+  local expected_token="${1:-}" child="$writer_lock_path/child.env"
+  local format token pid started pgid isolated
   test -f "$child" || return 1
+  format="$(metadata_value "$child" format || true)"
+  token="$(metadata_value "$child" token || true)"
+  case "$format" in
+    2) test -z "$expected_token" || return 1 ;;
+    3) test -n "$expected_token" && test "$token" = "$expected_token" \
+         || return 1 ;;
+    *) return 1 ;;
+  esac
   pid="$(metadata_value "$child" child_pid || true)"
   started="$(metadata_value "$child" child_started || true)"
   pgid="$(metadata_value "$child" child_pgid || true)"
   isolated="$(metadata_value "$child" child_group_isolated || true)"
   process_identity_alive "$pid" "$started" && return 0
-  test "$isolated" = 1 && process_group_alive "$pgid"
+  # A format-3 writer keeps its direct supervisor alive as the process-group
+  # generation anchor until every ordinary descendant has exited. If that
+  # anchor is gone, a numeric PGID alone is not identity evidence and must
+  # never authorize signalling an unrelated, reused process group.
+  test "$format" = 2 && test "$isolated" = 1 && process_group_alive "$pgid"
 }
 
 retire_writer_lock() {
@@ -226,19 +281,23 @@ retire_writer_lock() {
     test -e "$entry" || continue
     name="${entry##*/}"
     case "$name" in
-      owner.env | child.env | launch) ;;
+      owner.env | child.env | child.pid.* | launch.* | command.status.* \
+        | drain.*) ;;
       *) return 1 ;;
     esac
   done
   tomb="$lock.retired.$$.$RANDOM"
   mv -- "$lock" "$tomb" || return 1
-  rm -f -- "$tomb/launch" "$tomb/child.env" "$tomb/owner.env"
+  for entry in "$tomb"/* "$tomb"/.[!.]* "$tomb"/..?*; do
+    test -e "$entry" || continue
+    rm -f -- "$entry"
+  done
   rmdir -- "$tomb"
 }
 
 recover_existing_lock() {
   local path_real="$1" owner="$writer_lock_path/owner.env"
-  local format state owner_pid owner_started token child
+  local format state owner_pid owner_started token child child_pgid child_isolated
 
   test -d "$writer_lock_path" \
     || die "writer lock path is not a directory: $writer_lock_path"
@@ -261,7 +320,10 @@ recover_existing_lock() {
     return
   fi
 
-  test "$format" = 2 || die "unsupported writer lock format: $format"
+  case "$format" in
+    2 | 3) ;;
+    *) die "unsupported writer lock format: $format" ;;
+  esac
   state="$(metadata_value "$owner" state || true)"
   owner_pid="$(metadata_value "$owner" owner_pid || true)"
   owner_started="$(metadata_value "$owner" owner_started || true)"
@@ -283,7 +345,15 @@ recover_existing_lock() {
   child="$writer_lock_path/child.env"
   test -f "$child" \
     || die "missing child metadata for $path_real; inspect it before recovery"
-  if lock_has_live_child; then
+  if test "$format" = 3; then
+    lock_has_live_child "$token" \
+      && die "live writer child or process group for $path_real"
+    child_pgid="$(metadata_value "$child" child_pgid || true)"
+    child_isolated="$(metadata_value "$child" child_group_isolated || true)"
+    if test "$child_isolated" = 1 && process_group_alive "$child_pgid"; then
+      die "unverifiable writer process group for $path_real; inspect it before recovery"
+    fi
+  elif lock_has_live_child; then
     die "live writer child or process group for $path_real"
   fi
   test "$recover_stale" -eq 1 \
@@ -293,9 +363,12 @@ recover_existing_lock() {
 }
 
 run_locked() {
-  local path_real owner_status child_metadata child_metadata_tmp
-  local owner_pgid signal_status=0
+  local path_real owner_status child_metadata child_metadata_tmp owner_pgid
+  local child_pid_tmp signal_polls i child_token child_format actual_pgid
   test "${#command_args[@]}" -gt 0 || die "run requires a command after --"
+  signal_polls="${CABOL_FE_SIGNAL_KILL_POLLS:-100}"
+  [[ "$signal_polls" =~ ^[0-9]+$ ]] \
+    || die "CABOL_FE_SIGNAL_KILL_POLLS must be a nonnegative integer"
   preflight 0
   path_real="$(canonical_dir "$worktree")"
   writer_lock_path="$(absolute_git_path "$path_real" cabol-fe-writer.lock)" \
@@ -310,8 +383,102 @@ run_locked() {
   fi
   writer_owner_started="$(process_started "$$")"
   test -n "$writer_owner_started" || die "cannot identify guard process $$"
-  writer_lock_token="$$-$(date +%s)-$RANDOM"
+  writer_lock_token="$(new_lock_token)"
+  writer_child_pid_file="$writer_lock_path/child.pid.$writer_lock_token"
+  writer_launch_file="$writer_lock_path/launch.$writer_lock_token"
+  writer_command_status_file="$writer_lock_path/command.status.$writer_lock_token"
+  writer_drain_file="$writer_lock_path/drain.$writer_lock_token"
   write_owner_metadata acquiring "$path_real"
+
+  direct_child_running() {
+    local state
+    test -n "${writer_child_pid:-}" || return 1
+    test "$writer_child_reaped" -eq 0 || return 1
+    kill -0 "$writer_child_pid" 2>/dev/null || return 1
+    state="$(ps -o stat= -p "$writer_child_pid" 2>/dev/null \
+      | awk '{$1=$1; print; exit}')"
+    test -n "$state" || return 1
+    case "$state" in Z*) return 1 ;; esac
+    return 0
+  }
+
+  write_generation_gate() {
+    local file="$1" temporary="$1.tmp.$$"
+    lock_generation_is_current "$writer_lock_token" || return 1
+    printf 'token=%s\n' "$writer_lock_token" >"$temporary"
+    lock_generation_is_current "$writer_lock_token" || {
+      rm -f -- "$temporary"
+      return 1
+    }
+    mv -f -- "$temporary" "$file"
+  }
+
+  release_supervisor_if_drained() {
+    token_file_matches "$writer_command_status_file" "$writer_lock_token" \
+      || return 0
+    test "$writer_child_group_isolated" = 1 || return 0
+    process_identity_alive "$writer_child_pid" "$writer_child_started" \
+      || return 0
+    if ! process_group_has_other_member "$writer_child_pgid" "$writer_child_pid"; then
+      write_generation_gate "$writer_drain_file" || true
+    fi
+  }
+
+  # Stop the unreaped direct child before signalling its process group. A
+  # stopped, identity-checked group leader pins the numeric PGID generation,
+  # so the negative-PGID signal cannot race with reuse by an unrelated group.
+  signal_known_child() {
+    local signal="$1" anchored=0
+    direct_child_running || return 0
+    if test "$writer_child_group_isolated" = 1 \
+      && test "$writer_child_pgid" = "$writer_child_pid" \
+      && process_identity_alive "$writer_child_pid" "$writer_child_started"; then
+      kill -STOP "$writer_child_pid" 2>/dev/null || true
+      actual_pgid="$(ps -o pgid= -p "$writer_child_pid" 2>/dev/null \
+        | awk '{$1=$1; print; exit}')"
+      if process_identity_alive "$writer_child_pid" "$writer_child_started" \
+        && test "$actual_pgid" = "$writer_child_pid"; then
+        anchored=1
+        kill -s "$signal" -- "-$writer_child_pgid" 2>/dev/null || true
+      fi
+      if test "$signal" != KILL \
+        && process_identity_alive "$writer_child_pid" "$writer_child_started"; then
+        kill -CONT "$writer_child_pid" 2>/dev/null || true
+      fi
+    fi
+    if test "$anchored" -eq 0 && direct_child_running; then
+      # Before child.env exists, `$!` is still a safe generation identity: an
+      # unreaped direct child's PID cannot be reused. No writer command has
+      # crossed the launch gate in this state.
+      kill -s "$signal" "$writer_child_pid" 2>/dev/null || true
+    fi
+  }
+
+  reap_known_child() {
+    if test -n "${writer_child_pid:-}" && test "$writer_child_reaped" -eq 0; then
+      set +e
+      wait "$writer_child_pid" 2>/dev/null
+      writer_child_status=$?
+      set -e
+      writer_child_reaped=1
+    fi
+  }
+
+  terminate_and_reap_known() {
+    local signal="$1"
+    test -n "${writer_child_pid:-}" || return 0
+    test "$writer_child_reaped" -eq 0 || return 0
+    signal_known_child "$signal"
+    for ((i = 0; i < signal_polls; i++)); do
+      release_supervisor_if_drained
+      direct_child_running || break
+      sleep 0.05
+    done
+    if direct_child_running; then
+      signal_known_child KILL
+    fi
+    reap_known_child
+  }
 
   cleanup_writer_lock() {
     local current=""
@@ -321,7 +488,10 @@ run_locked() {
     fi
     if test -n "${writer_lock_token:-}" \
       && test "$current" = "$writer_lock_token"; then
-      if ! lock_has_live_child; then
+      if test -n "${writer_child_pid:-}" && test "$writer_child_reaped" -eq 0; then
+        terminate_and_reap_known TERM
+      fi
+      if ! lock_has_live_child "$writer_lock_token"; then
         retire_writer_lock "$writer_lock_path" 2>/dev/null || true
       fi
     fi
@@ -329,38 +499,9 @@ run_locked() {
   trap cleanup_writer_lock EXIT
 
   forward_and_wait() {
-    local signal="$1" status="$2" polls i
-    signal_status="$status"
-    if test -n "${writer_child_pid:-}"; then
-      if test "$writer_child_group_isolated" -eq 1 \
-        && process_group_alive "$writer_child_pgid"; then
-        kill -s "$signal" -- "-$writer_child_pgid" 2>/dev/null || true
-      elif process_identity_alive "$writer_child_pid" "$writer_child_started"; then
-        kill -s "$signal" "$writer_child_pid" 2>/dev/null || true
-      fi
-      polls="${CABOL_FE_SIGNAL_KILL_POLLS:-100}"
-      [[ "$polls" =~ ^[0-9]+$ ]] \
-        || die "CABOL_FE_SIGNAL_KILL_POLLS must be a nonnegative integer"
-      for ((i = 0; i < polls; i++)); do
-        if test "$writer_child_group_isolated" -eq 1; then
-          process_group_alive "$writer_child_pgid" || break
-        else
-          process_identity_alive "$writer_child_pid" "$writer_child_started" \
-            || break
-        fi
-        sleep 0.05
-      done
-      if test "$writer_child_group_isolated" -eq 1 \
-        && process_group_alive "$writer_child_pgid"; then
-        kill -KILL -- "-$writer_child_pgid" 2>/dev/null || true
-      elif process_identity_alive "$writer_child_pid" "$writer_child_started"; then
-        kill -KILL "$writer_child_pid" 2>/dev/null || true
-      fi
-      set +e
-      wait "$writer_child_pid" 2>/dev/null
-      set -e
-    fi
-    exit "$signal_status"
+    local signal="$1" status="$2"
+    terminate_and_reap_known "$signal"
+    exit "$status"
   }
   trap 'forward_and_wait HUP 129' HUP
   trap 'forward_and_wait INT 130' INT
@@ -370,55 +511,127 @@ run_locked() {
   owner_pgid="$(ps -o pgid= -p "$$" | awk '{$1=$1; print; exit}')"
   set -m
   (
-    child_pid="$BASHPID"
-    child_started="$(process_started "$child_pid")"
-    child_pgid="$(ps -o pgid= -p "$child_pid" | awk '{$1=$1; print; exit}')"
-    child_group_isolated=0
-    test -n "$child_pgid" && test "$child_pgid" != "$owner_pgid" \
-      && child_group_isolated=1
-    child_metadata_tmp="$writer_lock_path/child.env.tmp.$child_pid"
-    printf '%s\n' \
-      'format=2' \
-      "child_pid=$child_pid" \
-      "child_started=$child_started" \
-      "child_pgid=$child_pgid" \
-      "child_group_isolated=$child_group_isolated" \
-      >"$child_metadata_tmp"
-    mv -f -- "$child_metadata_tmp" "$child_metadata"
-    while ! test -f "$writer_lock_path/launch"; do
+    local_child_pid=""
+    local_child_started=""
+    local_child_pgid=""
+    local_child_group_isolated=0
+    local_command_pid=""
+    local_command_status=125
+
+    while ! token_file_matches "$writer_child_pid_file" "$writer_lock_token"; do
+      lock_generation_is_current "$writer_lock_token" || exit 125
       process_identity_alive "$$" "$writer_owner_started" || exit 125
       sleep 0.01
     done
-    exec "${command_args[@]}"
+    local_child_pid="$(metadata_value "$writer_child_pid_file" child_pid || true)"
+    [[ "$local_child_pid" =~ ^[0-9]+$ ]] || exit 125
+    local_child_started="$(process_started "$local_child_pid")"
+    test -n "$local_child_started" || exit 125
+    local_child_pgid="$(ps -o pgid= -p "$local_child_pid" 2>/dev/null \
+      | awk '{$1=$1; print; exit}')"
+    test "$local_child_pgid" = "$local_child_pid" \
+      && test "$local_child_pgid" != "$owner_pgid" \
+      && local_child_group_isolated=1
+    test "$local_child_group_isolated" -eq 1 || exit 125
+
+    child_metadata_tmp="$writer_lock_path/child.env.tmp.$local_child_pid"
+    printf '%s\n' \
+      'format=3' \
+      "token=$writer_lock_token" \
+      "child_pid=$local_child_pid" \
+      "child_started=$local_child_started" \
+      "child_pgid=$local_child_pgid" \
+      "child_group_isolated=$local_child_group_isolated" \
+      >"$child_metadata_tmp"
+    lock_generation_is_current "$writer_lock_token" || exit 125
+    mv -f -- "$child_metadata_tmp" "$child_metadata"
+
+    while ! token_file_matches "$writer_launch_file" "$writer_lock_token"; do
+      lock_generation_is_current "$writer_lock_token" || exit 125
+      process_identity_alive "$$" "$writer_owner_started" || exit 125
+      sleep 0.01
+    done
+
+    # Keep this shell as the process-group generation anchor. Commands run in
+    # the same group with default signal dispositions; the supervisor catches
+    # cooperative signals, records the command status, and remains until the
+    # owner proves no ordinary descendant remains.
+    trap ':' HUP INT TERM
+    set +m
+    /bin/sh -c 'trap - HUP INT TERM 2>/dev/null || trap 1 2 15; exec "$@"' \
+      cabol-fe-writer "${command_args[@]}" &
+    local_command_pid=$!
+    while :; do
+      set +e
+      wait "$local_command_pid" 2>/dev/null
+      local_command_status=$?
+      set -e
+      kill -0 "$local_command_pid" 2>/dev/null || break
+    done
+
+    local_status_tmp="$writer_command_status_file.tmp.$local_child_pid"
+    printf '%s\n' \
+      'format=3' \
+      "token=$writer_lock_token" \
+      "status=$local_command_status" \
+      >"$local_status_tmp"
+    lock_generation_is_current "$writer_lock_token" || exit 125
+    mv -f -- "$local_status_tmp" "$writer_command_status_file"
+    while ! token_file_matches "$writer_drain_file" "$writer_lock_token"; do
+      lock_generation_is_current "$writer_lock_token" || exit 125
+      process_identity_alive "$$" "$writer_owner_started" || exit 125
+      sleep 0.01
+    done
+    exit "$local_command_status"
   ) &
   writer_child_pid=$!
+
+  # The parent, not the child, publishes `$!`. This works on Bash 3.2 and
+  # closes the interval in which a child existed but child.env did not.
+  child_pid_tmp="$writer_child_pid_file.tmp.$$"
+  printf '%s\n' \
+    'format=3' \
+    "token=$writer_lock_token" \
+    "child_pid=$writer_child_pid" \
+    >"$child_pid_tmp"
+  lock_generation_is_current "$writer_lock_token" \
+    && mv -f -- "$child_pid_tmp" "$writer_child_pid_file"
   set +m
 
-  for _ in $(seq 1 200); do
-    test -f "$child_metadata" && break
-    kill -0 "$writer_child_pid" 2>/dev/null || break
+  for ((i = 0; i < 200; i++)); do
+    token_file_matches "$child_metadata" "$writer_lock_token" && break
+    direct_child_running || break
     sleep 0.01
   done
-  test -f "$child_metadata" || die "writer child failed during lock acquisition"
+  if ! token_file_matches "$child_metadata" "$writer_lock_token"; then
+    terminate_and_reap_known TERM
+    die "writer child failed during lock acquisition"
+  fi
+  child_format="$(metadata_value "$child_metadata" format || true)"
+  child_token="$(metadata_value "$child_metadata" token || true)"
   writer_child_started="$(metadata_value "$child_metadata" child_started || true)"
   writer_child_pgid="$(metadata_value "$child_metadata" child_pgid || true)"
   writer_child_group_isolated="$(
     metadata_value "$child_metadata" child_group_isolated || true
   )"
+  test "$child_format" = 3 && test "$child_token" = "$writer_lock_token" \
+    || die "writer child generation was not recorded"
   process_identity_alive "$writer_child_pid" "$writer_child_started" \
     || die "writer child identity changed during lock acquisition"
-  [[ "$writer_child_pgid" =~ ^[0-9]+$ ]] \
-    || die "writer child process group was not recorded"
-  case "$writer_child_group_isolated" in 0 | 1) ;; *)
-    die "writer child isolation state was not recorded"
-  esac
+  test "$writer_child_pgid" = "$writer_child_pid" \
+    || die "writer child process group is not generation anchored"
+  test "$writer_child_group_isolated" = 1 \
+    || die "writer child process group was not isolated"
   write_owner_metadata running "$path_real"
-  : >"$writer_lock_path/launch"
+  write_generation_gate "$writer_launch_file" \
+    || die "writer child launch generation changed"
 
-  set +e
-  wait "$writer_child_pid"
-  owner_status=$?
-  set -e
+  while process_identity_alive "$writer_child_pid" "$writer_child_started"; do
+    release_supervisor_if_drained
+    sleep 0.01
+  done
+  reap_known_child
+  owner_status="$writer_child_status"
   return "$owner_status"
 }
 
