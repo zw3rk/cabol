@@ -2826,7 +2826,9 @@ let compile_located_for_output ?(name = "Karda-surface-residual")
         let outcome =
           if Constr_case.owns public_split then
             Constr_case_impl.compile_for_output ~path ~output_file public_split
-          else Narrowing_impl.compile_from_located ~path located_split
+          else
+            Narrowing_impl.compile_from_located ~path ~output_file
+              located_split
         in
         Narrowing_impl.enrich_be_e011 ~path
           ~plutus_span:located_split.plutus_span outcome

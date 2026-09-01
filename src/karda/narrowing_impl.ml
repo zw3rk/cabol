@@ -2261,8 +2261,9 @@ let split_structured (src : string) : located_split option =
 let _header_span (sp : split) : Structured_refuse.span =
   Structured_refuse.span_of_line ~line:sp.first_line ~text:""
 
-let compile_unwrapped ~path ?script_constr_span ~(line_indent : int -> int)
-    ~(program : S.program) (sp : split) : Compile.compile_outcome =
+let compile_unwrapped ~path ?script_constr_span ?output_file
+    ~(line_indent : int -> int) ~(program : S.program) (sp : split) :
+    Compile.compile_outcome =
   let fail_at (span : S.span) e =
     let legacy = "karda narrowing: " ^ F.error_message e in
     raise
@@ -2589,6 +2590,17 @@ let compile_unwrapped ~path ?script_constr_span ~(line_indent : int -> int)
     Cps_builder.program ~name:"karda-narrowing" ~params:[ "ctx" ]
       ~body:(F.term fragment) ()
   in
+  (* Public compile stamps [output_file] onto fragment sites already carrying
+     the real source path. [compile_auto] / [compile_located] omit it and keep
+     the established unmapped residual. Do not invent mappings after the fact. *)
+  let source_map_locs =
+    match output_file with
+    | None -> None
+    | Some output_file ->
+        Some
+          (get_at (span_of_line sp.first_line)
+             (F.to_source_map_locs ~output_file fragment))
+  in
   let config =
     let c = Backend_config.default () in
     { c with
@@ -2596,7 +2608,7 @@ let compile_unwrapped ~path ?script_constr_span ~(line_indent : int -> int)
       language_id = "karda";
       language_version = "0.0.0";
       pretty = true;
-      emit_source_map = false;
+      emit_source_map = Option.is_some source_map_locs;
       residual_mode = Some Backend_artifacts.Residual
     }
   in
@@ -2607,13 +2619,14 @@ let compile_unwrapped ~path ?script_constr_span ~(line_indent : int -> int)
       language_id = "karda";
       language_version = "0.0.0";
       purpose = Some kernel_purpose;
-      source_map_locs = None
+      source_map_locs
     }
   in
   Compile.compile_from_cps config input
 
-let compile_structured ~path ?script_constr_span ~(line_indent : int -> int)
-    (sp : split) : (Compile.compile_outcome, Structured_refuse.t) result =
+let compile_structured ~path ?script_constr_span ?output_file
+    ~(line_indent : int -> int) (sp : split) :
+    (Compile.compile_outcome, Structured_refuse.t) result =
   match S.parse sp.body with
   | Error parse_error ->
       let legacy = S.string_of_parse_error parse_error in
@@ -2625,7 +2638,9 @@ let compile_structured ~path ?script_constr_span ~(line_indent : int -> int)
            ~legacy_invalid_argument:legacy ())
   | Ok program -> (
       try
-        Ok (compile_unwrapped ~path ?script_constr_span ~line_indent ~program sp)
+        Ok
+          (compile_unwrapped ~path ?script_constr_span ?output_file
+             ~line_indent ~program sp)
       with
       | Structured_refuse.Controlled e -> Error e)
 
@@ -2663,10 +2678,11 @@ let compile ~path (sp : split) : Compile.compile_outcome =
   | Ok outcome -> outcome
   | Error e -> raise (Structured_refuse.Controlled e)
 
-let compile_from_located ~path (ls : located_split) : Compile.compile_outcome =
+let compile_from_located ~path ?output_file (ls : located_split) :
+    Compile.compile_outcome =
   match
     compile_structured ~path ?script_constr_span:ls.script_constr_span
-      ~line_indent:ls.line_indent ls.split
+      ?output_file ~line_indent:ls.line_indent ls.split
   with
   | Ok outcome -> outcome
   | Error e -> raise (Structured_refuse.Controlled e)
