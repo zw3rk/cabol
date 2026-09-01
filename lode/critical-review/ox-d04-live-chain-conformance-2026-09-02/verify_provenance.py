@@ -152,6 +152,12 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def require(condition: bool, message: str) -> None:
+    """Fail qualification explicitly, including under ``python -O``."""
+    if not condition:
+        raise ValueError(f"OX-D04 provenance mismatch: {message}")
+
+
 def cbor_head(data: bytes, offset: int) -> tuple[int, int | None, int]:
     if offset >= len(data):
         raise ValueError("truncated CBOR header")
@@ -278,16 +284,36 @@ def verify_official_block(
 ) -> None:
     encoded = bytes.fromhex(path.read_text())
     outer = array_items(encoded, 0)
-    assert len(outer) == 2 and uint_item(encoded, outer[0]) == 7
+    require(len(outer) == 2, f"{path.name}: hard-fork wrapper must have two fields")
+    require(
+        uint_item(encoded, outer[0]) == 7,
+        f"{path.name}: hard-fork era tag is not Conway (7)",
+    )
     block = array_items(encoded, outer[1][0])
-    assert len(block) == 5 and outer[1][1] == len(encoded)
+    require(len(block) == 5, f"{path.name}: Conway block must have five fields")
+    require(
+        outer[1][1] == len(encoded),
+        f"{path.name}: trailing bytes after Conway block",
+    )
 
     header_bytes = encoded[block[0][0] : block[0][1]]
-    assert hashlib.blake2b(header_bytes, digest_size=32).hexdigest() == expected_block_hash
+    require(
+        hashlib.blake2b(header_bytes, digest_size=32).hexdigest()
+        == expected_block_hash,
+        f"{path.name}: block-header hash",
+    )
     header = array_items(encoded, block[0][0])
+    require(len(header) >= 1, f"{path.name}: empty block header")
     header_body = array_items(encoded, header[0][0])
-    assert uint_item(encoded, header_body[0]) == expected_block_number
-    assert uint_item(encoded, header_body[1]) == expected_slot
+    require(len(header_body) >= 8, f"{path.name}: truncated block-header body")
+    require(
+        uint_item(encoded, header_body[0]) == expected_block_number,
+        f"{path.name}: block number",
+    )
+    require(
+        uint_item(encoded, header_body[1]) == expected_slot,
+        f"{path.name}: slot",
+    )
 
     # Official Alonzo/Conway segregated-witness block-body hash: hash each of
     # the four encoded groups, concatenate those hashes, then hash once more.
@@ -296,16 +322,31 @@ def verify_official_block(
     body_part_hashes = b"".join(
         hashlib.blake2b(part, digest_size=32).digest() for part in body_parts
     )
-    assert hashlib.blake2b(body_part_hashes, digest_size=32).digest() == expected_body_hash
+    require(
+        hashlib.blake2b(body_part_hashes, digest_size=32).digest()
+        == expected_body_hash,
+        f"{path.name}: segregated-witness block-body commitment",
+    )
 
     bodies = array_items(encoded, block[1][0])
     witnesses = array_items(encoded, block[2][0])
-    assert len(bodies) == len(witnesses)
+    require(
+        len(bodies) == len(witnesses),
+        f"{path.name}: transaction body/witness cardinality",
+    )
     index = expected_transaction_index
+    require(
+        0 <= index < len(bodies),
+        f"{path.name}: target transaction index {index} is absent",
+    )
     body_start, body_end = bodies[index]
-    assert hashlib.blake2b(
-        encoded[body_start:body_end], digest_size=32
-    ).hexdigest() == expected_transaction_id
+    require(
+        hashlib.blake2b(
+            encoded[body_start:body_end], digest_size=32
+        ).hexdigest()
+        == expected_transaction_id,
+        f"{path.name}: target transaction-body identity",
+    )
 
     invalid = {uint_item(encoded, item) for item in array_items(encoded, block[4][0])}
     auxiliary = indexed_auxiliary_data(encoded, block[3])
@@ -319,21 +360,36 @@ def verify_official_block(
             auxiliary.get(index, bytes([0xF6])),
         )
     )
-    assert reconstructed == transported[expected_transaction_id]
+    require(
+        expected_transaction_id in transported,
+        f"{path.name}: target transaction is absent from transport",
+    )
+    require(
+        reconstructed == transported[expected_transaction_id],
+        f"{path.name}: reconstructed target transaction bytes",
+    )
 
 
 def load_certification() -> dict[str, tuple[str, int, int]]:
     records = [json.loads(line) for line in (EVIDENCE / "mithril-certify-v2.jsonl").read_text().splitlines()]
     results = [record for record in records if "certified_transactions" in record]
     if len(results) != 1 or results[0]["non_certified_transactions"] != []:
-        raise AssertionError("captured Mithril result is incomplete")
+        raise ValueError("captured Mithril result is incomplete")
+    certified = results[0]["certified_transactions"]
+    if not isinstance(certified, list) or len(certified) != 9:
+        raise ValueError("captured Mithril result must contain exactly nine rows")
+    hashes = [record["transaction_hash"] for record in certified]
+    if len(set(hashes)) != 9:
+        raise ValueError(
+            "captured Mithril result must contain nine unique transaction hashes"
+        )
     return {
         record["transaction_hash"]: (
             record["block_hash"],
             record["block_number"],
             record["slot_number"],
         )
-        for record in results[0]["certified_transactions"]
+        for record in certified
     }
 
 
@@ -346,47 +402,100 @@ def verify() -> None:
     rows: list[dict[str, Any]] = json.loads(
         (EVIDENCE / "raw-transactions.koios-transport.json").read_text()
     )
+    require(
+        len(rows) == len(RAW_TRANSACTIONS),
+        "transport must contain exactly nine transaction rows",
+    )
     transported = {row["tx_hash"]: bytes.fromhex(row["cbor"]) for row in rows}
-    assert set(transported) == set(RAW_TRANSACTIONS)
+    require(
+        len(transported) == len(rows),
+        "transport contains duplicate transaction hashes",
+    )
+    require(
+        set(transported) == set(RAW_TRANSACTIONS),
+        "transport transaction-id set",
+    )
     for transaction_id, (expected_length, expected_sha256) in RAW_TRANSACTIONS.items():
         raw = transported[transaction_id]
-        assert (len(raw), sha256(raw)) == (expected_length, expected_sha256)
-        assert hashlib.blake2b(transaction_body(raw), digest_size=32).hexdigest() == transaction_id
+        require(
+            (len(raw), sha256(raw)) == (expected_length, expected_sha256),
+            f"{transaction_id}: full transported transaction bytes",
+        )
+        require(
+            hashlib.blake2b(transaction_body(raw), digest_size=32).hexdigest()
+            == transaction_id,
+            f"{transaction_id}: transaction-body identity",
+        )
 
     for name, block in OFFICIAL_BLOCKS.items():
         verify_official_block(EVIDENCE / name, *block, transported)
 
-    assert load_certification() == SIGNED_INCLUSIONS
-    assert preprod_posix_time(SIGNED_INCLUSIONS[
-        "a4d04df82d7ee75090a670d5972a5f2e39471a502f709f4469d4c21afeb6c83a"
-    ][2]) == 1788271617
-    assert preprod_posix_time(SIGNED_INCLUSIONS[
-        "e9b92de3376f0d75cd1ababc2be8b729f7c571ff44d246d5db4d6788663748f6"
-    ][2]) == 1788272945
+    require(
+        load_certification() == SIGNED_INCLUSIONS,
+        "Mithril signed-inclusion set",
+    )
+    require(
+        preprod_posix_time(
+            SIGNED_INCLUSIONS[
+                "a4d04df82d7ee75090a670d5972a5f2e39471a502f709f4469d4c21afeb6c83a"
+            ][2]
+        )
+        == 1788271617,
+        "a4d04d inclusion slot/time conversion",
+    )
+    require(
+        preprod_posix_time(
+            SIGNED_INCLUSIONS[
+                "e9b92de3376f0d75cd1ababc2be8b729f7c571ff44d246d5db4d6788663748f6"
+            ][2]
+        )
+        == 1788272945,
+        "e9b92d inclusion slot/time conversion",
+    )
 
     byron = json.loads((EVIDENCE / "byron-genesis.json").read_text())
     shelley = json.loads((EVIDENCE / "shelley-genesis.json").read_text())
-    assert byron["startTime"] == 1654041600
-    assert byron["blockVersionData"]["slotDuration"] == "20000"
-    assert shelley["systemStart"] == "2022-06-01T00:00:00Z"
-    assert shelley["epochLength"] == 432000
-    assert shelley["slotLength"] == 1
+    require(byron["startTime"] == 1654041600, "Byron genesis startTime")
+    require(
+        byron["blockVersionData"]["slotDuration"] == "20000",
+        "Byron genesis slotDuration",
+    )
+    require(
+        shelley["systemStart"] == "2022-06-01T00:00:00Z",
+        "Shelley genesis systemStart",
+    )
+    require(shelley["epochLength"] == 432000, "Shelley genesis epochLength")
+    require(shelley["slotLength"] == 1, "Shelley genesis slotLength")
 
     tip = json.loads((EVIDENCE / "protocol-parameters-tip.json").read_text())
-    assert (tip["epoch"], tip["slot"], tip["slotInEpoch"]) == (310, 132584502, 306102)
-    assert 86400 + ((tip["epoch"] - 4) * 432000) + tip["slotInEpoch"] == tip["slot"]
+    require(
+        (tip["epoch"], tip["slot"], tip["slotInEpoch"])
+        == (310, 132584502, 306102),
+        "protocol-parameter query tip",
+    )
+    require(
+        86400 + ((tip["epoch"] - 4) * 432000) + tip["slotInEpoch"]
+        == tip["slot"],
+        "hybrid Byron/Shelley epoch trace",
+    )
 
     parameters = json.loads((EVIDENCE / "protocol-parameters.json").read_text())
-    assert parameters["protocolVersion"] == {"major": 11, "minor": 0}
-    assert {name: len(model) for name, model in parameters["costModels"].items()} == {
-        "PlutusV1": 332,
-        "PlutusV2": 332,
-        "PlutusV3": 350,
-    }
+    require(
+        parameters["protocolVersion"] == {"major": 11, "minor": 0},
+        "protocol version",
+    )
+    require(
+        {name: len(model) for name, model in parameters["costModels"].items()}
+        == {"PlutusV1": 332, "PlutusV2": 332, "PlutusV3": 350},
+        "cost-model names and lengths",
+    )
 
     for name, (expected_length, expected_sha256) in CONTEXT_FIXTURES.items():
         context = bytes.fromhex((CONTEXTS / name).read_text().strip())
-        assert (len(context), sha256(context)) == (expected_length, expected_sha256)
+        require(
+            (len(context), sha256(context)) == (expected_length, expected_sha256),
+            f"{name}: official-ledger context bytes",
+        )
 
 
 if __name__ == "__main__":

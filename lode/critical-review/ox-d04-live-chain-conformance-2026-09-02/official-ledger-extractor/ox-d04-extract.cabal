@@ -2,6 +2,11 @@ cabal-version: 3.0
 name: ox-d04-extract
 version: 0.1.0.0
 build-type: Simple
+synopsis: Reproduce the OX-D04 Plutus V3 ScriptContext fixtures
+description: Official-ledger fixture extractor preserved with the OX-D04 dossier
+category: Testing
+maintainer: CABOL Team
+license: MIT
 
 executable ox-d04-extract
   main-is: Main.hs

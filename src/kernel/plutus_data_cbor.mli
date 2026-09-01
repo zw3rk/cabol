@@ -8,13 +8,15 @@
 
 type error
 
-(** Human-readable error with the exact zero-based byte offset. *)
+(** Human-readable error with the exact zero-based decoded-byte offset. For
+    odd-length hexadecimal input, this names the incomplete final byte. *)
 val error_to_string : error -> string
 
 (** Decode exactly one Plutus Data value. Trailing bytes are an error. *)
 val decode : bytes -> (Cabol_uplc.Uplc_ast.data, error) result
 
-(** Decode hexadecimal bytes. ASCII whitespace is ignored. *)
+(** Decode hexadecimal bytes. Spaces, horizontal tabs, CR, and LF are
+    ignored. Error positions count decoded bytes, not source characters. *)
 val bytes_of_hex : string -> (bytes, error) result
 
 (** [decode_hex source] is [bytes_of_hex source] followed by [decode]. *)

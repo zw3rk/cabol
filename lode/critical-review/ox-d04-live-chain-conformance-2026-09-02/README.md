@@ -167,7 +167,8 @@ from the genesis key before emitting the preserved result.
 ## Official ledger derivation
 
 The preserved `official-ledger-extractor` is a small package compiled against
-the exact official ledger commit. It:
+the exact official ledger commit. Its checked package layout is
+`ox-d04-extract.cabal` plus `app/Main.hs`. It:
 
 1. decodes the raw Conway transactions at protocol version 11;
 2. constructs the resolved `UTxO` from every output of the certified source
@@ -181,14 +182,30 @@ input sets decoded by the official ledger. This makes the classifications
 above part of the reproducible derivation trace instead of a
 transport-provider interpretation.
 
-Build from a fresh exact official clone by adding the extractor directory as a
-package in that clone's `cabal.project.local`, then use its executable on
-`evidence/raw-transactions.koios-transport.json`. The two invocations are:
+Build from a fresh exact official clone by adding the checked extractor
+directory as a package in that clone's `cabal.project.local`:
 
 ```sh
-timeout 300 nix develop /path/to/cardano-ledger-6176e413 -c \
-  cabal build ox-d04-extract
+git clone https://github.com/IntersectMBO/cardano-ledger.git /path/to/cardano-ledger-6176e413
+git -C /path/to/cardano-ledger-6176e413 checkout \
+  6176e413b2be9880c23cedbdaa899f9752693b22
+printf 'packages: /absolute/path/to/official-ledger-extractor\n' \
+  > /path/to/cardano-ledger-6176e413/cabal.project.local
 ```
+
+Then check and build that exact package from the clone root and use its
+executable on `evidence/raw-transactions.koios-transport.json`:
+
+```sh
+cd /path/to/cardano-ledger-6176e413
+timeout 300 nix develop -c sh -c \
+  'cd /absolute/path/to/official-ledger-extractor && cabal check'
+timeout 600 nix develop -c cabal build ox-d04-extract
+```
+
+The first clean build can reach the wall-clock bound. Re-run the same bounded
+build command if needed; Cabal retains the objects that each invocation
+completed.
 
 ```sh
 ox-d04-extract raw-transactions.koios-transport.json \

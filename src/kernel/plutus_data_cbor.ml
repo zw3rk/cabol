@@ -228,7 +228,8 @@ let bytes_of_hex source =
     source;
   let hex = Buffer.contents compact in
   let length = String.length hex in
-  if length mod 2 <> 0 then fail length "hex input has an odd number of digits"
+  if length mod 2 <> 0 then
+    fail (length / 2) "hex input ends with an incomplete byte"
   else
     let bytes = Bytes.create (length / 2) in
     let rec loop index =
@@ -238,7 +239,7 @@ let bytes_of_hex source =
         | Ok high, Ok low ->
             Bytes.set bytes (index / 2) (Char.chr ((high lsl 4) lor low));
             loop (index + 2)
-        | _ -> fail index "invalid hexadecimal digit"
+        | _ -> fail (index / 2) "invalid hexadecimal digit"
     in
     loop 0
 
