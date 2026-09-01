@@ -302,6 +302,19 @@
      (setenv OUNIT_RUNNER sequential
       (run %{test}))))))
 
+; FC07: canonical parser ownership and exact relational datum shape.
+(test
+ (name test_fc07_route_arity)
+ (modules test_fc07_route_arity)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
+ (deps
+  ../../examples/family/contracts/FC07-gift-simple/cardalog/port.clog)
+ (action
+  (setenv CARDALOG_FC07_PORT
+   %{dep:../../examples/family/contracts/FC07-gift-simple/cardalog/port.clog}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; Shared census-derived installed public-profile test driver.
 (library
  (name cardalog_public_compile_test_support)
