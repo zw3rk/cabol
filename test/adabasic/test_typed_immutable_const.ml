@@ -21,6 +21,8 @@ module Source_map = Cabol_backend.Source_map_v3_reader
 let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
 let other_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0c"
 let tx_id_hex = String.make 64 '1'
+let txid_nul_lf_hex = "00" ^ String.make 60 '1' ^ "0a"
+let txid_mixed_hex = "00" ^ String.make 30 '1' ^ String.make 30 'A' ^ "0A"
 
 let decode_hex hex =
   assert_bool ("expected 56-hex, got " ^ hex) (String.length hex = 56);
@@ -298,6 +300,104 @@ let test_checked_core_keeps_nominal_txid_and_rejects_raw_bytes _ =
       assert_failure
         ("expected one raw-byte/TxId diagnostic: " ^ diagnostic_text outcome)
 
+let is_hex_char character =
+  let code = Char.code character in
+  (code >= Char.code '0' && code <= Char.code '9')
+  || (code >= Char.code 'a' && code <= Char.code 'f')
+
+let assert_no_raw_control_bytes ~label text =
+  String.iteri
+    (fun index character ->
+      let code = Char.code character in
+      if character <> '\n' && (code < 32 || code = 127) then
+        assert_failure
+          (Printf.sprintf
+             "%s: raw control byte 0x%02x at index %d"
+             label code index))
+    text
+
+let decode_txid_hex literal =
+  match Cabol_backend.Residual_line_dsl.decode_hex literal with
+  | Some bytes when Bytes.length bytes = 32 -> bytes
+  | Some bytes ->
+      assert_failure
+        (Printf.sprintf "TxId fixture decoded to %d bytes: %s"
+           (Bytes.length bytes) literal)
+  | None -> assert_failure ("TxId fixture is not hexadecimal: " ^ literal)
+
+let quoted_txid_payload line =
+  match String.split_on_char '"' line with
+  | _before :: payload :: _after -> payload
+  | _ -> assert_failure ("CONST TxId line is not quoted: " ^ line)
+
+let assert_public_explain_typed_txid ~filename ~literal
+    ?(first = None) ?(last = None) () =
+  let bytes = decode_txid_hex literal in
+  (match first with
+   | Some expected ->
+       assert_equal ~msg:(filename ^ " fixture first byte") expected
+         (Bytes.get bytes 0)
+   | None -> ());
+  (match last with
+   | Some expected ->
+       assert_equal ~msg:(filename ^ " fixture last byte") expected
+         (Bytes.get bytes (Bytes.length bytes - 1))
+   | None -> ());
+  match Cli.explain_source ~filename (typed_txid_source literal) with
+  | Error error -> assert_failure (Syntax.error_to_string error)
+  | Ok explained ->
+      let canonical = String.lowercase_ascii literal in
+      assert_equal ~msg:(filename ^ " canonical TxId length") 64
+        (String.length canonical);
+      String.iter
+        (fun character ->
+          assert_bool
+            (filename ^ " canonical TxId is lowercase hex")
+            (is_hex_char character))
+        canonical;
+      assert_no_raw_control_bytes ~label:filename explained;
+      assert_bool
+        (filename ^ " must not emit decoded TxId bytes\n" ^ explained)
+        (not (contains ~needle:(Bytes.to_string bytes) explained));
+      let const_lines =
+        String.split_on_char '\n' explained
+        |> List.filter (fun line ->
+               contains ~needle:"CONST Authority AS TXID =" line)
+      in
+      (match const_lines with
+       | [ line ] ->
+           let payload = quoted_txid_payload line in
+           assert_equal
+             ~msg:(filename ^ " public explain TxId payload")
+             ~printer:(fun value -> value) canonical payload;
+           assert_equal ~msg:(filename ^ " quoted TxId length") 64
+             (String.length payload);
+           String.iter
+             (fun character ->
+               assert_bool
+                 (filename ^ " quoted TxId is canonical lowercase hex")
+                 (is_hex_char character))
+             payload
+       | lines ->
+           assert_failure
+             (Printf.sprintf
+                "%s: expected one CONST TxId line, got %d:\n%s" filename
+                (List.length lines) explained));
+      assert_bool
+        (filename ^ " explain retains canonical quoted TxId\n" ^ explained)
+        (contains
+           ~needle:("CONST Authority AS TXID = \"" ^ canonical ^ "\"")
+           explained)
+
+let test_explain_typed_txid_canonical_hex _ =
+  assert_public_explain_typed_txid ~filename:"explain-fc04-txid.abas"
+    ~literal:tx_id_hex ~first:(Some (Char.chr 0x11))
+    ~last:(Some (Char.chr 0x11)) ();
+  assert_public_explain_typed_txid ~filename:"explain-txid-nul-lf.abas"
+    ~literal:txid_nul_lf_hex ~first:(Some '\000') ~last:(Some '\n') ();
+  assert_public_explain_typed_txid ~filename:"explain-txid-mixed.abas"
+    ~literal:txid_mixed_hex ~first:(Some '\000') ~last:(Some '\n') ()
+
 let test_explain_and_checked_core_retain_typed_binding _ =
   let contract = checked_contract ~filename:"typed-retention.abas" typed_source in
   (match (only_validator contract).body with
@@ -397,6 +497,8 @@ let suite =
          >:: test_checked_core_keeps_nominal_txid_and_rejects_raw_bytes;
          "compile-only normalization preserves explain and checked Core"
          >:: test_explain_and_checked_core_retain_typed_binding;
+         "public explain reprints typed TxId as canonical hex"
+         >:: test_explain_typed_txid_canonical_hex;
          "typed signer source map freezes the REQUIRE use site"
          >:: test_require_use_site_source_map;
          "formatter roundtrip preserves typed CONST"
