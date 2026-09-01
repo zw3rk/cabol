@@ -127,6 +127,10 @@ let test_no_public_helper_cmi _ =
         || basename_has "family_policy_impl" path
         || basename_has "Array_live_impl" path
         || basename_has "array_live_impl" path
+        || basename_has "Constr_case_impl" path
+        || basename_has "constr_case_impl" path
+        || basename_has "Constr_dispatch_impl" path
+        || basename_has "constr_dispatch_impl" path
         || basename_has "Typed_schema" path)
         && (ends_with ".cmi" path || ends_with ".cmti" path)
         && not (is_under_private path))
@@ -175,6 +179,8 @@ let test_dune_package_helpers_private _ =
       "cabol_karda__Script_argument_impl";
       "cabol_karda__Family_policy_impl";
       "cabol_karda__Array_live_impl";
+      "cabol_karda__Constr_case_impl";
+      "cabol_karda__Constr_dispatch_impl";
     ]
 
 let test_meta_no_helper_package _ =
@@ -199,6 +205,8 @@ let test_meta_no_helper_package _ =
       "script_argument_impl";
       "family_policy_impl";
       "array_live_impl";
+      "constr_case_impl";
+      "constr_dispatch_impl";
       "karda.private";
       "karda-private";
     ]
@@ -323,6 +331,12 @@ let (_ : Cabol_karda.Array_live_impl.plan) = assert false
       {|
 let _ = Cabol_karda.Array_live_impl.lower_source_staged
 |};
+      {|
+let _ = Cabol_karda.Constr_case_impl.compile_for_output
+|};
+      {|
+let _ = Cabol_karda.Constr_dispatch_impl.compile_plan_for_output
+|};
       (* Wrapped raw unit names (dune private obj_name) — must not resolve. *)
       {|
 module M = Cabol_karda__Typed_schema
@@ -338,6 +352,12 @@ module M = Cabol_karda__Family_policy_impl
 |};
       {|
 module M = Cabol_karda__Array_live_impl
+|};
+      {|
+module M = Cabol_karda__Constr_case_impl
+|};
+      {|
+module M = Cabol_karda__Constr_dispatch_impl
 |};
       {|
 module Alias = Cabol_karda
@@ -358,6 +378,16 @@ let (_ : M.split) = assert false
 module Alias = Cabol_karda
 module M = Alias.Family_policy_impl
 let _ = M.recognise_located
+|};
+      {|
+module Alias = Cabol_karda
+module M = Alias.Constr_case_impl
+let _ = M.compile_for_output
+|};
+      {|
+module Alias = Cabol_karda
+module M = Alias.Constr_dispatch_impl
+let _ = M.compile_plan_for_output
 |};
       {|
 module Alias = Cabol_karda
@@ -422,71 +452,136 @@ let type_names mli =
   in
   loop 0 []
 
-(** Detect API drift against the integrated source-truth candidate. *)
+(** Detect API drift against checked-in installed_api_baseline.json.
+
+    No git. Manifest digests are OCaml Digest.to_hex of .mli bytes at baseline
+    commit; Surface is compared structurally with only allowed additive vals. *)
+let string_list_field obj key =
+  match List.assoc key obj with
+  | `List items ->
+      List.map
+        (function
+          | `String s -> s
+          | _ -> failwith ("expected string in " ^ key))
+        items
+  | _ -> failwith ("expected list field " ^ key)
+
+let string_assoc_field obj key =
+  match List.assoc key obj with
+  | `Assoc pairs ->
+      List.map
+        (function
+          | name, `String value -> (name, value)
+          | name, _ -> failwith ("expected string digest for " ^ name))
+        pairs
+  | _ -> failwith ("expected object field " ^ key)
+
 let test_public_api_delta _ =
   skip_if (not (install_ready ())) "dune build @install missing cabol.karda";
-  let baseline path =
-    let cmd =
-      Printf.sprintf "git -C %s show e213f5a39:%s"
-        (Filename.quote project_root) (Filename.quote path)
-    in
-    let status, out, err = run_capture cmd in
-    if status <> 0 then
-      failwith (Printf.sprintf "baseline missing %s: %s" path err)
-    else out
+  let manifest_path =
+    Filename.concat project_root "test/karda/installed_api_baseline.json"
   in
-  let current_rel path = read_file (Filename.concat project_root path) in
-  let compare ~label ~base_path ~cur_path ~allow_val_extra =
-    let base = baseline base_path in
-    let cur = current_rel cur_path in
-    let base_vals = val_names base in
+  let manifest =
+    match Yojson.Safe.from_file manifest_path with
+    | `Assoc fields -> fields
+    | _ -> failwith "installed_api_baseline.json must be an object"
+  in
+  let expected_filenames = string_list_field manifest "installed_filenames" in
+  let digests = string_assoc_field manifest "digests" in
+  let digest_of name =
+    match List.assoc_opt name digests with
+    | Some d -> d
+    | None -> failwith ("missing digest for " ^ name)
+  in
+  let surface_obj =
+    match List.assoc "surface" manifest with
+    | `Assoc fields -> fields
+    | _ -> failwith "surface must be an object"
+  in
+  let baseline_vals = string_list_field surface_obj "baseline_vals" in
+  let baseline_types = string_list_field surface_obj "baseline_types" in
+  let allow_val_extra =
+    string_list_field surface_obj "allowed_additive_vals"
+  in
+  let source_mli_dir = Filename.concat project_root "src/karda" in
+  let mli_names dir =
+    list_dir dir
+    |> List.filter (fun name -> ends_with ".mli" name)
+    |> List.sort String.compare
+  in
+  let source_mlis = mli_names source_mli_dir in
+  let installed_mlis = mli_names install_karda_lib in
+  assert_equal ~msg:"installed Karda .mli set matches src/karda"
+    ~printer:(fun xs -> String.concat ", " xs)
+    source_mlis installed_mlis;
+  assert_equal ~msg:"src/karda .mli set matches manifest installed_filenames"
+    ~printer:(fun xs -> String.concat ", " xs)
+    expected_filenames source_mlis;
+  assert_equal ~msg:"installed .mli set matches manifest installed_filenames"
+    ~printer:(fun xs -> String.concat ", " xs)
+    expected_filenames installed_mlis;
+  assert_bool "public_compile_publish.mli must not be installed"
+    (not (List.mem "public_compile_publish.mli" installed_mlis));
+  assert_bool "public_compile_publish.mli must not be in src/karda"
+    (not (List.mem "public_compile_publish.mli" source_mlis));
+  let compare_surface ~cur =
     let cur_vals = val_names cur in
-    let base_types = type_names base in
     let cur_types = type_names cur in
     let added_vals =
-      List.filter (fun v -> not (List.mem v base_vals)) cur_vals
+      List.filter (fun v -> not (List.mem v baseline_vals)) cur_vals
     in
     let removed_vals =
-      List.filter (fun v -> not (List.mem v cur_vals)) base_vals
+      List.filter (fun v -> not (List.mem v cur_vals)) baseline_vals
     in
     let added_types =
-      List.filter (fun v -> not (List.mem v base_types)) cur_types
+      List.filter (fun v -> not (List.mem v baseline_types)) cur_types
     in
     let removed_types =
-      List.filter (fun v -> not (List.mem v cur_types)) base_types
+      List.filter (fun v -> not (List.mem v cur_types)) baseline_types
     in
     let unexpected_vals =
       List.filter (fun v -> not (List.mem v allow_val_extra)) added_vals
     in
-    assert_equal ~msg:(label ^ " unexpected added vals")
+    assert_equal ~msg:"Surface unexpected added vals"
       ~printer:(fun xs -> String.concat ", " xs)
       [] unexpected_vals;
-    assert_equal ~msg:(label ^ " removed vals")
+    assert_equal ~msg:"Surface removed vals"
       ~printer:(fun xs -> String.concat ", " xs)
       [] removed_vals;
-    assert_equal ~msg:(label ^ " added types")
+    assert_equal ~msg:"Surface added types"
       ~printer:(fun xs -> String.concat ", " xs)
       [] added_types;
-    assert_equal ~msg:(label ^ " removed types")
+    assert_equal ~msg:"Surface removed types"
       ~printer:(fun xs -> String.concat ", " xs)
       [] removed_types
   in
-  compare ~label:"Surface" ~base_path:"src/karda/surface.mli"
-    ~cur_path:"src/karda/surface.mli" ~allow_val_extra:[ "compile_located" ];
-  compare ~label:"Narrowing" ~base_path:"src/karda/narrowing.mli"
-    ~cur_path:"src/karda/narrowing.mli" ~allow_val_extra:[];
-  compare ~label:"Script_argument" ~base_path:"src/karda/script_argument.mli"
-    ~cur_path:"src/karda/script_argument.mli" ~allow_val_extra:[];
-  compare ~label:"Family_policy" ~base_path:"src/karda/family_policy.mli"
-    ~cur_path:"src/karda/family_policy.mli" ~allow_val_extra:[];
-  (* Byte-equivalence for Family_policy.mli vs base (no additive public surface). *)
-  assert_equal ~msg:"Family_policy.mli byte-identical to base"
-    ~printer:(fun s -> s)
-    (baseline "src/karda/family_policy.mli")
-    (current_rel "src/karda/family_policy.mli");
+  List.iter
+    (fun name ->
+      let source_path = Filename.concat source_mli_dir name in
+      let installed_path = Filename.concat install_karda_lib name in
+      let source_text = read_file source_path in
+      let installed_text = read_file installed_path in
+      assert_equal ~msg:(name ^ " installed .mli matches source")
+        ~printer:(fun s -> s) source_text installed_text;
+      if String.equal name "surface.mli" then compare_surface ~cur:source_text
+      else (
+        let got = Digest.to_hex (Digest.string source_text) in
+        assert_equal ~msg:(name ^ " digest matches manifest")
+          ~printer:(fun s -> s) (digest_of name) got);
+      let vals = val_names source_text in
+      assert_bool (name ^ " must not export compile_for_output")
+        (not (List.mem "compile_for_output" vals));
+      assert_bool (name ^ " must not export compile_plan_for_output")
+        (not (List.mem "compile_plan_for_output" vals)))
+    source_mlis;
+  let surface_vals =
+    val_names (read_file (Filename.concat source_mli_dir "surface.mli"))
+  in
   assert_bool "compile_located present"
-    (List.mem "compile_located"
-       (val_names (current_rel "src/karda/surface.mli")))
+    (List.mem "compile_located" surface_vals);
+  assert_bool "compile_located_for_output present"
+    (List.mem "compile_located_for_output" surface_vals)
+
 
 let suite =
   "fl-w2-installed-client"

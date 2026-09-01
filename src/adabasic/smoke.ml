@@ -72,41 +72,40 @@ let json_escape (s : string) : string =
     s;
   Buffer.contents buf
 
-(** Flat-encode UPLC text via [pluc] (mirrors PasCard [pluc_flat_encode]).
-
-    Writes the program to a temp file and runs
-    [pluc --echo --output-format flat], reading the flat bytes back. Returns
-    [Error] when pluc is missing or conversion fails. *)
+(** Flat-encode UPLC text through the shared shell-free, time-bounded and
+    output-bounded [Pluc_process] boundary. *)
 let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
-  let tmp_in = Filename.temp_file "adabasic_bp_" ".uplc" in
-  let tmp_out = Filename.temp_file "adabasic_bp_" ".flat" in
-  let oc = open_out tmp_in in
-  output_string oc uplc_text;
-  close_out oc;
-  let cmd =
-    Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
-      (Filename.quote tmp_in) (Filename.quote tmp_out)
-  in
-  let rc = Sys.command cmd in
-  let bytes_opt =
-    if rc = 0 && Sys.file_exists tmp_out then (
-      let ic = open_in_bin tmp_out in
-      let n = in_channel_length ic in
-      let b = Bytes.create n in
-      really_input ic b 0 n;
-      close_in ic;
-      Some b)
-    else None
-  in
-  (try Sys.remove tmp_in with _ -> ());
-  (try Sys.remove tmp_out with _ -> ());
-  match (rc, bytes_opt) with
-  | 0, Some b when Bytes.length b > 0 -> Ok b
-  | 0, _ -> Error "pluc flat encode produced empty output"
-  | rc, _ ->
-      Error
-        (Printf.sprintf
-           "pluc --output-format flat failed (exit %d); ensure pluc on PATH" rc)
+  let module Pluc = Pluc_process in
+  if String.length uplc_text > Pluc.max_input_bytes then
+    Error
+      (Printf.sprintf "pluc flat encode input exceeds %d-byte cap"
+         Pluc.max_input_bytes)
+  else
+    Pluc.with_temp_files ~prefix:"adabasic_bp_" (fun input _output ->
+        match Pluc.try_write_text input uplc_text with
+        | Error _ as error -> error
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--echo"; "--output-format"; "flat"; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:20.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Exited 0 when Bytes.length result.stdout > 0 ->
+                    Ok result.stdout
+                | Pluc.Exited 0 ->
+                    Error "pluc flat encode produced empty output"
+                | Pluc.Exited code ->
+                    Error (Printf.sprintf "pluc flat encode exited %d" code)
+                | Pluc.Signaled signal ->
+                    Error
+                      (Printf.sprintf
+                         "pluc flat encode was killed by signal %d" signal))))
 
 (** A5 CIP-57-shaped blueprint with **real** double-CBOR [compiledCode] when
     [pluc] is available; otherwise reports failure honestly (no silent empty

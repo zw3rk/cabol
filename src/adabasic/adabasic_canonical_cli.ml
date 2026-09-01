@@ -140,6 +140,18 @@ let check_error_outcome error =
 let typing_error_outcome error =
   static_check_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
 
+let exact_error_outcome ~origin (error : Syntax.error) =
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:error.code
+          ~message:(Syntax.error_to_string error)
+          ~primary:(Runtime.builder_span error.span)
+          ~origin ~language_id:"adabasic" ();
+      ];
+  }
+
 let backend_error_outcome message =
   {
     Compile.artifacts = None;
@@ -147,6 +159,48 @@ let backend_error_outcome message =
       [
         Cabol_backend.Diagnostic.error ~code:"ABAS-CANONICAL-COMPILE"
           ~message ~origin:Cabol_backend.Diagnostic.Backend ~language_id:"adabasic" ();
+      ];
+  }
+
+let legacy_program_span ~filename source =
+  source |> String.split_on_char '\n'
+  |> List.mapi (fun index line -> (index + 1, line))
+  |> List.find_map (fun (line_number, line) ->
+         let length = String.length line in
+         let rec first_nonspace column =
+           if column >= length then None
+           else
+             match line.[column] with
+             | ' ' | '\t' | '\r' -> first_nonspace (column + 1)
+             | _ -> Some column
+         in
+         match first_nonspace 0 with
+         | None -> None
+         | Some column ->
+             let remaining = String.sub line column (length - column) in
+             if
+               String.length remaining >= 7
+               && String.equal
+                    (String.uppercase_ascii (String.sub remaining 0 7))
+                    "PROGRAM"
+             then
+               let start = { Syntax.filename; line = line_number; column = column + 1 } in
+               let stop = { start with Syntax.column = column + 8 } in
+               Some { Syntax.start; stop }
+             else None)
+
+let legacy_program_outcome ~filename source =
+  let primary =
+    legacy_program_span ~filename source |> Option.map Runtime.builder_span
+  in
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-CLI-LEGACY-RETIRE"
+          ~message:(String.trim (legacy_retire_message ~command:"compile"))
+          ?primary ~origin:Cabol_backend.Diagnostic.Parser
+          ~language_id:"adabasic" ();
       ];
   }
 
@@ -277,6 +331,316 @@ let compile_from_fragment_with_purpose ~output_file ~filename ~source ~version
   in
   Ok (Compile.compile_from_cps (backend_config ~version ~residual_mode) input)
 
+(** A source-parameterized residual artifact keeps the declared parameters as
+    leading UPLC lambdas, in declaration order, and takes [ctx] last.  The
+    fragment owns the Spending guard in this route.  [Backend_input.purpose]
+    must therefore stay [None]: the backend purpose wrapper treats its first
+    program parameter as the context, which is true for ordinary validators
+    but false for a parameterized validator before its policy arguments have
+    been applied. *)
+let compile_parameterized_fragment ~output_file ~filename ~source ~version
+    ~program_name ~parameter_vars fragment =
+  let* locs =
+    fragment_result
+      { Syntax.start = { filename; line = 1; column = 1 };
+        stop = { filename; line = 1; column = 1 } }
+      (Fragment.to_source_map_locs ~output_file fragment)
+  in
+  let program =
+    Builder.program ~name:program_name ~params:(parameter_vars @ [ "ctx" ])
+      ~body:(Fragment.term fragment) ()
+  in
+  let input =
+    {
+      Input.program;
+      source_files = [ { path = filename; content = Some source } ];
+      field_strategy = Input.No_fields;
+      language_id = "adabasic";
+      language_version = version;
+      purpose = None;
+      source_map_locs = Some locs;
+    }
+  in
+  Ok
+    (Compile.compile_from_cps
+       (backend_config ~version ~residual_mode:Artifacts.Residual)
+       input)
+
+let same_binding (left : Core.binding) (right : Core.binding) =
+  left.kind = right.kind && left.typ = right.typ
+  && String.equal left.declared_name right.declared_name
+  && left.span = right.span
+
+let rec names_binding (expression : Core.expr) (binding : Core.binding) =
+  match expression.node with
+  | Core.Name actual -> same_binding actual binding
+  | Core.Parenthesized inner -> names_binding inner binding
+  | _ -> false
+
+let is_parameter typ (binding : Core.binding) =
+  binding.kind = Core.Parameter && binding.typ = typ
+
+let is_lovelace_projection (expression : Core.expr)
+    (output : Core.binding) =
+  match expression.node with
+  | Core.Field_projection (receiver, field) ->
+      String.equal (String.lowercase_ascii field.field_name) "lovelace"
+      && field.typ = Core.Lovelace && names_binding receiver output
+  | _ -> false
+
+type parameterized_structural_plan =
+  | Parameterized_claim of {
+      beneficiary_var : string;
+      deadline_var : string;
+      minimum_var : string;
+      max_outputs : int;
+      loop_span : Syntax.span;
+      projection_span : Syntax.span;
+      filter_span : Syntax.span;
+      sum_span : Syntax.span;
+      threshold_span : Syntax.span;
+      overflow_span : Syntax.span;
+      signer_span : Syntax.span;
+      validity_span : Syntax.span;
+      accept_span : Syntax.span;
+    }
+  | Parameterized_cancel of {
+      custodian_var : string;
+      signer_span : Syntax.span;
+      accept_span : Syntax.span;
+    }
+  | Parameterized_refund of {
+      seller_var : string;
+      deadline_var : string;
+      validity_span : Syntax.span;
+      signer_span : Syntax.span;
+      accept_span : Syntax.span;
+    }
+
+let parameter_var index = Printf.sprintf "adabasic_parameter_%d" index
+
+(** Recognize source semantics from checked bindings and statement structure.
+    Contract names, validator names, paths, and source bytes are deliberately
+    absent from this decision. *)
+let parameterized_structural_plan (validator : Core.validator) =
+  match validator.parameters, validator.body with
+  | [ beneficiary; deadline; minimum ],
+    [ { Core.node = Core.Declare paid; _ };
+      { Core.node = Core.Reduce_transaction_outputs reduction; _ };
+      { Core.node = Core.Require signer; span = signer_span; _ };
+      { Core.node = Core.Require validity; span = validity_span; _ };
+      { Core.node = Core.Require threshold; span = threshold_span; _ };
+      { Core.node = Core.Accept; span = accept_span; _ } ]
+    when is_parameter Core.PaymentKeyHash beneficiary
+         && is_parameter Core.PosixTime deadline
+         && is_parameter Core.Lovelace minimum
+         && paid.kind = Core.Dim && paid.typ = Core.Lovelace
+         && same_binding paid reduction.accumulator
+         && is_lovelace_projection reduction.contribution reduction.output
+         && Z.sign reduction.max_outputs >= 0
+         && Z.fits_int reduction.max_outputs -> (
+      match
+        reduction.predicate.node, signer.node, validity.node, threshold.node
+      with
+      | Core.Output_paid_to { output; beneficiary = paid_beneficiary },
+        Core.Transaction_signed_by { signer = actual_signer },
+        Core.Transaction_validity_starts_at_or_after
+          { deadline = actual_deadline },
+        Core.Binary (Core.Greater_equal, actual_paid, actual_minimum)
+        when names_binding output reduction.output
+             && names_binding paid_beneficiary beneficiary
+             && names_binding actual_signer beneficiary
+             && names_binding actual_deadline deadline
+             && names_binding actual_paid paid
+             && names_binding actual_minimum minimum ->
+          Some
+            (Parameterized_claim
+               {
+                 beneficiary_var = parameter_var 0;
+                 deadline_var = parameter_var 1;
+                 minimum_var = parameter_var 2;
+                 max_outputs = Z.to_int reduction.max_outputs;
+                 loop_span = reduction.loop_span;
+                 projection_span = reduction.contribution.span;
+                 filter_span = reduction.predicate.span;
+                 sum_span = reduction.sum_span;
+                 threshold_span;
+                 overflow_span = reduction.bound_span;
+                 signer_span;
+                 validity_span;
+                 accept_span;
+               })
+      | _ -> None)
+  | [ custodian ],
+    [ { Core.node = Core.Require signer; span = signer_span; _ };
+      { Core.node = Core.Accept; span = accept_span; _ } ]
+    when is_parameter Core.PaymentKeyHash custodian -> (
+      match signer.node with
+      | Core.Transaction_signed_by { signer = actual }
+        when names_binding actual custodian ->
+          Some
+            (Parameterized_cancel
+               { custodian_var = parameter_var 0; signer_span; accept_span })
+      | _ -> None)
+  | [ seller; deadline ],
+    [ { Core.node = Core.Require validity; span = validity_span; _ };
+      { Core.node = Core.Require signer; span = signer_span; _ };
+      { Core.node = Core.Accept; span = accept_span; _ } ]
+    when is_parameter Core.PaymentKeyHash seller
+         && is_parameter Core.PosixTime deadline -> (
+      match validity.node, signer.node with
+      | Core.Transaction_validity_starts_at_or_after
+          { deadline = actual_deadline },
+        Core.Transaction_signed_by { signer = actual_signer }
+        when names_binding actual_deadline deadline
+             && names_binding actual_signer seller ->
+          Some
+            (Parameterized_refund
+               {
+                 seller_var = parameter_var 0;
+                 deadline_var = parameter_var 1;
+                 validity_span;
+                 signer_span;
+                 accept_span;
+               })
+      | _ -> None)
+  | _ -> None
+
+let compile_parameterized_structural ~output_file ~filename ~source
+    (contract : Core.contract) (validator : Core.validator) plan =
+  let result =
+    match plan with
+    | Parameterized_cancel { custodian_var; signer_span; accept_span } ->
+        let* scope =
+          fragment_result_string validator.span
+            (Fragment.make_scope "adabasic-parameterized-cancel")
+        in
+        let* success =
+          fragment_result_string accept_span
+            (Fragment.unit_success ~scope
+               ~site:(fragment_site "accept" accept_span))
+        in
+        let* fragment =
+          fragment_result_string signer_span
+            (Fragment.with_decoded_context
+               ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
+               ~decoder_use_site:(fragment_site "purpose" validator.span)
+               ~stable_projection_site:None
+               ~reject:"AdaBasic parameterized Cancel: script purpose mismatch"
+               ~body:(fun context ->
+                 Fragment.signer_present_bound_in_context ~context
+                   ~pkh_var:custodian_var
+                   ~site:(fragment_site "signer" signer_span)
+                   ~reject:"AdaBasic parameterized Cancel signer REQUIRE failed"
+                   ~success ()))
+        in
+        compile_parameterized_fragment ~output_file ~filename ~source
+          ~version:"adabasic-parameterized-cancel"
+          ~program_name:(contract.name ^ "-parameterized-cancel")
+          ~parameter_vars:[ custodian_var ] fragment
+        |> Result.map_error Syntax.error_to_string
+    | Parameterized_refund
+        { seller_var; deadline_var; validity_span; signer_span; accept_span } ->
+        let* scope =
+          fragment_result_string validator.span
+            (Fragment.make_scope "adabasic-parameterized-refund")
+        in
+        let* success =
+          fragment_result_string accept_span
+            (Fragment.unit_success ~scope
+               ~site:(fragment_site "accept" accept_span))
+        in
+        let* fragment =
+          fragment_result_string validity_span
+            (Fragment.with_decoded_context
+               ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
+               ~decoder_use_site:(fragment_site "purpose" validator.span)
+               ~stable_projection_site:None
+               ~reject:"AdaBasic parameterized Refund: script purpose mismatch"
+               ~body:(fun context ->
+                 let* signed =
+                   Fragment.signer_present_bound_in_context ~context
+                     ~pkh_var:seller_var
+                     ~site:(fragment_site "signer" signer_span)
+                     ~reject:
+                       "AdaBasic parameterized Refund signer REQUIRE failed"
+                     ~success ()
+                 in
+                 Fragment.validity_starts_at_or_after_bound_in_context ~context
+                   ~deadline_var
+                   ~site:(fragment_site "validity" validity_span)
+                   ~reject:
+                     "AdaBasic parameterized Refund validity REQUIRE failed"
+                   ~success:signed))
+        in
+        compile_parameterized_fragment ~output_file ~filename ~source
+          ~version:"adabasic-parameterized-refund"
+          ~program_name:(contract.name ^ "-parameterized-refund")
+          ~parameter_vars:[ seller_var; deadline_var ] fragment
+        |> Result.map_error Syntax.error_to_string
+    | Parameterized_claim
+        { beneficiary_var; deadline_var; minimum_var; max_outputs; loop_span;
+          projection_span; filter_span; sum_span; threshold_span;
+          overflow_span; signer_span; validity_span; accept_span } ->
+        let* scope =
+          fragment_result_string validator.span
+            (Fragment.make_scope "adabasic-parameterized-claim")
+        in
+        let* success =
+          fragment_result_string accept_span
+            (Fragment.unit_success ~scope
+               ~site:(fragment_site "accept" accept_span))
+        in
+        let* fragment =
+          fragment_result_string signer_span
+            (Fragment.with_decoded_context
+               ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
+               ~decoder_use_site:(fragment_site "purpose" validator.span)
+               ~stable_projection_site:None
+               ~reject:"AdaBasic parameterized Claim: script purpose mismatch"
+               ~body:(fun context ->
+                 let* paid =
+                   Fragment.bounded_value_paid_to_at_least_bound_in_context
+                     ~context ~beneficiary_var ~minimum_var ~max_outputs
+                     ~loop_site:(fragment_site "loop" loop_span)
+                     ~projection_site:
+                       (fragment_site "projection" projection_span)
+                     ~filter_site:(fragment_site "filter" filter_span)
+                     ~sum_site:(fragment_site "sum" sum_span)
+                     ~threshold_site:
+                       (fragment_site "threshold" threshold_span)
+                     ~overflow_site:
+                       (fragment_site "overflow" overflow_span)
+                     ~reject:"AdaBasic parameterized Claim paid REQUIRE failed"
+                     ~overflow_reject:
+                       "AdaBasic parameterized Claim transaction output overflow"
+                     ~success
+                 in
+                 let* valid =
+                   Fragment.validity_starts_at_or_after_bound_in_context ~context
+                     ~deadline_var
+                     ~site:(fragment_site "validity" validity_span)
+                     ~reject:
+                       "AdaBasic parameterized Claim validity REQUIRE failed"
+                     ~success:paid
+                 in
+                 Fragment.signer_present_bound_in_context ~context
+                   ~pkh_var:beneficiary_var
+                   ~site:(fragment_site "signer" signer_span)
+                   ~reject:"AdaBasic parameterized Claim signer REQUIRE failed"
+                   ~success:valid ()))
+        in
+        compile_parameterized_fragment ~output_file ~filename ~source
+          ~version:"adabasic-parameterized-claim"
+          ~program_name:(contract.name ^ "-parameterized-claim")
+          ~parameter_vars:[ beneficiary_var; deadline_var; minimum_var ]
+          fragment
+        |> Result.map_error Syntax.error_to_string
+  in
+  match result with
+  | Ok outcome -> outcome
+  | Error message -> backend_error_outcome message
+
 (** Structural non-CONTEXT lowerer: [ACCEPT] (Spending-gated), or one
     signer/validity REQUIRE then ACCEPT. Unsupported shapes are ABAS-E2401.
     Non-Spending declarations are ABAS-E2402 at the validator span. Out-of-range
@@ -294,6 +658,11 @@ let compile_structural_validator ~output_file ~filename source
   | Core.Proposing ->
       e2402_outcome ~span:validator.span
   | Core.Spending -> (
+      match parameterized_structural_plan validator with
+      | Some plan ->
+          compile_parameterized_structural ~output_file ~filename ~source
+            contract validator plan
+      | None -> (
       match validator.body with
       | [ { Core.node = Core.Accept; span = accept_span; _ } ] -> (
           match
@@ -438,7 +807,7 @@ let compile_structural_validator ~output_file ~filename source
              unsupported statement (e.g. REJECT), not the earlier REQUIRE. *)
           | Ok _, _, _ -> unsupported_at [ rest ]
           | Error _, _, _ -> unsupported_at [ require ])
-      | body -> unsupported_at body)
+      | body -> unsupported_at body))
 
 module RSS = Residual_sc_surface
 
@@ -492,12 +861,9 @@ let missing_validator_parse_error (error : Syntax.error) =
 
 let compile_source_for_output ~output_file ~filename source =
   match route_source ~filename source with
-  | Legacy_program -> backend_error_outcome (legacy_retire_message ~command:"compile")
+  | Legacy_program -> legacy_program_outcome ~filename source
   | Narrowing -> (
-      (* Narrowing residual surface does not yet accept an output path; keep
-         historical try_compile behavior. Canonical CLI publication uses this
-         entry point only for CONTRACT routes. *)
-      match RSS.try_compile source with
+      match RSS.try_compile ~output_file ~filename source with
       | Some out -> out
       | None ->
           backend_error_outcome
@@ -507,15 +873,36 @@ let compile_source_for_output ~output_file ~filename source =
       match Syntax_parser.parse ~filename source with
       | Error error when missing_validator_parse_error error ->
           e2401_outcome ~span:error.span
-      | Error error -> check_error_outcome error
+      | Error error ->
+          exact_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
       | Ok program -> (
           match Basic_check.check program with
-          | Error error -> typing_error_outcome error
+          | Error error ->
+              exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
           | Ok contract ->
               compile_checked_contract ~output_file ~filename source contract))
 
+let compatibility_check_envelope (outcome : Compile.compile_outcome) =
+  let diagnostics =
+    List.map
+      (fun (diagnostic : Cabol_backend.Diagnostic.t) ->
+        match diagnostic.origin with
+        | Cabol_backend.Diagnostic.Parser | Cabol_backend.Diagnostic.Typing
+          when String.starts_with ~prefix:"ABAS-E" diagnostic.code ->
+            { diagnostic with code = "ABAS-CHECK" }
+        | _ -> diagnostic)
+      outcome.diagnostics
+  in
+  { outcome with diagnostics }
+
 let compile_source ~filename source =
-  compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename source
+  let outcome =
+    compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename
+      source
+  in
+  match route_source ~filename source with
+  | Canonical -> compatibility_check_envelope outcome
+  | Narrowing | Legacy_program -> outcome
 
 type eval_context = {
   eval_signatories : string list;

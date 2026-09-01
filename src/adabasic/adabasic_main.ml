@@ -30,6 +30,8 @@
 open Cabol_adabasic
 open Cabol_backend
 
+module Public_profile = Adabasic_public_profile_private
+
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
@@ -160,6 +162,26 @@ let same_file_identity a b =
   | Ok (`Present sa), Ok (`Present sb) ->
       Ok (sa.Unix.st_dev = sb.Unix.st_dev && sa.Unix.st_ino = sb.Unix.st_ino)
 
+(** Resolve a publication name as far as the filesystem permits. Existing
+    paths use their real path. For a new destination, resolve its parent and
+    retain the basename. This closes aliases such as [out] versus [./out]
+    before compilation starts. *)
+let publication_identity path =
+  try Unix.realpath path with
+  | Unix.Unix_error (Unix.ENOENT, _, _) -> (
+      let basename = Filename.basename path in
+      try Filename.concat (Unix.realpath (Filename.dirname path)) basename with
+      | Unix.Unix_error _ ->
+          if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
+          else path)
+
+let paths_alias left right =
+  if
+    String.equal left right
+    || String.equal (publication_identity left) (publication_identity right)
+  then Ok true
+  else same_file_identity left right
+
 (** Refuse [-o] that aliases the source path (same string or same inode,
     including symlink-to-source) before any artifact write. Pathological
     output paths that cannot be [stat]'d (e.g. [SOURCE/child] when [SOURCE]
@@ -233,6 +255,19 @@ let default_uplc_path (src : string) : string =
     else src
   in
   base ^ ".uplc"
+
+let compatibility_check_envelope (outcome : Compile.compile_outcome) =
+  let diagnostics =
+    List.map
+      (fun (diagnostic : Diagnostic.t) ->
+        match diagnostic.origin with
+        | Diagnostic.Parser | Diagnostic.Typing
+          when String.starts_with ~prefix:"ABAS-E" diagnostic.code ->
+            { diagnostic with code = "ABAS-CHECK" }
+        | _ -> diagnostic)
+      outcome.diagnostics
+  in
+  { outcome with diagnostics }
 
 let cmd_version () =
   print_endline version_string;
@@ -324,6 +359,7 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
         | Some output ->
             Adabasic_canonical_cli.compile_source_for_output ~output_file:output
               ~filename:path src
+            |> compatibility_check_envelope
         | None -> Adabasic_canonical_cli.compile_source ~filename:path src
       in
       let emit_blueprint () =
@@ -422,50 +458,80 @@ type public_compile_profile = {
   blueprint : string;
 }
 
-let blueprint_is_real blueprint =
-  try
-    match Yojson.Safe.from_string blueprint with
-    | `Assoc fields ->
-        List.assoc_opt "adabasicStub" fields = Some (`Bool false)
-        && (match List.assoc_opt "validators" fields with
-           | Some (`List [ `Assoc validator ]) -> (
-               match List.assoc_opt "compiledCode" validator with
-               | Some (`String compiled) -> compiled <> ""
-               | _ -> false)
-           | _ -> false)
-    | _ -> false
-  with Yojson.Json_error _ -> false
-
-let emit_public_syntax_diagnostic (error : Syntax.error) =
-  let primary : Diagnostic.loc =
-    { filename = error.span.start.filename;
-      line_start = error.span.start.line;
-      line_end = error.span.stop.line;
-      col_start = error.span.start.column;
-      col_end = error.span.stop.column }
+(** The installed five-artifact profile has six distinct filesystem roles:
+    the source and five destinations. Reject every alias before parsing,
+    compiling, invoking [pluc], or staging a file. *)
+let reject_public_profile_aliases (profile : public_compile_profile) =
+  let paths =
+    [ ("source", profile.source); ("--out", profile.pretty);
+      ("--compact-out", profile.compact); ("--map", profile.source_map);
+      ("--fingerprint", profile.fingerprint);
+      ("--blueprint", profile.blueprint) ]
   in
-  emit_machine_diagnostic
-    [ Diagnostic.error ~code:error.code ~message:error.message ~primary
-        ~origin:Diagnostic.Parser ~language_id:"adabasic" () ]
+  let rec pairs = function
+    | [] -> Ok ()
+    | (left_label, left_path) :: rest ->
+        let rec compare = function
+          | [] -> pairs rest
+          | (right_label, right_path) :: tail -> (
+              match paths_alias left_path right_path with
+              | Error message ->
+                  Error
+                    (Printf.sprintf
+                       "adabasic compile: cannot validate %s and %s (%s)"
+                       left_label right_label message)
+              | Ok true ->
+                  Error
+                    (Printf.sprintf
+                       "adabasic compile: %s aliases %s; source and all five outputs must be distinct"
+                       right_label left_label)
+              | Ok false -> compare tail)
+        in
+        compare rest
+  in
+  pairs paths
+
+let without_compiler_chatter action =
+  flush stderr;
+  let saved_stderr = Unix.dup Unix.stderr in
+  let null_stderr = Unix.openfile Filename.null [ Unix.O_WRONLY ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      flush stderr;
+      Unix.dup2 saved_stderr Unix.stderr;
+      Unix.close saved_stderr;
+      Unix.close null_stderr)
+    (fun () ->
+      Unix.dup2 null_stderr Unix.stderr;
+      action ())
+
+let compile_public_source (profile : public_compile_profile) source =
+  without_compiler_chatter (fun () ->
+      Adabasic_canonical_cli.compile_source_for_output
+        ~output_file:profile.pretty ~filename:profile.source source)
+
+let public_blueprint ~title artifacts compiled_code =
+  Printf.sprintf
+    {|{"preamble":{"title":"%s","description":"AdaBasic CIP-57 blueprint (double-CBOR hex via pluc flat encode)","version":"%s","plutusVersion":"v3","license":"Apache-2.0","language":"%s"},"validators":[{"title":"%s","compiledCode":"%s","compiledCodeNote":"double-CBOR hex via pluc flat encode","sourceMapPresent":true,"uplcTextChars":%d}],"definitions":{},"adabasicStub":false,"buildFingerprint":"%s"}|}
+    (Adabasic.json_escape title) Adabasic.language_version Adabasic.language_id
+    (Adabasic.json_escape title) (Adabasic.json_escape compiled_code)
+    (String.length artifacts.Backend_artifacts.uplc_text)
+    (Adabasic.json_escape artifacts.build_fingerprint)
 
 (** Compile the exact installed family profile and publish its five outputs as
     one transaction.  Compilation, compact/map/blueprint validation, and
     destination preflight all finish before the first destination changes. *)
 let cmd_compile_public_profile (profile : public_compile_profile) =
-  match read_file profile.source with
+  match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
       2
-  | Ok source -> (
-      match Adabasic_canonical_cli.check_source ~filename:profile.source source with
-      | Error error ->
-          emit_public_syntax_diagnostic error;
-          2
-      | Ok _ ->
-      let outcome =
-        Adabasic_canonical_cli.compile_source_for_output
-          ~output_file:profile.pretty ~filename:profile.source source
-      in
+  | Ok () -> (match read_file profile.source with
+  | Error message ->
+      prerr_endline message;
+      2
+  | Ok source ->
+      let outcome = compile_public_source profile source in
       if Diagnostic.has_error outcome.diagnostics then (
         emit_machine_diagnostic outcome.diagnostics;
         2)
@@ -475,29 +541,48 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
             prerr_endline
               "adabasic: public compile produced no artifacts without Error diagnostics";
             2
-        | Some artifacts -> (
+        | Some artifacts ->
+            (match
+               Public_profile.validate_public_source_map ~source:profile.source
+                 ~pretty:profile.pretty artifacts
+             with
+            | Error message ->
+                prerr_endline message;
+                2
+            | Ok source_map -> (
             match
               ( artifacts.uplc_compact_text,
-                artifacts.source_map_v3,
-                Adabasic.blueprint_json
-                  ~title:(Filename.basename profile.source) outcome )
+                Adabasic.pluc_flat_encode artifacts.uplc_text )
             with
-            | None, _, _ ->
+            | None, _ ->
                 prerr_endline
                   "adabasic: public compile produced no compact UPLC";
                 2
-            | _, None, _ ->
-                prerr_endline "adabasic: public compile produced no source map";
+            | _, Error cause ->
+                prerr_endline
+                  ("adabasic: blueprint tool phase: compiledCode unavailable: "
+                  ^ cause);
                 2
-            | _, _, None ->
-                prerr_endline "adabasic: public compile produced no blueprint";
-                2
-            | Some compact, Some source_map, Some blueprint ->
-                if not (blueprint_is_real blueprint) then (
-                  prerr_endline
-                    "adabasic: public compile requires a non-stub CIP-57 blueprint";
-                  2)
-                else
+            | Some compact, Ok flat ->
+                let expected_compiled_code =
+                  Cabol_common.Cip57.double_cbor_wrap_hex flat
+                in
+                let title = Filename.basename profile.source in
+                let blueprint =
+                  public_blueprint ~title artifacts expected_compiled_code
+                in
+                (match
+                   Public_profile.validate_public_blueprint
+                     ~expected_title:title
+                     ~expected_fingerprint:artifacts.build_fingerprint
+                     ~expected_compiled_code
+                     ~expected_uplc_chars:(String.length artifacts.uplc_text)
+                     blueprint
+                 with
+                | Error message ->
+                    prerr_endline message;
+                    2
+                | Ok () ->
                   match
                     Adabasic_contract_install.install
                       [ pending_text ~path:profile.pretty artifacts.uplc_text;
@@ -510,7 +595,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                   | Ok () -> 0
                   | Error message ->
                       prerr_endline message;
-                      2))
+                      2))))
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit).
 

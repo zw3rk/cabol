@@ -91,6 +91,242 @@ let findlib_path () =
   ignore (Unix.close_process_in ic);
   String.concat ":" lines
 
+let read_file path =
+  let channel = open_in_bin path in
+  let data = really_input_string channel (in_channel_length channel) in
+  close_in channel;
+  data
+
+let contains_text ~needle text =
+  let needle_length = String.length needle in
+  let rec loop index =
+    index + needle_length <= String.length text
+    &&
+    (String.sub text index needle_length = needle || loop (index + 1))
+  in
+  needle_length = 0 || loop 0
+
+let remove_once ~needle text =
+  let needle_length = String.length needle in
+  let rec find index =
+    if index + needle_length > String.length text then
+      assert_failure "installed tooling interface lost the approved addition"
+    else if String.sub text index needle_length = needle then index
+    else find (index + 1)
+  in
+  let index = find 0 in
+  String.sub text 0 index
+  ^ String.sub text (index + needle_length)
+      (String.length text - index - needle_length)
+
+let baseline_interfaces =
+  [ ("bounded_auth_cps.mli", "64c5f2fc9a10c6d243e292539c4d6454");
+    ("bounded_auth_plan.mli", "d9863f224156881010c892b8f16c81ee");
+    ("cardalog.mli", "a3eebb526f920e3e4620d066b0c6e6f1");
+    ("cardalog_tooling.mli", "8ffa23ca317c9008feab9d235c5f203b");
+    ("cardano_relations.mli", "35c5b91ecbd84373e85780a610bc69f5");
+    ("checked.mli", "f1cd809dc174f38f7b40fca6ad84aa33");
+    ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
+    ("fc01_live_cps.mli", "143a78aaf4b94f830860472962930dea");
+    ("fc01_live_plan.mli", "724adfc0aeedf0cf0380a7b7c9a71c73");
+    ("fc03_fixture_cps.mli", "b9c9a9749358f60f86ffe53b651a7375");
+    ("fc03_fixture_plan.mli", "72fa22c1900606832546ad322f85c8a7");
+    ("fc03_live_cps.mli", "0f4fa4790be701d125aa9b8d23830d90");
+    ("fc03_live_plan.mli", "2dd890b3fa8a747309e813f0d94b8c73");
+    ("fc05_cancel_cps.mli", "3ef6e9f28e67194f0f38b0c6351bdc8a");
+    ("fc05_cancel_plan.mli", "76a8ce374b52a4d98abb7613d9bb5d99");
+    ("fc05_claim_cps.mli", "c0e326ef9907c98090f5713209d855db");
+    ("fc05_claim_plan.mli", "01a7adb9aae8d49dbbb76d6a948b75dc");
+    ("fc05_dispatch_cps.mli", "cfbf84cbb89da787f9a4ab81c0bf1928");
+    ("fc05_dispatch_family.mli", "611c5df6d86be968af72d2acbc1a5fb1");
+    ("fc05_dispatch_plan.mli", "f1d5ecf7ac8c3591121fdfd2c68062fe");
+    ("fc06_dispatch_family.mli", "8d1ddf7adcde1e665b34e0efab0615ad");
+    ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
+    ("planner.mli", "ca06e9a6180c11819e63187f17e427ef");
+    ("reference_executor.mli", "722c0ad7e9239f550cb55b37a40d8bb1");
+    ("syntax.mli", "5adf4cf77a83182861f9b38c7769250b") ]
+
+let approved_tooling_addition =
+  "(** Exact public compile route.  [output_file] is the generated-file identity\n\
+   \    retained by the Source Map v3 artifact. *)\n\
+   val compile_public_structured :\n\
+   \  input_file:string -> output_file:string ->\n\
+   \  (compile_artifact, compile_failure) result\n\n"
+
+let baseline_public_cmis =
+  [ "cabol_cardalog.cmi";
+    "cabol_cardalog__Bounded_auth_cps.cmi";
+    "cabol_cardalog__Bounded_auth_plan.cmi";
+    "cabol_cardalog__Cardalog.cmi";
+    "cabol_cardalog__Cardalog_tooling.cmi";
+    "cabol_cardalog__Cardano_relations.cmi";
+    "cabol_cardalog__Checked.cmi";
+    "cabol_cardalog__Fact_catalog.cmi";
+    "cabol_cardalog__Facts.cmi";
+    "cabol_cardalog__Family_ports.cmi";
+    "cabol_cardalog__Fc01_live_cps.cmi";
+    "cabol_cardalog__Fc01_live_plan.cmi";
+    "cabol_cardalog__Fc03_fixture_cps.cmi";
+    "cabol_cardalog__Fc03_fixture_plan.cmi";
+    "cabol_cardalog__Fc03_live_cps.cmi";
+    "cabol_cardalog__Fc03_live_plan.cmi";
+    "cabol_cardalog__Fc05_cancel_cps.cmi";
+    "cabol_cardalog__Fc05_cancel_plan.cmi";
+    "cabol_cardalog__Fc05_claim_cps.cmi";
+    "cabol_cardalog__Fc05_claim_plan.cmi";
+    "cabol_cardalog__Fc05_dispatch_cps.cmi";
+    "cabol_cardalog__Fc05_dispatch_family.cmi";
+    "cabol_cardalog__Fc05_dispatch_plan.cmi";
+    "cabol_cardalog__Fc06_dispatch_family.cmi";
+    "cabol_cardalog__Nongoal.cmi";
+    "cabol_cardalog__Planner.cmi";
+    "cabol_cardalog__Planner_aggregate.cmi";
+    "cabol_cardalog__Planner_schedule.cmi";
+    "cabol_cardalog__Planner_types.cmi";
+    "cabol_cardalog__Reference_aggregate.cmi";
+    "cabol_cardalog__Reference_executor.cmi";
+    "cabol_cardalog__Reference_runtime.cmi";
+    "cabol_cardalog__Reference_types.cmi";
+    "cabol_cardalog__Relcore.cmi";
+    "cabol_cardalog__Residual_sc.cmi";
+    "cabol_cardalog__Residual_sc_narrowing.cmi";
+    "cabol_cardalog__Residual_sc_surface.cmi";
+    "cabol_cardalog__Smoke.cmi";
+    "cabol_cardalog__Surface.cmi";
+    "cabol_cardalog__Syntax.cmi" ]
+
+(** Interfaces that had no source [.mli] at the approved API base.  Each
+    digest is over [ocamlc -i] output from the installed base source.  This
+    makes the inferred CMI surface part of the compatibility contract and
+    remains usable in a clean archive with no Git object database. *)
+let baseline_inferred_interfaces =
+  [ ("cabol_cardalog.ml", "8d548636bf168c3bada240186ccef905");
+    ("facts.ml", "a57173b91e6ca205e72b7b39204b4b54");
+    ("family_ports.ml", "f0d0a458dbb61618d77348f2b6beae66");
+    ("planner_aggregate.ml", "46b2840d93e56ce67cde933eb70437d8");
+    ("planner_schedule.ml", "2e45338948a2cd0cb117622c6342b107");
+    ("planner_types.ml", "499777f7697077d827534032d6146d06");
+    ("reference_aggregate.ml", "8e1f99c508d652d2137c235d19eafaba");
+    ("reference_runtime.ml", "34ce55c80fe9f92c482ceba67a56242d");
+    ("reference_types.ml", "144e87834321ac3681ebc56ef4420e8e");
+    ("relcore.ml", "1b1b0815cdbabeccc9abd3c8ab1d0046");
+    ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
+    ("residual_sc_narrowing.ml", "b37d938cc41caf0ec241b9849ee12bdd");
+    ("residual_sc_surface.ml", "24f4fc9bd1f602a29cb837ab2cd25403");
+    ("smoke.ml", "2b745cfef82600f5058e43ae03cd7b6f");
+    ("surface.ml", "eac066ee214c0af817f2b765c47d0f82") ]
+
+let remove_private_wrapper_alias text =
+  text |> String.split_on_char '\n'
+  |> List.filter (fun line ->
+         not (contains_text ~needle:"Cardalog_public_private" line))
+  |> String.concat "\n"
+
+let inferred_interface source_filename =
+  let stem = Filename.remove_extension source_filename in
+  let installed_mli = Filename.concat install_cardalog_lib (stem ^ ".mli") in
+  let source =
+    if Sys.file_exists installed_mli then installed_mli
+    else Filename.concat install_cardalog_lib source_filename
+  in
+  assert_bool (source_filename ^ " installed source exists")
+    (Sys.file_exists source);
+  let open_wrapper =
+    if String.equal source_filename "cabol_cardalog.ml" then ""
+    else "-open Cabol_cardalog"
+  in
+  let private_dir = Filename.concat install_cardalog_lib ".private" in
+  let command =
+    Printf.sprintf
+      "OCAMLPATH=%s:%s ocamlfind ocamlc -package cabol.cardalog %s -I %s -i %s"
+      (Filename.quote install_root) (Filename.quote (findlib_path ()))
+      open_wrapper (Filename.quote private_dir) (Filename.quote source)
+  in
+  let status, stdout, stderr = run_capture command in
+  assert_equal
+    ~msg:
+      (Printf.sprintf "%s interface inference\nstdout=%s\nstderr=%s"
+         source_filename stdout stderr)
+    0 status;
+  if String.equal source_filename "cabol_cardalog.ml" then
+    remove_private_wrapper_alias stdout
+  else stdout
+
+let test_complete_installed_cmi_interfaces _ =
+  let public_cmis =
+    Sys.readdir install_cardalog_lib |> Array.to_list
+    |> List.filter (fun filename -> Filename.check_suffix filename ".cmi")
+    |> List.sort String.compare
+  in
+  assert_equal ~msg:"complete public CardaLog CMI inventory"
+    baseline_public_cmis public_cmis;
+  List.iter
+    (fun (source_filename, expected_digest) ->
+      let interface = inferred_interface source_filename in
+      assert_equal ~msg:(source_filename ^ " inferred interface digest")
+        expected_digest (Digest.to_hex (Digest.string interface)))
+    baseline_inferred_interfaces;
+  let private_dir = Filename.concat install_cardalog_lib ".private" in
+  let private_cmis =
+    Sys.readdir private_dir |> Array.to_list
+    |> List.filter (fun filename -> Filename.check_suffix filename ".cmi")
+    |> List.sort String.compare
+  in
+  assert_equal ~msg:"complete private CardaLog CMI inventory"
+    [ "cabol_cardalog__Cardalog_public_private.cmi" ] private_cmis;
+  with_temp_directory (fun directory ->
+      let client = Filename.concat directory "private_client.ml" in
+      let channel = open_out_bin client in
+      output_string channel
+        "let _ = Cabol_cardalog.Cardalog_public_private.current ()\n";
+      close_out channel;
+      let command =
+        Printf.sprintf
+          "OCAMLPATH=%s:%s ocamlfind ocamlc -package cabol.cardalog -c %s"
+          (Filename.quote install_root) (Filename.quote (findlib_path ()))
+          (Filename.quote client)
+      in
+      let status, _stdout, stderr = run_capture command in
+      assert_bool "private implementation CMI is not publicly reachable"
+        (status <> 0 && contains_text ~needle:"is missing" stderr))
+
+let test_exact_public_api_delta _ =
+  test_complete_installed_cmi_interfaces ();
+  let tooling =
+    read_file (Filename.concat install_cardalog_lib "cardalog_tooling.mli")
+  in
+  assert_bool "structured public compile API is installed"
+    (contains_text ~needle:"val compile_public_structured" tooling);
+  let installed_interfaces =
+    Sys.readdir install_cardalog_lib |> Array.to_list
+    |> List.filter (fun filename -> Filename.check_suffix filename ".mli")
+    |> List.sort String.compare
+  and expected_interfaces =
+    "family_ports.mli" :: List.map fst baseline_interfaces
+    |> List.sort String.compare
+  in
+  assert_equal ~msg:"complete installed CardaLog interface inventory"
+    expected_interfaces installed_interfaces;
+  List.iter
+    (fun (filename, expected_digest) ->
+      let text = read_file (Filename.concat install_cardalog_lib filename) in
+      let baseline_text =
+        if String.equal filename "cardalog_tooling.mli" then
+          remove_once ~needle:approved_tooling_addition text
+        else text
+      in
+      assert_equal ~msg:(filename ^ " baseline interface digest")
+        expected_digest (Digest.to_hex (Digest.string baseline_text)))
+    baseline_interfaces;
+  [ "bounded_auth_cps.mli"; "bounded_auth_plan.mli";
+    "cardano_relations.mli"; "fc05_dispatch_family.mli";
+    "fc06_dispatch_family.mli" ]
+  |> List.iter (fun filename ->
+         let path = Filename.concat install_cardalog_lib filename in
+         assert_bool (filename ^ " is installed") (Sys.file_exists path);
+         assert_bool (filename ^ " exposes no implementation seam")
+           (not (contains_text ~needle:"For_tooling" (read_file path))))
+
 let test_ox_h11_install_client _ =
   skip_if
     (not
@@ -150,6 +386,7 @@ let test_ox_h11_install_client _ =
 
 let suite =
   "ox-h11-installed-client"
-  >::: [ "install client" >:: test_ox_h11_install_client ]
+  >::: [ "install client" >:: test_ox_h11_install_client;
+         "exact public API delta" >:: test_exact_public_api_delta ]
 
 let () = run_test_tt_main suite

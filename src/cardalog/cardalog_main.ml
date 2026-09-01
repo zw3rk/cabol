@@ -127,7 +127,8 @@ let temporary_path path kind =
 (** Stage every output before replacing any destination. If a later rename
     fails, restore every pre-existing destination from its same-directory
     backup and remove each newly-created destination. *)
-let publish_outputs_atomically (files : pending_output list) =
+let publish_outputs_atomically ?(install_rename = Unix.rename)
+    (files : pending_output list) =
   let rec preflight acc = function
     | [] -> Ok (List.rev acc)
     | file :: rest -> (
@@ -166,7 +167,7 @@ let publish_outputs_atomically (files : pending_output list) =
          (try
             List.iter
               (fun file ->
-                Unix.rename file.stage file.destination;
+                install_rename file.stage file.destination;
                 installed := file.destination :: !installed)
               ordered;
             cleanup ~keep:[];
@@ -232,40 +233,127 @@ type public_compile_profile = {
   blueprint : string;
 }
 
-let read_file path =
-  try
-    Ok
-      (In_channel.with_open_bin path (fun channel ->
-           In_channel.input_all channel))
-  with Sys_error message -> Error message
+type path_identity = {
+  label : string;
+  path : string;
+  canonical : string;
+  inode : (int * int) option;
+}
 
-let source_names source_map =
-  try
-    match Yojson.Safe.from_string source_map with
-    | `Assoc fields -> (
-        match List.assoc_opt "sources" fields with
-        | Some (`List values) ->
-            let names =
-              List.filter_map
-                (function `String name -> Some name | _ -> None)
-                values
-            in
-            if List.length names = List.length values && names <> [] then Ok names
-            else Error "source map needs a nonempty string sources array"
-        | _ -> Error "source map needs a sources array")
-    | _ -> Error "source map root is not an object"
-  with Yojson.Json_error message -> Error ("invalid source-map JSON: " ^ message)
+let inode_of_stat (stat : Unix.stats) = stat.st_dev, stat.st_ino
 
-let public_source_map ~actual_source source_map =
-  match source_names source_map with
-  | Error _ as error -> error
-  | Ok [ source ] when String.equal source actual_source -> Ok source_map
-  | Ok [ source ] ->
-      Cardalog_tooling.For_test.rewrite_source_map_provenance
-        ~canonical_sources:[ source ] ~actual_source source_map
-  | Ok _ ->
+let source_identity path =
+  try
+    let stat = Unix.stat path in
+    if stat.st_kind <> Unix.S_REG then
+      Error (Printf.sprintf "source is not a regular file: %s" path)
+    else
+      Ok
+        { label = "source";
+          path;
+          canonical = Unix.realpath path;
+          inode = Some (inode_of_stat stat) }
+  with
+  | Unix.Unix_error (error, function_name, accessed_path) ->
       Error
-        "the single-source public compile profile received a multi-source map"
+        (Printf.sprintf "%s(%s): %s" function_name accessed_path
+           (Unix.error_message error))
+
+let output_identity (label, path) =
+  let parent = Filename.dirname path in
+  try
+    let parent_stat = Unix.stat parent in
+    if parent_stat.st_kind <> Unix.S_DIR then
+      Error (Printf.sprintf "destination parent is not a directory: %s" parent)
+    else
+      let canonical_parent = Unix.realpath parent in
+      let future_canonical =
+        Filename.concat canonical_parent (Filename.basename path)
+      in
+      try
+        let lstat = Unix.lstat path in
+        if lstat.st_kind <> Unix.S_REG then
+          Error (Printf.sprintf "destination is not a regular file: %s" path)
+        else
+          let stat = Unix.stat path in
+          Ok
+            { label;
+              path;
+              canonical = Unix.realpath path;
+              inode = Some (inode_of_stat stat) }
+      with
+      | Unix.Unix_error (Unix.ENOENT, _, _) ->
+          Ok { label; path; canonical = future_canonical; inode = None }
+  with
+  | Unix.Unix_error (error, function_name, accessed_path) ->
+      Error
+        (Printf.sprintf "%s(%s): %s" function_name accessed_path
+           (Unix.error_message error))
+
+let identities_alias left right =
+  String.equal left.canonical right.canonical
+  ||
+  match left.inode, right.inode with
+  | Some left_inode, Some right_inode -> left_inode = right_inode
+  | None, _ | _, None -> false
+
+let public_profile_preflight (profile : public_compile_profile) =
+  let outputs =
+    [ ("pretty", profile.pretty); ("compact", profile.compact);
+      ("map", profile.source_map); ("fingerprint", profile.fingerprint);
+      ("blueprint", profile.blueprint) ]
+  in
+  let rec collect acc = function
+    | [] -> Ok (List.rev acc)
+    | output :: rest -> (
+        match output_identity output with
+        | Error _ as error -> error
+        | Ok identity -> collect (identity :: acc) rest)
+  in
+  match source_identity profile.source, collect [] outputs with
+  | Error _ as error, _ | _, (Error _ as error) -> error
+  | Ok source, Ok output_identities ->
+      let source_alias =
+        List.find_opt (fun output -> identities_alias source output)
+          output_identities
+      in
+      (match source_alias with
+      | Some output ->
+          Error
+            (Printf.sprintf "public artifact alias: %s aliases source %s"
+               output.label source.path)
+      | None ->
+          let rec pairwise = function
+            | [] -> Ok ()
+            | head :: rest -> (
+                match List.find_opt (identities_alias head) rest with
+                | Some other ->
+                    Error
+                      (Printf.sprintf "public artifact alias: %s aliases %s"
+                         head.label other.label)
+                | None -> pairwise rest)
+          in
+          pairwise output_identities)
+
+let public_profile_install_rename () =
+  match
+    Sys.getenv_opt "CABOL_CARDALOG_PUBLIC_PROFILE_TESTING",
+    Sys.getenv_opt "CABOL_CARDALOG_TEST_FAIL_RENAME_AT"
+  with
+  | Some "1", Some raw -> (
+      match int_of_string_opt raw with
+      | Some position when position >= 1 ->
+          let count = ref 0 in
+          fun source destination ->
+            incr count;
+            if !count = position then
+              raise
+                (Sys_error
+                   (Printf.sprintf "injected public install rename failure %d"
+                      position));
+            Unix.rename source destination
+      | _ -> Unix.rename)
+  | _ -> Unix.rename
 
 let pluc_flat_encode uplc_text =
   let module Pluc = Cabol_backend.Pluc_process in
@@ -329,227 +417,104 @@ let public_blueprint ~title ~source_map ~artifact compiled_code =
           `String artifact.Cardalog_tooling.build_fingerprint );
       ])
 
-let syntax_span_of_diagnostic (diagnostic : Cabol_backend.Diagnostic.t)
-    (loc : Cabol_backend.Diagnostic.loc) : Syntax.span =
-  let column value =
-    if String.equal diagnostic.code "CLOG-RESIDUAL-SC" then max 1 value
-    else max 1 (value + 1)
-  in
-  {
-    Syntax.start_pos =
-      {
-        filename = loc.filename;
-        line = loc.line_start;
-        column = column loc.col_start;
-      };
-    end_pos =
-      {
-        filename = loc.filename;
-        line = loc.line_end;
-        column = column loc.col_end;
-      };
-  }
-
-let emit_public_compile_diagnostic ~source diagnostics =
+let public_profile_validation_candidate artifact =
   match
-    List.find_opt
-      (fun (diagnostic : Cabol_backend.Diagnostic.t) ->
-        diagnostic.severity = Cabol_backend.Diagnostic.Error)
-      diagnostics
+    Sys.getenv_opt "CABOL_CARDALOG_PUBLIC_PROFILE_TESTING",
+    Sys.getenv_opt "CABOL_CARDALOG_TEST_FAIL_VALIDATION"
   with
-  | None ->
-      prerr_endline
-        "cardalog compile: public compile produced no artifact without an Error diagnostic"
-  | Some diagnostic ->
-      let span =
-        match diagnostic.primary with
-        | Some primary -> syntax_span_of_diagnostic diagnostic primary
-        | None ->
-            {
-              Syntax.start_pos = { filename = source; line = 1; column = 1 };
-              end_pos = { filename = source; line = 1; column = 1 };
-            }
-      in
-      let failure : Cardalog_tooling.compile_failure =
-        {
-          phase = Cardalog_tooling.Phase_surface;
-          code = diagnostic.code;
-          span;
-          message = diagnostic.message;
-        }
-      in
-      emit_structured_failure ~command:"compile" failure ~family_diagnostic:true
+  | Some "1", Some "source-map" ->
+      { artifact with Cardalog_tooling.source_map = "{}" }
+  | Some "1", Some "artifact" ->
+      { artifact with Cardalog_tooling.compact_uplc = "" }
+  | _ -> artifact
 
-let compile_public_fc00 ~source_path ~source ~output_file ~line =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let bind result next =
-    match result with
-    | Ok value -> next value
-    | Error error -> Error (Fragment.error_message error)
+let validate_public_profile_artifact artifact =
+  let nonempty label text =
+    if String.trim text = "" then Error (label ^ " is empty") else Ok ()
   in
-  match Fragment.scope "cardalog-public-fc00" with
-  | Error error -> Error (Fragment.error_message error)
-  | Ok scope ->
-      let located stable_name : Fragment.site =
-        {
-          stable_name;
-          loc =
-            {
-              Cabol_common.Ast.filename = source_path;
-              line_start = line;
-              line_end = line;
-              col_start = 0;
-              col_end = 0;
-            };
-        }
-      in
-      let success_site = located "cardalog-fc00-always-accept" in
-      let purpose_site = located "cardalog-fc00-spending" in
-      bind (Fragment.unit_success ~scope ~site:success_site) (fun success ->
-          bind
-            (Fragment.declare_purpose ~purpose:Fragment.Guard_spending ~scope
-               ~context_var:"ctx" ~site:purpose_site
-               ~reject:"S-02: script purpose is not Spending" ~success)
-            (fun fragment ->
-              bind
-                (Fragment.to_source_map_locs ~output_file fragment)
-                (fun source_map_locs ->
-                  let program =
-                    Cabol_backend.Cps_builder.program
-                      ~name:"CardaLog-public-FC00" ~params:[ "ctx" ]
-                      ~body:(Fragment.term fragment) ()
-                  in
-                  let config =
-                    let base = Cabol_backend.Backend_config.default () in
-                    {
-                      base with
-                      language_id = Smoke.language_id;
-                      language_version = Smoke.language_version;
-                      compiler_version = "cardalog-public-fc00";
-                      deterministic_seed = "cardalog-public-fc00-v1";
-                      optimization = Cabol_common.Optimization_level.O3;
-                      pretty = true;
-                      emit_source_map = true;
-                      residual_mode =
-                        Some Cabol_backend.Backend_artifacts.Residual;
-                    }
-                  in
-                  let input : Cabol_backend.Backend_input.t =
-                    {
-                      program;
-                      source_files =
-                        [ { path = source_path; content = Some source } ];
-                      field_strategy = Cabol_backend.Backend_input.No_fields;
-                      language_id = Smoke.language_id;
-                      language_version = Smoke.language_version;
-                      purpose = Some Cabol_kernel.Script_context.Spending;
-                      source_map_locs = Some source_map_locs;
-                    }
-                  in
-                  Ok (Cabol_backend.Compile.compile_from_cps config input))))
-
-let compile_public_source ~source_path ~source ~output_file =
-  match Surface.parse source with
-  | Ok
-      [
-        Surface.Cardano
-          { predicate = Surface.Clog_always_accept; line };
-      ] ->
-      compile_public_fc00 ~source_path ~source ~output_file ~line
-  | _ ->
-      (try Ok (Surface.compile ~name:source_path source)
-       with Invalid_argument message -> Error message)
+  match nonempty "pretty UPLC" artifact.Cardalog_tooling.uplc_text with
+  | Error _ as error -> error
+  | Ok () -> (
+      match nonempty "compact UPLC" artifact.compact_uplc with
+      | Error _ as error -> error
+      | Ok () -> (
+          match nonempty "build fingerprint" artifact.build_fingerprint with
+          | Error _ as error -> error
+          | Ok () ->
+              if
+                not
+                  (String.equal artifact.build_fingerprint
+                     (Digest.to_hex (Digest.string artifact.uplc_text)))
+              then Error "build fingerprint does not match pretty UPLC"
+              else
+                match
+                  Cabol_backend.Source_map_v3_reader.validate_generated_text
+                    ~empty_policy:
+                      Cabol_backend.Source_map_v3_reader.Require_nonempty
+                    ~generated_text:artifact.uplc_text artifact.source_map
+                with
+                | Ok _ -> Ok ()
+                | Error error ->
+                    Error
+                      (Cabol_backend.Source_map_v3_reader.error_to_string
+                         error)))
 
 let cmd_compile_public_profile (profile : public_compile_profile) =
-  match read_file profile.source with
+  match public_profile_preflight profile with
   | Error message ->
-      prerr_endline
-        (Printf.sprintf "cardalog compile: cannot read %S: %s" profile.source
-           message);
+      prerr_endline ("cardalog compile: " ^ message);
       2
-  | Ok source -> (
+  | Ok () -> (
       match
-        compile_public_source ~source_path:profile.source ~source
+        Cardalog_tooling.compile_public_structured ~input_file:profile.source
           ~output_file:profile.pretty
       with
-      | Error message ->
-          prerr_endline ("cardalog compile: " ^ message);
+      | Error failure ->
+          emit_structured_failure ~command:"compile" failure
+            ~family_diagnostic:true;
           2
-      | Ok outcome ->
-          if Cabol_backend.Diagnostic.has_error outcome.diagnostics then (
-            emit_public_compile_diagnostic ~source:profile.source
-              outcome.diagnostics;
-            2)
-          else
-            match outcome.artifacts with
-            | None ->
-                emit_public_compile_diagnostic ~source:profile.source
-                  outcome.diagnostics;
-                2
-            | Some artifacts -> (
-                match artifacts.uplc_compact_text, artifacts.source_map_v3 with
-                | None, _ ->
-                    prerr_endline
-                      "cardalog compile: public compile produced no compact UPLC";
-                    2
-                | _, None ->
-                    prerr_endline
-                      "cardalog compile: public compile produced no source map";
-                    2
-                | Some compact, Some retained_source_map -> (
-                    match
-                      public_source_map ~actual_source:profile.source
-                        retained_source_map
-                    with
-                    | Error message ->
-                        prerr_endline ("cardalog compile: " ^ message);
-                        2
-                    | Ok source_map -> (
-                        match pluc_flat_encode artifacts.uplc_text with
-                        | Error message ->
-                            prerr_endline
-                              ("cardalog compile: cannot build real blueprint: "
-                             ^ message);
-                            2
-                        | Ok flat ->
-                            let artifact : Cardalog_tooling.compile_artifact =
-                              {
-                                uplc_text = artifacts.uplc_text;
-                                compact_uplc = compact;
-                                source_map;
-                                build_fingerprint = artifacts.build_fingerprint;
-                                residual_mode = artifacts.residual_mode;
-                              }
-                            in
-                            let blueprint =
-                              public_blueprint
-                                ~title:(Filename.basename profile.source)
-                                ~source_map ~artifact
-                                (Cabol_common.Cip57.double_cbor_wrap_hex flat)
-                            in
-                            match
-                              publish_outputs_atomically
-                                [
-                                  { path = profile.pretty;
-                                    contents = Bytes.of_string artifact.uplc_text };
-                                  { path = profile.compact;
-                                    contents =
-                                      Bytes.of_string artifact.compact_uplc };
-                                  { path = profile.source_map;
-                                    contents = Bytes.of_string artifact.source_map };
-                                  { path = profile.fingerprint;
-                                    contents =
-                                      Bytes.of_string artifact.build_fingerprint };
-                                  { path = profile.blueprint;
-                                    contents = Bytes.of_string blueprint };
-                                ]
-                            with
-                            | Ok () -> 0
-                            | Error message ->
-                                prerr_endline
-                                  ("cardalog compile: cannot publish public artifacts atomically: "
-                                 ^ message);
-                                2))))
+      | Ok compiled_artifact ->
+          let artifact =
+            public_profile_validation_candidate compiled_artifact
+          in
+          (match validate_public_profile_artifact artifact with
+          | Error message ->
+              prerr_endline
+                ("cardalog compile: public artifact validation failed: "
+               ^ message);
+              2
+          | Ok () -> (
+          match pluc_flat_encode artifact.uplc_text with
+          | Error message ->
+              prerr_endline
+                ("cardalog compile: blueprint tool phase failed: " ^ message);
+              2
+          | Ok flat ->
+              let blueprint =
+                public_blueprint ~title:(Filename.basename profile.source)
+                  ~source_map:artifact.source_map ~artifact
+                  (Cabol_common.Cip57.double_cbor_wrap_hex flat)
+              in
+              match
+                publish_outputs_atomically
+                  ~install_rename:(public_profile_install_rename ())
+                  [ { path = profile.pretty;
+                      contents = Bytes.of_string artifact.uplc_text };
+                    { path = profile.compact;
+                      contents = Bytes.of_string artifact.compact_uplc };
+                    { path = profile.source_map;
+                      contents = Bytes.of_string artifact.source_map };
+                    { path = profile.fingerprint;
+                      contents = Bytes.of_string artifact.build_fingerprint };
+                    { path = profile.blueprint;
+                      contents = Bytes.of_string blueprint } ]
+              with
+              | Ok () -> 0
+              | Error message ->
+                  prerr_endline
+                    ("cardalog compile: cannot publish public artifacts atomically: "
+                   ^ message);
+                  2)))
 
 let emit_compile_artifact ~uplc_path_opt ~source_map artifact =
   let published =

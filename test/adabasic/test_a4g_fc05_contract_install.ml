@@ -157,12 +157,60 @@ let test_success_replaces_files_and_cleans_temporaries _ =
           assert_equal "created" (read new_file);
           assert_no_temporaries directory)
 
+let test_every_late_publish_failure_restores_five_destinations _ =
+  List.iter
+    (fun fail_at ->
+      with_directory (fun directory ->
+          let files =
+            List.init 5 (fun index ->
+                let destination =
+                  path directory (Printf.sprintf "artifact-%d" (index + 1))
+                in
+                let sentinel = Printf.sprintf "old-%d\n" (index + 1) in
+                write destination sentinel;
+                ( destination,
+                  sentinel,
+                  pending destination (Printf.sprintf "new-%d\n" (index + 1)) ))
+          in
+          let publish_step = ref 0 in
+          let rename source destination =
+            if is_suffix ".stage" source then (
+              incr publish_step;
+              if !publish_step = fail_at then
+                raise
+                  (Sys_error
+                     (Printf.sprintf "injected publish stage %d failure" fail_at)));
+            Unix.rename source destination
+          in
+          let result =
+            I.For_test.install ~rename
+              (List.map (fun (_path, _sentinel, file) -> file) files)
+          in
+          (match result with
+          | Ok () ->
+              assert_failure
+                (Printf.sprintf "publish stage %d unexpectedly succeeded" fail_at)
+          | Error message ->
+              assert_bool "failure retains injected stage"
+                (contains message
+                   (Printf.sprintf "injected publish stage %d failure" fail_at)));
+          List.iter
+            (fun (destination, sentinel, _file) ->
+              assert_equal
+                ~msg:(Printf.sprintf "stage %d restored %s" fail_at destination)
+                sentinel (read destination))
+            files;
+          assert_no_temporaries directory))
+    [ 2; 3; 4; 5 ]
+
 let suite = "a4g-fc05-contract-install" >::: [
   "install failure restores all files" >:: test_install_failure_restores_everything;
   "restore failure retains backup and reports recovery" >::
     test_restore_failure_retains_backup_and_reports_recovery;
   "successful install replaces files and cleans temporaries" >::
     test_success_replaces_files_and_cleans_temporaries;
+  "publish failures at stages two through five restore all destinations" >::
+    test_every_late_publish_failure_restores_five_destinations;
 ]
 
 let () = run_test_tt_main suite

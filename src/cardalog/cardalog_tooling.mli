@@ -56,6 +56,12 @@ val compile_bounded_auth : input_file:string -> (compile_artifact, string) resul
 val compile_bounded_auth_structured :
   input_file:string -> (compile_artifact, compile_failure) result
 
+(** Exact public compile route.  [output_file] is the generated-file identity
+    retained by the Source Map v3 artifact. *)
+val compile_public_structured :
+  input_file:string -> output_file:string ->
+  (compile_artifact, compile_failure) result
+
 (** Direct bounded-auth projections.  The evidence operations return compact,
     deterministic JSON; [format_bounded_auth] and [map_bounded_auth] return
     the exact retained source and source-map text. *)

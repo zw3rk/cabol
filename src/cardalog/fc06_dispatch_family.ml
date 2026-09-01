@@ -506,7 +506,7 @@ type dispatch = {
   source_map_locs : Backend.Backend_input.source_map_locs;
 }
 
-let build_dispatch (claim : claim_legs) (refund : refund_legs)
+let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
     ~(claim_selection : Checked.rule) ~claim_tag ~refund_tag span =
   let* scope =
     match Fragment.make_scope scope_name with
@@ -639,13 +639,17 @@ let build_dispatch (claim : claim_legs) (refund : refund_legs)
       ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
   in
   let* source_map_locs =
-    match Fragment.to_source_map_locs ~output_file:"fc06_dispatch.uplc" fragment with
+    match
+      Fragment.to_source_map_locs
+        ~output_file:(Option.value output_file ~default:"fc06_dispatch.uplc")
+        fragment
+    with
     | Ok locs -> Ok locs
     | Error e -> fragment_failure span "FC06 dispatch source map" e
   in
   Ok { claim_tag; refund_tag; program = cps_program; source_map_locs }
 
-let config () =
+let config ~optimization =
   let base = Backend.Backend_config.default () in
   {
     base with
@@ -653,13 +657,16 @@ let config () =
     language_version;
     compiler_version = "cardalog-fc06-dispatch-family";
     deterministic_seed = seed;
+    optimization;
     emit_source_map = true;
     pretty = true;
     validate_semantics = false;
     residual_mode = Some Backend.Backend_artifacts.Residual;
   }
 
-let compile ~filename ~source (program : Checked.program) =
+let compile ?output_file
+    ?(optimization = Cabol_common.Optimization_level.O1) ~filename ~source
+    (program : Checked.program) =
   let outcome_of ~span built =
     let input =
       {
@@ -672,7 +679,7 @@ let compile ~filename ~source (program : Checked.program) =
         source_map_locs = Some built.source_map_locs;
       }
     in
-    let outcome = Backend.Compile.compile_from_cps (config ()) input in
+    let outcome = Backend.Compile.compile_from_cps (config ~optimization) input in
     match outcome.Backend.Compile.artifacts with
     | Some _ -> outcome
     | None ->
@@ -744,7 +751,8 @@ let compile ~filename ~source (program : Checked.program) =
            Constr tag)"
     in
     let* lowered =
-      build_dispatch claim refund ~claim_selection ~claim_tag ~refund_tag span
+      build_dispatch ?output_file claim refund ~claim_selection ~claim_tag
+        ~refund_tag span
     in
     Ok (lowered, claim_selection.span)
   in
@@ -753,5 +761,11 @@ let compile ~filename ~source (program : Checked.program) =
   | Error e -> program_error e
 
 let try_compile ~filename ~source (program : Checked.program) =
-  if is_dispatch_port program then Some (compile ~filename ~source program)
-  else None
+  if not (is_dispatch_port program) then None
+  else
+    match Cardalog_public_private.current () with
+    | Some context ->
+        Some
+          (compile ~output_file:context.output_file
+             ~optimization:context.optimization ~filename ~source program)
+    | None -> Some (compile ~filename ~source program)

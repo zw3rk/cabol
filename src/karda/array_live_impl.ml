@@ -500,7 +500,10 @@ let compile_fused ~path ~maximum ~require_message ~require_span fused :
                     "array-live fusion: expected at most one authority-once \
                      and one mint-exactly-one idiom in the require predicate")))
 
-let compile (plan : plan) =
+let compile ?(output_file : string option) (plan : plan) =
+  let output_file =
+    Option.value output_file ~default:(plan.path ^ ".uplc")
+  in
   let fused = plan.fused in
   match I.node (I.root plan.array_plan) with
   | I.Require (require_message, _) -> (
@@ -515,9 +518,7 @@ let compile (plan : plan) =
             Cps_builder.program ~name:"karda-array-live" ~params:[ "ctx" ]
               ~body:(F.term fragment) ()
           in
-          (match
-             F.to_source_map_locs ~output_file:(plan.path ^ ".uplc") fragment
-           with
+          (match F.to_source_map_locs ~output_file fragment with
            | Error e ->
                make_error "KARD-E2622" (I.span (I.root plan.array_plan))
                  (F.error_message e)
