@@ -94,6 +94,16 @@ expect_accept exact_setup env \
   --path "$lane_base/cabol-adabasic-guard-r1" \
   --branch family/adabasic-guard-r1 --base "$base_sha"
 
+shared_task_path="$lane_base/cabol-cardalog-dev"
+expect_reject default_shared_task env \
+  CABOL_CTRL_ROOT="$controller" CABOL_WORKTREE_BASE="$lane_base" \
+  "$setup" --lane cardalog --task dev --path "$shared_task_path" \
+  --branch family/cardalog-dev --base "$base_sha"
+if test -e "$shared_task_path" \
+  || git -C "$controller" show-ref --verify --quiet refs/heads/family/cardalog-dev; then
+  fail_case default_shared_task "setup left a retired shared branch or path"
+fi
+
 adabasic="$lane_base/cabol-adabasic-guard-r1"
 pascard="$lane_base/cabol-pascard-guard-r1"
 karda="$lane_base/cabol-karda-guard-r1"
