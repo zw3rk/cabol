@@ -1,0 +1,421 @@
+# Cardano Corpus Five-Language Porting Plan
+
+**Status:** Ready for execution; implementation not started
+**Date:** 2026-09-01
+**Corpus snapshot:** `../cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/` relative to the CABOL checkout
+**CORPUS_ROOT:** `/Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29`
+**Goal:** `CARDANO-CORPUS-FIVE-LANGUAGE-PORTING-2026-09-01.goal`
+**Languages:** CABOL, PasCard, AdaBasic, Karda, and CardaLog
+
+## 1. Mission
+
+Port every portable, independently specified on-chain contract represented by
+the 240-row Cardano contract catalogue into all five CABOL-family languages.
+Keep every catalogue row traceable, including aliases, source gaps,
+non-on-chain material, and legally blocked material.
+
+This is a semantic-porting programme. It is not a file-translation campaign.
+The required equivalence is the same policy and normalized outcomes. It is not
+identical syntax, ASTs, UPLC bytes, or execution costs.
+
+## 2. Authority and current truth
+
+Read these sources before planning or editing:
+
+1. `CLAUDE.md` and the applicable global agent instructions.
+2. This plan and its paired `.goal` file.
+3. `lode/language-family/LANGUAGE-READINESS.md`.
+4. `lode/language-family/FAMILY-CONTRACT-COVERAGE.md`.
+5. `lode/critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md`.
+6. `lode/language-family/PROGRAMME-PLAN.md` and language dossiers 07–10.
+7. `lode/FULL-COMPLETION-STATUS.md`.
+8. `$CORPUS_ROOT/STATUS.md`, `$CORPUS_ROOT/manifest/pins.lock.json`,
+   `$CORPUS_ROOT/manifest/bundle-state.json`,
+   `$CORPUS_ROOT/manifest/contract-source-map.jsonl`, and
+   `$CORPUS_ROOT/manifest/contract-file-summary.json`.
+
+Live readiness and coverage documents override historical completion claims.
+Recompute counts before publishing a new status.
+
+## 3. Frozen starting facts
+
+The collected corpus currently records:
+
+- 240 catalogue rows.
+- 149 fetched repositories and 141 repositories with selected files.
+- 15,447 selected files and 11,541 unique content hashes.
+- 1,829 duplicate groups.
+- 210 catalogue IDs represented on selected files and 30 without selected
+  source.
+- 7,535 obvious compiled or deployment artifacts, about 48.8% of the selected
+  files.
+- 9,526 test, fixture, golden, conformance, or benchmark-like files, about
+  61.7% of the selected files.
+
+These facts are frozen only for this exact source snapshot:
+
+```text
+63d5ac3d193e41106ccbac69e8bd31504c06432a52f809896e6bf439d7f9e4be  STATUS.md
+3b1e56256b928b4eec6d55bc32ae72f5e2022833e5f5995a9e2306039a2132bc  manifest/pins.lock.json
+777369bd2750d336c5e12fa64fd319bee1be42ba4ee00963c3e042e85be533f1  manifest/bundle-state.json
+3eadc3a4c1443fc6d215d31528d1082581be0f6b58c27df44d881ae6f8b3e982  manifest/contract-source-map.jsonl
+3fbeda7f252835dcc57c661f8e51fa6eaf010cbd8c1bb9c94f5aafe7236cd442  manifest/contract-file-summary.json
+```
+
+Stage 0 must fail if any digest differs. Do not silently update these values.
+A changed corpus requires a reviewed rebaseline and an explicit plan revision.
+
+The file inventory is not the contract inventory. Many repository files carry
+all catalogue IDs assigned to that repository. Never count files, paths, or
+content hashes as independent contracts without semantic review.
+
+The current language-family census records 32 four-frontend cells and 40
+implementations. All are L0 in the live coverage authority. Existing
+in-process agreement tests do not prove the exact public route, retained
+artifact execution, or publication evidence.
+
+## 4. Scope decisions
+
+The default campaign boundary is:
+
+- Port on-chain validators, minting policies, stake/governance scripts, native
+  script policies, and contract state machines.
+- Treat off-chain applications, deployment tools, SDKs, compilers, and
+  conformance suites as evidence, not porting targets.
+- Normalize new ports to the accepted canonical Plutus V3 ABI.
+- Preserve the source policy and purpose. Do not replace Minting, Rewarding,
+  Certifying, Voting, or Proposing behavior with a Spending surrogate.
+- Treat a multi-script protocol as one bundle with individually tracked script
+  components. Promote the bundle only when every required component passes.
+- Translate native scripts by signer/time behavior and label the result a
+  semantic reimplementation, not byte or representation parity.
+- Translate Marlowe contracts as explicitly specified financial state
+  machines. Do not claim Marlowe interpreter or source equivalence.
+- Keep CABOL as a fifth implementation cell. CABOL may be written first, but
+  it is not the sole oracle.
+
+Any expansion to full off-chain applications, a different ledger ABI, or
+representation-level Marlowe/native parity requires a separate user decision.
+
+## 5. Porting-unit model
+
+A **porting unit** is one independently specified validator or policy, or one
+coherent bundle of scripts that cannot be qualified honestly in isolation.
+
+Every catalogue row must map to exactly one campaign outcome:
+
+- `ported`: maps to a porting unit with five accepted implementations.
+- `equivalent_alias`: independently reviewed as semantically identical to a
+  ported unit.
+- `non_onchain_reference`: no on-chain behavior is present in campaign scope.
+- `source_blocked`: temporary; semantics cannot yet be reconstructed from
+  accepted evidence.
+- `license_blocked`: temporary; the required source or semantic material
+  cannot be used.
+- `capability_blocked`: temporary; a required language or shared-substrate
+  capability is missing.
+
+Use-case labels, filenames, project membership, and duplicate hashes are not
+enough to establish `equivalent_alias`.
+
+Campaign completion requires five accepted ports for every portable unit. A
+non-ported terminal disposition requires recorded evidence, independent
+review, and explicit user acceptance. The catalogue record must contain
+`disposition_state=accepted_exclusion`, the blocker class, evidence paths,
+review ID and hash, user decision reference, and decision date. Until then,
+all three blocked states remain temporary and prevent completion.
+
+## 6. Campaign registry
+
+Create the following controller-owned, machine-readable registry inside the
+CABOL repository during Stage 0. This is distinct from the external source
+corpus under `$CORPUS_ROOT`. Do not copy the collected repository trees into
+CABOL.
+
+```text
+corpus/cardano-2026-08-29/
+  corpus.lock.json
+  catalogue-map.jsonl
+  porting-units.jsonl
+  coverage.json
+
+examples/corpus/cardano-2026-08-29/<unit-id>/
+  spec.yaml
+  vectors.json
+  cabol/
+  pascard/
+  adabasic/
+  karda/
+  cardalog/
+```
+
+The registry is the campaign status source. Generated human reports must be
+derived from it and must have deterministic drift checks.
+
+Each porting-unit record must include:
+
+- stable unit ID and all catalogue IDs;
+- repository ID, URL, commit, source paths, hashes, provenance, and license;
+- source language, ledger era, evidence class, and maturity class;
+- component scripts, purposes, and bundle dependencies;
+- parameters and datum, redeemer, ScriptInfo, and context schemas;
+- actions, state transitions, invariants, accept rules, and reject rules;
+- static and runtime bounds;
+- required primitives and language capabilities;
+- independent oracle type and reference evidence;
+- frozen vector registry version and vector IDs;
+- one cell per language with level, first blocker, commands, source/artifact
+  hashes, receipt IDs, and accepted review;
+- final catalogue disposition and approval evidence where required.
+
+## 7. Qualification levels
+
+Apply the existing L0–L4 model to all five language cells:
+
+- **L0 — unaccepted:** absent, approximate, unreviewed, wrong root, hidden
+  route, or otherwise not accepted.
+- **L1 — source/spec truth:** checked-in human source, accepted specification,
+  exact source hash, provenance, purpose, ABI, and source-sensitivity review.
+- **L2 — owned normal route:** exact source bytes pass through the public
+  located parser, checker, language-owned typed/domain IR, lowering, and shared
+  backend. No filename, comment, contract-name, embedded AST, or expected-answer
+  dispatch.
+- **L3 — independent semantics:** the retained artifact passes all normalized
+  semantic and ABI vectors against an independent oracle. Missing output,
+  timeout, unsupported behavior, or tooling failure is an evidence error, not
+  a policy rejection.
+- **L4 — public reproducible port:** L1–L3 plus exact public commands, complete
+  artifacts and maps, typed receipts, bounded execution, deterministic clean
+  reproduction, and accepted independent review.
+
+Partial L1–L3 work may land honestly. A cell counts as `ported` only at L4.
+Promote multi-script bundles and five-language quintets atomically in the
+coverage registry.
+
+## 8. Verification contract
+
+Every porting unit must have:
+
+1. Frozen provenance, license, policy, purpose, ABI, and bounds.
+2. An oracle independent of all five implementations. Upstream artifacts and
+   models may contribute evidence, but no target port may define its own
+   expected answers.
+3. Positive vectors and one negative per semantic conjunct.
+4. Malformed datum, redeemer, ScriptInfo, and context vectors.
+5. Wrong-purpose and boundary vectors.
+6. Duplicate signer/input and overflow vectors where applicable.
+7. Source mutations for every policy-defining literal, branch, and operator.
+8. Exact public parse, check, compile, artifact, and runtime execution.
+9. Evaluation of one retained artifact across all vectors.
+10. Exact source map, fingerprint, Blueprint, Flat/CBOR facts where applicable,
+    diagnostics, commands, tool versions, and typed receipts.
+11. Serial, parallel, different-path, and clean-build determinism.
+12. Cost and size facts reported without using equality as semantic evidence.
+13. Independent semantic, true-to-form, and evidence review.
+
+Every semantic mutation must fail for the intended reason. Never convert an
+execution or evidence error into a normal contract rejection.
+
+Do not execute fetched corpus code during census. Any upstream build or tool
+execution requires its own reviewed, bounded, isolated work order.
+
+## 9. Dependency-ordered stages
+
+### Stage 0 — Freeze authority and inputs
+
+- Record CABOL branch, HEAD, worktrees, dirt, and current family coverage.
+- Verify the five frozen source digests from Section 3, then record them in
+  `corpus/cardano-2026-08-29/corpus.lock.json`. Stop for reviewed rebaseline if
+  any digest differs.
+- Freeze scope, status vocabulary, V3 ABI policy, license policy, and campaign
+  registry schemas.
+- Add self-documenting Make targets for registry audit and status generation.
+
+Exit: campaign inputs and schemas reproduce from a clean checkout.
+
+### Stage 1A — Semantic census
+
+- Map all 240 catalogue rows to candidate porting units.
+- Separate source, blueprint, artifact, test, benchmark, and off-chain roles.
+- Deduplicate by hash while retaining every repository/path provenance edge.
+- Identify validator entry points and multi-script bundle topology.
+- Write or recover a semantic specification for every candidate unit.
+- Review all proposed aliases and all 30 rows without selected source.
+- Produce stack, purpose, feature, complexity, evidence, and license heatmaps.
+
+Exit: all 240 rows are traced; the number of unique porting units is known;
+every unresolved item has one precise blocker.
+
+### Stage 1B — Family foundation
+
+Run in parallel with Stage 1A after Stage 0.
+
+- Requalify FC00–FC07 with CABOL as a fifth tracked cell. This is a new target
+  matrix of 8 contracts × 5 languages = 40 canonical cells. Do not confuse it
+  with the current 32 four-frontend cells and 40 implementations, where
+  variants account for the larger implementation count.
+- Close one truthful public route, source-owned semantics, explicit purpose
+  guards, explicit bounds, canonical V3 ABI, and structured diagnostics.
+- Remove masked build failures and shared temporary-output hazards.
+- Complete frozen vector plumbing, retained artifact evaluation, family maps,
+  Blueprints, receipts, and deterministic publication.
+- Require independent semantic and true-to-form review.
+
+Exit: FC00–FC07 have accepted five-language L3 evidence; their public
+publication blockers are known and actively closed before pilot promotion.
+
+### Stage 2 — Representative pilot
+
+Select 20–30 porting units with repository caps so compiler/conformance-heavy
+repositories cannot dominate. Include:
+
+- signer/time and basic redeemer policies;
+- stateful spending;
+- minting and minting-plus-spending bundles;
+- a multi-validator project;
+- reference-input or continuing-output behavior;
+- governance, rewarding, or certification behavior;
+- one native-script policy and one Marlowe workflow;
+- one oracle, bridge, or advanced cryptographic unit;
+- representatives from Aiken, Plinth/Plutus Tx, Scalus, OpShin, Helios,
+  Plutarch, plu-ts/Pebble, and historical/experimental strata where sound.
+
+For each unit, freeze specification and vectors before implementation. Write
+CABOL first when useful, then dispatch the four frontend lanes concurrently.
+
+Exit: every portable pilot unit is L4 in all five languages. A non-portable
+pilot candidate must use the exact accepted-exclusion record from Section 5
+and must be replaced so the pilot still contains 20–30 completed portable
+units. Record observed throughput and shared capability costs before estimating
+the remaining programme.
+
+### Stage 3 — Capability waves
+
+Port small tranches of 4–8 units in this order unless the live dependency graph
+justifies a change:
+
+1. Authorization, timelocks, simple redeemers, and native-policy behavior.
+2. Escrow, auction, crowdfunding, marketplace, and other stateful spending.
+3. Tokens, NFTs, factories, value accounting, and mint/spend bundles.
+4. AMMs, lending, stablecoins, derivatives, and other protocol state machines.
+5. Governance, voting, certification, rewarding, oracle, and advanced crypto.
+6. Marlowe financial workflows as an explicit model-translation track.
+7. Compiler/conformance and formal-system artifacts as a separate evidence
+   track after application-contract coverage.
+
+Open shared capability work packages separately from contract cells. Never
+simplify a contract merely to fit the current frontend surface.
+
+Exit per tranche: five L4 cells per unit, atomic registry promotion, green
+integrated gates, and independent review.
+
+### Stage 4 — Final closure
+
+- Reconcile all 240 catalogue rows and all porting units.
+- Resolve every capability blocker or obtain explicit user disposition for a
+  genuinely unportable row.
+- Rebuild all retained artifacts from a clean path.
+- Run serial and parallel semantic, artifact, publication, PluC, and
+  determinism matrices with wall-clock limits.
+- Perform an independent whole-campaign source, semantic, route, receipt,
+  license, and documentation audit.
+- Regenerate coverage and compare it with the frozen catalogue map.
+
+Exit: the completion boundary in Section 13 is true without qualification.
+
+## 10. Ownership and agent model
+
+| Work | Owner |
+|---|---|
+| Corpus lock, census, registry, specifications, vectors, oracles, shared harness, gates, CABOL ports | Controller, with Luna subagents for bounded implementation and verification work |
+| PasCard frontend | Luna middle-manager in `cabol-pascard`; actual frontend implementation through the repository-required GLM lane |
+| AdaBasic frontend | Luna middle-manager in `cabol-adabasic`; actual frontend implementation through the repository-required GLM lane |
+| Karda frontend | Luna middle-manager in `cabol-karda`; actual frontend implementation through the repository-required GLM lane |
+| CardaLog frontend | Luna middle-manager in `cabol-cardalog`; actual frontend implementation through the repository-required GLM lane |
+| Semantic architecture, true-to-form review, trust boundaries, final review | Fresh independent Sol xhigh agents |
+
+Frontend ownership in `CLAUDE.md` is hard law. The controller must not edit
+frontend-owned source, test, or example paths in the controller checkout.
+One worker cannot accept its own work.
+
+## 11. TDD, integration, and command discipline
+
+- Use red → green → refactor for every capability and regression.
+- Add positive and failing controls before or with each implementation.
+- Never change a test to accept broken semantics without explicit approval.
+- Freeze one bounded work order and ACL per language lane and capability slice.
+- Limit a frontend repair cycle to two materially different follow-up orders
+  before escalation with evidence.
+- Commit controller work and each lane in small semantic commits.
+- Merge capability work independently when sound, but update a unit to
+  `ported` only when the five-language quintet is accepted.
+- Never push or deploy without explicit permission.
+- Use Nix and root Make targets. Put a wall-clock limit on every build,
+  evaluator, PluC invocation, external tool, and dispatcher.
+- Never rerun an unchanged failure without a diagnosed cause or relevant
+  change.
+
+Use this default bounded form for campaign suites, with live output:
+
+```text
+timeout 1200 nix develop -c make <target>
+```
+
+Use a stricter limit where the work order or existing project wrapper requires
+one. Use `tee` or line-buffered logs for long commands; never use `tail` as the
+only output sink.
+
+Required campaign targets, to be implemented in Stage 0/1:
+
+```text
+make corpus-audit
+make corpus-status
+make corpus-unit UNIT=<unit-id>
+make corpus-pilot
+make corpus-check
+```
+
+The final targets must compose the relevant existing family, source-origin,
+runtime, artifact, map, Blueprint, receipt, PluC, and determinism gates. A gate
+must not hide failures with `|| true`.
+
+## 12. Estimation and reporting
+
+Do not estimate calendar completion from 15,447 files or 240 labels. The
+pre-census ceiling is 1,200 language cells. The real work is:
+
+```text
+specification and independent oracle
++ five implementation cells
++ shared capability work
++ independent review and publication
+```
+
+Classify units as simple, stateful, multi-script, or protocol/workflow. Use
+completed pilot throughput and capability lead time to estimate later waves.
+Report both unit coverage and catalogue-row traceability. Never combine aliases
+with independently ported units to inflate progress.
+
+## 13. Completion boundary
+
+This plan is complete only when all of the following are true:
+
+- All 240 catalogue rows have one reviewed final mapping and outcome.
+- Every portable porting unit has an accepted L4 implementation in CABOL,
+  PasCard, AdaBasic, Karda, and CardaLog.
+- Every alias has independent semantic-equivalence review.
+- Every non-ported row has evidence and explicit user acceptance of its final
+  disposition.
+- Every multi-script bundle is complete for all required purposes.
+- All sources use truthful language-owned public routes and retained artifacts.
+- All positive, negative, malformed, boundary, wrong-purpose, and mutation
+  vectors pass the independent semantic oracle gate.
+- Reproducible artifacts and immutable receipts exist for every counted cell.
+- The complete clean-build and parallel matrices pass with bounded commands.
+- A fresh independent whole-campaign review accepts the claims.
+- Generated coverage agrees with the frozen registry and contains no
+  unexplained, approximate, or silently missing row.
+
+Optimization, byte equality, cost equality, off-chain application ports,
+deployment, and marketing claims are not substitutes for this completion
+boundary.
