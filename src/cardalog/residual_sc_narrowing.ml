@@ -909,9 +909,16 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                           match args with
                           | [ probe; P_var s ] -> (
                               match probe with
-                              | P_var v -> members := (M_var v, s, lineno) :: !members
-                              | P_lit l -> members := (M_lit l, s, lineno) :: !members
-                              | P_atom a -> members := (M_lit a, s, lineno) :: !members
+                              | P_var v ->
+                                  members := (M_var v, s, lineno) :: !members
+                              | P_lit l | P_atom l -> (
+                                  match
+                                    Cabol_backend.Residual_line_dsl
+                                    .normalize_source_keyhash ~line:lineno l
+                                  with
+                                  | Ok key ->
+                                      members := (M_lit key, s, lineno) :: !members
+                                  | Error (msg, _) -> fail lineno msg)
                               | other ->
                                   fail lineno
                                     (Printf.sprintf
@@ -1567,7 +1574,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
                     ~line key
                 with
                 | Ok bytes -> bytes
-                | Error _ -> key
+                | Error (msg, _) -> fail msg
               in
               ( i + 1,
                 get

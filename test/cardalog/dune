@@ -221,7 +221,7 @@
    ounit2 yojson)
  (deps
   ../../examples/family/contracts/FC00-always-accept/cardalog/port.clog
-  ../../examples/family/contracts/FC01-vesting/cardalog/claim.clog
+  fixtures/fc01_claim_raw_atom.clog
   fixtures/fc01_claim_bound.clog
   fixtures/fc01_refund_bound.clog
   fixtures/fc01_claim_alias_bound.clog
@@ -232,8 +232,8 @@
  (action
   (setenv CARDALOG_FC00_PORT
     %{dep:../../examples/family/contracts/FC00-always-accept/cardalog/port.clog}
-   (setenv CARDALOG_FC01_CLAIM
-    %{dep:../../examples/family/contracts/FC01-vesting/cardalog/claim.clog}
+   (setenv CARDALOG_FC01_CLAIM_RAW_ATOM
+    %{dep:fixtures/fc01_claim_raw_atom.clog}
     (setenv CARDALOG_FC01_CLAIM_BOUND
      %{dep:fixtures/fc01_claim_bound.clog}
      (setenv CARDALOG_FC01_REFUND_BOUND

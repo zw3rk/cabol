@@ -25,9 +25,9 @@ let fc00_port =
   port_path "CARDALOG_FC00_PORT"
     "examples/family/contracts/FC00-always-accept/cardalog/port.clog"
 
-let fc01_claim_enrolled =
-  port_path "CARDALOG_FC01_CLAIM"
-    "examples/family/contracts/FC01-vesting/cardalog/claim.clog"
+let fc01_claim_raw_atom =
+  port_path "CARDALOG_FC01_CLAIM_RAW_ATOM"
+    "test/cardalog/fixtures/fc01_claim_raw_atom.clog"
 
 let fc01_claim_bound =
   port_path "CARDALOG_FC01_CLAIM_BOUND"
@@ -97,6 +97,26 @@ let compile_refused label source =
       | `Compiled -> assert_failure (label ^ " unexpectedly compiled")
       | `Refused | `No_artifact -> ())
 
+let compile_located_refusal ~label ~code source =
+  with_temp_source label source (fun path ->
+      let out =
+        try M.compile ~name:path source
+        with Invalid_argument message ->
+          assert_failure (label ^ ": expected located outcome, got " ^ message)
+      in
+      assert_equal ~msg:(label ^ " publishes no artifact") None
+        out.Compile.artifacts;
+      let codes =
+        List.map (fun d -> d.Cabol_backend.Diagnostic.code) out.diagnostics
+      in
+      assert_bool
+        (label ^ " expected " ^ code ^ ", got " ^ String.concat "," codes)
+        (List.mem code codes);
+      assert_bool (label ^ " diagnostic is located")
+        (List.exists
+           (fun d -> Option.is_some d.Cabol_backend.Diagnostic.primary)
+           out.diagnostics))
+
 let claim_body extras goals =
   Printf.sprintf
     "pred tx_signatory(payment_key_hash::out) is nondet.\n\
@@ -144,8 +164,8 @@ let test_fc00_malformed_consumed_field_rejects _ =
   observe ~want:Accept arts accept.id accept.input;
   observe ~want:Reject arts malformed.id malformed.input
 
-let test_enrolled_fc01_claim_atom_is_not_a_hidden_hash _ =
-  let arts = compile_path fc01_claim_enrolled in
+let test_raw_atom_claim_is_not_a_hidden_hash _ =
+  let arts = compile_path fc01_claim_raw_atom in
   let frozen = Family_frozen_data.load frozen_path in
   let accept = case_by_id frozen.semantic_cases "fc01-claim-accept" in
   observe ~want:Reject arts accept.id accept.input
@@ -261,13 +281,47 @@ let test_extra_rule_does_not_compile _ =
           ben_hex)
        "payee(Key), tx_signatory(Key),")
 
+let malformed_56 = String.make 56 'Z'
+
+let test_typed_malformed_56_key_is_located_refusal _ =
+  compile_located_refusal ~label:"typed-malformed-56" ~code:"CLOG-E2013"
+    (claim_body
+       (Printf.sprintf
+          "pred payee(payment_key_hash::in) is semidet.\n\
+           pred unlocked(integer::out) is semidet.\n\
+           payee(\"%s\").\n"
+          malformed_56)
+       "payee(Key), tx_signatory(Key),")
+
+let narrowing_member key =
+  Printf.sprintf
+    ":- plutus(v3).\n\
+     :- context(Ctx).\n\
+     script(Ctx, spending(_Ref, just(D))),\n\
+     datum(D, vesting_datum(_, Deadline)),\n\
+     tx(Ctx, Tx),\n\
+     signatories(Tx, Signers), member(%s, Signers),\n\
+     validity_from(Tx, From), From >= Deadline.\n"
+    key
+
+let test_narrowing_malformed_56_member_is_located_refusal _ =
+  (* Parse-time normalize refuses 56-nonhex before compile, so the owned
+     code is CLOG-RESIDUAL-SC with a primary span — not the unlocated
+     CLOG-SC-NARROW wrapper around Invalid_argument. *)
+  compile_located_refusal ~label:"narrow-malformed-56" ~code:"CLOG-RESIDUAL-SC"
+    (narrowing_member (Printf.sprintf "\"%s\"" malformed_56))
+
+let test_narrowing_short_teaching_atom_still_compiles _ =
+  let arts = compile_text "narrow-ben" (narrowing_member "ben") in
+  ignore arts
+
 let suite =
   "cardalog-scriptcontext-abi-semantics"
   >::: [
          "FC00 malformed consumed TxInfo/ScriptInfo field rejects"
          >:: test_fc00_malformed_consumed_field_rejects;
-         "enrolled FC01 claim atom is not a hidden family hash"
-         >:: test_enrolled_fc01_claim_atom_is_not_a_hidden_hash;
+         "raw teaching atom is not a hidden family hash"
+         >:: test_raw_atom_claim_is_not_a_hidden_hash;
          "bound FC01 claim approved accept accepts"
          >:: test_bound_fc01_claim_accepts;
          "bound FC01 refund approved accept accepts"
@@ -289,6 +343,12 @@ let suite =
          "extra pkh hex fact does not compile"
          >:: test_extra_pkh_fact_does_not_compile;
          "extra rule does not compile" >:: test_extra_rule_does_not_compile;
+         "typed 56-char non-hex signer is a located refusal"
+         >:: test_typed_malformed_56_key_is_located_refusal;
+         "narrowing 56-char non-hex member is a located refusal"
+         >:: test_narrowing_malformed_56_member_is_located_refusal;
+         "narrowing short teaching atom still compiles"
+         >:: test_narrowing_short_teaching_atom_still_compiles;
        ]
 
 let () = run_test_tt_main suite
