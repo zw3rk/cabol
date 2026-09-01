@@ -92,7 +92,7 @@ Coordinator (Grok main, …/cabol)
 |------|---------|
 | Coordinator | `spawn_subagent` ×4 with `cwd` = worktree; merges; substrate |
 | Middle-manager | bounded `glm-dispatch.sh --sync` → PG reap → `glm-review-prep.sh` + `make test-<lane>` |
-| GLM | Headless `zcode.cjs --cwd <worktree> --mode yolo [--attach WO]` |
+| GLM | Guarded, bounded `glm-dispatch.sh --sync` with exact task identity |
 
 ### Hard process law
 
@@ -141,7 +141,8 @@ language until every WP is `done`.
 
 Coordinator:
 
-1. Writes WO files under `m4/WO-FULL-<LANE>-*.md` (or lane `.glm-wo/`).
+1. Writes WO files under the controller-owned `m4/WO-FULL-<LANE>-*.md`
+   path. Never copies a WO into an FE worktree.
 2. Spawns four subagents with `glm-lane` loaded (prompt in §6).
 3. Harvests PASS tips; merges; updates `FULL-COMPLETION-STATUS.md`.
 4. Re-queues FAIL / residual WOs until §3 clear.

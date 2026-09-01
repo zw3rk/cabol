@@ -1,5 +1,7 @@
 # GLM-5.2 job queue (Coding Plan)
 
+**Dispatch status:** Historical record only; not dispatchable.
+
 **Orchestrator:** Grok  
 **Runner:** `zcode` (`--cwd` worktree, `--mode yolo` for writes)  
 **Worktree default:** `/Users/angerman/Projects/zw3rk/cabol-m2`

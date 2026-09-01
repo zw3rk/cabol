@@ -96,11 +96,17 @@ Coordinator (Grok, …/cabol)
 
 ### GLM implementer (glm-5.2)
 
-Headless ZCode implements under ACL:
+Headless ZCode implements under ACL only through the guarded, bounded
+dispatcher. Define the exact task identity first, then use:
 
 ```bash
-ELECTRON_RUN_AS_NODE=1
-$ZCODE_ELECTRON $ZCODE_CJS --cwd <worktree> --mode yolo [--attach WO] --prompt '…'
+source "$skill_dir/scripts/glm-bounded-sync.sh"
+glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
+  --cwd "$worktree" --lane "$lane" --task "$task" --branch "$branch" \
+  --base "$base" --controller-root "$controller_root" \
+  --wo "$controller_root/lode/language-family/m4/WO-T12-<LANE>-<TASK>.md" \
+  --logdir "$logdir" --sync
+glm_bounded_wait
 ```
 
 **Prefer model / agent profile that targets GLM 5.2** when the harness exposes it
@@ -165,7 +171,8 @@ Every wave: spawn **all four** MMs when their queues are non-empty.
 | **T1-B** | Blueprint polish if needed | **A5** blueprint | **K4** CLI | **L5** pluc costs |
 | **T2** (after S-T2-REC) | **P1** recursive fold | Optional adopt X6 for FOR | **K1**+**K2** table kernels | Optional residual fold adopt X6 |
 
-Coordinator writes WOs under `m4/WO-T12-<LANE>-*.md` or worktree `.glm-wo/`.
+Coordinator writes WOs under the controller-owned
+`m4/WO-T12-<LANE>-*.md` path. Never copy a WO into an FE worktree.
 
 ### Phase V — Verification (before completed=true)
 

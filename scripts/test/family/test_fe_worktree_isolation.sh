@@ -886,6 +886,9 @@ while IFS= read -r relative; do
   fi
   missing_dispatch_identity="$(awk -v file="$relative" '
     function inspect(    missing) {
+      if (shell_block && has_zcode && has_yolo) {
+        print file ":" start ": raw write-capable ZCode invocation"
+      }
       if (!has_dispatch || !shell_block) return
       missing = ""
       if (block !~ /--task([[:space:]]|\\|$)/) missing = missing " --task"
@@ -902,12 +905,16 @@ while IFS= read -r relative; do
         inside = 0
         block = ""
         has_dispatch = 0
+        has_zcode = 0
+        has_yolo = 0
         shell_block = 0
       } else {
         inside = 1
         start = NR
         block = ""
         has_dispatch = 0
+        has_zcode = 0
+        has_yolo = 0
         shell_block = ($0 ~ /^```(bash|sh|zsh)[[:space:]]*$/)
       }
       next
@@ -915,10 +922,8 @@ while IFS= read -r relative; do
     inside {
       block = block "\n" $0
       if ($0 ~ /glm-dispatch\.sh/) has_dispatch = 1
-      if (shell_block && $0 ~ /(zcode\.cjs|ZCODE_CJS)/ \
-          && $0 ~ /--mode[[:space:]]+yolo/) {
-        print file ":" start ": raw write-capable ZCode invocation"
-      }
+      if ($0 ~ /(zcode\.cjs|ZCODE_CJS)/) has_zcode = 1
+      if ($0 ~ /--mode[[:space:]]+yolo/) has_yolo = 1
     }
     END { if (inside) inspect() }
   ' "$repo_root/$relative")"
