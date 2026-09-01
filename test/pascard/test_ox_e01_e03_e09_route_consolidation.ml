@@ -378,25 +378,13 @@ let test_legacy_line_dsl_cannot_compile _ =
       "wirth-line", wirth_line_comments ]
 
 let test_no_public_helper_compiles_legacy _ =
-  (* Direct public v1 helpers and Parse must not compile legacy input.
-     GREEN removes the symbols; this assertion is the RED proof that the
-     still-exported helpers currently produce artifacts. *)
-  let from_v1_source = P.compile_source_v1 v1_require_tx in
-  assert_equal ~msg:"compile_source_v1 artifacts" None
-    from_v1_source.Compile.artifacts;
-  with_temp_dir "v1_file_legacy" (fun root ->
-      let src_path = root // "legacy.pascard" in
-      write_text src_path v1_require_tx;
-      let from_v1_file = P.compile_file_v1 src_path in
-      assert_equal ~msg:"compile_file_v1 artifacts" None
-        from_v1_file.Compile.artifacts);
-  (match P.Parse.of_string v1_require_tx with
-  | Ok _ -> assert_failure "Pascard.Parse.of_string compiled legacy input"
-  | Error _ -> ());
-  match Cabol_pascard.Parse.of_string v1_require_tx with
-  | Ok _ ->
-      assert_failure "Cabol_pascard.Parse.of_string compiled legacy input"
-  | Error _ -> ()
+  (* v1 compile and Parse are uninstalled. Remaining public source helpers
+     must still refuse legacy input. *)
+  List.iter
+    (fun (label, source) -> assert_public_routes_refuse ~label source)
+    [ "helper-v1-accept", v1_line_accept;
+      "helper-v1-require-tx", v1_require_tx;
+      "helper-v1-require-eq", v1_require_eq ]
 
 let is_pascard name = Filename.check_suffix name ".pascard"
 
@@ -571,8 +559,7 @@ let test_retired_units_not_installed _ =
         ("installed public dir must not contain " ^ unit_cmi)
         (not (public_install_has unit_cmi)))
     [ "cabol_pascard__Parse_rd.cmi"; "cabol_pascard__Residual_sc_surface.cmi";
-      "cabol_pascard__Smoke.cmi"; "cabol_pascard__Parse.cmi"; "parse.cmi";
-      "parse.mli"; "parse.ml" ]
+      "cabol_pascard__Smoke.cmi"; "cabol_pascard__Parse.cmi"; "parse.cmi" ]
 
 let installed_facade_mli () =
   let candidates =

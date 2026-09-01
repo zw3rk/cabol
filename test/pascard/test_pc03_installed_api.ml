@@ -25,7 +25,7 @@ let client_source =
    Lower's digest moves because its CMI imports Cabol_pascard; Pascard's
    digest moves with the approved surface_version/Route_capability API. *)
 let lower_cmi_digest = "a404866f9ad3a08b2661128ca4e1cb45"
-let pascard_cmi_digest = "5c52df3f1afd4eb39a52accd6d35ae99"
+let pascard_cmi_digest = "b38598061cc6341b42dde0b6a7244312"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 

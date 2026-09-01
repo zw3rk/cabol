@@ -7,7 +7,8 @@
  (modules test_pascard test_flagship_envelope test_vesting_portfolio
    test_p3_surface_core test_recovery_vault test_threshold_v2
    test_recovery_vault_v2 test_l_p2_properties test_family_fc05_dispatch)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+ (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.kernel
+   cabol.uplc ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
   fake_pluc.sh
@@ -118,7 +119,8 @@
 (test
  (name test_ox_e10_subranges)
  (modules test_ox_e10_subranges)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+ (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.kernel
+   cabol.uplc ounit2 unix)
  (deps ../../src/pascard/pascard_main.exe)
  (package cabol)
  (action
@@ -148,7 +150,8 @@
 (test
  (name test_ox_e11_nongoal_negatives)
  (modules test_ox_e11_nongoal_negatives)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+ (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.kernel
+   cabol.uplc ounit2 unix)
  (deps ../../src/pascard/pascard_main.exe)
  (package cabol)
  (action

@@ -18,9 +18,6 @@ let (_ :
       Cabol_backend.Compile.compile_outcome) =
   Pascard.compile_program
 
-let (_ : string -> (Pascard.Ast.program, string) result) =
-  Pascard.Parse.of_string
-
 let (_ :
       purpose:Cabol_kernel.Script_context.purpose ->
       target:Cabol_pascard.Ast.target_version ->
@@ -113,11 +110,7 @@ let (_ :
       Cabol_backend.Compile.compile_outcome) =
   Pascard.compile_program_with_source_located
 
-(* Public parse/compile remain the product surface. Retired Parse_rd / Smoke
-   name-dispatch helpers must not be required of installed clients. *)
-let (_ : string -> (Pascard.Ast.program, string) result) =
-  Pascard.Parse.of_string
-
+(* Public compile remains the product surface. Parse is not installed. *)
 let (_ :
       ?config:Cabol_backend.Backend_config.t ->
       ?purpose:Cabol_kernel.Script_context.purpose option ->
@@ -196,27 +189,23 @@ let src =
       "end.";
       "" ]
 
+let (_ : Pascard.Ast.type_decl) =
+  Pascard.Ast.Subrange
+    {
+      name = "Deadline";
+      lower = Z.of_int 1;
+      upper = Z.of_int 16;
+      filename = "client.pascard";
+      line = 4;
+      col_start = 16;
+      col_end = 21;
+      lower_col_start = 16;
+      lower_col_end = 17;
+      upper_col_start = 19;
+      upper_col_end = 21;
+    }
+
 let () =
-  match Pascard.Parse.of_string src with
-  | Error msg ->
-      prerr_endline ("ox_e10_installed: parse Error: " ^ msg);
-      exit 1
-  | Ok prog -> (
-      match
-        List.find_map
-          (function
-            | Pascard.Ast.Subrange { name = "Deadline"; lower; upper; _ } ->
-                Some (lower, upper)
-            | _ -> None)
-          prog.types
-      with
-      | None ->
-          prerr_endline "ox_e10_installed: Ast.Subrange Deadline missing";
-          exit 1
-      | Some (lo, hi) ->
-          if not (Z.equal lo (Z.of_int 1) && Z.equal hi (Z.of_int 16)) then (
-            prerr_endline "ox_e10_installed: Deadline bounds wrong";
-            exit 1));
   let diags = Pascard.check_source ~filename:"client.pascard" src in
   if Cabol_backend.Diagnostic.has_error diags then (
     prerr_endline "ox_e10_installed: check_source reported errors";

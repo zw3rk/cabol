@@ -59,6 +59,7 @@
   parse_rd_diag
   subrange_typing
   parse_checked
+  parse
   residual_sc_surface
   smoke
   route_capability)

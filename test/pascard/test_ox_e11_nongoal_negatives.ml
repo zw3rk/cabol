@@ -18,7 +18,7 @@ module S = Cabol_pascard.Surface_ast
 module D = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
 
-let compile_host source = Pascard.compile_source_v1 source
+let compile_host source = Pascard_legacy_regression.Pascard_legacy.compile_source_v1 source
 
 let contains ~sub s =
   let n = String.length s and m = String.length sub in

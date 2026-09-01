@@ -727,7 +727,7 @@ let test_huge_integer_diagnostics _ =
   expect_parse_diag ~label:"huge negative v2 integer" ~filename:"huge-negative-v2.pascard"
     ~codes:["PASC-P5-E010"] negative_v2;
   let check_v1 source label =
-    match Cabol_pascard.Pascard.Parse.of_string source with
+    match Pascard_legacy_regression.Parse.of_string source with
     | Ok _ -> assert_failure (label ^ " unexpectedly parsed")
     | Error message ->
         assert_bool (label ^ ": lexer code")

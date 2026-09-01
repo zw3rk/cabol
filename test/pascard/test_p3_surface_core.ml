@@ -104,7 +104,7 @@ let artifact_of_outcome label outcome =
   | None -> assert_failure (label ^ ": no artifact")
 
 let compile_v1_source ?config ?purpose src =
-  Cabol_pascard.Pascard.compile_source_v1 ?config ?purpose src
+  Pascard_legacy_regression.Pascard_legacy.compile_source_v1 ?config ?purpose src
 
 let assert_public_v2_rejects label source =
   let outcome = Smoke.compile_source source in
@@ -645,7 +645,7 @@ let test_bridge_fc01_fc03_and_formatter _ =
       assert_equal 7 accept_span.start_pos.line
   | _ -> assert_failure "FC03 typed scalar shape changed");
   let parsed =
-    match Cabol_pascard.Parse.menhir_of_string E.fc01_source with
+    match Pascard_legacy_regression.Parse.menhir_of_string E.fc01_source with
     | Ok p -> p
     | Error message -> assert_failure message
   in
@@ -655,7 +655,7 @@ let test_bridge_fc01_fc03_and_formatter _ =
     | Error message -> assert_failure message
   in
   let reparsed =
-    match Cabol_pascard.Parse.menhir_of_string formatted with
+    match Pascard_legacy_regression.Parse.menhir_of_string formatted with
     | Ok p -> p
     | Error message -> assert_failure message
   in
@@ -680,7 +680,7 @@ let test_bridge_mixed_case_fc01 _ =
     ^ "EnD .\n"
   in
   let parsed =
-    match Cabol_pascard.Parse.menhir_of_string source with
+    match Pascard_legacy_regression.Parse.menhir_of_string source with
     | Ok parsed -> parsed
     | Error message -> assert_failure ("mixed-case normal parse failed: " ^ message)
   in
@@ -746,7 +746,7 @@ let test_bridge_fail_closed _ =
     "PASC-P3-E900";
   let malformed = "program Broken;\nbegin\n  require Context.Tx.SignedBy(ben)\n" in
   let normal_message =
-    match Cabol_pascard.Parse.menhir_of_string malformed with
+    match Pascard_legacy_regression.Parse.menhir_of_string malformed with
     | Error message -> message
     | Ok _ -> assert_failure "malformed source unexpectedly parsed"
   in

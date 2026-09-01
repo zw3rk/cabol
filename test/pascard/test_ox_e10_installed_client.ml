@@ -74,6 +74,7 @@ let test_ox_e10_install_client _ =
       "cabol_pascard__parse_rd_diag.cmi";
       "cabol_pascard__parse_rd_core.cmi";
       "cabol_pascard__parse_rd.cmi";
+      "cabol_pascard__parse.cmi";
       "cabol_pascard__residual_sc_surface.cmi";
       "cabol_pascard__smoke.cmi";
     ]
@@ -110,30 +111,6 @@ let test_ox_e10_install_client _ =
         (Printf.sprintf "private install must contain %s (path %s)" needle priv)
         private_hit)
     private_needles;
-  (* Public Parse.cmi must not mention detailed entry points. *)
-  let parse_mli = Filename.concat install_pascard_lib "parse.mli" in
-  assert_bool "parse.mli installed" (Sys.file_exists parse_mli);
-  let parse_text =
-    let ic = open_in_bin parse_mli in
-    let data = really_input_string ic (in_channel_length ic) in
-    close_in ic;
-    data
-  in
-  List.iter
-    (fun forbidden ->
-      assert_bool
-        (Printf.sprintf "installed parse.mli must not mention %S" forbidden)
-        (not
-           (let n = String.length forbidden in
-            let len = String.length parse_text in
-            let rec loop i =
-              i + n <= len
-              && (String.sub parse_text i n = forbidden || loop (i + 1))
-            in
-            loop 0)))
-    [ "detailed"; "type_meta"; "empty_type_meta"; "meta_of_detailed";
-      "of_string_detailed"; "validate_detailed"; "Parse_type_meta"
-    ];
   let out_exe = Filename.temp_file "ox_e10_inst_" ".exe" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove out_exe with _ -> ())

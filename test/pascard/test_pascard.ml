@@ -15,10 +15,10 @@ open Cabol_pascard
 
 (** In-tree residual/Wirth regression only. Public compile_source/file is v2. *)
 let compile_v1_source ?config ?purpose src =
-  Pascard.compile_source_v1 ?config ?purpose src
+  Pascard_legacy_regression.Pascard_legacy.compile_source_v1 ?config ?purpose src
 
 let compile_v1_file ?config ?purpose ?output_file path =
-  Pascard.compile_file_v1 ?config ?purpose ?output_file path
+  Pascard_legacy_regression.Pascard_legacy.compile_file_v1 ?config ?purpose ?output_file path
 
 let contains_substr hay needle =
   let n = String.length needle in
@@ -804,7 +804,7 @@ let compile_example_program path (p : Pascard.Ast.program) =
 
 let test_parse_accept_string _ =
   let src = "program Foo\nparams ctx\naccept\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse accept string: " ^ msg)
   | Ok p ->
       assert_equal ~printer:(fun s -> s) "Foo" p.name;
@@ -818,13 +818,13 @@ let test_parse_accept_string _ =
 
 let test_parse_default_params _ =
   let src = "program Bar\naccept\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse default params: " ^ msg)
   | Ok p -> assert_equal ~msg:"default params" [ "ctx" ] p.params
 
 let test_parse_case_insensitive _ =
   let src = "PROGRAM Baz\nPARAMS ctx\nACCEPT\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse case-insensitive: " ^ msg)
   | Ok p ->
       assert_equal "Baz" p.name;
@@ -837,7 +837,7 @@ let test_compile_source_accept _ =
   assert_artifacts_ok ~label:"compile_source accept" out
 
 let test_fixture_accept _ =
-  match Pascard.Parse.of_file (fixture_path "accept.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "accept.pascard") with
   | Error msg -> assert_failure ("fixture accept parse: " ^ msg)
   | Ok p ->
       assert_equal "AcceptFixture" p.name;
@@ -847,7 +847,7 @@ let test_fixture_accept _ =
         (Pascard.compile_program p)
 
 let test_fixture_reject _ =
-  match Pascard.Parse.of_file (fixture_path "reject.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "reject.pascard") with
   | Error msg -> assert_failure ("fixture reject parse: " ^ msg)
   | Ok p ->
       assert_equal "RejectFixture" p.name;
@@ -863,7 +863,7 @@ let test_fixture_reject _ =
             (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_fixture_require_eq_ok _ =
-  match Pascard.Parse.of_file (fixture_path "require_eq_ok.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "require_eq_ok.pascard") with
   | Error msg -> assert_failure ("fixture require_eq_ok parse: " ^ msg)
   | Ok p ->
       assert_equal "RequireEqOk" p.name;
@@ -884,7 +884,7 @@ let test_parse_multi_require_seq _ =
   let src =
     "program Foo\nparams ctx\nrequire-eq 1 1\nrequire-lt 0 1\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse multi require: " ^ msg)
   | Ok p -> (
       assert_equal "Foo" p.name;
@@ -908,7 +908,7 @@ let test_compile_multi_require_seq _ =
 
 let test_parse_purpose_spending _ =
   let src = "program P\npurpose spending\nparams ctx\naccept\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse purpose spending: " ^ msg)
   | Ok p ->
       assert_equal ~printer:purpose_printer
@@ -916,14 +916,14 @@ let test_parse_purpose_spending _ =
 
 let test_parse_purpose_minting_after_params _ =
   let src = "program P\nparams ctx\npurpose minting\naccept\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse purpose minting: " ^ msg)
   | Ok p ->
       assert_equal ~printer:purpose_printer
         (Some Cabol_kernel.Script_context.Minting) p.purpose
 
 let test_parse_purpose_unknown _ =
-  match Pascard.Parse.of_string "program P\npurpose spend\naccept\n" with
+  match Pascard_legacy_regression.Parse.of_string "program P\npurpose spend\naccept\n" with
   | Error msg ->
       assert_bool "unknown purpose mentions purpose"
         (contains_substr msg "purpose" || contains_substr msg "spend")
@@ -955,7 +955,7 @@ let rec stmt_seq_depth = function
   | _ -> 0
 
 let test_fixture_require_chain _ =
-  match Pascard.Parse.of_file (fixture_path "require_chain.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "require_chain.pascard") with
   | Error msg -> assert_failure ("fixture require_chain parse: " ^ msg)
   | Ok p ->
       assert_equal "RequireChain" p.name;
@@ -966,7 +966,7 @@ let test_fixture_require_chain _ =
         (Pascard.compile_program p)
 
 let test_fixture_purpose_minting _ =
-  match Pascard.Parse.of_file (fixture_path "purpose_minting.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "purpose_minting.pascard") with
   | Error msg -> assert_failure ("fixture purpose_minting parse: " ^ msg)
   | Ok p ->
       assert_equal ~printer:purpose_printer
@@ -982,7 +982,7 @@ let test_fixture_purpose_minting _ =
 (* -------------------------------------------------------------------------- *)
 
 let test_fixture_reject_bare _ =
-  match Pascard.Parse.of_file (fixture_path "reject_bare.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "reject_bare.pascard") with
   | Error msg -> assert_failure ("fixture reject_bare parse: " ^ msg)
   | Ok p ->
       assert_equal "RejectBare" p.name;
@@ -999,7 +999,7 @@ let test_fixture_reject_bare _ =
 
 let test_fixture_purpose_minting_params_first _ =
   match
-    Pascard.Parse.of_file
+    Pascard_legacy_regression.Parse.of_file
       (fixture_path "purpose_minting_params_first.pascard")
   with
   | Error msg ->
@@ -1014,7 +1014,7 @@ let test_fixture_purpose_minting_params_first _ =
         (Pascard.compile_program p)
 
 let test_fixture_lovelace_leq_ok _ =
-  match Pascard.Parse.of_file (fixture_path "lovelace_leq_ok.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "lovelace_leq_ok.pascard") with
   | Error msg -> assert_failure ("fixture lovelace_leq_ok parse: " ^ msg)
   | Ok p ->
       assert_equal "LovelaceLeqOk" p.name;
@@ -1038,7 +1038,7 @@ let test_fixture_lovelace_leq_ok _ =
         (Pascard.compile_program p)
 
 let test_fixture_require_false _ =
-  match Pascard.Parse.of_file (fixture_path "require_false.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "require_false.pascard") with
   | Error msg -> assert_failure ("fixture require_false parse: " ^ msg)
   | Ok p ->
       assert_equal "RequireFalse" p.name;
@@ -1056,7 +1056,7 @@ let test_fixture_require_false _ =
             (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_fixture_multi_require _ =
-  match Pascard.Parse.of_file (fixture_path "multi_require.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "multi_require.pascard") with
   | Error msg -> assert_failure ("fixture multi_require parse: " ^ msg)
   | Ok p ->
       assert_equal "MultiRequire" p.name;
@@ -1070,7 +1070,7 @@ let test_parse_require_value_leq_simple _ =
   let src =
     "program ValLeq\nparams ctx\nrequire-value-leq 5 10\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse require-value-leq: " ^ msg)
   | Ok p -> (
       match p.body with
@@ -1128,7 +1128,7 @@ let redeemer_printer = function
 
 let test_parse_redeemer_unit _ =
   let src = "program R\nparams ctx\nredeemer unit\naccept\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse redeemer unit: " ^ msg)
   | Ok p ->
       assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit) p.redeemer;
@@ -1150,7 +1150,7 @@ let test_parse_redeemer_variants _ =
       let src =
         Printf.sprintf "program R\nredeemer %s\nparams ctx\naccept\n" tok
       in
-      match Pascard.Parse.of_string src with
+      match Pascard_legacy_regression.Parse.of_string src with
       | Error msg ->
           assert_failure (Printf.sprintf "parse redeemer %s: %s" tok msg)
       | Ok p ->
@@ -1159,7 +1159,7 @@ let test_parse_redeemer_variants _ =
     cases
 
 let test_parse_redeemer_unknown _ =
-  match Pascard.Parse.of_string "program R\nredeemer unitX\naccept\n" with
+  match Pascard_legacy_regression.Parse.of_string "program R\nredeemer unitX\naccept\n" with
   | Error msg ->
       assert_bool "unknown redeemer mentions redeemer"
         (contains_substr msg "redeemer" || contains_substr msg "unitX")
@@ -1167,7 +1167,7 @@ let test_parse_redeemer_unknown _ =
 
 let test_parse_redeemer_duplicate _ =
   match
-    Pascard.Parse.of_string
+    Pascard_legacy_regression.Parse.of_string
       "program R\nredeemer unit\nredeemer opaque\naccept\n"
   with
   | Error msg ->
@@ -1187,7 +1187,7 @@ let test_with_redeemer_helper _ =
     (Pascard.compile_program stamped)
 
 let test_fixture_redeemer_unit _ =
-  match Pascard.Parse.of_file (fixture_path "redeemer_unit.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "redeemer_unit.pascard") with
   | Error msg -> assert_failure ("fixture redeemer_unit parse: " ^ msg)
   | Ok p ->
       assert_equal "RedeemerUnit" p.name;
@@ -1686,7 +1686,7 @@ let test_require_schema_lock_surface _ =
        beneficiary:PubKeyHash deadline:PosixTime\nrequire-schema-lock %s\naccept\n"
       fp
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p ->
       assert_equal ~printer:(fun s -> Option.value ~default:"?" s)
@@ -1699,7 +1699,7 @@ let test_require_schema_lock_surface _ =
          beneficiary:PubKeyHash deadline:PosixTime\nrequire-schema-lock \
          deadbeefdeadbeefdeadbeefdeadbeef\naccept\n"
       in
-      (match Pascard.Parse.of_string bad with
+      (match Pascard_legacy_regression.Parse.of_string bad with
       | Error m -> assert_failure m
       | Ok pbad ->
           let out = Pascard.compile_program pbad in
@@ -1710,7 +1710,7 @@ let test_type_enum_header _ =
     "program E\nparams ctx\ntype Status enum Ok Pending Failed\nschema S 1 \
      status:Status\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match p.types with
@@ -1740,7 +1740,7 @@ let test_variant_when_tag_resolves _ =
         "";
       ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       (* Body should desugar to If (Eq (Var tag, Int 0), …) not Var Claim. *)
@@ -1774,7 +1774,7 @@ let test_variant_when_tag_resolves _ =
             "";
           ]
       in
-      (match Pascard.Parse.of_string refund with
+      (match Pascard_legacy_regression.Parse.of_string refund with
       | Error m -> assert_failure m
       | Ok pr ->
           assert_bool "host reject Refund path"
@@ -1783,7 +1783,7 @@ let test_variant_when_tag_resolves _ =
 let test_variant_when_sc_eval _ =
   (* Surface uses when Claim with redeemer 0 (Claim index). *)
   let path = legacy_example "c01_variant_action.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -1800,7 +1800,7 @@ let test_type_variant_header _ =
     "program V\nparams ctx\ntype VestingAction variant Claim Refund\nschema \
      S 1 action:VestingAction\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match p.types with
@@ -1817,7 +1817,7 @@ let test_menhir_variant_type _ =
   let src =
     "program MV\nparams ctx\ntype Act variant A B C\nschema S 1 a:Act\naccept\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("menhir variant: " ^ m)
   | Ok p -> (
       match p.types with
@@ -1829,7 +1829,7 @@ let test_menhir_variant_type _ =
 
 let test_surface_c01_variant_action_file _ =
   let path = legacy_example "c01_variant_action.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "has variant"
@@ -1847,7 +1847,7 @@ let test_type_record_header _ =
     "program R\nparams ctx\ntype VestingDatum record beneficiary:PubKeyHash \
      deadline:PosixTime\nschema L 1 datum:VestingDatum\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match p.types with
@@ -1867,7 +1867,7 @@ let test_menhir_record_type _ =
     "program MR\nparams ctx\ntype Point record x:Int y:Int\nschema S 1 \
      p:Point\nrequire-true\naccept\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("menhir record: " ^ m)
   | Ok p -> (
       match p.types with
@@ -1878,7 +1878,7 @@ let test_menhir_record_type _ =
 
 let test_surface_c01_record_schema_file _ =
   let path = legacy_example "c01_record_schema.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "has record type"
@@ -1893,7 +1893,7 @@ let test_type_enum_unknown_schema_field _ =
   let src =
     "program E\nparams ctx\nschema S 1 status:Status\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Ok _ -> assert_failure "unknown Status type should fail"
   | Error msg ->
       assert_bool "mentions unknown/Status"
@@ -1901,7 +1901,7 @@ let test_type_enum_unknown_schema_field _ =
 
 let test_surface_c03_schema_lock_file _ =
   let path = legacy_example "c03_schema_lock.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "has schema" (Option.is_some p.schema);
@@ -1914,7 +1914,7 @@ let test_parse_schema_header _ =
     "program S\nparams ctx\nschema VestingDatum 1 beneficiary:PubKeyHash \
      deadline:PosixTime\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match p.schema with
@@ -1928,7 +1928,7 @@ let test_parse_schema_header _ =
 
 let test_parse_if_eq_accept _ =
   let src = "program I\nparams ctx\nif-eq-accept 1 1\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match p.body with
@@ -1948,7 +1948,7 @@ let test_surface_c01_sc_fixture_eval _ =
   (* Surface file + SC fixture bind → observational eval (PASC-3).
      Paths via [examples_dir] (project_root), not [fixture_path]. *)
   let path = legacy_example "c01_sc_vesting.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -1959,7 +1959,7 @@ let test_surface_c01_sc_fixture_eval _ =
 
 let test_surface_c06_mint_sc _ =
   let path = legacy_example "c06_mint_sc.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "schema present" (Option.is_some p.schema);
@@ -2001,7 +2001,7 @@ let test_parse_case_redeemer_block _ =
         "";
       ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match p.body with
@@ -2023,7 +2023,7 @@ let test_parse_if_eq_block _ =
   let src =
     "program IfBlk\nparams ctx\nlet x = 3\nif-eq x 3\naccept\nelse\nreject no\nend-if\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p ->
       assert_artifacts_ok ~label:"if-eq block"
@@ -2033,14 +2033,14 @@ let test_parse_if_lt_block _ =
   let src =
     "program IfLt\nparams ctx\nif-lt 1 2\naccept\nelse\nreject no\nend-if\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p ->
       assert_artifacts_ok ~label:"if-lt block" (Pascard.compile_program p)
 
 let test_parse_case_errors_located _ =
   let src = "program P\nparams ctx\ncase x\nend-case\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Ok _ -> assert_failure "empty case should fail"
   | Error msg ->
       assert_bool "mentions line"
@@ -2054,7 +2054,7 @@ let test_parse_case_errors_located _ =
 let test_parse_bad_require_located _ =
   (* require-eq on line 3 is missing its second operand. *)
   let src = "program P\nparams ctx\nrequire-eq 1\naccept\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Ok _ -> assert_failure "bad require-eq arity should fail"
   | Error msg ->
       assert_bool "bad require mentions a line"
@@ -2068,7 +2068,7 @@ let test_parse_bad_case_when_located _ =
   let src =
     "program P\nparams ctx\ncase tag\nend-case\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Ok _ -> assert_failure "case with no when should fail"
   | Error msg ->
       assert_bool "bad case mentions a line"
@@ -2078,7 +2078,7 @@ let test_parse_bad_case_when_located _ =
 
 let test_surface_c01_case_file _ =
   let path = legacy_example "c01_case_redeemer.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -2089,7 +2089,7 @@ let test_surface_c01_case_file _ =
 
 (** PASC-3: live fixture-bound Vars (deadline_ms / lovelace_need/have) + SC accept/reject. *)
 let test_c01_fixture_bound_vars_accept_reject _ =
-  match Pascard.Parse.of_file (fixture_path "c01_live_sc.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "c01_live_sc.pascard") with
   | Error m -> assert_failure m
   | Ok p ->
       let rec mentions = function
@@ -2120,7 +2120,7 @@ let test_c01_fixture_bound_vars_accept_reject _ =
         (not (Eval_reference.is_unit_success ev_bad))
 
 let test_c01_live_case_sc _ =
-  match Pascard.Parse.of_file (fixture_path "c01_live_case.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "c01_live_case.pascard") with
   | Error m -> assert_failure m
   | Ok p ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -2133,7 +2133,7 @@ let test_c01_live_case_sc _ =
         (not (Eval_reference.is_unit_success ev_bad))
 
 let test_c06_live_sc _ =
-  match Pascard.Parse.of_file (fixture_path "c06_live_sc.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "c06_live_sc.pascard") with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "mint schema" (Option.is_some p.schema);
@@ -2186,7 +2186,7 @@ let datum_bound_eval_reject arts ctx =
     to cust; and the deadline axis — raising it in the datum makes the same
     transaction too early. Recompiling per case would defeat the point. *)
 let test_datum_bound_vesting_one_artifact_many_datums _ =
-  match Pascard.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
   | Error m -> assert_failure m
   | Ok p ->
       (* The plan names the record fields with their 0-based datum indices. *)
@@ -2258,7 +2258,7 @@ let test_datum_bound_vesting_one_artifact_many_datums _ =
     Minting context: there is no datum to walk. A datum-bound source stamped
     [purpose minting] is refused at compile time outright. *)
 let test_datum_bound_vesting_minting_gate _ =
-  match Pascard.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
   | Error m -> assert_failure m
   | Ok p ->
       let out = Pascard.compile_program p in
@@ -2290,7 +2290,7 @@ let test_datum_bound_vesting_minting_gate _ =
             "end.";
             "" ]
       in
-      match Pascard.Parse.of_string minting_src with
+      match Pascard_legacy_regression.Parse.of_string minting_src with
       | Error m -> assert_failure ("datum-bound minting source parses: " ^ m)
       | Ok mp ->
           let mout = Pascard.compile_program mp in
@@ -2310,7 +2310,7 @@ let test_datum_bound_line_form_parses _ =
         "accept";
         "" ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("line form parses: " ^ m)
   | Ok p ->
       (match Pascard.Lower.lower_program p with
@@ -2343,7 +2343,7 @@ let test_datum_bound_unknown_field_located _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Ok _ -> assert_failure "unknown datum field should fail"
   | Error msg ->
       assert_bool "unknown field has stable code"
@@ -2369,7 +2369,7 @@ let test_datum_bound_wrong_field_type_located _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Ok _ -> assert_failure "wrong datum field type should fail"
   | Error msg ->
       assert_bool "wrong type has stable code"
@@ -2395,7 +2395,7 @@ let test_datum_bound_missing_binding_located _ =
         "end.";
         "" ]
   in
-  (match Pascard.Parse.of_string no_param with
+  (match Pascard_legacy_regression.Parse.of_string no_param with
   | Ok _ -> assert_failure "datum ref without binding should fail"
   | Error msg ->
       assert_bool "missing binding has stable code"
@@ -2413,7 +2413,7 @@ let test_datum_bound_missing_binding_located _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string bad_type with
+  match Pascard_legacy_regression.Parse.of_string bad_type with
   | Ok _ -> assert_failure "unknown datum record type should fail"
   | Error msg ->
       assert_bool "unknown record type has stable code"
@@ -2436,7 +2436,7 @@ let test_datum_bound_literal_forms_still_scalar _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("literal form parses: " ^ m)
   | Ok p -> (
       match Pascard.Lower.lower_program p with
@@ -2510,7 +2510,7 @@ let script_record_minting_context ~signatories =
     target declared in the source. Compiles ONCE; only the datum and the
     transaction change. *)
 let test_script_record_one_artifact_many_datums _ =
-  match Pascard.Parse.of_file (fixture_path "vesting_script_record.pascard")
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "vesting_script_record.pascard")
   with
   | Error m -> assert_failure m
   | Ok p ->
@@ -2607,7 +2607,7 @@ let test_script_record_one_artifact_many_datums _ =
 
 (** A minting context has no datum: the S-02 gate must fail closed. *)
 let test_script_record_purpose_gated _ =
-  match Pascard.Parse.of_file (fixture_path "vesting_script_record.pascard")
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "vesting_script_record.pascard")
   with
   | Error m -> assert_failure m
   | Ok p ->
@@ -2639,7 +2639,7 @@ let script_record_redeemer_signer_source ~purpose_line =
     artifact, different redeemers, different verdicts, nothing baked in. *)
 let test_script_record_redeemer_binding_many_redeemers _ =
   let src = script_record_redeemer_signer_source ~purpose_line:"purpose spending" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("redeemer-bound source parses: " ^ m)
   | Ok p -> (
       match Pascard.Lower.lower_program p with
@@ -2658,7 +2658,7 @@ let test_script_record_redeemer_binding_many_redeemers _ =
                     script_record_plan_label plan
                 | Ok (Pascard.Lower.Cps _) -> "Cps"
                 | Error m -> m)));
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p ->
       let out = Pascard.compile_program p in
@@ -2699,7 +2699,7 @@ let test_script_record_redeemer_binding_many_redeemers _ =
     make this policy unstateable. *)
 let test_script_record_minting_redeemer_policy _ =
   let src = script_record_redeemer_signer_source ~purpose_line:"purpose minting" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("minting redeemer source parses: " ^ m)
   | Ok p ->
       let out = Pascard.compile_program p in
@@ -2740,7 +2740,7 @@ let test_script_record_validity_from_redeemer_int _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("int-redeemer source parses: " ^ m)
   | Ok p ->
       let out = Pascard.compile_program p in
@@ -2783,7 +2783,7 @@ let test_script_record_v1_v2_refused_with_be_e011 _ =
             "end.";
             "" ]
       in
-      match Pascard.Parse.of_string src with
+      match Pascard_legacy_regression.Parse.of_string src with
       | Error m -> assert_failure (word ^ " source parses: " ^ m)
       | Ok p -> (
           (* The declaration is carried by the plan, proving the frontend
@@ -2828,7 +2828,7 @@ let test_script_record_no_plutus_located _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Ok _ -> assert_failure "record surface without plutus should fail"
   | Error msg ->
       assert_bool "missing target has stable code"
@@ -2855,7 +2855,7 @@ let test_script_record_minting_datum_located _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Ok _ -> assert_failure "minting program naming a datum should fail"
   | Error msg ->
       assert_bool "minting datum has stable code"
@@ -2870,7 +2870,7 @@ let test_script_record_minting_datum_located _ =
     redeemer exists under every purpose — none can be inferred. *)
 let test_script_record_redeemer_marker_and_unused _ =
   let parse_expect ~(label : string) code line src =
-    match Pascard.Parse.of_string src with
+    match Pascard_legacy_regression.Parse.of_string src with
     | Ok _ -> assert_failure (label ^ " should fail")
     | Error msg ->
         assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
@@ -2896,7 +2896,7 @@ let test_script_record_redeemer_marker_and_unused _ =
   |> ignore;
   (* ...and the same program with the binding consulted parses. *)
   (match
-     Pascard.Parse.of_string
+     Pascard_legacy_regression.Parse.of_string
        (String.concat "\n"
           [ "program UsedRedeemer;";
             "plutus v3";
@@ -2985,7 +2985,7 @@ let test_script_record_redeemer_marker_and_unused _ =
     unknown record, unknown field, wrong element type. *)
 let test_script_record_datum_reads_located _ =
   let parse_expect ~(label : string) code line src =
-    match Pascard.Parse.of_string src with
+    match Pascard_legacy_regression.Parse.of_string src with
     | Ok _ -> assert_failure (label ^ " should fail")
     | Error msg ->
         assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
@@ -3050,7 +3050,7 @@ let test_script_record_datum_reads_located _ =
     become a literal), and the context name must be the bound name. *)
 let test_script_record_operand_shapes_located _ =
   let parse_expect ~(label : string) code line src =
-    match Pascard.Parse.of_string src with
+    match Pascard_legacy_regression.Parse.of_string src with
     | Ok _ -> assert_failure (label ^ " should fail")
     | Error msg ->
         assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
@@ -3159,7 +3159,7 @@ let narrowing_spending_no_datum_context ~signatories ~validity_lower =
     (the narrowed variant is the S-02 gate), with the two datum fields as
     leg operands. *)
 let test_narrowing_design_example_compiles _ =
-  match Pascard.Parse.of_string narrowing_vesting_source with
+  match Pascard_legacy_regression.Parse.of_string narrowing_vesting_source with
   | Error m -> assert_failure ("design example parses: " ^ m)
   | Ok p ->
       assert_bool "the narrowing states the purpose"
@@ -3284,7 +3284,7 @@ let assert_gated_signer_plan ~label p =
         | Error m -> m)
 
 let parse_membership src =
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Ok p -> p
   | Error m -> assert_failure ("membership bool parse: " ^ m)
 
@@ -3365,7 +3365,7 @@ let test_host_not_bool _ =
      if not false then accept else reject\n\
      end.\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("host not parses: " ^ m)
   | Ok p ->
       assert_bool "if not false then accept else reject host-evals"
@@ -3377,7 +3377,7 @@ let test_host_not_bool _ =
     compiled artifact, only the datum and the transaction change, and the
     test values are asserted absent from the emitted UPLC. *)
 let test_narrowing_one_artifact_many_datums _ =
-  match Pascard.Parse.of_file (fixture_path "vesting_narrowing.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "vesting_narrowing.pascard") with
   | Error m -> assert_failure m
   | Ok p ->
       let out = Pascard.compile_program p in
@@ -3425,7 +3425,7 @@ let test_narrowing_maybe_honest_both_directions _ =
     narrowing_spending_no_datum_context ~signatories ~validity_lower:2000
   in
   (* direction 1: the datum-narrowing program rejects Nothing *)
-  (match Pascard.Parse.of_string narrowing_vesting_source with
+  (match Pascard_legacy_regression.Parse.of_string narrowing_vesting_source with
    | Error m -> assert_failure m
    | Ok p ->
        let out = Pascard.compile_program p in
@@ -3457,7 +3457,7 @@ let test_narrowing_maybe_honest_both_directions _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string signer_only with
+  match Pascard_legacy_regression.Parse.of_string signer_only with
   | Error m -> assert_failure ("no-datum-narrowing source parses: " ^ m)
   | Ok p ->
       let out = Pascard.compile_program p in
@@ -3491,7 +3491,7 @@ let test_narrowing_gate_declares_purpose _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("minting-narrowed source parses: " ^ m)
   | Ok p ->
       assert_bool "the narrowing states Minting"
@@ -3533,7 +3533,7 @@ let test_narrowing_redeemer_one_artifact_many_redeemers _ =
         "end.";
         "" ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("redeemer-narrowed source parses: " ^ m)
   | Ok p ->
       (match p.Pascard.Ast.script_argument with
@@ -3585,7 +3585,7 @@ let test_narrowing_redeemer_one_artifact_many_redeemers _ =
             "end.";
             "" ]
       in
-      match Pascard.Parse.of_string timelock with
+      match Pascard_legacy_regression.Parse.of_string timelock with
       | Error m -> assert_failure ("int-redeemer narrowing parses: " ^ m)
       | Ok p2 ->
           let out2 = Pascard.compile_program p2 in
@@ -3613,7 +3613,7 @@ let test_narrowing_redeemer_one_artifact_many_redeemers _ =
     body. All located, all naming the offender. *)
 let test_narrowing_scoping_diagnostics _ =
   let parse_expect ~(label : string) code line src =
-    match Pascard.Parse.of_string src with
+    match Pascard_legacy_regression.Parse.of_string src with
     | Ok _ -> assert_failure (label ^ " should fail")
     | Error msg ->
         assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
@@ -3696,7 +3696,7 @@ let test_narrowing_scoping_diagnostics _ =
     reads is a located error. *)
 let test_narrowing_structure_diagnostics _ =
   let parse_expect ~(label : string) code line src =
-    match Pascard.Parse.of_string src with
+    match Pascard_legacy_regression.Parse.of_string src with
     | Ok _ -> assert_failure (label ^ " should fail")
     | Error msg ->
         assert_bool (label ^ " has code " ^ code) (contains_substr msg code);
@@ -3834,7 +3834,7 @@ let test_narrowing_all_six_purposes _ =
             "end.";
             "" ]
       in
-      match Pascard.Parse.of_string src with
+      match Pascard_legacy_regression.Parse.of_string src with
       | Error m -> assert_failure (word ^ " narrows: " ^ m)
       | Ok p ->
           assert_bool (word ^ " narrowing states the purpose")
@@ -3851,7 +3851,7 @@ let test_narrowing_all_six_purposes _ =
 (** The previous round's syntax keeps compiling (boundary requirement):
     same fixture, same plan, same artifact route as before this round. *)
 let test_script_record_previous_syntax_still_compiles _ =
-  match Pascard.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
   | Error m -> assert_failure m
   | Ok p -> (
       match Pascard.Lower.lower_program p with
@@ -3877,7 +3877,7 @@ let test_require_ne_and_if_ne _ =
   let src =
     "program Ne\nparams ctx\nlet x = 1\nrequire-ne x 0\nif-ne x 2\naccept\nelse\nreject no\nend-if\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host accept ne"
@@ -3894,7 +3894,7 @@ let test_require_ne_and_if_ne _ =
       let bad =
         "program Ne\nparams ctx\nlet x = 0\nrequire-ne x 0\naccept\n"
       in
-      (match Pascard.Parse.of_string bad with
+      (match Pascard_legacy_regression.Parse.of_string bad with
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject when equal"
@@ -3905,7 +3905,7 @@ let test_bool_operands _ =
   let src =
     "program B\nparams ctx\nrequire-eq true true\nrequire-ne false true\nif-ne-accept false true\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("bool ops: " ^ m)
   | Ok p ->
       assert_bool "host accept bool"
@@ -3914,7 +3914,7 @@ let test_bool_operands _ =
       let with_let =
         "program B\nparams ctx\nlet flag = true\nrequire-eq flag true\naccept\n"
       in
-      (match Pascard.Parse.menhir_of_string with_let with
+      (match Pascard_legacy_regression.Parse.menhir_of_string with_let with
       | Error m -> assert_failure ("let true: " ^ m)
       | Ok p2 ->
           assert_bool "host_eval let true"
@@ -3934,7 +3934,7 @@ let test_require_between_and_deadline_alias _ =
   let src =
     "program Bet\nparams ctx\nlet x = 7\nrequire-between 1 x 10\naccept\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("between: " ^ m)
   | Ok p ->
       assert_bool "host accept between"
@@ -3950,7 +3950,7 @@ let test_require_between_and_deadline_alias _ =
       let bad =
         "program Bet\nparams ctx\nlet x = 0\nrequire-between 1 x 10\naccept\n"
       in
-      (match Pascard.Parse.menhir_of_string bad with
+      (match Pascard_legacy_regression.Parse.menhir_of_string bad with
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject below lo"
@@ -3960,7 +3960,7 @@ let test_require_between_and_deadline_alias _ =
         "program Vest\nparams ctx\nrequire-between 500 deadline 2000 and \
          require-eq redeemer_tag 0\naccept\n"
       in
-      (match Pascard.Parse.menhir_of_string sc with
+      (match Pascard_legacy_regression.Parse.menhir_of_string sc with
       | Error m -> assert_failure m
       | Ok p0 ->
           let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -3982,7 +3982,7 @@ let test_require_gt_ge _ =
     "program Gt\nparams ctx\nlet x = 10\nrequire-gt x 5 and require-ge x 10\n\
      if-gt x 9\naccept\nelse\nreject no\nend-if\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("gt/ge: " ^ m)
   | Ok p ->
       assert_bool "host accept gt/ge"
@@ -3998,13 +3998,13 @@ let test_require_gt_ge _ =
       let bad =
         "program Gt\nparams ctx\nlet x = 3\nrequire-gt x 5\naccept\n"
       in
-      (match Pascard.Parse.menhir_of_string bad with
+      (match Pascard_legacy_regression.Parse.menhir_of_string bad with
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject require-gt"
             (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
       (match
-         Pascard.Parse.menhir_of_string
+         Pascard_legacy_regression.Parse.menhir_of_string
            "program G\nparams ctx\nif-ge-accept 5 5\n"
        with
       | Error m -> assert_failure ("if-ge-accept: " ^ m)
@@ -4020,7 +4020,7 @@ let test_require_and_chain _ =
     "program ReqChain\nparams ctx\nlet x = 3\nlet y = 10\n\
      require-eq x 3 and require-le 5 y and require-ne x 0\naccept\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("and chain: " ^ m)
   | Ok p ->
       assert_bool "host accept and-chain"
@@ -4038,7 +4038,7 @@ let test_require_and_chain _ =
         "program ReqChainBad\nparams ctx\nlet x = 3\n\
          require-eq x 3 and require-eq x 9\naccept\n"
       in
-      (match Pascard.Parse.menhir_of_string bad with
+      (match Pascard_legacy_regression.Parse.menhir_of_string bad with
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject second require"
@@ -4049,7 +4049,7 @@ let test_require_and_chain _ =
          require-eq redeemer_tag 0 and require-lt 500 deadline_ms and \
          require-le lovelace_need lovelace_have\naccept\n"
       in
-      (match Pascard.Parse.menhir_of_string sc with
+      (match Pascard_legacy_regression.Parse.menhir_of_string sc with
       | Error m -> assert_failure m
       | Ok p0 ->
           let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -4074,7 +4074,7 @@ let test_list_literal_threshold _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("list: " ^ m)
   | Ok p ->
       assert_bool "host accept list+threshold"
@@ -4100,7 +4100,7 @@ let test_list_literal_threshold _ =
             "";
           ]
       in
-      (match Pascard.Parse.menhir_of_string short with
+      (match Pascard_legacy_regression.Parse.menhir_of_string short with
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject short list"
@@ -4109,13 +4109,13 @@ let test_list_literal_threshold _ =
       let over =
         "program L\nparams ctx\nbound signers 2\nlist signers 1 1 1\naccept\n"
       in
-      (match Pascard.Parse.menhir_of_string over with
+      (match Pascard_legacy_regression.Parse.menhir_of_string over with
       | Error m -> assert_failure m
       | Ok p3 ->
           assert_bool "host reject over bound list"
             (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p3)));
       let path = legacy_example "c04_list_threshold.pascard" in
-      (match Pascard.Parse.of_file path with
+      (match Pascard_legacy_regression.Parse.of_file path with
       | Error m -> assert_failure m
       | Ok p4 ->
           assert_artifacts_ok ~label:"c04 list file"
@@ -4126,7 +4126,7 @@ let test_list_literal_threshold _ =
    [threshold need of n_signers] residual-lowers to a CPS PLte. *)
 let test_msig_c02_threshold_file _ =
   let path = legacy_example "c02_msig_threshold.pascard" in
-  (match Pascard.Parse.of_file path with
+  (match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure ("c02 msig file: " ^ m)
   | Ok p ->
       (* Host path: need 3 <= present 5 → accept. *)
@@ -4164,7 +4164,7 @@ let test_msig_c02_threshold_short_eval_failure _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("c02 msig short: " ^ m)
   | Ok p ->
       assert_bool "host reject short c02 msig"
@@ -4191,7 +4191,7 @@ let test_bound_require_len_threshold _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host accept bound+threshold"
@@ -4208,7 +4208,7 @@ let test_bound_require_len_threshold _ =
       let over =
         "program T\nparams ctx\nbound signers 2\nrequire-len signers 5\naccept\n"
       in
-      (match Pascard.Parse.menhir_of_string over with
+      (match Pascard_legacy_regression.Parse.menhir_of_string over with
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject over bound"
@@ -4216,7 +4216,7 @@ let test_bound_require_len_threshold _ =
       let miss =
         "program T\nparams ctx\nrequire-len signers 1\naccept\n"
       in
-      (match Pascard.Parse.menhir_of_string miss with
+      (match Pascard_legacy_regression.Parse.menhir_of_string miss with
       | Ok _ -> assert_failure "unknown bound should fail"
       | Error msg ->
           assert_bool "mentions bound/signers"
@@ -4240,7 +4240,7 @@ let test_menhir_six_purposes _ =
         Printf.sprintf
           "program P\nparams ctx\npurpose %s\nrequire-true\naccept\n" pur
       in
-      match Pascard.Parse.menhir_of_string src with
+      match Pascard_legacy_regression.Parse.menhir_of_string src with
       | Error m -> assert_failure (pur ^ ": " ^ m)
       | Ok p -> (
           match p.purpose with
@@ -4273,7 +4273,7 @@ let test_when_payload_syntax _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("payload when: " ^ m)
   | Ok p ->
       assert_bool "host accept Claim(amount)"
@@ -4306,7 +4306,7 @@ let test_constr_field_bind_claim_amount_eval _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("constr field base parse: " ^ m)
   | Ok p ->
       let out = Pascard.compile_program p in
@@ -4659,11 +4659,11 @@ let test_source_map_v3_c01_c06 _ =
     (Pascard.minting_policy_c06_ast ());
   (* Surface files *)
   let c01_path = legacy_example "c01_variant_action.pascard" in
-  (match Pascard.Parse.of_file c01_path with
+  (match Pascard_legacy_regression.Parse.of_file c01_path with
   | Error m -> assert_failure ("c01 file: " ^ m)
   | Ok p -> check ~label:"C01 variant_action file" p);
   let c06_path = legacy_example "minting_policy_c06.pascard" in
-  match Pascard.Parse.of_file c06_path with
+  match Pascard_legacy_regression.Parse.of_file c06_path with
   | Error m -> assert_failure ("c06 file: " ^ m)
   | Ok p -> check ~label:"C06 minting_policy file" p
 
@@ -4691,7 +4691,7 @@ let test_menhir_nested_if_in_case_arm _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("nested if in case: " ^ m)
   | Ok p ->
       assert_artifacts_ok ~label:"nested if in case"
@@ -4705,7 +4705,7 @@ let test_menhir_case_exhaustiveness _ =
     "program E\nparams ctx\ntype Act variant Claim Refund\nlet tag = 0\n\
      case tag\nwhen Claim\naccept\nend-case\n"
   in
-  (match Pascard.Parse.menhir_of_string incomplete with
+  (match Pascard_legacy_regression.Parse.menhir_of_string incomplete with
   | Ok _ -> assert_failure "incomplete case should fail Menhir"
   | Error msg ->
       assert_bool "mentions exhaustive/missing"
@@ -4715,7 +4715,7 @@ let test_menhir_case_exhaustiveness _ =
     "program E\nparams ctx\ntype Act variant Claim Refund\nlet tag = 0\n\
      case tag\nwhen Claim\naccept\nwhen Refund\nreject r\nend-case\n"
   in
-  (match Pascard.Parse.menhir_of_string complete with
+  (match Pascard_legacy_regression.Parse.menhir_of_string complete with
   | Error m -> assert_failure ("complete case: " ^ m)
   | Ok p ->
       assert_bool "host accept Claim"
@@ -4724,7 +4724,7 @@ let test_menhir_case_exhaustiveness _ =
     "program E\nparams ctx\ntype Act variant Claim Refund\nlet tag = 0\n\
      case tag\nwhen Claim\naccept\notherwise\nreject o\nend-case\n"
   in
-  match Pascard.Parse.menhir_of_string with_other with
+  match Pascard_legacy_regression.Parse.menhir_of_string with_other with
   | Error m -> assert_failure ("otherwise covers: " ^ m)
   | Ok _ -> ()
 
@@ -4782,7 +4782,7 @@ let test_menhir_only_examples_and_fixtures _ =
           ~label:("legacy residual-sc " ^ Filename.basename path)
           (compile_v1_source src)
       else
-        match Pascard.Parse.menhir_of_string src with
+        match Pascard_legacy_regression.Parse.menhir_of_string src with
         | Error m ->
             assert_failure
               (Printf.sprintf "legacy Menhir fail %s: %s" path m)
@@ -4794,7 +4794,7 @@ let test_menhir_only_examples_and_fixtures _ =
   List.iter
     (fun path ->
       let src = In_channel.with_open_text path In_channel.input_all in
-      match Pascard.Parse.menhir_of_string src with
+      match Pascard_legacy_regression.Parse.menhir_of_string src with
       | Error m ->
           assert_failure
             (Printf.sprintf "Menhir fixture fail %s: %s" path m)
@@ -4805,7 +4805,7 @@ let test_menhir_primary_accept _ =
   let src =
     "program M\nparams ctx\npurpose spending\nredeemer 0\nrequire-eq 1 1\naccept\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("menhir: " ^ m)
   | Ok p ->
       assert_equal ~printer:(fun s -> s) "M" p.name;
@@ -4816,7 +4816,7 @@ let test_menhir_case_and_schema _ =
     "program C\nparams ctx\ntype Status enum Ok Pending\nschema S 1 \
      status:Status\ncase 0\nwhen 0\naccept\notherwise\nreject bad\nend-case\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("menhir case: " ^ m)
   | Ok p ->
       assert_bool "has type" (List.length p.types = 1);
@@ -4834,7 +4834,7 @@ let test_menhir_parity_with_rd _ =
   List.iter
     (fun src ->
       match
-        (Pascard.Parse.menhir_of_string src, Pascard.Parse.of_string src)
+        (Pascard_legacy_regression.Parse.menhir_of_string src, Pascard_legacy_regression.Parse.of_string src)
       with
       | Ok m, Ok u ->
           assert_equal ~printer:(fun s -> s) ~msg:"name" m.name u.name;
@@ -4849,7 +4849,7 @@ let test_definite_assignment_unbound _ =
   let src =
     "program DA\nparams ctx\nrequire-eq unbound_x 1\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match Pascard.Lower.to_cps p with
@@ -4864,7 +4864,7 @@ let test_definite_assignment_let_ok _ =
   let src =
     "program DA\nparams ctx\nlet x = 1\nrequire-eq x 1\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match Pascard.Lower.to_cps p with
@@ -4878,7 +4878,7 @@ let test_definite_assignment_if_both_branches _ =
   let src =
     "program DA\nparams ctx\nif-eq 1 1\nrequire-eq y 0\naccept\nelse\naccept\nend-if\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match Pascard.Lower.to_cps p with
@@ -4891,7 +4891,7 @@ let test_definite_assignment_fun_formal _ =
   let src =
     "program DA\nparams ctx\nfunction id x = x\nlet y = call id 3\nrequire-eq y 3\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p ->
       assert_artifacts_ok ~label:"DA fun formal"
@@ -4903,7 +4903,7 @@ let test_function_add_call _ =
     "program F\nparams ctx\nfunction double x = add x x\nlet y = call double \
      3\nrequire-eq y 6\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p ->
       assert_equal 1 (List.length p.functions);
@@ -4918,7 +4918,7 @@ let test_menhir_function_header _ =
     "program MF\nparams ctx\nfunction double x = add x x\nlet y = call double \
      4\nrequire-eq y 8\naccept\n"
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("menhir function: " ^ m)
   | Ok p ->
       assert_equal ~msg:"one function" 1 (List.length p.functions);
@@ -4933,7 +4933,7 @@ let test_function_arity_error _ =
   let src =
     "program F\nparams ctx\nfunction id x = x\nlet y = call id 1 2\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error _ -> () (* may fail at parse or later *)
   | Ok p -> (
       match Pascard.Lower.to_cps p with
@@ -4945,7 +4945,7 @@ let test_function_arity_error _ =
 
 let test_surface_function_threshold_file _ =
   let path = legacy_example "c01_function_threshold.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "has functions" (List.length p.functions >= 2);
@@ -4970,7 +4970,7 @@ let test_block_function_call_stmt _ =
         "";
       ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
       match p.functions with
@@ -4994,7 +4994,7 @@ let test_block_function_call_stmt _ =
                 "";
               ]
           in
-          (match Pascard.Parse.of_string bad with
+          (match Pascard_legacy_regression.Parse.of_string bad with
           | Error m -> assert_failure m
           | Ok pbad ->
               assert_bool "host reject"
@@ -5004,7 +5004,7 @@ let test_block_function_call_stmt _ =
 
 let test_surface_block_function_file _ =
   let path = legacy_example "c01_block_function.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "has block fn"
@@ -5033,7 +5033,7 @@ let test_menhir_block_function _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("menhir block: " ^ m)
   | Ok p -> (
       match p.functions with
@@ -5072,7 +5072,7 @@ let test_menhir_block_nested_if_case _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("menhir nested: " ^ m)
   | Ok p ->
       assert_equal ~msg:"two block fns" 2 (List.length p.functions);
@@ -5097,7 +5097,7 @@ let test_menhir_block_nested_if_case _ =
             "";
           ]
       in
-      (match Pascard.Parse.menhir_of_string bad_gate with
+      (match Pascard_legacy_regression.Parse.menhir_of_string bad_gate with
       | Error m -> assert_failure m
       | Ok pbad ->
           assert_bool "host reject nested else"
@@ -5109,7 +5109,7 @@ let test_host_eval_scalar _ =
   let src =
     "program H\nparams ctx\nlet x = 5\nrequire-lt 0 x\nif-eq x 5\naccept\nelse\nreject no\nend-if\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host accept"
@@ -5117,7 +5117,7 @@ let test_host_eval_scalar _ =
       let bad =
         "program H\nparams ctx\nlet x = 0\nrequire-lt 0 x\naccept\n"
       in
-      (match Pascard.Parse.of_string bad with
+      (match Pascard_legacy_regression.Parse.of_string bad with
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject"
@@ -5139,7 +5139,7 @@ let test_host_eval_seq_if_require_let_call _ =
      reject pure-no\n\
      end-if\n"
   in
-  (match Pascard.Parse.of_string pure_src with
+  (match Pascard_legacy_regression.Parse.of_string pure_src with
   | Error m -> assert_failure ("host_eval pure: " ^ m)
   | Ok p ->
       assert_bool "host_eval pure Call/Let/Require/If accept"
@@ -5155,7 +5155,7 @@ let test_host_eval_seq_if_require_let_call _ =
      require-eq y 7\n\
      accept\n"
   in
-  (match Pascard.Parse.of_string pure_bad with
+  (match Pascard_legacy_regression.Parse.of_string pure_bad with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host_eval pure Call require reject"
@@ -5171,7 +5171,7 @@ let test_host_eval_seq_if_require_let_call _ =
      call guard 5\n\
      accept\n"
   in
-  (match Pascard.Parse.of_string block_src with
+  (match Pascard_legacy_regression.Parse.of_string block_src with
   | Error m -> assert_failure ("host_eval block: " ^ m)
   | Ok p ->
       assert_bool "host_eval Call_stmt accept"
@@ -5186,14 +5186,14 @@ let test_host_eval_seq_if_require_let_call _ =
      call guard 0\n\
      accept\n"
   in
-  match Pascard.Parse.of_string block_bad with
+  match Pascard_legacy_regression.Parse.of_string block_bad with
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host_eval Call_stmt require reject"
         (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p))
 
 let test_host_eval_after_sc_inject _ =
-  match Pascard.Parse.of_file (fixture_path "c01_live_sc.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "c01_live_sc.pascard") with
   | Error m -> assert_failure m
   | Ok p0 ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -5209,7 +5209,7 @@ let test_host_eval_after_sc_inject _ =
     name [deadline] via Sc_fixture inject (no host [let]; residual only). *)
 let test_surface_c01_deadline_alias_file _ =
   let path = legacy_example "c01_deadline_alias.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure ("c01_deadline_alias parse: " ^ m)
   | Ok p0 ->
       assert_equal ~printer:(fun s -> s) "C01DeadlineAlias" p0.name;
@@ -5328,7 +5328,7 @@ let test_parse_error_corpus _ =
   assert_bool "corpus size ≥ 50" (List.length cases >= 50);
   List.iteri
     (fun i src ->
-      match Pascard.Parse.of_string src with
+      match Pascard_legacy_regression.Parse.of_string src with
       | Ok _ ->
           assert_failure
             (Printf.sprintf "error corpus case %d expected Error: %S" i src)
@@ -5344,7 +5344,7 @@ let test_parse_error_corpus _ =
 
 let test_parse_let_int_accept _ =
   let src = "program L\nparams ctx\nlet x = 42\naccept\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse let: " ^ msg)
   | Ok p -> (
       match p.body with
@@ -5357,7 +5357,7 @@ let test_parse_let_then_require_seq _ =
   let src =
     "program L\nparams ctx\nlet n = 1\nrequire-eq 1 1\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse let+require: " ^ msg)
   | Ok p -> (
       match p.body with
@@ -5378,7 +5378,7 @@ let test_parse_require_eq_var_operand _ =
   let src =
     "program L\nparams ctx\nlet x = 5\nrequire-eq x 5\naccept\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse require-eq var: " ^ msg)
   | Ok p -> (
       match p.body with
@@ -5398,7 +5398,7 @@ let test_parse_require_eq_var_operand _ =
             "parse require-eq var: expected Let + Require (Eq (Var x, Int 5))")
 
 let test_fixture_require_eq_var _ =
-  match Pascard.Parse.of_file (fixture_path "require_eq_var.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "require_eq_var.pascard") with
   | Error msg -> assert_failure ("fixture require_eq_var parse: " ^ msg)
   | Ok p ->
       assert_equal "RequireEqVar" p.name;
@@ -5431,7 +5431,7 @@ let test_cli_check_missing_file_fails _ =
   assert_bool "pascard check missing file exits non-zero" (status <> 0)
 
 let test_parse_let_trailing_errors _ =
-  match Pascard.Parse.of_string "program L\nlet x = 1\n" with
+  match Pascard_legacy_regression.Parse.of_string "program L\nlet x = 1\n" with
   | Error msg ->
       assert_bool "trailing let mentions body or following"
         (contains_substr msg "following" || contains_substr msg "body"
@@ -5439,7 +5439,7 @@ let test_parse_let_trailing_errors _ =
   | Ok _ -> assert_failure "expected Error for let without body"
 
 let test_fixture_let_bind _ =
-  match Pascard.Parse.of_file (fixture_path "let_bind.pascard") with
+  match Pascard_legacy_regression.Parse.of_file (fixture_path "let_bind.pascard") with
   | Error msg -> assert_failure ("fixture let_bind parse: " ^ msg)
   | Ok p ->
       assert_equal "LetBind" p.name;
@@ -5530,7 +5530,7 @@ let test_non_spending_purpose_reaches_backend_input _ =
      that [compile_program]'s path (program_backend_input → make_input)
      stamps Minting on Backend_input.purpose, not just the program record. *)
   match
-    Pascard.Parse.of_file (fixture_path "purpose_minting.pascard")
+    Pascard_legacy_regression.Parse.of_file (fixture_path "purpose_minting.pascard")
   with
   | Error msg -> assert_failure ("non-spending parse: " ^ msg)
   | Ok p ->
@@ -5565,7 +5565,7 @@ let test_minting_policy_c06_example_file _ =
      Minting and compiles green under No_fields. *)
   let path = legacy_example "minting_policy_c06.pascard" in
   skip_if (not (Sys.file_exists path)) "minting_policy_c06.pascard missing";
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error msg -> assert_failure ("minting_policy_c06 parse: " ^ msg)
   | Ok p ->
       assert_equal ~printer:purpose_printer
@@ -5582,7 +5582,7 @@ let test_minting_policy_c06_example_file _ =
 let test_wirth_minting_scalar_example_file _ =
   let path = legacy_example "wirth_minting_scalar.pascard" in
   skip_if (not (Sys.file_exists path)) "wirth_minting_scalar.pascard missing";
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error msg -> assert_failure ("wirth_minting_scalar parse: " ^ msg)
   | Ok p ->
       assert_equal "WirthMintingScalar" p.name;
@@ -5606,7 +5606,7 @@ let test_wirth_minting_scalar_example_file _ =
         | Error msg -> assert_failure ("wirth_minting_scalar format: " ^ msg)
       in
       let reparsed =
-        match Pascard.Parse.of_string formatted with
+        match Pascard_legacy_regression.Parse.of_string formatted with
         | Ok program -> program
         | Error msg -> assert_failure ("wirth_minting_scalar reparse: " ^ msg)
       in
@@ -5668,7 +5668,7 @@ let test_vesting_refund_ast_compile _ =
 let test_vesting_refund_example_file _ =
   let path = legacy_example "vesting_refund.pascard" in
   skip_if (not (Sys.file_exists path)) "vesting_refund.pascard missing";
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error msg -> assert_failure ("vesting_refund parse: " ^ msg)
   | Ok p ->
       assert_equal "VestingRefund" p.name;
@@ -5740,7 +5740,7 @@ let pc_id04_fc03_source =
    end.\n"
 
 let pc_id04_parse source =
-  match Pascard.Parse.of_string source with
+  match Pascard_legacy_regression.Parse.of_string source with
   | Ok program -> program
   | Error msg -> assert_failure ("PC-ID-04 parse: " ^ msg)
 
@@ -5832,13 +5832,13 @@ let test_pc_id_04_wirth_reject_safety _ =
   match Pascard.Pretty.wirth_program (base (Pascard.Ast.Reject "bad-news 7")) with
   | Error msg -> assert_failure msg
   | Ok formatted ->
-      (match Pascard.Parse.of_string formatted with
+      (match Pascard_legacy_regression.Parse.of_string formatted with
       | Error msg -> assert_failure msg
       | Ok parsed ->
           assert_equal (Pascard.Ast.Reject "bad-news 7") parsed.body)
 
 let pc_id05_parse source =
-  match Pascard.Parse.of_string source with
+  match Pascard_legacy_regression.Parse.of_string source with
   | Ok program -> program
   | Error msg -> assert_failure ("PC-ID-05 parse: " ^ msg)
 
@@ -5960,8 +5960,8 @@ let test_pc_id_05_empty_nested_compound _ =
         assert_bool ("empty compound column: " ^ msg)
           (contains_substr msg "column")
   in
-  check (Pascard.Parse.menhir_of_string source);
-  check (Pascard.Parse.of_string source)
+  check (Pascard_legacy_regression.Parse.menhir_of_string source);
+  check (Pascard_legacy_regression.Parse.of_string source)
 
 let test_pc_id_05_wirth_diagnostics _ =
   let sources =
@@ -5983,12 +5983,12 @@ let test_pc_id_05_wirth_diagnostics _ =
             assert_bool ("diagnostic column: " ^ msg)
               (contains_substr msg "column")
       in
-      check (Pascard.Parse.menhir_of_string source);
-      check (Pascard.Parse.of_string source))
+      check (Pascard_legacy_regression.Parse.menhir_of_string source);
+      check (Pascard_legacy_regression.Parse.of_string source))
     sources
 
 let test_pc_id_05_lexer_diagnostic _ =
-  match Pascard.Parse.of_string
+  match Pascard_legacy_regression.Parse.of_string
     (pc_id05_source "reject(\"unterminated\naccept;") with
   | Ok _ -> assert_failure "unterminated Wirth string parsed"
   | Error msg ->
@@ -6001,7 +6001,7 @@ let test_pc_id_05_lexer_diagnostic _ =
 
 let test_pc_id_05_integer_overflow_diagnostics _ =
   let check source =
-    match Pascard.Parse.of_string source with
+    match Pascard_legacy_regression.Parse.of_string source with
     | Ok _ -> assert_failure "out-of-range integer parsed"
     | Error msg ->
         assert_bool ("integer overflow code: " ^ msg)
@@ -6034,7 +6034,7 @@ let test_pc_id_05_min_int_formatter_diagnostic _ =
 
 let test_pc_id_05_legacy_bad_character_fallback _ =
   let source = "program Legacy\nparams ctx\naccept @\n" in
-  match Pascard.Parse.of_string source with
+  match Pascard_legacy_regression.Parse.of_string source with
   | Ok _ -> assert_failure "legacy bad character parsed"
   | Error msg ->
       assert_bool ("legacy fallback diagnostic: " ^ msg)
@@ -6048,7 +6048,7 @@ let test_pc_id_05_legacy_comment_begin_end_still_rd _ =
   let source =
     "program Legacy\nparams ctx\n# begin end\naccept @\n"
   in
-  match Pascard.Parse.of_string source with
+  match Pascard_legacy_regression.Parse.of_string source with
   | Ok _ -> assert_failure "legacy comment begin/end unexpectedly parsed"
   | Error msg ->
       assert_bool ("comment begin/end still RD: " ^ msg)
@@ -6061,7 +6061,7 @@ let test_pc_id_05_wirth_begin_end_keeps_e1001 _ =
   let source =
     "program BadPunctuation;\nparams ctx\nbegin\naccept @\nend.\n"
   in
-  match Pascard.Parse.of_string source with
+  match Pascard_legacy_regression.Parse.of_string source with
   | Ok _ -> assert_failure "Wirth accept @ unexpectedly parsed"
   | Error msg ->
       assert_bool ("Wirth keeps E1001: " ^ msg)
@@ -6384,7 +6384,7 @@ let test_pc_id06_canonical_variant_declaration_diagnostics _ =
                 (contains_substr msg "column");
               assert_bool (label ^ " identifies failure")
                 (contains_substr (String.lowercase_ascii msg) detail))
-        [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ])
+        [ Pascard_legacy_regression.Parse.menhir_of_string; Pascard_legacy_regression.Parse.of_string ])
     parse_cases;
   let legacy =
     "program Legacy\nparams ctx\ntype Act variant Claim Claim\naccept\n"
@@ -6397,7 +6397,7 @@ let test_pc_id06_canonical_variant_declaration_diagnostics _ =
           assert_equal
             [ Pascard.Ast.Variant { name = "Act"; tags = [ "Claim"; "Claim" ] } ]
             p.types)
-    [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ]
+    [ Pascard_legacy_regression.Parse.menhir_of_string; Pascard_legacy_regression.Parse.of_string ]
 
 let test_pc_id06_canonical_duplicate_constructor_nonfallback _ =
   let source =
@@ -6408,7 +6408,7 @@ let test_pc_id06_canonical_duplicate_constructor_nonfallback _ =
      Refund: begin reject(\"refund\") end\nend;\nend.\n"
   in
   match
-    (Pascard.Parse.menhir_of_string source, Pascard.Parse.of_string source)
+    (Pascard_legacy_regression.Parse.menhir_of_string source, Pascard_legacy_regression.Parse.of_string source)
   with
   | Error menhir, Error public ->
       assert_equal ~msg:"duplicate constructor public route must not fall back"
@@ -6444,7 +6444,7 @@ let test_pc_id06_wirth_payload_case_parser_negatives _ =
           | Error msg ->
               assert_bool "payload negative is located"
                 (contains_substr msg "line " && contains_substr msg "column"))
-        [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ])
+        [ Pascard_legacy_regression.Parse.menhir_of_string; Pascard_legacy_regression.Parse.of_string ])
     sources
 
 (** PASC-0: pretty-print roundtrip for one multi-stmt program. *)
@@ -6464,7 +6464,7 @@ let test_pretty_roundtrip_multi_stmt _ =
         "";
       ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse multi-stmt: " ^ msg)
   | Ok p1 -> (
       let pretty = Pascard.Pretty.of_program p1 in
@@ -6472,7 +6472,7 @@ let test_pretty_roundtrip_multi_stmt _ =
         (contains_substr pretty "require-eq");
       assert_bool "pretty mentions lovelace-leq"
         (contains_substr pretty "lovelace-leq");
-      match Pascard.Parse.of_string pretty with
+      match Pascard_legacy_regression.Parse.of_string pretty with
       | Error msg ->
           assert_failure
             (Printf.sprintf "pretty re-parse failed: %s\n--- pretty ---\n%s"
@@ -6693,7 +6693,7 @@ let test_slash_slash_line_comments _ =
      require-eq 1 1 // inline require\n\
      accept // done\n"
   in
-  (match Pascard.Parse.of_string src with
+  (match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("// comment parse: " ^ m)
   | Ok p ->
       assert_equal ~printer:(fun s -> s) "SlashComment" p.name;
@@ -6702,7 +6702,7 @@ let test_slash_slash_line_comments _ =
       assert_artifacts_ok ~label:"// comment compile"
         (Pascard.compile_program p));
   (* Menhir-only path. *)
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("// menhir: " ^ m)
   | Ok p ->
       assert_equal "SlashComment" p.name;
@@ -6723,7 +6723,7 @@ let test_block_comments_w6_013 _ =
      require-eq 1 1  { inline brace note }\n\
      accept  (* trailing paren note *)\n"
   in
-  (match Pascard.Parse.of_string src with
+  (match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("block comment parse: " ^ m)
   | Ok p ->
       assert_equal ~printer:(fun s -> s) "BlockComment" p.name;
@@ -6732,7 +6732,7 @@ let test_block_comments_w6_013 _ =
       assert_artifacts_ok ~label:"block comment compile"
         (Pascard.compile_program p));
   (* Menhir-only path must also accept the block comments. *)
-  match Pascard.Parse.menhir_of_string src with
+  match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("block comment menhir: " ^ m)
   | Ok p ->
       assert_equal "BlockComment" p.name;
@@ -6740,11 +6740,11 @@ let test_block_comments_w6_013 _ =
       assert_artifacts_ok ~label:"block comment menhir compile"
         (Pascard.compile_program p);
   (* Unterminated block comment → located error mentioning a line. *)
-  (match Pascard.Parse.menhir_of_string "program U\nparams ctx\naccept { never closed\n"
+  (match Pascard_legacy_regression.Parse.menhir_of_string "program U\nparams ctx\naccept { never closed\n"
    with
   | Error m -> assert_bool "unterminated mentions a line" (contains_substr m "line ")
   | Ok _ -> assert_failure "unterminated { comment should not parse");
-  (match Pascard.Parse.menhir_of_string
+  (match Pascard_legacy_regression.Parse.menhir_of_string
          "program U2\nparams ctx\naccept (* never closed\n"
    with
   | Error m -> assert_bool "unterminated (* mentions a line"
@@ -6756,7 +6756,7 @@ let test_block_comments_w6_013 _ =
     [begin…end.] dual-parse is W6-010 (deferred). *)
 let test_wirth_accept_example_file _ =
   let path = legacy_example "wirth_accept.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure ("wirth_accept parse: " ^ m)
   | Ok p ->
       assert_equal ~printer:(fun s -> s) "WirthAccept" p.name;
@@ -6783,14 +6783,14 @@ let test_w6_010_wirth_begin_end _ =
   in
   List.iter
     (fun src ->
-      (match Pascard.Parse.menhir_of_string src with
+      (match Pascard_legacy_regression.Parse.menhir_of_string src with
       | Error m -> assert_failure ("w6-010 menhir: " ^ m)
       | Ok p ->
           assert_bool "w6-010 menhir names the program"
             (p.name = "P" || p.name = "AlwaysAccept");
           assert_equal ~msg:"w6-010 menhir body Accept" Pascard.Ast.Accept
             p.body);
-      (match Pascard.Parse.of_string src with
+      (match Pascard_legacy_regression.Parse.of_string src with
       | Error m -> assert_failure ("w6-010 dual: " ^ m)
       | Ok p ->
           assert_bool "w6-010 dual names the program"
@@ -6805,7 +6805,7 @@ let test_w6_010_wirth_seq _ =
   let src =
     "program Seq;\nbegin\nrequire-eq 1 1\nrequire-lt 0 1\naccept\nend.\n"
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("w6-010 seq parse: " ^ m)
   | Ok p ->
       assert_bool "w6-010 seq ends accept" (stmt_ends_accept p.body);
@@ -6816,11 +6816,11 @@ let test_w6_010_wirth_seq _ =
 let test_w6_010_wirth_missing_end _ =
   (* [begin] with no closing [end.] → located parse error. *)
   (match
-     Pascard.Parse.menhir_of_string "program P;\nbegin\naccept\n"
+     Pascard_legacy_regression.Parse.menhir_of_string "program P;\nbegin\naccept\n"
    with
   | Error m -> assert_bool "missing end. mentions a line" (contains_substr m "line ")
   | Ok _ -> assert_failure "w6-010 missing end. should not parse");
-  (match Pascard.Parse.of_string "program P;\nbegin\naccept\n" with
+  (match Pascard_legacy_regression.Parse.of_string "program P;\nbegin\naccept\n" with
   | Error m -> assert_bool "missing end. (dual) mentions a line"
                 (contains_substr m "line ")
   | Ok _ -> assert_failure "w6-010 missing end. (dual) should not parse")
@@ -6828,7 +6828,7 @@ let test_w6_010_wirth_missing_end _ =
 (** W6-011: [let x := 1] dual-parse for [let x = 1]. *)
 let test_w6_011_let_assign _ =
   let src = "program A\nparams ctx\nlet x := 1\naccept\n" in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("w6-011 let := parse: " ^ m)
   | Ok p ->
       (match p.body with
@@ -6850,7 +6850,7 @@ let test_w6_011_var_assign _ =
         "";
       ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("w6-011 var := parse: " ^ m)
   | Ok p ->
       (* Body is Let (x, Int 0 [var default], Let (x, Int 1 [assign], Accept)). *)
@@ -6882,7 +6882,7 @@ let test_w6_012_case_of _ =
         "";
       ]
   in
-  match Pascard.Parse.of_string src with
+  match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("w6-012 case of parse: " ^ m)
   | Ok p ->
       assert_bool "w6-012 case of → direct Case"
@@ -6896,17 +6896,17 @@ let test_w6_012_case_of _ =
     located diagnostic. *)
 let test_w6_015_bad_punct_diag _ =
   (* Line-oriented source with a stray [;] → located error mentioning a line. *)
-  (match Pascard.Parse.menhir_of_string "program P\nparams ctx\n;\naccept\n" with
+  (match Pascard_legacy_regression.Parse.menhir_of_string "program P\nparams ctx\n;\naccept\n" with
   | Error m -> assert_bool "bad ; mentions a line" (contains_substr m "line ")
   | Ok _ -> assert_failure "w6-015 bad ; should not parse");
-  (match Pascard.Parse.of_string "program P\nparams ctx\n;\naccept\n" with
+  (match Pascard_legacy_regression.Parse.of_string "program P\nparams ctx\n;\naccept\n" with
   | Error m -> assert_bool "bad ; (dual) mentions a line" (contains_substr m "line ")
   | Ok _ -> assert_failure "w6-015 bad ; (dual) should not parse")
 
 (** W6-015: missing [end-if] / truncated if-block yields a located diagnostic. *)
 let test_w6_015_missing_closer_diag _ =
   (match
-     Pascard.Parse.of_string "program P\nparams ctx\nif-eq 1 1\naccept\n"
+     Pascard_legacy_regression.Parse.of_string "program P\nparams ctx\nif-eq 1 1\naccept\n"
    with
   | Error m -> assert_bool "missing end-if mentions a line" (contains_substr m "line ")
   | Ok _ -> assert_failure "w6-015 missing end-if should not parse")
@@ -6946,8 +6946,8 @@ let test_pc_id06_wirth_case_matches_legacy _ =
       ]
   in
   match
-    (Pascard.Parse.menhir_of_string canonical,
-     Pascard.Parse.menhir_of_string legacy)
+    (Pascard_legacy_regression.Parse.menhir_of_string canonical,
+     Pascard_legacy_regression.Parse.menhir_of_string legacy)
   with
   | Ok pc, Ok pl ->
       let expected_body =
@@ -6992,7 +6992,7 @@ let test_pc_id06_wirth_case_matches_legacy _ =
                (contains_substr source "when "
                || contains_substr source "otherwise"
                || contains_substr source "end-case"));
-          match Pascard.Parse.menhir_of_string source with
+          match Pascard_legacy_regression.Parse.menhir_of_string source with
           | Error m -> assert_failure ("formatted case parse: " ^ m)
           | Ok reparsed ->
               assert_equal ~msg:"case format round-trip" pc reparsed;
@@ -7004,7 +7004,7 @@ let test_pc_id06_wirth_case_matches_legacy _ =
 
 let parse_wirth_pair ~label source =
   match
-    (Pascard.Parse.menhir_of_string source, Pascard.Parse.of_string source)
+    (Pascard_legacy_regression.Parse.menhir_of_string source, Pascard_legacy_regression.Parse.of_string source)
   with
   | Ok menhir, Ok public ->
       assert_equal ~msg:(label ^ " Menhir/public AST") menhir public;
@@ -7155,7 +7155,7 @@ let test_pc_id06_wirth_enum_payload_rejected _ =
 end;\nend.\n"
   in
   match
-    (Pascard.Parse.menhir_of_string source, Pascard.Parse.of_string source)
+    (Pascard_legacy_regression.Parse.menhir_of_string source, Pascard_legacy_regression.Parse.of_string source)
   with
   | Error menhir, Error public ->
       assert_equal ~msg:"enum payload public route must not fall back" menhir
@@ -7246,7 +7246,7 @@ let test_pc_id06_wirth_variant_example_public_route _ =
     | source -> source
   in
   let program =
-    match Pascard.Parse.menhir_of_string source with
+    match Pascard_legacy_regression.Parse.menhir_of_string source with
     | Ok p -> p
     | Error msg -> assert_failure ("portfolio parse: " ^ msg)
   in
@@ -7392,15 +7392,15 @@ let test_pc_id06_wirth_enum_case_and_function _ =
     "program Enum06;\nparams ctx\ntype Status = (Ready, Busy);\nbegin\n\
      const status = 1;\ncase status of\nReady: accept;\nend;\nend.\n"
   in
-  (match Pascard.Parse.menhir_of_string incomplete_source with
+  (match Pascard_legacy_regression.Parse.menhir_of_string incomplete_source with
   | Ok _ -> assert_failure "incomplete canonical enum case should fail"
   | Error msg ->
       assert_bool "canonical enum exhaustiveness diagnostic"
         (contains_substr msg "exhaustive"
         || contains_substr msg "Busy"));
   match
-    (Pascard.Parse.menhir_of_string enum_source,
-     Pascard.Parse.menhir_of_string legacy_source)
+    (Pascard_legacy_regression.Parse.menhir_of_string enum_source,
+     Pascard_legacy_regression.Parse.menhir_of_string legacy_source)
   with
   | Ok pe, Ok pl ->
       (match pe.body with
@@ -7415,7 +7415,7 @@ let test_pc_id06_wirth_enum_case_and_function _ =
       | Ok source ->
           assert_bool "enum formatter uses Pascal declaration"
             (contains_substr source "type Status = (Ready, Busy);");
-          match Pascard.Parse.menhir_of_string source with
+          match Pascard_legacy_regression.Parse.menhir_of_string source with
           | Error m -> assert_failure ("enum formatted parse: " ^ m)
           | Ok reparsed -> assert_equal pe reparsed);
       let ol = Pascard.compile_program pl in
@@ -7441,7 +7441,7 @@ let test_pc_id06_pure_function _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string function_source with
+  match Pascard_legacy_regression.Parse.menhir_of_string function_source with
   | Error m -> assert_failure ("function canonical: " ^ m)
   | Ok p ->
       (match p.functions with
@@ -7467,7 +7467,7 @@ let test_pc_id06_pure_function _ =
             (contains_substr source "double(3)");
           assert_bool "formatter does not use prefix call"
             (not (contains_substr source "call double"));
-          match Pascard.Parse.menhir_of_string source with
+          match Pascard_legacy_regression.Parse.menhir_of_string source with
           | Error m -> assert_failure ("function formatted parse: " ^ m)
           | Ok reparsed -> (
               assert_equal p reparsed;
@@ -7485,7 +7485,7 @@ let test_pc_id06_function_legacy_parity _ =
      let value = call double 3\naccept\n"
   in
   let parse source =
-    match Pascard.Parse.menhir_of_string source with
+    match Pascard_legacy_regression.Parse.menhir_of_string source with
     | Ok p -> p
     | Error msg -> assert_failure ("function parity parse: " ^ msg)
   in
@@ -7543,7 +7543,7 @@ let test_pc_id06_function_semantic_negatives _ =
   List.iter
     (fun (label, source, fragment) ->
       let parsed =
-        match Pascard.Parse.of_string source with
+        match Pascard_legacy_regression.Parse.of_string source with
         | Ok p -> p
         | Error msg -> assert_failure (label ^ " parse: " ^ msg)
       in
@@ -7618,7 +7618,7 @@ let test_pc_id06_incomplete_canonical_enum _ =
     "program Enum06;\nparams ctx\ntype Status = (Ready, Busy);\nbegin\n\
      const status = 1;\ncase status of\nReady: accept;\nend;\nend.\n"
   in
-  match Pascard.Parse.menhir_of_string source with
+  match Pascard_legacy_regression.Parse.menhir_of_string source with
   | Ok _ -> assert_failure "incomplete canonical enum case should fail"
   | Error msg ->
       assert_bool "canonical enum exhaustiveness diagnostic"
@@ -7684,7 +7684,7 @@ let test_pc_id06_canonical_diagnostics _ =
              assert_bool (label ^ " code") (contains_substr msg code);
              assert_bool (label ^ " line") (contains_substr msg "line ");
              assert_bool (label ^ " column") (contains_substr msg "column"))
-       [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ])
+       [ Pascard_legacy_regression.Parse.menhir_of_string; Pascard_legacy_regression.Parse.of_string ])
     cases;
   let duplicate_type_source =
     "program P;\nplutus v3\npurpose spending\ntype Status = (Ready);\n\
@@ -7700,8 +7700,8 @@ let test_pc_id06_canonical_diagnostics _ =
           assert_failure (label ^ " duplicate type name parse: " ^ msg)
       | Ok _ -> ())
     [
-      ("menhir", Pascard.Parse.menhir_of_string);
-      ("of_string", Pascard.Parse.of_string);
+      ("menhir", Pascard_legacy_regression.Parse.menhir_of_string);
+      ("of_string", Pascard_legacy_regression.Parse.of_string);
     ];
   let hits =
     Pascard.check_source ~filename:dup_file duplicate_type_source
@@ -7738,7 +7738,7 @@ let test_pc_id06_mixed_enum_owner_is_located _ =
           assert_bool "mixed owner PASC-E" (contains_substr msg "PASC-E2105");
           assert_bool "mixed owner line" (contains_substr msg "line ");
           assert_bool "mixed owner column" (contains_substr msg "column"))
-    [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ]
+    [ Pascard_legacy_regression.Parse.menhir_of_string; Pascard_legacy_regression.Parse.of_string ]
 
 let test_pc_id06_canonical_output_has_no_legacy_directives _ =
   let source =
@@ -7746,7 +7746,7 @@ let test_pc_id06_canonical_output_has_no_legacy_directives _ =
      begin\nconst x = double(3);\ncase x of\n6: accept;\nelse reject no;\n\
      end;\nend."
   in
-  match Pascard.Parse.menhir_of_string source with
+  match Pascard_legacy_regression.Parse.menhir_of_string source with
   | Error msg -> assert_failure ("canonical no-directives parse: " ^ msg)
   | Ok program -> (
       match Pascard.Pretty.wirth_program program with
@@ -8649,7 +8649,7 @@ let test_residual_multi_branch_soundness _ =
       ]
   in
   (* Claim branch selected (tag 0): amount 50 ≤ 100 → accept on both paths. *)
-  (match Pascard.Parse.of_string claim_src with
+  (match Pascard_legacy_regression.Parse.of_string claim_src with
   | Error m -> assert_failure ("multi-branch claim parse: " ^ m)
   | Ok p_claim ->
       assert_bool "claim branch host accept"
@@ -8663,7 +8663,7 @@ let test_residual_multi_branch_soundness _ =
         (Eval_reference.is_unit_success ev));
   (* Refund branch selected (tag 1): require-gt refund 0 with refund 0 → reject
      on both paths. Proves the lowered If-chain dispatched to Refund, not Claim. *)
-  match Pascard.Parse.of_string refund_src with
+  match Pascard_legacy_regression.Parse.of_string refund_src with
   | Error m -> assert_failure ("multi-branch refund parse: " ^ m)
   | Ok p_refund ->
       assert_bool "refund branch host reject"
@@ -8686,7 +8686,7 @@ let test_residual_multi_branch_soundness _ =
     reference evaluator. *)
 let test_surface_claim_when_accept _ =
   let claim_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
-  let out, ev = Pascard.eval_surface_claim_when claim_ok in
+  let out, ev = Pascard_legacy_regression.Pascard_legacy.eval_surface_claim_when claim_ok in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8706,7 +8706,7 @@ let test_surface_claim_when_accept _ =
     the same residual proves the amount is projected on-chain (anti-theater). *)
 let test_surface_claim_when_reject _ =
   let claim_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
-  let out, ev = Pascard.eval_surface_claim_when claim_bad in
+  let out, ev = Pascard_legacy_regression.Pascard_legacy.eval_surface_claim_when claim_bad in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8728,8 +8728,8 @@ let test_surface_claim_when_reject _ =
     proves the residual is driven by the parsed surface, not a fixed
     hand-built CPS. *)
 let test_surface_claim_when_max_change_residual_differs _ =
-  let out_100 = Pascard.compile_surface_claim_when ~max_amount:100 () in
-  let out_150 = Pascard.compile_surface_claim_when ~max_amount:150 () in
+  let out_100 = Pascard_legacy_regression.Pascard_legacy.compile_surface_claim_when ~max_amount:100 () in
+  let out_150 = Pascard_legacy_regression.Pascard_legacy.compile_surface_claim_when ~max_amount:150 () in
   assert_artifacts_ok ~label:"surface claim-when max=100 compile" out_100;
   assert_artifacts_ok ~label:"surface claim-when max=150 compile" out_150;
   let text_of (out : Cabol_backend.Compile.compile_outcome) =
@@ -8755,7 +8755,7 @@ let test_surface_claim_when_max_change_residual_differs _ =
     blob on the *same compiled residual* — proves tag dispatch is on-chain. *)
 let test_surface_claim_when_multipath_refund_reject _ =
   let refund = Pascard.Host_codec.constr_int_payload ~tag:1 [ 50 ] in
-  let out, ev = Pascard.eval_surface_claim_when refund in
+  let out, ev = Pascard_legacy_regression.Pascard_legacy.eval_surface_claim_when refund in
   assert_artifacts_ok ~label:"surface claim-when refund compile" out;
   assert_bool
     (Printf.sprintf
@@ -9323,7 +9323,7 @@ let test_audit_freeze_acceptance _ =
 (** W6-010 example file. *)
 let test_wirth_begin_end_example_file _ =
   let path = legacy_example "wirth_begin_end.pascard" in
-  match Pascard.Parse.of_file path with
+  match Pascard_legacy_regression.Parse.of_file path with
   | Error m -> assert_failure ("wirth_begin_end parse: " ^ m)
   | Ok p -> (
       match p.body with
@@ -10023,7 +10023,7 @@ let pc_id02_fc03_legacy_source =
    accept\n"
 
 let pc_id02_parse source =
-  match Pascard.Parse.of_string source with
+  match Pascard_legacy_regression.Parse.of_string source with
   | Error msg -> assert_failure ("PC-ID-02 parse: " ^ msg)
   | Ok program -> program
 
@@ -10169,7 +10169,7 @@ let test_legacy_let_assign_add_compatibility _ =
   let source =
     "program LegacyLet\nparams ctx\nlet x := add 1 2\nrequire-eq x 3\naccept\n"
   in
-  match Pascard.Parse.of_string source with
+  match Pascard_legacy_regression.Parse.of_string source with
   | Error msg -> assert_failure ("legacy let := add: " ^ msg)
   | Ok p ->
      (match p.body with
@@ -10179,7 +10179,7 @@ let test_legacy_let_assign_add_compatibility _ =
        (Pascard.compile_program p)
 
 let assert_pc_id02_parse_error source =
-  match Pascard.Parse.of_string source with
+  match Pascard_legacy_regression.Parse.of_string source with
   | Ok _ -> assert_failure "malformed canonical source unexpectedly parsed"
   | Error msg ->
       assert_bool "canonical parse error is non-empty" (String.trim msg <> "");
@@ -10270,7 +10270,7 @@ let test_adv0821w2c_hex_digest_diagnostic_not_raise _ =
         Printf.sprintf "program H\nrequire-tx-redeemer-sha256 %s\naccept\n"
           digest
       in
-      match Pascard.Parse.of_string src with
+      match Pascard_legacy_regression.Parse.of_string src with
       | Error m -> assert_failure ("hex diagnostic parse: " ^ m)
       | Ok prog ->
           (* No exception may escape the public API. *)
@@ -10404,7 +10404,7 @@ let test_adv0821w2c_general_route_first_refusal _ =
   let via_source = compile_v1_source pc_id02_fc01_legacy_source in
   assert_artifacts_ok ~label:"legacy FC01 via source route" via_source;
   let via_general =
-    match Pascard.Parse.of_string pc_id02_fc01_legacy_source with
+    match Pascard_legacy_regression.Parse.of_string pc_id02_fc01_legacy_source with
     | Error m -> assert_failure ("general route parse: " ^ m)
     | Ok p -> Pascard.compile_program p
   in
@@ -11556,7 +11556,7 @@ let suite =
          >:: test_surface_block_function_file;
          "PASC-2: surface c01_nested_block file" >:: (fun _ ->
            let path = legacy_example "c01_nested_block.pascard" in
-           match Pascard.Parse.of_file path with
+           match Pascard_legacy_regression.Parse.of_file path with
            | Error m -> assert_failure m
            | Ok p ->
                assert_artifacts_ok ~label:"nested block file"

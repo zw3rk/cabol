@@ -1,13 +1,13 @@
 open OUnit2
 
-module P = Cabol_pascard.Parse
+module P = Pascard_legacy_regression.Parse
 module Pretty = Cabol_pascard.Pretty
 module Smoke = Cabol_pascard.Pascard
 module Host = Cabol_pascard.Host_eval
 module Eval = Cabol_backend.Eval_reference
 module Diagnostic = Cabol_backend.Diagnostic
 
-let compile_v1_source source = Smoke.compile_source_v1 source
+let compile_v1_source source = Pascard_legacy_regression.Pascard_legacy.compile_source_v1 source
 
 let contains text needle =
   let needle_length = String.length needle in

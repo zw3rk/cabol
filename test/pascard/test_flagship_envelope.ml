@@ -187,8 +187,8 @@ let test_parser_and_lower_route _ =
     ^ "  accept\n"
     ^ "end.\n"
   in
-  let parsed_fc01 = assert_ok "FC01 parse" (Cabol_pascard.Parse.of_string legacy_fc01) in
-  let parsed_fc03 = assert_ok "FC03 parse" (Cabol_pascard.Parse.of_string legacy_fc03) in
+  let parsed_fc01 = assert_ok "FC01 parse" (Pascard_legacy_regression.Parse.of_string legacy_fc01) in
+  let parsed_fc03 = assert_ok "FC03 parse" (Pascard_legacy_regression.Parse.of_string legacy_fc03) in
   let assert_fc01_ast program =
     match program.Ast.body with
     | Ast.Seq

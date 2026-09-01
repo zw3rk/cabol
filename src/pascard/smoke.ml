@@ -1071,7 +1071,7 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
   | Some hit -> nongoal_outcome hit
   | None ->
       if looks_like_script_argument_surface src then
-        match Parse_checked.of_string_detailed ~filename src with
+        match Parse_checked.menhir_of_string_detailed ~filename src with
         | Ok d ->
             compile_parsed_source ?config ?purpose ~filename ?output_file
               ~detailed:d src (Parse_checked.program_of_detailed d)
@@ -1159,7 +1159,7 @@ let script_argument_lowering_check ~filename (src : string) (prog : Ast.program)
       | _ -> [])
 
 let menhir_check_source ~filename src =
-  match Parse_checked.of_string_detailed ~filename src with
+  match Parse_checked.menhir_of_string_detailed ~filename src with
   | Error err -> [ Parse_checked.diagnostic_of_parse_error err ]
   | Ok d -> (
       let typing = Parse_checked.validate_detailed ~filename d in

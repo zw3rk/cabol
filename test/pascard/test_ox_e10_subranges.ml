@@ -10,7 +10,7 @@ open OUnit2
 
 module Pascard = Cabol_pascard.Pascard
 module Ast = Pascard.Ast
-module Parse = Pascard.Parse
+module Parse = Pascard_legacy_regression.Parse
 module Pretty = Pascard.Pretty
 module Eval = Cabol_backend.Eval_reference
 module Diag = Cabol_backend.Diagnostic
@@ -1497,7 +1497,7 @@ let test_v2_arb_same_line_appends_canonical _ =
 (** PC-ID-05 characterization: legacy [accept @] without Wirth [begin] uses
     RD fallback ("accept takes no arguments"), not retained E1001. *)
 let test_pc_id05_legacy_accept_at_rd_fallback _ =
-  match Pascard.Parse.of_string "program Legacy\nparams ctx\naccept @\n" with
+  match Pascard_legacy_regression.Parse.of_string "program Legacy\nparams ctx\naccept @\n" with
   | Ok _ -> assert_failure "legacy accept @ parsed"
   | Error msg ->
       assert_bool ("want RD: " ^ msg) (contains ~sub:"accept takes no arguments" msg);
@@ -1506,7 +1506,7 @@ let test_pc_id05_legacy_accept_at_rd_fallback _ =
 (** PC-ID-05: [# begin end] comment must not count as Wirth framing. *)
 let test_pc_id05_comment_begin_still_rd _ =
   match
-    Pascard.Parse.of_string
+    Pascard_legacy_regression.Parse.of_string
       "program Legacy\nparams ctx\n# begin end\naccept @\n"
   with
   | Ok _ -> assert_failure "comment begin/end parsed"
@@ -1517,7 +1517,7 @@ let test_pc_id05_comment_begin_still_rd _ =
 (** Real Wirth begin/end keeps located E1001 for [accept @]. *)
 let test_pc_id05_wirth_begin_keeps_e1001 _ =
   match
-    Pascard.Parse.of_string
+    Pascard_legacy_regression.Parse.of_string
       "program Bad;\nparams ctx\nbegin\naccept @\nend.\n"
   with
   | Ok _ -> assert_failure "wirth accept @ parsed"
@@ -1735,7 +1735,7 @@ let test_b4_duplicate_types_parse_ok_check_e2502 _ =
 (** Blocker 5 — RD parser is not a public product route (OX-E03/E09). *)
 let test_b5_parse_rd_public_exports _ =
   let (_ : string -> (Pascard.Ast.program, string) result) =
-    Pascard.Parse.of_string
+    Pascard_legacy_regression.Parse.of_string
   in
   let out =
     Pascard.compile_source "program Rd;\nparams ctx\naccept\n"

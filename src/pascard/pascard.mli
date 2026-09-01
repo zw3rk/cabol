@@ -69,217 +69,7 @@ end
 
 (** {1 Host IR} *)
 
-module Ast : sig
-  type expr =
-    | Unit
-    | Bool of bool
-    | Int of int
-    | Var of string
-    | Context_redeemer of { context : string; projection : string }
-    | Eq of expr * expr
-    | Ne of expr * expr
-    | Lt of expr * expr
-    | Le of expr * expr
-    | Add of expr * expr
-    | Call of string * expr list
-    | Not of expr
-        (** Boolean prefix [not e]. *)
-    | Cardano of cardano_predicate
-        (** First-class [ctx.tx.SignedBy(name)] (and twins) as a boolean. *)
-    | When_arm of {
-        pat_tag : int;
-        pat_binds : (string * int) list;
-        pat_label : string;
-      }
-
-  and cardano_predicate =
-    | Cardano_signed_by of string
-    | Cardano_signer_count_at_least of int * string list
-    | Cardano_validity_starts_at_or_after of int
-    | Cardano_value_paid_to_at_least of string * int
-    | Cardano_always_accept
-    | Cardano_redeemer_message of string
-    | Cardano_redeemer_sha256 of string
-    | Cardano_authority of string * int
-    | Cardano_mints_one
-    | Cardano_signed_by_datum of string * int
-        (** The required signer is field [snd] (0-based) of the spending
-            datum, decoded as bytes, instead of a literal baked into the
-            artifact. Declared via [params <name>: <Record>] plus
-            [require Context.Tx.SignedBy(<name>.<PubKeyHash field>)]. *)
-    | Cardano_validity_datum of string * int
-        (** The validity lower bound is field [snd] (0-based) of the spending
-            datum, decoded as an integer, instead of a literal. *)
-    | Cardano_signed_by_datum_record of {
-        field : string;
-        index : int;
-        record : string;
-        filename : string;
-        line : int;
-        col_start : int;
-        col_end : int;
-      }
-    | Cardano_validity_datum_record of {
-        field : string;
-        index : int;
-        record : string;
-        filename : string;
-        line : int;
-        col_start : int;
-        col_end : int;
-      }
-    | Cardano_signed_by_redeemer
-        (** The required signer is the bound redeemer
-            ([redeemer <name>: bytes]), decoded at run time, instead of a
-            literal baked into the artifact. *)
-    | Cardano_validity_redeemer
-        (** The validity lower bound is the bound redeemer
-            ([redeemer <name>: int]), decoded at run time, instead of a
-            literal. *)
-    | Cardano_signed_by_name of string * int
-        (** Narrowing surface: [require ctx.tx.SignedBy(<name>)] before the
-            narrowing pass resolves [name] ([snd] = require line);
-            rewritten to a [_datum] / [_redeemer] form or a located error
-            before the program leaves the parser. *)
-    | Cardano_signed_by_name_located of {
-        name : string;
-        start_p : Lexing.position;
-        end_p : Lexing.position;
-      }
-        (** Located twin of {!Pascard.Ast.cardano_predicate.Cardano_signed_by_name}. *)
-    | Cardano_validity_name of string * int
-        (** Narrowing surface Validity twin of
-            {!Pascard.Ast.cardano_predicate.Cardano_signed_by_name}. *)
-    | Cardano_validity_name_located of {
-        name : string;
-        start_p : Lexing.position;
-        end_p : Lexing.position;
-      }
-        (** Located twin of {!Pascard.Ast.cardano_predicate.Cardano_validity_name}. *)
-
-  type stmt =
-    | Accept
-    | Reject of string
-    | If of expr * stmt * stmt
-    | Seq of stmt * stmt
-    | Let of string * expr * stmt
-    | Require of expr * string
-    | Require_cardano of cardano_predicate
-    | RequireLovelaceLeq of { need : int; have : int; message : string }
-    | RequireValueLeq of {
-        need_lovelace : int;
-        have_lovelace : int;
-        need_assets : (string * string * int) list;
-        have_assets : (string * string * int) list;
-        message : string;
-      }
-    | Call_stmt of string * expr list
-    | Case of { scrut : expr; arms : (expr * stmt) list; default : stmt }
-    | Narrow of {
-          nw_subject : narrow_subject;
-          nw_claim : narrow_claim;
-          nw_body : stmt;
-      }
-        (** m8 narrowing [with <subject> as <claim> do <body>]: proves a
-            constructor, opens its fields into scope bounded by the body.
-            Narrowing [ctx.script] states the purpose; narrowing [datum]
-            discharges the Maybe. *)
-
-  and narrow_subject =
-    | Narrow_path of { root : string; selector : string; line : int }
-    | Narrow_path_located of {
-        root : string;
-        selector : string;
-        start_p : Lexing.position;
-        end_p : Lexing.position;
-      }
-    | Narrow_name of { name : string; line : int }
-    | Narrow_name_located of {
-        name : string;
-        start_p : Lexing.position;
-        end_p : Lexing.position;
-      }
-
-  and narrow_claim =
-    | Claim_variant of string
-    | Claim_name of string
-
-  type redeemer_tag =
-    | Unit
-    | Int of int
-    | Bool of bool
-    | Opaque
-
-  type target_version =
-    | Cardano_uplc_v1
-    | Cardano_uplc_v2
-    | Cardano_uplc_v3
-
-  type redeemer_element =
-    | Redelem_bytes
-    | Redelem_int
-
-  type script_redeemer =
-    | Redeemer_ignored
-    | Redeemer_bound of { name : string; element : redeemer_element }
-
-  type script_argument = {
-    context_name : string;
-    redeemer : script_redeemer;
-    narrowed : bool;
-        (** True iff this binding is the m8 narrowing surface, whose
-            compile gates the program with [declare_purpose] of the
-            narrowed variant. *)
-  }
-
-  type schema_decl = {
-    schema_name : string;
-    schema_version : int;
-    fields : (string * string) list;
-  }
-
-  type type_decl =
-    | Enum of { name : string; tags : string list }
-    | Variant of { name : string; tags : string list }
-    | Record of { name : string; fields : (string * string) list }
-    | Subrange of {
-        name : string;
-        lower : Z.t;
-        upper : Z.t;
-        filename : string;
-        line : int;
-        col_start : int;
-        col_end : int;
-        lower_col_start : int;
-        lower_col_end : int;
-        upper_col_start : int;
-        upper_col_end : int;
-      }
-
-  type fun_body =
-    | Pure of expr
-    | Block of stmt
-
-  type fun_decl = {
-    fun_name : string;
-    fun_params : string list;
-    fun_body : fun_body;
-  }
-
-  type program = {
-    name : string;
-    params : string list;
-    body : stmt;
-    purpose : Cabol_kernel.Script_context.purpose option;
-    target : target_version option;
-    spending_view : Cabol_kernel.Spending.spending_view option;
-    redeemer : redeemer_tag option;
-    script_argument : script_argument option;
-    schema : schema_decl option;
-    types : type_decl list;
-    functions : fun_decl list;
-  }
-end
+module Ast = Ast
 
 (** Convert surface [schema_decl] to [Cabol_kernel.Schema.t]. *)
 val schema_to_kernel : Ast.schema_decl -> Cabol_kernel.Schema.t
@@ -380,19 +170,6 @@ module Lower : sig
 
   val lower_program : Ast.program -> (lowered_program, string) result
   val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result
-end
-
-(** {1 Line-oriented surface (C01 step 5+)} *)
-
-module Parse : sig
-  val of_string : string -> (Ast.program, string) result
-  val of_file : string -> (Ast.program, string) result
-  val menhir_of_string : string -> (Ast.program, string) result
-
-  (** First "line N" location embedded in a parse-error message, if any.
-      Used to decide which parser (grammar vs residual scanner) best
-      matches a failure and should own the reported diagnostic. *)
-  val line_number_from_loc : string -> int option
 end
 
 (** {1 Host scalar interpreter (PASC-2)} *)
@@ -831,21 +608,6 @@ val compile_file :
   string ->
   Cabol_backend.Compile.compile_outcome
 
-(** Retired line/Wirth compiler for in-tree residual regression. Not used by
-    [compile_file], [compile_source], [check_*], or the CLI. *)
-val compile_source_v1 :
-  ?config:Cabol_backend.Backend_config.t ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  string ->
-  Cabol_backend.Compile.compile_outcome
-
-val compile_file_v1 :
-  ?config:Cabol_backend.Backend_config.t ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  ?output_file:string ->
-  string ->
-  Cabol_backend.Compile.compile_outcome
-
 (** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), _), Accept))] —
     residual [Eq] → CPS [PEq] (not host-fold). *)
 val require_eq_var_ok :
@@ -1044,28 +806,6 @@ val eval_residual_project_constr_field :
 (** Apply the W13 Claim-amount residual to a variant-payload [Data] blob
     ([claim] is the program's sole argument). *)
 val eval_residual_project_claim_amount :
-  Cabol_uplc.Uplc_ast.data ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
-
-(** {1 W15 / PASC-1: real surface when-bind residual path} *)
-
-(** W15 / PASC-1: compile the real surface [when Claim(amount)] residual.
-
-    Parses the surface source (built from [max_amount]) and lowers it through
-    the product [Lower] path — no hand-built residual. The residual
-    [UnConstrData]s the [claim] Constr, reads the tag, and on Claim projects
-    field 0 amount then [PLte amount max] under [TIf]. *)
-val compile_surface_claim_when :
-  ?max_amount:int -> unit -> Cabol_backend.Compile.compile_outcome
-
-(** W15 / PASC-1: evaluate the real surface [when Claim(amount)] residual on a
-    product [Data] blob ([claim] is the program's sole argument). Accepts iff
-    the blob is a Claim (tag 0) whose field-0 amount is ≤ [max_amount]
-    (default [100]); rejects otherwise. [surface_source] overrides the
-    default source (parsed + lowered the same way). *)
-val eval_surface_claim_when :
-  ?max_amount:int ->
-  ?surface_source:string ->
   Cabol_uplc.Uplc_ast.data ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
