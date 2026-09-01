@@ -1,9 +1,13 @@
 # Source-map physical-origin final cleared review
 
-**Reviewer:** fresh GPT-5.6-sol xhigh review agent  
-**Base:** `34eb4c83b`  
-**Candidate:** `57c93d64c`  
-**Integrated:** `b31924916`  
+**Reviewer:** fresh GPT-5.6-sol xhigh review agent
+
+**Base:** `34eb4c83b`
+
+**Candidate:** `57c93d64c`
+
+**Integrated:** `b31924916`
+
 **Verdict:** **APPROVE** — no HIGH or MEDIUM correctness finding.
 
 The review covered the complete five-commit range, including the initially
