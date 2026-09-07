@@ -440,3 +440,18 @@ PID/PGID 59318, wrapper 59267) and must be checked/reaped at exit before any
 follow-up. The raw baseline exactly reproduces the approved Basic_ir 5829-byte
 SHA-256 anchor. PasCard RB-01 is also still running under its original 1200s
 limit; it has produced a new untracked test but no reviewed GREEN commit.
+
+AdaBasic AB-07 follow-through: the separately timed 600-second child also
+cancelled without a commit or working-tree change. The exact child log reports
+`Error: Turn was cancelled. (traceId: 07b92331-97a7-460f-8e58-671cec43ef19)`.
+A subsequent census finds none of PIDs 59267/59318/59324/59344/60526. Worktree
+`cabol-adabasic-ab07-20260908` remains clean at `97c119c40`. There is no completed
+manager review and no GREEN claim. Complete baseline interface evidence and
+the narrower WO remain in `/private/tmp/cabol-completion-20260908/adabasic/ab07-glm/`
+and its parent. No retry was started.
+
+The first fresh D04 ledger build reached its 600-second wall limit after
+compiling through Shelley into Allegra. It made visible object-build progress;
+a second identical bounded invocation is continuing that same clean checkout,
+with log `d04-extractor-fresh-build-r2.log`. This is unfinished build work,
+not extractor qualification.
