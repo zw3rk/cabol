@@ -310,3 +310,49 @@ are preserved under explicit PARTIAL filenames. They establish the two
 pinned-head dependency defects already fixed by `d3dc7056a` and `9fd6ba29e`,
 but supply no final approval. A cleared integrated-tree final review remains
 required after the remaining implementation slices.
+
+### Continuation: consolidated PasCard and remaining blockers
+
+Integration `427b3de4a` contains reviewed PasCard consolidation range
+`ce064c609..acf40a994` plus controller grammar-consumer migration `fb6604dad`.
+The grammar census now executes the shipped parse CLI, including a malformed
+owned-syntax negative. Integrated portfolio 31/31, native identity 5/5 and
+four installed public profiles pass. The combined command nevertheless exited
+2: PC03's Pascard self-CRC pin alone changed through the approved RB-01 backend
+wrapper dependency. Lower and Surface_bridge self-CRCs, all public MLI blobs,
+CMI inventories and positive/negative source clients are unchanged. The exact
+mechanical pin repair is isolated at `d60b44451`; focused 3/3 passes and the
+manager's full PasCard review is pending. Do not describe the combined command
+as green until that repair is reviewed, replayed and checked.
+
+The D123 path architecture review is preserved verbatim as
+`D123-MAP-PATH-ARCHITECTURE-2026-09-08.md`. Approval packet RP-01 defines the
+concrete accepted invocation-directory/relative-output binding change while
+retaining absolute artifact facts and random private roots. User approval is
+pending; no production R1/D1/D2 API implementation has started. The separate
+question permitting direct Sol FE repairs after failed GLM runs is also
+pending. Neither silence nor elapsed time is authorization.
+
+Karda's latest bounded RB-01 GLM run ended 124 after repeated HTTP 502 responses.
+Clean tip `7294cfd60` contains only RED tests; no production limits are fixed.
+The focused suite has 13 cases and five expected failures. Manager found a
+counter defect in the new RED test: the separate Cancel control must remain
+outside the 52 bound-walk counter (currently counted as 53). No further
+unchanged transport retry was started. AdaBasic remains RED-only `97c119c40`;
+CardaLog's previously recorded dirty partial repair remains preserved.
+
+Controller CPS worktree `cabol-cps-located-phase-b-20260908` now has
+`c0b649db9` (binding snapshot from located terms), RED `523319146`, and GREEN
+`84afdb365` (public transform snapshot derives from its returned tree; generated
+preamble, SELECT and working-storage bindings carry locations). Six focused
+AST/snapshot tests and bounded CPS/backend/integration aliases pass. The old
+mutable table remains available for installed compatibility, but the public
+owned snapshot no longer reads it. No Phase B code is integrated yet.
+
+The separate UPLC provenance candidate has five focused passing cases,
+including O0..O3 retained-use locations after reorder/DCE and unchanged compact
+bytes, but currently regresses five wider backend tests. It remains uncommitted
+and unapproved. Public `Uplc_ast.term` constructor compatibility must be
+reviewed explicitly. Backend optimized-snapshot merging, source-filename
+qualification, CLI/batch/LSP declaration fallback and four-lane composition
+remain unfinished. No published maps or goldens have been refreshed.
