@@ -3,6 +3,19 @@
 open Cabol_parser
 open Cli_args
 
+let print_type_error (issue : Cabol_validation.Type_checker.warning) =
+  Printf.eprintf "%s:%d:%d: error: [%s] %s\n" issue.w_loc.filename
+    issue.w_loc.line_start issue.w_loc.col_start issue.w_code issue.w_message
+
+(** Stop every CLI route before CPS or artifact production when the core type
+    checker finds one of the unsafe scalar-category mismatches. *)
+let require_type_safe program =
+  match Cabol_validation.Type_checker.check_program program with
+  | [] -> ()
+  | issues ->
+      List.iter print_type_error issues;
+      exit 1
+
 let parse_command filename copy_dirs =
   match Parse.parse_and_validate_file ~copy_dirs filename with
   | Ok program ->
@@ -29,6 +42,7 @@ let ast_command filename copy_dirs =
 let cps_command filename copy_dirs =
   match Parse.parse_file ~copy_dirs filename with
   | Ok program ->
+      require_type_safe program;
       let cps_prog = Cabol_cps.Transform.transform_program program in
       (* CPS command always uses O1 optimization *)
       let optimized_prog = Cabol_cps.Optimize.optimize_at_level Cabol_common.Optimization_level.O1 cps_prog in
@@ -354,16 +368,7 @@ let compile_command (opts : Cli_args.compile_options) =
              errors;
            if !has_errors then exit 1);
 
-      (* Run type checker — reports warnings only, never blocks compilation *)
-      let type_warnings =
-        Cabol_validation.Type_checker.check_program program
-      in
-      if type_warnings <> [] then
-        List.iter
-          (fun (w : Cabol_validation.Type_checker.warning) ->
-            Printf.eprintf "%s:%d:%d: warning: [%s] %s\n" w.w_loc.filename
-              w.w_loc.line_start w.w_loc.col_start w.w_code w.w_message)
-          type_warnings;
+      require_type_safe program;
 
       if
         program.Cabol_common.Ast.environment.node.compiler_target
@@ -497,6 +502,8 @@ let run_command (opts : Cli_args.run_options) =
            ) errors;
            if !has_errors then exit 1);
 
+      require_type_safe program;
+
       (* CPS transform + optimize + codegen *)
       let cps_prog =
         try Cabol_cps.Transform.transform_program program
@@ -597,6 +604,7 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
   | Error err -> Parse.print_error err; exit 1
   | Ok program ->
       require_cardano_target "cabol blueprint" program;
+      require_type_safe program;
       (* Reuse the compile pipeline at the requested optimisation
          level. Errors abort with a clear message; warnings only
          when --verbose since the blueprint usually runs from CI. *)

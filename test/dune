@@ -144,3 +144,24 @@
   (setenv CABOL_BATCH_CLI %{dep:../src/cabol.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; OX-D03: unsafe core type mismatches must stop every UPLC-producing
+; public boundary before it can publish an artifact.
+(test
+ (name test_ox_d03_type_errors)
+ (libraries
+  cabol.parser
+  cabol.common
+  cabol.cps
+  cabol.validation
+  cabol.lsp
+  lsp
+  ounit2
+  str
+  unix)
+ (modules test_ox_d03_type_errors)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_OX_D03_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
