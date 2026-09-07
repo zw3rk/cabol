@@ -1,6 +1,10 @@
 program FamilyGiftSimple;
-params Context
+plutus v3
+purpose spending
+type GiftDatum record beneficiary:PubKeyHash
+params Context: ScriptContext of GiftDatum
+redeemer _
 begin
-  require Context.Tx.SignedBy(ben);
+  require Context.Tx.SignedBy(Context.Datum.beneficiary);
   accept
 end.

@@ -1,9 +1,5 @@
-% FC01 vesting port — datum-bound deadline (W10-D008).
-authorized: ["ben"]
-signed: authorized in tx`signatories
-flags: int' signed
-count: +/ flags
-signer_ok: count >= 1
+% FC01 vesting port — datum-bound beneficiary and deadline (W10-D008).
+signed: datum`beneficiary in tx`signatories
 unlocked: tx`validity`from >= datum`deadline
-ok: signer_ok & unlocked
+ok: signed & unlocked
 require["vesting port failed"] ok

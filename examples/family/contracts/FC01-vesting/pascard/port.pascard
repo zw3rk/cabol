@@ -1,7 +1,7 @@
 program FamilyVesting;
 params Context;
 begin
-  require Context.Tx.SignedBy(ben);
+  require Context.Tx.SignedBy(Datum.beneficiary);
   require Context.Validity.StartsAtOrAfter(Datum.deadline);
   accept
 end.

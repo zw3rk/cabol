@@ -1,7 +1,3 @@
 % FC07 gift — canonical array syntax.
-authorized: ["ben"]
-signed: authorized in tx`signatories
-flags: int' signed
-count: +/ flags
-signer_ok: count >= 1
-require["gift failed"] signer_ok
+signed: datum`beneficiary in tx`signatories
+require["gift failed"] signed

@@ -1,9 +1,9 @@
-% FC01 port — m8 narrowing: datum deadline + fixed ben signer.
+% FC01 port — m8 narrowing: spending just-datum, vesting_datum fields.
 :- plutus(v3).
 :- context(Ctx).
 
 script(Ctx, spending(_Ref, just(D))),
-datum(D, vesting_datum(_, Deadline)),
+datum(D, vesting_datum(Beneficiary, Deadline)),
 tx(Ctx, Tx),
-signatories(Tx, Signers), member(ben, Signers),
+signatories(Tx, Signers), member(Beneficiary, Signers),
 validity_from(Tx, From), From >= Deadline.

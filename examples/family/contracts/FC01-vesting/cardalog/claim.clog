@@ -1,6 +1,9 @@
-% FC01 claim — typed family port (marker: fc01_claim).
-pred tx_signatory(payment_key_hash::out) is nondet.
-pred tx_validity_lower(integer::out) is semidet.
-pred fc01_claim(integer::out) is semidet.
+% FC01 claim — m8 narrowing: spending just-datum, vesting_datum fields.
+:- plutus(v3).
+:- context(Ctx).
 
-fc01_claim(Lower) :- tx_signatory(ben), tx_validity_lower(Lower), Lower >= 1000.
+script(Ctx, spending(_Ref, just(D))),
+datum(D, vesting_datum(Beneficiary, Deadline)),
+tx(Ctx, Tx),
+signatories(Tx, Signers), member(Beneficiary, Signers),
+validity_from(Tx, From), From >= Deadline.

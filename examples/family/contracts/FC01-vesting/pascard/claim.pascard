@@ -1,7 +1,7 @@
 program FamilyVestingClaim;
 params Context
 begin
-  require Context.Tx.SignedBy(ben);
-  require Context.Validity.StartsAtOrAfter(1000);
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
   accept
 end.
