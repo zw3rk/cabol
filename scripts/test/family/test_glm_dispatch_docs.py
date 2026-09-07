@@ -465,6 +465,26 @@ ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZCODE_CJS" --mode yolo
             "raw write-capable ZCode invocation",
         )
 
+    def test_static_executable_dispatch_is_rejected(self) -> None:
+        for word in ('"$dispatcher"', '"${dispatcher}"'):
+            with self.subTest(word=word):
+                self.assert_rejected(
+                    '```bash\ndispatcher=./glm-dispatch.sh\n'
+                    + word + ' --lane pascard --task x --cwd /tmp/x '
+                    '--branch b --base c --controller-root /tmp/c --wo x.md --sync\n```\n',
+                    "direct dispatch lacks glm_bounded_start",
+                )
+
+    def test_static_executable_reference_is_harmless(self) -> None:
+        self.assertEqual([], self.errors(
+            '```bash\nprinter=printf\n"$printer" "%s\\n" ./glm-dispatch.sh\n```\n'))
+
+    def test_static_bounded_dispatch_is_accepted(self) -> None:
+        self.assertEqual([], self.errors(
+            '```bash\ndispatcher=./glm-dispatch.sh\n'
+            'glm_bounded_start 10 "$dispatcher" --sync --task t --branch b '
+            '--base c --controller-root /tmp/c\nglm_bounded_wait\n```\n'))
+
     def test_repo_inventory_includes_root_claude(self) -> None:
         with tempfile.TemporaryDirectory(prefix="glm-doc-census-") as tmp:
             root = Path(tmp)
