@@ -40,8 +40,10 @@ VARIABLE_REFERENCE = re.compile(
     r"^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})$"
 )
 PARAMETER_REFERENCE = re.compile(
-    r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(:?[-+?])([^{}$`]*)\}$"
+    r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(:?[-+?=])([^{}$`]*)\}$"
 )
+EXPANSION_NAME = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*))")
+DISPATCH_ALTERNATIVE = re.compile(r"glm-dispatch\.sh(?=[^A-Za-z0-9_.-]|$)")
 CONTROL_OPEN = frozenset({"if", "while", "until", "for", "select", "case"})
 CONTROL_CLOSE = {"fi": "if", "done": "loop", "esac": "case", "}": "function"}
 
@@ -176,7 +178,7 @@ def resolve_static_text(text: str, variables: dict[str, str]) -> str:
                 return alternative if present else ""
             if present:
                 return value
-            if operator.endswith("-"):
+            if operator.endswith(("-", "=")):
                 return alternative
             # The shell refuses the missing/empty required parameter.
     return text
@@ -289,6 +291,24 @@ def is_dispatch_token(token: str) -> bool:
     return token.rsplit("/", maxsplit=1)[-1] == "glm-dispatch.sh"
 
 
+def may_dispatch(token: str, variables: dict[str, str]) -> bool:
+    """Recognize possible dispatch without implementing a shell interpreter.
+
+    Resolved literal words retain the exact ordinary check. For expansions we
+    cannot reduce, a literal alternative or a known dispatch-valued variable
+    requires the same bounded protocol. Pattern edits are not proof that the
+    executable stopped being the dispatcher.
+    """
+    if is_dispatch_token(token):
+        return True
+    if "$" not in token:
+        return False
+    if DISPATCH_ALTERNATIVE.search(token):
+        return True
+    return any(is_dispatch_token(variables.get(match.group(1) or match.group(2), ""))
+               for match in EXPANSION_NAME.finditer(token))
+
+
 def has_flag(tokens: list[str], flag: str) -> bool:
     return any(token == flag or token.startswith(flag + "=") for token in tokens)
 
@@ -342,7 +362,7 @@ def scan_shell_block(
                 resolved_tokens[executable_index:] if executable_index is not None else []
             )
             has_dispatch = not is_reference and any(
-                is_dispatch_token(token) for token in executable_tokens
+                may_dispatch(token, variables) for token in executable_tokens
             )
             has_start = is_unconditional_start(op, resolved_tokens, under_control)
             has_wait = is_unconditional_wait(op, resolved_tokens, under_control)
