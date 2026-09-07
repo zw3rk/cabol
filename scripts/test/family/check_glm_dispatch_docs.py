@@ -309,22 +309,25 @@ def scan_shell_block(
             continue
 
         for op, tokens in units:
+            # Resolve known literal words before classifying executables and
+            # bounded dispatch arguments. Do not execute shell expansion.
+            resolved_tokens = [resolve_static_text(token, variables) for token in tokens]
             close_control(tokens, controls)
             opener = control_opener(tokens)
             if opener is not None:
                 controls.append(opener)
             under_control = bool(controls) or not execution_is_unconditional
-            executable = command_name(tokens)
+            executable = command_name(resolved_tokens)
             is_reference = executable in NON_EXECUTING_REFERENCES
-            executable_index = command_index(tokens)
+            executable_index = command_index(resolved_tokens)
             executable_tokens = (
-                tokens[executable_index:] if executable_index is not None else []
+                resolved_tokens[executable_index:] if executable_index is not None else []
             )
             has_dispatch = not is_reference and any(
                 is_dispatch_token(token) for token in executable_tokens
             )
-            has_start = is_unconditional_start(op, tokens, under_control)
-            has_wait = is_unconditional_wait(op, tokens, under_control)
+            has_start = is_unconditional_start(op, resolved_tokens, under_control)
+            has_wait = is_unconditional_wait(op, resolved_tokens, under_control)
 
             if not is_reference and any(RAW_ZCODE.search(token) for token in tokens) \
                 and has_yolo_mode(tokens):
