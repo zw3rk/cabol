@@ -39,6 +39,9 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 VARIABLE_REFERENCE = re.compile(
     r"^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})$"
 )
+PARAMETER_REFERENCE = re.compile(
+    r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(:?[-+?])([^{}$`]*)\}$"
+)
 CONTROL_OPEN = frozenset({"if", "while", "until", "for", "select", "case"})
 CONTROL_CLOSE = {"fi": "if", "done": "loop", "esac": "case", "}": "function"}
 
@@ -158,10 +161,25 @@ def is_unconditional_start(
 
 def resolve_static_text(text: str, variables: dict[str, str]) -> str:
     match = VARIABLE_REFERENCE.fullmatch(text)
-    if match is None:
-        return text
-    name = match.group(1) or match.group(2)
-    return variables.get(name, text)
+    if match is not None:
+        name = match.group(1) or match.group(2)
+        return variables.get(name, text)
+    parameter = PARAMETER_REFERENCE.fullmatch(text)
+    if parameter is not None:
+        name, operator, alternative = parameter.groups()
+        if name in variables:
+            value = variables[name]
+            # A colon tests both unset and empty; without it, a known empty
+            # assignment is still set. Never evaluate shell text here.
+            present = bool(value) if operator.startswith(":") else True
+            if operator.endswith("+"):
+                return alternative if present else ""
+            if present:
+                return value
+            if operator.endswith("-"):
+                return alternative
+            # The shell refuses the missing/empty required parameter.
+    return text
 
 
 def update_static_variables(tokens: list[str], variables: dict[str, str]) -> None:
