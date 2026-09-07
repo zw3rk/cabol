@@ -140,11 +140,11 @@ let boundary_cases walk =
     "at-bound-no-match", n, -1, false ]
 
 let boundary_tests walk =
-  List.map (fun (label, count, matched, expected) ->
-    walk_name walk ^ "/" ^ label >:: fun _ ->
-      let artifact = compile ~strict:true walk in
-      assert_equal ~printer:string_of_bool expected (accepts artifact (context walk count matched)))
-    (boundary_cases walk)
+  [walk_name walk ^ "/same-artifact-boundaries" >:: fun _ ->
+    let artifact = compile ~strict:true walk in
+    List.iter (fun (label, count, matched, expected) ->
+      assert_equal ~msg:label ~printer:string_of_bool expected
+        (accepts artifact (context walk count matched))) (boundary_cases walk)]
 
 let mutation_test walk =
   walk_name walk ^ "/unbounded-mutant-is-detected" >:: fun _ ->
@@ -227,13 +227,13 @@ let alternate_fragment walk ~in_context ~bound_operands =
           | _ -> assert_failure "unsupported decoded-context test"))
 
 let alternate_tests =
-  List.concat_map (fun (walk, in_context, bound_operands) ->
-    List.map (fun (label, count, matched, expected) ->
-      Printf.sprintf "%s/context=%b/operands=%b/%s"
-        (walk_name walk) in_context bound_operands label >:: fun _ ->
-        let fragment = alternate_fragment walk ~in_context ~bound_operands in
-        let artifact = compile_term K.Spending (F.term fragment) in
-        assert_equal ~printer:string_of_bool expected
+  List.map (fun (walk, in_context, bound_operands) ->
+    Printf.sprintf "%s/context=%b/operands=%b/same-artifact-boundaries"
+      (walk_name walk) in_context bound_operands >:: fun _ ->
+      let fragment = alternate_fragment walk ~in_context ~bound_operands in
+      let artifact = compile_term K.Spending (F.term fragment) in
+      List.iter (fun (label, count, matched, expected) ->
+        assert_equal ~msg:label ~printer:string_of_bool expected
           (accepts artifact (context walk count matched))) (boundary_cases walk))
     [Signer, false, true; Signer, true, false; Signer, true, true;
      Threshold, true, false;
@@ -244,25 +244,69 @@ let replace_script_info info = function
   | U.Constr (tag, [tx; redeemer; _]) -> U.Constr (tag, [tx; redeemer; info])
   | _ -> assert_failure "invalid synthetic context"
 
-let script_info tag arity = constr tag (List.init arity (fun _ -> constr 0 []))
+(* Canonical V3 encodings, independently specified by PlutusLedgerApi:
+   https://plutus.cardano.intersectmbo.org/haddock/master/plutus-ledger-api/src/PlutusLedgerApi.V3.Contexts.html
+   Rewarding uses a PubKeyCredential; Certifying a pool retirement;
+   Voting a StakePoolVoter; Proposing a zero-deposit InfoAction. *)
+let canonical_fields purpose =
+  let key = U.B (Bytes.of_string beneficiary) in
+  let credential = constr 0 [key] in
+  match purpose with
+  | K.Minting -> [U.B (Bytes.of_string policy)]
+  | K.Spending -> [constr 0 [U.B (Bytes.of_string authority); U.I Z.zero]; constr 1 []]
+  | K.Rewarding -> [credential]
+  | K.Certifying -> [U.I Z.zero; constr 8 [key; U.I Z.zero]]
+  | K.Voting -> [constr 2 [key]]
+  | K.Proposing -> [U.I Z.zero; constr 0 [U.I Z.zero; credential; constr 6 []]]
 
 let expected_shapes =
   [K.Minting, 0, 1; K.Spending, 1, 2; K.Rewarding, 2, 1;
    K.Certifying, 3, 2; K.Voting, 4, 1; K.Proposing, 5, 2]
 
-let purpose_test (selected, _, _) =
-  K.purpose_to_string selected ^ "/all-purpose-shapes" >:: fun _ ->
+let purpose_artifact selected =
     let sp = Cps_builder.synthetic_span () in
     let body = Purpose_gate.gate_term ~sp ~context_var:"ctx"
       ~reject:"wrong purpose" ~purpose:(Purpose_gate.of_kernel_purpose selected)
       ~body:(Cps_builder.unit sp) in
-    let artifact = compile_term selected body in
+    compile_term selected body
+
+let purpose_test (selected, _, _) =
+  K.purpose_to_string selected ^ "/all-purpose-shapes" >:: fun _ ->
+    let artifact = purpose_artifact selected in
     List.iter (fun (actual, tag, arity) ->
-      let run arity = accepts artifact
-        (replace_script_info (script_info tag arity) (fixture K.Spending)) in
-      assert_equal ~printer:string_of_bool (K.purpose_equal selected actual) (run arity);
-      assert_bool "short ScriptInfo must reject" (not (run (arity - 1)));
-      assert_bool "long ScriptInfo must reject" (not (run (arity + 1)))) expected_shapes
+      let fields = canonical_fields actual in
+      assert_equal ~msg:"canonical inner fields have the advertised arity"
+        arity (List.length fields);
+      let run fields = accepts artifact
+        (replace_script_info (constr tag fields) (fixture K.Spending)) in
+      assert_equal ~printer:string_of_bool (K.purpose_equal selected actual) (run fields);
+      assert_bool "short ScriptInfo must reject" (not (run (List.tl fields)));
+      assert_bool "long ScriptInfo must reject" (not (run (fields @ [U.I Z.zero]))))
+      R.purpose_shapes
+
+(* A corrupted catalogue drives malformed or wrong-purpose ScriptInfo into
+   the actual gate. The original matrix must pass before either mutant can
+   count as detected; a host-only comparison of the catalogue is insufficient. *)
+let catalogue_matrix_passes catalogue =
+  List.for_all (fun (selected, _, _) ->
+    let artifact = purpose_artifact selected in
+    List.for_all (fun (actual, tag, arity) ->
+      let canonical = canonical_fields actual in
+      let fields = List.init arity (fun index ->
+        if index < List.length canonical then List.nth canonical index else U.I Z.zero) in
+      Bool.equal (K.purpose_equal selected actual)
+        (accepts artifact (replace_script_info (constr tag fields) (fixture K.Spending))))
+      catalogue) expected_shapes
+
+let catalogue_mutant label mutate =
+  label >:: fun _ ->
+    assert_bool "canonical catalogue passes emitted gates"
+      (catalogue_matrix_passes R.purpose_shapes);
+    let mutated = List.map (fun (p, tag, arity) ->
+      if K.purpose_equal p K.Minting then mutate (p, tag, arity) else p, tag, arity)
+      R.purpose_shapes in
+    assert_bool "catalogue mutant must fail the emitted-gate matrix"
+      (not (catalogue_matrix_passes mutated))
 
 let tests =
   [ "profile" >:: (fun _ ->
@@ -279,5 +323,9 @@ let tests =
   @ List.map mutation_test [Signer; Threshold; Outputs; Inputs; Policies]
   @ alternate_tests
   @ List.map purpose_test expected_shapes
+  @ [catalogue_mutant "wrong-catalogue-tag-is-detected"
+       (fun (p, tag, arity) -> p, tag + 1, arity);
+     catalogue_mutant "wrong-catalogue-arity-is-detected"
+       (fun (p, tag, arity) -> p, tag, arity + 1)]
 
 let () = run_test_tt_main ("enrolled route bounds" >::: tests)

@@ -185,4 +185,3 @@ val minting_exactly_one_token :
   reject:string ->
   success:fragment ->
   (fragment, error) result
-

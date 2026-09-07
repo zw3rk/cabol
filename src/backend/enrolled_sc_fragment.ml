@@ -57,4 +57,3 @@ let minting_authority_input_spent ~bounds =
 
 let minting_exactly_one_token ~bounds =
   F.minting_exactly_one_token ~max_policies:bounds.max_policies
-

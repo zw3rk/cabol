@@ -7,9 +7,20 @@ workdir="$(mktemp -d "${TMPDIR:-/tmp}/cabol-enrolled-bounds-api.XXXXXX")"
 trap 'rm -rf -- "$workdir"' EXIT
 
 cd "$repo_root"
-timeout --kill-after=10s 600s dune build @install
-export OCAMLPATH="$repo_root/_build/install/default/lib${OCAMLPATH:+:$OCAMLPATH}"
-export CAML_LD_LIBRARY_PATH="$repo_root/_build/install/default/lib/stublibs${CAML_LD_LIBRARY_PATH:+:$CAML_LD_LIBRARY_PATH}"
+if (( $# > 1 )); then
+  echo "usage: $0 [installed-library-prefix]" >&2
+  exit 2
+fi
+if (( $# == 0 )); then
+  timeout --kill-after=10s 600s dune build @install
+fi
+# An explicit prefix permits the exact same source-client gate to establish
+# the missing installed API at a pre-change checkout, without overlaying its
+# production tree or silently falling back to this candidate's installation.
+install_prefix="${1:-$repo_root/_build/install/default/lib}"
+test -f "$install_prefix/cabol/backend/META" || test -f "$install_prefix/cabol/META"
+export OCAMLPATH="$install_prefix${OCAMLPATH:+:$OCAMLPATH}"
+export CAML_LD_LIBRARY_PATH="$install_prefix/stublibs${CAML_LD_LIBRARY_PATH:+:$CAML_LD_LIBRARY_PATH}"
 cd "$workdir"
 
 cat > client.ml <<'ML'
