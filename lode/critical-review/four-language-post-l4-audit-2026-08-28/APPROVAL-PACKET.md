@@ -1340,3 +1340,61 @@ Approval permits only the exact protected assertions and installed type
 additions above. It does not approve unrelated golden churn, a fallback route,
 other API removals, PREP_CEK qualification, or later Wave 6 expansion. H12 is
 the approved pre-D123 canonical/ABI repair; it does not lift that freeze.
+
+
+## RP-01 — Bind the accepted process directory and relative output leaf
+
+**Prepared:** 2026-09-08. **Decision:** pending user review.
+
+The recovered exact-candidate D123 run attempted every route twice (40 routes,
+80 cases and 568 vectors per generation); R5 rejected all 40 artifact pairs.
+The focused Karda FC00 probe at serial/serial, serial/eight-worker and
+eight-worker/eight-worker settings identifies differing source-map `file`
+bytes containing D1's fresh private root nonce. The source, pretty UPLC,
+compact UPLC and fingerprint match. R5 is correctly rejecting those different
+maps. See the preserved [architecture proposal](D123-MAP-PATH-ARCHITECTURE-2026-09-08.md)
+and `/private/tmp/cabol-completion-20260908/d123-r2-diff-probe.log`.
+
+The proposed production change keeps D1's random exclusive directories and
+absolute owned output facts. R1 seals a relative output leaf together with
+its absolute process directory; D2 executes that exact accepted invocation.
+
+| Field | Current | Proposed |
+|---|---|---|
+| Process cwd | Captured caller directory for every entry | That entry's reserved private directory |
+| Accepted output argv | `/.../cabol-family-<nonce>/r000-positive/out.uplc` | `out.uplc` |
+| Owned output fact | Absolute private path | Same absolute private path |
+| Generated map `file` | Includes random physical path | Exact supplied `out.uplc` token |
+| R5 comparison | Exact artifact bytes except generation | Unchanged |
+
+The installed R1 private-output constructor gains required `route_cwd` and
+`argv_token` labels alongside `absolute_path`; all three are checked together.
+The leaf must equal the accepted slot's output leaf, with no path components,
+traversal, control bytes or mismatched parent. R1 retains an accepted cwd and
+rejects mixed output directories. D1's entry exposes that accepted cwd; D2
+uses it without modifying the accepted argv beyond D1's existing executable
+resolution. Source and input argv remain canonical absolute paths.
+
+One detail added to the architecture proposal is explicit handling of profiles
+without private outputs: `Invocation.cwd` is `string option`; absence retains
+the captured caller cwd, while `Entry.cwd` resolves to one absolute directory.
+A mixed absolute-only/relative-output invocation is rejected. This preserves
+the established non-output route behavior rather than inventing a cwd from an
+absent output binding.
+
+Approval authorizes this concrete installed-API and process-context change,
+the corresponding source-client rebuild, tests and documentation, and accepted
+profile re-enrollment if its descriptor must record the new invocation policy.
+It does not authorize R5 normalization, postprocessing retained maps, fixed
+allocator names, arbitrary compiler flags, changed vector verdicts, or automatic
+promotion. Any resulting generated profile/evidence delta must be recorded and
+independently checked before integration; final map artifacts remain subject
+to the existing exact candidate review boundary.
+
+Required RED/GREEN: mismatched directory/token and path-traversal negatives;
+wrong-cwd child rejection; unchanged no-output-route behavior; two distinct
+exclusive roots with identical accepted relative output argv and distinct
+absolute ownership; direct bytecode/native installed API clients; retained
+Karda FC00 and CardaLog FC04 R5 at 1/1, 1/8 and 8/8 jobs; then all 40 routes,
+80 cases and 568 vectors per generation with no R5 differences. A different
+reviewer must approve the candidate before composition.
