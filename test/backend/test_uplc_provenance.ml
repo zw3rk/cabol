@@ -168,6 +168,26 @@ let test_recursive_shipped_route_stays_semantically_transparent _ =
         (String.concat "\n"
            (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics))
 
+let test_identity_preserves_retained_use _ =
+  let argument = loc 10 2 and retained = loc 20 4 in
+  let cps = C.TLocated (retained, C.TLet ("x",
+      C.TLocated (argument, C.TVar "ctx"), C.THalt (C.TVar "x"))) in
+  let generated = generated_body cps in
+  List.iter (fun level ->
+    let optimized = O.optimize_at_level level generated in
+    assert_equal ["ctx", Some retained] (variable_origins optimized);
+    assert_equal
+      (Cabol_uplc.Uplc_pp.string_of_term (O.optimize_at_level level (erase_locations generated)))
+      (Cabol_uplc.Uplc_pp.string_of_term optimized))
+    Cabol_common.Optimization_level.[O1; O2; O3]
+
+let test_unlocated_identity_keeps_argument_origin _ =
+  let origin = loc 10 2 in
+  let cps = C.TLet ("x", C.TLocated (origin, C.TVar "ctx"), C.THalt (C.TVar "x")) in
+  let generated = generated_body cps in
+  assert_equal ["ctx", Some origin]
+    (variable_origins (O.optimize_identity_applications generated))
+
 let suite =
   "uplc provenance"
   >::: [
@@ -186,6 +206,8 @@ let suite =
          >:: test_explicit_use_policy_stays_authoritative;
          "recursive shipped route stays semantically transparent"
          >:: test_recursive_shipped_route_stays_semantically_transparent;
+         "identity keeps retained use O1..O3" >:: test_identity_preserves_retained_use;
+         "unlocated identity keeps argument origin" >:: test_unlocated_identity_keeps_argument_origin;
        ]
 
 let () = run_test_tt_main suite
