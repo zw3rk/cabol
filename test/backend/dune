@@ -62,3 +62,7 @@
  (name test_enrolled_route_bounds)
  (modules test_enrolled_route_bounds)
  (libraries cabol.backend cabol.common cabol.cps cabol.kernel cabol.uplc ounit2))
+(test
+ (name test_cps_map_snapshot)
+ (modules test_cps_map_snapshot)
+ (libraries cabol.backend cabol.common cabol.cps ounit2 str))
