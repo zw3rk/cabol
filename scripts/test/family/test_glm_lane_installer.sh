@@ -6,16 +6,23 @@ repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 installer="$repo_root/.grok/skills/glm-lane/scripts/install-reviewed-skill.sh"
 repo_skill="$repo_root/.grok/skills/glm-lane"
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/glm-lane-installer.XXXXXX")"
-test_pids=()
+# shellcheck disable=SC1091
+source "$repo_root/scripts/test/family/glm_test_process_cleanup.sh"
+glm_test_cleanup_init
 
 cleanup() {
-  local pid
-  for pid in "${test_pids[@]}"; do
-    test "$pid" != 57540 || continue
-    kill -TERM "$pid" 2>/dev/null || true
-    kill -KILL "$pid" 2>/dev/null || true
-  done
-  rm -rf -- "$workdir"
+  cleanup_ec=$?
+  trap - EXIT
+  set +e
+  glm_test_cleanup_drain
+  drain_ec=$?
+  if test "$drain_ec" -eq 0; then
+    rm -rf -- "$workdir"
+  else
+    echo "kept installer test workdir after cleanup residue: $workdir" >&2
+  fi
+  test "$cleanup_ec" -ne 0 && exit "$cleanup_ec"
+  exit "$drain_ec"
 }
 trap cleanup EXIT
 
@@ -92,7 +99,7 @@ PATH="$interrupt_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
   "$installer" "$interrupt_target" >"$workdir/interrupt.out" 2>&1 &
 interrupt_pid=$!
 set +m
-test_pids+=("$interrupt_pid")
+glm_test_cleanup_register_pid "$interrupt_pid"
 wait_for_file "$interrupt_paused"
 target_is_valid "$interrupt_target" || {
   echo "installer exposed an invalid target before interruption" >&2
@@ -135,6 +142,7 @@ printf '%s\n' \
   'exec "$GLM_TEST_REAL_CP" "$@"' \
   >"$concurrent_bin/cp"
 chmod +x "$concurrent_bin/mv" "$concurrent_bin/cp"
+set -m
 (
   while ! test -f "$concurrent_stop"; do
     if ! target_is_valid "$concurrent_target"; then
@@ -145,23 +153,29 @@ chmod +x "$concurrent_bin/mv" "$concurrent_bin/cp"
   done
 ) &
 monitor_pid=$!
-test_pids+=("$monitor_pid")
+set +m
+glm_test_cleanup_register_pid "$monitor_pid"
+set -m
 PATH="$concurrent_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
   GLM_TEST_REAL_CP="$real_cp" GLM_TEST_PAUSE_DIR="$concurrent_pauses" \
   GLM_TEST_TARGET="$concurrent_target" \
   "$installer" "$concurrent_target" >"$workdir/concurrent-1.out" 2>&1 &
 first_pid=$!
+set +m
+glm_test_cleanup_register_pid "$first_pid"
 for _ in {1..200}; do
   test "$(find "$concurrent_pauses" -type f | wc -l | tr -d ' ')" = 1 && break
   sleep 0.01
 done
 test "$(find "$concurrent_pauses" -type f | wc -l | tr -d ' ')" = 1
+set -m
 PATH="$concurrent_bin:$PATH" GLM_TEST_REAL_MV="$real_mv" \
   GLM_TEST_REAL_CP="$real_cp" GLM_TEST_PAUSE_DIR="$concurrent_pauses" \
   GLM_TEST_TARGET="$concurrent_target" \
   "$installer" "$concurrent_target" >"$workdir/concurrent-2.out" 2>&1 &
 second_pid=$!
-test_pids+=("$first_pid" "$second_pid")
+set +m
+glm_test_cleanup_register_pid "$second_pid"
 sleep 0.2
 test "$(find "$concurrent_pauses" -type f | wc -l | tr -d ' ')" = 1 || {
   echo "concurrent installers entered the copy phase together" >&2
@@ -205,21 +219,25 @@ printf '%s\n' \
   'exit "$ec"' \
   >"$publication_bin/mkdir"
 chmod +x "$publication_bin/mkdir"
+set -m
 PATH="$publication_bin:$PATH" GLM_TEST_REAL_MKDIR="$real_mkdir" \
   GLM_TEST_LOCK="$publication_lock" GLM_TEST_PAUSE_DIR="$publication_pauses" \
   "$installer" "$publication_target" >"$workdir/publication-1.out" 2>&1 &
 publication_first=$!
-test_pids+=("$publication_first")
+set +m
+glm_test_cleanup_register_pid "$publication_first"
 for _ in {1..200}; do
   test "$(find "$publication_pauses" -type f | wc -l | tr -d ' ')" = 1 && break
   sleep 0.01
 done
 test "$(find "$publication_pauses" -type f | wc -l | tr -d ' ')" = 1
+set -m
 PATH="$publication_bin:$PATH" GLM_TEST_REAL_MKDIR="$real_mkdir" \
   GLM_TEST_LOCK="$publication_lock" GLM_TEST_PAUSE_DIR="$publication_pauses" \
   "$installer" "$publication_target" >"$workdir/publication-2.out" 2>&1 &
 publication_second=$!
-test_pids+=("$publication_second")
+set +m
+glm_test_cleanup_register_pid "$publication_second"
 sleep 0.2
 test "$(find "$publication_pauses" -type f | wc -l | tr -d ' ')" = 1 || {
   echo "contender retired an install lock before owner publication" >&2
@@ -381,6 +399,7 @@ printf '%s\n' \
   >"$stale_r2_bin/cp"
 chmod +x "$stale_r1_bin/mv" "$stale_r1_bin/rm" \
   "$stale_r2_bin/mv" "$stale_r2_bin/cp"
+set -m
 PATH="$stale_r1_bin:$PATH" \
   GLM_TEST_PAUSE_ONCE="$stale_r1_pause_once" \
   GLM_TEST_VALIDATED="$stale_r1_validated" \
@@ -397,10 +416,14 @@ PATH="$stale_r1_bin:$PATH" \
   GLM_TEST_LOCK="$stale_lock" \
   "$installer" "$stale_target" >"$workdir/stale-r1.out" 2>&1 &
 stale_r1=$!
-test_pids+=("$stale_r1")
+set +m
+glm_test_cleanup_register_pid "$stale_r1"
 wait_for_file "$stale_r1_validated"
+stale_r1_mv_process="$(cat "$stale_r1_mv_pid")"
+glm_test_cleanup_register_pid "$stale_r1_mv_process"
 test "$(awk -F= '$1 == "token" { print $2; exit }' \
   "$stale_lock/owner.env")" = "$stale_token_a"
+set -m
 PATH="$stale_r2_bin:$PATH" GLM_TEST_REAL_CP="$real_cp" \
   GLM_TEST_REAL_MV="$real_mv" GLM_TEST_LOCK="$stale_lock" \
   GLM_TEST_TOKEN_A="$stale_token_a" \
@@ -409,7 +432,8 @@ PATH="$stale_r2_bin:$PATH" GLM_TEST_REAL_CP="$real_cp" \
   GLM_TEST_R2_RELEASE="$stale_r2_release" \
   "$installer" "$stale_target" >"$workdir/stale-r2.out" 2>&1 &
 stale_r2=$!
-test_pids+=("$stale_r2")
+set +m
+glm_test_cleanup_register_pid "$stale_r2"
 stale_interleaved=0
 for _ in {1..50}; do
   if test -f "$stale_r2_paused"; then
@@ -423,7 +447,6 @@ if test "$stale_interleaved" -eq 0; then
   # inherited lock while its paused mv child can still mutate A.
   test "$(awk -F= '$1 == "token" { print $2; exit }' \
     "$stale_lock/owner.env")" = "$stale_token_a"
-  stale_r1_mv_process="$(cat "$stale_r1_mv_pid")"
   kill -TERM "$stale_r1"
   sleep 0.1
   test ! -e "$stale_r2_paused" || {

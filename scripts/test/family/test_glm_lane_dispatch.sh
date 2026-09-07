@@ -21,17 +21,29 @@ source "$bounded"
 touch "$mock_zjs"
 
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/glm-lane-test.XXXXXX")"
+# shellcheck disable=SC1091
+source "$repo_root/scripts/test/family/glm_test_process_cleanup.sh"
+glm_test_cleanup_init
 cleanup() {
-  local pid
-  if test -n "${MOCK_GLM_ORPHAN_PIDFILE:-}" \
-    && test -f "$MOCK_GLM_ORPHAN_PIDFILE"; then
-    pid="$(cat "$MOCK_GLM_ORPHAN_PIDFILE" 2>/dev/null || true)"
-    if [[ "$pid" =~ ^[0-9]+$ ]] && test "$pid" != 57540; then
-      kill -TERM "$pid" 2>/dev/null || true
-      kill -KILL "$pid" 2>/dev/null || true
-    fi
+  cleanup_ec=$?
+  trap - EXIT
+  set +e
+  glm_test_cleanup_drain
+  drain_ec=$?
+  if test -n "${MOCK_GLM_ORPHAN_PIDFILE:-}"; then
+    glm_test_cleanup_assert_pidfile_dead "$MOCK_GLM_ORPHAN_PIDFILE" \
+      || drain_ec=1
   fi
-  rm -rf -- "$workdir"
+  if test -n "${MOCK_GLM_PIDFILE:-}"; then
+    glm_test_cleanup_assert_pidfile_dead "$MOCK_GLM_PIDFILE" || drain_ec=1
+  fi
+  if test "$drain_ec" -eq 0; then
+    rm -rf -- "$workdir"
+  else
+    echo "kept lane-dispatch test workdir after cleanup residue: $workdir" >&2
+  fi
+  test "$cleanup_ec" -ne 0 && exit "$cleanup_ec"
+  exit "$drain_ec"
 }
 trap cleanup EXIT
 
@@ -259,7 +271,9 @@ LOGDIR="$workdir/slow-timeout"
 mkdir -p "$LOGDIR"
 glm_bounded_start 2 "$dispatch" "${TASK_ARGS[@]}" --prompt "hang probe" \
   --logdir "$LOGDIR" --sync
+glm_test_cleanup_register_pid "$GLM_BOUNDED_PID"
 mock_pid="$(wait_for_mock_pid "$mock_pidfile")"
+glm_test_cleanup_register_pid "$mock_pid"
 assert_guard_child_pgid "$mock_pid" "mock GLM"
 set +e
 glm_bounded_wait
@@ -283,7 +297,9 @@ started_at="$(date +%s)"
 # the stubborn-command timeout and forced group reap.
 glm_bounded_start 5 "$dispatch" "${TASK_ARGS[@]}" \
   --recover-stale-lock --prompt "stubborn probe" --logdir "$LOGDIR" --sync
+glm_test_cleanup_register_pid "$GLM_BOUNDED_PID"
 mock_pid="$(wait_for_mock_pid "$mock_pidfile")"
+glm_test_cleanup_register_pid "$mock_pid"
 assert_guard_child_pgid "$mock_pid" "stubborn mock GLM"
 set +e
 glm_bounded_wait

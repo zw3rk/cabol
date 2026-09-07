@@ -86,4 +86,22 @@ fi
 kill -0 "$unrelated_pid"
 test ! -e "$unrelated_dir/terminated"
 
+# Identity-reuse negative: even an exact PID/PGID match is insufficient when
+# the captured leader start time differs. This models a stale generation record
+# after both numeric identifiers have been reused.
+glm_test_cleanup_init
+GLM_TEST_CLEANUP_PIDS=("$unrelated_pid")
+GLM_TEST_CLEANUP_PGIDS=("$unrelated_pgid")
+GLM_TEST_CLEANUP_STARTED=('Mon Jan 1 00:00:00 2001')
+GLM_TEST_CLEANUP_LEADER_STARTED=('Mon Jan 1 00:00:00 2001')
+set +e
+glm_test_cleanup_drain >"$workdir/reuse.out" 2>&1
+reuse_ec=$?
+set -e
+test "$reuse_ec" -eq 1
+grep -q 'refusing to signal process group without matching generation identity' \
+  "$workdir/reuse.out"
+kill -0 "$unrelated_pid"
+test ! -e "$unrelated_dir/terminated"
+
 echo "GLM test process cleanup: PASS"

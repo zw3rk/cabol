@@ -10,47 +10,27 @@ controller="$workdir/controller"
 mock_piddir="$workdir/mock-pids"
 mkdir -p "$mock_piddir"
 touch "$mock_zcode"
+# shellcheck disable=SC1091
+source "$repo_root/scripts/test/family/glm_test_process_cleanup.sh"
+glm_test_cleanup_init
 
 cleanup() {
-  local pidfile pid command poll processes_alive
+  cleanup_ec=$?
+  trap - EXIT
+  set +e
+  glm_test_cleanup_drain
+  drain_ec=$?
   while IFS= read -r pidfile; do
-    pid="$(cat "$pidfile" 2>/dev/null || true)"
-    [[ "$pid" =~ ^[0-9]+$ ]] || continue
-    test "$pid" != 57540 || continue
-    command="$(ps -o command= -p "$pid" 2>/dev/null || true)"
-    case "$command" in
-      *"$workdir"* | *"$mock_electron"*)
-        kill -TERM "$pid" 2>/dev/null || true
-        ;;
-    esac
-  done < <(find "$workdir" -type f -name '*.pid' -print 2>/dev/null)
-  for poll in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-    processes_alive=0
-    while IFS= read -r pidfile; do
-      pid="$(cat "$pidfile" 2>/dev/null || true)"
-      [[ "$pid" =~ ^[0-9]+$ ]] || continue
-      test "$pid" != 57540 || continue
-      kill -0 "$pid" 2>/dev/null && processes_alive=1
-    done < <(find "$workdir" -type f -name '*.pid' -print 2>/dev/null)
-    test "$processes_alive" -eq 0 && break
-    sleep 0.1
-  done
-  while IFS= read -r pidfile; do
-    pid="$(cat "$pidfile" 2>/dev/null || true)"
-    [[ "$pid" =~ ^[0-9]+$ ]] || continue
-    test "$pid" != 57540 || continue
-    command="$(ps -o command= -p "$pid" 2>/dev/null || true)"
-    case "$command" in
-      *"$workdir"* | *"$mock_electron"*)
-        kill -KILL "$pid" 2>/dev/null || true
-        ;;
-    esac
-  done < <(find "$workdir" -type f -name '*.pid' -print 2>/dev/null)
-  if test "${GLM_TEST_KEEP_WORKDIR:-0}" = 1; then
+    glm_test_cleanup_assert_pidfile_dead "$pidfile" || cleanup_pidfile_ec=1
+  done < <(find "$mock_piddir" -type f -name '*.pid' -print 2>/dev/null)
+  test "${cleanup_pidfile_ec:-0}" -eq 0 || drain_ec=1
+  if test "${GLM_TEST_KEEP_WORKDIR:-0}" = 1 || test "$drain_ec" -ne 0; then
     echo "kept launcher test workdir: $workdir" >&2
   else
     rm -rf -- "$workdir"
   fi
+  test "$cleanup_ec" -ne 0 && exit "$cleanup_ec"
+  exit "$drain_ec"
 }
 trap cleanup EXIT
 
@@ -102,14 +82,28 @@ assert_no_residue() {
 }
 
 run_stubborn_case() {
-  local launcher="$1" label="$2" logdir ec lane
+  local launcher="$1" label="$2" logdir ec lane launcher_pid
   logdir="$workdir/$label"
   rm -rf -- "$mock_piddir"
   mkdir -p "$mock_piddir" "$logdir"
   export MOCK_GLM_MODE=stubborn
-  set +e
+  set -m
   timeout --kill-after=2s 15 "$launcher" "$logdir" \
-    >"$workdir/$label.out" 2>&1
+    >"$workdir/$label.out" 2>&1 &
+  launcher_pid=$!
+  set +m
+  glm_test_cleanup_register_pid "$launcher_pid"
+  for _ in {1..1000}; do
+    test "$(find "$mock_piddir" -type f -name '*.pid' | wc -l | tr -d ' ')" = 4 \
+      && break
+    sleep 0.01
+  done
+  test "$(find "$mock_piddir" -type f -name '*.pid' | wc -l | tr -d ' ')" = 4
+  for lane in "${lanes[@]}"; do
+    glm_test_cleanup_register_pidfile "$mock_piddir/$lane.pid"
+  done
+  set +e
+  wait "$launcher_pid"
   ec=$?
   set -e
   case "$ec" in
@@ -157,6 +151,7 @@ run_signal_case() {
     "$launcher" "$logdir" >"$workdir/$label.out" 2>&1 &
   launcher_pid=$!
   set +m
+  glm_test_cleanup_register_pid "$launcher_pid"
   launcher_pgid="$(ps -o pgid= -p "$launcher_pid" | tr -d ' ')"
   test "$launcher_pgid" = "$launcher_pid" || {
     echo "$label: launcher did not receive a dedicated process group" >&2
@@ -173,6 +168,7 @@ run_signal_case() {
 
   for lane in "${lanes[@]}"; do
     pid="$(cat "$mock_piddir/$lane.pid")"
+    glm_test_cleanup_register_pid "$pid"
     writer_pgid="$(ps -o pgid= -p "$pid" | tr -d ' ')"
     manager_pid="$(cat "$logdir/$lane.manager.pid")"
     timeout_pid="$(ps -ax -o ppid=,pid= | awk -v parent="$manager_pid" \
@@ -221,15 +217,20 @@ run_signal_case() {
 }
 
 run_success_case() {
-  local launcher="$1" label="$2" logdir lane ec
+  local launcher="$1" label="$2" logdir lane ec launcher_pid
   logdir="$workdir/$label"
   rm -rf -- "$mock_piddir"
   mkdir -p "$mock_piddir" "$logdir"
   export MOCK_GLM_MODE=ok
   export GLM_LANE_TIMEOUT_SECONDS=5
-  set +e
+  set -m
   timeout --kill-after=2s 15 "$launcher" "$logdir" \
-    >"$workdir/$label.out" 2>&1
+    >"$workdir/$label.out" 2>&1 &
+  launcher_pid=$!
+  set +m
+  glm_test_cleanup_register_pid "$launcher_pid"
+  set +e
+  wait "$launcher_pid"
   ec=$?
   set -e
   if test "$ec" -ne 0; then
@@ -281,9 +282,14 @@ mkdir -p "$mock_piddir"
 export MOCK_GLM_MODE=ok MOCK_GLM_MODE_ADABASIC=fail
 export GLM_LANE_TIMEOUT_SECONDS=5
 aggregate_log="$workdir/aggregate"
-set +e
+set -m
 timeout --kill-after=2s 15 "${launchers[1]}" "$aggregate_log" \
-  >"$workdir/aggregate.out" 2>&1
+  >"$workdir/aggregate.out" 2>&1 &
+aggregate_pid=$!
+set +m
+glm_test_cleanup_register_pid "$aggregate_pid"
+set +e
+wait "$aggregate_pid"
 aggregate_ec=$?
 set -e
 test "$aggregate_ec" -eq 1

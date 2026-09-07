@@ -24,14 +24,23 @@ test -x "$dispatch"
 
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/glm-installed-client.XXXXXX")"
 mock_pidfile="$workdir/mock.pid"
+# shellcheck disable=SC1091
+source "$repo_root/scripts/test/family/glm_test_process_cleanup.sh"
+glm_test_cleanup_init
 cleanup() {
-  local pid
-  pid="$(cat "$mock_pidfile" 2>/dev/null || true)"
-  if [[ "$pid" =~ ^[0-9]+$ ]] && test "$pid" != 57540 \
-    && kill -0 "$pid" 2>/dev/null; then
-    kill -KILL "$pid" 2>/dev/null || true
+  cleanup_ec=$?
+  trap - EXIT
+  set +e
+  glm_test_cleanup_drain
+  drain_ec=$?
+  glm_test_cleanup_assert_pidfile_dead "$mock_pidfile" || drain_ec=1
+  if test "$drain_ec" -eq 0; then
+    rm -rf -- "$workdir"
+  else
+    echo "kept installed-client test workdir after cleanup residue: $workdir" >&2
   fi
-  rm -rf -- "$workdir"
+  test "$cleanup_ec" -ne 0 && exit "$cleanup_ec"
+  exit "$drain_ec"
 }
 trap cleanup EXIT
 
@@ -91,12 +100,15 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   test -s "$mock_pidfile" && break
   sleep 0.05
 done
+test -s "$mock_pidfile"
+mock_pid="$(cat "$mock_pidfile")"
+glm_test_cleanup_register_pid "$mock_pid"
+glm_test_cleanup_register_pid "$GLM_BOUNDED_PID"
 set +e
 glm_bounded_wait
 timeout_ec=$?
 set -e
 case "$timeout_ec" in 124 | 137) ;; *) exit 1 ;; esac
-mock_pid="$(cat "$mock_pidfile")"
 if kill -0 "$mock_pid" 2>/dev/null; then
   echo "installed client left stubborn child alive: $mock_pid" >&2
   exit 1
