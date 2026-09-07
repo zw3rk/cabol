@@ -873,3 +873,9 @@ compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
 test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
 	@echo "Running cross-language equivalence tests..."
 	@dune exec test/equivalence/test_equivalence.exe
+
+.PHONY: test-live-d123-composition
+test-live-d123-composition: ## Verify forty production routes through retained D1/D2/D3 artifacts
+	@echo "Running live family D1/D2/D3 composition..."
+	@dune build @install
+	@timeout --kill-after=30s 1800 dune exec test/family/test_live_d123_composition.exe -- -runner sequential

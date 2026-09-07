@@ -67,3 +67,7 @@ SCRATCH/
 .glm-wo/
 /implementer/
 /build/
+
+# Private live-composition receipts; regenerated from the staged candidate.
+test/family/d123_candidate_install.json
+test/family/d123_live_roots.json

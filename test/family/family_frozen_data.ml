@@ -63,6 +63,21 @@ let required_schema = "cabol.family.frozen-cases/1"
 let expected_semantic_count = 77
 let expected_abi_count = 54
 
+let c32_input_digest json_bytes =
+  let domain = "c32.input" in
+  let length = String.length json_bytes in
+  let buffer = Buffer.create (String.length domain + 8 + length) in
+  Buffer.add_string buffer domain;
+  let rec write_be value remaining =
+    if remaining = 0 then ()
+    else (
+      write_be (value lsr 8) (remaining - 1);
+      Buffer.add_char buffer (Char.chr (value land 0xff)))
+  in
+  write_be length 8;
+  Buffer.add_string buffer json_bytes;
+  Cabol_common.Sha256.hex_string (Buffer.contents buffer)
+
 let unique_ids cases label =
   let seen = ref [] in
   List.iter
@@ -79,6 +94,12 @@ let validate loaded =
   if List.length loaded.abi_cases <> expected_abi_count then fail "abi_cases count";
   unique_ids loaded.semantic_cases "semantic_cases";
   unique_ids loaded.abi_cases "abi_cases";
+  List.iter
+    (fun (case : frozen_case) ->
+      let digest = c32_input_digest case.input_json_bytes in
+      if not (String.equal digest case.input_sha256) then
+        fail ("input_sha256 mismatch " ^ case.id))
+    (loaded.semantic_cases @ loaded.abi_cases);
   loaded
 
 let parse_frozen_case : Yojson.Safe.t -> frozen_case = function
