@@ -13,6 +13,7 @@ module Runner = L4_public_route_runner
 module D1 = Cabol_family_driver.Driver_d1
 module D2 = Cabol_family_driver.Driver_d2
 module D3 = Cabol_family_driver.Driver_d3
+module R2 = Evidence.Artifact_receipt_r2
 module R3 = Evidence.Retained_vector_r3
 module R4 = Evidence.Cost_serialization_r4
 module D3_input = Evidence.Publication_input_d3
@@ -482,6 +483,33 @@ let dump_cost value =
     (R3.Tool_name.to_string (R4.Tool.name (R4.Cost.tool value)))
     (option_text R3.Tool_version.to_string (R4.Tool.version (R4.Cost.tool value)))
 
+let r2_diff first second =
+  let left = D3_input.Accepted.artifact_receipt first.Seam.publication_input in
+  let right = D3_input.Accepted.artifact_receipt second.Seam.publication_input in
+  let pairs = [
+    "source", R2.Accepted.source left, R2.Accepted.source right;
+    "invalid", R2.Invalid_source.file (R2.Accepted.invalid_source left),
+      R2.Invalid_source.file (R2.Accepted.invalid_source right);
+    "pretty", R2.Accepted.pretty_uplc left, R2.Accepted.pretty_uplc right;
+    "compact", R2.Accepted.compact_uplc left, R2.Accepted.compact_uplc right;
+    "map", R2.Accepted.source_map left, R2.Accepted.source_map right;
+    "fingerprint", R2.Accepted.fingerprint left, R2.Accepted.fingerprint right;
+  ] in
+  List.filter_map (fun (label,a,b) ->
+    let aa = R2.File_fact.bytes a and bb = R2.File_fact.bytes b in
+    if R2.File_fact.path a = R2.File_fact.path b && Bytes.equal aa bb then None
+    else
+      let rec first_difference i =
+        if i >= min (Bytes.length aa) (Bytes.length bb) || Bytes.get aa i <> Bytes.get bb i
+        then i else first_difference (i+1) in
+      let offset = first_difference 0 in
+      let excerpt bytes =
+        let start = max 0 (offset-30) in
+        Bytes.sub_string bytes start (min 100 (Bytes.length bytes-start)) in
+      Some (Printf.sprintf "R2 %s: paths A=%s B=%s lengths A=%d B=%d first-difference=%d A=%S B=%S"
+        label (R2.File_fact.path a) (R2.File_fact.path b)
+        (Bytes.length aa) (Bytes.length bb) offset (excerpt aa) (excerpt bb))) pairs
+
 let r4_diff first second =
   let left = D3_input.Accepted.r4_facts first.Seam.publication_input in
   let right = D3_input.Accepted.r4_facts second.Seam.publication_input in
@@ -513,12 +541,12 @@ let r4_diff first second =
             ^ dump_serialization "double-cbor" (R4.Accepted.double_cbor fact)
           ]
         in
-        let a_lines = dump_side "A" fact_a and b_lines = dump_side "B" fact_b in
+        let a_lines = dump_side "" fact_a and b_lines = dump_side "" fact_b in
         List.iter2
           (fun left_line right_line ->
             if not (String.equal left_line right_line) then (
-              add (id_a ^ " " ^ left_line);
-              add (id_a ^ " " ^ right_line)))
+              add (id_a ^ " A" ^ left_line);
+              add (id_a ^ " B" ^ right_line)))
           a_lines b_lines)
       left;
   List.rev !lines
@@ -1896,7 +1924,7 @@ let characterize_r4_route ~label profile_text jobs_pairs _ctxt =
             in
             (true, pair ^ ": R5 sealed (" ^ sample ^ ")")
         | Error error ->
-            let diffs = r4_diff first second in
+            let diffs = r2_diff first second @ r4_diff first second in
             ( false,
               String.concat "\n"
                 ((pair ^ " R5 "
