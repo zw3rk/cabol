@@ -184,6 +184,26 @@ let primary_source_path (input : Backend_input.t) : string =
 (* Print + optional source map                                         *)
 (* ------------------------------------------------------------------ *)
 
+let origin_matches_source (input : Backend_input.t) (loc : Cabol_common.Ast.loc) =
+  List.exists (fun (source : Backend_input.source_file) ->
+    source.path <> "" && source.path = loc.filename) input.source_files
+
+(** The low-level UPLC printer accepts provenance without a source inventory.
+    Apply the backend's exact filename boundary before passing nodes to it. *)
+let qualified_map_term input term =
+  let open Cabol_uplc.Uplc_ast in
+  let rec walk = function
+    | TLocated (loc, body) ->
+        let body = walk body in
+        if origin_matches_source input loc then TLocated (loc, body) else body
+    | Lambda (name, body) -> Lambda (name, walk body)
+    | Apply (fn, arg) -> Apply (walk fn, walk arg)
+    | Delay body -> Delay (walk body)
+    | Force body -> Force (walk body)
+    | (Var _ | Constant _ | Builtin _ | Error) as term -> term
+  in
+  walk term
+
 (** Print UPLC text and optional source-map v3 JSON. Explicit declaration
     facts win per name; qualified optimized CPS bindings fill missing names.
     Occurrence queues remain explicit: node provenance carries derived uses. *)
@@ -208,13 +228,12 @@ let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
       Add_locations_enhanced.cps_binding_locations optimized_cps.body
       |> List.filter (fun (name, (loc : Cabol_common.Ast.loc)) ->
           not (List.mem_assoc name loc_map) &&
-          List.exists (fun (source : Backend_input.source_file) ->
-            source.path <> "" && source.path = loc.filename) input.source_files)
+          origin_matches_source input loc)
     in
     let loc_map = loc_map @ derived in
     let uplc_text, enhanced =
       Cabol_uplc.Span_final_complete.generate_complete ~pretty:config.pretty
-        ~use_locs ~loc_map ~synthetic_names uplc_prog.term
+        ~use_locs ~loc_map ~synthetic_names (qualified_map_term input uplc_prog.term)
     in
     let mappings =
       Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced
