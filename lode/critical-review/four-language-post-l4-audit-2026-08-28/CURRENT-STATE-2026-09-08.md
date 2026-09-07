@@ -264,3 +264,49 @@ statement/expression spans remain unfinished; no protected map was refreshed.
 The whole-tree cleared review of `4ba888fd1` timed out before finalizing.
 A bounded fresh Sol pass is finalizing its concrete findings and dispositions
 at `d3dc7056a`/`9fd6ba29e`; neither provisional file is an approval.
+
+### Exact follow-up evidence
+
+Shared CPS builder/BE-E010 milestone `d04902ed6` and CABOL AST origins
+`5b808d9e4` are committed only in `cabol-cps-located-phase-b-20260908`.
+The four builder/error tests and three real-AST tests pass. The final bounded
+CPS/backend/integration alias command exits 0; `make test-property` exits 0.
+Logs: `cps-b-ast-gates-r2.log`, `cps-b-ast-property.log`. One attempted concurrent
+Dune invocation was rejected by the normal build lock and was rerun sequentially;
+no lock was removed. Four structural residual tests needed transparent wrapper
+stripping in their ordering-only helper; all 75 then passed with unchanged
+runtime and ordering assertions. No golden/map artifacts were edited.
+
+The independent public provenance probe proves an architectural blocker:
+CPS-to-UPLC reorders a TLet body and argument; UPLC DCE deletes earlier uses.
+A name-ordered queue therefore attributes the retained late use to an earlier
+source coordinate. The verbatim `CPS-B-PROVENANCE-ANALYSIS` dossier contains the
+probes. A separate controller worktree `cabol-uplc-provenance-20260908` at
+`d04902ed6` is preparing the minimal UPLC node-provenance candidate. Its public
+variant compatibility and the conflict between explicit use queues and precise
+optimized use attribution must be reviewed before integration.
+
+Private D123 head `74b32077c` completed all 40 routes twice: 80 cases and 568
+vectors per generation. Its 29 tests have four failures (all 40 R5 comparisons,
+two focused R4/R5 checks, and the dependent retained-root assertion). Nothing
+is published as qualified. Diagnostic-only `8f148d968` identifies the cause:
+source-map `file` contains D1's fresh random `cabol-family-<nonce>` artifact
+root. Pretty/compact/source/fingerprint facts match in the Karda FC00 probe,
+but map bytes differ at that path. Exact R5 comparison is correctly refusing
+those differing artifacts. A read-only architecture review is choosing the
+smallest production repair; do not normalize R5, scrub retained bytes, or make
+the random allocator deterministic without reviewing its contract.
+Logs: `d123-recovered-gates.log`, `d123-r2-diff-probe.log`.
+
+PasCard manager reports reviewed GREEN `acf40a994` after RED `bb6043d6c`,
+including six parse tests, full lane, examples, installed boundaries, and the
+21-case route suite. Final combined-range dossier is pending before replay.
+The controller grammar census must migrate its retired Parse consumer to the
+shipped parse CLI, which now owns both current syntax families.
+
+Both whole-integration external review processes reached their wall-clock
+limits before producing a complete final report. Their exact partial reports
+are preserved under explicit PARTIAL filenames. They establish the two
+pinned-head dependency defects already fixed by `d3dc7056a` and `9fd6ba29e`,
+but supply no final approval. A cleared integrated-tree final review remains
+required after the remaining implementation slices.
