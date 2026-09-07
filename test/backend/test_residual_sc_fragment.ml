@@ -2047,6 +2047,7 @@ let test_signer_count_shape_size_and_determinism _ =
 
 let uplc_nodes term =
   let rec go = function
+    | U.TLocated (_, term) -> go term
     | U.Var _ | U.Constant _ | U.Error | U.Builtin _ -> 1
     | U.Delay t | U.Force t -> 1 + go t
     | U.Lambda (_, t) -> 1 + go t

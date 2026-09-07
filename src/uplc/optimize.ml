@@ -2,6 +2,25 @@
 
 open Uplc_ast
 
+let rec view = function TLocated (_, term) -> view term | term -> term
+
+let rec erase_locations = function
+  | TLocated (_, term) -> erase_locations term
+  | Delay term -> Delay (erase_locations term)
+  | Lambda (name, body) -> Lambda (name, erase_locations body)
+  | Apply (f, x) -> Apply (erase_locations f, erase_locations x)
+  | Force term -> Force (erase_locations term)
+  | (Var _ | Constant _ | Error | Builtin _) as term -> term
+
+(** A beta-reduced variable occurrence keeps its use-site provenance only
+    when the replacement is another variable occurrence. Wrapping a constant
+    or compound replacement would hide optimizer redexes and attach a name-use
+    location to nodes that no longer contain that name. *)
+let rec relocate_variable_use loc = function
+  | TLocated (_, term) -> relocate_variable_use loc term
+  | Var _ as term -> TLocated (loc, term)
+  | term -> term
+
 (** Optimize away identity applications: (λx.x) arg → arg.
 
     The previous implementation fell through on Delay/Force, leaving
@@ -11,7 +30,10 @@ open Uplc_ast
     wrappers persisted into the final UPLC. Adding Delay/Force
     recursion lets the rewrite reach those positions. *)
 let rec optimize_identity_applications = function
-  | Apply (Lambda (param, Var var), arg) when param = var ->
+  | TLocated (loc, term) ->
+      TLocated (loc, optimize_identity_applications term)
+  | Apply (Lambda (param, body), arg) when
+      (match view body with Var var -> param = var | _ -> false) ->
       (* Identity application: (λx.x) arg → arg *)
       optimize_identity_applications arg
   | Apply (f, arg) ->
@@ -25,6 +47,7 @@ let rec optimize_identity_applications = function
 (** Check if a name is used (free) in a UPLC term. *)
 let rec is_name_used name term =
   match term with
+  | TLocated (_, term) -> is_name_used name term
   | Var n -> n = name
   | Lambda (n, body) ->
       (* If n shadows name, x can't be used in body *)
@@ -39,6 +62,9 @@ let rec is_name_used name term =
     name [n] with [replacement]. Handles shadowing in Lambda binders,
     and correctly recurses into Delay/Force nodes. *)
 let rec uplc_subst n replacement = function
+  | TLocated (loc, Var (Name (v, _))) when v = n ->
+      relocate_variable_use loc replacement
+  | TLocated (loc, term) -> TLocated (loc, uplc_subst n replacement term)
   | Var (Name (v, _)) when v = n -> replacement
   | Var _ as v -> v
   | Lambda (Name (v, idx), b) when v = n -> Lambda (Name (v, idx), b)  (* Shadowing *)
@@ -52,6 +78,10 @@ let rec uplc_subst n replacement = function
     string-based helper remains for compatibility, but compiler rewrites must
     never conflate two binders that share display text. *)
 let rec uplc_subst_name target replacement = function
+  | TLocated (loc, Var name) when name = target ->
+      relocate_variable_use loc replacement
+  | TLocated (loc, term) ->
+      TLocated (loc, uplc_subst_name target replacement term)
   | Var name when name = target -> replacement
   | Var _ as var -> var
   | Lambda (name, body) when name = target -> Lambda (name, body)
@@ -67,6 +97,7 @@ let rec uplc_subst_name target replacement = function
 
 (** Count name occurrences in a term (needed for safe beta reduction). *)
 let rec count_name_uses name = function
+  | TLocated (_, term) -> count_name_uses name term
   | Var n -> if n = name then 1 else 0
   | Lambda (n, body) -> if n = name then 0 else count_name_uses name body
   | Apply (f, x) -> count_name_uses name f + count_name_uses name x
@@ -82,6 +113,7 @@ module ExactNameSet = Set.Make (struct
 end)
 
 let rec free_name_set = function
+  | TLocated (_, term) -> free_name_set term
   | Var name -> ExactNameSet.singleton name
   | Lambda (name, body) -> ExactNameSet.remove name (free_name_set body)
   | Apply (f, x) -> ExactNameSet.union (free_name_set f) (free_name_set x)
@@ -92,6 +124,7 @@ let rec free_name_set = function
     and capture analysis below key on the string name (DeBruijn binders
     never occur in the textual codegen path). *)
 let rec free_var_names = function
+  | TLocated (_, term) -> free_var_names term
   | Var (Name (s, _)) -> SSet.singleton s
   | Var (DeBruijn _) -> SSet.empty
   | Lambda (Name (s, _), body) -> SSet.remove s (free_var_names body)
@@ -113,6 +146,7 @@ let uplc_would_capture name replacement term =
   if SSet.is_empty fv then false
   else
     let rec walk under_fv = function
+      | TLocated (_, term) -> walk under_fv term
       | Var (Name (s, _)) -> s = name && under_fv
       | Var (DeBruijn _) -> false
       | Lambda (Name (b, _), body) ->
@@ -135,6 +169,7 @@ let uplc_would_capture_name target replacement term =
   if ExactNameSet.is_empty free then false
   else
     let rec walk under_free_binder = function
+      | TLocated (_, term) -> walk under_free_binder term
       | Var name -> name = target && under_free_binder
       | Lambda (name, body) ->
           name <> target
@@ -176,6 +211,7 @@ let builtin_may_fail = function
     failing builtin is itself a harmless value) — safe, since a false
     "non-total" only declines a rewrite. *)
 let rec is_total = function
+  | TLocated (_, term) -> is_total term
   | Error -> false
   | Builtin b -> not (builtin_may_fail b)
   | Apply (f, x) -> is_total f && is_total x
@@ -192,12 +228,14 @@ let rec is_total = function
     sound to inline even a non-total value (its evaluation — and any
     failure — happens regardless). *)
 let rec occurs_strict name = function
+  | TLocated (_, term) -> occurs_strict name term
   | Var (Name (s, _)) -> s = name
   | Apply (f, x) -> occurs_strict name f || occurs_strict name x
   | Force t -> occurs_strict name t
   | Delay _ | Lambda _ | Var (DeBruijn _) | Constant _ | Error | Builtin _ -> false
 
 let rec occurs_strict_name target = function
+  | TLocated (_, term) -> occurs_strict_name target term
   | Var name -> name = target
   | Apply (f, x) -> occurs_strict_name target f || occurs_strict_name target x
   | Force term -> occurs_strict_name target term
@@ -207,6 +245,7 @@ let rec occurs_strict_name target = function
     Used by beta_reduce to decide whether inlining multi-use arguments
     is profitable. *)
 let rec term_weight = function
+  | TLocated (_, term) -> term_weight term
   | Var _ | Constant _ | Builtin _ | Error -> 1
   | Lambda (_, body) -> 1 + term_weight body
   | Apply (f, x) -> 1 + term_weight f + term_weight x
@@ -231,6 +270,7 @@ let is_inline_profitable ~weight:w ~uses:n =
     proof-preparation workload. Never drops error-containing arguments.
     Unused bindings with Error are left to eliminate_dead_bindings. *)
 let rec beta_reduce = function
+  | TLocated (loc, term) -> TLocated (loc, beta_reduce term)
   | Apply (Lambda (name, body), arg) ->
       let body' = beta_reduce body in
       let arg' = beta_reduce arg in
@@ -277,6 +317,7 @@ let rec beta_reduce = function
     destructuring of ScriptContext) are safe to eliminate when unused —
     they're deterministic data extractions with no intentional error paths. *)
 let rec contains_error = function
+  | TLocated (_, term) -> contains_error term
   | Error -> true
   | Apply (f, x) -> contains_error f || contains_error x
   | Lambda (_, body) -> contains_error body
@@ -285,6 +326,7 @@ let rec contains_error = function
   | Var _ | Constant _ | Builtin _ -> false
 
 let rec eliminate_dead_bindings = function
+  | TLocated (loc, term) -> TLocated (loc, eliminate_dead_bindings term)
   | Apply (Lambda (name, body), arg) ->
       let body' = eliminate_dead_bindings body in
       let arg' = eliminate_dead_bindings arg in
@@ -316,6 +358,7 @@ let eliminate_dead_bindings_fixpoint term =
     simplification, the Force and Delay become adjacent and can
     be cancelled. *)
 let rec eliminate_force_delay = function
+  | TLocated (loc, term) -> TLocated (loc, eliminate_force_delay term)
   | Force (Delay t) -> eliminate_force_delay t
   | Apply (f, x) ->
       Apply (eliminate_force_delay f, eliminate_force_delay x)
@@ -337,6 +380,7 @@ let eliminate_force_delay_fixpoint term =
     Evaluates compile-time-known expressions, enabling downstream dead
     code elimination when branches become statically determined. *)
 let rec constant_fold = function
+  | TLocated (loc, term) -> TLocated (loc, constant_fold term)
   (* Arithmetic *)
   | Apply (Apply (Builtin AddInteger, Constant (Integer n1)), Constant (Integer n2)) ->
       Constant (Integer (Z.add n1 n2))
@@ -409,7 +453,8 @@ let free_vars_set = free_name_set
     In strict UPLC, eta reduction Lambda(x, Apply(f, Var x)) → f is only
     safe when f is a value. If f is an application like [x x], evaluating
     it eagerly could diverge (e.g., Y combinator vs Z combinator). *)
-let is_value = function
+let rec is_value = function
+  | TLocated (_, term) -> is_value term
   | Var _ | Lambda _ | Constant _ | Builtin _ | Delay _ -> true
   | Apply _ | Force _ | Error -> false
 
@@ -418,9 +463,10 @@ let is_value = function
     eta-reducing (lam v [x x v]) → [x x] converts the Z combinator into
     the divergent Y combinator. *)
 let rec eta_reduce = function
-  | Lambda (x, Apply (f, Var x')) when x = x' && is_value f
-      && not (NameSet.mem x (free_vars_set f)) ->
-      eta_reduce f
+  | TLocated (loc, term) -> TLocated (loc, eta_reduce term)
+  | Lambda (x, Apply (f, arg)) when
+      (match view arg with Var x' -> x = x' | _ -> false)
+      && is_value f && not (NameSet.mem x (free_vars_set f)) -> eta_reduce f
   | Apply (f, x) -> Apply (eta_reduce f, eta_reduce x)
   | Lambda (name, body) -> Lambda (name, eta_reduce body)
   | Delay t -> Delay (eta_reduce t)
@@ -437,7 +483,8 @@ let eta_reduce_fixpoint term =
 
 (** Z combinator pattern: λf.(λx.f(λv.x x v))(λx.f(λv.x x v))
     Detect this structural pattern regardless of variable names. *)
-let is_z_combinator = function
+let is_z_combinator term =
+  match erase_locations term with
   | Lambda (f, Apply (
       Lambda (x1, Apply (Var f1, Lambda (v1, Apply (Apply (Var x1a, Var x1b), Var v1a)))),
       Lambda (x2, Apply (Var f2, Lambda (v2, Apply (Apply (Var x2a, Var x2b), Var v2a))))))
@@ -450,6 +497,7 @@ let is_z_combinator = function
 
 (** Count Z combinator occurrences in a UPLC term *)
 let rec count_z_combinators = function
+  | TLocated (_, term) -> count_z_combinators term
   | t when is_z_combinator t -> 1
   | Apply (f, x) -> count_z_combinators f + count_z_combinators x
   | Lambda (_, body) -> count_z_combinators body
@@ -459,6 +507,8 @@ let rec count_z_combinators = function
 
 (** Replace Z combinator occurrences with a variable reference *)
 let rec replace_z_combinator z_name = function
+  | TLocated (loc, term) ->
+      TLocated (loc, replace_z_combinator z_name term)
   | t when is_z_combinator t -> Var z_name
   | Apply (f, x) -> Apply (replace_z_combinator z_name f, replace_z_combinator z_name x)
   | Lambda (n, body) -> Lambda (n, replace_z_combinator z_name body)
@@ -505,6 +555,7 @@ let share_z_combinator term =
     where x is used only in then_br or only in else_br.
     Float the Apply(Lambda(x, ...), arg) into the relevant Delay branch. *)
 let rec float_lets_inward = function
+  | TLocated (loc, term) -> TLocated (loc, float_lets_inward term)
   | Apply (Lambda (name, body), arg) ->
       let body' = float_lets_inward body in
       let arg' = float_lets_inward arg in
@@ -573,6 +624,7 @@ let collect_forced_builtins term =
     counts := BuiltinMap.add t (cur + 1) !counts
   in
   let rec walk = function
+    | TLocated (_, term) -> walk term
     | Force (Force (Builtin _)) as t -> bump t
     | Force (Builtin _) as t -> bump t
     | Apply (f, x) -> walk f; walk x
@@ -586,6 +638,8 @@ let collect_forced_builtins term =
 
 (** Replace forced-builtin patterns with variable references *)
 let rec replace_forced_builtins name_map = function
+  | TLocated (loc, term) ->
+      TLocated (loc, replace_forced_builtins name_map term)
   | (Force (Force (Builtin _)) as t) ->
       (match BuiltinMap.find_opt t name_map with
        | Some name -> Var name | None -> t)

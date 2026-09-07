@@ -31,6 +31,7 @@ module NameSet = Set.Make(struct
 end)
 
 let rec free_vars = function
+  | TLocated (_, term) -> free_vars term
   | Var n -> NameSet.singleton n
   | Lambda (n, body) -> NameSet.remove n (free_vars body)
   | Apply (f, x) -> NameSet.union (free_vars f) (free_vars x)
@@ -44,6 +45,8 @@ let rec free_vars = function
     terms still compare equal without conflating distinct free variables. *)
 let rec compare_term a b =
   match (a, b) with
+  | TLocated (_, a), b -> compare_term a b
+  | a, TLocated (_, b) -> compare_term a b
   | Var (Name (s1, u1)), Var (Name (s2, u2)) ->
       let by_text = String.compare s1 s2 in
       if by_text <> 0 then by_text else Int.compare u1 u2
@@ -80,7 +83,8 @@ end)
 
 (** Check if a term is trivial (not worth sharing — the let-binding
     overhead exceeds the saving from deduplication). *)
-let is_trivial = function
+let rec is_trivial = function
+  | TLocated (_, term) -> is_trivial term
   | Var _ | Constant _ | Builtin _ | Error -> true
   | _ -> false
 
@@ -88,6 +92,7 @@ let is_trivial = function
     Only pure terms can be safely shared — Error must execute at its
     original position to preserve validation semantics. *)
 let rec is_pure = function
+  | TLocated (_, term) -> is_pure term
   | Error -> false
   | Apply (f, x) -> is_pure f && is_pure x
   | Lambda (_, body) -> is_pure body
@@ -118,6 +123,7 @@ let builtin_may_fail = function
     never adds an abort. Non-total terms are only hoisted when they
     already occur on the program spine (see [apply_cse]). *)
 let rec is_total = function
+  | TLocated (_, term) -> is_total term
   | Error -> false
   | Builtin b -> not (builtin_may_fail b)
   | Apply (f, x) -> is_total f && is_total x
@@ -136,6 +142,7 @@ end)
     from sharing tiny expressions where the let-binding costs more than
     the duplication. *)
 let rec weight = function
+  | TLocated (_, term) -> weight term
   | Var _ | Constant _ | Builtin _ | Error -> 1
   | Lambda (_, body) -> 1 + weight body
   | Apply (f, x) -> 1 + weight f + weight x
@@ -150,6 +157,7 @@ let min_cse_weight = 4
 let rec has_subterm haystack needle =
   if compare_term haystack needle = 0 then true
   else match haystack with
+  | TLocated (_, term) -> has_subterm term needle
   | Apply (f, x) -> has_subterm f needle || has_subterm x needle
   | Lambda (_, body) -> has_subterm body needle
   | Delay t -> has_subterm t needle
@@ -163,6 +171,7 @@ let rec has_subterm haystack needle =
 let normalize_term term =
   let counter = ref 0 in
   let rec go env = function
+    | TLocated (loc, term) -> TLocated (loc, go env term)
     | Var (Name _ as name) ->
         (match List.assoc_opt name env with
          | Some canonical -> Var (DeBruijn canonical)
@@ -188,11 +197,16 @@ let normalize_term term =
     so are excluded. A non-total candidate is safe to hoist only if it
     occurs here, because then it is already evaluated unconditionally. *)
 let spine_norms term =
-  let rec strip = function Lambda (_, b) -> strip b | t -> t in
+  let rec strip = function
+    | TLocated (_, term) -> strip term
+    | Lambda (_, b) -> strip b
+    | t -> t
+  in
   let acc = ref TermSet.empty in
   let rec walk t =
     acc := TermSet.add (normalize_term t) !acc;
     match t with
+    | TLocated (_, term) -> walk term
     | Apply (Lambda (_, body), x) ->
         (* A let-binding `(\x. body) arg`: in strict UPLC the argument and
            the let-body are both always evaluated, so both stay on the
@@ -229,6 +243,7 @@ let apply_cse term =
       norm_counts := TermMap.add norm (count, orig) !norm_counts
     end;
     match term with
+    | TLocated (_, inner) -> walk inner
     | Apply (f, x) -> walk f; walk x
     | Lambda (_, body) -> walk body
     | Delay t -> walk t
@@ -297,6 +312,11 @@ let apply_cse term =
         | None -> replace_children term
       else replace_children term
     and replace_children = function
+      (* A wrapper is the same semantic node, so keep walking in
+         [replace_children] mode. Calling [replace] here could match the
+         enclosing candidate through location-insensitive comparison and
+         create a self-referential CSE definition. *)
+      | TLocated (loc, term) -> TLocated (loc, replace_children term)
       | Apply (f, x) -> Apply (replace f, replace x)
       | Lambda (n, body) -> Lambda (n, replace body)
       | Delay t -> Delay (replace t)

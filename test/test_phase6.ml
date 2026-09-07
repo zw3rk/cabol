@@ -93,6 +93,7 @@ let test_source_map_printer_preserves_bytestring_hex _ =
 let rec count_uplc_builtin target =
   let open Cabol_uplc.Uplc_ast in
   function
+  | TLocated (_, term) -> count_uplc_builtin target term
   | Builtin b when b = target -> 1
   | Builtin _ | Var _ | Constant _ | Error -> 0
   | Delay t | Force t | Lambda (_, t) -> count_uplc_builtin target t
@@ -101,6 +102,7 @@ let rec count_uplc_builtin target =
 let rec has_lambda_named expected =
   let open Cabol_uplc.Uplc_ast in
   function
+  | TLocated (_, term) -> has_lambda_named expected term
   | Lambda (Name (actual, _), body) ->
       actual = expected || has_lambda_named expected body
   | Lambda (DeBruijn _, body) | Delay body | Force body ->
