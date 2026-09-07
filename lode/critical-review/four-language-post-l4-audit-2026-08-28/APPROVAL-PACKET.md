@@ -1402,7 +1402,7 @@ reviewer must approve the candidate before composition.
 ## UP-01 — Carry variable-use origins through the public UPLC AST
 
 **Decision:** Prepared; user approval pending. Independent repair re-review
-is in progress; do not integrate this public variant change yet.
+approves exact `93347f504`; do not integrate this public variant change yet.
 
 The accepted CPS location work exposes a later-stage requirement: CPS lowering
 reorders uses, and UPLC optimization deletes or substitutes them. Name-ordered
@@ -1436,7 +1436,10 @@ That exact rejection is preserved in
 `UPLC-PROVENANCE-CLEARED-REQUEST-CHANGES-2026-09-08.md`. RED `0f2650501` and GREEN
 `93347f504` in `cabol-cps-located-phase-b-20260908` address the finding. The
 10-case provenance suite and combined CPS/backend/integration/LSP gates pass.
-An independent re-review must clear the repair before this proposal is used.
+The independent re-review clears that exact repair: 11/11 independent controls,
+10/10 candidate cases, and the expected 1/10 RED failure. Verbatim evidence is
+`UPLC-PROVENANCE-R2-CLEARED-APPROVE-2026-09-08.md`. This source review is not
+user approval of the public compatibility boundary.
 
 The composed backend also filters node origins against exact nonempty source
 paths, preserves explicit declaration/use-table authority per table, and keeps
