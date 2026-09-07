@@ -36,3 +36,19 @@ Both commands run with cwd equal to the candidate worktree; the explicit control
 
 Runtime assertions execute emitted UPLC and classify unsupported/non-unit evaluator results as errors, not validator rejection. Five walks each cover N-late success, N+1-late rejection, early success followed by an over-bound tail, and N no-match rejection. Executable controls show old unbounded artifacts accept the same over-bound contexts. Seven additional overload combinations cover bound source operands and decoded contexts. Signer-only Cancel with nine unread outputs accepts. Purpose tests cover all six tags/outer arities, the six-by-six wrong-purpose matrix, and short/long fields. Inner payloads in these purpose-only tests are opaque placeholders; they do not establish full typed governance-payload validation.
 
+## R2 evidence repair
+
+Candidate `4099a380d` supersedes R1 `fd5a022aa`. The R1 cleared review is preserved verbatim in `BOUNDS-SUBSTRATE-R1-CLEARED-REQUEST-CHANGES-2026-09-08.md`.
+
+Production behavior is unchanged. Removed the two trailing EOF blank lines. Boundary tests now compile one artifact inside each walk/overload matrix and execute all four existing conditions against it. This groups the same assertions into 28 tests instead of 62 and adds two emitted-gate catalogue mutation controls.
+
+Purpose fields now use canonical CurrencySymbol bytes, V3 TxOutRef/Nothing datum, PubKeyCredential, TxCertPoolRetire, StakePoolVoter, and an InfoAction ProposalProcedure, including integer index/deposit/epoch fields. Encodings were checked against the primary [Plutus V3 Contexts declarations and indexed instances](https://plutus.cardano.intersectmbo.org/haddock/master/plutus-ledger-api/src/PlutusLedgerApi.V3.Contexts.html).
+
+`timeout --kill-after=10s 600s make test-enrolled-route-bounds-substrate` passes 28/28 plus installed bytecode/native clients and forged/update negatives. Log: `/private/tmp/cabol-completion-20260908/bounds-r2-focused.log`. This uses the already provisioned Nix OCaml 5.3.0/Dune 3.18.2 environment. Exact base-to-head `git diff --check a83b82a0c` passes.
+
+Supplemental pre-change API RED:
+`timeout --kill-after=10s 120s bash scripts/test/family/test_enrolled_route_bounds_api.sh /private/tmp/cabol-completion-20260908/bounds-base.ERupCr/repo/_build/install/default/lib`.
+This same source-client gate exits 2 at the independently built exact `a83b82a0c` prefix because `Cabol_backend.Enrolled_sc_fragment` is absent. The head prefix passes. The explicit prefix is test-only and never changes the product profile. Log: `/private/tmp/cabol-completion-20260908/bounds-base-api-red.log`. The first historical RED commit did already contain the profile/catalogue scaffold; that sequencing error is not rewritten or concealed. The additional base run supplies the missing before-change API evidence, alongside the independently reproduced 15 dynamic RED failures.
+
+All R1 broader gates remain valid for unchanged production code; R2 reran the modified focused suite and API checks. A new cleared exact-head review is pending.
+
