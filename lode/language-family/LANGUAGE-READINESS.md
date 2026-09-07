@@ -7,9 +7,11 @@
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
 **2026-09-08 integration update:** reviewed route/source repairs are composed
-on `integration/four-language-completion-20260908` through `67f29c2ce`.
-The four language gates pass, with portfolio 30/30, native identity 5/5, and
-route runner 13/13. The independently approved shared S8/O8/I64/P64 backend
+on `integration/four-language-completion-20260908` through `3df505f05`.
+The four language gates passed before PasCard consolidation; the full PasCard
+gate now passes after consolidation, with portfolio 31/31, native identity
+5/5, and four installed compile profiles. The route runner passed 13/13.
+The independently approved shared S8/O8/I64/P64 backend
 profile also passes on the composed branch. Frontend adoption of those bounds,
 source-location repairs, live artifact composition, and renewed qualification
 remain open. The current artifact audit rejects stale evidence; these passing
