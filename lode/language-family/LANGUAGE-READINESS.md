@@ -7,10 +7,13 @@
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
 **2026-09-08 integration update:** reviewed route/source repairs are composed
-on `integration/four-language-completion-20260908` through `3df505f05`.
-The four language gates passed before PasCard consolidation; the full PasCard
-gate now passes after consolidation, with portfolio 31/31, native identity
-5/5, and four installed compile profiles. The route runner passed 13/13.
+on `integration/four-language-completion-20260908` through `b2d3d71bf`.
+The independently approved D04 live-chain slice now reproduces five exact
+contexts with a freshly built official-ledger extractor. After integration,
+AdaBasic, Karda, CardaLog, portfolio 31/31, native identity 5/5 and all four
+installed compile profiles pass. PasCard has one failing PC-03 interface
+digest assertion under investigation; its full gate passed at `3df505f05`
+before D04. The route runner previously passed 13/13.
 The independently approved shared S8/O8/I64/P64 backend
 profile also passes on the composed branch. Frontend adoption of those bounds,
 source-location repairs, live artifact composition, and renewed qualification
