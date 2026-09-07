@@ -224,7 +224,8 @@ let reset_direct_uplc_counters () =
 
 (** Supply explicit source declarations. The backend derives binding facts
     after optimization and carries occurrence locations on UPLC nodes. *)
-let build_source_map_locs ~program ~synthetic_loc_map:_ ~output_file :
+let build_source_map_locs ~program
+    ~synthetic_loc_map:(_ : (string * Cabol_common.Ast.loc) list) ~output_file :
     Cabol_backend.Backend_input.source_map_locs =
   let decl_locs, _ =
     Cabol_cps.Add_locations_enhanced.build_split_loc_map program

@@ -62,7 +62,8 @@ let validate_for_batch file program =
       if print_validation_errors file errors then Error "validation failed"
       else require_type_safe program
 
-let build_source_map_locs ~program ~synthetic_loc_map:_ ~output_file :
+let build_source_map_locs ~program
+    ~synthetic_loc_map:(_ : (string * Cabol_common.Ast.loc) list) ~output_file :
     Cabol_backend.Backend_input.source_map_locs =
   let decl_locs, _ =
     Cabol_cps.Add_locations_enhanced.build_split_loc_map program
