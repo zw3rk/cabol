@@ -184,13 +184,11 @@ let primary_source_path (input : Backend_input.t) : string =
 (* Print + optional source map                                         *)
 (* ------------------------------------------------------------------ *)
 
-(** Print UPLC text and optional source-map v3 JSON.
-
-    When [input.source_map_locs] is [Some], use the frontend-supplied
-    name→loc tables (CABOL Class A maps). When [None], emit maps with
-    empty tables (CPS-span / unlocated) so non-CABOL callers can still
-    request a map skeleton. *)
+(** Print UPLC text and optional source-map v3 JSON. Explicit declaration
+    facts win per name; qualified optimized CPS bindings fill missing names.
+    Occurrence queues remain explicit: node provenance carries derived uses. *)
 let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
+    ~(optimized_cps : Cps_ast.program)
     (uplc_prog : Cabol_uplc.Uplc_ast.program) :
     string * string option * string option =
   let compact =
@@ -206,6 +204,14 @@ let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
       | None ->
           ( [], [], Hashtbl.create 1, primary_source_path input ^ ".uplc")
     in
+    let derived =
+      Add_locations_enhanced.cps_binding_locations optimized_cps.body
+      |> List.filter (fun (name, (loc : Cabol_common.Ast.loc)) ->
+          not (List.mem_assoc name loc_map) &&
+          List.exists (fun (source : Backend_input.source_file) ->
+            source.path <> "" && source.path = loc.filename) input.source_files)
+    in
+    let loc_map = loc_map @ derived in
     let uplc_text, enhanced =
       Cabol_uplc.Span_final_complete.generate_complete ~pretty:config.pretty
         ~use_locs ~loc_map ~synthetic_names uplc_prog.term
@@ -414,7 +420,7 @@ let compile_from_cps_body (config : Backend_config.t)
               else
                 (* 11–12. Print / optional source maps / artifact. *)
                 let uplc_text, uplc_compact_text, source_map_v3 =
-                  print_uplc ~config ~input uplc_prog
+                  print_uplc ~config ~input ~optimized_cps:final_prog uplc_prog
                 in
                 let source_map_error =
                   match source_map_v3 with
