@@ -856,27 +856,46 @@ let looks_like_script_argument_surface (src : string) : bool =
   in
   has_plutus state || has_with_as_do state || has_params_scriptcontext state
 
+(** The two supported current v2 syntax families and the one deterministic
+    rule that picks between them (R1 parse-route repair). Shared by
+    [compile_source_v2], [check_source], and the shipped CLI parse via the
+    private [parse_source] below — the selector lives here so the entry
+    points cannot drift apart. *)
+type current_route =
+  | Route_script_record  (** Script-argument / narrowing tokens → Menhir owner. *)
+  | Route_canonical_current  (** Every other current v2 source → Canonical V2. *)
+
+(** Nongoal preflight, then the token-fold route owner. The selected owner's
+    result or diagnostic is final; callers never fall back to the other
+    family. *)
+let select_current_route ~(filename : string) (src : string) :
+    (current_route, Nongoal.hit) result =
+  match Nongoal.detect ~filename src with
+  | Some hit -> Error hit
+  | None ->
+      Ok
+        (if looks_like_script_argument_surface src then Route_script_record
+         else Route_canonical_current)
+
 let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
     (src : string) : Compile.compile_outcome =
-  (* Singular v2 owner (OX-E03/E09): nongoal preflight, then exactly one
-     parser. Script-record tokens go to Menhir; every other source goes to
-     Canonical V2. The chosen owner's error is final — no residual, RD,
+  (* Singular v2 owner (OX-E03/E09): [select_current_route], then exactly
+     one parser. The chosen owner's error is final — no residual, RD,
      recovery-vault, or Menhir-after-canonical fallback. *)
-  match Nongoal.detect ~filename src with
-  | Some hit -> nongoal_outcome hit
-  | None ->
-      if looks_like_script_argument_surface src then
-        match Parse_checked.menhir_of_string_detailed ~filename src with
-        | Ok d ->
-            compile_parsed_source ?config ?purpose ~filename ?output_file
-              ~detailed:d src (Parse_checked.program_of_detailed d)
-        | Error err ->
-            {
-              artifacts = None;
-              diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
-            }
-      else
-        Canonical_v2.compile_source ?config ?purpose ~filename ?output_file src
+  match select_current_route ~filename src with
+  | Error hit -> nongoal_outcome hit
+  | Ok Route_script_record -> (
+      match Parse_checked.menhir_of_string_detailed ~filename src with
+      | Ok d ->
+          compile_parsed_source ?config ?purpose ~filename ?output_file
+            ~detailed:d src (Parse_checked.program_of_detailed d)
+      | Error err ->
+          {
+            artifacts = None;
+            diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
+          })
+  | Ok Route_canonical_current ->
+      Canonical_v2.compile_source ?config ?purpose ~filename ?output_file src
 
 let compile_source ?config ?purpose (src : string) =
   compile_source_v2 ?config ?purpose src
@@ -953,28 +972,55 @@ let script_argument_lowering_check ~filename (src : string) (prog : Ast.program)
             ~source:src ~plutus_primary ()
       | _ -> [])
 
+(** Script-record owner's check: Menhir [Parse_diag] + Typing + lowering.
+    Reached only on the [Route_script_record] leg of [select_current_route],
+    so no second token-fold selection here. *)
 let menhir_check_source ~filename src =
   match Parse_checked.menhir_of_string_detailed ~filename src with
   | Error err -> [ Parse_checked.diagnostic_of_parse_error err ]
   | Ok d -> (
       let typing = Parse_checked.validate_detailed ~filename d in
       if Diagnostic.has_error typing then typing
-      else if looks_like_script_argument_surface src then
+      else
         typing
         @ script_argument_lowering_check ~filename src
             (Parse_checked.program_of_detailed d)
             ~plutus_primary:
               (Parse_checked.plutus_primary_of_detailed ~filename d)
-            ()
-      else typing)
+            ())
 
 let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
-  match Nongoal.detect ~filename src with
-  | Some hit -> (nongoal_outcome hit).diagnostics
-  | None ->
-      if looks_like_script_argument_surface src then
-        menhir_check_source ~filename src
-      else Canonical_v2.check_source ~filename src
+  match select_current_route ~filename src with
+  | Error hit -> (nongoal_outcome hit).diagnostics
+  | Ok Route_script_record -> menhir_check_source ~filename src
+  | Ok Route_canonical_current -> Canonical_v2.check_source ~filename src
+
+(** Syntax-only parse result for either supported current family. Private to
+    the product unit: the public facade ([Pascard]) does not re-export it, and
+    the shipped executable binds it locally against this unit's private CMI. *)
+type parsed_current =
+  | Parsed_script_record of Ast.program
+        (** Menhir script-argument program (no typing/lowering ran). *)
+  | Parsed_canonical_current of Canonical_v2.parsed
+        (** Canonical current v2 program (surface + typed). *)
+
+(** Parse [src] syntax-only under the same [select_current_route] owner as
+    [check_source] / [compile_source_v2]. The selected owner's parse result
+    or located parse diagnostic is final: no fallback to the other family,
+    and no typing, lowering, or backend compile runs here. *)
+let parse_source ?(filename = "<input>") (src : string) :
+    (parsed_current, Diagnostic.t list) result =
+  match select_current_route ~filename src with
+  | Error hit -> Error (nongoal_outcome hit).diagnostics
+  | Ok Route_script_record -> (
+      match Parse_checked.menhir_of_string_detailed ~filename src with
+      | Ok d ->
+          Ok (Parsed_script_record (Parse_checked.program_of_detailed d))
+      | Error err -> Error [ Parse_checked.diagnostic_of_parse_error err ])
+  | Ok Route_canonical_current -> (
+      match Canonical_v2.parse ~filename src with
+      | Ok parsed -> Ok (Parsed_canonical_current parsed)
+      | Error err -> Error (diagnostics_of_bridge_error ~filename err))
 
 let check_file (path : string) : Diagnostic.t list =
   match

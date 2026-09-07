@@ -72,4 +72,9 @@
  (public_name pascard)
  (name pascard_main)
  (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel unix)
+ ; The shipped CLI binds the private Product_compile route seam
+ ; (parse_source / parsed_current) through this local include path. The
+ ; CMI stays private to the library's objs dir, so installed consumers
+ ; cannot resolve it — only this in-tree executable stanza opts in.
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
  (modules pascard_main))
