@@ -161,3 +161,58 @@ installed public-route and bounds matrices.
 Tracked implementation files remained unchanged. The initial untracked
 `_build_final/`, `_build_iso/`, `_build_iso2/`, and `_build_iso3/` directories
 were preserved.
+
+## Completion campaign in progress — 2026-09-08
+
+The user subsequently requested one subagent per language lane to complete the remaining work. The controller created `integration/four-language-completion-20260908`; `master` stays at restart-review commit `28c6b5421`. This section is a live handoff, not a completion claim.
+
+### Integrated and verified through 9fd6ba29e
+
+- Approved OX-D03 typing repair was merged at `3d11fd9d5`. `make test-ox-d03 test-lsp` passed, including unsafe/correct input pairs and old bytecode/native LSP compatibility.
+- Replayed CardaLog H12 (`79de5230..e72e47bfc`), D123 (`ce064c609..49dba4966`), and FC04 honesty (`42a9951d2..25ec652e7`) without replaying duplicate integration ancestry.
+- Replayed Karda FC07 datum shape (`0a195d3ef..4ade660e3`) and independently reviewed public route/rollback (`42a9951d2..14f21a8a7`), ending at `3acdfd96c`. The new manager review includes 15 additional post-effect rename/restore cases.
+- Replayed approved PasCard PC03 (`4aaedf84d..48405d3eb`), ending at `4ab1a3d57`.
+- Replayed approved AdaBasic AB06 (`79de5230..1e45f556c`) and its seven canonical source updates `c45f5b466`.
+- Restored required canonical source/coverage dependencies from `736d8ea29`, `0cf1078c4`, `a524f1492`, `c18be8143`, and Karda GiftDatum `c00b8c12a` with RED `6ae384941`. Did not import old candidate `cell_evidence.json`.
+- Restored the corresponding controller fixture definitions and exact pins: RED `81c0dd261`, source pins from `b3105d8ef`, fixture migration `e4b84a434`, and unfiltered parity `81a424bb8`. Integration `9fd6ba29e` verifies all 153 source rows against actual bytes. All four verdict comparisons remain; the intermediate historical FC07 filter was not retained.
+
+Exact successful combined checks:
+
+```sh
+timeout --kill-after=30s 1200s nix develop -c make -k test-karda test-cardalog test-pascard
+timeout --kill-after=30s 1200s nix develop -c bash -c 'dune build @install && make -k test-adabasic test-family-portfolio test-family-native-identity test-family-l4-route-runner'
+```
+
+Logs: `/private/tmp/cabol-completion-20260908/integrated-lanes-round1.log` and `integration-source-deps-round2.log`. Both exit 0. Final portfolio 30/30, native identity 5/5, route runner 13/13; no skips. An earlier AdaBasic run encountered inconsistent stale installed CMIs; rebuilding `@install` made the unchanged installed-client tests pass. Earlier source/fixture dependency failures are recorded in the round-1 logs.
+
+Coverage audit currently fails honestly with `EVIDENCE-STALE` on the changed PasCard FC01 source. The remaining artifact records must be regenerated from the final composed routes. Source hashes alone do not close artifact or publication qualification.
+
+### Shared substrate candidate and review
+
+The controller implemented RB-01 only in `cabol-postl4-bounds-substrate-r1`: RED `1e5004139`, GREEN `fd5a022aa`, based on `a83b82a0c`. The sealed S8/O8/I64/P64 profile and twelve strict helpers pass 62 emitted-UPLC cases, installed bytecode/native and private-profile negatives, backend/kernel tests, clean-copy installed linking, the route runner, all four public profiles, portfolio, and native identity. See `BOUNDS-SUBSTRATE-HANDOFF-2026-09-08.md`.
+
+A fresh cleared GPT-5.6-sol xhigh reviewer is checking exact `fd5a022aa`. It independently reproduced GREEN 62/62, RED 34 cases with the expected 15 failures, and the exact two-file installed inventory delta. Its provisional finding is trailing blank lines in the new ML/MLI at the base-to-head diff boundary. The final verdict remains pending. Do not compose or dispatch frontend bounds GREENs before approval.
+
+A separate fresh cleared GPT-5.6-sol xhigh review of the whole integration snapshot `4ba888fd1` is running after approximately 50 commits. It uses an immutable archive and must distinguish that pinned snapshot from later dependency fixes at `9fd6ba29e`.
+
+### Four lane managers and pending work
+
+Three native GPT-5.6-sol xhigh managers own PasCard, Karda, and CardaLog. The native thread limit prevented a fourth thread, so a dedicated bounded external Codex GPT-5.6-sol xhigh manager owns AdaBasic. This is four lane ownerships, not four writers in one checkout.
+
+- **Karda:** reviewed R4 is integrated. RB-01 ten-route WO and residual inventory are saved under `/private/tmp/cabol-completion-20260908/karda/`. Bounds-first dispatch will use a new isolated task worktree after shared approval. Later CPS-span reconciliation must preserve every strict bound. Existing span tip `c4a99817d` passes local focused checks but needs coordinated CPS integration.
+- **PasCard:** fresh `f5a74b7df` consolidation review found public `parse` rejects the current FC07 script-record syntax that `check/compile` own. A bounded GLM repair is active. The separate CPS-span worktree is only `504370356` (Phase A); no PasCard B05 implementation exists. Rewrite its WO for current owned routes, excluding retired V1.
+- **CardaLog:** dirty B05 tip `4a16249e8` plus ten source files remains preserved. Repeated parameters collapse to primary coordinates and a helper leaks inferred API. Full old span gate has six failures despite weak focused tests passing. One GLM process ended externally with exit 143 before its 1800-second limit, leaving only an exploratory probe and Dune stanza. A final 900-second repair is running; no more automatic retries after it.
+- **AdaBasic:** `ff09115d6` preserves/exhaustively walks `TLocated`, but a shipped FC05 source-map probe maps parameter declarations to TARGET line 2 and misattributes uses. AB07 authorizes replacing the raw CMI hash test with exact source API/inventory/client checks; it does not permit new API. A repair WO is preserved under `/private/tmp/cabol-completion-20260908/adabasic/`. Its first GLM dispatch returned `attempt to write a readonly database` in the external manager's narrower sandbox, with no changes; correct the invocation environment before interpreting this as a dead GLM service.
+
+Live process output and provisional reviews are under `/private/tmp/cabol-completion-20260908/`. Preserve final external reviews verbatim in this dossier before integration. GLM direct canary with ZCode 0.16.5 returned READY; do not pass `--max-turns` (advertised by help but rejected by this CLI). Native manager process containment uses explicit cwd, repository bounded-sync scripts, same-shell start/wait, and no shared installer/C03 path.
+
+### Next integration boundaries
+
+1. Close shared bounds review, compose it, and dispatch the Karda ten-route work order. Review every FE repair before replay.
+2. Complete PasCard current-route parsing and all four B05 occurrence-span lanes. Shared Phase A is `89ed8c6dd` plus `504370356`; Phase B is not implemented. Integrate builder location changes and all FE walkers together; follow the exact map-byte approval boundary.
+3. Recover/review corrected live D123 composition from `cabol-postl4-d123-r2` (latest `25ec652e7`). Its private harness has not been integrated. Do not revive the rejected sibling-binary/refresh-source-identity shortcuts.
+4. Complete installed retained-byte/bounds/purpose/publication qualification and fresh source review; then regenerate current facts and living records. Keep Wave 6 and cost-driven optimization frozen until their prerequisite boundary closes.
+
+Process incident: the PasCard manager accidentally operated in the controller cwd while trying to test controller consumer commit `1d71359bf`, created `15f0fd57e`, and reset it to prior `3d11fd9d5`. The controller verified its prior HEAD and tracked state were restored and no work was lost, then prohibited further manager mutations/resets in the controller. All subsequent cross-worktree git commands require explicit `git -C`. This was an error, not a permitted workflow.
+
+No push has occurred. Original untracked `_build_final/`, `_build_iso/`, `_build_iso2/`, and `_build_iso3/` remain preserved.
