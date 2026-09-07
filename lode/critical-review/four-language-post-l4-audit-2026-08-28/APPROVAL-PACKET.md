@@ -1398,3 +1398,49 @@ absolute ownership; direct bytecode/native installed API clients; retained
 Karda FC00 and CardaLog FC04 R5 at 1/1, 1/8 and 8/8 jobs; then all 40 routes,
 80 cases and 568 vectors per generation with no R5 differences. A different
 reviewer must approve the candidate before composition.
+
+## UP-01 — Carry variable-use origins through the public UPLC AST
+
+**Decision:** Prepared; user approval pending. Independent repair re-review
+is in progress; do not integrate this public variant change yet.
+
+The accepted CPS location work exposes a later-stage requirement: CPS lowering
+reorders uses, and UPLC optimization deletes or substitutes them. Name-ordered
+location queues cannot identify the surviving occurrence. The exact public
+source API proposal is one constructor:
+
+```ocaml
+(* Cabol_uplc.Uplc_ast.term *)
+| TLocated of Cabol_common.Ast.loc * term
+```
+
+No UPLC public function or map/snapshot record type changes. Existing exhaustive
+UPLC matches must add a case that unwraps `TLocated` and rebuild. The concrete
+observed frontend boundary is PasCard's property-test normalizer at
+`test/pascard/test_l_p2_properties.ml`; the same coordinated window also repairs
+previously approved CPS exhaustive matches in all four lanes. This approval
+would cover the exact new UPLC constructor and those mechanical exhaustive
+client adaptations. It would not permit other API growth or weaken tests.
+
+Codegen places wrappers on variable leaves and inherits the nearest enclosing
+CPS origin, with nested override and sibling isolation. Printers, validators and
+reference evaluation treat them as semantically transparent. O0–O3 codegen
+output is checked for unchanged UPLC text while variable origins survive
+reordering and removal. Arbitrary direct placement of public wrappers between
+structural optimizer patterns is not promised to give identical optimized
+syntax; the compiler does not generate that shape.
+
+The reviewed initial candidate `5abfea927` was rejected for an identity
+optimization that kept the argument origin instead of the retained use origin.
+That exact rejection is preserved in
+`UPLC-PROVENANCE-CLEARED-REQUEST-CHANGES-2026-09-08.md`. RED `0f2650501` and GREEN
+`93347f504` in `cabol-cps-located-phase-b-20260908` address the finding. The
+10-case provenance suite and combined CPS/backend/integration/LSP gates pass.
+An independent re-review must clear the repair before this proposal is used.
+
+The composed backend also filters node origins against exact nonempty source
+paths, preserves explicit declaration/use-table authority per table, and keeps
+unqualified empty/disabled maps. CABOL CLI, batch and LSP callers supply source
+declarations and use node provenance. Their public argument/result types are
+preserved. This does not authorize changes to tracked source-map bytes: the
+four-lane code composition and separate exact map-diff approval remain required.
