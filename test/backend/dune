@@ -52,3 +52,8 @@
  (name test_publication_fs)
  (libraries cabol.backend cabol.common ounit2 unix)
  (modules test_publication_fs publication_fs_core_testable))
+
+(test
+ (name test_enrolled_route_bounds)
+ (modules test_enrolled_route_bounds)
+ (libraries cabol.backend cabol.common cabol.cps cabol.kernel cabol.uplc ounit2))

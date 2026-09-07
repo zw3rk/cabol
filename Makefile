@@ -873,3 +873,7 @@ compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
 test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
 	@echo "Running cross-language equivalence tests..."
 	@dune exec test/equivalence/test_equivalence.exe
+
+.PHONY: test-enrolled-route-bounds-substrate
+test-enrolled-route-bounds-substrate: ## Verify enrolled runtime bounds and every V3 purpose
+	@dune exec test/backend/test_enrolled_route_bounds.exe -- -runner sequential
