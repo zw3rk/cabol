@@ -356,3 +356,36 @@ and unapproved. Public `Uplc_ast.term` constructor compatibility must be
 reviewed explicitly. Backend optimized-snapshot merging, source-filename
 qualification, CLI/batch/LSP declaration fallback and four-lane composition
 remain unfinished. No published maps or goldens have been refreshed.
+
+### Verified follow-through
+
+PasCard's exact mechanical correction is reviewed and replayed at `3df505f05`.
+`timeout --kill-after=30s 900s bash -c 'dune build @install && make test-pascard test-family-portfolio test-family-native-identity test-family-l4-public-compile'`
+now exits 0. The full lane, 31 portfolio cases, five native identities and four
+installed profiles pass. Log: `pascard-consolidated-integrated-gates-r2.log`.
+The manager is preparing a separate bounded GLM RB-01 migration of the four
+current production lowerers, reusing existing 50 wrong-purpose cases.
+
+Shared CPS candidate `2b9e218eb` adds qualified optimized binding snapshots
+and per-name explicit declaration precedence in backend emission. RED
+`cd93fc241` has one expected missing-derived-map failure; GREEN passes three
+map cases, including unmatched/empty source paths, raw/disabled maps and
+explicit output authority. Bounded CPS/backend/integration aliases exit 0.
+The preceding generated-origin milestone also passes `make test-property`.
+Logs: `cps-b-map-snapshot-{red,green,gates}.log` and
+`cps-b-owned-snapshot-property.log`. UPLC use-node filename filtering still
+requires the separate provenance candidate, so this is not full Phase B.
+
+AdaBasic has one narrowly scoped bounded external Sol manager working on the
+already-approved AB-07 installed API test replacement via GLM, in a new
+isolated worktree. It must preserve the existing B05 coordinate RED failures;
+a passing AB-07 slice does not make the lane green. Its outer limit is 900s.
+
+C03 candidate `cabol-c03-r15-20260908` starts from rejected `da436a3d6`.
+RED `ba2af694b` reproduces static executable dispatch bypasses and a harmless
+static printf false positive; GREEN `6118c235b` resolves known static tokens.
+`timeout 60 make test-glm-dispatch-docs` passes all 39 tests and tracked census.
+Karda manager independently owns the remaining lifecycle cleanup repair in
+that controller worktree. No shared skill installation occurred. A fresh
+`/bin/ps -p 57540` finds no process; the historical orphan is not claimed alive.
+C03 remains unmerged and unapproved until cleanup and independent review pass.
