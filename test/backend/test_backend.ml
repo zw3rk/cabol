@@ -97,7 +97,7 @@ let test_sz_cps_pp_exact _ =
 
 let test_sz_builder_preserves_z _ =
   let sp = Cps_builder.synthetic_span () in
-  match Cps_builder.integer sp sz_positive with
+  match Cps_ast.strip_locations (Cps_builder.integer sp sz_positive) with
   | Cps_ast.TValue (Cps_ast.VInteger z) ->
       assert_bool "Z value preserved" (Z.equal z sz_positive)
   | _ -> assert_failure "Cps_builder.integer did not construct VInteger"
@@ -105,7 +105,7 @@ let test_sz_builder_preserves_z _ =
 let test_sz_optimizer_fixpoint_preserves_literal _ =
   let original = sz_program sz_negative in
   let optimized = Optimize.optimize_program_fixpoint original in
-  match optimized.body with
+  match Cps_ast.strip_locations optimized.body with
   | Cps_ast.THalt (Cps_ast.TValue (Cps_ast.VInteger z)) ->
       assert_bool "optimizer preserved arbitrary-precision literal"
         (Z.equal z sz_negative)

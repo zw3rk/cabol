@@ -426,7 +426,9 @@ let[@warning "-32"] rec find_prim op = function
 let rec find_cont name = function
   | C.TLocated (_, term) -> find_cont name term
   | C.TLetCont (candidate, params, body, rest) when candidate = name ->
-      Some (params, body, rest)
+      (* Ordering assertions inspect semantic structure; source wrappers are
+         checked separately by the exact-location suites. *)
+      Some (params, C.strip_locations body, C.strip_locations rest)
   | C.TValue _ | C.TVar _ | C.TError _ -> None
   | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
       (match find_cont name a with Some x -> Some x | None -> find_cont name b)

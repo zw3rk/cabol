@@ -55,33 +55,32 @@ let error_be_e010 ?(language_id : string option) ~(field : string) () :
        via Cabol_fields."
     ()
 
-(** Fold every subterm of a CPS term (pre-order). *)
-let rec fold_term (f : 'a -> Cps_ast.term -> 'a) (acc : 'a)
-    (t : Cps_ast.term) : 'a =
-  let acc = f acc t in
-  match t with
-  | Cps_ast.TLocated (_, term) -> fold_term f acc term
-  | Cps_ast.TValue _ | Cps_ast.TVar _ | Cps_ast.TError _ -> acc
-  | Cps_ast.TLet (_, t1, t2) -> fold_term f (fold_term f acc t1) t2
-  | Cps_ast.TLetCont (_, _, t1, t2) -> fold_term f (fold_term f acc t1) t2
-  | Cps_ast.TApp (fn, args) ->
-      List.fold_left (fold_term f) (fold_term f acc fn) args
-  | Cps_ast.TContApp (_, args) -> List.fold_left (fold_term f) acc args
-  | Cps_ast.TPrimApp (_, args, _) -> List.fold_left (fold_term f) acc args
-  | Cps_ast.TIf (c, a, b) ->
-      fold_term f (fold_term f (fold_term f acc c) a) b
-  | Cps_ast.TSelect (inner, _) -> fold_term f acc inner
-  | Cps_ast.THalt body -> fold_term f acc body
-
-(** Collect every field name selected via [TSelect] in a program body. *)
-let collect_tselect_fields (prog : Cps_ast.program) : string list =
-  fold_term
-    (fun acc t ->
-      match t with
-      | Cps_ast.TSelect (_, field) -> field :: acc
-      | _ -> acc)
-    [] prog.body
-  |> List.rev
+(** Collect selected fields and their nearest enclosing source location.
+    The location is an argument to each subtree visit, so a located sibling
+    cannot attribute later unlocated terms. *)
+let collect_tselect_fields (prog : Cps_ast.program) =
+  let rec walk primary acc = function
+    | Cps_ast.TLocated (loc, term) ->
+        let primary : Diagnostic.loc =
+          { filename = loc.filename; line_start = loc.line_start;
+            line_end = loc.line_end; col_start = loc.col_start;
+            col_end = loc.col_end }
+        in
+        walk (Some primary) acc term
+    | Cps_ast.TValue _ | Cps_ast.TVar _ | Cps_ast.TError _ -> acc
+    | Cps_ast.TLet (_, a, b) | Cps_ast.TLetCont (_, _, a, b) ->
+        walk primary (walk primary acc a) b
+    | Cps_ast.TApp (fn, args) ->
+        List.fold_left (walk primary) (walk primary acc fn) args
+    | Cps_ast.TContApp (_, args) | Cps_ast.TPrimApp (_, args, _) ->
+        List.fold_left (walk primary) acc args
+    | Cps_ast.TIf (condition, yes, no) ->
+        walk primary (walk primary (walk primary acc condition) yes) no
+    | Cps_ast.TSelect (inner, field) ->
+        walk primary ((field, primary) :: acc) inner
+    | Cps_ast.THalt term -> walk primary acc term
+  in
+  List.rev (walk None [] prog.body)
 
 (** Admit [field_strategy]: under [No_fields], any [TSelect] yields hard
     [BE-E010] errors. Returns the field_info to feed codegen (empty when
@@ -97,7 +96,8 @@ let admit_field_strategy ~(language_id : string option)
       else
         let diags =
           List.map
-            (fun field -> error_be_e010 ?language_id ~field ())
+            (fun (field, primary) ->
+              { (error_be_e010 ?language_id ~field ()) with Diagnostic.primary })
             fields
         in
         (Field_analysis.empty_field_info, diags)

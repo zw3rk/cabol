@@ -11,10 +11,9 @@
       for hand-built or deserialized CPS that still carries
       [Cps_ast.TSelect].
 
-    Phase A compatibility: [Cps_ast.term] can represent locations, but every
-    constructor in this module still calls [ignore_span] and emits raw CPS.
-    The coordinated Phase B integration will attach these spans after every
-    frontend walker is migrated. Prefer real source locations; use
+    Every term constructor retains its span in [Cps_ast.TLocated].
+    Consumers must handle that semantically transparent wrapper. Prefer real
+    source locations; use
     [synthetic_span] only for fixtures without a surface location. *)
 
 open Cabol_cps

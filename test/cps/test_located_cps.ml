@@ -78,15 +78,17 @@ let test_printer_is_location_insensitive _ =
     (Cps_pp.term_to_string
        (located outer_loc (located inner_loc raw_term)))
 
-let test_builder_remains_explicitly_unlocated _ =
+let test_builder_retains_exact_locations _ =
   let sp = Cabol_backend.Cps_builder.synthetic_span ~filename:"builder" () in
+  let loc : Cabol_common.Ast.loc =
+    { filename=sp.filename; line_start=sp.line_start; line_end=sp.line_end;
+      col_start=sp.col_start; col_end=sp.col_end }
+  in
   let built =
     Cabol_backend.Cps_builder.halt sp (Cabol_backend.Cps_builder.int sp 7)
   in
-  assert_nearest None built;
-  match built with
-  | THalt (TValue (VInt 7)) -> ()
-  | _ -> assert_failure "Phase A must not wrap Cps_builder output"
+  assert_nearest (Some loc) built;
+  assert_equal (TLocated (loc, THalt (TLocated (loc, TValue (VInt 7))))) built
 
 let test_validator_and_field_analysis_ignore_locations _ =
   let raw_bad : program =
@@ -290,14 +292,14 @@ let test_unlocated_source_map_skeleton_is_byte_identical _ =
     [ Optimization_level.O0; O1; O2; O3 ]
 
 let suite =
-  "located CPS Phase A"
+  "located CPS"
   >::: [
          "representation exact round-trip" >:: test_representation_round_trip;
          "nearest location selection" >:: test_nearest_location;
          "recursive stripping and semantic equality"
          >:: test_strip_and_semantic_equality;
          "normal printer ignores locations" >:: test_printer_is_location_insensitive;
-         "Cps_builder stays unlocated" >:: test_builder_remains_explicitly_unlocated;
+         "Cps_builder retains exact locations" >:: test_builder_retains_exact_locations;
          "validator and field analysis ignore locations"
          >:: test_validator_and_field_analysis_ignore_locations;
          "substitution preserves use and origin locations"
