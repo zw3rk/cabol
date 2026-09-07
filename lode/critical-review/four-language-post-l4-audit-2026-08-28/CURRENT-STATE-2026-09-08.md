@@ -561,3 +561,8 @@ including the formerly missing-library seam. Full worktree isolation is
 running. Root dispatcher remains unchanged. The newly found parameter forms
 and template mismatch must be repaired and independently reviewed before
 integration.
+
+Further focused C03 review at `9a1e3c335` found the same incomplete static
+executable classification. Preserve the reviewer message verbatim before repair:
+
+> Focused rereview found repair still incomplete at current composition: scanner ACCEPTS known `dispatcher=./glm-dispatch.sh` followed by executable `${dispatcher:=./unused}`, `${dispatcher=./unused}`, `${dispatcher#not-a-prefix}`, `${dispatcher%not-a-suffix}`, `${dispatcher/not-present/replacement}`. It also ACCEPTS literal executable fallbacks `${missing:-./glm-dispatch.sh}` and `${missing-./glm-dispatch.sh}`. /bin/bash controls confirm `:=`, no-match pattern removal, and unset `:-` execute the selected command. This is same static executable-position class, so I cannot approve exact9a1 yet. Conservative fix should likely treat any recognized expansion of a known dispatch-valued variable as possible dispatch unless it proves a non-dispatch constant, plus detect literal dispatch alternatives; add = and pattern controls. Template at9a1 appears corrected/guarded.
