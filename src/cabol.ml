@@ -222,19 +222,17 @@ let reset_direct_uplc_counters () =
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ()
 
-(** Combine the AST location tables with the owned synthetic-location snapshot
-    returned atomically by [Transform.transform_program_with_locations]. *)
-let build_source_map_locs ~program ~synthetic_loc_map ~output_file :
+(** Supply explicit source declarations. The backend derives binding facts
+    after optimization and carries occurrence locations on UPLC nodes. *)
+let build_source_map_locs ~program ~synthetic_loc_map:_ ~output_file :
     Cabol_backend.Backend_input.source_map_locs =
-  let decl_locs, use_locs =
+  let decl_locs, _ =
     Cabol_cps.Add_locations_enhanced.build_split_loc_map program
   in
-  let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
-  let use_site_names = List.map fst use_locs @ List.map fst synthetic_loc_map in
   {
-    loc_map;
-    use_locs;
-    use_site_names;
+    loc_map = decl_locs;
+    use_locs = [];
+    use_site_names = [];
     output_file;
   }
 
