@@ -333,7 +333,8 @@ test-class-a-family: ## Repeat-build UPLC identity on CABOL family fixtures (M4)
 test-family-portfolio: ## Wave 10 family multi-language portfolio observational tests
 	@echo "Running family portfolio tests (test/family/test_portfolio)..."
 	@dune build @test/family/runtest --force 2>/dev/null || true
-	@dune exec test/family/test_portfolio.exe --force
+	@dune build src/pascard/pascard_main.exe
+	@PASCARD_PUBLIC_CLI="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" dune exec test/family/test_portfolio.exe --force
 
 test-family-native-identity: ## Native checked/planned four-language identity harness
 	@echo "Running native family identity tests (test/family/test_native_identity)..."

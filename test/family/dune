@@ -30,14 +30,19 @@
   cabol.adabasic
   cabol.cardalog
   cabol.karda
-  ounit2)
+  ounit2
+  unix)
  ; The family contract sources are read from the tree at run time, so they
  ; must be declared or dune never copies them into the build directory.
  ; The four native example dirs are here for the shared-corpus parity tests,
  ; which read examples/<lang>/shared_*.<ext> directly. Without them the
  ; parity check reports a missing port under `dune test` while passing under
  ; `dune exec`, because only `dune test` runs in the sandbox.
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{bin:pascard}
+   (run %{test})))
  (deps
+  %{bin:pascard}
   (source_tree ../../examples/family)
   (source_tree ../../examples/pascard)
   (source_tree ../../examples/adabasic)

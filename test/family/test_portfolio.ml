@@ -1528,14 +1528,36 @@ let test_family_cells_share_one_backend_artifact _ =
 
     This is a grammar-acceptance census only — not evidence closure, not L2/L3
     qualification, and not a claim that residual scanners are retired. *)
+let pascard_public_grammar path =
+  let executable =
+    match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
+    | Some path when Sys.file_exists path -> path
+    | _ -> assert_failure "PASCARD_PUBLIC_CLI must name the built public parser"
+  in
+  let null = Unix.openfile "/dev/null" [Unix.O_RDWR] 0 in
+  Fun.protect ~finally:(fun () -> Unix.close null) (fun () ->
+    let pid = Cabol_backend.Pluc_process.create_timeout_process
+        ~argv:[|"timeout"; "-k"; "2s"; "10s"; executable; "parse"; path|]
+        null null null in
+    match snd (Cabol_backend.Pluc_process.waitpid_terminal_nointr pid) with
+    | Unix.WEXITED 0 -> true
+    | Unix.WEXITED (1 | 2) -> false
+    | _ -> assert_failure "public PasCard parser did not finish normally")
+
+let test_pascard_public_grammar_rejects_malformed _ =
+  let path = Filename.temp_file "family-malformed-" ".pascard" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    Out_channel.with_open_text path (fun oc ->
+      output_string oc "program Malformed;\nplutus v3\npurpose spending\ntype Deadline = 1..;\n");
+    assert_bool "the grammar census must reject malformed owned syntax"
+      (not (pascard_public_grammar path)))
+
 let test_cells_accepted_by_the_language_grammar _ =
   let cells = canonical_cells () in
   skip_if (cells = []) "family contracts absent";
-  let grammar lang src =
+  let grammar lang path src =
     match lang with
-    | "pascard" ->
-        Result.is_ok (Cabol_pascard.Parse.of_string src)
-        || Result.is_ok (Cabol_pascard.Canonical_v2.parse ~filename:"<input>" src)
+    | "pascard" -> pascard_public_grammar path
     | "karda" ->
         Result.is_ok (Cabol_karda.Syntax.parse src)
         ||
@@ -1571,7 +1593,7 @@ let test_cells_accepted_by_the_language_grammar _ =
     (fun (contract, ports) ->
       List.iter
         (fun (lang, path, _) ->
-          if grammar lang (read_file path) then
+          if grammar lang path (read_file path) then
             accepted := (contract ^ "/" ^ lang) :: !accepted)
         ports)
     cells;
@@ -1651,6 +1673,8 @@ let suite =
          >:: test_family_cells_share_one_backend_artifact;
          "cells accepted by the language grammar"
          >:: test_cells_accepted_by_the_language_grammar;
+         "public PasCard grammar rejects malformed syntax"
+         >:: test_pascard_public_grammar_rejects_malformed;
          "portfolio docs" >:: test_defects_file_exists;
        ]
 
