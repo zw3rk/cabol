@@ -479,6 +479,29 @@ ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZCODE_CJS" --mode yolo
         self.assertEqual([], self.errors(
             '```bash\nprinter=printf\n"$printer" "%s\\n" ./glm-dispatch.sh\n```\n'))
 
+    def test_static_parameter_dispatch_forms(self) -> None:
+        words = ('${dispatcher:?must-set}', '${dispatcher?must-set}',
+                 '${dispatcher:-./unused}', '${dispatcher-./unused}',
+                 '${dispatcher:+./glm-dispatch.sh}', '${dispatcher+./glm-dispatch.sh}')
+        for word in words:
+            with self.subTest(word=word):
+                prefix = '```bash\ndispatcher=./glm-dispatch.sh\n'
+                self.assert_rejected(prefix + '"' + word + '" --sync\n```\n',
+                                     'direct dispatch lacks glm_bounded_start')
+                self.assertEqual([], self.errors(prefix +
+                    'glm_bounded_start 10 "' + word + '" --sync --task t '
+                    '--branch b --base c --controller-root /tmp/c\n'
+                    'glm_bounded_wait\n```\n'))
+
+    def test_static_parameter_reference_and_empty_values(self) -> None:
+        for word in ('${printer:?must-set}', '${printer:-false}', '${printer:+printf}'):
+            with self.subTest(word=word):
+                self.assertEqual([], self.errors('```bash\nprinter=printf\n"' +
+                    word + '" "%s\\n" ./glm-dispatch.sh\n```\n'))
+        self.assert_rejected('```bash\ndispatcher=\n"${dispatcher:-./glm-dispatch.sh}" --sync\n```\n',
+                             'direct dispatch lacks glm_bounded_start')
+        self.assertEqual([], self.errors('```bash\ndispatcher=\n"${dispatcher-./glm-dispatch.sh}" --sync\n```\n'))
+
     def test_static_bounded_dispatch_is_accepted(self) -> None:
         self.assertEqual([], self.errors(
             '```bash\ndispatcher=./glm-dispatch.sh\n'
