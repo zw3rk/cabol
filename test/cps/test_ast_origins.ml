@@ -40,6 +40,25 @@ let test_condition _ =
 
 let source = "IDENTIFICATION DIVISION.\nCONTRACT-ID. ORIGIN.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\nCOMPILER-TARGET. CARDANO-UPLC-V3.\nDATA DIVISION.\nPROCEDURE DIVISION.\nMAIN.\n    ACCEPT.\nEND CONTRACT ORIGIN.\n"
 
+let test_binding_snapshot _ =
+  let inner = loc 12 8 and outer = loc 11 2 in
+  let term = C.TLet ("unlocated", C.TValue C.VUnit,
+      C.TLocated (outer, C.TLet ("value", C.TValue (C.VInt 7),
+        C.TLocated (inner, C.TLetCont ("finish", ["result"],
+          C.THalt (C.TVar "result"), C.TContApp ("finish", [C.TVar "value"])))))) in
+  let locations = Add_locations_enhanced.cps_binding_locations term in
+  assert_equal ["value",outer; "finish",inner; "result",inner] locations;
+  assert_equal [] (Add_locations_enhanced.cps_binding_locations (C.strip_locations term))
+
+let test_optimized_snapshot _ =
+  let term = C.TLocated (loc 2 1, C.TLet ("discarded", C.TValue (C.VInt 7),
+      C.TLocated (loc 8 3, C.TLet ("retained", C.TVar "ctx", C.THalt (C.TVar "retained"))))) in
+  let program : C.program = {name="snapshot"; params=["ctx"]; body=term; var_encodings=[]} in
+  let optimized = Optimize.optimize_at_level Cabol_common.Optimization_level.O1 program in
+  let snapshot = Add_locations_enhanced.cps_binding_locations optimized.body in
+  assert_bool "an optimized-away binding has no compatibility fact"
+    (not (List.mem_assoc "discarded" snapshot))
+
 let test_public_statement _ =
   let check source =
     let ast = match Cabol_parser.Parse.parse_string ~filename:"ast-origin.cabol" source with
@@ -59,5 +78,6 @@ let () = run_test_tt_main ("CABOL AST CPS origins" >::: [
   "arithmetic origins" >:: test_arithmetic;
   "condition origins" >:: test_condition;
   "public statement origin and shifted control" >:: test_public_statement;
+  "binding snapshot has exact nearest origins" >:: test_binding_snapshot;
+  "snapshot observes optimized terms" >:: test_optimized_snapshot;
 ])
-
