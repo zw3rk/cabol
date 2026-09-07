@@ -389,3 +389,54 @@ Karda manager independently owns the remaining lifecycle cleanup repair in
 that controller worktree. No shared skill installation occurred. A fresh
 `/bin/ps -p 57540` finds no process; the historical orphan is not claimed alive.
 C03 remains unmerged and unapproved until cleanup and independent review pass.
+
+### Shared UPLC composition and additional verification
+
+Immutable UPLC candidate `5abfea927` (RED `323d92bdb`, base `d04902ed6`) now
+propagates the nearest enclosing CPS origin to variable leaves, including nested
+overrides and sibling isolation. Its full manager handoff is preserved as
+`UPLC-PROVENANCE-MANAGER-HANDOFF-2026-09-08.md`. Eight provenance tests, 69
+backend tests, 18 Phase 6 tests and 75 residual tests pass. Public compatibility
+changes only `Uplc_ast.term += TLocated of Ast.loc * term`; exhaustive source
+clients need a case and rebuild. Optimized byte equivalence is claimed for
+codegen-produced variable-leaf wrappers, not arbitrary structural UPLC wrapper
+placement. A fresh Sol high reviewer is checking that exact immutable range.
+No public-variant approval or integration merge has occurred.
+
+Root composed those two commits only in the isolated Phase B worktree
+(`cdeb877ea`, `ef43917ed`). RED qualification output reproduced the expected
+unmatched-source leak; GREEN `8a55f059f` filters UPLC node origins before map
+printing. Contrary to one sentence in the verbatim manager handoff, the
+accepted policy allows `source_map_locs=None` to derive maps WITH a qualifying
+source path; it retains an empty skeleton only WITHOUT a qualifying path.
+Three focused map tests enforce this distinction and explicit authority.
+
+Phase B `d77454739` migrates CABOL CLI, batch and LSP map callers to explicit
+AST declaration fallback, with node origins for uses and backend binding
+snapshots after optimization. The combined bounded CPS/backend/integration/LSP
+aliases exit 0. Public batch CLI 4/4 passes, and `make test-blueprints` using
+the candidate's exact CLI passes all 355 contracts. Logs:
+`cps-b-uplc-composed-gates.log`, `cps-b-public-batch-gates.log`,
+`cps-b-blueprint-gates.log`. No published map candidate, golden or example was
+refreshed. Four-lane composition and the separate exact map review remain open.
+
+D04 repaired candidate `833dba0d5` passes optimized-Python negative provenance
+checks, nine certified transaction body/two full transaction/five context
+checks, kernel 5/5, backend 2/2 and the installed API client. The combined
+command exited 2 only because the ambient shell lacked Cabal. Repeating the
+package check in the pinned ledger Nix shell exits 0. A new detached clean
+checkout at `6176e413b2be9880c23cedbdaa899f9752693b22` is building the checked
+extractor at `/private/tmp/cabol-d04-ledger-rebuild-20260908` under 600s bounds;
+existing ledger checkout configuration was preserved. That fresh build and
+fixture byte replay are not yet complete. Logs:
+`d04-repaired-candidate-gates.log`, `d04-extractor-package-gate.log`,
+`d04-extractor-fresh-build.log`.
+
+AdaBasic AB-07 manager timed out at its 900s outer bound after reconstructing
+all seven complete approved historical interfaces, exact 29-CMI inventory and
+27 installed MLI inventory. No FE commit existed at that point. Its child
+GLM is separately bounded by `timeout --kill-after=10s 600` (verified actual
+PID/PGID 59318, wrapper 59267) and must be checked/reaped at exit before any
+follow-up. The raw baseline exactly reproduces the approved Basic_ir 5829-byte
+SHA-256 anchor. PasCard RB-01 is also still running under its original 1200s
+limit; it has produced a new untracked test but no reviewed GREEN commit.
