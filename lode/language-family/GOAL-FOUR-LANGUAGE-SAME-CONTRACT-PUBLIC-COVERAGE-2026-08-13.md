@@ -135,7 +135,8 @@ Read fully before planning, dispatching, editing, or running heavy commands:
 - `lode/critical-review/cardalog-p0a-r2-2026-08-13/luna-manager-repair2.md`;
 - `lode/language-family/LANGUAGE-READINESS.md`, `FOUR-COMPLETE-STATUS.md`,
   `lode/GAPS.md`, and relevant git history;
-- `~/.grok/skills/glm-lane/SKILL.md` and its full manager protocol.
+- the authoritative repository `.grok/skills/glm-lane/SKILL.md` and its full
+  manager protocol.
 
 Treat summaries as leads. Verify all routes, paths, commands, digests, counts,
 and claims against the live tracked tree.

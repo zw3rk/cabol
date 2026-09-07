@@ -5,9 +5,11 @@
 **Authority:** `lode/language-family/GOAL-LANGUAGES-AMBITIOUS.md` §4,
 `GOAL-PROGRAMME-FULL.md` ROLE SPLIT, `m3/scripts/fe-worker-pane.sh`.
 
-**Middle-manager skill:** `~/.grok/skills/glm-lane/SKILL.md` (also
-`.grok/skills/glm-lane/` in this repo). Coordinator spawns one subagent per
-lane; that subagent **dispatches GLM** via `glm-dispatch.sh`, **waits**,
+**Middle-manager skill:** the reviewed repository copy at
+`.grok/skills/glm-lane/SKILL.md` is authoritative. The installed
+`~/.grok/skills/glm-lane` tree is only a synchronized client mirror.
+Coordinator spawns one subagent per lane; that subagent **dispatches GLM** via
+`glm-dispatch.sh`, **waits**,
 **reviews** (`glm-review-prep.sh` + `make test-<lane>`), then reports.
 Do not skip review. Slash: `/glm-lane`.
 
@@ -23,22 +25,29 @@ Do not skip review. Slash: `/glm-lane`.
 
 | Pane | Worktree | Branch | ACL (write only) |
 |------|----------|--------|------------------|
-| B PasCard | `/Users/angerman/Projects/zw3rk/cabol-pascard` | `family/pascard-dev` | `src/pascard` `test/pascard` `examples/pascard` |
-| A AdaBasic | `…/cabol-adabasic` | `family/adabasic-dev` | `src/adabasic` `test/adabasic` |
-| C Karda | `…/cabol-karda` | `family/karda-dev` | `src/karda` `test/karda` |
-| D CardaLog | `…/cabol-cardalog` | `family/cardalog-dev` | `src/cardalog` `test/cardalog` |
+| B PasCard | `…/cabol-pascard-<task>` | `family/pascard-<task>` | `src/pascard` `test/pascard` `examples/pascard` |
+| A AdaBasic | `…/cabol-adabasic-<task>` | `family/adabasic-<task>` | `src/adabasic` `test/adabasic` |
+| C Karda | `…/cabol-karda-<task>` | `family/karda-<task>` | `src/karda` `test/karda` |
+| D CardaLog | `…/cabol-cardalog-<task>` | `family/cardalog-<task>` | `src/cardalog` `test/cardalog` |
 
 ### Always
 
-- **Dispatch** FE work as a bounded WORK ORDER to the matching worktree via
-  headless zcode/`zrun` (see `lode/language-family/m3/scripts/fe-worker-pane.sh`):
+- **Dispatch** FE work as a bounded WORK ORDER to an exact task worktree via
+  the guarded `glm-lane` launcher:
   ```bash
-  ELECTRON_RUN_AS_NODE=1 /Applications/ZCode.app/Contents/MacOS/ZCode \
-    /Applications/ZCode.app/Contents/Resources/glm/zcode.cjs \
-    --cwd /Users/angerman/Projects/zw3rk/cabol-pascard \
-    --mode yolo --prompt "$(cat path/to/WORK-ORDER.md)"
+  skill_dir="$CABOL_CTRL_ROOT/.grok/skills/glm-lane"
+  source "$skill_dir/scripts/glm-bounded-sync.sh"
+  glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
+    --lane pascard --task "$task" --cwd "$CABOL_PASCARD_ROOT" \
+    --branch "$CABOL_PASCARD_BRANCH" --base "$CABOL_PASCARD_BASE" \
+    --controller-root "$CABOL_CTRL_ROOT" --wo path/to/WORK-ORDER.md --sync
+  set +e
+  glm_bounded_wait
+  dispatch_ec=$?
+  set -e
+  test "$dispatch_ec" -eq 0
   ```
-  Setup: `bash lode/language-family/m3/scripts/setup-fe-worktrees.sh`.
+  Create it with the explicit arguments in `m3/scripts/README.md`.
 - **Concurrent four-lane FE:** 
   `bash lode/language-family/m4/scripts/dispatch-four-glm.sh [logdir]`
   with WOs `m4/WO-{PASCARD,ADABASIC,KARDA,CARDALOG}-*.md` (one GLM per cwd).
@@ -53,6 +62,8 @@ Do not skip review. Slash: `/glm-lane`.
   `test/{pascard,adabasic,karda,cardalog}/`, or `examples/{pascard,…}/`
   **in the controller cwd** “because GLM is slow / zcode is hard.”
 - **Never** run four FE agents on one shared cwd.
+- **Never** dispatch to `cabol-<lane>` or `family/<lane>-dev`. Those shared
+  lanes are retired. Use one task-qualified path and branch per current task.
 - **Never** treat controller DIY FE as goal progress that replaces GLM
   worktrees (document as process failure if it happens; fix by
   re-routing remaining FE to worktrees).
@@ -359,4 +370,3 @@ Consult these before starting work on any feature or fix. Update them when the s
 Target: tmux with Grok controller + four zcode/glm-5.2 FE panes (AdaBasic, PasCard product, Karda, CardaLog).  
 Durable gates/progression: `lode/language-family/m3/TMUX-CONTROLLER-LAYOUT.md`.  
 Until wire-kernel + PasCard smoke: do not run four equal implementers.
-

@@ -1,5 +1,8 @@
 # AdaBasic M3 — Teaching Vertical Spike Note
 
+> **Dispatch status:** Historical record only; not dispatchable. The branch
+> below records the completed spike and must not be reused for new work.
+
 **Status:** prototype / teaching vertical. **Not product.** Branch `family/adabasic-dev`.
 **Tests:** `make test-adabasic` → 15 green (8 A1–A3 + 7 M3).
 

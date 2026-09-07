@@ -123,11 +123,10 @@ IMPLEMENTATION AND REVIEW LAW
 - The controller owns only shared substrate (`src/kernel`, `src/backend`),
   family harnesses, formal/Blaster orchestration, integration gates, and status
   truth.
-- Frontend implementation belongs only in the corresponding isolated worktree:
-  - PasCard: /Users/angerman/Projects/zw3rk/cabol-pascard
-  - AdaBasic: /Users/angerman/Projects/zw3rk/cabol-adabasic
-  - CardaLog: /Users/angerman/Projects/zw3rk/cabol-cardalog
-  - Karda: /Users/angerman/Projects/zw3rk/cabol-karda
+- Frontend implementation belongs only in the corresponding task-qualified
+  worktree. Use `/Users/angerman/Projects/zw3rk/cabol-<lane>-<task>` on branch
+  `family/<lane>-<task>`, bound to one exact controller base commit. Never use
+  the retired shared `cabol-<lane>` or `family/<lane>-dev` lane.
 - Maintain four named FE middle-manager subagents, one per language. A manager
   writes a bounded WORK ORDER, dispatches gpt-5.6-luna in that lane's isolated
   worktree, waits under a wall-clock bound, inspects the complete diff/commit

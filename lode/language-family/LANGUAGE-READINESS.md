@@ -528,7 +528,7 @@ or senior-review law. GLM dispatch helpers remain available at
 - 2026-08-06 (later): PASC-0 **`require … and require …`** chains (Menhir+RD); Seq flatten in lower; SC fixture and-chain residual; example `c01_require_and`; test-pascard **163 OK**.
 - 2026-08-06 (later): PASC-0 **`require-gt/ge` + `if-gt/ge`** (desugar to flipped Lt/Le); error corpus bound/list/threshold; example `c01_require_gt`; test-pascard **164 OK**.
 - 2026-08-06 (later): PASC-0 **`require-between lo x hi`**; SC `deadline` alias (=deadline_ms) for Host_codec field names; parse.mli refreshed; example `c01_require_between`; test-pascard **166 OK**.
-- 2026-08-06 (later): **Process fix** — encoded controller≠FE / GLM worktree law in `Agents.md`, GOAL-LANGUAGES-AMBITIOUS §4, GOAL-PROGRAMME-FULL; remaining FE via WORK ORDER to `cabol-pascard` (no more controller DIY surface).
+- 2026-08-06 (later): **Process fix** — encoded controller≠FE / GLM worktree law in `Agents.md`, GOAL-LANGUAGES-AMBITIOUS §4, GOAL-PROGRAMME-FULL; remaining FE via WORK ORDER to a task-qualified PasCard worktree (no more controller DIY surface).
 - 2026-08-06 (later): **Four concurrent GLM lanes** dispatched (ABAS/KARD/CLOG/PASC) via `m4/scripts/dispatch-four-glm.sh`; controller supervises only.
 - 2026-08-06 (later): Worktrees merged to controller HEAD; **four GLM lanes re-dispatched** (PASC/ABAS/KARD/CLOG); controller gates refreshed (pascard **166 OK**, Class A **8/8**, protos 23/18/21).
 - 2026-08-06 (later): **Harvested multi-lane residuals** — PasCard `c01_deadline_alias` SC residual (**166 OK**); CardaLog vault reject error-term (**19 OK**); Karda library embedding spike (**23 OK**); merged family/*-dev.

@@ -1,5 +1,8 @@
 # Wave 8 — careful engineering plan
 
+> **Dispatch status:** Historical record only; not dispatchable. Any shared
+> lane path below records the completed wave plan and is not current setup.
+
 **Date:** 2026-08-08  
 **Goal authority:** [`GOAL-WAVE8-AUTHENTIC-S3.md`](./GOAL-WAVE8-AUTHENTIC-S3.md)  
 **Blueprint:** [`GEMINI-W8-BLUEPRINT-2026-08-08.md`](./GEMINI-W8-BLUEPRINT-2026-08-08.md)  

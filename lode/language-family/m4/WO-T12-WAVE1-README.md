@@ -28,7 +28,8 @@ Copy WO to `$LOGDIR/WO.md` then:
 ```bash
 source "$skill/scripts/glm-bounded-sync.sh"
 glm_bounded_start 1800 "$skill/scripts/glm-dispatch.sh" \
-  --cwd "$WT" --lane "$LANE" --wo "$LOGDIR/WO.md" \
+  --cwd "$WT" --lane "$LANE" --task "$TASK" --branch "$BRANCH" \
+  --base "$BASE" --controller-root "$CTRL" --wo "$LOGDIR/WO.md" \
   --logdir "$LOGDIR" --sync
 glm_bounded_wait
 ```

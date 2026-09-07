@@ -25,14 +25,14 @@ Read once per session:
 - `references/middle-manager-protocol.md`
 - `references/work-order-template.md`
 
-## Resolve skill dir
+## Resolve the authoritative skill dir
+
+The reviewed skill in the controller repository is authoritative. Do not fall
+back to an installed or lane-worktree copy when it is missing or stale.
 
 ```bash
-skill_dir="${GLM_LANE_SKILL_DIR:-$HOME/.grok/skills/glm-lane}"
-# Project override if present:
-if [[ -f "$(git rev-parse --show-toplevel 2>/dev/null)/.grok/skills/glm-lane/SKILL.md" ]]; then
-  skill_dir="$(git rev-parse --show-toplevel)/.grok/skills/glm-lane"
-fi
+controller_root="${CABOL_CTRL_ROOT:?set CABOL_CTRL_ROOT to the controller repository}"
+skill_dir="$controller_root/.grok/skills/glm-lane"
 test -f "$skill_dir/SKILL.md"
 chmod +x "$skill_dir/scripts/"*.sh
 ```
@@ -46,10 +46,12 @@ Scripts:
 | `scripts/glm-wait.sh` | Retired; fails with migration guidance |
 | `scripts/glm-status.sh` | Poll one logdir or meta |
 | `scripts/glm-review-prep.sh` | Build review dossier + optional test run |
+| `scripts/install-reviewed-skill.sh` | Atomically refresh the installed client mirror from this repository skill |
 
 ## Hard rules (all roles)
 
-1. **One GLM cwd per lane.** Never four GLMs on one tree.
+1. **One GLM cwd per task.** Use only `cabol-<lane>-<task>` linked worktrees
+   on `family/<lane>-<task>`. Shared lane worktrees and branches are retired.
 2. **ACL:** GLM and middle-manager only write paths listed in the WORK ORDER.
 3. **No Co-authored-by / Generated-by** trailers on commits.
 4. **Never** `update_goal(completed)` or claim multi-session goals done from a lane.
@@ -63,7 +65,8 @@ Scripts:
 
 For each lane (example: pascard / adabasic / karda / cardalog):
 
-1. Ensure worktree exists and is on the right branch (project: `m3/scripts/setup-fe-worktrees.sh`).
+1. Create or verify the exact task worktree with all five explicit arguments
+   to `m3/scripts/setup-fe-worktrees.sh`.
 2. Write or point at WORK ORDER files (use template).
 3. `spawn_subagent` with:
 
@@ -73,8 +76,8 @@ cwd: <absolute worktree path>
 capability_mode: all
 description: "lane-<name> middle-manager"
 prompt: |
-  Load and follow skill: $HOME/.grok/skills/glm-lane/SKILL.md
-  (or <repo>/.grok/skills/glm-lane/SKILL.md if present).
+  Load and follow skill: <controller-root>/.grok/skills/glm-lane/SKILL.md.
+  This repository copy is authoritative; do not fall back to ~/.grok.
 
   You are the MIDDLE-MANAGER for lane <name>, not the implementer.
   Cwd is already the isolated worktree. ACL: <paths>.
@@ -84,7 +87,7 @@ prompt: |
   1) <path-or-inline WO>
 
   For each WO:
-    1. Write WO file under cwd if needed (e.g. .glm-wo/WO-….md)
+    1. Keep the WO in the controller tree or another controller-owned path.
     2. Dispatch GLM via scripts/glm-bounded-sync.sh + glm-dispatch.sh --sync
     3. Wait via glm_bounded_wait
     4. Review via scripts/glm-review-prep.sh + make test
@@ -113,43 +116,36 @@ Do **not** implement FE packages in the controller cwd when project law forbids 
 ### B1 — Snapshot base tip
 
 ```bash
-cwd="$PWD"   # must already be the lane worktree
-base=$(git rev-parse --short HEAD)
+controller_root="<absolute-controller-root>"
+cwd="$PWD"   # must already be cabol-<lane>-<task>
+task="<task>"
+branch="family/<lane>-<task>"
+base="<exact-40-hex-controller-base>"
 lane="<lane-name>"
 logdir="${GLM_LOGDIR:-${TMPDIR:-/tmp}/glm-lane-$(id -u)/${lane}-$(date +%Y%m%d-%H%M%S)}"
-mkdir -p "$logdir" .glm-wo
+mkdir -p "$logdir"
 ```
 
 ### B2 — Materialize WORK ORDER
 
-Write `.glm-wo/WO-<slice>.md` from the template. Keep acceptance testable and non-goals explicit.
+Write `WO-<slice>.md` in the controller tree from the template. Keep acceptance
+testable and non-goals explicit. Do not copy the WO into the FE worktree.
 
 ### B3 — Dispatch GLM in a bounded synchronous process group
 
 ```bash
-skill_dir="${GLM_LANE_SKILL_DIR:-$HOME/.grok/skills/glm-lane}"
+skill_dir="$controller_root/.grok/skills/glm-lane"
 source "$skill_dir/scripts/glm-bounded-sync.sh"
 glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
   --cwd "$cwd" \
   --lane "$lane" \
-  --wo "$cwd/.glm-wo/WO-<slice>.md" \
+  --task "$task" \
+  --branch "$branch" \
+  --base "$base" \
+  --controller-root "$controller_root" \
+  --wo "$controller_root/path/to/WO-<slice>.md" \
   --logdir "$logdir" \
   --sync
-```
-
-The dispatch metadata is `$logdir/<lane>.meta.env`.
-
-Optional short prompt override only when no WO file:
-
-```bash
-"$skill_dir/scripts/glm-dispatch.sh" \
-  --cwd "$cwd" --lane "$lane" --logdir "$logdir" --sync \
-  --prompt "GLM lane $lane: … ACL … make test-… green; commit; exit."
-```
-
-### B4 — Wait
-
-```bash
 set +e
 glm_bounded_wait
 dispatch_ec=$?
@@ -160,6 +156,29 @@ case "$dispatch_ec" in
   *) echo "GLM dispatch failed: $dispatch_ec" >&2; exit "$dispatch_ec" ;;
 esac
 ```
+
+The dispatch metadata is `$logdir/<lane>.meta.env`.
+
+Optional short prompt override only when no WO file:
+
+```bash
+glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
+  --cwd "$cwd" --lane "$lane" --task "$task" --branch "$branch" \
+  --base "$base" --controller-root "$controller_root" \
+  --logdir "$logdir" --sync \
+  --prompt "GLM lane $lane: … ACL … make test-… green; commit; exit."
+set +e
+glm_bounded_wait
+dispatch_ec=$?
+set -e
+test "$dispatch_ec" -eq 0
+```
+
+### B4 — Wait
+
+Each B3 example calls the matching `glm_bounded_wait` in the same shell and
+handles its exit status. Do not put work between start and wait, and do not
+start another dispatch before the wait completes.
 
 On **timeout (124)** or empty tip delta: read log tail; if HTTP 524 / hang, **shorten WO** and re-dispatch once. Do not thrash.
 
@@ -205,12 +224,12 @@ Return the fixed block from the spawn prompt (`VERDICT` / `TIP` / `TESTS` / …)
 
 ## CABOL language-family defaults (when in that monorepo)
 
-| Lane | Worktree env / default path | ACL | Test |
-|------|-----------------------------|-----|------|
-| pascard | `CABOL_PASCARD_ROOT` / `…/cabol-pascard` | `src/pascard test/pascard examples/pascard` | `make test-pascard` |
-| adabasic | `CABOL_ADABASIC_ROOT` / `…/cabol-adabasic` | `src/adabasic test/adabasic` | `make test-adabasic` |
-| karda | `CABOL_KARDA_ROOT` / `…/cabol-karda` | `src/karda test/karda` | `make test-karda` |
-| cardalog | `CABOL_CARDALOG_ROOT` / `…/cabol-cardalog` | `src/cardalog test/cardalog` | `make test-cardalog` |
+| Lane | Required task path | ACL | Test |
+|------|--------------------|-----|------|
+| pascard | `CABOL_PASCARD_ROOT=…/cabol-pascard-<task>` | `src/pascard test/pascard examples/pascard` | `make test-pascard` |
+| adabasic | `CABOL_ADABASIC_ROOT=…/cabol-adabasic-<task>` | `src/adabasic test/adabasic` | `make test-adabasic` |
+| karda | `CABOL_KARDA_ROOT=…/cabol-karda-<task>` | `src/karda test/karda` | `make test-karda` |
+| cardalog | `CABOL_CARDALOG_ROOT=…/cabol-cardalog-<task>` | `src/cardalog test/cardalog` | `make test-cardalog` |
 
 ZCode:
 
@@ -236,13 +255,19 @@ Project helpers (optional): `lode/language-family/m4/scripts/dispatch-programme-
 ## Quick reference
 
 ```bash
-skill_dir=$HOME/.grok/skills/glm-lane
+controller_root="${CABOL_CTRL_ROOT:?set CABOL_CTRL_ROOT}"
+skill_dir="$controller_root/.grok/skills/glm-lane"
 # dispatch
 source "$skill_dir/scripts/glm-bounded-sync.sh"
 glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
-  --cwd "$WT" --lane pascard --wo "$WT/.glm-wo/WO.md" \
+  --cwd "$WT" --lane pascard --task "$TASK" --branch "$BRANCH" \
+  --base "$BASE" --controller-root "$CTRL" --wo "$CTRL/path/to/WO.md" \
   --logdir "$LOGDIR" --sync
+set +e
 glm_bounded_wait
+dispatch_ec=$?
+set -e
+test "$dispatch_ec" -eq 0
 # review dossier + tests
 $skill_dir/scripts/glm-review-prep.sh --cwd "$WT" --base "$BASE" --log "$LOGDIR/pascard.log" \
   --test-cmd "make test-pascard" --out "$LOGDIR/pascard-review.md"

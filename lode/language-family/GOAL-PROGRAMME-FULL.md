@@ -56,10 +56,10 @@ Spikes S4/S5 have **prototype** answers (RelCore/ArrayCore host); cost envelopes
 | W2 | Kernel / ABI | Controller + GLM kernel slices |
 | W3 | Corpus / harness / ADR-036 | Controller + GLM harness |
 | W4 | CABOL compat ADR-032 | Controller priority |
-| W5 | **PasCard product** | GLM pane B / `cabol-pascard` |
-| W6 | AdaBasic prototype | GLM pane A / `cabol-adabasic` |
-| W7 | CardaLog prototype | GLM pane D / `cabol-cardalog` |
-| W8 | Karda prototype | GLM pane C / `cabol-karda` |
+| W5 | **PasCard product** | GLM pane B / `cabol-pascard-<task>` |
+| W6 | AdaBasic prototype | GLM pane A / `cabol-adabasic-<task>` |
+| W7 | CardaLog prototype | GLM pane D / `cabol-cardalog-<task>` |
+| W8 | Karda prototype | GLM pane C / `cabol-karda-<task>` |
 | W9 | Tooling / LSP | Controller schedules after M4 progress |
 | W10 | Assurance / cost era | Controller schedules for M5–M6 |
 
@@ -72,10 +72,10 @@ Spikes S4/S5 have **prototype** answers (RelCore/ArrayCore host); cost envelopes
 | Role | Branch | Worktree |
 |------|--------|----------|
 | Controller / integration | `audit/2026-06-17-findings` | `…/cabol` |
-| A AdaBasic | `family/adabasic-dev` | `…/cabol-adabasic` |
-| B PasCard | `family/pascard-dev` | `…/cabol-pascard` |
-| C Karda | `family/karda-dev` | `…/cabol-karda` |
-| D CardaLog | `family/cardalog-dev` | `…/cabol-cardalog` |
+| A AdaBasic | `family/adabasic-<task>` | `…/cabol-adabasic-<task>` |
+| B PasCard | `family/pascard-<task>` | `…/cabol-pascard-<task>` |
+| C Karda | `family/karda-<task>` | `…/cabol-karda-<task>` |
+| D CardaLog | `family/cardalog-<task>` | `…/cabol-cardalog-<task>` |
 | Optional substrate | `family/m1-*` / `family/m2-*` | existing m1/m2 worktrees |
 
 Setup: `m3/scripts/setup-fe-worktrees.sh`.  
@@ -190,12 +190,12 @@ GROK (controller, …/cabol on audit/2026-06-17-findings):
     and GOAL-LANGUAGES-AMBITIOUS §4 (2026-08-06 regression note)
 
 GLM (worktrees via headless zcode --cwd / fe-worker-pane.sh zrun):
-  - ALL FE implementation on family/*-dev worktrees
+  - ALL FE implementation on exact `family/<lane>-<task>` worktrees
   - Optional kernel/backend slices only if controller assigns substrate WO
 
-Isolation: cabol-adabasic / cabol-pascard / cabol-karda / cabol-cardalog.
-Never four agents on one cwd. setup-fe-worktrees.sh if missing.
-Dispatch: ELECTRON_RUN_AS_NODE=1 ZCode zcode.cjs --cwd <worktree> --mode yolo --prompt '…'
+Isolation: one `cabol-<lane>-<task>` / `family/<lane>-<task>` pair per task.
+Never four agents on one cwd. Use explicit `setup-fe-worktrees.sh` arguments.
+Dispatch only through `fe-task-guard.sh` or a launcher that invokes it.
 
 ═══════════════════════════════════════════════════════════════════════
 PHASE ORDER (do not skip gates)

@@ -1,8 +1,8 @@
 # WORK ORDER — AdaBasic / migrate real CPS source spans
 
 **Lane:** `adabasic`
-**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-adabasic`
-**Branch:** `family/adabasic-dev`
+**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-adabasic-cps-spans-r1`
+**Branch:** `family/adabasic-cps-spans-r1`
 **ACL (write only):** `src/adabasic`, `test/adabasic`, `examples/adabasic`
 **Planning state:** dispatch only after the reviewed located-CPS substrate is
 merged and the lane is re-pinned to that integration base

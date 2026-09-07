@@ -1,5 +1,8 @@
 # Handoff for Codex — Wave 11-B + W11-C (continue from Grok session)
 
+> **Dispatch status:** Historical record only; not dispatchable. Any shared
+> lane identity below records this dated handoff and is not current setup.
+
 **Date:** 2026-08-08  
 **Branch:** `audit/2026-06-17-findings`  
 **Last green integrity commit:** `387c6082` — `fix(wave11): residual SC path integrity — multi-signer And, REJECT/unknown errors`  

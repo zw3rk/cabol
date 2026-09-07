@@ -1,6 +1,6 @@
 # WORK ORDER — Karda programme residual (library exit depth)
 
-**Pane:** C / `cabol-karda` / `family/karda-dev`  
+**Pane:** C / launcher-validated `CABOL_FE_*` task identity
 **ACL:** only `src/karda/`, `test/karda/`, `lode/language-family/karda/`  
 **Do not** claim costed bulk UPLC. Do not mark programme goal complete.
 

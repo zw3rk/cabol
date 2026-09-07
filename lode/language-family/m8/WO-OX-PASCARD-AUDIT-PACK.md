@@ -1,8 +1,8 @@
 # WORK ORDER — PasCard / reproducible external audit pack
 
 **Lane:** `pascard`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
-**Branch:** `family/pascard-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard-audit-pack-r1`
+**Branch:** `family/pascard-audit-pack-r1`
 **ACL (write only):** `test/pascard`, `examples/pascard`
 **Test target:** `make test-pascard`
 **Planning base:** `f1153f91`

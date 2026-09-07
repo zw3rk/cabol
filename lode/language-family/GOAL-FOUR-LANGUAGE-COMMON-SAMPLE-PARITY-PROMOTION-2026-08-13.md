@@ -97,7 +97,8 @@ Read fully before planning, dispatching, editing, or running heavy commands:
   `lode/FULL-COMPLETION-STATUS.md`, and current public-route registry;
 - the four-language whole-code and sample-parity critical-review dossiers;
 - rejected M-V3 through M-V8 evidence as negative lessons only;
-- `~/.grok/skills/glm-lane/SKILL.md` and its complete middle-manager protocol;
+- the authoritative repository `.grok/skills/glm-lane/SKILL.md` and its
+  complete middle-manager protocol;
 - relevant git history and current live processes/worktrees.
 
 Treat summaries as leads. Verify every route, file, command, digest, and claim
