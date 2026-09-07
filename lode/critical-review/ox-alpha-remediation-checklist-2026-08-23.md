@@ -466,7 +466,8 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   [Plutus V3 node tests](https://github.com/IntersectMBO/cardano-node-tests/blob/e1275f9d4efac35a6ac4ea8f50189bf329c9c769/cardano_node_tests/tests/tests_plutus_v3/test_mint_build.py)
   construct and submit transactions against an active cluster. Neither source
   supplies a checked-in live raw-transaction/resolved-UTxO/protocol trace
-  bundle, so using either alone would not close this row. **Closed 2026-09-02:**
+  bundle, so using either alone would not close this row. **Implemented
+  2026-09-02; independently approved and integrated 2026-09-08:**
   `lode/critical-review/ox-d04-live-chain-conformance-2026-09-02/` preserves
   two named preprod Conway transactions and all seven transactions that supply
   their regular/reference UTxOs. The official Mithril v2 client certified all
@@ -481,6 +482,12 @@ FL-W6-12. Those findings are integrated into FL-W-1-12…14 and FL-W6-01/12.
   TxInfo, nested-Map Value, and Spending/Minting/Rewarding shapes. Compiled
   residual signer, validity, and value predicates agree on positive and
   one-boundary-negative verdicts; corrupted serialized values fail closed.
+  Fresh official-ledger rebuild and exact five-context replay passed. The
+  repaired candidate `833dba0d5` has independent
+  [R2 approval](four-language-post-l4-audit-2026-08-28/OX-D04-R2-CLEARED-APPROVE-2026-09-08.md)
+  and is integrated at `b2d3d71bf`. Its integrated D04 gate passes. The broader
+  family run has one separate PasCard CMI digest assertion pending; D04 does
+  not promote family artifact qualification.
 - [ ] **OX-D05 — per-language editor tooling.** Define the shared LSP seam and
   deliver language-aware diagnostics/navigation for the frontend routes, or
   obtain explicit acceptance of the multi-year deferment. CABOL-only LSP
