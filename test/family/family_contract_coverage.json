@@ -1594,8 +1594,8 @@
     [
       "source-033",
       "examples/cardalog/shared_signer_count.clog",
-      482,
-      "c13bed920b860188427661bfaa9881bbcfa19a46a9eb9d37f6ac5c889937f7c0",
+      913,
+      "e2bd6830796ca2c9e32fa9f79adff67010329ed212395b69521850a639c796d3",
       "frontend",
       null,
       [],
@@ -1735,8 +1735,8 @@
     [
       "source-041",
       "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
-      88,
-      "87c09e0f8b8326bc02d79620a4d2cfd19858af2345563c3def19ecec6381ad52",
+      423,
+      "28dadb4db49cba01c71f8f07cfc404afc19d9770ceb62b14903977787250d8ac",
       "frontend",
       "FC01",
       [
@@ -1753,8 +1753,8 @@
     [
       "source-042",
       "examples/family/contracts/FC01-vesting/adabasic/port.abas",
-      266,
-      "0754b35aad0e4b04735c38e710252dd0d1daa5e3c0a82e535de6b092bee26a05",
+      417,
+      "09e5ba5a6b1172c653060421053143113392f0b6d5d1e45f0ef10a85237448f2",
       "frontend",
       "FC01",
       [
@@ -1771,8 +1771,8 @@
     [
       "source-043",
       "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
-      59,
-      "3fbf66ced30543b89411758d7dbec4e7788cec5dd83eaf598834df305342d3f1",
+      249,
+      "80bd55d60401dace2da7c4fabc9a368eb0b9de599fc7ab3b25a7cb8261a243ef",
       "frontend",
       "FC01",
       [
@@ -1969,8 +1969,8 @@
     [
       "source-054",
       "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
-      98,
-      "290bbafe62658f3ae0ebcdb9ee2fa9686e14784578bd653369156ac3ae355c13",
+      296,
+      "a942c0ff8350da7a3e1df977f7e5008468744d40734e61d2949a894f4f2fab05",
       "frontend",
       "FC02",
       [
@@ -2059,8 +2059,8 @@
     [
       "source-059",
       "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
-      242,
-      "42fa2a6b1160b2dc13aaa7f583fb1597d2de0454baffdf914e324310370b3cbb",
+      625,
+      "61a0875dbbecc2af0ea902aed23837804cd51f706204004bf6ef53b7acf5286e",
       "frontend",
       "FC03",
       [
@@ -2149,8 +2149,8 @@
     [
       "source-064",
       "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
-      138,
-      "67930f69c69230e499a9049159f32881f7ae34acf61fe66b7db4e8e51d404d67",
+      430,
+      "670a11835cc83971e08a73332770c76f432f726fb9c90082841461037468b38e",
       "frontend",
       "FC04",
       [
@@ -2654,8 +2654,8 @@
     [
       "source-092",
       "examples/family/contracts/FC07-gift-simple/adabasic/port.abas",
-      55,
-      "827930f6392ca8e3841fc5bbd0b899e0c4a2c904b719b59eb1c991f32d387ba4",
+      328,
+      "f69347600da2ee88a6f75f23ae1d1637edab50efd9592759cf078d536103b3d2",
       "frontend",
       "FC07",
       [

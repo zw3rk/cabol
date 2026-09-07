@@ -111,29 +111,6 @@ let fc04_current_policy =
 let fc04_other_txid = decode_hex_exact "other TxId" (String.make 64 '2')
 let fc04_other_policy = decode_hex_exact "other policy" (String.make 56 'a')
 
-let sc ~signatories ~validity_lower ~output_addrs =
-  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
-    ~output_addrs fx
-
-let spending_just_datum_beneficiary = function
-  | Cabol_uplc.Uplc_ast.Constr
-      ( _,
-        [ _; _;
-          Cabol_uplc.Uplc_ast.Constr
-            ( info_tag,
-              [ _;
-                Cabol_uplc.Uplc_ast.Constr
-                  ( just_tag,
-                    [ Cabol_uplc.Uplc_ast.Constr
-                        (_, Cabol_uplc.Uplc_ast.B beneficiary :: _) ] ) ] ) ] )
-    when Z.equal info_tag
-           (Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag)
-         && Z.equal just_tag
-              (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag) ->
-      Bytes.to_string beneficiary
-  | _ -> assert_failure "expected Spending Just datum beneficiary bytes"
-
 let enrolled_fc01_fixture ?(deadline = 1000) ?(beneficiary = frozen_ben) () =
   Cabol_kernel.Sc_fixture.Spending
     { tx_id = "c01tx";
@@ -143,6 +120,37 @@ let enrolled_fc01_fixture ?(deadline = 1000) ?(beneficiary = frozen_ben) () =
       lovelace_have = 10;
       lovelace_need = 5;
       datum_beneficiary = beneficiary }
+
+let sc ~signatories ~validity_lower ~output_addrs =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
+    ~output_addrs (enrolled_fc01_fixture ())
+
+let spending_just_datum = function
+  | Cabol_uplc.Uplc_ast.Constr
+      ( _,
+        [ _; _;
+          Cabol_uplc.Uplc_ast.Constr
+            ( info_tag,
+              [ _;
+                Cabol_uplc.Uplc_ast.Constr
+                  ( just_tag, [ datum ] ) ] ) ] )
+    when Z.equal info_tag
+           (Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag)
+         && Z.equal just_tag
+              (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag) ->
+      datum
+  | _ -> assert_failure "expected Spending Just datum"
+
+let spending_just_datum_beneficiary ctx =
+  match spending_just_datum ctx with
+  | Cabol_uplc.Uplc_ast.Constr (_, Cabol_uplc.Uplc_ast.B beneficiary :: _) ->
+      Bytes.to_string beneficiary
+  | _ -> assert_failure "expected Constr 0 [B beneficiary; …]"
+
+let spending_just_datum_arity ctx =
+  match spending_just_datum ctx with
+  | Cabol_uplc.Uplc_ast.Constr (_, fields) -> List.length fields
+  | _ -> assert_failure "expected Constr datum"
 
 let enrolled_fc01_ctx ~signatories ~validity_lower ~output_addrs
     ?(deadline = 1000) ?(beneficiary = frozen_ben) () =
@@ -223,16 +231,16 @@ let test_fc01_pascard _ =
   assert_bool "FC01 pascard residual"
     (a.residual_mode = Some Backend_artifacts.Residual);
   let sc_ok =
-    sc ~signatories:[ "ben" ] ~validity_lower:2000
-      ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 50) ]
   in
   let sc_sig =
-    sc ~signatories:[ "other" ] ~validity_lower:2000
-      ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_other ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 50) ]
   in
   let sc_early =
-    sc ~signatories:[ "ben" ] ~validity_lower:500
-      ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:500
+      ~output_addrs:[ (frozen_ben, 50) ]
   in
   assert_bool "FC01 pc +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "FC01 pc −sig" (Eval_reference.is_failure (eval_arts a sc_sig));
@@ -248,12 +256,12 @@ let test_fc01_adabasic _ =
   assert_bool "FC01 ab residual"
     (a.residual_mode = Some Backend_artifacts.Residual);
   let sc_ok =
-    sc ~signatories:[ "ben" ] ~validity_lower:2000
-      ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 50) ]
   in
   let sc_sig =
-    sc ~signatories:[ "other" ] ~validity_lower:2000
-      ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_other ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 50) ]
   in
   assert_bool "FC01 ab +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "FC01 ab −sig" (Eval_reference.is_failure (eval_arts a sc_sig))
@@ -266,10 +274,10 @@ let test_fc00_karda _ =
   let out = Cabol_karda.Surface.compile_auto src in
   let a = assert_arts ~label:"FC00 karda" out in
   let sc_a =
-    sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000 ~output_addrs:[ (frozen_ben, 50) ]
   in
   let sc_b =
-    sc ~signatories:[] ~validity_lower:0 ~output_addrs:[ ("other", 0) ]
+    sc ~signatories:[] ~validity_lower:0 ~output_addrs:[ (frozen_other, 0) ]
   in
   assert_bool "FC00 karda accepts a satisfying context"
     (Eval_reference.is_unit_success (eval_arts a sc_a));
@@ -381,22 +389,22 @@ let test_fc02_all_fe ports =
       let a = assert_arts ~label (compile (read_file (fam_path parts))) in
       assert_bool (label ^ " +")
         (Eval_reference.is_unit_success
-           (eval_arts a (ctx ~redeemer:hello ~signatories:[ "owner" ])));
+           (eval_arts a (ctx ~redeemer:hello ~signatories:[ frozen_owner ])));
       List.iter
         (fun (case, redeemer, signatories) ->
           assert_bool
             (label ^ " −" ^ case)
             (Eval_reference.is_failure
                (eval_arts a (ctx ~redeemer ~signatories))))
-        [ ("owner absent", hello, [ "other" ]);
+        [ ("owner absent", hello, [ frozen_other ]);
           ("missing bang",
-           Cabol_uplc.Uplc_ast.B (Bytes.of_string "Hello, World"), [ "owner" ]);
+           Cabol_uplc.Uplc_ast.B (Bytes.of_string "Hello, World"), [ frozen_owner ]);
           ("wrong message",
-           Cabol_uplc.Uplc_ast.B (Bytes.of_string "Goodbye"), [ "owner" ]);
+           Cabol_uplc.Uplc_ast.B (Bytes.of_string "Goodbye"), [ frozen_owner ]);
           ("empty message",
-           Cabol_uplc.Uplc_ast.B (Bytes.of_string ""), [ "owner" ]);
+           Cabol_uplc.Uplc_ast.B (Bytes.of_string ""), [ frozen_owner ]);
           ("non-bytes redeemer",
-           Cabol_uplc.Uplc_ast.I Z.zero, [ "owner" ]) ])
+           Cabol_uplc.Uplc_ast.I Z.zero, [ frozen_owner ]) ])
     ports
 
 let test_fc02_karda _ =
@@ -450,7 +458,7 @@ let with_outputs outputs = function
       U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ])
   | _ -> assert_failure "expected ScriptContext with 16-field TxInfo"
 
-let vault_datum ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000)
+let vault_datum ?(ben = frozen_ben) ?(cust = frozen_cust) ?(deadline = 1000)
     ?(minimum = 40) () =
   U.Constr
     ( Z.zero,
@@ -468,7 +476,7 @@ let htlc_datum ~seller ~buyer ~hashlock ~deadline =
         U.I (Z.of_int deadline) ] )
 
 let fc05_dispatch_ctx ~redeemer ~signatories ~outputs ~lower
-    ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000) ?(minimum = 40) () =
+    ?(ben = frozen_ben) ?(cust = frozen_cust) ?(deadline = 1000) ?(minimum = 40) () =
   let base =
     F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
       (F.Spending
@@ -506,7 +514,7 @@ let fc06_dispatch_ctx ~redeemer ~signatories ~lower ~datum =
     (datum Constr 0 [seller; buyer; hashlock; deadline] as Just datum;
      Claim Constr 0 [preimage]; Refund Constr 1 []). *)
 let test_fc06_all_fe _ =
-  let seller = "seller" and buyer = "buyer" in
+  let seller = frozen_seller and buyer = frozen_buyer in
   let preimage = Bytes.of_string "open-sesame" in
   let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
   let deadline = 2000 in
@@ -546,7 +554,7 @@ let test_fc06_all_fe _ =
             ^ Eval_reference.string_of_outcome outcome)
             (Eval_reference.is_failure outcome))
         [ ( "buyer absent",
-            ctx ~redeemer:claim ~signatories:[ "other" ] ~lower:0 () );
+            ctx ~redeemer:claim ~signatories:[ frozen_other ] ~lower:0 () );
           ( "wrong preimage",
             ctx
               ~redeemer:
@@ -598,11 +606,11 @@ let test_fc06_all_fe _ =
     against a zero threshold, and pascard never produced a residual at all. *)
 let test_fc00_residual_all_fe _ =
   let contexts =
-    [ ("satisfying", sc ~signatories:[ "ben" ] ~validity_lower:2000
-                       ~output_addrs:[ ("ben", 50) ]);
+    [ ("satisfying", sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+                       ~output_addrs:[ (frozen_ben, 50) ]);
       ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
       ("unrelated", sc ~signatories:[ "nobody" ] ~validity_lower:1
-                      ~output_addrs:[ ("other", 0) ]) ]
+                      ~output_addrs:[ (frozen_other, 0) ]) ]
   in
   List.iter
     (fun (label, compile, parts) ->
@@ -630,12 +638,12 @@ let test_fc00_residual_all_fe _ =
     accept and reject purely according to what the locked output carries. *)
 let test_fc01_datum_deadline_all_fe _ =
   let ctx ~deadline ~lower =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
-      ~validity_lower:lower ~output_addrs:[ ("ben", 50) ]
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ frozen_ben ]
+      ~validity_lower:lower ~output_addrs:[ (frozen_ben, 50) ]
       (Cabol_kernel.Sc_fixture.Spending
          { tx_id = "d008"; out_index = 0; redeemer_int = 0;
            deadline_posix_ms = deadline; lovelace_have = 0; lovelace_need = 0;
-           datum_beneficiary = "ben" })
+           datum_beneficiary = frozen_ben })
   in
   List.iter
     (fun (label, compile, parts) ->
@@ -696,8 +704,8 @@ let test_s02_every_family_source_is_purpose_gated _ =
     | other -> other
   in
   let contexts =
-    [ sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ];
-      sc ~signatories:[ "cust" ] ~validity_lower:0 ~output_addrs:[ ("ben", 50) ];
+    [ sc ~signatories:[ frozen_ben ] ~validity_lower:2000 ~output_addrs:[ (frozen_ben, 50) ];
+      sc ~signatories:[ frozen_cust ] ~validity_lower:0 ~output_addrs:[ (frozen_ben, 50) ];
       sc ~signatories:[] ~validity_lower:0 ~output_addrs:[] ]
   in
   let ungated = ref [] in
@@ -749,8 +757,8 @@ let test_fc01_cardalog _ =
   assert_bool "FC01 clog residual"
     (a.residual_mode = Some Backend_artifacts.Residual);
   let sc_ok =
-    sc ~signatories:[ "ben" ] ~validity_lower:2000
-      ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 50) ]
   in
   assert_bool "FC01 clog +" (Eval_reference.is_unit_success (eval_arts a sc_ok))
 
@@ -763,12 +771,12 @@ let test_fc01_karda _ =
   assert_bool "FC01 karda residual"
     (a.residual_mode = Some Backend_artifacts.Residual);
   let sc_ok =
-    sc ~signatories:[ "ben" ] ~validity_lower:2000
-      ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 50) ]
   in
   let sc_early =
-    sc ~signatories:[ "ben" ] ~validity_lower:500
-      ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:500
+      ~output_addrs:[ (frozen_ben, 50) ]
   in
   assert_bool "FC01 k +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "FC01 k −early" (Eval_reference.is_failure (eval_arts a sc_early))
@@ -780,16 +788,16 @@ let test_fc01_claim_refund_all_fe _ =
    let out = compile (read_file path) in
    let a = assert_arts ~label out in
    let sc_ok =
-     sc ~signatories:[ "ben" ] ~validity_lower:1000
-       ~output_addrs:[ ("ben", 50) ]
+     sc ~signatories:[ frozen_ben ] ~validity_lower:1000
+       ~output_addrs:[ (frozen_ben, 50) ]
    in
    let sc_early =
-     sc ~signatories:[ "ben" ] ~validity_lower:999
-       ~output_addrs:[ ("ben", 50) ]
+     sc ~signatories:[ frozen_ben ] ~validity_lower:999
+       ~output_addrs:[ (frozen_ben, 50) ]
    in
    let sc_wrong =
-     sc ~signatories:[ "cust" ] ~validity_lower:1000
-       ~output_addrs:[ ("ben", 50) ]
+     sc ~signatories:[ frozen_cust ] ~validity_lower:1000
+       ~output_addrs:[ (frozen_ben, 50) ]
    in
    assert_bool (label ^ " +")
      (Eval_reference.is_unit_success (eval_arts a sc_ok));
@@ -802,12 +810,12 @@ let test_fc01_claim_refund_all_fe _ =
    let out = compile (read_file path) in
    let a = assert_arts ~label out in
    let sc_ok =
-     sc ~signatories:[ "cust" ] ~validity_lower:0
-       ~output_addrs:[ ("ben", 50) ]
+     sc ~signatories:[ frozen_cust ] ~validity_lower:0
+       ~output_addrs:[ (frozen_ben, 50) ]
    in
    let sc_wrong =
-     sc ~signatories:[ "ben" ] ~validity_lower:0
-       ~output_addrs:[ ("ben", 50) ]
+     sc ~signatories:[ frozen_ben ] ~validity_lower:0
+       ~output_addrs:[ (frozen_ben, 50) ]
    in
    assert_bool (label ^ " +")
      (Eval_reference.is_unit_success (eval_arts a sc_ok));
@@ -841,11 +849,11 @@ let check_fc03 ~label compile path =
   let a = assert_arts ~label out in
   let sc_ok =
    sc ~signatories:[ fc03_a1; fc03_a2 ] ~validity_lower:0
-     ~output_addrs:[ ("ben", 1) ]
+     ~output_addrs:[ (frozen_ben, 1) ]
   in
   let sc_bad =
    sc ~signatories:[ fc03_a1 ] ~validity_lower:0
-     ~output_addrs:[ ("ben", 1) ]
+     ~output_addrs:[ (frozen_ben, 1) ]
   in
   assert_bool (label ^ " +2-of-3")
    (Eval_reference.is_unit_success (eval_arts a sc_ok));
@@ -874,6 +882,16 @@ let test_fc03_karda _ =
 
 (** {1 FC07 gift residual SC} *)
 
+let gift_datum ?(ben = frozen_ben) () =
+  U.Constr (Z.zero, [ U.B (Bytes.of_string ben) ])
+
+let gift_ctx ~signatories =
+  let base =
+    sc ~signatories ~validity_lower:2000 ~output_addrs:[ (frozen_ben, 1) ]
+  in
+  with_redeemer_and_script_info ~redeemer:(U.I Z.zero)
+    ~script_info:(spending_script_info_with_datum (gift_datum ())) base
+
 let test_fc07_all_fe _ =
   let check ~label compile path =
     let src = read_file path in
@@ -881,14 +899,8 @@ let test_fc07_all_fe _ =
     let a = assert_arts ~label out in
     assert_bool (label ^ " residual")
       (a.residual_mode = Some Backend_artifacts.Residual);
-    let sc_ok =
-      sc ~signatories:[ "ben" ] ~validity_lower:2000
-        ~output_addrs:[ ("ben", 1) ]
-    in
-    let sc_bad =
-      sc ~signatories:[ "other" ] ~validity_lower:2000
-        ~output_addrs:[ ("ben", 1) ]
-    in
+    let sc_ok = gift_ctx ~signatories:[ frozen_ben ] in
+    let sc_bad = gift_ctx ~signatories:[ frozen_other ] in
     assert_bool (label ^ " +")
       (Eval_reference.is_unit_success (eval_arts a sc_ok));
     assert_bool (label ^ " −") (Eval_reference.is_failure (eval_arts a sc_bad))
@@ -967,6 +979,9 @@ let test_fc05_vault_claim_pascard _ =
   let a = assert_arts ~label:"FC05 claim" out in
   assert_bool "FC05 residual"
     (a.residual_mode = Some Backend_artifacts.Residual);
+  (* claim.pascard is the teaching residual, not the datum-bound vault.
+     It still names the teaching atoms ben/cust until the PasCard route
+     candidate lands. Canonical vault.pascard uses enrolled frozen PKHs. *)
   let sc_ok =
     sc ~signatories:[ "ben" ] ~validity_lower:2000
       ~output_addrs:[ ("ben", 50) ]
@@ -1084,21 +1099,21 @@ let test_shared_examples_agree_on_vectors _ =
   let vectors =
     [ ("signed-late-paid",
        sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
-         ~output_addrs:[ ("ben", 50) ]);
+         ~output_addrs:[ (frozen_ben, 50) ]);
       ("signed-early-paid",
        sc ~signatories:[ fc03_a1 ] ~validity_lower:0
-         ~output_addrs:[ ("ben", 50) ]);
+         ~output_addrs:[ (frozen_ben, 50) ]);
       ("unsigned-late-paid",
-       sc ~signatories:[ "cust" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ frozen_cust ] ~validity_lower:2000 ~output_addrs:[ (frozen_ben, 50) ]);
       ("signed-late-unpaid",
        sc ~signatories:[ fc03_a1 ] ~validity_lower:2000 ~output_addrs:[]);
       ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
       ("two-of-three",
-       sc ~signatories:[ "a1"; "a2" ] ~validity_lower:2000
-         ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ fc03_a1; fc03_a2 ] ~validity_lower:2000
+         ~output_addrs:[ (frozen_ben, 50) ]);
       ("one-of-three",
-       sc ~signatories:[ "a1" ] ~validity_lower:2000
-         ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
+         ~output_addrs:[ (frozen_ben, 50) ]);
       (* Redeemer-carrying vectors, so redeemer policies can discriminate
          rather than reject everything and pass as vacuous agreement. The
          redeemer is ScriptContext field 1. *)
@@ -1106,12 +1121,12 @@ let test_shared_examples_agree_on_vectors _ =
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "shared-corpus"))
          (sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
-            ~output_addrs:[ ("ben", 50) ]));
+            ~output_addrs:[ (frozen_ben, 50) ]));
       ("redeemer-other",
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "other"))
          (sc ~signatories:[ fc03_a1 ] ~validity_lower:2000
-            ~output_addrs:[ ("ben", 50) ])) ]
+            ~output_addrs:[ (frozen_ben, 50) ])) ]
   in
   List.iter
     (fun stem ->
@@ -1283,7 +1298,7 @@ let test_every_cell_agrees_across_languages _ =
   let fc06_hashlock = Cabol_common.Sha256.sha256_bytes fc06_preimage in
   let fc06_deadline = 2000 in
   let fc06_datum =
-    htlc_datum ~seller:"seller" ~buyer:"buyer" ~hashlock:fc06_hashlock
+    htlc_datum ~seller:frozen_seller ~buyer:frozen_buyer ~hashlock:fc06_hashlock
       ~deadline:fc06_deadline
   in
   let fc06_claim = U.Constr (Z.zero, [ U.B fc06_preimage ]) in
@@ -1292,47 +1307,49 @@ let test_every_cell_agrees_across_languages _ =
   let fc05_cancel = U.Constr (Z.one, []) in
   let vectors =
     [ ("signed-late-paid",
-       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ frozen_ben ] ~validity_lower:2000 ~output_addrs:[ (frozen_ben, 50) ]);
       ("unsigned-late-paid",
-       sc ~signatories:[ "cust" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ frozen_cust ] ~validity_lower:2000 ~output_addrs:[ (frozen_ben, 50) ]);
       ("signed-early-paid",
-       sc ~signatories:[ "ben" ] ~validity_lower:0 ~output_addrs:[ ("ben", 50) ]);
+       sc ~signatories:[ frozen_ben ] ~validity_lower:0 ~output_addrs:[ (frozen_ben, 50) ]);
       ("signed-late-unpaid",
-       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[]);
+       sc ~signatories:[ frozen_ben ] ~validity_lower:2000 ~output_addrs:[]);
       ("two-of-three",
        sc ~signatories:[ fc03_a1; fc03_a2 ] ~validity_lower:2000
-         ~output_addrs:[ ("ben", 50) ]);
+         ~output_addrs:[ (frozen_ben, 50) ]);
       ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
       (* Redeemer-carrying vector closes the FC02 gap. *)
       ("redeemer-hello-owner",
        with_redeemer
          (Cabol_uplc.Uplc_ast.B (Bytes.of_string "Hello, World!"))
-         (sc ~signatories:[ "owner" ] ~validity_lower:2000
-            ~output_addrs:[ ("ben", 50) ]));
+         (sc ~signatories:[ frozen_owner ] ~validity_lower:2000
+            ~output_addrs:[ (frozen_ben, 50) ]));
       (* Combined FC05 Constr Claim/Cancel + Just vault-datum contexts. *)
       ("fc05-claim-ben-paid",
-       fc05_dispatch_ctx ~redeemer:fc05_claim ~signatories:[ "ben" ]
-         ~outputs:[ ("ben", 20); ("ben", 25) ] ~lower:1000 ());
+       fc05_dispatch_ctx ~redeemer:fc05_claim ~signatories:[ frozen_ben ]
+         ~outputs:[ (frozen_ben, 20); (frozen_ben, 25) ] ~lower:1000 ());
       ("fc05-cancel-cust",
-       fc05_dispatch_ctx ~redeemer:fc05_cancel ~signatories:[ "cust" ]
-         ~outputs:[ ("other", 9) ] ~lower:0 ());
+       fc05_dispatch_ctx ~redeemer:fc05_cancel ~signatories:[ frozen_cust ]
+         ~outputs:[ (frozen_other, 9) ] ~lower:0 ());
       ("fc05-claim-wrong-signer",
-       fc05_dispatch_ctx ~redeemer:fc05_claim ~signatories:[ "cust" ]
-         ~outputs:[ ("ben", 20); ("ben", 25) ] ~lower:1000 ());
+       fc05_dispatch_ctx ~redeemer:fc05_claim ~signatories:[ frozen_cust ]
+         ~outputs:[ (frozen_ben, 20); (frozen_ben, 25) ] ~lower:1000 ());
+      ("fc07-gift-ben", gift_ctx ~signatories:[ frozen_ben ]);
+      ("fc07-gift-other", gift_ctx ~signatories:[ frozen_other ]);
       (* Combined FC06 Constr Claim/Refund + Just HTLC-datum contexts. *)
       ("fc06-claim-preimage-buyer",
-       fc06_dispatch_ctx ~redeemer:fc06_claim ~signatories:[ "buyer" ] ~lower:0
+       fc06_dispatch_ctx ~redeemer:fc06_claim ~signatories:[ frozen_buyer ] ~lower:0
          ~datum:fc06_datum);
       ("fc06-claim-wrong-preimage",
        fc06_dispatch_ctx
          ~redeemer:
            (U.Constr (Z.zero, [ U.B (Bytes.of_string "not-the-preimage") ]))
-         ~signatories:[ "buyer" ] ~lower:0 ~datum:fc06_datum);
+         ~signatories:[ frozen_buyer ] ~lower:0 ~datum:fc06_datum);
       ("fc06-refund-seller-after",
-       fc06_dispatch_ctx ~redeemer:fc06_refund ~signatories:[ "seller" ]
+       fc06_dispatch_ctx ~redeemer:fc06_refund ~signatories:[ frozen_seller ]
          ~lower:(fc06_deadline + 1) ~datum:fc06_datum);
       ("fc06-refund-equal-boundary",
-       fc06_dispatch_ctx ~redeemer:fc06_refund ~signatories:[ "seller" ]
+       fc06_dispatch_ctx ~redeemer:fc06_refund ~signatories:[ frozen_seller ]
          ~lower:fc06_deadline ~datum:fc06_datum);
       (* Minting vectors close the FC04 gap. Every other vector here is
          Spending, so a one-shot mint policy could never be exercised: it
@@ -1357,6 +1374,7 @@ let test_every_cell_agrees_across_languages _ =
               assert_arts ~label:(contract ^ "/" ^ lang) (compile (read_file path))
             in
             ( lang,
+              path,
               List.map
                 (fun (name, ctx) ->
                   (name, Eval_reference.is_unit_success (eval_arts arts ctx)))
@@ -1364,14 +1382,36 @@ let test_every_cell_agrees_across_languages _ =
           ports
       in
       (match verdicts with
-      | (first_lang, first) :: rest ->
+      | (first_lang, _first_path, first) :: rest ->
           List.iter
-            (fun (lang, outcomes) ->
+            (fun (lang, _path, outcomes) ->
               List.iter2
                 (fun (name, a) (_, b) ->
+                  let extra =
+                    if contract = "FC07-gift-simple" && name = "signed-late-paid"
+                    then
+                      let ctx =
+                        sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+                          ~output_addrs:[ (frozen_ben, 50) ]
+                      in
+                      let rows =
+                        List.map
+                          (fun (l, p, outcomes) ->
+                            let accepted = List.assoc "signed-late-paid" outcomes in
+                            Printf.sprintf "  %s accept=%b source=%s" l accepted p)
+                          verdicts
+                      in
+                      Printf.sprintf
+                        "\n  fixture signed-late-paid: Spending Just Constr 0 \
+                         arity=%d beneficiary=c32.credential:ben (28 bytes) \
+                         signatories=[frozen_ben] validity_lower=2000\n%s"
+                        (spending_just_datum_arity ctx)
+                        (String.concat "\n" rows)
+                    else ""
+                  in
                   assert_bool
-                    (Printf.sprintf "%s: %s and %s disagree on %s (%b vs %b)"
-                       contract first_lang lang name a b)
+                    (Printf.sprintf "%s: %s and %s disagree on %s (%b vs %b)%s"
+                       contract first_lang lang name a b extra)
                     (a = b))
                 first outcomes)
             rest;
@@ -1521,9 +1561,7 @@ let test_cells_accepted_by_the_language_grammar _ =
            typed Syntax.parse accepts Horn. Do not use validate_program
            (threshold-teaching semantic validator). Do not treat
            Residual_sc_surface.try_compile as grammar acceptance: that is
-           the public scanner/compile route, not a grammar recogniser.
-           FC01 port.clog is scanner-only today (Surface.parse rejects
-           m8 markers); Step 4 must close that gap. *)
+           the public scanner/compile route, not a grammar recogniser. *)
         Result.is_ok (Cabol_cardalog.Surface.parse src)
         || Result.is_ok (Cabol_cardalog.Syntax.parse src)
     | _ -> false
@@ -1539,20 +1577,15 @@ let test_cells_accepted_by_the_language_grammar _ =
     cells;
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
-    (* Grammar census pin (31/32): every registered canonical family port
-       except FC01-vesting/cardalog is accepted by its language's own
-       recogniser (PasCard Menhir / Canonical_v2; AdaBasic route; CardaLog
-       Surface.parse or typed Syntax.parse; Karda Syntax.parse OR
-       Narrowing.split with Constr_case or a declared-record datum narrowing).
-
-       FC01-vesting/cardalog (port.clog) is omitted on purpose: it is
-       scanner-only today (Surface.parse rejects m8 narrowing markers;
-       Syntax.parse does not own it). FL-W4-01 Option A keeps port as the
-       registered cell; Step 4 must close the grammar gap. Quoting this pin
-       as evidence closure or L4 readiness is incorrect. *)
+    (* Grammar census pin (32/32): CardaLog owns both FC01-vesting and
+       FC07-gift-simple through Surface.parse or typed Syntax.parse, and
+       the other three languages own their registered ports (PasCard
+       Menhir / Canonical_v2; AdaBasic route; Karda Syntax.parse OR
+       Narrowing.split with Constr_case or a declared-record datum
+       narrowing). Quoting this pin as evidence closure or L4 readiness is incorrect. *)
     [ "FC00-always-accept/adabasic"; "FC00-always-accept/cardalog";
       "FC00-always-accept/karda"; "FC00-always-accept/pascard";
-      "FC01-vesting/adabasic";
+      "FC01-vesting/adabasic"; "FC01-vesting/cardalog";
       "FC01-vesting/karda"; "FC01-vesting/pascard";
       "FC02-hello-owner/adabasic"; "FC02-hello-owner/cardalog";
       "FC02-hello-owner/karda"; "FC02-hello-owner/pascard";

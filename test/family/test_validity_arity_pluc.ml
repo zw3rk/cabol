@@ -131,9 +131,23 @@ let pluc_data data =
     [ ("(constr ", "(Constr "); ("(map ", "(Map ");
       ("(list ", "(List "); ("(i ", "(I "); ("(b ", "(B ") ]
 
+let frozen_ben =
+  match Cabol_backend.Residual_line_dsl.decode_hex
+          "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b" with
+  | Some bytes when Bytes.length bytes = 28 -> Bytes.to_string bytes
+  | _ -> failwith "frozen c32.credential:ben is not 28 bytes"
+
 let context ~lower =
-  Fixture.to_script_context_data ~signatories:[ "ben" ] ~validity_lower:lower
-    ~output_addrs:[ ("ben", 50) ] (Fixture.c01_accept_fixture ())
+  Fixture.to_script_context_data ~signatories:[ frozen_ben ] ~validity_lower:lower
+    ~output_addrs:[ (frozen_ben, 50) ]
+    (Fixture.Spending
+       { tx_id = "c01tx";
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = 1000;
+         lovelace_have = 10;
+         lovelace_need = 5;
+         datum_beneficiary = frozen_ben })
 
 let replace_field index replacement fields =
   List.mapi (fun current field -> if current = index then replacement else field)

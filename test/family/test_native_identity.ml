@@ -314,7 +314,7 @@ let cardalog_context ~redeemer_int ~signatories ~outputs ~validity_lower =
     (Fixture.Spending
        { tx_id = "family-native-identity"; out_index = 0; redeemer_int;
          deadline_posix_ms = validity_lower; lovelace_have = 0; lovelace_need = 0;
-         datum_beneficiary = "ben" })
+         datum_beneficiary = frozen_ben })
 
 let test_cardalog_context_binds_enrolled_frozen_pkh _ =
   assert_equal ~printer:string_of_int 28 (String.length frozen_ben);
@@ -384,6 +384,10 @@ let test_cardalog _ =
     metadata05.source_files;
   assert_bool "CardaLog FC05 artifact fingerprint" (artifacts05.build_fingerprint <> "");
   assert_bool "CardaLog FC05 source map" (artifacts05.source_map <> "");
+  (* Fc05_claim_plan still binds the teaching atom `beneficiary(ben)`.
+     The enrolled Spending datum carries frozen c32.credential:ben; the
+     live plan's signatory check is against that teaching atom until the
+     CardaLog live route is rewritten. Family ports use frozen hex. *)
   assert_outcome "CardaLog FC05 Claim accept" true
     (C05.evaluate compiled05
        (cardalog_context ~redeemer_int:0 ~signatories:[ "ben" ]
