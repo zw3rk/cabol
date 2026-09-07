@@ -356,3 +356,19 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; WO pascard-public-alias-r1: five-output public profile alias preflight.
+; Executes the installed pascard binary from dune build @install (%{bin:...}),
+; never the in-tree executable — the installed-binary dependency is explicit.
+(test
+ (name test_public_profile_alias)
+ (modules test_public_profile_alias)
+ (libraries ounit2 unix)
+ (deps
+  %{bin:pascard}
+  ../../examples/family/contracts/FC00-always-accept/pascard/port.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_INSTALLED_CLI %{bin:pascard}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
