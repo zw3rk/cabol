@@ -525,6 +525,20 @@ ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZCODE_CJS" --mode yolo
             errors = [str(error) for error in self.checker.scan_repo(root)]
             self.assertTrue(any("CLAUDE.md:2:" in error for error in errors), errors)
 
+    def test_authoritative_work_order_requires_guard_identity(self) -> None:
+        template = (REPO_ROOT / '.grok/skills/glm-lane/references/work-order-template.md').read_text()
+        fields = dict(line.split(':', 1) for line in template.splitlines()
+                      if line.startswith('**') and ':' in line)
+        for key in ('**Task', '**Cwd / worktree', '**Branch',
+                    '**Base tip (required)', '**Controller root'):
+            with self.subTest(field=key):
+                self.assertIn(key, fields)
+        self.assertIn('cabol-<lane>-<task>', fields['**Cwd / worktree'])
+        self.assertIn('family/<lane>-<task>', fields['**Branch'])
+        self.assertIn('40-hex', fields.get('**Base tip (required)', ''))
+        self.assertNotIn('family/*-dev', template)
+        self.assertNotIn('Base tip (optional)', template)
+
 
 if __name__ == "__main__":
     unittest.main()
