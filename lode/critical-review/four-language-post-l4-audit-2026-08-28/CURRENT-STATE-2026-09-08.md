@@ -492,3 +492,60 @@ C03 remains at `ec405861c` (lifecycle RED) over scanner GREEN `6118c235b`, with
 manager-owned uncommitted lifecycle repairs. The focused ownership regression
 and Bash 3/5 installer gates pass; other lifecycle gates and final review are
 pending. No shared skill installation occurred.
+
+### Latest reconciliation — D04 integrated at b2d3d71bf
+
+D04's third bounded fresh build exited 0. The actual newly built extractor
+has SHA-256 `ebbdc1a4d69730992cc57f6aab4e8bbee4c284342b9acfcac746c0a550c0fff8`.
+Replay from both official transactions reproduced all five complete checked
+context byte strings exactly. The independent reviewer also replayed them
+and approved immutable `833dba0d5`; the verbatim review is
+`OX-D04-R2-CLEARED-APPROVE-2026-09-08.md`. Root replayed the five reviewed
+commits, ending at `b2d3d71bf`. Logs are `d04-extractor-fresh-build-r3.log`,
+`d04-fresh-extractor-replay.log` and its raw-output directory under
+`/private/tmp/cabol-completion-20260908/`.
+
+The exact integrated command was:
+
+```sh
+timeout --kill-after=30s 1200s bash -c 'dune build @install && make -k test-ox-d04-live-chain test-enrolled-route-bounds-substrate test-pascard test-adabasic test-karda test-cardalog test-family-portfolio test-family-native-identity test-family-l4-public-compile'
+```
+
+It exited 2. D04, the strict shared bounds, AdaBasic, Karda, CardaLog,
+portfolio 31/31, native identity 5/5 and four installed profiles passed.
+PasCard's sole failed assertion is PC-03's Lower CMI self digest: expected
+`971271093369c881741aa3b763637fb7`, actual
+`9d920dda7db20ea0e21f211deb8771a2`. D04 adds a public wrapped kernel unit;
+the precise interface/dependency delta must be checked before any protected
+pin update. No pin was changed. Full log: `d04-integrated-family-gates.log`.
+
+UPLC provenance repair at `93347f504` now has independent R2 APPROVE,
+preserved in `UPLC-PROVENANCE-R2-CLEARED-APPROVE-2026-09-08.md`. UP-01 is
+still awaiting the user's public-constructor decision. RP-01 and permission
+for direct Sol frontend repairs after repeated GLM failures also remain
+pending. No dependent implementation or integration is authorized by silence.
+
+C03 lifecycle GREEN is clean `5740e3a14`, over RED `ec405861c`. All ten
+focused checks pass across Bash 3.2 and 5.2. The manager's full review is
+preserved as `C03-R15-LIFECYCLE-CLEANUP-GREEN-REVIEW-2026-09-08.md`.
+A fresh independent review of the C03 candidate is in progress. A separate
+pre-existing September 2 orphan was observed outside the captured generation
+records and was not signalled. No global skill was installed. Root dispatcher
+integration must wait until the current PasCard GLM has terminated.
+
+A fresh whole-tree review of `829212622` produced one verified PasCard
+publication finding: output paths can alias the source or another output
+through exact or normalized names, allowing source overwrite or mixed output
+roles. The finding is preserved verbatim in
+`INTEGRATION-CLEARED-REVIEW-PARTIAL-ALIAS-2026-09-08.md`. One 600-second GLM
+repair is active in isolated `cabol-pascard-public-alias-r1` at base
+`3df505f05`; its manager must review the result before any replay.
+
+The whole-tree review agent then failed with the exact diagnostic:
+"This content was flagged for possible cybersecurity risk." Its final review
+is incomplete; it was not retried or rephrased. Its targeted driver run
+passed D1, D2, D3 and receipt tests, then failed the receipt installed-API
+gate because `dllcabol_common_stubs.so` was missing. The pending C03 range's
+`da436a3d6` already repairs that exact test-environment dependency. Rerun the
+receipt gate after C03 integration; do not weaken the client test. No final
+whole-tree approval or current L4 qualification is claimed.
