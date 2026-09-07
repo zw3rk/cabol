@@ -1099,6 +1099,12 @@ let signer_present_bound ~scope ~context_var ~pkh_var ~site ~reject ~success =
   signer_present_gen ~scope ~context_var
     ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~success
 
+let signer_present_with_max ~max_signatories ~overflow_site
+    ~overflow_reject ~scope ~context_var ~pkh ~site ~reject ~success =
+  signer_present_bound_with_max_gen ~max_signatories ~overflow_site
+    ~overflow_reject ~scope ~context_var
+    ~pkh_term:(fun sp -> bytes sp pkh) ~site ~reject ~success
+
 let signer_present_bound_with_max ~max_signatories ~overflow_site
     ~overflow_reject ~scope ~context_var ~pkh_var ~site ~reject ~success =
   let* () = validate_context pkh_var in

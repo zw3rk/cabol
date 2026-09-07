@@ -100,6 +100,20 @@ val signer_present :
   success:fragment ->
   (fragment, error) result
 
+(** Constant-key membership with a mandatory complete-list bound. The same
+    preflight as {!signer_present_bound_with_max} runs before membership. *)
+val signer_present_with_max :
+  max_signatories:int ->
+  overflow_site:site ->
+  overflow_reject:string ->
+  scope:scope ->
+  context_var:string ->
+  pkh:bytes ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** W10-D003 / S-02 Minting: accept iff the script runs for the Minting purpose
     and its own CurrencySymbol equals [policy].
 

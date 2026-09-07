@@ -20,41 +20,41 @@ let purpose_shapes =
       | None -> invalid_arg "enrolled route: unknown kernel ScriptInfo purpose")
     Cabol_common.Ledger_v3.script_info
 
-(* RED scaffold: preserve the old unbounded walks so the retained-artifact
-   boundary tests expose the missing enforcement before the GREEN change. *)
-let signer_present ~bounds:_ ~overflow_site:_ ~overflow_reject:_ =
-  F.signer_present
+(* Partial application fixes each required limit before the caller supplies
+   source operands. No enrolled constructor can omit or override its bound. *)
+let signer_present ~bounds =
+  F.signer_present_with_max ~max_signatories:bounds.max_signatories
 
-let signer_present_bound ~bounds:_ ~overflow_site:_ ~overflow_reject:_ =
-  F.signer_present_bound
+let signer_present_bound ~bounds =
+  F.signer_present_bound_with_max ~max_signatories:bounds.max_signatories
 
-let signer_present_in_context ~bounds:_ =
-  F.signer_present_in_context ?max_signatories:None
+let signer_present_in_context ~bounds =
+  F.signer_present_in_context ~max_signatories:bounds.max_signatories
 
-let signer_present_bound_in_context ~bounds:_ =
-  F.signer_present_bound_in_context ?max_signatories:None
+let signer_present_bound_in_context ~bounds =
+  F.signer_present_bound_in_context ~max_signatories:bounds.max_signatories
 
-let bounded_authorized_signer_count_at_least ~bounds:_ =
-  F.bounded_authorized_signer_count_at_least ?max_signatories:None
+let bounded_authorized_signer_count_at_least ~bounds =
+  F.bounded_authorized_signer_count_at_least ~max_signatories:bounds.max_signatories
 
-let bounded_authorized_signer_count_at_least_in_context ~bounds:_ =
-  F.bounded_authorized_signer_count_at_least_in_context ?max_signatories:None
+let bounded_authorized_signer_count_at_least_in_context ~bounds =
+  F.bounded_authorized_signer_count_at_least_in_context ~max_signatories:bounds.max_signatories
 
-let bounded_value_paid_to_at_least ~bounds:_ =
-  F.bounded_value_paid_to_at_least ?max_outputs:None
+let bounded_value_paid_to_at_least ~bounds =
+  F.bounded_value_paid_to_at_least ~max_outputs:bounds.max_outputs
 
-let bounded_value_paid_to_at_least_bound ~bounds:_ =
-  F.bounded_value_paid_to_at_least_bound ?max_outputs:None
+let bounded_value_paid_to_at_least_bound ~bounds =
+  F.bounded_value_paid_to_at_least_bound ~max_outputs:bounds.max_outputs
 
-let bounded_value_paid_to_at_least_in_context ~bounds:_ =
-  F.bounded_value_paid_to_at_least_in_context ?max_outputs:None
+let bounded_value_paid_to_at_least_in_context ~bounds =
+  F.bounded_value_paid_to_at_least_in_context ~max_outputs:bounds.max_outputs
 
-let bounded_value_paid_to_at_least_bound_in_context ~bounds:_ =
-  F.bounded_value_paid_to_at_least_bound_in_context ?max_outputs:None
+let bounded_value_paid_to_at_least_bound_in_context ~bounds =
+  F.bounded_value_paid_to_at_least_bound_in_context ~max_outputs:bounds.max_outputs
 
-let minting_authority_input_spent ~bounds:_ =
-  F.minting_authority_input_spent ?max_inputs:None
+let minting_authority_input_spent ~bounds =
+  F.minting_authority_input_spent ~max_inputs:bounds.max_inputs
 
-let minting_exactly_one_token ~bounds:_ =
-  F.minting_exactly_one_token ?max_policies:None
+let minting_exactly_one_token ~bounds =
+  F.minting_exactly_one_token ~max_policies:bounds.max_policies
 

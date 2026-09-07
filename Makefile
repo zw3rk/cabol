@@ -877,3 +877,4 @@ test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
 .PHONY: test-enrolled-route-bounds-substrate
 test-enrolled-route-bounds-substrate: ## Verify enrolled runtime bounds and every V3 purpose
 	@dune exec test/backend/test_enrolled_route_bounds.exe -- -runner sequential
+	@bash scripts/test/family/test_enrolled_route_bounds_api.sh

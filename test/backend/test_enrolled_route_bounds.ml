@@ -106,7 +106,7 @@ let fixture ?(signatories = []) ?(output_addrs = []) ?(input_refs = [])
           lovelace_need = 0 }
     | _ -> Fixture.Spending
         { tx_id = authority; out_index = 0; redeemer_int = 0;
-          deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+          deadline_posix_ms = 1; lovelace_have = 0; lovelace_need = 0;
           datum_beneficiary = beneficiary }
   in
   Fixture.to_script_context_data ~signatories ~output_addrs ~input_refs ~mint model
@@ -158,6 +158,87 @@ let mutation_test walk =
       assert_bool "the strict route must kill the mutant observation" (not (accepts strict context)))
       [n; 0]
 
+(* Exercise every strict overload, including live datum operands and contexts
+   owned by the shared decoder. A wrapper that forgets its bound must fail the
+   same N/N+1 observations as its standalone constant-operand counterpart. *)
+let alternate_fragment walk ~in_context ~bound_operands =
+  let scope = get (F.make_scope "enrolled-alternate") in
+  let bounds = R.bounds in
+  let success = get (F.unit_success ~scope ~site:(site "finish")) in
+  let signer_bound pkh_var =
+    R.signer_present_bound ~bounds ~scope ~context_var:"ctx" ~pkh_var
+      ~site:(site "signer") ~overflow_site:(site "overflow")
+      ~reject:"missing signer" ~overflow_reject:"too many signers" ~success
+  in
+  let paid build =
+    build ~loop_site:(site "loop") ~projection_site:(site "projection")
+      ~filter_site:(site "filter") ~sum_site:(site "sum")
+      ~threshold_site:(site "threshold") ~overflow_site:(site "overflow")
+      ~reject:"underpaid" ~overflow_reject:"too many outputs" ~success
+  in
+  let bind_field index element body =
+    F.with_datum_field ~scope ~context_var:"ctx" ~index ~element
+      ~site:(site ("datum-" ^ string_of_int index)) ~reject:"invalid datum" ~body
+  in
+  if not in_context then
+    get (bind_field 0 F.Datum_bytes (fun beneficiary_var ->
+      match walk with
+      | Signer -> signer_bound beneficiary_var
+      | Outputs -> bind_field 1 F.Datum_int (fun minimum_var ->
+          paid (R.bounded_value_paid_to_at_least_bound ~bounds ~scope
+            ~context_var:"ctx" ~beneficiary_var ~minimum_var))
+      | _ -> assert_failure "unsupported bound-operand test"))
+  else
+    get (F.with_decoded_context ~purpose:F.Guard_spending ~scope
+      ~context_var:"ctx" ~decoder_use_site:(site "decoder")
+      ~stable_projection_site:None ~reject:"invalid context"
+      ~body:(fun context ->
+        let bound_body beneficiary_var minimum_var =
+          match walk with
+          | Signer -> R.signer_present_bound_in_context ~bounds ~context ~pkh_var:beneficiary_var
+              ~site:(site "signer") ~reject:"missing signer" ~success ()
+          | Outputs -> paid (R.bounded_value_paid_to_at_least_bound_in_context
+              ~bounds ~context ~beneficiary_var ~minimum_var)
+          | _ -> assert_failure "unsupported bound-context test"
+        in
+        if bound_operands then
+          F.with_spending_datum_in_context ~context ~constr_tag:0 ~constr_arity:2
+            ~site:(site "datum") ~reject:"invalid datum"
+            ~body:(fun datum ->
+              F.with_datum_field_in_decoded ~datum ~index:0 ~element:F.Datum_bytes
+                ~site:(site "datum-key") ~reject:"invalid key"
+                ~body:(fun beneficiary_var ->
+                  F.with_datum_field_in_decoded ~datum ~index:1 ~element:F.Datum_int
+                    ~site:(site "datum-minimum") ~reject:"invalid minimum"
+                    ~body:(fun minimum_var -> bound_body beneficiary_var minimum_var)))
+        else
+          match walk with
+          | Signer -> R.signer_present_in_context ~bounds ~context
+              ~pkh:(Bytes.of_string beneficiary) ~site:(site "signer")
+              ~reject:"missing signer" ~success ()
+          | Outputs -> paid (R.bounded_value_paid_to_at_least_in_context
+              ~bounds ~context ~beneficiary_credential:(Bytes.of_string beneficiary) ~minimum:1)
+          | Threshold -> R.bounded_authorized_signer_count_at_least_in_context
+              ~bounds ~context ~authorized:[Bytes.of_string beneficiary] ~threshold:1
+              ~loop_site:(site "loop") ~membership_site:(site "membership")
+              ~sum_site:(site "sum") ~threshold_site:(site "threshold")
+              ~overflow_site:(site "overflow") ~reject:"missing signer"
+              ~overflow_reject:"too many signers" ~success
+          | _ -> assert_failure "unsupported decoded-context test"))
+
+let alternate_tests =
+  List.concat_map (fun (walk, in_context, bound_operands) ->
+    List.map (fun (label, count, matched, expected) ->
+      Printf.sprintf "%s/context=%b/operands=%b/%s"
+        (walk_name walk) in_context bound_operands label >:: fun _ ->
+        let fragment = alternate_fragment walk ~in_context ~bound_operands in
+        let artifact = compile_term K.Spending (F.term fragment) in
+        assert_equal ~printer:string_of_bool expected
+          (accepts artifact (context walk count matched))) (boundary_cases walk))
+    [Signer, false, true; Signer, true, false; Signer, true, true;
+     Threshold, true, false;
+     Outputs, false, true; Outputs, true, false; Outputs, true, true]
+
 let constr tag fields = U.Constr (Z.of_int tag, fields)
 let replace_script_info info = function
   | U.Constr (tag, [tx; redeemer; _]) -> U.Constr (tag, [tx; redeemer; info])
@@ -196,6 +277,7 @@ let tests =
           ~output_addrs:(List.init 9 (fun _ -> other_signer, 0))))) ]
   @ List.concat_map boundary_tests [Signer; Threshold; Outputs; Inputs; Policies]
   @ List.map mutation_test [Signer; Threshold; Outputs; Inputs; Policies]
+  @ alternate_tests
   @ List.map purpose_test expected_shapes
 
 let () = run_test_tt_main ("enrolled route bounds" >::: tests)
