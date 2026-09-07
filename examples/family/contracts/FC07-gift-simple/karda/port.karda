@@ -1,3 +1,10 @@
-% FC07 gift — canonical array syntax.
-signed: datum`beneficiary in tx`signatories
+% FC07 gift — declared one-field GiftDatum (Constr 0 [beneficiary]).
+plutus: v3
+ctx: ScriptContext
+GiftDatum: [beneficiary: PaymentKeyHash]
+
+s: Spending $ ctx`script
+d: GiftDatum $ s`datum
+
+signed: d`beneficiary in ctx`tx`signatories
 require["gift failed"] signed

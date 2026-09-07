@@ -1370,7 +1370,9 @@ let test_cells_accepted_by_the_language_grammar _ =
         Result.is_ok (Cabol_karda.Syntax.parse src)
         ||
           (match Cabol_karda.Narrowing.split src with
-           | Ok (Some split) when Cabol_karda.Constr_case.owns split -> true
+           | Ok (Some split) ->
+               Cabol_karda.Constr_case.owns split
+               || split.Cabol_karda.Narrowing.arg_narrowings <> []
            | _ -> false)
     | "adabasic" -> (
         match Cabol_adabasic.Adabasic_canonical_cli.route_source ~filename:"<input>" src with
@@ -1411,7 +1413,7 @@ let test_cells_accepted_by_the_language_grammar _ =
        except FC01-vesting/cardalog is accepted by its language's own
        recogniser (PasCard Menhir / Canonical_v2; AdaBasic route; CardaLog
        Surface.parse or typed Syntax.parse; Karda Syntax.parse OR
-       Narrowing.split yielding a Constr_case-owned split).
+       Narrowing.split with Constr_case or a declared-record datum narrowing).
 
        FC01-vesting/cardalog (port.clog) is omitted on purpose: it is
        scanner-only today (Surface.parse rejects m8 narrowing markers;
