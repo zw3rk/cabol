@@ -556,3 +556,20 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_b05_source_coordinates)
+ (modules test_b05_source_coordinates)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (deps ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas
+       ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas)
+ (action
+  (setenv ADABASIC_B05_CLAIM
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas}
+   (setenv ADABASIC_B05_CANCEL
+     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas}
+    (setenv ADABASIC_B05_REFUND
+      %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
