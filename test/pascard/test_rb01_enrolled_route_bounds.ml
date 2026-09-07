@@ -1,0 +1,721 @@
+(* RB-01 — strict sealed bounds on all enrolled PasCard routes.
+
+   RED boundary (current tree must fail this suite): every enrolled route
+   consumes the approved sealed Cabol_backend.Enrolled_sc_fragment.bounds
+   profile (S=8 signatories, O=8 outputs, I=64 inputs, P=64 outer mint
+   policies) on every variable ledger walk, proved by executing the one
+   retained artifact compiled through the shipped public route:
+
+   - S=8: required signer last at 8 accepts; last at 9 rejects; required
+     signer first plus an unrelated ninth rejects;
+   - O=8: required payment last at 8 accepts; last at 9 rejects; early
+     sufficient payment plus a ninth output rejects; FC05 Cancel with nine
+     outputs still accepts (Cancel does not inspect outputs);
+   - I=64: authority last at 64 accepts; last at 65 rejects; authority
+     first plus an over-bound tail rejects;
+   - P=64: current policy last at 64 accepts; last at 65 rejects; valid
+     current policy first plus an over-bound tail rejects; the current
+     policy's inner token map keeps its exact-singleton rule;
+   - FC03's parsed `bounded 8` is a language assertion that must agree with
+     the sealed S=8; `bounded 9` must refuse with an owned diagnostic;
+   - FC00 has no variable walk: nine outputs and nine signatories still
+     accept (no dummy on-chain walk), and the Spending purpose gate stays
+     (the 10x5 wrong-purpose matrix lives in the route consolidation suite
+     and is not duplicated here);
+   - every enrolled source, purpose-mutated, fails with one owned located
+     PasCard diagnostic and no artifact;
+   - installed/shipped-route artifact bytes equal the direct lowerer
+     artifact bytes for each of the ten routes.
+
+   Do not weaken these to keep an unbounded walk green. *)
+
+open OUnit2
+
+module P = Cabol_pascard.Pascard
+module V2 = Cabol_pascard.Canonical_v2
+module SR = Cabol_pascard.Script_record
+module Pas_lower = Cabol_pascard.Lower
+module Pas_ast = Cabol_pascard.Ast
+module Diag = Cabol_backend.Diagnostic
+module Compile = Cabol_backend.Compile
+module Eval = Cabol_backend.Eval_reference
+module Fx = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
+module Pv3 = Cabol_common.Plutus_v3
+module Arts = Cabol_backend.Backend_artifacts
+
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let ( // ) = Filename.concat
+let read_text path = In_channel.with_open_bin path In_channel.input_all
+
+(* —— Enrolled route table (frozen against Route_capability.enrolled) —— *)
+
+let rel_fc00 =
+  "examples/family/contracts/FC00-always-accept/pascard/port.pascard"
+
+let rel_fc01_claim =
+  "examples/family/contracts/FC01-vesting/pascard/claim.pascard"
+
+let rel_fc01_port =
+  "examples/family/contracts/FC01-vesting/pascard/port.pascard"
+
+let rel_fc01_refund =
+  "examples/family/contracts/FC01-vesting/pascard/refund.pascard"
+
+let rel_fc02 =
+  "examples/family/contracts/FC02-hello-owner/pascard/port.pascard"
+
+let rel_fc03 =
+  "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard"
+
+let rel_fc04 =
+  "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard"
+
+let rel_fc05 =
+  "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard"
+
+let rel_fc06 =
+  "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard"
+
+let rel_fc07 =
+  "examples/family/contracts/FC07-gift-simple/pascard/port.pascard"
+
+let abs rel = project_root // rel
+
+let purpose_of_string name =
+  match Cabol_kernel.Script_context.purpose_of_string name with
+  | Some purpose -> purpose
+  | None -> failwith ("unknown purpose " ^ name)
+
+let enrolled_table : (string * string * Cabol_kernel.Script_context.purpose)
+                     list =
+  [ ("FC00", rel_fc00, purpose_of_string "spending");
+    ("FC01-claim", rel_fc01_claim, purpose_of_string "spending");
+    ("FC01-port", rel_fc01_port, purpose_of_string "spending");
+    ("FC01-refund", rel_fc01_refund, purpose_of_string "spending");
+    ("FC02", rel_fc02, purpose_of_string "spending");
+    ("FC03", rel_fc03, purpose_of_string "spending");
+    ("FC04", rel_fc04, purpose_of_string "minting");
+    ("FC05", rel_fc05, purpose_of_string "spending");
+    ("FC06", rel_fc06, purpose_of_string "spending");
+    ("FC07", rel_fc07, purpose_of_string "spending") ]
+
+(* Freeze the private capability ledger: the exact ten routes, sources, and
+   required purposes. The 10x5 wrong-purpose execution matrix over these
+   routes stays in test_ox_e01_e03_e09_route_consolidation.ml. *)
+let test_route_ledger_frozen _ =
+  List.iter
+    (fun (id, rel, _) ->
+      assert_bool (id ^ " source exists") (Sys.file_exists (abs rel)))
+    enrolled_table;
+  assert_equal ~msg:"ten enrolled PasCard routes" ~printer:string_of_int 10
+    (List.length enrolled_table);
+  let ledger = P.Route_capability.enrolled in
+  assert_equal ~msg:"ledger size" ~printer:string_of_int 10 (List.length ledger);
+  List.iter2
+    (fun (id, rel, required) entry ->
+      assert_equal ~msg:(id ^ " ledger id") id entry.P.Route_capability.id;
+      assert_equal ~msg:(id ^ " ledger rel_source") rel
+        entry.P.Route_capability.rel_source;
+      assert_equal ~msg:(id ^ " ledger required_purpose") required
+        entry.P.Route_capability.required_purpose)
+    enrolled_table ledger
+
+(* —— Compile through the shipped public route; one artifact per route —— *)
+
+let compile_route ~label path =
+  let outcome = P.compile_file path in
+  match outcome.Compile.artifacts with
+  | Some artifacts -> artifacts
+  | None ->
+      assert_failure
+        (label ^ " must compile through the shipped public route; diagnostics="
+        ^ String.concat "; "
+            (List.map Diag.to_string outcome.Compile.diagnostics))
+
+(* One retained artifact serves every scenario of a route: the fingerprint
+   is checked before and after each scenario batch. *)
+let with_retained ~label (arts : Arts.t) (run : Arts.t -> unit) =
+  let fingerprint = arts.Arts.build_fingerprint in
+  run arts;
+  assert_equal ~msg:(label ^ ": one artifact for all scenarios") fingerprint
+    arts.Arts.build_fingerprint
+
+let accept ~(label : string) (arts : Arts.t) (data : U.data) =
+  match Eval.evaluate_validator_with_data arts data with
+  | Eval.Success (Eval.VConst U.Unit) -> ()
+  | Eval.Failure message -> assert_failure (label ^ " rejected: " ^ message)
+  | Eval.Unsupported message ->
+      assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ " returned non-unit success")
+
+let reject ~(label : string) (arts : Arts.t) (data : U.data) =
+  match Eval.evaluate_validator_with_data arts data with
+  | Eval.Failure _ -> ()
+  | Eval.Unsupported message ->
+      assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
+
+(* —— ScriptContext data builders —— *)
+
+let data_i n = U.I (Z.of_int n)
+let data_constr tag fields = U.Constr (Z.of_int tag, fields)
+let just_datum datum = data_constr Pv3.Maybe.just_tag [ datum ]
+
+let replace_at index value values =
+  let rec loop index = function
+    | [] -> None
+    | _ :: rest when index = 0 -> Some (value :: rest)
+    | head :: rest when index > 0 -> (
+        match loop (index - 1) rest with
+        | None -> None
+        | Some rest -> Some (head :: rest))
+    | _ -> None
+  in
+  loop index values
+
+let alter_txinfo_field field value = function
+  | U.Constr
+      ( context_tag,
+        [ U.Constr (txinfo_tag, fields); redeemer; purpose ] ) -> (
+      match replace_at field value fields with
+      | Some fields ->
+          U.Constr
+            (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; purpose ])
+      | None -> assert_failure "TxInfo field index out of range")
+  | _ -> assert_failure "fixture is not a ScriptContext Constr"
+
+let alter_redeemer value = function
+  | U.Constr (context_tag, [ txinfo; _; purpose ]) ->
+      U.Constr (context_tag, [ txinfo; value; purpose ])
+  | _ -> assert_failure "fixture is not a ScriptContext Constr"
+
+let with_signatories signers =
+  alter_txinfo_field Pv3.TxInfo.signatories
+    (U.DataList (List.map (fun s -> U.B (Bytes.of_string s)) signers))
+
+let with_outputs outputs =
+  alter_txinfo_field Pv3.TxInfo.outputs
+    (U.DataList
+       (List.map
+          (fun (pkh, lovelace) ->
+            Fx.data_teaching_txout ~address:pkh ~lovelace ())
+          outputs))
+
+(* Base Spending context from the kernel fixture (16-field TxInfo, one
+   beneficiary output, validity lower 1000). *)
+let spending_base () =
+  Fx.to_script_context_data ~signatories:[ "ben" ] ~validity_lower:1000
+    ~output_addrs:[ ("ben", 40) ]
+    (Fx.Spending
+       { tx_id = "rb01"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = 1000; lovelace_have = 100; lovelace_need = 0;
+         datum_beneficiary = "ben" })
+
+(* Spending context with an explicit Just datum, redeemer, signatories,
+   outputs, and validity lower, sharing the fixture's TxInfo base. *)
+let spending_with_datum ~datum ~redeemer ~signatories ~outputs ~validity_lower () =
+  let script_info =
+    data_constr Pv3.ScriptInfo.spending_tag
+      [ data_constr 0
+          [ U.B (Bytes.of_string (String.make 32 't')); data_i 0 ];
+        just_datum datum ]
+  in
+  let data =
+    spending_base ()
+    |> with_signatories signatories
+    |> with_outputs outputs
+    |> alter_txinfo_field Pv3.TxInfo.valid_range
+         (Fx.data_teaching_valid_range ~lower:validity_lower ())
+    |> alter_redeemer redeemer
+  in
+  match data with
+  | U.Constr (context_tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (context_tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "spending_with_datum: not a ScriptContext Constr"
+
+let hex_bytes hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad hex literal " ^ hex)
+
+let filler_signers count prefix =
+  List.init count (fun index -> Printf.sprintf "%s-%d" prefix index)
+
+let distinct_outputs count prefix =
+  List.init count (fun index -> (prefix, index + 1))
+
+(* —— S=8 signatory boundary matrix —— *)
+
+(* FC01-refund-style literal signer walk: required signer LAST at 8 accepts;
+   LAST at 9 rejects; required signer FIRST plus an unrelated ninth
+   rejects. *)
+let literal_signer_boundary ~route ~label ~required ~arts () =
+  with_retained ~label:route arts (fun arts ->
+      let data signers = with_signatories signers (spending_base ()) in
+      accept
+        ~label:(route ^ "/" ^ label ^ ": required signer last at 8")
+        arts
+        (data (filler_signers 7 (label ^ "-filler") @ [ required ]));
+      reject
+        ~label:(route ^ "/" ^ label ^ ": required signer last at 9")
+        arts
+        (data (filler_signers 8 (label ^ "-filler") @ [ required ]));
+      reject
+        ~label:(route ^ "/" ^ label ^ ": required signer first + ninth rejects")
+        arts
+        (data (required :: filler_signers 8 (label ^ "-filler"))))
+
+let fc02_owner =
+  hex_bytes "0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898"
+
+let fc01_cust =
+  hex_bytes "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let test_s8_signer_boundaries _ =
+  (* FC01-claim / FC01-port: datum-bound beneficiary signer walk. *)
+  List.iter
+    (fun (route, rel) ->
+      let arts = compile_route ~label:route (abs rel) in
+      with_retained ~label:route arts (fun arts ->
+          let data signers =
+            spending_with_datum
+              ~datum:
+                (Fx.data_vesting_datum ~beneficiary:"ben" ~deadline_ms:1000)
+              ~redeemer:(data_i 0) ~signatories:signers
+              ~outputs:[ ("ben", 40) ] ~validity_lower:1000 ()
+          in
+          accept ~label:(route ^ ": beneficiary last at 8") arts
+            (data (filler_signers 7 (route ^ "-f") @ [ "ben" ]));
+          reject ~label:(route ^ ": beneficiary last at 9") arts
+            (data (filler_signers 8 (route ^ "-f") @ [ "ben" ]));
+          reject
+            ~label:(route ^ ": beneficiary first + ninth rejects")
+            arts
+            (data ("ben" :: filler_signers 8 (route ^ "-f")))))
+    [ ("FC01-claim", rel_fc01_claim); ("FC01-port", rel_fc01_port) ];
+  (* FC01-refund: literal custodian signer walk. *)
+  literal_signer_boundary ~route:"FC01-refund" ~label:"cust"
+    ~required:fc01_cust
+    ~arts:(compile_route ~label:"FC01-refund" (abs rel_fc01_refund))
+    ();
+  (* FC02: owner const signer walk (redeemer message satisfied). *)
+  let fc02 = compile_route ~label:"FC02" (abs rel_fc02) in
+  with_retained ~label:"FC02" fc02 (fun arts ->
+      let data signers =
+        alter_redeemer (U.B (Bytes.of_string "Hello, World!"))
+          (with_signatories signers (spending_base ()))
+      in
+      accept ~label:"FC02: owner last at 8" arts
+        (data (filler_signers 7 "fc02-f" @ [ fc02_owner ]));
+      reject ~label:"FC02: owner last at 9" arts
+        (data (filler_signers 8 "fc02-f" @ [ fc02_owner ]));
+      reject ~label:"FC02: owner first + ninth rejects" arts
+        (data (fc02_owner :: filler_signers 8 "fc02-f")))
+
+(* —— O=8 output boundary matrix (FC05 family Claim payment walk) —— *)
+
+let fc05_vault_datum () =
+  data_constr 0
+    [ U.B (Bytes.of_string "ben"); U.B (Bytes.of_string "cust");
+      data_i 1000; data_i 40 ]
+
+let fc05_claim_data ~signatories ~outputs =
+  spending_with_datum ~datum:(fc05_vault_datum ()) ~redeemer:(data_constr 0 [])
+    ~signatories ~outputs ~validity_lower:1000 ()
+
+let test_o8_output_boundaries _ =
+  let arts = compile_route ~label:"FC05" (abs rel_fc05) in
+  with_retained ~label:"FC05-O" arts (fun arts ->
+      let unrelated = distinct_outputs 7 "fc05-o" in
+      accept ~label:"FC05 claim: required payment last at 8" arts
+        (fc05_claim_data ~signatories:[ "ben" ]
+           ~outputs:(unrelated @ [ ("ben", 40) ]));
+      reject ~label:"FC05 claim: required payment last at 9" arts
+        (fc05_claim_data ~signatories:[ "ben" ]
+           ~outputs:(distinct_outputs 8 "fc05-o" @ [ ("ben", 40) ]));
+      reject
+        ~label:"FC05 claim: sufficient payment first + ninth output rejects"
+        arts
+        (fc05_claim_data ~signatories:[ "ben" ]
+           ~outputs:(("ben", 40) :: distinct_outputs 8 "fc05-o"));
+      accept ~label:"FC05 claim: eight outputs with payment first" arts
+        (fc05_claim_data ~signatories:[ "ben" ]
+           ~outputs:(("ben", 40) :: distinct_outputs 7 "fc05-o"));
+      (* Cancel does not inspect outputs: nine outputs still accept. *)
+      accept
+        ~label:"FC05 cancel: nine outputs accept (no output walk)"
+        arts
+        (spending_with_datum ~datum:(fc05_vault_datum ())
+           ~redeemer:(data_constr 1 []) ~signatories:[ "cust" ]
+           ~outputs:(distinct_outputs 9 "fc05-cancel-o") ~validity_lower:0 ()))
+
+(* —— I=64 authority-input boundary matrix (FC04) —— *)
+
+let authority_txid = hex_bytes (String.make 64 '1')
+
+let current_policy =
+  hex_bytes "717796d2566de37baac32a515e85fe32a0c14219fe990675b1438c76"
+
+let filler_refs count prefix =
+  List.init count (fun index -> (Printf.sprintf "%s-%d" prefix index, 0))
+
+let minting_base ~policy ?(entries = [ (current_policy, [ ("nft", 1) ]) ])
+    ?(input_refs = [ (authority_txid, 0) ]) () =
+  Fx.to_script_context_data
+    ~mint:(Fx.data_mint_value entries)
+    ~input_refs
+    (Fx.Minting
+       { currency_symbol = policy; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
+let test_i64_input_boundaries _ =
+  let arts = compile_route ~label:"FC04" (abs rel_fc04) in
+  with_retained ~label:"FC04-I" arts (fun arts ->
+      accept ~label:"FC04: authority last at 64 inputs" arts
+        (minting_base ~policy:current_policy
+           ~input_refs:(filler_refs 63 "fc04-itx" @ [ (authority_txid, 0) ])
+           ());
+      reject ~label:"FC04: authority last at 65 inputs" arts
+        (minting_base ~policy:current_policy
+           ~input_refs:(filler_refs 64 "fc04-itx" @ [ (authority_txid, 0) ])
+           ());
+      reject ~label:"FC04: authority first + over-bound tail" arts
+        (minting_base ~policy:current_policy
+           ~input_refs:((authority_txid, 0) :: filler_refs 64 "fc04-itx")
+           ());
+      reject ~label:"FC04: authority missing control" arts
+        (minting_base ~policy:current_policy
+           ~input_refs:(filler_refs 64 "fc04-itx")
+           ()))
+
+(* —— P=64 outer mint-policy boundary matrix (FC04) —— *)
+
+let filler_policies count =
+  List.init count (fun index -> (Printf.sprintf "fc04-p%d" index, [ ("nft", 1) ]))
+
+let test_p64_policy_boundaries _ =
+  let arts = compile_route ~label:"FC04" (abs rel_fc04) in
+  with_retained ~label:"FC04-P" arts (fun arts ->
+      accept ~label:"FC04: current policy last at 64" arts
+        (minting_base ~policy:current_policy
+           ~entries:(filler_policies 63 @ [ (current_policy, [ ("nft", 1) ]) ])
+           ());
+      reject ~label:"FC04: current policy last at 65" arts
+        (minting_base ~policy:current_policy
+           ~entries:(filler_policies 64 @ [ (current_policy, [ ("nft", 1) ]) ])
+           ());
+      reject ~label:"FC04: current policy first + over-bound tail" arts
+        (minting_base ~policy:current_policy
+           ~entries:((current_policy, [ ("nft", 1) ]) :: filler_policies 64)
+           ());
+      (* Inner exact-singleton rule for the current policy is unchanged. *)
+      reject ~label:"FC04: current policy with two tokens" arts
+        (minting_base ~policy:current_policy
+           ~entries:
+             ((current_policy, [ ("nft", 1); ("other", 1) ])
+             :: filler_policies 3)
+           ());
+      reject ~label:"FC04: current policy with quantity two" arts
+        (minting_base ~policy:current_policy
+           ~entries:((current_policy, [ ("nft", 2) ]) :: filler_policies 3)
+           ()))
+
+(* —— FC03 authorized-threshold + FC06 hashlock S=8 matrix —— *)
+
+let a1_hex = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+let a2_hex = "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+
+let test_fc03_s8_threshold_boundaries _ =
+  let arts = compile_route ~label:"FC03" (abs rel_fc03) in
+  with_retained ~label:"FC03-S" arts (fun arts ->
+      let a1 = hex_bytes a1_hex and a2 = hex_bytes a2_hex in
+      let data signers = with_signatories signers (spending_base ()) in
+      (* Required authorized signers as the LAST two of exactly 8 accept. *)
+      accept ~label:"FC03: required signers last two of 8" arts
+        (data (filler_signers 6 "fc03-f" @ [ a1; a2 ]));
+      (* Last two of 9, or first two plus seven fillers, both reject. *)
+      reject ~label:"FC03: required signers last two of 9" arts
+        (data (filler_signers 7 "fc03-f" @ [ a1; a2 ]));
+      reject ~label:"FC03: required signers first + seventh filler" arts
+        (data (a1 :: a2 :: filler_signers 7 "fc03-f")))
+
+let fc06_hashlock =
+  hex_bytes "095025ec13296556e1d2e7d32f9711fd03062eca03fcd192f4ea485c55f77365"
+
+let fc06_htlc_datum () =
+  data_constr 0
+    [ U.B (Bytes.of_string "seller"); U.B (Bytes.of_string "buyer");
+      U.B (Bytes.of_string fc06_hashlock); data_i 1000 ]
+
+let test_fc06_s8_signer_boundaries _ =
+  let arts = compile_route ~label:"FC06" (abs rel_fc06) in
+  with_retained ~label:"FC06-S" arts (fun arts ->
+      let claim signers =
+        spending_with_datum ~datum:(fc06_htlc_datum ())
+          ~redeemer:(data_constr 0 [ U.B (Bytes.of_string "rb01-preimage") ])
+          ~signatories:signers ~outputs:[ ("buyer", 1) ] ~validity_lower:1000 ()
+      in
+      accept ~label:"FC06 claim: buyer last at 8" arts
+        (claim (filler_signers 7 "fc06-f" @ [ "buyer" ]));
+      reject ~label:"FC06 claim: buyer last at 9" arts
+        (claim (filler_signers 8 "fc06-f" @ [ "buyer" ]));
+      reject ~label:"FC06 claim: buyer first + ninth rejects" arts
+        (claim ("buyer" :: filler_signers 8 "fc06-f"));
+      let refund signers =
+        spending_with_datum ~datum:(fc06_htlc_datum ())
+          ~redeemer:(data_constr 1 []) ~signatories:signers
+          ~outputs:[ ("seller", 1) ] ~validity_lower:1001 ()
+      in
+      accept ~label:"FC06 refund: seller last at 8" arts
+        (refund (filler_signers 7 "fc06-rf" @ [ "seller" ]));
+      reject ~label:"FC06 refund: seller last at 9" arts
+        (refund (filler_signers 8 "fc06-rf" @ [ "seller" ]));
+      reject ~label:"FC06 refund: seller first + ninth rejects" arts
+        (refund ("seller" :: filler_signers 8 "fc06-rf")))
+
+(* —— FC05 Claim/Cancel signer walks and FC07 record signer walk —— *)
+
+let test_fc05_fc07_s8_signer_boundaries _ =
+  let fc05 = compile_route ~label:"FC05" (abs rel_fc05) in
+  with_retained ~label:"FC05-S" fc05 (fun arts ->
+      accept ~label:"FC05 claim: beneficiary last at 8" arts
+        (fc05_claim_data
+           ~signatories:(filler_signers 7 "fc05-f" @ [ "ben" ])
+           ~outputs:[ ("ben", 40) ]);
+      reject ~label:"FC05 claim: beneficiary last at 9" arts
+        (fc05_claim_data
+           ~signatories:(filler_signers 8 "fc05-f" @ [ "ben" ])
+           ~outputs:[ ("ben", 40) ]);
+      reject ~label:"FC05 claim: beneficiary first + ninth rejects" arts
+        (fc05_claim_data
+           ~signatories:("ben" :: filler_signers 8 "fc05-f")
+           ~outputs:[ ("ben", 40) ]);
+      reject ~label:"FC05 cancel: custodian with ninth signer rejects" arts
+        (spending_with_datum ~datum:(fc05_vault_datum ())
+           ~redeemer:(data_constr 1 [])
+           ~signatories:("cust" :: filler_signers 8 "fc05-cf")
+           ~outputs:[ ("other", 0) ] ~validity_lower:0 ()));
+  let fc07 = compile_route ~label:"FC07" (abs rel_fc07) in
+  with_retained ~label:"FC07-S" fc07 (fun arts ->
+      let data signers =
+        spending_with_datum
+          ~datum:(data_constr 0 [ U.B (Bytes.of_string "ben") ])
+          ~redeemer:(data_i 0) ~signatories:signers
+          ~outputs:[ ("ben", 1) ] ~validity_lower:0 ()
+      in
+      (* The FC07 datum-arity suite keeps first-at-8 and both S=9 orders;
+         this is the missing last-at-8 order on the shipped route. *)
+      accept ~label:"FC07: beneficiary last at 8" arts
+        (data (filler_signers 7 "fc07-f" @ [ "ben" ]));
+      reject ~label:"FC07: beneficiary last at 9" arts
+        (data (filler_signers 8 "fc07-f" @ [ "ben" ])))
+
+(* —— FC00: no dummy on-chain walk; Spending gate stays —— *)
+
+let test_fc00_has_no_dummy_walk _ =
+  let arts = compile_route ~label:"FC00" (abs rel_fc00) in
+  with_retained ~label:"FC00" arts (fun arts ->
+      (* FC00 inspects neither outputs nor signatories: over-bound lists
+         must still accept, proving no dummy bounded walk was added. *)
+      accept ~label:"FC00: nine outputs accept (no output walk)" arts
+        (with_outputs (distinct_outputs 9 "fc00-o") (spending_base ()));
+      accept ~label:"FC00: nine signatories accept (no signer walk)" arts
+        (with_signatories (filler_signers 9 "fc00-s") (spending_base ())))
+
+(* —— FC03 `bounded 8` is a language assertion bound to the sealed S=8 —— *)
+
+let replace_first source needle replacement =
+  let rec find index =
+    if index + String.length needle > String.length source then None
+    else if String.sub source index (String.length needle) = needle then
+      Some index
+    else find (index + 1)
+  in
+  match find 0 with
+  | None -> assert_failure ("mutation anchor missing: " ^ needle)
+  | Some index ->
+      String.sub source 0 index ^ replacement
+      ^ String.sub source (index + String.length needle)
+          (String.length source - index - String.length needle)
+
+let test_fc03_bounded_assertion_agrees_with_sealed_profile _ =
+  let source = read_text (abs rel_fc03) in
+  let refuse label replacement =
+    let mutated = replace_first source "bounded 8" replacement in
+    let outcome = P.compile_source mutated in
+    assert_equal ~msg:(label ^ ": no artifacts") None outcome.Compile.artifacts;
+    let errors =
+      List.filter
+        (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+        outcome.Compile.diagnostics
+    in
+    assert_bool (label ^ ": one owned error") (errors <> []);
+    let diagnostic = List.hd errors in
+    assert_bool (label ^ ": owned pascard code")
+      (String.length diagnostic.Diag.code > 0);
+    match diagnostic.Diag.primary with
+    | None -> assert_failure (label ^ ": primary span")
+    | Some loc ->
+        assert_bool (label ^ ": primary line") (loc.Diag.line_start >= 1)
+  in
+  (* A second runtime profile (S=9) must be refused, not honored. *)
+  refuse "bounded 9" "bounded 9";
+  (* Degenerate bounds stay refused (existing PASC-P5-E010 family). *)
+  refuse "bounded 0" "bounded 0"
+
+(* —— Source-purpose mutations: owned refusal, no artifact —— *)
+
+let purpose_mutation (id, rel, _) =
+  let source = read_text (abs rel) in
+  let mutated =
+    match id with
+    | "FC00" ->
+        replace_first source "params Context\n"
+          "params Context\npurpose rewarding\n"
+    | "FC01-claim" ->
+        replace_first source "params Context\n"
+          "params Context\npurpose minting\n"
+    | "FC01-port" ->
+        replace_first source "params Context;\n"
+          "params Context\npurpose minting\n"
+    | "FC01-refund" ->
+        replace_first source "params Context\n"
+          "params Context\npurpose rewarding\n"
+    | "FC02" ->
+        replace_first source "params Context\n"
+          "params Context\npurpose rewarding\n"
+    | "FC03" ->
+        replace_first source "params Context\n"
+          "params Context\npurpose minting\n"
+    | "FC04" ->
+        replace_first source "purpose minting\n" "purpose rewarding\n"
+    | "FC05" ->
+        replace_first source "params Context\n"
+          "params Context\npurpose minting\n"
+    | "FC06" ->
+        replace_first source "params Context\n"
+          "params Context\npurpose minting\n"
+    | "FC07" ->
+        replace_first source "purpose spending\n" "purpose minting\n"
+    | _ -> assert_failure "unknown route"
+  in
+  let outcome = P.compile_source mutated in
+  assert_equal ~msg:(id ^ " purpose mutation: no artifacts") None
+    outcome.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      outcome.Compile.diagnostics
+  in
+  assert_bool (id ^ " purpose mutation: at least one error") (errors <> []);
+  List.iter
+    (fun (d : Diag.t) ->
+      assert_bool (id ^ ": owned PASC diagnostic code")
+        (String.length d.Diag.code >= 5
+        && String.sub d.Diag.code 0 5 = "PASC-"))
+    errors;
+  match (List.hd errors).Diag.primary with
+  | None -> assert_failure (id ^ " purpose mutation: primary span")
+  | Some loc ->
+      assert_bool (id ^ " purpose mutation: primary line")
+        (loc.Diag.line_start >= 1)
+
+let test_source_purpose_mutations _ = List.iter purpose_mutation enrolled_table
+
+(* —— Installed/shipped route artifact == direct lowerer artifact —— *)
+
+let assert_artifact_identity ~label (shipped : Arts.t) (direct : Arts.t) =
+  assert_equal ~msg:(label ^ ": pretty UPLC identity")
+    shipped.Arts.uplc_text direct.Arts.uplc_text;
+  assert_equal ~msg:(label ^ ": compact UPLC identity")
+    shipped.Arts.uplc_compact_text direct.Arts.uplc_compact_text;
+  assert_equal ~msg:(label ^ ": fingerprint identity")
+    shipped.Arts.build_fingerprint direct.Arts.build_fingerprint;
+  assert_equal ~msg:(label ^ ": source map identity")
+    shipped.Arts.source_map_v3 direct.Arts.source_map_v3
+
+let canonical_direct ~label path =
+  let source = read_text path in
+  match V2.parse ~filename:path source with
+  | Error _ ->
+      assert_failure (label ^ ": canonical direct parse failed")
+  | Ok parsed -> (
+      let outcome =
+        V2.compile_typed ~filename:path ~source parsed.V2.typed
+      in
+      match outcome.Compile.artifacts with
+      | Some artifacts -> artifacts
+      | None ->
+          assert_failure
+            (label ^ ": direct canonical lowerer produced no artifact: "
+            ^ String.concat "; "
+                (List.map Diag.to_string outcome.Compile.diagnostics)))
+
+let fc07_direct path =
+  let source = read_text path in
+  let signer : Pas_lower.bound_operand =
+    Pas_lower.Op_datum_record
+      { field = "beneficiary"; index = 0;
+        record_shape =
+          { record_name = "GiftDatum"; constr_tag = 0; field_count = 1 };
+        subrange = None }
+  in
+  let outcome =
+    SR.compile_with_source_located
+      ~purpose:Cabol_kernel.Script_context.Spending
+      ~target:Pas_ast.Cardano_uplc_v3
+      ~redeemer:Pas_ast.Redeemer_ignored
+      ~gated:false ~signer ~validity:Pas_lower.Op_none
+      ~filename:path ~output_file:"out.uplc" ~source
+      ~plutus_primary:
+        { Diag.filename = path; line_start = 2; line_end = 2;
+          col_start = 1; col_end = 10 }
+      ()
+  in
+  match outcome.Compile.artifacts with
+  | Some artifacts -> artifacts
+  | None ->
+      assert_failure
+        ("FC07 direct script-record lowerer produced no artifact: "
+        ^ String.concat "; "
+            (List.map Diag.to_string outcome.Compile.diagnostics))
+
+let test_installed_direct_identity _ =
+  List.iter
+    (fun (id, rel, _) ->
+      let path = abs rel in
+      let shipped = compile_route ~label:id path in
+      if id = "FC07" then
+        assert_artifact_identity ~label:id shipped (fc07_direct path)
+      else
+        assert_artifact_identity ~label:id shipped (canonical_direct ~label:id path))
+    enrolled_table
+
+let suite =
+  "rb01-enrolled-route-bounds"
+  >::: [ "route ledger frozen" >:: test_route_ledger_frozen;
+         "s8 signer boundaries" >:: test_s8_signer_boundaries;
+         "o8 output boundaries" >:: test_o8_output_boundaries;
+         "i64 input boundaries" >:: test_i64_input_boundaries;
+         "p64 policy boundaries" >:: test_p64_policy_boundaries;
+         "fc03 s8 threshold boundaries" >:: test_fc03_s8_threshold_boundaries;
+         "fc06 s8 signer boundaries" >:: test_fc06_s8_signer_boundaries;
+         "fc05 fc07 s8 signer boundaries"
+         >:: test_fc05_fc07_s8_signer_boundaries;
+         "fc00 has no dummy walk" >:: test_fc00_has_no_dummy_walk;
+         "fc03 bounded assertion agrees with sealed profile"
+         >:: test_fc03_bounded_assertion_agrees_with_sealed_profile;
+         "source purpose mutations" >:: test_source_purpose_mutations;
+         "installed direct identity" >:: test_installed_direct_identity ]
+
+let () = run_test_tt_main suite
