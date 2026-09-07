@@ -1552,6 +1552,9 @@ let lift_operand_to_data ctx op =
     LINKAGE datum fields are Data in V3 — automatically applies UnIData
     when a leaf operand resolves to a LINKAGE field. *)
 let rec transform_arith_expr ctx expr =
+  TLocated (expr.loc, transform_arith_expr_body ctx expr)
+
+and transform_arith_expr_body ctx expr =
   match expr.node with
   | AEOperand op -> transform_operand ctx op
   | AEBinary (left, op, right) ->
@@ -1654,6 +1657,9 @@ let cond_contains_walker ctx list_id item_data =
       TApp (TApp (TVar check_fn, [mk_var list_var]), [item_data])))
 
 let rec transform_condition ctx cond =
+  TLocated (cond.loc, transform_condition_body ctx cond)
+
+and transform_condition_body ctx cond =
   match cond.node with
   | CondCompare (left, op, right)
        when (* "X = TRUE/FALSE" or "TRUE/FALSE = X" with op ∈ {=, ≠}

@@ -1984,7 +1984,8 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
     fix combinators we synthesise for loops, INSPECT, SEARCH, etc.)
     the source position of the statement that produced them. *)
 and transform_stmt ctx stmt =
-  Utils.with_stmt_loc stmt.loc (fun () -> transform_stmt_body ctx stmt)
+  Utils.with_stmt_loc stmt.loc (fun () ->
+      TLocated (stmt.loc, transform_stmt_body ctx stmt))
 
 and transform_stmt_body ctx stmt =
   match stmt.node with
