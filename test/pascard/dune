@@ -168,6 +168,26 @@
    (setenv OUNIT_RUNNER sequential
     (run ./test_ox_e11_nongoal_negatives.exe)))))
 
+; WO-PASCARD-PARSE-ROUTE-OWNERSHIP-R1 — public parse shares the product
+; current-route owner with check/compile (RED then GREEN).
+(test
+ (name test_parse_route_ownership)
+ (modules test_parse_route_ownership)
+ (libraries cabol.pascard cabol.backend ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+  ../../examples/pascard/shared_signer.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_FC07_PORT
+    %{dep:../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard}
+   (setenv PASCARD_CANONICAL_EXAMPLE
+    %{dep:../../examples/pascard/shared_signer.pascard}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test})))))))
+
 ; OX-E01/E03/E09 v2-only public route consolidation (RED then GREEN).
 (test
  (name test_ox_e01_e03_e09_route_consolidation)
