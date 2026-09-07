@@ -460,3 +460,35 @@ Fresh review agent `/root/uplc_cleared_review` sent this finding verbatim before
 its final report; preserve it before acting on the review:
 
 > Reproduced core finding at 5abfea927: normal CPS `TLocated(line20, TLet("x", TLocated(line10,TVar "ctx"), THalt(TVar "x")))` lowers to `[(lam x [loc20 x]) [loc10 ctx]]`. `Optimize.beta_reduce` correctly yields `[loc20 ctx]`, but `optimize_identity_applications` matches through the body wrapper and returns the argument unchanged, yielding `[loc10 ctx]`. O1/O2/O3 all map retained `ctx` to line10; expected nearest enclosing result-use site is line20. Exact repro in isolated `/private/tmp/cabol-uplc-cleared-probe.G3thPK`; test output confirms identity-specific mismatch. This is a candidate-blocking provenance defect. I’m finishing bounded checks/report now.
+
+The identity-origin defect is now RED `0f2650501` / GREEN `93347f504` in the
+isolated shared Phase B worktree. Ten provenance tests pass, with O0 retaining
+both original occurrences and O1–O3 retaining the result-use origin. The
+unlocated identity control preserves its argument's existing origin. Combined
+CPS/backend/integration/LSP aliases exit 0 (`uplc-identity-origin-gates.log`).
+The independent reviewer is rechecking the exact repair. Public proposal
+UP-01 is prepared in the approval packet but is not approved or integrated.
+The candidate worktree is held at `93347f504` for review.
+
+PasCard RB-01 partial output is now recoverable at clean checkpoint
+`9e40e55e0` in `cabol-pascard-rb01-r1`, parent `3df505f05`. It is explicitly
+incomplete: no production bounds implementation; 12 focused cases with seven
+failures. The exact final manager review is preserved as
+`PASCARD-RB01-GLM-PARTIAL-FAIL-REVIEW-2026-09-08.md`, including false installed
+identity, repeated artifact construction, duplicate FC07 coverage and missing
+sealed-profile/FC00 evidence. Do not replay it as a completed repair. No FE
+writer survives and no retry was started.
+
+D04's second fresh build reached Conway before its 600s timeout. The third
+identical bounded continuation uses `d04-extractor-fresh-build-r3.log`.
+Root's prepared exact five-fixture replay script is
+`/private/tmp/cabol-completion-20260908/replay_d04_fresh_extractor.py`; it must
+run against the executable from that clean checkout, not the older cached
+extractor. A separate fresh Sol high reviewer is checking repaired `833dba0d5`
+without building in the active checkout. Source review and fresh build/byte
+replay are separate required evidence.
+
+C03 remains at `ec405861c` (lifecycle RED) over scanner GREEN `6118c235b`, with
+manager-owned uncommitted lifecycle repairs. The focused ownership regression
+and Bash 3/5 installer gates pass; other lifecycle gates and final review are
+pending. No shared skill installation occurred.
