@@ -4,6 +4,11 @@
  (modules test_located_backend)
  (libraries cabol.backend cabol.cps cabol.common ounit2))
 
+(test
+ (name test_uplc_provenance)
+ (modules test_uplc_provenance)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2))
+
 ; Mock determinism + BE-E010; real compile_from_cps C00 / BE-E010 / invariant.
 
 (tests
