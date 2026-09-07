@@ -74,10 +74,21 @@ let test_public_statement _ =
   assert_equal (before.line_start+2) after.line_start;
   assert_equal before.col_start after.col_start
 
+let test_public_snapshot _ =
+  let ast = match Cabol_parser.Parse.parse_string ~filename:"ast-origin.cabol" source with
+    | Ok ast -> ast | Error err -> assert_failure (Cabol_parser.Parse.format_error err) in
+  let program, snapshot = Transform.transform_program_with_locations ast in
+  assert_bool "generated preamble has binding origins" (snapshot <> []);
+  assert_equal (Add_locations_enhanced.cps_binding_locations program.body) snapshot;
+  let retained = snapshot in
+  ignore (Transform.transform_program ast);
+  assert_equal retained snapshot
+
 let () = run_test_tt_main ("CABOL AST CPS origins" >::: [
   "arithmetic origins" >:: test_arithmetic;
   "condition origins" >:: test_condition;
   "public statement origin and shifted control" >:: test_public_statement;
   "binding snapshot has exact nearest origins" >:: test_binding_snapshot;
   "snapshot observes optimized terms" >:: test_optimized_snapshot;
+  "public snapshot derives from returned CPS" >:: test_public_snapshot;
 ])
