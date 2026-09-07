@@ -518,6 +518,20 @@ ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZCODE_CJS" --mode yolo
         self.assertEqual([], self.errors('```bash\nprinter=printf\n'
             '"${printer:=false}" "%s\\n" ./glm-dispatch.sh\n```\n'))
 
+    def test_static_dispatch_assignment_flow(self) -> None:
+        prefixes = ('dispatcher=./glm-dispatch.sh\nalias="$dispatcher"\n',
+                    'printf "%s\\n" "${alias:=./glm-dispatch.sh}"\n',
+                    'printf "%s\\n" "${alias=./glm-dispatch.sh}"\n')
+        for prefix in prefixes:
+            with self.subTest(prefix=prefix):
+                self.assert_rejected('```bash\n' + prefix + '"$alias" --sync\n```\n',
+                                     'direct dispatch lacks glm_bounded_start')
+                self.assertEqual([], self.errors('```bash\n' + prefix +
+                    'glm_bounded_start 10 "$alias" --sync --task t --branch b '
+                    '--base c --controller-root /tmp/c\nglm_bounded_wait\n```\n'))
+        self.assertEqual([], self.errors('```bash\nprinter=printf\nalias="$printer"\n'
+            '"$alias" "%s\\n" ./glm-dispatch.sh\n```\n'))
+
     def test_static_bounded_dispatch_is_accepted(self) -> None:
         self.assertEqual([], self.errors(
             '```bash\ndispatcher=./glm-dispatch.sh\n'
