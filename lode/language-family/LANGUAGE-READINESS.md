@@ -6,6 +6,15 @@
 > `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
+**2026-09-08 integration update:** reviewed route/source repairs are composed
+on `integration/four-language-completion-20260908` through `67f29c2ce`.
+The four language gates pass, with portfolio 30/30, native identity 5/5, and
+route runner 13/13. The independently approved shared S8/O8/I64/P64 backend
+profile also passes on the composed branch. Frontend adoption of those bounds,
+source-location repairs, live artifact composition, and renewed qualification
+remain open. The current artifact audit rejects stale evidence; these passing
+tests do not promote any cell. See the [live continuation record](../critical-review/four-language-post-l4-audit-2026-08-28/CURRENT-STATE-2026-09-08.md).
+
 **Updated:** 2026-08-30 (four-language support audit integrated; FC05/FC06
 combined action semantics independently closed; canonical V3, route truth,
 source truth, bounds/purpose, and publication remain open)

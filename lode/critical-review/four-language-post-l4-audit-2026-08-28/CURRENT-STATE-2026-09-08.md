@@ -216,3 +216,51 @@ Live process output and provisional reviews are under `/private/tmp/cabol-comple
 Process incident: the PasCard manager accidentally operated in the controller cwd while trying to test controller consumer commit `1d71359bf`, created `15f0fd57e`, and reset it to prior `3d11fd9d5`. The controller verified its prior HEAD and tracked state were restored and no work was lost, then prohibited further manager mutations/resets in the controller. All subsequent cross-worktree git commands require explicit `git -C`. This was an error, not a permitted workflow.
 
 No push has occurred. Original untracked `_build_final/`, `_build_iso/`, `_build_iso2/`, and `_build_iso3/` remain preserved.
+
+### Completion continuation — bounds integrated, location and artifact work active
+
+Controller integration is now `67f29c2ce`. Independent bounds R1 requested
+stronger canonical fixture and baseline API evidence; R2 `4099a380d` fixes
+those findings and has a preserved cleared **APPROVE** review. The three
+bounds commits replay as `ad0cf6851`, `9b0545293`, `67f29c2ce`.
+`timeout --kill-after=30s 900s make test-enrolled-route-bounds-substrate test-backend test-kernel`
+passes on that integrated head (ambient Nix toolchain), including 28 focused
+cases and 71 kernel cases. Log: `bounds-integrated-gates.log` in the campaign
+temporary directory. Karda's isolated RB-01 worktree
+`cabol-karda-rb01-bounds-20260908` starts at that exact head; bounded GLM is
+active and has not supplied a reviewed result yet.
+
+CardaLog's second real GLM attempt timed out at 900 seconds. Its late partial
+changes still fail: focused 10/2 failures, full lane eight assertions across
+six executables. No mergeable head exists. Original and final dirty patches,
+probe, hashes, and manager handoff are preserved; the final handoff is copied
+verbatim into this dossier. No further automatic GLM retry is authorized.
+The controller asked the user whether Sol lane agents may implement directly
+in isolated worktrees; no reply has arrived yet. Default GLM law still applies.
+PasCard's first bounded parse repair produced only RED `bb6043d6c`; its final
+900-second repair is active. AdaBasic's corrected-environment 900-second run
+produced only RED `97c119c40`: five public-map cases, four expected failures,
+UPLC identity control passing. Its manager review is finishing; no production
+repair or AB07 implementation was produced.
+
+Controller-only recovery of the private live D123 harness is committed at
+`74b32077c` in `cabol-four-language-d123-20260908`, based on `9284b47ee`.
+It recovers the exact candidate-tree archive/build, executable/source/vector
+identities, and retained R5 roots from the corrected old candidate; no sibling
+binaries or source-identity refresh is allowed. Added input/digest mutation
+negatives. The bounded run has passed frozen-data 5/5 and route-runner 13/13;
+full live composition is still running. Log: `d123-recovered-gates.log`.
+Do not compose or claim qualification before the full result and fresh review.
+
+Shared CPS Phase B is being prepared separately in
+`cabol-cps-located-phase-b-20260908`. Phase A replays as `0adbd639a` and
+`dc974ded0`; Phase B RED is `ebbc8e038` (four cases, three expected failures).
+Working builder-span and nearest-BE-E010 changes pass 4/4 focused tests;
+broader CPS/backend tests are running. No Phase B code is in the integration
+branch yet. CardaLog manager is independently investigating the repeated-use
+provenance requirement read-only. Optimized map derivation and real CABOL
+statement/expression spans remain unfinished; no protected map was refreshed.
+
+The whole-tree cleared review of `4ba888fd1` timed out before finalizing.
+A bounded fresh Sol pass is finalizing its concrete findings and dispositions
+at `d3dc7056a`/`9fd6ba29e`; neither provisional file is an approval.
