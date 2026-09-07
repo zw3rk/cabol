@@ -21,6 +21,11 @@ let rec relocate_variable_use loc = function
   | Var _ as term -> TLocated (loc, term)
   | term -> term
 
+let rec nearest_variable_origin = function
+  | TLocated (loc, Var _) -> Some loc
+  | TLocated (_, body) -> nearest_variable_origin body
+  | _ -> None
+
 (** Optimize away identity applications: (λx.x) arg → arg.
 
     The previous implementation fell through on Delay/Force, leaving
@@ -35,7 +40,10 @@ let rec optimize_identity_applications = function
   | Apply (Lambda (param, body), arg) when
       (match view body with Var var -> param = var | _ -> false) ->
       (* Identity application: (λx.x) arg → arg *)
-      optimize_identity_applications arg
+      let replacement = optimize_identity_applications arg in
+      (match nearest_variable_origin body with
+       | Some loc -> relocate_variable_use loc replacement
+       | None -> replacement)
   | Apply (f, arg) ->
       Apply (optimize_identity_applications f, optimize_identity_applications arg)
   | Lambda (name, body) ->

@@ -173,6 +173,8 @@ let test_identity_preserves_retained_use _ =
   let cps = C.TLocated (retained, C.TLet ("x",
       C.TLocated (argument, C.TVar "ctx"), C.THalt (C.TVar "x"))) in
   let generated = generated_body cps in
+  assert_equal ["x", Some retained; "ctx", Some argument]
+    (variable_origins (O.optimize_at_level Cabol_common.Optimization_level.O0 generated));
   List.iter (fun level ->
     let optimized = O.optimize_at_level level generated in
     assert_equal ["ctx", Some retained] (variable_origins optimized);
