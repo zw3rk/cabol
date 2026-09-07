@@ -455,3 +455,8 @@ compiling through Shelley into Allegra. It made visible object-build progress;
 a second identical bounded invocation is continuing that same clean checkout,
 with log `d04-extractor-fresh-build-r2.log`. This is unfinished build work,
 not extractor qualification.
+
+Fresh review agent `/root/uplc_cleared_review` sent this finding verbatim before
+its final report; preserve it before acting on the review:
+
+> Reproduced core finding at 5abfea927: normal CPS `TLocated(line20, TLet("x", TLocated(line10,TVar "ctx"), THalt(TVar "x")))` lowers to `[(lam x [loc20 x]) [loc10 ctx]]`. `Optimize.beta_reduce` correctly yields `[loc20 ctx]`, but `optimize_identity_applications` matches through the body wrapper and returns the argument unchanged, yielding `[loc10 ctx]`. O1/O2/O3 all map retained `ctx` to line10; expected nearest enclosing result-use site is line20. Exact repro in isolated `/private/tmp/cabol-uplc-cleared-probe.G3thPK`; test output confirms identity-specific mismatch. This is a candidate-blocking provenance defect. I’m finishing bounded checks/report now.
