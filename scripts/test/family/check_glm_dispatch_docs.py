@@ -185,7 +185,19 @@ def resolve_static_text(text: str, variables: dict[str, str]) -> str:
 
 
 def update_static_variables(tokens: list[str], variables: dict[str, str]) -> None:
-    """Remember only standalone literal assignments; forget dynamic values."""
+    """Retain proved literal assignments and possible literal default writes."""
+
+    for token in tokens:
+        parameter = PARAMETER_REFERENCE.fullmatch(token)
+        if parameter is not None:
+            name, operator, alternative = parameter.groups()
+            if operator.endswith("=") and (
+                name not in variables
+                or (operator.startswith(":") and not variables[name])
+            ):
+                # An unknown environment value may prevent this write, but a
+                # later executable use must still account for this alternative.
+                variables[name] = alternative
 
     if not tokens or not all(ASSIGNMENT.match(token) for token in tokens):
         if command_name(tokens) == "unset":
@@ -194,6 +206,7 @@ def update_static_variables(tokens: list[str], variables: dict[str, str]) -> Non
         return
     for assignment in tokens:
         name, value = assignment.split("=", maxsplit=1)
+        value = resolve_static_text(value, variables)
         if "$" in value or "`" in value:
             variables.pop(name, None)
         else:
