@@ -549,3 +549,15 @@ gate because `dllcabol_common_stubs.so` was missing. The pending C03 range's
 `da436a3d6` already repairs that exact test-environment dependency. Rerun the
 receipt gate after C03 integration; do not weaken the client test. No final
 whole-tree approval or current L4 qualification is claimed.
+
+C03 independent reviewer supplied this concrete finding before its final
+report; preserve it verbatim before repair:
+
+> Current independent review: candidate exact 5740e3a14 clean; true base 9b5ecf7cd. R15 cleanup helper PASS under /bin/bash 3.2 and bash 5; installer PASS both; lane-dispatch Bash3 PASS and Bash5 still finishing. Scanner 39/39+census PASS, but fresh adversarial probe found R14 remains bypassable: after `dispatcher=./glm-dispatch.sh`, executable `${dispatcher:?must-set}`, `${dispatcher:-./glm-dispatch.sh}`, and `${dispatcher:+./glm-dispatch.sh}` are ACCEPTED; Bash executes all. Also authoritative `.grok/.../references/work-order-template.md` remains unchanged and prescribes banned `<family/*-dev>` plus optional `<short sha>`, contradicting exact task branch/exact40 hard law.
+
+The isolated C03 composition at `692b3dd28` has already passed scanner 39/39
+plus tracked-document census and the full receipt installed-API boundary,
+including the formerly missing-library seam. Full worktree isolation is
+running. Root dispatcher remains unchanged. The newly found parameter forms
+and template mismatch must be repaired and independently reviewed before
+integration.
