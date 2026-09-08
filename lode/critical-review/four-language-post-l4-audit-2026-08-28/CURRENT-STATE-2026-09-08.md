@@ -961,3 +961,19 @@ qualification. Both detailed reports are preserved verbatim. PasCard full
 install exposed the known old AdaBasic TLocated base; controller will compose
 reviewed969d5ef5a once the owned Dune exits, then resume its gate. No new
 compatibility decision is inferred from that already-reviewed dependency.
+
+
+C03 integrated by reviewed merge `7cb4fd3bf`; current root harness/Makefile/
+CLAUDE bytes equal the independently reviewed25ffc2272 composition. The final
+review verifies112retained lane outcomes, freshpairedchecks and44additional
+mock controls per shell. Root integration is local only, no product promotion.
+Karda R2 independent review APPROVES50c3ccbad and closes K1, with35independent
+cases plus supplemental controls/39signaturecomparisons. Full original API
+baseline proof and fullcombinedgates remain. Report preserved verbatim.
+PasCard PC-UP01-CMI supervisor decision recorded229e60aa4 beforeapplication.
+Full lanece2 exited2, exposing additional protectedsize/fingerprint/equality
+andbound expectations plus two mechanicaltestwalkers; completecensus and
+source investigationcontinue, withno protectedrefresh. Alias123passesboth
+actualfilesystems androllback5passes onexactinstalledbinary.
+RP01 full40 is now running at634bd36de in reserved heavy slot; exactcommand,
+starttime and eventualexitmanifest live in campaign rp01-final-full40-results.json.
