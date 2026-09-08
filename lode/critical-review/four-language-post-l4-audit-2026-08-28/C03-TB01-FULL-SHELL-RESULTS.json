@@ -1,0 +1,21 @@
+{
+  "head": "e2929ed73d408aecff15b08555412aca5f7e6c1e",
+  "status": "",
+  "recorded_at": "2026-09-08T01:54:43.175274+00:00",
+  "runs": [
+    {
+      "shell": "GNU bash 5.2.37(1)-release",
+      "command": "GLM_TEST_KEEP_WORKDIR=1 GLM_TEST_TRACE_PHASES=1 timeout --kill-after=30s 900s make GLM_TEST_BASH=bash test-glm-four-launchers",
+      "exit": 0,
+      "log": "c03-tb01-full-bash5.log",
+      "sha256": "ce4bb1a66b382db11027ccdbc4fd5c806c56f0e334e142badeb532c9bce8315f"
+    },
+    {
+      "shell": "GNU bash 3.2.57(1)-release",
+      "command": "GLM_TEST_KEEP_WORKDIR=1 GLM_TEST_TRACE_PHASES=1 timeout --kill-after=30s 900s make GLM_TEST_BASH=/bin/bash test-glm-four-launchers",
+      "exit": 0,
+      "log": "c03-tb01-full-bash3.log",
+      "sha256": "0cbbca73d428a9c2ade060de3d74a19c8a230d251c6e81ccac2e2e7ea05af6b8"
+    }
+  ]
+}
