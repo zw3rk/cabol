@@ -1,0 +1,47 @@
+[
+  {
+    "path": "four-language-optimizer-gates-results.json",
+    "bytes": 2184,
+    "sha256": "ff019c94cf69c726f0440291a5d214ea574dddea6e16a6b8135e303e86e1f85d"
+  },
+  {
+    "path": "four-language-property-generated.log",
+    "bytes": 11703,
+    "sha256": "cc9dd70b43e9e6b2271e7b25674100a40999110081cbd749fbfa6ac75b6eea6a"
+  },
+  {
+    "path": "four-language-o3-correctness.log",
+    "bytes": 5966,
+    "sha256": "af580113ee1dc17772b464b4499fc09988243217394217c5c6985998247a69fd"
+  },
+  {
+    "path": "four-language-opt-differential.log",
+    "bytes": 115239,
+    "sha256": "029f18d95f42645e2b5c50cf48a5555140ef25358c230403496a6140b008e87b"
+  },
+  {
+    "path": "four-language-packaging-gates-results.json",
+    "bytes": 1974,
+    "sha256": "118cace731326e6de0c8bb92a99ddc2e9ceb1b287d231a65e421c3620302201b"
+  },
+  {
+    "path": "four-language-common-findlib.log",
+    "bytes": 1538,
+    "sha256": "9d9cee405166e241c280511fdc8f6c21261efd485e31893579d049a70274a1f2"
+  },
+  {
+    "path": "four-language-receipt-driver-packages.log",
+    "bytes": 1188,
+    "sha256": "f57c647ed382ffd704a92bd3360a994967def37308fa6e64859af43b876f96e1"
+  },
+  {
+    "path": "four-language-family-identity-frozen-routes.log",
+    "bytes": 5885,
+    "sha256": "e4204f017bf0458ba8e4feed64fc2b2bc654f70f68775928b74fbe3405ac27a9"
+  },
+  {
+    "path": "root-final-integration-packet-resolution.json",
+    "bytes": 363,
+    "sha256": "dfbf1345e7d127f6f776c6d05c2d394aaec04ba6b2dc5fb7c4e9e28624f6cae7"
+  }
+]

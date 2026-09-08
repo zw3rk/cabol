@@ -1059,3 +1059,52 @@ worktree; paired Python join fix a430f38bd follows RED8e7b4cabc. Architecture
 review is defining real accepted-bundle export, FC01 ABI alias and schema/
 provenance seams. No tracked evidence, reviews, overlay or R3 policy/vector
 block has been refreshed. Exact candidates still require delegated acceptance.
+
+## Final source integration and remaining qualification work — 2026-09-08
+
+Controller `d7394446f` integrates the reviewed four-language candidate
+`f7c6e047e6c42c86daef2795158a3109ce7a8f8e`. The compiler, frontend tests,
+scripts, Makefile, USAGE, CLAUDE and examples match the validated candidate.
+Only the approval-packet merge required reconciliation; both parent decisions
+were preserved, with exact comparison evidence retained. Nothing was pushed.
+
+The final actual D123 run is green: 32/32 suite cases, all 40 routes,
+80 cases and 568 vectors per generation, zero mismatches. This is runtime
+evidence; the existing generated qualification census is still 40 L0.
+The additional O3 gate passed 52 cases; differential checks passed 686 cases
+at each of O1 and O3. Generated-property checks also exited 0. Exact commands,
+head, raw logs and hashes are retained beside this note.
+
+Packaging remains incomplete. Common installed findlib linking passed
+(exit 0, 273.114816 seconds). R1 and R1a1 passed 18 and 3 OUnit cases.
+D3-input passed 9/10: its v1 fact-root golden expected
+`186ef488c04065e684ad29b085a25712e73e69f3cfc6bcec7cfa5099a9108a50`
+and observed `7c7c71fe8d37193f639aecf4fbf4efd29a72a18483048fb72f6d4c4c0e3599e0`.
+Native identity passed 5/5. S-01 validity arity failed on AdaBasic FC01 Claim
+with `unConstrData((I 1000)) failed: expected Constr, got non-tagged data`.
+The failed groups skipped later targets; those are now scheduled separately.
+Both failures are investigation/repair tasks, not approval or programme stops.
+No golden or semantic assertion was changed.
+
+The private typed exporter implementer is active at checkpoint `aa571a085`.
+Its first live paired Karda FC00 export test passed, with actual R5/D3
+authority, unchanged public schema and mismatch/corruption controls.
+F1–F4 repairs and pure unaccepted document preview are already authorized.
+Implementation and independent source review remain required. Exact proposed
+document bytes must be frozen before evidence roots; R3 bytes and policy hash
+scope must remain unchanged. No accepted reviewer rows have been fabricated.
+
+The scratch publication proposal contains exactly 247 map-only changes.
+Both 169-call generations passed; all 338 artifacts matched across runs and
+all 169 UPLC outputs remain unchanged. Patch SHA-256 is
+`20ae95d73ba0f6b52aab3272ca27a777494d7da6276eb24d27eb8a5c167a9292`.
+The earlier serialization is rejected, not an alternative candidate.
+The unchanged narrow pretty audit rejects new occurrence provenance.
+Independent source-aware Astra review is active; valid positions alone do
+not establish correct occurrence ownership. No map or golden is accepted.
+The proposal report is preserved verbatim under `publication-map-proposal/`;
+full unapplied patch and raw origins remain in the referenced private scratch
+directory. Any necessary audit adaptation needs its own exact proposal and
+correct/incorrect occurrence controls.
+
+PREP_CEK qualification, Wave 6 and push remain outside this work.

@@ -1,0 +1,1992 @@
+Differential: running the pluc accept/reject suite at -O1 and -O3...
+Running pluc integration tests...
+
+1. always_accept (should accept any ScriptContext)
+  [0;32mPASS[0m accept with empty context
+
+2. test_simple_accept (should always accept)
+  [0;32mPASS[0m simple accept
+
+3. minimal (should always reject)
+  [0;32mPASS[0m reject (expected failure)
+
+4. vesting contract
+  [0;32mPASS[0m valid: beneficiary signed, time after deadline
+  [0;32mPASS[0m invalid: wrong signer (expected failure)
+  [0;32mPASS[0m invalid: no signatories (expected failure)
+  [0;32mPASS[0m invalid: time before deadline (expected failure)
+
+5. time_validation_test
+  [0;32mPASS[0m valid: time after deadline and before expiry
+
+6. test_goto_def (nested WS subordinate field)
+  [0;32mPASS[0m MIN-TIME=0, skip display, accept
+
+7. loop_test (PERFORM VARYING with reserved variable name)
+  [0;32mPASS[0m loop 1..3, accumulate total
+
+8. nft-mint (oneshot NFT minting policy)
+  [0;32mPASS[0m valid: auth UTXO spent, one NFT minted
+  [0;32mPASS[0m invalid: authority UTXO not spent (expected failure)
+  [0;32mPASS[0m invalid: two assets minted (expected failure)
+  [0;32mPASS[0m invalid: quantity is 5 (expected failure)
+
+9. array_assign_test (MOVE TO array element, WS-OCCURS init)
+  [0;32mPASS[0m WS-array write/read round-trip
+
+10. array_assign_dynamic_test (dynamic-index MOVE + READ)
+  [0;32mPASS[0m WS-array dynamic write+read round-trip
+
+11. perform_thru_test (paragraph binding via inline splice)
+  [0;32mPASS[0m PERFORM STEP-1 THRU STEP-3 sums to 6
+
+12. move_corresponding_test (qualified WS bindings)
+  [0;32mPASS[0m MOVE CORRESPONDING copies ALPHA + BETA
+
+13. inspect_all_test (INSPECT TALLYING FOR ALL on WS-OCCURS array)
+  [0;32mPASS[0m Count 3 sevens in [7,11,7,5,7]
+
+14. search_test (SEARCH WHEN over OCCURS array)
+  [0;32mPASS[0m Find 13 in [7,11,13,17]
+
+15. search_all_test (SEARCH ALL WHEN over OCCURS array)
+  [0;32mPASS[0m Find 15 in [5,10,15,20]
+
+16. string_unstring_test (STRING + UNSTRING round-trip)
+  [0;32mPASS[0m Concat 'abc|xyz' then split on '|'
+
+17. bytestring_eq_test (bytestring equality in conditions)
+  [0;32mPASS[0m WS-NAME = 'alice', != WS-OTHER
+
+18. call_test (CALL sha256 twice, results must agree)
+  [0;32mPASS[0m sha256('hello') equals itself
+
+19. inspect_replacing_test (INSPECT REPLACING ALL substitution)
+  [0;32mPASS[0m REPLACING ALL 'A' BY 'X' yields 'XBCXBCXBCX'
+
+20. assert_test (ASSERT OUTPUT 0 HAS-DATUM matches)
+  [0;32mPASS[0m valid: output[0] datum hash matches WS-EXPECTED-DATUM
+  [0;32mPASS[0m invalid: output[0] datum hash mismatch (expected failure)
+
+21. perform_backward_test (PERFORM refs in both directions)
+  [0;32mPASS[0m INIT + 2 USE-BUMP rounds sum to 4
+
+22. assert_matches_test (ASSERT OUTPUT 0 MATCHES redeemer)
+  [0;32mPASS[0m valid: outputs[0] equals redeemer
+  [0;32mPASS[0m invalid: outputs[0] differs from redeemer (expected failure)
+
+23. assert_has_value_test (ASSERT OUTPUT 0 HAS-VALUE redeemer)
+  [0;32mPASS[0m valid: outputs[0].value equals redeemer
+  [0;32mPASS[0m invalid: outputs[0].value differs from redeemer (expected failure)
+
+24. assert_minted_value_test (ASSERT MINTED-VALUE IS redeemer)
+  [0;32mPASS[0m valid: mint equals redeemer
+  [0;32mPASS[0m invalid: mint differs from redeemer (expected failure)
+
+25. builtin_extras_test (cons-bytestring)
+  [0;32mPASS[0m valid: cons 65 onto 'BCD' yields 'ABCD'
+
+26. wide_integer_test (S9(36) round-trip)
+  [0;32mPASS[0m valid: (10^18-1)^2 / (10^18-1) = 10^18-1
+
+26b. compute_reject_guard_test (COMPUTE followed by IF < REJECT)
+  [0;32mPASS[0m valid: output equals computed minimum
+  [0;32mPASS[0m invalid: output below computed minimum (expected failure)
+
+26c. evaluate_fallthrough_test (EVALUATE range fall-through)
+  [0;32mPASS[0m invalid: SUBJECT=15 hits second range (10 THRU 19) -> reject (expected failure)
+
+27. amm_demo (constant-product swap)
+  [0;32mPASS[0m valid: A→B 100→181 swap
+  [0;32mPASS[0m invalid: slippage (min_output > computed dy) (expected failure)
+  [0;32mPASS[0m invalid: proposed-new-A disagrees (expected failure)
+  [0;32mPASS[0m invalid: zero input rejected (expected failure)
+  [0;32mPASS[0m valid: B→A 100→47 swap
+
+28. value_of_asset_test (multi-asset map lookup)
+  [0;32mPASS[0m valid: all five lookups produce expected amounts
+
+29. assert_at_script_test (ASSERT OUTPUT N AT SCRIPT-HASH)
+  [0;32mPASS[0m valid: script credential matches
+  [0;32mPASS[0m invalid: pubkey credential not script (expected failure)
+  [0;32mPASS[0m invalid: different script hash (expected failure)
+
+30. amm_stage2 (deployable AMM)
+  [0;32mPASS[0m valid: A→B swap, pool stays at script with new value+datum
+  [0;32mPASS[0m invalid: pool redirected to user address (expected failure)
+  [0;32mPASS[0m invalid: pool value (A) tampered (expected failure)
+  [0;32mPASS[0m invalid: pool datum tampered (expected failure)
+
+31. lp_token_policy (LP-token minting policy)
+  [0;32mPASS[0m valid: mint delta=10 matches redeemer; pool output correct
+  [0;32mPASS[0m invalid: mint amount disagrees with redeemer (expected failure)
+  [0;32mPASS[0m invalid: pool output not at AMM script (expected failure)
+  [0;32mPASS[0m invalid: pool datum mis-records new supply (expected failure)
+
+32. ref_input_test (reference-input lookup)
+  [0;32mPASS[0m valid: matching ref input with positive price
+  [0;32mPASS[0m invalid: matching ref input but non-positive price (expected failure)
+  [0;32mPASS[0m invalid: empty reference-input list (expected failure)
+  [0;32mPASS[0m invalid: ref input has wrong script hash (expected failure)
+  [0;32mPASS[0m invalid: ref input has pubkey credential (not script) (expected failure)
+  [0;32mPASS[0m valid: first ref input mismatches, second matches
+
+33. oracle_feed (admin-signed updater, reject paths)
+  [0;32mPASS[0m invalid: non-monotonic round-id (expected failure)
+  [0;32mPASS[0m invalid: garbage admin signature (expected failure)
+
+34. oracle_consumer_demo (oracle-gated release)
+  [0;32mPASS[0m valid: price 100 > threshold 50, owner signs
+  [0;32mPASS[0m invalid: price 100 < threshold 200 (below threshold) (expected failure)
+  [0;32mPASS[0m invalid: threshold OK but owner not in signatories (expected failure)
+  [0;32mPASS[0m invalid: empty signatories (expected failure)
+  [0;32mPASS[0m invalid: oracle reference input missing (expected failure)
+
+35. cdp_vault (CDP, 6 redeemer paths)
+  [0;32mPASS[0m valid: DEPOSIT 1000, owner signs, no iUSD mint
+  [0;32mPASS[0m invalid: DEPOSIT without owner signature (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT with stray iUSD mint (expected failure)
+  [0;32mPASS[0m valid: WITHDRAW 5000, post-ratio 200% > 150%
+  [0;32mPASS[0m invalid: WITHDRAW breaks 150% ratio (expected failure)
+  [0;32mPASS[0m valid: MINT 2000, post-ratio 214% > 150%, iUSD+2000
+  [0;32mPASS[0m invalid: MINT without corresponding iUSD mint (expected failure)
+  [0;32mPASS[0m invalid: MINT iUSD mint amount mismatch (expected failure)
+  [0;32mPASS[0m invalid: MINT breaks 150% ratio (expected failure)
+  [0;32mPASS[0m invalid: unknown action tag (expected failure)
+  [0;32mPASS[0m invalid: oracle reference input missing (expected failure)
+  [0;32mPASS[0m valid: BURN 2000 (anyone-callable), iUSD-2000
+  [0;32mPASS[0m invalid: BURN 2000 without corresponding iUSD burn (expected failure)
+  [0;32mPASS[0m invalid: BURN amount exceeds debt (expected failure)
+  [0;32mPASS[0m valid: LIQUIDATE under-collateralised vault, burn-all
+  [0;32mPASS[0m invalid: LIQUIDATE without burning all iUSD debt (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE on healthy vault (expected failure)
+  [0;32mPASS[0m valid: CLOSE owner-signed, burn iUSD-5000
+  [0;32mPASS[0m invalid: CLOSE without owner signature (expected failure)
+  [0;32mPASS[0m invalid: CLOSE without burning all iUSD debt (expected failure)
+
+36. tx_input_at_script_test (ASSERT TX-INPUT)
+  [0;32mPASS[0m valid: tx input at matching script hash
+  [0;32mPASS[0m invalid: tx input has pubkey credential (expected failure)
+  [0;32mPASS[0m invalid: empty input list (expected failure)
+  [0;32mPASS[0m valid: matching input second in a 2-element list
+
+37. order_listing (CANCEL + MATCH paths)
+  [0;32mPASS[0m valid: CANCEL with owner signature
+  [0;32mPASS[0m invalid: CANCEL without owner signature (expected failure)
+  [0;32mPASS[0m valid: MATCH with pool input + owner paid 50 ≥ 50
+  [0;32mPASS[0m invalid: MATCH but owner paid only 30 < 50 (expected failure)
+  [0;32mPASS[0m invalid: MATCH but no payout output to owner at all (expected failure)
+  [0;32mPASS[0m invalid: MATCH with no pool input (expected failure)
+  [0;32mPASS[0m invalid: MATCH after deadline expired (expected failure)
+
+38. iusd_policy (iUSD minting authorisation)
+  [0;32mPASS[0m valid: vault UTxO consumed in mint tx
+  [0;32mPASS[0m invalid: no vault UTxO consumed (rogue mint) (expected failure)
+  [0;32mPASS[0m invalid: empty input list (expected failure)
+
+39. batched_pool (count + invariant + value + continuation)
+  [0;32mPASS[0m valid: 1 order matched + correct continuation + invariant
+  [0;32mPASS[0m valid: 3 orders matched + correct continuation
+  [0;32mPASS[0m invalid: no order inputs (only user input) (expected failure)
+  [0;32mPASS[0m invalid: empty input list (expected failure)
+  [0;32mPASS[0m invalid: constant-product invariant violated (expected failure)
+  [0;32mPASS[0m invalid: pool output value (A) mismatch with new reserve (expected failure)
+  [0;32mPASS[0m invalid: pool output value (B) mismatch with new reserve (expected failure)
+  [0;32mPASS[0m invalid: continuation datum disagrees with redeemer (expected failure)
+  [0;32mPASS[0m invalid: continuation output not at pool script (expected failure)
+
+40. proposal_validator (governance + vote-receipt mint check)
+  [0;32mPASS[0m valid: VOTE FOR with signature + correct NFT mint
+  [0;32mPASS[0m invalid: VOTE without voter signature (expected failure)
+  [0;32mPASS[0m invalid: VOTE after voting deadline (expected failure)
+  [0;32mPASS[0m invalid: VOTE on QUEUED proposal (expected failure)
+  [0;32mPASS[0m invalid: VOTE with no vote-NFT minted (empty mint) (expected failure)
+  [0;32mPASS[0m invalid: VOTE with wrong NFT asset name (expected failure)
+  [0;32mPASS[0m invalid: VOTE with NFT minted qty 2 (expected failure)
+  [0;32mPASS[0m valid: QUEUE after deadline (FOR 3 > 0) → QUEUED
+  [0;32mPASS[0m valid: QUEUE after deadline (0 < 3) → DEFEATED
+  [0;32mPASS[0m invalid: QUEUE before voting deadline (expected failure)
+  [0;32mPASS[0m valid: EXECUTE in [AFTER, BEFORE] window
+  [0;32mPASS[0m invalid: EXECUTE before EXECUTE-AFTER (expected failure)
+  [0;32mPASS[0m invalid: EXECUTE after EXECUTE-BEFORE (expected failure)
+  [0;32mPASS[0m invalid: EXECUTE on DEFEATED proposal (expected failure)
+  [0;32mPASS[0m valid: EXPIRE QUEUED after EXECUTE-BEFORE
+  [0;32mPASS[0m invalid: EXPIRE QUEUED while still in window (expected failure)
+  [0;32mPASS[0m invalid: unknown action tag (expected failure)
+
+41. marketplace_listing (NFT marketplace with royalty + fee)
+  [0;32mPASS[0m valid: BUY with correct seller / royalty / market splits
+  [0;32mPASS[0m invalid: BUY with seller underpaid (9000 < 9250) (expected failure)
+  [0;32mPASS[0m invalid: BUY with royalty underpaid (100 < 500) (expected failure)
+  [0;32mPASS[0m invalid: BUY with marketplace underpaid (100 < 250) (expected failure)
+  [0;32mPASS[0m valid: CANCEL by seller
+  [0;32mPASS[0m invalid: CANCEL without seller signature (expected failure)
+
+42. linkage_native_test (FUNCTION auto-unwrap of LINKAGE)
+  [0;32mPASS[0m valid: SHA-256(LINKAGE PAYLOAD) matches expected
+  [0;32mPASS[0m invalid: SHA-256(LINKAGE PAYLOAD) mismatch (expected failure)
+
+43. vote_receipt_policy (vote NFT)
+  [0;32mPASS[0m valid: VOTE mints 1 NFT with sha256(proposal||voter)
+  [0;32mPASS[0m invalid: VOTE without voter signature (expected failure)
+  [0;32mPASS[0m invalid: VOTE mints 0 of the expected NFT (expected failure)
+  [0;32mPASS[0m invalid: VOTE mints 2 of the expected NFT (expected failure)
+  [0;32mPASS[0m invalid: VOTE mints wrong asset name (expected failure)
+  [0;32mPASS[0m invalid: VOTE empty mint Map (expected failure)
+
+44. hex_literal_test (x"…" hex literals)
+  [0;32mPASS[0m valid: GIVEN-PREFIX = 0x000643B0 matches WS-PREFIX-100
+  [0;32mPASS[0m invalid: GIVEN-PREFIX = 0xdeadbeef (wrong bytes) (expected failure)
+  [0;32mPASS[0m invalid: GIVEN-PREFIX = 0x000643B1 (off by one byte) (expected failure)
+
+45. cip68_mint_policy (CIP-68 pair-mint)
+  [0;32mPASS[0m valid: mint 1×(100) + 1×(222) with shared suffix
+  [0;32mPASS[0m invalid: mint 2 reference tokens (expected failure)
+  [0;32mPASS[0m invalid: mint 0 user tokens (expected failure)
+  [0;32mPASS[0m invalid: mint empty (expected failure)
+  [0;32mPASS[0m invalid: reference token has wrong asset name (expected failure)
+
+46. cip68_metadata_validator (metadata updates)
+  [0;32mPASS[0m valid: owner-signed metadata update + continuation
+  [0;32mPASS[0m invalid: metadata update without owner signature (expected failure)
+  [0;32mPASS[0m invalid: continuation not at metadata script (expected failure)
+
+47. vaa_consumer (3-of-5 ed25519 threshold + nullifier mint)
+  [0;32mPASS[0m valid: 3-of-5 sigs from G0/G2/G4 + nullifier mint
+  [0;32mPASS[0m invalid: duplicate guardian indices (expected failure)
+  [0;32mPASS[0m invalid: guardian index out of range (expected failure)
+  [0;32mPASS[0m invalid: signature 1 garbage (expected failure)
+  [0;32mPASS[0m invalid: signature mapped to wrong guardian index (expected failure)
+  [0;32mPASS[0m invalid: nullifier NFT not minted (expected failure)
+  [0;32mPASS[0m invalid: nullifier minted with qty 2 (expected failure)
+  [0;32mPASS[0m invalid: nullifier minted with wrong asset name (expected failure)
+
+48. vaa_nullifier_policy (per-payload replay NFT)
+  [0;32mPASS[0m valid: 1 nullifier NFT minted with payload-digest name
+  [0;32mPASS[0m invalid: nullifier policy with empty mint (expected failure)
+  [0;32mPASS[0m invalid: nullifier policy mints 2 of same NFT (expected failure)
+
+49. bls_pairing_smoke (BLS12-381 pairing builtins)
+  [0;32mPASS[0m valid: a=2 b=3 ; e(2G1,3G2)==e(3G1,2G2)
+  [0;32mPASS[0m valid: a=1 b=1 ; identity scalars
+  [0;32mPASS[0m valid: a=7 b=11 ; commutative bilinearity
+  [0;32mPASS[0m valid: a=0 b=42 ; 0·G1=infinity, identity pairing
+
+50. secp256k1_smoke (ECDSA verify via coincurve fixture)
+  [0;32mPASS[0m valid: real ECDSA sig over sha256('secp256k1 ECDSA test message')
+  [0;32mPASS[0m invalid: garbage signature (expected failure)
+  [0;32mPASS[0m invalid: correct sig but tampered message (expected failure)
+
+51. schnorr_secp256k1_smoke (BIP-340 Schnorr verify)
+  [0;32mPASS[0m valid: real BIP-340 Schnorr sig over sha256('Schnorr secp256k1 test')
+  [0;32mPASS[0m invalid: garbage Schnorr signature (expected failure)
+
+52. marketplace_listing_cip68 (royalty from CIP-68 ref NFT)
+  [0;32mPASS[0m valid: BUY with royalty 5% sourced from CIP-68 metadata
+  [0;32mPASS[0m invalid: royalty recipient underpaid (100 < 500) (expected failure)
+  [0;32mPASS[0m invalid: CIP-68 metadata reference input missing (expected failure)
+  [0;32mPASS[0m valid: CANCEL by seller (metadata ref input still present)
+  [0;32mPASS[0m invalid: CANCEL without seller signature (expected failure)
+
+53. bls_aggregate_sig (eth2 3-of-3 aggregate verify)
+  [0;32mPASS[0m valid: 3-signer aggregate sig over sha256('BLS aggregate test')
+  [0;32mPASS[0m invalid: tampered aggregate signature (last byte flipped) (expected failure)
+  [0;32mPASS[0m invalid: tampered message (expected failure)
+
+54. vaa_consumer_secp256k1 (3-of-5 secp256k1 ECDSA + nullifier)
+  [0;32mPASS[0m valid: 3-of-5 secp256k1 sigs from G0/G2/G4 + nullifier
+  [0;32mPASS[0m invalid: garbage signature 1 (expected failure)
+  [0;32mPASS[0m invalid: duplicate guardian indices (expected failure)
+  [0;32mPASS[0m invalid: nullifier NFT not minted (expected failure)
+
+55. proposal_validator_weighted (token-weighted votes)
+  [0;32mPASS[0m valid: VOTE FOR with stake 100, valid attestation
+  [0;32mPASS[0m invalid: VOTE with garbage stake attestation (expected failure)
+  [0;32mPASS[0m invalid: VOTE with non-positive stake (expected failure)
+
+56. batched_pool_v5 (sum-input-value-at-script aggregation)
+  [0;32mPASS[0m valid: 1 order with 100 of A, Δ matches
+  [0;32mPASS[0m valid: 3 orders (30+30+40 = 100), Δ matches
+  [0;32mPASS[0m invalid: A inflow=100 but redeemer claims Δ=+200 (expected failure)
+  [0;32mPASS[0m invalid: no order inputs, Δ=+100 unjustified (expected failure)
+  [0;32mPASS[0m invalid: order carries B (bidirectional batch rejected) (expected failure)
+
+57. treasury_withdrawal (read-input-datum-field coupling)
+  [0;32mPASS[0m valid: QUEUED proposal + payload match + recipient paid
+  [0;32mPASS[0m invalid: proposal still in VOTING state (expected failure)
+  [0;32mPASS[0m invalid: proposal payload-hash doesn't commit to recipient/amount (expected failure)
+  [0;32mPASS[0m invalid: recipient underpaid (4000 vs 5000) (expected failure)
+  [0;32mPASS[0m invalid: no proposal input at all (expected failure)
+
+58. groth16_verifier (BLS12-381 zk-SNARK pairing check)
+  [0;32mPASS[0m valid: scalars verify a·b = αβ + (ic0+pub·ic1)·γ + c·δ
+  [0;32mPASS[0m invalid: wrong public input (pub=6 breaks equation) (expected failure)
+  [0;32mPASS[0m invalid: well-formed but wrong A (= 9·G1) (expected failure)
+
+59. condbool_surface_test (bare FUNCTION-call as condition)
+  [0;32mPASS[0m valid: bare + NOT-bare + legacy forms all evaluate correctly
+  [0;32mPASS[0m invalid: bad signature trips the bare-form REJECT (expected failure)
+
+60. exit_perform_test (real EXIT PERFORM termination)
+  [0;32mPASS[0m valid: EXIT PERFORM stops loop at WS-IDX=5
+
+61. elsif_chain_test (CABOL ELSIF extension)
+  [0;32mPASS[0m valid: X=1 → first arm accepts
+  [0;32mPASS[0m valid: X=2 → first ELSIF arm accepts
+  [0;32mPASS[0m valid: X=3 → second ELSIF arm accepts
+  [0;32mPASS[0m invalid: X=5 → ELSE arm rejects (expected failure)
+
+62. compute_multi_target_test (COMPUTE A B C = expr)
+  [0;32mPASS[0m valid: COMPUTE A B C = 6*7 → all three equal 42
+  [0;32mPASS[0m invalid: expected=43 → primary target mismatch (expected failure)
+
+63. perform_post_loop_test (PERFORM mutations persist post-loop)
+  [0;32mPASS[0m valid: WS-SUM correctly carries Σ(1..10)=55 post-loop
+
+64. multisig (2-of-3 full end-to-end after #157 + #159)
+  [0;32mPASS[0m valid: 2 of 3 authorized signers present
+  [0;32mPASS[0m valid: 3 of 3 authorized signers present
+  [0;32mPASS[0m invalid: 1 of 3 signers — below threshold (expected failure)
+  [0;32mPASS[0m invalid: 0 of 3 — empty signatory list (expected failure)
+  [0;32mPASS[0m invalid: 0 of 3 — unrelated signer (expected failure)
+
+65. simple_loop (LINKAGE accumulator ADD/COMPUTE after #160)
+  [0;32mPASS[0m valid: LIMIT=10, SUM_init=0 → Σ=55 = 10*11/2
+  [0;32mPASS[0m valid: LIMIT=3, SUM_init=0 → Σ=6 = 3*4/2
+  [0;32mPASS[0m invalid: LIMIT=10, SUM_init=5 → Σ=60 ≠ 55 (expected failure)
+
+66. hash_preimage (HTLC atomic swap end-to-end)
+  [0;32mPASS[0m valid: CLAIM correct preimage + recipient signs
+  [0;32mPASS[0m invalid: CLAIM wrong preimage (expected failure)
+  [0;32mPASS[0m invalid: CLAIM correct preimage but recipient absent (expected failure)
+  [0;32mPASS[0m valid: REFUND past deadline + sender signed
+  [0;32mPASS[0m invalid: REFUND before deadline (expected failure)
+
+67. hello_world (Aiken-canonical message+sig validator)
+  [0;32mPASS[0m valid: correct message + owner signed
+  [0;32mPASS[0m invalid: wrong message (expected failure)
+  [0;32mPASS[0m invalid: correct message but owner not signed (expected failure)
+
+68. aiken/vesting (beneficiary signature + deadline)
+  [0;32mPASS[0m valid: after deadline + beneficiary signed
+  [0;32mPASS[0m invalid: after deadline + wrong signer (expected failure)
+  [0;32mPASS[0m invalid: before deadline + beneficiary signed (expected failure)
+
+69. escrow_arbitration (multi-party with dispute resolution)
+  [0;32mPASS[0m valid: RELEASE + buyer signs
+  [0;32mPASS[0m invalid: RELEASE + only seller signs (expected failure)
+  [0;32mPASS[0m valid: REFUND + seller signs
+  [0;32mPASS[0m valid: ARBITRATE + arbiter signs + PAY decision + past deadline
+  [0;32mPASS[0m invalid: ARBITRATE before deadline (expected failure)
+  [0;32mPASS[0m invalid: ARBITRATE with bogus decision (expected failure)
+
+70. opshin/gift (preamble VALIDATE SIGNATURE)
+  [0;32mPASS[0m valid: beneficiary signs
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+71. plutarch/gift (SIGNATORIES CONTAINS — via #159)
+  [0;32mPASS[0m valid: beneficiary in signatories list
+  [0;32mPASS[0m invalid: beneficiary absent (expected failure)
+  [0;32mPASS[0m invalid: empty signatory list (expected failure)
+
+72. plutarch/vesting (CONTAINS + VALIDATE TIME-RANGE)
+  [0;32mPASS[0m valid: after deadline + beneficiary in signatories
+  [0;32mPASS[0m invalid: before deadline (expected failure)
+  [0;32mPASS[0m invalid: after deadline but beneficiary absent (expected failure)
+
+73. scalus/hello_validator (message + signature)
+  [0;32mPASS[0m valid: 'Hello, Cardano!' + owner signs
+  [0;32mPASS[0m invalid: 'Hello, World!' wrong message (expected failure)
+  [0;32mPASS[0m invalid: correct message but owner absent (expected failure)
+
+74. aiken/multisig (5-signer datum, dynamic threshold)
+  [0;32mPASS[0m valid: 3 of 5 signers, threshold=3
+  [0;32mPASS[0m valid: 5 of 5 signers (over threshold)
+  [0;32mPASS[0m invalid: 2 of 5 signers, threshold=3 (expected failure)
+
+75. opshin/multisig (7-signer datum, dynamic threshold)
+  [0;32mPASS[0m valid: 2 of 7 signers (A+B), threshold=2
+  [0;32mPASS[0m invalid: 1 of 7 signers, threshold=2 (expected failure)
+
+76-78. plutustx/vesting + pluts/vesting + scalus/vesting_validator
+  [0;32mPASS[0m valid (plutustx_vesting): after deadline + bene signs
+  [0;32mPASS[0m invalid (plutustx_vesting): before deadline (expected failure)
+  [0;32mPASS[0m invalid (plutustx_vesting): wrong signer (expected failure)
+  [0;32mPASS[0m valid (pluts_vesting): after deadline + bene signs
+  [0;32mPASS[0m invalid (pluts_vesting): before deadline (expected failure)
+  [0;32mPASS[0m invalid (pluts_vesting): wrong signer (expected failure)
+  [0;32mPASS[0m valid (scalus_vesting_validator): after deadline + bene signs
+  [0;32mPASS[0m invalid (scalus_vesting_validator): before deadline (expected failure)
+  [0;32mPASS[0m invalid (scalus_vesting_validator): wrong signer (expected failure)
+
+79. pluts/multisig (5-signer datum)
+  [0;32mPASS[0m valid: 2 of 5 signers, threshold=2
+  [0;32mPASS[0m invalid: 1 of 5 signers, threshold=2 (expected failure)
+
+80. plutustx/multi_sig (3-signer datum)
+  [0;32mPASS[0m valid: 2 of 3 signers
+  [0;32mPASS[0m valid: 3 of 3 signers
+  [0;32mPASS[0m invalid: 1 of 3 signers, threshold=2 (expected failure)
+
+81. pluts/hello_pluts (message + signature from redeemer)
+  [0;32mPASS[0m valid: polite msg + owner signs
+  [0;32mPASS[0m invalid: wrong msg (expected failure)
+  [0;32mPASS[0m invalid: owner not signed (expected failure)
+
+82. opshin/vesting (vesting + fee paid to FEE-PKH)
+  [0;32mPASS[0m valid: fee paid (2M lovelace > 1M required)
+  [0;32mPASS[0m invalid: fee underpaid (500K < 1M required) (expected failure)
+  [0;32mPASS[0m invalid: no fee output at all (expected failure)
+
+83. plutustx/oracle (UPDATE + USE action dispatch)
+  [0;32mPASS[0m valid: UPDATE owner signs + new ts > last
+  [0;32mPASS[0m invalid: UPDATE owner not signed (expected failure)
+  [0;32mPASS[0m invalid: UPDATE timestamp not increasing (expected failure)
+  [0;32mPASS[0m valid: USE (anyone can read)
+  [0;32mPASS[0m invalid: bogus action (expected failure)
+
+84. scalus/htlc_contract (HTLC atomic swap)
+  [0;32mPASS[0m valid: CLAIM correct preimage + buyer signs
+  [0;32mPASS[0m invalid: CLAIM wrong preimage (expected failure)
+  [0;32mPASS[0m valid: REFUND past deadline + seller signs
+  [0;32mPASS[0m invalid: REFUND before deadline (expected failure)
+
+85. scalus/preimage_validator (sha256 + exactly-one-sig)
+  [0;32mPASS[0m valid: correct preimage + 1 sig
+  [0;32mPASS[0m invalid: wrong preimage (expected failure)
+  [0;32mPASS[0m invalid: 0 sigs (expected failure)
+  [0;32mPASS[0m invalid: 2 sigs (expected failure)
+
+86. complex/treasury (DAO treasury — WITHDRAW + APPROVE)
+  [0;32mPASS[0m valid: WITHDRAW 500 by authorized signer
+  [0;32mPASS[0m invalid: WITHDRAW 2M exceeds daily limit (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW by stranger (expected failure)
+  [0;32mPASS[0m valid: APPROVE 3 of 5 authorized sign
+  [0;32mPASS[0m invalid: APPROVE only 2 of 5 sign (below threshold) (expected failure)
+
+87. defi-staking-example (3-endpoint staking validator)
+  [0;32mPASS[0m valid: STAKE 2000 ≥ MIN 1000
+  [0;32mPASS[0m invalid: STAKE 500 below MIN 1000 (expected failure)
+  [0;32mPASS[0m valid: UNSTAKE past unlock (timestamp+lock=1500, tx at 2000)
+  [0;32mPASS[0m invalid: UNSTAKE before unlock (tx at 800 < 1500) (expected failure)
+  [0;32mPASS[0m valid: CLAIM with pending rewards 100
+  [0;32mPASS[0m invalid: CLAIM with 0 pending rewards (expected failure)
+
+88. complex/token_faucet (cooldown + payout amount)
+  [0;32mPASS[0m valid: claim past cooldown with full payout
+  [0;32mPASS[0m invalid: before cooldown elapsed (expected failure)
+  [0;32mPASS[0m invalid: claimant underpaid (expected failure)
+  [0;32mPASS[0m invalid: claimant did not sign (expected failure)
+
+89. complex/token_voting (proposal lifecycle)
+  [0;32mPASS[0m valid: CREATE by proposer with zeroed votes
+  [0;32mPASS[0m invalid: CREATE not signed by proposer (expected failure)
+  [0;32mPASS[0m invalid: CREATE with non-zero initial votes (expected failure)
+  [0;32mPASS[0m valid: VOTE before deadline
+  [0;32mPASS[0m invalid: VOTE after deadline (expected failure)
+  [0;32mPASS[0m valid: TALLY after deadline, quorum reached, claim PASSED
+  [0;32mPASS[0m invalid: TALLY claims FAILED but YES > NO (expected failure)
+  [0;32mPASS[0m invalid: TALLY below quorum (expected failure)
+
+90. aiken/nft_minting (one-shot via auth UTxO)
+  [0;32mPASS[0m valid: auth UTxO spent, one NFT qty=1
+  [0;32mPASS[0m invalid: wrong auth UTxO (expected failure)
+
+91. opshin/nft_minting (one-shot via auth UTxO)
+  [0;32mPASS[0m valid: auth UTxO #1 spent
+  [0;32mPASS[0m invalid: wrong auth output index (expected failure)
+
+92. plutarch/nft_minting (bounded, cap 5 distinct, qty 1)
+  [0;32mPASS[0m valid: 1 asset, qty 1
+  [0;32mPASS[0m invalid: qty 5 violates NFT semantics (expected failure)
+
+93. pluts/nft_minting (MINT=0 / BURN=1 dispatch)
+  [0;32mPASS[0m valid: MINT(0) with auth + qty 1
+  [0;32mPASS[0m valid: BURN(1) with qty -1
+  [0;32mPASS[0m invalid: BURN(1) with qty 1 (expected failure)
+
+94. plutustx/token_minting (owner-signed fungible)
+  [0;32mPASS[0m valid: MINT(0) qty 5 with owner sig
+  [0;32mPASS[0m valid: BURN(1) qty -1 with owner sig
+  [0;32mPASS[0m invalid: MINT(0) without owner sig (expected failure)
+
+95. nft-minting-example (3-action policy)
+  [0;32mPASS[0m valid: MINT(0) with auth + qty 1
+  [0;32mPASS[0m valid: BURN(1) qty -1
+  [0;32mPASS[0m invalid: UPDATE(2) endpoint disabled (expected failure)
+
+96. plutarch/stake_validator (owner-locked UTxO)
+  [0;32mPASS[0m valid: DELEGATION-OWNER signs
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+97. plutarch/multi_validator (CLAIM=0 / CANCEL=1)
+  [0;32mPASS[0m valid: CLAIM by BENEFICIARY after unlock
+  [0;32mPASS[0m invalid: CLAIM before unlock (expected failure)
+  [0;32mPASS[0m valid: CANCEL by SELLER
+  [0;32mPASS[0m invalid: CANCEL by BENEFICIARY (must be SELLER) (expected failure)
+
+98. plutustx/auction (BID=0 / CLOSE=1 dispatch)
+  [0;32mPASS[0m valid: BID 300 before deadline
+  [0;32mPASS[0m invalid: BID 150 not above HIGH=200 (expected failure)
+  [0;32mPASS[0m invalid: BID after deadline (expected failure)
+  [0;32mPASS[0m valid: CLOSE after deadline by SELLER
+  [0;32mPASS[0m invalid: CLOSE before deadline (expected failure)
+  [0;32mPASS[0m invalid: CLOSE without SELLER signature (expected failure)
+
+99. opshin/oracle (signature-auth + rate limit)
+  [0;32mPASS[0m valid: UPDATE by owner, ts past gap
+  [0;32mPASS[0m invalid: UPDATE without owner sig (expected failure)
+  [0;32mPASS[0m invalid: UPDATE inside rate-limit window (expected failure)
+  [0;32mPASS[0m invalid: UPDATE timestamp goes backwards (expected failure)
+  [0;32mPASS[0m valid: READ (no owner sig required)
+
+100. pluts/oracle (signature-auth + value bounds)
+  [0;32mPASS[0m valid: UPDATE 110 inside bounds
+  [0;32mPASS[0m invalid: UPDATE 50 below floor (expected failure)
+  [0;32mPASS[0m invalid: UPDATE 200 above ceiling (expected failure)
+  [0;32mPASS[0m valid: READ
+
+101. aiken/fortuna (SHA-256 nonce commitment)
+  [0;32mPASS[0m valid: new nonce + matching SHA-256 proof
+  [0;32mPASS[0m invalid: proof does not match SHA-256(nonce) (expected failure)
+  [0;32mPASS[0m invalid: nonce unchanged from previous block (expected failure)
+
+102. complex/vesting_cliff (CLIFF / END tier release)
+  [0;32mPASS[0m invalid: any claim before cliff (expected failure)
+  [0;32mPASS[0m valid: between cliff/end, claim ≤ CLIFF-AMOUNT
+  [0;32mPASS[0m invalid: between, claim exceeds CLIFF-AMOUNT (expected failure)
+  [0;32mPASS[0m valid: post-end, claim full grant
+  [0;32mPASS[0m invalid: post-end, claim exceeds FULL-AMOUNT (expected failure)
+  [0;32mPASS[0m invalid: wrong signer (not beneficiary) (expected failure)
+
+103. pluts/vesting (beneficiary sig + deadline)
+  [0;32mPASS[0m valid: BEN signs, tx after deadline
+  [0;32mPASS[0m invalid: tx before deadline (expected failure)
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+104. plutustx/vesting (beneficiary sig + deadline)
+  [0;32mPASS[0m valid: BEN signs, tx after deadline
+  [0;32mPASS[0m invalid: tx before deadline (expected failure)
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+105. scalus/vesting_validator (beneficiary sig + deadline)
+  [0;32mPASS[0m valid: BEN signs, tx after deadline
+  [0;32mPASS[0m invalid: tx before deadline (expected failure)
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+106. scalus/token_minting (compile-time auth + MINT/BURN)
+  [0;32mPASS[0m valid: MINT(0) qty 10 with authorised-minter sig
+  [0;32mPASS[0m invalid: MINT(0) without authorised-minter sig (expected failure)
+  [0;32mPASS[0m valid: BURN(1) qty -5 (anyone may burn)
+  [0;32mPASS[0m invalid: BURN(1) with positive quantity (expected failure)
+
+107. complex/nft_gated_treasury (value-spent-of-asset gate)
+  [0;32mPASS[0m valid: authority NFT present in inputs
+  [0;32mPASS[0m invalid: authority NFT absent from inputs (expected failure)
+
+108. complex/linear_vesting (linear interpolation via tx-valid-from)
+  [0;32mPASS[0m invalid: before cliff (now=500) (expected failure)
+  [0;32mPASS[0m valid: mid-vest (now=1500), withdraw 400 ≤ 500
+  [0;32mPASS[0m invalid: mid-vest, withdraw 600 > 500 unlocked (expected failure)
+  [0;32mPASS[0m valid: past end (now=2500), full withdraw 1000
+  [0;32mPASS[0m invalid: past end, withdraw > TOTAL (expected failure)
+  [0;32mPASS[0m invalid: wrong signer (expected failure)
+
+109. negative_literal_test (lexer signed-literal regression guard)
+  [0;32mPASS[0m valid: R-VAL = -1 (every constant-folded assertion holds)
+  [0;32mPASS[0m invalid: R-VAL = 0 trips redeemer != -1 reject (expected failure)
+  [0;32mPASS[0m invalid: R-VAL = 5 trips redeemer != -1 reject (expected failure)
+  [0;32mPASS[0m invalid: R-VAL = -2 trips redeemer != -1 reject (expected failure)
+
+110. complex/amm_pool (constant-product AMM)
+  [0;32mPASS[0m valid: SWAP A→B (100→181, k preserved)
+  [0;32mPASS[0m valid: SWAP B→A (100→47, k preserved)
+  [0;32mPASS[0m valid: DEPOSIT in pool ratio (100A + 200B → +10 LP)
+  [0;32mPASS[0m valid: WITHDRAW (burn 10 LP → 100A, 200B)
+  [0;32mPASS[0m invalid: SWAP A→B slippage (MIN-OUT > dy) (expected failure)
+  [0;32mPASS[0m invalid: pool output redirected to user address (expected failure)
+  [0;32mPASS[0m invalid: output datum reserve-B tampered (1818) (expected failure)
+  [0;32mPASS[0m invalid: pool value B siphoned (1500 ≠ datum 1819) (expected failure)
+  [0;32mPASS[0m invalid: ghost LP mint during swap (expected 0) (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT wrong ratio (100A + 300B) (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW exceeds LP supply (200 > 100) (expected failure)
+  [0;32mPASS[0m invalid: duplicate pool output (count > 1) (expected failure)
+
+111. complex/amm_lp_mint (LP minting policy)
+  [0;32mPASS[0m valid: LP mint with pool UTxO spent
+  [0;32mPASS[0m invalid: LP mint without pool spend (expected failure)
+
+112. complex/auction_english (English auction state machine)
+  [0;32mPASS[0m valid: BID #1 (first bid 150)
+  [0;32mPASS[0m valid: BID #2 (200 over 150, refunds bidder1)
+  [0;32mPASS[0m valid: CLOSE-WITH-WINNER
+  [0;32mPASS[0m valid: CLOSE-NO-BIDS (seller signs)
+  [0;32mPASS[0m invalid: BID after deadline (expected failure)
+  [0;32mPASS[0m invalid: BID below reserve (expected failure)
+  [0;32mPASS[0m invalid: BID equal to current high (expected failure)
+  [0;32mPASS[0m invalid: BID without refund chain (expected failure)
+  [0;32mPASS[0m invalid: asset siphoned from auction UTxO (expected failure)
+  [0;32mPASS[0m invalid: CLOSE-NO-BIDS when bids exist (expected failure)
+  [0;32mPASS[0m invalid: CLOSE-WIN before deadline (expected failure)
+  [0;32mPASS[0m invalid: CLOSE-WIN seller underpaid (expected failure)
+
+113. complex/auction_dutch (Dutch auction linear price decay)
+  [0;32mPASS[0m valid: BUY at NOW=1000 paying 1000
+  [0;32mPASS[0m valid: BUY at NOW=1500 paying 600
+  [0;32mPASS[0m valid: BUY at NOW=2000 paying 200
+  [0;32mPASS[0m valid: CANCEL after END-TIME
+  [0;32mPASS[0m invalid: BUY before START (expected failure)
+  [0;32mPASS[0m invalid: BUY underpaying current decayed price (expected failure)
+  [0;32mPASS[0m invalid: CANCEL before END (expected failure)
+  [0;32mPASS[0m invalid: CANCEL without seller sig (expected failure)
+  [0;32mPASS[0m invalid: BUY but seller underpaid (expected failure)
+  [0;32mPASS[0m invalid: BUY but buyer received no asset (expected failure)
+
+114. complex/djed_pool (DJED-style algorithmic stablecoin)
+  [0;32mPASS[0m valid: MINT-SC 10 SC (ratio 500%→464%)
+  [0;32mPASS[0m valid: BURN-SC 50 SC (ratio rises)
+  [0;32mPASS[0m valid: MINT-RC 10 RC (equity-share priced)
+  [0;32mPASS[0m valid: BURN-RC 10 RC (proportional withdraw)
+  [0;32mPASS[0m invalid: MINT-SC 100 would breach MIN ratio (expected failure)
+  [0;32mPASS[0m invalid: MINT-SC lovelace mismatch (off by 1M) (expected failure)
+  [0;32mPASS[0m invalid: BURN-RC 80 would breach MIN ratio (expected failure)
+  [0;32mPASS[0m invalid: MINT-RC price mismatch (cross-mult fails) (expected failure)
+  [0;32mPASS[0m invalid: MINT-SC pool output redirected (expected failure)
+  [0;32mPASS[0m invalid: MINT-SC ghost RC mint (expected failure)
+  [0;32mPASS[0m invalid: BURN-SC exceeds supply (200 > 100) (expected failure)
+  [0;32mPASS[0m invalid: MINT-RC 1000 breaches MAX ratio (expected failure)
+
+115. complex/nft_marketplace (NFT listing + royalty + market fee)
+  [0;32mPASS[0m valid: BUY (9300 seller + 500 royalty + 200 market)
+  [0;32mPASS[0m valid: CANCEL (seller reclaims asset)
+  [0;32mPASS[0m valid: UPDATE price 10000→8000
+  [0;32mPASS[0m invalid: BUY seller underpaid (8000 < 9300) (expected failure)
+  [0;32mPASS[0m invalid: BUY royalty recipient unpaid (expected failure)
+  [0;32mPASS[0m invalid: BUY marketplace fee unpaid (expected failure)
+  [0;32mPASS[0m invalid: CANCEL without seller sig (expected failure)
+  [0;32mPASS[0m invalid: UPDATE without seller sig (expected failure)
+  [0;32mPASS[0m invalid: UPDATE strips asset from listing (expected failure)
+  [0;32mPASS[0m invalid: UPDATE tampers royalty BPS (500→100) (expected failure)
+
+116. complex/name_registry (ENS-style name registry)
+  [0;32mPASS[0m valid: RENEW (anyone pays annual fee)
+  [0;32mPASS[0m valid: TRANSFER (owner → new-owner)
+  [0;32mPASS[0m valid: UPDATE-RESOLVED (owner repoints)
+  [0;32mPASS[0m valid: RECLAIM after expiry (new owner pays fee)
+  [0;32mPASS[0m invalid: RENEW after expiry (use RECLAIM) (expected failure)
+  [0;32mPASS[0m invalid: RENEW fee underpaid (expected failure)
+  [0;32mPASS[0m invalid: TRANSFER without owner sig (expected failure)
+  [0;32mPASS[0m invalid: TRANSFER signed by stranger (expected failure)
+  [0;32mPASS[0m invalid: RECLAIM before expiry (expected failure)
+  [0;32mPASS[0m invalid: RENEW datum claims excessive extension (expected failure)
+  [0;32mPASS[0m invalid: TRANSFER tampers EXPIRY (expected failure)
+  [0;32mPASS[0m invalid: RECLAIM without fee paid (expected failure)
+
+117. complex/lending_position (Morpho-style oracle-priced CDP)
+  [0;32mPASS[0m valid: ADD-COLLATERAL +20 (oracle ref-input read OK)
+  [0;32mPASS[0m valid: REPAY 1000 lovelace to authority
+  [0;32mPASS[0m valid: LIQUIDATE 400 when price drops, unhealthy
+  [0;32mPASS[0m invalid: LIQUIDATE while position still healthy (expected failure)
+  [0;32mPASS[0m invalid: REPAY without paying authority (expected failure)
+  [0;32mPASS[0m invalid: REPAY exceeds accrued debt (expected failure)
+  [0;32mPASS[0m invalid: ADD-COLLATERAL but datum claims excess (200 vs 120) (expected failure)
+  [0;32mPASS[0m invalid: oracle reports price=0 (expected failure)
+  [0;32mPASS[0m invalid: no oracle reference input present (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE but liquidator unpaid (expected failure)
+  [0;32mPASS[0m invalid: ADD-COLLATERAL with DELTA=0 (expected failure)
+
+118. complex/prediction_market (binary outcome CTF + oracle resolution)
+  [0;32mPASS[0m valid: SPLIT 500 (mint 500 YES + 500 NO)
+  [0;32mPASS[0m valid: MERGE 300 (burn 300 each, claim 300 lovelace)
+  [0;32mPASS[0m valid: RESOLVE (oracle 150 ≥ 100 → YES wins)
+  [0;32mPASS[0m valid: RESOLVE (oracle 50 < 100 → NO wins)
+  [0;32mPASS[0m valid: REDEEM-YES 200 after YES wins
+  [0;32mPASS[0m valid: REDEEM-NO 200 after NO wins
+  [0;32mPASS[0m invalid: SPLIT after market resolved (expected failure)
+  [0;32mPASS[0m invalid: MERGE 2000 exceeds supply 1000 (expected failure)
+  [0;32mPASS[0m invalid: RESOLVE before resolution time (expected failure)
+  [0;32mPASS[0m invalid: RESOLVE when already resolved (expected failure)
+  [0;32mPASS[0m invalid: RESOLVE without oracle reference input (expected failure)
+  [0;32mPASS[0m invalid: REDEEM-YES when NO won (expected failure)
+  [0;32mPASS[0m invalid: SPLIT mint deltas mismatch (500 YES vs 100 NO) (expected failure)
+  [0;32mPASS[0m invalid: SPLIT output value tampered (2000 vs 1500) (expected failure)
+  [0;32mPASS[0m invalid: market redirected to user wallet (expected failure)
+
+119. complex/prediction_market_outcome_mint (delegated outcome mint)
+  [0;32mPASS[0m valid: mint outcome tokens with market spend
+  [0;32mPASS[0m invalid: mint outcome tokens without market spend (expected failure)
+
+120. complex/curve_stableswap (Curve invariant — inequality form)
+  [0;32mPASS[0m valid: SWAP A→B 10 (DY-NF=9 → AMOUNT-OUT=8)
+  [0;32mPASS[0m valid: SWAP B→A 10 (symmetric)
+  [0;32mPASS[0m invalid: SWAP A→B DY-NF=10 breaks invariant at D=200 (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B AMOUNT-OUT doesn't match fee math (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B slippage breach (MIN-OUT=100 > 8) (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B pool output value tampered (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B pool redirected to user (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B with ghost LP mint (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B AMOUNT-IN=0 (expected failure)
+
+121. complex/opyn_covered_call (WRITE / EXERCISE / REDEEM-EXPIRED)
+  [0;32mPASS[0m valid: WRITE 5 (writer adds 5 underlying + mints 5 oTokens)
+  [0;32mPASS[0m valid: EXERCISE 4 (pays 400 strike, gets 4 underlying)
+  [0;32mPASS[0m valid: REDEEM-EXPIRED (writer reclaims 10 underlying)
+  [0;32mPASS[0m invalid: EXERCISE after expiry (expected failure)
+  [0;32mPASS[0m invalid: EXERCISE writer underpaid strike (200 < 400) (expected failure)
+  [0;32mPASS[0m invalid: EXERCISE exerciser unpaid underlying (expected failure)
+  [0;32mPASS[0m invalid: WRITE without writer signature (expected failure)
+  [0;32mPASS[0m invalid: REDEEM-EXPIRED before expiry (expected failure)
+  [0;32mPASS[0m invalid: REDEEM-EXPIRED without writer sig (expected failure)
+  [0;32mPASS[0m invalid: EXERCISE 100 exceeds oToken supply 10 (expected failure)
+  [0;32mPASS[0m invalid: EXERCISE 4 but only burn 2 oTokens (expected failure)
+
+122. complex/opyn_otoken_mint (delegated oToken mint)
+  [0;32mPASS[0m valid: oToken mint with position spent
+  [0;32mPASS[0m invalid: oToken mint without position spent (expected failure)
+
+123. complex/permissioned_token_control (issuer/master/minter + quota + pause)
+  [0;32mPASS[0m valid: MINT-CYCLE 500 (minter signs, quota 10000→9500)
+  [0;32mPASS[0m valid: CONFIGURE-MINTER (master rotates + sets quota=5000)
+  [0;32mPASS[0m valid: INCREASE-QUOTA +2000 (master)
+  [0;32mPASS[0m valid: PAUSE (issuer)
+  [0;32mPASS[0m valid: UNPAUSE (issuer)
+  [0;32mPASS[0m valid: ROTATE-MASTER-MINTER (issuer)
+  [0;32mPASS[0m invalid: MINT-CYCLE without minter signature (expected failure)
+  [0;32mPASS[0m invalid: MINT-CYCLE while paused (expected failure)
+  [0;32mPASS[0m invalid: MINT-CYCLE exceeds quota (20000 > 10000) (expected failure)
+  [0;32mPASS[0m invalid: MINT-CYCLE delta in tx ≠ claimed delta (expected failure)
+  [0;32mPASS[0m invalid: PAUSE without issuer signature (expected failure)
+  [0;32mPASS[0m invalid: CONFIGURE-MINTER without master signature (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-MASTER-MINTER without issuer signature (expected failure)
+
+124. complex/permissioned_token_mint (control-gated mint, free burn)
+  [0;32mPASS[0m valid: positive mint with control UTxO spent
+  [0;32mPASS[0m invalid: positive mint without control UTxO spent (expected failure)
+  [0;32mPASS[0m valid: burn -100 unconditional (no control spend)
+
+125. complex/centrifuge_tranche_pool (senior/junior waterfall + NAV)
+  [0;32mPASS[0m valid: DEPOSIT-SR 100 (par mint, 500→600)
+  [0;32mPASS[0m valid: WITHDRAW-SR 100 at par (pool solvent)
+  [0;32mPASS[0m valid: DEPOSIT-JR 100 at NAV 1.0
+  [0;32mPASS[0m valid: WITHDRAW-JR 100 at NAV 1.0
+  [0;32mPASS[0m valid: DISTRIBUTE-LOSS 200 (admin signs)
+  [0;32mPASS[0m valid: WITHDRAW-JR 100 at NAV 0.6 after loss
+  [0;32mPASS[0m valid: WITHDRAW-SR 100 pro-rata at 0.8 (undercollateralised)
+  [0;32mPASS[0m valid: first DEPOSIT-JR 100 at par (jr_supply=0)
+  [0;32mPASS[0m invalid: DEPOSIT-SR par mismatch (DELTA=200, FLOW=100) (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW-SR claims par when undercollateralised (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT-JR NAV mismatch (NAV=2.0, par paid) (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW-JR when junior wiped (equity ≤ 0) (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW-JR 600 exceeds JR-SUPPLY 500 (expected failure)
+  [0;32mPASS[0m invalid: DISTRIBUTE-LOSS without admin signature (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT-SR pool redirected to user (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT-SR with ghost JR mint (expected failure)
+
+126. complex/centrifuge_tranche_mint (delegated SR/JR mint)
+  [0;32mPASS[0m valid: tranche mint with pool UTxO spent
+  [0;32mPASS[0m invalid: tranche mint without pool spend (expected failure)
+
+127. complex/compliance_registry (Merkle-rooted approved holders)
+  [0;32mPASS[0m valid: ATTEST-AND-MINT with valid Merkle proof
+  [0;32mPASS[0m valid: UPDATE-ROOT (issuer signs)
+  [0;32mPASS[0m invalid: ATTEST with wrong sibling hash at level 0 (expected failure)
+  [0;32mPASS[0m invalid: ATTEST with non-approved holder PKH (expected failure)
+  [0;32mPASS[0m invalid: ATTEST without holder signature (expected failure)
+  [0;32mPASS[0m invalid: ATTEST claims 100 but tx mints 50 (expected failure)
+  [0;32mPASS[0m invalid: UPDATE-ROOT without issuer signature (expected failure)
+  [0;32mPASS[0m invalid: ATTEST with wrong direction bit at level 0 (expected failure)
+
+128. complex/compliance_registry_mint (control-gated mint, free burn)
+  [0;32mPASS[0m valid: positive mint with registry UTxO spent
+  [0;32mPASS[0m invalid: positive mint without registry spend (expected failure)
+  [0;32mPASS[0m valid: burn -50 unconditional (no registry spend)
+
+129. complex/gmx_perp (oracle-priced perp position, LONG + SHORT)
+  [0;32mPASS[0m valid: LONG CLOSE @110 (profit; trader gets 2M, house 9M)
+  [0;32mPASS[0m valid: LONG CLOSE @95 (loss but healthy; equity == maint)
+  [0;32mPASS[0m valid: LONG CLOSE @200 (PnL capped at house collateral)
+  [0;32mPASS[0m valid: SHORT CLOSE @90 (profit; symmetric to LONG @110)
+  [0;32mPASS[0m valid: LONG LIQUIDATE @94 (anyone-can-liquidate)
+  [0;32mPASS[0m valid: SHORT LIQUIDATE @106
+  [0;32mPASS[0m invalid: CLOSE PAYOUT off by +1 (expected failure)
+  [0;32mPASS[0m invalid: CLOSE without trader signature (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE while position still healthy (@100) (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE without paying LIQ-FEE (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE without liquidator signature (expected failure)
+  [0;32mPASS[0m invalid: CLOSE without paying house (expected failure)
+  [0;32mPASS[0m invalid: no oracle reference input present (expected failure)
+
+130. complex/lido_oracle (BLS aggregate-sig oracle committee)
+  [0;32mPASS[0m valid: POST-REPORT with 3-of-3 BLS aggregate sig
+  [0;32mPASS[0m valid: ROTATE-COMMITTEE (admin signs, new APK installed)
+  [0;32mPASS[0m invalid: POST-REPORT with 2-of-3 aggregate sig (below threshold) (expected failure)
+  [0;32mPASS[0m invalid: POST-REPORT continuing digest not SHA-256(report) (expected failure)
+  [0;32mPASS[0m invalid: POST-REPORT report-count skipped from 6 to 99 (expected failure)
+  [0;32mPASS[0m invalid: POST-REPORT mutates APK in continuing datum (expected failure)
+  [0;32mPASS[0m invalid: POST-REPORT with no continuing output (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-COMMITTEE without admin signature (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-COMMITTEE silently mutates digest (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-COMMITTEE silently bumps report-count (expected failure)
+
+131. complex/cardano_lst_pool (NAV pool, DEPOSIT/WITHDRAW/ABSORB)
+  [0;32mPASS[0m valid: GENESIS DEPOSIT 1:1 (supply=0, anchor)
+  [0;32mPASS[0m valid: DEPOSIT 1.1M at NAV 1.1 (supply > 0)
+  [0;32mPASS[0m valid: WITHDRAW 1M LST at NAV 1.1 (receive 1.1M lovelace)
+  [0;32mPASS[0m valid: ABSORB-REWARD raises BALANCE only
+  [0;32mPASS[0m invalid: GENESIS DEPOSIT with mismatched 1:1 (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT mints off-NAV (off by 1 LST) (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT mint delta != redeemer DELTA-LST (expected failure)
+  [0;32mPASS[0m invalid: ABSORB silently bumps supply (expected failure)
+
+132. complex/cardano_lst_mint (LST mint/burn gated by pool spend)
+  [0;32mPASS[0m valid: LST mint with pool spend
+  [0;32mPASS[0m valid: LST burn with pool spend
+  [0;32mPASS[0m invalid: LST mint without pool spend (expected failure)
+
+133. complex/cardano_lst_reward (reward absorption requires pool spend)
+  [0;32mPASS[0m valid: reward withdrawal with pool spend
+  [0;32mPASS[0m invalid: reward withdrawal without pool spend (expected failure)
+
+134. complex/cardano_lst_cert (delegation cert validator, admin-signed)
+  [0;32mPASS[0m valid: delegation cert with admin signature
+  [0;32mPASS[0m invalid: delegation cert without admin signature (expected failure)
+  [0;32mPASS[0m invalid: delegation cert signed by non-admin (expected failure)
+
+135. complex/htlc_swap (hash-locked + time-locked atomic swap)
+  [0;32mPASS[0m valid: CLAIM before deadline with valid preimage
+  [0;32mPASS[0m valid: REFUND after deadline (sender signs)
+  [0;32mPASS[0m invalid: CLAIM with wrong preimage (expected failure)
+  [0;32mPASS[0m invalid: CLAIM tx-valid-to spans past DEADLINE (expected failure)
+  [0;32mPASS[0m invalid: CLAIM without receiver signature (expected failure)
+  [0;32mPASS[0m invalid: REFUND before deadline reached (expected failure)
+  [0;32mPASS[0m invalid: REFUND without sender signature (expected failure)
+
+136. complex/cip68_reference (admin-only metadata updates)
+  [0;32mPASS[0m valid: UPDATE-METADATA admin signs (version bump)
+  [0;32mPASS[0m invalid: UPDATE-METADATA without admin signature (expected failure)
+  [0;32mPASS[0m invalid: UPDATE-METADATA wrong version bump (expected failure)
+  [0;32mPASS[0m invalid: UPDATE-METADATA no continuing reference output (expected failure)
+
+137. complex/cip68_mint (reference + user token pair policy)
+  [0;32mPASS[0m valid: MINT-PAIR (one reference + one user)
+  [0;32mPASS[0m invalid: MINT-PAIR with only reference token (expected failure)
+  [0;32mPASS[0m valid: BURN-USER unconditional
+  [0;32mPASS[0m invalid: BURN-USER attempts to burn reference token (expected failure)
+
+138. complex/bridge_attest (Wormhole-style N-of-N ed25519)
+  [0;32mPASS[0m valid: ATTEST 3-of-3 (above threshold)
+  [0;32mPASS[0m valid: ATTEST 2-of-3 (meets threshold=2)
+  [0;32mPASS[0m invalid: ATTEST 1-of-3 (below threshold) (expected failure)
+  [0;32mPASS[0m invalid: ATTEST guardian 0 sig over wrong message (expected failure)
+  [0;32mPASS[0m invalid: ATTEST guardian 0 sig placed at index 1 (pk mismatch) (expected failure)
+  [0;32mPASS[0m invalid: ATTEST mutates threshold in continuing datum (expected failure)
+  [0;32mPASS[0m invalid: ATTEST skips nonce (expected failure)
+  [0;32mPASS[0m valid: ROTATE-GUARDIANS admin signs
+  [0;32mPASS[0m invalid: ROTATE-GUARDIANS without admin sig (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-GUARDIANS with threshold=0 (expected failure)
+
+139. complex/bridge_mint (gated on bridge UTxO spend)
+  [0;32mPASS[0m valid: bridge mint 1000 with bridge UTxO spend
+  [0;32mPASS[0m invalid: bridge mint 1000 without bridge UTxO spend (expected failure)
+  [0;32mPASS[0m valid: bridge burn -500 unconditional
+
+140. complex/conway_dao_voting (token-gated Conway DRep vote)
+  [0;32mPASS[0m valid: DRep vote with controlling token spent
+  [0;32mPASS[0m invalid: DRep vote without controlling token (expected failure)
+
+141. complex/bonding_curve_sale (linear curve BUY + SELL)
+  [0;32mPASS[0m valid: BUY 5 tokens (sum 10..14 + 5*1000 = 5060)
+  [0;32mPASS[0m valid: SELL 5 tokens at supply=15 (refund 5060)
+  [0;32mPASS[0m invalid: BUY off-curve price (off by 1) (expected failure)
+  [0;32mPASS[0m invalid: BUY mint mismatch (claim 5 mint 4) (expected failure)
+  [0;32mPASS[0m invalid: SELL exceeds outstanding supply (expected failure)
+
+142. complex/bonding_curve_mint (gated on pool spend)
+  [0;32mPASS[0m valid: token mint with pool UTxO spend
+  [0;32mPASS[0m invalid: token mint without pool spend (expected failure)
+
+143. complex/hydra_channel (Hydra-style 3-party CLOSE/CONTEST/FANOUT)
+  [0;32mPASS[0m valid: CLOSE with 3-of-3 valid party sigs
+  [0;32mPASS[0m valid: CONTEST with newer snapshot (v2)
+  [0;32mPASS[0m valid: FANOUT after CONTEST-DEADLINE
+  [0;32mPASS[0m invalid: CLOSE with one bad participant sig (expected failure)
+  [0;32mPASS[0m invalid: CONTEST with stale snapshot version (expected failure)
+  [0;32mPASS[0m invalid: FANOUT before CONTEST-DEADLINE passes (expected failure)
+  [0;32mPASS[0m invalid: CONTEST after CONTEST-DEADLINE closed (expected failure)
+
+144. complex/flash_loan_pool (atomic flash loan + admin withdraw)
+  [0;32mPASS[0m valid: FLASH 10k lovelace, repay 10030 (fee 30bps)
+  [0;32mPASS[0m valid: WITHDRAW 500k admin signs
+  [0;32mPASS[0m invalid: FLASH without paying FEE (expected failure)
+  [0;32mPASS[0m invalid: FLASH amount exceeds pool reserves (expected failure)
+  [0;32mPASS[0m invalid: FLASH with no continuing pool output (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW without admin signature (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW amount exceeds pool (expected failure)
+
+145. complex/joint_escrow (2-party joint custody + timeout)
+  [0;32mPASS[0m valid: JOINT-RELEASE both parties sign
+  [0;32mPASS[0m invalid: JOINT-RELEASE only sender signs (expected failure)
+  [0;32mPASS[0m invalid: JOINT-RELEASE only receiver signs (expected failure)
+  [0;32mPASS[0m invalid: JOINT-RELEASE without paying receiver (expected failure)
+  [0;32mPASS[0m valid: TIMEOUT-REFUND after deadline sender signs
+  [0;32mPASS[0m invalid: TIMEOUT-REFUND before deadline reached (expected failure)
+  [0;32mPASS[0m invalid: TIMEOUT-REFUND without sender signature (expected failure)
+
+146. complex/subscription (recurring payment + cancel)
+  [0;32mPASS[0m valid: CLAIM N=2 with 2 periods elapsed
+  [0;32mPASS[0m invalid: CLAIM N=2 with only 1.5 periods elapsed (expected failure)
+  [0;32mPASS[0m invalid: CLAIM without provider signature (expected failure)
+  [0;32mPASS[0m invalid: CLAIM N=3 (would need 3 periods elapsed) (expected failure)
+  [0;32mPASS[0m invalid: CLAIM N=0 (must be positive) (expected failure)
+  [0;32mPASS[0m valid: CANCEL subscriber reclaims pool balance
+  [0;32mPASS[0m invalid: CANCEL without subscriber signature (expected failure)
+  [0;32mPASS[0m invalid: CANCEL without paying subscriber (expected failure)
+
+147. complex/crowdsale_pool (time-bounded fixed-price sale)
+  [0;32mPASS[0m valid: CONTRIBUTE 50 tokens for 5000 lovelace within window
+  [0;32mPASS[0m valid: WITHDRAW after end admin signs
+  [0;32mPASS[0m invalid: CONTRIBUTE off-curve price (5000 expected vs 4999) (expected failure)
+  [0;32mPASS[0m invalid: CONTRIBUTE before sale window opens (expected failure)
+  [0;32mPASS[0m invalid: CONTRIBUTE after sale window closes (expected failure)
+  [0;32mPASS[0m invalid: CONTRIBUTE exceeds HARD-CAP-TOKENS (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW before sale ends (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW without admin signature (expected failure)
+
+148. complex/crowdsale_mint (mint gated by pool spend)
+  [0;32mPASS[0m valid: crowdsale mint with pool UTxO spent
+  [0;32mPASS[0m valid: crowdsale burn -10 unconditional
+  [0;32mPASS[0m invalid: crowdsale mint without pool spend (expected failure)
+
+149. complex/multisig_rotation (threshold-spend + key rotation)
+  [0;32mPASS[0m valid: SPEND 1M lovelace with 2-of-3 signers
+  [0;32mPASS[0m valid: ROTATE with 2-of-3 sigs installs new signer triple
+  [0;32mPASS[0m invalid: SPEND with only 1-of-3 (below threshold=2) (expected failure)
+  [0;32mPASS[0m invalid: SPEND claims PRESENT-0=1 without actual signature (expected failure)
+  [0;32mPASS[0m invalid: SPEND without paying recipient (expected failure)
+  [0;32mPASS[0m invalid: ROTATE with NEW-THRESHOLD=0 (expected failure)
+  [0;32mPASS[0m invalid: SPEND silently rotates signers in continuing datum (expected failure)
+
+150. complex/conway_dao_propose (Conway ProposingScript + Data destructuring)
+  [0;32mPASS[0m valid: proposal with admin sig + 2M deposit + Constr 0 shape
+  [0;32mPASS[0m invalid: proposal deposit below MIN-DEPOSIT (500k vs 1M) (expected failure)
+  [0;32mPASS[0m invalid: proposal with malformed Constr 5 shape (expected failure)
+  [0;32mPASS[0m invalid: proposal without admin signature (expected failure)
+  [0;32mPASS[0m invalid: GovAction is InfoAction not TreasuryWithdrawals (expected failure)
+
+151. complex/conway_treasury_propose (Conway TreasuryWithdrawals proposer with Map iteration)
+  [0;32mPASS[0m valid: 2 recipients × 500k each, total 1M, deposit 2M
+  [0;32mPASS[0m invalid: single 2M payment over WS-PER-CAP (expected failure)
+  [0;32mPASS[0m invalid: 6 × 900k = 5.4M over WS-MAX-AGG (expected failure)
+  [0;32mPASS[0m invalid: GovAction is InfoAction not TreasuryWithdrawals (expected failure)
+  [0;32mPASS[0m invalid: deposit below MIN-DEPOSIT (expected failure)
+  [0;32mPASS[0m invalid: proposal without admin signature (expected failure)
+
+152. complex/multi_shape_vault (EVALUATE MATCHING pattern match over Constr arms)
+  [0;32mPASS[0m valid: TIME-LOCK unlocked, owner signs
+  [0;32mPASS[0m valid: HASH-LOCK receiver + valid preimage
+  [0;32mPASS[0m valid: REVOKE admin signs
+  [0;32mPASS[0m invalid: TIME-LOCK still locked (expected failure)
+  [0;32mPASS[0m invalid: HASH-LOCK wrong preimage (expected failure)
+  [0;32mPASS[0m invalid: HASH-LOCK datum digest doesn't match preimage (expected failure)
+  [0;32mPASS[0m invalid: REVOKE without admin signature (expected failure)
+  [0;32mPASS[0m invalid: unrecognised Constr 5 (WHEN OTHER reject) (expected failure)
+
+================================
+Results: [0;32m686 passed[0m, [0;31m0 failed[0m, [0;33m0 skipped[0m (total 686)
+Running pluc integration tests...
+
+1. always_accept (should accept any ScriptContext)
+  [0;32mPASS[0m accept with empty context
+
+2. test_simple_accept (should always accept)
+  [0;32mPASS[0m simple accept
+
+3. minimal (should always reject)
+  [0;32mPASS[0m reject (expected failure)
+
+4. vesting contract
+  [0;32mPASS[0m valid: beneficiary signed, time after deadline
+  [0;32mPASS[0m invalid: wrong signer (expected failure)
+  [0;32mPASS[0m invalid: no signatories (expected failure)
+  [0;32mPASS[0m invalid: time before deadline (expected failure)
+
+5. time_validation_test
+  [0;32mPASS[0m valid: time after deadline and before expiry
+
+6. test_goto_def (nested WS subordinate field)
+  [0;32mPASS[0m MIN-TIME=0, skip display, accept
+
+7. loop_test (PERFORM VARYING with reserved variable name)
+  [0;32mPASS[0m loop 1..3, accumulate total
+
+8. nft-mint (oneshot NFT minting policy)
+  [0;32mPASS[0m valid: auth UTXO spent, one NFT minted
+  [0;32mPASS[0m invalid: authority UTXO not spent (expected failure)
+  [0;32mPASS[0m invalid: two assets minted (expected failure)
+  [0;32mPASS[0m invalid: quantity is 5 (expected failure)
+
+9. array_assign_test (MOVE TO array element, WS-OCCURS init)
+  [0;32mPASS[0m WS-array write/read round-trip
+
+10. array_assign_dynamic_test (dynamic-index MOVE + READ)
+  [0;32mPASS[0m WS-array dynamic write+read round-trip
+
+11. perform_thru_test (paragraph binding via inline splice)
+  [0;32mPASS[0m PERFORM STEP-1 THRU STEP-3 sums to 6
+
+12. move_corresponding_test (qualified WS bindings)
+  [0;32mPASS[0m MOVE CORRESPONDING copies ALPHA + BETA
+
+13. inspect_all_test (INSPECT TALLYING FOR ALL on WS-OCCURS array)
+  [0;32mPASS[0m Count 3 sevens in [7,11,7,5,7]
+
+14. search_test (SEARCH WHEN over OCCURS array)
+  [0;32mPASS[0m Find 13 in [7,11,13,17]
+
+15. search_all_test (SEARCH ALL WHEN over OCCURS array)
+  [0;32mPASS[0m Find 15 in [5,10,15,20]
+
+16. string_unstring_test (STRING + UNSTRING round-trip)
+  [0;32mPASS[0m Concat 'abc|xyz' then split on '|'
+
+17. bytestring_eq_test (bytestring equality in conditions)
+  [0;32mPASS[0m WS-NAME = 'alice', != WS-OTHER
+
+18. call_test (CALL sha256 twice, results must agree)
+  [0;32mPASS[0m sha256('hello') equals itself
+
+19. inspect_replacing_test (INSPECT REPLACING ALL substitution)
+  [0;32mPASS[0m REPLACING ALL 'A' BY 'X' yields 'XBCXBCXBCX'
+
+20. assert_test (ASSERT OUTPUT 0 HAS-DATUM matches)
+  [0;32mPASS[0m valid: output[0] datum hash matches WS-EXPECTED-DATUM
+  [0;32mPASS[0m invalid: output[0] datum hash mismatch (expected failure)
+
+21. perform_backward_test (PERFORM refs in both directions)
+  [0;32mPASS[0m INIT + 2 USE-BUMP rounds sum to 4
+
+22. assert_matches_test (ASSERT OUTPUT 0 MATCHES redeemer)
+  [0;32mPASS[0m valid: outputs[0] equals redeemer
+  [0;32mPASS[0m invalid: outputs[0] differs from redeemer (expected failure)
+
+23. assert_has_value_test (ASSERT OUTPUT 0 HAS-VALUE redeemer)
+  [0;32mPASS[0m valid: outputs[0].value equals redeemer
+  [0;32mPASS[0m invalid: outputs[0].value differs from redeemer (expected failure)
+
+24. assert_minted_value_test (ASSERT MINTED-VALUE IS redeemer)
+  [0;32mPASS[0m valid: mint equals redeemer
+  [0;32mPASS[0m invalid: mint differs from redeemer (expected failure)
+
+25. builtin_extras_test (cons-bytestring)
+  [0;32mPASS[0m valid: cons 65 onto 'BCD' yields 'ABCD'
+
+26. wide_integer_test (S9(36) round-trip)
+  [0;32mPASS[0m valid: (10^18-1)^2 / (10^18-1) = 10^18-1
+
+26b. compute_reject_guard_test (COMPUTE followed by IF < REJECT)
+  [0;32mPASS[0m valid: output equals computed minimum
+  [0;32mPASS[0m invalid: output below computed minimum (expected failure)
+
+26c. evaluate_fallthrough_test (EVALUATE range fall-through)
+  [0;32mPASS[0m invalid: SUBJECT=15 hits second range (10 THRU 19) -> reject (expected failure)
+
+27. amm_demo (constant-product swap)
+  [0;32mPASS[0m valid: A→B 100→181 swap
+  [0;32mPASS[0m invalid: slippage (min_output > computed dy) (expected failure)
+  [0;32mPASS[0m invalid: proposed-new-A disagrees (expected failure)
+  [0;32mPASS[0m invalid: zero input rejected (expected failure)
+  [0;32mPASS[0m valid: B→A 100→47 swap
+
+28. value_of_asset_test (multi-asset map lookup)
+  [0;32mPASS[0m valid: all five lookups produce expected amounts
+
+29. assert_at_script_test (ASSERT OUTPUT N AT SCRIPT-HASH)
+  [0;32mPASS[0m valid: script credential matches
+  [0;32mPASS[0m invalid: pubkey credential not script (expected failure)
+  [0;32mPASS[0m invalid: different script hash (expected failure)
+
+30. amm_stage2 (deployable AMM)
+  [0;32mPASS[0m valid: A→B swap, pool stays at script with new value+datum
+  [0;32mPASS[0m invalid: pool redirected to user address (expected failure)
+  [0;32mPASS[0m invalid: pool value (A) tampered (expected failure)
+  [0;32mPASS[0m invalid: pool datum tampered (expected failure)
+
+31. lp_token_policy (LP-token minting policy)
+  [0;32mPASS[0m valid: mint delta=10 matches redeemer; pool output correct
+  [0;32mPASS[0m invalid: mint amount disagrees with redeemer (expected failure)
+  [0;32mPASS[0m invalid: pool output not at AMM script (expected failure)
+  [0;32mPASS[0m invalid: pool datum mis-records new supply (expected failure)
+
+32. ref_input_test (reference-input lookup)
+  [0;32mPASS[0m valid: matching ref input with positive price
+  [0;32mPASS[0m invalid: matching ref input but non-positive price (expected failure)
+  [0;32mPASS[0m invalid: empty reference-input list (expected failure)
+  [0;32mPASS[0m invalid: ref input has wrong script hash (expected failure)
+  [0;32mPASS[0m invalid: ref input has pubkey credential (not script) (expected failure)
+  [0;32mPASS[0m valid: first ref input mismatches, second matches
+
+33. oracle_feed (admin-signed updater, reject paths)
+  [0;32mPASS[0m invalid: non-monotonic round-id (expected failure)
+  [0;32mPASS[0m invalid: garbage admin signature (expected failure)
+
+34. oracle_consumer_demo (oracle-gated release)
+  [0;32mPASS[0m valid: price 100 > threshold 50, owner signs
+  [0;32mPASS[0m invalid: price 100 < threshold 200 (below threshold) (expected failure)
+  [0;32mPASS[0m invalid: threshold OK but owner not in signatories (expected failure)
+  [0;32mPASS[0m invalid: empty signatories (expected failure)
+  [0;32mPASS[0m invalid: oracle reference input missing (expected failure)
+
+35. cdp_vault (CDP, 6 redeemer paths)
+  [0;32mPASS[0m valid: DEPOSIT 1000, owner signs, no iUSD mint
+  [0;32mPASS[0m invalid: DEPOSIT without owner signature (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT with stray iUSD mint (expected failure)
+  [0;32mPASS[0m valid: WITHDRAW 5000, post-ratio 200% > 150%
+  [0;32mPASS[0m invalid: WITHDRAW breaks 150% ratio (expected failure)
+  [0;32mPASS[0m valid: MINT 2000, post-ratio 214% > 150%, iUSD+2000
+  [0;32mPASS[0m invalid: MINT without corresponding iUSD mint (expected failure)
+  [0;32mPASS[0m invalid: MINT iUSD mint amount mismatch (expected failure)
+  [0;32mPASS[0m invalid: MINT breaks 150% ratio (expected failure)
+  [0;32mPASS[0m invalid: unknown action tag (expected failure)
+  [0;32mPASS[0m invalid: oracle reference input missing (expected failure)
+  [0;32mPASS[0m valid: BURN 2000 (anyone-callable), iUSD-2000
+  [0;32mPASS[0m invalid: BURN 2000 without corresponding iUSD burn (expected failure)
+  [0;32mPASS[0m invalid: BURN amount exceeds debt (expected failure)
+  [0;32mPASS[0m valid: LIQUIDATE under-collateralised vault, burn-all
+  [0;32mPASS[0m invalid: LIQUIDATE without burning all iUSD debt (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE on healthy vault (expected failure)
+  [0;32mPASS[0m valid: CLOSE owner-signed, burn iUSD-5000
+  [0;32mPASS[0m invalid: CLOSE without owner signature (expected failure)
+  [0;32mPASS[0m invalid: CLOSE without burning all iUSD debt (expected failure)
+
+36. tx_input_at_script_test (ASSERT TX-INPUT)
+  [0;32mPASS[0m valid: tx input at matching script hash
+  [0;32mPASS[0m invalid: tx input has pubkey credential (expected failure)
+  [0;32mPASS[0m invalid: empty input list (expected failure)
+  [0;32mPASS[0m valid: matching input second in a 2-element list
+
+37. order_listing (CANCEL + MATCH paths)
+  [0;32mPASS[0m valid: CANCEL with owner signature
+  [0;32mPASS[0m invalid: CANCEL without owner signature (expected failure)
+  [0;32mPASS[0m valid: MATCH with pool input + owner paid 50 ≥ 50
+  [0;32mPASS[0m invalid: MATCH but owner paid only 30 < 50 (expected failure)
+  [0;32mPASS[0m invalid: MATCH but no payout output to owner at all (expected failure)
+  [0;32mPASS[0m invalid: MATCH with no pool input (expected failure)
+  [0;32mPASS[0m invalid: MATCH after deadline expired (expected failure)
+
+38. iusd_policy (iUSD minting authorisation)
+  [0;32mPASS[0m valid: vault UTxO consumed in mint tx
+  [0;32mPASS[0m invalid: no vault UTxO consumed (rogue mint) (expected failure)
+  [0;32mPASS[0m invalid: empty input list (expected failure)
+
+39. batched_pool (count + invariant + value + continuation)
+  [0;32mPASS[0m valid: 1 order matched + correct continuation + invariant
+  [0;32mPASS[0m valid: 3 orders matched + correct continuation
+  [0;32mPASS[0m invalid: no order inputs (only user input) (expected failure)
+  [0;32mPASS[0m invalid: empty input list (expected failure)
+  [0;32mPASS[0m invalid: constant-product invariant violated (expected failure)
+  [0;32mPASS[0m invalid: pool output value (A) mismatch with new reserve (expected failure)
+  [0;32mPASS[0m invalid: pool output value (B) mismatch with new reserve (expected failure)
+  [0;32mPASS[0m invalid: continuation datum disagrees with redeemer (expected failure)
+  [0;32mPASS[0m invalid: continuation output not at pool script (expected failure)
+
+40. proposal_validator (governance + vote-receipt mint check)
+  [0;32mPASS[0m valid: VOTE FOR with signature + correct NFT mint
+  [0;32mPASS[0m invalid: VOTE without voter signature (expected failure)
+  [0;32mPASS[0m invalid: VOTE after voting deadline (expected failure)
+  [0;32mPASS[0m invalid: VOTE on QUEUED proposal (expected failure)
+  [0;32mPASS[0m invalid: VOTE with no vote-NFT minted (empty mint) (expected failure)
+  [0;32mPASS[0m invalid: VOTE with wrong NFT asset name (expected failure)
+  [0;32mPASS[0m invalid: VOTE with NFT minted qty 2 (expected failure)
+  [0;32mPASS[0m valid: QUEUE after deadline (FOR 3 > 0) → QUEUED
+  [0;32mPASS[0m valid: QUEUE after deadline (0 < 3) → DEFEATED
+  [0;32mPASS[0m invalid: QUEUE before voting deadline (expected failure)
+  [0;32mPASS[0m valid: EXECUTE in [AFTER, BEFORE] window
+  [0;32mPASS[0m invalid: EXECUTE before EXECUTE-AFTER (expected failure)
+  [0;32mPASS[0m invalid: EXECUTE after EXECUTE-BEFORE (expected failure)
+  [0;32mPASS[0m invalid: EXECUTE on DEFEATED proposal (expected failure)
+  [0;32mPASS[0m valid: EXPIRE QUEUED after EXECUTE-BEFORE
+  [0;32mPASS[0m invalid: EXPIRE QUEUED while still in window (expected failure)
+  [0;32mPASS[0m invalid: unknown action tag (expected failure)
+
+41. marketplace_listing (NFT marketplace with royalty + fee)
+  [0;32mPASS[0m valid: BUY with correct seller / royalty / market splits
+  [0;32mPASS[0m invalid: BUY with seller underpaid (9000 < 9250) (expected failure)
+  [0;32mPASS[0m invalid: BUY with royalty underpaid (100 < 500) (expected failure)
+  [0;32mPASS[0m invalid: BUY with marketplace underpaid (100 < 250) (expected failure)
+  [0;32mPASS[0m valid: CANCEL by seller
+  [0;32mPASS[0m invalid: CANCEL without seller signature (expected failure)
+
+42. linkage_native_test (FUNCTION auto-unwrap of LINKAGE)
+  [0;32mPASS[0m valid: SHA-256(LINKAGE PAYLOAD) matches expected
+  [0;32mPASS[0m invalid: SHA-256(LINKAGE PAYLOAD) mismatch (expected failure)
+
+43. vote_receipt_policy (vote NFT)
+  [0;32mPASS[0m valid: VOTE mints 1 NFT with sha256(proposal||voter)
+  [0;32mPASS[0m invalid: VOTE without voter signature (expected failure)
+  [0;32mPASS[0m invalid: VOTE mints 0 of the expected NFT (expected failure)
+  [0;32mPASS[0m invalid: VOTE mints 2 of the expected NFT (expected failure)
+  [0;32mPASS[0m invalid: VOTE mints wrong asset name (expected failure)
+  [0;32mPASS[0m invalid: VOTE empty mint Map (expected failure)
+
+44. hex_literal_test (x"…" hex literals)
+  [0;32mPASS[0m valid: GIVEN-PREFIX = 0x000643B0 matches WS-PREFIX-100
+  [0;32mPASS[0m invalid: GIVEN-PREFIX = 0xdeadbeef (wrong bytes) (expected failure)
+  [0;32mPASS[0m invalid: GIVEN-PREFIX = 0x000643B1 (off by one byte) (expected failure)
+
+45. cip68_mint_policy (CIP-68 pair-mint)
+  [0;32mPASS[0m valid: mint 1×(100) + 1×(222) with shared suffix
+  [0;32mPASS[0m invalid: mint 2 reference tokens (expected failure)
+  [0;32mPASS[0m invalid: mint 0 user tokens (expected failure)
+  [0;32mPASS[0m invalid: mint empty (expected failure)
+  [0;32mPASS[0m invalid: reference token has wrong asset name (expected failure)
+
+46. cip68_metadata_validator (metadata updates)
+  [0;32mPASS[0m valid: owner-signed metadata update + continuation
+  [0;32mPASS[0m invalid: metadata update without owner signature (expected failure)
+  [0;32mPASS[0m invalid: continuation not at metadata script (expected failure)
+
+47. vaa_consumer (3-of-5 ed25519 threshold + nullifier mint)
+  [0;32mPASS[0m valid: 3-of-5 sigs from G0/G2/G4 + nullifier mint
+  [0;32mPASS[0m invalid: duplicate guardian indices (expected failure)
+  [0;32mPASS[0m invalid: guardian index out of range (expected failure)
+  [0;32mPASS[0m invalid: signature 1 garbage (expected failure)
+  [0;32mPASS[0m invalid: signature mapped to wrong guardian index (expected failure)
+  [0;32mPASS[0m invalid: nullifier NFT not minted (expected failure)
+  [0;32mPASS[0m invalid: nullifier minted with qty 2 (expected failure)
+  [0;32mPASS[0m invalid: nullifier minted with wrong asset name (expected failure)
+
+48. vaa_nullifier_policy (per-payload replay NFT)
+  [0;32mPASS[0m valid: 1 nullifier NFT minted with payload-digest name
+  [0;32mPASS[0m invalid: nullifier policy with empty mint (expected failure)
+  [0;32mPASS[0m invalid: nullifier policy mints 2 of same NFT (expected failure)
+
+49. bls_pairing_smoke (BLS12-381 pairing builtins)
+  [0;32mPASS[0m valid: a=2 b=3 ; e(2G1,3G2)==e(3G1,2G2)
+  [0;32mPASS[0m valid: a=1 b=1 ; identity scalars
+  [0;32mPASS[0m valid: a=7 b=11 ; commutative bilinearity
+  [0;32mPASS[0m valid: a=0 b=42 ; 0·G1=infinity, identity pairing
+
+50. secp256k1_smoke (ECDSA verify via coincurve fixture)
+  [0;32mPASS[0m valid: real ECDSA sig over sha256('secp256k1 ECDSA test message')
+  [0;32mPASS[0m invalid: garbage signature (expected failure)
+  [0;32mPASS[0m invalid: correct sig but tampered message (expected failure)
+
+51. schnorr_secp256k1_smoke (BIP-340 Schnorr verify)
+  [0;32mPASS[0m valid: real BIP-340 Schnorr sig over sha256('Schnorr secp256k1 test')
+  [0;32mPASS[0m invalid: garbage Schnorr signature (expected failure)
+
+52. marketplace_listing_cip68 (royalty from CIP-68 ref NFT)
+  [0;32mPASS[0m valid: BUY with royalty 5% sourced from CIP-68 metadata
+  [0;32mPASS[0m invalid: royalty recipient underpaid (100 < 500) (expected failure)
+  [0;32mPASS[0m invalid: CIP-68 metadata reference input missing (expected failure)
+  [0;32mPASS[0m valid: CANCEL by seller (metadata ref input still present)
+  [0;32mPASS[0m invalid: CANCEL without seller signature (expected failure)
+
+53. bls_aggregate_sig (eth2 3-of-3 aggregate verify)
+  [0;32mPASS[0m valid: 3-signer aggregate sig over sha256('BLS aggregate test')
+  [0;32mPASS[0m invalid: tampered aggregate signature (last byte flipped) (expected failure)
+  [0;32mPASS[0m invalid: tampered message (expected failure)
+
+54. vaa_consumer_secp256k1 (3-of-5 secp256k1 ECDSA + nullifier)
+  [0;32mPASS[0m valid: 3-of-5 secp256k1 sigs from G0/G2/G4 + nullifier
+  [0;32mPASS[0m invalid: garbage signature 1 (expected failure)
+  [0;32mPASS[0m invalid: duplicate guardian indices (expected failure)
+  [0;32mPASS[0m invalid: nullifier NFT not minted (expected failure)
+
+55. proposal_validator_weighted (token-weighted votes)
+  [0;32mPASS[0m valid: VOTE FOR with stake 100, valid attestation
+  [0;32mPASS[0m invalid: VOTE with garbage stake attestation (expected failure)
+  [0;32mPASS[0m invalid: VOTE with non-positive stake (expected failure)
+
+56. batched_pool_v5 (sum-input-value-at-script aggregation)
+  [0;32mPASS[0m valid: 1 order with 100 of A, Δ matches
+  [0;32mPASS[0m valid: 3 orders (30+30+40 = 100), Δ matches
+  [0;32mPASS[0m invalid: A inflow=100 but redeemer claims Δ=+200 (expected failure)
+  [0;32mPASS[0m invalid: no order inputs, Δ=+100 unjustified (expected failure)
+  [0;32mPASS[0m invalid: order carries B (bidirectional batch rejected) (expected failure)
+
+57. treasury_withdrawal (read-input-datum-field coupling)
+  [0;32mPASS[0m valid: QUEUED proposal + payload match + recipient paid
+  [0;32mPASS[0m invalid: proposal still in VOTING state (expected failure)
+  [0;32mPASS[0m invalid: proposal payload-hash doesn't commit to recipient/amount (expected failure)
+  [0;32mPASS[0m invalid: recipient underpaid (4000 vs 5000) (expected failure)
+  [0;32mPASS[0m invalid: no proposal input at all (expected failure)
+
+58. groth16_verifier (BLS12-381 zk-SNARK pairing check)
+  [0;32mPASS[0m valid: scalars verify a·b = αβ + (ic0+pub·ic1)·γ + c·δ
+  [0;32mPASS[0m invalid: wrong public input (pub=6 breaks equation) (expected failure)
+  [0;32mPASS[0m invalid: well-formed but wrong A (= 9·G1) (expected failure)
+
+59. condbool_surface_test (bare FUNCTION-call as condition)
+  [0;32mPASS[0m valid: bare + NOT-bare + legacy forms all evaluate correctly
+  [0;32mPASS[0m invalid: bad signature trips the bare-form REJECT (expected failure)
+
+60. exit_perform_test (real EXIT PERFORM termination)
+  [0;32mPASS[0m valid: EXIT PERFORM stops loop at WS-IDX=5
+
+61. elsif_chain_test (CABOL ELSIF extension)
+  [0;32mPASS[0m valid: X=1 → first arm accepts
+  [0;32mPASS[0m valid: X=2 → first ELSIF arm accepts
+  [0;32mPASS[0m valid: X=3 → second ELSIF arm accepts
+  [0;32mPASS[0m invalid: X=5 → ELSE arm rejects (expected failure)
+
+62. compute_multi_target_test (COMPUTE A B C = expr)
+  [0;32mPASS[0m valid: COMPUTE A B C = 6*7 → all three equal 42
+  [0;32mPASS[0m invalid: expected=43 → primary target mismatch (expected failure)
+
+63. perform_post_loop_test (PERFORM mutations persist post-loop)
+  [0;32mPASS[0m valid: WS-SUM correctly carries Σ(1..10)=55 post-loop
+
+64. multisig (2-of-3 full end-to-end after #157 + #159)
+  [0;32mPASS[0m valid: 2 of 3 authorized signers present
+  [0;32mPASS[0m valid: 3 of 3 authorized signers present
+  [0;32mPASS[0m invalid: 1 of 3 signers — below threshold (expected failure)
+  [0;32mPASS[0m invalid: 0 of 3 — empty signatory list (expected failure)
+  [0;32mPASS[0m invalid: 0 of 3 — unrelated signer (expected failure)
+
+65. simple_loop (LINKAGE accumulator ADD/COMPUTE after #160)
+  [0;32mPASS[0m valid: LIMIT=10, SUM_init=0 → Σ=55 = 10*11/2
+  [0;32mPASS[0m valid: LIMIT=3, SUM_init=0 → Σ=6 = 3*4/2
+  [0;32mPASS[0m invalid: LIMIT=10, SUM_init=5 → Σ=60 ≠ 55 (expected failure)
+
+66. hash_preimage (HTLC atomic swap end-to-end)
+  [0;32mPASS[0m valid: CLAIM correct preimage + recipient signs
+  [0;32mPASS[0m invalid: CLAIM wrong preimage (expected failure)
+  [0;32mPASS[0m invalid: CLAIM correct preimage but recipient absent (expected failure)
+  [0;32mPASS[0m valid: REFUND past deadline + sender signed
+  [0;32mPASS[0m invalid: REFUND before deadline (expected failure)
+
+67. hello_world (Aiken-canonical message+sig validator)
+  [0;32mPASS[0m valid: correct message + owner signed
+  [0;32mPASS[0m invalid: wrong message (expected failure)
+  [0;32mPASS[0m invalid: correct message but owner not signed (expected failure)
+
+68. aiken/vesting (beneficiary signature + deadline)
+  [0;32mPASS[0m valid: after deadline + beneficiary signed
+  [0;32mPASS[0m invalid: after deadline + wrong signer (expected failure)
+  [0;32mPASS[0m invalid: before deadline + beneficiary signed (expected failure)
+
+69. escrow_arbitration (multi-party with dispute resolution)
+  [0;32mPASS[0m valid: RELEASE + buyer signs
+  [0;32mPASS[0m invalid: RELEASE + only seller signs (expected failure)
+  [0;32mPASS[0m valid: REFUND + seller signs
+  [0;32mPASS[0m valid: ARBITRATE + arbiter signs + PAY decision + past deadline
+  [0;32mPASS[0m invalid: ARBITRATE before deadline (expected failure)
+  [0;32mPASS[0m invalid: ARBITRATE with bogus decision (expected failure)
+
+70. opshin/gift (preamble VALIDATE SIGNATURE)
+  [0;32mPASS[0m valid: beneficiary signs
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+71. plutarch/gift (SIGNATORIES CONTAINS — via #159)
+  [0;32mPASS[0m valid: beneficiary in signatories list
+  [0;32mPASS[0m invalid: beneficiary absent (expected failure)
+  [0;32mPASS[0m invalid: empty signatory list (expected failure)
+
+72. plutarch/vesting (CONTAINS + VALIDATE TIME-RANGE)
+  [0;32mPASS[0m valid: after deadline + beneficiary in signatories
+  [0;32mPASS[0m invalid: before deadline (expected failure)
+  [0;32mPASS[0m invalid: after deadline but beneficiary absent (expected failure)
+
+73. scalus/hello_validator (message + signature)
+  [0;32mPASS[0m valid: 'Hello, Cardano!' + owner signs
+  [0;32mPASS[0m invalid: 'Hello, World!' wrong message (expected failure)
+  [0;32mPASS[0m invalid: correct message but owner absent (expected failure)
+
+74. aiken/multisig (5-signer datum, dynamic threshold)
+  [0;32mPASS[0m valid: 3 of 5 signers, threshold=3
+  [0;32mPASS[0m valid: 5 of 5 signers (over threshold)
+  [0;32mPASS[0m invalid: 2 of 5 signers, threshold=3 (expected failure)
+
+75. opshin/multisig (7-signer datum, dynamic threshold)
+  [0;32mPASS[0m valid: 2 of 7 signers (A+B), threshold=2
+  [0;32mPASS[0m invalid: 1 of 7 signers, threshold=2 (expected failure)
+
+76-78. plutustx/vesting + pluts/vesting + scalus/vesting_validator
+  [0;32mPASS[0m valid (plutustx_vesting): after deadline + bene signs
+  [0;32mPASS[0m invalid (plutustx_vesting): before deadline (expected failure)
+  [0;32mPASS[0m invalid (plutustx_vesting): wrong signer (expected failure)
+  [0;32mPASS[0m valid (pluts_vesting): after deadline + bene signs
+  [0;32mPASS[0m invalid (pluts_vesting): before deadline (expected failure)
+  [0;32mPASS[0m invalid (pluts_vesting): wrong signer (expected failure)
+  [0;32mPASS[0m valid (scalus_vesting_validator): after deadline + bene signs
+  [0;32mPASS[0m invalid (scalus_vesting_validator): before deadline (expected failure)
+  [0;32mPASS[0m invalid (scalus_vesting_validator): wrong signer (expected failure)
+
+79. pluts/multisig (5-signer datum)
+  [0;32mPASS[0m valid: 2 of 5 signers, threshold=2
+  [0;32mPASS[0m invalid: 1 of 5 signers, threshold=2 (expected failure)
+
+80. plutustx/multi_sig (3-signer datum)
+  [0;32mPASS[0m valid: 2 of 3 signers
+  [0;32mPASS[0m valid: 3 of 3 signers
+  [0;32mPASS[0m invalid: 1 of 3 signers, threshold=2 (expected failure)
+
+81. pluts/hello_pluts (message + signature from redeemer)
+  [0;32mPASS[0m valid: polite msg + owner signs
+  [0;32mPASS[0m invalid: wrong msg (expected failure)
+  [0;32mPASS[0m invalid: owner not signed (expected failure)
+
+82. opshin/vesting (vesting + fee paid to FEE-PKH)
+  [0;32mPASS[0m valid: fee paid (2M lovelace > 1M required)
+  [0;32mPASS[0m invalid: fee underpaid (500K < 1M required) (expected failure)
+  [0;32mPASS[0m invalid: no fee output at all (expected failure)
+
+83. plutustx/oracle (UPDATE + USE action dispatch)
+  [0;32mPASS[0m valid: UPDATE owner signs + new ts > last
+  [0;32mPASS[0m invalid: UPDATE owner not signed (expected failure)
+  [0;32mPASS[0m invalid: UPDATE timestamp not increasing (expected failure)
+  [0;32mPASS[0m valid: USE (anyone can read)
+  [0;32mPASS[0m invalid: bogus action (expected failure)
+
+84. scalus/htlc_contract (HTLC atomic swap)
+  [0;32mPASS[0m valid: CLAIM correct preimage + buyer signs
+  [0;32mPASS[0m invalid: CLAIM wrong preimage (expected failure)
+  [0;32mPASS[0m valid: REFUND past deadline + seller signs
+  [0;32mPASS[0m invalid: REFUND before deadline (expected failure)
+
+85. scalus/preimage_validator (sha256 + exactly-one-sig)
+  [0;32mPASS[0m valid: correct preimage + 1 sig
+  [0;32mPASS[0m invalid: wrong preimage (expected failure)
+  [0;32mPASS[0m invalid: 0 sigs (expected failure)
+  [0;32mPASS[0m invalid: 2 sigs (expected failure)
+
+86. complex/treasury (DAO treasury — WITHDRAW + APPROVE)
+  [0;32mPASS[0m valid: WITHDRAW 500 by authorized signer
+  [0;32mPASS[0m invalid: WITHDRAW 2M exceeds daily limit (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW by stranger (expected failure)
+  [0;32mPASS[0m valid: APPROVE 3 of 5 authorized sign
+  [0;32mPASS[0m invalid: APPROVE only 2 of 5 sign (below threshold) (expected failure)
+
+87. defi-staking-example (3-endpoint staking validator)
+  [0;32mPASS[0m valid: STAKE 2000 ≥ MIN 1000
+  [0;32mPASS[0m invalid: STAKE 500 below MIN 1000 (expected failure)
+  [0;32mPASS[0m valid: UNSTAKE past unlock (timestamp+lock=1500, tx at 2000)
+  [0;32mPASS[0m invalid: UNSTAKE before unlock (tx at 800 < 1500) (expected failure)
+  [0;32mPASS[0m valid: CLAIM with pending rewards 100
+  [0;32mPASS[0m invalid: CLAIM with 0 pending rewards (expected failure)
+
+88. complex/token_faucet (cooldown + payout amount)
+  [0;32mPASS[0m valid: claim past cooldown with full payout
+  [0;32mPASS[0m invalid: before cooldown elapsed (expected failure)
+  [0;32mPASS[0m invalid: claimant underpaid (expected failure)
+  [0;32mPASS[0m invalid: claimant did not sign (expected failure)
+
+89. complex/token_voting (proposal lifecycle)
+  [0;32mPASS[0m valid: CREATE by proposer with zeroed votes
+  [0;32mPASS[0m invalid: CREATE not signed by proposer (expected failure)
+  [0;32mPASS[0m invalid: CREATE with non-zero initial votes (expected failure)
+  [0;32mPASS[0m valid: VOTE before deadline
+  [0;32mPASS[0m invalid: VOTE after deadline (expected failure)
+  [0;32mPASS[0m valid: TALLY after deadline, quorum reached, claim PASSED
+  [0;32mPASS[0m invalid: TALLY claims FAILED but YES > NO (expected failure)
+  [0;32mPASS[0m invalid: TALLY below quorum (expected failure)
+
+90. aiken/nft_minting (one-shot via auth UTxO)
+  [0;32mPASS[0m valid: auth UTxO spent, one NFT qty=1
+  [0;32mPASS[0m invalid: wrong auth UTxO (expected failure)
+
+91. opshin/nft_minting (one-shot via auth UTxO)
+  [0;32mPASS[0m valid: auth UTxO #1 spent
+  [0;32mPASS[0m invalid: wrong auth output index (expected failure)
+
+92. plutarch/nft_minting (bounded, cap 5 distinct, qty 1)
+  [0;32mPASS[0m valid: 1 asset, qty 1
+  [0;32mPASS[0m invalid: qty 5 violates NFT semantics (expected failure)
+
+93. pluts/nft_minting (MINT=0 / BURN=1 dispatch)
+  [0;32mPASS[0m valid: MINT(0) with auth + qty 1
+  [0;32mPASS[0m valid: BURN(1) with qty -1
+  [0;32mPASS[0m invalid: BURN(1) with qty 1 (expected failure)
+
+94. plutustx/token_minting (owner-signed fungible)
+  [0;32mPASS[0m valid: MINT(0) qty 5 with owner sig
+  [0;32mPASS[0m valid: BURN(1) qty -1 with owner sig
+  [0;32mPASS[0m invalid: MINT(0) without owner sig (expected failure)
+
+95. nft-minting-example (3-action policy)
+  [0;32mPASS[0m valid: MINT(0) with auth + qty 1
+  [0;32mPASS[0m valid: BURN(1) qty -1
+  [0;32mPASS[0m invalid: UPDATE(2) endpoint disabled (expected failure)
+
+96. plutarch/stake_validator (owner-locked UTxO)
+  [0;32mPASS[0m valid: DELEGATION-OWNER signs
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+97. plutarch/multi_validator (CLAIM=0 / CANCEL=1)
+  [0;32mPASS[0m valid: CLAIM by BENEFICIARY after unlock
+  [0;32mPASS[0m invalid: CLAIM before unlock (expected failure)
+  [0;32mPASS[0m valid: CANCEL by SELLER
+  [0;32mPASS[0m invalid: CANCEL by BENEFICIARY (must be SELLER) (expected failure)
+
+98. plutustx/auction (BID=0 / CLOSE=1 dispatch)
+  [0;32mPASS[0m valid: BID 300 before deadline
+  [0;32mPASS[0m invalid: BID 150 not above HIGH=200 (expected failure)
+  [0;32mPASS[0m invalid: BID after deadline (expected failure)
+  [0;32mPASS[0m valid: CLOSE after deadline by SELLER
+  [0;32mPASS[0m invalid: CLOSE before deadline (expected failure)
+  [0;32mPASS[0m invalid: CLOSE without SELLER signature (expected failure)
+
+99. opshin/oracle (signature-auth + rate limit)
+  [0;32mPASS[0m valid: UPDATE by owner, ts past gap
+  [0;32mPASS[0m invalid: UPDATE without owner sig (expected failure)
+  [0;32mPASS[0m invalid: UPDATE inside rate-limit window (expected failure)
+  [0;32mPASS[0m invalid: UPDATE timestamp goes backwards (expected failure)
+  [0;32mPASS[0m valid: READ (no owner sig required)
+
+100. pluts/oracle (signature-auth + value bounds)
+  [0;32mPASS[0m valid: UPDATE 110 inside bounds
+  [0;32mPASS[0m invalid: UPDATE 50 below floor (expected failure)
+  [0;32mPASS[0m invalid: UPDATE 200 above ceiling (expected failure)
+  [0;32mPASS[0m valid: READ
+
+101. aiken/fortuna (SHA-256 nonce commitment)
+  [0;32mPASS[0m valid: new nonce + matching SHA-256 proof
+  [0;32mPASS[0m invalid: proof does not match SHA-256(nonce) (expected failure)
+  [0;32mPASS[0m invalid: nonce unchanged from previous block (expected failure)
+
+102. complex/vesting_cliff (CLIFF / END tier release)
+  [0;32mPASS[0m invalid: any claim before cliff (expected failure)
+  [0;32mPASS[0m valid: between cliff/end, claim ≤ CLIFF-AMOUNT
+  [0;32mPASS[0m invalid: between, claim exceeds CLIFF-AMOUNT (expected failure)
+  [0;32mPASS[0m valid: post-end, claim full grant
+  [0;32mPASS[0m invalid: post-end, claim exceeds FULL-AMOUNT (expected failure)
+  [0;32mPASS[0m invalid: wrong signer (not beneficiary) (expected failure)
+
+103. pluts/vesting (beneficiary sig + deadline)
+  [0;32mPASS[0m valid: BEN signs, tx after deadline
+  [0;32mPASS[0m invalid: tx before deadline (expected failure)
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+104. plutustx/vesting (beneficiary sig + deadline)
+  [0;32mPASS[0m valid: BEN signs, tx after deadline
+  [0;32mPASS[0m invalid: tx before deadline (expected failure)
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+105. scalus/vesting_validator (beneficiary sig + deadline)
+  [0;32mPASS[0m valid: BEN signs, tx after deadline
+  [0;32mPASS[0m invalid: tx before deadline (expected failure)
+  [0;32mPASS[0m invalid: stranger signs (expected failure)
+
+106. scalus/token_minting (compile-time auth + MINT/BURN)
+  [0;32mPASS[0m valid: MINT(0) qty 10 with authorised-minter sig
+  [0;32mPASS[0m invalid: MINT(0) without authorised-minter sig (expected failure)
+  [0;32mPASS[0m valid: BURN(1) qty -5 (anyone may burn)
+  [0;32mPASS[0m invalid: BURN(1) with positive quantity (expected failure)
+
+107. complex/nft_gated_treasury (value-spent-of-asset gate)
+  [0;32mPASS[0m valid: authority NFT present in inputs
+  [0;32mPASS[0m invalid: authority NFT absent from inputs (expected failure)
+
+108. complex/linear_vesting (linear interpolation via tx-valid-from)
+  [0;32mPASS[0m invalid: before cliff (now=500) (expected failure)
+  [0;32mPASS[0m valid: mid-vest (now=1500), withdraw 400 ≤ 500
+  [0;32mPASS[0m invalid: mid-vest, withdraw 600 > 500 unlocked (expected failure)
+  [0;32mPASS[0m valid: past end (now=2500), full withdraw 1000
+  [0;32mPASS[0m invalid: past end, withdraw > TOTAL (expected failure)
+  [0;32mPASS[0m invalid: wrong signer (expected failure)
+
+109. negative_literal_test (lexer signed-literal regression guard)
+  [0;32mPASS[0m valid: R-VAL = -1 (every constant-folded assertion holds)
+  [0;32mPASS[0m invalid: R-VAL = 0 trips redeemer != -1 reject (expected failure)
+  [0;32mPASS[0m invalid: R-VAL = 5 trips redeemer != -1 reject (expected failure)
+  [0;32mPASS[0m invalid: R-VAL = -2 trips redeemer != -1 reject (expected failure)
+
+110. complex/amm_pool (constant-product AMM)
+  [0;32mPASS[0m valid: SWAP A→B (100→181, k preserved)
+  [0;32mPASS[0m valid: SWAP B→A (100→47, k preserved)
+  [0;32mPASS[0m valid: DEPOSIT in pool ratio (100A + 200B → +10 LP)
+  [0;32mPASS[0m valid: WITHDRAW (burn 10 LP → 100A, 200B)
+  [0;32mPASS[0m invalid: SWAP A→B slippage (MIN-OUT > dy) (expected failure)
+  [0;32mPASS[0m invalid: pool output redirected to user address (expected failure)
+  [0;32mPASS[0m invalid: output datum reserve-B tampered (1818) (expected failure)
+  [0;32mPASS[0m invalid: pool value B siphoned (1500 ≠ datum 1819) (expected failure)
+  [0;32mPASS[0m invalid: ghost LP mint during swap (expected 0) (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT wrong ratio (100A + 300B) (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW exceeds LP supply (200 > 100) (expected failure)
+  [0;32mPASS[0m invalid: duplicate pool output (count > 1) (expected failure)
+
+111. complex/amm_lp_mint (LP minting policy)
+  [0;32mPASS[0m valid: LP mint with pool UTxO spent
+  [0;32mPASS[0m invalid: LP mint without pool spend (expected failure)
+
+112. complex/auction_english (English auction state machine)
+  [0;32mPASS[0m valid: BID #1 (first bid 150)
+  [0;32mPASS[0m valid: BID #2 (200 over 150, refunds bidder1)
+  [0;32mPASS[0m valid: CLOSE-WITH-WINNER
+  [0;32mPASS[0m valid: CLOSE-NO-BIDS (seller signs)
+  [0;32mPASS[0m invalid: BID after deadline (expected failure)
+  [0;32mPASS[0m invalid: BID below reserve (expected failure)
+  [0;32mPASS[0m invalid: BID equal to current high (expected failure)
+  [0;32mPASS[0m invalid: BID without refund chain (expected failure)
+  [0;32mPASS[0m invalid: asset siphoned from auction UTxO (expected failure)
+  [0;32mPASS[0m invalid: CLOSE-NO-BIDS when bids exist (expected failure)
+  [0;32mPASS[0m invalid: CLOSE-WIN before deadline (expected failure)
+  [0;32mPASS[0m invalid: CLOSE-WIN seller underpaid (expected failure)
+
+113. complex/auction_dutch (Dutch auction linear price decay)
+  [0;32mPASS[0m valid: BUY at NOW=1000 paying 1000
+  [0;32mPASS[0m valid: BUY at NOW=1500 paying 600
+  [0;32mPASS[0m valid: BUY at NOW=2000 paying 200
+  [0;32mPASS[0m valid: CANCEL after END-TIME
+  [0;32mPASS[0m invalid: BUY before START (expected failure)
+  [0;32mPASS[0m invalid: BUY underpaying current decayed price (expected failure)
+  [0;32mPASS[0m invalid: CANCEL before END (expected failure)
+  [0;32mPASS[0m invalid: CANCEL without seller sig (expected failure)
+  [0;32mPASS[0m invalid: BUY but seller underpaid (expected failure)
+  [0;32mPASS[0m invalid: BUY but buyer received no asset (expected failure)
+
+114. complex/djed_pool (DJED-style algorithmic stablecoin)
+  [0;32mPASS[0m valid: MINT-SC 10 SC (ratio 500%→464%)
+  [0;32mPASS[0m valid: BURN-SC 50 SC (ratio rises)
+  [0;32mPASS[0m valid: MINT-RC 10 RC (equity-share priced)
+  [0;32mPASS[0m valid: BURN-RC 10 RC (proportional withdraw)
+  [0;32mPASS[0m invalid: MINT-SC 100 would breach MIN ratio (expected failure)
+  [0;32mPASS[0m invalid: MINT-SC lovelace mismatch (off by 1M) (expected failure)
+  [0;32mPASS[0m invalid: BURN-RC 80 would breach MIN ratio (expected failure)
+  [0;32mPASS[0m invalid: MINT-RC price mismatch (cross-mult fails) (expected failure)
+  [0;32mPASS[0m invalid: MINT-SC pool output redirected (expected failure)
+  [0;32mPASS[0m invalid: MINT-SC ghost RC mint (expected failure)
+  [0;32mPASS[0m invalid: BURN-SC exceeds supply (200 > 100) (expected failure)
+  [0;32mPASS[0m invalid: MINT-RC 1000 breaches MAX ratio (expected failure)
+
+115. complex/nft_marketplace (NFT listing + royalty + market fee)
+  [0;32mPASS[0m valid: BUY (9300 seller + 500 royalty + 200 market)
+  [0;32mPASS[0m valid: CANCEL (seller reclaims asset)
+  [0;32mPASS[0m valid: UPDATE price 10000→8000
+  [0;32mPASS[0m invalid: BUY seller underpaid (8000 < 9300) (expected failure)
+  [0;32mPASS[0m invalid: BUY royalty recipient unpaid (expected failure)
+  [0;32mPASS[0m invalid: BUY marketplace fee unpaid (expected failure)
+  [0;32mPASS[0m invalid: CANCEL without seller sig (expected failure)
+  [0;32mPASS[0m invalid: UPDATE without seller sig (expected failure)
+  [0;32mPASS[0m invalid: UPDATE strips asset from listing (expected failure)
+  [0;32mPASS[0m invalid: UPDATE tampers royalty BPS (500→100) (expected failure)
+
+116. complex/name_registry (ENS-style name registry)
+  [0;32mPASS[0m valid: RENEW (anyone pays annual fee)
+  [0;32mPASS[0m valid: TRANSFER (owner → new-owner)
+  [0;32mPASS[0m valid: UPDATE-RESOLVED (owner repoints)
+  [0;32mPASS[0m valid: RECLAIM after expiry (new owner pays fee)
+  [0;32mPASS[0m invalid: RENEW after expiry (use RECLAIM) (expected failure)
+  [0;32mPASS[0m invalid: RENEW fee underpaid (expected failure)
+  [0;32mPASS[0m invalid: TRANSFER without owner sig (expected failure)
+  [0;32mPASS[0m invalid: TRANSFER signed by stranger (expected failure)
+  [0;32mPASS[0m invalid: RECLAIM before expiry (expected failure)
+  [0;32mPASS[0m invalid: RENEW datum claims excessive extension (expected failure)
+  [0;32mPASS[0m invalid: TRANSFER tampers EXPIRY (expected failure)
+  [0;32mPASS[0m invalid: RECLAIM without fee paid (expected failure)
+
+117. complex/lending_position (Morpho-style oracle-priced CDP)
+  [0;32mPASS[0m valid: ADD-COLLATERAL +20 (oracle ref-input read OK)
+  [0;32mPASS[0m valid: REPAY 1000 lovelace to authority
+  [0;32mPASS[0m valid: LIQUIDATE 400 when price drops, unhealthy
+  [0;32mPASS[0m invalid: LIQUIDATE while position still healthy (expected failure)
+  [0;32mPASS[0m invalid: REPAY without paying authority (expected failure)
+  [0;32mPASS[0m invalid: REPAY exceeds accrued debt (expected failure)
+  [0;32mPASS[0m invalid: ADD-COLLATERAL but datum claims excess (200 vs 120) (expected failure)
+  [0;32mPASS[0m invalid: oracle reports price=0 (expected failure)
+  [0;32mPASS[0m invalid: no oracle reference input present (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE but liquidator unpaid (expected failure)
+  [0;32mPASS[0m invalid: ADD-COLLATERAL with DELTA=0 (expected failure)
+
+118. complex/prediction_market (binary outcome CTF + oracle resolution)
+  [0;32mPASS[0m valid: SPLIT 500 (mint 500 YES + 500 NO)
+  [0;32mPASS[0m valid: MERGE 300 (burn 300 each, claim 300 lovelace)
+  [0;32mPASS[0m valid: RESOLVE (oracle 150 ≥ 100 → YES wins)
+  [0;32mPASS[0m valid: RESOLVE (oracle 50 < 100 → NO wins)
+  [0;32mPASS[0m valid: REDEEM-YES 200 after YES wins
+  [0;32mPASS[0m valid: REDEEM-NO 200 after NO wins
+  [0;32mPASS[0m invalid: SPLIT after market resolved (expected failure)
+  [0;32mPASS[0m invalid: MERGE 2000 exceeds supply 1000 (expected failure)
+  [0;32mPASS[0m invalid: RESOLVE before resolution time (expected failure)
+  [0;32mPASS[0m invalid: RESOLVE when already resolved (expected failure)
+  [0;32mPASS[0m invalid: RESOLVE without oracle reference input (expected failure)
+  [0;32mPASS[0m invalid: REDEEM-YES when NO won (expected failure)
+  [0;32mPASS[0m invalid: SPLIT mint deltas mismatch (500 YES vs 100 NO) (expected failure)
+  [0;32mPASS[0m invalid: SPLIT output value tampered (2000 vs 1500) (expected failure)
+  [0;32mPASS[0m invalid: market redirected to user wallet (expected failure)
+
+119. complex/prediction_market_outcome_mint (delegated outcome mint)
+  [0;32mPASS[0m valid: mint outcome tokens with market spend
+  [0;32mPASS[0m invalid: mint outcome tokens without market spend (expected failure)
+
+120. complex/curve_stableswap (Curve invariant — inequality form)
+  [0;32mPASS[0m valid: SWAP A→B 10 (DY-NF=9 → AMOUNT-OUT=8)
+  [0;32mPASS[0m valid: SWAP B→A 10 (symmetric)
+  [0;32mPASS[0m invalid: SWAP A→B DY-NF=10 breaks invariant at D=200 (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B AMOUNT-OUT doesn't match fee math (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B slippage breach (MIN-OUT=100 > 8) (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B pool output value tampered (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B pool redirected to user (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B with ghost LP mint (expected failure)
+  [0;32mPASS[0m invalid: SWAP A→B AMOUNT-IN=0 (expected failure)
+
+121. complex/opyn_covered_call (WRITE / EXERCISE / REDEEM-EXPIRED)
+  [0;32mPASS[0m valid: WRITE 5 (writer adds 5 underlying + mints 5 oTokens)
+  [0;32mPASS[0m valid: EXERCISE 4 (pays 400 strike, gets 4 underlying)
+  [0;32mPASS[0m valid: REDEEM-EXPIRED (writer reclaims 10 underlying)
+  [0;32mPASS[0m invalid: EXERCISE after expiry (expected failure)
+  [0;32mPASS[0m invalid: EXERCISE writer underpaid strike (200 < 400) (expected failure)
+  [0;32mPASS[0m invalid: EXERCISE exerciser unpaid underlying (expected failure)
+  [0;32mPASS[0m invalid: WRITE without writer signature (expected failure)
+  [0;32mPASS[0m invalid: REDEEM-EXPIRED before expiry (expected failure)
+  [0;32mPASS[0m invalid: REDEEM-EXPIRED without writer sig (expected failure)
+  [0;32mPASS[0m invalid: EXERCISE 100 exceeds oToken supply 10 (expected failure)
+  [0;32mPASS[0m invalid: EXERCISE 4 but only burn 2 oTokens (expected failure)
+
+122. complex/opyn_otoken_mint (delegated oToken mint)
+  [0;32mPASS[0m valid: oToken mint with position spent
+  [0;32mPASS[0m invalid: oToken mint without position spent (expected failure)
+
+123. complex/permissioned_token_control (issuer/master/minter + quota + pause)
+  [0;32mPASS[0m valid: MINT-CYCLE 500 (minter signs, quota 10000→9500)
+  [0;32mPASS[0m valid: CONFIGURE-MINTER (master rotates + sets quota=5000)
+  [0;32mPASS[0m valid: INCREASE-QUOTA +2000 (master)
+  [0;32mPASS[0m valid: PAUSE (issuer)
+  [0;32mPASS[0m valid: UNPAUSE (issuer)
+  [0;32mPASS[0m valid: ROTATE-MASTER-MINTER (issuer)
+  [0;32mPASS[0m invalid: MINT-CYCLE without minter signature (expected failure)
+  [0;32mPASS[0m invalid: MINT-CYCLE while paused (expected failure)
+  [0;32mPASS[0m invalid: MINT-CYCLE exceeds quota (20000 > 10000) (expected failure)
+  [0;32mPASS[0m invalid: MINT-CYCLE delta in tx ≠ claimed delta (expected failure)
+  [0;32mPASS[0m invalid: PAUSE without issuer signature (expected failure)
+  [0;32mPASS[0m invalid: CONFIGURE-MINTER without master signature (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-MASTER-MINTER without issuer signature (expected failure)
+
+124. complex/permissioned_token_mint (control-gated mint, free burn)
+  [0;32mPASS[0m valid: positive mint with control UTxO spent
+  [0;32mPASS[0m invalid: positive mint without control UTxO spent (expected failure)
+  [0;32mPASS[0m valid: burn -100 unconditional (no control spend)
+
+125. complex/centrifuge_tranche_pool (senior/junior waterfall + NAV)
+  [0;32mPASS[0m valid: DEPOSIT-SR 100 (par mint, 500→600)
+  [0;32mPASS[0m valid: WITHDRAW-SR 100 at par (pool solvent)
+  [0;32mPASS[0m valid: DEPOSIT-JR 100 at NAV 1.0
+  [0;32mPASS[0m valid: WITHDRAW-JR 100 at NAV 1.0
+  [0;32mPASS[0m valid: DISTRIBUTE-LOSS 200 (admin signs)
+  [0;32mPASS[0m valid: WITHDRAW-JR 100 at NAV 0.6 after loss
+  [0;32mPASS[0m valid: WITHDRAW-SR 100 pro-rata at 0.8 (undercollateralised)
+  [0;32mPASS[0m valid: first DEPOSIT-JR 100 at par (jr_supply=0)
+  [0;32mPASS[0m invalid: DEPOSIT-SR par mismatch (DELTA=200, FLOW=100) (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW-SR claims par when undercollateralised (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT-JR NAV mismatch (NAV=2.0, par paid) (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW-JR when junior wiped (equity ≤ 0) (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW-JR 600 exceeds JR-SUPPLY 500 (expected failure)
+  [0;32mPASS[0m invalid: DISTRIBUTE-LOSS without admin signature (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT-SR pool redirected to user (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT-SR with ghost JR mint (expected failure)
+
+126. complex/centrifuge_tranche_mint (delegated SR/JR mint)
+  [0;32mPASS[0m valid: tranche mint with pool UTxO spent
+  [0;32mPASS[0m invalid: tranche mint without pool spend (expected failure)
+
+127. complex/compliance_registry (Merkle-rooted approved holders)
+  [0;32mPASS[0m valid: ATTEST-AND-MINT with valid Merkle proof
+  [0;32mPASS[0m valid: UPDATE-ROOT (issuer signs)
+  [0;32mPASS[0m invalid: ATTEST with wrong sibling hash at level 0 (expected failure)
+  [0;32mPASS[0m invalid: ATTEST with non-approved holder PKH (expected failure)
+  [0;32mPASS[0m invalid: ATTEST without holder signature (expected failure)
+  [0;32mPASS[0m invalid: ATTEST claims 100 but tx mints 50 (expected failure)
+  [0;32mPASS[0m invalid: UPDATE-ROOT without issuer signature (expected failure)
+  [0;32mPASS[0m invalid: ATTEST with wrong direction bit at level 0 (expected failure)
+
+128. complex/compliance_registry_mint (control-gated mint, free burn)
+  [0;32mPASS[0m valid: positive mint with registry UTxO spent
+  [0;32mPASS[0m invalid: positive mint without registry spend (expected failure)
+  [0;32mPASS[0m valid: burn -50 unconditional (no registry spend)
+
+129. complex/gmx_perp (oracle-priced perp position, LONG + SHORT)
+  [0;32mPASS[0m valid: LONG CLOSE @110 (profit; trader gets 2M, house 9M)
+  [0;32mPASS[0m valid: LONG CLOSE @95 (loss but healthy; equity == maint)
+  [0;32mPASS[0m valid: LONG CLOSE @200 (PnL capped at house collateral)
+  [0;32mPASS[0m valid: SHORT CLOSE @90 (profit; symmetric to LONG @110)
+  [0;32mPASS[0m valid: LONG LIQUIDATE @94 (anyone-can-liquidate)
+  [0;32mPASS[0m valid: SHORT LIQUIDATE @106
+  [0;32mPASS[0m invalid: CLOSE PAYOUT off by +1 (expected failure)
+  [0;32mPASS[0m invalid: CLOSE without trader signature (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE while position still healthy (@100) (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE without paying LIQ-FEE (expected failure)
+  [0;32mPASS[0m invalid: LIQUIDATE without liquidator signature (expected failure)
+  [0;32mPASS[0m invalid: CLOSE without paying house (expected failure)
+  [0;32mPASS[0m invalid: no oracle reference input present (expected failure)
+
+130. complex/lido_oracle (BLS aggregate-sig oracle committee)
+  [0;32mPASS[0m valid: POST-REPORT with 3-of-3 BLS aggregate sig
+  [0;32mPASS[0m valid: ROTATE-COMMITTEE (admin signs, new APK installed)
+  [0;32mPASS[0m invalid: POST-REPORT with 2-of-3 aggregate sig (below threshold) (expected failure)
+  [0;32mPASS[0m invalid: POST-REPORT continuing digest not SHA-256(report) (expected failure)
+  [0;32mPASS[0m invalid: POST-REPORT report-count skipped from 6 to 99 (expected failure)
+  [0;32mPASS[0m invalid: POST-REPORT mutates APK in continuing datum (expected failure)
+  [0;32mPASS[0m invalid: POST-REPORT with no continuing output (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-COMMITTEE without admin signature (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-COMMITTEE silently mutates digest (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-COMMITTEE silently bumps report-count (expected failure)
+
+131. complex/cardano_lst_pool (NAV pool, DEPOSIT/WITHDRAW/ABSORB)
+  [0;32mPASS[0m valid: GENESIS DEPOSIT 1:1 (supply=0, anchor)
+  [0;32mPASS[0m valid: DEPOSIT 1.1M at NAV 1.1 (supply > 0)
+  [0;32mPASS[0m valid: WITHDRAW 1M LST at NAV 1.1 (receive 1.1M lovelace)
+  [0;32mPASS[0m valid: ABSORB-REWARD raises BALANCE only
+  [0;32mPASS[0m invalid: GENESIS DEPOSIT with mismatched 1:1 (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT mints off-NAV (off by 1 LST) (expected failure)
+  [0;32mPASS[0m invalid: DEPOSIT mint delta != redeemer DELTA-LST (expected failure)
+  [0;32mPASS[0m invalid: ABSORB silently bumps supply (expected failure)
+
+132. complex/cardano_lst_mint (LST mint/burn gated by pool spend)
+  [0;32mPASS[0m valid: LST mint with pool spend
+  [0;32mPASS[0m valid: LST burn with pool spend
+  [0;32mPASS[0m invalid: LST mint without pool spend (expected failure)
+
+133. complex/cardano_lst_reward (reward absorption requires pool spend)
+  [0;32mPASS[0m valid: reward withdrawal with pool spend
+  [0;32mPASS[0m invalid: reward withdrawal without pool spend (expected failure)
+
+134. complex/cardano_lst_cert (delegation cert validator, admin-signed)
+  [0;32mPASS[0m valid: delegation cert with admin signature
+  [0;32mPASS[0m invalid: delegation cert without admin signature (expected failure)
+  [0;32mPASS[0m invalid: delegation cert signed by non-admin (expected failure)
+
+135. complex/htlc_swap (hash-locked + time-locked atomic swap)
+  [0;32mPASS[0m valid: CLAIM before deadline with valid preimage
+  [0;32mPASS[0m valid: REFUND after deadline (sender signs)
+  [0;32mPASS[0m invalid: CLAIM with wrong preimage (expected failure)
+  [0;32mPASS[0m invalid: CLAIM tx-valid-to spans past DEADLINE (expected failure)
+  [0;32mPASS[0m invalid: CLAIM without receiver signature (expected failure)
+  [0;32mPASS[0m invalid: REFUND before deadline reached (expected failure)
+  [0;32mPASS[0m invalid: REFUND without sender signature (expected failure)
+
+136. complex/cip68_reference (admin-only metadata updates)
+  [0;32mPASS[0m valid: UPDATE-METADATA admin signs (version bump)
+  [0;32mPASS[0m invalid: UPDATE-METADATA without admin signature (expected failure)
+  [0;32mPASS[0m invalid: UPDATE-METADATA wrong version bump (expected failure)
+  [0;32mPASS[0m invalid: UPDATE-METADATA no continuing reference output (expected failure)
+
+137. complex/cip68_mint (reference + user token pair policy)
+  [0;32mPASS[0m valid: MINT-PAIR (one reference + one user)
+  [0;32mPASS[0m invalid: MINT-PAIR with only reference token (expected failure)
+  [0;32mPASS[0m valid: BURN-USER unconditional
+  [0;32mPASS[0m invalid: BURN-USER attempts to burn reference token (expected failure)
+
+138. complex/bridge_attest (Wormhole-style N-of-N ed25519)
+  [0;32mPASS[0m valid: ATTEST 3-of-3 (above threshold)
+  [0;32mPASS[0m valid: ATTEST 2-of-3 (meets threshold=2)
+  [0;32mPASS[0m invalid: ATTEST 1-of-3 (below threshold) (expected failure)
+  [0;32mPASS[0m invalid: ATTEST guardian 0 sig over wrong message (expected failure)
+  [0;32mPASS[0m invalid: ATTEST guardian 0 sig placed at index 1 (pk mismatch) (expected failure)
+  [0;32mPASS[0m invalid: ATTEST mutates threshold in continuing datum (expected failure)
+  [0;32mPASS[0m invalid: ATTEST skips nonce (expected failure)
+  [0;32mPASS[0m valid: ROTATE-GUARDIANS admin signs
+  [0;32mPASS[0m invalid: ROTATE-GUARDIANS without admin sig (expected failure)
+  [0;32mPASS[0m invalid: ROTATE-GUARDIANS with threshold=0 (expected failure)
+
+139. complex/bridge_mint (gated on bridge UTxO spend)
+  [0;32mPASS[0m valid: bridge mint 1000 with bridge UTxO spend
+  [0;32mPASS[0m invalid: bridge mint 1000 without bridge UTxO spend (expected failure)
+  [0;32mPASS[0m valid: bridge burn -500 unconditional
+
+140. complex/conway_dao_voting (token-gated Conway DRep vote)
+  [0;32mPASS[0m valid: DRep vote with controlling token spent
+  [0;32mPASS[0m invalid: DRep vote without controlling token (expected failure)
+
+141. complex/bonding_curve_sale (linear curve BUY + SELL)
+  [0;32mPASS[0m valid: BUY 5 tokens (sum 10..14 + 5*1000 = 5060)
+  [0;32mPASS[0m valid: SELL 5 tokens at supply=15 (refund 5060)
+  [0;32mPASS[0m invalid: BUY off-curve price (off by 1) (expected failure)
+  [0;32mPASS[0m invalid: BUY mint mismatch (claim 5 mint 4) (expected failure)
+  [0;32mPASS[0m invalid: SELL exceeds outstanding supply (expected failure)
+
+142. complex/bonding_curve_mint (gated on pool spend)
+  [0;32mPASS[0m valid: token mint with pool UTxO spend
+  [0;32mPASS[0m invalid: token mint without pool spend (expected failure)
+
+143. complex/hydra_channel (Hydra-style 3-party CLOSE/CONTEST/FANOUT)
+  [0;32mPASS[0m valid: CLOSE with 3-of-3 valid party sigs
+  [0;32mPASS[0m valid: CONTEST with newer snapshot (v2)
+  [0;32mPASS[0m valid: FANOUT after CONTEST-DEADLINE
+  [0;32mPASS[0m invalid: CLOSE with one bad participant sig (expected failure)
+  [0;32mPASS[0m invalid: CONTEST with stale snapshot version (expected failure)
+  [0;32mPASS[0m invalid: FANOUT before CONTEST-DEADLINE passes (expected failure)
+  [0;32mPASS[0m invalid: CONTEST after CONTEST-DEADLINE closed (expected failure)
+
+144. complex/flash_loan_pool (atomic flash loan + admin withdraw)
+  [0;32mPASS[0m valid: FLASH 10k lovelace, repay 10030 (fee 30bps)
+  [0;32mPASS[0m valid: WITHDRAW 500k admin signs
+  [0;32mPASS[0m invalid: FLASH without paying FEE (expected failure)
+  [0;32mPASS[0m invalid: FLASH amount exceeds pool reserves (expected failure)
+  [0;32mPASS[0m invalid: FLASH with no continuing pool output (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW without admin signature (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW amount exceeds pool (expected failure)
+
+145. complex/joint_escrow (2-party joint custody + timeout)
+  [0;32mPASS[0m valid: JOINT-RELEASE both parties sign
+  [0;32mPASS[0m invalid: JOINT-RELEASE only sender signs (expected failure)
+  [0;32mPASS[0m invalid: JOINT-RELEASE only receiver signs (expected failure)
+  [0;32mPASS[0m invalid: JOINT-RELEASE without paying receiver (expected failure)
+  [0;32mPASS[0m valid: TIMEOUT-REFUND after deadline sender signs
+  [0;32mPASS[0m invalid: TIMEOUT-REFUND before deadline reached (expected failure)
+  [0;32mPASS[0m invalid: TIMEOUT-REFUND without sender signature (expected failure)
+
+146. complex/subscription (recurring payment + cancel)
+  [0;32mPASS[0m valid: CLAIM N=2 with 2 periods elapsed
+  [0;32mPASS[0m invalid: CLAIM N=2 with only 1.5 periods elapsed (expected failure)
+  [0;32mPASS[0m invalid: CLAIM without provider signature (expected failure)
+  [0;32mPASS[0m invalid: CLAIM N=3 (would need 3 periods elapsed) (expected failure)
+  [0;32mPASS[0m invalid: CLAIM N=0 (must be positive) (expected failure)
+  [0;32mPASS[0m valid: CANCEL subscriber reclaims pool balance
+  [0;32mPASS[0m invalid: CANCEL without subscriber signature (expected failure)
+  [0;32mPASS[0m invalid: CANCEL without paying subscriber (expected failure)
+
+147. complex/crowdsale_pool (time-bounded fixed-price sale)
+  [0;32mPASS[0m valid: CONTRIBUTE 50 tokens for 5000 lovelace within window
+  [0;32mPASS[0m valid: WITHDRAW after end admin signs
+  [0;32mPASS[0m invalid: CONTRIBUTE off-curve price (5000 expected vs 4999) (expected failure)
+  [0;32mPASS[0m invalid: CONTRIBUTE before sale window opens (expected failure)
+  [0;32mPASS[0m invalid: CONTRIBUTE after sale window closes (expected failure)
+  [0;32mPASS[0m invalid: CONTRIBUTE exceeds HARD-CAP-TOKENS (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW before sale ends (expected failure)
+  [0;32mPASS[0m invalid: WITHDRAW without admin signature (expected failure)
+
+148. complex/crowdsale_mint (mint gated by pool spend)
+  [0;32mPASS[0m valid: crowdsale mint with pool UTxO spent
+  [0;32mPASS[0m valid: crowdsale burn -10 unconditional
+  [0;32mPASS[0m invalid: crowdsale mint without pool spend (expected failure)
+
+149. complex/multisig_rotation (threshold-spend + key rotation)
+  [0;32mPASS[0m valid: SPEND 1M lovelace with 2-of-3 signers
+  [0;32mPASS[0m valid: ROTATE with 2-of-3 sigs installs new signer triple
+  [0;32mPASS[0m invalid: SPEND with only 1-of-3 (below threshold=2) (expected failure)
+  [0;32mPASS[0m invalid: SPEND claims PRESENT-0=1 without actual signature (expected failure)
+  [0;32mPASS[0m invalid: SPEND without paying recipient (expected failure)
+  [0;32mPASS[0m invalid: ROTATE with NEW-THRESHOLD=0 (expected failure)
+  [0;32mPASS[0m invalid: SPEND silently rotates signers in continuing datum (expected failure)
+
+150. complex/conway_dao_propose (Conway ProposingScript + Data destructuring)
+  [0;32mPASS[0m valid: proposal with admin sig + 2M deposit + Constr 0 shape
+  [0;32mPASS[0m invalid: proposal deposit below MIN-DEPOSIT (500k vs 1M) (expected failure)
+  [0;32mPASS[0m invalid: proposal with malformed Constr 5 shape (expected failure)
+  [0;32mPASS[0m invalid: proposal without admin signature (expected failure)
+  [0;32mPASS[0m invalid: GovAction is InfoAction not TreasuryWithdrawals (expected failure)
+
+151. complex/conway_treasury_propose (Conway TreasuryWithdrawals proposer with Map iteration)
+  [0;32mPASS[0m valid: 2 recipients × 500k each, total 1M, deposit 2M
+  [0;32mPASS[0m invalid: single 2M payment over WS-PER-CAP (expected failure)
+  [0;32mPASS[0m invalid: 6 × 900k = 5.4M over WS-MAX-AGG (expected failure)
+  [0;32mPASS[0m invalid: GovAction is InfoAction not TreasuryWithdrawals (expected failure)
+  [0;32mPASS[0m invalid: deposit below MIN-DEPOSIT (expected failure)
+  [0;32mPASS[0m invalid: proposal without admin signature (expected failure)
+
+152. complex/multi_shape_vault (EVALUATE MATCHING pattern match over Constr arms)
+  [0;32mPASS[0m valid: TIME-LOCK unlocked, owner signs
+  [0;32mPASS[0m valid: HASH-LOCK receiver + valid preimage
+  [0;32mPASS[0m valid: REVOKE admin signs
+  [0;32mPASS[0m invalid: TIME-LOCK still locked (expected failure)
+  [0;32mPASS[0m invalid: HASH-LOCK wrong preimage (expected failure)
+  [0;32mPASS[0m invalid: HASH-LOCK datum digest doesn't match preimage (expected failure)
+  [0;32mPASS[0m invalid: REVOKE without admin signature (expected failure)
+  [0;32mPASS[0m invalid: unrecognised Constr 5 (WHEN OTHER reject) (expected failure)
+
+================================
+Results: [0;32m686 passed[0m, [0;31m0 failed[0m, [0;33m0 skipped[0m (total 686)
+  -O1: 686 pass / 0 fail
+  -O3: 686 pass / 0 fail
+✅ -O1 and -O3 agree on accept/reject for every fixture.

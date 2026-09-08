@@ -1,0 +1,78 @@
+{
+  "head": "f7c6e047e6c42c86daef2795158a3109ce7a8f8e",
+  "environment": {
+    "OUNIT_RUNNER": "sequential",
+    "XDG_CONFIG_HOME": "/private/tmp/cabol-completion-20260908/dune-one-job-config",
+    "IN_NIX_SHELL": "impure"
+  },
+  "dune_config": "(lang dune 3.0)\n(jobs 1)\n",
+  "status": "finished",
+  "runs": [
+    {
+      "name": "property-generated",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900s",
+        "dune",
+        "exec",
+        "-j1",
+        "test/property/test_generated_properties.exe",
+        "--",
+        "--seed",
+        "0xCAB0",
+        "--shrink-limit",
+        "0",
+        "--target",
+        "MIDNIGHT-ZKIR-V1",
+        "--backend-mode",
+        "official-direct-zkir",
+        "--count",
+        "24",
+        "--property",
+        "all"
+      ],
+      "started_at": "2026-09-08T04:00:48.247477+00:00",
+      "pre_status": "",
+      "log": "/private/tmp/cabol-completion-20260908/four-language-property-generated.log",
+      "exit": 0,
+      "elapsed": 47.57508137496188,
+      "sha256": "cc9dd70b43e9e6b2271e7b25674100a40999110081cbd749fbfa6ac75b6eea6a",
+      "post_status": ""
+    },
+    {
+      "name": "o3-correctness",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900s",
+        "make",
+        "test-o3-correctness"
+      ],
+      "started_at": "2026-09-08T04:01:35.908942+00:00",
+      "pre_status": "",
+      "log": "/private/tmp/cabol-completion-20260908/four-language-o3-correctness.log",
+      "exit": 0,
+      "elapsed": 10.867587124928832,
+      "sha256": "af580113ee1dc17772b464b4499fc09988243217394217c5c6985998247a69fd",
+      "post_status": ""
+    },
+    {
+      "name": "opt-differential",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900s",
+        "make",
+        "test-opt-differential"
+      ],
+      "started_at": "2026-09-08T04:01:46.875972+00:00",
+      "pre_status": "",
+      "log": "/private/tmp/cabol-completion-20260908/four-language-opt-differential.log",
+      "exit": 0,
+      "elapsed": 51.4378098747693,
+      "sha256": "029f18d95f42645e2b5c50cf48a5555140ef25358c230403496a6140b008e87b",
+      "post_status": ""
+    }
+  ]
+}

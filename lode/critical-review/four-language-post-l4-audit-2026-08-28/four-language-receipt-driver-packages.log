@@ -1,0 +1,24 @@
+.................oversized allocation delta: 1096 bytes (cap 1048576)
+.
+Ran: 18 tests in: 0.73 seconds.
+OK
+receipt R1 cases: positive=1145 negative=187 nominal-swaps=28
+...
+Ran: 3 tests in: 0.25 seconds.
+OK
+........F.
+==============================================================================
+Error: receipt_d3_input:8:v1 fact-root golden.
+
+File "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/oUnit-receipt_d3_input-MacBook-Air.local#00.log", line 46, characters 1-1:
+Error: receipt_d3_input:8:v1 fact-root golden (in the log).
+
+Raised at OUnitAssert.assert_failure in file "src/lib/ounit2/advanced/oUnitAssert.ml", line 45, characters 2-27
+Called from OUnitRunner.run_one_test.(fun) in file "src/lib/ounit2/advanced/oUnitRunner.ml", line 83, characters 13-26
+
+expected: 186ef488c04065e684ad29b085a25712e73e69f3cfc6bcec7cfa5099a9108a50
+but got: 7c7c71fe8d37193f639aecf4fbf4efd29a72a18483048fb72f6d4c4c0e3599e0
+------------------------------------------------------------------------------
+Ran: 10 tests in: 0.09 seconds.
+FAILED: Cases: 10 Tried: 10 Errors: 0 Failures: 1 Skip:  0 Todo: 0 Timeouts: 0.
+make: *** [Makefile:235: test-receipt-d3-input] Error 1

@@ -1,0 +1,12 @@
+{
+  "command": [
+    "git",
+    "apply",
+    "--check",
+    "/private/tmp/cabol-completion-20260908/final-publication-candidates-prep/PROPOSED-PUBLICATION-MAPS.patch"
+  ],
+  "cwd": "/private/tmp/cabol-completion-20260908/final-publication-candidates-prep/review-baseline",
+  "exit": 128,
+  "stdout": "",
+  "stderr": "error: patch fragment without header at line 11: @@ -4,5 +4,5 @@\n"
+}

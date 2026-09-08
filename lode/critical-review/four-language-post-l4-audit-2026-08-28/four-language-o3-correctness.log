@@ -1,0 +1,156 @@
+Compiling contracts at O3...
+  compiled always_accept
+  compiled test_simple_accept
+  compiled minimal
+  compiled vesting
+  compiled time_validation_test
+  compiled test_goto_def
+  compiled loop_test
+  compiled nft-mint
+  compiled array_assign_test
+  compiled array_assign_dynamic_test
+  compiled perform_thru_test
+  compiled move_corresponding_test
+  compiled inspect_all_test
+  compiled search_test
+  compiled search_all_test
+  compiled string_unstring_test
+  compiled bytestring_eq_test
+  compiled call_test
+  compiled inspect_replacing_test
+  compiled assert_test
+  compiled perform_backward_test
+  compiled assert_matches_test
+  compiled assert_has_value_test
+  compiled assert_minted_value_test
+  compiled builtin_extras_test
+  compiled wide_integer_test
+  compiled compute_reject_guard_test
+  compiled evaluate_fallthrough_test
+  compiled amm_demo
+  compiled value_of_asset_test
+  compiled assert_at_script_test
+  compiled amm_stage2
+
+Running integration tests against O3 output...
+
+Running pluc integration tests...
+
+1. always_accept (should accept any ScriptContext)
+  [0;32mPASS[0m accept with empty context
+
+2. test_simple_accept (should always accept)
+  [0;32mPASS[0m simple accept
+
+3. minimal (should always reject)
+  [0;32mPASS[0m reject (expected failure)
+
+4. vesting contract
+  [0;32mPASS[0m valid: beneficiary signed, time after deadline
+  [0;32mPASS[0m invalid: wrong signer (expected failure)
+  [0;32mPASS[0m invalid: no signatories (expected failure)
+  [0;32mPASS[0m invalid: time before deadline (expected failure)
+
+5. time_validation_test
+  [0;32mPASS[0m valid: time after deadline and before expiry
+
+6. test_goto_def (nested WS subordinate field)
+  [0;32mPASS[0m MIN-TIME=0, skip display, accept
+
+7. loop_test (PERFORM VARYING with reserved variable name)
+  [0;32mPASS[0m loop 1..3, accumulate total
+
+8. nft-mint (oneshot NFT minting policy)
+  [0;32mPASS[0m valid: auth UTXO spent, one NFT minted
+  [0;32mPASS[0m invalid: authority UTXO not spent (expected failure)
+  [0;32mPASS[0m invalid: two assets minted (expected failure)
+  [0;32mPASS[0m invalid: quantity is 5 (expected failure)
+
+9. array_assign_test (MOVE TO array element, WS-OCCURS init)
+  [0;32mPASS[0m WS-array write/read round-trip
+
+10. array_assign_dynamic_test (dynamic-index MOVE + READ)
+  [0;32mPASS[0m WS-array dynamic write+read round-trip
+
+11. perform_thru_test (paragraph binding via inline splice)
+  [0;32mPASS[0m PERFORM STEP-1 THRU STEP-3 sums to 6
+
+12. move_corresponding_test (qualified WS bindings)
+  [0;32mPASS[0m MOVE CORRESPONDING copies ALPHA + BETA
+
+13. inspect_all_test (INSPECT TALLYING FOR ALL on WS-OCCURS array)
+  [0;32mPASS[0m Count 3 sevens in [7,11,7,5,7]
+
+14. search_test (SEARCH WHEN over OCCURS array)
+  [0;32mPASS[0m Find 13 in [7,11,13,17]
+
+15. search_all_test (SEARCH ALL WHEN over OCCURS array)
+  [0;32mPASS[0m Find 15 in [5,10,15,20]
+
+16. string_unstring_test (STRING + UNSTRING round-trip)
+  [0;32mPASS[0m Concat 'abc|xyz' then split on '|'
+
+17. bytestring_eq_test (bytestring equality in conditions)
+  [0;32mPASS[0m WS-NAME = 'alice', != WS-OTHER
+
+18. call_test (CALL sha256 twice, results must agree)
+  [0;32mPASS[0m sha256('hello') equals itself
+
+19. inspect_replacing_test (INSPECT REPLACING ALL substitution)
+  [0;32mPASS[0m REPLACING ALL 'A' BY 'X' yields 'XBCXBCXBCX'
+
+20. assert_test (ASSERT OUTPUT 0 HAS-DATUM matches)
+  [0;32mPASS[0m valid: output[0] datum hash matches WS-EXPECTED-DATUM
+  [0;32mPASS[0m invalid: output[0] datum hash mismatch (expected failure)
+
+21. perform_backward_test (PERFORM refs in both directions)
+  [0;32mPASS[0m INIT + 2 USE-BUMP rounds sum to 4
+
+22. assert_matches_test (ASSERT OUTPUT 0 MATCHES redeemer)
+  [0;32mPASS[0m valid: outputs[0] equals redeemer
+  [0;32mPASS[0m invalid: outputs[0] differs from redeemer (expected failure)
+
+23. assert_has_value_test (ASSERT OUTPUT 0 HAS-VALUE redeemer)
+  [0;32mPASS[0m valid: outputs[0].value equals redeemer
+  [0;32mPASS[0m invalid: outputs[0].value differs from redeemer (expected failure)
+
+24. assert_minted_value_test (ASSERT MINTED-VALUE IS redeemer)
+  [0;32mPASS[0m valid: mint equals redeemer
+  [0;32mPASS[0m invalid: mint differs from redeemer (expected failure)
+
+25. builtin_extras_test (cons-bytestring)
+  [0;32mPASS[0m valid: cons 65 onto 'BCD' yields 'ABCD'
+
+26. wide_integer_test (S9(36) round-trip)
+  [0;32mPASS[0m valid: (10^18-1)^2 / (10^18-1) = 10^18-1
+
+26b. compute_reject_guard_test (COMPUTE followed by IF < REJECT)
+  [0;32mPASS[0m valid: output equals computed minimum
+  [0;32mPASS[0m invalid: output below computed minimum (expected failure)
+
+26c. evaluate_fallthrough_test (EVALUATE range fall-through)
+  [0;32mPASS[0m invalid: SUBJECT=15 hits second range (10 THRU 19) -> reject (expected failure)
+
+27. amm_demo (constant-product swap)
+  [0;32mPASS[0m valid: A→B 100→181 swap
+  [0;32mPASS[0m invalid: slippage (min_output > computed dy) (expected failure)
+  [0;32mPASS[0m invalid: proposed-new-A disagrees (expected failure)
+  [0;32mPASS[0m invalid: zero input rejected (expected failure)
+  [0;32mPASS[0m valid: B→A 100→47 swap
+
+28. value_of_asset_test (multi-asset map lookup)
+  [0;32mPASS[0m valid: all five lookups produce expected amounts
+
+29. assert_at_script_test (ASSERT OUTPUT N AT SCRIPT-HASH)
+  [0;32mPASS[0m valid: script credential matches
+  [0;32mPASS[0m invalid: pubkey credential not script (expected failure)
+  [0;32mPASS[0m invalid: different script hash (expected failure)
+
+30. amm_stage2 (deployable AMM)
+  [0;32mPASS[0m valid: A→B swap, pool stays at script with new value+datum
+  [0;32mPASS[0m invalid: pool redirected to user address (expected failure)
+  [0;32mPASS[0m invalid: pool value (A) tampered (expected failure)
+  [0;32mPASS[0m invalid: pool datum tampered (expected failure)
+
+================================
+Results: [0;32m52 passed[0m, [0;31m0 failed[0m, [0;33m0 skipped[0m (total 52)
