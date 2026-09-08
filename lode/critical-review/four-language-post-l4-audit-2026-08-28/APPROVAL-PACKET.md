@@ -38,7 +38,9 @@ tests, independent review, controller integration and all four approvals.
 Do not launch real GLM, ZCode, zrun or Sol jobs. The active Sol reader was
 stopped; no non-Astra writer was active at the override.
 
-**Controller source baseline at latest reconciliation:** `b2d3d71bf`
+**Integrated compiler source:** `d7394446f`, byte-identical to validated
+composition `f7c6e047e` for compiler/lane source. Later exact decisions and
+test-only integration are recorded in the appendices below.
 
 **Scope:** only the exact test expectations, generated map candidates,
 fixtures/examples, public diagnostic preflights, evaluator boundaries, D1
