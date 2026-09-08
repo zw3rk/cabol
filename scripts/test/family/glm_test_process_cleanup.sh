@@ -23,8 +23,12 @@ glm_test_cleanup_register_pid() {
     return 1
   }
   kill -0 "$pid" 2>/dev/null || return 0
-  pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')"
+  # The owned process can exit after kill -0 and before ps. Handle the
+  # missing read explicitly under errexit/pipefail; never register an identity
+  # we could not capture, or hide an unreadable identity for a live process.
+  pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
   [[ "$pgid" =~ ^[0-9]+$ ]] || {
+    kill -0 "$pid" 2>/dev/null || return 0
     echo "cannot identify process group for owned test pid: $pid" >&2
     return 1
   }
