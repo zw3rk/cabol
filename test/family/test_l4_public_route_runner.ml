@@ -357,12 +357,20 @@ let test_stages_exact_eighty_route_d1_plan _ = with_temp @@ fun root ->
           assert_bool "resolved executable is absolute"
             (not (Filename.is_relative executable));
           assert_equal (D1.Entry.source_path entry) source;
+          let cwd = D1.Entry.cwd entry in
+          assert_bool "accepted process directory is absolute"
+            (not (Filename.is_relative cwd));
+          List.iter
+            (fun leaf ->
+              assert_bool "output argv is a relative leaf"
+                (Filename.is_relative leaf && Filename.basename leaf = leaf))
+            [ blueprint; compact; fingerprint; map; pretty ];
           assert_equal ~printer:print_outputs
-            [ Evidence.Route_profile_d1.Blueprint, blueprint;
-              Evidence.Route_profile_d1.Compact_uplc, compact;
-              Evidence.Route_profile_d1.Fingerprint, fingerprint;
-              Evidence.Route_profile_d1.Source_map, map;
-              Evidence.Route_profile_d1.Uplc, pretty ]
+            [ Evidence.Route_profile_d1.Blueprint, Filename.concat cwd blueprint;
+              Evidence.Route_profile_d1.Compact_uplc, Filename.concat cwd compact;
+              Evidence.Route_profile_d1.Fingerprint, Filename.concat cwd fingerprint;
+              Evidence.Route_profile_d1.Source_map, Filename.concat cwd map;
+              Evidence.Route_profile_d1.Uplc, Filename.concat cwd pretty ]
             (D1.Entry.outputs entry |> Array.to_list)
       | _ -> assert_failure ("unexpected argv for " ^ D1.Entry.route_id entry))
     entries;
@@ -404,6 +412,21 @@ let test_generation_layout_is_logically_reproducible _ = with_temp @@ fun root -
   assert_equal
     (List.map entry_identity (D1.Plan.entries first))
     (List.map entry_identity (D1.Plan.entries second));
+  List.iter2
+    (fun left right ->
+      assert_bool "separate generations own separate process directories"
+        (D1.Entry.cwd left <> D1.Entry.cwd right);
+      List.iter2
+        (fun (left_kind, left_path) (right_kind, right_path) ->
+          assert_equal left_kind right_kind;
+          assert_equal (Filename.basename left_path) (Filename.basename right_path);
+          assert_equal (D1.Entry.cwd left) (Filename.dirname left_path);
+          assert_equal (D1.Entry.cwd right) (Filename.dirname right_path);
+          assert_bool "same output leaf cannot borrow another generation's path"
+            (left_path <> right_path))
+        (D1.Entry.outputs left |> Array.to_list)
+        (D1.Entry.outputs right |> Array.to_list))
+    (D1.Plan.entries first) (D1.Plan.entries second);
   ignore (D1.Plan.release_unstarted first);
   ignore (D1.Plan.release_unstarted second)
 
