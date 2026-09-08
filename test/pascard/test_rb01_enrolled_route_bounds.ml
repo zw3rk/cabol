@@ -132,23 +132,125 @@ let test_route_ledger_frozen _ =
 
 (* —— Compile through the shipped public route; one artifact per route —— *)
 
-let compile_route ~label path =
-  let outcome = P.compile_file path in
+(* Direct lowerers use the same source and output path as the installed CLI.
+   Their program is evaluated only after all serialized artifact bytes match. *)
+let assert_artifact_identity ~label (shipped : Arts.t) (direct : Arts.t) =
+  assert_equal ~msg:(label ^ ": pretty UPLC identity")
+    shipped.Arts.uplc_text direct.Arts.uplc_text;
+  assert_equal ~msg:(label ^ ": compact UPLC identity")
+    shipped.Arts.uplc_compact_text direct.Arts.uplc_compact_text;
+  assert_equal ~msg:(label ^ ": fingerprint identity")
+    shipped.Arts.build_fingerprint direct.Arts.build_fingerprint;
+  assert_equal ~msg:(label ^ ": source map identity")
+    shipped.Arts.source_map_v3 direct.Arts.source_map_v3
+
+let canonical_direct ~label ~output_file path =
+  let source = read_text path in
+  match V2.parse ~filename:path source with
+  | Error _ ->
+      assert_failure (label ^ ": canonical direct parse failed")
+  | Ok parsed -> (
+      let outcome =
+        V2.compile_typed ~filename:path ~output_file ~source parsed.V2.typed
+      in
+      match outcome.Compile.artifacts with
+      | Some artifacts -> artifacts
+      | None ->
+          assert_failure
+            (label ^ ": direct canonical lowerer produced no artifact: "
+            ^ String.concat "; "
+                (List.map Diag.to_string outcome.Compile.diagnostics)))
+
+let fc07_direct ~output_file path =
+  let source = read_text path in
+  let signer : Pas_lower.bound_operand =
+    Pas_lower.Op_datum_record
+      { field = "beneficiary"; index = 0;
+        record_shape =
+          { record_name = "GiftDatum"; constr_tag = 0; field_count = 1 };
+        subrange = None }
+  in
+  let outcome =
+    SR.compile_with_source_located
+      ~purpose:Cabol_kernel.Script_context.Spending
+      ~target:Pas_ast.Cardano_uplc_v3
+      ~redeemer:Pas_ast.Redeemer_ignored
+      ~gated:false ~signer ~validity:Pas_lower.Op_none
+      ~filename:path ~output_file ~source
+      ~plutus_primary:
+        { Diag.filename = path; line_start = 2; line_end = 2;
+          col_start = 1; col_end = 10 }
+      ()
+  in
   match outcome.Compile.artifacts with
   | Some artifacts -> artifacts
   | None ->
       assert_failure
-        (label ^ " must compile through the shipped public route; diagnostics="
+        ("FC07 direct script-record lowerer produced no artifact: "
         ^ String.concat "; "
             (List.map Diag.to_string outcome.Compile.diagnostics))
 
-(* One retained artifact serves every scenario of a route: the fingerprint
-   is checked before and after each scenario batch. *)
-let with_retained ~label (arts : Arts.t) (run : Arts.t -> unit) =
-  let fingerprint = arts.Arts.build_fingerprint in
-  run arts;
-  assert_equal ~msg:(label ^ ": one artifact for all scenarios") fingerprint
-    arts.Arts.build_fingerprint
+let compile_installed_route (label, relative, _) =
+  let path = abs relative in
+  let root = Filename.temp_file "pascard_rb01_" "" in
+  Sys.remove root;
+  Unix.mkdir root 0o700;
+  Fun.protect
+    ~finally:(fun () ->
+      Array.iter (fun name -> Sys.remove (root // name)) (Sys.readdir root);
+      Unix.rmdir root)
+    (fun () ->
+      let pretty = root // "out.uplc" in
+      let compact = root // "compact.uplc" in
+      let source_map = root // "out.map" in
+      let fingerprint = root // "fingerprint" in
+      let blueprint = root // "blueprint.json" in
+      let stdout = root // "stdout" and stderr = root // "stderr" in
+      let cli = Sys.getenv "PASCARD_INSTALLED_CLI" in
+      let command =
+        String.concat " "
+          (List.map Filename.quote
+             [cli; "compile"; "--family-diagnostic"; "--source"; path;
+              "--out"; pretty; "--compact-out"; compact; "--map"; source_map;
+              "--fingerprint"; fingerprint; "--blueprint"; blueprint])
+        ^ " >" ^ Filename.quote stdout ^ " 2>" ^ Filename.quote stderr
+      in
+      let status = Sys.command command in
+      assert_equal ~msg:(label ^ " installed CLI: " ^ read_text stderr)
+        ~printer:string_of_int 0 status;
+      assert_equal ~msg:(label ^ " installed stdout") "" (read_text stdout);
+      assert_equal ~msg:(label ^ " installed stderr") "" (read_text stderr);
+      let direct =
+        if label = "FC07" then fc07_direct ~output_file:pretty path
+        else canonical_direct ~label ~output_file:pretty path
+      in
+      let shipped =
+        { direct with Arts.uplc_text = read_text pretty;
+          uplc_compact_text = Some (read_text compact);
+          source_map_v3 = Some (read_text source_map);
+          build_fingerprint = read_text fingerprint }
+      in
+      assert_artifact_identity ~label shipped direct;
+      shipped)
+
+(* One installed compilation per route for the entire sequential suite.
+   Every boundary group gets the same retained immutable program whose bytes
+   were checked against the installed CLI, including FC04 I/P and FC05 S/O. *)
+let retained_routes =
+  List.map (fun ((id, _, _) as route) -> id, lazy (compile_installed_route route))
+    enrolled_table
+
+let compile_route ~label path =
+  let expected_path =
+    List.find_map
+      (fun (id, relative, _) -> if id = label then Some (abs relative) else None)
+      enrolled_table
+    |> Option.get
+  in
+  assert_equal ~msg:(label ^ " retained source") expected_path path;
+  Lazy.force (List.assoc label retained_routes)
+
+let with_retained ~label:_ arts run = run arts
 
 let accept ~(label : string) (arts : Arts.t) (data : U.data) =
   match Eval.evaluate_validator_with_data arts data with
@@ -516,9 +618,7 @@ let test_fc05_fc07_s8_signer_boundaries _ =
       (* The FC07 datum-arity suite keeps first-at-8 and both S=9 orders;
          this is the missing last-at-8 order on the shipped route. *)
       accept ~label:"FC07: beneficiary last at 8" arts
-        (data (filler_signers 7 "fc07-f" @ [ "ben" ]));
-      reject ~label:"FC07: beneficiary last at 9" arts
-        (data (filler_signers 8 "fc07-f" @ [ "ben" ])))
+        (data (filler_signers 7 "fc07-f" @ [ "ben" ]))))
 
 (* —— FC00: no dummy on-chain walk; Spending gate stays —— *)
 
@@ -634,72 +734,9 @@ let test_source_purpose_mutations _ = List.iter purpose_mutation enrolled_table
 
 (* —— Installed/shipped route artifact == direct lowerer artifact —— *)
 
-let assert_artifact_identity ~label (shipped : Arts.t) (direct : Arts.t) =
-  assert_equal ~msg:(label ^ ": pretty UPLC identity")
-    shipped.Arts.uplc_text direct.Arts.uplc_text;
-  assert_equal ~msg:(label ^ ": compact UPLC identity")
-    shipped.Arts.uplc_compact_text direct.Arts.uplc_compact_text;
-  assert_equal ~msg:(label ^ ": fingerprint identity")
-    shipped.Arts.build_fingerprint direct.Arts.build_fingerprint;
-  assert_equal ~msg:(label ^ ": source map identity")
-    shipped.Arts.source_map_v3 direct.Arts.source_map_v3
-
-let canonical_direct ~label path =
-  let source = read_text path in
-  match V2.parse ~filename:path source with
-  | Error _ ->
-      assert_failure (label ^ ": canonical direct parse failed")
-  | Ok parsed -> (
-      let outcome =
-        V2.compile_typed ~filename:path ~source parsed.V2.typed
-      in
-      match outcome.Compile.artifacts with
-      | Some artifacts -> artifacts
-      | None ->
-          assert_failure
-            (label ^ ": direct canonical lowerer produced no artifact: "
-            ^ String.concat "; "
-                (List.map Diag.to_string outcome.Compile.diagnostics)))
-
-let fc07_direct path =
-  let source = read_text path in
-  let signer : Pas_lower.bound_operand =
-    Pas_lower.Op_datum_record
-      { field = "beneficiary"; index = 0;
-        record_shape =
-          { record_name = "GiftDatum"; constr_tag = 0; field_count = 1 };
-        subrange = None }
-  in
-  let outcome =
-    SR.compile_with_source_located
-      ~purpose:Cabol_kernel.Script_context.Spending
-      ~target:Pas_ast.Cardano_uplc_v3
-      ~redeemer:Pas_ast.Redeemer_ignored
-      ~gated:false ~signer ~validity:Pas_lower.Op_none
-      ~filename:path ~output_file:"out.uplc" ~source
-      ~plutus_primary:
-        { Diag.filename = path; line_start = 2; line_end = 2;
-          col_start = 1; col_end = 10 }
-      ()
-  in
-  match outcome.Compile.artifacts with
-  | Some artifacts -> artifacts
-  | None ->
-      assert_failure
-        ("FC07 direct script-record lowerer produced no artifact: "
-        ^ String.concat "; "
-            (List.map Diag.to_string outcome.Compile.diagnostics))
 
 let test_installed_direct_identity _ =
-  List.iter
-    (fun (id, rel, _) ->
-      let path = abs rel in
-      let shipped = compile_route ~label:id path in
-      if id = "FC07" then
-        assert_artifact_identity ~label:id shipped (fc07_direct path)
-      else
-        assert_artifact_identity ~label:id shipped (canonical_direct ~label:id path))
-    enrolled_table
+  List.iter (fun (_, retained) -> ignore (Lazy.force retained)) retained_routes
 
 let suite =
   "rb01-enrolled-route-bounds"

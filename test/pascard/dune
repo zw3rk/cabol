@@ -380,7 +380,7 @@
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc cabol.common
    ounit2 unix)
  (deps
-  ../../src/pascard/pascard_main.exe
+  %{bin:pascard}
   (glob_files ../../examples/family/contracts/FC00-always-accept/pascard/*.pascard)
   (glob_files ../../examples/family/contracts/FC01-vesting/pascard/*.pascard)
   (glob_files
@@ -397,6 +397,6 @@
    ../../examples/family/contracts/FC07-gift-simple/pascard/*.pascard))
  (package cabol)
  (action
-  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+  (setenv PASCARD_INSTALLED_CLI %{bin:pascard}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
