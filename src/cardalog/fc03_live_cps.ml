@@ -163,6 +163,8 @@ let build_lowered (plan : Plan.candidate) =
   let program =
     Cps_builder.program ~name:"CardaLog-C7-FC03-live" ~params:[ "ctx" ]
       ~body:(Fragment.term residual) ()
+    |> Cardalog_public_private.map_variable_origin ~name:"ctx"
+         ~origin:(fun _ -> Some (source_loc plan.spans.signatory_goal))
   in
   let* source_map_locs =
     match Fragment.to_source_map_locs ~output_file residual with
