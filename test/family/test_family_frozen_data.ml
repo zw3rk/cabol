@@ -54,6 +54,15 @@ let test_pins_first_semantic_and_abi_json_bytes _ =
     "f21b46ff2763c7e505cb349e01dc0e4766bd8fcc48632d836516d09651584da2"
     (Cabol_common.Sha256.hex_string abi.input_json_bytes)
 
+let test_every_input_sha256_is_c32_digest _ =
+  let loaded = cases () in
+  List.iter
+    (fun case ->
+      assert_equal ~msg:(case.Frozen.id ^ " C32 input_sha256")
+        case.Frozen.input_sha256
+        (Frozen.c32_input_digest case.Frozen.input_json_bytes))
+    (all loaded)
+
 let test_repeated_load_is_byte_identical _ =
   let first = cases () |> all
   and second = cases () |> all in
@@ -67,12 +76,30 @@ let test_repeated_load_is_byte_identical _ =
          (case.Frozen.id, case.input_json_bytes, case.pluc_argument_bytes))
        second)
 
+let test_changed_input_or_digest_is_rejected _ =
+  let loaded = cases () in
+  let first = List.hd loaded.Frozen.semantic_cases in
+  let check replacement =
+    let changed =
+      { loaded with
+        Frozen.semantic_cases = replacement :: List.tl loaded.semantic_cases }
+    in
+    assert_raises
+      (Invalid_argument ("family_frozen_data: input_sha256 mismatch " ^ first.id))
+      (fun () -> ignore (Frozen.validate changed))
+  in
+  check { first with input_json_bytes = "[\"i\",123456789]" };
+  check { first with input_sha256 = String.make 64 '0' }
+
 let suite =
   "family-frozen-data" >::: [
     "retained JSON and PluC argv bytes"
     >:: test_retains_canonical_input_and_pluc_argument_bytes;
     "pinned canonical JSON bytes" >:: test_pins_first_semantic_and_abi_json_bytes;
+    "every input_sha256 is the C32 digest"
+    >:: test_every_input_sha256_is_c32_digest;
     "repeated load identity" >:: test_repeated_load_is_byte_identical;
+    "changed input or digest rejected" >:: test_changed_input_or_digest_is_rejected;
   ]
 
 let () = run_test_tt_main suite

@@ -894,3 +894,9 @@ test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
 test-enrolled-route-bounds-substrate: ## Verify enrolled runtime bounds and every V3 purpose
 	@dune exec test/backend/test_enrolled_route_bounds.exe -- -runner sequential
 	@bash scripts/test/family/test_enrolled_route_bounds_api.sh
+
+.PHONY: test-live-d123-composition
+test-live-d123-composition: ## Verify forty production routes through retained D1/D2/D3 artifacts
+	@echo "Running live family D1/D2/D3 composition..."
+	@dune build @install
+	@timeout --kill-after=30s 1800 dune exec test/family/test_live_d123_composition.exe -- -runner sequential
