@@ -340,7 +340,8 @@ let test_artifact_metadata_and_structure _ctx =
            ("votes-count-fused", fused); ("enough", I.span enough_op);
            ("require", I.span terminal_op) ];
        assert_bool "real source mappings" (locations.loc_map <> []);
-       assert_bool "generated use names" (locations.use_site_names <> []));
+       assert_equal ~msg:"node origins replace use queues" [] locations.use_site_names;
+       assert_equal [] locations.use_locs);
   assert_equal (Some Cabol_backend.Backend_artifacts.Residual) artifact.residual_mode;
   assert_bool "pretty UPLC nonempty" (artifact.uplc_text <> "");
   assert_bool "compact UPLC nonempty"

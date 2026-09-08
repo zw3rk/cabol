@@ -6291,8 +6291,8 @@ let test_k1c_public_fc03_matches_direct_live _ =
       assert_equal ~msg:(name ^ " exact public source location")
         (Some location) (List.assoc_opt name locations.loc_map))
     expected_sites;
-  assert_bool "K1C emitted use locations are non-empty"
-    (locations.use_locs <> []);
+  assert_equal ~msg:"K1C uses node origins without compatibility queues"
+    [] locations.use_locs;
   assert_equal ~msg:"K1C exact use_site_names projection"
     (List.map fst locations.use_locs) locations.use_site_names;
   assert_equal ~msg:"K1C use-site names are unique"
@@ -6321,7 +6321,7 @@ let test_k1c_public_fc03_matches_direct_live _ =
       (fun (name, _) -> contains_sub ~sub:name direct.uplc_text)
       locations.use_locs
   in
-  assert_equal ~msg:"K1C decoded use-site join preserves exact evidence"
+  assert_equal ~msg:"K1C empty compatibility table invents no joined uses"
     emitted_use_locs joined_sites
 
 let test_k1c_public_fc03_live_context_and_evidence _ =
@@ -6629,19 +6629,19 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
       assert_equal ~msg:(name ^ " exact source location")
         (Some span) (List.assoc_opt name locations.loc_map))
     expected_locations;
-  assert_bool "K1D emitted use locations are nonempty"
-    (locations.use_locs <> []);
+  assert_equal ~msg:"K1D uses node origins without compatibility queues"
+    [] locations.use_locs;
   assert_equal ~msg:"K1D exact use_site_names projection"
     (List.map fst locations.use_locs) locations.use_site_names;
-  assert_equal ~printer:(String.concat ",")
-    ~msg:"K1D exact ordered source use-site duplicates"
-    [ "matches"; "matches"; "matches" ]
-    (List.filter
-       (fun name -> List.mem name expected_location_names)
-       locations.use_site_names);
+  assert_equal ~msg:"K1D never queues located occurrences by name"
+    [] locations.use_site_names;
   assert_bool "K1D terminal require has no invented use-site binder"
     (not (List.mem "require" locations.use_site_names));
   let decoded = public_fc01_decode_source_map public in
+  assert_equal ~msg:"one stable matches declaration and three retained node uses"
+    4 (List.length (List.filter
+      (fun mapping -> mapping.Cabol_backend.Source_map_v3.name = "matches")
+      decoded.Cabol_backend.Source_map_v3.named_mappings));
   assert_bool "K1D public source map retains the real output path"
     (contains_sub
        ~sub:("\"file\": \"" ^ public_fc01_path ^ ".uplc\"")
@@ -6662,7 +6662,7 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
            (fun (name, _) -> contains_sub ~sub:name public.uplc_text)
            locations.use_locs
        in
-       assert_equal ~msg:"K1D joined sites are exactly genuinely emitted sites"
+       assert_equal ~msg:"K1D empty compatibility table invents no joined uses"
          emitted_use_locs joined_sites)
 
 let test_k1d_public_fc01_live_context_matrix _ =
@@ -6866,8 +6866,8 @@ let test_k1e_public_fc05_source_map_and_determinism _ =
       assert_equal ~msg:(name ^ " exact source location")
         (Some span) (List.assoc_opt name locations.loc_map))
     expected;
-  assert_bool "K1E emitted use locations are nonempty"
-    (locations.use_locs <> []);
+  assert_equal ~msg:"K1E uses node origins without compatibility queues"
+    [] locations.use_locs;
   assert_equal ~msg:"K1E exact use_site_names projection"
     (List.map fst locations.use_locs) locations.use_site_names;
   assert_equal ~msg:"K1E use-site names are unique"
@@ -6889,7 +6889,7 @@ let test_k1e_public_fc05_source_map_and_determinism _ =
            (fun (name, _) -> contains_sub ~sub:name public.uplc_text)
            locations.use_locs
        in
-       assert_equal ~msg:"K1E joined sites are exactly emitted sites"
+       assert_equal ~msg:"K1E empty compatibility table invents no joined uses"
          emitted_use_locs joined_sites);
   let decoded =
     match public.source_map_v3 with

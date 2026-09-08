@@ -25,6 +25,292 @@ module Compile = Cabol_backend.Compile
 module Backend_input = Cabol_backend.Backend_input
 module Backend_config = Cabol_backend.Backend_config
 
+(** Keep the source's stable loop label without reconstructing use locations.
+    Fragment declaration facts select a generated binder; substitution carries
+    each existing node origin through the alpha-renaming unchanged. *)
+let label_source_loop ~stable ~(locs : Backend_input.source_map_locs) program =
+  let module C = Cabol_cps.Cps_ast in
+  let children = function
+    | C.TLocated (_, body) | C.TSelect (body, _) | C.THalt body -> [body]
+    | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) -> [value; body]
+    | C.TApp (fn, args) -> fn :: args
+    | C.TContApp (_, args) | C.TPrimApp (_, args, _) -> args
+    | C.TIf (cond, yes, no) -> [cond; yes; no]
+    | C.TValue _ | C.TVar _ | C.TError _ -> []
+  in
+  let rec count name term =
+    (match term with
+      | C.TVar x | C.TLet (x, _, _) when x = name -> 1
+      | C.TLetCont (k, params, _, _) ->
+          (if k = name then 1 else 0) + List.length (List.filter ((=) name) params)
+      | _ -> 0)
+    + List.fold_left (fun n term -> n + count name term) 0 (children term)
+  in
+  let rec find expected term =
+    match term with
+    | C.TApp (C.TValue (C.VBuiltin "lambda"), [C.TVar name; body])
+      when List.assoc_opt name locs.loc_map = Some expected && count name body >= 2 ->
+        Some name
+    | _ -> List.find_map (find expected) (children term)
+  in
+  let rec rename target = function
+    | C.TApp (C.TValue (C.VBuiltin "lambda") as fn, [C.TVar name; body])
+      when name = target ->
+        C.TApp (fn, [C.TVar stable;
+          Cabol_cps.Optimize.substitute name (C.TVar stable) body])
+    | C.TLocated (loc, body) -> C.TLocated (loc, rename target body)
+    | C.TLet (name, value, body) -> C.TLet (name, rename target value, rename target body)
+    | C.TLetCont (name, params, value, body) ->
+        C.TLetCont (name, params, rename target value, rename target body)
+    | C.TApp (fn, args) -> C.TApp (rename target fn, List.map (rename target) args)
+    | C.TContApp (name, args) -> C.TContApp (name, List.map (rename target) args)
+    | C.TPrimApp (op, args, k) -> C.TPrimApp (op, List.map (rename target) args, k)
+    | C.TIf (cond, yes, no) -> C.TIf (rename target cond, rename target yes, rename target no)
+    | C.TSelect (body, field) -> C.TSelect (rename target body, field)
+    | C.THalt body -> C.THalt (rename target body)
+    | (C.TValue _ | C.TVar _ | C.TError _) as term -> term
+  in
+  if count stable program.C.body <> 0 then program
+  else match List.assoc_opt stable locs.loc_map with
+    | None -> program
+    | Some expected -> match find expected program.body with
+      | None -> program
+      | Some target -> {program with body = rename target program.body}
+
+(** Private source-aware residual constructors shared with the raw Array_core
+    facades. Callers own every supplied span; no source is inferred by name. *)
+module Residual_cps = struct
+  module Cps_ast = Cabol_cps.Cps_ast
+
+  let span_of_loc (loc : Cabol_common.Ast.loc) : Cps_builder.span =
+    { filename = loc.filename; line_start = loc.line_start; line_end = loc.line_end;
+      col_start = loc.col_start; col_end = loc.col_end }
+
+let make_fresh_name () =
+  let next = ref 0 in
+  fun prefix ->
+    incr next;
+    Printf.sprintf "%s_%d" prefix !next
+
+let build_int_list_data_with ~(fresh_name : string -> string)
+    (sp : Cps_builder.span) (xs : int list)
+    (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    match xs with
+    | [] ->
+        let k_nil = fresh_name "k_nil" in
+        let v = fresh_name "nil" in
+        Cps_builder.letcont sp k_nil [ v ] (k_done v)
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | x :: rest ->
+        let k_idata = fresh_name "k_idata" in
+        let k_cons = fresh_name "k_cons" in
+        let d = fresh_name "d" in
+        build rest (fun tail_var ->
+            Cps_builder.letcont sp k_idata [ d ]
+              (Cps_builder.letcont sp k_cons [ "l" ] (k_done "l")
+                 (Cps_builder.prim sp Cps_ast.PMkCons
+                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
+                    k_cons))
+              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
+                 k_idata))
+  in
+  build xs k_done
+
+let build_flat_int_list_data_with ~(fresh_name : string -> string)
+    (sp : Cps_builder.span) (xs : int list)
+    (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    match xs with
+    | [] ->
+        let k_nil = fresh_name "k_tnil" in
+        let v = fresh_name "tnil" in
+        Cps_builder.letcont sp k_nil [ v ] (k_done v)
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | x :: rest ->
+        let k_idata = fresh_name "k_tidata" in
+        let k_cons = fresh_name "k_tcons" in
+        let d = fresh_name "td" in
+        build rest (fun tail_var ->
+            Cps_builder.letcont sp k_idata [ d ]
+              (Cps_builder.letcont sp k_cons [ "tl" ] (k_done "tl")
+                 (Cps_builder.prim sp Cps_ast.PMkCons
+                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
+                    k_cons))
+              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
+                 k_idata))
+  in
+  build xs k_done
+
+let bulk_sum_list_walk_residual_program ~max_bulk_residual_n ~sp ~threshold_sp ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  let n = List.length amounts in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.bulk_sum_list_walk_residual_program: N=%d exceeds bound %d"
+         n max_bulk_residual_n);
+  let fresh_name = make_fresh_name () in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let sp = threshold_sp in
+    let k = fresh_name "k_le" in
+    let r = fresh_name "r_le" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
+         k)
+  in
+  (* After [List Data] is bound to [lst_var], unroll N head/tail/unI/add
+     steps. Each step peels one IData element, unwraps it to an integer,
+     and adds it onto [acc_var]. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_head = fresh_name "k_h" in
+      let k_tail = fresh_name "k_t" in
+      let k_uni = fresh_name "k_u" in
+      let k_add = fresh_name "k_a" in
+      let hd = fresh_name "hd" in
+      let tl = fresh_name "tl" in
+      let i = fresh_name "i" in
+      let acc2 = fresh_name "acc" in
+      Cps_builder.letcont sp k_head [ hd ]
+        (Cps_builder.letcont sp k_tail [ tl ]
+           (Cps_builder.letcont sp k_uni [ i ]
+              (Cps_builder.letcont sp k_add [ acc2 ]
+                 (walk tl acc2 (remain - 1))
+                 (Cps_builder.prim sp Cps_ast.PAdd
+                    [ Cps_builder.var sp acc_var; Cps_builder.var sp i ]
+                    k_add))
+              (Cps_builder.prim sp Cps_ast.PUnIData
+                 [ Cps_builder.var sp hd ] k_uni))
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  (* Build [List Data] via the shared [build_int_list_data] helper, then walk
+     it unrolled. *)
+  let body =
+    build_int_list_data_with ~fresh_name sp amounts (fun list_var ->
+        Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
+          (walk list_var "acc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let tagged_sum_list_walk_residual_program ~max_bulk_residual_n ~sp ~threshold_sp ~(name : string)
+    ~(pairs : (int * int) list) ~(want_tag : int) ~(threshold : int)
+    ~(reject_message : string) : Cps_ast.program =
+  let n = List.length pairs in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.tagged_sum_list_walk_residual_program: N=%d pairs exceeds \
+          bound %d"
+         n max_bulk_residual_n);
+  let fresh_name = make_fresh_name () in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let sp = threshold_sp in
+    let k = fresh_name "k_tle" in
+    let r = fresh_name "r_tle" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
+         k)
+  in
+  (* Walk [lst_var] pair-by-pair, [remain] pairs left. Each pair peels two
+     list elements (tag, amount): head tag + tail; head amount + tail. The tag
+     is compared to [want_tag] with [PEq] under an identity-cont → [keep];
+     [TIf keep (PAdd acc amount) acc] selects whether the pair's amount is
+     added, then the next pair is walked. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_htag = fresh_name "k_htag" in
+      let k_ttag = fresh_name "k_ttag" in
+      let k_hamt = fresh_name "k_hamt" in
+      let k_tamt = fresh_name "k_tamt" in
+      let k_unitag = fresh_name "k_unitag" in
+      let k_uniamt = fresh_name "k_uniamt" in
+      let k_keep = fresh_name "k_keep" in
+      let k_added = fresh_name "k_added" in
+      let hd_tag = fresh_name "hd_tag" in
+      let tl_tag = fresh_name "tl_tag" in
+      let hd_amt = fresh_name "hd_amt" in
+      let tl_amt = fresh_name "tl_amt" in
+      let tag = fresh_name "tag" in
+      let amt = fresh_name "amt" in
+      let keep = fresh_name "keep" in
+      let acc2 = fresh_name "tacc" in
+      Cps_builder.letcont sp k_htag [ hd_tag ]
+        (Cps_builder.letcont sp k_ttag [ tl_tag ]
+           (* Peel the amount head from the tag-tail. *)
+           (Cps_builder.letcont sp k_hamt [ hd_amt ]
+              (Cps_builder.letcont sp k_tamt [ tl_amt ]
+                 (* Unwrap the tag Data → integer. *)
+                 (Cps_builder.letcont sp k_unitag [ tag ]
+                    (* Unwrap the amount Data → integer. *)
+                    (Cps_builder.letcont sp k_uniamt [ amt ]
+                       (Cps_builder.letcont sp k_keep [ keep ]
+                          (* TIf keep ⇒ add amount, drop ⇒ carry acc. *)
+                          (Cps_builder.if_ sp (Cps_builder.var sp keep)
+                             (* keep: acc + amount, then walk the next pair. *)
+                             (Cps_builder.letcont sp k_added [ acc2 ]
+                                (walk tl_amt acc2 (remain - 1))
+                                (Cps_builder.prim sp Cps_ast.PAdd
+                                   [ Cps_builder.var sp acc_var;
+                                     Cps_builder.var sp amt ]
+                                   k_added))
+                             (* drop: carry acc unchanged, walk the next pair. *)
+                             (walk tl_amt acc_var (remain - 1)))
+                          (* Compute the keep bool: PEq want_tag tag. *)
+                          (Cps_builder.prim sp Cps_ast.PEq
+                             [ Cps_builder.int sp want_tag;
+                               Cps_builder.var sp tag ]
+                             k_keep))
+                       (* Unwrap the amount Data head → integer. *)
+                       (Cps_builder.prim sp Cps_ast.PUnIData
+                          [ Cps_builder.var sp hd_amt ] k_uniamt))
+                    (* Unwrap the tag Data head → integer. *)
+                    (Cps_builder.prim sp Cps_ast.PUnIData
+                       [ Cps_builder.var sp hd_tag ] k_unitag))
+                 (* Peel the amount: tail of the tag-tail. *)
+                 (Cps_builder.prim sp Cps_ast.PTailList
+                    [ Cps_builder.var sp tl_tag ] k_tamt))
+              (* Head of the tag-tail is the amount Data. *)
+              (Cps_builder.prim sp Cps_ast.PHeadList
+                 [ Cps_builder.var sp tl_tag ] k_hamt))
+           (* Tail of the current list is the tag-tail (still has the amount). *)
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_ttag))
+        (* Head of the current list is the tag Data. *)
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_htag)
+  in
+  (* Interleave pairs to [tag0; amt0; tag1; amt1; …] and build the list. *)
+  let flat =
+    List.concat_map (fun (tg, am) -> [ tg; am ]) pairs
+  in
+  let body =
+    build_flat_int_list_data_with ~fresh_name sp flat (fun list_var ->
+        Cps_builder.let_ sp "tacc0" (Cps_builder.int sp 0)
+          (walk list_var "tacc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+end
+
 type authority_once = {
   tx_id : string;
   index : int;
@@ -541,7 +827,7 @@ let compile ?(output_file : string option) (plan : plan) =
                    language_id = "karda";
                    language_version = "0.0.0";
                    purpose = Some Cabol_kernel.Script_context.Minting;
-                   source_map_locs = Some source_map_locs;
+                   source_map_locs = Some { source_map_locs with use_locs = []; use_site_names = [] };
                  }
                in
                let config =

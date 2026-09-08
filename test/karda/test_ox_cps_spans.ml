@@ -546,6 +546,9 @@ let test_repeated_use_order_o0_o1_o2_o3 _ =
     let uses = uplc_origins "matches" arts.uplc_program.term in
     assert_equal ~msg:("three retained generated matches uses at " ^ string_of_level level)
       ~printer:string_of_int 3 (List.length uses);
+    assert_equal ~msg:"each generated filter use owns the checked matches operation"
+      ~printer:(fun locs -> String.concat "; " (List.map string_of_loc locs))
+      [expected; expected; expected] uses;
     let decoded = decode_map "FC01 origins" (Option.get arts.source_map_v3) in
     assert_equal ~msg:"declaration followed by exact UPLC node origins"
       (v3_coords expected :: List.map v3_coords uses)
@@ -573,6 +576,53 @@ let test_removed_early_use_keeps_late_origin _ =
     assert_equal ~msg:"no declaration fallback on a located use"
       (v3_coords decl :: List.map v3_coords uses)
       (mapping_coords decoded.named_mappings "ctx")) opt_levels
+
+let test_source_shift_and_output_leaf _ =
+  let _, compiled = compile_fc01_live () in
+  let original = Fc01_live.input compiled in
+  let shifted_source = "\n\n\n" ^
+    String.concat "\n" (List.map (fun line -> "    " ^ line)
+      (String.split_on_char '\n' fc01_source)) in
+  let plan = match Fc01_live.lower_source ~path:fc01_path
+    ~guard_id:"karda-public-fc01" ~specialization:fc01_spec shifted_source with
+    | Ok plan -> plan | Error e -> fail_error "shifted lower" e in
+  let shifted = match Fc01_live.compile plan with
+    | Ok compiled -> Fc01_live.input compiled
+    | Error e -> fail_error "shifted compile" e in
+  let shifted = {shifted with source_map_locs = Option.map
+    (fun locs -> {locs with Backend_input.output_file = "chosen-output.uplc"})
+    shifted.source_map_locs} in
+  List.iter (fun level ->
+    let before = artifacts_of "before shift" (compile_input level original) in
+    let after = artifacts_of "after shift" (compile_input level shifted) in
+    assert_equal ~msg:"source indentation cannot change UPLC bytes"
+      before.uplc_text after.uplc_text;
+    let bm = decode_map "before shift" (Option.get before.source_map_v3) in
+    let am = decode_map "after shift" (Option.get after.source_map_v3) in
+    assert_bool "shift regression is nonvacuous" (bm.named_mappings <> []);
+    assert_equal (List.length bm.named_mappings) (List.length am.named_mappings);
+    List.iter2 (fun (b : Source_map_v3.named_mapping) (a : Source_map_v3.named_mapping) ->
+      assert_equal b.name a.name;
+      assert_equal ~msg:"every original line shifts by three" (b.original_line + 3) a.original_line;
+      assert_equal ~msg:"every original column shifts by four" (b.original_column + 4) a.original_column;
+      assert_equal fc01_path a.source) bm.named_mappings am.named_mappings;
+    let json = Yojson.Safe.from_string (Option.get after.source_map_v3) in
+    assert_equal (`String "chosen-output.uplc") (Yojson.Safe.Util.member "file" json)) opt_levels
+
+let test_mismatched_origin_is_not_qualified _ =
+  let _, compiled = compile_fc01_live () in
+  let input = Fc01_live.input compiled in
+  let locs = Backend_input.{loc_map=[]; use_locs=[]; use_site_names=[];
+    output_file="unqualified.uplc"} in
+  List.iter (fun path ->
+    let arts = artifacts_of "unqualified origins" (compile_input Opt.O1
+      {input with source_files=[{path; content=None}]; source_map_locs=Some locs}) in
+    let decoded = match Source_map_v3.decode ~empty_policy:Source_map_v3.Allow_empty
+      (Option.get arts.source_map_v3) with
+      | Ok decoded -> decoded
+      | Error e -> assert_failure (Source_map_v3.error_to_string e) in
+    assert_equal ~msg:"no mismatched/empty source origin may create a mapping"
+      [] decoded.named_mappings) [""; "different.karda"]
 
 let test_byte_identical_uplc_located_vs_stripped _ =
   let _plan, compiled = compile_fc01_live () in
@@ -855,6 +905,10 @@ let suite =
            >:: test_repeated_use_order_o0_o1_o2_o3;
          "removed early use keeps late node origin"
            >:: test_removed_early_use_keeps_late_origin;
+         "parsed source shift preserves UPLC and shifts every coordinate"
+           >:: test_source_shift_and_output_leaf;
+         "empty and mismatched source paths reject node origins"
+           >:: test_mismatched_origin_is_not_qualified;
          "located vs stripped UPLC is byte-identical"
            >:: test_byte_identical_uplc_located_vs_stripped;
          "output_file provenance is the input path"

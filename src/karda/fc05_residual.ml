@@ -265,8 +265,8 @@ let source_map_locs ~path checked =
   let named = locations [] names statements in
   { Cabol_backend.Backend_input.loc_map =
       ("_program", full_source_loc ~path (Fc05.source_span checked)) :: named;
-    use_locs = named;
-    use_site_names = names;
+    use_locs = [];
+    use_site_names = [];
     output_file = path ^ ".uplc" }
 
 let residual_config config =
@@ -293,7 +293,9 @@ let compile ?config ~path ~(checked : checked_plan) fixture =
         | T.Checked_require require :: _ -> require.source_require.S.node.S.message.S.node
         | _ -> "FC05 action unauthorized"
       in
-      (match Fc05_cps.program ~name:"karda-fc05-residual" ~output_pairs
+      (match Fc01_cps.Fc05.program
+                 ~span_of:(Fc01_cps.span_of_checked ~path
+                   ~source_span:(Fc05.source_span checked) (normalized checked)) ~name:"karda-fc05-residual" ~output_pairs
                ~signer_pairs ~action_tag:tag ~amount ~deadline ~validity_from
                ~reject_message:message with
        | Error message -> error "KARD-E2414" (Fc05.source_span checked) message

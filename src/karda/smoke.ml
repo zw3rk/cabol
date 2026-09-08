@@ -10,7 +10,8 @@ let language_version = "0.0.0"
 
 (** Minimal always-accept CPS via [Cps_builder] (safe under [No_fields]). *)
 let smoke_program () : Cabol_cps.Cps_ast.program =
-  Cps_builder.c00_accept ~name:"Karda-smoke" ()
+  let program = Cps_builder.c00_accept ~name:"Karda-smoke" () in
+  { program with body = Cabol_cps.Cps_ast.strip_locations program.body }
 
 (** Build [Backend_input.t] for a smoke program.
 

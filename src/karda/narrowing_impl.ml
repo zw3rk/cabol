@@ -2600,7 +2600,8 @@ let compile_unwrapped ~path ?script_constr_span ?output_file
     | Some output_file ->
         Some
           (get_at (span_of_line sp.first_line)
-             (F.to_source_map_locs ~output_file fragment))
+             (F.to_source_map_locs ~output_file fragment)
+           |> fun locs -> {locs with use_locs = []; use_site_names = []})
   in
   let config =
     let c = Backend_config.default () in

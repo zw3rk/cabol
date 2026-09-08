@@ -801,7 +801,7 @@ let compile ?(output_file : string option) value =
                language_id = "karda";
                language_version = "0.0.0";
                purpose = Some Cabol_kernel.Script_context.Spending;
-               source_map_locs = Some source_map_locs }
+               source_map_locs = Some { source_map_locs with use_locs = []; use_site_names = [] } }
            in
            let config = Cabol_backend.Backend_config.default () in
            let config =

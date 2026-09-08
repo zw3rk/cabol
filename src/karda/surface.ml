@@ -997,7 +997,7 @@ let compile_owned_fragment ~path ~output_file ~program_name ~purpose
   let input : Backend_input.t =
     { program; source_files = [ { path; content = None } ];
       field_strategy = No_fields; language_id = "karda";
-      language_version = "0.0.0"; purpose; source_map_locs = Some locs }
+      language_version = "0.0.0"; purpose; source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
   in
   Compile.compile_from_cps config input
 
@@ -1315,7 +1315,7 @@ let compile_family_always_accept_impl
       language_id = "karda";
       language_version = "0.0.0";
       purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = Some locs }
+      source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
   in
   Compile.compile_from_cps config input
 

@@ -211,7 +211,7 @@ let decision_program ~(name : string) ~(accept : bool) ~(reject_message : string
     if accept then Cps_builder.halt sp (Cps_builder.unit sp)
     else Cps_builder.error sp reject_message
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 let compile_decision ?config ~(name : string) ~(accept : bool)
     ~(reject_message : string) () : Compile.compile_outcome =
@@ -263,11 +263,7 @@ open Cabol_cps
    creates one supply and threads it through its private helpers. A local ref
    is safe here because it never escapes one construction and is not shared
    between domains or interleaved builds. *)
-let make_fresh_name () =
-  let next = ref 0 in
-  fun prefix ->
-    incr next;
-    Printf.sprintf "%s_%d" prefix !next
+let make_fresh_name = Array_live_impl.Residual_cps.make_fresh_name
 
 (** Build a [List Data] of [IData] integers right-to-left: start from
     [PMkNilData] (empty list), then for each int (innermost-first) wrap with
@@ -278,31 +274,7 @@ let make_fresh_name () =
     Each [PMkCons] uses the literal continuation name ["l"] for the bound cons
     cell, which is then threaded as [tail_var] / passed to [k_done]. The
     continuation names for the empty list and each iData cell are freshened. *)
-let build_int_list_data_with ~(fresh_name : string -> string)
-    (sp : Cps_builder.span) (xs : int list)
-    (k_done : string -> Cps_ast.term) : Cps_ast.term =
-  let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
-      Cps_ast.term =
-    match xs with
-    | [] ->
-        let k_nil = fresh_name "k_nil" in
-        let v = fresh_name "nil" in
-        Cps_builder.letcont sp k_nil [ v ] (k_done v)
-          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
-    | x :: rest ->
-        let k_idata = fresh_name "k_idata" in
-        let k_cons = fresh_name "k_cons" in
-        let d = fresh_name "d" in
-        build rest (fun tail_var ->
-            Cps_builder.letcont sp k_idata [ d ]
-              (Cps_builder.letcont sp k_cons [ "l" ] (k_done "l")
-                 (Cps_builder.prim sp Cps_ast.PMkCons
-                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
-                    k_cons))
-              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
-                 k_idata))
-  in
-  build xs k_done
+let build_int_list_data_with = Array_live_impl.Residual_cps.build_int_list_data_with
 
 (** Host prep only: extract each row's lovelace as [int] (fixtures stay small). *)
 let lovelace_amounts (tbl : t) : int list = List.map row_lovelace_int tbl
@@ -355,7 +327,7 @@ let bulk_sum_residual_program ~(name : string) ~(amounts : int list)
     | [] -> compare_sum (Cps_builder.int sp 0)
     | n0 :: rest -> add_chain (Cps_builder.int sp n0) rest
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile residual bulk-sum threshold proof (not host-fold + bool). *)
 let compile_bulk_sum_residual ?config ~(name : string) ~(amounts : int list)
@@ -460,66 +432,11 @@ let compile_mint_payout_residual ?config ?(purpose : Script_context.purpose opti
     so the threshold check runs against a literal [int 0]). N ≤
     [max_bulk_residual_n]. The walk is unrolled (no recursive letcont —
     codegen forbids a free recursive continuation). *)
-let bulk_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
-    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
-  let n = List.length amounts in
-  if n > max_bulk_residual_n then
-    invalid_arg
-      (Printf.sprintf
-         "Array_core.bulk_sum_list_walk_residual_program: N=%d exceeds bound %d"
-         n max_bulk_residual_n);
+let bulk_sum_list_walk_residual_program ~name ~amounts ~threshold ~reject_message =
   let sp = span_for name in
-  let fresh_name = make_fresh_name () in
-  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
-  let fail = Cps_builder.error sp reject_message in
-  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
-  let thr_check (sum_var : string) : Cps_ast.term =
-    let k = fresh_name "k_le" in
-    let r = fresh_name "r_le" in
-    Cps_builder.letcont sp k [ r ]
-      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
-      (Cps_builder.prim sp Cps_ast.PLte
-         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
-         k)
-  in
-  (* After [List Data] is bound to [lst_var], unroll N head/tail/unI/add
-     steps. Each step peels one IData element, unwraps it to an integer,
-     and adds it onto [acc_var]. *)
-  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
-      Cps_ast.term =
-    if remain = 0 then thr_check acc_var
-    else
-      let k_head = fresh_name "k_h" in
-      let k_tail = fresh_name "k_t" in
-      let k_uni = fresh_name "k_u" in
-      let k_add = fresh_name "k_a" in
-      let hd = fresh_name "hd" in
-      let tl = fresh_name "tl" in
-      let i = fresh_name "i" in
-      let acc2 = fresh_name "acc" in
-      Cps_builder.letcont sp k_head [ hd ]
-        (Cps_builder.letcont sp k_tail [ tl ]
-           (Cps_builder.letcont sp k_uni [ i ]
-              (Cps_builder.letcont sp k_add [ acc2 ]
-                 (walk tl acc2 (remain - 1))
-                 (Cps_builder.prim sp Cps_ast.PAdd
-                    [ Cps_builder.var sp acc_var; Cps_builder.var sp i ]
-                    k_add))
-              (Cps_builder.prim sp Cps_ast.PUnIData
-                 [ Cps_builder.var sp hd ] k_uni))
-           (Cps_builder.prim sp Cps_ast.PTailList
-              [ Cps_builder.var sp lst_var ] k_tail))
-        (Cps_builder.prim sp Cps_ast.PHeadList
-           [ Cps_builder.var sp lst_var ] k_head)
-  in
-  (* Build [List Data] via the shared [build_int_list_data] helper, then walk
-     it unrolled. *)
-  let body =
-    build_int_list_data_with ~fresh_name sp amounts (fun list_var ->
-        Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
-          (walk list_var "acc0" n))
-  in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  let program = Array_live_impl.Residual_cps.bulk_sum_list_walk_residual_program
+    ~max_bulk_residual_n ~sp ~threshold_sp:sp ~name ~amounts ~threshold ~reject_message in
+  { program with body = Cabol_cps.Cps_ast.strip_locations program.body }
 
 (** Compile a list-walk bulk-sum threshold proof (NR-BULK-UPLC rung).
 
@@ -649,7 +566,7 @@ let bulk_filter_sum_list_walk_residual_program ~(name : string)
         Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
           (walk list_var "acc0" n))
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile a residual filter-then-sum list-walk threshold proof (W7 rung).
 
@@ -707,31 +624,6 @@ let compile_bulk_filter_sum_list_walk_residual ?config ~(name : string)
     [build_int_list_data] (and would reuse it) but takes an explicit flat int
     list so the caller controls the interleaving. [k_done] receives the bound
     variable name of the fully-built list. *)
-let build_flat_int_list_data_with ~(fresh_name : string -> string)
-    (sp : Cps_builder.span) (xs : int list)
-    (k_done : string -> Cps_ast.term) : Cps_ast.term =
-  let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
-      Cps_ast.term =
-    match xs with
-    | [] ->
-        let k_nil = fresh_name "k_tnil" in
-        let v = fresh_name "tnil" in
-        Cps_builder.letcont sp k_nil [ v ] (k_done v)
-          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
-    | x :: rest ->
-        let k_idata = fresh_name "k_tidata" in
-        let k_cons = fresh_name "k_tcons" in
-        let d = fresh_name "td" in
-        build rest (fun tail_var ->
-            Cps_builder.letcont sp k_idata [ d ]
-              (Cps_builder.letcont sp k_cons [ "tl" ] (k_done "tl")
-                 (Cps_builder.prim sp Cps_ast.PMkCons
-                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
-                    k_cons))
-              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
-                 k_idata))
-  in
-  build xs k_done
 
 (** Build residual CPS: emit a flat [List Data] of alternating [IData] ints
     ([tag0; amt0; tag1; amt1; …]) and walk it pair-by-pair. For each pair:
@@ -744,110 +636,11 @@ let build_flat_int_list_data_with ~(fresh_name : string -> string)
     [want_tag] is the tag the residual selects. Empty [pairs] sums to 0 (the
     empty list is walked zero times). The walk is unrolled — no recursive
     letcont (codegen forbids a free recursive continuation). *)
-let tagged_sum_list_walk_residual_program ~(name : string)
-    ~(pairs : (int * int) list) ~(want_tag : int) ~(threshold : int)
-    ~(reject_message : string) : Cps_ast.program =
-  let n = List.length pairs in
-  if n > max_bulk_residual_n then
-    invalid_arg
-      (Printf.sprintf
-         "Array_core.tagged_sum_list_walk_residual_program: N=%d pairs exceeds \
-          bound %d"
-         n max_bulk_residual_n);
+let tagged_sum_list_walk_residual_program ~name ~pairs ~want_tag ~threshold ~reject_message =
   let sp = span_for name in
-  let fresh_name = make_fresh_name () in
-  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
-  let fail = Cps_builder.error sp reject_message in
-  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
-  let thr_check (sum_var : string) : Cps_ast.term =
-    let k = fresh_name "k_tle" in
-    let r = fresh_name "r_tle" in
-    Cps_builder.letcont sp k [ r ]
-      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
-      (Cps_builder.prim sp Cps_ast.PLte
-         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
-         k)
-  in
-  (* Walk [lst_var] pair-by-pair, [remain] pairs left. Each pair peels two
-     list elements (tag, amount): head tag + tail; head amount + tail. The tag
-     is compared to [want_tag] with [PEq] under an identity-cont → [keep];
-     [TIf keep (PAdd acc amount) acc] selects whether the pair's amount is
-     added, then the next pair is walked. *)
-  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
-      Cps_ast.term =
-    if remain = 0 then thr_check acc_var
-    else
-      let k_htag = fresh_name "k_htag" in
-      let k_ttag = fresh_name "k_ttag" in
-      let k_hamt = fresh_name "k_hamt" in
-      let k_tamt = fresh_name "k_tamt" in
-      let k_unitag = fresh_name "k_unitag" in
-      let k_uniamt = fresh_name "k_uniamt" in
-      let k_keep = fresh_name "k_keep" in
-      let k_added = fresh_name "k_added" in
-      let hd_tag = fresh_name "hd_tag" in
-      let tl_tag = fresh_name "tl_tag" in
-      let hd_amt = fresh_name "hd_amt" in
-      let tl_amt = fresh_name "tl_amt" in
-      let tag = fresh_name "tag" in
-      let amt = fresh_name "amt" in
-      let keep = fresh_name "keep" in
-      let acc2 = fresh_name "tacc" in
-      Cps_builder.letcont sp k_htag [ hd_tag ]
-        (Cps_builder.letcont sp k_ttag [ tl_tag ]
-           (* Peel the amount head from the tag-tail. *)
-           (Cps_builder.letcont sp k_hamt [ hd_amt ]
-              (Cps_builder.letcont sp k_tamt [ tl_amt ]
-                 (* Unwrap the tag Data → integer. *)
-                 (Cps_builder.letcont sp k_unitag [ tag ]
-                    (* Unwrap the amount Data → integer. *)
-                    (Cps_builder.letcont sp k_uniamt [ amt ]
-                       (Cps_builder.letcont sp k_keep [ keep ]
-                          (* TIf keep ⇒ add amount, drop ⇒ carry acc. *)
-                          (Cps_builder.if_ sp (Cps_builder.var sp keep)
-                             (* keep: acc + amount, then walk the next pair. *)
-                             (Cps_builder.letcont sp k_added [ acc2 ]
-                                (walk tl_amt acc2 (remain - 1))
-                                (Cps_builder.prim sp Cps_ast.PAdd
-                                   [ Cps_builder.var sp acc_var;
-                                     Cps_builder.var sp amt ]
-                                   k_added))
-                             (* drop: carry acc unchanged, walk the next pair. *)
-                             (walk tl_amt acc_var (remain - 1)))
-                          (* Compute the keep bool: PEq want_tag tag. *)
-                          (Cps_builder.prim sp Cps_ast.PEq
-                             [ Cps_builder.int sp want_tag;
-                               Cps_builder.var sp tag ]
-                             k_keep))
-                       (* Unwrap the amount Data head → integer. *)
-                       (Cps_builder.prim sp Cps_ast.PUnIData
-                          [ Cps_builder.var sp hd_amt ] k_uniamt))
-                    (* Unwrap the tag Data head → integer. *)
-                    (Cps_builder.prim sp Cps_ast.PUnIData
-                       [ Cps_builder.var sp hd_tag ] k_unitag))
-                 (* Peel the amount: tail of the tag-tail. *)
-                 (Cps_builder.prim sp Cps_ast.PTailList
-                    [ Cps_builder.var sp tl_tag ] k_tamt))
-              (* Head of the tag-tail is the amount Data. *)
-              (Cps_builder.prim sp Cps_ast.PHeadList
-                 [ Cps_builder.var sp tl_tag ] k_hamt))
-           (* Tail of the current list is the tag-tail (still has the amount). *)
-           (Cps_builder.prim sp Cps_ast.PTailList
-              [ Cps_builder.var sp lst_var ] k_ttag))
-        (* Head of the current list is the tag Data. *)
-        (Cps_builder.prim sp Cps_ast.PHeadList
-           [ Cps_builder.var sp lst_var ] k_htag)
-  in
-  (* Interleave pairs to [tag0; amt0; tag1; amt1; …] and build the list. *)
-  let flat =
-    List.concat_map (fun (tg, am) -> [ tg; am ]) pairs
-  in
-  let body =
-    build_flat_int_list_data_with ~fresh_name sp flat (fun list_var ->
-        Cps_builder.let_ sp "tacc0" (Cps_builder.int sp 0)
-          (walk list_var "tacc0" n))
-  in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  let program = Array_live_impl.Residual_cps.tagged_sum_list_walk_residual_program
+    ~max_bulk_residual_n ~sp ~threshold_sp:sp ~name ~pairs ~want_tag ~threshold ~reject_message in
+  { program with body = Cabol_cps.Cps_ast.strip_locations program.body }
 
 (** Compile a residual-native tagged list-walk threshold proof (W8 rung).
 
@@ -989,7 +782,7 @@ let bulk_map_sum_list_walk_residual_program ~(name : string)
         Cps_builder.let_ sp "macc0" (Cps_builder.int sp 0)
           (walk list_var "macc0" n))
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile a residual map-then-sum list-walk threshold proof (W9 rung).
 
@@ -1144,49 +937,7 @@ let bulk_filter_map_sum_list_walk_residual_program ~(name : string)
         Cps_builder.let_ sp "facc0" (Cps_builder.int sp 0)
           (walk list_var "facc0" n))
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
-
-(** KARD-4: real fusion source-map loc tables.
-
-    Unlike the empty skeleton ([source_map_locs = None]) that still emits a
-    Source Map v3 JSON with empty [sources]/[loc_map], this builds a
-    [Backend_input.source_map_locs] carrying **named fusion sites** with real
-    [Cabol_common.Ast.loc] records. The three sites mirror the W10 fusion
-    structure: the per-element filter ([filter_keep]), the residual map
-    ([map_apply]), and the accumulator fold ([acc_add]); a synthetic
-    [_program] entry anchors the root [Program] span (the backend looks up
-    ["_program"] for the program-level loc). Filenames are namespaced as
-    [karda:fusion:<name>] so the emitted map's [sources] is non-empty and the
-    site names reach the map's [names] table. This is the residual bar for
-    KARD-4: a real, populated fusion source map, not a length>10 skeleton. *)
-let fusion_source_map_locs ~(name : string) :
-    Backend_input.source_map_locs =
-  let file = "karda:fusion:" ^ name in
-  (* Distinct line/col per fusion site; the [_program] entry anchors the root
-     Program span. *)
-  let loc ~line ~col : Cabol_common.Ast.loc =
-    {
-      Cabol_common.Ast.filename = file;
-      line_start = line;
-      line_end = line;
-      col_start = col;
-      col_end = col + 1;
-    }
-  in
-  let filter_keep = ("filter_keep", loc ~line:1 ~col:4) in
-  let map_apply = ("map_apply", loc ~line:2 ~col:4) in
-  let acc_add = ("acc_add", loc ~line:3 ~col:4) in
-  (* [Ast.loc] is 1-based. The Source Map v3 writer subtracts one, so a
-     line-zero anchor would encode -1 and fail structural validation. *)
-  let program_anchor = ("_program", loc ~line:1 ~col:0) in
-  let site_names = [ "filter_keep"; "map_apply"; "acc_add" ] in
-  let loc_map = [ program_anchor; filter_keep; map_apply; acc_add ] in
-  {
-    loc_map;
-    use_locs = [ filter_keep; map_apply; acc_add ];
-    use_site_names = site_names;
-    output_file = name ^ ".uplc";
-  }
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile a residual filter+map fusion list-walk threshold proof (W10 rung).
 
@@ -1200,13 +951,13 @@ let fusion_source_map_locs ~(name : string) :
     map [addInteger], a second [addInteger] to fold into the accumulator, and
     the final threshold [lessThanEqualsInteger].
 
-    KARD-4: threads real fusion [source_map_locs] (see
-    [fusion_source_map_locs]) so the emitted Source Map v3 carries populated
-    [sources]/[names] tables, not the empty skeleton. *)
+    Programmatic Array_core has no parsed source, so the map is unavailable
+    rather than a fabricated [karda:fusion:<name>] table. *)
 let compile_bulk_filter_map_sum_list_walk_residual ?config ~(name : string)
     ~(amounts : int list) ~(min_keep : int) ~(mode : map_mode)
     ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
+  let config = { config with emit_source_map = false } in
   let program =
     bulk_filter_map_sum_list_walk_residual_program ~name ~amounts ~min_keep
       ~mode ~threshold ~reject_message
@@ -1219,7 +970,7 @@ let compile_bulk_filter_map_sum_list_walk_residual ?config ~(name : string)
       language_id = "karda";
       language_version = "0.0.0";
       purpose = Some Script_context.Spending;
-      source_map_locs = Some (fusion_source_map_locs ~name);
+      source_map_locs = None;
     }
   in
   Compile.compile_from_cps config input
@@ -1381,7 +1132,7 @@ let bulk_scan_sum_list_walk_residual_program ~(name : string) ~(amounts : int li
         Cps_builder.let_ sp "sacc0" (Cps_builder.int sp 0)
           (walk list_var "sacc0" n))
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile a residual scan-then-threshold list-walk proof (W14 rung).
 
@@ -1597,7 +1348,7 @@ let bulk_table_row_sum_residual_program ~(name : string) ~(amounts : int list)
         Cps_builder.let_ sp "tracc0" (Cps_builder.int sp 0)
           (walk list_var "tracc0" n))
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile a W15 table-row Constr residual threshold proof. The emitted UPLC
     contains real row builtins ([mkNilData]/[iData]/[mkCons]/[constrData] for
@@ -1823,7 +1574,7 @@ let bulk_table_row_multicol_sum_residual_program ~(name : string)
         Cps_builder.let_ sp "mcacc0" (Cps_builder.int sp 0)
           (walk list_var "mcacc0" n))
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile a K2 multi-column row Constr residual threshold proof. The emitted
     UPLC contains real two-field row builtins (two [iData]/[mkCons] cells per
@@ -2050,7 +1801,7 @@ let bulk_table_row_biloc_sum_residual_program ~(name : string)
         Cps_builder.let_ sp "biacc0" (Cps_builder.int sp 0)
           (walk list_var "biacc0" n))
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile a DEF-008 B-key + I-lovelace multi-column row Constr residual
     threshold proof. The emitted UPLC contains real two-field row builtins —
@@ -2334,7 +2085,7 @@ let ncol_column_sum_residual_program ~(name : string) ~(ncols : int)
         Cps_builder.let_ sp "ncacc0" (Cps_builder.int sp 0)
           (walk list_var "ncacc0" n))
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile a named-column N-field SCHEMA residual threshold proof. The emitted
     UPLC contains real N-field row builtins ([ncols] [iData]/[mkCons] field
@@ -2573,7 +2324,7 @@ let constr_row_recursive_sum_residual_program ~(name : string)
              ( Cps_ast.TVar "d4_loop",
                [ Cps_builder.var sp list_var; Cps_builder.int sp 0 ] )))
   in
-  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile a DEF-004 product-hard Constr-row recursive bulk residual. The
     emitted UPLC contains real row builtins ([mkNilData]/[iData]/[mkCons]/

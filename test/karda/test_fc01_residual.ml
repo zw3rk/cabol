@@ -330,11 +330,9 @@ let test_artifacts_and_bounds _ =
            "paid_lovelace"; "paid_enough"; "unlocked"; "claim_ok";
            "require" ]
          (List.map fst locations.loc_map);
-       assert_equal ~msg:"source-map use names"
-         [ "credentials"; "matches"; "selected"; "paid";
-           "paid_lovelace"; "paid_enough"; "unlocked"; "claim_ok";
-           "require" ]
-         locations.use_site_names;
+       assert_equal ~msg:"node origins replace name-ordered use queues"
+         [] locations.use_site_names;
+       assert_equal [] locations.use_locs;
        assert_equal ~msg:"source-map output" "examples/karda/fc01_fixture.karda.uplc"
          locations.output_file);
   (match outcome.artifacts with

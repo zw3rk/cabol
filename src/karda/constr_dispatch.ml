@@ -249,6 +249,6 @@ let compile_plan ~path ~name (plan : plan) :
               language_id = "karda";
               language_version = "0.0.0";
               purpose = Some Cabol_kernel.Script_context.Spending;
-              source_map_locs = Some locs }
+              source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
           in
           Cabol_backend.Compile.compile_from_cps config input)
