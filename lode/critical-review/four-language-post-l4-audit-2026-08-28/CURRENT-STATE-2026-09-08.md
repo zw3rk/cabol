@@ -977,3 +977,33 @@ source investigationcontinue, withno protectedrefresh. Alias123passesboth
 actualfilesystems androllback5passes onexactinstalledbinary.
 RP01 full40 is now running at634bd36de in reserved heavy slot; exactcommand,
 starttime and eventualexitmanifest live in campaign rp01-final-full40-results.json.
+
+
+Continuation checkpoint: C03 is reviewed and integrated at7cb4fd3bf. RP01
+634bd36de full40 subgate passed40/40,80cases and568vectors per generation,
+zero mismatches; overall32 suite remained31/32 due retained CardaLog FC04
+spawn-failed/ESRCH, not an FE rejection mismatch. Stage was unknown in the
+old diagnostic. Independent review now APPROVES stage-only1fce99ef4 with
+8/8 candidate,16/16 added reviewer controls,10/10 Secure_os and12/12 contained
+checks;128 paired real calls did not reproduce the intermittent failure.
+This does not establish its cause or repair. Integrate then rerun smallest
+R4 case with positive control, preserving any first unexpected observation.
+
+CardaLog config R2 ee3f54085 restores historical Fixture_residual O1 while
+keeping approved default/explicit Residual diagnostic requests;15/15 paired
+checks and three full inferred interfaces pass. Fresh independent review is
+active; full install/lane remains queued. Karda d87afcd8a full lane failed
+two underlying protected observations: FC01 fingerprint and FC05 audit JSON.
+Exact proposals are being prepared without refreshing goldens. Actual same-
+substrate installed Karda inventory34 and29 source interfaces match; Fc05_cps
+and Smoke self CRCs changed, but complete inferred source interfaces match.
+Do not repeat the retracted placeholder or original34-CRC stability claim.
+
+PasCard approved PC-P3-LOC/PC-CANONICAL-BOUNDS/PC-ARTIFACT-TEST-01 applied
+through eeb061832, production unchanged from ce2abd646. Artifact suites
+22/22,16/16,17/17 pass. Full lane still fails: newly executable general408
+suite has22 raw CPS structural-shape failures. Preserve production locations;
+prepare exact transparent-consumer patch and paired controls. Independent
+review also found P3 artifact_equal transitively loses same-source raw AST
+equality; restore the already required comparison and test its guards.
+No whole-candidate qualification, publication refresh, PREP_CEK, Wave6 or push.
