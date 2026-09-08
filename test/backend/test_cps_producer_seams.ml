@@ -65,12 +65,19 @@ let assert_owner label expected (actual, name) literal =
     ~printer:(fun l -> Printf.sprintf "%s:%d:%d-%d:%d" l.A.filename
       l.line_start l.col_start l.line_end l.col_end) expected actual
 
+let rec loop_statements stmts =
+  List.concat_map (fun (s : A.statement A.node) ->
+    s :: match s.node with
+    | A.IfStmt {then_stmts; else_stmts; _} ->
+        loop_statements then_stmts @ loop_statements (Option.value ~default:[] else_stmts)
+    | _ -> []) stmts
+
 let loop_controls source =
   List.iter (fun pretty ->
     let ast, text, mappings = compile ~pretty "scalar-loop.cabol" source in
     let moves = List.filter_map (fun (s : A.statement A.node) -> match s.node with
       | A.MoveStmt ({node=A.OpInteger 0; _}, A.OpIdentifier name) -> Some (name, s.loc)
-      | _ -> None) (statements ast) in
+      | _ -> None) (loop_statements (statements ast)) in
     assert_equal 2 (List.length moves);
     (* The actual generated parameter order binds call argument identity. *)
     let params = Str.regexp "(lam self_[0-9]+[ \n]+(lam \\([A-Z_]+\\)_[0-9]+[ \n]+(lam \\([A-Z_]+\\)_[0-9]+" in
@@ -98,6 +105,29 @@ let test_shifted_reordered_loop _ =
          "           MOVE 0 TO TOTAL.\n\n           MOVE 0 TO COUNTER."
     |> replace "COUNTER" "FIRST-VALUE" |> replace "TOTAL" "SECOND-VALUE" in
   loop_controls ("\n\n" ^ source)
+
+let terminal_loop source =
+  Str.global_replace (Str.regexp_string "           ACCEPT.\n") "" source
+
+let nested_loop source =
+  let start = Str.search_forward (Str.regexp_string "           MOVE 0 TO COUNTER.") source 0 in
+  let stop = Str.search_forward (Str.regexp_string "           ACCEPT.") source start
+    + String.length "           ACCEPT." in
+  let block = String.sub source start (stop - start)
+    |> String.split_on_char '\n'
+    |> List.map (fun line -> if String.ends_with ~suffix:"." line then
+         String.sub line 0 (String.length line - 1) else line)
+    |> String.concat "\n" in
+  String.sub source 0 start ^ "           IF LIMIT-VALUE > 0\n" ^ block
+    ^ "\n           END-IF." ^ String.sub source stop (String.length source - stop)
+
+let test_terminal_loop _ =
+  let source = read (fixture "perform_until_test" ".cabol") in
+  loop_controls (terminal_loop source)
+
+let test_nested_loop _ =
+  let source = read (fixture "perform_until_test" ".cabol") in
+  loop_controls (nested_loop source)
 
 let test_range_fixture _ =
   let filename = fixture "evaluate_range_test" ".cabol" in
@@ -376,6 +406,8 @@ let () = run_test_tt_main ("CPS producer seams" >::: [
   "wrapped RHS uses and binders" >:: test_wrapped_rhs_and_binders;
   "CONTINUE before independent loop scalar" >:: test_continue_loop;
   "DISPLAY operand versus appended loop" >:: test_display_loop;
+  "terminal loop keeps implicit initializer producers" >:: test_terminal_loop;
+  "nested IF preserves child sequence boundaries" >:: test_nested_loop;
   "dynamic-index MOVE retains authored use" >:: test_dynamic_index_authored_use;
   "datum replacement retains authored use" >:: test_datum_replacement_authored_use;
 ])
