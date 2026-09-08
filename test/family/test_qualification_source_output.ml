@@ -51,7 +51,7 @@ let test_exclusive_incomplete_output _ =
   let output = Output.start ~policy_preview:None ~repo_root ~destination in
   assert_bool "existing destination" (reject (fun () -> ignore (Output.start ~policy_preview:None ~repo_root ~destination)));
   assert_bool "incomplete source set cannot finalize"
-    (reject (fun () -> Output.finish output ~evidence:"neutral fixture"));
+    (reject (fun () -> Output.finish output ~vectors:[] ~evidence:"neutral fixture"));
   assert_equal [] (Sys.readdir destination |> Array.to_list);
   Output.abort output;
   assert_bool "owned incomplete output removed" (not (Sys.file_exists destination));

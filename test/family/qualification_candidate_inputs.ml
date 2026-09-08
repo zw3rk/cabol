@@ -91,7 +91,7 @@ let capture ~repo_root ~closure_root ~commit ~tree ~executables
   let source_manifest, source, _ = manifest source_directory "input-source-observations.json"
   and preview_manifest, preview, _ = manifest preview_directory "input-document-preview.json"
   and frozen_manifest, frozen, frozen_bytes = manifest frozen_directory "input-frozen-document-preview.json" in
-  exact ["schema"; "status"; "producer"; "policy_preview"; "evidence"; "sources"] source;
+  exact ["schema"; "status"; "producer"; "policy_preview"; "generic_vectors"; "evidence"; "sources"] source;
   require (member "schema" source = str "cabol.family.source-observations/1" &&
            member "status" source = str "UNACCEPTED") "source sidecar schema/status";
   let policy_preview = member "policy_preview" source in

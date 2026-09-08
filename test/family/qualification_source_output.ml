@@ -122,9 +122,30 @@ let verify_inputs t =
       require (sha (read (Filename.concat directory "UNACCEPTED.json")) = digest)
         "frozen policy preview manifest changed") t.policy_preview
 
-let finish t ~evidence =
+let validate_generic ~vectors ~observations =
+  let table = List.map (fun (id, input) -> "generic/" ^ id, data_json input) vectors in
+  require (List.length table = 12 && List.length (List.sort_uniq compare (List.map fst table)) = 12)
+    "exact twelve distinct generic vectors required";
+  let rows = List.filter_map (fun row ->
+      let open Yojson.Safe.Util in
+      let key = member "key" row |> to_string in
+      if String.starts_with ~prefix:"generic/" key then Some (key, member "input" row) else None) observations in
+  (* Parse through the same JSON representation: data_json uses Intlit for
+     arbitrary-precision Data integers; readers may decode small ones as Int. *)
+  let canonical value = Yojson.Safe.to_string value in
+  let normalize rows = List.map (fun (key, input) -> key, canonical input) rows |> List.sort compare in
+  require (normalize rows = normalize table) "generic reference input differs from actual emitter vectors"
+
+module For_test = struct
+  let validate_generic = validate_generic
+end
+
+let finish t ~vectors ~evidence =
   require (not t.closed && List.length t.sources = 53) "exact fifty-three sources required";
   verify_inputs t;
+  List.iter (fun (_, _, observations) -> validate_generic ~vectors ~observations:!observations) t.sources;
+  let vector_ids = Yojson.Safe.Util.member "vector_ids" (Yojson.Safe.from_string evidence) in
+  require (vector_ids = `List (List.map (fun (id, _) -> str id) vectors)) "machine/generic vector inventory mismatch";
   let evidence_file = write t "cell_evidence.json" evidence in
   let sources = List.sort (fun (a,_,_) (b,_,_) -> compare a b) t.sources |> List.map (fun (_,row,observations) ->
       `Assoc ["compile", row; "reference_observations", `List (List.rev !observations)]) in
@@ -134,5 +155,7 @@ let finish t ~evidence =
           "sha256_after", str t.program_sha256];
       "policy_preview", (match t.policy_preview with None -> `Null
         | Some (directory, digest) -> `Assoc ["directory", str directory; "manifest_sha256", str digest]);
+      "generic_vectors", `List (List.map (fun (id, input) ->
+          `Assoc ["id", str id; "input", data_json input]) vectors);
       "evidence", evidence_file; "sources", `List sources])));
   t.closed <- true
