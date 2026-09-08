@@ -152,9 +152,69 @@ let test_value_and_range_desugaring _ =
         {program with body=C.strip_locations term}).body))
     Cabol_common.Optimization_level.[O0; O1; O2; O3]
 
+let rec value_origins origin = function
+  | C.TLocated (loc, t) -> value_origins (Some loc) t
+  | C.TValue value -> [value,origin]
+  | C.TVar _ | C.TError _ -> []
+  | C.TLet (_,a,b) | C.TLetCont (_,_,a,b) -> value_origins origin a @ value_origins origin b
+  | C.TApp (f,args) -> value_origins origin f @ List.concat_map (value_origins origin) args
+  | C.TContApp (_,args) | C.TPrimApp (_,args,_) -> List.concat_map (value_origins origin) args
+  | C.TIf (a,b,c) -> List.concat_map (value_origins origin) [a;b;c]
+  | C.TSelect (a,_) | C.THalt a -> value_origins origin a
+
+let test_scalar_scope_and_explicit_use _ =
+  let span line : A.loc = {filename="scalar-scope.cabol"; line_start=line; line_end=line;
+                           col_start=3; col_end=24} in
+  let first = span 7 and second = span 12 and use = span 18 in
+  List.iter (fun value ->
+    let term = C.TLocated (first, C.TLet ("left", C.TValue value,
+      C.TLocated (second, C.TLet ("right", C.TValue value,
+        C.TContApp ("consume", [C.TVar "left"; C.TVar "right";
+                               C.TLocated (use, C.TVar "left")]))))) in
+    let program : C.program = {name="scalar-scope"; params=[]; body=term; var_encodings=[]} in
+    List.iter (fun level ->
+      let actual = (Cabol_cps.Optimize.optimize_at_level level program).body in
+      assert_equal ~msg:"fallback producers remain separate; explicit use wins"
+        [value,Some first; value,Some second; value,Some use] (value_origins None actual);
+      assert_bool "provenance does not change substitution semantics"
+        (C.semantic_equal actual (Cabol_cps.Optimize.optimize_at_level level
+          {program with body=C.strip_locations term}).body))
+      Cabol_common.Optimization_level.[O1; O2; O3])
+    C.[VInt 0; VInteger (Z.of_string "123456789012345678901"); VString "same";
+       VByteString (Bytes.of_string "same"); VBool true; VUnit]
+
+let test_explicit_replacement_and_shadowing _ =
+  let span line : A.loc = {filename="scalar-shadow.cabol"; line_start=line; line_end=line;
+                           col_start=1; col_end=9} in
+  let outer = span 2 and producer = span 6 and use = span 11 in
+  let explicit = C.TLocated (outer, C.TLet ("x", C.TLocated (producer, C.TValue (C.VInt 7)),
+    C.TLocated (use, C.THalt (C.TVar "x")))) in
+  assert_equal ~msg:"already located replacement keeps its producer"
+    [C.VInt 7,Some producer] (value_origins None (Cabol_cps.Optimize.optimize_term explicit));
+  let shadowed = C.TLocated (outer, C.TLet ("x", C.TValue (C.VInt 1),
+    C.TLocated (producer, C.TLet ("x", C.TValue (C.VInt 2), C.THalt (C.TVar "x"))))) in
+  assert_equal ~msg:"shadowing does not acquire an outer scalar's origin"
+    [C.VInt 2,Some producer] (value_origins None (Cabol_cps.Optimize.optimize_term shadowed))
+
+let test_explicit_when_condition _ =
+  let span line column : A.loc = {filename="condition.cabol"; line_start=line; line_end=line;
+                                  col_start=column; col_end=column+2} in
+  let left = A.{node=AEOperand (OpInteger 3); loc=span 5 2}
+  and right = A.{node=AEOperand (OpInteger 8); loc=span 5 10} in
+  let condition = A.{node=CondCompare (left,LessThan,right); loc=span 5 2} in
+  let clause = A.{node=Condition condition; loc=span 4 1} in
+  let term = Cabol_cps.Transform_evaluate.transform_evaluate
+    (fun _ _ -> C.TValue C.VUnit) Cabol_cps.Transform_context.empty_context "subject"
+    [clause,[]] None in
+  assert_equal ~msg:"explicit WHEN condition keeps its operand spans"
+    [3,Some left.loc; 8,Some right.loc] (integer_origins None term)
+
 let () = run_test_tt_main ("CPS producer seams" >::: [
   "independent loop scalar producers" >:: test_loop;
   "shifted renamed reordered scalar producers" >:: test_shifted_reordered_loop;
   "authored range bounds" >:: test_range_fixture;
   "value and range desugaring across levels" >:: test_value_and_range_desugaring;
+  "scalar fallback and explicit use across value types" >:: test_scalar_scope_and_explicit_use;
+  "located replacements and shadowing" >:: test_explicit_replacement_and_shadowing;
+  "explicit WHEN condition remains precise" >:: test_explicit_when_condition;
 ])
