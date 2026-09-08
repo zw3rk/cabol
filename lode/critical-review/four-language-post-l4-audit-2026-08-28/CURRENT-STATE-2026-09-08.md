@@ -1189,3 +1189,22 @@ paired RED/GREEN commits (`9dd925a0b`/`6c67fe02d`,10/10). The source owner is
 reproducing reuse-A-as-B before sealing opaque generation captures, then
 repairing truthful late-finalization outcomes with fault injection. Those
 repairs and the remaining complete producer are already authorized.
+
+### Reviewed constant repair ready for integrated regeneration
+
+Independent Astra review APPROVES `613428689` for bounded source integration.
+It independently checks 64 exact UPLC pairs,225 unchanged source interfaces,
+40 source-aware occurrence positives and44 wrong-owner negatives,20 focused
+tests,17 targeted folding/substitution controls and800 optimizer serialization
+comparisons. Complete review is preserved verbatim, SHA-256
+`6edefcf21cf1946ed3db1d377bcad0a0b53e79ed3fe69c39931e93b89a7b4a96`.
+Distinct-producer folds deliberately retain a conservative origin policy;
+precise ownership for every such fold is not claimed.
+
+The supervisor read that review and confirms existing authorization covers
+integration and scheduled composition checks. Regenerate a fresh169-program
+A/B map proposal from the repaired integrated source; old patch20ae95 remains
+rejected. Final qualification/D123 must bind the repaired compiler/source
+closure. Earlier f7 D123 remains useful historical/subgate evidence, not the
+final post-repair qualification. Coordinate package and full40 gates after
+the intended source composition is ready, avoiding redundant broad builds.

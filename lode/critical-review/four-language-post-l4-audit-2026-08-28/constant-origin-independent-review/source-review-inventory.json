@@ -1,0 +1,56 @@
+[
+  {
+    "path": "src/uplc/codegen_textual.ml",
+    "bytes": 20647,
+    "sha256": "4622e9c9eb9554515847b3365f54821dc19a445595c301a4a020fcbd2760c3d4",
+    "unchanged_from_base": false
+  },
+  {
+    "path": "src/uplc/optimize.ml",
+    "bytes": 33683,
+    "sha256": "64b24171065f0a2c5a430864a05e19fb4095378d17caad171f6728efb26f33ef",
+    "unchanged_from_base": false
+  },
+  {
+    "path": "src/uplc/span_final_complete.ml",
+    "bytes": 18966,
+    "sha256": "91965f3e6a7f7e8d45c10ed7604f85795a3048274d90f7a6632d9a4a66fd472b",
+    "unchanged_from_base": false
+  },
+  {
+    "path": "src/uplc/span_tree_enhanced.ml",
+    "bytes": 7696,
+    "sha256": "6010b66853b3c50be95513d93c06af549f79669453c1ae613617f7bcb87c7777",
+    "unchanged_from_base": true
+  },
+  {
+    "path": "src/uplc/cse.ml",
+    "bytes": 14089,
+    "sha256": "21ebf8f7e8fb62295696a47f50f69708b9144690ae147ae4d7162f0173b55548",
+    "unchanged_from_base": true
+  },
+  {
+    "path": "src/cps/transform_utils.ml",
+    "bytes": 17092,
+    "sha256": "9020ae92dd9b5024f73bd67f68b96c3d73c6d8bf00aed0a9aca8b3ca1bbfb0d9",
+    "unchanged_from_base": true
+  },
+  {
+    "path": "src/cps/transform.ml",
+    "bytes": 246991,
+    "sha256": "2726a86530efeee4ac5fca4ff860dd6d02f727756977bc4453373108ca0b0110",
+    "unchanged_from_base": true
+  },
+  {
+    "path": "src/backend/compile.ml",
+    "bytes": 20391,
+    "sha256": "ff590807fbfce8efbb9347f475832681c057041aa32342a385386882f1c79fe0",
+    "unchanged_from_base": true
+  },
+  {
+    "path": "scripts/check_golden_sourcemap_candidates.py",
+    "bytes": 20113,
+    "sha256": "b80e1395aef061d191a9fca05827e194bb265d2308f75de9e6c9024f42012319",
+    "unchanged_from_base": true
+  }
+]

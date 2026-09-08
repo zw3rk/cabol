@@ -1,0 +1,58 @@
+[
+  {
+    "argv": [
+      "timeout",
+      "--kill-after=15s",
+      "120s",
+      "ocamlfind",
+      "ocamlopt",
+      "-package",
+      "zarith,digestif.ocaml,unix,str",
+      "-linkpkg",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/common",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/common/.cabol_common.objs/byte",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/common/.cabol_common.objs/native",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/validation",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/validation/.cabol_validation.objs/byte",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/validation/.cabol_validation.objs/native",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/cps",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/cps/.cabol_cps.objs/byte",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/cps/.cabol_cps.objs/native",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/uplc",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/uplc/.cabol_uplc.objs/byte",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/uplc/.cabol_uplc.objs/native",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/common/cabol_common.cmxa",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/validation/cabol_validation.cmxa",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/cps/cabol_cps.cmxa",
+      "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/_build/default/src/uplc/cabol_uplc.cmxa",
+      "baseline_optimize.ml",
+      "origin_probe.ml",
+      "-o",
+      "origin_probe.exe"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/constant-origin-independent-evidence",
+    "exit": 0
+  },
+  {
+    "argv": [
+      "timeout",
+      "--kill-after=15s",
+      "120s",
+      "./origin_probe.exe"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/constant-origin-independent-evidence",
+    "exit": 0
+  }
+]
