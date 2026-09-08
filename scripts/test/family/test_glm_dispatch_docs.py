@@ -520,6 +520,10 @@ ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZCODE_CJS" --mode yolo
 
     def test_static_dispatch_assignment_flow(self) -> None:
         prefixes = ('dispatcher=./glm-dispatch.sh\nalias="$dispatcher"\n',
+                    'dispatcher=./glm-dispatch.sh\nalias="${dispatcher#not-a-prefix}"\n',
+                    'dispatcher=./glm-dispatch.sh\nalias="${dispatcher%not-a-suffix}"\n',
+                    'dispatcher=./glm-dispatch.sh\nalias="${dispatcher/not-present/replacement}"\n',
+                    'dispatcher=./glm-dispatch.sh\nprintf "%s\\n" "${alias:=$dispatcher}"\n',
                     'printf "%s\\n" "${alias:=./glm-dispatch.sh}"\n',
                     'printf "%s\\n" "${alias=./glm-dispatch.sh}"\n')
         for prefix in prefixes:
@@ -530,6 +534,9 @@ ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZCODE_CJS" --mode yolo
                     'glm_bounded_start 10 "$alias" --sync --task t --branch b '
                     '--base c --controller-root /tmp/c\nglm_bounded_wait\n```\n'))
         self.assertEqual([], self.errors('```bash\nprinter=printf\nalias="$printer"\n'
+            '"$alias" "%s\\n" ./glm-dispatch.sh\n```\n'))
+        self.assertEqual([], self.errors('```bash\ndispatcher=./glm-dispatch.sh\n'
+            'alias="${dispatcher#not-a-prefix}"\nalias=printf\n'
             '"$alias" "%s\\n" ./glm-dispatch.sh\n```\n'))
 
     def test_static_bounded_dispatch_is_accepted(self) -> None:
