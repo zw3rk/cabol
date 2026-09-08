@@ -15,7 +15,15 @@ import qualification_preview as preview
 class PreviewTests(unittest.TestCase):
     def setUp(self):
         self.manifest = law.load_manifest()
-        self.observations = law.loads_strict_json(law.EVIDENCE.read_text(), "PREVIEW")
+        legacy = law.loads_strict_json(law.EVIDENCE.read_text(), "PREVIEW")
+        # Neutral render fixtures only. They contain no artifact/review roots,
+        # outcomes or acceptance rows and are never proposed as live evidence.
+        self.observations = {"implementations": [
+            {"source_path": row["source_path"],
+             "source_root": hashlib.sha256(b"cabol.family.source\x1f" +
+                 (law.ROOT / row["source_path"]).read_bytes()).hexdigest(),
+             "parser_located": True, "checker_located": True}
+            for row in legacy["implementations"]]}
         self.rows = [tuple(row[:3]) + (row[4], "L4", "published")
                      for row in self.manifest["implementation_rows"]]
 
@@ -65,6 +73,22 @@ class PreviewTests(unittest.TestCase):
                 observations["implementations"][0]["source_path"] = "../borrowed"
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
                 preview.render(self.manifest, self.rows, observations)
+
+    def test_default_rendering_matches_explicit_render_inputs(self):
+        promotion = (self.rows, ["fixture support source remains unselected"])
+        with mock.patch.object(law, "promotion_rows", return_value=promotion), \
+                mock.patch.object(law, "load_evidence", return_value=self.observations):
+            self.assertEqual(law.generated_block(self.manifest),
+                             law.generated_block(self.manifest, promotion=promotion))
+            self.assertEqual(law.report_text(self.manifest), law.report_text(
+                self.manifest, promotion=promotion, observations=self.observations))
+            self.assertEqual(law.derived_cell_gates(self.manifest),
+                             law.derived_cell_gates(self.manifest, promotion=promotion))
+
+    def test_stale_legacy_summary_is_not_requalified(self):
+        legacy = law.loads_strict_json(law.EVIDENCE.read_text(), "PREVIEW")
+        with self.assertRaisesRegex(ValueError, "stale observed source"):
+            preview.render(self.manifest, self.rows, legacy)
 
     def test_cell_minimum_and_gate_are_derived(self):
         rows = list(self.rows)
