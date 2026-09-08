@@ -553,8 +553,13 @@ let test_fc01_runtime_differentials _ =
   let eight_outputs = List.init 8 (fun i -> ("ben", i + 5)) in
   assert_eval "FC01 eight outputs at traversal boundary" "accept" arts
     (data ~outputs:eight_outputs ["ben"]);
-  assert_eval "FC01 ninth output walks until null" "accept" arts
+  assert_eval "canonical FC01 ninth output exceeds sealed bound" "reject" arts
     (data ~outputs:(eight_outputs @ [("ben", 5)]) ["ben"]);
+  let early_payment = ("ben", 40) :: List.init 7 (fun i -> ("other", i + 1)) in
+  assert_eval "canonical FC01 early payment with eight outputs" "accept" arts
+    (data ~outputs:early_payment ["ben"]);
+  assert_eval "canonical FC01 early payment cannot hide an unrelated ninth output"
+    "reject" arts (data ~outputs:(early_payment @ [("other", 8)]) ["ben"]);
   let malformed_signatories = malformed_fc01_field 8 (U.DataList [U.I Z.zero]) in
   assert_eval "FC01 malformed signatory projection" "reject" arts malformed_signatories;
   let malformed_validity = malformed_fc01_field 7 (U.B (Bytes.of_string "bad-range")) in
@@ -691,7 +696,7 @@ let test_negative_diagnostics _ =
        source_with ~needle:"bounded 8" ~replacement:"bounded 0" fc03_source);
       ("runtime bound negative", ["PASC-P5-E010"],
        source_with ~needle:"bounded 8" ~replacement:"bounded -1" fc03_source);
-      (* Author-declared `bounded 9` is language; 0 / negative still error. *)
+      (* Positive authored bounds parse; the canonical compiler requires 8. *)
       ("malformed requirement", ["PASC-P5-E010"],
        source_with ~needle:") >= 2" ~replacement:">= 2" fc03_source);
       ("trailing syntax", ["PASC-P5-E010"], fc03_source ^ " trailing");
@@ -712,8 +717,33 @@ let test_negative_diagnostics _ =
   in
   author_bound_ok ~label:"capacity-four-is-language" ~needle:"max 3"
     ~replacement:"max 4";
-  author_bound_ok ~label:"runtime-bound-nine-is-language" ~needle:"bounded 8"
-    ~replacement:"bounded 9"
+  ignore (parsed ~filename:"canonical-runtime-bound-eight.pascard" fc03_source);
+  ignore (artifact "canonical-runtime-bound-eight"
+    (V2.compile_source ~filename:"canonical-runtime-bound-eight.pascard" fc03_source));
+  let source = source_with ~needle:"bounded 8" ~replacement:"bounded 9" fc03_source in
+  let filename = "runtime-bound-nine-is-language.pascard" in
+  ignore (parsed ~filename source);
+  List.iter
+    (fun (expected_filename, outcome) ->
+      assert_equal ~msg:"canonical bounded9 has no artifact" None
+        outcome.Cabol_backend.Compile.artifacts;
+      let errors = List.filter
+          (fun (d : Cabol_backend.Diagnostic.t) -> d.severity = Error)
+          outcome.diagnostics in
+      match errors with
+      | [ diagnostic ] ->
+          assert_equal "PASC-P5-E010" diagnostic.code;
+          assert_equal "runtime signatory bound must equal the enrolled bound 8"
+            diagnostic.message;
+          (match diagnostic.primary with
+          | None -> assert_failure "canonical bounded9 needs an exact source span"
+          | Some loc ->
+              assert_equal expected_filename loc.filename;
+              assert_equal (6, 54, 6, 55)
+                (loc.line_start, loc.col_start, loc.line_end, loc.col_end))
+      | _ -> assert_failure "canonical bounded9 needs exactly one owned error")
+    [ filename, V2.compile_source ~filename source;
+      "<input>", Cabol_pascard.Pascard.compile_source source ]
 
 let test_huge_integer_diagnostics _ =
   let huge = "999999999999999999999999999999999999999999999999999999999999" in
