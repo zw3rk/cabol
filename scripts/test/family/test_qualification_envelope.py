@@ -20,6 +20,35 @@ class EnvelopeBoundaryTests(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(envelope.Rejected):
                 envelope.loads(raw)
 
+    def test_private_data_keeps_integer_constructor_tags_exact(self):
+        for data in [['c', 0, []], ['l', [['c', 1, []]]], ['m', [[['i', 0], ['c', 0, []]]]]]:
+            envelope.shape(data, 'data', 'test Data')
+        for data in [['c', False, []], ['l', [['c', True, []]]],
+                     ['m', [[['c', False, []], ['i', 0]]]], ['c', 0.0, []]]:
+            with self.subTest(data=data), self.assertRaises(envelope.Rejected):
+                envelope.shape(data, 'data', 'test Data')
+
+    def test_reference_text_matches_each_result_kind(self):
+        positives = [('success-unit', 'Success(unit)'), ('success-closure', 'Success(<closure>)'),
+                     ('success-other', 'Success(123)'), ('success-other', 'Success(<delay>)'),
+                     ('failure', 'Failure("error")'), ('unsupported', 'Unsupported("builtin")')]
+        for kind, text in positives:
+            envelope.validate_reference_text(kind, text)
+        for kind, text in [('failure', 'Success(unit)'), ('unsupported', 'Failure("error")'),
+                           ('success-other', 'Success(unit)'), ('success-unit', 'Success(<closure>)'),
+                           ('success-closure', 'Success(1)'), ('unknown', 'Success(unit)'),
+                           ('failure', 'Failure(unquoted)'), ('success-other', 'Success(nonsense)')]:
+            with self.subTest(kind=kind, text=text), self.assertRaises(envelope.Rejected):
+                envelope.validate_reference_text(kind, text)
+
+    def test_compile_observation_labels_are_finite_and_lambda_count_nonnegative(self):
+        for level in ['O0', 'O1', 'O2', 'O3']:
+            for mode in [None, 'host-fold', 'residual', 'fixture-residual']:
+                envelope.validate_compile_labels(dict(effective_optimization=level, residual_mode=mode, outer_lambdas=0))
+        for level, mode, count in [('O9', None, 0), ('O1', 'unknown', 0), ('O1', None, -1), ('O1', None, True)]:
+            with self.subTest(level=level, mode=mode, count=count), self.assertRaises(envelope.Rejected):
+                envelope.validate_compile_labels(dict(effective_optimization=level, residual_mode=mode, outer_lambdas=count))
+
     def test_payload_binds_exact_regular_file_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
