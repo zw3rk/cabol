@@ -51,6 +51,13 @@ test-family-source-sidecar: ## Check private source-output and frozen-policy byt
 	@OUNIT_RUNNER=sequential timeout 120 dune exec -j1 test/family/test_qualification_source_output.exe -- -runner sequential
 
 .PHONY: test-family-source-sidecar
+.PHONY: test-family-qualification-envelope check-family-qualification-envelope
+test-family-qualification-envelope: ## Test strict private qualification inputs without accepting evidence
+	@timeout 120 python3 -B scripts/test/family/test_qualification_envelope.py
+
+check-family-qualification-envelope: ## Validate a complete UNACCEPTED candidate and retained publisher outcome
+	@timeout 300 python3 -B scripts/test/family/qualification_envelope.py --candidate "$${CABOL_FAMILY_QUALIFICATION_CANDIDATE:?set candidate directory}" --expected-commit "$${CABOL_FAMILY_QUALIFICATION_COMMIT:?set reviewed commit}" --expected-tree "$${CABOL_FAMILY_QUALIFICATION_TREE:?set reviewed staged tree}"
+
 .PHONY: preview-family-qualification
 preview-family-qualification: ## Write an exclusive UNACCEPTED family document preview
 	@timeout 120 python3 scripts/test/family/qualification_preview.py --proposed-rows "$${CABOL_FAMILY_PROPOSED_ROWS:?set proposed rows path}" --observations "$${CABOL_FAMILY_SOURCE_OBSERVATIONS:?set source observations path}" --output "$${CABOL_FAMILY_PREVIEW_OUTPUT:?set new temporary output path}"

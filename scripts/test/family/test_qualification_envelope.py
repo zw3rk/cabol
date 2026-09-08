@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import copy
 
 import qualification_envelope as envelope
 
@@ -48,6 +49,51 @@ class EnvelopeBoundaryTests(unittest.TestCase):
                          {'a': {'key': 'a'}, 'b': {'key': 'b'}})
         with self.assertRaises(envelope.Rejected):
             envelope.indexed([{'key': 'a'}, {'key': 'a'}], 'key', 'test')
+
+    def test_recursive_closed_shapes_do_not_widen_the_public_core(self):
+        diagnostic = {'schema': 'cabol.family.diagnostic/v1', 'code': 'TEST-ONLY',
+                      'span': dict(line_start=1, column_start=0, line_end=1, column_end=1)}
+        core = {'schema': 'cabol.family.l4-facts/v1', 'publication_input_root': '1'*64,
+                'reproducibility_root': '2'*64, 'diagnostic': diagnostic, 'route_enrolled': True}
+        # Schema-only fixture: no source, publication, reviewer or accepted bundle.
+        envelope.shape(core, envelope.L4_CORE, 'test-only core shape')
+        for mutate in [lambda x: x.update(publication_provenance='exact_public_route_v1'),
+                       lambda x: x['diagnostic']['span'].update(line_start=True),
+                       lambda x: x['diagnostic'].update(extra=0),
+                       lambda x: x.update(route_enrolled=False)]:
+            wrong = copy.deepcopy(core)
+            mutate(wrong)
+            with self.assertRaises(envelope.Rejected):
+                envelope.shape(wrong, envelope.L4_CORE, 'test-only core shape')
+
+    def test_publisher_uncertainty_is_retained_and_hash_bound(self):
+        row = {'schema': 'cabol.family.qualification-publisher/1', 'status': 'UNACCEPTED',
+               'candidate_sha256': '1'*64, 'provenance_sha256': '2'*64, 'outcome': 'published',
+               'durability': {'state': 'confirmed', 'reason': None}}
+        self.assertEqual(envelope.validate_publisher(row, '1'*64, '2'*64), row['durability'])
+        uncertain = copy.deepcopy(row)
+        uncertain['durability'] = {'state': 'uncertain', 'reason': 'TEST-ONLY injected parent sync failure'}
+        self.assertEqual(envelope.validate_publisher(uncertain, '1'*64, '2'*64), uncertain['durability'])
+        for mutant in [dict(row, status='RUNNING-UNACCEPTED'), dict(row, candidate_sha256='3'*64),
+                       dict(row, durability={'state': 'uncertain', 'reason': None}),
+                       dict(row, durability={'state': 'confirmed', 'reason': 'ignored failure'}),
+                       dict(row, reviewer='not permitted')]:
+            with self.subTest(mutant=mutant), self.assertRaises(envelope.Rejected):
+                envelope.validate_publisher(mutant, '1'*64, '2'*64)
+
+    def test_copied_payload_map_retains_exact_names_and_bytes(self):
+        data = b'TEST-ONLY-NOT-EVIDENCE'
+        desc = {'file': 'copied', 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+        rows = [{'path': 'source/actual', 'payload': desc}]
+        mapping = envelope.mapped_payloads({'copied': data}, rows, 'test')
+        public_descriptor = dict(path='source/actual', bytes=len(data), sha256=desc['sha256'])
+        self.assertEqual(envelope.mapped_descriptor(mapping, public_descriptor), data)
+        for bad in [dict(public_descriptor, path='source/other'), dict(public_descriptor, bytes=True),
+                    dict(public_descriptor, sha256='0'*64)]:
+            with self.assertRaises(envelope.Rejected):
+                envelope.mapped_descriptor(mapping, bad)
+        with self.assertRaises(envelope.Rejected):
+            envelope.mapped_payloads({'copied': data}, rows + rows, 'test')
 
 
 if __name__ == '__main__':

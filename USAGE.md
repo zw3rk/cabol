@@ -310,3 +310,22 @@ The emitter validates the chosen SPEC bytes against that preview and keeps the
 existing whole-SPEC hash domain. Sidecars retain exact source/SPEC/pretty-UPLC,
 actual effective optimization, and raw reference inputs/results. They contain
 no reviewer or approval. The positional output-path mode remains available.
+
+Validate a complete private candidate only after the real full-40 producer
+has retained its source, process, artifact and document inputs:
+
+```sh
+CABOL_FAMILY_QUALIFICATION_CANDIDATE=/private/tmp/run/candidate \
+CABOL_FAMILY_QUALIFICATION_COMMIT=<reviewed-commit> \
+CABOL_FAMILY_QUALIFICATION_TREE=<reviewed-staged-tree> \
+make check-family-qualification-envelope
+```
+
+The checker reads the sibling `candidate.publisher.json`. Exit 0 means the
+unaccepted input checks pass and the publisher reported confirmed durability.
+Exit 2 retains a valid but uncertain publication outcome; it must not count
+as confirmed qualification. Exit 1 rejects an incomplete or inconsistent
+input. Output includes the exact roots for independent review. It supplies
+no reviewer verdict and writes no acceptance ledger, overlay or documents.
+The public five-field L4 core remains separate from the private envelope.
+Run its bounded controls with `make test-family-qualification-envelope`.
