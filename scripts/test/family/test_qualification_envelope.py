@@ -81,20 +81,31 @@ class EnvelopeBoundaryTests(unittest.TestCase):
             with self.subTest(mutant=mutant), self.assertRaises(envelope.Rejected):
                 envelope.validate_publisher(mutant, '1'*64, '2'*64)
 
-    def test_evaluator_result_agrees_with_retained_native_classification(self):
+    def test_evaluator_result_requires_actual_unit_and_observed_evaluation_rejection(self):
         unit = b'(program 1.1.0 (con unit ()))\n'
-        # These reproduce the existing native contains_unit rule exactly.
-        envelope.validate_evaluator_result('exit:0', unit, True)
-        envelope.validate_evaluator_result('exit:1', unit, False)
-        envelope.validate_evaluator_result('exit:0', b'TEST-ONLY-NON-UNIT', False)
-        for status, stdout, actual in [('exit:1', unit, True),
-                                       ('exit:0', b'TEST-ONLY-NON-UNIT', True),
-                                       ('exit:0', unit, False),
-                                       ('signal:9', b'', False),
-                                       ('failure:timed-out', b'', False),
-                                       ('exit:abc', b'', False)]:
+        closure = b'(program 1.1.0 (lam arg (con unit ())))\n'
+        evaluation_error = b'input.uplc:14:57: Evaluation error: Encountered error term\n'
+        type_error = b'Type mismatch: unConstrData((B #626164)) failed: expected Constr, got non-tagged data\n'
+        envelope.validate_evaluator_result('exit:0', unit, True, b'({cpu: 1 | mem: 1})\n')
+        envelope.validate_evaluator_result('exit:1', b'', False, evaluation_error)
+        envelope.validate_evaluator_result('exit:1', b'', False, type_error)
+        # A returned lambda containing Unit is under-applied, even with exit 0.
+        # It is neither demonstrated validator acceptance nor rejection.
+        for status, stdout, actual, stderr in [
+                ('exit:0', closure, True, b''), ('exit:0', closure, False, b''),
+                ('exit:1', unit, True, evaluation_error),
+                ('exit:0', b'TEST-ONLY-NON-UNIT', True, b''),
+                ('exit:0', unit, False, b''),
+                ('exit:1', unit, False, evaluation_error),
+                ('exit:1', b'', False, b'input parse failed'),
+                ('exit:1', b'', False, b''),
+                ('exit:124', b'', False, b'timed out'),
+                ('exit:137', b'', False, b'killed'),
+                ('signal:9', b'', False, b''),
+                ('failure:timed-out', b'', False, b''),
+                ('exit:abc', b'', False, b'')]:
             with self.subTest(status=status, actual=actual), self.assertRaises(envelope.Rejected):
-                envelope.validate_evaluator_result(status, stdout, actual)
+                envelope.validate_evaluator_result(status, stdout, actual, stderr)
 
     def test_copied_payload_map_retains_exact_names_and_bytes(self):
         data = b'TEST-ONLY-NOT-EVIDENCE'
