@@ -80,6 +80,9 @@ test -f "$workdir/terminated"
 if glm_test_cleanup_group_alive "$owned_pid"; then
   echo "owned process group survived cleanup: $owned_pid" >&2
   exit 1
+else
+  observation_ec=$?
+  test "$observation_ec" -eq 1 || exit 1
 fi
 
 # Negative: a separate generation using the same executable remains alive.
