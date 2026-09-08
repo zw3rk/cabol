@@ -1778,3 +1778,29 @@ Paired controls,all409 main cases,fullP3,independent scoped review and full
 composed PasCard gate remain required. This resolves these compatibility
 tests only; no broader expectation refresh. Decisions are supervisor
 selections under delegation, not verbatim user selections.
+
+
+## Supervisor delegated decision K-CMI-REBUILD-01 — exact binary boundary approved
+
+Under the user's delegation, "Also review the APPROVAL-PACKAET, and andwer
+with the best/appropriate answers.", the supervisor APPROVED precisely:
+
+- Cabol_karda__Fc05_cps self CRC
+  87ee8251e9d7adb97be0d8be5325e0bf ->641d631b29343921087a0047a2f8c267.
+- Cabol_karda__Smoke self CRC
+  14dc3d1d4c509916909876bfb5a362ea ->61900a4748c1dd1b64b5caf3d340773a.
+
+Baseline969d5ef5a/candidate d87afcd8a, with identical production source
+through approved test-only descendantc74fed19d. Clients must rebuild; do
+not claim old compiled-object reuse. Supervisor reviewed comparison.json
+and independent client-boundary.py/results: baseline clients compile/link/run;
+same source rebuilt on candidate compiles/links/runs; both stale candidate
+links reject naming the changed interface; four complete inferred outputs
+are identical. Every retained stdout/stderr SHA independently verified, zero
+mismatches. client-boundary-runs.json SHA256
+accff2a07efc71ec57283b62bea8e5a213ea47ce59090a7fa324e2d2e231f17f.
+Inventory34 unchanged;86shared CMIs identical. This is supervisor delegated
+binary-compatibility approval for exactly these units, not verbatim user
+selections, source API expansion, blanket CRC updates or old-client reuse.
+Preserve final independent report verbatim and obtain disposition against
+this explicit decision without repeating completed read-only measurements.
