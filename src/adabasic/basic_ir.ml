@@ -1067,14 +1067,15 @@ let fold_reject_message (p : program) : (string option, string) result =
 let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "AdaBasic Basic_ir: empty program name"
   else
-    let sp = span_for p.name in
     match fold_stmt p.functions p.type_table p.maps p.tx_outputs (const_env p.consts) p.body with
     | Error m -> Error m
     | Ok Fold_accept ->
-        let body = Cps_builder.halt sp (Cps_builder.unit sp) in
+        (* Raw BasicIR has no source occurrence. Do not invent one from the
+           program name when returning its folded CPS. *)
+        let body = Cps_ast.THalt (Cps_ast.TValue Cps_ast.VUnit) in
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())
     | Ok (Fold_reject msg) ->
-        let body = Cps_builder.error sp msg in
+        let body = Cps_ast.TError msg in
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())
 
 (* Residual builders historically terminate successful checks with [THalt

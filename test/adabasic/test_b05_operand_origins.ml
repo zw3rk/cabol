@@ -132,10 +132,22 @@ let test_context_repeated_source_operand _ =
     assert_equal ~msg:"repeated datum use does not collapse to either declaration or first occurrence"
       [9,35; 10,36] uses) first
 
+let test_raw_folded_outcomes_have_no_origin _ =
+  List.iter (fun x ->
+    let raw = Cabol_adabasic.Basic_ir.require_positive ~name:"Raw" ~x in
+    let program = match Cabol_adabasic.Basic_ir.to_cps raw with
+      | Ok program -> program | Error error -> assert_failure error in
+    assert_equal ~msg:"raw folded outcome has no primary origin" None (C.nearest_loc program.body);
+    assert_bool "raw folded outcome has no nested invented origin" (not (S.is_located program.body));
+    match x, program.body with
+    | 1, C.THalt (C.TValue C.VUnit) | -1, C.TError _ -> ()
+    | _ -> assert_failure "raw folded accept/reject semantics changed") [1; -1]
+
 let () = run_test_tt_main ("adabasic-operand-origins" >:::
   ["two uses and sibling isolation" >:: test_two_uses_and_sibling_isolation;
    "shadowed checked bindings" >:: test_shadowed_binding_identity;
    "nested override and raw path" >:: test_nested_origin_override;
    "collision-free identifiers" >:: test_identifier_namespace;
    "O0-O3 provenance and byte identity" >:: test_optimization_retains_operand_origins;
-   "public CONTEXT repeated operand" >:: test_context_repeated_source_operand])
+   "public CONTEXT repeated operand" >:: test_context_repeated_source_operand;
+   "raw folded accept and reject" >:: test_raw_folded_outcomes_have_no_origin])

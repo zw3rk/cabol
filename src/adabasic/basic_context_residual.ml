@@ -236,17 +236,37 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
 
 (* Nest later REQUIREs inside earlier ones so evaluation/diagnostics hit the
    first written REQUIRE first (source order), not the reverse wrap order. *)
-let rec lower_requires operands scope binders ~leg_prefix success = function
-  | [] -> Ok success
-  | { Core.node = Core.Require expr; _ } :: rest -> (
-      let* inner = lower_requires operands scope binders ~leg_prefix success rest in
-      lower_require operands scope binders ~leg_prefix expr.Core.span inner expr)
-  | _ :: _ ->
-      error_at
-        { Syntax.start = { filename = "<context>"; line = 1; column = 0 };
-          stop = { filename = "<context>"; line = 1; column = 0 } }
-        malformed_core
-        "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
+let lower_requires operands scope binders ~leg_prefix success statements =
+  (* A repeated source REQUIRE needs a fresh fragment site. Keep the first
+     site's historical name, and allocate later sites in source order before
+     lowering. This is only generated-name ownership; operand origins remain
+     attached to their checked expression identities. *)
+  let role (expression : Core.expr) =
+    match expression.node with
+    | Core.Transaction_signed_by _ -> "signer"
+    | Core.Transaction_validity_starts_at_or_after _ -> "validity"
+    | Core.Transaction_validity_starts_after _ -> "validity-after"
+    | Core.Value_paid_to_at_least _ -> "paid"
+    | Core.Sha2_256_equals _ -> "hashlock"
+    | _ -> "unsupported"
+  in
+  let rec walk seen = function
+    | [] -> Ok success
+    | { Core.node = Core.Require expr; _ } :: rest ->
+        let role = role expr in
+        let previous = List.length (List.filter (( = ) role) seen) in
+        let prefix = if previous = 0 then leg_prefix
+          else Printf.sprintf "%s-repeat-%s-%d" leg_prefix role previous in
+        let* inner = walk (role :: seen) rest in
+        lower_require operands scope binders ~leg_prefix:prefix expr.Core.span inner expr
+    | _ :: _ ->
+        error_at
+          { Syntax.start = { filename = "<context>"; line = 1; column = 0 };
+            stop = { filename = "<context>"; line = 1; column = 0 } }
+          malformed_core
+          "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
+  in
+  walk [] statements
 
 let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
   let* prefix = arm_prefix arm.body arm.span in
