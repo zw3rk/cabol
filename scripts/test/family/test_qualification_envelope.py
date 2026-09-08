@@ -49,6 +49,18 @@ class EnvelopeBoundaryTests(unittest.TestCase):
             with self.subTest(level=level, mode=mode, count=count), self.assertRaises(envelope.Rejected):
                 envelope.validate_compile_labels(dict(effective_optimization=level, residual_mode=mode, outer_lambdas=count))
 
+    def test_artifact_logical_paths_bind_the_corresponding_publication_role(self):
+        files = [{'role': 'artifact:uplc', 'path': 'artifacts/test.uplc'},
+                 {'role': 'artifact:source-map', 'path': 'artifacts/test.uplc.map'}]
+        envelope.validate_artifact_path('artifacts/test.uplc', 'artifact:uplc', files)
+        envelope.validate_artifact_path('artifacts/test.uplc.map', 'artifact:source-map', files)
+        for path, role, rows in [('wrong/test.uplc', 'artifact:uplc', files),
+                                 ('artifacts/test.uplc.map', 'artifact:uplc', files),
+                                 ('artifacts/test.uplc', 'artifact:compact-uplc', files),
+                                 ('artifacts/test.uplc', 'artifact:uplc', files + files[:1])]:
+            with self.subTest(path=path, role=role), self.assertRaises(envelope.Rejected):
+                envelope.validate_artifact_path(path, role, rows)
+
     def test_original_manifest_binding_rejects_rewritten_or_missing_capture(self):
         with tempfile.TemporaryDirectory() as directory:
             original = Path(directory)/'UNACCEPTED.json'

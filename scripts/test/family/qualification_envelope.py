@@ -562,6 +562,11 @@ D3_RECEIPT = {'schema': 'cabol.family.publication-d3/v1',
               'files': [{'path': str, 'role': str, 'length': int, 'sha256': 'sha'}]}
 
 
+def validate_artifact_path(logical_path, role, files):
+    require([fact['path'] for fact in files if fact['role'] == role] == [logical_path],
+            'R2 artifact logical path differs from its original D3 role: ' + role)
+
+
 def publication_files(directory, raw, receipt):
     # These are the live owner's original D3 bytes, already validated against
     # its accepted pair member. This inspector is not an authenticity service
@@ -674,6 +679,8 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
             require((fact is None) == (role not in original_files), 'D3 artifact availability mismatch')
             if fact is not None:
                 require(blobs[fact['payload']['file']] == original_files[role], 'R2/D3 payload mismatch: ' + field)
+                if role.startswith('artifact:'):
+                    validate_artifact_path(fact['logical_path'], role, receipt['files'])
         require(generation['source']['logical_path'] == receipt['source_logical_path'].replace(':', '/')
                 and generation['invalid_source']['logical_path'] == receipt['invalid_source_logical_path'].replace(':', '/'),
                 'R2/D3 source logical path mismatch')
