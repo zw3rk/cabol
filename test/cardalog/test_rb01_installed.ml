@@ -37,6 +37,8 @@ let map = function Map values -> values | _ -> assert_failure "ledger map"
 
 let check label expected program data =
   let result = E.run_applied program [Data data] in
+  Printf.printf "%s: expected=%s actual=%s\n%!" label
+    (if expected then "accept" else "reject") (E.string_of_outcome result);
   assert_bool (label ^ ": " ^ E.string_of_outcome result)
     (if expected then E.is_unit_success result else E.is_failure result)
 
@@ -48,6 +50,8 @@ let signers program id =
   let set values = with_tx_field index (DataList values) data in
   let late n = List.init (n - List.length required) (fun _ -> filler) @ required in
   check (id ^ " missing needed signer") false program (set []);
+  check (id ^ " last signer is necessary") false program
+    (set (List.filteri (fun i _ -> i < List.length required - 1) required));
   check (id ^ " S8 needed last") true program (set (late 8));
   check (id ^ " S9 needed last") false program (set (late 9));
   check (id ^ " S9 early success") false program
@@ -96,6 +100,22 @@ let evidence_root = match Sys.getenv_opt "CARDALOG_RB01_EVIDENCE" with
   | None -> let p = Filename.temp_file "cardalog-rb01-retained-" "" in
       Sys.remove p; Unix.mkdir p 0o700; p
 
+(* Same canonical V3 payloads as the controller substrate gate: PubKey
+   credential, pool retirement, StakePoolVoter, and InfoAction proposal. *)
+let canonical_info selected_purpose tag =
+  let open Cabol_kernel.Script_context in
+  let c tag fields = Constr (Z.of_int tag, fields) in
+  let key = B (Bytes.make 28 '\238') in
+  let credential = c 0 [key] in
+  let fields = match selected_purpose with
+    | Minting -> [key]
+    | Spending -> [c 0 [B (Bytes.make 32 '\238'); I Z.zero]; c 1 []]
+    | Rewarding -> [credential]
+    | Certifying -> [I Z.zero; c 8 [key; I Z.zero]]
+    | Voting -> [c 2 [key]]
+    | Proposing -> [I Z.zero; c 0 [I Z.zero; credential; c 6 []]] in
+  c tag fields
+
 let test_route index (route, cases) _ =
   let root = Filename.concat evidence_root (Printf.sprintf "%02d" index) in
   if not (Sys.file_exists root) then Unix.mkdir root 0o700;
@@ -115,9 +135,10 @@ let test_route index (route, cases) _ =
   let program = Retained_uplc.program (read output.compact) in
   List.iter (fun id -> check id true program (input id)) cases;
   let selected = if String.starts_with ~prefix:"FC04/" route then 0 else 1 in
-  Cabol_backend.Enrolled_sc_fragment.purpose_shapes |> List.iter (fun (_, tag, arity) ->
+  Cabol_backend.Enrolled_sc_fragment.purpose_shapes |> List.iter (fun (purpose, tag, arity) ->
     if tag <> selected then
-      let info = Constr (Z.of_int tag, List.init arity (fun _ -> I Z.zero)) in
+      let info = canonical_info purpose tag in
+      assert_equal arity (match info with Constr (_, fields) -> List.length fields | _ -> 0);
       check (route ^ " wrong purpose " ^ string_of_int tag) false program
         (with_info info (input (List.hd cases))));
   (* A conflicting source purpose cannot borrow this route's retained body. *)
@@ -128,6 +149,30 @@ let test_route index (route, cases) _ =
     ~input_file:mutated ~output_file:(mutated ^ ".uplc") with
    | Error _ -> ()
    | Ok _ -> assert_failure (route ^ " accepted a conflicting source purpose"));
+  (* Keep the enrolled basename but replace the body with a valid source of
+     the opposite purpose. This positive twin proves that the source, rather
+     than the route name or the previous artifact, owns the emitted gate. *)
+  let changed_root = Filename.concat root "changed-purpose" in
+  if not (Sys.file_exists changed_root) then Unix.mkdir changed_root 0o700;
+  let changed_source = Filename.concat changed_root (Filename.basename source) in
+  let opposite_route, opposite_case = if selected = 0 then
+    "FC00/always-accept", "fc00-accept"
+    else "FC04/nft-mint-one-shot", "fc04-accept" in
+  write changed_source (read (route_source opposite_route));
+  let changed_output = outputs changed_root in
+  let changed_direct = match Cabol_cardalog.Cardalog_tooling.compile_public_structured
+    ~input_file:changed_source ~output_file:changed_output.pretty with
+    | Ok artifact -> artifact
+    | Error e -> assert_failure (Cabol_cardalog.Cardalog_tooling.format_compile_failure e) in
+  let result = run_compile ~source:changed_source changed_output in
+  assert_equal ~msg:result.stderr 0 result.status;
+  assert_equal ~msg:"changed source installed/direct identity" changed_direct.compact_uplc
+    (read changed_output.compact);
+  let changed_program = Retained_uplc.program (read changed_output.compact) in
+  check (route ^ " changed source selects opposite purpose") true changed_program
+    (input opposite_case);
+  check (route ^ " changed source rejects original purpose") false changed_program
+    (input (List.hd cases));
   if selected = 0 then mint program
   else if not (String.starts_with ~prefix:"FC00/" route) then
     List.iter (signers program) cases;
