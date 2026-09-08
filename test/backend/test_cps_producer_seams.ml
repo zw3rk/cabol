@@ -209,6 +209,102 @@ let test_explicit_when_condition _ =
   assert_equal ~msg:"explicit WHEN condition keeps its operand spans"
     [3,Some left.loc; 8,Some right.loc] (integer_origins None term)
 
+let scope_span line : A.loc =
+  {filename="continuation-scope.cabol"; line_start=line; line_end=line;
+   col_start=2; col_end=19}
+
+let assert_scalar_scope term expected =
+  let program : C.program = {name="continuation-scope"; params=[];
+                            body=term; var_encodings=[]} in
+  List.iter (fun level ->
+    let actual = (Cabol_cps.Optimize.optimize_at_level level program).body in
+    assert_equal ~msg:"each scalar retains its own producer or authored use"
+      expected (value_origins None actual);
+    assert_bool "location changes preserve erased CPS semantics"
+      (C.semantic_equal actual (Cabol_cps.Optimize.optimize_at_level level
+        {program with body=C.strip_locations term}).body))
+    Cabol_common.Optimization_level.[O1; O2; O3]
+
+let test_wrapper_chain_scope _ =
+  let first = scope_span 10 and second = scope_span 20 and use = scope_span 30 in
+  let located l t = C.TLocated (l,t) in
+  let wrappers = [located second;
+    (fun t -> located second (located second t));
+    (fun t -> located (scope_span 15) (located second t));
+    (fun t -> located second (located A.dummy_loc t));
+    (fun t -> located A.dummy_loc (located second t))] in
+  List.iter (fun wrap ->
+    List.iter (fun value ->
+      let term = located first (C.TLet ("left", C.TValue value,
+        wrap (C.TLet ("right", C.TValue value,
+          C.TContApp ("consume", [C.TVar "left"; C.TVar "right";
+            located use (C.TVar "left")]))))) in
+      assert_scalar_scope term
+        [value,Some first; value,Some second; value,Some use])
+      C.[VInt 0; VInteger (Z.of_string "123456789012345678901");
+         VString "same"; VByteString (Bytes.of_string "same"); VBool true; VUnit])
+    wrappers
+
+let test_continuation_scope _ =
+  let producer = scope_span 10 and statement = scope_span 20 and use = scope_span 30 in
+  let value = C.VInt 7 in
+  List.iter (fun wrap ->
+    let term = C.TLocated (producer, C.TLet ("left", C.TValue value,
+      wrap (C.TLetCont ("display", ["trace_result"],
+        C.TContApp ("consume", [C.TVar "left"; C.TLocated (use,C.TVar "left")]),
+        C.TPrimApp (C.PTrace, [C.TVar "left"], "display"))))) in
+    (* The DISPLAY operand is a use of that statement. Its appended
+       continuation has a separate producer fallback and an explicit use. *)
+    assert_scalar_scope term
+      [value,Some producer; value,Some use; value,Some statement])
+    [(fun t -> C.TLocated (statement,t));
+     (fun t -> C.TLocated (statement,C.TLocated (statement,t)));
+     (fun t -> C.TLocated (statement,C.TLocated (A.dummy_loc,t)))]
+
+let test_wrapped_rhs_and_binders _ =
+  let first = scope_span 10 and second = scope_span 20 in
+  let wrapped t = C.TLocated (second,C.TLocated (second,t)) in
+  let outer body = C.TLocated (first,C.TLet ("left",C.TValue (C.VInt 0),body)) in
+  let alias = outer (wrapped (C.TLet ("right",C.TVar "left",
+    C.TContApp ("consume",[C.TVar "left"; C.TVar "right"])))) in
+  assert_scalar_scope alias [C.VInt 0,Some first; C.VInt 0,Some second];
+  let cont = outer (wrapped (C.TLetCont ("k",["left"],C.THalt (C.TVar "left"),
+    C.TContApp ("k",[C.TVar "left"])))) in
+  assert_scalar_scope cont [C.VInt 0,Some second];
+  let lambda param body = C.TApp (C.TValue (C.VBuiltin "lambda"),
+    [wrapped (C.TVar param); body]) in
+  let shadow = outer (lambda "left" (C.THalt (C.TVar "left"))) in
+  assert_bool "wrapped lambda binder shadows scalar producer"
+    (C.semantic_equal (Cabol_cps.Optimize.optimize_term shadow)
+      (lambda "left" (C.THalt (C.TVar "left"))));
+  let body = lambda "y" (C.THalt (C.TVar "x")) in
+  let alias = C.TLet ("x",C.TVar "y",body) in
+  assert_bool "alias capture remains unsafe"
+    (not (Cabol_cps.Optimize.substitution_is_safe "x" (C.TVar "y") body));
+  assert_bool "unsafe alias remains un-substituted"
+    (C.semantic_equal alias (Cabol_cps.Optimize.optimize_term alias))
+
+let loop_with_intervening statement =
+  let source = read (fixture "perform_until_test" ".cabol") in
+  Str.global_replace (Str.regexp_string "           MOVE 0 TO TOTAL.")
+    (statement ^ "\n           MOVE 0 TO TOTAL.") source
+
+let test_continue_loop _ = loop_controls (loop_with_intervening "           CONTINUE.")
+
+let test_display_loop _ =
+  loop_controls (loop_with_intervening "           DISPLAY 42.");
+  let source = loop_with_intervening "           DISPLAY COUNTER." in
+  loop_controls source;
+  List.iter (fun pretty ->
+    let ast,text,mappings = compile ~pretty "scalar-loop.cabol" source in
+    let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
+      | A.DisplayStmt (A.OpIdentifier _) -> Some s.loc | _ -> None) (statements ast)
+      |> Option.get in
+    let operand = Str.regexp "(force (builtin trace))[ \n]+\\((con integer 0)\\)" in
+    ignore (Str.search_forward operand text 0);
+    assert_owner "authored DISPLAY operand" use
+      (at_offset text mappings (Str.group_beginning 1)) "0") [false;true]
+
 let () = run_test_tt_main ("CPS producer seams" >::: [
   "independent loop scalar producers" >:: test_loop;
   "shifted renamed reordered scalar producers" >:: test_shifted_reordered_loop;
@@ -217,4 +313,9 @@ let () = run_test_tt_main ("CPS producer seams" >::: [
   "scalar fallback and explicit use across value types" >:: test_scalar_scope_and_explicit_use;
   "located replacements and shadowing" >:: test_explicit_replacement_and_shadowing;
   "explicit WHEN condition remains precise" >:: test_explicit_when_condition;
+  "complete binding wrapper chain" >:: test_wrapper_chain_scope;
+  "located continuation and authored operand" >:: test_continuation_scope;
+  "wrapped RHS uses and binders" >:: test_wrapped_rhs_and_binders;
+  "CONTINUE before independent loop scalar" >:: test_continue_loop;
+  "DISPLAY operand versus appended loop" >:: test_display_loop;
 ])
