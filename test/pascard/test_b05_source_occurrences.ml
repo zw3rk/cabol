@@ -80,6 +80,39 @@ let test_derived_map_and_bytes _ =
     assert_equal [filename] (json |> member "sources" |> to_list |> List.map to_string)
   ) [L.O0;O1;O2;O3]
 
+
+let record_source = String.concat "\n" [
+  "program RecordOccurrences;";
+  "plutus v3";
+  "purpose spending";
+  "type VestingDatum record beneficiary:PubKeyHash deadline:Integer";
+  "params Context: ScriptContext of VestingDatum";
+  "redeemer _";
+  "begin";
+  "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
+  "    require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);";
+  "  accept"; "end."; ""]
+let with_record level f =
+  let path = Filename.temp_file "b05-record_" ".pascard" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    Out_channel.with_open_text path (fun channel -> output_string channel record_source);
+    let config = { (Cabol_backend.Backend_config.default ()) with optimization = level } in
+    f path (artifact (P.compile_file ~config ~output_file:"b05/record.uplc" path)))
+let test_record_config _ =
+  List.iter (fun level -> with_record level (fun _ a ->
+    assert_equal ~msg:"record route honors requested optimizer" ~printer:L.to_string level a.effective_optimization
+  )) [L.O0;O1;O2;O3]
+let test_record_occurrences _ =
+  List.iter (fun level -> with_record level (fun path a ->
+    let uses = origins a.uplc_program.term in
+    List.iter (fun (line,col) -> assert_bool
+      (Printf.sprintf "missing record Context use %d:%d at %s" line col (L.to_string level))
+      (List.exists (fun loc -> loc.A.filename = path && loc.line_start = line && loc.col_start = col && loc.col_end = col+7) uses))
+      [8,11;8,31;9,13;9,46]
+  )) [L.O0;O1;O2;O3]
+
 let () = run_test_tt_main ("b05-source-occurrences" >::: [
   "canonical origins survive O0 through O3" >:: test_canonical_optimized_origins;
-  "derived maps, explicit override, and transparent bytes" >:: test_derived_map_and_bytes])
+  "derived maps, explicit override, and transparent bytes" >:: test_derived_map_and_bytes;
+  "record route forwards optional config" >:: test_record_config;
+  "record context occurrences survive O0 through O3" >:: test_record_occurrences])
