@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import check_family_contract_coverage as law
+from test_family_contract_coverage import CensusTests
 
 
 class QualificationJoinTests(unittest.TestCase):
@@ -94,6 +95,38 @@ class QualificationJoinTests(unittest.TestCase):
                      '{"x":NaN}', '{"x":Infinity}', '{"x":-Infinity}'):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 law.loads_strict_json(text, "TEST")
+
+    def test_fc01_source_routes_use_frozen_abi_variant(self):
+        # Reuse the existing in-memory review fixtures only to reach the ABI
+        # gate. No row is written or offered as actual qualifying evidence.
+        helper = CensusTests()
+        for policy, stem, declared, semantic_variant in (
+                ("FC00", "port", "always-accept", "always-accept"),
+                ("FC01", "claim", "claim", "vesting-claim"),
+                ("FC01", "port", "port", "vesting-claim"),
+                ("FC01", "refund", "refund", "vesting-refund")):
+            with self.subTest(policy=policy, stem=stem):
+                semantic, abi = helper._semantic_abi(policy, semantic_variant)
+                signed = helper._signed_review_root(semantic, abi)
+                evidence = dict(signed, source_bytes=[], parser_located=True,
+                                checker_located=True, results=[],
+                                review_verdict="PASS", reviewer="independent-test-fixture",
+                                semantic_results=semantic, abi_results=abi)
+                implementation = {"policy": policy, "language": "PasCard", "variant": stem}
+                roots = {(policy, "PasCard", stem): signed}
+
+                def derive(value):
+                    return law.derive_level(implementation, [], value, roots, [],
+                                            declared_variant=declared,
+                                            semantic_variant=semantic_variant)
+
+                self.assertEqual(derive(evidence), ("L3", "publication facts missing"))
+                self.assertEqual(derive(dict(evidence, abi_results=abi[:-1])),
+                                 ("L2", "abi case set incomplete"))
+                wrong = [dict(row, observed=True) for row in abi]
+                level, reason = derive(dict(evidence, abi_results=wrong))
+                self.assertEqual(level, "L2")
+                self.assertTrue(reason.startswith("abi outcome mismatch"), reason)
 
 
 if __name__ == "__main__":
