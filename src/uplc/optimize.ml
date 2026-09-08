@@ -12,13 +12,13 @@ let rec erase_locations = function
   | Force term -> Force (erase_locations term)
   | (Var _ | Constant _ | Error | Builtin _) as term -> term
 
-(** A beta-reduced variable occurrence keeps its use-site provenance only
-    when the replacement is another variable occurrence. Wrapping a constant
-    or compound replacement would hide optimizer redexes and attach a name-use
-    location to nodes that no longer contain that name. *)
-let rec relocate_variable_use loc = function
-  | TLocated (_, term) -> relocate_variable_use loc term
+(** A substituted variable keeps its use site when the replacement is a
+    variable. Constants retain their own producer instead. Keep the existing
+    unwrapped shape of compound replacements and their located inner leaves. *)
+let relocate_variable_use loc replacement =
+  match view replacement with
   | Var _ as term -> TLocated (loc, term)
+  | Constant _ -> replacement
   | term -> term
 
 let rec nearest_variable_origin = function
@@ -387,64 +387,77 @@ let eliminate_force_delay_fixpoint term =
 (** Constant folding for arithmetic, comparison, and boolean operations.
     Evaluates compile-time-known expressions, enabling downstream dead
     code elimination when branches become statically determined. *)
-let rec constant_fold = function
-  | TLocated (loc, term) -> TLocated (loc, constant_fold term)
-  (* Arithmetic *)
-  | Apply (Apply (Builtin AddInteger, Constant (Integer n1)), Constant (Integer n2)) ->
-      Constant (Integer (Z.add n1 n2))
-  | Apply (Apply (Builtin SubtractInteger, Constant (Integer n1)), Constant (Integer n2)) ->
-      Constant (Integer (Z.sub n1 n2))
-  | Apply (Apply (Builtin MultiplyInteger, Constant (Integer n1)), Constant (Integer n2)) ->
-      Constant (Integer (Z.mul n1 n2))
-  | Apply (Apply (Builtin DivideInteger, Constant (Integer n1)), Constant (Integer n2))
-    when not (Z.equal n2 Z.zero) ->
-      Constant (Integer (Z.div n1 n2))
-  (* Integer comparison *)
-  | Apply (Apply (Builtin EqualsInteger, Constant (Integer n1)), Constant (Integer n2)) ->
-      Constant (Bool (Z.equal n1 n2))
-  | Apply (Apply (Builtin LessThanInteger, Constant (Integer n1)), Constant (Integer n2)) ->
-      Constant (Bool (Z.lt n1 n2))
-  | Apply (Apply (Builtin LessThanEqualsInteger, Constant (Integer n1)), Constant (Integer n2)) ->
-      Constant (Bool (Z.leq n1 n2))
-  (* ByteString operations *)
-  | Apply (Apply (Builtin AppendByteString, Constant (ByteString b1)), Constant (ByteString b2)) ->
-      Constant (ByteString (Bytes.cat b1 b2))
-  | Apply (Apply (Builtin EqualsByteString, Constant (ByteString b1)), Constant (ByteString b2)) ->
-      Constant (Bool (Bytes.equal b1 b2))
-  (* String comparison *)
-  | Apply (Apply (Builtin EqualsString, Constant (String s1)), Constant (String s2)) ->
-      Constant (Bool (String.equal s1 s2))
-  (* Data equality *)
-  | Apply (Apply (Builtin EqualsData, Constant (Data d1)), Constant (Data d2)) ->
-      Constant (Bool (d1 = d2))
-  (* Boolean ifThenElse on constant condition:
-     Force(Apply(Apply(Apply(Force(Builtin IfThenElse), Constant(Bool b)), then), else))
-     → Force(then) when b = true, Force(else) when b = false *)
-  | Force (Apply (Apply (Apply (Force (Builtin IfThenElse), Constant (Bool true)), then_branch), _else_branch)) ->
-      constant_fold (Force then_branch)
-  | Force (Apply (Apply (Apply (Force (Builtin IfThenElse), Constant (Bool false)), _then_branch), else_branch)) ->
-      constant_fold (Force else_branch)
-  (* Arithmetic identity strength reductions *)
-  | Apply (Apply (Builtin AddInteger, Constant (Integer n)), x) when Z.equal n Z.zero ->
-      constant_fold x
-  | Apply (Apply (Builtin AddInteger, x), Constant (Integer n)) when Z.equal n Z.zero ->
-      constant_fold x
-  | Apply (Apply (Builtin MultiplyInteger, Constant (Integer n)), x) when Z.equal n Z.one ->
-      constant_fold x
-  | Apply (Apply (Builtin MultiplyInteger, x), Constant (Integer n)) when Z.equal n Z.one ->
-      constant_fold x
-  | Apply (Apply (Builtin SubtractInteger, x), Constant (Integer n)) when Z.equal n Z.zero ->
-      constant_fold x
-  | Apply (Apply (Builtin DivideInteger, x), Constant (Integer n)) when Z.equal n Z.one ->
-      constant_fold x
-  (* Recursive descent *)
+let rec constant_fold term =
+  (* Preserve an existing common producer for a folded result. Distinct
+     operand origins do not identify a single operation origin; enclosing
+     TLocated nodes still carry any explicit expression provenance. *)
+  let folded left right value =
+    let rec origin = function
+      | TLocated (loc, Constant _) -> Some loc
+      | TLocated (_, inner) -> origin inner
+      | _ -> None
+    in
+    let result = Constant value in
+    match origin left, origin right with
+    | Some a, Some b when a = b -> TLocated (a, result)
+    | _ -> result
+  in
+  match term with
+  | TLocated (loc, inner) -> TLocated (loc, constant_fold inner)
+  | Apply (Apply (Builtin op, left), right) ->
+      (* Only inspect through leaf wrappers. Keep the original operands for
+         identity reductions so retained variable/constant origins survive. *)
+      (match op, view left, view right with
+       | AddInteger, Constant (Integer a), Constant (Integer b) ->
+           folded left right (Integer (Z.add a b))
+       | SubtractInteger, Constant (Integer a), Constant (Integer b) ->
+           folded left right (Integer (Z.sub a b))
+       | MultiplyInteger, Constant (Integer a), Constant (Integer b) ->
+           folded left right (Integer (Z.mul a b))
+       | DivideInteger, Constant (Integer a), Constant (Integer b)
+         when not (Z.equal b Z.zero) ->
+           folded left right (Integer (Z.div a b))
+       | EqualsInteger, Constant (Integer a), Constant (Integer b) ->
+           folded left right (Bool (Z.equal a b))
+       | LessThanInteger, Constant (Integer a), Constant (Integer b) ->
+           folded left right (Bool (Z.lt a b))
+       | LessThanEqualsInteger, Constant (Integer a), Constant (Integer b) ->
+           folded left right (Bool (Z.leq a b))
+       | AppendByteString, Constant (ByteString a), Constant (ByteString b) ->
+           folded left right (ByteString (Bytes.cat a b))
+       | EqualsByteString, Constant (ByteString a), Constant (ByteString b) ->
+           folded left right (Bool (Bytes.equal a b))
+       | EqualsString, Constant (String a), Constant (String b) ->
+           folded left right (Bool (String.equal a b))
+       | EqualsData, Constant (Data a), Constant (Data b) ->
+           folded left right (Bool (a = b))
+       | AddInteger, Constant (Integer n), _ when Z.equal n Z.zero ->
+           constant_fold right
+       | AddInteger, _, Constant (Integer n) when Z.equal n Z.zero ->
+           constant_fold left
+       | MultiplyInteger, Constant (Integer n), _ when Z.equal n Z.one ->
+           constant_fold right
+       | MultiplyInteger, _, Constant (Integer n) when Z.equal n Z.one ->
+           constant_fold left
+       | SubtractInteger, _, Constant (Integer n) when Z.equal n Z.zero ->
+           constant_fold left
+       | DivideInteger, _, Constant (Integer n) when Z.equal n Z.one ->
+           constant_fold left
+       | _ -> constant_fold_children term)
+  | Force (Apply (Apply (Apply (Force (Builtin IfThenElse), condition),
+                         then_branch), else_branch)) ->
+      (match view condition with
+       | Constant (Bool true) -> constant_fold (Force then_branch)
+       | Constant (Bool false) -> constant_fold (Force else_branch)
+       | _ -> constant_fold_children term)
+  | _ -> constant_fold_children term
+
+and constant_fold_children = function
   | Apply (f, arg) ->
       let f' = constant_fold f and arg' = constant_fold arg in
-      (* Re-check after folding children — may enable new reductions *)
       let result = Apply (f', arg') in
       if result <> Apply (f, arg) then constant_fold result else result
-  | Lambda (name, body) ->
-      Lambda (name, constant_fold body)
+  | Lambda (name, body) -> Lambda (name, constant_fold body)
   | Delay t -> Delay (constant_fold t)
   | Force t ->
       let t' = constant_fold t in
