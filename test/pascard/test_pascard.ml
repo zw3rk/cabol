@@ -263,6 +263,30 @@ let test_compile_program_determinism _ =
         bb.uplc_text
   | _ -> assert_failure "determinism: missing artifacts"
 
+let test_raw_cps_shape_comparison_preserves_operations _ =
+  let open Cabol_cps.Cps_ast in
+  let expected = TIf (TValue (VBool true), THalt (TValue VUnit),
+      TError "should-not-fail") in
+  let assert_shape term = assert_equal expected (strip_locations term) in
+  let loc = Cabol_common.Ast.dummy_loc in
+  assert_shape expected;
+  assert_shape (TLocated (loc, expected));
+  (match Pascard.Lower.to_cps (Pascard.require_true_then_accept ()) with
+  | Error message -> assert_failure message
+  | Ok cps ->
+      (match cps.body with
+      | TLocated _ -> ()
+      | _ -> assert_failure "the production builder must retain its locations");
+      assert_shape cps.body);
+  let wrong_shape = TLocated (loc,
+      TIf (TValue (VBool false), THalt (TValue VUnit),
+        TError "should-not-fail")) in
+  let refused =
+    try assert_shape wrong_shape; false
+    with OUnitTest.OUnit_failure _ -> true
+  in
+  assert_bool "a located wrong boolean must fail the same shape comparison" refused
+
 let test_lower_accept_shape _ =
   match Pascard.Lower.to_cps (Pascard.always_accept_ast ()) with
   | Error msg -> assert_failure ("lower accept: " ^ msg)
@@ -271,7 +295,7 @@ let test_lower_accept_shape _ =
       assert_equal [ "ctx" ] cps.params;
       (* Bare Accept + params ctx → Let ("_", Var ctx, Accept) so ctx is
          mentioned at CPS (surface accept / always_accept_ast). *)
-      (match cps.body with
+      (match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TLet ("_", TVar "ctx", THalt (TValue VUnit)) -> ()
       | _ ->
           assert_failure
@@ -283,7 +307,7 @@ let test_lower_accept_without_ctx_param_stays_halt _ =
   with
   | Error msg -> assert_failure ("lower accept no-ctx: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.THalt (TValue VUnit) -> ()
       | _ ->
           assert_failure
@@ -295,7 +319,7 @@ let test_lower_reject_shape _ =
   with
   | Error msg -> assert_failure ("lower reject: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TError "nope" -> ()
       | _ -> assert_failure "lower reject: expected TError \"nope\"")
 
@@ -335,7 +359,7 @@ let test_lower_require_true_shape _ =
   match Pascard.Lower.to_cps (Pascard.require_true_then_accept ()) with
   | Error msg -> assert_failure ("lower require true: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TIf
           ( TValue (VBool true),
             THalt (TValue VUnit),
@@ -352,7 +376,7 @@ let test_lower_require_false_shape _ =
   with
   | Error msg -> assert_failure ("lower require false: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TIf
           (TValue (VBool false), THalt (TValue VUnit), TError "require-false")
         ->
@@ -365,7 +389,7 @@ let test_lower_lovelace_ok_shape _ =
   match Pascard.Lower.to_cps (Pascard.lovelace_leq_ok ()) with
   | Error msg -> assert_failure ("lower lovelace ok: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.THalt (TValue VUnit) -> ()
       | _ ->
           assert_failure
@@ -378,7 +402,7 @@ let test_lower_lovelace_fail_shape _ =
   with
   | Error msg -> assert_failure ("lower lovelace fail: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TError "lovelace-insufficient" -> ()
       | _ ->
           assert_failure
@@ -526,7 +550,7 @@ let test_lower_require_eq_ok_shape _ =
   match Pascard.Lower.to_cps (Pascard.require_eq_ok ()) with
   | Error msg -> assert_failure ("lower require eq ok: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TIf
           ( TValue (VBool true),
             THalt (TValue VUnit),
@@ -542,7 +566,7 @@ let test_lower_require_eq_fail_shape _ =
   with
   | Error msg -> assert_failure ("lower require eq fail: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TIf
           (TValue (VBool false), THalt (TValue VUnit), TError "ne") ->
           ()
@@ -554,7 +578,7 @@ let test_lower_require_lt_ok_shape _ =
   match Pascard.Lower.to_cps (Pascard.require_lt_ok ()) with
   | Error msg -> assert_failure ("lower require lt ok: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TIf
           ( TValue (VBool true),
             THalt (TValue VUnit),
@@ -611,7 +635,7 @@ let test_lower_value_leq_ok_shape _ =
   match Pascard.Lower.to_cps (Pascard.value_leq_ok ()) with
   | Error msg -> assert_failure ("lower value leq ok: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.THalt (TValue VUnit) -> ()
       | _ ->
           assert_failure
@@ -624,7 +648,7 @@ let test_lower_value_leq_fail_shape _ =
   with
   | Error msg -> assert_failure ("lower value leq fail: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TError "value-insufficient" -> ()
       | _ ->
           assert_failure
@@ -643,7 +667,7 @@ let test_lower_param_ctx_shape _ =
   | Error msg -> assert_failure ("lower param_ctx: " ^ msg)
   | Ok cps -> (
       assert_equal ~msg:"params include ctx" [ "ctx" ] cps.params;
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TLet
           ("x", TVar "ctx", THalt (TValue VUnit)) ->
           ()
@@ -694,7 +718,7 @@ let test_lower_eq_var_int_residual_peq _ =
   match Pascard.Lower.to_cps prog with
   | Error msg -> assert_failure ("lower eq var: " ^ msg)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TIf
           ( TLetCont
               ( _,
@@ -718,7 +742,7 @@ let test_require_eq_var_ok_compile _ =
   | Error msg -> assert_failure ("lower require_eq_var_ok: " ^ msg)
   | Ok cps -> (
       (* Let x = 7 in If (PEq x 7, Accept, Reject) *)
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TLet
           ( "x",
             TValue (VInt 7),
@@ -1029,7 +1053,7 @@ let test_fixture_lovelace_leq_ok _ =
       (match Pascard.Lower.to_cps p with
       | Error msg -> assert_failure ("fixture lovelace_leq_ok lower: " ^ msg)
       | Ok cps -> (
-          match cps.body with
+          match Cabol_cps.Cps_ast.strip_locations cps.body with
           | Cabol_cps.Cps_ast.THalt (TValue VUnit) -> ()
           | _ ->
               assert_failure
@@ -1204,7 +1228,7 @@ let test_require_redeemer_tag_residual _ =
   | Error m -> assert_failure ("redeemer Require to_cps: " ^ m)
   | Ok cps -> (
       (* Outer Let redeemer_tag = 7; body If (PEq …). *)
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TLet
           ("redeemer_tag", TValue (VInt 7), TIf _) ->
           ()
@@ -1228,7 +1252,7 @@ let test_require_own_ref_index_bridge _ =
   (match Pascard.Lower.to_cps p with
   | Error m -> assert_failure ("own_ref to_cps: " ^ m)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TLet ("own_ref_index", TValue (VInt 3), _) -> ()
       | _ ->
           assert_failure
@@ -1289,7 +1313,7 @@ let test_multi_sig_c02_met_compile_eval _ =
   (match Pascard.Lower.to_cps p with
   | Error m -> assert_failure ("msig to_cps: " ^ m)
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TLet ("n_signers", TValue (VInt 3), TIf _) -> ()
       | Cabol_cps.Cps_ast.TLet ("n_signers", TValue (VInt 3), _) -> ()
       | _ ->
@@ -1318,7 +1342,7 @@ let test_schema_c03_lock_compile_eval _ =
   (match Pascard.Lower.to_cps p with
   | Error m -> assert_failure m
   | Ok cps -> (
-      match cps.body with
+      match Cabol_cps.Cps_ast.strip_locations cps.body with
       | Cabol_cps.Cps_ast.TLet ("purpose_tag", TValue (VInt 0), _) -> ()
       | _ -> assert_failure "expected Let purpose_tag residual for C03"));
   let r = eval_validator_of_program p in
@@ -4136,7 +4160,7 @@ let test_msig_c02_threshold_file _ =
       (match Pascard.Lower.to_cps p with
       | Error m -> assert_failure ("c02 msig to_cps: " ^ m)
       | Ok cps -> (
-          match cps.body with
+          match Cabol_cps.Cps_ast.strip_locations cps.body with
           | Cabol_cps.Cps_ast.TLet ("n_signers", TValue (VInt 5), TIf _) -> ()
           | Cabol_cps.Cps_ast.TLet ("n_signers", TValue (VInt 5), _) -> ()
           | _ ->
@@ -4425,7 +4449,7 @@ let rec cps_has_primop (target : Cabol_cps.Cps_ast.primop) = function
   | TIf (c, t, e) ->
       cps_has_primop target c || cps_has_primop target t
       || cps_has_primop target e
-  | TSelect (t, _) | THalt t -> cps_has_primop target t
+  | TLocated (_, t) | TSelect (t, _) | THalt t -> cps_has_primop target t
   | TValue _ | TVar _ | TError _ -> false
 
 (** Whether a CPS term contains a [TValue (VBuiltin name)] (e.g. the
@@ -4445,8 +4469,25 @@ let rec cps_has_value_builtin (name : string) = function
   | TIf (c, t, e) ->
       cps_has_value_builtin name c || cps_has_value_builtin name t
       || cps_has_value_builtin name e
-  | TSelect (t, _) | THalt t -> cps_has_value_builtin name t
+  | TLocated (_, t) | TSelect (t, _) | THalt t -> cps_has_value_builtin name t
   | TValue _ | TVar _ | TError _ -> false
+
+let test_cps_evidence_walkers_keep_located_children _ =
+  let open Cabol_cps.Cps_ast in
+  let located term = TLocated (Cabol_common.Ast.dummy_loc, term) in
+  let prim = TPrimApp (PAdd, [], "k") in
+  let builtin = TValue (VBuiltin "fix") in
+  List.iter
+    (fun wrap ->
+      assert_bool "present primop survives transparent locations"
+        (cps_has_primop PAdd (wrap prim));
+      assert_bool "absent primop stays absent"
+        (not (cps_has_primop PAdd (wrap builtin)));
+      assert_bool "present builtin survives transparent locations"
+        (cps_has_value_builtin "fix" (wrap builtin));
+      assert_bool "absent builtin stays absent"
+        (not (cps_has_value_builtin "fix" (wrap prim))))
+    [Fun.id; located; (fun term -> located (located term))]
 
 (** PASC-4: residual fixed-length list sum (PAdd chain) + threshold accept. *)
 let test_bound_coll_sum_threshold_accept _ =
@@ -5658,7 +5699,7 @@ let test_vesting_refund_ast_compile _ =
    | Error m -> assert_failure ("vesting_refund lower: " ^ m)
    | Ok cps -> (
        (* Redeemer Unit injects Let redeemer_tag = 0 (Int 0). *)
-       match cps.body with
+       match Cabol_cps.Cps_ast.strip_locations cps.body with
        | Cabol_cps.Cps_ast.TLet
            ("redeemer_tag", TValue (VInt 0), _) -> ()
        | _ ->
@@ -10973,6 +11014,10 @@ let test_pc_id01_residual_purpose_override_fails_closed _ =
 let suite =
   "pascard"
   >::: [
+         "Raw CPS shape comparison preserves operations"
+         >:: test_raw_cps_shape_comparison_preserves_operations;
+         "CPS evidence walkers retain located children"
+         >:: test_cps_evidence_walkers_keep_located_children;
          "PC-ID-02 parse FC01 canonical AST"
          >:: test_pc_id02_parse_fc01_ast;
          "PC-ID-02 parse FC03 canonical AST"

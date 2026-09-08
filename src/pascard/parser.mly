@@ -673,7 +673,7 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
   in
   let rec go_expr (env : (string * narrow_binding) list) (e : Ast.expr) :
       Ast.expr =
-    match e with
+    let resolved = match e with
     | Ast.Cardano (Ast.Cardano_signed_by_name (name, line)) ->
         let start_p = line_pos line and end_p = line_pos line in
         Ast.Cardano
@@ -703,10 +703,14 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
     | ( Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ | Ast.Context_redeemer _
       | Ast.When_arm _ ) as other ->
         other
+    in
+    Parse_type_meta.replace_script_owner ~original:(Parse_type_meta.Expression e)
+      ~replacement:(Parse_type_meta.Expression resolved);
+    resolved
   in
   let rec go (env : (string * narrow_binding) list) (s : Ast.stmt) : Ast.stmt
       =
-    match s with
+    let resolved = match s with
     | Ast.Require_cardano (Ast.Cardano_signed_by_name (name, line)) ->
         let start_p = line_pos line and end_p = line_pos line in
         Ast.Require_cardano
@@ -759,6 +763,10 @@ let resolve_narrow_program ~(surface : narrow_surface) ~(types : type_decl list)
         Ast.Case
           { scrut = go_expr env scrut; arms = arms'; default = default' }
     | other -> other
+    in
+    Parse_type_meta.replace_script_owner ~original:(Parse_type_meta.Statement s)
+      ~replacement:(Parse_type_meta.Statement resolved);
+    resolved
   in
   go [ (script_ctx, NB_context) ] body
 
@@ -1156,8 +1164,35 @@ let validate_canonical_component ~start_p ~end_p ~(path : string)
 (** Shared path validation for [require ctx.tx.SignedBy(name)] and the
     expression form [ctx.tx.SignedBy(name)]. Same diagnostics; the caller
     wraps the predicate as [Require_cardano] or [Cardano]. *)
-let ident_operand_cardano ~start_p ~end_p ~(context : string) ~(owner : string)
+let track_script_expr ~start_p ~end_p expr =
+  Parse_type_meta.set_script_owner
+    ~context:(Parse_type_meta.loc_of_positions ~start_p ~end_p)
+    ~owner:(Parse_type_meta.Expression expr);
+  expr
+
+let track_script_stmt ~start_p ~end_p stmt =
+  Parse_type_meta.set_script_owner
+    ~context:(Parse_type_meta.loc_of_positions ~start_p ~end_p)
+    ~owner:(Parse_type_meta.Statement stmt);
+  stmt
+
+let record_script_use ~context_start ~context_end ~operand_start ~operand_end ?datum_context ~owner ~method_name () =
+  let role = match canon owner, canon method_name with
+    | "tx", "signedby" -> Some "signer"
+    | "validity", "startsatorafter" -> Some "validity"
+    | _ -> None
+  in
+  match role with
+  | None -> ()
+  | Some role ->
+      Parse_type_meta.add_script_use ~role
+        ~context:(Parse_type_meta.loc_of_positions ~start_p:context_start ~end_p:context_end)
+        ~operand:(Parse_type_meta.loc_of_positions ~start_p:operand_start ~end_p:operand_end)
+        ~datum_context
+
+let ident_operand_cardano ~context_start ~context_end ~start_p ~end_p ~(context : string) ~(owner : string)
     ~(method_name : string) ~(operand : string) : cardano_predicate =
+  record_script_use ~context_start ~context_end ~operand_start:start_p ~operand_end:end_p ~owner ~method_name ();
   let canonical =
     (String.lowercase_ascii owner, String.lowercase_ascii method_name)
   in
@@ -1982,8 +2017,9 @@ wirth_primary:
     {
       let start_p = $startpos(operand) in
       let end_p = $endpos(operand) in
-      (Ast.Cardano
-         (ident_operand_cardano ~start_p ~end_p ~context ~owner ~method_name
+      track_script_expr ~start_p:$startpos(context) ~end_p:$endpos(context)
+        (Ast.Cardano
+         (ident_operand_cardano ~context_start:$startpos(context) ~context_end:$endpos(context) ~start_p ~end_p ~context ~owner ~method_name
             ~operand)
         : Ast.expr)
     }
@@ -1992,6 +2028,8 @@ wirth_primary:
     {
       let start_p = $startpos(operand) in
       let end_p = $endpos(operand) in
+      record_script_use ~context_start:$startpos(context) ~context_end:$endpos(context)
+        ~operand_start:start_p ~operand_end:end_p ~owner:validity ~method_name ();
       match !current_narrow_surface with
       | Some ns ->
           if not (String.equal context ns.nv_ctx) then
@@ -2013,7 +2051,8 @@ wirth_primary:
                   %s.tx.Validity.StartsAtOrAfter(<name>))"
                  tx_seg validity method_name operand ns.nv_ctx ns.nv_ctx)
           else
-            (Ast.Cardano (Ast.Cardano_validity_name_located { name = operand; start_p; end_p }) : Ast.expr)
+            track_script_expr ~start_p:$startpos(context) ~end_p:$endpos(context)
+              (Ast.Cardano (Ast.Cardano_validity_name_located { name = operand; start_p; end_p }) : Ast.expr)
       | None ->
           script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2308"
             "ctx.tx.Validity.StartsAtOrAfter(<name>) is the narrowing \
@@ -2356,9 +2395,10 @@ expr:
     {
       let start_p = $startpos(operand) in
       let end_p = $endpos(operand) in
-      Cardano
-        (ident_operand_cardano ~start_p ~end_p ~context ~owner ~method_name
-           ~operand)
+      track_script_expr ~start_p:$startpos(context) ~end_p:$endpos(context)
+        (Cardano
+        (ident_operand_cardano ~context_start:$startpos(context) ~context_end:$endpos(context) ~start_p ~end_p ~context ~owner ~method_name
+           ~operand))
     }
   | id = IDENT { Var id }
   | TRUE { Bool true }
@@ -2501,6 +2541,8 @@ simple_require:
     {
       let start_p = $startpos(operand) in
       let end_p = $endpos(operand) in
+      record_script_use ~context_start:$startpos(context) ~context_end:$endpos(context)
+        ~operand_start:start_p ~operand_end:end_p ~owner:validity ~method_name ();
       match !current_narrow_surface with
       | Some ns ->
           if not (String.equal context ns.nv_ctx) then
@@ -2522,7 +2564,8 @@ simple_require:
                   %s.tx.Validity.StartsAtOrAfter(<name>), with names opened \
                   by 'with … as … do')"
                  tx_seg validity method_name operand ns.nv_ctx ns.nv_ctx)
-          else Require_cardano (Cardano_validity_name_located { name = operand; start_p; end_p })
+          else track_script_stmt ~start_p:$startpos(context) ~end_p:$endpos(context)
+            (Require_cardano (Cardano_validity_name_located { name = operand; start_p; end_p }))
       | None ->
           script_fail ~start_p:$startpos ~end_p:$endpos "PASC-E2308"
             "ctx.tx.Validity.StartsAtOrAfter(<name>) is the narrowing \
@@ -2540,11 +2583,15 @@ simple_require:
     {
       let start_p = $startpos(dctx) in
       let end_p = $endpos(dctx) in
+      record_script_use ~context_start:$startpos(context) ~context_end:$endpos(context)
+        ~operand_start:$startpos(field) ~operand_end:$endpos(field)
+        ~datum_context:(Parse_type_meta.loc_of_positions ~start_p ~end_p)
+        ~owner ~method_name ();
       let canonical =
         ( String.lowercase_ascii owner,
           String.lowercase_ascii method_name )
       in
-      match canonical with
+      let statement = match canonical with
       | "tx", "signedby" | "validity", "startsatorafter" -> (
           let accepts =
             match canonical with
@@ -2648,6 +2695,7 @@ simple_require:
                 %s.Tx.SignedBy(<Name>.Datum.<field>) | \
                 %s.Validity.StartsAtOrAfter(<Name>.Datum.<field>))"
                owner method_name dctx dsel field context context)
+      in track_script_stmt ~start_p:$startpos(context) ~end_p:$endpos(context) statement
     }
   (** Ident-operand canonical require: dispatches on the canonical path.
       Legacy surface: [Context.Tx.SignedBy(<pkh>)] keeps its literal signer.
@@ -2665,8 +2713,9 @@ simple_require:
     {
       let start_p = $startpos(operand) in
       let end_p = $endpos(operand) in
-      Require_cardano
-        (ident_operand_cardano ~start_p ~end_p ~context ~owner ~method_name ~operand)
+      track_script_stmt ~start_p:$startpos(context) ~end_p:$endpos(context)
+        (Require_cardano
+        (ident_operand_cardano ~context_start:$startpos(context) ~context_end:$endpos(context) ~start_p ~end_p ~context ~owner ~method_name ~operand))
     }
   | REQUIRE context = IDENT DOT validity = IDENT DOT method_name = IDENT
       LPAREN n = INT RPAREN

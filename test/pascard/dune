@@ -356,3 +356,72 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; WO pascard-public-alias-r1: five-output public profile alias preflight.
+; Executes the installed pascard binary from dune build @install (%{bin:...}),
+; never the in-tree executable — the installed-binary dependency is explicit.
+(test
+ (name test_public_profile_alias)
+ (modules test_public_profile_alias)
+ (libraries ounit2 unix)
+ (deps
+  %{bin:pascard}
+  ../../examples/family/contracts/FC00-always-accept/pascard/port.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_INSTALLED_CLI %{bin:pascard}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; RB-01 strict sealed bounds on all ten enrolled routes (RED then GREEN).
+(test
+ (name test_rb01_enrolled_route_bounds)
+ (modules test_rb01_enrolled_route_bounds)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc cabol.common
+   ounit2 unix)
+ (deps
+  %{bin:pascard}
+  (glob_files ../../examples/family/contracts/FC00-always-accept/pascard/*.pascard)
+  (glob_files ../../examples/family/contracts/FC01-vesting/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC02-hello-owner/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC03-multisig-threshold/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC04-nft-mint-one-shot/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC05-vault-claim-cancel/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC06-htlc-hashlock/pascard/*.pascard)
+  (glob_files
+   ../../examples/family/contracts/FC07-gift-simple/pascard/*.pascard))
+ (package cabol)
+ (action
+  (setenv PASCARD_INSTALLED_CLI %{bin:pascard}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; Compile the existing sealed cores only into this test executable. They
+; remain absent from both the public and private installed CMI inventories.
+(rule
+ (target rb01_private_core.ml)
+ (deps ../../src/pascard/datum_bound_core.ml ../../src/pascard/v2_teaching_core.ml)
+ (action
+  (with-stdout-to %{target}
+   (progn
+    (echo "open Cabol_pascard\nmodule Datum_bound_core = struct\n")
+    (cat ../../src/pascard/datum_bound_core.ml)
+    (echo "\nend\nmodule Teaching = struct\n")
+    (cat ../../src/pascard/v2_teaching_core.ml)
+    (echo "\nend\n")))))
+
+(test
+ (name test_rb01_private_profile)
+ (modules test_rb01_private_profile rb01_private_core)
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ (libraries cabol.pascard cabol.backend cabol.cps cabol.kernel ounit2))
+
+(test
+ (name test_b05_source_occurrences)
+ (modules test_b05_source_occurrences)
+ (libraries cabol.pascard cabol.backend cabol.common cabol.uplc yojson ounit2))
