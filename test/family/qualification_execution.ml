@@ -27,6 +27,7 @@ let read path =
    a changed stream merely because it has the same semantic outcome. *)
 type retained = { directory : string; captured : (string * bytes) list }
 let freeze directory =
+  Seam.qualification_measure "freeze-retained" @@ fun () ->
   try
     let count = ref 0 and size = ref 0 in
     let rec walk relative depth =
@@ -58,6 +59,7 @@ let freeze directory =
       Error (operation ^ ": " ^ path ^ ": " ^ Unix.error_message error)
 
 let validate_retained retained =
+  Seam.qualification_measure "validate-retained" @@ fun () ->
   match freeze retained.directory with
   | Error reason -> raise (Rejected reason)
   | Ok current -> require (current.captured = retained.captured)

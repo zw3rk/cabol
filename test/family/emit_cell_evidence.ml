@@ -183,9 +183,10 @@ let load_frozen_cases () =
     exit 2)
   else Family_frozen_data.load frozen_cases_path
 
-let observed_success artifacts input =
-  Eval_reference.is_unit_success
-    (Eval_reference.evaluate_validator_with_data artifacts input)
+let observed_success ?(observe = fun _ _ -> ()) artifacts input =
+  let outcome = Eval_reference.evaluate_validator_with_data artifacts input in
+  observe input outcome;
+  Eval_reference.is_unit_success outcome
 
 let abi_variant_for policy stem =
   match policy with
@@ -212,7 +213,7 @@ let semantic_variant_for policy stem =
   | "FC05", _ -> "vault-claim-cancel"
   | _, stem -> abi_variant_for policy stem
 
-let semantic_json policy stem artifacts artifact_digest
+let semantic_json ?(observe = fun _ _ _ _ -> ()) policy stem artifacts artifact_digest
     (cases : Family_frozen_data.frozen_cases) =
   let sem_variant = semantic_variant_for policy stem in
   cases.semantic_cases
@@ -221,18 +222,18 @@ let semantic_json policy stem artifacts artifact_digest
   |> List.map (fun (case : Family_frozen_data.frozen_case) ->
          obj
            [ ("id", quote case.id);
-             ("observed", bool (observed_success artifacts case.input));
+             ("observed", bool (observed_success ~observe:(observe "semantic" case.id) artifacts case.input));
              ("artifact_digest", quote artifact_digest);
              ("input_sha256", quote case.input_sha256) ])
 
-let abi_json policy stem artifacts artifact_digest
+let abi_json ?(observe = fun _ _ _ _ -> ()) policy stem artifacts artifact_digest
     (cases : Family_frozen_data.frozen_cases) =
   let variant = abi_variant_for policy stem in
   List.map
     (fun (case : Family_frozen_data.frozen_case) ->
       obj
         [ ("id", quote case.id);
-          ("observed", bool (observed_success artifacts case.input));
+          ("observed", bool (observed_success ~observe:(observe "abi" case.id) artifacts case.input));
           ("artifact_digest", quote artifact_digest);
           ("input_sha256", quote case.input_sha256) ])
     (Family_frozen_data.abi_for_variant cases.abi_cases variant)
@@ -467,9 +468,17 @@ let canonical_cells () =
     Hand-rolled rather than pulling a dependency into the test tree: the
     shape is fixed, small, and the census is the only consumer. *)
 let () =
-  let out_path =
-    if Array.length Sys.argv > 1 then Sys.argv.(1)
-    else Filename.concat root "test/family/cell_evidence.json"
+  let out_path, sidecar, policy_preview =
+    let unaccepted directory preview =
+      let sidecar = Qualification_source_output.start ~repo_root:root ~destination:directory ~policy_preview:preview in
+      at_exit (fun () -> Qualification_source_output.abort sidecar);
+      Filename.concat directory "cell_evidence.json", Some sidecar, preview in
+    match Array.to_list Sys.argv with
+    | [_; "--unaccepted-directory"; directory] -> unaccepted directory None
+    | [_; "--unaccepted-directory"; directory; "--policy-preview"; preview] -> unaccepted directory (Some preview)
+    | [_; path] -> path, None, None
+    | [_] -> Filename.concat root "test/family/cell_evidence.json", None, None
+    | _ -> invalid_arg "emit_cell_evidence: OUTPUT or --unaccepted-directory DIR [--policy-preview DIR]"
   in
   let frozen = load_frozen_cases () in
   let cells = canonical_cells () in
@@ -502,11 +511,12 @@ let () =
       let spec_path =
         fam_path [ "contracts"; contract; "SPEC.md" ]
       in
-      let policy_root =
-        if Sys.file_exists spec_path then
-          digest "cabol.family.policy" (read_file spec_path)
-        else digest "cabol.family.policy" ""
-      in
+      let policy_bytes =
+        if Sys.file_exists spec_path then Qualification_source_output.policy_bytes
+            ~repo_root:root ~preview:policy_preview
+            ~relative:(String.concat "/" ["examples"; "family"; "contracts"; contract; "SPEC.md"])
+        else "" in
+      let policy_root = digest "cabol.family.policy" policy_bytes in
       List.iter
         (fun (language, path, compile) ->
           let source = read_file path in
@@ -518,6 +528,12 @@ let () =
                 Printf.sprintf "%s/%s does not compile" contract language
                 :: !failures
           | Some artifacts ->
+              let source_path = String.concat "/" ["examples"; "family"; "contracts"; contract;
+                  Filename.basename (Filename.dirname path); Filename.basename path] in
+              let observe = match sidecar with
+                | None -> (fun _ _ _ _ -> ())
+                | Some sidecar -> Qualification_source_output.record sidecar
+                    ~source_path ~language ~policy ~source ~policy_bytes artifacts in
               let artifact_digest =
                 digest "cabol.family.artifact"
                   artifacts.Backend_artifacts.uplc_text
@@ -533,9 +549,7 @@ let () =
                 List.map
                   (fun (name, ctx) ->
                     let observed =
-                      Eval_reference.is_unit_success
-                        (Eval_reference.evaluate_validator_with_data artifacts
-                           ctx)
+                      observed_success ~observe:(observe "generic" name) artifacts ctx
                     in
                     obj
                       [ ("id", quote name); ("observed", bool observed);
@@ -584,11 +598,11 @@ let () =
                         ("results", arr results);
                         ("semantic_results",
                          arr
-                           (semantic_json policy stem artifacts artifact_digest
+                           (semantic_json ~observe policy stem artifacts artifact_digest
                               frozen));
                         ("abi_results",
                          arr
-                           (abi_json policy stem artifacts artifact_digest
+                           (abi_json ~observe policy stem artifacts artifact_digest
                               frozen)) ]
                     :: !records)
         ports)
@@ -614,8 +628,10 @@ let () =
               checker_by_language));
         ("implementations", arr (List.rev !records)) ]
   in
-  Out_channel.with_open_text out_path (fun oc ->
-      Out_channel.output_string oc payload;
-      Out_channel.output_char oc '\n');
+  (match sidecar with
+   | Some sidecar -> Qualification_source_output.finish sidecar ~evidence:(payload ^ "\n")
+   | None -> Out_channel.with_open_text out_path (fun oc ->
+       Out_channel.output_string oc payload;
+       Out_channel.output_char oc '\n'));
   Printf.printf "wrote %d implementation records to %s\n"
     (List.length !records) out_path

@@ -621,6 +621,11 @@ let run_all_forty_profiles_two_generations _ =
   with_production_install_path @@ fun () ->
   let loaded = loaded_canonical_census () in
   let routes = Runner.routes loaded in
+  let closure = ensure_isolated_closure () in
+  let producer = Qualification_producer.from_environment ~repo_root
+      ~closure_root:(Unix.realpath closure.root) ~commit:closure.commit ~tree:closure.tree
+      ~executables:closure.executable_sha256 ~census:loaded in
+  Fun.protect ~finally:(fun () -> Option.iter Qualification_producer.abort producer) @@ fun () ->
   assert_equal ~msg:"forty enrolled profiles" 40 (List.length routes);
   let destination_parent = Filename.concat root "published" in
   Unix.mkdir destination_parent 0o700;
@@ -648,8 +653,10 @@ let run_all_forty_profiles_two_generations _ =
       let run_generation ~jobs ~label ~leaf ~generation =
         reset_workspace workspace;
         try
+          let captured = ref None in
+          let on_published = Option.map (fun _ generation -> captured := Some generation) producer in
           match
-            publish_one ~jobs ~bin:(ensure_isolated_closure ()).bin
+            publish_one ?on_published ~jobs ~bin:(ensure_isolated_closure ()).bin
               ~generation_label:label ~workspace loaded profile
               destination_parent leaf
           with
@@ -658,7 +665,6 @@ let run_all_forty_profiles_two_generations _ =
                 (Seam.error_location error) (Seam.error_message error);
               None
           | Ok (bundle, publication, observations) ->
-              ignore publication;
               let unique = assert_unique_ids observations in
               let count = vector_count bundle in
               if count <> required || unique <> required then
@@ -666,7 +672,7 @@ let run_all_forty_profiles_two_generations _ =
                   profile_text
                   (Printf.sprintf "required=%d sealed=%d unique=%d" required
                      count unique);
-              Some bundle
+              Some (bundle, publication, !captured)
         with exn ->
           record profile_text generation "exception" profile_text
             (Printexc.to_string exn);
@@ -678,7 +684,7 @@ let run_all_forty_profiles_two_generations _ =
           ~leaf:(leaf_of profile "gen-a") ~generation:"A"
       in
       (match first with
-      | Some bundle ->
+      | Some (bundle, _, _) ->
           gen_a_vectors := !gen_a_vectors + vector_count bundle;
           gen_a_cases := !gen_a_cases + 2
       | None -> ());
@@ -692,14 +698,22 @@ let run_all_forty_profiles_two_generations _ =
           ~leaf:(leaf_of profile "gen-b") ~generation:"B"
       in
       (match second with
-      | Some bundle ->
+      | Some (bundle, _, _) ->
           gen_b_vectors := !gen_b_vectors + vector_count bundle;
           gen_b_cases := !gen_b_cases + 2
       | None -> ());
       (match first, second with
-      | Some left, Some right ->
+      | Some (left, publication_a, generation_a), Some (right, publication_b, generation_b) ->
           (match R5.seal left.publication_input right.publication_input with
           | Ok reproducible ->
+              (match producer with
+               | None -> ()
+               | Some producer ->
+                   (try Qualification_producer.add producer ~route ~reproducible
+                       ~publication_a ~publication_b
+                       ~generation_a:(Option.get generation_a) ~generation_b:(Option.get generation_b)
+                    with error -> record profile_text "export" "candidate-rejected" profile_text
+                        (Printexc.to_string error)));
               root_rows :=
                 `Assoc
                   [
@@ -766,7 +780,8 @@ let run_all_forty_profiles_two_generations _ =
     in
     write_json evidence_roots_path roots;
     assert_equal ~msg:"forty retained R5 roots" 40 (List.length !root_rows);
-    Printf.printf "%s\n%!" summary)
+    Printf.printf "%s\n%!" summary;
+    Option.iter Qualification_producer.finish producer)
 
 let compose_karda ?mutant observations snapshot =
   Seam.compose_route ?mutant ~generation_label:"live-d123-mutant" ~snapshot
@@ -2151,6 +2166,22 @@ let test_private_candidate_core _ =
     (Candidate.row second |> Candidate.encode);
   assert_equal ~msg:"same accepted inputs retain identical payload bytes"
     (Candidate.payloads first) (Candidate.payloads second);
+  let component = Filename.concat root "UNACCEPTED-component" in
+  Unix.mkdir component 0o700;
+  let component_files = Candidate.payloads first @ Qualification_execution.files process @
+      ["core-row.json", Bytes.of_string (Candidate.encode (Candidate.row first));
+       "core-provenance.json", Bytes.of_string (Candidate.encode (Candidate.provenance first));
+       "execution.json", Bytes.of_string (Candidate.encode (Qualification_execution.json process))] in
+  List.iter (fun (name, bytes) ->
+      let channel = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o600
+          (Filename.concat component name) in
+      Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () -> output_bytes channel bytes)) component_files;
+  write (Filename.concat component "UNACCEPTED.json") (Candidate.encode (`Assoc [
+      "schema", `String "cabol.family.qualification-component/1";
+      "status", `String "UNACCEPTED";
+      "files", `List (List.sort compare component_files |> List.map (fun (name, bytes) ->
+          Candidate.file_descriptor name bytes))]));
+  Printf.printf "UNACCEPTED selected component: %s\n%!" component;
   let module Bundle = Qualification_candidate_bundle in
   let candidate_parent = Filename.concat root "candidates" in
   Unix.mkdir candidate_parent 0o700;
@@ -2259,6 +2290,38 @@ let test_private_candidate_finalization _ =
       assert_equal ["good"; "sentinel"; "uncertain"]
         (Sys.readdir parent |> Array.to_list |> List.sort compare))
     [Bundle.For_test.After_candidate; Bundle.For_test.After_provenance];
+  assert_equal "unrelated user bytes" (read_file sentinel);
+  let identities = List.map (fun name -> name, "neutral-identity-" ^ name)
+      ["adabasic"; "cardalog"; "karda"; "pascard"] in
+  List.iter (fun route ->
+      assert_equal ("neutral-identity-" ^ Runner.Route.language_id route)
+        (Qualification_producer.For_test.compiler_identity ~route identities)) routes;
+  let publish_outcome ?failure leaf = Qualification_producer.For_test.publish_fixture ?failure
+      ~repo_root ~parent ~destination_leaf:leaf ~routes () in
+  publish_outcome "producer-confirmed";
+  assert_bool "producer reports published uncertainty as caller failure"
+    (try publish_outcome ~failure:Bundle.For_test.Parent_sync "producer-uncertain"; false
+     with Invalid_argument reason ->
+       String.starts_with ~prefix:"qualification producer: published with durability uncertainty" reason);
+  List.iter (fun (leaf, state) ->
+      let outcome = read_file (Filename.concat parent (leaf ^ ".publisher.json")) |> Yojson.Safe.from_string in
+      let open Yojson.Safe.Util in
+      assert_equal (`String "UNACCEPTED") (member "status" outcome);
+      assert_equal (`String "published") (member "outcome" outcome);
+      assert_equal (`String state) (member "state" (member "durability" outcome));
+      let reason = member "reason" (member "durability" outcome) in
+      if state = "confirmed" then assert_equal `Null reason
+      else assert_bool "actual uncertainty reason retained" (String.length (to_string reason) > 0);
+      let directory = Filename.concat parent leaf in
+      assert_equal (member "candidate_sha256" outcome)
+        (`String (Cabol_common.Sha256.hex_string (read_file (Filename.concat directory "candidate.json"))));
+      assert_equal (member "provenance_sha256" outcome)
+        (`String (Cabol_common.Sha256.hex_string (read_file (Filename.concat directory "provenance.json")))))
+    ["producer-confirmed", "confirmed"; "producer-uncertain", "uncertain"];
+  List.iter (fun file -> assert_equal
+      (read_file (Filename.concat parent ("producer-confirmed/" ^ file)))
+      (read_file (Filename.concat parent ("producer-uncertain/" ^ file))))
+    ["candidate.json"; "provenance.json"; "completion.json"];
   assert_equal "unrelated user bytes" (read_file sentinel)
 
 let suite =
@@ -2328,4 +2391,14 @@ let suite =
          "private candidate finalization outcomes" >:: test_private_candidate_finalization;
        ]
 
-let () = run_test_tt_main suite
+let () =
+  if Array.to_list Sys.argv = [Sys.argv.(0); "--describe-qualification-closure"] then (
+    let closure = ensure_isolated_closure () in
+    Printf.printf "%s%!" (Qualification_candidate_core.encode (`Assoc [
+        "schema", `String "cabol.family.qualification-closure/1";
+        "status", `String "UNACCEPTED";
+        "directory", `String (Unix.realpath closure.root);
+        "commit", `String closure.commit; "tree", `String closure.tree;
+        "executables", `List (List.sort compare closure.executable_sha256 |> List.map (fun (name, digest) ->
+            `Assoc ["name", `String name; "sha256", `String digest]))])))
+  else run_test_tt_main suite

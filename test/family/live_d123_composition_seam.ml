@@ -414,7 +414,16 @@ let contains_unit stdout =
 
 (* Diagnostic files are outside the temporary input pair. Retain the exact
    invocation before cleanup, including failed spawns and captured bytes. *)
+let qualification_measure phase action =
+  if Sys.getenv_opt "CABOL_QUALIFICATION_TIMING" <> Some "1" then action ()
+  else
+    let started = Unix.gettimeofday () in
+    Fun.protect ~finally:(fun () -> Printf.eprintf
+        "qualification-timing phase=%s seconds=%.6f\n%!" phase
+        (Unix.gettimeofday () -. started)) action
+
 let executable_sha256 path =
+  qualification_measure "executable-sha256" @@ fun () ->
   try Some (In_channel.with_open_bin path In_channel.input_all
             |> Cabol_common.Sha256.hex_string)
   with Sys_error _ | Unix.Unix_error _ -> None

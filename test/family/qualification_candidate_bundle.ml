@@ -90,6 +90,10 @@ let write t name bytes =
       loop 0;
       get (Os.fsync fd))
 
+let add_inputs t payloads =
+  require (t.rows = [] && t.files = []) "inputs must be copied once before route evidence";
+  List.iter (fun (name, bytes) -> write t name bytes) payloads
+
 let add t ~route ~execution candidate =
   let key = route_key route in
   require (List.mem key t.expected && not (List.mem_assoc key t.rows))
