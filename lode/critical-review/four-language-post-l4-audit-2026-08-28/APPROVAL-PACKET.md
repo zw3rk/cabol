@@ -1755,3 +1755,26 @@ finalD123 qualification, unknown CRC permission or push.
 Supervisor also reaffirmed identical-source P3 strictness: PC-P3-LOC did not
 authorize weakening that invariant through a shared helper. Restore the raw
 comparison and paired guards within the previously required scope.
+
+
+## Supervisor delegated decision PC-STRUCTURAL-TEST-02 — approved before application
+
+Under the user's explicit delegation, "Also review the APPROVAL-PACKAET,
+and andwer with the best/appropriate answers.", the supervisor APPROVED:
+
+- PROPOSED-P3-EXACT-SOURCE-RESTORATION.patch SHA256
+  90b7e8dfb29b3f6b49644f35089b8159f52edcbe48c1af7f97234795ea540923.
+  Restore raw program equality including locations for identical sources;
+  add the location-only mutation guard.
+- PROPOSED-RAW-CPS-SHAPE-WITH-GUARD.patch SHA256
+  842771419453f1d7971fa50ef4091196e89f58c232c2cdd0248e046a355f2664.
+  Change only22 structural match inputs to remove TLocated while retaining
+  all patterns/operands; add bare/located positives,wrong-boolean negative
+  and production-wrapper preservation controls.
+
+The supervisor reviewed both complete proposals and Cps_ast.strip_locations.
+Keep exact same-source checks and all origin tests; no production changes.
+Paired controls,all409 main cases,fullP3,independent scoped review and full
+composed PasCard gate remain required. This resolves these compatibility
+tests only; no broader expectation refresh. Decisions are supervisor
+selections under delegation, not verbatim user selections.

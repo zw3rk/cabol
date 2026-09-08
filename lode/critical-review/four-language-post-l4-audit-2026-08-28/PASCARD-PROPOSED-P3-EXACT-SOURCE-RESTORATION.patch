@@ -1,0 +1,34 @@
+--- a/test/pascard/test_p3_surface_core.ml
++++ b/test/pascard/test_p3_surface_core.ml
+@@ -102,6 +102,8 @@
+     actual.residual_mode
+ 
+ let artifact_equal label expected actual =
++  assert_equal ~msg:(label ^ ": exact UPLC program including locations")
++    expected.Arts.uplc_program actual.Arts.uplc_program;
+   artifact_plan_equal label expected actual;
+   assert_equal ~msg:(label ^ ": source map") expected.source_map_v3
+     actual.source_map_v3
+@@ -135,7 +137,21 @@
+     artifact_of_outcome "typed FC01 oracle"
+       (Cabol_pascard.Canonical_v2.compile_source E.fc01_source)
+   in
+-  artifact_equal "public FC01 equals Canonical_v2 baseline" typed public
++  artifact_equal "public FC01 equals Canonical_v2 baseline" typed public;
++  let relocated =
++    { public with uplc_program = { public.uplc_program with
++        term = Cabol_uplc.Uplc_ast.TLocated
++          ({ Cabol_common.Ast.dummy_loc with filename = "different-location" },
++           public.uplc_program.term) } }
++  in
++  (* Only the raw location differs; the reordered-plan helper may ignore it,
++     but the identical-source helper must reject it. *)
++  artifact_plan_equal "location-only mutation keeps the plan" typed relocated;
++  let refused =
++    try artifact_equal "same-source location mutation" typed relocated; false
++    with OUnitTest.OUnit_failure _ -> true
++  in
++  assert_bool "same-source equality must reject a location-only mutation" refused
+ 
+ let test_public_fc01_same_artifact_differential _ =
+   let artifact =
