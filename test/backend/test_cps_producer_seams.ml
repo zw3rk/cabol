@@ -351,7 +351,17 @@ let test_datum_replacement_authored_use _ =
           assert_owner "datum replacement is an ASSERT use" use
             (at_offset text mappings offset) "1";
           check next (count+1)
-    in check 0 0) [false;true]
+    in check 0 0;
+    let alias = Str.regexp "(builtin \\(bData\\|iData\\))[ \n]+\\(WS_NEW_[A-Za-z0-9_]+\\)" in
+    let rec check_alias start count =
+      match (try Some (Str.search_forward alias text start) with Not_found -> None) with
+      | None -> assert_equal ~msg:"six inlined variable replacement operands" 6 count
+      | Some _ ->
+          let offset = Str.group_beginning 2 and next = Str.match_end () in
+          assert_equal ~msg:"variable aliases keep their ASSERT use"
+            use (fst (at_offset text mappings offset));
+          check_alias next (count+1)
+    in check_alias 0 0) [false;true]
 
 let () = run_test_tt_main ("CPS producer seams" >::: [
   "independent loop scalar producers" >:: test_loop;
