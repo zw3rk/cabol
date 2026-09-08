@@ -903,3 +903,40 @@ focused final re-review. No deadline or ownership assertion was weakened.
 All new work/reviews remain Astra-only; heavyweight gates are serialized.
 No root source integration, qualification promotion or push is inferred
 from these staged candidates. PREP_CEK and Wave6 remain outside approval.
+
+
+### Continuation checkpoint — 2026-09-08 02:38 UTC
+
+RP-01 exact `634bd36de` focused OCaml R5 gate exited0: two selected cases,
+30 skipped,475.49 seconds and six sealed comparisons (1/1,1/8,8/8 for each
+route). Exact command, log hash and retained workspace paths are preserved
+in `rp01-final-focused-r5-results.json`. This closes the focused replay gate;
+full40 and final qualification review remain. Validated Flat is still
+unavailable, and the original discarded process failure has no established
+cause. The independently approved diagnostic patch does not change classification.
+
+C03 exact `25ffc2272` existing cleanup regression now passes both shells at
+lower load:12.730751 and13.019806 seconds. The retry used an ad-hoc outer
+command bound120 seconds; no internal deadline, assertion or source budget
+changed. The earlier30-second timeouts remain inconclusive. Both complete
+selected-shell suites are now running sequentially, with final focused review
+queued. No result is inferred before their completion.
+
+AdaBasic clean `969d5ef5a` is independently approved, including the exact
+RB01 bounds reconciliation and shared phase composition:707/707,three
+examples, retained and API gates pass. It is mechanically staged in the
+shared UP worktree, and composed with CardaLog at `27eb489ef`; root source
+integration and root AB07 rerun remain pending. CardaLog R2 reviewer hit its
+900-second job bound after successful independent native controls but before
+writing its report. The exact log/checkpoint is preserved and the remaining
+read-only report slice resumes with Astra; no verdict is inferred.
+
+PasCard B05 is clean at `05aa1b31b`: public provenance8/8, private CPS2/2,
+installed retained12/12 and parse ownership6/6 pass. Independent B05/RB review
+is active; full install/lane and exact CMI/inventory boundary remain queued.
+The separate alias-only reviewed composition is clean `ec4f65017`, with
+source-equality evidence; clean installed runtime qualification is pending.
+Karda R2 retains RED `0d0dea566` and paired operation-origin repairs in its
+isolated worktree. New focused10/10 passes are provisional until committed
+review; actual hexadecimal CRC snapshots are being collected. The previous
+placeholder CRC stability claim remains retracted.

@@ -1,0 +1,29 @@
+{
+  "head": "634bd36de5029b98cbe6b075ee955a8afb0507e2",
+  "command": [
+    "timeout",
+    "--kill-after=30s",
+    "1800s",
+    "make",
+    "test-live-d123-composition-focused"
+  ],
+  "environment": {
+    "CABOL_D123_KEEP_OUTPUTS": "1"
+  },
+  "exit": 0,
+  "test_elapsed_seconds": 475.49,
+  "selected": 2,
+  "skip": 30,
+  "total_registered": 32,
+  "log": "/private/tmp/cabol-completion-20260908/rp01-final-focused-r5.log",
+  "log_sha256": "16fb3ca1b1adec15b071ba1e8d8d1e7575b60d794294fe2af268b7c404fce5d7",
+  "r5_sealed_comparisons": 6,
+  "retained_workspaces": [
+    "/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-550334.tmp",
+    "/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-6a62d0.tmp",
+    "/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-5e4042.tmp",
+    "/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-6f69d9.tmp",
+    "/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-3cb34a.tmp"
+  ],
+  "limits": "Focused OCaml R5 gate only, not full40. Validated Flat remains unavailable; original lost evaluator failure cause remains unknown."
+}
