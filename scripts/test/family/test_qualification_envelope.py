@@ -49,6 +49,17 @@ class EnvelopeBoundaryTests(unittest.TestCase):
             with self.subTest(level=level, mode=mode, count=count), self.assertRaises(envelope.Rejected):
                 envelope.validate_compile_labels(dict(effective_optimization=level, residual_mode=mode, outer_lambdas=count))
 
+    def test_generic_vector_table_requires_actual_inputs_and_exact_inventory(self):
+        # Explicit neutral table fixture; never attached to historical evidence.
+        rows = [{'id': key, 'input': ['i', index]} for index, key in enumerate(envelope.law.CELL_VECTORS)]
+        table = envelope.generic_vector_table({'generic_vectors': rows})
+        self.assertEqual(set(table), set(envelope.law.CELL_VECTORS))
+        for value in [{}, {'generic_vectors': rows[:-1]}, {'generic_vectors': rows + rows[:1]},
+                      {'generic_vectors': list(reversed(rows))},
+                      {'generic_vectors': [dict(rows[0], input=['c', False, []])] + rows[1:]}]:
+            with self.subTest(value=value), self.assertRaises(envelope.Rejected):
+                envelope.generic_vector_table(value)
+
     def test_profile_transcript_binds_raw_bytes_and_complete_framing(self):
         prefix = b'cabol.family.route-profile/v2\0'
         def part(key, value):
