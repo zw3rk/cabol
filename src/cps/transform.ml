@@ -1984,7 +1984,8 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
     fix combinators we synthesise for loops, INSPECT, SEARCH, etc.)
     the source position of the statement that produced them. *)
 and transform_stmt ctx stmt =
-  Utils.with_stmt_loc stmt.loc (fun () -> transform_stmt_body ctx stmt)
+  Utils.with_stmt_loc stmt.loc (fun () ->
+      TLocated (stmt.loc, transform_stmt_body ctx stmt))
 
 and transform_stmt_body ctx stmt =
   match stmt.node with
@@ -5558,22 +5559,8 @@ let transform_program_unlocked
      named constants such as REF-POLICY / REF-NAME. *)
   let body = transform_procedure ctx prog.procedure in
 
-  (* Plutus V3: single "ctx" parameter with ScriptContext destructuring preamble.
-
-     Source-map note (GAP-L10 follow-up): every [bind_primop] inside
-     the preamble mints a fresh continuation name via [fresh_cont]
-     → [Utils.fresh_var], which records the current statement loc
-     against the synthetic name in [fresh_var_locs]. Without
-     [with_stmt_loc] wrapping the synthesis, those names get no loc
-     and the surrounding Variable spans inherit decl-line locs from
-     LINKAGE record names like FORTUNA-DATUM — every preamble token
-     ends up pointing at the level-01 declaration line.
-
-     Best fallback loc for synthesized preamble code is the
-     PROCEDURE-DIVISION entry paragraph: the preamble exists to set
-     up the state the procedure body consumes, so "jump from preamble
-     UPLC to source" sending you to the entry paragraph is the most
-     meaningful semantic. *)
+  (* Generated ScriptContext destructuring uses the entry paragraph as its
+     fallback origin. Nested procedure nodes retain their exact AST spans. *)
   let purpose = prog.identification.node.script_purpose in
   let preamble_loc =
     match prog.procedure.node.paragraphs with
@@ -5613,9 +5600,9 @@ let transform_program_unlocked
      linkage_records (for field-resolution) but the preamble binds them
      via the iterate-and-match walker, not as Constr fields of ctx. *)
   let v3_body =
-    Utils.with_stmt_loc preamble_loc (fun () ->
+    TLocated (preamble_loc, Utils.with_stmt_loc preamble_loc (fun () ->
       generate_v3_preamble ctx purpose
-        ~ref_input_bindings body)
+        ~ref_input_bindings body))
   in
 
   (* Wrap with SELECT constants and working storage after generating
@@ -5632,24 +5619,24 @@ let transform_program_unlocked
        a bare [Failure]. select_stmt carries no per-clause loc, so the
        division is the most precise anchor available; the offending hex
        string is included in the message to disambiguate the clause. *)
-    Utils.with_stmt_loc prog.environment.loc (fun () ->
+    TLocated (prog.environment.loc, Utils.with_stmt_loc prog.environment.loc (fun () ->
       wrap_select_stmts ctx.script_credential_caches selects v3_body
-      |> wrap_ada_data_cache ctx.ada_data_cache_var)
+      |> wrap_ada_data_cache ctx.ada_data_cache_var))
   in
   let v3_body =
     List.fold_left
-      (fun acc_body (var_name, init_val) -> TLet (var_name, init_val, acc_body))
+      (fun acc_body (var_name, init_val) ->
+        let declaration = List.find_opt (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
+          match entry.node with
+          | DataDescription { name; _ } -> name = var_name
+          | ConditionName { cn_name; _ } -> cn_name = var_name)
+          prog.data.node.working_storage in
+        let location = match declaration with Some entry -> entry.loc | None -> prog.data.loc in
+        TLocated (location, TLet (var_name, init_val, acc_body)))
       v3_body_with_selects ws_vars
   in
-  (* Pin the LINKAGE level-01 names themselves at [preamble_loc].
-     The preamble binds them via destructuring, so every UPLC use
-     of FORTUNA-DATUM / FORTUNA-REDEEMER originates here, not at
-     the level-01 declaration line. Registering them in the
-     synthetic loc table makes the source-map layer tag their
-     Variable spans as LocUseSite at [preamble_loc], which
-     propagate_locations then prefers over the LocDecl ancestors
-     — moving up to ~250 segments per fortuna-shaped contract
-     from their LINKAGE decl line to the entry paragraph. *)
+  (* Preserve the legacy synthetic-name table for installed clients. The
+     compiler's owned snapshot comes from located CPS bindings below. *)
   List.iter (fun name ->
     Hashtbl.replace Utils.fresh_var_locs name preamble_loc
   ) ctx.linkage_param_names;
@@ -5674,13 +5661,8 @@ let transform_program_unlocked
     var_encodings;
   }
 
-(** AST-to-CPS transformation still uses the process-global fresh-name and
-    source-location tables in [Transform_utils]. Serialize that complete
-    phase on the same lock as backend compilation, and copy its synthetic
-    location facts before releasing the lock.
-    Callers that emit a source map must use
-    [transform_program_with_locations] instead of reading the mutable table
-    after [transform_program] returns. *)
+(** Serialize transformation while it uses the shared fresh-name state.
+    Return binding locations derived from the owned CPS tree. *)
 let transform_program_with_locations prog =
   Utils.with_compiler_state_lock
     (fun () ->
@@ -5699,11 +5681,7 @@ let transform_program_with_locations prog =
                  Printf.sprintf "error: [%s] %s" issue.w_code
                    issue.w_message )));
       let program = transform_program_unlocked prog in
-      let locations =
-        Hashtbl.fold
-          (fun name loc acc -> (name, loc) :: acc)
-          Utils.fresh_var_locs []
-      in
+      let locations = Add_locations_enhanced.cps_binding_locations program.body in
       (program, locations))
 
 let transform_program prog =

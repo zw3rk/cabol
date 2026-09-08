@@ -78,6 +78,7 @@ type context = {
   pretty: bool;
   mutable indent: int;
   mutable root_span: span option;
+  mutable provenance_locs: Ast.loc list;
 }
 
 (** Create a new context. [pretty] enables structural newline +
@@ -108,6 +109,7 @@ let create_context ?(pretty=false) loc_map use_locs synthetic_names = {
   pretty;
   indent = 0;
   root_span = None;
+  provenance_locs = [];
 }
 
 (** Classify a name's [find_loc] result. Names registered in
@@ -165,9 +167,24 @@ let next_use_loc ctx name =
         Some (List.nth locs bounded)
 
 let var_loc_and_kind ctx name =
-  match next_use_loc ctx name with
-  | Some loc -> (Some loc, LocUseSite)
-  | None -> (find_loc ctx name, loc_kind_for ctx name)
+  match find_use_locs ctx name with
+  | Some _ ->
+      (match next_use_loc ctx name with
+       | Some loc -> (Some loc, LocUseSite)
+       | None -> (find_loc ctx name, loc_kind_for ctx name))
+  | None ->
+      (match ctx.provenance_locs with
+       | loc :: _ -> (Some loc, LocUseSite)
+       | [] -> (find_loc ctx name, loc_kind_for ctx name))
+
+let with_provenance ctx loc f =
+  let eligible = loc.Ast.filename <> "" in
+  if eligible then ctx.provenance_locs <- loc :: ctx.provenance_locs;
+  Fun.protect ~finally:(fun () ->
+    if eligible then
+      match ctx.provenance_locs with
+      | _ :: rest -> ctx.provenance_locs <- rest
+      | [] -> ()) f
 
 (** Emit a newline followed by [ctx.indent] two-space units. No-op
     when [ctx.pretty] is false (single-line mode). [advance_position]
@@ -238,6 +255,7 @@ let end_span ctx span =
 (** Pretty-print term *)
 let rec pp_term ctx term =
   match term with
+  | TLocated (loc, inner) -> with_provenance ctx loc (fun () -> pp_term ctx inner)
   | Var ((Name (s, _) as name)) ->
       let loc, kind = var_loc_and_kind ctx s in
       let span = start_span ctx ~source_loc:loc ~loc_kind:kind (Variable s) in
@@ -478,7 +496,8 @@ and is_goback_return ctx name =
   find_loc ctx (goback_return_marker name) <> None
 
 (** Generate UPLC with complete mappings *)
-let generate_complete ?(pretty=false) ?(use_locs=[]) ~loc_map ~synthetic_names term =
+let generate_complete ?(pretty=false) ?(use_locs=[]) ~loc_map ~synthetic_names
+    term =
   (* Debug: Print location map *)
   if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
     Printf.eprintf "\n=== Location Map ===\n";

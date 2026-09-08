@@ -5,6 +5,30 @@ open Ast
 
 type loc_map = (string * loc) list
 
+let cps_binding_locations term =
+  let add location names facts =
+    match location with
+    | None -> facts
+    | Some loc -> List.fold_left (fun facts name ->
+        if List.mem_assoc name facts then facts else (name, loc) :: facts) facts names
+  in
+  let rec walk location facts = function
+    | Cps_ast.TLocated (loc, body) -> walk (Some loc) facts body
+    | Cps_ast.TValue _ | Cps_ast.TVar _ | Cps_ast.TError _ -> facts
+    | Cps_ast.TLet (name, value, body) ->
+        walk location (walk location (add location [name] facts) value) body
+    | Cps_ast.TLetCont (name, params, body, rest) ->
+        walk location (walk location (add location (name :: params) facts) body) rest
+    | Cps_ast.TApp (fn, args) ->
+        List.fold_left (walk location) (walk location facts fn) args
+    | Cps_ast.TContApp (_, args) | Cps_ast.TPrimApp (_, args, _) ->
+        List.fold_left (walk location) facts args
+    | Cps_ast.TIf (condition, yes, no) ->
+        walk location (walk location (walk location facts condition) yes) no
+    | Cps_ast.TSelect (body, _) | Cps_ast.THalt body -> walk location facts body
+  in
+  List.rev (walk None [] term)
+
 (** Markers for special contexts *)
 let compute_expr_marker id = Printf.sprintf "_compute_expr_%s" id
 let goback_return_marker id = Printf.sprintf "_goback_return_%s" id

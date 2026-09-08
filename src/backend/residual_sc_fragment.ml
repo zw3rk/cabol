@@ -190,6 +190,7 @@ let rec validate_no_fields_term (term : C.term) =
         validate_terms rest
   in
   match term with
+  | C.TLocated (_, term) -> validate_no_fields_term term
   | C.TValue _ | C.TVar _ | C.TError _ -> Ok ()
   | C.TSelect (_, field) ->
       error ~code:"A4G-E-FIELD-SELECT"
@@ -249,6 +250,7 @@ let private_name_candidates =
   [ "a4g0"; "a4g1"; "a4g2"; "a4g3"; "a4g4"; "a4g5"; "a4g6"; "a4g7" ]
 
 let rec reserve_term_names reserved = function
+  | C.TLocated (_, term) -> reserve_term_names reserved term
   | C.TValue _ | C.TError _ -> ()
   | C.TVar name -> Hashtbl.replace reserved name ()
   | C.TLet (name, value, body) ->

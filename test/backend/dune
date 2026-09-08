@@ -1,4 +1,14 @@
 ; Backend package tests (BE-006 / BE-010 / BE-011):
+(test
+ (name test_located_backend)
+ (modules test_located_backend)
+ (libraries cabol.backend cabol.cps cabol.common ounit2))
+
+(test
+ (name test_uplc_provenance)
+ (modules test_uplc_provenance)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2))
+
 ; Mock determinism + BE-E010; real compile_from_cps C00 / BE-E010 / invariant.
 
 (tests
@@ -64,3 +74,7 @@
  (name test_enrolled_route_bounds)
  (modules test_enrolled_route_bounds)
  (libraries cabol.backend cabol.common cabol.cps cabol.kernel cabol.uplc ounit2))
+(test
+ (name test_cps_map_snapshot)
+ (modules test_cps_map_snapshot)
+ (libraries cabol.backend cabol.common cabol.cps ounit2 str))

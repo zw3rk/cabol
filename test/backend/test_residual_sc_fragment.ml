@@ -351,6 +351,7 @@ let assert_success_eval arts ctx =
     (Eval_reference.is_unit_success outcome)
 
 let rec fold_term f acc = function
+  | C.TLocated (_, term) -> fold_term f acc term
   | C.TValue _ | C.TVar _ | C.TError _ -> acc
   | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
       fold_term f (fold_term f acc a) b
@@ -365,6 +366,7 @@ let count_prim op term =
   fold_term (fun candidate n -> if candidate = op then n + 1 else n) 0 term
 
 let rec count_prim_containing op needle = function
+  | C.TLocated (_, term) -> count_prim_containing op needle term
   | C.TValue _ | C.TVar _ | C.TError _ -> 0
   | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
       count_prim_containing op needle value
@@ -391,6 +393,7 @@ let rec count_prim_containing op needle = function
       count_prim_containing op needle term
 
 let rec count_ifs = function
+  | C.TLocated (_, term) -> count_ifs term
   | C.TIf (condition, when_true, when_false) ->
       1 + count_ifs condition + count_ifs when_true + count_ifs when_false
   | C.TValue _ | C.TVar _ | C.TError _ -> 0
@@ -402,6 +405,7 @@ let rec count_ifs = function
   | C.TSelect (term, _) | C.THalt term -> count_ifs term
 
 let[@warning "-32"] rec find_prim op = function
+  | C.TLocated (_, term) -> find_prim op term
   | C.TPrimApp (candidate, args, k) when candidate = op -> Some (args, k)
   | C.TValue _ | C.TVar _ | C.TError _ -> None
   | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
@@ -420,8 +424,11 @@ let[@warning "-32"] rec find_prim op = function
   | C.TSelect (t, _) | C.THalt t -> find_prim op t
 
 let rec find_cont name = function
+  | C.TLocated (_, term) -> find_cont name term
   | C.TLetCont (candidate, params, body, rest) when candidate = name ->
-      Some (params, body, rest)
+      (* Ordering assertions inspect semantic structure; source wrappers are
+         checked separately by the exact-location suites. *)
+      Some (params, C.strip_locations body, C.strip_locations rest)
   | C.TValue _ | C.TVar _ | C.TError _ -> None
   | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
       (match find_cont name a with Some x -> Some x | None -> find_cont name b)
@@ -440,6 +447,7 @@ let rec find_cont name = function
 
 let prefix_prims_before_cont target term =
   let rec prims = function
+    | C.TLocated (_, term) -> prims term
     | C.TValue _ | C.TVar _ | C.TError _ -> []
     | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
         prims value @ prims body
@@ -453,6 +461,7 @@ let prefix_prims_before_cont target term =
     | C.TSelect (t, _) | C.THalt t -> prims t
   in
   let rec has_tselect = function
+    | C.TLocated (_, term) -> has_tselect term
     | C.TSelect _ -> true
     | C.TValue _ | C.TVar _ | C.TError _ -> false
     | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
@@ -470,6 +479,7 @@ let prefix_prims_before_cont target term =
     match first with Some _ -> first | None -> second
   in
   let rec walk = function
+    | C.TLocated (_, term) -> walk term
     | C.TLetCont (name, _, body, rest) ->
         let rest_ops = prims rest in
         if name = target then Some (rest_ops, has_tselect rest)
@@ -493,6 +503,7 @@ let prefix_prims_before_cont target term =
   walk term
 
 let rec find_fix = function
+  | C.TLocated (_, term) -> find_fix term
   | C.TApp
       ( C.TValue (C.VBuiltin "fix"),
         [ C.TApp
@@ -520,6 +531,7 @@ let rec find_fix = function
   | C.TSelect (t, _) | C.THalt t -> find_fix t
 
 let[@warning "-32"] rec has_three_arg_call name = function
+  | C.TLocated (_, term) -> has_three_arg_call name term
   | C.TApp (C.TVar candidate, [ _; _; _ ]) when candidate = name -> true
   | C.TValue _ | C.TVar _ | C.TError _ -> false
   | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
@@ -534,6 +546,7 @@ let[@warning "-32"] rec has_three_arg_call name = function
   | C.TSelect (t, _) | C.THalt t -> has_three_arg_call name t
 
 let rec has_four_arg_call name = function
+  | C.TLocated (_, term) -> has_four_arg_call name term
   | C.TApp (C.TVar candidate, [ _; _; _; _ ]) when candidate = name -> true
   | C.TValue _ | C.TVar _ | C.TError _ -> false
   | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
@@ -550,6 +563,7 @@ let rec has_four_arg_call name = function
 
 let assert_no_tselect term =
   let rec go = function
+    | C.TLocated (_, term) -> go term
     | C.TSelect _ -> false
     | C.TValue _ | C.TVar _ | C.TError _ -> true
     | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) -> go a && go b
@@ -2033,6 +2047,7 @@ let test_signer_count_shape_size_and_determinism _ =
 
 let uplc_nodes term =
   let rec go = function
+    | U.TLocated (_, term) -> go term
     | U.Var _ | U.Constant _ | U.Error | U.Builtin _ -> 1
     | U.Delay t | U.Force t -> 1 + go t
     | U.Lambda (_, t) -> 1 + go t

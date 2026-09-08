@@ -16,13 +16,11 @@ type source_file = {
   content : string option;
 }
 
-(** Precomputed name→loc tables for Source Map v3 emission.
-
-    Built by the frontend after AST→CPS (CABOL combines
-    [Add_locations_enhanced] with the owned snapshot returned by
-    [Transform.transform_program_with_locations]). When [None],
-    [emit_source_map] still produces a map with empty tables (CPS-span /
-    unlocated). *)
+(** Explicit name/location tables for Source Map v3 emission. Declaration
+    facts take precedence over derived binding facts per name. Derived facts
+    come from optimized located CPS and qualify only when their filename
+    exactly matches a nonempty [source_files.path]. With [None] and no
+    qualified origins, [emit_source_map] still emits an empty map skeleton. *)
 type source_map_locs = {
   loc_map : (string * Cabol_common.Ast.loc) list;
   use_locs : (string * Cabol_common.Ast.loc) list;

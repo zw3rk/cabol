@@ -140,7 +140,9 @@ type term =
   | TSelect of term * string (* Record field selection *)
   | THalt of term (* Terminate with a value *)
   | TError of string
-(* Error with message *)
+  (* Error with message *)
+  | TLocated of Cabol_common.Ast.loc * term
+  (* Semantically transparent source location *)
 
 type program = {
   name : string; (* Contract name *)
@@ -162,6 +164,39 @@ let mk_app f args = TApp (f, args)
 let mk_if test t f = TIf (test, t, f)
 let mk_halt v = THalt v
 let mk_error msg = TError msg
+
+(** Attach a source location without changing the term's semantics. *)
+let located loc term = TLocated (loc, term)
+
+(** The closest location wrapper around [term], if one exists. Nested
+    wrappers select the outermost (nearest enclosing) location. *)
+let nearest_loc = function TLocated (loc, _) -> Some loc | _ -> None
+
+(** Remove every location wrapper in a term, including wrappers nested below
+    other CPS constructors. *)
+let rec strip_locations = function
+  | TLocated (_, term) -> strip_locations term
+  | TLet (x, value, body) ->
+      TLet (x, strip_locations value, strip_locations body)
+  | TLetCont (k, params, cont_body, body) ->
+      TLetCont
+        (k, params, strip_locations cont_body, strip_locations body)
+  | TApp (fn, args) ->
+      TApp (strip_locations fn, List.map strip_locations args)
+  | TContApp (k, args) -> TContApp (k, List.map strip_locations args)
+  | TPrimApp (op, args, k) ->
+      TPrimApp (op, List.map strip_locations args, k)
+  | TIf (condition, when_true, when_false) ->
+      TIf
+        ( strip_locations condition,
+          strip_locations when_true,
+          strip_locations when_false )
+  | TSelect (term, field) -> TSelect (strip_locations term, field)
+  | THalt term -> THalt (strip_locations term)
+  | (TValue _ | TVar _ | TError _) as term -> term
+
+(** Structural CPS equality with all source locations ignored recursively. *)
+let semantic_equal left right = strip_locations left = strip_locations right
 
 (* Historical note (2026-05-18 cleanup):
    This module used to also carry fresh-name generation (fresh_var,

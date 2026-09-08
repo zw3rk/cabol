@@ -36,6 +36,7 @@ module UniqueMap = Map.Make (Int)
 
 let find_duplicate_binder_uniques term =
   let rec walk seen = function
+    | TLocated (_, term) -> walk seen term
     | Lambda ((Name (_, unique) as name), body) ->
         let seen, issues =
           match UniqueMap.find_opt unique seen with
@@ -58,6 +59,7 @@ let find_duplicate_binder_uniques term =
 let find_unused_bindings term =
   let rec collect_bindings term acc =
     match term with
+    | TLocated (_, term) -> collect_bindings term acc
     | Lambda (name, body) -> 
         let used = is_used_in name body in
         let acc' = if not used then UnusedBinding name :: acc else acc in
@@ -70,6 +72,7 @@ let find_unused_bindings term =
   
   and is_used_in name term =
     match term with
+    | TLocated (_, term) -> is_used_in name term
     | Var n -> n = name
     | Lambda (n, body) -> 
         if n = name then false  (* Shadowed *)
@@ -86,6 +89,7 @@ let find_unused_bindings term =
 let find_free_variables term =
   let rec check env term =
     match term with
+    | TLocated (_, term) -> check env term
     | Var name ->
         if List.mem name env then []
         else [FreeVariable name]
@@ -101,6 +105,7 @@ let find_free_variables term =
 let find_redundant_force_delay term =
   let rec check term =
     match term with
+    | TLocated (_, term) -> check term
     | Force (Delay t) -> 
         RedundantForceDelay :: check t
     | Lambda (_, body) -> check body
@@ -115,6 +120,7 @@ let find_redundant_force_delay term =
 let check_nesting_depth term =
   let rec measure_depth term current_depth =
     match term with
+    | TLocated (_, term) -> measure_depth term current_depth
     | Lambda (_, body) -> measure_depth body (current_depth + 1)
     | Apply (f, x) -> 
         max (measure_depth f current_depth) (measure_depth x current_depth)
@@ -129,6 +135,7 @@ let check_nesting_depth term =
 let check_large_constants term =
   let rec check term =
     match term with
+    | TLocated (_, term) -> check term
     | Constant c -> check_constant_size c
     | Lambda (_, body) -> check body
     | Apply (f, x) -> check f @ check x
@@ -159,6 +166,7 @@ let check_large_constants term =
 let validate_scott_booleans term =
   let rec check term =
     match term with
+    | TLocated (_, term) -> check term
     (* Scott-encoded true: λt.λf.t *)
     | Lambda (t, Lambda (_f, Var t')) when t = t' ->
         []  (* Valid true *)
@@ -183,6 +191,7 @@ let validate_scott_booleans term =
 let validate_recursion_patterns term =
   let rec check term =
     match term with
+    | TLocated (_, term) -> check term
     (* Y combinator pattern: λf.(λx.f (delay (x x))) (λx.f (delay (x x))) *)
     | Lambda (f, Apply (Lambda (x1, Apply (Var f', Delay (Apply (Var x1', Var x1'')))), 
                        Lambda (x2, Apply (Var f'', Delay (Apply (Var x2', Var x2'')))))) 
@@ -205,6 +214,7 @@ let validate_recursion_patterns term =
 let count_builtin_applications term =
   let rec count term =
     match term with
+    | TLocated (_, term) -> count term
     | Builtin _ -> 1
     | Apply (Builtin _, _) -> 1
     | Apply (f, x) -> count f + count x
@@ -220,6 +230,7 @@ let count_builtin_applications term =
 let find_unreachable_code term =
   let rec check term =
     match term with
+    | TLocated (_, term) -> check term
     | Apply (Lambda (_, Error), _) ->
         [UnreachableCode "Lambda always returns error"]
     | Apply (Error, _) ->
@@ -236,6 +247,7 @@ let find_unreachable_code term =
     | _ -> []
   
   and has_error = function
+    | TLocated (_, term) -> has_error term
     | Error -> true
     | Lambda (_, Error) -> true
     | _ -> false
@@ -245,6 +257,7 @@ let find_unreachable_code term =
 (** Check for missing error handlers in validators *)
 let check_error_handling term =
   let rec has_error_path term = match term with
+    | TLocated (_, term) -> has_error_path term
     | Error -> true
     | Apply (Builtin IfThenElse, _) -> true  (* Conditional might lead to error *)
     | Apply (f, x) -> has_error_path f || has_error_path x

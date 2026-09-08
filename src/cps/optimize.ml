@@ -26,8 +26,25 @@ let reset_stats () =
   stats.field_accesses_optimized <- 0;
   stats.array_accesses_optimized <- 0
 
+(** Inspect semantic CPS shape while retaining the original term for any
+    reconstruction. Only leading location wrappers are removed. *)
+let rec view = function TLocated (_, term) -> view term | term -> term
+
+(** Reapply every leading location wrapper from [source] around [term]. *)
+let rec inherit_locations source term =
+  match source with
+  | TLocated (loc, inner) -> TLocated (loc, inherit_locations inner term)
+  | _ -> term
+
+let lambda_parts fn args =
+  match (view fn, args) with
+  | TValue (VBuiltin "lambda"), [ param; body ] -> (
+      match view param with TVar name -> Some (name, param, body) | _ -> None)
+  | _ -> None
+
 (** Check if a term is a simple value that doesn't need binding *)
-let is_simple_value = function
+let is_simple_value term =
+  match view term with
   | TValue _ -> true
   | TVar _ -> true
   (* [TSelect] may lower to Plutus Data destructuring
@@ -43,18 +60,20 @@ module SSet = Set.Make (String)
     [TApp (VBuiltin "lambda", [TVar p; body])] treats [p] as a binder. *)
 let rec free_vars_cps term =
   match term with
+  | TLocated (_, term) -> free_vars_cps term
   | TValue _ -> SSet.empty
   | TVar x -> SSet.singleton x
   | TLet (y, t1, t2) ->
       SSet.union (free_vars_cps t1) (SSet.remove y (free_vars_cps t2))
   | TLetCont (_, _params, cont_body, body) ->
       SSet.union (free_vars_cps cont_body) (free_vars_cps body)
-  | TApp (TValue (VBuiltin "lambda"), [ TVar p; body ]) ->
-      SSet.remove p (free_vars_cps body)
   | TApp (f, args) ->
-      List.fold_left
-        (fun acc a -> SSet.union acc (free_vars_cps a))
-        (free_vars_cps f) args
+      (match lambda_parts f args with
+      | Some (param, _, body) -> SSet.remove param (free_vars_cps body)
+      | None ->
+          List.fold_left
+            (fun acc a -> SSet.union acc (free_vars_cps a))
+            (free_vars_cps f) args)
   | TContApp (_, args) ->
       List.fold_left (fun acc a -> SSet.union acc (free_vars_cps a)) SSet.empty args
   | TPrimApp (_, args, _) ->
@@ -80,6 +99,7 @@ let would_capture x replacement term =
     (* [under_fv] is true once we are inside the scope of some binder
        whose name is in [fv]; a free [x] reached there would be captured. *)
     let rec walk under_fv = function
+      | TLocated (_, term) -> walk under_fv term
       | TVar y -> y = x && under_fv
       | TValue _ | TError _ -> false
       | TLet (b, t1, t2) ->
@@ -89,9 +109,11 @@ let would_capture x replacement term =
           let under_fv' = under_fv || List.exists (fun p -> SSet.mem p fv) params in
           ((not (List.mem x params)) && walk under_fv' cont_body)
           || walk under_fv body
-      | TApp (TValue (VBuiltin "lambda"), [ TVar p; body ]) ->
-          p <> x && walk (under_fv || SSet.mem p fv) body
-      | TApp (f, args) -> walk under_fv f || List.exists (walk under_fv) args
+      | TApp (f, args) -> (
+          match lambda_parts f args with
+          | Some (param, _, body) ->
+              param <> x && walk (under_fv || SSet.mem param fv) body
+          | None -> walk under_fv f || List.exists (walk under_fv) args)
       | TContApp (_, args) -> List.exists (walk under_fv) args
       | TPrimApp (_, args, _) -> List.exists (walk under_fv) args
       | TIf (c, t, e) -> walk under_fv c || walk under_fv t || walk under_fv e
@@ -109,6 +131,7 @@ let substitution_is_safe x replacement body =
     body) where v is a value Into: body[x := v] *)
 let rec substitute x replacement term =
   match term with
+  | TLocated (loc, term) -> TLocated (loc, substitute x replacement term)
   | TValue _ -> term
   | TVar y -> if y = x then replacement else term
   | TLet (y, t1, t2) ->
@@ -127,11 +150,11 @@ let rec substitute x replacement term =
       (* Recognize lambda builtin pattern: TApp(VBuiltin "lambda", [TVar param; body]).
          TVar param is a binder, not a reference — don't substitute it,
          and respect shadowing (if param = x, don't substitute in body). *)
-      (match (f, args) with
-       | TValue (VBuiltin "lambda"), [TVar param; body] ->
+      (match lambda_parts f args with
+       | Some (param, param_term, body) ->
            if param = x then TApp (f, args)
-           else TApp (f, [TVar param; substitute x replacement body])
-       | _ ->
+           else TApp (f, [param_term; substitute x replacement body])
+       | None ->
            TApp (substitute x replacement f,
                  List.map (substitute x replacement) args))
   | TContApp (k, args) -> TContApp (k, List.map (substitute x replacement) args)
@@ -149,28 +172,50 @@ let rec substitute x replacement term =
 (** Field access optimization - merge consecutive field accesses *)
 let rec optimize_field_accesses term =
   match term with
-  | TLet (x1, TSelect (base1, field1), TLet (x2, TSelect (base2, field2), rest)) 
-    when base1 = base2 ->
-      (* Two consecutive accesses to the same base - keep going to find more *)
-      let rec collect_accesses base acc = function
-        | TLet (x, TSelect (b, f), rest) when b = base ->
-            collect_accesses base ((x, f) :: acc) rest
-        | rest -> (List.rev acc, rest)
-      in
-      let accesses = collect_accesses base1 [(x2, field2); (x1, field1)] rest in
-      let (field_bindings, final_rest) = accesses in
-      if List.length field_bindings > 2 then (
-        stats.field_accesses_optimized <- stats.field_accesses_optimized + 1;
-        (* Worth optimizing - bind base once and access fields *)
-        let base_var = match base1 with TVar v -> v | _ -> "base_tmp" in
-        List.fold_right (fun (x, field) acc ->
-          TLet (x, TSelect (TVar base_var, field), acc)
-        ) field_bindings (optimize_field_accesses final_rest)
-      ) else
-        (* Not worth it - keep original *)
-        TLet (x1, TSelect (base1, field1), optimize_field_accesses (TLet (x2, TSelect (base2, field2), rest)))
+  | TLocated (loc, term) -> TLocated (loc, optimize_field_accesses term)
   | TLet (x, t1, t2) ->
-      TLet (x, optimize_field_accesses t1, optimize_field_accesses t2)
+      (* Two or more consecutive field bindings are recognized through
+         location wrappers. Rebuilt binding/select nodes inherit their exact
+         leading locations. *)
+      (match view t1 with
+      | TSelect (base, field) ->
+          let rec collect_accesses base acc current =
+            match view current with
+            | TLet (name, selected, rest) -> (
+                match view selected with
+                | TSelect (candidate, candidate_field)
+                  when semantic_equal candidate base ->
+                    collect_accesses base
+                      ((name, candidate_field, selected, current) :: acc)
+                      rest
+                | _ -> (List.rev acc, current))
+            | _ -> (List.rev acc, current)
+          in
+          let bindings, final_rest =
+            collect_accesses base [ (x, field, t1, term) ] t2
+          in
+          if List.length bindings > 2 then (
+            stats.field_accesses_optimized <-
+              stats.field_accesses_optimized + 1;
+            let base_var =
+              match view base with TVar name -> name | _ -> "base_tmp"
+            in
+            List.fold_right
+              (fun (name, selected_field, selected_source, binding_source) acc ->
+                let selected =
+                  inherit_locations selected_source
+                    (TSelect (TVar base_var, selected_field))
+                in
+                inherit_locations binding_source (TLet (name, selected, acc)))
+              bindings (optimize_field_accesses final_rest))
+          else
+            TLet
+              ( x,
+                optimize_field_accesses t1,
+                optimize_field_accesses t2 )
+      | _ ->
+          TLet
+            (x, optimize_field_accesses t1, optimize_field_accesses t2))
   | TLetCont (k, params, cont_body, body) ->
       TLetCont (k, params, optimize_field_accesses cont_body, optimize_field_accesses body)
   | TApp (f, args) -> 
@@ -189,21 +234,30 @@ let rec optimize_field_accesses term =
 (** Array access optimization - optimize constant array indices *)
 let rec optimize_array_accesses term =
   match term with
-  | TPrimApp (PListNth, [arr; TValue (VInt idx)], k) when idx >= 0 ->
-      (* Constant array index - generate direct tail/head sequence *)
-      stats.array_accesses_optimized <- stats.array_accesses_optimized + 1;
-      let rec generate_access n lst =
-        if n = 0 then
-          TPrimApp (PHeadList, [lst], k)
-        else
-          let k_tail = Printf.sprintf "tail_%d_k" n in
-          let tail_var = Printf.sprintf "tail_%d" n in
-          TLetCont (k_tail, [tail_var],
-            generate_access (n - 1) (TVar tail_var),
-            TPrimApp (PTailList, [lst], k_tail))
-      in
-      (* Adjust for 1-based COBOL indexing *)
-      generate_access (idx - 1) arr
+  | TLocated (loc, term) -> TLocated (loc, optimize_array_accesses term)
+  | TPrimApp (PListNth, [ arr; index ], k) -> (
+      match view index with
+      | TValue (VInt idx) when idx >= 0 ->
+          (* Constant array index - generate direct tail/head sequence *)
+          stats.array_accesses_optimized <- stats.array_accesses_optimized + 1;
+          let rec generate_access n lst =
+            if n = 0 then TPrimApp (PHeadList, [ lst ], k)
+            else
+              let k_tail = Printf.sprintf "tail_%d_k" n in
+              let tail_var = Printf.sprintf "tail_%d" n in
+              TLetCont
+                ( k_tail,
+                  [ tail_var ],
+                  generate_access (n - 1) (TVar tail_var),
+                  TPrimApp (PTailList, [ lst ], k_tail) )
+          in
+          (* Adjust for 1-based COBOL indexing. *)
+          generate_access (idx - 1) arr
+      | _ ->
+          TPrimApp
+            ( PListNth,
+              List.map optimize_array_accesses [ arr; index ],
+              k ))
   | TLet (x, t1, t2) ->
       TLet (x, optimize_array_accesses t1, optimize_array_accesses t2)
   | TLetCont (k, params, cont_body, body) ->
@@ -250,6 +304,7 @@ let mul_no_overflow n1 n2 =
 
 let rec fold_constants term =
   match term with
+  | TLocated (loc, term) -> TLocated (loc, fold_constants term)
   | TPrimApp (op, args, k) ->
       let args' = List.map fold_constants args in
       let fold_or_keep result =
@@ -261,7 +316,7 @@ let rec fold_constants term =
             (* Overflow at compile time — leave for runtime bigint. *)
             TPrimApp (op, args', k)
       in
-      (match (op, args') with
+      (match (op, List.map view args') with
        | (PAdd, [TValue (VInt n1); TValue (VInt n2)]) ->
            fold_or_keep (add_no_overflow n1 n2)
        | (PSub, [TValue (VInt n1); TValue (VInt n2)]) ->
@@ -284,7 +339,7 @@ let rec fold_constants term =
       TContApp (k, List.map fold_constants args)
   | TIf (cond, t, e) ->
       let cond' = fold_constants cond in
-      (match cond' with
+      (match view cond' with
        | TValue (VBool true) -> fold_constants t
        | TValue (VBool false) -> fold_constants e
        | _ -> TIf (cond', fold_constants t, fold_constants e))
@@ -296,6 +351,7 @@ let rec fold_constants term =
 (** Main optimization pass *)
 let rec optimize_term term =
   match term with
+  | TLocated (loc, term) -> TLocated (loc, optimize_term term)
   | TValue _ | TVar _ | TError _ -> term
   | TLet (x, t1, t2) ->
       let t1' = optimize_term t1 in
@@ -331,7 +387,7 @@ let optimize_all_passes term =
 (** Run multiple optimization passes until fixed point *)
 let rec optimize_fixpoint term =
   let term' = optimize_all_passes term in
-  if term = term' then term else optimize_fixpoint term'
+  if semantic_equal term term' then term' else optimize_fixpoint term'
 
 let optimize_program_fixpoint prog =
   reset_stats ();
@@ -345,6 +401,7 @@ let optimize_program_fixpoint prog =
 
 (** Count occurrences of a variable in a term *)
 let rec count_occurrences x = function
+  | TLocated (_, term) -> count_occurrences x term
   | TValue _ -> 0
   | TVar y -> if y = x then 1 else 0
   | TLet (y, t1, t2) ->
@@ -353,10 +410,10 @@ let rec count_occurrences x = function
       (if List.mem x params then 0 else count_occurrences x t1) +
       count_occurrences x t2
   | TApp (f, args) ->
-      (match (f, args) with
-       | TValue (VBuiltin "lambda"), [TVar param; body] ->
+      (match lambda_parts f args with
+       | Some (param, _, body) ->
            if param = x then 0 else count_occurrences x body
-       | _ -> count_occurrences x f + List.fold_left (fun acc a -> acc + count_occurrences x a) 0 args)
+       | None -> count_occurrences x f + List.fold_left (fun acc a -> acc + count_occurrences x a) 0 args)
   | TContApp (_, args) ->
       List.fold_left (fun acc a -> acc + count_occurrences x a) 0 args
   | TPrimApp (_, args, _) ->
@@ -369,6 +426,7 @@ let rec count_occurrences x = function
 
 (** Check if a CPS term contains TError *)
 let rec cps_contains_error = function
+  | TLocated (_, term) -> cps_contains_error term
   | TError _ -> true
   | TValue _ | TVar _ -> false
   | TLet (_, t1, t2) -> cps_contains_error t1 || cps_contains_error t2
@@ -382,6 +440,7 @@ let rec cps_contains_error = function
 
 (** Count occurrences of a continuation in TContApp position (directly applied) *)
 let rec count_contapp_uses k = function
+  | TLocated (_, term) -> count_contapp_uses k term
   | TValue _ | TVar _ | TError _ -> 0
   | TLet (_, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
   | TLetCont (_, _, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
@@ -399,6 +458,7 @@ let rec count_contapp_uses k = function
 
 (** Count occurrences of a continuation in TPrimApp position (as result cont) *)
 let rec count_primapp_uses k = function
+  | TLocated (_, term) -> count_primapp_uses k term
   | TValue _ | TVar _ | TError _ -> 0
   | TLet (_, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
   | TLetCont (_, _, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
@@ -427,25 +487,57 @@ let rec count_primapp_uses k = function
     → TLet(r, <cond_expr>, TIf(TVar r, e, t)) *)
 let rec eliminate_not term =
   match term with
-  (* Direct pattern: let-bound NOT result used once as if-condition *)
-  | TLet (not_r, TIf (cond, TValue (VBool false), TValue (VBool true)),
-      TIf (TVar cond_ref, then_br, else_br))
-    when not_r = cond_ref
-      && count_occurrences not_r (TIf (TVar cond_ref, then_br, else_br)) = 1 ->
-      TIf (eliminate_not cond, eliminate_not else_br, eliminate_not then_br)
-  (* Deeper nesting: condition bound in outer let, NOT in inner let *)
-  | TLet (neg_r, cond,
-      TLet (not_r, TIf (TVar neg_ref, TValue (VBool false), TValue (VBool true)),
-        TIf (TVar cond_ref, then_br, else_br)))
-    when neg_r = neg_ref && not_r = cond_ref
-      && count_occurrences neg_r (TLet (not_r,
-           TIf (TVar neg_ref, TValue (VBool false), TValue (VBool true)),
-           TIf (TVar cond_ref, then_br, else_br))) = 1
-      && count_occurrences not_r (TIf (TVar cond_ref, then_br, else_br)) = 1 ->
-      TLet (neg_r, eliminate_not cond,
-        TIf (TVar neg_r, eliminate_not else_br, eliminate_not then_br))
-  (* Standard recursive descent *)
-  | TLet (x, t1, t2) -> TLet (x, eliminate_not t1, eliminate_not t2)
+  | TLocated (loc, term) -> TLocated (loc, eliminate_not term)
+  | TLet (name, value, body) ->
+      let is_bool expected term =
+        match view term with
+        | TValue (VBool actual) -> actual = expected
+        | _ -> false
+      in
+      let as_var term =
+        match view term with TVar var -> Some var | _ -> None
+      in
+      (* Direct pattern: let-bound NOT result used once as if-condition. *)
+      (match (view value, view body) with
+      | TIf (condition, when_false, when_true),
+        TIf (condition_ref, then_branch, else_branch)
+        when is_bool false when_false && is_bool true when_true
+             && as_var condition_ref = Some name
+             && count_occurrences name body = 1 ->
+          inherit_locations value
+            (inherit_locations body
+               (TIf
+                  ( eliminate_not condition,
+                    eliminate_not else_branch,
+                    eliminate_not then_branch )))
+      | _ -> (
+          (* Deeper pattern: a condition binding contains the direct NOT
+             binding. Inspect through wrappers but retain those wrappers on
+             the rebuilt inner conditional. *)
+          match view body with
+          | TLet (not_name, not_value, not_body) -> (
+              match (view not_value, view not_body) with
+              | TIf (condition_ref, when_false, when_true),
+                TIf (not_ref, then_branch, else_branch)
+                when is_bool false when_false && is_bool true when_true
+                     && as_var condition_ref = Some name
+                     && as_var not_ref = Some not_name
+                     && count_occurrences name body = 1
+                     && count_occurrences not_name not_body = 1 ->
+                  TLet
+                    ( name,
+                      eliminate_not value,
+                      inherit_locations body
+                        (inherit_locations not_value
+                           (inherit_locations not_body
+                              (TIf
+                                 ( TVar name,
+                                   eliminate_not else_branch,
+                                   eliminate_not then_branch )))) )
+              | _ ->
+                  TLet (name, eliminate_not value, eliminate_not body))
+          | _ -> TLet (name, eliminate_not value, eliminate_not body)))
+  (* Standard recursive descent. *)
   | TLetCont (k, params, t1, t2) ->
       TLetCont (k, params, eliminate_not t1, eliminate_not t2)
   | TApp (f, args) -> TApp (eliminate_not f, List.map eliminate_not args)
@@ -460,6 +552,7 @@ let rec eliminate_not term =
     check the capture-safety of continuation inlining before dropping
     the binding. *)
 let rec find_contapp_args k = function
+  | TLocated (_, term) -> find_contapp_args k term
   | TContApp (k', args) when k' = k -> Some args
   | TContApp (_, _) | TValue _ | TVar _ | TError _ -> None
   | TLet (_, t1, t2) ->
@@ -502,13 +595,16 @@ let cont_inline_is_safe k params cont_body body =
     name is structural, not a value that can be substituted. *)
 let rec shrink_term term =
   match term with
+  | TLocated (loc, term) -> TLocated (loc, shrink_term term)
   (* 2A: Identity continuation elimination.
      TLetCont(k, [x], TVar x, body) — continuation that just returns its argument.
      Replace TContApp(k, [arg]) with arg throughout body, then drop the TLetCont.
      Only safe when k has NO uses in TPrimApp position. *)
-  | TLetCont (k, [x], TVar y, body) when x = y && count_primapp_uses k body = 0 ->
+  | TLetCont (k, [x], cont_body, body)
+    when (match view cont_body with TVar y -> x = y | _ -> false)
+         && count_primapp_uses k body = 0 ->
       let body' = shrink_term (substitute_cont_app k body) in
-      body'
+      inherit_locations cont_body body'
   (* 2B: Immediate continuation inlining.
      TLetCont(k, params, cont_body, body) where k is used exactly once in
      a TContApp position and NEVER in TPrimApp position. *)
@@ -526,24 +622,27 @@ let rec shrink_term term =
         TLetCont (k, params, shrink_term cont_body, shrink_term body)
   (* 2C: Dead code after error/halt.
      TLet(x, TError msg, rest) — rest is unreachable, truncate. *)
-  | TLet (_, TError msg, _) -> TError msg
-  | TLet (_, THalt t, _) -> THalt (shrink_term t)
   (* 2D: Single-use let inlining.
      TLet(x, rhs, body) where x occurs exactly once and rhs has no error. *)
   | TLet (x, t1, t2) ->
-      let t1' = shrink_term t1 in
-      let t2' = shrink_term t2 in
-      let uses = count_occurrences x t2' in
-      if uses = 0 && not (cps_contains_error t1') then
-        t2'  (* Dead binding, no error — safe to drop *)
-      else if uses = 1 && not (cps_contains_error t1')
-              && substitution_is_safe x t1' t2' then (
-        (* Single-use inline, but only when capture-free (substitute does
-           not alpha-rename — see substitution_is_safe). *)
-        stats.substitutions <- stats.substitutions + 1;
-        shrink_term (substitute x t1' t2')
-      ) else
-        TLet (x, t1', t2')
+      (match view t1 with
+      | TError msg -> inherit_locations t1 (TError msg)
+      | THalt value ->
+          inherit_locations t1 (THalt (shrink_term value))
+      | _ ->
+          let t1' = shrink_term t1 in
+          let t2' = shrink_term t2 in
+          let uses = count_occurrences x t2' in
+          if uses = 0 && not (cps_contains_error t1') then
+            t2'  (* Dead binding, no error — safe to drop *)
+          else if uses = 1 && not (cps_contains_error t1')
+                  && substitution_is_safe x t1' t2' then (
+            (* Single-use inline, but only when capture-free (substitute does
+               not alpha-rename — see substitution_is_safe). *)
+            stats.substitutions <- stats.substitutions + 1;
+            shrink_term (substitute x t1' t2')
+          ) else
+            TLet (x, t1', t2'))
   (* Recursive descent for all other forms *)
   | TApp (f, args) -> TApp (shrink_term f, List.map shrink_term args)
   | TContApp (k, args) -> TContApp (k, List.map shrink_term args)
@@ -556,6 +655,7 @@ let rec shrink_term term =
 (** Replace TContApp(k, [arg]) with arg in term — for identity continuations *)
 and substitute_cont_app k term =
   match term with
+  | TLocated (loc, term) -> TLocated (loc, substitute_cont_app k term)
   | TContApp (k', [arg]) when k' = k -> arg
   | TContApp (k', args) when k' = k ->
       (* Multi-arg identity cont — shouldn't happen but handle gracefully *)
@@ -575,6 +675,8 @@ and substitute_cont_app k term =
     Precondition: k has exactly 1 TContApp use and 0 TPrimApp uses. *)
 and inline_cont k params cont_body term =
   match term with
+  | TLocated (loc, term) ->
+      TLocated (loc, inline_cont k params cont_body term)
   | TContApp (k', args) when k' = k ->
       (* Found the use site — substitute params with args *)
       List.fold_left2 (fun body param arg -> substitute param arg body) cont_body params args
@@ -595,7 +697,7 @@ and inline_cont k params cont_body term =
 let shrink_fixpoint term =
   let rec go term =
     let term' = shrink_term term in
-    if term = term' then term else go term'
+    if semantic_equal term term' then term' else go term'
   in
   go term
 

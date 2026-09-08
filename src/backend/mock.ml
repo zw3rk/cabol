@@ -53,6 +53,7 @@ let success_artifacts ~(config : Backend_config.t) ~(input : Backend_input.t) :
 let collect_tselect_fields (p : Cps_ast.program) : string list =
   let rec go acc t =
     match t with
+    | Cps_ast.TLocated (_, term) -> go acc term
     | Cps_ast.TSelect (inner, field) -> go (field :: acc) inner
     | TValue _ | TVar _ | TError _ -> acc
     | THalt e -> go acc e
