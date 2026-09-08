@@ -428,6 +428,48 @@ let fresh_case_pair ?(names = ("fresh.uplc", "FRESH.UPLC")) (left, right) malfor
         assert_bool "upper output was not created" (not (Sys.file_exists upper));
         assert_no_residue root))
 
+let readonly_parent_case existing =
+  (if existing then "existing distinct names need no write probe"
+   else "failed absent-name probe is controlled and leaves no residue")
+  >:: fun _ ->
+  with_temp_dir "readonly_parent" (fun root ->
+      let base = default_roles root in
+      let source = read_text fc00_path ^ "\n@@@\n" in
+      write_source_and_sentinels base source;
+      let parent = Filename.concat root "readonly" in
+      Unix.mkdir parent 0o700;
+      let left = Filename.concat parent "one" and right = Filename.concat parent "two" in
+      if existing then (write_text left "left"; write_text right "right");
+      Unix.chmod parent 0o500;
+      Fun.protect
+        ~finally:(fun () ->
+          Unix.chmod parent 0o700;
+          Array.iter (fun name -> remove_path (Filename.concat parent name))
+            (Sys.readdir parent);
+          Unix.rmdir parent)
+        (fun () ->
+          let status, stdout_text, stderr_text =
+            run_profile { base with pretty = left; map = right } root
+          in
+          assert_equal ~msg:"readonly parent exits 2" ~printer:string_of_int 2 status;
+          assert_equal ~msg:"readonly parent stdout is empty" "" stdout_text;
+          if existing then (
+            assert_bool "existing distinct names retain source diagnostic precedence"
+              (contains ~needle:"cabol.family.diagnostic/v1" stderr_text);
+            assert_equal "left" (read_text left);
+            assert_equal "right" (read_text right))
+          else (
+            assert_bool "probe error names the two roles"
+              (contains ~needle:"pascard compile: cannot validate --out and --map"
+                 stderr_text);
+            assert_bool "probe permission error is controlled"
+              (contains ~needle:(Unix.error_message Unix.EACCES) stderr_text));
+          assert_equal ~msg:"probe has no residue" ~printer:(String.concat ",")
+            (if existing then [ "one"; "two" ] else [])
+            (Array.to_list (Sys.readdir parent) |> List.sort String.compare));
+      assert_source_and_sentinels_preserved base source ~skip:[];
+      assert_no_residue root)
+
 let suite =
   "pascard-public-profile-alias"
   >::: [
@@ -458,5 +500,6 @@ let suite =
            List.map (fresh_case_pair ~names ("--out", "--map")) [ false; true ])
          [ ("caf\195\169.uplc", "caf\195\137.uplc");
            ("caf\195\169.uplc", "cafe\204\129.uplc") ]
+     @ List.map readonly_parent_case [ false; true ]
 
 let () = run_test_tt_main suite
