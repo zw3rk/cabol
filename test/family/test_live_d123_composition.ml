@@ -2227,6 +2227,14 @@ let test_private_candidate_finalization _ =
   let good = publish "good" in
   assert_equal Bundle.Confirmed good.durability;
   let uncertain = publish ~failure:Bundle.For_test.Parent_sync "uncertain" in
+  let outcome (value : Bundle.publication) = `Assoc [
+      "candidate_sha256", `String value.candidate_sha256;
+      "durability", (match value.durability with
+        | Bundle.Confirmed -> `String "confirmed"
+        | Bundle.Uncertain reason -> `Assoc ["uncertain", `String reason])] in
+  write_json (Filename.concat root "writer-outcomes.json")
+    (`Assoc ["status", `String "TEST-ONLY-NOT-EVIDENCE";
+             "confirmed", outcome good; "uncertain", outcome uncertain]);
   assert_bool "published uncertainty is a retained explicit outcome"
     (match uncertain.durability with Bundle.Uncertain reason -> reason <> "" | _ -> false);
   List.iter (fun leaf ->
