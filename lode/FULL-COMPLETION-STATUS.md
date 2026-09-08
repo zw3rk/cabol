@@ -30,13 +30,15 @@ no current qualification is promoted by these source repairs.
 
 | Work | Verified current state | Remaining gate |
 |---|---|---|
-| Provider and decisions | Direct user override requires Astra only. Supervisor approved direct lane repairs, RP-01, UP-01 and exact PC-D04-CMI under explicit delegated authority; packet records scope. | Isolated FE worktrees, ACLs, paired tests and independent review remain required. |
-| Shared source | D04 live-chain fixtures and strict enrolled bounds are integrated. Reviewed UP-01 shared provenance candidate is composed separately at `d5eb11e31`. | All four frontend adaptations, combined tests, exact artifact review and integration. |
-| PasCard | Approved exact D04 pins integrated at `91688e23a`; independent installed-boundary review, full lane suite and root 3/3 pass. Alias candidate `309efe924` passes 81 focused cases, full lane and examples. | Alias independent review; bounds/provenance composition; measured later CRC delta needs specific review. |
-| AdaBasic | AB-07 candidate `1ac7c8c5e` passes 31 installed checks and nine mutation controls. | Independent review; four B05 failures and one unclassified intermittent blueprint diagnostic failure; bounds/provenance composition. |
-| Karda / CardaLog | Separate Astra lanes compose bounds and source occurrence provenance on `d5eb11e31`. | Paired retained-artifact matrices, full lane gates and independent reviews. |
-| RP-01 | Approved private-directory/relative-output contract is under implementation. No-output cwd is `string option`. | Exact profile deltas, R5, independent review and complete 40-route D123 run. |
-| C03 | Diagnostic tests preserve failed case/command/status under Bash 3 and 5. Measured aggregate has exits 124/1/124/125 and a CardaLog held-lock cleanup failure. | Deterministic post-mock timeout pair, cleanup repair, separately reviewed budget proposal, both-shell gates and independent review. |
+| Provider and decisions | Direct user override requires Astra only. Supervisor approved direct lane repairs, RP-01, UP-01, exact PC-D04-CMI and C03-TB-01 under explicit delegated authority. | Isolated FE worktrees, ACLs, paired tests, independent review and serialized heavy gates remain required. |
+| Shared source | D04 and strict enrolled bounds integrated. UP-01 shared provenance staged at `d5eb11e31`; actual paid-output phase repair passes focused 25/25. | Paid-phase review; four frontend adaptations, combined tests, exact artifact review and integration. |
+| PasCard | D04 pins integrated `91688e23a`, root3/3. Alias `d0e6a04eb` passes107/107 on two real filesystems but independent review found restrictive-umask cleanup failure. RB01 `9430fa8cd` retained matrix12/12. | Paired owned-directory permission/cleanup repair and re-review; B05/full lane composition; concrete later CMI delta review. |
+| AdaBasic | AB-07 independent review approved31 tests and25 mutation controls; exact files integrated `8a1c7ebd6`. Completion checkpoint passes22 focused provenance cases. | Root AB-07 rerun; retained bounds/purpose, installed API, blueprint, full lane and independent completion review. |
+| Karda | Clean `fefba12d4`: bounds13/13,50 wrong-purpose cases; provenance20/22. | Shared paid-phase span repair/recomposition, two remaining cases, full lane and independent review. |
+| CardaLog | `3acfec772`:715 individually executed cases,142 retained-UPLC executions,5 examples. Independent review found valid same-line tx occurrence loss. | Parsed-occurrence paired repair/re-review; combined install/full lane with AdaBasic walker adaptation. |
+| RP-01 | Clean `0d3c67b4a`: source/API review approved, exact43 profiles, installed R1 and D2 50/50 plus D3 27/27 and boundaries green. | Preserve lost evaluator process diagnostics with paired tests; exact focused R5 and40-route D123 run, final qualification review. Service-capacity checkpoints are not code failures. |
+| C03 | Exact `e2929ed73` applies approved budgets; complete Bash3 and5 suites both exit0, including paired post-mock release/timeout and registration controls. | Final independent composition review, current-root composition review and integration. |
+
 
 Wave 6 remains frozen, PREP_CEK remains unqualified, and nothing is pushed.
 Existing Nix-store OCaml/Dune are available in this session; fresh
