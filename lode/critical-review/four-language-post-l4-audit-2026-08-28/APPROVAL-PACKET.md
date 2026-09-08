@@ -1728,3 +1728,30 @@ the final candidate. Measurements cover combined source changes, not isolated
 causal attribution or performance improvement. This approves test expectations
 only: no tracked publication/map fixture refresh, final four-lane D123
 qualification, PREP_CEK, Wave6 or push. Prior approvals and constraints persist.
+
+
+## Supervisor delegated decision K-ARTIFACT-TEST-01 — approved before application
+
+Authority is the user's delegation, quoted accurately: "Also review the
+APPROVAL-PACKAET, and andwer with the best/appropriate answers." These are
+supervisor decisions under that delegation, not verbatim user selections.
+
+APPROVED exact KARDA-FINAL-ARTIFACT-PROPOSAL.patch SHA256
+7abe1c0fa5a89f16b60684ca3d874f5b419ad12fbb237515dfc60ac9e82bc9db
+at d87afcd8a. Supervisor independently ran read-only verify.py: PASS46pluc
+decisions, CLI/API/fingerprint identities,6paired operation origins, sibling
+separation,975shifted positions each,unchangedFC05 executable/config, same
+substrate,cleanhead,applycheck. Exact scope: FC01 canonical fingerprint
+44ca78bfd268c821ccefc94bb54d33a2 ->94e5e4e27c1001c096142070db3049f7;
+mutant7bef4f938c98bfefce0b12ff36f5f3e6 ->9ba2af46adf01bbb20cc83434e9ff0d6.
+FC05 JSON source_map.status.byte_size and ceiling_checks[source-map].status.actual
+8767 ->8795, plus matching two text-golden observations. Retain semantic
+mutation assertions, executable fingerprint,11000limits/within status, other
+goldens and raw-map truth checks. Isolated lane application, independent
+scoped review and full Karda GREEN including wrappers remain gates. Preserve
+detailed report verbatim when available. No publication/map fixture refresh,
+finalD123 qualification, unknown CRC permission or push.
+
+Supervisor also reaffirmed identical-source P3 strictness: PC-P3-LOC did not
+authorize weakening that invariant through a shared helper. Restore the raw
+comparison and paired guards within the previously required scope.
