@@ -197,6 +197,7 @@ REFERENCE = {'key': str, 'input': 'data', 'application': 'one Data argument via 
 SOURCE_MANIFEST = {'schema': 'cabol.family.source-observations/1', 'status': 'UNACCEPTED',
                    'producer': {'path': str, 'sha256_before': 'sha', 'sha256_after': 'sha'},
                    'policy_preview': {'directory': str, 'manifest_sha256': 'sha'},
+                   'generic_vectors': [{'id': str, 'input': 'data'}],
                    'evidence': SIDECAR_DESCRIPTOR,
                    'sources': [{'compile': SIDECAR_COMPILE, 'reference_observations': [REFERENCE]}]}
 PREVIEW = {'schema': 'cabol.family.unaccepted-document-preview/1', 'status': 'UNACCEPTED',
@@ -308,6 +309,15 @@ MACHINE = {'policy': str, 'language': str, 'variant': str, 'source_path': str, '
            'abi_results': [dict(MACHINE_RESULT, input_sha256='sha')]}
 
 
+def generic_vector_table(source_manifest):
+    require('generic_vectors' in source_manifest, 'missing actual emitter generic input table; historical sidecar incomplete')
+    rows = source_manifest['generic_vectors']
+    shape(rows, [{'id': str, 'input': 'data'}], 'generic vector table')
+    table = indexed(rows, 'id', 'generic vector table')
+    require(list(table) == law.CELL_VECTORS, 'exact ordered generic vector table required')
+    return {key: row['input'] for key, row in table.items()}
+
+
 def validate_source_observations(source_manifest, evidence, mapping, census, frozen):
     # The full entry point validates the final policy/producer envelope first.
     # This component can also audit retained preliminary same-call observations.
@@ -333,7 +343,7 @@ def validate_source_observations(source_manifest, evidence, mapping, census, fro
     require(set(machine) == set(sidecars) == set(expected) and len(machine) == 53,
             'exact source53 inventories required')
     used = {source_manifest['evidence']['path']}
-    generic_inputs = {}
+    generic_inputs = generic_vector_table(source_manifest)
     for path, observed in machine.items():
         compiled = sidecars[path]['compile']
         validate_compile_labels(compiled)
@@ -376,8 +386,8 @@ def validate_source_observations(source_manifest, evidence, mapping, census, fro
                 if reference['outcome_kind'] == 'success-unit':
                     require(reference['outcome'] == 'Success(unit)', 'unit result text mismatch')
                 if group == 'generic':
-                    require(reference['input'] == generic_inputs.setdefault(case, reference['input']),
-                            'generic reference input differs across source observations')
+                    require(reference['input'] == generic_inputs[case],
+                            'generic reference input differs from actual emitter vector table')
                 else:
                     require(reference['input'] == authority['by_id'][case]['input'], 'frozen reference input mismatch')
         require(keys == set(references), 'extra reference observations')
