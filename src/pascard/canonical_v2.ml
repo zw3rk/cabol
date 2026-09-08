@@ -10,6 +10,7 @@
 module S = Surface_ast
 module P = Pascore
 module F = Cabol_backend.Residual_sc_fragment
+module E = Cabol_backend.Enrolled_sc_fragment
 module B = Cabol_backend
 open Cabol_backend
 
@@ -647,9 +648,9 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
              ~site:(site "fc05.claim.terminal" plan.claim_terminal_span)
          in
          let* claim_paid =
-           F.bounded_value_paid_to_at_least_in_context ~context
+           E.bounded_value_paid_to_at_least_in_context ~bounds:E.bounds ~context
              ~beneficiary_credential:(Bytes.of_string plan.beneficiary)
-             ~minimum:plan.minimum_payout ?max_outputs:None
+             ~minimum:plan.minimum_payout
              ~loop_site:(site "fc05.claim.paid.loop" plan.claim_paid_span)
              ~projection_site:(site "fc05.claim.paid.projection" plan.claim_paid_span)
              ~filter_site:(site "fc05.claim.paid.filter" plan.claim_beneficiary_span)
@@ -668,7 +669,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
              ~success:claim_paid
          in
          let* claim_fragment =
-           F.signer_present_in_context ~context
+           E.signer_present_in_context ~bounds:E.bounds ~context
              ~pkh:(Bytes.of_string plan.beneficiary)
              ~site:(site "fc05.claim.signer" plan.claim_signer_span)
              ~reject:"pascard-v2: claim beneficiary signer missing"
@@ -679,7 +680,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
              ~site:(site "fc05.cancel.terminal" plan.cancel_terminal_span)
          in
          let* cancel_fragment =
-           F.signer_present_in_context ~context
+           E.signer_present_in_context ~bounds:E.bounds ~context
              ~pkh:(Bytes.of_string plan.custodian)
              ~site:(site "fc05.cancel.signer" plan.cancel_signer_span)
              ~reject:"pascard-v2: cancel custodian signer missing"
@@ -1012,6 +1013,23 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
     | None, Some p -> p
     | None, None -> Cabol_kernel.Script_context.Spending
   in
+  let bound_error =
+    List.find_map
+      (function
+        | P.V2_require (P.V2_unique_count_at_least p, _)
+          when not (Z.equal p.runtime_bound (Z.of_int E.bounds.max_signatories)) ->
+            Some
+              (B.Diagnostic.error ~code:"PASC-P5-E010"
+                 ~message:(Printf.sprintf "runtime signatory bound must equal the enrolled bound %d"
+                   E.bounds.max_signatories)
+                 ~primary:(diagnostic_loc_of_span p.runtime_bound_span)
+                 ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ())
+        | _ -> None)
+      program.P.body
+  in
+  match bound_error with
+  | Some diagnostic -> Error [ diagnostic ]
+  | None ->
   if purpose <> Cabol_kernel.Script_context.Spending then
     Error
       (failure "PASC-P5-E013"
@@ -1041,11 +1059,6 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                      finite_int ~code:"PASC-P5-E009" ~label:"threshold"
                        p.threshold_span p.threshold
                    in
-                   let* max_signatories =
-                     finite_int ~code:"PASC-P5-E010"
-                       ~label:"runtime signatory bound" p.runtime_bound_span
-                       p.runtime_bound
-                   in
                    F.with_decoded_context ~purpose:F.Guard_spending ~scope
                      ~context_var:p.context.P.spelling
                      ~decoder_use_site:
@@ -1054,14 +1067,14 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                      ~reject:"pascard-v2: malformed context"
                      ~body:(fun context ->
                        let membership_span = p.set_value.P.span in
-                       F.bounded_authorized_signer_count_at_least_in_context
+                       E.bounded_authorized_signer_count_at_least_in_context ~bounds:E.bounds
                          ~context
                          ~authorized:
                            (List.map
                               (fun (m : P.set_member) ->
                                 Bytes.of_string m.P.value)
                               p.set_value.P.elements)
-                         ~threshold ~max_signatories
+                         ~threshold
                          ~loop_site:
                            (site "pascard.v2.fc03.signatories" clause_span)
                          ~membership_site:
@@ -1108,10 +1121,10 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                     ~reject:"pascard-v2: malformed context"
                     ~body:(fun context ->
                       let* paid_fragment =
-                        F.bounded_value_paid_to_at_least_in_context ~context
+                        E.bounded_value_paid_to_at_least_in_context ~bounds:E.bounds ~context
                           ~beneficiary_credential:
                             (Bytes.of_string paid_beneficiary)
-                          ~minimum ?max_outputs:None
+                          ~minimum
                           ~loop_site:
                             (site "pascard.v2.fc01.paid.loop" paid_span)
                           ~projection_site:
@@ -1135,7 +1148,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                           ~reject:"pascard-v2: validity lower bound not met"
                           ~success:paid_fragment
                       in
-                      F.signer_present_in_context ~context
+                      E.signer_present_in_context ~bounds:E.bounds ~context
                         ~pkh:(Bytes.of_string p_signer)
                         ~site:(site "pascard.v2.fc01.signer" p_use_span)
                         ~reject:"pascard-v2: required signer missing"
@@ -1193,7 +1206,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
 let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
   if use_teaching_route ?purpose program then
-    V2_teaching_core.check_typed ~purpose ~filename ?output_file ~source
+    V2_teaching_core.check_typed ~bounds:E.bounds ~purpose ~filename ?output_file ~source
       program
   else
     match
@@ -1212,7 +1225,7 @@ let compile_typed ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
   if use_teaching_route ?purpose program then
-    V2_teaching_core.compile_typed ?config ~purpose ~filename ?output_file
+    V2_teaching_core.compile_typed ~bounds:E.bounds ?config ~purpose ~filename ?output_file
       ~source program
   else
     match

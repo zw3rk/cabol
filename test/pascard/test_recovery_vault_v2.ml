@@ -698,12 +698,32 @@ let test_backend_live_evaluation_matrix _ =
   reject "underpayment" (claim [ ("beneficiary", 39) ] [ "beneficiary" ] 1000);
   reject "wrong address" (claim [ ("custodian", 40) ] [ "beneficiary" ] 1000);
   (* S1: byte-identical outputs dedup (Set semantics) — distinct rows. *)
-  accept "ninth output"
+  reject "ninth output"
     (claim (List.init 9 (fun i -> ("beneficiary", i + 5))) [ "beneficiary" ] 1000);
+  accept "eight outputs"
+    (claim (List.init 8 (fun i -> ("beneficiary", i + 5))) [ "beneficiary" ] 1000);
+  let eight_signers =
+    "beneficiary" :: List.init 7 (fun i -> "claim-signer-" ^ string_of_int i)
+  in
+  accept "claim with eight signers" (claim [ ("beneficiary", 40) ] eight_signers 1000);
+  reject "claim with ninth signer after early beneficiary"
+    (claim [ ("beneficiary", 40) ] (eight_signers @ [ "extra" ]) 1000);
   reject "malformed Claim-only schema"
     (alter_txinfo_field 2 (U.DataList [ U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
   accept "cancel" cancel;
+  let eight_cancel_signers =
+    "custodian" :: List.init 7 (fun i -> "cancel-signer-" ^ string_of_int i)
+  in
+  let cancel_with signatories outputs =
+    spending_data ~redeemer:1 ~signatories ~validity_lower:0 ~outputs
+  in
+  accept "cancel with eight signers"
+    (cancel_with eight_cancel_signers [ ("other", 0) ]);
+  reject "cancel with ninth signer after early custodian"
+    (cancel_with (eight_cancel_signers @ [ "extra" ]) [ ("other", 0) ]);
+  accept "cancel does not inspect nine outputs"
+    (cancel_with [ "custodian" ] (List.init 9 (fun i -> ("other", i))));
   accept "cancel lazy over malformed outputs"
     (alter_txinfo_field 2 (U.B (Bytes.of_string "malformed")) cancel);
   accept "cancel lazy over malformed validity"

@@ -48,7 +48,7 @@
       with_datum_field (field j, integer)      --   outermost first
         bound_int_inclusive_range (lo..hi)     -- OX-E10, before policy
           with_redeemer_value (declared purpose) -- bind-or-nothing
-            signer_present_bound_with_max MAX 8  -- cardinality before membership
+            signer_present_bound with enrolled bounds  -- cardinality before membership
               validity_starts_at_or_after_bound
                 unit_success
     v}
@@ -72,14 +72,6 @@ let ( let* ) = Result.bind
 
 (* W5 / PASC-6 freeze stamp (matches examples/pascard/AUDIT-FREEZE.md). *)
 let language_version = "0.1.0-rc1"
-
-(** Approved finite signer-list budget for the script-record route.
-    ScriptContext has no source list declaration from which to derive this
-    value; public [SignedBy] membership therefore uses the same MAX-8
-    budget as the enrolled family signer surfaces. Cardinality is checked
-    before membership, so a match at either end cannot hide a ninth
-    signatory. *)
-let max_script_record_signatories = 8
 
 let backend_target_of (target : Ast.target_version) : Backend_config.target =
   match target with
@@ -233,8 +225,8 @@ let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
         let signer_kind =
           if signer_is_datum then "signer-bound" else "signer-redeemer"
         in
-        F.signer_present_bound_with_max
-          ~max_signatories:max_script_record_signatories
+        Enrolled_sc_fragment.signer_present_bound
+          ~bounds:Enrolled_sc_fragment.bounds
           ~overflow_site:
             (site (site_name ~category:"fxd" "signer-overflow") ~line:4)
           ~overflow_reject:"pascard: signatory list exceeds approved MAX 8"

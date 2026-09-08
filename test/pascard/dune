@@ -400,3 +400,23 @@
   (setenv PASCARD_INSTALLED_CLI %{bin:pascard}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; Compile the existing sealed cores only into this test executable. They
+; remain absent from both the public and private installed CMI inventories.
+(rule
+ (target rb01_private_core.ml)
+ (deps ../../src/pascard/datum_bound_core.ml ../../src/pascard/v2_teaching_core.ml)
+ (action
+  (with-stdout-to %{target}
+   (progn
+    (echo "open Cabol_pascard\nmodule Datum_bound_core = struct\n")
+    (cat ../../src/pascard/datum_bound_core.ml)
+    (echo "\nend\nmodule Teaching = struct\n")
+    (cat ../../src/pascard/v2_teaching_core.ml)
+    (echo "\nend\n")))))
+
+(test
+ (name test_rb01_private_profile)
+ (modules test_rb01_private_profile rb01_private_core)
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ (libraries cabol.pascard cabol.backend cabol.cps cabol.kernel ounit2))

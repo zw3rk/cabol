@@ -610,6 +610,16 @@ let test_fc05_fc07_s8_signer_boundaries _ =
         (fc05_claim_data
            ~signatories:("ben" :: filler_signers 8 "fc05-f")
            ~outputs:[ ("ben", 40) ]);
+      accept ~label:"FC05 cancel: custodian last at 8" arts
+        (spending_with_datum ~datum:(fc05_vault_datum ())
+           ~redeemer:(data_constr 1 [])
+           ~signatories:(filler_signers 7 "fc05-cf" @ [ "cust" ])
+           ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
+      reject ~label:"FC05 cancel: custodian last at 9" arts
+        (spending_with_datum ~datum:(fc05_vault_datum ())
+           ~redeemer:(data_constr 1 [])
+           ~signatories:(filler_signers 8 "fc05-cf" @ [ "cust" ])
+           ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
       reject ~label:"FC05 cancel: custodian with ninth signer rejects" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])

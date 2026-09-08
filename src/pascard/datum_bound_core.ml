@@ -23,7 +23,7 @@ type sites = {
   purpose : F.site;
 }
 
-let compile ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
+let compile ?bounds ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
     ?source ?sites ?program_span ~(beneficiary : (string * int) option)
     ~(deadline : (string * int) option) () : Compile.compile_outcome =
   let fail message = invalid_arg ("pascard datum-bound: " ^ message) in
@@ -77,7 +77,13 @@ let compile ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
     | None -> valid
     | Some var ->
         get
-          (F.signer_present_bound ~scope ~context_var:"ctx" ~pkh_var:var
+          ((match bounds with
+           | None -> F.signer_present_bound
+           | Some bounds ->
+               Enrolled_sc_fragment.signer_present_bound ~bounds
+                 ~overflow_site:resolved.signer
+                 ~overflow_reject:"pascard: too many signatories")
+             ~scope ~context_var:"ctx" ~pkh_var:var
              ~site:resolved.signer
              ~reject:"pascard: datum beneficiary did not sign" ~success:valid)
   in
