@@ -27,10 +27,13 @@ let client_source =
    addition changes imported backend CRCs. Pascard keeps the explicit copied
    Ast signature (not [module Ast = Ast]). The approved D04 wrapped kernel
    dependency rebuild moves Lower/Pascard and requires consumers to rebuild.
+   The approved UP01 located CPS/UPLC dependency rebuild moves these two
+   imported-interface CRCs again; public signatures and unit inventory stay
+   unchanged, and consumers must rebuild against the new dependencies.
    Surface_bridge moves only with the
    approved [of_string] removal — it must not export [parse_fc05_recovery]. *)
-let lower_cmi_digest = "9d920dda7db20ea0e21f211deb8771a2"
-let pascard_cmi_digest = "0649482300059d2b94f4bef6123b79a2"
+let lower_cmi_digest = "b77c16ebed4391b52a2b7e254b2893ee"
+let pascard_cmi_digest = "374cc50e0d31225fd8e8cfbef6d318ef"
 let surface_bridge_cmi_digest = "cccb474bea8a15b423e51365169cf088"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
