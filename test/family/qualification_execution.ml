@@ -6,6 +6,7 @@ module Input = E.Publication_input_d3
 module R5 = E.Reproducibility_r5
 module D1 = Cabol_family_driver.Driver_d1
 module D2 = Cabol_family_driver.Driver_d2
+module D3 = Cabol_family_driver.Driver_d3
 module Core = Qualification_candidate_core
 module Seam = Live_d123_composition_seam
 module Runner = L4_public_route_runner
@@ -67,15 +68,59 @@ let read_retained retained relative =
   | None -> raise (Rejected ("missing live retained file: " ^ relative))
   | Some bytes -> Bytes.copy bytes
 
+(* Created only by the live publication owner, while the accepted member and
+   its actual execution are held together. Pair capture cannot relabel fields. *)
+type generation = {
+  member : Input.Accepted.t;
+  publication : D3.Publication.t;
+  snapshot : D2.Snapshot.t;
+  retained : retained;
+  compiler_path : string;
+  compiler_before : string;
+  jobs : int;
+  invocation_directories : string list;
+}
+let generation_directory generation = generation.retained.directory
+let seal_generation ~member ~publication ~snapshot ~directory ~compiler_path
+    ~compiler_before ~jobs =
+  try
+    require (jobs >= 1 && jobs <= 8) "invalid live job count";
+    require (String.length compiler_before = 64) "missing live compiler hash";
+    (match D3.validate_against ~evidence:member ~directory:(D3.Publication.directory publication) with
+     | Ok _ -> () | Error _ -> raise (Rejected "live publication/member mismatch"));
+    let retained = match freeze directory with
+      | Ok value -> value | Error reason -> raise (Rejected reason) in
+    let invocation_directories = D2.Snapshot.observations snapshot |> List.map (fun observation ->
+        D2.Snapshot.Observation.entry observation |> D1.Entry.artifact_directory) in
+    require (List.length invocation_directories = 2 &&
+             List.length (List.sort_uniq compare invocation_directories) = 2)
+      "invalid live compiler invocation set";
+    Ok {member; publication; snapshot; retained; compiler_path; compiler_before;
+        jobs; invocation_directories}
+  with Rejected reason -> Error reason
+
 type t = { json : Yojson.Safe.t; files : (string * bytes) list }
 let json t = t.json
 let files t = List.map (fun (name, bytes) -> name, Bytes.copy bytes) t.files
 
-let capture ~route ~reproducible ~snapshot_a ~snapshot_b ~retained_a ~retained_b
-    ~compiler_path ~compiler_sha256 ~compiler_before_a ~compiler_before_b
-    ~jobs_a ~jobs_b =
+let capture ~route ~reproducible ~generation_a ~generation_b
+    ~publication_a ~publication_b ~compiler_sha256 =
   try
-    require (jobs_a >= 1 && jobs_a <= 8 && jobs_b >= 1 && jobs_b <= 8) "invalid job count";
+    let binds input publication generation =
+      require (Input.Accepted.fact_root input = Input.Accepted.fact_root generation.member &&
+               R2.Accepted.generation (Input.Accepted.artifact_receipt input) =
+               R2.Accepted.generation (Input.Accepted.artifact_receipt generation.member))
+        "live execution belongs to another accepted generation";
+      require (D3.Publication.directory publication = D3.Publication.directory generation.publication &&
+               D3.Publication.receipt_sha256 publication = D3.Publication.receipt_sha256 generation.publication)
+        "live execution belongs to another publication invocation"
+    in
+    binds (R5.Reproducible.first reproducible) publication_a generation_a;
+    binds (R5.Reproducible.second reproducible) publication_b generation_b;
+    require (generation_a.retained.directory <> generation_b.retained.directory &&
+             D3.Publication.directory publication_a <> D3.Publication.directory publication_b &&
+             not (List.exists (fun path -> List.mem path generation_b.invocation_directories)
+                    generation_a.invocation_directories)) "A/B execution identities must be distinct";
     let prefix = String.concat "-" [Runner.Route.policy route;
         Runner.Route.language route; Runner.Route.variant route] in
     let payloads = ref [] in
@@ -86,7 +131,10 @@ let capture ~route ~reproducible ~snapshot_a ~snapshot_b ~retained_a ~retained_b
       payloads := (name, Bytes.copy bytes) :: !payloads;
       Core.file_descriptor name bytes
     in
-    let generation label input snapshot retained compiler_before jobs =
+    let generation label input live =
+      let snapshot = live.snapshot and retained = live.retained
+      and compiler_before = live.compiler_before and compiler_path = live.compiler_path
+      and jobs = live.jobs in
       validate_retained retained;
       let directory = retained.directory in
       require (compiler_before = compiler_sha256 &&
@@ -192,12 +240,14 @@ let capture ~route ~reproducible ~snapshot_a ~snapshot_b ~retained_a ~retained_b
               "generation", str (Input.Accepted.artifact_receipt input |> R2.Accepted.generation
                   |> R2.Generation.exact_bytes |> Bytes.to_string);
               "retained_directory", str directory;
+              "publication_directory", str (D3.Publication.directory live.publication);
+              "invocation_directories", `List (List.map str live.invocation_directories);
               "compiler_path", str compiler_path; "compiler_sha256_before", str compiler_before;
               "compiler_sha256_after", str compiler_sha256;
               "compiler_observations", `List compiler_rows; "vector_observations", `List vector_rows]
     in
-    let a = generation "A" (R5.Reproducible.first reproducible) snapshot_a retained_a compiler_before_a jobs_a in
-    let b = generation "B" (R5.Reproducible.second reproducible) snapshot_b retained_b compiler_before_b jobs_b in
+    let a = generation "A" (R5.Reproducible.first reproducible) generation_a in
+    let b = generation "B" (R5.Reproducible.second reproducible) generation_b in
     Ok {json = `Assoc ["route_profile_id", str (Runner.Route.route_profile_id route);
                        "publication_input_root", str (R5.Reproducible.first reproducible
                          |> Input.Accepted.fact_root |> E.Sha256_hex.to_string);

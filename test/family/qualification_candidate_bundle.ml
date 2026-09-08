@@ -106,6 +106,11 @@ let add t ~route ~execution candidate =
       member key (member "l4_core" (Core.row candidate)))
       "execution accepted roots differ from typed candidate")
     ["publication_input_root"; "reproducibility_root"];
+  List.iter (fun (label, generation) ->
+      require (member "publication_directory" (member label process) =
+               member "directory" (member generation (Core.provenance candidate)))
+        "execution publication invocation differs from typed candidate")
+    ["A", "generation_a"; "B", "generation_b"];
   List.iter (fun (name, bytes) -> write t name bytes) (Core.payloads candidate @ Qualification_execution.files execution);
   t.rows <- (key, Core.row candidate) :: t.rows;
   t.provenance <- `Assoc ["typed_publication", Core.provenance candidate;

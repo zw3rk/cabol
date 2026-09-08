@@ -408,7 +408,15 @@ let publish_one ?on_published ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = ins
                ~directory:(D3.Publication.directory publication)
            with
           | Ok _ ->
-              Option.iter (fun callback -> callback snapshot observations_directory compiler_before) on_published;
+              Option.iter (fun callback ->
+                  let execution = Qualification_execution.seal_generation
+                      ~member:bundle.publication_input ~publication ~snapshot
+                      ~directory:observations_directory
+                      ~compiler_path:(installed_executable ~bin profile)
+                      ~compiler_before:(Option.get compiler_before) ~jobs in
+                  match execution with
+                  | Ok execution -> callback execution
+                  | Error reason -> assert_failure reason) on_published;
               Ok (bundle, publication, observations)
           | Error error ->
               Error
@@ -2086,28 +2094,35 @@ let test_private_candidate_core _ =
   let run label =
     reset_workspace workspace;
     let captured = ref None in
-    let on_published snapshot directory compiler_before =
-      let retained = match Qualification_execution.freeze directory with
-        | Ok value -> value | Error error -> assert_failure error in
-      captured := Some (snapshot, retained, directory, Option.get compiler_before) in
+    let on_published execution = captured := Some execution in
     let result = publish_one_ok ~on_published ~jobs:1 ~bin:closure.bin
       ~generation_label:("qualification-core-" ^ label)
       ~workspace loaded karda_fc00_profile destination label in
     result, Option.get !captured
   in
-  let (a, pub_a, _), (snapshot_a, retained_a, directory_a, compiler_before_a) = run "A" in
-  let (b, pub_b, _), (snapshot_b, retained_b, _, compiler_before_b) = run "B" in
+  let (a, pub_a, _), generation_a = run "A" in
+  let (b, pub_b, _), generation_b = run "B" in
   let pair = match R5.seal a.publication_input b.publication_input with
     | Ok value -> value | Error error -> assert_failure (R5.error_message error) in
-  let execution () = Qualification_execution.capture ~route ~reproducible:pair
-      ~snapshot_a ~snapshot_b ~retained_a ~retained_b ~compiler_path ~compiler_sha256
-      ~compiler_before_a ~compiler_before_b
-      ~jobs_a:1 ~jobs_b:1 in
+  let execution_with generation_a generation_b = Qualification_execution.capture
+      ~route ~reproducible:pair ~generation_a ~generation_b ~publication_a:pub_a
+      ~publication_b:pub_b ~compiler_sha256 in
+  let execution () = execution_with generation_a generation_b in
   assert_bool "generation A execution cannot be relabeled as B"
+    (Result.is_error (execution_with generation_a generation_a));
+  assert_bool "A/B execution swap is rejected"
+    (Result.is_error (execution_with generation_b generation_a));
+  let (c, _, _), generation_c = run "other-A" in
+  let (d, _, _), generation_d = run "other-B" in
+  assert_bool "other successful pair seals independently"
+    (Result.is_ok (R5.seal c.publication_input d.publication_input));
+  assert_bool "another pair's execution is rejected"
+    (Result.is_error (execution_with generation_c generation_d));
+  assert_bool "changed expected compiler identity is rejected"
     (Result.is_error (Qualification_execution.capture ~route ~reproducible:pair
-      ~snapshot_a ~snapshot_b:snapshot_a ~retained_a ~retained_b:retained_a
-      ~compiler_path ~compiler_sha256 ~compiler_before_a ~compiler_before_b:compiler_before_a
-      ~jobs_a:1 ~jobs_b:1));
+       ~generation_a ~generation_b ~publication_a:pub_a ~publication_b:pub_b
+       ~compiler_sha256:(String.make 64 '0')));
+  let directory_a = Qualification_execution.generation_directory generation_a in
   let process = match execution () with
     | Ok value -> value | Error error -> assert_failure error in
   let repeated = match execution () with
