@@ -78,6 +78,21 @@ let check_cps kind coords =
       expect_origin r (coords phase) origin;
       List.iter (fun arg -> expect_origin (r ^ " operand") (coords phase) (C.nearest_loc arg)) args) hits)
     operations;
+  List.iter (fun (r, p) ->
+    let hits = List.filter_map (function
+      | origin, C.TIf (condition, _, _) ->
+          (match C.strip_locations condition with
+           | C.TVar n when role r n -> Some (origin, C.nearest_loc condition)
+           | _ -> None)
+      | _ -> None) ns in
+    assert_bool ("semantic condition present: " ^ r) (hits <> []);
+    List.iter (fun (origin, operand) ->
+      expect_origin (r ^ " decision") (coords p) origin;
+      expect_origin (r ^ " condition") (coords p) operand) hits)
+    ["filter_matches", "filter"; "cred_tag_ok", "filter"; "cred_script", "filter";
+     "projection_txout_tag_ok", "projection"; "projection_addr_tag_ok", "projection";
+     "loop_is_nil", "loop"; "value_sym_nil", "sum"; "value_tn_nil", "sum";
+     "threshold_result", "threshold"; "overflow_bound", "overflow"];
   List.iter (fun r ->
     let hits = List.filter_map (function
       | origin, C.TPrimApp (_, _, k) when role r k -> Some origin | _ -> None) ns in
@@ -121,9 +136,22 @@ let check_maps_identity kind _ =
         assert_equal ~msg:(r ^ " mapped source") file m.source;
         assert_equal ~msg:(r ^ " mapped line") (phase_line p - 1) m.original_line;
         assert_equal ~msg:(r ^ " mapped column") (phase_line p) m.original_column) hits)
-      ["filter_matches", "filter"; "sum_acc2", "sum"; "loop_is_nil", "loop";
-       "projection_txout_pair", "projection"; "threshold_result", "threshold";
-       "overflow_bound", "overflow"])
+      ["dup_xs", "filter"; "value_tn_acc", "sum"; "loop_self", "loop";
+       "projection_txout_pair", "projection"];
+    (* O2/O3 inline temporary condition results. The retained accumulator and
+       counter occurrences still witness threshold and overflow independently
+       from their loop uses; a single declaration location cannot satisfy these sets. *)
+    List.iter (fun (r, expected) ->
+      let hits = List.filter (fun (m : Source_map_v3_reader.named_mapping) -> role r m.name) mappings in
+      List.iter (fun (m : Source_map_v3_reader.named_mapping) ->
+        assert_equal file m.source;
+        assert_equal (m.original_line + 1) m.original_column) hits;
+      assert_equal ~msg:(r ^ " exact retained phase set") expected
+        (List.sort_uniq compare (List.map
+          (fun (m : Source_map_v3_reader.named_mapping) -> m.original_line + 1) hits)))
+      ["loop_remaining", [10;15];
+       "loop_acc", (match level with Cabol_common.Optimization_level.O0 | O1 -> [10;12;13;14]
+                                    | O2 | O3 -> [10;13;14])])
     levels
 let check_raw kind _ =
   let body = F.term (build kind distinct) in
@@ -145,7 +173,24 @@ let check_occurrences kind _ =
     (List.mem (Some (shifted "filter")) beneficiary_origins);
   if String.starts_with ~prefix:"bound" kind then
     assert_bool "upstream same-name beneficiary keeps its distinct filter origin"
-      (List.mem (Some (distinct "filter")) beneficiary_origins)
+      (List.mem (Some (distinct "filter")) beneficiary_origins);
+  let declaration : Backend_input.source_map_locs =
+    {loc_map=["beneficiary", loc 75]; use_locs=[]; use_site_names=[]; output_file="paid.uplc"} in
+  List.iter (fun level ->
+    let early = C.TLocated (loc 99, C.TVar "beneficiary") in
+    let with_unused = C.TLet ("unused", early, combined) in
+    let maps = (decode (compile ~explicit:(Some declaration) level with_unused)).named_mappings in
+    let actual = List.filter_map (fun (m : Source_map_v3_reader.named_mapping) ->
+      if m.name = "beneficiary" then Some (m.original_line + 1) else None) maps in
+    (* The named map also includes the public parameter's declaration. Its
+       explicit location must not replace either live operand's own origin.
+       O1+ removes the unused early occurrence without shifting later uses. *)
+    let live = if String.starts_with ~prefix:"bound" kind then [12;75;112] else [75;112] in
+    let expected = match level with Cabol_common.Optimization_level.O0 -> List.sort compare (99 :: live)
+      | O1 | O2 | O3 -> live in
+    assert_equal ~printer:(fun xs -> String.concat "," (List.map string_of_int xs))
+      ~msg:("same-name sibling operand map occurrences stay separate " ^ Cabol_common.Optimization_level.to_string level)
+      expected (List.sort compare actual)) levels
 
 let check_unknown kind _ =
   let unknown p = { (distinct p) with filename = "unknown-paid.cabol" } in
