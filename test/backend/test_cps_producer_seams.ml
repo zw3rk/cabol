@@ -219,6 +219,8 @@ let assert_scalar_scope term expected =
   List.iter (fun level ->
     let actual = (Cabol_cps.Optimize.optimize_at_level level program).body in
     assert_equal ~msg:"each scalar retains its own producer or authored use"
+      ~printer:(fun values -> String.concat "," (List.map (fun (_,loc) ->
+        match loc with None -> "none" | Some l -> string_of_int l.A.line_start) values))
       expected (value_origins None actual);
     assert_bool "location changes preserve erased CPS semantics"
       (C.semantic_equal actual (Cabol_cps.Optimize.optimize_at_level level
@@ -295,15 +297,26 @@ let test_display_loop _ =
   loop_controls (loop_with_intervening "           DISPLAY 42.");
   let source = loop_with_intervening "           DISPLAY COUNTER." in
   loop_controls source;
-  List.iter (fun pretty ->
-    let ast,text,mappings = compile ~pretty "scalar-loop.cabol" source in
-    let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
-      | A.DisplayStmt (A.OpIdentifier _) -> Some s.loc | _ -> None) (statements ast)
-      |> Option.get in
-    let operand = Str.regexp "(force (builtin trace))[ \n]+\\((con integer 0)\\)" in
-    ignore (Str.search_forward operand text 0);
-    assert_owner "authored DISPLAY operand" use
-      (at_offset text mappings (Str.group_beginning 1)) "0") [false;true]
+  let ast = parse "scalar-loop.cabol" source in
+  let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
+    | A.DisplayStmt (A.OpIdentifier _) -> Some s.loc | _ -> None) (statements ast)
+    |> Option.get in
+  let cps,_ = Cabol_cps.Transform.transform_program_with_locations ast in
+  (* Inspect the actual DISPLAY operand at this CPS seam. The existing
+     later UPLC optimizer removes this trace when its result is unused. *)
+  let rec trace_arguments origin = function
+    | C.TLocated (loc,t) -> trace_arguments (Some loc) t
+    | C.TPrimApp (C.PTrace,args,_) -> List.concat_map (value_origins origin) args
+    | C.TValue _ | C.TVar _ | C.TError _ -> []
+    | C.TLet (_,a,b) | C.TLetCont (_,_,a,b) -> trace_arguments origin a @ trace_arguments origin b
+    | C.TApp (f,args) -> trace_arguments origin f @ List.concat_map (trace_arguments origin) args
+    | C.TContApp (_,args) | C.TPrimApp (_,args,_) -> List.concat_map (trace_arguments origin) args
+    | C.TIf (a,b,c) -> List.concat_map (trace_arguments origin) [a;b;c]
+    | C.TSelect (a,_) | C.THalt a -> trace_arguments origin a
+  in
+  assert_equal ~msg:"actual DISPLAY operand keeps its parsed statement use"
+    [C.VInt 0,Some use]
+    (trace_arguments None (Cabol_cps.Optimize.optimize_term cps.body))
 
 let () = run_test_tt_main ("CPS producer seams" >::: [
   "independent loop scalar producers" >:: test_loop;

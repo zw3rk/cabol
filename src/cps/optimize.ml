@@ -348,29 +348,40 @@ let rec fold_constants term =
   | THalt t -> THalt (fold_constants t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
-(** Give a scalar reference its binding's producer only where no authored
-    use origin exists. A located binding owns its RHS; its appended
+(** Pin a scalar reference to its authored use, or its binding's producer
+    where no authored use exists. A located binding owns its RHS; its appended
     continuation does not become a use of that binding's source statement.
     Run before optimizing the continuation, while those binding boundaries
     still exist. Explicit expression/statement uses keep their old policy. *)
 let scalar_substitution_uses x producer term =
   let rec walk use_origin term =
+    (* Keep the context outside the entire wrapper chain separate from the
+       nearest authored location inside it. Wrapping a binding twice must
+       not turn its appended continuation into a use of that statement. *)
+    let rec located origin = function
+      | TLocated (loc, inner) ->
+          let origin = if loc.Cabol_common.Ast.filename = "" then origin else Some loc in
+          TLocated (loc, located origin inner)
+      | inner -> node origin inner
+    and node origin = function
+      | TLet (y, rhs, body) ->
+          TLet (y, walk origin rhs,
+            if y = x then body else walk use_origin body)
+      | TLetCont (k, params, cont_body, body) ->
+          (* The continuation can contain subsequent statements; only the
+             invoking computation inherits this statement's authored use. *)
+          TLetCont (k, params,
+            (if List.mem x params then cont_body else walk use_origin cont_body),
+            walk origin body)
+      | inner -> walk_node origin inner
+    in
+    located use_origin term
+  and walk_node use_origin term =
     match term with
-    | TLocated (loc, TLet (y, rhs, body)) ->
-        let rhs_origin = if loc.Cabol_common.Ast.filename = "" then use_origin else Some loc in
-        TLocated (loc, TLet (y, walk rhs_origin rhs,
-          if y = x then body else walk use_origin body))
-    | TLocated (loc, inner) ->
-        let origin = if loc.Cabol_common.Ast.filename = "" then use_origin else Some loc in
-        TLocated (loc, walk origin inner)
-    | TVar y when y = x && use_origin = None -> TLocated (producer, term)
+    | TVar y when y = x ->
+        TLocated (Option.value use_origin ~default:producer, term)
     | TValue _ | TVar _ | TError _ -> term
-    | TLet (y, rhs, body) ->
-        TLet (y, walk use_origin rhs, if y = x then body else walk use_origin body)
-    | TLetCont (k, params, cont_body, body) ->
-        TLetCont (k, params,
-          (if List.mem x params then cont_body else walk use_origin cont_body),
-          walk use_origin body)
+    | TLocated _ | TLet _ | TLetCont _ -> walk use_origin term
     | TApp (f, args) ->
         (match lambda_parts f args with
         | Some (param, param_term, body) ->
@@ -391,7 +402,9 @@ let scalar_substitution_uses x producer term =
 let optimize_term term =
   let rec optimize origin term =
   match term with
-  | TLocated (loc, term) -> TLocated (loc, optimize (Some loc) term)
+  | TLocated (loc, term) ->
+      let origin = if loc.Cabol_common.Ast.filename = "" then origin else Some loc in
+      TLocated (loc, optimize origin term)
   | TValue _ | TVar _ | TError _ -> term
   | TLet (x, t1, t2) ->
       let t1' = optimize origin t1 in
