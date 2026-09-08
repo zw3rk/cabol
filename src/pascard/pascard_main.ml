@@ -307,15 +307,31 @@ let absent_names_alias left right =
       in
       let probe_left = Filename.concat probe_dir (Filename.basename left) in
       let probe_right = Filename.concat probe_dir (Filename.basename right) in
-      Fun.protect
-        ~finally:(fun () ->
-          (try Unix.unlink probe_left with
-           | Unix.Unix_error (Unix.ENOENT, _, _) -> ());
-          Unix.rmdir probe_dir)
-        (fun () ->
+      let controlled action =
+        try action () with
+        | Sys_error message -> Error message
+        | Unix.Unix_error (error, operation, path) ->
+            Error (Printf.sprintf "%s(%s): %s" operation path (Unix.error_message error))
+      in
+      let result = controlled (fun () ->
+          (* mkdir applies the inherited umask. Restore owner access only on
+             our exclusive private directory, without changing global umask. *)
+          Unix.chmod probe_dir 0o700;
           let fd = Unix.openfile probe_left [ Unix.O_CREAT; Unix.O_EXCL; Unix.O_WRONLY ] 0o600 in
           Unix.close fd;
           same_file_identity probe_left probe_right)
+      in
+      (* Attempt both cleanup steps even if either operation fails. Returning
+         errors keeps finalizer exceptions out of the role-aware diagnostic. *)
+      let leaf_cleanup = controlled (fun () ->
+          (try Unix.unlink probe_left with
+           | Unix.Unix_error (Unix.ENOENT, _, _) -> ());
+          Ok ())
+      in
+      let directory_cleanup = controlled (fun () -> Unix.rmdir probe_dir; Ok ()) in
+      (match result, leaf_cleanup, directory_cleanup with
+      | Error message, _, _ | _, Error message, _ | _, _, Error message -> Error message
+      | Ok aliases, Ok (), Ok () -> Ok aliases)
     with
     | Sys_error message -> Error message
     | Unix.Unix_error (error, operation, path) ->
