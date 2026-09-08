@@ -309,6 +309,12 @@ MACHINE = {'policy': str, 'language': str, 'variant': str, 'source_path': str, '
            'abi_results': [dict(MACHINE_RESULT, input_sha256='sha')]}
 
 
+def original_manifest(directory, copied):
+    require(Path(directory).is_absolute(), 'absolute original input directory required')
+    require(read_regular(Path(directory)/'UNACCEPTED.json') == copied,
+            'input manifest differs from original live-owner capture')
+
+
 def generic_vector_table(source_manifest):
     require('generic_vectors' in source_manifest, 'missing actual emitter generic input table; historical sidecar incomplete')
     rows = source_manifest['generic_vectors']
@@ -603,6 +609,33 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
     generations = indexed(row['generations'], 'label', 'route generations')
     require(list(generations) == ['A', 'B'], 'exact A/B generations required')
     require(generations['A']['publication_input_root'] == row['l4_core']['publication_input_root'], 'first root mismatch')
+    # Recheck the R5 artifact and vector semantics across A/B without comparing
+    # generation-specific roots or payload filenames. Original D3 ownership is
+    # checked separately below; these exact bytes must also agree with each other.
+    a, b = generations['A'], generations['B']
+    require(a['generation_sha256'] != b['generation_sha256'], 'R5 generations must be distinct')
+    for field in ['source', 'invalid_source', 'pretty', 'compact', 'map', 'fingerprint', 'blueprint']:
+        left, right = a[field], b[field]
+        require((left is None) == (right is None), 'R5 optional artifact mismatch')
+        if left is not None:
+            require(left['logical_path'] == right['logical_path']
+                    and blobs[left['payload']['file']] == blobs[right['payload']['file']],
+                    'R5 A/B artifact mismatch: ' + field)
+    require(a['diagnostic'] == b['diagnostic'], 'R5 A/B diagnostic mismatch')
+    def vector_semantics(vector):
+        # Descriptor names identify copies, not the semantic R3/R4 payload.
+        def bytes_only(value):
+            if type(value) is dict:
+                if set(value) == {'file', 'bytes', 'sha256'}:
+                    return blobs[value['file']]
+                return {k: bytes_only(v) for k, v in value.items()}
+            if type(value) is list:
+                return [bytes_only(v) for v in value]
+            return value
+        return bytes_only({k: v for k, v in vector.items() if k not in ['vector_sha256', 'r4_sha256']})
+    av, bv = (indexed(g['retained_vectors'], 'id', 'R5 vectors') for g in [a, b])
+    require(set(av) == set(bv) and all(vector_semantics(av[key]) == vector_semantics(bv[key]) for key in av),
+            'R5 A/B vector semantics mismatch')
     for name in ['retained_directory', 'publication_directory']:
         require(execution['A'][name] != execution['B'][name], 'reused A/B execution directory')
     require(set(execution['A']['invocation_directories']).isdisjoint(execution['B']['invocation_directories']),
@@ -828,6 +861,11 @@ def validate(directory, expected_commit, expected_tree):
     machine, sidecars = validate_source_observations(source_manifest, evidence, mapping, census, frozen)
     documents, frozen_preview, bound_preview = validate_previews(inputs, blobs, source_manifest, evidence, census)
     producer = provenance['producer']
+    for directory, descriptor in [
+            ('source_observations_directory', source_inputs['manifest']),
+            ('document_preview_directory', inputs['document_preview']['manifest']),
+            ('frozen_document_preview_directory', inputs['document_preview']['frozen_manifest'])]:
+        original_manifest(producer[directory], blobs[descriptor['file']])
     require(source_manifest['policy_preview']['directory'] == producer['frozen_document_preview_directory'],
             'frozen preview directory mismatch')
     binaries = validate_compiler_source(inputs, producer, source_manifest, expected_commit, expected_tree)
