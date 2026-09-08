@@ -57,7 +57,10 @@ let remove_path path =
   | exception Unix.Unix_error (Unix.ENOENT, _, _) -> ()
 
 let with_temp_dir label f =
-  let path = Filename.temp_file ("pascard_alias_" ^ label ^ "_") "" in
+  let path =
+    Filename.temp_file ?temp_dir:(Sys.getenv_opt "PASCARD_ALIAS_TEST_TMPDIR")
+      ("pascard_alias_" ^ label ^ "_") ""
+  in
   Sys.remove path;
   Unix.mkdir path 0o700;
   Fun.protect
@@ -385,6 +388,44 @@ let test_distinct_symlink_parent_positive _ =
       remove_path parent_link;
       assert_no_residue root)
 
+let fresh_case_pair (left, right) malformed =
+  Printf.sprintf "fresh case variants %s/%s with %s source" left right
+    (if malformed then "malformed" else "valid")
+  >:: fun _ ->
+  with_temp_dir "case_variants" (fun root ->
+      let base = default_roles root in
+      let source = read_text fc00_path ^ (if malformed then "\n@@@\n" else "") in
+      write_source_and_sentinels base source;
+      (* Measure the fixture filesystem independently; case-sensitive volumes
+         must keep the two fresh output names distinct. *)
+      let probe = Filename.concat root "case-probe" in
+      write_text probe "probe";
+      let insensitive = Sys.file_exists (Filename.concat root "CASE-PROBE") in
+      remove_path probe;
+      let lower = Filename.concat root "fresh.uplc" in
+      let upper = Filename.concat root "FRESH.UPLC" in
+      let roles = set_role_path (set_role_path base left lower) right upper in
+      let ((status, stdout_text, stderr_text) as outcome) = run_profile roles root in
+      if insensitive then assert_refusal "fresh case aliases" ~left ~right outcome
+      else if malformed then (
+        assert_equal ~msg:"malformed distinct source exits 2" ~printer:string_of_int
+          2 status;
+        assert_bool "source diagnostic owns distinct-path refusal"
+          (contains ~needle:"cabol.family.diagnostic/v1" stderr_text))
+      else (
+        assert_equal ~msg:"case-distinct outputs succeed on sensitive filesystem"
+          ~printer:string_of_int 0 status;
+        assert_equal ~msg:"case-distinct success stderr" "" stderr_text;
+        assert_bool "case-distinct outputs have separate inodes"
+          ((Unix.stat lower).Unix.st_ino <> (Unix.stat upper).Unix.st_ino));
+      assert_equal ~msg:"case variant stdout stays empty" "" stdout_text;
+      assert_equal ~msg:"source is preserved" source (read_text base.src);
+      if insensitive || malformed then (
+        assert_source_and_sentinels_preserved base source ~skip:[];
+        assert_bool "lower output was not created" (not (Sys.file_exists lower));
+        assert_bool "upper output was not created" (not (Sys.file_exists upper));
+        assert_no_residue root))
+
 let suite =
   "pascard-public-profile-alias"
   >::: [
@@ -407,5 +448,8 @@ let suite =
              [ Leaf_loop; Parent_loop; Non_directory ])
          [ "source"; "--out"; "--compact-out"; "--map";
            "--fingerprint"; "--blueprint" ]
+     @ List.concat_map
+         (fun pair -> List.map (fresh_case_pair pair) [ false; true ])
+         (List.filter (fun (left, _) -> left <> "source") all_label_pairs)
 
 let () = run_test_tt_main suite
