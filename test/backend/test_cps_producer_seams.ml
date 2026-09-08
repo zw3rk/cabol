@@ -393,6 +393,55 @@ let test_datum_replacement_authored_use _ =
           check_alias next (count+1)
     in check_alias 0 0) [false;true]
 
+let test_equivalent_array_updates _ =
+  let original = read (fixture "array_assign_dynamic_test" ".cabol") in
+  List.iter (fun update ->
+    let source = Str.global_replace (Str.regexp_string "MOVE 99 TO NUMS(WS-IDX)") update original in
+    List.iter (fun pretty ->
+      let ast,text,mappings = compile ~pretty "array-operation.cabol" source in
+      let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
+        | A.AddStmt {dest=A.OpArrayAccess _; _}
+        | A.SubtractStmt {dest=A.OpArrayAccess _; _} -> Some s.loc
+        | _ -> None) (statements ast) |> Option.get in
+      let conversion = Str.regexp "(builtin subtractInteger)[ \n]+\\((con integer 2)\\)[ \n]+(con integer 1)" in
+      let rec conversions start acc =
+        match (try Some (Str.search_forward conversion text start) with Not_found -> None) with
+        | None -> List.rev acc
+        | Some _ ->
+            let offset = Str.group_beginning 1 and next = Str.match_end () in
+            conversions next (at_offset text mappings offset :: acc)
+      in
+      let operands = conversions 0 [] in
+      (* ADD/SUBTRACT read the indexed value and then write it back. The
+         later IF adds one separate read. Neither update operand is owned
+         by the variable's declaration or that following condition. *)
+      assert_equal ~msg:"read, write and later IF index conversions" 3 (List.length operands);
+      let authored = List.filter (fun (loc,_) -> loc = use) operands in
+      assert_equal ~msg:"both array update index uses keep the statement span" 2 (List.length authored);
+      List.iter (fun operand -> assert_owner "array arithmetic index use" use operand "2") authored)
+      [false;true]) ["ADD 7 TO NUMS(WS-IDX)"; "SUBTRACT 7 FROM NUMS(WS-IDX)"]
+
+let test_bytes_datum_replacement_use _ =
+  let filename = "../../examples/complex/hydra_channel.cabol" in
+  let source = read filename |> Str.global_replace
+    (Str.regexp "MOVE NEW-DIGEST[ ]+TO WS-NEW-DIGEST")
+    "MOVE \"stamp\" TO WS-NEW-DIGEST" in
+  List.iter (fun pretty ->
+    let ast,text,mappings = compile ~pretty "bytes-datum.cabol" source in
+    let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
+      | A.AssertStmt (A.AssertOutputDatumFrom _) -> Some s.loc
+      | _ -> None) (statements ast) |> Option.get in
+    let operand = Str.regexp "(builtin bData)[ \n]+\\((con bytestring #7374616d70)\\)" in
+    let rec check start count =
+      match (try Some (Str.search_forward operand text start) with Not_found -> None) with
+      | None -> assert_equal ~msg:"two inlined byte-string field replacements" 2 count
+      | Some _ ->
+          let offset = Str.group_beginning 1 and next = Str.match_end () in
+          assert_owner "byte-string datum field use" use
+            (at_offset text mappings offset) "?";
+          check next (count+1)
+    in check 0 0) [false;true]
+
 let () = run_test_tt_main ("CPS producer seams" >::: [
   "independent loop scalar producers" >:: test_loop;
   "shifted renamed reordered scalar producers" >:: test_shifted_reordered_loop;
@@ -409,5 +458,7 @@ let () = run_test_tt_main ("CPS producer seams" >::: [
   "terminal loop keeps implicit initializer producers" >:: test_terminal_loop;
   "nested IF preserves child sequence boundaries" >:: test_nested_loop;
   "dynamic-index MOVE retains authored use" >:: test_dynamic_index_authored_use;
+  "ADD and SUBTRACT indexed consumers" >:: test_equivalent_array_updates;
+  "byte-string datum field consumer" >:: test_bytes_datum_replacement_use;
   "datum replacement retains authored use" >:: test_datum_replacement_authored_use;
 ])

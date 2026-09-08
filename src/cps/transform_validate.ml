@@ -854,7 +854,15 @@ let transform_assert ctx atype =
               }
           in
           let primop = if bs then PBData else PIData in
-          bind_primop primop [raw] lifted (body_with_var lifted)
+          (* The field operand belongs to this datum construction. Later
+             fields are built through continuations, which must not erase
+             this use. Keep the already-Data alias branch above unchanged. *)
+          let field_use =
+            match !Utils.current_stmt_loc with
+            | Some loc when loc.filename <> "" -> TLocated (loc, raw)
+            | _ -> raw
+          in
+          bind_primop primop [field_use] lifted (body_with_var lifted)
       in
       (* Lift all fields, then cons them in reverse to build the
          list head-to-tail. [k_list] receives the assembled list

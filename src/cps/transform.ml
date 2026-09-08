@@ -1985,40 +1985,7 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
     the source position of the statement that produced them. *)
 and transform_stmt ctx stmt =
   Utils.with_stmt_loc stmt.loc (fun () ->
-      (* Record the uses that exist in this statement before sequencing
-         appends later work to its continuations. A TLetCont body can contain
-         both kinds of work, so its constructor alone cannot recover this
-         distinction during scalar substitution. Nested expression spans
-         remain authoritative; lambda parameter tokens remain binders. *)
-      let rec is_lambda = function
-        | TLocated (_, term) -> is_lambda term
-        | TValue (VBuiltin "lambda") -> true
-        | _ -> false
-      in
-      let rec uses loc = function
-        | TLocated (inner_loc, term) ->
-            let origin = if inner_loc.filename = "" then loc else inner_loc in
-            TLocated (inner_loc, uses origin term)
-        | TVar _ as term ->
-            if loc.filename = "" then term else TLocated (loc, term)
-        | TValue _ | TError _ as term -> term
-        | TLet (name, (TVar _ as rhs), body) ->
-            (* An alias replacement must remain raw: giving its RHS a new
-               explicit origin would carry that origin into later uses. *)
-            TLet (name, rhs, uses loc body)
-        | TLet (name, rhs, body) -> TLet (name, uses loc rhs, uses loc body)
-        | TLetCont (name, params, body, call) ->
-            TLetCont (name, params, uses loc body, uses loc call)
-        | TApp (fn, [param; body]) when is_lambda fn ->
-            TApp (fn, [param; uses loc body])
-        | TApp (fn, args) -> TApp (uses loc fn, List.map (uses loc) args)
-        | TContApp (name, args) -> TContApp (name, List.map (uses loc) args)
-        | TPrimApp (op, args, k) -> TPrimApp (op, List.map (uses loc) args, k)
-        | TIf (condition, yes, no) -> TIf (uses loc condition, uses loc yes, uses loc no)
-        | TSelect (record, field) -> TSelect (uses loc record, field)
-        | THalt term -> THalt (uses loc term)
-      in
-      TLocated (stmt.loc, uses stmt.loc (transform_stmt_body ctx stmt)))
+      TLocated (stmt.loc, transform_stmt_body ctx stmt))
 
 and transform_stmt_body ctx stmt =
   match stmt.node with
