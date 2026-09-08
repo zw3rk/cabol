@@ -85,6 +85,47 @@ def payload(root, descriptor, key='file'):
     return data
 
 
+def validate_private_data(value):
+    # Preserve the public grammar and duplicate-map-key checks. Python's bool
+    # is an int subclass, so the private comparison boundary also checks tags.
+    try:
+        law.validate_data(value)
+    except (ValueError, TypeError) as error:
+        raise Rejected('invalid Data: ' + str(error)) from error
+    def tags(data):
+        if data[0] == 'c':
+            require(type(data[1]) is int, 'Data constructor tag must be an integer')
+            children = data[2]
+        elif data[0] == 'l':
+            children = data[1]
+        elif data[0] == 'm':
+            children = [item for pair in data[1] for item in pair]
+        else:
+            children = []
+        for child in children:
+            tags(child)
+    tags(value)
+
+
+def validate_compile_labels(compiled):
+    require(compiled['effective_optimization'] in ['O0', 'O1', 'O2', 'O3'], 'unknown optimization label')
+    require(compiled['residual_mode'] in [None, 'host-fold', 'residual', 'fixture-residual'],
+            'unknown residual mode')
+    require(type(compiled['outer_lambdas']) is int and compiled['outer_lambdas'] >= 0,
+            'outer lambda count must be nonnegative')
+
+
+def validate_reference_text(kind, text):
+    # Eval_reference.string_of_result uses OCaml %S for string/error values.
+    quoted = r'"(?:[^"\\\r\n]|\\(?:[\\"ntrb ]|[0-9]{3}|x[0-9a-fA-F]{2}))*"'
+    other = r'(?:true|false|-?[0-9]+|<bytes>|<const>|<delay>|<builtin [^<>\r\n]+/[0-9]+>|' + quoted + ')'
+    patterns = {'success-unit': r'Success\(unit\)', 'success-closure': r'Success\(<closure>\)',
+                'success-other': r'Success\(' + other + r'\)',
+                'failure': r'Failure\(' + quoted + r'\)', 'unsupported': r'Unsupported\(' + quoted + r'\)'}
+    require(kind in patterns and re.fullmatch(patterns[kind], text) is not None,
+            'reference kind/result text mismatch')
+
+
 def shape(value, schema, label):
     """Closed recursive shapes; bool never satisfies an integer field."""
     if isinstance(schema, dict):
@@ -103,10 +144,7 @@ def shape(value, schema, label):
     elif schema == 'sha':
         hex_sha(value)
     elif schema == 'data':
-        try:
-            law.validate_data(value)
-        except ValueError as error:
-            raise Rejected(label + ': ' + str(error)) from error
+        validate_private_data(value)
     else:
         require(type(value) is type(schema) and value == schema, label + ': wrong literal')
 
@@ -159,6 +197,7 @@ REFERENCE = {'key': str, 'input': 'data', 'application': 'one Data argument via 
 SOURCE_MANIFEST = {'schema': 'cabol.family.source-observations/1', 'status': 'UNACCEPTED',
                    'producer': {'path': str, 'sha256_before': 'sha', 'sha256_after': 'sha'},
                    'policy_preview': {'directory': str, 'manifest_sha256': 'sha'},
+                   'generic_vectors': [{'id': str, 'input': 'data'}],
                    'evidence': SIDECAR_DESCRIPTOR,
                    'sources': [{'compile': SIDECAR_COMPILE, 'reference_observations': [REFERENCE]}]}
 PREVIEW = {'schema': 'cabol.family.unaccepted-document-preview/1', 'status': 'UNACCEPTED',
@@ -270,6 +309,15 @@ MACHINE = {'policy': str, 'language': str, 'variant': str, 'source_path': str, '
            'abi_results': [dict(MACHINE_RESULT, input_sha256='sha')]}
 
 
+def generic_vector_table(source_manifest):
+    require('generic_vectors' in source_manifest, 'missing actual emitter generic input table; historical sidecar incomplete')
+    rows = source_manifest['generic_vectors']
+    shape(rows, [{'id': str, 'input': 'data'}], 'generic vector table')
+    table = indexed(rows, 'id', 'generic vector table')
+    require(list(table) == law.CELL_VECTORS, 'exact ordered generic vector table required')
+    return {key: row['input'] for key, row in table.items()}
+
+
 def validate_source_observations(source_manifest, evidence, mapping, census, frozen):
     # The full entry point validates the final policy/producer envelope first.
     # This component can also audit retained preliminary same-call observations.
@@ -295,8 +343,10 @@ def validate_source_observations(source_manifest, evidence, mapping, census, fro
     require(set(machine) == set(sidecars) == set(expected) and len(machine) == 53,
             'exact source53 inventories required')
     used = {source_manifest['evidence']['path']}
+    generic_inputs = generic_vector_table(source_manifest)
     for path, observed in machine.items():
         compiled = sidecars[path]['compile']
+        validate_compile_labels(compiled)
         require(compiled['policy'] == observed['policy'] == expected[path][5]
                 and compiled['language'] == observed['language'] == suffixes[Path(path).suffix]
                 and observed['variant'] == Path(path).stem, 'source identity mismatch: ' + path)
@@ -330,13 +380,15 @@ def validate_source_observations(source_manifest, evidence, mapping, census, fro
                 keys.add(key)
                 require(key in references, 'same-call reference missing: ' + key)
                 reference = references[key]
-                require(reference['outcome_kind'] in ['success-unit', 'success-closure', 'success-other', 'failure', 'unsupported'],
-                        'unknown reference outcome kind')
+                validate_reference_text(reference['outcome_kind'], reference['outcome'])
                 require(result['observed'] == (reference['outcome_kind'] == 'success-unit')
                         and result['artifact_digest'] == artifact, 'reference outcome/artifact mismatch')
                 if reference['outcome_kind'] == 'success-unit':
                     require(reference['outcome'] == 'Success(unit)', 'unit result text mismatch')
-                if group != 'generic':
+                if group == 'generic':
+                    require(reference['input'] == generic_inputs[case],
+                            'generic reference input differs from actual emitter vector table')
+                else:
                     require(reference['input'] == authority['by_id'][case]['input'], 'frozen reference input mismatch')
         require(keys == set(references), 'extra reference observations')
     require(used == set(mapping), 'unreferenced source observation payload')
@@ -400,6 +452,137 @@ def validate_compiler_source(inputs, producer, source_manifest, expected_commit,
     return executables
 
 
+def validate_evaluator_result(status, stdout, actual, stderr):
+    # Stricter private qualification: the selected V3 validator must return
+    # Unit itself. An unevaluated lambda can contain the same Unit substring.
+    # Public R3/R4 facts remain unchanged; ambiguous observations stay unaccepted.
+    if actual:
+        require(status == 'exit:0' and stdout.strip() == b'(program 1.1.0 (con unit ()))',
+                'selected validator did not return the complete Unit result')
+    else:
+        require(status == 'exit:1' and not stdout,
+                'process outcome does not demonstrate validator rejection')
+        # These are the actual retained PluC evaluation/type diagnostics.
+        # Unknown exit-1 diagnostics require investigation, never relabeling.
+        diagnostic = stderr.strip()
+        require(diagnostic.startswith((b'Evaluation error: ', b'Type mismatch: '))
+                or re.match(rb'[^\r\n]+:[0-9]+:[0-9]+: Evaluation error: ', diagnostic) is not None,
+                'exit-1 diagnostic does not establish an evaluation rejection')
+
+
+def compiler_identity(actual, expected, sha):
+    try:
+        require(Path(actual).is_absolute() and Path(expected).is_absolute()
+                and os.path.samefile(actual, expected), 'route compiler file identity mismatch')
+    except OSError as error:
+        raise Rejected('compiler identity: ' + str(error)) from error
+    require(hashlib.sha256(read_regular(Path(actual).resolve(), owned=False)).hexdigest() == sha,
+            'route compiler bytes changed')
+
+
+def profile_parts(raw, sha):
+    prefix = b'cabol.family.route-profile/v2\0'
+    require(len(raw) <= 65536 and raw.startswith(prefix)
+            and hashlib.sha256(raw).hexdigest() == sha, 'profile payload byte binding')
+    offset = len(prefix)
+    parts = []
+    while offset < len(raw):
+        pair = []
+        for _ in range(2):
+            require(offset + 8 <= len(raw), 'truncated profile length')
+            length = int.from_bytes(raw[offset:offset+8], 'big')
+            offset += 8
+            require(offset + length <= len(raw), 'truncated profile value')
+            try:
+                pair.append(raw[offset:offset+length].decode('utf-8'))
+            except UnicodeError as error:
+                raise Rejected('invalid profile text') from error
+            offset += length
+        parts.append(tuple(pair))
+    return parts
+
+
+def profile_invocation(parts, compiler, source):
+    # Interpret the exact public profile transcript; never guess flags by lane.
+    slots = {}
+    for index, (key, value) in enumerate(parts):
+        if key != 'slot.id':
+            continue
+        block = parts[index+1:index+5]
+        require(len(block) == 4 and [k for k, _ in block[:3]] ==
+                ['slot.direction', 'slot.path-policy', 'slot.cardinality']
+                and block[2][1] == '1' and value not in slots, 'profile slot shape')
+        direction, policy = block[0][1], block[1][1]
+        leaf_key, leaf = block[3]
+        if direction == 'input:case-source':
+            require(policy == 'case-source-path' and (leaf_key, leaf) == ('slot.output-leaf:none', ''),
+                    'profile source slot policy')
+            slots[value] = (source, None)
+        else:
+            require(direction.startswith('output:artifact:') and policy == 'private-route-output-leaf-cwd'
+                    and leaf_key == 'slot.output-leaf:some' and leaf not in ['', '.', '..']
+                    and Path(leaf).name == leaf, 'profile output slot policy')
+            slots[value] = (leaf, direction.removeprefix('output:'))
+    argv = []
+    used = set()
+    for key, value in parts:
+        if key == 'template.fixed':
+            argv.append(value)
+        elif key == 'template.slot':
+            require(value in slots, 'profile template references unknown slot')
+            used.add(value)
+            argv.append(slots[value][0])
+    require(argv and used == set(slots), 'incomplete profile template')
+    argv[0] = compiler
+    outputs = {leaf: role for leaf, role in slots.values() if role is not None}
+    require(len(outputs) == sum(role is not None for _, role in slots.values()), 'duplicate profile output leaf')
+    return argv, outputs
+
+
+D3_ROUTE = {key: str for key in ['case_class', 'route_id', 'case_id', 'route_profile_id',
+                               'status', 'disposition', 'stdout_path', 'stderr_path']}
+D3_ROUTE.update({key: 'sha' for key in ['route_profile_sha256', 'source_sha256', 'stdout_sha256', 'stderr_sha256']})
+D3_VECTOR = {'id': str, 'purpose': str, 'route_profile_id': str, 'input_sha256': 'sha', 'context_sha256': 'sha',
+             'expected': str, 'actual': str, 'tool': TOOL, 'vector_sha256': 'sha', 'r4_sha256': 'sha', 'cost': COST,
+             'serializations': [dict({k: v for k, v in SERIALIZATION.items() if k != 'bytes'}, role=str)]}
+D3_RECEIPT = {'schema': 'cabol.family.publication-d3/v1',
+              'identity': {**{k: str for k in ['language_id', 'language_version', 'route_profile_id', 'cell_id',
+                                              'purpose', 'operation']},
+                           'specialization_id': (str,), 'route_profile_sha256': 'sha'},
+              **{k: 'sha' for k in ['generation_sha256', 'artifact_group_sha256', 'retained_set_sha256',
+                                    'fact_root', 'content_sha256']},
+              'source_logical_path': str, 'invalid_source_logical_path': str,
+              'invalid_diagnostic': dict(SPAN, code=str), 'routes': [D3_ROUTE], 'vectors': [D3_VECTOR],
+              'files': [{'path': str, 'role': str, 'length': int, 'sha256': 'sha'}]}
+
+
+def publication_files(directory, raw, receipt):
+    # These are the live owner's original D3 bytes, already validated against
+    # its accepted pair member. This inspector is not an authenticity service
+    # for arbitrarily rewritten originals.
+    root = Path(directory)
+    require(root.is_absolute() and root.is_dir(), 'missing original D3 publication')
+    require(read_regular(root/'receipt.json') == raw, 'receipt differs from original D3 publication')
+    shape(receipt, D3_RECEIPT, 'D3 receipt')
+    files = indexed(receipt['files'], 'path', 'D3 files')
+    require(list(files) == sorted(files), 'D3 file inventory order')
+    result = {}
+    roles = set()
+    for name, fact in files.items():
+        relative = Path(name)
+        require(not relative.is_absolute() and relative.parts and all(p not in ['', '.', '..'] for p in relative.parts)
+                and str(relative) == name, 'D3 file path')
+        require(fact['role'] not in roles, 'duplicate D3 file role')
+        roles.add(fact['role'])
+        data = read_regular(root/relative)
+        require(fact['length'] >= 0 and len(data) == fact['length']
+                and hashlib.sha256(data).hexdigest() == fact['sha256'], 'D3 file bytes mismatch')
+        result[fact['role']] = data
+    require({str(p.relative_to(root)) for p in root.rglob('*') if not p.is_dir()} == set(files) | {'receipt.json'},
+            'D3 complete file inventory mismatch')
+    return result
+
+
 def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blobs, executable):
     key = tuple(row['route'])
     require(len(key) == 3 and key[:2] == (machine['policy'], machine['language'])
@@ -424,6 +607,7 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
         require(execution['A'][name] != execution['B'][name], 'reused A/B execution directory')
     require(set(execution['A']['invocation_directories']).isdisjoint(execution['B']['invocation_directories']),
             'reused A/B compiler invocation')
+    profile = profile_parts(blobs[row['profile']['payload']['file']], row['profile']['sha256'])
     pretty = sidecar['pretty_bytes']
     for label, generation in generations.items():
         process = execution[label]
@@ -431,17 +615,45 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
         require(process['label'] == label and process['publication_directory'] == publication['directory'],
                 'publication/execution association mismatch')
         require(publication['durability'] in ['durable', 'parent-sync-uncertain'], 'invalid D3 durability')
-        require(process['compiler_path'] == executable['path'] and process['compiler_sha256_before'] ==
+        compiler_identity(process['compiler_path'], executable['path'], executable['sha256'])
+        require(process['compiler_sha256_before'] ==
                 process['compiler_sha256_after'] == executable['sha256'], 'route compiler identity mismatch')
         require(1 <= process['jobs'] <= 8 and len(set(process['invocation_directories'])) == 2
                 and len(process['invocation_directories']) == 2, 'compiler invocation ownership')
+        require(hashlib.sha256(process['generation'].encode()).hexdigest() == generation['generation_sha256'],
+                'generation exact bytes mismatch')
+        retained = Path(process['retained_directory'])
+        require(retained.is_absolute() and retained.is_dir(), 'missing original retained execution')
         source_bytes = blobs[generation['source']['payload']['file']]
         require(source_bytes == read_regular(law.ROOT/binding['path']), 'R2 source mismatch')
         require(blobs[generation['pretty']['payload']['file']] == pretty, 'machine/R2 pretty bytes mismatch')
         require(generation['diagnostic'] == row['l4_core']['diagnostic'], 'generation diagnostic mismatch')
         require(hashlib.sha256(blobs[generation['publication_receipt']['file']]).hexdigest() ==
                 publication['receipt_sha256'], 'D3 receipt bytes mismatch')
-        receipt = loads(blobs[generation['publication_receipt']['file']])
+        receipt_raw = blobs[generation['publication_receipt']['file']]
+        receipt = loads(receipt_raw)
+        original_files = publication_files(publication['directory'], receipt_raw, receipt)
+        for field, role in [('source', 'source:valid'), ('invalid_source', 'source:invalid'),
+                            ('pretty', 'artifact:uplc'), ('compact', 'artifact:compact-uplc'),
+                            ('map', 'artifact:source-map'), ('fingerprint', 'artifact:fingerprint'),
+                            ('blueprint', 'artifact:blueprint')]:
+            fact = generation[field]
+            require((fact is None) == (role not in original_files), 'D3 artifact availability mismatch')
+            if fact is not None:
+                require(blobs[fact['payload']['file']] == original_files[role], 'R2/D3 payload mismatch: ' + field)
+        require(generation['source']['logical_path'] == receipt['source_logical_path'].replace(':', '/')
+                and generation['invalid_source']['logical_path'] == receipt['invalid_source_logical_path'].replace(':', '/'),
+                'R2/D3 source logical path mismatch')
+        require(receipt['invalid_diagnostic'] == dict(generation['diagnostic']['span'],
+                code=generation['diagnostic']['code']), 'D3 diagnostic mismatch')
+        for field, value in receipt['identity'].items():
+            if field == 'route_profile_sha256':
+                continue
+            tag = 'identity.' + field
+            if field == 'specialization_id':
+                tag += ':none' if value is None else ':some'
+                value = '' if value is None else value
+            require([(k, v) for k, v in profile if k == tag] == [(tag, value)], 'profile transcript identity mismatch')
         require(receipt['schema'] == 'cabol.family.publication-d3/v1'
                 and receipt['fact_root'] == generation['publication_input_root']
                 and receipt['generation_sha256'] == generation['generation_sha256']
@@ -459,18 +671,69 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
                 'compiler observation directory association')
         receipt_routes = indexed(receipt['routes'], 'case_class', 'D3 compiler cases')
         require(set(receipt_routes) == set(compiler_rows), 'D3/compiler case inventory')
+        retained_compilers = {}
+        for number in ['0', '1']:
+            directory = retained/number
+            raw_compiler = loads(read_regular(directory/'observation.json'))
+            shape(raw_compiler, {'route': str, 'cwd': str, 'argv': [str], 'status': str,
+                                 'outputs': [{'path': str, 'retained_file': (str,)}]}, 'original compiler observation')
+            require(raw_compiler['route'] not in retained_compilers, 'duplicate retained compiler route')
+            retained_compilers[raw_compiler['route']] = (directory, raw_compiler)
+        require(set(retained_compilers) == {fact['route_id'] for fact in receipt_routes.values()},
+                'original compiler route inventory')
         for case, observation in compiler_rows.items():
+            original_directory, original = retained_compilers[receipt_routes[case]['route_id']]
+            require(all(observation[field] == original[field] for field in ['cwd', 'argv', 'status']),
+                    'compiler invocation differs from original generation capture')
+            require([output['path'] for output in observation['outputs']] ==
+                    [output['path'] for output in original['outputs']], 'original compiler output inventory mismatch')
+            owned_files = {'observation.json', 'stdout', 'stderr'}
+            for current, captured in zip(observation['outputs'], original['outputs']):
+                leaf = captured['retained_file']
+                if leaf is None:
+                    require(current['sha256'] is None, 'missing original compiler output')
+                else:
+                    require(leaf not in ['', '.', '..'] and Path(leaf).name == leaf and leaf not in owned_files,
+                            'original compiler retained output leaf')
+                    owned_files.add(leaf)
+                    require(hashlib.sha256(read_regular(original_directory/leaf)).hexdigest() == current['sha256'],
+                            'original compiler output bytes mismatch')
+            require({p.name for p in original_directory.iterdir()} == owned_files,
+                    'original compiler file inventory mismatch')
+            for stream in ['stdout', 'stderr']:
+                require(read_regular(original_directory/stream) == blobs[observation[stream]['file']],
+                        'compiler stream differs from original generation capture')
             require(Path(observation['cwd']).is_absolute() and observation['argv']
                     and observation['argv'][0] == process['compiler_path'], 'compiler argv/working directory')
             require(observation['status'] == ('exit:0' if case == 'positive' else 'exit:2'),
                     'compiler terminal status')
             fact = receipt_routes[case]
+            logical = receipt['source_logical_path' if case == 'positive' else 'invalid_source_logical_path']
+            source_parts = logical.split(':')
+            require(len(source_parts) == 2 and Path(observation['source_path']).is_absolute()
+                    and Path(observation['source_path']).parts[-2:] == tuple(source_parts), 'compiler source path association')
+            require(Path(observation['cwd']).name == fact['route_id'], 'compiler route directory association')
+            expected_argv, output_roles = profile_invocation(profile, process['compiler_path'], observation['source_path'])
+            require(observation['argv'] == expected_argv, 'complete compiler argv differs from profile')
+            expected_outputs = [{'path': str(Path(observation['cwd'])/leaf),
+                                 'sha256': hashlib.sha256(original_files[role]).hexdigest() if case == 'positive' else None}
+                                for leaf, role in output_roles.items()]
+            require(observation['outputs'] == expected_outputs, 'complete compiler output inventory mismatch')
+            source_role = 'source:valid' if case == 'positive' else 'source:invalid'
+            require(fact['source_sha256'] == hashlib.sha256(original_files[source_role]).hexdigest()
+                    and fact['status'] == ('exited:0' if case == 'positive' else 'exited:2')
+                    and fact['disposition'] == ('success' if case == 'positive' else 'evidence-error'),
+                    'compiler receipt source/status mismatch')
             require(fact['route_profile_id'] == row['profile']['id'] and fact['route_profile_sha256'] == row['profile']['sha256'],
                     'compiler receipt profile mismatch')
             for stream in ['stdout', 'stderr']:
+                require(blobs[observation[stream]['file']] == original_files['command:' + case + ':' + stream],
+                        'compiler stream differs from original publication')
                 require(hashlib.sha256(blobs[observation[stream]['file']]).hexdigest() == fact[stream + '_sha256'],
                         'compiler stream differs from accepted D3 receipt')
             if case == 'invalid':
+                require(loads(blobs[observation['stderr']['file']]) == generation['diagnostic'],
+                        'compiler diagnostic bytes mismatch')
                 require(not blobs[observation['stdout']['file']] and
                         all(output['sha256'] is None for output in observation['outputs']), 'invalid compiler output residue')
             else:
@@ -489,6 +752,8 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
                 'route retained vector inventory mismatch')
         for vector_id, vector in vectors.items():
             fact = receipt_vectors[vector_id]
+            require(fact['purpose'] == row['profile']['purpose'] and fact['route_profile_id'] == row['profile']['id']
+                    and fact['tool'] == dict(vector['tool'], state='supported'), 'D3 vector identity/tool mismatch')
             require(vector['actual'] == expected_cases[vector_id]['observed']
                     and vector['expected'] in ['accept', 'reject'], 'machine/retained outcome mismatch')
             require(vector['actual'] == (vector['expected'] == 'accept'), 'retained expected/actual mismatch')
@@ -500,7 +765,9 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
                         'D3 exact vector bytes mismatch')
             authority = law.frozen_authority()['by_id'][vector_id]
             require(vector['actual'] == (authority['expected'] == 'success-unit'), 'retained outcome violates frozen expectation')
-            require(loads(blobs[vector['input']['file']]) == authority['input'], 'retained frozen input mismatch')
+            vector_input = loads(blobs[vector['input']['file']])
+            validate_private_data(vector_input)
+            require(vector_input == authority['input'], 'retained frozen input mismatch')
             serializations = indexed(fact['serializations'], 'role', 'D3 serialization roles')
             require(set(serializations) == {'raw-flat', 'validated-flat', 'double-cbor'}, 'serialization role inventory')
             for field in ['raw_flat', 'validated_flat', 'double_cbor']:
@@ -519,10 +786,21 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
                             and serialization['length'] is None and serialization['sha256'] is None
                             and bool(serialization['reason']), 'unavailable serialization changed')
             require(observed[vector_id]['input_sha256'] == hashlib.sha256(pretty).hexdigest(), 'retained executable bytes mismatch')
+            vector_directory = retained/vector_id
+            require(Path(vector_id).name == vector_id and vector_id not in ['', '.', '..']
+                    and vector_directory.is_dir() and {p.name for p in vector_directory.iterdir()} ==
+                    {'input.uplc', 'observation.json', 'stdout', 'stderr'}, 'original retained vector inventory')
+            require(read_regular(vector_directory/'input.uplc') == pretty, 'original retained compiler artifact mismatch')
+            for stream, filename in [('observation', 'observation.json'), ('stdout', 'stdout'), ('stderr', 'stderr')]:
+                require(blobs[observed[vector_id][stream]['file']] == read_regular(vector_directory/filename),
+                        'evaluator bytes differ from original generation capture: ' + stream)
             observation = loads(blobs[observed[vector_id]['observation']['file']])
             shape(observation, {'cwd': str, 'argv': [str], 'status': str, 'message': (str,), 'wall_seconds': int,
                                 'retained_input': str, 'program_sha256_before': 'sha', 'program_sha256_after': 'sha'},
                   'evaluator observation')
+            validate_evaluator_result(observation['status'],
+                                      blobs[observed[vector_id]['stdout']['file']], vector['actual'],
+                                      blobs[observed[vector_id]['stderr']['file']])
             require(observation['message'] is None and observation['wall_seconds'] == 20
                     and observation['retained_input'] == 'input.uplc', 'evaluator invocation metadata')
             argv = observation['argv']

@@ -20,6 +20,72 @@ class EnvelopeBoundaryTests(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(envelope.Rejected):
                 envelope.loads(raw)
 
+    def test_private_data_keeps_integer_constructor_tags_exact(self):
+        for data in [['c', 0, []], ['l', [['c', 1, []]]], ['m', [[['i', 0], ['c', 0, []]]]]]:
+            envelope.shape(data, 'data', 'test Data')
+        for data in [['c', False, []], ['l', [['c', True, []]]],
+                     ['m', [[['c', False, []], ['i', 0]]]], ['c', 0.0, []]]:
+            with self.subTest(data=data), self.assertRaises(envelope.Rejected):
+                envelope.shape(data, 'data', 'test Data')
+
+    def test_reference_text_matches_each_result_kind(self):
+        positives = [('success-unit', 'Success(unit)'), ('success-closure', 'Success(<closure>)'),
+                     ('success-other', 'Success(123)'), ('success-other', 'Success(<delay>)'),
+                     ('failure', 'Failure("error")'), ('unsupported', 'Unsupported("builtin")')]
+        for kind, text in positives:
+            envelope.validate_reference_text(kind, text)
+        for kind, text in [('failure', 'Success(unit)'), ('unsupported', 'Failure("error")'),
+                           ('success-other', 'Success(unit)'), ('success-unit', 'Success(<closure>)'),
+                           ('success-closure', 'Success(1)'), ('unknown', 'Success(unit)'),
+                           ('failure', 'Failure(unquoted)'), ('success-other', 'Success(nonsense)')]:
+            with self.subTest(kind=kind, text=text), self.assertRaises(envelope.Rejected):
+                envelope.validate_reference_text(kind, text)
+
+    def test_compile_observation_labels_are_finite_and_lambda_count_nonnegative(self):
+        for level in ['O0', 'O1', 'O2', 'O3']:
+            for mode in [None, 'host-fold', 'residual', 'fixture-residual']:
+                envelope.validate_compile_labels(dict(effective_optimization=level, residual_mode=mode, outer_lambdas=0))
+        for level, mode, count in [('O9', None, 0), ('O1', 'unknown', 0), ('O1', None, -1), ('O1', None, True)]:
+            with self.subTest(level=level, mode=mode, count=count), self.assertRaises(envelope.Rejected):
+                envelope.validate_compile_labels(dict(effective_optimization=level, residual_mode=mode, outer_lambdas=count))
+
+    def test_generic_vector_table_requires_actual_inputs_and_exact_inventory(self):
+        # Explicit neutral table fixture; never attached to historical evidence.
+        rows = [{'id': key, 'input': ['i', index]} for index, key in enumerate(envelope.law.CELL_VECTORS)]
+        table = envelope.generic_vector_table({'generic_vectors': rows})
+        self.assertEqual(set(table), set(envelope.law.CELL_VECTORS))
+        for value in [{}, {'generic_vectors': rows[:-1]}, {'generic_vectors': rows + rows[:1]},
+                      {'generic_vectors': list(reversed(rows))},
+                      {'generic_vectors': [dict(rows[0], input=['c', False, []])] + rows[1:]}]:
+            with self.subTest(value=value), self.assertRaises(envelope.Rejected):
+                envelope.generic_vector_table(value)
+
+    def test_profile_transcript_binds_raw_bytes_and_complete_framing(self):
+        prefix = b'cabol.family.route-profile/v2\0'
+        def part(key, value):
+            return b''.join(len(x).to_bytes(8, 'big') + x for x in [key.encode(), value.encode()])
+        raw = prefix + part('template.fixed', 'test-compiler') + part('template.slot', 'source')
+        digest = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(envelope.profile_parts(raw, digest),
+                         [('template.fixed', 'test-compiler'), ('template.slot', 'source')])
+        for data, sha in [(raw, '0'*64), (raw[:-1], hashlib.sha256(raw[:-1]).hexdigest()),
+                          (raw + b'x', hashlib.sha256(raw+b'x').hexdigest()),
+                          (b'{}', hashlib.sha256(b'{}').hexdigest())]:
+            with self.subTest(data=data), self.assertRaises(envelope.Rejected):
+                envelope.profile_parts(data, sha)
+
+    def test_compiler_identity_accepts_alias_but_rejects_other_file_and_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'compiler').write_bytes(b'TEST-ONLY executable')
+            (root/'alias').symlink_to(root/'compiler')
+            (root/'other').write_bytes(b'TEST-ONLY executable')
+            sha = hashlib.sha256((root/'compiler').read_bytes()).hexdigest()
+            envelope.compiler_identity(str(root/'alias'), str(root/'compiler'), sha)
+            for actual, expected in [(str(root/'other'), sha), (str(root/'alias'), '0'*64)]:
+                with self.subTest(actual=actual), self.assertRaises(envelope.Rejected):
+                    envelope.compiler_identity(actual, str(root/'compiler'), expected)
+
     def test_payload_binds_exact_regular_file_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -80,6 +146,32 @@ class EnvelopeBoundaryTests(unittest.TestCase):
                        dict(row, reviewer='not permitted')]:
             with self.subTest(mutant=mutant), self.assertRaises(envelope.Rejected):
                 envelope.validate_publisher(mutant, '1'*64, '2'*64)
+
+    def test_evaluator_result_requires_actual_unit_and_observed_evaluation_rejection(self):
+        unit = b'(program 1.1.0 (con unit ()))\n'
+        closure = b'(program 1.1.0 (lam arg (con unit ())))\n'
+        evaluation_error = b'input.uplc:14:57: Evaluation error: Encountered error term\n'
+        type_error = b'Type mismatch: unConstrData((B #626164)) failed: expected Constr, got non-tagged data\n'
+        envelope.validate_evaluator_result('exit:0', unit, True, b'({cpu: 1 | mem: 1})\n')
+        envelope.validate_evaluator_result('exit:1', b'', False, evaluation_error)
+        envelope.validate_evaluator_result('exit:1', b'', False, type_error)
+        # A returned lambda containing Unit is under-applied, even with exit 0.
+        # It is neither demonstrated validator acceptance nor rejection.
+        for status, stdout, actual, stderr in [
+                ('exit:0', closure, True, b''), ('exit:0', closure, False, b''),
+                ('exit:1', unit, True, evaluation_error),
+                ('exit:0', b'TEST-ONLY-NON-UNIT', True, b''),
+                ('exit:0', unit, False, b''),
+                ('exit:1', unit, False, evaluation_error),
+                ('exit:1', b'', False, b'input parse failed'),
+                ('exit:1', b'', False, b''),
+                ('exit:124', b'', False, b'timed out'),
+                ('exit:137', b'', False, b'killed'),
+                ('signal:9', b'', False, b''),
+                ('failure:timed-out', b'', False, b''),
+                ('exit:abc', b'', False, b'')]:
+            with self.subTest(status=status, actual=actual), self.assertRaises(envelope.Rejected):
+                envelope.validate_evaluator_result(status, stdout, actual, stderr)
 
     def test_copied_payload_map_retains_exact_names_and_bytes(self):
         data = b'TEST-ONLY-NOT-EVIDENCE'

@@ -329,3 +329,28 @@ input. Output includes the exact roots for independent review. It supplies
 no reviewer verdict and writes no acceptance ledger, overlay or documents.
 The public five-field L4 core remains separate from the private envelope.
 Run its bounded controls with `make test-family-qualification-envelope`.
+
+Run the complete unaccepted candidate sequence only from the reviewed, clean
+final source composition. This builds the real archive-owned closure, freezes
+proposed documents between preliminary and final source observations, and runs
+the complete sequential D123 suite. The full40 case exports two candidates
+from the same held A/B evidence; it is not run a second time.
+
+```sh
+CABOL_FAMILY_EXPECTED_COMMIT=<reviewed-final-commit> \
+CABOL_FAMILY_PROPOSED_ROWS=/private/tmp/proposed-levels.json \
+CABOL_FAMILY_QUALIFICATION_OUTPUT=/private/tmp/new-qualification-run \
+make run-family-qualification-candidate
+```
+
+The output is exclusive and remains UNACCEPTED. Validate `candidate-a` and
+`candidate-b` with the envelope command above. Their sibling publisher files
+must report confirmed durability. All40 current-root artifact/source reviews
+and any later acceptance decision remain separate.
+
+Private input and orchestration controls are available without running full40:
+
+```sh
+make test-family-source-sidecar test-family-qualification-inputs \
+  test-family-qualification-sequence test-family-qualification-envelope
+```
