@@ -416,8 +416,14 @@ let rec contains_pbdata_wrapping_literal = function
   | Cps_ast.TLocated (_, term) -> contains_pbdata_wrapping_literal term
   | Cps_ast.TPrimApp
       ( Cps_ast.PBData,
-        [ Cps_ast.TValue (Cps_ast.VByteString _) ],
-        _ ) ->
+        [ operand ],
+        _ )
+    when (let rec is_literal = function
+            | Cps_ast.TLocated (_, term) -> is_literal term
+            | Cps_ast.TValue (Cps_ast.VByteString _) -> true
+            | _ -> false
+          in
+          is_literal operand) ->
       true
   | Cps_ast.TPrimApp (_, args, _) ->
       List.exists contains_pbdata_wrapping_literal args
@@ -469,12 +475,25 @@ END CONTRACT test-sha256.
       
       (* Check that sha256 primitive is used *)
       let rec contains_sha256 = function
+        | Cps_ast.TLocated (_, term) -> contains_sha256 term
         | Cps_ast.TPrimApp (Cps_ast.PSha256, _, _) -> true
         | Cps_ast.TLet (_, e1, e2) -> contains_sha256 e1 || contains_sha256 e2
         | Cps_ast.TLetCont (_, _, e1, e2) -> contains_sha256 e1 || contains_sha256 e2
         | Cps_ast.TIf (_, t, f) -> contains_sha256 t || contains_sha256 f
         | _ -> false
       in
+      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
+      List.iter
+        (fun wrap ->
+          assert_bool "contains_sha256: expected node"
+            (contains_sha256 (wrap (Cps_ast.TPrimApp (Cps_ast.PSha256, [], "k"))));
+          assert_bool "contains_sha256: reject different node"
+            (not (contains_sha256 (wrap (Cps_ast.TPrimApp (Cps_ast.PBlake2b_256, [], "k"))))))
+        [ (fun term -> term); located; (fun term -> located (located term)) ];
+      assert_bool "compiled CPS retains its source location"
+        (match cps.body with
+         | Cps_ast.TLocated (loc, _) -> loc.filename = "test_sha256.cabol"
+         | _ -> false);
       assert_bool "CPS should contain SHA256 primitive" (contains_sha256 cps.body)
       
   | Error err ->
@@ -508,12 +527,25 @@ END CONTRACT test-blake2b.
       
       (* Check that blake2b primitive is used *)
       let rec contains_blake2b = function
+        | Cps_ast.TLocated (_, term) -> contains_blake2b term
         | Cps_ast.TPrimApp (Cps_ast.PBlake2b_256, _, _) -> true
         | Cps_ast.TLet (_, e1, e2) -> contains_blake2b e1 || contains_blake2b e2
         | Cps_ast.TLetCont (_, _, e1, e2) -> contains_blake2b e1 || contains_blake2b e2
         | Cps_ast.TIf (_, t, f) -> contains_blake2b t || contains_blake2b f
         | _ -> false
       in
+      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
+      List.iter
+        (fun wrap ->
+          assert_bool "contains_blake2b: expected node"
+            (contains_blake2b (wrap (Cps_ast.TPrimApp (Cps_ast.PBlake2b_256, [], "k"))));
+          assert_bool "contains_blake2b: reject different node"
+            (not (contains_blake2b (wrap (Cps_ast.TPrimApp (Cps_ast.PSha256, [], "k"))))))
+        [ (fun term -> term); located; (fun term -> located (located term)) ];
+      assert_bool "compiled CPS retains its source location"
+        (match cps.body with
+         | Cps_ast.TLocated (loc, _) -> loc.filename = "test_blake2b.cabol"
+         | _ -> false);
       assert_bool "CPS should contain Blake2b primitive" (contains_blake2b cps.body)
       
   | Error err ->
@@ -552,12 +584,25 @@ END CONTRACT test-time.
       
       (* Check that TSelect is used to access SCR-CURRENT-TIME *)
       let rec contains_time_select = function
+        | Cps_ast.TLocated (_, term) -> contains_time_select term
         | Cps_ast.TSelect (_, "SCR-CURRENT-TIME") -> true
         | Cps_ast.TLet (_, e1, e2) -> contains_time_select e1 || contains_time_select e2
         | Cps_ast.TLetCont (_, _, e1, e2) -> contains_time_select e1 || contains_time_select e2
         | Cps_ast.TIf (_, t, f) -> contains_time_select t || contains_time_select f
         | _ -> false
       in
+      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
+      List.iter
+        (fun wrap ->
+          assert_bool "contains_time_select: expected node"
+            (contains_time_select (wrap (Cps_ast.TSelect (Cps_ast.TVar "ctx", "SCR-CURRENT-TIME"))));
+          assert_bool "contains_time_select: reject different node"
+            (not (contains_time_select (wrap (Cps_ast.TSelect (Cps_ast.TVar "ctx", "OTHER-FIELD"))))))
+        [ (fun term -> term); located; (fun term -> located (located term)) ];
+      assert_bool "compiled CPS retains its source location"
+        (match cps.body with
+         | Cps_ast.TLocated (loc, _) -> loc.filename = "test_time.cabol"
+         | _ -> false);
       assert_bool "CPS should contain field selection for current time" (contains_time_select cps.body)
       
   | Error err ->
@@ -589,6 +634,7 @@ END CONTRACT test-unknown.
       
       (* Check that error is generated for unknown function *)
       let rec contains_error = function
+        | Cps_ast.TLocated (_, term) -> contains_error term
         | Cps_ast.TError msg -> 
             (try let _ = Str.search_forward (Str.regexp "Unknown function") msg 0 in true
              with Not_found -> false)
@@ -597,6 +643,18 @@ END CONTRACT test-unknown.
         | Cps_ast.TIf (_, t, f) -> contains_error t || contains_error f
         | _ -> false
       in
+      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
+      List.iter
+        (fun wrap ->
+          assert_bool "contains_error: expected node"
+            (contains_error (wrap (Cps_ast.TError "Unknown function: unknown-function")));
+          assert_bool "contains_error: reject different node"
+            (not (contains_error (wrap (Cps_ast.TError "Other failure")))))
+        [ (fun term -> term); located; (fun term -> located (located term)) ];
+      assert_bool "compiled CPS retains its source location"
+        (match cps.body with
+         | Cps_ast.TLocated (loc, _) -> loc.filename = "test_unknown.cabol"
+         | _ -> false);
       assert_bool "CPS should contain error for unknown function" (contains_error cps.body)
       
   | Error err ->
@@ -639,6 +697,7 @@ END CONTRACT test-assert-because.
   | Ok prog ->
       let cps = Transform.transform_program prog in
       let rec contains_reason = function
+        | Cps_ast.TLocated (_, term) -> contains_reason term
         | Cps_ast.TError msg -> msg = "pool continuation missing"
         | Cps_ast.TLet (_, e1, e2) -> contains_reason e1 || contains_reason e2
         | Cps_ast.TLetCont (_, _, e1, e2) ->
@@ -652,6 +711,18 @@ END CONTRACT test-assert-because.
         | Cps_ast.THalt term -> contains_reason term
         | _ -> false
       in
+      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
+      List.iter
+        (fun wrap ->
+          assert_bool "contains_reason: expected node"
+            (contains_reason (wrap (Cps_ast.TError "pool continuation missing")));
+          assert_bool "contains_reason: reject different node"
+            (not (contains_reason (wrap (Cps_ast.TError "other reason")))))
+        [ (fun term -> term); located; (fun term -> located (located term)) ];
+      assert_bool "compiled CPS retains its source location"
+        (match cps.body with
+         | Cps_ast.TLocated (loc, _) -> loc.filename = "test_assert_because.cabol"
+         | _ -> false);
       assert_bool
         "ASSERT ... BECAUSE should lower custom failure reason"
         (contains_reason cps.body)
@@ -693,6 +764,7 @@ END CONTRACT test-serialise-data.
   | Ok prog ->
       let cps = Transform.transform_program prog in
       let rec contains_serialise_data = function
+        | Cps_ast.TLocated (_, term) -> contains_serialise_data term
         | Cps_ast.TPrimApp (Cps_ast.PSerialiseData, _, _) -> true
         | Cps_ast.TLet (_, e1, e2) ->
             contains_serialise_data e1 || contains_serialise_data e2
@@ -710,6 +782,18 @@ END CONTRACT test-serialise-data.
         | Cps_ast.THalt term -> contains_serialise_data term
         | _ -> false
       in
+      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
+      List.iter
+        (fun wrap ->
+          assert_bool "contains_serialise_data: expected node"
+            (contains_serialise_data (wrap (Cps_ast.TPrimApp (Cps_ast.PSerialiseData, [], "k"))));
+          assert_bool "contains_serialise_data: reject different node"
+            (not (contains_serialise_data (wrap (Cps_ast.TPrimApp (Cps_ast.PBData, [], "k"))))))
+        [ (fun term -> term); located; (fun term -> located (located term)) ];
+      assert_bool "compiled CPS retains its source location"
+        (match cps.body with
+         | Cps_ast.TLocated (loc, _) -> loc.filename = "test_serialise_data.cabol"
+         | _ -> false);
       assert_bool
         "FUNCTION SERIALISE-DATA should lower to serialiseData"
         (contains_serialise_data cps.body)
@@ -752,6 +836,7 @@ END CONTRACT test-index-bytestring.
   | Ok prog ->
       let cps = Transform.transform_program prog in
       let rec contains_index_bytestring = function
+        | Cps_ast.TLocated (_, term) -> contains_index_bytestring term
         | Cps_ast.TPrimApp (Cps_ast.PIndexByteString, _, _) -> true
         | Cps_ast.TLet (_, e1, e2) ->
             contains_index_bytestring e1 || contains_index_bytestring e2
@@ -769,6 +854,18 @@ END CONTRACT test-index-bytestring.
         | Cps_ast.THalt term -> contains_index_bytestring term
         | _ -> false
       in
+      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
+      List.iter
+        (fun wrap ->
+          assert_bool "contains_index_bytestring: expected node"
+            (contains_index_bytestring (wrap (Cps_ast.TPrimApp (Cps_ast.PIndexByteString, [], "k"))));
+          assert_bool "contains_index_bytestring: reject different node"
+            (not (contains_index_bytestring (wrap (Cps_ast.TPrimApp (Cps_ast.PLengthOfByteString, [], "k"))))))
+        [ (fun term -> term); located; (fun term -> located (located term)) ];
+      assert_bool "compiled CPS retains its source location"
+        (match cps.body with
+         | Cps_ast.TLocated (loc, _) -> loc.filename = "test_index_bytestring.cabol"
+         | _ -> false);
       assert_bool
         "FUNCTION INDEX-BYTESTRING should lower to indexByteString"
         (contains_index_bytestring cps.body)
@@ -817,6 +914,7 @@ END CONTRACT test-less-than-equals-bytestring.
   | Ok prog ->
       let cps = Transform.transform_program prog in
       let rec contains_less_than_equals_bytestring = function
+        | Cps_ast.TLocated (_, term) -> contains_less_than_equals_bytestring term
         | Cps_ast.TPrimApp (Cps_ast.PLessThanEqualsByteString, _, _) -> true
         | Cps_ast.TLet (_, e1, e2) ->
             contains_less_than_equals_bytestring e1
@@ -839,6 +937,18 @@ END CONTRACT test-less-than-equals-bytestring.
         | Cps_ast.THalt term -> contains_less_than_equals_bytestring term
         | _ -> false
       in
+      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
+      List.iter
+        (fun wrap ->
+          assert_bool "contains_less_than_equals_bytestring: expected node"
+            (contains_less_than_equals_bytestring (wrap (Cps_ast.TPrimApp (Cps_ast.PLessThanEqualsByteString, [], "k"))));
+          assert_bool "contains_less_than_equals_bytestring: reject different node"
+            (not (contains_less_than_equals_bytestring (wrap (Cps_ast.TPrimApp (Cps_ast.PLessThanByteString, [], "k"))))))
+        [ (fun term -> term); located; (fun term -> located (located term)) ];
+      assert_bool "compiled CPS retains its source location"
+        (match cps.body with
+         | Cps_ast.TLocated (loc, _) -> loc.filename = "test_less_than_equals_bytestring.cabol"
+         | _ -> false);
       assert_bool
         "FUNCTION LESS-THAN-EQUALS-BYTESTRING should lower to lessThanEqualsByteString"
         (contains_less_than_equals_bytestring cps.body)
@@ -6574,6 +6684,44 @@ END CONTRACT test-output-datum-constr-literal-bytes-wrap.
   with
   | Ok prog ->
       let cps = Transform.transform_program prog in
+      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
+      let wrappers =
+        [ (fun term -> term); located; (fun term -> located (located term)) ]
+      in
+      let literal = Cps_ast.TValue (Cps_ast.VByteString (Bytes.of_string "owner")) in
+      List.iter
+        (fun wrap ->
+          List.iter
+            (fun wrap_operand ->
+              let bytes = wrap_operand literal in
+              assert_bool "PBData accepts a byte literal through locations"
+                (contains_pbdata_wrapping_literal
+                   (wrap (Cps_ast.TPrimApp (Cps_ast.PBData, [ bytes ], "k"))));
+              List.iter
+                (fun term ->
+                  assert_bool "PBData literal check rejects wrong operation, arity or payload"
+                    (not (contains_pbdata_wrapping_literal (wrap term))))
+                [ Cps_ast.TPrimApp (Cps_ast.PIData, [ bytes ], "k");
+                  Cps_ast.TPrimApp (Cps_ast.PBData, [], "k");
+                  Cps_ast.TPrimApp (Cps_ast.PBData, [ bytes; bytes ], "k") ];
+              List.iter
+                (fun payload ->
+                  assert_bool "PBData requires a byte literal operand"
+                    (not (contains_pbdata_wrapping_literal
+                      (wrap (Cps_ast.TPrimApp
+                        (Cps_ast.PBData, [ wrap_operand payload ], "k"))))))
+                [ Cps_ast.TValue (Cps_ast.VInt 1);
+                  Cps_ast.TValue (Cps_ast.VString "owner");
+                  Cps_ast.TVar "owner";
+                  Cps_ast.TSelect (Cps_ast.TVar "ctx", "OWNER-PKH");
+                  Cps_ast.TPrimApp (Cps_ast.PSha256, [ literal ], "k") ])
+            wrappers)
+        wrappers;
+      assert_bool "compiled CPS retains its source location"
+        (match cps.body with
+         | Cps_ast.TLocated (loc, _) ->
+             loc.filename = "test_output_datum_constr_literal_bytes_wrap.cabol"
+         | _ -> false);
       assert_bool
         "literal bytes in datum constructors should still be wrapped as Data.B"
         (contains_pbdata_wrapping_literal cps.body)
