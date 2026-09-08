@@ -1529,6 +1529,7 @@ let kernel_purpose_of_variant (v : L.variant_def) :
 let compile ?(residual_mode = Arts.Residual) (p : program) :
     Cabol_backend.Compile.compile_outcome =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let module Enrolled = Cabol_backend.Enrolled_sc_fragment in
   let fail m = invalid_arg ("cardalog residual SC narrowing: " ^ m) in
   let output_context = Cardalog_public_private.current_output () in
   let loc line =
@@ -1593,15 +1594,19 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
               in
               ( i + 1,
                 get
-                  (Fragment.signer_present ~scope ~context_var:ctx
+                  (Enrolled.signer_present
+                    ~bounds:Enrolled.bounds ~scope ~context_var:ctx
                      ~pkh:(Bytes.of_string pkh)
+                     ~overflow_site:(site ("m8-member-" ^ string_of_int i) line)
+                     ~overflow_reject:"CardaLog signatories exceed enrolled bound"
                      ~site:(site ("m8-member-" ^ string_of_int i) line)
                      ~reject:"cardalog: the required signer is absent"
                      ~success:acc) )
           | M_var v ->
               ( i + 1,
                 get
-                  (Fragment.signer_present_bound_with_max ~max_signatories:8
+                  (Enrolled.signer_present_bound
+                    ~bounds:Enrolled.bounds
                      ~overflow_site:
                        (site
                           ("m8-member-bound-" ^ string_of_int i)
@@ -1622,8 +1627,8 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
     if not p.p_mint_one then inner
     else
       get
-        (Fragment.minting_exactly_one_token ~scope ~context_var:ctx
-           ?max_policies:None
+        (Enrolled.minting_exactly_one_token
+          ~bounds:Enrolled.bounds ~scope ~context_var:ctx
            ~site:(site "m8-mint-one" p.p_script_line)
            ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
   in
@@ -1632,8 +1637,9 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
     | None -> inner
     | Some (tx_id, index) ->
         get
-          (Fragment.minting_authority_input_spent ~scope ~context_var:ctx
-             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
+          (Enrolled.minting_authority_input_spent
+            ~bounds:Enrolled.bounds ~scope ~context_var:ctx
+             ~tx_id:(Bytes.of_string tx_id) ~index
              ~site:(site "m8-mint-authority" p.p_script_line)
              ~reject:"cardalog: authority reference must be spent exactly once"
              ~success:inner)

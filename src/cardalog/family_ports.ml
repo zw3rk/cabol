@@ -4,6 +4,8 @@
     then lowers structurally to the shared residual builders — no comment-marker
     desugar hacks. *)
 
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
+
 module BA = Bounded_auth_plan
 module BAC = Bounded_auth_cps
 module R = Cabol_backend.Residual_sc_pred
@@ -552,7 +554,8 @@ let compile_fc05_cancel_fragment_exact ?output_file ?optimization ~filename ~sou
             with
             | Error e -> Error e
             | Ok finish ->
-                Fragment.signer_present_in_context ~context
+                Enrolled.signer_present_in_context
+                  ~bounds:Enrolled.bounds ~context
                   ~pkh:(Bytes.of_string cust)
                   ~site:(site "tx_signatory" sig_pred_span)
                   ~reject:"FC05 cancel: custodian did not sign" ~success:finish
@@ -602,11 +605,12 @@ let compile_signer_count_fragment_exact ?output_file ?optimization ~filename ~so
             with
             | Error e -> Error e
             | Ok finish ->
-                (* Retained H11 teaching bound: >8 signatories reject. *)
-                Fragment.bounded_authorized_signer_count_at_least_in_context
+                (* RB-01 owns the enrolled signatory limit. *)
+                Enrolled.bounded_authorized_signer_count_at_least_in_context
+                  ~bounds:Enrolled.bounds
                   ~context
                   ~authorized:(List.map Bytes.of_string authorized)
-                  ~threshold ~max_signatories:8
+                  ~threshold
                   ~loop_site:(site "present" present_pred_span)
                   ~membership_site:(site "authorized_signer" auth_pred_span)
                   ~sum_site:(site "count" count_span)
@@ -671,7 +675,8 @@ let compile_custodian_cancel_fragment_exact ?output_file ?optimization ~filename
             with
             | Error e -> Error e
             | Ok finish ->
-                Fragment.signer_present_in_context ~context
+                Enrolled.signer_present_in_context
+                  ~bounds:Enrolled.bounds ~context
                   ~pkh:(Bytes.of_string cust)
                   ~site:(site "tx_signatory" sig_pred_span)
                   ~reject:"custodian cancel: custodian did not sign"
@@ -726,7 +731,8 @@ let compile_signer_only_fragment_exact ?output_file ?optimization ~filename ~sou
             with
             | Error e -> Error e
             | Ok finish ->
-                Fragment.signer_present_in_context ~context
+                Enrolled.signer_present_in_context
+                  ~bounds:Enrolled.bounds ~context
                   ~pkh:(Bytes.of_string signer)
                   ~site:(site "tx_signatory" sig_pred_span)
                   ~reject:"signer-only: required signer missing"
@@ -894,7 +900,8 @@ let compile_signer_and_validity_fragment_exact ?output_file ?optimization ~filen
                 with
                 | Error e -> Error e
                 | Ok after_valid ->
-                    Fragment.signer_present_in_context ~context
+                    Enrolled.signer_present_in_context
+                      ~bounds:Enrolled.bounds ~context
                       ~pkh:(Bytes.of_string signer)
                       ~site:(site "tx_signatory" sig_pred_span)
                       ~reject:reject_signer ~success:after_valid ()))
@@ -975,10 +982,11 @@ let compile_paid_sum_fragment_exact ?output_file ?optimization ~filename ~source
             with
             | Error e -> Error e
             | Ok finish ->
-                (* No author-declared walk bound: omit max_outputs. *)
-                Fragment.bounded_value_paid_to_at_least_in_context ~context
+                (* Every enrolled output walk uses the shared RB-01 profile. *)
+                Enrolled.bounded_value_paid_to_at_least_in_context
+                  ~bounds:Enrolled.bounds ~context
                   ~beneficiary_credential:(Bytes.of_string payee) ~minimum
-                  ?max_outputs:None ~loop_site:(site "sum" sum_span)
+                  ~loop_site:(site "sum" sum_span)
                   ~projection_site:(site "tx_output" output_pred_span)
                   ~filter_site:(site "tx_output_filter" output_pred_span)
                   ~sum_site:(site "sum_acc" sum_span)
@@ -1054,10 +1062,11 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
                 | Error e -> Error e
                 | Ok after_valid -> (
                     match
-                      Fragment.bounded_value_paid_to_at_least_in_context
+                      Enrolled.bounded_value_paid_to_at_least_in_context
+                        ~bounds:Enrolled.bounds
                         ~context
                         ~beneficiary_credential:(Bytes.of_string beneficiary)
-                        ~minimum ?max_outputs:None
+                        ~minimum
                         ~loop_site:(site "sum" sum_span)
                         ~projection_site:(site "tx_output" output_pred_span)
                         ~filter_site:
@@ -1074,7 +1083,8 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
                     with
                     | Error e -> Error e
                     | Ok after_paid ->
-                        Fragment.signer_present_in_context ~context
+                        Enrolled.signer_present_in_context
+                          ~bounds:Enrolled.bounds ~context
                           ~pkh:(Bytes.of_string beneficiary)
                           ~site:(site "tx_signatory" sig_pred_span)
                           ~reject:"FC05 claim: beneficiary did not sign"
@@ -1131,8 +1141,11 @@ let compile_fc06_claim_fragment_exact ?output_file ?optimization ~filename ~sour
                   (Fragment.error_code e) (Fragment.error_message e)))
       | Ok finish -> (
           match
-            Fragment.signer_present ~scope ~context_var:"tx_signatory"
+            Enrolled.signer_present
+              ~bounds:Enrolled.bounds ~scope ~context_var:"tx_signatory"
               ~pkh:(Bytes.of_string buyer)
+              ~overflow_site:(site "tx_signatory" sig_pred_span)
+              ~overflow_reject:"CardaLog signatories exceed enrolled bound"
               ~site:(site "tx_signatory" sig_pred_span)
               ~reject:"FC06 claim: buyer did not sign" ~success:finish
           with
@@ -1844,7 +1857,8 @@ let compile_signer_message_fragment_exact ?output_file ?optimization ~filename
                 with
                 | Error e -> Error e
                 | Ok after_msg ->
-                    Fragment.signer_present_in_context ~context
+                    Enrolled.signer_present_in_context
+                      ~bounds:Enrolled.bounds ~context
                       ~pkh:(Bytes.of_string signer)
                       ~site:(site "tx_signatory" sig_pred_span)
                       ~reject:(head_param ^ ": required signer missing")

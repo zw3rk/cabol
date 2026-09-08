@@ -5,6 +5,8 @@
     buyer/hashlock + redeemer preimage; Refund reads seller/deadline with
     strict validity lower > deadline. *)
 
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
+
 module Backend = Cabol_backend
 module Fragment = Backend.Residual_sc_fragment
 
@@ -554,8 +556,11 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
                       ~site:(site "fc06_claim_hash" claim.hash_goal.span)
                       ~reject:"FC06 claim: hashlock mismatch" ~success:claim_done
                   in
-                  Fragment.signer_present_bound ~scope ~context_var:"ctx"
+                  Enrolled.signer_present_bound
+                    ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
                     ~pkh_var:buyer
+                    ~overflow_site:(site "fc06_claim_signer" claim.signer_goal.span)
+                    ~overflow_reject:"CardaLog signatories exceed enrolled bound"
                     ~site:(site "fc06_claim_signer" claim.signer_goal.span)
                     ~reject:"FC06 claim: buyer did not sign" ~success:hash_ok)))
     with
@@ -582,8 +587,11 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
                     "FC06 refund: validity is not strictly after the deadline"
                   ~success:refund_done
               in
-              Fragment.signer_present_bound ~scope ~context_var:"ctx"
+              Enrolled.signer_present_bound
+                ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
                 ~pkh_var:seller
+                ~overflow_site:(site "fc06_refund_signer" refund.signer_goal.span)
+                ~overflow_reject:"CardaLog signatories exceed enrolled bound"
                 ~site:(site "fc06_refund_signer" refund.signer_goal.span)
                 ~reject:"FC06 refund: seller did not sign" ~success:refund_valid))
     with

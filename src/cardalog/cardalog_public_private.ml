@@ -4,6 +4,8 @@
     checked program and exact artifact identity through legacy module entry
     points. Domain-local storage keeps concurrent library calls isolated. *)
 
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
+
 type context = {
   checked : Checked.program;
   output_file : string;
@@ -183,8 +185,11 @@ let compile_cardano_program_public ~filename ~source ~output_file
             Fragment.unit_success ~scope ~site:(site "fc02-accept" message_line)
           in
           let* signed =
-            Fragment.signer_present ~scope ~context_var:"ctx"
+            Enrolled.signer_present
+              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
               ~pkh:(Bytes.of_string signer_bytes)
+              ~overflow_site:(site "fc02-signer" signer_line)
+              ~overflow_reject:"CardaLog signatories exceed enrolled bound"
               ~site:(site "fc02-signer" signer_line)
               ~reject:"FC02 requires the owner signer" ~success
           in
@@ -207,15 +212,15 @@ let compile_cardano_program_public ~filename ~source ~output_file
             Fragment.unit_success ~scope ~site:(site "fc04-accept" mint_line)
           in
           let* minted =
-            Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-              ?max_policies:None
+            Enrolled.minting_exactly_one_token
+              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
               ~site:(site "fc04-mint-one" mint_line)
               ~reject:"FC04 must mint exactly one token" ~success
           in
           let* fragment =
-            Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+            Enrolled.minting_authority_input_spent
+              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
               ~tx_id:(Bytes.of_string tx_id) ~index
-              ?max_inputs:None
               ~site:(site "fc04-authority" authority_line)
               ~reject:"FC04 authority reference is not spent exactly once"
               ~success:minted
