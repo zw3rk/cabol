@@ -1342,7 +1342,7 @@ other API removals, PREP_CEK qualification, or later Wave 6 expansion. H12 is
 the approved pre-D123 canonical/ABI repair; it does not lift that freeze.
 
 
-## RP-01 — Bind the accepted process directory and relative output leaf
+## Direct Sol frontend implementation — provider exception
 
 The separate implementation-provider decision also remains pending: permit
 the existing lane subagents to implement the remaining approved frontend
@@ -1354,6 +1354,8 @@ frontend implementation in the controller cwd, protected test changes beyond
 approved IDs, a push, or Wave 6 expansion. Failed GLM partials must be preserved
 and reviewed before use. The existing asynchronous question asks for this
 specific provider exception; it has no submitted answer.
+
+## RP-01 — Bind the accepted process directory and relative output leaf
 
 **Prepared:** 2026-09-08. **Decision:** pending user review.
 

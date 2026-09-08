@@ -620,3 +620,16 @@ already approved AB-07/RB-01 work. The four frontend bounds/source-map repairs,
 AdaBasic installed-interface guard, PasCard alias repair, coordinated UPLC
 client adaptation and exact D123 qualification remain open. Wave 6 stays
 frozen. No current artifact qualification has been promoted.
+
+Final C03 investigation is complete, with no active test process. The final
+Bash 5 evidence run also exited 1, but did not reproduce the prior CardaLog
+result mismatch: it produced all eight expected `EXIT=124` results for
+stubborn-1 and stubborn-2, then exited without a diagnostic before stubborn-3
+was created. No live mock PID or writer lock remained. The exact second
+failure cause is unknown. The watchdog experiment remains uncommitted and
+the whole C03 composition remains held. See the preserved report
+`C03-R15-SILENT-BASH3-LAUNCHER-INVESTIGATION-2026-09-08.md` and its final raw
+artifact snapshot. A continuation must first add or use a bounded diagnostic
+seam that identifies the failing transition and preserves its exit status;
+do not increase another timeout or declare the full gate green from the
+separate Bash 3 success.
