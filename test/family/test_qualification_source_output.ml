@@ -87,7 +87,7 @@ let test_generic_table _ =
       (reject (fun () -> Output.For_test.validate_generic ~vectors ~observations)))
     [wrong :: List.tl rows; List.tl rows; List.hd rows :: rows];
   assert_bool "vector identity duplicate" (reject (fun () ->
-      Output.For_test.validate_generic ~vectors:(List.hd vectors :: List.tl (List.tl vectors)) ~observations:rows))
+      Output.For_test.validate_generic ~vectors:(List.hd vectors :: List.hd vectors :: List.tl (List.tl vectors)) ~observations:rows))
 
 let () = run_test_tt_main ("private-source-output" >::: [
     "generic actual input table" >:: test_generic_table;

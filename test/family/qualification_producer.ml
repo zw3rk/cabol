@@ -141,6 +141,8 @@ module For_test = struct
     let fixture = `Assoc ["schema", str "cabol.family.writer-fixture/1";
                          "status", str "TEST-ONLY-NOT-EVIDENCE"] in
     let bundle = Bundle.start ~repo_root ~parent ~destination_leaf ~routes ~inputs:fixture ~provenance:fixture in
+    if not publish then Bundle.add_inputs bundle
+        ["test-only-partial-staging", Bytes.of_string "owned non-evidence bytes before failure"];
     let descriptor = os (Os.open_directory_nofollow parent) in
     let publisher = Fun.protect ~finally:(fun () -> ignore (Os.close descriptor)) (fun () ->
         os (Os.open_exclusive_regular_at descriptor (destination_leaf ^ ".publisher.json") 0o600)) in
