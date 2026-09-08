@@ -354,3 +354,8 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+(test
+ (name test_b05_origins)
+ (modules test_b05_origins)
+ (libraries cabol.cardalog cabol.backend ounit2 yojson)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

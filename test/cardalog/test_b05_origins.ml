@@ -1,0 +1,54 @@
+open OUnit2
+open Cabol_cardalog
+module Reader = Cabol_backend.Source_map_v3_reader
+
+let source =
+  ":- plutus(v3).\n:- context(Ctx).\n\n\
+   script(Ctx, spending(_Ref, just(D))),\n\
+   datum(D, vesting_datum(Beneficiary, Deadline)),\n\
+   tx(Ctx, Tx),\n\
+   signatories(Tx, Signers), member(Beneficiary, Signers),\n\
+   validity_from(Tx, From), From >= Deadline.\n:- residual_sc.\n"
+
+let test_narrowing_occurrences _ =
+  let input = Filename.temp_file "b05-origins-" ".clog" in
+  Fun.protect ~finally:(fun () -> Sys.remove input) (fun () ->
+    Out_channel.with_open_bin input (fun ch -> output_string ch source);
+    let output = input ^ ".retained.uplc" in
+    let compile () =
+      match Cardalog_tooling.compile_public_structured
+        ~input_file:input ~output_file:output with
+      | Ok artifact -> artifact
+      | Error e -> assert_failure (Cardalog_tooling.format_compile_failure e)
+    in
+    let artifact = compile () in
+    assert_equal ~msg:"repeated compilation retains every byte" artifact (compile ());
+    let json = Yojson.Safe.from_string artifact.source_map in
+    assert_equal (Some (`String output))
+      (match json with `Assoc fields -> List.assoc_opt "file" fields | _ -> None);
+    let decoded = match Reader.validate_generated_text
+      ~empty_policy:Reader.Require_nonempty ~generated_text:artifact.uplc_text
+      artifact.source_map with
+      | Ok decoded -> decoded
+      | Error e -> assert_failure (Reader.error_to_string e)
+    in
+    let points = decoded.named_mappings |> List.filter_map
+      (fun (m : Reader.named_mapping) -> if m.name = "Ctx" then
+         Some (m.source, m.original_line, m.original_column) else None)
+      |> List.sort_uniq compare in
+    (* These are the three actual Ctx tokens in the original source. Datum,
+       member and validity goals do not contain a Ctx occurrence. *)
+    assert_equal ~msg:"declaration, script use, and tx use remain distinct"
+      ~printer:(fun xs -> String.concat "; " (List.map
+        (fun (f,l,c) -> Printf.sprintf "%s:%d:%d" f l c) xs))
+      [input,1,11; input,3,7; input,5,3] points)
+
+let test_no_map_compatibility _ =
+  let outcome = Surface.compile source in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | None -> assert_failure "source-free narrowing must compile"
+  | Some artifact -> assert_equal None artifact.source_map_v3
+
+let () = run_test_tt_main ("B05 node origins" >::: [
+  "parsed declaration and nested uses" >:: test_narrowing_occurrences;
+  "source-free no-map compatibility" >:: test_no_map_compatibility])
