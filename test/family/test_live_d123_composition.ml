@@ -384,6 +384,12 @@ let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
       ignore (D2.Run.release run);
       Error error
   | Ok bundle ->
+      let map = D3_input.Accepted.artifact_receipt bundle.publication_input
+        |> R2.Accepted.source_map |> R2.File_fact.bytes |> Bytes.to_string
+        |> Yojson.Safe.from_string in
+      assert_equal ~msg:"map.file preserves the exact accepted output argv token"
+        ~printer:Yojson.Safe.to_string (`String "out.uplc")
+        (Yojson.Safe.Util.member "file" map);
       (match
          Seam.publish_bundle ~destination_parent ~destination_leaf ~bundle ~run
        with

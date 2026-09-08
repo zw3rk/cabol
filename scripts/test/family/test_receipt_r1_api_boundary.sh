@@ -8,7 +8,14 @@ consumer="$workdir/consumer.ml"
 bytecode="$workdir/consumer.byte"
 native="$workdir/consumer.native"
 
-cleanup() { rm -rf -- "$workdir"; }
+cleanup() {
+  local status=$?
+  if test "$status" -ne 0; then
+    printf 'Receipt API failure evidence retained: %s\n' "$workdir" >&2
+  else
+    rm -rf -- "$workdir"
+  fi
+}
 trap cleanup EXIT
 run_bounded() { timeout "$command_timeout" "$@"; }
 

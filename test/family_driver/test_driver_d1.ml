@@ -435,8 +435,7 @@ let test_flagship_argv_shape _ = with_temp @@ fun root ->
       assert_equal ~printer:(String.concat "\n")
         [Filename.concat fixture.bin "tool"; "compile"; "--flagship"; "fc03";
          Filename.concat fixture.discover "ok.karda"; "-o";
-         Filename.concat (Filename.concat (Driver.artifact_root plan) "r1")
-           "flagship.uplc"]
+         "flagship.uplc"]
         (Array.to_list argv);
       ignore (Driver.release_unstarted plan)
 
