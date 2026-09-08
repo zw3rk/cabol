@@ -1,0 +1,171 @@
+{
+  "head": "968c5a0381308788054a86ff36412b54d7f73fbc",
+  "review_method": "read-only pinned source/copy/log hash comparison; no native execution",
+  "native_sources": [
+    {
+      "path": "test/family/family_strict_json.ml",
+      "sha256": "cc9b9a25b6584815eab7adcd8c7e66a534067ce564cfe5a964efce1fe1d2af06",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/family_frozen_data.ml",
+      "sha256": "92cf878535eba3541241c239082c7e07a0cd641e5a5c87201c47b824261db666",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/l4_public_route_runner.ml",
+      "sha256": "98d06972c66a17e035db4d5e8f91cd5866bb9de06b8eef4f1f0cbe8248f6df38",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/live_d123_composition_seam.ml",
+      "sha256": "9b8987d8defe34f81f688461a26656562aa22a2b7ad17af4a244f8bfdcf3ca98",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/qualification_candidate_core.mli",
+      "sha256": "66371c32c2fff17afdbda1c8c820e5232f8d3e47574e38b0bb5bf4621b62b2a3",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/qualification_candidate_core.ml",
+      "sha256": "63ca9d009f7df31d06f3290e663336185601f64d049ab7d13b92efd87fb880c7",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/qualification_execution.mli",
+      "sha256": "2270739d12fd5633fca548f88ce4df533b1cc0cf4da671063234f8db0792a040",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/qualification_execution.ml",
+      "sha256": "7b7b04825dcebb8a985c53f3b05bba3851ac6a0f503ad4fef36ac8af63a107e4",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/qualification_candidate_bundle.mli",
+      "sha256": "daf05380d2fefcb582d7e2ff6ed1e69a7473c6b9bb81452fd61a86b52f868e6f",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/qualification_candidate_bundle.ml",
+      "sha256": "d8a5429ce09c5378ebf04e445ce55fa6fc7156cfe5695fbf1933cf39213ffe8b",
+      "pinned_matches": true,
+      "copy_matches": true
+    },
+    {
+      "path": "test/family/test_live_d123_composition.ml",
+      "sha256": "467c27279603f86e442eca35665545a0627c52cf70e9bb27ac1a80419404d959",
+      "pinned_matches": true,
+      "copy_matches": true
+    }
+  ],
+  "binary_sha256": "f6a8e3713e2935230b7774c801a69908e66a0624eb70e3db2095e4336a49c144",
+  "recorded_run_result": {
+    "exit": 0,
+    "elapsed": 76.20103562483564
+  },
+  "protected": [
+    {
+      "path": "src/family_evidence/cabol_family_evidence.ml",
+      "base_equals_pinned": true,
+      "sha256": "48c9102bfea1556b8ee909c33721f51a07991b7695def2843164a21c912b10cd"
+    },
+    {
+      "path": "src/family_evidence/cabol_family_evidence.mli",
+      "base_equals_pinned": true,
+      "sha256": "83ccd0f0d84f04383ec538f3ec217832cf8f826cb29e0b0b5673af3fd1e99f8f"
+    },
+    {
+      "path": "test/family/family_contract_coverage.json",
+      "base_equals_pinned": true,
+      "sha256": "6c4acbe742a8d0e1afdaf2551afb6e867f2bf52be0322da36268762bede84153"
+    },
+    {
+      "path": "test/family/cell_evidence.json",
+      "base_equals_pinned": true,
+      "sha256": "fb74e82ea5fe6bc4f553f1f6b47db8924fa1ccf3f07e452d974527e2d5019e78"
+    },
+    {
+      "path": "test/family/cell_review.json",
+      "base_equals_pinned": true,
+      "sha256": "2b9b7f5be09b7d419a377df5bb9c35024b1d4e7bfa388ff0fcfd9669f8657469"
+    },
+    {
+      "path": "test/family/l4_facts_overlay.json",
+      "base_equals_pinned": true,
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "path": "examples/family/contracts/FC00-always-accept/SPEC.md",
+      "base_equals_pinned": true,
+      "sha256": "8237aed5e47d36a5907528e331e7b4b03ed9d5f2b01a91e0b8a3e9b2fbd8b786"
+    },
+    {
+      "path": "examples/family/contracts/FC01-vesting/SPEC.md",
+      "base_equals_pinned": true,
+      "sha256": "b3c007ce05e8fcecc4ef02b4fbd5999fae0f4308112684f04abcd7d280e5a8e0"
+    },
+    {
+      "path": "examples/family/contracts/FC02-hello-owner/SPEC.md",
+      "base_equals_pinned": true,
+      "sha256": "a45d9460c699242033a1cf6c8df55fb9013a660908c7cadd07d474f18f19dde6"
+    },
+    {
+      "path": "examples/family/contracts/FC03-multisig-threshold/SPEC.md",
+      "base_equals_pinned": true,
+      "sha256": "b419c2c56deb59cb8481ba893b9aa0c320d4ca17f6f7ac79c066f347c3e063c9"
+    },
+    {
+      "path": "examples/family/contracts/FC04-nft-mint-one-shot/SPEC.md",
+      "base_equals_pinned": true,
+      "sha256": "0d1b1d318d2e513353bb7fe5dc52eb4f62ec08ae527110feb1423bd3ec8f01a9"
+    },
+    {
+      "path": "examples/family/contracts/FC05-vault-claim-cancel/SPEC.md",
+      "base_equals_pinned": true,
+      "sha256": "fd712dada2bfc39330af56f3b403c5ca69febc482544bc83106f2115f44886ea"
+    },
+    {
+      "path": "examples/family/contracts/FC06-htlc-hashlock/SPEC.md",
+      "base_equals_pinned": true,
+      "sha256": "4dfa2a709ae49b62d898dbef7a0fd5138f2deb13aac2142b6cfb96dad118c176"
+    },
+    {
+      "path": "examples/family/contracts/FC07-gift-simple/SPEC.md",
+      "base_equals_pinned": true,
+      "sha256": "97270bd0685120a4b848ec410cbe01e98321bf7f474c51fd44df166ef86f0792"
+    }
+  ],
+  "evidence_files": {
+    "build-4.json": {
+      "sha256": "db3d84dcd350ea64fd2c8aadc546b09bafa4f4d8976aeefe85a3bd24f35da9c7",
+      "bytes": 1869
+    },
+    "run-2-start.json": {
+      "sha256": "5e716c1cccbcfc855f8ec827f09899f14f0ed87ad9c3be4d27179418bd35bc5f",
+      "bytes": 1298
+    },
+    "run-2-result.json": {
+      "sha256": "06eba19ffb695c9e1e04ca09a77ee9780444d345d338cea5cd684e004c8982e0",
+      "bytes": 48
+    },
+    "run-2.stdout": {
+      "sha256": "5f4388f139262b48ad11be2afebc15bc3e730d0cf438d7c3715d444b6e76926f",
+      "bytes": 90
+    },
+    "run-2.stderr": {
+      "sha256": "193713b2c50cc8362222e8722a14a378820fd21aa2410f2e09080389bbc7706e",
+      "bytes": 327
+    }
+  }
+}

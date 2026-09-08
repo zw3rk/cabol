@@ -1,0 +1,79 @@
+{
+  "commit": "968c5a0381308788054a86ff36412b54d7f73fbc",
+  "tree": "f37079097b2f43bd933fad1695fd61f823044fc2",
+  "base": "f7c6e047e6c42c86daef2795158a3109ce7a8f8e",
+  "files": [
+    {
+      "path": "Makefile",
+      "bytes": 52270,
+      "sha256": "49e0412c77ef74aeb846c1d6b1902b1e16bedaeaa4717306ce75ae302bfecde2",
+      "git_blob": "10cf32a41f055ab29d7b949ebc03f31bbe9ec0f1"
+    },
+    {
+      "path": "scripts/test/family/check_family_contract_coverage.py",
+      "bytes": 135198,
+      "sha256": "66d98f08836acc9fc5eecd40c649748104047e1e77822f341eff041c18ae8e80",
+      "git_blob": "66affc0cd4b709f2d4e574a9e9e62897d24a87db"
+    },
+    {
+      "path": "scripts/test/family/test_qualification_join.py",
+      "bytes": 8890,
+      "sha256": "f13fa2e20622d42bc23a9f586e8b9d57fff06e4e32127693b9461d46a27bf9a1",
+      "git_blob": "68c6a226dc7cc3b721ececc9dea39593f0e97958"
+    },
+    {
+      "path": "test/family/dune",
+      "bytes": 8483,
+      "sha256": "8aae5bd9615bcfbaf1961d62272c9dd5f8dad595c9a718c30e60c9fdb67c5ddf",
+      "git_blob": "3cbdcb3f823036608a650dea171ccf8e80e642d8"
+    },
+    {
+      "path": "test/family/live_d123_composition_seam.ml",
+      "bytes": 56940,
+      "sha256": "9b8987d8defe34f81f688461a26656562aa22a2b7ad17af4a244f8bfdcf3ca98",
+      "git_blob": "1561e6401c9cecc46f6450b2237dd3afd3cf5996"
+    },
+    {
+      "path": "test/family/qualification_candidate_bundle.ml",
+      "bytes": 8115,
+      "sha256": "d8a5429ce09c5378ebf04e445ce55fa6fc7156cfe5695fbf1933cf39213ffe8b",
+      "git_blob": "076847c452b53490877fa51f312f95c0fba6af76"
+    },
+    {
+      "path": "test/family/qualification_candidate_bundle.mli",
+      "bytes": 482,
+      "sha256": "daf05380d2fefcb582d7e2ff6ed1e69a7473c6b9bb81452fd61a86b52f868e6f",
+      "git_blob": "b351ed3c2f644ff8c335ca4e523cb948d183b337"
+    },
+    {
+      "path": "test/family/qualification_candidate_core.ml",
+      "bytes": 12697,
+      "sha256": "63ca9d009f7df31d06f3290e663336185601f64d049ab7d13b92efd87fb880c7",
+      "git_blob": "1e876388676d38060b6b9e48af96a9fa663fc9f8"
+    },
+    {
+      "path": "test/family/qualification_candidate_core.mli",
+      "bytes": 593,
+      "sha256": "66371c32c2fff17afdbda1c8c820e5232f8d3e47574e38b0bb5bf4621b62b2a3",
+      "git_blob": "de8468593fa1b7de4b441e5f710e2225f408f713"
+    },
+    {
+      "path": "test/family/qualification_execution.ml",
+      "bytes": 13428,
+      "sha256": "7b7b04825dcebb8a985c53f3b05bba3851ac6a0f503ad4fef36ac8af63a107e4",
+      "git_blob": "4115730f8fa008a5fc44fbf59a664ace462d70ef"
+    },
+    {
+      "path": "test/family/qualification_execution.mli",
+      "bytes": 658,
+      "sha256": "2270739d12fd5633fca548f88ce4df533b1cc0cf4da671063234f8db0792a040",
+      "git_blob": "ae2a775ff2d423495514cf2f2220445cf41f976f"
+    },
+    {
+      "path": "test/family/test_live_d123_composition.ml",
+      "bytes": 90158,
+      "sha256": "467c27279603f86e442eca35665545a0627c52cf70e9bb27ac1a80419404d959",
+      "git_blob": "aff743c7a26830fafb2ceed559d193ea661850d0"
+    }
+  ]
+}

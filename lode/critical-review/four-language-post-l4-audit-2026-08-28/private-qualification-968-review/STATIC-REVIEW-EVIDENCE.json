@@ -1,0 +1,706 @@
+{
+  "source_commit": "968c5a0381308788054a86ff36412b54d7f73fbc",
+  "strict_json": [
+    {
+      "input": "{\"x\":1.25}",
+      "accepted": true,
+      "finite_floats": true,
+      "repr": "{'x': 1.25}"
+    },
+    {
+      "input": "{\"x\":NaN}",
+      "accepted": false,
+      "error": "REVIEW-NONFINITE:NaN"
+    },
+    {
+      "input": "{\"x\":Infinity}",
+      "accepted": false,
+      "error": "REVIEW-NONFINITE:Infinity"
+    },
+    {
+      "input": "{\"x\":-Infinity}",
+      "accepted": false,
+      "error": "REVIEW-NONFINITE:-Infinity"
+    },
+    {
+      "input": "{\"x\":1e999}",
+      "accepted": true,
+      "finite_floats": false,
+      "repr": "{'x': inf}"
+    },
+    {
+      "input": "{\"x\":-1e999}",
+      "accepted": true,
+      "finite_floats": false,
+      "repr": "{'x': -inf}"
+    },
+    {
+      "input": "[{\"x\":1,\"\\u0078\":2}]",
+      "accepted": false,
+      "error": "REVIEW-DUPLICATE-KEY:x"
+    },
+    {
+      "input": "{\"x\":{\"roots\":{\"a\":1,\"a\":2}}}",
+      "accepted": false,
+      "error": "REVIEW-DUPLICATE-KEY:a"
+    }
+  ],
+  "manifest_counts": {
+    "routes": 40,
+    "distinct_review_keys": 40,
+    "aliases": 28,
+    "dispatch": 8,
+    "total_source_rows": 153,
+    "bound_qualifying_sources": 52,
+    "machine_source_records": 53
+  },
+  "bindings": [
+    {
+      "route": [
+        "FC00",
+        "PasCard",
+        "always-accept"
+      ],
+      "source_id": "source-039",
+      "path": "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
+      "role": "primary",
+      "review_key": [
+        "FC00",
+        "PasCard",
+        "port"
+      ],
+      "sha256": "32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f"
+    },
+    {
+      "route": [
+        "FC00",
+        "AdaBasic",
+        "always-accept"
+      ],
+      "source_id": "source-036",
+      "path": "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
+      "role": "primary",
+      "review_key": [
+        "FC00",
+        "AdaBasic",
+        "port"
+      ],
+      "sha256": "d0811d5d296e3773205a3b6ea461c1974bf0705821ef684be783310ba8583a90"
+    },
+    {
+      "route": [
+        "FC00",
+        "Karda",
+        "always-accept"
+      ],
+      "source_id": "source-038",
+      "path": "examples/family/contracts/FC00-always-accept/karda/port.karda",
+      "role": "primary",
+      "review_key": [
+        "FC00",
+        "Karda",
+        "port"
+      ],
+      "sha256": "89b4487a8cabafd5df7bc1b7ede56789dbd8baaee3b4e2528bb07329b882a08a"
+    },
+    {
+      "route": [
+        "FC00",
+        "CardaLog",
+        "always-accept"
+      ],
+      "source_id": "source-037",
+      "path": "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
+      "role": "primary",
+      "review_key": [
+        "FC00",
+        "CardaLog",
+        "port"
+      ],
+      "sha256": "9c7d47bca7304262043c45726bf9469b25b09385b83adc6445b22baf3612d0f0"
+    },
+    {
+      "route": [
+        "FC01",
+        "PasCard",
+        "claim"
+      ],
+      "source_id": "source-050",
+      "path": "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
+      "role": "claim",
+      "review_key": [
+        "FC01",
+        "PasCard",
+        "claim"
+      ],
+      "sha256": "65274b0bd36d548ad0778c93e4c0a0518451f335c71784cf3b62ac02497b9a3b"
+    },
+    {
+      "route": [
+        "FC01",
+        "PasCard",
+        "port"
+      ],
+      "source_id": "source-051",
+      "path": "examples/family/contracts/FC01-vesting/pascard/port.pascard",
+      "role": "port",
+      "review_key": [
+        "FC01",
+        "PasCard",
+        "port"
+      ],
+      "sha256": "46e3d02eee1064171abdc30a4561efafbec7c5ad5dc22dc1e34821d32174488a"
+    },
+    {
+      "route": [
+        "FC01",
+        "PasCard",
+        "refund"
+      ],
+      "source_id": "source-052",
+      "path": "examples/family/contracts/FC01-vesting/pascard/refund.pascard",
+      "role": "refund",
+      "review_key": [
+        "FC01",
+        "PasCard",
+        "refund"
+      ],
+      "sha256": "6969b2753e51e0ec9da89ee5f4f04fc06b3fffced3ec7568170ea3ac3cd2bfaf"
+    },
+    {
+      "route": [
+        "FC01",
+        "AdaBasic",
+        "claim"
+      ],
+      "source_id": "source-041",
+      "path": "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
+      "role": "claim",
+      "review_key": [
+        "FC01",
+        "AdaBasic",
+        "claim"
+      ],
+      "sha256": "28dadb4db49cba01c71f8f07cfc404afc19d9770ceb62b14903977787250d8ac"
+    },
+    {
+      "route": [
+        "FC01",
+        "AdaBasic",
+        "port"
+      ],
+      "source_id": "source-042",
+      "path": "examples/family/contracts/FC01-vesting/adabasic/port.abas",
+      "role": "port",
+      "review_key": [
+        "FC01",
+        "AdaBasic",
+        "port"
+      ],
+      "sha256": "09e5ba5a6b1172c653060421053143113392f0b6d5d1e45f0ef10a85237448f2"
+    },
+    {
+      "route": [
+        "FC01",
+        "AdaBasic",
+        "refund"
+      ],
+      "source_id": "source-043",
+      "path": "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
+      "role": "refund",
+      "review_key": [
+        "FC01",
+        "AdaBasic",
+        "refund"
+      ],
+      "sha256": "80bd55d60401dace2da7c4fabc9a368eb0b9de599fc7ab3b25a7cb8261a243ef"
+    },
+    {
+      "route": [
+        "FC01",
+        "Karda",
+        "claim"
+      ],
+      "source_id": "source-047",
+      "path": "examples/family/contracts/FC01-vesting/karda/claim.karda",
+      "role": "claim",
+      "review_key": [
+        "FC01",
+        "Karda",
+        "claim"
+      ],
+      "sha256": "d8e2988eb576760e6cd709750c8a6e91afbf52e14ba055143ca8281d39c53b20"
+    },
+    {
+      "route": [
+        "FC01",
+        "Karda",
+        "port"
+      ],
+      "source_id": "source-048",
+      "path": "examples/family/contracts/FC01-vesting/karda/port.karda",
+      "role": "port",
+      "review_key": [
+        "FC01",
+        "Karda",
+        "port"
+      ],
+      "sha256": "4eb26ee8d0667108a683ecd5dc90641f32cb8f6706dc23a98f787e6e4aaacbce"
+    },
+    {
+      "route": [
+        "FC01",
+        "Karda",
+        "refund"
+      ],
+      "source_id": "source-049",
+      "path": "examples/family/contracts/FC01-vesting/karda/refund.karda",
+      "role": "refund",
+      "review_key": [
+        "FC01",
+        "Karda",
+        "refund"
+      ],
+      "sha256": "27d7031d12696dea89b931178d88600738773aec512531094d17bf7dfc01607a"
+    },
+    {
+      "route": [
+        "FC01",
+        "CardaLog",
+        "claim"
+      ],
+      "source_id": "source-044",
+      "path": "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
+      "role": "claim",
+      "review_key": [
+        "FC01",
+        "CardaLog",
+        "claim"
+      ],
+      "sha256": "c0e3063fb645828f1cc92423a65d73f55ca5d43b35a672c988133936afdd2fe6"
+    },
+    {
+      "route": [
+        "FC01",
+        "CardaLog",
+        "port"
+      ],
+      "source_id": "source-045",
+      "path": "examples/family/contracts/FC01-vesting/cardalog/port.clog",
+      "role": "port",
+      "review_key": [
+        "FC01",
+        "CardaLog",
+        "port"
+      ],
+      "sha256": "dc6aa06d1ae247465d2391170ff646caef2aade5ca68fde91d776b2dbf3b3759"
+    },
+    {
+      "route": [
+        "FC01",
+        "CardaLog",
+        "refund"
+      ],
+      "source_id": "source-046",
+      "path": "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
+      "role": "refund",
+      "review_key": [
+        "FC01",
+        "CardaLog",
+        "refund"
+      ],
+      "sha256": "92260f3794a93beb8d637d297c5ede4612ce411812c2caacc0f8c7b25733f1bb"
+    },
+    {
+      "route": [
+        "FC02",
+        "PasCard",
+        "hello-owner"
+      ],
+      "source_id": "source-057",
+      "path": "examples/family/contracts/FC02-hello-owner/pascard/port.pascard",
+      "role": "primary",
+      "review_key": [
+        "FC02",
+        "PasCard",
+        "port"
+      ],
+      "sha256": "5f6d79a0ae45bbba9f175eee84cacf7b8c6e81f26446de46e3108366d739fffd"
+    },
+    {
+      "route": [
+        "FC02",
+        "AdaBasic",
+        "hello-owner"
+      ],
+      "source_id": "source-054",
+      "path": "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
+      "role": "primary",
+      "review_key": [
+        "FC02",
+        "AdaBasic",
+        "port"
+      ],
+      "sha256": "a942c0ff8350da7a3e1df977f7e5008468744d40734e61d2949a894f4f2fab05"
+    },
+    {
+      "route": [
+        "FC02",
+        "Karda",
+        "hello-owner"
+      ],
+      "source_id": "source-056",
+      "path": "examples/family/contracts/FC02-hello-owner/karda/port.karda",
+      "role": "primary",
+      "review_key": [
+        "FC02",
+        "Karda",
+        "port"
+      ],
+      "sha256": "e1aa573451a2852630a52e045a6120365076afd58977104906c3f20a57753850"
+    },
+    {
+      "route": [
+        "FC02",
+        "CardaLog",
+        "hello-owner"
+      ],
+      "source_id": "source-055",
+      "path": "examples/family/contracts/FC02-hello-owner/cardalog/port.clog",
+      "role": "primary",
+      "review_key": [
+        "FC02",
+        "CardaLog",
+        "port"
+      ],
+      "sha256": "77063d48b22d1b191b7cbe330a59e803f7c8dcaa4c372fe8135cde13de16db25"
+    },
+    {
+      "route": [
+        "FC03",
+        "PasCard",
+        "multisig-threshold"
+      ],
+      "source_id": "source-062",
+      "path": "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
+      "role": "primary",
+      "review_key": [
+        "FC03",
+        "PasCard",
+        "port"
+      ],
+      "sha256": "80ff71031341a3f6dcf305b3c31c406efe47a7666b5e5727335b0fbd7443d780"
+    },
+    {
+      "route": [
+        "FC03",
+        "AdaBasic",
+        "multisig-threshold"
+      ],
+      "source_id": "source-059",
+      "path": "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
+      "role": "primary",
+      "review_key": [
+        "FC03",
+        "AdaBasic",
+        "port"
+      ],
+      "sha256": "61a0875dbbecc2af0ea902aed23837804cd51f706204004bf6ef53b7acf5286e"
+    },
+    {
+      "route": [
+        "FC03",
+        "Karda",
+        "multisig-threshold"
+      ],
+      "source_id": "source-061",
+      "path": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
+      "role": "primary",
+      "review_key": [
+        "FC03",
+        "Karda",
+        "port"
+      ],
+      "sha256": "6f90cb2f2949f1171dc85ef6273b2af9e2cd2ea3dc8bc5ef923ef5c4c67fcb9f"
+    },
+    {
+      "route": [
+        "FC03",
+        "CardaLog",
+        "multisig-threshold"
+      ],
+      "source_id": "source-060",
+      "path": "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
+      "role": "primary",
+      "review_key": [
+        "FC03",
+        "CardaLog",
+        "port"
+      ],
+      "sha256": "c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385"
+    },
+    {
+      "route": [
+        "FC04",
+        "PasCard",
+        "nft-mint-one-shot"
+      ],
+      "source_id": "source-067",
+      "path": "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard",
+      "role": "primary",
+      "review_key": [
+        "FC04",
+        "PasCard",
+        "port"
+      ],
+      "sha256": "2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208"
+    },
+    {
+      "route": [
+        "FC04",
+        "AdaBasic",
+        "nft-mint-one-shot"
+      ],
+      "source_id": "source-064",
+      "path": "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
+      "role": "primary",
+      "review_key": [
+        "FC04",
+        "AdaBasic",
+        "port"
+      ],
+      "sha256": "670a11835cc83971e08a73332770c76f432f726fb9c90082841461037468b38e"
+    },
+    {
+      "route": [
+        "FC04",
+        "Karda",
+        "nft-mint-one-shot"
+      ],
+      "source_id": "source-066",
+      "path": "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
+      "role": "primary",
+      "review_key": [
+        "FC04",
+        "Karda",
+        "port"
+      ],
+      "sha256": "74a4edc3224bdd81e3166eb0030676817d0eabe0bf754d3c3b766a4f04cb003d"
+    },
+    {
+      "route": [
+        "FC04",
+        "CardaLog",
+        "nft-mint-one-shot"
+      ],
+      "source_id": "source-065",
+      "path": "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
+      "role": "primary",
+      "review_key": [
+        "FC04",
+        "CardaLog",
+        "port"
+      ],
+      "sha256": "d7b2c10e187d52f7b4d4821b99d4c17458dc089218e8fa67e76f514163231beb"
+    },
+    {
+      "route": [
+        "FC05",
+        "PasCard",
+        "vault-claim-cancel"
+      ],
+      "source_id": "source-080",
+      "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard",
+      "role": "action-dispatch",
+      "review_key": [
+        "FC05",
+        "PasCard",
+        "vault"
+      ],
+      "sha256": "85e042f5e93caa5f3f4dd35061db01a57f01b41021abf388375ec2d1b549cfaf"
+    },
+    {
+      "route": [
+        "FC05",
+        "AdaBasic",
+        "vault-claim-cancel"
+      ],
+      "source_id": "source-071",
+      "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas",
+      "role": "action-dispatch",
+      "review_key": [
+        "FC05",
+        "AdaBasic",
+        "port"
+      ],
+      "sha256": "ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc"
+    },
+    {
+      "route": [
+        "FC05",
+        "Karda",
+        "vault-claim-cancel"
+      ],
+      "source_id": "source-077",
+      "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda",
+      "role": "action-dispatch",
+      "review_key": [
+        "FC05",
+        "Karda",
+        "port"
+      ],
+      "sha256": "c219b180931cecec19992e347c9d5f8f086c73180ed92e48b479495e343e92bc"
+    },
+    {
+      "route": [
+        "FC05",
+        "CardaLog",
+        "vault-claim-cancel"
+      ],
+      "source_id": "source-074",
+      "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog",
+      "role": "action-dispatch",
+      "review_key": [
+        "FC05",
+        "CardaLog",
+        "dispatch"
+      ],
+      "sha256": "192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae"
+    },
+    {
+      "route": [
+        "FC06",
+        "PasCard",
+        "htlc-hashlock"
+      ],
+      "source_id": "source-090",
+      "path": "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
+      "role": "action-dispatch",
+      "review_key": [
+        "FC06",
+        "PasCard",
+        "port"
+      ],
+      "sha256": "36b9f4c598ff2204daa4e697e41f9419286c950788636373499c0e98a50faa75"
+    },
+    {
+      "route": [
+        "FC06",
+        "AdaBasic",
+        "htlc-hashlock"
+      ],
+      "source_id": "source-082",
+      "path": "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
+      "role": "action-dispatch",
+      "review_key": [
+        "FC06",
+        "AdaBasic",
+        "port"
+      ],
+      "sha256": "68744941fb4d6fb2e820a750f9e853eb89d59240ebac8e21a457858f235c2251"
+    },
+    {
+      "route": [
+        "FC06",
+        "Karda",
+        "htlc-hashlock"
+      ],
+      "source_id": "source-088",
+      "path": "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+      "role": "action-dispatch",
+      "review_key": [
+        "FC06",
+        "Karda",
+        "port"
+      ],
+      "sha256": "e781a887ec439b8bbbd4308f087b4ecce8871141731a52a8148c87da26c5780c"
+    },
+    {
+      "route": [
+        "FC06",
+        "CardaLog",
+        "htlc-hashlock"
+      ],
+      "source_id": "source-085",
+      "path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+      "role": "action-dispatch",
+      "review_key": [
+        "FC06",
+        "CardaLog",
+        "dispatch"
+      ],
+      "sha256": "be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6"
+    },
+    {
+      "route": [
+        "FC07",
+        "PasCard",
+        "gift-simple"
+      ],
+      "source_id": "source-095",
+      "path": "examples/family/contracts/FC07-gift-simple/pascard/port.pascard",
+      "role": "primary",
+      "review_key": [
+        "FC07",
+        "PasCard",
+        "port"
+      ],
+      "sha256": "e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70"
+    },
+    {
+      "route": [
+        "FC07",
+        "AdaBasic",
+        "gift-simple"
+      ],
+      "source_id": "source-092",
+      "path": "examples/family/contracts/FC07-gift-simple/adabasic/port.abas",
+      "role": "primary",
+      "review_key": [
+        "FC07",
+        "AdaBasic",
+        "port"
+      ],
+      "sha256": "f69347600da2ee88a6f75f23ae1d1637edab50efd9592759cf078d536103b3d2"
+    },
+    {
+      "route": [
+        "FC07",
+        "Karda",
+        "gift-simple"
+      ],
+      "source_id": "source-094",
+      "path": "examples/family/contracts/FC07-gift-simple/karda/port.karda",
+      "role": "primary",
+      "review_key": [
+        "FC07",
+        "Karda",
+        "port"
+      ],
+      "sha256": "368e667f45b1435fe94df24eb4ac7e3e472728b5e1074c75afb3ce3d73c118e4"
+    },
+    {
+      "route": [
+        "FC07",
+        "CardaLog",
+        "gift-simple"
+      ],
+      "source_id": "source-093",
+      "path": "examples/family/contracts/FC07-gift-simple/cardalog/port.clog",
+      "role": "primary",
+      "review_key": [
+        "FC07",
+        "CardaLog",
+        "port"
+      ],
+      "sha256": "0af7e8189a47e1a1fd75d238f19969eb829294629ddb1eed66c953d0cfcc3a25"
+    }
+  ],
+  "machine_inventory": {
+    "path": "test/family/cell_evidence.json",
+    "unselected_paths": [
+      "examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog"
+    ],
+    "missing_bound_paths": []
+  }
+}
