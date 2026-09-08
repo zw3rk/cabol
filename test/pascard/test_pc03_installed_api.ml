@@ -25,10 +25,12 @@ let client_source =
    split. These move when the wrapped Cabol_pascard module inventory changes.
    The Pascard self CRC also moves when an approved wrapped backend unit
    addition changes imported backend CRCs. Pascard keeps the explicit copied
-   Ast signature (not [module Ast = Ast]). Surface_bridge moves only with the
+   Ast signature (not [module Ast = Ast]). The approved D04 wrapped kernel
+   dependency rebuild moves Lower/Pascard and requires consumers to rebuild.
+   Surface_bridge moves only with the
    approved [of_string] removal — it must not export [parse_fc05_recovery]. *)
-let lower_cmi_digest = "971271093369c881741aa3b763637fb7"
-let pascard_cmi_digest = "b3c801c68f9a9409f13bbce1ac59d1c4"
+let lower_cmi_digest = "9d920dda7db20ea0e21f211deb8771a2"
+let pascard_cmi_digest = "0649482300059d2b94f4bef6123b79a2"
 let surface_bridge_cmi_digest = "cccb474bea8a15b423e51365169cf088"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
