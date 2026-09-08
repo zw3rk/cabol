@@ -1909,3 +1909,26 @@ old production profile digest. No map, vector, source, or golden was refreshed.
 The exact test-only receipt API dependency `da436a3d6038de84f1d98a9cb3c2c07df9c06b91`
 is reproduced in `c461d2b3d`; its source range is `da436a3d6^..da436a3d6`.
 It builds the private seam explicitly and loads C stubs from the fresh install.
+
+## RP01-ROUTE-TEST-01 — delegated supervisor approval, 2026-09-08
+
+The supervisor approved the exact current one-file diff in the isolated
+`cabol-packaging-harness-20260908` worktree under the user's delegation:
+"Also review the APPROVAL-PACKAET, and andwer with the best/appropriate answers."
+This is a supervisor decision under delegation, not a verbatim user selection.
+
+File: `test/family/test_l4_public_route_runner.ml`. Exact git-diff SHA-256:
+`10d24247fd76efba276a5758c38d228c5a66af85c74100e32c2bf18c29206d17`.
+The controller independently measured the same hash before recording this
+decision. Scope: assert absolute cwd and relative leaf argv; compare typed
+absolute outputs with cwd/leaf, preserving exact order/kinds; add independent
+generation ownership controls. This completes the approved RP-01 client
+contract. Relevant green testing and independent review remain integration
+gates. The copied installed-client test now passes all 13 cases.
+
+No D3 fact-root golden change is approved. Its independent diagnostic report
+is preserved and further exact derivation is required. The 247-file map
+proposal remains unapproved: the preserved source-aware review requests
+changes for real constant ownership errors. Repair source and regenerate
+new exact candidates before requesting delegated acceptance. The private
+qualification exporter/preview implementation continues independently.
