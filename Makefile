@@ -81,7 +81,12 @@ test-glm-post-mock-cleanup: ## Prove completed release and timeout during post-m
 test-glm-test-cleanup-registration: ## Prove exited-process registration and live identity controls
 	@timeout --kill-after=2s 40 $(GLM_TEST_BASH) scripts/test/family/test_glm_test_cleanup_registration.sh
 
-test-glm-four-launchers: test-glm-test-diagnostics test-glm-test-cleanup-registration test-glm-post-mock-cleanup ## Prove all concurrent GLM launchers bound and reap every lane
+test-glm-cleanup-observation: ## Check process observation failures and retained cleanup evidence
+	@timeout --kill-after=5s 30 $(GLM_TEST_BASH) scripts/test/family/test_glm_cleanup_observation.sh
+
+.PHONY: test-glm-cleanup-observation
+
+test-glm-four-launchers: test-glm-test-diagnostics test-glm-test-cleanup-registration test-glm-post-mock-cleanup test-glm-cleanup-observation ## Prove all concurrent GLM launchers bound and reap every lane
 	@timeout --kill-after=15s 600 $(GLM_TEST_BASH) scripts/test/family/test_glm_four_launchers.sh
 
 test-glm-installer: ## Prove glm-lane installation is serialized and interruption-safe

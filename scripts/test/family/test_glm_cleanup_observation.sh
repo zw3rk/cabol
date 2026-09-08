@@ -42,13 +42,19 @@ ps() {
     empty) test "$*" != '-o stat= -p 99999991' || return 1; return 0 ;;
     unreadable1) return 1 ;;
     unreadable2) return 2 ;;
+    transient)
+      if test ! -e "$workdir/observed"; then
+        : >"$workdir/observed"
+        return 1
+      fi
+      return 0 ;;
   esac
 }
 GLM_TEST_KEEP_WORKDIR=0
 trap cleanup EXIT
 exit 0
 SH
-for mode in empty unreadable1 unreadable2; do
+for mode in empty unreadable1 unreadable2 transient; do
   child="$workdir/caller-$mode"
   if "$BASH" "$workdir/caller.sh" "$repo_root" "$workdir/cleanup.sh" \
     "$mode" "$child" >"$workdir/caller-$mode.log" 2>&1; then

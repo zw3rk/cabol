@@ -9,8 +9,14 @@ glm_test_cleanup_init() {
 }
 
 glm_test_cleanup_group_alive() {
-  local pgid="$1"
-  ps -ax -o pgid=,stat= | awk -v wanted="$pgid" '
+  local pgid="$1" snapshot
+  # 0 means live, 1 means observed absent, 2 means observation failed.
+  # Capture ps separately: an empty awk result cannot prove ps succeeded.
+  if ! snapshot="$(ps -ax -o pgid=,stat=)"; then
+    echo "cannot observe lifecycle-test process table for group: $pgid" >&2
+    return 2
+  fi
+  printf '%s\n' "$snapshot" | awk -v wanted="$pgid" '
     $1 == wanted && $2 !~ /^Z/ { found=1 }
     END { exit !found }
   '
@@ -93,22 +99,37 @@ glm_test_cleanup_group_is_owned() {
 }
 
 glm_test_cleanup_assert_pidfile_dead() {
-  local pidfile="$1" pid stat
+  local pidfile="$1" pid snapshot state
   test -s "$pidfile" || return 0
   pid="$(cat "$pidfile" 2>/dev/null || true)"
   [[ "$pid" =~ ^[0-9]+$ ]] || {
     echo "invalid owned-test pidfile: $pidfile" >&2
     return 1
   }
-  stat="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ')"
-  if test -n "$stat" && [[ "$stat" != Z* ]]; then
-    echo "pidfile has live unregistered process; refusing unsafe kill: $pidfile pid=$pid" >&2
+  # A selected-pid ps exit of 1 can mean either absence or failure. Only a
+  # successful full table establishes absence, including in if/|| callers.
+  if ! snapshot="$(ps -ax -o pid=,stat=)"; then
+    echo "cannot observe lifecycle-test process table for pidfile: $pidfile" >&2
     return 1
   fi
+  if printf '%s\n' "$snapshot" | awk -v wanted="$pid" '
+    $1 == wanted && $2 !~ /^Z/ { found=1 }
+    END { exit !found }
+  '; then
+    echo "pidfile has live unregistered process; refusing unsafe kill: $pidfile pid=$pid" >&2
+    return 1
+  else
+    state=$?
+    if test "$state" -ne 1; then
+      echo "cannot inspect lifecycle-test process table for pidfile: $pidfile" >&2
+      return 1
+    fi
+  fi
+  return 0
 }
 
 glm_test_cleanup_drain() {
-  local i pgid pid poll drain_failed=0
+  local i pgid pid poll state drain_failed=0 observation_failed=0
 
   # Each entry is a process group captured immediately after this test started
   # its leader. Signalling that group reaches descendants even if the leader
@@ -121,13 +142,24 @@ glm_test_cleanup_drain() {
       else
         echo "refusing to signal process group without matching generation identity: $pgid" >&2
       fi
+    else
+      state=$?
+      test "$state" -eq 1 || observation_failed=1
     fi
   done
   for poll in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
     drain_failed=0
     for ((i = 0; i < ${#GLM_TEST_CLEANUP_PGIDS[@]}; i++)); do
       pgid="${GLM_TEST_CLEANUP_PGIDS[$i]}"
-      glm_test_cleanup_group_alive "$pgid" && drain_failed=1
+      if glm_test_cleanup_group_alive "$pgid"; then
+        drain_failed=1
+      else
+        state=$?
+        if test "$state" -ne 1; then
+          observation_failed=1
+          drain_failed=1
+        fi
+      fi
     done
     test "$drain_failed" -eq 0 && break
     sleep 0.05
@@ -138,13 +170,24 @@ glm_test_cleanup_drain() {
       if glm_test_cleanup_group_is_owned "$i"; then
         kill -KILL -- "-$pgid" 2>/dev/null || true
       fi
+    else
+      state=$?
+      test "$state" -eq 1 || observation_failed=1
     fi
   done
   for poll in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
     drain_failed=0
     for ((i = 0; i < ${#GLM_TEST_CLEANUP_PGIDS[@]}; i++)); do
       pgid="${GLM_TEST_CLEANUP_PGIDS[$i]}"
-      glm_test_cleanup_group_alive "$pgid" && drain_failed=1
+      if glm_test_cleanup_group_alive "$pgid"; then
+        drain_failed=1
+      else
+        state=$?
+        if test "$state" -ne 1; then
+          observation_failed=1
+          drain_failed=1
+        fi
+      fi
     done
     test "$drain_failed" -eq 0 && break
     sleep 0.05
@@ -153,16 +196,26 @@ glm_test_cleanup_drain() {
   for ((i = 0; i < ${#GLM_TEST_CLEANUP_PIDS[@]}; i++)); do
     pid="${GLM_TEST_CLEANUP_PIDS[$i]}"
     pgid="${GLM_TEST_CLEANUP_PGIDS[$i]}"
-    if ! glm_test_cleanup_group_alive "$pgid"; then
-      wait "$pid" 2>/dev/null || true
+    if glm_test_cleanup_group_alive "$pgid"; then
+      :
+    else
+      state=$?
+      if test "$state" -eq 1; then
+        wait "$pid" 2>/dev/null || true
+      else
+        observation_failed=1
+      fi
     fi
   done
-  drain_failed=0
+  drain_failed=$observation_failed
   for ((i = 0; i < ${#GLM_TEST_CLEANUP_PGIDS[@]}; i++)); do
     pgid="${GLM_TEST_CLEANUP_PGIDS[$i]}"
     if glm_test_cleanup_group_alive "$pgid"; then
       echo "owned lifecycle-test process group survived cleanup: $pgid" >&2
       drain_failed=1
+    else
+      state=$?
+      test "$state" -eq 1 || drain_failed=1
     fi
   done
   return "$drain_failed"
