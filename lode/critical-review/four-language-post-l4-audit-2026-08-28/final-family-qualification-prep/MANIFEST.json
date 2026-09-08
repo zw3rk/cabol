@@ -1,0 +1,26 @@
+{
+  "source_head": "33e070788278e87b6b47f7fd66416b512d15ea4b",
+  "scope": "planning and inventory only; no accepted evidence",
+  "files": [
+    {
+      "path": "DESIGN-FOR-INDEPENDENT-REVIEW.md",
+      "bytes": 10840,
+      "sha256": "177c0aecf9bf27266d927caaad0fa470b5bcea4dc4f59fbf91dad31581f647ff"
+    },
+    {
+      "path": "existing-json-guard-results.json",
+      "bytes": 735,
+      "sha256": "180d334562ed831f10321dcbda60ad0b561370e330ffb8cc2af5d6953394f581"
+    },
+    {
+      "path": "route-review-mapping.json",
+      "bytes": 43220,
+      "sha256": "2f812ebfcc64c91a6328472985ec22f22fd8f6c4a8426da8b30e7010c4b96c52"
+    },
+    {
+      "path": "tracked-artifact-inventory.json",
+      "bytes": 33276,
+      "sha256": "0a76e90919ba943fe763e79f01c8391fcd6b49e139f1a923990cd16052584073"
+    }
+  ]
+}

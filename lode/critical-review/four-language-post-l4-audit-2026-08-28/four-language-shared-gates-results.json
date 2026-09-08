@@ -1,0 +1,50 @@
+{
+  "head": "f7c6e047e6c42c86daef2795158a3109ce7a8f8e",
+  "environment": {
+    "OUNIT_RUNNER": "sequential"
+  },
+  "status": "finished",
+  "runs": [
+    {
+      "name": "backend-cps-kernel-spawn",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900s",
+        "dune",
+        "build",
+        "-j1",
+        "@test/backend/runtest",
+        "@test/cps/runtest",
+        "@test/kernel/runtest",
+        "@test/secure_spawn/runtest",
+        "--force"
+      ],
+      "started_at": "2026-09-08T03:47:54.483564+00:00",
+      "log": "/private/tmp/cabol-completion-20260908/four-language-shared-backend-cps-kernel-spawn.log",
+      "exit": 0,
+      "elapsed": 44.48580237524584,
+      "sha256": "abae47b7af2b08316dc3e459f7c10489fe23d986664e5cc86b5812278d2422ec"
+    },
+    {
+      "name": "property-corpus",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900s",
+        "dune",
+        "exec",
+        "-j1",
+        "test/property/test_compiler_properties.exe",
+        "--",
+        "-runner",
+        "sequential"
+      ],
+      "started_at": "2026-09-08T03:48:38.972140+00:00",
+      "log": "/private/tmp/cabol-completion-20260908/four-language-shared-property-corpus.log",
+      "exit": 0,
+      "elapsed": 8.035645124968141,
+      "sha256": "3242316891d4eae6826f150b4d8a20f2756b6c7adc636e158171d13efa518c78"
+    }
+  ]
+}

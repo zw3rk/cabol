@@ -1,0 +1,18 @@
+{
+  "head": "33e070788278e87b6b47f7fd66416b512d15ea4b",
+  "command": [
+    "timeout",
+    "--kill-after=30s",
+    "900s",
+    "dune",
+    "build",
+    "-j1",
+    "@install"
+  ],
+  "status": "finished",
+  "started_at": "2026-09-08T03:41:41.552594+00:00",
+  "log": "/private/tmp/cabol-completion-20260908/four-language-final-install.log",
+  "exit": 0,
+  "elapsed": 250.0930548752658,
+  "sha256": "c39d7a98d102fd510a1a291f8fb2652189988be1903bca9d393916415fd121ac"
+}

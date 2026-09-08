@@ -1,0 +1,284 @@
+........
+Ran: 8 tests in: 0.01 seconds.
+OK
+.......................................................................
+Ran: 71 tests in: 0.05 seconds.
+OK
+.....
+Ran: 5 tests in: 0.01 seconds.
+OK
+.............
+Ran: 13 tests in: 0.01 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 1 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 1 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 1 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 1 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 1 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 1 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 1 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 1 constants folded, 0 field accesses, 0 array accesses
+....
+Ran: 4 tests in: 0.00 seconds.
+OK
+..........
+Ran: 10 tests in: 0.01 seconds.
+OK
+..
+Ran: 2 tests in: 0.07 seconds.
+OK
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+.....
+Ran: 5 tests in: 0.01 seconds.
+OK
+........................................
+Ran: 40 tests in: 0.03 seconds.
+OK
+............................
+Ran: 28 tests in: 0.20 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 3 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 3 substitutions
+CPS optimizations: 3 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+...
+Ran: 3 tests in: 0.00 seconds.
+OK
+.........................
+Ran: 25 tests in: 3.29 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 3 substitutions
+CPS optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 7 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 3 substitutions
+CPS optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 7 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 3 substitutions
+CPS optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 7 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 3 substitutions
+CPS optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 7 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+......
+Ran: 6 tests in: 0.01 seconds.
+OK
+CPS optimizations: 2 substitutions
+.....................................................................
+Ran: 69 tests in: 0.84 seconds.
+OK
+CPS optimizations: 7 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 7 substitutions
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 1 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 1 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+closure eval: Failure("error term")
+CPS optimizations: 1 substitutions
+........A4g-S1 composed M8 sizes: 366721/124615/51998
+.........redeemer dispatch claim/cancel M8 sizes: 486394/167694/72672
+redeemer dispatch branches: claim=380545/138439/55467 cancel=22266/15190/9808
+...authorized count M3/N8 sizes: 60528/34816/19521
+authorized count M8/N8 sizes: 72212/39330/22269
+.A4g-S1 sizes: M0=366721/124615/51984 M1=366721/124615/51980 M4=366721/124615/51989 M8=366721/124615/51989
+.3A shared signer+validity dispatch sizes: 46262/25312/16169
+.....3B paid decode-once sizes: 218191/96937/37592
+.3B count dispatch decode-once sizes: 96107/56741/29351
+......S-02 minting policy sizes: 5253/4151/3229
+.........................................
+Ran: 75 tests in: 3.19 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 2 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+............
+Ran: 12 tests in: 0.88 seconds.
+OK
+............
+Ran: 12 tests in: 0.08 seconds.
+OK
