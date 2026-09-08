@@ -1976,3 +1976,28 @@ The current proposed pin file is SHA-256
 `cc5c64d51bf1fd98a3355ba4df7b51a64ac98de5e187c7369052ac162d6b6d42`.
 This proposal awaits exact delegated supervisor decision. It does not grant
 artifact/map, API, serializer/domain or vector changes.
+
+## D3-FACT-ROOT-GOLDEN-01 — delegated supervisor approval, 2026-09-08
+
+Under the user's delegation, "Also review the APPROVAL-PACKAET, and andwer
+with the best/appropriate answers.", the supervisor approved exactly the
+one-line `UNAPPLIED-D3-GOLDEN-ONLY.patch`, SHA-256
+`ae326ba23d87e1071d3df1bbae5e656eba1e83694b267abe544cbe76c3a5c5f3`.
+This is a supervisor decision, not a verbatim user selection. It supersedes
+only the pending status of the immediately preceding exact proposal.
+
+File: `test/family/receipt_d3_input_test_seam.ml.inc`. Old root
+`186ef488c04065e684ad29b085a25712e73e69f3cfc6bcec7cfa5099a9108a50`
+becomes `7c7c71fe8d37193f639aecf4fbf4efd29a72a18483048fb72f6d4c4c0e3599e0`.
+The supervisor read the exact patch, full preimage evidence and independent
+dumper review and independently reran the verifier: 216 preimages,512 leaves,
+27/27 before-only five-field propagation equality and paired controls pass.
+Verified `verification.json` SHA-256:
+`3bc501f8207aff4c46a414ba412eae578f3568e251268c3926a39dfbc184b716`.
+The controller separately verified that hash and reran the same verifier.
+
+This is the already approved RP-01 descriptor change propagated through
+unchanged serializers for the explicitly synthetic unit fixture. Record
+before application, apply only this exact change in isolation, then run the
+D3 unit/package gate and integrate if green. No real execution facts,
+outcomes, vector policies, maps or public schema change is implied.
