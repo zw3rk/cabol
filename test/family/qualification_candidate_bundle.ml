@@ -128,16 +128,19 @@ let abort t =
     t.closed <- true;
     if !errors <> [] then raise (Rejected ("incomplete candidate cleanup: " ^ String.concat "; " !errors)))
 
-let finish t =
-  require (not t.closed) "candidate is already closed";
-  let rows = List.sort (fun (a, _) (b, _) -> String.compare a b) t.rows in
-  require (List.map fst rows = t.expected) "candidate route set incomplete";
-  let bytes = Core.encode (`Assoc [
-      "schema", `String "cabol.family.qualification-candidate/1";
-      "status", `String "UNACCEPTED"; "inputs", t.inputs;
-      "routes", `List (List.map snd rows)]) |> Bytes.of_string in
+type durability = Confirmed | Uncertain of string
+type publication = { candidate_sha256 : string; durability : durability }
+type injected_failure = After_candidate | After_provenance | Parent_sync
+
+(* Both real output and visibly non-evidence writer fixtures use this I/O
+   transaction. Only finish below admits complete real route rows. *)
+let finalize ?failure t candidate =
+  let inject phase = if failure = Some phase then
+      raise (Rejected "injected private candidate write failure") in
+  let bytes = Core.encode candidate |> Bytes.of_string in
   let candidate_sha256 = Cabol_common.Sha256.hex_bytes bytes in
   write t "candidate.json" bytes;
+  inject After_candidate;
   let provenance = Core.encode (`Assoc [
       "schema", `String "cabol.family.qualification-provenance/1";
       "status", `String "UNSIGNED-UNACCEPTED";
@@ -145,6 +148,7 @@ let finish t =
       "producer", t.producing_provenance;
       "routes", `List (List.rev t.provenance)]) |> Bytes.of_string in
   write t "provenance.json" provenance;
+  inject After_provenance;
   let manifest = List.sort String.compare t.files |> List.map (fun name ->
       let fd = get (Os.open_regular_at_nofollow t.directory name) in
       let channel = Unix.in_channel_of_descr fd in
@@ -153,13 +157,36 @@ let finish t =
       Core.file_descriptor name bytes) in
   write t "completion.json" (Core.encode (`Assoc [
       "schema", `String "cabol.family.qualification-completion/1";
-      "status", `String "UNACCEPTED"; "files", `List manifest]) |> Bytes.of_string);
+      "status", `String "UNACCEPTED";
+      "publication_durability", `String "not-asserted; consume publisher outcome";
+      "files", `List manifest]) |> Bytes.of_string);
   get (Os.fsync t.directory);
   get (Os.rename_noreplace_at t.parent t.staging_leaf t.parent t.destination_leaf);
   t.closed <- true;
   ignore (Os.close t.directory);
-  let sync = Os.fsync t.parent in
+  let sync = if failure = Some Parent_sync then
+      Error (Os.Unexpected_error {operation = "fsync"; detail = "injected parent sync failure"})
+    else Os.fsync t.parent in
   ignore (Os.close t.parent);
-  match sync with
-  | Ok () -> candidate_sha256
-  | Error error -> raise (Rejected ("candidate visible but parent sync uncertain: " ^ Os.error_message error))
+  let durability = match sync with
+    | Ok () -> Confirmed
+    | Error error -> raise (Rejected ("candidate visible but parent sync uncertain: " ^ Os.error_message error)) in
+  {candidate_sha256; durability}
+
+let finish t =
+  require (not t.closed) "candidate is already closed";
+  let rows = List.sort (fun (a, _) (b, _) -> String.compare a b) t.rows in
+  require (List.map fst rows = t.expected) "candidate route set incomplete";
+  finalize t (`Assoc ["schema", `String "cabol.family.qualification-candidate/1";
+      "status", `String "UNACCEPTED"; "inputs", t.inputs;
+      "routes", `List (List.map snd rows)])
+
+module For_test = struct
+  type failure = injected_failure = After_candidate | After_provenance | Parent_sync
+  let publish_fixture ?failure ~repo_root ~parent ~destination_leaf ~routes () =
+    let fixture = `Assoc ["schema", `String "cabol.family.writer-fixture/1";
+        "status", `String "TEST-ONLY-NOT-EVIDENCE"] in
+    let t = start ~repo_root ~parent ~destination_leaf ~routes
+        ~inputs:fixture ~provenance:fixture in
+    Fun.protect ~finally:(fun () -> abort t) (fun () -> finalize ?failure t fixture)
+end

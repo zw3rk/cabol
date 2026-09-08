@@ -2213,6 +2213,46 @@ let test_private_candidate_core _ =
       write receipt_path (bytes ^ " ");
       assert_bool "changed publication receipt is rejected" (Result.is_error (capture route pub_b)))
 
+let test_private_candidate_finalization _ =
+  with_temp @@ fun root ->
+  let module Bundle = Qualification_candidate_bundle in
+  let parent = Filename.concat root "writer" in
+  Unix.mkdir parent 0o700;
+  let parent = Unix.realpath parent in
+  let sentinel = Filename.concat parent "sentinel" in
+  write sentinel "unrelated user bytes";
+  let routes = Runner.routes (loaded_canonical_census ()) in
+  let publish ?failure leaf = Bundle.For_test.publish_fixture ?failure
+      ~repo_root ~parent ~destination_leaf:leaf ~routes () in
+  let good = publish "good" in
+  assert_equal Bundle.Confirmed good.durability;
+  let uncertain = publish ~failure:Bundle.For_test.Parent_sync "uncertain" in
+  assert_bool "published uncertainty is a retained explicit outcome"
+    (match uncertain.durability with Bundle.Uncertain reason -> reason <> "" | _ -> false);
+  List.iter (fun leaf ->
+      let directory = Filename.concat parent leaf in
+      assert_equal ["candidate.json"; "completion.json"; "provenance.json"]
+        (Sys.readdir directory |> Array.to_list |> List.sort compare);
+      let completion = read_file (Filename.concat directory "completion.json")
+        |> Yojson.Safe.from_string in
+      assert_equal (`String "not-asserted; consume publisher outcome")
+        (Yojson.Safe.Util.member "publication_durability" completion);
+      assert_equal (`String "TEST-ONLY-NOT-EVIDENCE")
+        (read_file (Filename.concat directory "candidate.json")
+         |> Yojson.Safe.from_string |> Yojson.Safe.Util.member "status")) ["good"; "uncertain"];
+  assert_equal good.candidate_sha256 uncertain.candidate_sha256;
+  List.iter (fun name -> assert_equal
+      (read_file (Filename.concat (Filename.concat parent "good") name))
+      (read_file (Filename.concat (Filename.concat parent "uncertain") name)))
+    ["candidate.json"; "provenance.json"; "completion.json"];
+  List.iter (fun failure ->
+      assert_bool "late prepublication failure is reported"
+        (try ignore (publish ~failure "late"); false with Bundle.Rejected _ -> true);
+      assert_equal ["good"; "sentinel"; "uncertain"]
+        (Sys.readdir parent |> Array.to_list |> List.sort compare))
+    [Bundle.For_test.After_candidate; Bundle.For_test.After_provenance];
+  assert_equal "unrelated user bytes" (read_file sentinel)
+
 let suite =
   "live-d123-composition"
   >::: [
@@ -2277,6 +2317,7 @@ let suite =
          >:: test_vector_missing_process_retention;
          "private candidate exports exact accepted pair"
          >:: test_private_candidate_core;
+         "private candidate finalization outcomes" >:: test_private_candidate_finalization;
        ]
 
 let () = run_test_tt_main suite
