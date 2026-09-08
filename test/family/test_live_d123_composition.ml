@@ -1429,7 +1429,7 @@ let build_isolated_closure () =
         Unix.unlink tarball;
         let code =
           run_cwd ~cwd:dest ~stdout_path ~stderr_path
-            [| dune_executable (); "build"; "@install" |]
+            [| dune_executable (); "build"; "-j"; "2"; "@install" |]
         in
         if code <> 0 then
           assert_failure
