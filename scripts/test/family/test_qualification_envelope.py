@@ -49,6 +49,18 @@ class EnvelopeBoundaryTests(unittest.TestCase):
             with self.subTest(level=level, mode=mode, count=count), self.assertRaises(envelope.Rejected):
                 envelope.validate_compile_labels(dict(effective_optimization=level, residual_mode=mode, outer_lambdas=count))
 
+    def test_original_manifest_binding_rejects_rewritten_or_missing_capture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            original = Path(directory)/'UNACCEPTED.json'
+            raw = b'{"status":"TEST-ONLY-NOT-EVIDENCE"}\n'
+            original.write_bytes(raw)
+            envelope.original_manifest(directory, raw)
+            with self.assertRaises(envelope.Rejected):
+                envelope.original_manifest(directory, raw + b' ')
+            original.unlink()
+            with self.assertRaises(envelope.Rejected):
+                envelope.original_manifest(directory, raw)
+
     def test_generic_vector_table_requires_actual_inputs_and_exact_inventory(self):
         # Explicit neutral table fixture; never attached to historical evidence.
         rows = [{'id': key, 'input': ['i', index]} for index, key in enumerate(envelope.law.CELL_VECTORS)]
