@@ -2,6 +2,7 @@
 
 module Core = Basic_core
 module Fragment = Cabol_backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 module Builder = Cabol_backend.Cps_builder
 module Input = Cabol_backend.Backend_input
 module Config = Cabol_backend.Backend_config
@@ -16,12 +17,6 @@ let backend_failure = "ABAS-CTX-BACKEND"
 let malformed_core = "ABAS-CTX-CORE"
 let error_to_string = Syntax.error_to_string
 let ( let* ) = Result.bind
-
-(** Approved finite signer-list budget for the canonical CONTEXT route.
-    CONTEXT has no source list declaration from which to derive this value;
-    the source-truth P0 boundary therefore uses the same MAX-8 budget as the
-    enrolled AdaBasic signer surfaces. *)
-let max_context_signatories = 8
 
 let error_at span code message = Error { Syntax.code; message; span }
 
@@ -121,7 +116,15 @@ let resolve_var binders binding =
       if same_binding candidate binding then Some variable else None)
     binders
 
-let lower_require scope binders ~leg_prefix span success (expression : Core.expr) =
+let lower_require operands scope binders ~leg_prefix span success (expression : Core.expr) =
+  let use role binding (value : Core.expr) =
+    let role = Printf.sprintf "%s_%d_%d_%d_%d_%s" leg_prefix
+        value.span.start.line value.span.start.column
+        value.span.stop.line value.span.stop.column role in
+    let operand = Runtime.Cps_spans.operand ~role ~binding ~span:value.span in
+    operands := operand :: !operands;
+    operand.use_name
+  in
   match expression.Core.node with
   | Core.Transaction_signed_by { signer } -> (
       match name_binding signer with
@@ -135,13 +138,12 @@ let lower_require scope binders ~leg_prefix span success (expression : Core.expr
                 "TRANSACTION_SIGNED_BY does not name an exact live field binding"
           | Some pkh_var ->
               fragment_result span
-                (Fragment.signer_present_bound_with_max
-                   ~max_signatories:max_context_signatories
+                (Enrolled.signer_present_bound ~bounds:Enrolled.bounds
                    ~overflow_site:
                      (fragment_site (leg_prefix ^ "-signer-overflow") span)
                    ~overflow_reject:
                      "AdaBasic CONTEXT signatory list exceeds approved MAX 8"
-                   ~scope ~context_var:"ctx" ~pkh_var
+                   ~scope ~context_var:"ctx" ~pkh_var:(use "signer" pkh_var signer)
                    ~site:(fragment_site (leg_prefix ^ "-signer") span)
                    ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success)))
   | Core.Transaction_validity_starts_at_or_after { deadline } -> (
@@ -157,7 +159,7 @@ let lower_require scope binders ~leg_prefix span success (expression : Core.expr
           | Some deadline_var ->
               fragment_result span
                 (Fragment.validity_starts_at_or_after_bound ~scope
-                   ~context_var:"ctx" ~deadline_var
+                   ~context_var:"ctx" ~deadline_var:(use "deadline" deadline_var deadline)
                    ~site:(fragment_site (leg_prefix ^ "-validity") span)
                    ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~success)))
   | Core.Transaction_validity_starts_after { deadline } -> (
@@ -173,7 +175,7 @@ let lower_require scope binders ~leg_prefix span success (expression : Core.expr
           | Some deadline_var ->
               fragment_result span
                 (Fragment.validity_starts_after_bound ~scope ~context_var:"ctx"
-                   ~deadline_var
+                   ~deadline_var:(use "deadline" deadline_var deadline)
                    ~site:(fragment_site (leg_prefix ^ "-validity-after") span)
                    ~reject:"AdaBasic CONTEXT strict validity REQUIRE failed"
                    ~success)))
@@ -186,9 +188,10 @@ let lower_require scope binders ~leg_prefix span success (expression : Core.expr
           with
           | Some beneficiary_var, Some minimum_var ->
               fragment_result span
-                (Fragment.bounded_value_paid_to_at_least_bound ~scope
-                   ~context_var:"ctx" ~beneficiary_var ~minimum_var
-                   ~max_outputs:8
+                (Enrolled.bounded_value_paid_to_at_least_bound ~bounds:Enrolled.bounds ~scope
+                   ~context_var:"ctx"
+                   ~beneficiary_var:(use "beneficiary" beneficiary_var beneficiary)
+                   ~minimum_var:(use "minimum" minimum_var minimum)
                    ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
                    ~projection_site:
                      (fragment_site (leg_prefix ^ "-paid-project") span)
@@ -216,7 +219,8 @@ let lower_require scope binders ~leg_prefix span success (expression : Core.expr
           | Some preimage_var, Some digest_var ->
               fragment_result span
                 (Fragment.sha2_256_bound_equals ~scope ~context_var:"ctx"
-                   ~preimage_var ~digest_var
+                   ~preimage_var:(use "preimage" preimage_var preimage)
+                   ~digest_var:(use "digest" digest_var digest)
                    ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
                    ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
           | _ ->
@@ -232,19 +236,39 @@ let lower_require scope binders ~leg_prefix span success (expression : Core.expr
 
 (* Nest later REQUIREs inside earlier ones so evaluation/diagnostics hit the
    first written REQUIRE first (source order), not the reverse wrap order. *)
-let rec lower_requires scope binders ~leg_prefix success = function
-  | [] -> Ok success
-  | { Core.node = Core.Require expr; _ } :: rest -> (
-      let* inner = lower_requires scope binders ~leg_prefix success rest in
-      lower_require scope binders ~leg_prefix expr.Core.span inner expr)
-  | _ :: _ ->
-      error_at
-        { Syntax.start = { filename = "<context>"; line = 1; column = 0 };
-          stop = { filename = "<context>"; line = 1; column = 0 } }
-        malformed_core
-        "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
+let lower_requires operands scope binders ~leg_prefix success statements =
+  (* A repeated source REQUIRE needs a fresh fragment site. Keep the first
+     site's historical name, and allocate later sites in source order before
+     lowering. This is only generated-name ownership; operand origins remain
+     attached to their checked expression identities. *)
+  let role (expression : Core.expr) =
+    match expression.node with
+    | Core.Transaction_signed_by _ -> "signer"
+    | Core.Transaction_validity_starts_at_or_after _ -> "validity"
+    | Core.Transaction_validity_starts_after _ -> "validity-after"
+    | Core.Value_paid_to_at_least _ -> "paid"
+    | Core.Sha2_256_equals _ -> "hashlock"
+    | _ -> "unsupported"
+  in
+  let rec walk seen = function
+    | [] -> Ok success
+    | { Core.node = Core.Require expr; _ } :: rest ->
+        let role = role expr in
+        let previous = List.length (List.filter (( = ) role) seen) in
+        let prefix = if previous = 0 then leg_prefix
+          else Printf.sprintf "%s-repeat-%s-%d" leg_prefix role previous in
+        let* inner = walk (role :: seen) rest in
+        lower_require operands scope binders ~leg_prefix:prefix expr.Core.span inner expr
+    | _ :: _ ->
+        error_at
+          { Syntax.start = { filename = "<context>"; line = 1; column = 0 };
+            stop = { filename = "<context>"; line = 1; column = 0 } }
+          malformed_core
+          "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
+  in
+  walk [] statements
 
-let lower_arm ~scope ~datum_binders (arm : Core.match_arm) =
+let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
   let* prefix = arm_prefix arm.body arm.span in
   let leg_prefix = arm.constr.constr_name in
   let* success =
@@ -253,7 +277,7 @@ let lower_arm ~scope ~datum_binders (arm : Core.match_arm) =
          ~site:(fragment_site (leg_prefix ^ "-accept") arm.span))
   in
   let finish binders =
-    lower_requires scope binders ~leg_prefix success prefix
+    lower_requires operands scope binders ~leg_prefix success prefix
   in
   if arm.constr.fields = [] then finish datum_binders
   else
@@ -284,13 +308,13 @@ let lower_arm ~scope ~datum_binders (arm : Core.match_arm) =
 let tag_int tag =
   if Z.sign tag < 0 || not (Z.fits_int tag) then None else Some (Z.to_int tag)
 
-let lower_match ~scope ~purpose ~datum_binders ~(match_path : Core.expr)
+let lower_match operands ~scope ~purpose ~datum_binders ~(match_path : Core.expr)
     ~(arms : Core.match_arm list) ~(default_body : Core.statement list) =
   let* branches =
     List.fold_left
       (fun acc (arm : Core.match_arm) ->
         let* reversed = acc in
-        let* branch_fragment = lower_arm ~scope ~datum_binders arm in
+        let* branch_fragment = lower_arm operands ~scope ~datum_binders arm in
         match tag_int arm.constr.tag with
         | None ->
             error_at arm.constr.span malformed_core
@@ -362,7 +386,7 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
   in
   walk 0 [] record.fields
 
-let lower_validator (contract : Core.contract) (validator : Core.validator) =
+let lower_validator operands (contract : Core.contract) (validator : Core.validator) =
   if validator.context = None then
     error_at validator.span malformed_core
       "Basic_context_residual requires a CONTEXT validator"
@@ -384,7 +408,7 @@ let lower_validator (contract : Core.contract) (validator : Core.validator) =
           { record; match_path; arms; default_body } ->
           ( record,
             fun datum_binders ->
-              lower_match ~scope ~purpose ~datum_binders ~match_path ~arms
+              lower_match operands ~scope ~purpose ~datum_binders ~match_path ~arms
                 ~default_body )
       | Direct_datum { record; body } ->
           ( record,
@@ -396,7 +420,7 @@ let lower_validator (contract : Core.contract) (validator : Core.validator) =
                       (Fragment.unit_success ~scope
                          ~site:(fragment_site "datum-accept" accept_span))
                   in
-                  lower_requires scope datum_binders ~leg_prefix:"datum"
+                  lower_requires operands scope datum_binders ~leg_prefix:"datum"
                     success (List.rev reversed)
               | _ ->
                   error_at validator.span malformed_core
@@ -430,14 +454,20 @@ let backend_config () =
 let compile_contract ~output_file ~filename ~source (contract : Core.contract) =
   match contract.validators with
   | [ validator ] when Option.is_some validator.context ->
-      let* fragment = lower_validator contract validator in
+      let operands = ref [] in
+      let* fragment = lower_validator operands contract validator in
       let program =
         Builder.program ~name:(contract.name ^ "-context")
           ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
       in
-      let* locs =
+      let* explicit =
         fragment_result validator.span
           (Fragment.to_source_map_locs ~output_file fragment)
+      in
+      let program, locs =
+        Runtime.Cps_spans.attach_program
+          ~program_loc:(Runtime.Cps_spans.loc_of_span validator.span)
+          ~operands:!operands ~explicit ~filename ~source program
       in
       let outcome =
         Compile.compile_from_cps (backend_config ())

@@ -343,8 +343,14 @@ let backend_config () =
 
 let compile_plan plan =
   let* program, fragment = lower plan in
-  let* locs = fragment_result plan.validator.span
+  let* explicit = fragment_result plan.validator.span
     (Fragment.to_source_map_locs ~output_file:(plan.filename ^ ".uplc") fragment) in
+  let program, locs =
+    Basic_signer_runtime.Cps_spans.attach_program
+      ~program_loc:
+        (Basic_signer_runtime.Cps_spans.loc_of_span plan.validator.span)
+      ~explicit ~filename:plan.filename ~source:plan.source program
+  in
   let outcome = Compile.compile_from_cps (backend_config ())
     (backend_input plan program locs) in
   match outcome.artifacts with

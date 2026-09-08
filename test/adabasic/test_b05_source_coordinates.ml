@@ -1,0 +1,264 @@
+(* B05: truthful public source coordinates on shipped parameterized routes.
+
+   RED regression: the installed public call
+   [Cabol_adabasic.Adabasic.Adabasic_canonical_cli.compile_source_for_output]
+   must map every leading UPLC parameter binder of a parameterized validator
+   to that parameter's own PARAMETER declaration and every generated use to
+   the real source expression that names the parameter. At the base tip the
+   binder and its uses instead inherit the validator/program primary
+   coordinate (decoded 2:1).
+
+   Physical source lines are 1-based in the parser; Source Map v3
+   [original_line] is 0-based, so an expected physical line N is asserted as
+   N-1. Columns are the parser's 1-based [col_start], asserted as-is. Every
+   assertion states its physical source line in a comment. *)
+
+open OUnit2
+
+module Canonical = Cabol_adabasic.Adabasic.Adabasic_canonical_cli
+module Compile = Cabol_backend.Compile
+module Diagnostic = Cabol_backend.Diagnostic
+module Arts = Cabol_backend.Backend_artifacts
+module Source_map = Cabol_backend.Source_map_v3
+
+let resolve ?(extra = []) name fallback =
+  match Sys.getenv_opt name with
+  | Some path when path <> "" -> path
+  | _ ->
+    (match List.find_opt Sys.file_exists (fallback :: extra) with
+     | Some path -> path
+     | None ->
+       failwith
+         (Printf.sprintf "B05 needs %s (env %s) to point at its fixture"
+            fallback name))
+
+let claim_path =
+  resolve
+    ~extra:
+      [ "../../../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas" ]
+    "ADABASIC_B05_CLAIM"
+    "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas"
+
+let cancel_path =
+  resolve
+    ~extra:
+      [ "../../../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas" ]
+    "ADABASIC_B05_CANCEL"
+    "examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas"
+
+let refund_path =
+  resolve
+    ~extra:
+      [ "../../../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas" ]
+    "ADABASIC_B05_REFUND"
+    "examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas"
+
+let read_file path = In_channel.with_open_bin path In_channel.input_all
+
+(* Compile through the shipped public entry point only; the test never
+   reimplements lowering. *)
+let compile_public ~filename source =
+  let outcome =
+    Canonical.compile_source_for_output ~output_file:"/tmp/b05-source.uplc"
+      ~filename source
+  in
+  let diagnostics =
+    String.concat "; "
+      (List.map Diagnostic.to_string outcome.Compile.diagnostics)
+  in
+  assert_bool ("public compile has error diagnostics: " ^ diagnostics)
+    (not (Diagnostic.has_error outcome.Compile.diagnostics));
+  match outcome.Compile.artifacts with
+  | None -> assert_failure "public compile produced no artifact"
+  | Some artifacts -> artifacts
+
+let decode_of (artifacts : Arts.t) =
+  match artifacts.Arts.source_map_v3 with
+  | None -> assert_failure "artifact ships no Source Map v3"
+  | Some json -> (
+    match Source_map.decode ~empty_policy:Require_nonempty json with
+    | Error error ->
+        assert_failure ("shipped source map does not decode: " ^ error.message)
+    | Ok decoded -> decoded)
+
+(* Ordered (line, column) pairs with multiplicity, in generated order. *)
+let coordinates_of name decoded =
+  List.filter_map
+    (fun (mapping : Source_map.named_mapping) ->
+       if String.equal mapping.name name then
+         Some (mapping.original_line, mapping.original_column)
+       else None)
+    decoded.Source_map.named_mappings
+
+let pair_printer (line, column) = Printf.sprintf "(%d, %d)" line column
+
+let list_printer pairs = String.concat " " (List.map pair_printer pairs)
+
+(* Every mapping for a parameterized route must carry the exact input
+   filename the caller chose, never a synthesized or empty path. *)
+let assert_exact_filename name filename decoded =
+  List.iter
+    (fun (mapping : Source_map.named_mapping) ->
+       if String.equal mapping.name name then
+         assert_equal ~msg:(name ^ " mapping source path") filename
+           mapping.source)
+    decoded.Source_map.named_mappings
+
+let assert_coordinates label name expected decoded =
+  assert_equal ~msg:(label ^ ": " ^ name ^ " coordinates") ~printer:list_printer
+    expected (coordinates_of name decoded)
+
+let assert_uplc_identity label (artifacts : Arts.t) pretty_sha compact_sha =
+  assert_equal ~msg:(label ^ " pretty UPLC identity") pretty_sha
+    (Digest.to_hex (Digest.string artifacts.Arts.uplc_text));
+  match artifacts.Arts.uplc_compact_text with
+  | Some compact ->
+      assert_equal ~msg:(label ^ " compact UPLC identity") compact_sha
+        (Digest.to_hex (Digest.string compact))
+  | None -> assert_failure (label ^ " ships no compact UPLC")
+
+(* FC05 Claim (claim.abas), physical lines:
+   4 PARAMETER Beneficiary   5 PARAMETER Deadline   6 PARAMETER MinimumPaid
+   9   IF OUTPUT_PAID_TO(Output, Beneficiary) THEN          [col 29]
+   15 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)            [col 31]
+   16 REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline) [col 49]
+   17 REQUIRE Paid >= MinimumPaid                           [col 17] *)
+let test_claim_parameter_truth _ =
+  let filename = claim_path in
+  let artifacts = compile_public ~filename (read_file filename) in
+  let decoded = decode_of artifacts in
+  (* Beneficiary: binder at its declaration, then the paid-to predicate use
+     (the shared paid walk references the credential twice), then the signer
+     REQUIRE use — one parameter, two distinct source sites. *)
+  assert_coordinates "claim" "adabasic_parameter_0"
+    [ (3, 1); (8, 29); (8, 29); (14, 31) ]
+    decoded;
+  (* Deadline: binder plus two generated uses of the validity REQUIRE. *)
+  assert_coordinates "claim" "adabasic_parameter_1"
+    [ (4, 1); (15, 49); (15, 49) ]
+    decoded;
+  (* MinimumPaid: binder plus four generated uses of the threshold REQUIRE
+     (nonnegative guard and threshold compare). *)
+  assert_coordinates "claim" "adabasic_parameter_2"
+    [ (5, 1); (16, 17); (16, 17); (16, 17); (16, 17) ]
+    decoded;
+  (* Beneficiary is genuinely used at two distinct source sites. *)
+  assert_equal ~msg:"claim Beneficiary distinct use sites" ~printer:list_printer
+    [ (8, 29); (14, 31) ]
+    (List.sort_uniq compare
+       (List.filter (fun (line, _) -> line <> 3)
+          (coordinates_of "adabasic_parameter_0" decoded)));
+  (* The synthetic context binder stays at the VALIDATOR declaration
+     (physical line 3) and must not be disturbed by the repair. *)
+  assert_coordinates "claim" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
+  assert_exact_filename "adabasic_parameter_0" filename decoded;
+  assert_exact_filename "adabasic_parameter_1" filename decoded;
+  assert_exact_filename "adabasic_parameter_2" filename decoded;
+  assert_exact_filename "ctx" filename decoded
+
+let test_claim_uplc_identity _ =
+  let filename = claim_path in
+  let artifacts = compile_public ~filename (read_file filename) in
+  assert_uplc_identity "claim" artifacts "f0555baa05480e7f73126b5f90a8eda9"
+    "2b963e02d2f36c50c80fb235fd5f725d"
+
+(* Control: the same supported Claim semantics with moved coordinates. Two
+   leading REM lines shift every physical line down by two, and one extra
+   space moves the paid-to Beneficiary use from column 29 to 30. Layout:
+   6 PARAMETER Beneficiary   7 PARAMETER Deadline   8 PARAMETER MinimumPaid
+   11   IF OUTPUT_PAID_TO(Output,  Beneficiary) THEN        [col 30]
+   17 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)            [col 31]
+   18 REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline) [col 49]
+   19 REQUIRE Paid >= MinimumPaid                           [col 17] *)
+let control_source =
+  String.concat "\n"
+    [ "REM B05 control: shifted physical layout";
+      "REM second noise line";
+      "CONTRACT FamilyVaultClaim";
+      "TARGET Cardano.PlutusV3";
+      "VALIDATOR Claim SPENDING";
+      "PARAMETER Beneficiary AS PaymentKeyHash";
+      "PARAMETER Deadline AS PosixTime";
+      "PARAMETER MinimumPaid AS Lovelace";
+      "DIM Paid AS Lovelace";
+      "FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8";
+      "  IF OUTPUT_PAID_TO(Output,  Beneficiary) THEN";
+      "    SUM Output.Lovelace INTO Paid";
+      "  ELSE";
+      "    REQUIRE TRUE";
+      "  END IF";
+      "NEXT Output";
+      "REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)";
+      "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)";
+      "REQUIRE Paid >= MinimumPaid";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT" ]
+
+let test_control_moves_coordinates _ =
+  let filename = "claim-control.abas" in
+  let control_artifacts = compile_public ~filename control_source in
+  let decoded = decode_of control_artifacts in
+  assert_coordinates "control" "adabasic_parameter_0"
+    [ (5, 1); (10, 30); (10, 30); (16, 31) ]
+    decoded;
+  assert_coordinates "control" "adabasic_parameter_1"
+    [ (6, 1); (17, 49); (17, 49) ]
+    decoded;
+  assert_coordinates "control" "adabasic_parameter_2"
+    [ (7, 1); (18, 17); (18, 17); (18, 17); (18, 17) ]
+    decoded;
+  assert_exact_filename "adabasic_parameter_0" filename decoded;
+  (* Moving coordinates must not move semantics: identical UPLC text. *)
+  let base_artifacts = compile_public ~filename:claim_path (read_file claim_path) in
+  assert_equal ~msg:"control pretty UPLC unchanged"
+    base_artifacts.Arts.uplc_text control_artifacts.Arts.uplc_text;
+  assert_equal ~msg:"control compact UPLC unchanged"
+    base_artifacts.Arts.uplc_compact_text
+    control_artifacts.Arts.uplc_compact_text
+
+(* Cancel (cancel.abas): Custodian declared physical line 4, used by the
+   signer REQUIRE on physical line 5 at column 31. *)
+let test_cancel_parameter_truth _ =
+  let filename = cancel_path in
+  let artifacts = compile_public ~filename (read_file filename) in
+  let decoded = decode_of artifacts in
+  assert_coordinates "cancel" "adabasic_parameter_0" [ (3, 1); (4, 31) ]
+    decoded;
+  assert_coordinates "cancel" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
+  assert_exact_filename "adabasic_parameter_0" filename decoded;
+  assert_uplc_identity "cancel" artifacts "c0b7a41ae21392509fbe927239fa55ea"
+    "b7ee0d6142a3bed1246b33fe2521bff0"
+
+(* Refund (refund.abas): Seller declared physical line 4 and used by the
+   signer REQUIRE on physical line 7 (column 31); Deadline declared physical
+   line 5 and used by the validity REQUIRE on physical line 6 (column 49). *)
+let test_refund_parameter_truth _ =
+  let filename = refund_path in
+  let artifacts = compile_public ~filename (read_file filename) in
+  let decoded = decode_of artifacts in
+  assert_coordinates "refund" "adabasic_parameter_0"
+    [ (3, 1); (6, 31); (6, 31) ]
+    decoded;
+  assert_coordinates "refund" "adabasic_parameter_1"
+    [ (4, 1); (5, 49); (5, 49) ]
+    decoded;
+  assert_coordinates "refund" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
+  assert_exact_filename "adabasic_parameter_1" filename decoded;
+  assert_uplc_identity "refund" artifacts "543711abd9b43fd33bbbaf2978411662"
+    "92a145d35cc761797f39469b872acbc5"
+
+let suite =
+  "b05-source-coordinates"
+  >::: [ "claim maps parameters to declarations and real uses"
+         >:: test_claim_parameter_truth;
+         "claim UPLC text is byte-identical"
+         >:: test_claim_uplc_identity;
+         "moved source moves the mappings"
+         >:: test_control_moves_coordinates;
+         "cancel keeps truthful parameter coordinates"
+         >:: test_cancel_parameter_truth;
+         "refund keeps truthful parameter coordinates"
+         >:: test_refund_parameter_truth ]
+
+let () = run_test_tt_main suite

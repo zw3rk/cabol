@@ -5,6 +5,7 @@
 
 module Core = Basic_core
 module Fragment = Cabol_backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 module Builder = Cabol_backend.Cps_builder
 module Input = Cabol_backend.Backend_input
 module Config = Cabol_backend.Backend_config
@@ -21,9 +22,6 @@ type attempt =
 
 let malformed_core = "ABAS-CORE-RESIDUAL"
 let backend_failure = "ABAS-CORE-BACKEND"
-let max_context_signatories = 8
-let max_context_inputs = 8
-let max_context_mint_policies = 8
 
 let error_at span code message = Error { Syntax.code; span; message }
 
@@ -66,13 +64,18 @@ let backend_config () =
 
 let compile_fragment ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) fragment =
-  let* locs =
+  let* explicit =
     fragment_result validator.span
       (Fragment.to_source_map_locs ~output_file fragment)
   in
   let program =
     Builder.program ~name:contract.name ~params:[ "ctx" ]
       ~body:(Fragment.term fragment) ()
+  in
+  let program, locs =
+    Runtime.Cps_spans.attach_program
+      ~program_loc:(Runtime.Cps_spans.loc_of_span validator.span)
+      ~explicit ~filename ~source program
   in
   let input =
     { Input.program;
@@ -182,7 +185,8 @@ let lower_requirement ~scope (statement : Core.statement) requirement success =
   match requirement with
   | Signer pkh ->
       fragment_result statement.span
-        (Fragment.signer_present ~scope ~context_var:"ctx" ~pkh
+        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
+           ~overflow_site:require_site ~overflow_reject:"AdaBasic signatory overflow"
            ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~success)
   | Redeemer_message message ->
       fragment_result statement.span
@@ -191,13 +195,13 @@ let lower_requirement ~scope (statement : Core.statement) requirement success =
            ~reject:"AdaBasic redeemer message REQUIRE failed" ~success)
   | Authority (tx_id, index) ->
       fragment_result statement.span
-        (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-           ~tx_id ~index ~max_inputs:max_context_inputs ~site:require_site
+        (Enrolled.minting_authority_input_spent ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+           ~tx_id ~index ~site:require_site
            ~reject:"AdaBasic authority REQUIRE failed" ~success)
   | Mints_exactly_one ->
       fragment_result statement.span
-        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-           ~max_policies:max_context_mint_policies ~site:require_site
+        (Enrolled.minting_exactly_one_token ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+           ~site:require_site
            ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~success)
 
 let lower_requirement_body ~output_file ~filename ~source
@@ -222,9 +226,8 @@ let lower_requirement_body ~output_file ~filename ~source
     match signer, validator.purpose with
     | Some pkh, Core.Spending ->
         fragment_result validator.span
-          (Fragment.bounded_authorized_signer_count_at_least ~scope
+          (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds ~scope
              ~context_var:"ctx" ~authorized:[ pkh ] ~threshold:0
-             ~max_signatories:max_context_signatories
              ~loop_site:(site "signatory-bound-loop" validator.span)
              ~membership_site:(site "signatory-bound-membership" validator.span)
              ~sum_site:(site "signatory-bound-sum" validator.span)
@@ -398,7 +401,7 @@ let bounded_signatories supply span ~signers_var body =
   let loop = fresh supply "bound_loop" span in
   Builder.let_ sp loop (fix (lambda self (lambda xs (lambda remaining walk))))
     (Builder.app sp (Builder.var sp loop)
-       [ Builder.var sp signers_var; Builder.int sp max_context_signatories ])
+       [ Builder.var sp signers_var; Builder.int sp Enrolled.bounds.max_signatories ])
 
 let exact_list supply span ~label ~from_var ~expected body =
   let sp = Runtime.builder_span span in
@@ -546,11 +549,16 @@ let compile_boolean ~output_file ~filename ~source (contract : Core.contract)
     Builder.program ~name:contract.name ~params:[ context_var ] ~body ()
   in
   let locations = List.rev supply.locations in
-  let locs =
+  let explicit =
     { Input.loc_map = locations;
       use_locs = locations;
       use_site_names = List.map fst locations;
       output_file }
+  in
+  let program, locs =
+    Runtime.Cps_spans.attach_program
+      ~program_loc:(Runtime.Cps_spans.loc_of_span require_span)
+      ~explicit ~filename ~source program
   in
   let input =
     { Input.program;
