@@ -48,6 +48,7 @@ let with_context_origins ?context_var ~filename ~source term =
     && (outer.line_start, outer.col_start) <= (inner.line_start, inner.col_start)
     && (inner.line_end, inner.col_end) <= (outer.line_end, outer.col_end)
   in
+  if source = "" then C.strip_locations term else
   match Surface_bridge.of_v2_string ~filename source with
   | Error _ -> term
   | Ok surface ->

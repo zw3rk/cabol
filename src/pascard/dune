@@ -57,7 +57,7 @@
  ; Seal teaching/datum cores into public facades (backend pluc_process pattern).
  ; Duplication across v2_teaching + canonical_v2 is intentional; cores must not
  ; appear as installable compilation units under pascard/.private.
- (preprocessor_deps datum_bound_core.ml v2_teaching_core.ml)
+ (preprocessor_deps datum_bound_core.ml v2_teaching_core.ml script_record.ml)
  (preprocess
   (per_module
    ((action
@@ -67,7 +67,11 @@
    ((action
      (bash
       "case '%{input-file}' in *.ml) printf '%s\\n' '[@@@warning \"-32-37\"]'; printf '%s\\n' 'module Datum_bound_core = struct'; cat '%{dep:datum_bound_core.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' 'module V2_teaching_core = struct'; cat '%{dep:v2_teaching_core.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' '[@@@warning \"+32+37\"]'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
-    canonical_v2))))
+    canonical_v2)
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' '[@@@warning \"-32-37\"]'; printf '%s\\n' 'module Script_record_core = struct'; cat '%{dep:script_record.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' '[@@@warning \"+32+37\"]'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    product_compile))))
 (executable
  (public_name pascard)
  (name pascard_main)

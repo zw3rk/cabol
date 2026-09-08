@@ -382,7 +382,78 @@ let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
       ~success:fragment
   else Ok fragment
 
-let emit_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
+(** Bind a generated context read to the exact parsed occurrence that owns
+    its fragment. This is an immutable location association, not a name queue;
+    it is attached to CPS before any reordering or optimization. *)
+let with_source_origins ~filename ~source ~signer ~validity term =
+  let module C = Cabol_cps.Cps_ast in
+  let module A = Cabol_common.Ast in
+  let module M = Parse_type_meta in
+  let legacy line : A.loc =
+    { filename; line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let real (loc : M.loc) : A.loc =
+    { filename = loc.filename; line_start = loc.line; line_end = loc.line;
+      col_start = loc.col_start; col_end = loc.col_end }
+  in
+  let field_origin = function
+    | Lower.Op_datum (_, index) -> Some (legacy (10 + index))
+    | Lower.Op_datum_subrange (_, _, bounds)
+    | Lower.Op_datum_record { subrange = Some bounds; _ } ->
+        Some A.{ filename = bounds.use_filename; line_start = bounds.use_line;
+          line_end = bounds.use_line; col_start = max 0 (bounds.use_col_start - 1);
+          col_end = max 0 (bounds.use_col_end - 1) }
+    | Lower.Op_datum_record { index; subrange = None; _ } -> Some (legacy (10 + index))
+    | Lower.Op_none | Lower.Op_redeemer -> None
+  in
+  let rec active_fields = function
+    | Ast.Require_cardano (Ast.Cardano_signed_by_datum_record p) ->
+        ["signer", M.{filename=p.filename; line=p.line; col_start=p.col_start; col_end=p.col_end}]
+    | Ast.Require_cardano (Ast.Cardano_validity_datum_record p) ->
+        ["validity", M.{filename=p.filename; line=p.line; col_start=p.col_start; col_end=p.col_end}]
+    | Ast.Seq (left, right) -> active_fields left @ active_fields right
+    | Ast.Let (_, _, body) -> active_fields body
+    | Ast.Narrow n -> active_fields n.nw_body
+    | Ast.If (_, yes, no) -> active_fields yes @ active_fields no
+    | Ast.Case {arms; default; _} ->
+        List.concat_map (fun (_, body) -> active_fields body) arms @ active_fields default
+    | _ -> []
+  in
+  let uses, fields = match Parse_checked.menhir_of_string_detailed ~filename source with
+    | Error _ -> [], []
+    | Ok detailed -> Parse_checked.script_uses_of_detailed detailed,
+        active_fields (Parse_checked.program_of_detailed detailed).Ast.body
+  in
+  let for_role role line operand =
+    match List.filter (fun (use : M.script_use) -> use.role = role
+      && match List.assoc_opt role fields with None -> true | Some field -> field = use.operand) uses with
+    | [] | _ :: _ :: _ -> []
+    | [use] ->
+        (legacy line, real use.context) ::
+        (match field_origin operand with
+        | None -> []
+        | Some origin -> [origin, real (Option.value use.datum_context ~default:use.context)])
+  in
+  let locations = for_role "signer" 4 signer @ for_role "validity" 3 validity in
+  let rec walk origin = function
+    | C.TLocated (at, body) -> C.TLocated (at, walk (Some at) body)
+    | C.TVar "ctx" as term ->
+        (match Option.bind origin (fun at -> List.assoc_opt at locations) with
+        | None -> term
+        | Some use -> C.TLocated (use, term))
+    | C.TLet (name, value, body) -> C.TLet (name, walk origin value, walk origin body)
+    | C.TLetCont (name, params, value, body) -> C.TLetCont (name, params, walk origin value, walk origin body)
+    | C.TApp (f, args) -> C.TApp (walk origin f, List.map (walk origin) args)
+    | C.TContApp (k, args) -> C.TContApp (k, List.map (walk origin) args)
+    | C.TPrimApp (op, args, k) -> C.TPrimApp (op, List.map (walk origin) args, k)
+    | C.TIf (c, t, f) -> C.TIf (walk origin c, walk origin t, walk origin f)
+    | C.TSelect (record, field) -> C.TSelect (walk origin record, field)
+    | C.THalt value -> C.THalt (walk origin value)
+    | (C.TVar _ | C.TValue _ | C.TError _) as term -> term
+  in
+  if source = "" then C.strip_locations term else walk None term
+
+let emit_fragment ?config ~signer ~validity ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(target : Ast.target_version) ~(filename : string) ~(output_file : string)
     ~(source : string) (fragment : Residual_sc_fragment.fragment) :
     Compile.compile_outcome =
@@ -392,16 +463,16 @@ let emit_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
   | Ok source_map_locs ->
       let program =
         Cps_builder.program ~name:"pascard-script-record" ~params:[ "ctx" ]
-          ~body:(F.term fragment) ()
+          ~body:(with_source_origins ~filename ~source ~signer ~validity (F.term fragment)) ()
       in
       let config =
-        let c = Backend_config.default () in
+        let c = Option.value config ~default:(Backend_config.default ()) in
         {
           c with
           language_id;
           language_version;
           pretty = true;
-          emit_source_map = true;
+          emit_source_map = source <> "";
           residual_mode = Some Backend_artifacts.Residual;
           target = backend_target_of target;
         }
@@ -409,17 +480,17 @@ let emit_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
       let input : Backend_input.t =
         {
           program;
-          source_files = [ { path = filename; content = Some source } ];
+          source_files = (if source = "" then [] else [ { path = filename; content = Some source } ]);
           field_strategy = No_fields;
           language_id;
           language_version;
           purpose = Some purpose;
-          source_map_locs = Some source_map_locs;
+          source_map_locs = (if source = "" then None else Some source_map_locs);
         }
       in
       Compile.compile_from_cps config input
 
-let compile_with_source_located ~(purpose : Cabol_kernel.Script_context.purpose)
+let compile_with_source_config ?config ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)
     ~(gated : bool) ~(signer : Lower.bound_operand)
     ~(validity : Lower.bound_operand) ~(filename : string)
@@ -434,7 +505,12 @@ let compile_with_source_located ~(purpose : Cabol_kernel.Script_context.purpose)
       | Error error ->
           { artifacts = None; diagnostics = [ lowering_error error ] }
       | Ok fragment ->
-          emit_fragment ~purpose ~target ~filename ~output_file ~source fragment)
+          emit_fragment ?config ~signer ~validity ~purpose ~target ~filename ~output_file ~source fragment)
+
+let compile_with_source_located ~purpose ~target ~redeemer ~gated ~signer
+    ~validity ~filename ~output_file ~source ~plutus_primary () =
+  compile_with_source_config ~purpose ~target ~redeemer ~gated ~signer
+    ~validity ~filename ~output_file ~source ~plutus_primary ()
 
 let compile_with_source ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)

@@ -149,53 +149,56 @@ let is_accept = function Accept -> true | _ -> false
     [require SignedBy] into [Require_cardano]. A trailing [Accept] is added
     when the rewritten body ends on a require, so the residual compile
     route (predicates ending in accept) still fires. *)
-let rec rewrite_cardano_bools (env : (string * expr) list) (s : stmt) : stmt =
+let rec rewrite_cardano_bools ?(record_expr = fun (_ : expr) -> ())
+    ?(record_stmt = fun (_ : stmt) -> ()) (env : (string * expr) list) (s : stmt) : stmt =
   match s with
   | Let (x, e, body) ->
       let e' = subst_cardano_expr env e in
       let env = List.filter (fun (name, _) -> name <> x) env in
       (match cardano_polarity e' with
-      | Some _ -> rewrite_cardano_bools ((x, e') :: env) body
+      | Some _ -> rewrite_cardano_bools ~record_expr ~record_stmt ((x, e') :: env) body
       | None ->
           (* A non-Cardano [let] shadows every outer Cardano binding of [x].
              [remove_assoc] would only drop the newest, so a second
              [let ok := SignedBy] then [let ok := false] could revive the
              first SignedBy. *)
-          Let (x, e', rewrite_cardano_bools env body))
+          Let (x, e', rewrite_cardano_bools ~record_expr ~record_stmt env body))
   | If (c, t, e) -> (
       let c' = subst_cardano_expr env c in
-      let t' = rewrite_cardano_bools env t in
-      let e' = rewrite_cardano_bools env e in
+      let t' = rewrite_cardano_bools ~record_expr ~record_stmt env t in
+      let e' = rewrite_cardano_bools ~record_expr ~record_stmt env e in
       match cardano_polarity c' with
       | Some (false, p) when is_reject t' ->
+          record_expr c';
           (* [if not SignedBy then reject else e'] ≡ require SignedBy; e'.
              When [e'] is the implicit skip [Accept], emit the require
              alone so a following [accept] (or [ensure_accept]) chains. *)
           if is_accept e' then Require_cardano p
           else Seq (Require_cardano p, e')
-      | Some (true, p) when is_accept t' && is_reject e' -> Require_cardano p
+      | Some (true, p) when is_accept t' && is_reject e' -> record_expr c'; Require_cardano p
       | _ -> If (c', t', e'))
   | Require (e, msg) -> (
       let e' = subst_cardano_expr env e in
       match cardano_polarity e' with
-      | Some (true, p) -> Require_cardano p
+      | Some (true, p) -> record_expr e'; Require_cardano p
       | _ -> Require (e', msg))
   | Seq (a, b) ->
-      Seq (rewrite_cardano_bools env a, rewrite_cardano_bools env b)
+      Seq (rewrite_cardano_bools ~record_expr ~record_stmt env a, rewrite_cardano_bools ~record_expr ~record_stmt env b)
   | Narrow n ->
-      Narrow { n with nw_body = rewrite_cardano_bools env n.nw_body }
+      Narrow { n with nw_body = rewrite_cardano_bools ~record_expr ~record_stmt env n.nw_body }
   | Case { scrut; arms; default } ->
       Case
         {
           scrut = subst_cardano_expr env scrut;
           arms =
             List.map
-              (fun (pat, body) -> (pat, rewrite_cardano_bools env body))
+              (fun (pat, body) -> (pat, rewrite_cardano_bools ~record_expr ~record_stmt env body))
               arms;
-          default = rewrite_cardano_bools env default;
+          default = rewrite_cardano_bools ~record_expr ~record_stmt env default;
         }
   | Call_stmt (f, args) ->
       Call_stmt (f, List.map (subst_cardano_expr env) args)
+  | Require_cardano _ as statement -> record_stmt statement; statement
   | other -> other
 
 let rec ensure_trailing_accept (s : stmt) : stmt =
@@ -209,9 +212,24 @@ let rec ensure_trailing_accept (s : stmt) : stmt =
 let desugar_cardano_bools (s : stmt) : stmt =
   ensure_trailing_accept (rewrite_cardano_bools [] s)
 
-let post_resolve (p : program) : program =
+let post_resolve ~meta (p : program) =
   let p = p |> resolve_schema_locks |> resolve_tag_patterns in
-  { p with body = desugar_cardano_bools p.body }
+  let active = ref [] in
+  let record_owner matches =
+    List.iter (fun (use : Parse_type_meta.script_use) ->
+      if Option.fold ~none:false ~some:matches use.owner then active := use :: !active)
+      meta.Parse_type_meta.script_uses
+  in
+  let rec underlying = function Not expression -> underlying expression | expression -> expression in
+  let record_expr expression =
+    let expression = underlying expression in
+    record_owner (function Parse_type_meta.Expression original -> original == expression | _ -> false)
+  in
+  let record_stmt statement =
+    record_owner (function Parse_type_meta.Statement original -> original == statement | _ -> false)
+  in
+  let body = rewrite_cardano_bools ~record_expr ~record_stmt [] p.body |> ensure_trailing_accept in
+  ({p with body}, {meta with Parse_type_meta.script_uses = List.rev !active})
 
 let parse_mutex = Mutex.create ()
 
@@ -229,6 +247,8 @@ type detailed = Ast.program * Parse_type_meta.t
 type parse_error = Parse_diag.t
 
 let program_of_detailed ((prog, _) : detailed) = prog
+
+let script_uses_of_detailed ((_, meta) : detailed) = meta.Parse_type_meta.script_uses
 
 let plutus_primary_of_detailed ~(filename : string)
     ((_, meta) : detailed) : Diagnostic.loc =
@@ -289,7 +309,7 @@ let menhir_of_string_detailed_unlocked ?(filename = "<input>") (src : string) :
       try
         let p = Parser.main Lexer.token lexbuf in
         let meta = Parse_type_meta.take () in
-        Ok (post_resolve p, meta)
+        Ok (post_resolve ~meta p)
       with
       | Parse_diag.Error e ->
           begin_menhir_parse ();

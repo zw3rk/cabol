@@ -92,10 +92,10 @@ let record_source = String.concat "\n" [
   "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
   "    require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);";
   "  accept"; "end."; ""]
-let with_record level f =
+let with_record ?(source = record_source) level f =
   let path = Filename.temp_file "b05-record_" ".pascard" in
   Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
-    Out_channel.with_open_text path (fun channel -> output_string channel record_source);
+    Out_channel.with_open_text path (fun channel -> output_string channel source);
     let config = { (Cabol_backend.Backend_config.default ()) with optimization = level } in
     f path (artifact (P.compile_file ~config ~output_file:"b05/record.uplc" path)))
 let test_record_config _ =
@@ -111,8 +111,73 @@ let test_record_occurrences _ =
       [8,11;8,31;9,13;9,46]
   )) [L.O0;O1;O2;O3]
 
+
+let test_record_moved_source _ =
+  with_record ~source:("\n\n" ^ record_source) L.O2 (fun path a ->
+    let uses = origins a.uplc_program.term in
+    List.iter (fun (line,col) -> assert_bool "record source movement changes the owning occurrence"
+      (List.exists (fun loc -> loc.A.filename = path && loc.line_start = line && loc.col_start = col) uses))
+      [10,11;10,31;11,13;11,46];
+    assert_bool "old source coordinates are not reused"
+      (not (List.exists (fun loc -> loc.A.line_start = 8 && loc.col_start = 31) uses)))
+let test_source_free_routes_do_not_invent_source_uses _ =
+  let parsed = match V.parse ~filename source with Ok value -> value | Error _ -> assert_failure "canonical fixture" in
+  let a = artifact (Cabol_pascard.V2_teaching.compile_typed parsed.typed) in
+  assert_equal ~msg:"source-free teaching typed API remains unlocated" [] (origins a.uplc_program.term);
+  let record = artifact (Cabol_pascard.Script_record.compile
+    ~purpose:Cabol_kernel.Script_context.Spending ~target:Cabol_pascard.Ast.Cardano_uplc_v3
+    ~redeemer:Cabol_pascard.Ast.Redeemer_ignored ~gated:false
+    ~signer:(Cabol_pascard.Lower.Op_datum ("beneficiary",0))
+    ~validity:(Cabol_pascard.Lower.Op_datum ("deadline",1)) ()) in
+  assert_equal ~msg:"source-free record route emits no invented source map" None record.source_map_v3;
+  assert_equal ~msg:"source-free record context has no source occurrence" [] (origins record.uplc_program.term)
+
+
+let test_unused_membership_cannot_supply_origin _ =
+  let narrow = String.concat "\n" [
+    "program NarrowOccurrences;"; "plutus v3";
+    "type VestingDatum record beneficiary:PubKeyHash deadline:Integer";
+    "params ctx: ScriptContext"; "begin";
+    "  with ctx.script as Spending do"; "    with datum as VestingDatum do"; "    begin";
+    "      let unused := ctx.tx.SignedBy(beneficiary);";
+    "      let chosen := ctx.tx.SignedBy(beneficiary);";
+    "      if not chosen then reject;";
+    "      require ctx.tx.Validity.StartsAtOrAfter(deadline);";
+    "      accept"; "    end"; "end."; ""] in
+  List.iter (fun level -> with_record ~source:narrow level (fun path a ->
+    let uses = origins a.uplc_program.term in
+    assert_bool "retained let-bound predicate owns its actual context occurrence"
+      (List.exists (fun loc -> loc.A.filename=path && loc.line_start=10 && loc.col_start=21 && loc.col_end=24) uses);
+    assert_bool "unused earlier predicate cannot donate its context location"
+      (not (List.exists (fun loc -> loc.A.filename=path && loc.line_start=9 && loc.col_start=21) uses));
+    assert_bool "distinct live validity occurrence survives narrowing"
+      (List.exists (fun loc -> loc.A.filename=path && loc.line_start=12 && loc.col_start=15) uses))
+  ) [L.O0;O1;O2;O3]
+
+
+let test_redeemer_membership_uses_selected_owner _ =
+  List.iter (fun selected ->
+    let text = String.concat "\n" [
+      "program RedeemerOccurrences;"; "plutus v3"; "purpose spending";
+      "params Context: ScriptContext"; "redeemer key: bytes"; "begin";
+      "  let first := Context.Tx.SignedBy(key);";
+      "    let second := Context.Tx.SignedBy(key);";
+      "  if not " ^ selected ^ " then reject;"; "  accept"; "end."; ""] in
+    let line, col, dead_line = if selected = "first" then 7,16,8 else 8,19,7 in
+    List.iter (fun level -> with_record ~source:text level (fun path a ->
+      let uses = origins a.uplc_program.term in
+      assert_bool "the chosen redeemer expression owns the emitted context read"
+        (List.exists (fun loc -> loc.A.filename=path && loc.line_start=line && loc.col_start=col && loc.col_end=col+7) uses);
+      assert_bool "the discarded redeemer expression cannot donate its origin"
+        (not (List.exists (fun loc -> loc.A.filename=path && loc.line_start=dead_line) uses))))
+      [L.O0;O1;O2;O3]) ["first";"second"]
+
 let () = run_test_tt_main ("b05-source-occurrences" >::: [
   "canonical origins survive O0 through O3" >:: test_canonical_optimized_origins;
   "derived maps, explicit override, and transparent bytes" >:: test_derived_map_and_bytes;
   "record route forwards optional config" >:: test_record_config;
-  "record context occurrences survive O0 through O3" >:: test_record_occurrences])
+  "record context occurrences survive O0 through O3" >:: test_record_occurrences;
+  "record source movement follows actual identifiers" >:: test_record_moved_source;
+  "source-free routes do not invent occurrences" >:: test_source_free_routes_do_not_invent_source_uses;
+  "unused membership cannot supply a retained origin" >:: test_unused_membership_cannot_supply_origin;
+  "redeemer membership follows selected expression identity" >:: test_redeemer_membership_uses_selected_owner])

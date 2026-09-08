@@ -1,4 +1,4 @@
-(** PasCard product compiler: host AST and singular v2 source route →
+(* PasCard product compiler: host AST and singular v2 source route →
     [Compile.compile_from_cps].
 
     Gate 3 + C01 steps 1–5+: product track produces UPLC without the CABOL
@@ -497,7 +497,7 @@ let effective_purpose ?purpose (prog : Ast.program) :
         (Option.value prog.purpose
            ~default:Cabol_kernel.Script_context.Spending)
 
-let compile_cardano_plan ?filename ?output_file ?source ?plutus_primary
+let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
     (plan : Lower.cardano_plan) : Compile.compile_outcome =
   match plan with
   | Lower.Scalar { signers; deadline; paid } ->
@@ -564,21 +564,18 @@ let compile_cardano_plan ?filename ?output_file ?source ?plutus_primary
          surface compiled this plan — there the narrowed variant, stated
          by [with ctx.script as … do], is the gate. *)
       (match (filename, source) with
-      | Some filename, Some source -> (
-          match plutus_primary with
-          | Some primary ->
-              Script_record.compile_with_source_located ~purpose ~target
-                ~redeemer ~gated ~signer ~validity ~filename
-                ~output_file:(Option.value output_file ~default:"out.uplc")
-                ~source ~plutus_primary:primary ()
-          | None ->
-              Script_record.compile_with_source ~purpose ~target ~redeemer
-                ~gated ~signer ~validity ~filename
-                ~output_file:(Option.value output_file ~default:"out.uplc")
-                ~source ())
+      | Some filename, Some source ->
+          Script_record_core.compile_with_source_config ?config ~purpose ~target
+            ~redeemer ~gated ~signer ~validity ~filename
+            ~output_file:(Option.value output_file ~default:"out.uplc") ~source
+            ~plutus_primary:(Option.value plutus_primary
+              ~default:(Script_record_core.default_plutus_primary ~filename)) ()
       | _ ->
-          Script_record.compile ~purpose ~target ~redeemer ~gated ~signer
-            ~validity ())
+          Script_record_core.compile_with_source_config ?config ~purpose ~target
+            ~redeemer ~gated ~signer ~validity
+            ~filename:"pascard-script-record.pascard" ~output_file:"out.uplc" ~source:""
+            ~plutus_primary:(Script_record_core.default_plutus_primary ~filename:"pascard-script-record.pascard") ())
+
 (* adv0821 S3: the typed-surface FC01/FC03 fast-path dispatch used to live
    here — [extract_typed_fc01]/[extract_typed_fc03] (admission of the exact
    fixture literals ben/1000/40 and 2-of-a1,a2,a3), [wirth_lexer_envelope],
@@ -663,7 +660,7 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
   | Ok (Lower.Cardano plan) -> (
       match plan with
       | Lower.Script_record _ ->
-          compile_cardano_plan ~filename ?output_file ~source
+          compile_cardano_plan ~config ~filename ?output_file ~source
             ~plutus_primary plan
       | _ -> (
           match prog.target with
@@ -686,7 +683,7 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
                     ];
                 }
               else
-                compile_cardano_plan ~filename ?output_file ~source plan))
+                compile_cardano_plan ~config ~filename ?output_file ~source plan))
 
 (** Like [compile_program], but threads source path / text for residual
     source-map sites (OX-E10 script-record). Pre-review public signature. *)
@@ -730,7 +727,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
       Compile.compile_from_cps config input
   | Ok (Lower.Cardano plan) -> (
       match plan with
-      | Lower.Script_record _ -> compile_cardano_plan plan
+      | Lower.Script_record _ -> compile_cardano_plan ~config plan
       | _ -> (
           match prog.target with
           | Some ((Ast.Cardano_uplc_v1 | Ast.Cardano_uplc_v2) as t) ->
@@ -751,7 +748,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
                         ~language_id ~origin:Diagnostic.Lowering ();
                     ];
                 }
-              else compile_cardano_plan plan))
+              else compile_cardano_plan ~config plan))
 
 let compile_parsed_source ?config ?purpose ?(filename = "<input>") ?output_file
     ?detailed (src : string) (prog : Ast.program) : Compile.compile_outcome =

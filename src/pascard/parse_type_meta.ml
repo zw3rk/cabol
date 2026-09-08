@@ -19,7 +19,21 @@ type pending = {
   loc : loc;
 }
 
+(** A parsed script predicate's context occurrence and optional datum context
+    occurrence. Kept in the existing locked detailed-parse metadata, never in
+    the public host AST or in an ambient compile-time lookup table. *)
+type script_owner = Expression of Ast.expr | Statement of Ast.stmt
+
+type script_use = {
+  owner : script_owner option;
+  role : string;
+  context : loc;
+  operand : loc;
+  datum_context : loc option;
+}
+
 type t = {
+  script_uses : script_use list;
   (* Declaration name spans in source order (duplicates retained). *)
   type_name_locs : (string * loc) list;
   (* Record field type-name use spans: (record, field, type_name, loc). *)
@@ -32,6 +46,7 @@ type t = {
 
 let empty : t =
   {
+    script_uses = [];
     type_name_locs = [];
     field_type_locs = [];
     pending = [];
@@ -62,6 +77,22 @@ let loc_of_positions ~(start_p : Lexing.position) ~(end_p : Lexing.position) :
     col_start = col start_p;
     col_end = col end_p;
   }
+
+let add_script_use ~role ~context ~operand ~datum_context =
+  current := { !current with script_uses = !current.script_uses @ [{owner=None; role; context; operand; datum_context}] }
+
+let set_script_owner ~context ~owner =
+  current := { !current with script_uses = List.map (fun use ->
+    if use.context = context then {use with owner=Some owner} else use) !current.script_uses }
+
+let replace_script_owner ~original ~replacement =
+  let same = function
+    | Some (Expression a), Expression b -> a == b
+    | Some (Statement a), Statement b -> a == b
+    | _ -> false
+  in
+  current := { !current with script_uses = List.map (fun use ->
+    if same (use.owner, original) then {use with owner=Some replacement} else use) !current.script_uses }
 
 let add_type_name ~(name : string) ~(start_p : Lexing.position)
     ~(end_p : Lexing.position) : unit =
