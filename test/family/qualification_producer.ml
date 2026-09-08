@@ -32,12 +32,12 @@ let initial_outcome status fields = `Assoc
     (["schema", str "cabol.family.qualification-publisher/1"; "status", str status] @ fields)
 let close (output : output) =
   if not output.closed then (ignore (Os.close output.publisher); output.closed <- true)
-let abort_output (output : output) =
+let abort_output ?(report = write_outcome) (output : output) =
   if not output.closed then
     Fun.protect ~finally:(fun () -> close output) (fun () ->
         if not output.published then (
           (* Retain a visible failure record before attempting owned staging cleanup. *)
-          write_outcome output.publisher (initial_outcome "FAILED-INCOMPLETE"
+          report output.publisher (initial_outcome "FAILED-INCOMPLETE"
               ["error", str "owner terminated before publication completed"]);
           Bundle.abort output.bundle))
 let abort t =
@@ -129,6 +129,24 @@ let finish t =
 
 module For_test = struct
   let compiler_identity = compiler_identity
+  let abort_fixture ?publication_failure ~publish ~fail_report ~repo_root ~parent ~destination_leaf ~routes () =
+    let fixture = `Assoc ["schema", str "cabol.family.writer-fixture/1";
+                         "status", str "TEST-ONLY-NOT-EVIDENCE"] in
+    let bundle = Bundle.start ~repo_root ~parent ~destination_leaf ~routes ~inputs:fixture ~provenance:fixture in
+    let descriptor = os (Os.open_directory_nofollow parent) in
+    let publisher = Fun.protect ~finally:(fun () -> ignore (Os.close descriptor)) (fun () ->
+        os (Os.open_exclusive_regular_at descriptor (destination_leaf ^ ".publisher.json") 0o600)) in
+    let output = {bundle; destination = Filename.concat parent destination_leaf;
+                  publisher; published = false; closed = false} in
+    write_outcome publisher (initial_outcome "RUNNING-UNACCEPTED" []);
+    if publish then (
+      let result = Bundle.For_test.finish_fixture ?failure:publication_failure bundle in
+      output.published <- true;
+      ignore (record_publication ~destination:output.destination ~publisher result));
+    let report descriptor value =
+      if fail_report then fail "injected failure-report write failure"
+      else write_outcome descriptor value in
+    abort_output ~report output
   let publish_fixture ?failure ~repo_root ~parent ~destination_leaf ~routes () =
     let descriptor = os (Os.open_directory_nofollow parent) in
     let publisher = Fun.protect ~finally:(fun () -> ignore (Os.close descriptor)) (fun () ->

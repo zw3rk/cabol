@@ -2322,6 +2322,31 @@ let test_private_candidate_finalization _ =
       (read_file (Filename.concat parent ("producer-confirmed/" ^ file)))
       (read_file (Filename.concat parent ("producer-uncertain/" ^ file))))
     ["candidate.json"; "provenance.json"; "completion.json"];
+  assert_equal "unrelated user bytes" (read_file sentinel);
+  let before = Sys.readdir parent |> Array.to_list |> List.sort compare in
+  let abort ?publication_failure ~publish ~fail_report leaf =
+    Qualification_producer.For_test.abort_fixture ?publication_failure ~publish ~fail_report
+      ~repo_root ~parent ~destination_leaf:leaf ~routes () in
+  abort ~publish:false ~fail_report:false "abort-reported";
+  assert_bool "failed report remains caller failure"
+    (try abort ~publish:false ~fail_report:true "abort-report-failed"; false
+     with Invalid_argument reason -> String.ends_with ~suffix:"injected failure-report write failure" reason);
+  let expected = List.sort compare ("abort-reported.publisher.json" :: "abort-report-failed.publisher.json" :: before) in
+  assert_equal ~msg:"report write failure must not skip owned staging cleanup" expected
+    (Sys.readdir parent |> Array.to_list |> List.sort compare);
+  List.iter (fun (leaf, state) ->
+      let outcome = read_file (Filename.concat parent (leaf ^ ".publisher.json")) |> Yojson.Safe.from_string in
+      assert_equal (`String state) (Yojson.Safe.Util.member "status" outcome))
+    ["abort-reported", "FAILED-INCOMPLETE"; "abort-report-failed", "RUNNING-UNACCEPTED"];
+  abort ~publish:true ~fail_report:true "abort-published";
+  abort ~publication_failure:Bundle.For_test.Parent_sync ~publish:true ~fail_report:true "abort-uncertain";
+  List.iter (fun (leaf, state) ->
+      let outcome = read_file (Filename.concat parent (leaf ^ ".publisher.json")) |> Yojson.Safe.from_string in
+      assert_equal (`String state) (Yojson.Safe.Util.member "state" (Yojson.Safe.Util.member "durability" outcome));
+      List.iter (fun file -> assert_equal (read_file (Filename.concat parent ("producer-confirmed/" ^ file)))
+          (read_file (Filename.concat parent (leaf ^ "/" ^ file))))
+        ["candidate.json"; "provenance.json"; "completion.json"])
+    ["abort-published", "confirmed"; "abort-uncertain", "uncertain"];
   assert_equal "unrelated user bytes" (read_file sentinel)
 
 let suite =

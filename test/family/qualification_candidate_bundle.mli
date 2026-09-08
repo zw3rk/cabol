@@ -15,6 +15,7 @@ type publication = { candidate_sha256 : string; durability : durability }
 val finish : t -> publication
 module For_test : sig
   type failure = After_candidate | After_provenance | Parent_sync
+  val finish_fixture : ?failure:failure -> t -> publication
   (** Uses an explicit non-evidence schema, never synthetic route facts. *)
   val publish_fixture : ?failure:failure -> repo_root:string -> parent:string ->
     destination_leaf:string -> routes:L4_public_route_runner.Route.t list ->
