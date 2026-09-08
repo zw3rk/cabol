@@ -1,8 +1,7 @@
 # WO — PasCard slice C (PASC-3 live SC surface) — SHORT
 
-cwd: /Users/angerman/Projects/zw3rk/cabol-pascard
+cwd/task/branch/base: launcher-validated `CABOL_FE_*` environment values
 ACL write: src/pascard test/pascard examples/pascard only
-Branch: family/pascard-dev
 
 ## Do now (one slice)
 

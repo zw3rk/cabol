@@ -1,8 +1,8 @@
 # WORK ORDER — PasCard / pin general-purpose non-goal negatives
 
 **Lane:** `pascard`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
-**Branch:** `family/pascard-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard-nongoal-negatives-r1`
+**Branch:** `family/pascard-nongoal-negatives-r1`
 **ACL (write only):** `src/pascard`, `test/pascard`
 **Test target:** `make test-pascard`
 **Base tip:** `f1153f91`

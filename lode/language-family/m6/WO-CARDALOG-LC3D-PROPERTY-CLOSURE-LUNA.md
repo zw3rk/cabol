@@ -1,5 +1,8 @@
 # CardaLog L-C3D — semantic property closure on the accepted lane
 
+> **Dispatch status:** Historical record only; not dispatchable. The shared
+> lane identity below describes the completed packet and must not be reused.
+
 This work order is prepared for the CardaLog GLM lane. Re-pin its base to the
 then-current reviewed lane tip before dispatch; the planning base is
 `f1153f91`.

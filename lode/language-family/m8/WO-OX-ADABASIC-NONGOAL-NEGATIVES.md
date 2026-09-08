@@ -1,8 +1,8 @@
 # WORK ORDER — AdaBasic / pin retro-control non-goal negatives
 
 **Lane:** `adabasic`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-adabasic`
-**Branch:** `family/adabasic-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-adabasic-nongoal-negatives-r1`
+**Branch:** `family/adabasic-nongoal-negatives-r1`
 **ACL (write only):** `src/adabasic`, `test/adabasic`
 **Test target:** `make test-adabasic`
 **Base tip:** `f1153f91`

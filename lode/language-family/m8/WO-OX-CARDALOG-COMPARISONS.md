@@ -2,10 +2,8 @@
 
 **Lane:** CardaLog (pane D)
 
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
-
-**Branch:** `family/cardalog-dev`
-
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog-comparisons-r1`
+**Branch:** `family/cardalog-comparisons-r1`
 **ACL (write only):** `src/cardalog`, `test/cardalog`
 
 **Task:** `OX-H05`

@@ -1,6 +1,6 @@
 # WORK ORDER — AdaBasic programme residual (prototype M4)
 
-**Pane:** A / `cabol-adabasic` / `family/adabasic-dev`  
+**Pane:** A / launcher-validated `CABOL_FE_*` task identity
 **ACL:** only `src/adabasic/`, `test/adabasic/`  
 **Do not** claim product promotion. Do not mark programme goal complete.
 

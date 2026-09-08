@@ -33,13 +33,15 @@
 
 | Lane | Worktree | Branch | Dispatch |
 |------|----------|--------|----------|
-| PasCard | `…/cabol-pascard` | `family/pascard-dev` | headless zcode WO |
-| AdaBasic | `…/cabol-adabasic` | `family/adabasic-dev` | headless zcode WO |
-| Karda | `…/cabol-karda` | `family/karda-dev` | headless zcode WO |
-| CardaLog | `…/cabol-cardalog` | `family/cardalog-dev` | headless zcode WO |
+| PasCard | `…/cabol-pascard-<task>` | `family/pascard-<task>` | guarded task WO |
+| AdaBasic | `…/cabol-adabasic-<task>` | `family/adabasic-<task>` | guarded task WO |
+| Karda | `…/cabol-karda-<task>` | `family/karda-<task>` | guarded task WO |
+| CardaLog | `…/cabol-cardalog-<task>` | `family/cardalog-<task>` | guarded task WO |
 
 Controller **never** implements `src/{pascard,adabasic,karda,cardalog}`.  
-Dispatch: `m4/scripts/dispatch-programme-glm.sh` (or four-glm short).
+Each WO freezes one lowercase task identifier. Dispatch only through
+`m3/scripts/fe-task-guard.sh` or a launcher that invokes it. The old shared
+lane worktrees and `family/*-dev` branches are retired.
 
 ## Ambitious MVP inventory (already landed — do not re-claim as programme-only)
 

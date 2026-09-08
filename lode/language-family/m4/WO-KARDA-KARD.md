@@ -1,7 +1,7 @@
 # WORK ORDER — Karda KARD residual / library lane (GLM pane C)
 
-**cwd:** `/Users/angerman/Projects/zw3rk/cabol-karda`  
-**branch:** `family/karda-dev`  
+**Dispatch identity:** the launcher-validated `CABOL_FE_ROOT`,
+`CABOL_FE_TASK`, `CABOL_FE_BRANCH`, and `CABOL_FE_BASE` environment values.
 **ACL write only:** `src/karda/` `test/karda/` `examples/karda/` `lode/language-family/karda/`  
 **Do not touch:** other FE packages, kernel/backend redesign
 

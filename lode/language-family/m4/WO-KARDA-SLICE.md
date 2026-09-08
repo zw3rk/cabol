@@ -1,6 +1,6 @@
 # WO — Karda library embedding spike — SHORT
 
-cwd: /Users/angerman/Projects/zw3rk/cabol-karda
+cwd/task/branch/base: launcher-validated `CABOL_FE_*` environment values
 ACL: src/karda test/karda lode/language-family/karda only
 
 ## Do now

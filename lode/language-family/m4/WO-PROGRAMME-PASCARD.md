@@ -1,6 +1,6 @@
 # WORK ORDER — PasCard programme residual (M4 depth)
 
-**Pane:** B / `cabol-pascard` / `family/pascard-dev`  
+**Pane:** B / launcher-validated `CABOL_FE_*` task identity
 **ACL:** only `src/pascard/`, `test/pascard/`, `examples/pascard/`  
 **Do not** mark programme goal complete. Commit often.
 

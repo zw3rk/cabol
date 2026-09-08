@@ -11,8 +11,8 @@
 > regenerates a separate temporary report with `menhir --table --explain`.
 
 **Lane:** `pascard`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
-**Branch:** `family/pascard-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard-menhir-conflict-r1`
+**Branch:** `family/pascard-menhir-conflict-r1`
 **ACL (write only):** `src/pascard`, `test/pascard`
 **Test target:** `make test-pascard`
 **Base tip:** `f1153f91`

@@ -1,8 +1,8 @@
 # WORK ORDER — PasCard / deterministic property and fuzz corpus
 
 **Lane:** `pascard`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
-**Branch:** `family/pascard-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard-property-fuzz-r1`
+**Branch:** `family/pascard-property-fuzz-r1`
 **ACL (write only):** `src/pascard`, `test/pascard`
 **Test target:** `make test-pascard`
 **Planning base:** `f1153f91`

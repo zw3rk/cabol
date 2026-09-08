@@ -1,6 +1,6 @@
 # WORK ORDER — CardaLog programme residual (RelCore depth)
 
-**Pane:** D / `cabol-cardalog` / `family/cardalog-dev`  
+**Pane:** D / launcher-validated `CABOL_FE_*` task identity
 **ACL:** only `src/cardalog/`, `test/cardalog/`, `lode/language-family/cardalog/`  
 **Do not** claim unbounded Prolog in UPLC. Do not mark programme goal complete.
 

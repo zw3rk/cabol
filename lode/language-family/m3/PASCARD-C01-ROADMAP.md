@@ -1,5 +1,8 @@
 # PasCard → C01 roadmap (from live hand IR)
 
+> **Dispatch status:** Historical record only; not dispatchable. The branch
+> below records the completed M3 vertical and must not be reused for new work.
+
 **Date:** 2026-08-06  
 **Baseline:** host AST with Accept/Reject/If/Seq/Require/RequireLovelaceLeq/
 RequireValueLeq + Eq/Lt/Le expr host-fold; Cps_builder; compile_from_cps;

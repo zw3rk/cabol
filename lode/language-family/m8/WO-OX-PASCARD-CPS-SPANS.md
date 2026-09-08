@@ -1,8 +1,8 @@
 # WORK ORDER — PasCard / migrate real CPS source spans
 
 **Lane:** `pascard`
-**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
-**Branch:** `family/pascard-dev`
+**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-pascard-cps-spans-r1`
+**Branch:** `family/pascard-cps-spans-r1`
 **ACL (write only):** `src/pascard`, `test/pascard`, `examples/pascard`
 **Planning state:** dispatch only after the reviewed located-CPS substrate is
 merged and the lane is re-pinned to that integration base

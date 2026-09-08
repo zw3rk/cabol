@@ -1,8 +1,8 @@
 # WORK ORDER — PasCard / replace legacy teaching-Value walk
 
 **Lane:** `pascard`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard`
-**Branch:** `family/pascard-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-pascard-real-value-walk-r1`
+**Branch:** `family/pascard-real-value-walk-r1`
 **ACL (write only):** `src/pascard`, `test/pascard`, `examples/pascard`
 **Test target:** `make test-pascard`
 **Base tip:** `f1153f91`

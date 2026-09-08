@@ -78,20 +78,21 @@ Coordinator (Grok main, …/cabol)
         │ glm-lane skill│               │               │
         ▼               ▼               ▼               ▼
      GLM (zcode)     GLM (zcode)     GLM (zcode)     GLM (zcode)
-     cabol-pascard   cabol-adabasic  cabol-karda     cabol-cardalog
-     family/*-dev    family/*-dev    family/*-dev    family/*-dev
+     cabol-pascard-  cabol-adabasic- cabol-karda-    cabol-cardalog-
+       <task>          <task>          <task>          <task>
+     family/<lane>-<task> (one exact branch and worktree for each current task)
 ```
 
 ### Skill (do not reinvent)
 
 **Load and follow:** [`glm-lane`](../../../.grok/skills/glm-lane/SKILL.md)
-(user: `~/.grok/skills/glm-lane/SKILL.md`).
+from the controller repository. This reviewed repository copy is authoritative.
 
 | Role | Tooling |
 |------|---------|
 | Coordinator | `spawn_subagent` ×4 with `cwd` = worktree; merges; substrate |
 | Middle-manager | bounded `glm-dispatch.sh --sync` → PG reap → `glm-review-prep.sh` + `make test-<lane>` |
-| GLM | Headless `zcode.cjs --cwd <worktree> --mode yolo [--attach WO]` |
+| GLM | Guarded, bounded `glm-dispatch.sh --sync` with exact task identity |
 
 ### Hard process law
 
@@ -108,10 +109,10 @@ Coordinator (Grok main, …/cabol)
 
 | Lane | Path | Branch | ACL (write) | Test |
 |------|------|--------|-------------|------|
-| PasCard | `…/cabol-pascard` | `family/pascard-dev` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
-| AdaBasic | `…/cabol-adabasic` | `family/adabasic-dev` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
-| Karda | `…/cabol-karda` | `family/karda-dev` | `src/karda` `test/karda` | `make test-karda` |
-| CardaLog | `…/cabol-cardalog` | `family/cardalog-dev` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
+| PasCard | `…/cabol-pascard-<task>` | `family/pascard-<task>` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
+| AdaBasic | `…/cabol-adabasic-<task>` | `family/adabasic-<task>` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
+| Karda | `…/cabol-karda-<task>` | `family/karda-<task>` | `src/karda` `test/karda` | `make test-karda` |
+| CardaLog | `…/cabol-cardalog-<task>` | `family/cardalog-<task>` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
 
 Setup: `m3/scripts/setup-fe-worktrees.sh`.  
 Middle-manager spawn template: §6 and `glm-lane` Mode A.
@@ -140,7 +141,8 @@ language until every WP is `done`.
 
 Coordinator:
 
-1. Writes WO files under `m4/WO-FULL-<LANE>-*.md` (or lane `.glm-wo/`).
+1. Writes WO files under the controller-owned `m4/WO-FULL-<LANE>-*.md`
+   path. Never copies a WO into an FE worktree.
 2. Spawns four subagents with `glm-lane` loaded (prompt in §6).
 3. Harvests PASS tips; merges; updates `FULL-COMPLETION-STATUS.md`.
 4. Re-queues FAIL / residual WOs until §3 clear.
@@ -292,7 +294,7 @@ ORCHESTRATION (mandatory):
 - Spawn ONE middle-manager subagent per lane concurrently
   (cwd = cabol-{pascard,adabasic,karda,cardalog}).
 - Each middle-manager MUST load skill glm-lane
-  (~/.grok/skills/glm-lane/SKILL.md or repo .grok/skills/glm-lane/):
+  (`<controller-root>/.grok/skills/glm-lane/SKILL.md`, the authority):
   write short WORK ORDERs → glm-dispatch → glm-wait → glm-review-prep +
   make test-<lane> → PASS/FAIL report. Max 2 repair WOs per slice.
 - GLM does implementation under ACL only. Middle-manager reviews (no rubber-stamp).
@@ -314,8 +316,8 @@ START:
 ### Middle-manager spawn prompt (template)
 
 ```
-Load and obey skill: $HOME/.grok/skills/glm-lane/SKILL.md
-(or <repo>/.grok/skills/glm-lane/SKILL.md).
+Load and obey skill: <controller-root>/.grok/skills/glm-lane/SKILL.md.
+The controller repository copy is authoritative; do not fall back to `~/.grok`.
 
 You are MIDDLE-MANAGER for lane <NAME>, not the implementer.
 cwd is the isolated worktree. ACL: <paths>. Test: make test-<name>.

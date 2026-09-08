@@ -2,10 +2,8 @@
 
 **Lane:** CardaLog (pane D)
 
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
-
-**Branch:** `family/cardalog-dev`
-
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog-bounded-specialization-r1`
+**Branch:** `family/cardalog-bounded-specialization-r1`
 **ACL (write only):** `src/cardalog`, `test/cardalog`, `examples/cardalog`
 
 **Task:** `OX-H03`

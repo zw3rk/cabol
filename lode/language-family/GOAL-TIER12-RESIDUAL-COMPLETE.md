@@ -86,20 +86,28 @@ Coordinator (Grok, …/cabol)
         ▼               ▼               ▼               ▼
      GLM 5.2         GLM 5.2         GLM 5.2         GLM 5.2
      (zcode yolo)    (zcode yolo)    (zcode yolo)    (zcode yolo)
-     cabol-pascard   cabol-adabasic  cabol-karda     cabol-cardalog
+     cabol-pascard-  cabol-adabasic- cabol-karda-    cabol-cardalog-
+     <task>           <task>          <task>          <task>
 ```
 
 ### Skill
 
-**Load:** `~/.grok/skills/glm-lane/SKILL.md` (or repo `.grok/skills/glm-lane/`).
+**Load:** `<controller-root>/.grok/skills/glm-lane/SKILL.md`. The controller
+repository copy is authoritative; do not fall back to `~/.grok`.
 
 ### GLM implementer (glm-5.2)
 
-Headless ZCode implements under ACL:
+Headless ZCode implements under ACL only through the guarded, bounded
+dispatcher. Define the exact task identity first, then use:
 
 ```bash
-ELECTRON_RUN_AS_NODE=1
-$ZCODE_ELECTRON $ZCODE_CJS --cwd <worktree> --mode yolo [--attach WO] --prompt '…'
+source "$skill_dir/scripts/glm-bounded-sync.sh"
+glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
+  --cwd "$worktree" --lane "$lane" --task "$task" --branch "$branch" \
+  --base "$base" --controller-root "$controller_root" \
+  --wo "$controller_root/lode/language-family/m4/WO-T12-<LANE>-<TASK>.md" \
+  --logdir "$logdir" --sync
+glm_bounded_wait
 ```
 
 **Prefer model / agent profile that targets GLM 5.2** when the harness exposes it
@@ -130,12 +138,14 @@ to a different implementer without noting it in `TIER12-RESIDUAL-STATUS.md`.
 
 | Lane | Path | Branch | ACL (write) | Test |
 |------|------|--------|-------------|------|
-| PasCard | `…/cabol-pascard` | `family/pascard-dev` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
-| AdaBasic | `…/cabol-adabasic` | `family/adabasic-dev` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
-| Karda | `…/cabol-karda` | `family/karda-dev` | `src/karda` `test/karda` | `make test-karda` |
-| CardaLog | `…/cabol-cardalog` | `family/cardalog-dev` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
+| PasCard | `…/cabol-pascard-<task>` | `family/pascard-<task>` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
+| AdaBasic | `…/cabol-adabasic-<task>` | `family/adabasic-<task>` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
+| Karda | `…/cabol-karda-<task>` | `family/karda-<task>` | `src/karda` `test/karda` | `make test-karda` |
+| CardaLog | `…/cabol-cardalog-<task>` | `family/cardalog-<task>` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
 
-Setup: `m3/scripts/setup-fe-worktrees.sh`. Sync worktrees from controller before each wave.
+Setup: `m3/scripts/setup-fe-worktrees.sh` with an exact lane, task, path,
+branch, and base SHA. Each task gets a new worktree; never sync a later task
+into an earlier task's cwd.
 
 ---
 
@@ -162,7 +172,8 @@ Every wave: spawn **all four** MMs when their queues are non-empty.
 | **T1-B** | Blueprint polish if needed | **A5** blueprint | **K4** CLI | **L5** pluc costs |
 | **T2** (after S-T2-REC) | **P1** recursive fold | Optional adopt X6 for FOR | **K1**+**K2** table kernels | Optional residual fold adopt X6 |
 
-Coordinator writes WOs under `m4/WO-T12-<LANE>-*.md` or worktree `.glm-wo/`.
+Coordinator writes WOs under the controller-owned
+`m4/WO-T12-<LANE>-*.md` path. Never copy a WO into an FE worktree.
 
 ### Phase V — Verification (before completed=true)
 
@@ -269,7 +280,7 @@ ORCHESTRATION (mandatory):
 - Spawn ONE middle-manager subagent per lane concurrently
   (cwd = cabol-{pascard,adabasic,karda,cardalog}).
 - Each middle-manager MUST load skill glm-lane
-  (~/.grok/skills/glm-lane/SKILL.md):
+  (`<controller-root>/.grok/skills/glm-lane/SKILL.md`, the authority):
   short WORK ORDERs → glm-dispatch → glm-wait → glm-review-prep +
   make test-<lane> → PASS/FAIL. Max 2 repair WOs per slice.
 - GLM implementer: headless zcode yolo under ACL; target **GLM 5.2**
@@ -290,7 +301,7 @@ START:
 ### Middle-manager spawn prompt (template)
 
 ```
-Load and obey skill: $HOME/.grok/skills/glm-lane/SKILL.md
+Load and obey skill: <controller-root>/.grok/skills/glm-lane/SKILL.md
 
 You are MIDDLE-MANAGER for lane <NAME>, not the implementer.
 cwd is the isolated worktree. ACL: <paths>. Test: make test-<name>.

@@ -123,12 +123,16 @@ Coordinator (Grok, …/cabol)
 
 | Lane | Path | Branch | Write ACL | Test |
 |------|------|--------|-----------|------|
-| pascard | `…/cabol-pascard` | `family/pascard-dev` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
-| adabasic | `…/cabol-adabasic` | `family/adabasic-dev` | `src/adabasic` `test/adabasic` `examples/adabasic` | `make test-adabasic` |
-| karda | `…/cabol-karda` | `family/karda-dev` | `src/karda` `test/karda` `examples/karda` | `make test-karda` |
-| cardalog | `…/cabol-cardalog` | `family/cardalog-dev` | `src/cardalog` `test/cardalog` `examples/cardalog` | `make test-cardalog` |
+| pascard | `…/cabol-pascard-<task>` | `family/pascard-<task>` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
+| adabasic | `…/cabol-adabasic-<task>` | `family/adabasic-<task>` | `src/adabasic` `test/adabasic` `examples/adabasic` | `make test-adabasic` |
+| karda | `…/cabol-karda-<task>` | `family/karda-<task>` | `src/karda` `test/karda` `examples/karda` | `make test-karda` |
+| cardalog | `…/cabol-cardalog-<task>` | `family/cardalog-<task>` | `src/cardalog` `test/cardalog` `examples/cardalog` | `make test-cardalog` |
 | kernel | controller or worktree | `family/kernel-dev` | `src/kernel` `test/kernel` | `make test-kernel` |
 | backend | controller or worktree | `family/backend-dev` | `src/backend` `test/backend` | `make test-backend` |
+
+Every FE work order must choose one exact task identifier and pass its path,
+branch, base SHA, and controller root through `fe-task-guard.sh`. Never reuse a
+shared lane worktree for a later task.
 
 ### Hard process law
 

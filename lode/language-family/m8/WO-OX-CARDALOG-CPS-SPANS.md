@@ -1,8 +1,8 @@
 # WORK ORDER — CardaLog / migrate real CPS source spans
 
 **Lane:** `cardalog`
-**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
-**Branch:** `family/cardalog-dev`
+**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-cardalog-cps-spans-r1`
+**Branch:** `family/cardalog-cps-spans-r1`
 **ACL (write only):** `src/cardalog`, `test/cardalog`, `examples/cardalog`
 **Planning state:** dispatch only after the reviewed located-CPS substrate is
 merged and the lane is re-pinned to that integration base
