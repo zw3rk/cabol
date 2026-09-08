@@ -1344,6 +1344,17 @@ the approved pre-D123 canonical/ABI repair; it does not lift that freeze.
 
 ## RP-01 — Bind the accepted process directory and relative output leaf
 
+The separate implementation-provider decision also remains pending: permit
+the existing lane subagents to implement the remaining approved frontend
+repairs directly with GPT-5.6-sol in their isolated task worktrees. This would
+be a user-authorized exception to `CLAUDE.md`'s GLM offload rule after repeated
+bounded GLM failures. It would preserve all frontend ACLs, required tests,
+independent reviews and controller-owned integration. It would not authorize
+frontend implementation in the controller cwd, protected test changes beyond
+approved IDs, a push, or Wave 6 expansion. Failed GLM partials must be preserved
+and reviewed before use. The existing asynchronous question asks for this
+specific provider exception; it has no submitted answer.
+
 **Prepared:** 2026-09-08. **Decision:** pending user review.
 
 The recovered exact-candidate D123 run attempted every route twice (40 routes,
