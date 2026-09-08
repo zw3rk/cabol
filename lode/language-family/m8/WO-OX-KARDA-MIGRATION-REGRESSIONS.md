@@ -1,8 +1,8 @@
 # WORK ORDER — Karda / pin R5 migration regressions
 
 **Lane:** `karda`
-**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-karda`
-**Branch:** `family/karda-dev`
+**Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-karda-migration-regressions-r1`
+**Branch:** `family/karda-migration-regressions-r1`
 **ACL (write only):** `src/karda`, `test/karda`
 **Test target:** `make test-karda`
 **Base tip:** `f1153f91`

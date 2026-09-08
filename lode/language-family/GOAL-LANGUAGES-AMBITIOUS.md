@@ -119,21 +119,28 @@ These block “language done” claims that depend on chain context:
 | Role | Path | Implements |
 |------|------|------------|
 | Controller (Grok) | `…/cabol` | S-SC, S-BE009, S-036, S-032, merges, gates, readiness reports, WORK ORDERs |
-| B PasCard | `…/cabol-pascard` `family/pascard-dev` | PASC-* via GLM |
-| A AdaBasic | `…/cabol-adabasic` | ABAS-* via GLM |
-| C Karda | `…/cabol-karda` | KARD-* via GLM |
-| D CardaLog | `…/cabol-cardalog` | CLOG-* via GLM |
+| B PasCard | `…/cabol-pascard-<task>` `family/pascard-<task>` | PASC-* via GLM |
+| A AdaBasic | `…/cabol-adabasic-<task>` `family/adabasic-<task>` | ABAS-* via GLM |
+| C Karda | `…/cabol-karda-<task>` `family/karda-<task>` | KARD-* via GLM |
+| D CardaLog | `…/cabol-cardalog-<task>` `family/cardalog-<task>` | CLOG-* via GLM |
 
 ### Always
 
 1. FE code lands **only** in the matching worktree under the pane ACL.
 2. Controller **writes WORK ORDERs** (acceptance tests + paths + non-goals)
-   and **dispatches** via headless zcode in that cwd:
-   `m3/scripts/fe-worker-pane.sh` defines `zrun`; one-shot:
+   and **dispatches** through the exact-worktree guard in that cwd:
    ```bash
-   ELECTRON_RUN_AS_NODE=1 /Applications/ZCode.app/Contents/MacOS/ZCode \
-     /Applications/ZCode.app/Contents/Resources/glm/zcode.cjs \
-     --cwd "$CABOL_PASCARD_ROOT" --mode yolo --prompt "…"
+   skill_dir="$CABOL_CTRL_ROOT/.grok/skills/glm-lane"
+   source "$skill_dir/scripts/glm-bounded-sync.sh"
+   glm_bounded_start 1800 "$skill_dir/scripts/glm-dispatch.sh" \
+     --lane pascard --task "$task" --cwd "$CABOL_PASCARD_ROOT" \
+     --branch "$branch" --base "$base" --controller-root "$CABOL_CTRL_ROOT" \
+     --wo path/to/WORK-ORDER.md --sync
+   set +e
+   glm_bounded_wait
+   dispatch_ec=$?
+   set -e
+   test "$dispatch_ec" -eq 0
    ```
 3. Controller **merges** after green `make test-<fe>` and updates
    `LANGUAGE-READINESS.md`.
@@ -144,6 +151,7 @@ These block “language done” claims that depend on chain context:
 1. **Never** implement `src/pascard|adabasic|karda|cardalog` (or their
    tests/examples) in the controller tree as a shortcut.
 2. **Never** four GLMs on one cwd. Setup: `m3/scripts/setup-fe-worktrees.sh`.
+   Never use the retired shared `cabol-<lane>` / `family/<lane>-dev` lanes.
 3. **Never** mark ambitious goal progress based only on controller DIY FE.
 
 **Mirrored in project `Agents.md`** (“Language-family controller vs GLM”).

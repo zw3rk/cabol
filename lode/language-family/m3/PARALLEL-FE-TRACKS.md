@@ -1,5 +1,8 @@
 # Parallel FE tracks — AdaBasic / Karda / CardaLog (prototypes)
 
+> **Dispatch status:** Historical record only; not dispatchable. “Active”
+> below describes the M3 prototype period; shared lane branches are retired.
+
 **Status:** Active strategy for panes A/C/D. Does **not** compete with
 PasCard product (pane B).  
 **Authority:** `PROGRAMME-PLAN.md` §language roles + M3 portfolio gate;

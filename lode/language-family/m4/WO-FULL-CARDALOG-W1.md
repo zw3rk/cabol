@@ -1,5 +1,8 @@
 # WORK ORDER — CardaLog full-completion wave 1
 
+> **Dispatch status:** Historical record only; not dispatchable. The shared
+> worktree identity below describes the completed wave and must not be reused.
+
 **Lane:** cardalog · **cwd:** cabol-cardalog · **ACL:** src/cardalog test/cardalog  
 **Test:** `make test-cardalog`  
 **Goal:** GOAL-FOUR-LANGUAGES-COMPLETE.md §3.3

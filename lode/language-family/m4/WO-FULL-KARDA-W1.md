@@ -1,5 +1,8 @@
 # WORK ORDER — Karda full-completion wave 1
 
+> **Dispatch status:** Historical record only; not dispatchable. The shared
+> worktree identity below describes the completed wave and must not be reused.
+
 **Lane:** karda · **cwd:** cabol-karda · **ACL:** src/karda test/karda lode/language-family/karda  
 **Test:** `make test-karda`  
 **Goal:** GOAL-FOUR-LANGUAGES-COMPLETE.md §3.4 — **library exit revoked**

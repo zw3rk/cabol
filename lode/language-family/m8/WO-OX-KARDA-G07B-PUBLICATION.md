@@ -1,8 +1,8 @@
 # WORK ORDER — Karda G07B / coherent CLI publication
 
 **Lane:** `karda`
-**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-karda`
-**Branch:** `family/karda-dev`
+**Cwd:** `/Users/angerman/Projects/zw3rk/cabol-karda-g07b-publication-r1`
+**Branch:** `family/karda-g07b-publication-r1`
 **Base:** accepted G07A tip, which includes the accepted
 `WO-OX-KARDA-G07S-OS-SUBSTRATE` prerequisite
 **Test target:** `make test-karda`

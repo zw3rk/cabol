@@ -1,7 +1,7 @@
 # WORK ORDER — CardaLog CLOG-0…2 residual (GLM pane D)
 
-**cwd:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`  
-**branch:** `family/cardalog-dev`  
+**Dispatch identity:** the launcher-validated `CABOL_FE_ROOT`,
+`CABOL_FE_TASK`, `CABOL_FE_BRANCH`, and `CABOL_FE_BASE` environment values.
 **ACL write only:** `src/cardalog/` `test/cardalog/` `examples/cardalog/` (create if needed)  
 **Do not touch:** other FE packages, kernel/backend
 

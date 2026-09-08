@@ -114,11 +114,12 @@ write only its frozen ACL.
 
 For frontend paths under `src/{pascard,adabasic,cardalog,karda}`,
 `test/{...}`, and `examples/{...}`, a Luna subagent is the middle-manager, not
-the direct implementer. It must load `~/.grok/skills/glm-lane/SKILL.md`, create
-the matching isolated FE worktree, write a bounded WORK ORDER, dispatch GLM via
-`glm-dispatch.sh`, wait, inspect the complete response/log/diff/commits, run the
-lane tests independently, and reject or issue a repair work order. Controller
-DIY frontend implementation is forbidden.
+the direct implementer. It must load the authoritative
+`<controller-root>/.grok/skills/glm-lane/SKILL.md`, create the matching isolated
+FE worktree, write a bounded WORK ORDER, dispatch GLM via `glm-dispatch.sh`,
+wait, inspect the complete response/log/diff/commits, run the lane tests
+independently, and reject or issue a repair work order. Controller DIY frontend
+implementation is forbidden.
 
 Use actual gpt-5.6-luna through the configured dispatcher when a collaboration
 slot does not expose Luna directly:

@@ -125,10 +125,10 @@ Coordinator (Grok, …/cabol)
 |------|------|--------------------|-----------|------|
 | kernel | controller `…/cabol` **or** `…/cabol-kernel` | `family/kernel-dev` | `src/kernel` `test/kernel` | `make test-kernel` |
 | backend | controller **or** `…/cabol-backend` | `family/backend-dev` | `src/backend` `test/backend` | `make test-backend` |
-| pascard | `…/cabol-pascard` | `family/pascard-dev` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
-| adabasic | `…/cabol-adabasic` | `family/adabasic-dev` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
-| karda | `…/cabol-karda` | `family/karda-dev` | `src/karda` `test/karda` | `make test-karda` |
-| cardalog | `…/cabol-cardalog` | `family/cardalog-dev` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
+| pascard | `…/cabol-pascard-<task>` | `family/pascard-<task>` | `src/pascard` `test/pascard` `examples/pascard` | `make test-pascard` |
+| adabasic | `…/cabol-adabasic-<task>` | `family/adabasic-<task>` | `src/adabasic` `test/adabasic` | `make test-adabasic` |
+| karda | `…/cabol-karda-<task>` | `family/karda-<task>` | `src/karda` `test/karda` | `make test-karda` |
+| cardalog | `…/cabol-cardalog-<task>` | `family/cardalog-<task>` | `src/cardalog` `test/cardalog` | `make test-cardalog` |
 
 Setup kernel/backend worktrees if parallelizing substrate:
 
@@ -221,7 +221,7 @@ START:
 ### Middle-manager spawn template
 
 ```
-Load skill: $HOME/.grok/skills/glm-lane/SKILL.md
+Load skill: <controller-root>/.grok/skills/glm-lane/SKILL.md
 
 You are MIDDLE-MANAGER for lane <NAME>, not the implementer.
 cwd = isolated worktree. ACL: <paths>. Test: make test-<name>.

@@ -1,5 +1,8 @@
 # WORK ORDER — CardaLog surface retirement (typed Datalog only)
 
+> **Dispatch status:** Historical record only; not dispatchable. This accepted
+> retirement packet records its original lane identity; do not rerun it there.
+
 **Lane:** CardaLog
 **Cwd / worktree:** `/Users/angerman/Projects/zw3rk/cabol-cardalog`
 **Branch:** `family/cardalog-dev`

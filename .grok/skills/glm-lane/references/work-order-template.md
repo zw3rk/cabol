@@ -1,11 +1,13 @@
 # WORK ORDER — `<lane>` / `<short-title>`
 
-**Lane:** `<pascard|adabasic|karda|cardalog|…>`  
-**Cwd / worktree:** `<absolute path>`  
-**Branch:** `<family/*-dev>`  
-**ACL (write only):** `<paths>`  
-**Test target:** `make test-<lane>` (or exact command)  
-**Base tip (optional):** `<short sha>`
+**Lane:** `<pascard|adabasic|karda|cardalog|…>`
+**Task:** `<task>`
+**Cwd / worktree:** `<absolute path>/cabol-<lane>-<task>`
+**Branch:** `family/<lane>-<task>`
+**ACL (write only):** `<paths>`
+**Test target:** `make test-<lane>` (or exact command)
+**Base tip (required):** `<exact 40-hex reviewed controller commit>`
+**Controller root:** `<absolute controller repository path>`
 
 ## Goal
 

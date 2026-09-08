@@ -1,5 +1,8 @@
 # WORK ORDER — AdaBasic M3 teaching vertical (Pane A / GLM)
 
+> **Dispatch status:** Historical record only; not dispatchable. The shared
+> worktree and branch below describe the completed run and must not be reused.
+
 WORKTREE ONLY: /Users/angerman/Projects/zw3rk/cabol-adabasic
 BRANCH: family/adabasic-dev
 WRITE ONLY: src/adabasic/ test/adabasic/ lode/language-family/adabasic/

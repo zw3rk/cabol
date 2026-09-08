@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Mock ZCode electron entry for glm-dispatch regression tests.
-# Set MOCK_GLM_MODE: ok | zero | fail | slow | hang | stubborn | commit
+# Set MOCK_GLM_MODE: ok | zero | fail | slow | hang | stubborn | orphan | commit
 set -euo pipefail
 
-if [[ -n "${MOCK_GLM_PIDFILE:-}" ]]; then
-  echo $$ >"$MOCK_GLM_PIDFILE"
+mock_pidfile="${MOCK_GLM_PIDFILE:-}"
+if [[ -z "$mock_pidfile" && -n "${MOCK_GLM_PIDDIR:-}" ]]; then
+  mock_pidfile="$MOCK_GLM_PIDDIR/${CABOL_FE_LANE:-unknown}.pid"
+fi
+if [[ -n "$mock_pidfile" ]]; then
+  echo $$ >"$mock_pidfile"
 fi
 
 shift || true # zcode.cjs path (ignored)
@@ -25,7 +29,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-case "${MOCK_GLM_MODE:-ok}" in
+mock_mode_var="MOCK_GLM_MODE_$(printf '%s' "${CABOL_FE_LANE:-}" \
+  | tr '[:lower:]' '[:upper:]')"
+mock_mode="${!mock_mode_var:-${MOCK_GLM_MODE:-ok}}"
+
+case "$mock_mode" in
   zero)
     ;;
   fail)
@@ -48,8 +56,21 @@ case "${MOCK_GLM_MODE:-ok}" in
       sleep 1 || true
     done
     ;;
+  orphan)
+    [[ -n "${MOCK_GLM_ORPHAN_PIDFILE:-}" ]] || {
+      echo "mock-zcode: MOCK_GLM_ORPHAN_PIDFILE is required" >&2
+      exit 2
+    }
+    (
+      trap '' HUP
+      exec sleep "${MOCK_GLM_HANG_SECONDS:-120}"
+    ) &
+    echo "$!" >"$MOCK_GLM_ORPHAN_PIDFILE"
+    echo "mock-zcode: direct child exited; descendant remains"
+    ;;
   commit)
-    if [[ -n "$CWD" && -d "$CWD/.git" ]]; then
+    if [[ -n "$CWD" ]] \
+      && git -C "$CWD" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
       git -C "$CWD" commit --allow-empty -m "mock glm lane commit" >/dev/null 2>&1 || true
     fi
     echo "mock-zcode: committed"

@@ -26,11 +26,12 @@ make this change.
 ## Worker law
 
 Use a fresh isolated Karda worktree from a recorded controller base. One Luna
-middle-manager must read `~/.grok/skills/glm-lane/SKILL.md`, freeze this work
-order in the lane, dispatch a qualified actual GLM frontend worker, inspect
-all model and dispatcher evidence, and independently run every gate. The
-controller must not edit Karda frontend paths. Dispatcher exit 0 is not
-acceptance. At most two materially different repair attempts. Never push.
+middle-manager must read the authoritative
+`<controller-root>/.grok/skills/glm-lane/SKILL.md`, freeze this work order in
+the lane, dispatch a qualified actual GLM frontend worker, inspect all model
+and dispatcher evidence, and independently run every gate. The controller must
+not edit Karda frontend paths. Dispatcher exit 0 is not acceptance. At most
+two materially different repair attempts. Never push.
 
 The accepted worker evidence must record both requested and provider-returned
 model identities. A client request for GLM-5.2 does not prove the provider

@@ -1,5 +1,8 @@
 # WORK ORDER — Karda K2C public live `eval` / `cost`
 
+> **Dispatch status:** Historical record only; not dispatchable. The shared
+> lane identity below describes the completed packet and must not be reused.
+
 You are the implementation worker in the isolated Karda worktree:
 
 `/Users/angerman/Projects/zw3rk/cabol-karda`
