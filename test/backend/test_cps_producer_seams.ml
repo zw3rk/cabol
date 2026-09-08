@@ -318,6 +318,41 @@ let test_display_loop _ =
     [C.VInt 0,Some use]
     (trace_arguments None (Cabol_cps.Optimize.optimize_term cps.body))
 
+let test_dynamic_index_authored_use _ =
+  let filename = fixture "array_assign_dynamic_test" ".cabol" in
+  List.iter (fun pretty ->
+    let ast,text,mappings = compile ~pretty filename (read filename) in
+    let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
+      | A.MoveStmt (_,A.OpArrayAccess (_, [A.OpIdentifier _])) -> Some s.loc
+      | _ -> None) (statements ast) |> Option.get in
+    let operand = Str.regexp "(builtin subtractInteger)[ \n]+\\((con integer 2)\\)[ \n]+(con integer 1)" in
+    (* The fixture has a read and a write conversion. The generated write
+       initializer follows the read initializer in this emitted term. Check
+       both occurrences exist before selecting the write's operand. *)
+    ignore (Str.search_forward operand text 0);
+    let next = Str.match_end () in
+    ignore (Str.search_forward operand text next);
+    assert_owner "dynamic MOVE index is an authored use" use
+      (at_offset text mappings (Str.group_beginning 1)) "2") [false;true]
+
+let test_datum_replacement_authored_use _ =
+  let filename = "../../examples/complex/hydra_channel.cabol" in
+  List.iter (fun pretty ->
+    let ast,text,mappings = compile ~pretty filename (read filename) in
+    let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
+      | A.AssertStmt (A.AssertOutputDatumFrom _) -> Some s.loc
+      | _ -> None) (statements ast) |> Option.get in
+    let operand = Str.regexp "(builtin iData)[ \n]+\\((con integer 1)\\)" in
+    let rec check start count =
+      match (try Some (Str.search_forward operand text start) with Not_found -> None) with
+      | None -> assert_equal ~msg:"two inlined PHASE replacement arguments" 2 count
+      | Some _ ->
+          let offset = Str.group_beginning 1 and next = Str.match_end () in
+          assert_owner "datum replacement is an ASSERT use" use
+            (at_offset text mappings offset) "1";
+          check next (count+1)
+    in check 0 0) [false;true]
+
 let () = run_test_tt_main ("CPS producer seams" >::: [
   "independent loop scalar producers" >:: test_loop;
   "shifted renamed reordered scalar producers" >:: test_shifted_reordered_loop;
@@ -331,4 +366,6 @@ let () = run_test_tt_main ("CPS producer seams" >::: [
   "wrapped RHS uses and binders" >:: test_wrapped_rhs_and_binders;
   "CONTINUE before independent loop scalar" >:: test_continue_loop;
   "DISPLAY operand versus appended loop" >:: test_display_loop;
+  "dynamic-index MOVE retains authored use" >:: test_dynamic_index_authored_use;
+  "datum replacement retains authored use" >:: test_datum_replacement_authored_use;
 ])

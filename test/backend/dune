@@ -28,7 +28,9 @@
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser ounit2 str)
  (deps
   (glob_files ../golden/sourcemaps/perform_until_test/*)
-  (glob_files ../golden/sourcemaps/evaluate_range_test/*)))
+  (glob_files ../golden/sourcemaps/evaluate_range_test/*)
+  (glob_files ../golden/sourcemaps/array_assign_dynamic_test/*)
+  ../../examples/complex/hydra_channel.cabol))
 
 ; Mock determinism + BE-E010; real compile_from_cps C00 / BE-E010 / invariant.
 
