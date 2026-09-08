@@ -13,10 +13,12 @@ touch "$mock_zcode"
 # shellcheck disable=SC1091
 source "$repo_root/scripts/test/family/glm_test_process_cleanup.sh"
 glm_test_cleanup_init
+source "$repo_root/scripts/test/family/glm_test_diagnostics.sh"
+glm_test_diagnostics_init
 
 cleanup() {
   cleanup_ec=$?
-  trap - EXIT
+  trap - EXIT ERR
   set +e
   glm_test_cleanup_drain
   drain_ec=$?
@@ -24,7 +26,8 @@ cleanup() {
     glm_test_cleanup_assert_pidfile_dead "$pidfile" || cleanup_pidfile_ec=1
   done < <(find "$mock_piddir" -type f -name '*.pid' -print 2>/dev/null)
   test "${cleanup_pidfile_ec:-0}" -eq 0 || drain_ec=1
-  if test "${GLM_TEST_KEEP_WORKDIR:-0}" = 1 || test "$drain_ec" -ne 0; then
+  if test "${GLM_TEST_KEEP_WORKDIR:-0}" = 1 || test "$drain_ec" -ne 0 \
+    || test "$cleanup_ec" -ne 0; then
     echo "kept launcher test workdir: $workdir" >&2
   else
     rm -rf -- "$workdir"
@@ -83,6 +86,7 @@ assert_no_residue() {
 
 run_stubborn_case() {
   local launcher="$1" label="$2" logdir ec lane launcher_pid
+  glm_test_phase "$label:start"
   logdir="$workdir/$label"
   rm -rf -- "$mock_piddir"
   mkdir -p "$mock_piddir" "$logdir"
@@ -102,6 +106,7 @@ run_stubborn_case() {
   for lane in "${lanes[@]}"; do
     glm_test_cleanup_register_pidfile "$mock_piddir/$lane.pid"
   done
+  glm_test_phase "$label:workers-registered"
   set +e
   wait "$launcher_pid"
   ec=$?
@@ -110,6 +115,7 @@ run_stubborn_case() {
     124 | 137) ;;
     *) echo "$label: expected aggregated timeout, got $ec" >&2; return 1 ;;
   esac
+  glm_test_phase "$label:launcher-returned-$ec"
   for lane in "${lanes[@]}"; do
     test -f "$logdir/$lane.result.env" || {
       echo "$label: missing aggregated result for $lane" >&2
@@ -117,10 +123,12 @@ run_stubborn_case() {
     }
     grep -Eq '^EXIT=(124|137)$' "$logdir/$lane.result.env" || {
       echo "$label: wrong timeout result for $lane" >&2
+      cat "$logdir/$lane.result.env" >&2
       return 1
     }
   done
   assert_no_residue "$label"
+  glm_test_phase "$label:done"
 }
 
 process_group_alive() {
@@ -136,6 +144,7 @@ run_signal_case() {
   local logdir lane pid manager_pid timeout_pid writer_pgid timeout_pgid
   local launcher_pid launcher_pgid ec
   local manager_pids=() writer_pgids=() timeout_pgids=()
+  glm_test_phase "$label:start"
   logdir="$workdir/$label"
   rm -rf -- "$mock_piddir"
   mkdir -p "$mock_piddir" "$logdir"
@@ -218,6 +227,7 @@ run_signal_case() {
 
 run_success_case() {
   local launcher="$1" label="$2" logdir lane ec launcher_pid
+  glm_test_phase "$label:start"
   logdir="$workdir/$label"
   rm -rf -- "$mock_piddir"
   mkdir -p "$mock_piddir" "$logdir"
@@ -277,6 +287,7 @@ done
 run_success_case "${launchers[0]}" success
 
 # One lane failure must not prevent the parent from harvesting the other three.
+glm_test_phase aggregate:start
 rm -rf -- "$mock_piddir"
 mkdir -p "$mock_piddir"
 export MOCK_GLM_MODE=ok MOCK_GLM_MODE_ADABASIC=fail
