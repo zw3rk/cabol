@@ -78,3 +78,8 @@
  (name test_cps_map_snapshot)
  (modules test_cps_map_snapshot)
  (libraries cabol.backend cabol.common cabol.cps ounit2 str))
+
+(test
+ (name test_paid_phase_spans)
+ (modules test_paid_phase_spans)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2))
