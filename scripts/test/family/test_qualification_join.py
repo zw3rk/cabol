@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Private qualification joins; neutral fixtures never grant review approval."""
 import copy
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -134,6 +136,26 @@ class QualificationJoinTests(unittest.TestCase):
                             declared_variant=wrong_route,
                             semantic_variant=semantic_variant),
                             ("L2", "abi case set incomplete"))
+
+    def test_completion_requires_exact_forty_routes(self):
+        # Isolate the final set predicate; these mocked derived rows are not
+        # evidence records and never bypass the real audit outside this test.
+        complete = [tuple(row[:3]) + ("L4", "L4", "test-only")
+                    for row in self.manifest["implementation_rows"]]
+        mutations = [([], 1), (complete[:-1], 1),
+                     (complete[:-1] + [complete[0]], 1),
+                     (complete + [complete[0]], 1),
+                     ([tuple(complete[0][:4]) + ("L3", "missing")]
+                      + complete[1:], 1), (complete, 0)]
+        for rows, expected in mutations:
+            with self.subTest(count=len(rows), expected=expected), \
+                    mock.patch.object(law, "audit", return_value=0), \
+                    mock.patch.object(law, "load_manifest", return_value=self.manifest), \
+                    mock.patch.object(law, "promotion_rows", return_value=(rows, [])), \
+                    contextlib.redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(law.completeness(), expected)
+                self.assertIn("EXPECTED-COMPLETE:" if expected == 0
+                              else "EXPECTED-INCOMPLETE:", stdout.getvalue())
 
 
 if __name__ == "__main__":
