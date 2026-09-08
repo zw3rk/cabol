@@ -51,8 +51,10 @@ let contains ~needle haystack =
 let quote = Filename.quote
 
 let remove_path path =
-  if Sys.file_exists path then
-    if Sys.is_directory path then Unix.rmdir path else Sys.remove path
+  match Unix.lstat path with
+  | { Unix.st_kind = Unix.S_DIR; _ } -> Unix.rmdir path
+  | _ -> Sys.remove path
+  | exception Unix.Unix_error (Unix.ENOENT, _, _) -> ()
 
 let with_temp_dir label f =
   let path = Filename.temp_file ("pascard_alias_" ^ label ^ "_") "" in
@@ -301,6 +303,88 @@ let test_alias_refusal_precedes_compilation _ =
       assert_source_and_sentinels_preserved base malformed ~skip:[];
       assert_no_residue root)
 
+type resolution_failure = Leaf_loop | Parent_loop | Non_directory
+
+let resolution_failure_case label kind =
+  let kind_name =
+    match kind with
+    | Leaf_loop -> "symlink loop"
+    | Parent_loop -> "symlink loop in parent"
+    | Non_directory -> "non-directory parent"
+  in
+  (label ^ " refuses " ^ kind_name)
+  >:: fun _ ->
+  with_temp_dir "resolution" (fun root ->
+      let base = default_roles root in
+      let malformed = read_text fc00_path ^ "\n@@@\n" in
+      write_source_and_sentinels base malformed;
+      let obstacle = Filename.concat root "obstacle" in
+      let invalid_path, error =
+        match kind with
+        | Leaf_loop | Parent_loop ->
+            Unix.symlink obstacle obstacle;
+            ( (if kind = Leaf_loop then obstacle
+               else Filename.concat obstacle "output"),
+              Unix.ELOOP )
+        | Non_directory ->
+            write_text obstacle "obstacle sentinel\n";
+            (Filename.concat obstacle "output", Unix.ENOTDIR)
+      in
+      let roles = set_role_path base label invalid_path in
+      let status, stdout_text, stderr_text = run_profile roles root in
+      assert_equal ~msg:"resolution error exits 2" ~printer:string_of_int 2 status;
+      assert_equal ~msg:"resolution error has empty stdout" ~printer:(fun s -> s)
+        "" stdout_text;
+      let right_label = if label = "source" then "--out" else label in
+      assert_equal ~msg:"resolution error precedes malformed source diagnostics"
+        ~printer:(fun s -> s)
+        (Printf.sprintf
+           "pascard compile: cannot validate source and %s (realpath(%s): %s)\n"
+           right_label invalid_path (Unix.error_message error))
+        stderr_text;
+      assert_source_and_sentinels_preserved base malformed ~skip:[];
+      (match kind with
+      | Leaf_loop | Parent_loop ->
+          assert_equal ~msg:"loop symlink preserved" ~printer:(fun s -> s)
+            obstacle (Unix.readlink obstacle)
+      | Non_directory ->
+          assert_equal ~msg:"non-directory sentinel preserved" ~printer:(fun s -> s)
+            "obstacle sentinel\n" (read_text obstacle));
+      remove_path obstacle;
+      assert_no_residue root)
+
+let test_distinct_symlink_parent_positive _ =
+  with_temp_dir "symlink_parent" (fun root ->
+      let base = default_roles root in
+      let source_bytes = read_text fc00_path in
+      write_text base.src source_bytes;
+      let parent_link = Filename.concat root "parent-link" in
+      Unix.symlink root parent_link;
+      let roles =
+        List.fold_left
+          (fun roles (label, path) ->
+            set_role_path roles label
+              (Filename.concat parent_link (Filename.basename path)))
+          base (output_roles base)
+      in
+      let status, stdout_text, stderr_text = run_profile roles root in
+      assert_equal ~msg:"distinct symlink-parent outputs succeed"
+        ~printer:string_of_int 0 status;
+      assert_equal ~msg:"success stdout is empty" ~printer:(fun s -> s) ""
+        stdout_text;
+      assert_equal ~msg:"success stderr is empty" ~printer:(fun s -> s) ""
+        stderr_text;
+      List.iter
+        (fun (label, path) ->
+          assert_bool (label ^ " is nonempty") ((Unix.stat path).Unix.st_size > 0))
+        (output_roles base);
+      assert_equal ~msg:"source preserved" ~printer:(fun s -> s) source_bytes
+        (read_text base.src);
+      assert_equal ~msg:"parent symlink preserved" ~printer:(fun s -> s) root
+        (Unix.readlink parent_link);
+      remove_path parent_link;
+      assert_no_residue root)
+
 let suite =
   "pascard-public-profile-alias"
   >::: [
@@ -308,6 +392,8 @@ let suite =
          >:: test_distinct_paths_positive;
          "alias refusal precedes compilation of a malformed source"
          >:: test_alias_refusal_precedes_compilation;
+         "distinct outputs through a symlink parent succeed"
+         >:: test_distinct_symlink_parent_positive;
        ]
      @ List.concat
          (List.map
@@ -315,5 +401,11 @@ let suite =
                List.map (fun kind -> alias_refusal_case pair kind)
                  [ Exact_path; Dot_segment; Symlink_alias; Hardlink_alias ])
             all_label_pairs)
+     @ List.concat_map
+         (fun label ->
+           List.map (resolution_failure_case label)
+             [ Leaf_loop; Parent_loop; Non_directory ])
+         [ "source"; "--out"; "--compact-out"; "--map";
+           "--fingerprint"; "--blueprint" ]
 
 let () = run_test_tt_main suite
