@@ -1,0 +1,13 @@
+{
+  "head": "f0eb63c30a7905ee76f87ed864ebaf47ca142ccf",
+  "command": [
+    "timeout",
+    "--kill-after=30s",
+    "900s",
+    "make",
+    "test-receipt-d3-input"
+  ],
+  "exit": 0,
+  "elapsed": 205.07104691583663,
+  "log_sha256": "aa5d71aa880bf7f859d95822dbdd3734c1d3b1c37a65ece46414c271f2300af3"
+}

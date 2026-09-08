@@ -1168,3 +1168,24 @@ and seven join regressions. It rejects the22 stale tracked source observations
 rather than refreshing them. An explicitly unaccepted preliminary fresh53
 source observation run is scheduled next; final roots still wait the frozen
 proposed document bytes and reviewed final source composition.
+
+### D3 protected test boundary closed
+
+`D3-FACT-ROOT-GOLDEN-01` explicitly approved the independently derived
+one-line root update. Applied file bytes equal the exact proposed SHA-256
+`cc5c64d51bf1fd98a3355ba4df7b51a64ac98de5e187c7369052ac162d6b6d42`.
+Isolated candidate `f0eb63c30` passed bounded `make test-receipt-d3-input`: all
+ten unit cases and the full installed R1/R2/R3/R4/D3-input boundary pass.
+Exit0 in205.071047s, Dune jobs1 and OUnit sequential. Exact log SHA-256:
+`aa5d71aa880bf7f859d95822dbdd3734c1d3b1c37a65ece46414c271f2300af3`.
+The independent reconstruction and dumper review remain preserved; no actual
+execution/vector/map/public-schema bytes were changed by this test update.
+S01 source approval and package green are also preserved; integrated at
+`53319654b`. The controller is integrating the exact D3 test-only descendant.
+
+Private exporter source review requested three bounded repairs. The full
+report is preserved verbatim at commit `42a9cdf30`. Overflow conversion has
+paired RED/GREEN commits (`9dd925a0b`/`6c67fe02d`,10/10). The source owner is
+reproducing reuse-A-as-B before sealing opaque generation captures, then
+repairing truthful late-finalization outcomes with fault injection. Those
+repairs and the remaining complete producer are already authorized.
