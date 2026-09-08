@@ -212,7 +212,7 @@ let test_retained_route_matrix _ =
           let context = positive id in
           bound ~label:(id ^ "/signatories") ~maximum:8
             ~required:(tx_field P.TxInfo.signatories context |> list_data)
-            ~filler:(fun _ -> bytes (String.make 28 'x'))
+            ~filler:(fun i -> bytes (String.make 27 'x' ^ String.make 1 (Char.chr i)))
             ~replace:(fun items -> with_tx_field P.TxInfo.signatories (U.DataList items)) context) ids;
       if String.starts_with ~prefix:"FC05/" route then (
         bound ~label:"claim-outputs" ~maximum:8
