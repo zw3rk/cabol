@@ -7,13 +7,15 @@
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
 **2026-09-08 integration update:** reviewed route/source repairs are composed
-on `integration/four-language-completion-20260908` through `b2d3d71bf`.
+on `integration/four-language-completion-20260908` through `91688e23a`.
 The independently approved D04 live-chain slice now reproduces five exact
 contexts with a freshly built official-ledger extractor. After integration,
 AdaBasic, Karda, CardaLog, portfolio 31/31, native identity 5/5 and all four
-installed compile profiles pass. PasCard has one failing PC-03 interface
-digest assertion under investigation; its full gate passed at `3df505f05`
-before D04. The route runner previously passed 13/13.
+installed compile profiles pass. The exact approved D04 PasCard CMI pins
+are now integrated: the independently reviewed lane passed its full suite,
+and the controller PC-03 installed test passed 3/3 after integration. Later
+UP-01 composition has not yet qualified another CMI boundary. The route
+runner previously passed 13/13.
 The independently approved shared S8/O8/I64/P64 backend
 profile also passes on the composed branch. Frontend adoption of those bounds,
 source-location repairs, live artifact composition, and renewed qualification
