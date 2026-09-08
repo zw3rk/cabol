@@ -371,6 +371,15 @@ module ListUpdate = struct
       [PTailList] calls on an empty list will fault at runtime — same
       contract as the existing array READ path. *)
   let update_at_dynamic_index list_term idx_term new_value dest_name body =
+    (* This operand is consumed by the destination's one-based index
+       conversion, even though that conversion follows internal continuations.
+       Pin it when this update is built, before later statements are appended.
+       Do not locate the supplied continuation or generated accumulator uses. *)
+    let index_use =
+      match !current_stmt_loc with
+      | Some loc when loc.filename <> "" -> TLocated (loc, idx_term)
+      | _ -> idx_term
+    in
     let update_fn = fresh_var "upd_at" in
     let self = "self" in
     let lst_param = fresh_var "upd_lst" in
@@ -429,5 +438,5 @@ module ListUpdate = struct
              TLet (dest_name,
                TApp (TApp (TVar update_fn, [list_term]), [TVar zero_based_idx]),
                body),
-             TPrimApp (PSub, [idx_term; TVar cobol_one], k_sub)))))
+             TPrimApp (PSub, [index_use; TVar cobol_one], k_sub)))))
 end

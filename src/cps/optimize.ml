@@ -348,30 +348,90 @@ let rec fold_constants term =
   | THalt t -> THalt (fold_constants t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
-(** Main optimization pass *)
-let rec optimize_term term =
+(** Pin a scalar reference to its authored use, or its binding's producer
+    where no authored use exists. A located binding owns its RHS; its appended
+    continuation does not become a use of that binding's source statement.
+    Run before optimizing the continuation, while those binding boundaries
+    still exist. Explicit expression/statement uses keep their old policy. *)
+let scalar_substitution_uses x producer term =
+  let rec walk use_origin term =
+    (* Keep the context outside the entire wrapper chain separate from the
+       nearest authored location inside it. Wrapping a binding twice must
+       not turn its appended continuation into a use of that statement. *)
+    let rec located origin = function
+      | TLocated (loc, inner) ->
+          let origin = if loc.Cabol_common.Ast.filename = "" then origin else Some loc in
+          TLocated (loc, located origin inner)
+      | inner -> node origin inner
+    and node origin = function
+      | TLet (y, rhs, body) ->
+          TLet (y, walk origin rhs,
+            if y = x then body else walk use_origin body)
+      | TLetCont (k, params, cont_body, body) ->
+          (* The continuation can contain subsequent statements; only the
+             invoking computation inherits this statement's authored use. *)
+          TLetCont (k, params,
+            (if List.mem x params then cont_body else walk use_origin cont_body),
+            walk origin body)
+      | inner -> walk_node origin inner
+    in
+    located use_origin term
+  and walk_node use_origin term =
+    match term with
+    | TVar y when y = x ->
+        TLocated (Option.value use_origin ~default:producer, term)
+    | TValue _ | TVar _ | TError _ -> term
+    | TLocated _ | TLet _ | TLetCont _ -> walk use_origin term
+    | TApp (f, args) ->
+        (match lambda_parts f args with
+        | Some (param, param_term, body) ->
+            if param = x then term
+            else TApp (f, [param_term; walk use_origin body])
+        | None -> TApp (walk use_origin f, List.map (walk use_origin) args))
+    | TContApp (k, args) -> TContApp (k, List.map (walk use_origin) args)
+    | TPrimApp (op, args, k) -> TPrimApp (op, List.map (walk use_origin) args, k)
+    | TIf (c, t, e) -> TIf (walk use_origin c, walk use_origin t, walk use_origin e)
+    | TSelect (record, field) -> TSelect (walk use_origin record, field)
+    | THalt value -> THalt (walk use_origin value)
+  in
+  walk None term
+
+(** Main optimization pass. The inherited origin is a fallback for raw
+    scalar RHS values; already located replacements and variable aliases
+    retain their existing substitution behavior. *)
+let optimize_term term =
+  let rec optimize origin term =
   match term with
-  | TLocated (loc, term) -> TLocated (loc, optimize_term term)
+  | TLocated (loc, term) ->
+      let origin = if loc.Cabol_common.Ast.filename = "" then origin else Some loc in
+      TLocated (loc, optimize origin term)
   | TValue _ | TVar _ | TError _ -> term
   | TLet (x, t1, t2) ->
-      let t1' = optimize_term t1 in
-      let t2' = optimize_term t2 in
+      let t1' = optimize origin t1 in
+      let t2 = match origin, t1' with
+        | Some loc, TValue (VInt _ | VInteger _ | VString _ | VByteString _ | VBool _ | VUnit)
+          when loc.Cabol_common.Ast.filename <> "" -> scalar_substitution_uses x loc t2
+        | _ -> t2
+      in
+      let t2' = optimize origin t2 in
       (* If t1 is a simple value, substitute it directly — but only when
          that cannot capture a free variable of t1' under a binder in
          t2' (substitute does not alpha-rename). *)
       if is_simple_value t1' && substitution_is_safe x t1' t2' then (
         stats.substitutions <- stats.substitutions + 1;
-        optimize_term (substitute x t1' t2')
+        optimize origin (substitute x t1' t2')
       ) else TLet (x, t1', t2')
   | TLetCont (k, params, cont_body, body) ->
-      TLetCont (k, params, optimize_term cont_body, optimize_term body)
-  | TApp (f, args) -> TApp (optimize_term f, List.map optimize_term args)
-  | TContApp (k, args) -> TContApp (k, List.map optimize_term args)
-  | TPrimApp (op, args, k) -> TPrimApp (op, List.map optimize_term args, k)
+      TLetCont (k, params, optimize origin cont_body, optimize origin body)
+  | TApp (f, args) -> TApp (optimize origin f, List.map (optimize origin) args)
+  | TContApp (k, args) -> TContApp (k, List.map (optimize origin) args)
+  | TPrimApp (op, args, k) -> TPrimApp (op, List.map (optimize origin) args, k)
   | TIf (cond, t, e) ->
-      TIf (optimize_term cond, optimize_term t, optimize_term e)
-  | TSelect (record, field) -> TSelect (optimize_term record, field)
-  | THalt t -> THalt (optimize_term t)
+      TIf (optimize origin cond, optimize origin t, optimize origin e)
+  | TSelect (record, field) -> TSelect (optimize origin record, field)
+  | THalt t -> THalt (optimize origin t)
+  in
+  optimize None term
 
 (** Optimize a complete program *)
 let optimize_program prog = { prog with body = optimize_term prog.body }

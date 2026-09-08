@@ -67,22 +67,25 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
        only the first such clause was ever honoured and the remaining
        WHEN clauses (and WHEN OTHER) were dead. The if-chain makes
        every clause fall through to the next on no-match. *)
-    let ae op = { node = AEOperand op; loc = dummy_loc } in
+    let ae loc op = { node = AEOperand op; loc } in
     let subject = OpIdentifier expr in
-    let compare cmp value_op =
-      { node = CondCompare (ae subject, cmp, ae value_op); loc = dummy_loc }
+    let compare loc cmp value_op =
+      { node = CondCompare (ae loc subject, cmp, ae loc value_op); loc }
     in
     (* Turn a WHEN selection object into the condition under which the
        clause body runs. A literal/identifier value compares for
        equality; a range desugars to `subject >= low AND
        subject <= high`; an explicit condition passes through. *)
     let clause_condition (value_or_cond : value_or_condition node) =
+      (* Operands inside a selection object have no separate AST spans.
+         Retain the authored WHEN value/range span on its synthetic tests. *)
+      let loc = value_or_cond.loc in
       match value_or_cond.node with
-      | ValueCond op -> compare Equal op
+      | ValueCond op -> compare loc Equal op
       | Condition cond -> cond
       | RangeCond (low, high) ->
-          { node = CondAnd (compare NotLessThan low, compare NotGreaterThan high);
-            loc = dummy_loc }
+          { node = CondAnd (compare loc NotLessThan low, compare loc NotGreaterThan high);
+            loc }
     in
     let default =
       match when_other with
