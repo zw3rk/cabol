@@ -633,3 +633,73 @@ artifact snapshot. A continuation must first add or use a bounded diagnostic
 seam that identifies the failing transition and preserves its exit status;
 do not increase another timeout or declare the full gate green from the
 separate Bash 3 success.
+
+## Supervisor-authorized continuation and Astra override — 2026-09-08
+
+The supervisor instructed continuation of independent C03 repairs; failed
+tests are repair tasks and must not stop the programme. The user then
+delegated approval review with the exact instruction **"Also review the
+APPROVAL-PACKAET, and andwer with the best/appropriate answers."** Under that
+delegation the supervisor approved all four then-pending decisions exactly:
+direct lane implementation, RP-01, UP-01 and PC-D04-CMI. These are supervisor
+decisions, not verbatim user selections. The packet records their precise
+scope and fixes its stale claim that historical decisions approved future IDs.
+
+The subsequent direct user instruction is **"Do not run anything through GLM.
+Run everything through gpt-6-astra at varying intelligence levels, as
+appropriate for the subagents!"** This supersedes both GLM-only and Sol
+provider choices. All new/restarted implementation/review agents use Astra.
+The only active Sol agent was a read-only C03 investigator; it was interrupted
+before more work. No non-Astra writer was active. `CLAUDE.md` and the packet
+record the durable override at root `38b7d441f`. Isolation, ACLs, independent
+review, exact protected scopes, no push, Wave 6 freeze and PREP_CEK's
+unqualified status remain.
+
+Current parallel work:
+
+- Native Astra high PasCard agent: isolated
+  `cabol-pascard-astra-d04-alias-20260908`, base `38b7d441f`. Exact approved
+  two-pin repair `c7a82976c` has focused RED 3/1 and GREEN 3/3. Full PasCard
+  gate and independent Astra review are active. Alias repair follows using
+  the preserved GLM partial, then bounds/UP-01 on the coordinated base.
+- Native Astra high AdaBasic agent: isolated
+  `cabol-adabasic-astra-ab07-20260908`, base `97c119c40`. Old guard reproduced
+  10/11 with only Basic_ir's binary hash failing. The exact full-interface,
+  inventory and installed-client guard is being completed before composition.
+- Headless Astra high Karda and CardaLog agents: isolated
+  `cabol-{karda,cardalog}-astra-completion-20260908`, base `d5eb11e31`.
+  That base is the separate `integration/up01-composition-20260908` merge
+  of current D04 source and reviewed shared Phase B `93347f504`. It is not
+  integrated into root yet. Each lane owns bounds, source origins and
+  mechanical CPS/UPLC walkers under its ACL. Both logs explicitly confirm
+  model `gpt-6-astra`, provider `openai`, reasoning `high`.
+- Headless Astra high RP-01 agent: isolated `cabol-rp01-astra-20260908`,
+  base `81310e7b0`, which merges root `38b7d441f` with recovered private
+  D123 harness `8f148d968`. The sole Makefile conflict was the union of
+  strict-bounds and live-D123 targets. Actual sources are
+  `src/family_evidence/cabol_family_evidence.ml` and
+  `src/family_driver/{driver_d1_core,driver_d2_core}.ml`.
+  `Invocation.cwd : string option` overrides the older architecture note.
+
+Headless logs/WOs/final reports are under
+`/private/tmp/cabol-completion-20260908/astra-{karda,cardalog,rp01}*`, each
+bounded by a 2700s outer timeout. PC-D04's independent review has a 600s
+bound. Native agents use bounded inherited Nix-store tools; new `nix develop`
+initialization stalled without starting Dune and was stopped by its owner.
+
+Root C03 work is isolated in `cabol-c03-diagnostics-20260908`, starting from
+clean approved scanner composition `019902d8a`. Paired diagnostic tests pass
+under Bash 3 and 5: fatal nested commands preserve case, line, command and
+exit; explicitly handled nonzero waits do not produce false failures.
+Default-off phase tracing was committed before further measurement.
+Current head `3b90e07b3` includes those guards and preserves failed workdirs.
+The first instrumented Bash 5 full run exited 1 at the aggregate case,
+after passing all three stubborn cases and nine signal cases. Its exact
+workdir is `glm-four-launchers.a2UKUZ` under the established temporary root.
+All three supposed successful aggregate mocks wrote `ok`; Pascal's meta
+records `EXIT=0`, but its bounded manager returned `124`, and CardaLog's
+manager returned `125` with a non-acquiring lock message. Worker logs appeared
+about four seconds after manager creation, close to the five-second total
+dispatch bound. This is new preserved evidence, not qualification or a
+claim that every earlier failure has the same cause. No diagnostic or
+watchdog repair has been integrated into root.
