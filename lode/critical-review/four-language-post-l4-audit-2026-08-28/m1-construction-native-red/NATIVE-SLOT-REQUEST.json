@@ -1,0 +1,11 @@
+{
+  "reason": "Construction walk treats synthetic loop initializer references as authored uses when final PERFORM passes through transform_stmt, or an enclosing IF rewalks already-sequenced child statements. Source-step evidence is preserved; actual source-to-CLI variant confirmation remains pending.",
+  "command": [
+    "python3",
+    "-B",
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/run_nested_source_control.py"
+  ],
+  "execution_owner": "controller after native slot release",
+  "reviewer_execution": false,
+  "bounded_work": "Six sequential compile calls (3 actual source cases, 6cd/c57, O1 compact); 30-second wall limit and 5-second kill grace each; no Dune build; evidence outputs only."
+}
