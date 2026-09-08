@@ -1614,3 +1614,50 @@ remain required. This approves no other source API, pin, golden, map, profile
 or artifact promotion. No repeated human confirmation is needed. Raw packet
 and measured JSON are preserved here with PASCARD-prefixed names. Astra-only,
 isolated FE worktree, no-push and all prior qualification limits remain.
+
+
+## New measured PasCard decisions — pending supervisor review
+
+These new items are outside the PC-UP01-CMI approval above. Prior approved
+IDs remain approved. No protected change below has been applied.
+
+### PC-P3-LOC — exact reordered-source comparison proposal
+
+Nominal/reordered FC01 retain identical location-erased UPLC, version, pretty,
+compact, fingerprint, structural report and runtime outcomes. Only location
+wrappers/maps differ at the actual moved source occurrences. Payment40→41
+changes the erased term/serializations/fingerprint and rejects the original
+positive context. Proposed patch removes only TLocated for this one reordered
+comparison, keeps exact byte/fingerprint checks and adds permanent operation
+mutation/positive guards. Identical-source artifact equality stays unchanged.
+Reviewable patch and evidence: `PASCARD-PROPOSED-P3-LOCATION-COMPARISON.patch`,
+its companion report and `PASCARD-fc01-reordered-probe-result.json`.
+
+### PC-BOUNDS-SCOPE — enrolled strict profile versus authored source
+
+The enrolled literal-key FamilyMultisigThreshold bounded8→9 mutation is
+required to reject by the preserved RB01 WO. The separate protected symbolic
+CanonicalThresholdV2 source explicitly permits authored bounded9. Both share
+one Canonical_v2 owner, currently rejecting9 at compile while parsing it.
+RB01 specifies enrolled walks; it does not clearly retire every authored9
+source. Decide whether to approve rejection for all sources of this canonical
+owner, or require an internal source-compatible distinction for enrolled
+strict compilation. No filename/contract-name dispatch or public API expansion
+is proposed. The separate synthetic FC01 ninth-output expectation also needs
+this source/route distinction. Full sources and exact source-located diagnostic
+are preserved in the lane and `PASCARD-FC03-BOUNDS-SCOPE-DECISION.md`.
+
+### PC-ARTIFACT-DELTA — exact observations and finite envelopes
+
+Full failure census and old/new exact source/config/artifact/PluC/reference
+measurements are preserved in `PASCARD-FINAL-ARTIFACT-DELTA-{PACKET.md,EVIDENCE.json}`
+and `PASCARD-FINAL-FULL-LANE-FAILURE-CENSUS.json`. FC01 flagship checks pin
+**Ceiling_exceeded observations**: the old route already exceeded historical
+30000/5000/600/620 budgets. Preserve that classification; do not convert these
+to Within_ceiling. Separate finite threshold/FC05 envelopes do fail at current
+measured sizes/costs. No replacement numeric ceiling, protected artifact
+refresh, isolated causal attribution or optimization has been approved.
+Assess exact legitimate composition deltas and specify any finite-envelope
+change, or require a measured source repair. Validated Flat remains unavailable
+with the same parse error; rejecting paths remain Uncosted. Full final lane
+and composition qualification remain pending.

@@ -1,0 +1,54 @@
+--- a/test/pascard/test_p3_surface_core.ml
++++ b/test/pascard/test_p3_surface_core.ml
+@@ -76,9 +76,21 @@
+       | Error reason ->
+           assert_failure (label ^ ": source_map_v3 invalid: " ^ reason))
+ 
++let rec without_source_locations = function
++  | Cabol_uplc.Uplc_ast.TLocated (_, term) -> without_source_locations term
++  | Apply (fn, arg) -> Apply (without_source_locations fn, without_source_locations arg)
++  | Lambda (name, body) -> Lambda (name, without_source_locations body)
++  | Delay body -> Delay (without_source_locations body)
++  | Force body -> Force (without_source_locations body)
++  | (Var _ | Constant _ | Error | Builtin _) as term -> term
++
++let plan_program (artifact : Arts.t) =
++  { artifact.uplc_program with
++    term = without_source_locations artifact.uplc_program.term }
++
+ let artifact_plan_equal label expected actual =
+-  assert_equal ~msg:(label ^ ": UPLC program") expected.Arts.uplc_program
+-    actual.Arts.uplc_program;
++  assert_equal ~msg:(label ^ ": UPLC program without source locations")
++    (plan_program expected) (plan_program actual);
+   assert_equal ~msg:(label ^ ": UPLC text") expected.uplc_text actual.uplc_text;
+   assert_equal ~msg:(label ^ ": compact UPLC") expected.uplc_compact_text
+     actual.uplc_compact_text;
+@@ -173,6 +185,27 @@
+   (* Same plan / UPLC; map bytes may differ because the source text differs. *)
+   artifact_plan_equal "reordered FC01 still matches canonical FC01 plan" canonical
+     public;
++  (* A real operand change must remain visible to the plan comparison. *)
++  let changed_source =
++    Str.global_replace (Str.regexp_string "(ben, 40)") "(ben, 41)" reordered
++  in
++  let changed =
++    artifact_of_outcome "changed FC01 payment" (Smoke.compile_source changed_source)
++  in
++  assert_bool "changed payment changes the UPLC plan"
++    (plan_program canonical <> plan_program changed);
++  assert_bool "changed payment changes compact bytes"
++    (canonical.uplc_compact_text <> changed.uplc_compact_text);
++  assert_bool "changed payment changes the fingerprint"
++    (canonical.build_fingerprint <> changed.build_fingerprint);
++  let payment40 = fixture_data ~signatories:["ben"] ~validity_lower:1000
++      ~outputs:[("ben", 40)] in
++  List.iter (fun artifact ->
++      assert_bool "original and reordered payment40 accept"
++        (Eval.is_unit_success (Eval.evaluate_validator_with_data artifact payment40)))
++    [canonical; public];
++  assert_bool "changed payment41 rejects payment40"
++    (Eval.is_failure (Eval.evaluate_validator_with_data changed payment40));
+   assert_nonempty_valid_source_map "reordered FC01" public.source_map_v3;
+   assert_nonempty_valid_source_map "canonical FC01" canonical.source_map_v3
+ 

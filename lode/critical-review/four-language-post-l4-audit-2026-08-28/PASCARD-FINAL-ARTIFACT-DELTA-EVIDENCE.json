@@ -1,0 +1,474 @@
+{
+  "baseline": "D04 c7a82976c4abe9868d1ce640c06634b4fc141e26 installed at preserved309 alias tip",
+  "candidate_source": "ce2abd6464e05cd323ea4ed2dad70ff5b766c5f2",
+  "current_test_only_head": "d36bdcfaa",
+  "probe": "retained_artifact_probe_r2.ml",
+  "routes": [
+    {
+      "route": "FC05-retained",
+      "old": {
+        "label": "FC05-retained",
+        "filename": "test/pascard/recovery_vault_v2_fc05.pascard",
+        "output_file": "test/pascard/recovery_vault_v2_fc05.uplc",
+        "configuration": "Canonical_v2.compile_source default config",
+        "fingerprint": "a1eeaf891eba4b7f5a488bfae46c07a9",
+        "pretty": 221841,
+        "compact": 100935,
+        "map": 40202,
+        "flat_candidate": 1851,
+        "flat_validation": "pluc flat validation failed (exit 1): Parse error: Extra data after program",
+        "costs": {
+          "claim": {
+            "cost": {
+              "cpu": 31523117,
+              "memory": 124808
+            },
+            "reference": "Success(unit)"
+          },
+          "cancel": {
+            "cost": {
+              "cpu": 11992684,
+              "memory": 45552
+            },
+            "reference": "Success(unit)"
+          },
+          "claim-reject": {
+            "cost": "pluc emitted no complete cost line (exit 1)",
+            "reference": "Failure(\"error term\")"
+          },
+          "cancel-reject": {
+            "cost": "pluc emitted no complete cost line (exit 1)",
+            "reference": "Failure(\"error term\")"
+          }
+        }
+      },
+      "new": {
+        "label": "FC05-retained",
+        "filename": "test/pascard/recovery_vault_v2_fc05.pascard",
+        "output_file": "test/pascard/recovery_vault_v2_fc05.uplc",
+        "configuration": "Canonical_v2.compile_source default config",
+        "fingerprint": "75566389a6e358a0058f174e15780f45",
+        "pretty": 256401,
+        "compact": 114225,
+        "map": 45695,
+        "flat_candidate": 2107,
+        "flat_validation": "pluc flat validation failed (exit 1): Parse error: Extra data after program",
+        "costs": {
+          "claim": {
+            "cost": {
+              "cpu": 34389865,
+              "memory": 137546
+            },
+            "reference": "Success(unit)"
+          },
+          "cancel": {
+            "cost": {
+              "cpu": 14174338,
+              "memory": 55386
+            },
+            "reference": "Success(unit)"
+          },
+          "claim-reject": {
+            "cost": "pluc emitted no complete cost line (exit 1)",
+            "reference": "Failure(\"error term\")"
+          },
+          "cancel-reject": {
+            "cost": "pluc emitted no complete cost line (exit 1)",
+            "reference": "Failure(\"error term\")"
+          }
+        }
+      }
+    },
+    {
+      "route": "FC01-threshold",
+      "old": {
+        "label": "FC01-threshold",
+        "filename": "FC01-v2",
+        "output_file": null,
+        "configuration": "Canonical_v2.compile_source default config",
+        "fingerprint": "8675af09fc739c3bb11b8fde33558aaa",
+        "pretty": 215662,
+        "compact": 102122,
+        "map": 38417,
+        "flat_candidate": 1707,
+        "flat_validation": "pluc flat validation failed (exit 1): Parse error: Extra data after program",
+        "costs": {
+          "accept": {
+            "cost": {
+              "cpu": 30858765,
+              "memory": 122042
+            },
+            "reference": "Success(unit)"
+          },
+          "reject": {
+            "cost": "pluc emitted no complete cost line (exit 1)",
+            "reference": "Failure(\"error term\")"
+          }
+        }
+      },
+      "new": {
+        "label": "FC01-threshold",
+        "filename": "FC01-v2",
+        "output_file": null,
+        "configuration": "Canonical_v2.compile_source default config",
+        "fingerprint": "a74310b1f105d372cd0e2541bd88cf10",
+        "pretty": 243781,
+        "compact": 112505,
+        "map": 42012,
+        "flat_candidate": 1888,
+        "flat_validation": "pluc flat validation failed (exit 1): Parse error: Extra data after program",
+        "costs": {
+          "accept": {
+            "cost": {
+              "cpu": 33725513,
+              "memory": 134780
+            },
+            "reference": "Success(unit)"
+          },
+          "reject": {
+            "cost": "pluc emitted no complete cost line (exit 1)",
+            "reference": "Failure(\"error term\")"
+          }
+        }
+      }
+    },
+    {
+      "route": "FC03-threshold",
+      "old": {
+        "label": "FC03-threshold",
+        "filename": "FC03-v2",
+        "output_file": null,
+        "configuration": "Canonical_v2.compile_source default config",
+        "fingerprint": "d9244467f91dcc808bbf7318f62d5988",
+        "pretty": 58789,
+        "compact": 37171,
+        "map": 19828,
+        "flat_candidate": 635,
+        "flat_validation": "pluc flat validation failed (exit 1): Parse error: Extra data after program",
+        "costs": {
+          "accept": {
+            "cost": {
+              "cpu": 28338429,
+              "memory": 119401
+            },
+            "reference": "Success(unit)"
+          },
+          "reject": {
+            "cost": "pluc emitted no complete cost line (exit 1)",
+            "reference": "Failure(\"error term\")"
+          }
+        }
+      },
+      "new": {
+        "label": "FC03-threshold",
+        "filename": "FC03-v2",
+        "output_file": null,
+        "configuration": "Canonical_v2.compile_source default config",
+        "fingerprint": "d9244467f91dcc808bbf7318f62d5988",
+        "pretty": 58789,
+        "compact": 37171,
+        "map": 19831,
+        "flat_candidate": 635,
+        "flat_validation": "pluc flat validation failed (exit 1): Parse error: Extra data after program",
+        "costs": {
+          "accept": {
+            "cost": {
+              "cpu": 28338429,
+              "memory": 119401
+            },
+            "reference": "Success(unit)"
+          },
+          "reject": {
+            "cost": "pluc emitted no complete cost line (exit 1)",
+            "reference": "Failure(\"error term\")"
+          }
+        }
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC01-threshold.accept.data",
+      "bytes": 839,
+      "sha256": "a9b01b2901e860c21d8b2cfd5ea6c2832aa888c6312031b4bb48a3652bd82181"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC01-threshold.compact.uplc",
+      "bytes": 102122,
+      "sha256": "621104cb27854277aec8c6df4d9cd40cafbc59444bd69dca8ea8878427cb0fe8"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC01-threshold.json",
+      "bytes": 637,
+      "sha256": "4142713ed30fb7fae5d305f146d03561f6c2db1c01549294165c1abad3ccf01b"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC01-threshold.pascard",
+      "bytes": 196,
+      "sha256": "ca6ce638e6713b5988b6393ad1a51916ed84ac95f885c4859f4fdbf51f1266b0"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC01-threshold.reject.data",
+      "bytes": 843,
+      "sha256": "74e87310bb869c784ba543c352928114be13080dbc8e47292ea193c086b6b1c6"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC01-threshold.unvalidated.flat",
+      "bytes": 1707,
+      "sha256": "ba68f13d8876ad688d614b1669ed7958e663f5110ca150acab6de5184ac58c77"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC01-threshold.uplc",
+      "bytes": 215662,
+      "sha256": "2e1141bde4c38d9bebc0e44c952354d32e51de713cbc231f54755997455214b0"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC01-threshold.uplc.map",
+      "bytes": 38417,
+      "sha256": "f6e4a1e880a49ed20eaf76f21edefe939ab980646c472edbe0216704c06ee8c0"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC03-threshold.accept.data",
+      "bytes": 857,
+      "sha256": "ebaeebc65b904c72b83664c934c0fd61ccc295f14838b0f410f83ed8c0664a7d"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC03-threshold.compact.uplc",
+      "bytes": 37171,
+      "sha256": "f4be9e5e2729f3c4ffff6ba1d42b74eeeda092993e617a5bb85727087926acc0"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC03-threshold.json",
+      "bytes": 634,
+      "sha256": "f0f104bef699b234ba2425c8453c6bd5f5742e2669aa15ff3ef60e172383aa56"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC03-threshold.pascard",
+      "bytes": 243,
+      "sha256": "045f367a105407b53fc4d8ff532af7cdd5d03f47d81aa03666a3e4d7ac436fa7"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC03-threshold.reject.data",
+      "bytes": 846,
+      "sha256": "e9bdae10e5108c3f8cc7a290cdc3f815975a3ea61ad5e9f1ac48f1bff96b917c"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC03-threshold.unvalidated.flat",
+      "bytes": 635,
+      "sha256": "8feb91743e0a9f7c6b7e0db093b9938c48718fab32978edbcf5d9392fa5090bd"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC03-threshold.uplc",
+      "bytes": 58789,
+      "sha256": "ac506f49a8532555a96fbc1c26bf935fac9f8e2b4584222cf35a79a3666b9d32"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC03-threshold.uplc.map",
+      "bytes": 19828,
+      "sha256": "c7915a60a13ee6d7e50a13208113aba4def9dfa3552ff95a4ff087a2b5bb1985"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.cancel-reject.data",
+      "bytes": 823,
+      "sha256": "f8e7e176ffd6174200ea21be23d4b3ecd280d59bb205298f37195282f4cef175"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.cancel.data",
+      "bytes": 846,
+      "sha256": "1d6cab6c0adfc0cb55659a562d64e92ad1e2db237682dc13cf03d61eab7dee41"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.claim-reject.data",
+      "bytes": 854,
+      "sha256": "909cada4483a1977b98cf0758dd59337fb6a9ad1a72ef6a7d7d78e65745622a5"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.claim.data",
+      "bytes": 858,
+      "sha256": "91106d8f74f3aded7bdb28e73b7b6ddc06e0da30ee3625c9e1694a13f2beed95"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.compact.uplc",
+      "bytes": 100935,
+      "sha256": "70d1f80609700ee04b4b6d5c14676c2e4fee1d67985f2c42f39d0de571a807ab"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.json",
+      "bytes": 961,
+      "sha256": "703dc3d51701af44c859ce0f0e82c0162fe442036b21fee05dc8c4067f918fae"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.pascard",
+      "bytes": 399,
+      "sha256": "981a91e3b8cc84fadbfea82d2a60b3a1aac375c1cd754ef0c026ddc6c7652c69"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.unvalidated.flat",
+      "bytes": 1851,
+      "sha256": "e4633f4b512bb8adc9730487db6f85fb8cfca0efa0fc2239d2ebd9cb2f649f33"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.uplc",
+      "bytes": 221841,
+      "sha256": "530f21845e35b8dac098d729845203658b54c9f0cbcfc3e07a7f1098bfd9f4b7"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifacts-r2/FC05-retained.uplc.map",
+      "bytes": 40202,
+      "sha256": "358374d5f5e798a64e1988e82bd4ef8b02a3f3c865733a7f664531ec88798763"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC01-threshold.accept.data",
+      "bytes": 839,
+      "sha256": "a9b01b2901e860c21d8b2cfd5ea6c2832aa888c6312031b4bb48a3652bd82181"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC01-threshold.compact.uplc",
+      "bytes": 112505,
+      "sha256": "f5ad36a7783093533adc3976fb2cceb08900760d9ee646700e2858f92a36f3c5"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC01-threshold.json",
+      "bytes": 637,
+      "sha256": "8d3e7e2d318488601242681f6d9e84343358034f882e8574b67e0c8c357efe3c"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC01-threshold.pascard",
+      "bytes": 196,
+      "sha256": "ca6ce638e6713b5988b6393ad1a51916ed84ac95f885c4859f4fdbf51f1266b0"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC01-threshold.reject.data",
+      "bytes": 843,
+      "sha256": "74e87310bb869c784ba543c352928114be13080dbc8e47292ea193c086b6b1c6"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC01-threshold.unvalidated.flat",
+      "bytes": 1888,
+      "sha256": "a7fb66ab2454f4743f4f6a777902e0dad52423a7f18f0adc30cb094dc85f0241"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC01-threshold.uplc",
+      "bytes": 243781,
+      "sha256": "463320f275b6c7b1e6cc45b6e7344c6111b68494b1e012bb9b67b7aedcad9127"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC01-threshold.uplc.map",
+      "bytes": 42012,
+      "sha256": "622118aa71736db1d8dc3e8c8baafd13c91196fff4edb19c7747c4140129d726"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC03-threshold.accept.data",
+      "bytes": 857,
+      "sha256": "ebaeebc65b904c72b83664c934c0fd61ccc295f14838b0f410f83ed8c0664a7d"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC03-threshold.compact.uplc",
+      "bytes": 37171,
+      "sha256": "f4be9e5e2729f3c4ffff6ba1d42b74eeeda092993e617a5bb85727087926acc0"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC03-threshold.json",
+      "bytes": 634,
+      "sha256": "b2ecd0ddc8f0156830aa91c6a7a04f027052cb2fdbc7cc16e532329a859b8b82"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC03-threshold.pascard",
+      "bytes": 243,
+      "sha256": "045f367a105407b53fc4d8ff532af7cdd5d03f47d81aa03666a3e4d7ac436fa7"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC03-threshold.reject.data",
+      "bytes": 846,
+      "sha256": "e9bdae10e5108c3f8cc7a290cdc3f815975a3ea61ad5e9f1ac48f1bff96b917c"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC03-threshold.unvalidated.flat",
+      "bytes": 635,
+      "sha256": "8feb91743e0a9f7c6b7e0db093b9938c48718fab32978edbcf5d9392fa5090bd"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC03-threshold.uplc",
+      "bytes": 58789,
+      "sha256": "ac506f49a8532555a96fbc1c26bf935fac9f8e2b4584222cf35a79a3666b9d32"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC03-threshold.uplc.map",
+      "bytes": 19831,
+      "sha256": "41df1b24dea137ef7825f53d6a7d782224663844e6ca8164fa5a642edcd5da05"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.cancel-reject.data",
+      "bytes": 823,
+      "sha256": "f8e7e176ffd6174200ea21be23d4b3ecd280d59bb205298f37195282f4cef175"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.cancel.data",
+      "bytes": 846,
+      "sha256": "1d6cab6c0adfc0cb55659a562d64e92ad1e2db237682dc13cf03d61eab7dee41"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.claim-reject.data",
+      "bytes": 854,
+      "sha256": "909cada4483a1977b98cf0758dd59337fb6a9ad1a72ef6a7d7d78e65745622a5"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.claim.data",
+      "bytes": 858,
+      "sha256": "91106d8f74f3aded7bdb28e73b7b6ddc06e0da30ee3625c9e1694a13f2beed95"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.compact.uplc",
+      "bytes": 114225,
+      "sha256": "1934cbe93261ec56b02181190c22b1e12c0f21e7d5c4f6a76b242f58976a80eb"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.json",
+      "bytes": 961,
+      "sha256": "be2cc7b3b62b72a31db9fe9514ac7101aaaf866802d9394c102f3481ee182884"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.pascard",
+      "bytes": 399,
+      "sha256": "981a91e3b8cc84fadbfea82d2a60b3a1aac375c1cd754ef0c026ddc6c7652c69"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.unvalidated.flat",
+      "bytes": 2107,
+      "sha256": "eba5116b1e898d946d3ec1c4249f72c3d300b02f787171d26c225b3a3a7d8110"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.uplc",
+      "bytes": 256401,
+      "sha256": "12d3b14fd7f06b6f25b1e341119fefab311624b2328166ae2269f4cefea6072f"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifacts-r2/FC05-retained.uplc.map",
+      "bytes": 45695,
+      "sha256": "46300e02c0805f06a12884d053cff21f52819902f4858855e486025224e40b81"
+    }
+  ],
+  "probe_attestation": [
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/retained_artifact_probe_r2.ml",
+      "sha256": "89a8090e10334b133d6aaf94037ca669b13ebcc5379356e1ab310e1a04b2222e"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/old-D04-artifact-probe-r2.exe",
+      "sha256": "c148bb77583486da5fb0521541c66f8ad3cd53378b566e5ca541d3854205a577"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/new-ce2-artifact-probe-r2.exe",
+      "sha256": "ebb3744846bbbcc000e68e03bdc849e3adcab4a4700925dd383fecba47b0cb35"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/artifact_map_probe.ml",
+      "sha256": "7f8f6ee7e559cd48e3dfab31da1a341c7e738e58455d778f722f2815e61ed393"
+    },
+    {
+      "path": "/private/tmp/pascard-astra-completion-20260908/artifact-map-probe.exe",
+      "sha256": "2184efcfbf09540506a0342a2af7c2df0d6766cf534ce8771b8112087b2070cc"
+    }
+  ],
+  "map_validation": "All six old/new maps validated against exact generated UPLC, exit0, Source_map_v3_reader.validate_generated_text Require_nonempty"
+}
