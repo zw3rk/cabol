@@ -940,3 +940,13 @@ Karda R2 retains RED `0d0dea566` and paired operation-origin repairs in its
 isolated worktree. New focused10/10 passes are provisional until committed
 review; actual hexadecimal CRC snapshots are being collected. The previous
 placeholder CRC stability claim remains retracted.
+
+
+C03 final exact `25ffc2272` full selected-shell gates completed0 under both
+Bash versions. Monotonic elapsed totals: Bash5 118.628298 seconds, Bash3
+114.649515 seconds. Both logs and exact command/hash manifest are preserved
+here; final focused independent review is running. Root AB07 at `bdac3efd7`
+now passes31/31 in14.43 seconds after bounded focused build, using the root
+installed stublib path; exact commands and logs are preserved. PasCard05aa
+now owns the serialized heavy slot for final install/full-lane and actual
+CMI/inventory evidence. No source pins or protected artifacts were refreshed.
