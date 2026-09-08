@@ -502,6 +502,8 @@ let compile ?(output_file : string option) plan =
            (match source_map_result with
             | Error error -> fragment_error plan error
             | Ok source_map_locs ->
+                let cps_program = Array_live_impl.label_source_loop
+                  ~stable:"matches" ~locs:source_map_locs cps_program in
                 let input =
                   { Cabol_backend.Backend_input.program = cps_program;
                     source_files = [ { path = plan.path; content = Some plan.source } ];
@@ -509,7 +511,7 @@ let compile ?(output_file : string option) plan =
                     language_id = "karda";
                     language_version = "0.0.0";
                     purpose = Some Cabol_kernel.Script_context.Spending;
-                    source_map_locs = Some source_map_locs }
+                    source_map_locs = Some { source_map_locs with use_locs = []; use_site_names = [] } }
                 in
                 let config = Cabol_backend.Backend_config.default () in
                 let config =

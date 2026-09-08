@@ -113,6 +113,29 @@ printf '%s\n' \
   '  ignore Cabol_common.Type_expansion.expand_program;' \
   '  ignore Cabol_cps.Desugar.desugar_program;' \
   '  ignore Cabol_cps.Optimize.optimize_at_level;' \
+  '  let cps_loc : Cabol_common.Ast.loc =' \
+  '    { filename = "installed-cps-client"; line_start = 3; line_end = 3;' \
+  '      col_start = 4; col_end = 5 } in' \
+  '  let raw_cps = Cabol_cps.Cps_ast.THalt (Cabol_cps.Cps_ast.TValue Cabol_cps.Cps_ast.VUnit) in' \
+  '  let located_cps = Cabol_cps.Cps_ast.located cps_loc raw_cps in' \
+  '  let cps_term_tag : Cabol_cps.Cps_ast.term -> int = function' \
+  '    | Cabol_cps.Cps_ast.TValue _ -> 0' \
+  '    | Cabol_cps.Cps_ast.TVar _ -> 1' \
+  '    | Cabol_cps.Cps_ast.TLet _ -> 2' \
+  '    | Cabol_cps.Cps_ast.TLetCont _ -> 3' \
+  '    | Cabol_cps.Cps_ast.TApp _ -> 4' \
+  '    | Cabol_cps.Cps_ast.TContApp _ -> 5' \
+  '    | Cabol_cps.Cps_ast.TPrimApp _ -> 6' \
+  '    | Cabol_cps.Cps_ast.TIf _ -> 7' \
+  '    | Cabol_cps.Cps_ast.TSelect _ -> 8' \
+  '    | Cabol_cps.Cps_ast.THalt _ -> 9' \
+  '    | Cabol_cps.Cps_ast.TError _ -> 10' \
+  '    | Cabol_cps.Cps_ast.TLocated _ -> 11 in' \
+  '  assert (cps_term_tag located_cps = 11);' \
+  '  assert (Cabol_cps.Cps_ast.nearest_loc raw_cps = None);' \
+  '  assert (Cabol_cps.Cps_ast.nearest_loc located_cps = Some cps_loc);' \
+  '  assert (Cabol_cps.Cps_ast.strip_locations located_cps = raw_cps);' \
+  '  assert (Cabol_cps.Cps_ast.semantic_equal raw_cps located_cps);' \
   '  let (_ : Cabol_cps.Redefines_types.redefines_info option) = None in' \
   '  ignore (Cabol_cps.Redefines_utils.pic_length "9(4)");' \
   '  ignore Cabol_cps.Transform_context.empty_context;' \
@@ -272,6 +295,7 @@ test "$ambient_common_real" != "$common_real"
 echo "Compiling and linking external bytecode consumer..."
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" \
   CAML_LD_LIBRARY_PATH="$consumer_caml_ld_library_path" ocamlfind ocamlc \
+  -w +8 -warn-error +8 \
   -package cabol.common,cabol.cps,cabol.uplc,cabol.backend,cabol.midnight -linkpkg -o "$bytecode" "$consumer"
 bytecode_output="$(run_bounded env CAML_LD_LIBRARY_PATH="$consumer_caml_ld_library_path" "$bytecode")"
 echo "Bytecode consumer output: $bytecode_output"
@@ -279,6 +303,7 @@ test "$bytecode_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaad
 
 echo "Compiling and linking external native consumer..."
 run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlopt \
+  -w +8 -warn-error +8 \
   -package cabol.common,cabol.cps,cabol.uplc,cabol.backend,cabol.midnight -linkpkg -o "$native" "$consumer"
 native_output="$(run_bounded "$native")"
 echo "Native consumer output: $native_output"

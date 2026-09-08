@@ -61,6 +61,7 @@ END CONTRACT test-direct-redefines.
       
       (* Direct REDEFINES should contain extraction logic *)
       let rec contains_div = function
+        | Cps_ast.TLocated (_, term) -> contains_div term
         | Cps_ast.TPrimApp (Cps_ast.PDiv, _, _) -> true
         | Cps_ast.TLet (_, e1, e2) -> contains_div e1 || contains_div e2
         | Cps_ast.TLetCont (_, _, e1, e2) -> contains_div e1 || contains_div e2

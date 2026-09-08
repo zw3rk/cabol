@@ -35,6 +35,7 @@ module UniqueMap = Map.Make (Int)
     may repeat that unique as occurrences, but a second binder may not. *)
 let validate_binder_uniques term =
   let rec walk seen = function
+    | TLocated (_, term) -> walk seen term
     | Lambda ((Name (_, unique) as name), body) ->
         let seen, errors =
           match UniqueMap.find_opt unique seen with
@@ -137,6 +138,7 @@ let is_bound env name =
 (** Validate well-formedness of a term *)
 let rec validate_term env depth term =
   match term with
+  | TLocated (_, term) -> validate_term env depth term
   | Var name ->
       (match name with
        | DeBruijn idx ->
@@ -167,6 +169,7 @@ let rec validate_term env depth term =
   | Force t ->
       (* Check if this is a valid force pattern *)
       let rec is_valid_force_target = function
+        | TLocated (_, term) -> is_valid_force_target term
         | Delay _ -> true
         | Builtin _ -> true
         | Apply (Builtin IfThenElse, _) -> true
@@ -222,6 +225,7 @@ and validate_data = function
 (** Validate builtin applications *)
 let rec validate_builtin_apps term =
   match term with
+  | TLocated (_, term) -> validate_builtin_apps term
   | Apply (f, x) ->
       (match count_builtin_args f [x] with
        | Some (builtin, args) ->
@@ -242,6 +246,7 @@ let rec validate_builtin_apps term =
 
 and count_builtin_args term acc =
   match term with
+  | TLocated (_, term) -> count_builtin_args term acc
   | Builtin b -> Some (b, acc)
   | Apply (f, x) -> count_builtin_args f (x :: acc)
   | _ -> None
@@ -262,6 +267,7 @@ let constant_matches_type ty const =
 (** Check if constants are well-typed *)
 let validate_constant_types term =
   let rec check = function
+    | TLocated (_, term) -> check term
     | Constant (List (ty, items)) ->
         let type_errors = List.filter_map (fun item ->
           if not (constant_matches_type ty item) then

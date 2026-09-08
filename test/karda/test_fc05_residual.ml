@@ -229,6 +229,7 @@ let test_fixture_bounds_and_action_tags _ =
   assert_equal 0 (M.action_tag (compile (fixture ~action:"OTHER" ())))
 
 let rec count_primop wanted = function
+  | Cps.TLocated (_, term) -> count_primop wanted term
   | Cps.TPrimApp (operation, args, _) ->
       (if operation = wanted then 1 else 0)
       + List.fold_left (fun total term -> total + count_primop wanted term) 0 args
@@ -271,7 +272,7 @@ let test_cps_backend_metadata_and_determinism _ =
   assert_bool "equality" (count_primop Cps.PEq (M.cps_program first).body > 0);
   assert_bool "addition" (count_primop Cps.PAdd (M.cps_program first).body > 0);
   assert_bool "lower-bound" (count_primop Cps.PLte (M.cps_program first).body > 1);
-  assert_bool "conditional" (match (M.cps_program first).body with
+  assert_bool "conditional" (match Cps.strip_locations (M.cps_program first).body with
     | Cps.TLetCont _ | Cps.TIf _ -> true
     | _ -> false);
   match first_artifacts.source_map_v3 with

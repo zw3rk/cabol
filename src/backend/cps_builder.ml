@@ -1,8 +1,8 @@
 (** Span-aware CPS constructors (BE-005).
 
     Under [No_fields] there is deliberately no [TSelect] constructor —
-    see [cps_builder.mli]. Spans are mandatory on the API but not yet
-    stored in [Cps_ast.term]. *)
+    see [cps_builder.mli]. Each constructor retains its exact source span
+    in a semantically transparent [TLocated] wrapper. *)
 
 open Cabol_cps
 
@@ -17,69 +17,58 @@ let synthetic_span ?(filename = "<cps-builder>") () : span =
     col_end = 0;
   }
 
-(* Spans are accepted for API stability / future attribution; discard
-   until Cps_ast carries locations. The [_] keeps the contract visible. *)
-let[@inline] ignore_span (_span : span) = ()
+let located (span : span) term =
+  let loc : Cabol_common.Ast.loc =
+    { filename = span.filename; line_start = span.line_start;
+      line_end = span.line_end; col_start = span.col_start;
+      col_end = span.col_end }
+  in
+  Cps_ast.TLocated (loc, term)
 
 let unit span =
-  ignore_span span;
-  Cps_ast.TValue Cps_ast.VUnit
+  located span (Cps_ast.TValue Cps_ast.VUnit)
 
 let int span n =
-  ignore_span span;
-  Cps_ast.TValue (Cps_ast.VInt n)
+  located span (Cps_ast.TValue (Cps_ast.VInt n))
 
 let integer span z =
-  ignore_span span;
-  Cps_ast.TValue (Cps_ast.VInteger z)
+  located span (Cps_ast.TValue (Cps_ast.VInteger z))
 
 let bool span b =
-  ignore_span span;
-  Cps_ast.TValue (Cps_ast.VBool b)
+  located span (Cps_ast.TValue (Cps_ast.VBool b))
 
 let string span s =
-  ignore_span span;
-  Cps_ast.TValue (Cps_ast.VString s)
+  located span (Cps_ast.TValue (Cps_ast.VString s))
 
 let var span x =
-  ignore_span span;
-  Cps_ast.TVar x
+  located span (Cps_ast.TVar x)
 
 let value span v =
-  ignore_span span;
-  Cps_ast.TValue v
+  located span (Cps_ast.TValue v)
 
 let halt span t =
-  ignore_span span;
-  Cps_ast.THalt t
+  located span (Cps_ast.THalt t)
 
 let error span msg =
-  ignore_span span;
-  Cps_ast.TError msg
+  located span (Cps_ast.TError msg)
 
 let let_ span x e body =
-  ignore_span span;
-  Cps_ast.TLet (x, e, body)
+  located span (Cps_ast.TLet (x, e, body))
 
 let letcont span k params body rest =
-  ignore_span span;
-  Cps_ast.TLetCont (k, params, body, rest)
+  located span (Cps_ast.TLetCont (k, params, body, rest))
 
 let app span fn args =
-  ignore_span span;
-  Cps_ast.TApp (fn, args)
+  located span (Cps_ast.TApp (fn, args))
 
 let cont_app span k args =
-  ignore_span span;
-  Cps_ast.TContApp (k, args)
+  located span (Cps_ast.TContApp (k, args))
 
 let if_ span c a b =
-  ignore_span span;
-  Cps_ast.TIf (c, a, b)
+  located span (Cps_ast.TIf (c, a, b))
 
 let prim span op args k =
-  ignore_span span;
-  Cps_ast.TPrimApp (op, args, k)
+  located span (Cps_ast.TPrimApp (op, args, k))
 
 let program ?(var_encodings = []) ~name ~params ~body () : Cps_ast.program =
   { name; params; body; var_encodings }

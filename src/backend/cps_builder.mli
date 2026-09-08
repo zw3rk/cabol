@@ -11,11 +11,10 @@
       for hand-built or deserialized CPS that still carries
       [Cps_ast.TSelect].
 
-    Current limitation: [Cps_ast.term] does not store spans. Spans are
-    required on the API for stability and future name→loc / source-map
-    threading; they are not yet attached to the emitted term. Prefer real
-    source locations; use [synthetic_span] only for fixtures without a
-    surface location. *)
+    Every term constructor retains its span in [Cps_ast.TLocated].
+    Consumers must handle that semantically transparent wrapper. Prefer real
+    source locations; use
+    [synthetic_span] only for fixtures without a surface location. *)
 
 open Cabol_cps
 

@@ -1827,7 +1827,7 @@ let public_narrowing_compile ~input_file ~source ~output_file =
                     (Cardalog_public_private.with_compile ~checked ~output_file
                        ~optimization:Cabol_common.Optimization_level.O0
                        (fun () ->
-                         Cardalog_public_private.with_output
+                         Cardalog_public_private.with_output ~syntax
                            ~source_file:input_file ~source ~output_file
                            ~optimization:Cabol_common.Optimization_level.O0
                            (fun () -> Residual_sc_narrowing.compile program)))

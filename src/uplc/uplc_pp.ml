@@ -160,12 +160,16 @@ let pp_default_fun ppf = function
   | Bls12_381_finalVerify -> fprintf ppf "bls12_381_finalVerify"
 
 (** Collect arguments from nested applications *)
-let rec collect_args acc = function
+let rec view = function TLocated (_, term) -> view term | term -> term
+
+let rec collect_args acc term =
+  match view term with
   | Apply (f, x) -> collect_args (x :: acc) f
   | term -> (term, acc)
 
 (** Pretty-print a term with proper parentheses and indentation *)
-let rec pp_term ppf = function
+let rec pp_term ppf term =
+  match view term with
   | Var name -> pp_name ppf name
   | Delay t -> fprintf ppf "@[<hv 2>(delay@ %a)@]" pp_term t
   | Lambda (name, body) ->
@@ -184,6 +188,7 @@ let rec pp_term ppf = function
   | Force t -> fprintf ppf "@[<hv 2>(force@ %a)@]" pp_term t
   | Error -> fprintf ppf "(error)"
   | Builtin b -> fprintf ppf "(builtin %a)" pp_default_fun b
+  | TLocated _ -> assert false
 
 (** Pretty-print a program *)
 let pp_program ppf prog =

@@ -163,6 +163,8 @@ let build_lowered (plan : Plan.candidate) =
   let program =
     Cps_builder.program ~name:"CardaLog-C7-FC03-live" ~params:[ "ctx" ]
       ~body:(Fragment.term residual) ()
+    |> Cardalog_public_private.map_variable_origin ~name:"ctx"
+         ~origin:(fun _ -> Some (source_loc plan.spans.signatory_goal))
   in
   let* source_map_locs =
     match Fragment.to_source_map_locs ~output_file residual with
@@ -183,7 +185,7 @@ let make_input (plan : Plan.candidate) source_map_locs program =
     source_files = [ { path = plan.filename; content = Some plan.source } ];
     field_strategy = Backend.Backend_input.No_fields; language_id; language_version;
     purpose = Some Cabol_kernel.Script_context.Spending;
-    source_map_locs = Some source_map_locs }
+    source_map_locs = Some (Cardalog_public_private.node_source_map_locs source_map_locs) }
 
 let config () =
   let base = Backend.Backend_config.default () in

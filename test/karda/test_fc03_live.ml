@@ -90,6 +90,7 @@ let span_loc ~path (span : S.span) =
     col_end = span.end_pos.column - 1 }
 
 let rec has_prim operation = function
+  | C.TLocated (_, term) -> has_prim operation term
   | C.TPrimApp (candidate, arguments, _) ->
       candidate = operation || List.exists (has_prim operation) arguments
   | C.TValue _ | C.TVar _ | C.TError _ -> false
@@ -105,6 +106,7 @@ let rec has_prim operation = function
   | C.TSelect (term, _) | C.THalt term -> has_prim operation term
 
 let rec has_if = function
+  | C.TLocated (_, term) -> has_if term
   | C.TIf _ -> true
   | C.TValue _ | C.TVar _ | C.TError _ -> false
   | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
@@ -338,7 +340,8 @@ let test_artifact_metadata_and_structure _ctx =
            ("votes-count-fused", fused); ("enough", I.span enough_op);
            ("require", I.span terminal_op) ];
        assert_bool "real source mappings" (locations.loc_map <> []);
-       assert_bool "generated use names" (locations.use_site_names <> []));
+       assert_equal ~msg:"node origins replace use queues" [] locations.use_site_names;
+       assert_equal [] locations.use_locs);
   assert_equal (Some Cabol_backend.Backend_artifacts.Residual) artifact.residual_mode;
   assert_bool "pretty UPLC nonempty" (artifact.uplc_text <> "");
   assert_bool "compact UPLC nonempty"

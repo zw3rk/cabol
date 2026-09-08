@@ -1529,6 +1529,7 @@ let kernel_purpose_of_variant (v : L.variant_def) :
 let compile ?(residual_mode = Arts.Residual) (p : program) :
     Cabol_backend.Compile.compile_outcome =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let module Enrolled = Cabol_backend.Enrolled_sc_fragment in
   let fail m = invalid_arg ("cardalog residual SC narrowing: " ^ m) in
   let output_context = Cardalog_public_private.current_output () in
   let loc line =
@@ -1541,6 +1542,20 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
   let site name line : Fragment.site =
     { Fragment.stable_name = name; loc = loc line }
   in
+  (* Each constructor receives the root occurrence it actually projects.
+     Inner fragments keep their own sites when the outer fragment wraps them.
+     Raw program callers retain their original line-only locations. *)
+  let occurrence_site select name line : Fragment.site =
+    let fallback = site name line in
+    match output_context with
+    | None -> fallback
+    | Some context ->
+        { fallback with loc =
+            Option.value (select context.occurrences) ~default:fallback.loc }
+  in
+  let script_site = occurrence_site (fun origins -> origins.script) in
+  let tx_site = occurrence_site (fun origins -> origins.transaction) in
+  let redeemer_site = occurrence_site (fun origins -> origins.redeemer) in
   let get x = match x with
     | Ok v -> v
     | Error e -> fail (Fragment.error_message e)
@@ -1565,7 +1580,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
       | Some (Dd_lit d, line) ->
           get
             (Fragment.validity_starts_at_or_after ~scope ~context_var:ctx
-               ~deadline:d ~site:(site "m8-validity" line)
+               ~deadline:d ~site:(tx_site "m8-validity" line)
                ~reject:"cardalog: the validity range starts before the \
                         required time"
                ~success:accept)
@@ -1573,7 +1588,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
           get
             (Fragment.validity_starts_at_or_after_bound ~scope
                ~context_var:ctx ~deadline_var:(lookup v)
-               ~site:(site ("m8-validity-" ^ v) line)
+               ~site:(tx_site ("m8-validity-" ^ v) line)
                ~reject:
                  ("cardalog: the validity range starts before " ^ v)
                ~success:accept)
@@ -1593,23 +1608,27 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
               in
               ( i + 1,
                 get
-                  (Fragment.signer_present ~scope ~context_var:ctx
+                  (Enrolled.signer_present
+                    ~bounds:Enrolled.bounds ~scope ~context_var:ctx
                      ~pkh:(Bytes.of_string pkh)
-                     ~site:(site ("m8-member-" ^ string_of_int i) line)
+                     ~overflow_site:(tx_site ("m8-member-" ^ string_of_int i) line)
+                     ~overflow_reject:"CardaLog signatories exceed enrolled bound"
+                     ~site:(tx_site ("m8-member-" ^ string_of_int i) line)
                      ~reject:"cardalog: the required signer is absent"
                      ~success:acc) )
           | M_var v ->
               ( i + 1,
                 get
-                  (Fragment.signer_present_bound_with_max ~max_signatories:8
+                  (Enrolled.signer_present_bound
+                    ~bounds:Enrolled.bounds
                      ~overflow_site:
-                       (site
+                       (tx_site
                           ("m8-member-bound-" ^ string_of_int i)
                           line)
                      ~overflow_reject:
                        "cardalog: the signatories list exceeds MAX 8"
                      ~scope ~context_var:ctx ~pkh_var:(lookup v)
-                     ~site:(site ("m8-member-" ^ string_of_int i) line)
+                     ~site:(tx_site ("m8-member-" ^ string_of_int i) line)
                      ~reject:(v ^ " did not sign")
                      ~success:acc) ))
         (0, validity) p.p_members
@@ -1622,9 +1641,9 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
     if not p.p_mint_one then inner
     else
       get
-        (Fragment.minting_exactly_one_token ~scope ~context_var:ctx
-           ?max_policies:None
-           ~site:(site "m8-mint-one" p.p_script_line)
+        (Enrolled.minting_exactly_one_token
+          ~bounds:Enrolled.bounds ~scope ~context_var:ctx
+           ~site:(script_site "m8-mint-one" p.p_script_line)
            ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
   in
   let with_authority inner =
@@ -1632,9 +1651,10 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
     | None -> inner
     | Some (tx_id, index) ->
         get
-          (Fragment.minting_authority_input_spent ~scope ~context_var:ctx
-             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
-             ~site:(site "m8-mint-authority" p.p_script_line)
+          (Enrolled.minting_authority_input_spent
+            ~bounds:Enrolled.bounds ~scope ~context_var:ctx
+             ~tx_id:(Bytes.of_string tx_id) ~index
+             ~site:(script_site "m8-mint-authority" p.p_script_line)
              ~reject:"cardalog: authority reference must be spent exactly once"
              ~success:inner)
   in
@@ -1644,7 +1664,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
     match p.p_redeemer with
     | Some (R_bare { var; kind; line }) ->
         Fragment.with_redeemer_value ~purpose:guard ~scope ~context_var:ctx
-          ~element:kind ~site:(site ("m8-redeemer-" ^ var) line)
+          ~element:kind ~site:(redeemer_site ("m8-redeemer-" ^ var) line)
           ~reject:("cardalog: the redeemer " ^ var ^ " is unreadable")
           ~body:(fun binder -> body ((var, binder) :: bound))
     | Some (R_record { name; fields; line }) ->
@@ -1655,7 +1675,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
               Fragment.with_redeemer_field ~purpose:guard ~scope
                 ~context_var:ctx ~index:fb.fb_index ~element:fb.fb_kind
                 ~site:
-                  (site
+                  (redeemer_site
                      (Printf.sprintf "m8-redeemer-%s-%d" name fb.fb_index)
                      line)
                 ~reject:
@@ -1689,7 +1709,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
               Fragment.with_datum_field ~scope ~context_var:ctx
                 ~index:fb.fb_index ~element:fb.fb_kind
                 ~site:
-                  (site
+                  (script_site
                      (Printf.sprintf "m8-datum-%s-%d" ds.ds_name fb.fb_index)
                      ds.ds_line)
                 ~reject:
@@ -1702,7 +1722,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
         let* fields = bind fields [] in
         Fragment.guard_spending_datum_constr ~scope ~context_var:ctx
           ~constr_tag:0 ~constr_arity:arity
-          ~site:(site ("m8-datum-" ^ ds.ds_name ^ "-shape") ds.ds_line)
+          ~site:(script_site ("m8-datum-" ^ ds.ds_name ^ "-shape") ds.ds_line)
           ~reject:
             (Printf.sprintf
                "cardalog: datum record %s must be Constr 0 with exactly %d %s"
@@ -1721,7 +1741,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
   let fragment =
     get
       (Fragment.with_decoded_context ~purpose:guard ~scope ~context_var:ctx
-         ~decoder_use_site:(site "m8-script-context" p.p_script_line)
+         ~decoder_use_site:(script_site "m8-script-context" p.p_script_line)
          ~stable_projection_site:None
          ~reject:
            (Printf.sprintf
@@ -1742,6 +1762,18 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
           (match Fragment.to_source_map_locs ~output_file:context.output_file fragment with
           | Ok locs -> locs
           | Error error -> fail (Fragment.error_message error))
+  in
+  (* Only the parameter declaration uses the explicit fallback table. Uses
+     are already located by their owning projection constructors above. *)
+  let source_map_locs =
+    match output_context, source_map_locs with
+    | Some context, Some locs ->
+        let locs = Cardalog_public_private.node_source_map_locs locs in
+        let declaration = Option.value context.occurrences.declaration
+          ~default:(loc p.p_ctx_line) in
+        Some { locs with loc_map = (ctx, declaration) ::
+          List.remove_assoc ctx locs.loc_map }
+    | _ -> source_map_locs
   in
   let source_files =
     match output_context with

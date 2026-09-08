@@ -1,0 +1,321 @@
+open OUnit2
+open Cabol_cps
+open Cps_ast
+
+module Optimization_level = Cabol_common.Optimization_level
+
+let loc filename line : Cabol_common.Ast.loc =
+  {
+    filename;
+    line_start = line;
+    line_end = line;
+    col_start = line;
+    col_end = line + 1;
+  }
+
+let outer_loc = loc "located.cps" 10
+let inner_loc = loc "located.cps" 20
+let use_loc = loc "located.cps" 30
+let origin_loc = loc "located.cps" 40
+
+let assert_loc_equal ?(msg = "locations differ") expected actual =
+  assert_equal ~msg ~printer:(fun location ->
+      Printf.sprintf "%s:%d:%d-%d:%d" location.Cabol_common.Ast.filename
+        location.line_start location.col_start location.line_end location.col_end)
+    expected actual
+
+let assert_nearest ?msg expected term =
+  match (expected, nearest_loc term) with
+  | None, None -> ()
+  | Some expected, Some actual -> assert_loc_equal ?msg expected actual
+  | None, Some _ -> assert_failure "expected raw CPS without a location"
+  | Some _, None -> assert_failure "expected a CPS location"
+
+let raw_term =
+  TLet
+    ( "x",
+      TValue (VInt 2),
+      TLetCont
+        ( "sum_k",
+          [ "sum" ],
+          THalt (TVar "sum"),
+          TPrimApp (PAdd, [ TVar "x"; TValue (VInt 3) ], "sum_k") ) )
+
+let test_representation_round_trip _ =
+  let wrapped = located outer_loc raw_term in
+  match wrapped with
+  | TLocated (actual_loc, actual_term) ->
+      assert_loc_equal outer_loc actual_loc;
+      assert_equal raw_term actual_term
+  | _ -> assert_failure "located did not construct TLocated"
+
+let test_nearest_location _ =
+  assert_nearest None raw_term;
+  assert_nearest (Some outer_loc)
+    (located outer_loc (located inner_loc raw_term));
+  assert_nearest (Some inner_loc) (located inner_loc raw_term)
+
+let test_strip_and_semantic_equality _ =
+  let nested =
+    located outer_loc
+      (TLet
+         ( "x",
+           located inner_loc (TValue (VInt 2)),
+           located use_loc (THalt (located origin_loc (TVar "x"))) ))
+  in
+  assert_equal
+    (TLet ("x", TValue (VInt 2), THalt (TVar "x")))
+    (strip_locations nested);
+  assert_bool "recursive location wrappers are semantically transparent"
+    (semantic_equal nested
+       (TLet ("x", TValue (VInt 2), THalt (TVar "x"))));
+  assert_bool "different semantics remain unequal"
+    (not (semantic_equal nested (THalt (TValue (VInt 2)))))
+
+let test_printer_is_location_insensitive _ =
+  let printed = Cps_pp.term_to_string raw_term in
+  assert_equal ~printer:Fun.id printed
+    (Cps_pp.term_to_string
+       (located outer_loc (located inner_loc raw_term)))
+
+let test_builder_retains_exact_locations _ =
+  let sp = Cabol_backend.Cps_builder.synthetic_span ~filename:"builder" () in
+  let loc : Cabol_common.Ast.loc =
+    { filename=sp.filename; line_start=sp.line_start; line_end=sp.line_end;
+      col_start=sp.col_start; col_end=sp.col_end }
+  in
+  let built =
+    Cabol_backend.Cps_builder.halt sp (Cabol_backend.Cps_builder.int sp 7)
+  in
+  assert_nearest (Some loc) built;
+  assert_equal (TLocated (loc, THalt (TLocated (loc, TValue (VInt 7))))) built
+
+let test_validator_and_field_analysis_ignore_locations _ =
+  let raw_bad : program =
+    { name = "bad"; params = []; body = THalt (TVar "free"); var_encodings = [] }
+  in
+  let located_bad =
+    { raw_bad with body = located outer_loc (THalt (located use_loc (TVar "free"))) }
+  in
+  assert_equal
+    (Cps_validator.validate_program raw_bad).errors
+    (Cps_validator.validate_program located_bad).errors;
+  let selected =
+    located outer_loc
+      (TSelect (located inner_loc (TVar "record"), "field"))
+  in
+  assert_equal [ ("record", [ "field" ]) ]
+    (Field_analysis.analyze_field_access selected)
+
+let test_substitution_preserves_use_and_origin _ =
+  let replacement = located origin_loc (TValue (VInt 9)) in
+  let result = Optimize.substitute "x" replacement (located use_loc (TVar "x")) in
+  assert_nearest (Some use_loc) result;
+  match result with
+  | TLocated (actual_use, TLocated (actual_origin, TValue (VInt 9))) ->
+      assert_loc_equal use_loc actual_use;
+      assert_loc_equal origin_loc actual_origin
+  | _ ->
+      assert_failure
+        "substitution must keep the variable use location around the value origin"
+
+let test_constant_folding_inherits_operation_location _ =
+  let term =
+    located outer_loc
+      (TPrimApp
+         ( PAdd,
+           [ located inner_loc (TValue (VInt 2));
+             located use_loc (TValue (VInt 3)) ],
+           "k" ))
+  in
+  let folded = Optimize.fold_constants term in
+  assert_nearest (Some outer_loc) folded;
+  assert_bool "located constants still fold"
+    (semantic_equal folded (TContApp ("k", [ TValue (VInt 5) ])))
+
+let rec contains_location expected = function
+  | TLocated (actual, term) -> actual = expected || contains_location expected term
+  | TValue _ | TVar _ | TError _ -> false
+  | TLet (_, a, b) | TLetCont (_, _, a, b) ->
+      contains_location expected a || contains_location expected b
+  | TApp (f, args) ->
+      contains_location expected f || List.exists (contains_location expected) args
+  | TContApp (_, args) | TPrimApp (_, args, _) ->
+      List.exists (contains_location expected) args
+  | TIf (c, a, b) ->
+      contains_location expected c || contains_location expected a
+      || contains_location expected b
+  | TSelect (term, _) | THalt term -> contains_location expected term
+
+let test_array_lowering_preserves_operation_and_array_locations _ =
+  let term =
+    located outer_loc
+      (TPrimApp
+         ( PListNth,
+           [ located origin_loc (TVar "items");
+             located inner_loc (TValue (VInt 2)) ],
+           "k" ))
+  in
+  let lowered = Optimize.optimize_array_accesses term in
+  assert_nearest (Some outer_loc) lowered;
+  assert_bool "array origin survives direct tail/head lowering"
+    (contains_location origin_loc lowered);
+  assert_bool "PListNth was lowered"
+    (not
+       (semantic_equal lowered
+          (TPrimApp (PListNth, [ TVar "items"; TValue (VInt 2) ], "k"))))
+
+let test_continuation_inlining_preserves_enclosing_and_use_locations _ =
+  let term =
+    located outer_loc
+      (TLetCont
+         ( "k",
+           [ "x" ],
+           located inner_loc (THalt (located use_loc (TVar "x"))),
+           located origin_loc
+             (TContApp ("k", [ located (loc "located.cps" 50) (TValue (VInt 7)) ])) ))
+  in
+  let inlined = Optimize.shrink_term term in
+  assert_nearest (Some outer_loc) inlined;
+  List.iter
+    (fun expected ->
+      assert_bool "continuation inlining discarded a required location"
+        (contains_location expected inlined))
+    [ inner_loc; use_loc; origin_loc; loc "located.cps" 50 ];
+  assert_bool "continuation inlining preserves semantics"
+    (semantic_equal inlined (THalt (TValue (VInt 7))))
+
+let test_fixpoints_terminate_with_location_only_differences _ =
+  let located_term = located outer_loc (located inner_loc raw_term) in
+  let o2 = Optimize.optimize_fixpoint located_term in
+  let o3 = Optimize.shrink_fixpoint o2 in
+  assert_nearest (Some outer_loc) o2;
+  assert_nearest (Some outer_loc) o3;
+  assert_bool "O2 fixpoint remains semantically equal to raw CPS"
+    (semantic_equal (Optimize.optimize_fixpoint raw_term) o2);
+  assert_bool "O3 shrink fixpoint remains semantically equal to raw CPS"
+    (semantic_equal (Optimize.shrink_fixpoint (Optimize.optimize_fixpoint raw_term)) o3)
+
+let rec locate_all line term =
+  let recurse = locate_all (line + 1) in
+  let body =
+    match term with
+    | TValue _ | TVar _ | TError _ -> term
+    | TLet (x, a, b) -> TLet (x, recurse a, recurse b)
+    | TLetCont (k, params, a, b) -> TLetCont (k, params, recurse a, recurse b)
+    | TApp (f, args) -> TApp (recurse f, List.map recurse args)
+    | TContApp (k, args) -> TContApp (k, List.map recurse args)
+    | TPrimApp (op, args, k) -> TPrimApp (op, List.map recurse args, k)
+    | TIf (c, a, b) -> TIf (recurse c, recurse a, recurse b)
+    | TSelect (record, field) -> TSelect (recurse record, field)
+    | THalt value -> THalt (recurse value)
+    | TLocated _ -> invalid_arg "locate_all expects raw CPS"
+  in
+  located (loc "located-all.cps" line) body
+
+let make_input body : Cabol_backend.Backend_input.t =
+  {
+    program = { name = "located-equivalence"; params = [ "ctx" ]; body; var_encodings = [] };
+    source_files = [];
+    field_strategy = Cabol_backend.Backend_input.No_fields;
+    language_id = "cabol";
+    language_version = "0.0.0";
+    purpose = None;
+    source_map_locs = None;
+  }
+
+let config level emit_source_map : Cabol_backend.Backend_config.t =
+  {
+    (Cabol_backend.Backend_config.default ()) with
+    optimization = level;
+    pretty = true;
+    emit_source_map;
+    deterministic_seed = "located-equivalence";
+  }
+
+let artifacts_exn outcome =
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some artifacts -> artifacts
+  | None ->
+      assert_failure
+        (String.concat "; "
+           (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics))
+
+let compile level emit_source_map body =
+  Cabol_backend.Compile.compile_from_cps (config level emit_source_map)
+    (make_input body)
+  |> artifacts_exn
+
+let test_raw_and_located_compile_identically_at_all_levels _ =
+  let located_term = locate_all 100 raw_term in
+  List.iter
+    (fun level ->
+      let raw = compile level false raw_term in
+      let located = compile level false located_term in
+      let level_name = Optimization_level.to_string level in
+      assert_equal ~msg:(level_name ^ " pretty UPLC bytes") ~printer:Fun.id
+        raw.uplc_text located.uplc_text;
+      assert_equal ~msg:(level_name ^ " compact UPLC bytes")
+        raw.uplc_compact_text located.uplc_compact_text;
+      assert_equal ~msg:(level_name ^ " disabled map state") None
+        raw.source_map_v3;
+      assert_equal ~msg:(level_name ^ " located disabled map state") None
+        located.source_map_v3;
+      let raw_result =
+        Cabol_backend.Eval_reference.run_applied raw.uplc_program
+          [ Cabol_uplc.Uplc_ast.Unit ]
+      in
+      let located_result =
+        Cabol_backend.Eval_reference.run_applied located.uplc_program
+          [ Cabol_uplc.Uplc_ast.Unit ]
+      in
+      assert_equal ~msg:(level_name ^ " semantic result") ~printer:Fun.id
+        (Cabol_backend.Eval_reference.string_of_outcome raw_result)
+        (Cabol_backend.Eval_reference.string_of_outcome located_result))
+    [ Optimization_level.O0; O1; O2; O3 ]
+
+let test_unlocated_source_map_skeleton_is_byte_identical _ =
+  let located_term = locate_all 200 raw_term in
+  List.iter
+    (fun level ->
+      let raw = compile level true raw_term in
+      let located = compile level true located_term in
+      assert_equal
+        ~msg:(Optimization_level.to_string level ^ " mapped UPLC bytes")
+        ~printer:Fun.id raw.uplc_text located.uplc_text;
+      match (raw.source_map_v3, located.source_map_v3) with
+      | Some raw_map, Some located_map ->
+          assert_equal
+            ~msg:(Optimization_level.to_string level ^ " source-map bytes")
+            ~printer:Fun.id raw_map located_map
+      | _ -> assert_failure "emit_source_map=true must retain the map skeleton")
+    [ Optimization_level.O0; O1; O2; O3 ]
+
+let suite =
+  "located CPS"
+  >::: [
+         "representation exact round-trip" >:: test_representation_round_trip;
+         "nearest location selection" >:: test_nearest_location;
+         "recursive stripping and semantic equality"
+         >:: test_strip_and_semantic_equality;
+         "normal printer ignores locations" >:: test_printer_is_location_insensitive;
+         "Cps_builder retains exact locations" >:: test_builder_retains_exact_locations;
+         "validator and field analysis ignore locations"
+         >:: test_validator_and_field_analysis_ignore_locations;
+         "substitution preserves use and origin locations"
+         >:: test_substitution_preserves_use_and_origin;
+         "constant folding inherits operation location"
+         >:: test_constant_folding_inherits_operation_location;
+         "array lowering preserves locations"
+         >:: test_array_lowering_preserves_operation_and_array_locations;
+         "continuation inlining preserves locations"
+         >:: test_continuation_inlining_preserves_enclosing_and_use_locations;
+         "fixpoints terminate across location-only differences"
+         >:: test_fixpoints_terminate_with_location_only_differences;
+         "raw and located O0/O1/O2/O3 identity"
+         >:: test_raw_and_located_compile_identically_at_all_levels;
+         "empty source-map skeleton remains byte-identical"
+         >:: test_unlocated_source_map_skeleton_is_byte_identical;
+       ]
+
+let () = run_test_tt_main suite

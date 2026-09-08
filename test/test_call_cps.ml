@@ -3,6 +3,7 @@ open Cabol_parser
 open Cabol_cps
 
 let rec contains_primop primop = function
+  | Cps_ast.TLocated (_, term) -> contains_primop primop term
   | Cps_ast.TPrimApp (op, args, _) ->
       op = primop || List.exists (contains_primop primop) args
   | Cps_ast.TLet (_, e1, e2) ->
@@ -21,6 +22,7 @@ let rec contains_primop primop = function
   | _ -> false
 
 let rec count_primop primop = function
+  | Cps_ast.TLocated (_, term) -> count_primop primop term
   | Cps_ast.TPrimApp (op, args, _) ->
       (if op = primop then 1 else 0)
       + List.fold_left
@@ -106,6 +108,7 @@ let count_user_primop primop body =
   count_primop primop body - v3_preamble_primop_count primop
 
 let rec count_builtin name = function
+  | Cps_ast.TLocated (_, term) -> count_builtin name term
   | Cps_ast.TValue (Cps_ast.VBuiltin builtin) ->
       if builtin = name then 1 else 0
   | Cps_ast.TPrimApp (_, args, _) ->
@@ -132,6 +135,8 @@ let rec count_builtin name = function
   | _ -> 0
 
 let rec count_if_with_literal_bool_condition expected = function
+  | Cps_ast.TLocated (_, term) ->
+      count_if_with_literal_bool_condition expected term
   | Cps_ast.TIf (cond, then_term, else_term) ->
       let here =
         match cond with
@@ -167,6 +172,7 @@ let rec count_if_with_literal_bool_condition expected = function
   | _ -> 0
 
 let rec contains_if_then_error message = function
+  | Cps_ast.TLocated (_, term) -> contains_if_then_error message term
   | Cps_ast.TIf (cond, then_term, else_term) ->
       (match then_term with
        | Cps_ast.TError msg when msg = message -> true
@@ -192,6 +198,7 @@ let rec contains_if_then_error message = function
   | _ -> false
 
 let rec count_let_binding name = function
+  | Cps_ast.TLocated (_, term) -> count_let_binding name term
   | Cps_ast.TLet (bound, e1, e2) ->
       (if bound = name then 1 else 0)
       + count_let_binding name e1
@@ -224,6 +231,7 @@ let has_prefix prefix value =
   && String.sub value 0 prefix_len = prefix
 
 let rec count_let_binding_prefix prefix = function
+  | Cps_ast.TLocated (_, term) -> count_let_binding_prefix prefix term
   | Cps_ast.TLet (bound, e1, e2) ->
       (if has_prefix prefix bound then 1 else 0)
       + count_let_binding_prefix prefix e1
@@ -253,6 +261,7 @@ let rec count_let_binding_prefix prefix = function
   | _ -> 0
 
 let rec count_var_ref name = function
+  | Cps_ast.TLocated (_, term) -> count_var_ref name term
   | Cps_ast.TVar var -> if var = name then 1 else 0
   | Cps_ast.TLet (_, e1, e2) ->
       count_var_ref name e1 + count_var_ref name e2
@@ -279,6 +288,7 @@ let rec count_var_ref name = function
   | _ -> 0
 
 let rec count_app_callee_prefix prefix = function
+  | Cps_ast.TLocated (_, term) -> count_app_callee_prefix prefix term
   | Cps_ast.TApp (Cps_ast.TVar callee, args) ->
       (if has_prefix prefix callee then 1 else 0)
       + List.fold_left
@@ -312,6 +322,7 @@ let rec count_app_callee_prefix prefix = function
   | _ -> 0
 
 let rec count_letcont_prefix prefix = function
+  | Cps_ast.TLocated (_, term) -> count_letcont_prefix prefix term
   | Cps_ast.TLetCont (cont, _, e1, e2) ->
       (if has_prefix prefix cont then 1 else 0)
       + count_letcont_prefix prefix e1
@@ -339,6 +350,7 @@ let rec count_letcont_prefix prefix = function
   | _ -> 0
 
 let rec count_letcont_param_prefix prefix = function
+  | Cps_ast.TLocated (_, term) -> count_letcont_param_prefix prefix term
   | Cps_ast.TLetCont (_, params, e1, e2) ->
       List.fold_left
         (fun acc param -> if has_prefix prefix param then acc + 1 else acc)
@@ -377,6 +389,7 @@ let string_of_int_list_option = function
   | Some xs -> "Some " ^ string_of_int_list xs
 
 let rec contains_pbdata_wrapping_select = function
+  | Cps_ast.TLocated (_, term) -> contains_pbdata_wrapping_select term
   | Cps_ast.TPrimApp (Cps_ast.PBData, [ Cps_ast.TSelect _ ], _) -> true
   | Cps_ast.TPrimApp (_, args, _) ->
       List.exists contains_pbdata_wrapping_select args
@@ -400,6 +413,7 @@ let rec contains_pbdata_wrapping_select = function
   | _ -> false
 
 let rec contains_pbdata_wrapping_literal = function
+  | Cps_ast.TLocated (_, term) -> contains_pbdata_wrapping_literal term
   | Cps_ast.TPrimApp
       ( Cps_ast.PBData,
         [ Cps_ast.TValue (Cps_ast.VByteString _) ],

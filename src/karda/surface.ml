@@ -966,6 +966,7 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
         ~threshold ()
 
 module Fragment = Cabol_backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 
 (** Prefer a real source line from [legs] over message-length spans. *)
 let span_from_legs ?(builder_span = None) (legs : vector_sc_legs) :
@@ -996,7 +997,7 @@ let compile_owned_fragment ~path ~output_file ~program_name ~purpose
   let input : Backend_input.t =
     { program; source_files = [ { path; content = None } ];
       field_strategy = No_fields; language_id = "karda";
-      language_version = "0.0.0"; purpose; source_map_locs = Some locs }
+      language_version = "0.0.0"; purpose; source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
   in
   Compile.compile_from_cps config input
 
@@ -1033,8 +1034,8 @@ let compile_minting_legs_impl ~path ~output_file ~residual_mode
     | None -> inner
     | Some (line, _) ->
         get
-          (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-             ?max_policies:None ~site:(site "fc04-mint-one" line)
+          (Enrolled.minting_exactly_one_token ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+              ~site:(site "fc04-mint-one" line)
              ~reject:"karda: policy must mint exactly one token"
              ~success:inner)
   in
@@ -1043,8 +1044,8 @@ let compile_minting_legs_impl ~path ~output_file ~residual_mode
     | None -> inner
     | Some (line, _, tx_id, index) ->
         get
-          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
-             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
+          (Enrolled.minting_authority_input_spent ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+             ~tx_id:(Bytes.of_string tx_id) ~index
              ~site:(site "fc04-authority" line)
              ~reject:"karda: authority reference must be spent exactly once"
              ~success:inner)
@@ -1086,7 +1087,9 @@ let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
     List.fold_left
       (fun (acc, index) pkh ->
         ( get
-            (Fragment.signer_present ~scope ~context_var:"ctx"
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+               ~overflow_site:(site (Printf.sprintf "fc02-signer-overflow-%d" index) (index + 1))
+               ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
                ~pkh:(Bytes.of_string pkh)
                ~site:(site (Printf.sprintf "fc02-signer-%d" index) (index + 1))
                ~reject:"karda: required signer is absent" ~success:acc),
@@ -1152,7 +1155,9 @@ let compile_datum_deadline_legs_impl ~path ~output_file ~residual_mode
     List.fold_left
       (fun (acc, index) pkh ->
         ( get
-            (Fragment.signer_present ~scope ~context_var:"ctx"
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+               ~overflow_site:(site (Printf.sprintf "fc01-signer-overflow-%d" index) (index + 1))
+               ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
                ~pkh:(Bytes.of_string pkh)
                ~site:(site (Printf.sprintf "fc01-signer-%d" index) (index + 1))
                ~reject:"karda: required signer is absent" ~success:acc),
@@ -1205,9 +1210,9 @@ let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
            FC05 claim / family ports). [need] remains [int] on the family-policy
            surface; the Fragment fold still walks arbitrary-precision lovelace. *)
         get
-          (Fragment.bounded_value_paid_to_at_least ~scope ~context_var:"ctx"
+          (Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
              ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
-             ?max_outputs:None
+
              ~loop_site:(site "family-sc-paid-loop" 1)
              ~projection_site:(site "family-sc-paid-projection" 1)
              ~filter_site:(site "family-sc-paid-filter" 1)
@@ -1233,7 +1238,9 @@ let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
     List.fold_left
       (fun (acc, index) pkh ->
         ( get
-            (Fragment.signer_present ~scope ~context_var:"ctx"
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+               ~overflow_site:(site (Printf.sprintf "family-sc-signer-overflow-%d" index) (index + 1))
+               ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
                ~pkh:(Bytes.of_string pkh)
                ~site:(site (Printf.sprintf "family-sc-signer-%d" index) (index + 1))
                ~reject:"karda: required signer is absent" ~success:acc),
@@ -1308,7 +1315,7 @@ let compile_family_always_accept_impl
       language_id = "karda";
       language_version = "0.0.0";
       purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = Some locs }
+      source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
   in
   Compile.compile_from_cps config input
 
@@ -1382,7 +1389,10 @@ let compile_family_datum_bound_impl
          ~reject:"karda: datum beneficiary unreadable"
          ~body:(fun beneficiary ->
            let valid = deadline_leg success in
-           Fragment.signer_present_bound ~scope ~context_var:"ctx"
+           Enrolled.signer_present_bound ~bounds:Enrolled.bounds
+             ~overflow_site:(site "datum-vesting-signers-overflow" 1)
+             ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
+             ~scope ~context_var:"ctx"
              ~pkh_var:beneficiary ~site:(site "datum-vesting-signer" 1)
              ~reject:"karda: the datum beneficiary did not sign" ~success:valid))
   in
@@ -1522,7 +1532,7 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
     List.fold_left
       (fun (acc, index) key ->
         ( get
-            (Fragment.signer_present_in_context ~context
+            (Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~context
                ~pkh:(Bytes.of_string key)
                ~site:(line_site (Printf.sprintf "%s-signer-%d" prefix index))
                ~reject:message ~success:acc ()),
@@ -1557,8 +1567,8 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
              | None -> after_signers
              | Some (addr, need) ->
                  get
-                   (Fragment.bounded_value_paid_to_at_least_in_context ~context
-                      ?max_outputs:None
+                   (Enrolled.bounded_value_paid_to_at_least_in_context ~bounds:Enrolled.bounds ~context
+
                       ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
                       ~loop_site:(line_site "fc05-output-loop")
                       ~projection_site:(line_site "fc05-output-projection")

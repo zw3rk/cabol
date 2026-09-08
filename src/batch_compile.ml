@@ -62,14 +62,13 @@ let validate_for_batch file program =
       if print_validation_errors file errors then Error "validation failed"
       else require_type_safe program
 
-let build_source_map_locs ~program ~synthetic_loc_map ~output_file :
+let build_source_map_locs ~program
+    ~synthetic_loc_map:(_ : (string * Cabol_common.Ast.loc) list) ~output_file :
     Cabol_backend.Backend_input.source_map_locs =
-  let decl_locs, use_locs =
+  let decl_locs, _ =
     Cabol_cps.Add_locations_enhanced.build_split_loc_map program
   in
-  let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
-  let use_site_names = List.map fst use_locs @ List.map fst synthetic_loc_map in
-  { loc_map; use_locs; use_site_names; output_file }
+  { loc_map = decl_locs; use_locs = []; use_site_names = []; output_file }
 
 let compile_cardano_file (opts : compile_options) file output_file program =
   let cps_prog, synthetic_loc_map =

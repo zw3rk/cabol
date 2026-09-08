@@ -19,10 +19,10 @@ val reset_var_counter : unit -> unit
     [fresh_var_locs] for every synthetic name it mints. *)
 val current_stmt_loc : Cabol_common.Ast.loc option ref
 
-(** Mutable side-table built during CPS transformation. Source-map callers
-    must consume the owned snapshot from
-    {!Transform.transform_program_with_locations}, not read this table after
-    a transform returns. *)
+(** Legacy mutable side-table retained for installed client compatibility.
+    The compiler derives binding snapshots from located CPS nodes. New
+    source-map callers must use {!Transform.transform_program_with_locations}
+    or {!Add_locations_enhanced.cps_binding_locations}. *)
 val fresh_var_locs : (string, Cabol_common.Ast.loc) Hashtbl.t
 
 (** Names bound to raw Data values by

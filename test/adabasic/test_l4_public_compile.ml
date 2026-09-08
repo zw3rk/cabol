@@ -739,7 +739,7 @@ let test_missing_and_fabricated_maps_are_rejected _ =
               with
              | Ok _ -> assert_failure (fault ^ " was not rejected")
              | Error message ->
-                 assert_bool (fault ^ " retains rejection cause")
+                 assert_bool (fault ^ " retains rejection cause: " ^ message)
                    (contains ~needle:cause message));
              assert_no_artifacts output;
              assert_no_publication_residue case_root))
@@ -791,7 +791,7 @@ let test_malformed_and_incoherent_blueprints_are_rejected _ =
               with
              | Ok () -> assert_failure (fault ^ " was not rejected")
              | Error message ->
-                 assert_bool (fault ^ " retains rejection cause")
+                 assert_bool (fault ^ " retains rejection cause: " ^ message)
                    (contains ~needle:cause message));
              assert_no_artifacts output;
              assert_no_publication_residue case_root))

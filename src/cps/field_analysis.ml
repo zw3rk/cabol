@@ -135,12 +135,14 @@ let rec analyze_field_access (term : term) : (string * field_path) list =
   (* Helper to extract the full field path from nested TSelect *)
   let rec extract_select_path term acc =
     match term with
+    | TLocated (_, term) -> extract_select_path term acc
     | TSelect (inner, field) -> extract_select_path inner (field :: acc)
     | TVar record_name -> Some (record_name, acc)
     | _ -> None
   in
   (* Returns list of (record_name, field_path) pairs *)
   match term with
+  | TLocated (_, term) -> analyze_field_access term
   | TSelect _ -> (
       (* Handle any TSelect by extracting the full path *)
       match extract_select_path term [] with

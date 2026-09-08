@@ -149,6 +149,9 @@ type default_fun =
 
 (** UPLC Terms *)
 type term =
+  | TLocated of Cabol_common.Ast.loc * term
+      (** Source provenance. Semantically transparent and omitted from UPLC
+          serialization. *)
   | Var of name
   | Delay of term (* Delay evaluation *)
   | Lambda of name * term (* Lambda abstraction *)

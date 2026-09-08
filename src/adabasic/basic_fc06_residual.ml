@@ -310,9 +310,14 @@ let backend_config () =
 
 let compile_plan plan =
   let* program, fragment = lower plan in
-  let* locs =
+  let* explicit =
     fragment_result plan.selected.Core.span
       (Fragment.to_source_map_locs ~output_file:(plan.filename ^ ".uplc") fragment)
+  in
+  let program, locs =
+    Runtime.Cps_spans.attach_program
+      ~program_loc:(Runtime.Cps_spans.loc_of_span plan.selected.Core.span)
+      ~explicit ~filename:plan.filename ~source:plan.source program
   in
   let outcome =
     Compile.compile_from_cps (backend_config ()) (backend_input plan program locs)

@@ -3403,6 +3403,7 @@ let test_w10_cps_has_for_chain _ =
     | TLetCont (_, _, body, in_) -> has_prim p body || has_prim p in_
     | TLet (_, body, in_) -> has_prim p body || has_prim p in_
     | TIf (c, t, e) -> has_prim p c || has_prim p t || has_prim p e
+    | TLocated (_, term) -> has_prim p term
     | THalt _ | TError _ | TValue _ | TVar _ | TApp _ | TContApp _
     | TSelect _ -> false
   in
@@ -3882,6 +3883,7 @@ let test_w11_c01_residual_cps_has_both_axes _ =
     | TLetCont (_, _, body, in_) -> has_prim p body || has_prim p in_
     | TLet (_, body, in_) -> has_prim p body || has_prim p in_
     | TIf (c, t, e) -> has_prim p c || has_prim p t || has_prim p e
+    | TLocated (_, term) -> has_prim p term
     | THalt _ | TError _ | TValue _ | TVar _ | TApp _ | TContApp _
     | TSelect _ -> false
   in
@@ -4260,6 +4262,7 @@ let test_t12_tx_outputs_cps_has_walk _ =
     | TApp (f, args) ->
         has_prim p f || List.exists (has_prim p) args
     | TContApp (_, args) -> List.exists (has_prim p) args
+    | TLocated (_, term) -> has_prim p term
     | THalt _ | TError _ | TValue _ | TVar _ | TSelect _ -> false
   in
   assert_bool "cps has PUnConstrData" (has_prim PUnConstrData prog.body);
@@ -5132,6 +5135,7 @@ let test_w9_residual_lovelace_cps_has_chain _ =
     | TLetCont (_, _, body, in_) -> has_prim p body || has_prim p in_
     | TLet (_, body, in_) -> has_prim p body || has_prim p in_
     | TIf (c, t, e) -> has_prim p c || has_prim p t || has_prim p e
+    | TLocated (_, term) -> has_prim p term
     | THalt _ | TError _ | TValue _ | TVar _ | TApp _ | TContApp _
     | TSelect _ -> false
   in

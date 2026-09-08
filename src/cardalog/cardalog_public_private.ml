@@ -4,6 +4,8 @@
     checked program and exact artifact identity through legacy module entry
     points. Domain-local storage keeps concurrent library calls isolated. *)
 
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
+
 type context = {
   checked : Checked.program;
   output_file : string;
@@ -19,11 +21,50 @@ let with_compile ~checked ~output_file ~optimization f =
   Domain.DLS.set key (Some { checked; output_file; optimization });
   Fun.protect ~finally:(fun () -> Domain.DLS.set key previous) f
 
+(** Keep the actual parsed argument at each narrowing root. The validated
+    narrowing grammar permits one of each role; no variable-name lookup or
+    source-line reconstruction is involved. These locations are consumed at
+    fragment construction, before siblings are composed or optimized. *)
+type narrowing_occurrences = {
+  declaration : Cabol_common.Ast.loc option;
+  script : Cabol_common.Ast.loc option;
+  transaction : Cabol_common.Ast.loc option;
+  redeemer : Cabol_common.Ast.loc option;
+}
+
+let narrowing_occurrences (syntax : Syntax.program) =
+  let atom origins (atom : Syntax.atom Syntax.located) =
+    match atom.node.arguments with
+    | { node = Syntax.Variable _; span } :: _ ->
+        let loc = Some {
+          Cabol_common.Ast.filename = span.start_pos.filename;
+          line_start = span.start_pos.line; line_end = span.end_pos.line;
+          col_start = span.start_pos.column - 1;
+          col_end = span.end_pos.column - 1 } in
+        (match atom.node.predicate.node with
+        | "context" -> { origins with declaration = loc }
+        | "script" -> { origins with script = loc }
+        | "tx" -> { origins with transaction = loc }
+        | "redeemer" -> { origins with redeemer = loc }
+        | _ -> origins)
+    | _ -> origins
+  in
+  List.fold_left (fun origins (statement : Syntax.statement Syntax.located) ->
+    match statement.node with
+    | Syntax.Fact a -> atom origins a
+    | Syntax.Query goals ->
+        List.fold_left (fun origins (goal : Syntax.goal Syntax.located) ->
+          atom origins goal.node.atom) origins goals
+    | Syntax.Predicate _ | Syntax.Rule _ -> origins)
+    { declaration = None; script = None; transaction = None; redeemer = None }
+    syntax
+
 type output_context = {
   source_file : string;
   source : string;
   output_file : string;
   optimization : Cabol_common.Optimization_level.t;
+  occurrences : narrowing_occurrences;
 }
 
 let output_key : output_context option Domain.DLS.key =
@@ -31,11 +72,39 @@ let output_key : output_context option Domain.DLS.key =
 
 let current_output () = Domain.DLS.get output_key
 
-let with_output ~source_file ~source ~output_file ~optimization f =
+let with_output ~syntax ~source_file ~source ~output_file ~optimization f =
   let previous = current_output () in
+  let occurrences = narrowing_occurrences syntax in
   Domain.DLS.set output_key
-    (Some { source_file; source; output_file; optimization });
+    (Some { source_file; source; output_file; optimization; occurrences });
   Fun.protect ~finally:(fun () -> Domain.DLS.set output_key previous) f
+
+(** Fragment tables retain declaration fallback and their public evidence
+    inventory. Variable uses come from their CPS nodes: table order cannot
+    describe uses after CPS lowering and UPLC optimization. *)
+let node_source_map_locs (locs : Cabol_backend.Backend_input.source_map_locs) =
+  { locs with use_locs = [] }
+
+let map_variable_origin ~name ~origin (program : Cabol_cps.Cps_ast.program) =
+  let open Cabol_cps.Cps_ast in
+  let rec walk current = function
+    | TLocated (loc, term) -> TLocated (loc, walk (Some loc) term)
+    | TVar variable when variable = name ->
+        (match origin current with
+        | Some loc -> TLocated (loc, TVar variable)
+        | None -> TVar variable)
+    | (TVar _ | TValue _ | TError _) as term -> term
+    | TLet (v, value, body) -> TLet (v, walk current value, walk current body)
+    | TLetCont (k, ps, body, rest) ->
+        TLetCont (k, ps, walk current body, walk current rest)
+    | TApp (fn, args) -> TApp (walk current fn, List.map (walk current) args)
+    | TContApp (k, args) -> TContApp (k, List.map (walk current) args)
+    | TIf (c, yes, no) -> TIf (walk current c, walk current yes, walk current no)
+    | TPrimApp (op, args, k) -> TPrimApp (op, List.map (walk current) args, k)
+    | TSelect (body, field) -> TSelect (walk current body, field)
+    | THalt term -> THalt (walk current term)
+  in
+  { program with body = walk None program.body }
 
 (** Exact installed-profile lowering for the line-oriented production cells.
     This remains private so the compatibility Surface interface does not grow.
@@ -113,8 +182,11 @@ let compile_cardano_program_public ~filename ~source ~output_file
             Fragment.unit_success ~scope ~site:(site "fc02-accept" message_line)
           in
           let* signed =
-            Fragment.signer_present ~scope ~context_var:"ctx"
+            Enrolled.signer_present
+              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
               ~pkh:(Bytes.of_string signer_bytes)
+              ~overflow_site:(site "fc02-signer" signer_line)
+              ~overflow_reject:"CardaLog signatories exceed enrolled bound"
               ~site:(site "fc02-signer" signer_line)
               ~reject:"FC02 requires the owner signer" ~success
           in
@@ -137,15 +209,15 @@ let compile_cardano_program_public ~filename ~source ~output_file
             Fragment.unit_success ~scope ~site:(site "fc04-accept" mint_line)
           in
           let* minted =
-            Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-              ?max_policies:None
+            Enrolled.minting_exactly_one_token
+              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
               ~site:(site "fc04-mint-one" mint_line)
               ~reject:"FC04 must mint exactly one token" ~success
           in
           let* fragment =
-            Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+            Enrolled.minting_authority_input_spent
+              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
               ~tx_id:(Bytes.of_string tx_id) ~index
-              ?max_inputs:None
               ~site:(site "fc04-authority" authority_line)
               ~reject:"FC04 authority reference is not spent exactly once"
               ~success:minted
@@ -194,6 +266,6 @@ let compile_cardano_program_public ~filename ~source ~output_file
                 language_id = "cardalog";
                 language_version = "0.0.0";
                 purpose = Some purpose;
-                source_map_locs = Some source_map_locs }
+                source_map_locs = Some (node_source_map_locs source_map_locs) }
             in
             Some (Cabol_backend.Compile.compile_from_cps config input))

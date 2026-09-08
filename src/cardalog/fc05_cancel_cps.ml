@@ -179,7 +179,7 @@ let make_input ~(plan : Plan.candidate) ~source_map_locs program : Backend.Backe
     field_strategy = Backend.Backend_input.No_fields;
     language_id; language_version;
     purpose = Some Cabol_kernel.Script_context.Spending;
-    source_map_locs = Some source_map_locs }
+    source_map_locs = Some (Cardalog_public_private.node_source_map_locs source_map_locs) }
 
 let config () =
   let base = Backend.Backend_config.default () in

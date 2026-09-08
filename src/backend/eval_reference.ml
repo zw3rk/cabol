@@ -860,6 +860,7 @@ let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
   else
     let steps = steps - 1 in
     match term with
+    | Uplc_ast.TLocated (_, term) -> eval steps env term
     | Uplc_ast.Constant c -> Ok (VConst c)
     | Uplc_ast.Lambda (n, body) -> Ok (VClosure (env, n, body))
     | Uplc_ast.Var n -> (
