@@ -1,5 +1,24 @@
 # CLAUDE.md - CABOL Implementation Project
 
+## Current completion-campaign provider override — 2026-09-08
+
+The user directly instructed, verbatim: **"Do not run anything through GLM.
+Run everything through gpt-6-astra at varying intelligence levels, as
+appropriate for the subagents!"** This supersedes the GLM-only law below and
+the earlier delegated Sol provider approval for this completion campaign.
+Use `gpt-6-astra` for all new or restarted implementation and review agents:
+medium for bounded mechanical changes, high for implementation, and xhigh
+for architecture/correctness review as appropriate. Do not dispatch real
+GLM, ZCode, zrun or Sol jobs. Local harness tests may use their mock workers;
+they are not model-provider dispatches.
+
+Keep one isolated task worktree per frontend writer, its ACL, paired tests,
+independent review and controller-owned integration. Controller frontend
+implementation remains prohibited. Preserve previous partials before reuse.
+The four supervisor decisions in `APPROVAL-PACKET.md` remain approved; the
+provider exception is now Astra-only. This does not expand API/test/artifact
+approval scope, authorize a push, lift Wave 6, or qualify PREP_CEK.
+
 ## Language-family controller vs GLM (hard law — do not regress)
 
 **Authority:** `lode/language-family/GOAL-LANGUAGES-AMBITIOUS.md` §4,
@@ -359,4 +378,3 @@ Consult these before starting work on any feature or fix. Update them when the s
 Target: tmux with Grok controller + four zcode/glm-5.2 FE panes (AdaBasic, PasCard product, Karda, CardaLog).  
 Durable gates/progression: `lode/language-family/m3/TMUX-CONTROLLER-LAYOUT.md`.  
 Until wire-kernel + PasCard smoke: do not run four equal implementers.
-

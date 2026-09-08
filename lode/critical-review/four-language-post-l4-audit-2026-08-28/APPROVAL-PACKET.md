@@ -9,8 +9,8 @@ the recommended decision set: `AB-01`--`AB-04`, `PC-01`--`PC-02`,
 
 **Second decision recorded:** 2026-08-31. In response to the remaining
 protected-change boundary, the user explicitly said **“Approve all!”** This
-approves `AB-05` and `CV3-02`, and removes every remaining approval blocker in
-this packet. `CV3-02` is narrowly conditional: it covers only the exact
+approves `AB-05` and `CV3-02`, and removed the blockers then present in
+this packet. It did not preapprove later IDs. `CV3-02` is narrowly conditional: it covers only the exact
 generated fixture/hash delta that follows mechanically from `CV3-01`, after
 that delta is appended here and passes the recorded canonical-only rejection,
 identity, and generated-file checks. It does not permit a new semantic choice
@@ -21,14 +21,35 @@ approvals you need. Drive this to full completion!”** This approves the two
 newly exposed, concrete closeout decisions `AB-07` and `RB-01` below. It does
 not approve unrelated API, fixture, golden, or language-surface changes.
 
-**Controller baseline at latest reconciliation:** `467626709`
+**Supervisor decisions recorded — 2026-09-08:** the user delegated review
+with the exact instruction **"Also review the APPROVAL-PACKAET, and andwer
+with the best/appropriate answers."** Acting under that delegation, the
+supervisor approved the four then-pending decisions: direct frontend
+implementation by Sol lane agents, `RP-01`, `UP-01` and `PC-D04-CMI`, exactly
+within their prepared scope. These are supervisor decisions under user
+delegation, not verbatim user selections of those four answers.
+
+**Subsequent direct user override — 2026-09-08:** **"Do not run anything
+through GLM. Run everything through gpt-6-astra at varying intelligence
+levels, as appropriate for the subagents!"** All new/restarted implementation
+and review agents must now use `gpt-6-astra`. This replaces the Sol provider
+choice and the old GLM-only rule, while retaining isolated worktrees, ACLs,
+tests, independent review, controller integration and all four approvals.
+Do not launch real GLM, ZCode, zrun or Sol jobs. The active Sol reader was
+stopped; no non-Astra writer was active at the override.
+
+**Controller source baseline at latest reconciliation:** `b2d3d71bf`
 
 **Scope:** only the exact test expectations, generated map candidates,
 fixtures/examples, public diagnostic preflights, evaluator boundaries, D1
 expectations, and canonical Plutus V3 corpus changes listed below.
 
-Each protected change has a stable ID. Both recorded decisions now cover all
-IDs in this packet. Wave 6 language expansion remains frozen.
+Each protected change has a stable ID and its own recorded scope. Earlier
+blanket statements apply only to the IDs present at that decision; they do
+not approve future API, test or artifact deltas. The four September 8
+decisions above are approved. Wave 6 remains frozen and PREP_CEK remains
+unqualified. Exact later map/golden and compatibility deltas still require
+their prescribed review; do not push.
 
 ## Recommended decision set
 
@@ -1342,22 +1363,25 @@ other API removals, PREP_CEK qualification, or later Wave 6 expansion. H12 is
 the approved pre-D123 canonical/ABI repair; it does not lift that freeze.
 
 
-## Direct Sol frontend implementation — provider exception
+## Direct Astra frontend implementation — approved provider exception
 
-The separate implementation-provider decision also remains pending: permit
-the existing lane subagents to implement the remaining approved frontend
-repairs directly with GPT-5.6-sol in their isolated task worktrees. This would
-be a user-authorized exception to `CLAUDE.md`'s GLM offload rule after repeated
-bounded GLM failures. It would preserve all frontend ACLs, required tests,
-independent reviews and controller-owned integration. It would not authorize
+The supervisor approved direct lane implementation under the user delegation
+quoted above. The later direct user override changes the provider to
+`gpt-6-astra` only. Existing lane tasks may resume as Astra agents in their
+isolated task worktrees, after preserving any previous edits and stopping
+other writers. This supersedes `CLAUDE.md`'s GLM provider rule after repeated
+bounded GLM failures. It preserves all frontend ACLs, required tests,
+independent reviews and controller-owned integration. It does not authorize
 frontend implementation in the controller cwd, protected test changes beyond
 approved IDs, a push, or Wave 6 expansion. Failed GLM partials must be preserved
-and reviewed before use. The existing asynchronous question asks for this
-specific provider exception; it has no submitted answer.
+and reviewed before use. Do not request this provider approval again.
 
 ## RP-01 — Bind the accepted process directory and relative output leaf
 
-**Prepared:** 2026-09-08. **Decision:** pending user review.
+**Prepared:** 2026-09-08. **Decision:** approved by the supervisor under the
+user's explicit delegation above. Preserve `Invocation.cwd : string option`
+for no-output routes; the older architecture note's plain-string signature
+is superseded. Required tests and independent candidate review remain gates.
 
 The recovered exact-candidate D123 run attempted every route twice (40 routes,
 80 cases and 568 vectors per generation); R5 rejected all 40 artifact pairs.
@@ -1414,8 +1438,10 @@ reviewer must approve the candidate before composition.
 
 ## UP-01 — Carry variable-use origins through the public UPLC AST
 
-**Decision:** Prepared; user approval pending. Independent repair re-review
-approves exact `93347f504`; do not integrate this public variant change yet.
+**Decision:** approved by the supervisor under the user's explicit delegation
+above, including reviewed repaired candidate `93347f504` and coordinated
+mechanical exhaustive-client adaptations. This is source/API approval only;
+it does not automatically qualify artifacts or approve map/golden changes.
 
 The accepted CPS location work exposes a later-stage requirement: CPS lowering
 reorders uses, and UPLC optimization deletes or substitutes them. Name-ordered
@@ -1463,7 +1489,11 @@ four-lane code composition and separate exact map-diff approval remain required.
 
 ## PC-D04-CMI — Refresh two PasCard interface pins after reviewed D04
 
-**Prepared:** 2026-09-08. **Decision:** pending user review.
+**Prepared:** 2026-09-08. **Decision:** approved by the supervisor under the
+user's explicit delegation above, for precisely the two constants below.
+Validate this D04 boundary before later API composition. If a subsequent
+approved API change moves a CRC again, present the concrete measured new
+delta to the supervisor; this approval does not cover unknown future pins.
 
 The independently approved D04 kernel unit is integrated at `b2d3d71bf`.
 A clean detached install at that exact commit was compared with the built
