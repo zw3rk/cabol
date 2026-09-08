@@ -244,6 +244,93 @@ type public_compile_profile = {
   blueprint : string;
 }
 
+(** Follow symlinks ([Unix.stat]) so a destination that resolves to the source
+    inode is still detected as an alias. [ENOENT] means absent, therefore not
+    the same file. Other [stat] failures are controlled errors. *)
+let stat_for_identity path =
+  try Ok (`Present (Unix.stat path)) with
+  | Unix.Unix_error (Unix.ENOENT, _, _) -> Ok `Absent
+  | Unix.Unix_error (error, _function_name, accessed_path) ->
+      Error
+        (Printf.sprintf "stat(%s): %s" accessed_path
+           (Unix.error_message error))
+
+let same_file_identity a b =
+  match stat_for_identity a, stat_for_identity b with
+  | Error message, _ | _, Error message -> Error message
+  | Ok `Absent, _ | _, Ok `Absent -> Ok false
+  | Ok (`Present sa), Ok (`Present sb) ->
+      Ok (sa.Unix.st_dev = sb.Unix.st_dev && sa.Unix.st_ino = sb.Unix.st_ino)
+
+let realpath_for_identity path =
+  try Ok (`Present (Unix.realpath path)) with
+  | Unix.Unix_error (Unix.ENOENT, _, _) -> Ok `Absent
+  | Unix.Unix_error (error, _function_name, accessed_path) ->
+      Error
+        (Printf.sprintf "realpath(%s): %s" accessed_path
+           (Unix.error_message error))
+
+(** Resolve a publication name as far as the filesystem permits. Existing paths
+    use their real path; new destinations resolve the parent and keep the
+    basename so [out] versus [./out] aliases are closed before compile.
+    Only absence permits a lexical fallback; other resolution failures must
+    stop preflight before reading the source or publishing outputs. *)
+let publication_identity path =
+  match realpath_for_identity path with
+  | Error message -> Error message
+  | Ok (`Present resolved) -> Ok resolved
+  | Ok `Absent -> (
+      match realpath_for_identity (Filename.dirname path) with
+      | Error message -> Error message
+      | Ok (`Present parent) -> Ok (Filename.concat parent (Filename.basename path))
+      | Ok `Absent ->
+          Ok
+            (if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
+             else path))
+
+let paths_alias left right =
+  if String.equal left right then Ok true
+  else
+    match publication_identity left, publication_identity right with
+    | Error message, _ | _, Error message -> Error message
+    | Ok left_identity, Ok right_identity ->
+        if String.equal left_identity right_identity then Ok true
+        else same_file_identity left right
+
+(** The installed five-output profile has six distinct filesystem roles: the
+    source and five destinations. Reject every alias before the source is
+    read, parsed, compiled, or staged for publication. *)
+let reject_public_profile_aliases (profile : public_compile_profile) =
+  let paths =
+    [ ("source", profile.source); ("--out", profile.pretty);
+      ("--compact-out", profile.compact); ("--map", profile.source_map);
+      ("--fingerprint", profile.fingerprint);
+      ("--blueprint", profile.blueprint) ]
+  in
+  let rec pairs = function
+    | [] -> Ok ()
+    | (left_label, left_path) :: rest ->
+        let rec compare = function
+          | [] -> pairs rest
+          | (right_label, right_path) :: tail -> (
+              match paths_alias left_path right_path with
+              | Error message ->
+                  Error
+                    (Printf.sprintf
+                       "pascard compile: cannot validate %s and %s (%s)"
+                       left_label right_label message)
+              | Ok true ->
+                  Error
+                    (Printf.sprintf
+                       "pascard compile: %s aliases %s; source and all five \
+                        outputs must be distinct"
+                       right_label left_label)
+              | Ok false -> compare tail)
+        in
+        compare rest
+  in
+  pairs paths
+
 (** The CPS optimizer writes substitution counts to stderr. The public
     compile profile must keep stderr empty on success, so optimizer noise is
     silenced for the compile call only. Structured family diagnostics are
@@ -264,6 +351,11 @@ let with_silenced_stderr f =
     f
 
 let cmd_compile_public_profile (profile : public_compile_profile) =
+  match reject_public_profile_aliases profile with
+  | Error message ->
+      prerr_endline message;
+      2
+  | Ok () -> (
   let outcome =
     with_silenced_stderr (fun () ->
         Pascard.compile_file ~output_file:profile.pretty profile.source)
@@ -318,7 +410,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
               | Ok () -> 0
               | Error message ->
                   prerr_endline message;
-                  2)
+                  2))
 
 (** Parse + type-check only (no backend compile / no UPLC emit). *)
 let cmd_check path ~family_diagnostic =
