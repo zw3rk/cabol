@@ -9,6 +9,19 @@
  (modules test_uplc_provenance)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2))
 
+(test
+ (name test_constant_provenance)
+ (modules test_constant_provenance)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser ounit2 str)
+ (deps
+  (glob_files ../golden/sourcemaps/array_assign_test/*)
+  (glob_files ../golden/sourcemaps/array_assign_dynamic_test/*)
+  (glob_files ../golden/sourcemaps/inspect_all_test/*)
+  (glob_files ../golden/sourcemaps/search_all_test/*)
+  (glob_files ../golden/sourcemaps/search_test/*)
+  (glob_files ../golden/sourcemaps/size_error_test/*)
+  (glob_files ../golden/sourcemaps/test_replace_directive/*)))
+
 ; Mock determinism + BE-E010; real compile_from_cps C00 / BE-E010 / invariant.
 
 (tests
