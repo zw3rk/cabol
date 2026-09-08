@@ -1522,3 +1522,41 @@ Read-only evidence: `/private/tmp/cabol-pascard-d04-cmi-post` is clean at
 The exact PC-03 run tried three tests: the digest case failed and both source
 clients passed. The full comparison is preserved in
 [PASCARD-PC03-D04-CMI-READONLY-2026-09-08.md](PASCARD-PC03-D04-CMI-READONLY-2026-09-08.md).
+
+
+## C03-TB-01 — approved supervisor budget decision, 2026-09-08
+
+**APPROVED under the user's explicit delegated approval review:**
+"Also review the APPROVAL-PACKAET, and andwer with the best/appropriate answers."
+This is a supervisor decision, not a verbatim user selection. It was recorded
+before application. No further approval is needed for this exact scope.
+
+The supervisor reviewed `C03-POST-MOCK-ASTRA-REPAIR.md`, the independent scoped
+review at `bb73923ab`, and the exact four-edit patch with SHA-256
+`762b3cb4e98a84f0427071c180bf01b03777618181829d5710548bffe866a351`.
+Apply only the success/aggregate inner budgets from 5 to 15 seconds and their
+outer budgets from 15 to 45 seconds. Keep the paired normal-release and
+forced-retirement-timeout cases unchanged: they cover the actual lock defect
+independently of successful-mock timing budgets.
+
+The supervisor also approved exactly this Makefile recipe replacement:
+
+```diff
+-@timeout 180 $(GLM_TEST_BASH) scripts/test/family/test_glm_four_launchers.sh
++@timeout --kill-after=15s 600 $(GLM_TEST_BASH) scripts/test/family/test_glm_four_launchers.sh
+```
+
+The retained phase trace reached signal9 only at `SECONDS178`; the former
+180-second suite limit could preempt later required cases. The new suite
+bound leaves each individual stubborn/signal deadline intact and adds a
+finite cleanup kill grace. Original aggregate results remain PasCard 124,
+AdaBasic 1, Karda 124 and CardaLog 125 with the non-acquiring-lock diagnostic.
+Artifact mtimes are preserved evidence, but **do not prove phase start/end
+durations**. This decision does not reinterpret them as phase timers.
+
+This approves harness budgets only. It does not qualify sources/artifacts or
+change result, identity, process-ownership, residue or product-timeout checks.
+Run the complete selected-shell suite under both Bash versions from the final
+exact head, then obtain final full-composition review after GREEN. A focused
+success-only copy cannot replace that suite. Astra-only, no-push, Wave 6 freeze
+and unqualified PREP_CEK rules remain in force.
