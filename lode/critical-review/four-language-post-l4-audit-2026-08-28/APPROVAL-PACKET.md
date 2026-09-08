@@ -1447,3 +1447,35 @@ unqualified empty/disabled maps. CABOL CLI, batch and LSP callers supply source
 declarations and use node provenance. Their public argument/result types are
 preserved. This does not authorize changes to tracked source-map bytes: the
 four-lane code composition and separate exact map-diff approval remain required.
+
+## PC-D04-CMI — Refresh two PasCard interface pins after reviewed D04
+
+**Prepared:** 2026-09-08. **Decision:** pending user review.
+
+The independently approved D04 kernel unit is integrated at `b2d3d71bf`.
+A clean detached install at that exact commit was compared with the built
+pre-D04 tree `829212622`. PasCard's installed inventory is unchanged: 32 CMIs,
+21 public and 11 private. The complete installed Lower, Pascard and
+Surface_bridge `.mli` files are byte-identical across those two builds. The
+existing two PC-03 source-client tests pass. The digest assertion fails first
+at Lower; inspection shows Pascard also changed through imported dependencies.
+
+Approve only these constants in `test/pascard/test_pc03_installed_api.ml`:
+
+| Pin | Current | Proposed |
+|---|---|---|
+| `lower_cmi_digest` | `971271093369c881741aa3b763637fb7` | `9d920dda7db20ea0e21f211deb8771a2` |
+| `pascard_cmi_digest` | `b3c801c68f9a9409f13bbce1ac59d1c4` | `0649482300059d2b94f4bef6123b79a2` |
+
+Keep `surface_bridge_cmi_digest=cccb474bea8a15b423e51365169cf088`, all client
+probes and every assertion unchanged. Update the pin comment to identify
+D04's wrapped kernel dependency. This does not authorize an interface,
+inventory, map, fixture or semantic change. The repair must be made in an
+isolated PasCard worktree and reviewed, then pass the full PasCard lane and
+the integrated family checks. No test constant has been changed yet.
+
+Read-only evidence: `/private/tmp/cabol-pascard-d04-cmi-post` is clean at
+`b2d3d71bf`; `nix develop -c timeout 300 dune build @install` exited 0.
+The exact PC-03 run tried three tests: the digest case failed and both source
+clients passed. The manager's full comparison dossier will be preserved next
+to this packet when finalized.
