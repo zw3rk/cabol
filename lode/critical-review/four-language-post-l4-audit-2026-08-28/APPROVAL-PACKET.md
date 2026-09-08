@@ -1804,3 +1804,23 @@ binary-compatibility approval for exactly these units, not verbatim user
 selections, source API expansion, blanket CRC updates or old-client reuse.
 Preserve final independent report verbatim and obtain disposition against
 this explicit decision without repeating completed read-only measurements.
+
+
+## Real family qualification exporter — supervisor scope confirmation
+
+The supervisor reviewed final-family-qualification-prep/DESIGN-FOR-INDEPENDENT-REVIEW.md
+and confirmed that private real-evidence exporter implementation, explicit
+manifest route/source join, strict JSON validation and unaccepted candidate/
+provenance outputs are within the existing authorized completion task. No
+new human permission question is needed. Use an isolated controller worktree,
+paired controls and independent source review. Actual accepted D3/R5 bundles
+remain authoritative; all40 current reviews are required, and source53 versus
+route40 inventories stay distinct. Never fabricate reviewer verdicts or
+promote hash-only roots. Preserve the unchanged R3 policy/vector block.
+
+After implementation, prepare exact candidate/ledger/overlay/map deltas with
+attested validation for supervisor delegated final acceptance. This scope
+confirmation authorizes implementation and unaccepted proposal preparation;
+it does not yet accept generated metadata, reviews or publication artifacts.
+Final D123 and other independent checks continue in parallel with read/edit
+work under the serialized heavy-build schedule.
