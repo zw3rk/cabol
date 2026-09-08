@@ -1208,3 +1208,52 @@ rejected. Final qualification/D123 must bind the repaired compiler/source
 closure. Earlier f7 D123 remains useful historical/subgate evidence, not the
 final post-repair qualification. Coordinate package and full40 gates after
 the intended source composition is ready, avoiding redundant broad builds.
+
+
+### Repaired integrated source and executable next gates
+
+Compiler and the three approved package-test repairs are integrated at
+`16ead07a250f02c64a6570ae4c6bca1e3d1c1675`. The constant repair remains the
+independently reviewed `613428689` source; distinct-producer folds retain
+the documented conservative origin limitation. No public source interface
+changed in that repair. Fresh installed-interface evidence remains required.
+
+Fresh publication generation from that exact integrated source completed
+A169/169 and B169/169. Controller independently verified all338 artifact
+pairs,169 unchanged UPLC programs,510 baseline rows and251 changed map files.
+Exact new unapplied patch SHA-256:
+`a4bb9a5bcce3346fd77e5d8ec1476cd60ae2978c73a70deeedf4f5dfb2b06835`.
+Independent source-derived R1–R4 and declaration/use controls pass40 exact
+occurrences and44 wrong-owner/same-multiset swap negatives. These are bounded
+occurrence checks, not a proof of every changed origin. All247 old paths
+remain, with four newly changed minimal_test map/peer paths. The old20ae95
+patch remains rejected. The historical audit still rejects the deliberate
+always_accept ownership transition; a separately reviewable occurrence-bound
+audit proposal and final source-aware publication review/acceptance remain.
+Detailed generation lives in scratch `repaired-integrated-publication-proposal`;
+controller verification scripts/results are preserved alongside this handoff.
+
+Private exporter owner sealed R1–R3 repairs at `c07456391`. The full author
+report is preserved verbatim with SHA-256
+`1f4f6e5aa62aa4c9d3570809c53dd918eb3282c4a3bee66c0b6a8b052d43da76`.
+Opaque live-generation pairing, overflow rejection and explicit private
+Confirmed/Uncertain publication outcomes have paired RED/GREEN evidence.
+Fresh independent Astra review of968..c074, including pure previewa14 and
+manifest promotionecb, is running with a separate final-message path.
+The author continues same-compile source sidecars, strict private envelope
+and full40 live owner integration. The new53 reference emitter run is exit0
+and exactly matches prior preliminary machine evidence; it is implementation
+evidence using the older f7 compiler, not final post-repair qualification.
+Preserve52 implementation-bound paths,53 machine records and40 selected routes.
+
+Controller prepared isolated worktree
+`/Users/angerman/Projects/zw3rk/cabol-final-qualification-20260908` at16ead,
+branch `integration/final-qualification-composition-20260908`. After final
+producer source review, compose once and schedule the affected installed,
+lane/shared/package and actual D123/full40 gates serially with Dune jobs1.
+D123's exact staged archive owns its separately attested install; a build in
+the outer worktree cannot substitute for it. Preserve that existing boundary,
+account for both necessary builds, and do not prebuild repeated candidates.
+Earlier f7 all32/full40 GREEN is preserved historical evidence. Final roots
+must bind the repaired source closure and exact frozen proposed policy bytes.
+No qualification metadata, map, publication or reviewer row is accepted here.
