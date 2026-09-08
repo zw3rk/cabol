@@ -489,11 +489,13 @@ let () =
   print_endline "rp01-runtime=40-routes-passed"
 OCAML
 run_bounded mkdir "$workdir/route-left" "$workdir/route-right"
+route_left="$(cd -- "$workdir/route-left" && pwd -P)"
+route_right="$(cd -- "$workdir/route-right" && pwd -P)"
 for compiler in ocamlc ocamlopt; do
   runtime="$workdir/rp01.$compiler"
   run_bounded env OCAMLPATH="$ocamlpath" ocamlfind "$compiler" \
     -package cabol.family_evidence -linkpkg -o "$runtime" "$rp01_source"
-  runtime_output="$(run_bounded "$runtime" "$workdir/route-left" "$workdir/route-right")"
+  runtime_output="$(run_bounded "$runtime" "$route_left" "$route_right")"
   test "$runtime_output" = rp01-runtime=40-routes-passed
   printf '%s: %s\n' "$compiler" "$runtime_output"
 done
