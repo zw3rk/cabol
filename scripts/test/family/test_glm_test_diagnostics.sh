@@ -15,9 +15,16 @@ fail_nested() { return 7; }
 if test "$3" = fail; then
   fail_nested
 fi
+if test "$3" = handled; then
+  set +e
+  fail_nested
+  status=$?
+  set -e
+  test "$status" -eq 7
+fi
 echo completed >"$workdir/completed"
 SH
-mkdir "$tmp/fail" "$tmp/pass"
+mkdir "$tmp/fail" "$tmp/pass" "$tmp/handled"
 set +e
 GLM_TEST_TRACE_PHASES=1 "$BASH" "$tmp/probe.sh" "$tmp/fail" "$helper" fail >"$tmp/fail.log" 2>&1
 ec=$?
@@ -33,4 +40,7 @@ grep -q 'paired-probe' "$tmp/fail/phases.txt"
 test -f "$tmp/pass/completed"
 test ! -e "$tmp/pass/failure.txt"
 test ! -e "$tmp/pass/phases.txt"
+"$BASH" "$tmp/probe.sh" "$tmp/handled" "$helper" handled
+test -f "$tmp/handled/completed"
+test ! -e "$tmp/handled/failure.txt"
 echo 'lifecycle test diagnostics: PASS'
