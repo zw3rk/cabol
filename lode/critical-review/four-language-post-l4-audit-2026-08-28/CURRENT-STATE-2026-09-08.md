@@ -1278,3 +1278,9 @@ is ENVELOPE-CONTRACT.md in the existing scratch implementation directory.
 The Astra author owns OCaml input capture/full40 and frozen-preview sequencing.
 A separate final source review will cover both composed slices before final
 qualification. These ordinary private implementations require no new permission.
+
+## Repaired map review and native source checkpoint
+
+The complete repaired-map independent report is preserved verbatim beside this handoff. Exact map a4bb9a5bcce3346fd77e5d8ec1476cd60ae2978c73a70deeedf4f5dfb2b06835 remains unapproved: M1 scalar CPS substitution and M2 RangeCond desugaring account for 14 confirmed wrong owners. The frozen dossier remains unchanged. Astra publication-map owner is assigned a bounded mechanism repair with paired occurrence controls and exact executable invariance, including representative producer classes beyond the failing coordinates. THalt returns its child; TIf introduces the delay whose structural propagation inherits the unit origin. Separate occurrence-checker approval establishes consistency only.
+
+Native producer source is frozen at 24a91c2dc8cfbe8b41a2f3dc52bdd339de59c9cc; complete author report is preserved verbatim. Confirmed and Uncertain are consumed explicitly. Root composes it with the private envelope for independent source review. Focused old-f7 native controls support implementation only. Final actual archive/compiler/evidence freeze waits for the needed source repair; no final full40, metadata/map acceptance, PREP_CEK or Wave 6 qualification is claimed. Existing scoped approvals remain sufficient for these repairs.
