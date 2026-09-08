@@ -237,7 +237,7 @@ test-ox-d04-extractor-package: ## Check the preserved official-ledger extractor 
 
 test-pascard: ## Run cabol.pascard Gate 3 (AST→lower→compile_from_cps + smoke)
 	@echo "Running PasCard smoke tests (test/pascard)..."
-	@dune build -j 1 @test/pascard/runtest --force
+	@OUNIT_RUNNER=sequential dune build -j 1 @test/pascard/runtest --force
 
 .PHONY: pascard
 pascard: ## Build the pascard CLI (public_name pascard; also via make install)
@@ -277,12 +277,12 @@ test-adabasic-examples: examples-adabasic ## Gate: examples/adabasic compile (de
 
 test-adabasic: ## Run cabol.adabasic prototype smoke + examples (Gate 4)
 	@echo "Running AdaBasic smoke tests (test/adabasic)..."
-	@dune build @test/adabasic/runtest --force
+	@OUNIT_RUNNER=sequential dune build -j 1 @test/adabasic/runtest --force
 	@$(MAKE) --no-print-directory examples-adabasic
 
 test-karda: ## Run cabol.karda prototype smoke (Gate 4)
 	@echo "Running Karda smoke tests (test/karda)..."
-	@dune build @test/karda/runtest --force
+	@OUNIT_RUNNER=sequential dune build -j 1 @test/karda/runtest --force
 
 examples-karda: ## Compile every examples/karda/*.karda via karda CLI
 	@echo "Compiling examples/karda/..."
@@ -298,7 +298,7 @@ test-karda-examples: examples-karda ## Gate: examples/karda compile (depends on 
 
 test-cardalog: ## Run cabol.cardalog prototype smoke (Gate 4) + examples compile
 	@echo "Running CardaLog smoke tests (test/cardalog)..."
-	@dune build @test/cardalog/runtest --force
+	@OUNIT_RUNNER=sequential dune build -j 1 @test/cardalog/runtest --force
 	@$(MAKE) --no-print-directory examples-cardalog
 
 .PHONY: cardalog
