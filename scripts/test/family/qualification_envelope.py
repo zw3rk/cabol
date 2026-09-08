@@ -400,13 +400,22 @@ def validate_compiler_source(inputs, producer, source_manifest, expected_commit,
     return executables
 
 
-def validate_evaluator_result(status, stdout, actual):
-    # Keep the existing native Qualification_execution / Seam.contains_unit
-    # classification. This checks consistency; it does not redefine R3/R4.
-    require(re.fullmatch(r'exit:[0-9]+', status) is not None,
-            'nonterminal retained evaluator status')
-    observed = int(status[5:]) == 0 and b'(con unit ())' in stdout
-    require(observed == actual, 'retained evaluator outcome mismatch')
+def validate_evaluator_result(status, stdout, actual, stderr):
+    # Stricter private qualification: the selected V3 validator must return
+    # Unit itself. An unevaluated lambda can contain the same Unit substring.
+    # Public R3/R4 facts remain unchanged; ambiguous observations stay unaccepted.
+    if actual:
+        require(status == 'exit:0' and stdout.strip() == b'(program 1.1.0 (con unit ()))',
+                'selected validator did not return the complete Unit result')
+    else:
+        require(status == 'exit:1' and not stdout,
+                'process outcome does not demonstrate validator rejection')
+        # These are the actual retained PluC evaluation/type diagnostics.
+        # Unknown exit-1 diagnostics require investigation, never relabeling.
+        diagnostic = stderr.strip()
+        require(diagnostic.startswith((b'Evaluation error: ', b'Type mismatch: '))
+                or re.match(rb'[^\r\n]+:[0-9]+:[0-9]+: Evaluation error: ', diagnostic) is not None,
+                'exit-1 diagnostic does not establish an evaluation rejection')
 
 
 def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blobs, executable):
@@ -533,7 +542,8 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
                                 'retained_input': str, 'program_sha256_before': 'sha', 'program_sha256_after': 'sha'},
                   'evaluator observation')
             validate_evaluator_result(observation['status'],
-                                      blobs[observed[vector_id]['stdout']['file']], vector['actual'])
+                                      blobs[observed[vector_id]['stdout']['file']], vector['actual'],
+                                      blobs[observed[vector_id]['stderr']['file']])
             require(observation['message'] is None and observation['wall_seconds'] == 20
                     and observation['retained_input'] == 'input.uplc', 'evaluator invocation metadata')
             argv = observation['argv']
