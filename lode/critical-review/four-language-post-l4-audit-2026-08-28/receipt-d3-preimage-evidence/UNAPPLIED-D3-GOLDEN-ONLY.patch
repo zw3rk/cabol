@@ -1,0 +1,12 @@
+diff --git a/test/family/receipt_d3_input_test_seam.ml.inc b/test/family/receipt_d3_input_test_seam.ml.inc
+--- a/test/family/receipt_d3_input_test_seam.ml.inc
++++ b/test/family/receipt_d3_input_test_seam.ml.inc
+@@ -195,7 +195,7 @@
+   let receipt, vectors, complete = complete_r3 "fc01" in
+   let accepted = ok_d3_input receipt complete (r4_facts vectors) in
+   assert_equal ~printer:Fun.id
+-    "186ef488c04065e684ad29b085a25712e73e69f3cfc6bcec7cfa5099a9108a50"
++    "7c7c71fe8d37193f639aecf4fbf4efd29a72a18483048fb72f6d4c4c0e3599e0"
+     (Sha256_hex.to_string (D3_input.Accepted.fact_root accepted))
+ 
+ let test_stable_d3_input_error_codes _ =

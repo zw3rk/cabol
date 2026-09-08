@@ -1953,3 +1953,26 @@ The supervisor independently verified final run streams and 3/3 success.
 Usual independent review and relevant installed/package rerun remain gates
 before controller integration. This is test-only: no source contract,
 canonical credential, frozen vector, public API or artifact golden changes.
+
+## D3 fact-root golden — exact proposal ready, not yet approved
+
+The independent private reconstruction now proves the five approved RP-01
+profile descriptor substitutions sufficient for this unit-fixture root delta:
+`186ef488c04065e684ad29b085a25712e73e69f3cfc6bcec7cfa5099a9108a50`
+→ `7c7c71fe8d37193f639aecf4fbf4efd29a72a18483048fb72f6d4c4c0e3599e0`.
+It verifies all 216 preimages and 512 leaf records; all 27 propagated current
+preimages equal the independently captured values. Original ten assertions
+remain unchanged: baseline10/10, current9/10 with only this golden failure.
+Identical-input, reversed-array, changed-R4 and missing-domain-NUL controls
+are retained. These are explicitly synthetic unit fixtures, not live vectors.
+
+Exact UNAPPLIED golden-only patch SHA-256:
+`ae326ba23d87e1071d3df1bbae5e656eba1e83694b267abe544cbe76c3a5c5f3`.
+One line in `test/family/receipt_d3_input_test_seam.ml.inc` changes.
+The complete evidence and separate dumper review are preserved under
+`RECEIPT-D3-PREIMAGE-ASTRA-EVIDENCE.md` and `receipt-d3-preimage-evidence/`;
+all raw binary preimages remain in the referenced private scratch directory.
+The current proposed pin file is SHA-256
+`cc5c64d51bf1fd98a3355ba4df7b51a64ac98de5e187c7369052ac162d6b6d42`.
+This proposal awaits exact delegated supervisor decision. It does not grant
+artifact/map, API, serializer/domain or vector changes.
