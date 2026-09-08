@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 import sys
@@ -43,8 +44,13 @@ def loads_strict_json(text, label):
         return dict(pairs)
     def reject_constant(value):
         fail(f"{label}-NONFINITE:{value}")
+    def finite_float(token):
+        value = float(token)
+        if not math.isfinite(value):
+            fail(f"{label}-NONFINITE:{token}")
+        return value
     return json.loads(text, object_pairs_hook=pairs_hook,
-                      parse_constant=reject_constant)
+                      parse_constant=reject_constant, parse_float=finite_float)
 
 
 def frozen_policy_blocker(policy, language, variant):
