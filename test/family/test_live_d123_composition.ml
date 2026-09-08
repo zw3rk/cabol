@@ -363,11 +363,14 @@ let retain_snapshot ~workspace snapshot =
     (D2.Snapshot.observations snapshot);
   directory
 
-let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
+let publish_one ?on_published ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
     ~generation_label ~workspace loaded profile destination_parent
     destination_leaf =
   let plan = stage_and_prepare ~workspace loaded profile in
   assert_equal 2 (List.length (D1.Plan.entries plan));
+  let compiler_before = match on_published with
+    | None -> None
+    | Some _ -> Seam.executable_sha256 (installed_executable ~bin profile) in
   let run, snapshot = execute_and_snapshot ~jobs plan in
   let observations_directory = retain_snapshot ~workspace snapshot in
   assert_equal ~msg:"two snapshot observations" 2
@@ -404,7 +407,9 @@ let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
              D3.validate_against ~evidence:bundle.publication_input
                ~directory:(D3.Publication.directory publication)
            with
-          | Ok _ -> Ok (bundle, publication, observations)
+          | Ok _ ->
+              Option.iter (fun callback -> callback snapshot observations_directory compiler_before) on_published;
+              Ok (bundle, publication, observations)
           | Error error ->
               Error
                 { Seam.code = D3.error_code error;
@@ -412,10 +417,10 @@ let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
                   message = D3.error_message error
                 }))
 
-let publish_one_ok ?jobs ?mutant ?bin ~generation_label ~workspace loaded
+let publish_one_ok ?on_published ?jobs ?mutant ?bin ~generation_label ~workspace loaded
     profile destination_parent destination_leaf =
   match
-    publish_one ?jobs ?mutant ?bin ~generation_label ~workspace loaded profile
+    publish_one ?on_published ?jobs ?mutant ?bin ~generation_label ~workspace loaded profile
       destination_parent destination_leaf
   with
   | Ok value -> value
@@ -2076,17 +2081,46 @@ let test_private_candidate_core _ =
   let destination = Filename.concat root "published" in
   Unix.mkdir destination 0o700;
   let workspace = Filename.concat root "generation" in
+  let compiler_path = installed_executable ~bin:closure.bin karda_fc00_profile in
+  let compiler_sha256 = Option.get (Seam.executable_sha256 compiler_path) in
   let run label =
     reset_workspace workspace;
-    publish_one_ok ~jobs:1 ~bin:closure.bin
+    let captured = ref None in
+    let on_published snapshot directory compiler_before =
+      let retained = match Qualification_execution.freeze directory with
+        | Ok value -> value | Error error -> assert_failure error in
+      captured := Some (snapshot, retained, directory, Option.get compiler_before) in
+    let result = publish_one_ok ~on_published ~jobs:1 ~bin:closure.bin
       ~generation_label:("qualification-core-" ^ label)
-      ~workspace loaded karda_fc00_profile destination label
+      ~workspace loaded karda_fc00_profile destination label in
+    result, Option.get !captured
   in
-  let a, pub_a, _ = run "A" in
-  let b, pub_b, _ = run "B" in
+  let (a, pub_a, _), (snapshot_a, retained_a, directory_a, compiler_before_a) = run "A" in
+  let (b, pub_b, _), (snapshot_b, retained_b, _, compiler_before_b) = run "B" in
   let pair = match R5.seal a.publication_input b.publication_input with
     | Ok value -> value | Error error -> assert_failure (R5.error_message error) in
-  let capture route publication_b = Candidate.capture ~route ~reproducible:pair
+  let execution () = Qualification_execution.capture ~route ~reproducible:pair
+      ~snapshot_a ~snapshot_b ~retained_a ~retained_b ~compiler_path ~compiler_sha256
+      ~compiler_before_a ~compiler_before_b
+      ~jobs_a:1 ~jobs_b:1 in
+  let process = match execution () with
+    | Ok value -> value | Error error -> assert_failure error in
+  let repeated = match execution () with
+    | Ok value -> value | Error error -> assert_failure error in
+  assert_equal (Qualification_execution.json process |> Candidate.encode)
+    (Qualification_execution.json repeated |> Candidate.encode);
+  assert_equal (Qualification_execution.files process) (Qualification_execution.files repeated);
+  let vector_directory = Sys.readdir directory_a |> Array.to_list
+    |> List.find (fun name -> name <> "0" && name <> "1") in
+  List.iter (fun leaf ->
+      let path = Filename.concat (Filename.concat directory_a vector_directory) leaf in
+      let original = read_file path in
+      Fun.protect ~finally:(fun () -> write path original) (fun () ->
+          write path (original ^ " ");
+          assert_bool ("changed retained " ^ leaf ^ " is rejected")
+            (Result.is_error (execution ()))))
+    ["stdout"; "stderr"; "input.uplc"; "observation.json"];
+  let capture route publication_b = Candidate.capture ~census:loaded ~route ~reproducible:pair
       ~publication_a:pub_a ~publication_b in
   let first = match capture route pub_b with
     | Ok value -> value | Error error -> assert_failure error in
@@ -2097,6 +2131,35 @@ let test_private_candidate_core _ =
     (Candidate.row second |> Candidate.encode);
   assert_equal ~msg:"same accepted inputs retain identical payload bytes"
     (Candidate.payloads first) (Candidate.payloads second);
+  let module Bundle = Qualification_candidate_bundle in
+  let candidate_parent = Filename.concat root "candidates" in
+  Unix.mkdir candidate_parent 0o700;
+  let start leaf = Bundle.start ~repo_root ~parent:(Unix.realpath candidate_parent)
+      ~destination_leaf:leaf ~routes:(Runner.routes loaded)
+      ~inputs:(`Assoc []) ~provenance:(`Assoc []) in
+  let rejects thunk = try thunk (); false with Bundle.Rejected _ -> true in
+  let staged = start "candidate" in
+  Fun.protect ~finally:(fun () -> Bundle.abort staged) (fun () ->
+      Bundle.add staged ~route ~execution:process first;
+      assert_bool "duplicate route is rejected"
+        (rejects (fun () -> Bundle.add staged ~route ~execution:process first));
+      assert_bool "partial candidate cannot become visible"
+        (rejects (fun () -> ignore (Bundle.finish staged)));
+      assert_bool "no visible partial candidate"
+        (not (Sys.file_exists (Filename.concat candidate_parent "candidate"))));
+  assert_equal [] (Sys.readdir candidate_parent |> Array.to_list);
+  let sentinel = Filename.concat candidate_parent "existing" in
+  write sentinel "preserved";
+  assert_bool "existing destination is rejected"
+    (rejects (fun () -> ignore (start "existing")));
+  assert_equal "preserved" (read_file sentinel);
+  assert_bool "destination traversal is rejected"
+    (rejects (fun () -> ignore (start "../escape")));
+  let alias = Filename.concat root "candidate-alias" in
+  Unix.symlink candidate_parent alias;
+  assert_bool "symlink parent is rejected" (rejects (fun () ->
+      ignore (Bundle.start ~repo_root ~parent:alias ~destination_leaf:"alias"
+        ~routes:(Runner.routes loaded) ~inputs:(`Assoc []) ~provenance:(`Assoc []))));
   let fields = Candidate.row first |> Yojson.Safe.Util.to_assoc in
   assert_bool "no fabricated acceptance collection" (not (List.mem_assoc "accepted" fields));
   let core = List.assoc "l4_core" fields |> Yojson.Safe.to_string
@@ -2117,6 +2180,13 @@ let test_private_candidate_core _ =
       source_bytes = Bytes.of_string "changed source" } in
   let wrong_source = { route with Runner.route_compile_source = changed_source } in
   assert_bool "wrong manifest source is rejected" (Result.is_error (capture wrong_source pub_b));
+  List.iter (fun source ->
+      let route = { route with Runner.route_compile_source = source } in
+      assert_bool "changed source identity metadata is rejected"
+        (Result.is_error (capture route pub_b)))
+    [{route.Runner.route_compile_source with source_role = "claim-support"};
+     {route.Runner.route_compile_source with source_path = "borrowed/main.karda"};
+     {route.Runner.route_compile_source with source_id = "borrowed"}];
   let receipt_path = D3.Publication.receipt_path pub_b in
   let bytes = read_file receipt_path in
   Fun.protect ~finally:(fun () -> write receipt_path bytes) (fun () ->

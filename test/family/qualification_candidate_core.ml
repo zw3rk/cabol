@@ -53,8 +53,10 @@ let tool tool =
             | R4.Available -> "available" | R4.Unsupported -> "unsupported"
             | R4.Tool_unavailable -> "unavailable")]
 
-let capture ~route ~reproducible ~publication_a ~publication_b =
+let capture ~census ~route ~reproducible ~publication_a ~publication_b =
   try
+    require (List.exists (( = ) route) (Runner.routes census))
+      "route/source metadata differs from validated census";
     let first = R5.Reproducible.first reproducible
     and second = R5.Reproducible.second reproducible in
     let profile = Runner.Route.route_profile_id route in

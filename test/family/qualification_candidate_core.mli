@@ -2,8 +2,10 @@
 type t
 
 val encode : Yojson.Safe.t -> string
+val file_descriptor : string -> bytes -> Yojson.Safe.t
 
 val capture :
+  census:L4_public_route_runner.t ->
   route:L4_public_route_runner.Route.t ->
   reproducible:Cabol_family_evidence.Reproducibility_r5.Reproducible.t ->
   publication_a:Cabol_family_driver.Driver_d3.Publication.t ->

@@ -414,7 +414,12 @@ let contains_unit stdout =
 
 (* Diagnostic files are outside the temporary input pair. Retain the exact
    invocation before cleanup, including failed spawns and captured bytes. *)
-let retain_vector_process directory ~uplc_bytes ~cwd ~argv result =
+let executable_sha256 path =
+  try Some (In_channel.with_open_bin path In_channel.input_all
+            |> Cabol_common.Sha256.hex_string)
+  with Sys_error _ | Unix.Unix_error _ -> None
+
+let retain_vector_process ?program_sha256_before directory ~uplc_bytes ~cwd ~argv result =
   Unix.mkdir directory 0o700;
   let write leaf bytes =
     Out_channel.with_open_bin (Filename.concat directory leaf)
@@ -450,6 +455,10 @@ let retain_vector_process directory ~uplc_bytes ~cwd ~argv result =
       "cwd", `String cwd;
       "argv", `List (Array.to_list argv |> List.map (fun s -> `String s));
       "status", `String status; "message", message;
+      "program_sha256_before", (match program_sha256_before with
+        | None -> `Null | Some value -> `String value);
+      "program_sha256_after", (match executable_sha256 argv.(0) with
+        | None -> `Null | Some value -> `String value);
       "wall_seconds", `Int 20;
       "retained_input", `String "input.uplc" ] in
   write "observation.json"
@@ -463,9 +472,11 @@ let observe_vector ?retain_directory ~pluc ~uplc_bytes ~argument () =
         | Ok () ->
             (let argv = [| pluc; "--timeout"; "15"; "--arg"; argument; input |] in
              let cwd = Sys.getcwd () in
+             let program_sha256_before = match retain_directory with
+               | None -> None | Some _ -> executable_sha256 pluc in
              let result = run_pluc ~program:pluc argv in
              Option.iter (fun directory ->
-                 retain_vector_process directory ~uplc_bytes ~cwd ~argv result)
+                 retain_vector_process ?program_sha256_before directory ~uplc_bytes ~cwd ~argv result)
                retain_directory;
              match result with
             | Error failure ->
