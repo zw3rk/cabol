@@ -570,3 +570,53 @@ executable classification. Preserve the reviewer message verbatim before repair:
 At `c56e6f78b`, the reviewer supplied this further assignment-flow finding:
 
 > Exact c56 focused counterexample remains in same static assignment-flow class: `dispatcher=./glm-dispatch.sh; alias="${dispatcher#not-a-prefix}"; "$alias" --sync` ACCEPT []; likewise `%` and `/not-present/replacement`. Also `dispatcher=./glm-dispatch.sh; printf ... "${alias:=$dispatcher}"; "$alias" --sync` ACCEPT []. Bash controls confirm both execute selected command. Plain alias now REJECTs. Root cause: variables store only literal strings; unresolved known-dispatch transforms/default writes are forgotten instead of propagated as possible-dispatch taint. Need carry conservative possible-dispatch state through standalone assignment RHS and `:=` RHS referencing a known dispatch value.
+
+### Latest preserved candidates and decision boundary
+
+Root source remains D04-integrated `b2d3d71bf`; later root commits preserve
+reviews and decisions only. The exact combined gate remains exit 2 for the
+one PC-03 digest test; its full evidence is above. Fresh pre/post comparison
+now proves **two** protected constants need to change, Lower and Pascard,
+while Surface_bridge's self CRC stays fixed. The installed 21-public/11-private
+CMI inventory and all three complete source interfaces are unchanged. Both
+installed source-client cases pass. See
+`PASCARD-PC03-D04-CMI-READONLY-2026-09-08.md` and the prepared `PC-D04-CMI`
+decision in `APPROVAL-PACKET.md`. The user has been asked; no pin was edited.
+
+PasCard's alias attempt ended at its 600s wall with exit 124, all descendants
+reaped. RED `3fe3642ce` is committed; only GLM's `src/pascard/pascard_main.ml`
+candidate remains dirty. Its installed matrix has 56 passes and six cleanup
+errors among 62 cases. Broken-symlink cleanup and uncontrolled `realpath`
+errors prevent GREEN. The verbatim report and exact patch hashes are preserved
+in `PASCARD-PUBLIC-ALIAS-R1-PARTIAL-REVIEW-2026-09-08.md`. No replay or retry
+occurred. The manager has finished, with no active frontend writer.
+
+C03 is composed only in `cabol-c03-composition-20260908`, clean at
+`019902d8a`. It merges the full 41-commit C03 candidate over root `9afe6a345`,
+then repairs the scanner and authoritative template with paired RED/GREEN.
+Independent focused approval covers the scanner, template and four merge
+resolutions: 44 tests, the tracked-document census and 23 additional controls
+pass. Report:
+`C03-R15-COMPOSITION-SCANNER-TEMPLATE-CLEARED-APPROVE-2026-09-08.md`.
+That report's then-dirty experiment was subsequently removed from composition;
+the original exact approved scanner head is now clean. Root's dispatcher and
+the global installed skill remain unchanged.
+
+Full C03 integration is still held for lifecycle verification. A traced Bash 3
+run reproduced the review's nonzero result: the success case's outer 15s
+watchdog killed the launcher after all four mock success logs were written,
+before result collection. An experiment changes only that outer watchdog to
+45s, preserving each lane's 5s limit and every result assertion. Bash 3 passed;
+Bash 5 then failed an earlier unchanged `stubborn-3` CardaLog timeout result.
+Its cleanup removed the exact result value, so no root cause is claimed for
+that second failure. One final bounded evidence run with the existing
+`GLM_TEST_KEEP_WORKDIR=1` seam is recovering that value. The experiment remains
+uncommitted in distinct `cabol-c03-launcher-watchdog-20260908` at base
+`c56e6f78b`; no incomplete watchdog change was integrated.
+
+Pending user decisions are direct Sol frontend implementation after repeated
+GLM failures, `RP-01`, `UP-01`, and `PC-D04-CMI`. These are distinct from the
+already approved AB-07/RB-01 work. The four frontend bounds/source-map repairs,
+AdaBasic installed-interface guard, PasCard alias repair, coordinated UPLC
+client adaptation and exact D123 qualification remain open. Wave 6 stays
+frozen. No current artifact qualification has been promoted.

@@ -1477,5 +1477,5 @@ the integrated family checks. No test constant has been changed yet.
 Read-only evidence: `/private/tmp/cabol-pascard-d04-cmi-post` is clean at
 `b2d3d71bf`; `nix develop -c timeout 300 dune build @install` exited 0.
 The exact PC-03 run tried three tests: the digest case failed and both source
-clients passed. The manager's full comparison dossier will be preserved next
-to this packet when finalized.
+clients passed. The full comparison is preserved in
+[PASCARD-PC03-D04-CMI-READONLY-2026-09-08.md](PASCARD-PC03-D04-CMI-READONLY-2026-09-08.md).
