@@ -1582,3 +1582,35 @@ This records controller application of the already approved protected boundary,
 not a new verbatim user selection or additional supervisor decision. The
 original failed full-gate evidence remains preserved; independent review and
 a new full gate remain required after the test migration.
+
+
+## PC-UP01-CMI — supervisor delegated decision, 2026-09-08
+
+The supervisor APPROVED this precise decision under the user's delegation,
+"Also review the APPROVAL-PACKAET, and andwer with the best/appropriate answers."
+This records a supervisor decision, not a verbatim user selection. Record
+precedes application in the isolated PasCard lane.
+
+At exact installed candidate `ce2abd6464e05cd323ea4ed2dad70ff5b766c5f2`,
+approve only these constants in `test/pascard/test_pc03_installed_api.ml`
+and an accurate dependency comment:
+
+- `lower_cmi_digest`: `9d920dda7db20ea0e21f211deb8771a2` → `b77c16ebed4391b52a2b7e254b2893ee`.
+- `pascard_cmi_digest`: `0649482300059d2b94f4bef6123b79a2` → `374cc50e0d31225fd8e8cfbef6d318ef`.
+- Keep `surface_bridge_cmi_digest` exactly `cccb474bea8a15b423e51365169cf088`.
+
+Keep every client, assertion and inventory check. The supervisor independently
+read `FINAL-CMI-DECISION-EVIDENCE.json`, SHA256
+`8d4331ba0bbb50727aac8fb4bdd863b60e1bef83577b64dd4efd00703d7be81c`,
+verified the three installed CMI file hashes, exact self/import deltas,
+21 public/11 private units with no extra or missing units, source-interface
+evidence, direct c7a82976c..ce2abd646 diff and focused logs. Only two already
+reviewed private MLIs changed; public source MLIs are unchanged. The imported
+CPS/UPLC compatibility change is already approved. Full installed build is
+GREEN; the old PC03 pin fails while both source-client controls pass.
+
+Scoped independent review and green PC03/full lane at the final candidate
+remain required. This approves no other source API, pin, golden, map, profile
+or artifact promotion. No repeated human confirmation is needed. Raw packet
+and measured JSON are preserved here with PASCARD-prefixed names. Astra-only,
+isolated FE worktree, no-push and all prior qualification limits remain.
