@@ -390,7 +390,10 @@ let assert_json_report label stdout expected_flagship expected_config_keys =
     (required_int label "name_count" source_map_status);
   assert_positive_int (label ^ " source-map mapping segments")
     (required_int label "mapping_segment_count" source_map_status);
-  let expected_granularity = "named-residual-sites" in
+  let expected_granularity =
+    if String.equal expected_flagship "fc01" then "named-language"
+    else "named-residual-sites"
+  in
   let actual_granularity = required_string label "granularity" source_map in
   assert_equal ~printer:(fun value -> value)
     ~msg:(Printf.sprintf "%s flagship=%s expected=%S actual=%S"
@@ -398,7 +401,10 @@ let assert_json_report label stdout expected_flagship expected_config_keys =
             actual_granularity)
     expected_granularity actual_granularity;
   let expected_basis =
-    "retained source_map_locs.loc_map sites are backend residual sites"
+    if String.equal expected_flagship "fc01" then
+      "retained source_map_locs.loc_map sites include Array IR language binding sites"
+    else
+      "retained source_map_locs.loc_map sites are backend residual sites"
   in
   let actual_basis = required_string label "granularity_basis" source_map in
   assert_equal ~printer:(fun value -> value)

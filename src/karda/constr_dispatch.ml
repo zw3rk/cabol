@@ -9,6 +9,7 @@
     sibling field may be type-malformed without rejecting the selected arm. *)
 
 module F = Cabol_backend.Residual_sc_fragment
+module E = Cabol_backend.Enrolled_sc_fragment
 module S = Syntax
 
 type site = F.site
@@ -77,7 +78,9 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
           rest
       in
       let pkh_var = List.assoc field.index datum_binders in
-      F.signer_present_bound ~scope ~context_var ~pkh_var ~site ~reject
+      E.signer_present_bound ~bounds:E.bounds
+        ~overflow_site:{ site with stable_name = site.stable_name ^ "-overflow" }
+        ~overflow_reject:"tx.signatories length exceeds the enrolled bound" ~scope ~context_var ~pkh_var ~site ~reject
         ~success:inner
   | Validity_ge { field; site; reject } :: rest ->
       let* inner =
@@ -105,8 +108,8 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
       let role suffix : F.site =
         { site with stable_name = site.stable_name ^ "-" ^ suffix }
       in
-      F.bounded_value_paid_to_at_least_bound ~scope ~context_var
-        ~beneficiary_var ~minimum_var ?max_outputs:None
+      E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope ~context_var
+        ~beneficiary_var ~minimum_var
         ~loop_site:(role "loop") ~projection_site:(role "projection")
         ~filter_site:(role "filter") ~sum_site:(role "sum")
         ~threshold_site:(role "threshold") ~overflow_site:(role "overflow")
@@ -246,6 +249,6 @@ let compile_plan ~path ~name (plan : plan) :
               language_id = "karda";
               language_version = "0.0.0";
               purpose = Some Cabol_kernel.Script_context.Spending;
-              source_map_locs = Some locs }
+              source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
           in
           Cabol_backend.Compile.compile_from_cps config input)

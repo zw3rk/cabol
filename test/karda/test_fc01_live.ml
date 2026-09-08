@@ -173,7 +173,7 @@ let validity_bound_in_context_roles =
     ("validity_lower_data_k", 0); ("validity_lower_k", 0);
     ("validity_compare_k", 0) ]
 
-let expected_use_site_names () =
+let expected_generated_site_names () =
   let group = generated_group in
   List.concat
     [
@@ -242,8 +242,10 @@ let expected_use_site_names () =
       group "karda-fc01-live_context-decode"
         decoded_context_prefix_roles;
     ]
+  @ [ "matches"; "matches"; "matches" ]
 
 let rec has_prim operation = function
+  | C.TLocated (_, term) -> has_prim operation term
   | C.TPrimApp (candidate, arguments, _) ->
       candidate = operation || List.exists (has_prim operation) arguments
   | C.TValue _ | C.TVar _ | C.TError _ -> false
@@ -259,6 +261,7 @@ let rec has_prim operation = function
   | C.TSelect (term, _) | C.THalt term -> has_prim operation term
 
 let rec has_any_if = function
+  | C.TLocated (_, term) -> has_any_if term
   | C.TIf _ -> true
   | C.TValue _ | C.TVar _ | C.TError _ -> false
   | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
@@ -632,8 +635,11 @@ let test_artifact_metadata_and_structure _ctx =
        assert_bool "overflow site present"
          (Option.is_some (List.assoc_opt "outputs-overflow" locations.loc_map));
        assert_bool "nonempty source mappings" (locations.loc_map <> []);
-       assert_equal ~printer:(fun xs -> String.concat "\n" xs)
-         (expected_use_site_names ()) locations.use_site_names;
+       List.iter (fun name ->
+      assert_bool ("explicit generated declaration retained: " ^ name)
+        (List.mem_assoc name locations.loc_map)) (expected_generated_site_names ());
+  assert_equal ~msg:"node origins replace name-ordered use queues" [] locations.use_site_names;
+  assert_equal [] locations.use_locs;
        let retired_names =
          List.map
            (fun role ->
@@ -647,9 +653,9 @@ let test_artifact_metadata_and_structure _ctx =
              (not (List.mem name locations.use_site_names));
            assert_bool
              ("retired validity role leaked into public source-map evidence: " ^ name)
-             (not (List.mem name (List.map fst locations.use_locs))))
+             (not (List.mem name (List.map fst locations.loc_map))))
          retired_names;
-       assert_equal (List.map fst locations.use_locs) locations.use_site_names);
+       assert_equal [] locations.use_site_names);
   assert_equal (Some Cabol_backend.Backend_artifacts.Residual)
     artifact.residual_mode;
   assert_bool "pretty UPLC is nonempty" (String.length artifact.uplc_text > 0);

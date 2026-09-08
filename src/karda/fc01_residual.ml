@@ -253,8 +253,8 @@ let source_map_locs ~path (checked : checked_plan) =
   let named = locations [] names checked.checked in
   { Cabol_backend.Backend_input.loc_map =
       ("_program", full_source_loc ~path checked.source_span) :: named;
-    use_locs = named;
-    use_site_names = names;
+    use_locs = [];
+    use_site_names = [];
     output_file = path ^ ".uplc" }
 
 let residual_config config =
@@ -279,6 +279,8 @@ let compile ?config ~path ~(checked : checked_plan) ~target (fixture : fixture) 
            error plan_error.code plan_error.span plan_error.message
        | Ok reject_message ->
            (match Fc01_cps.program
+                 ~span_of:(Fc01_cps.span_of_checked ~path
+                   ~source_span:checked.source_span checked.checked)
                     ~name:"karda-fc01-residual" ~pairs ~payment_threshold
                     ~deadline ~validity_from ~reject_message with
             | Error message -> error "KARD-E2414" checked.source_span message

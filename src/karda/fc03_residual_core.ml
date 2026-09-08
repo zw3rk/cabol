@@ -524,7 +524,12 @@ let compile_extracted ?config ~path ~guard_id:_ ?maximum ~signers ~source extrac
           "FC03 authorized cardinality exceeds the residual list-walk bound"
       else
         let program =
-          AC.bulk_sum_list_walk_residual_program
+          Array_live_impl.Residual_cps.bulk_sum_list_walk_residual_program
+            ~max_bulk_residual_n:AC.max_bulk_residual_n
+            ~sp:(Array_live_impl.Residual_cps.span_of_loc
+              (full_source_loc ~path (I.span (List.nth (I.operations extracted.plan) 3))))
+            ~threshold_sp:(Array_live_impl.Residual_cps.span_of_loc
+              (full_source_loc ~path (I.span (List.nth (I.operations extracted.plan) 4))))
             ~name:"karda-fc03-residual" ~amounts
             ~threshold:(Z.to_int (threshold extracted))
             ~reject_message:(require_message extracted)
