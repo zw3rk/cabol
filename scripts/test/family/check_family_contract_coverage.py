@@ -1937,10 +1937,8 @@ def promotion_rows(manifest):
     if evidence is None:
         return ([], ["No cell evidence recorded; run `dune exec "
                      "test/family/emit_cell_evidence.exe`."])
-    declared_by_policy = {}
-    for row in manifest["implementation_rows"]:
-        declared_by_policy.setdefault(row[0], set()).add(row[2])
     bound = implementation_bindings(manifest)
+    selected = publication_source_bindings(manifest)
     evidence_path_counts = {}
     for source in evidence["implementations"]:
         evidence_key = (source["policy"], source["language"],
@@ -1957,8 +1955,12 @@ def promotion_rows(manifest):
     for row in manifest["implementation_rows"]:
         policy, language, variant, declared = row[0], row[1], row[2], row[4]
         key = (policy, language, variant)
-        found = evidence_for(evidence, policy, language, variant,
-                             declared_by_policy[policy], bound[key])
+        binding = selected[key]
+        found = [source for source in evidence["implementations"]
+                 if (source["policy"], source["language"], source.get("source_path"))
+                 == (policy, language, binding["path"])]
+        if any(source["variant"] != binding["review_key"][2] for source in found):
+            fail("EVIDENCE-SOURCE-KEY:" + "/".join(key))
         if not found:
             rows.append((policy, language, variant, declared, "L0",
                          "no source matches this declared variant"))
@@ -1996,12 +1998,7 @@ def promotion_rows(manifest):
         rows.append((policy, language, variant, declared, level, reason))
     matched = {(row["policy"], row["language"], row["variant"])
                for row in evidence["implementations"]}
-    used = set()
-    for row in manifest["implementation_rows"]:
-        key = (row[0], row[1], row[2])
-        for source in evidence_for(evidence, row[0], row[1], row[2],
-                                   declared_by_policy[row[0]], bound[key]):
-            used.add((source["policy"], source["language"], source["variant"]))
+    used = {binding["review_key"] for binding in selected.values()}
     for policy, language, variant in sorted(matched - used):
         notes.append(f"{policy}/{language}/{variant}: compiled and measured, "
                      "but is not selected as qualifying implementation evidence")
