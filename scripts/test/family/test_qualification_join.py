@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import check_family_contract_coverage as law
-from test_family_contract_coverage import CensusTests
+import test_family_contract_coverage as existing_tests
 
 
 class QualificationJoinTests(unittest.TestCase):
@@ -99,7 +99,7 @@ class QualificationJoinTests(unittest.TestCase):
     def test_fc01_source_routes_use_frozen_abi_variant(self):
         # Reuse the existing in-memory review fixtures only to reach the ABI
         # gate. No row is written or offered as actual qualifying evidence.
-        helper = CensusTests()
+        helper = existing_tests.CensusTests()
         for policy, stem, declared, semantic_variant in (
                 ("FC00", "port", "always-accept", "always-accept"),
                 ("FC01", "claim", "claim", "vesting-claim"),
@@ -127,6 +127,13 @@ class QualificationJoinTests(unittest.TestCase):
                 level, reason = derive(dict(evidence, abi_results=wrong))
                 self.assertEqual(level, "L2")
                 self.assertTrue(reason.startswith("abi outcome mismatch"), reason)
+                if policy == "FC01":
+                    for wrong_route in ("forged", "claim" if stem == "refund" else "refund"):
+                        self.assertEqual(law.derive_level(
+                            implementation, [], evidence, roots, [],
+                            declared_variant=wrong_route,
+                            semantic_variant=semantic_variant),
+                            ("L2", "abi case set incomplete"))
 
 
 if __name__ == "__main__":

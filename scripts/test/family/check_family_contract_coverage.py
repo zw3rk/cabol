@@ -2122,7 +2122,12 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots,
         return ("L2", "abi execution missing declared variant")
     if not isinstance(abi, list):
         return ("L2", "abi execution missing")
-    required_abi = required_abi_ids(declared_variant)
+    # FC01's public route names are claim/port/refund; the frozen ABI law
+    # names the corresponding semantics vesting-claim/vesting-refund.
+    abi_variant = (abi_variant_for_stem(policy, declared_variant)
+                   if policy == "FC01" and declared_variant in ("claim", "port", "refund")
+                   else declared_variant)
+    required_abi = required_abi_ids(abi_variant)
     present_abi = [item.get("id") for item in abi]
     if len(present_abi) != len(set(present_abi)):
         return ("L2", "abi case duplicate id")
