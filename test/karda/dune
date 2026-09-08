@@ -221,6 +221,25 @@
  (libraries unix ounit2 yojson cabol.backend cabol.karda cabol.kernel
    cabol.common cabol.uplc karda_family_frozen_data))
 
+; RB-01: enrolled bounds and purpose matrix over the ten census routes.
+; Every verdict is pluc executing the installed pretty UPLC bytes.
+(test
+ (name test_enrolled_bounds_purpose)
+ (modules test_enrolled_bounds_purpose)
+ (libraries karda_public_compile_profile_suite
+   cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2 yojson zarith karda_family_frozen_data)
+ (locks karda_public_compile_profile)
+ (deps
+  (package cabol)
+  ../../test/family/family_contract_coverage.json
+  ../../test/family/frozen_semantic_cases.json
+  (glob_files ../../examples/family/contracts/*/karda/*.karda))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Installed executable contract for the exact family public compile profile.
 (test
  (name test_public_compile_profile)
