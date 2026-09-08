@@ -2017,3 +2017,7 @@ streams, an outer wall-clock bound, and pinned unchanged reference copies.
 Assess the actual167/106 census and populated CRCs. COMPLETE alone does not
 approve an interface delta. Actual collection, final source closure, maps,
 metadata acceptance, PREP_CEK and Wave6 remain separate boundaries; no push.
+
+## Supervisor source-composition clearance — 0664
+
+Under the existing user delegation, the supervisor read the complete M1-OPERAND-CONSTRUCTION-INDEPENDENT-ASTRA-REVIEW.md (36388 bytes; SHA25664aa11cbc8538de9477d6fb8d40e3cb175d0b9f59a21775c8b78961c1169b602), independently verified successor patch SHAd3d3027a8297857677af2a82ef31a2744ab51b33deb5cff9e94b5ad95a297201 and clean0664d8572, and cleared ordinary controller composition. Integrated c9a9da1cd contains the reviewed M1/M2/R1/R2 closure. Proof limits remain57 tests,208 raw UPLC pairs,242 ownership pairs and disposition of24 retained vesting O3 tuples;7462 reverted entries are distinct from24 retained CALL key-lift entries. This does not accept fresh169 maps/audit or40-route qualification.
