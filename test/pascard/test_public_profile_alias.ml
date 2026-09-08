@@ -115,7 +115,7 @@ let refusal_message ~right ~left =
      distinct"
     right left
 
-let run_profile (r : roles) root =
+let run_profile ?umask (r : roles) root =
   let stdout_path = Filename.concat root "stdout" in
   let stderr_path = Filename.concat root "stderr" in
   let command =
@@ -125,6 +125,10 @@ let run_profile (r : roles) root =
       (quote (cli_path ())) (quote r.src) (quote r.pretty) (quote r.compact)
       (quote r.map) (quote r.fingerprint) (quote r.blueprint)
       (quote stdout_path) (quote stderr_path)
+  in
+  let command = match umask with
+    | None -> command
+    | Some mask -> Printf.sprintf "umask %04o; exec %s" mask command
   in
   let status = Sys.command command in
   (status, read_text stdout_path, read_text stderr_path)
@@ -470,6 +474,40 @@ let readonly_parent_case existing =
       assert_source_and_sentinels_preserved base source ~skip:[];
       assert_no_residue root)
 
+let umask_case mask variants malformed =
+  Printf.sprintf "child umask %04o fresh %s names with %s source" mask
+    (if variants then "case-variant" else "distinct")
+    (if malformed then "malformed" else "valid")
+  >:: fun _ ->
+  with_temp_dir "umask" (fun root ->
+      let base = default_roles root in
+      let source = read_text fc00_path ^ (if malformed then "\n@@@\n" else "") in
+      write_source_and_sentinels base source;
+      let left = Filename.concat root "fresh.uplc" in
+      let right = Filename.concat root (if variants then "FRESH.UPLC" else "different.map") in
+      write_text left "filesystem control";
+      let aliases = Sys.file_exists right in
+      remove_path left;
+      let roles = { base with pretty = left; map = right } in
+      let ((status, stdout_text, stderr_text) as result) = run_profile ~umask:mask roles root in
+      assert_equal ~msg:"stdout remains empty" "" stdout_text;
+      if aliases then assert_refusal "umask preserves alias precedence" ~left:"--out" ~right:"--map" result
+      else if malformed then (
+        assert_equal ~msg:"malformed distinct source exits 2" ~printer:string_of_int 2 status;
+        assert_bool "controlled source diagnostic"
+          (contains ~needle:"cabol.family.diagnostic/v1" stderr_text);
+        assert_bool "no uncaught exception" (not (contains ~needle:"Fatal error:" stderr_text)))
+      else (
+        assert_equal ~msg:"distinct outputs publish under inherited umask" ~printer:string_of_int 0 status;
+        assert_equal ~msg:"success stderr is empty" "" stderr_text;
+        assert_bool "fresh output inodes are distinct" ((Unix.stat left).Unix.st_ino <> (Unix.stat right).Unix.st_ino);
+        List.iter (fun (_, path) -> assert_bool "artifact is nonempty" ((Unix.stat path).Unix.st_size > 0)) (output_roles roles));
+      let success = not aliases && not malformed in
+      assert_source_and_sentinels_preserved base source
+        ~skip:(if success then [base.compact; base.fingerprint; base.blueprint] else []);
+      if success then (remove_path left; remove_path right);
+      assert_no_residue root)
+
 let suite =
   "pascard-public-profile-alias"
   >::: [
@@ -501,5 +539,8 @@ let suite =
          [ ("caf\195\169.uplc", "caf\195\137.uplc");
            ("caf\195\169.uplc", "cafe\204\129.uplc") ]
      @ List.map readonly_parent_case [ false; true ]
+     @ List.concat_map (fun mask ->
+         List.concat_map (fun variants -> List.map (umask_case mask variants) [false; true])
+           [false; true]) [0o022; 0o077; 0o100; 0o300]
 
 let () = run_test_tt_main suite
