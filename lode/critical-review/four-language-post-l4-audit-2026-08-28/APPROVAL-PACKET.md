@@ -1824,3 +1824,18 @@ confirmation authorizes implementation and unaccepted proposal preparation;
 it does not yet accept generated metadata, reviews or publication artifacts.
 Final D123 and other independent checks continue in parallel with read/edit
 work under the serialized heavy-build schedule.
+
+
+## Producer F1–F4 and SPEC preview sequencing — supervisor guidance
+
+Supervisor read the architecture findings and confirmed F1–F4 are bounded
+repairs within the existing authorized task. Keep the public L4 schema closed
+with a private envelope/adapter. For SPEC policy roots, prepare a pure and
+explicitly unaccepted document preview from proposed derived levels in
+scratch; freeze those exact candidate document bytes before computing final
+evidence roots. Never fabricate accepted reviewer rows to drive generation
+or silently change the policy hash scope. Include the exact derived
+family_contract_coverage.json declaration delta and all generated documents
+in the later acceptance packet; preserve R3 byte identity. A necessary
+bounded preview adapter is authorized with independent source review.
+This authorizes proposal preparation only, not acceptance or promotion.

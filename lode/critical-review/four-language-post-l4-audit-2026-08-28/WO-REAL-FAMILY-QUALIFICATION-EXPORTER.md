@@ -42,3 +42,14 @@ No tracked cell_evidence, cell_review, overlay, coverage declarations, generated
 documents, source maps or publication fixtures may be refreshed by this work
 order. After reviewed implementation, schedule an instrumented real run;
 the old hash-only fullgate roots cannot recreate its discarded typed values.
+
+
+## Supervisor F3 clarification
+
+Add a pure preview adapter if needed. Render proposed derived declaration/
+document bytes in scratch without constructing accepted ledger rows. Bind
+the explicit unaccepted preview manifest to those exact bytes, then freeze
+the candidate documents before final policy/evidence roots are computed.
+Keep the existing full-SPEC hash scope and R3 bytes. Include all declaration
+and generated-document deltas in later acceptance. This extends preparation
+only; no tracked promotion or acceptance is authorized.
