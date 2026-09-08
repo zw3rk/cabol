@@ -79,6 +79,20 @@ let with_output ~syntax ~source_file ~source ~output_file ~optimization f =
     (Some { source_file; source; output_file; optimization; occurrences });
   Fun.protect ~finally:(fun () -> Domain.DLS.set output_key previous) f
 
+(* A no-map request still owns its optimization level. Keep this separate
+   from output_context: its presence must not enable locations or a map. *)
+let unmapped_optimization_key :
+    Cabol_common.Optimization_level.t option Domain.DLS.key =
+  Domain.DLS.new_key (fun () -> None)
+
+let unmapped_optimization () = Domain.DLS.get unmapped_optimization_key
+
+let with_unmapped_optimization optimization f =
+  let previous = unmapped_optimization () in
+  Domain.DLS.set unmapped_optimization_key (Some optimization);
+  Fun.protect
+    ~finally:(fun () -> Domain.DLS.set unmapped_optimization_key previous) f
+
 (** Fragment tables retain declaration fallback and their public evidence
     inventory. Variable uses come from their CPS nodes: table order cannot
     describe uses after CPS lowering and UPLC optimization. *)
