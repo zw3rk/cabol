@@ -259,7 +259,8 @@
  (name test_live_d123_composition)
  (modules test_live_d123_composition live_d123_composition_seam
           l4_public_route_runner family_frozen_data family_strict_json
-          qualification_candidate_core qualification_execution qualification_candidate_bundle)
+          qualification_candidate_core qualification_execution qualification_candidate_bundle
+          qualification_candidate_inputs qualification_producer)
  (libraries cabol.common cabol.backend cabol.uplc cabol.family_evidence
             cabol.family_driver ounit2 unix yojson))
 
@@ -267,3 +268,10 @@
  (name test_qualification_source_output)
  (modules test_qualification_source_output qualification_source_output family_strict_json)
  (libraries cabol.common cabol.backend cabol.uplc yojson unix ounit2))
+
+(executable
+ (name test_qualification_candidate_inputs)
+ (modules test_qualification_candidate_inputs qualification_candidate_inputs
+          qualification_candidate_core l4_public_route_runner family_frozen_data family_strict_json)
+ (libraries cabol.common cabol.backend cabol.uplc cabol.family_evidence
+            cabol.family_driver ounit2 unix yojson))

@@ -621,6 +621,11 @@ let run_all_forty_profiles_two_generations _ =
   with_production_install_path @@ fun () ->
   let loaded = loaded_canonical_census () in
   let routes = Runner.routes loaded in
+  let closure = ensure_isolated_closure () in
+  let producer = Qualification_producer.from_environment ~repo_root
+      ~closure_root:closure.root ~commit:closure.commit ~tree:closure.tree
+      ~executables:closure.executable_sha256 ~census:loaded in
+  Fun.protect ~finally:(fun () -> Option.iter Qualification_producer.abort producer) @@ fun () ->
   assert_equal ~msg:"forty enrolled profiles" 40 (List.length routes);
   let destination_parent = Filename.concat root "published" in
   Unix.mkdir destination_parent 0o700;
@@ -648,8 +653,10 @@ let run_all_forty_profiles_two_generations _ =
       let run_generation ~jobs ~label ~leaf ~generation =
         reset_workspace workspace;
         try
+          let captured = ref None in
+          let on_published = Option.map (fun _ generation -> captured := Some generation) producer in
           match
-            publish_one ~jobs ~bin:(ensure_isolated_closure ()).bin
+            publish_one ?on_published ~jobs ~bin:(ensure_isolated_closure ()).bin
               ~generation_label:label ~workspace loaded profile
               destination_parent leaf
           with
@@ -658,7 +665,6 @@ let run_all_forty_profiles_two_generations _ =
                 (Seam.error_location error) (Seam.error_message error);
               None
           | Ok (bundle, publication, observations) ->
-              ignore publication;
               let unique = assert_unique_ids observations in
               let count = vector_count bundle in
               if count <> required || unique <> required then
@@ -666,7 +672,7 @@ let run_all_forty_profiles_two_generations _ =
                   profile_text
                   (Printf.sprintf "required=%d sealed=%d unique=%d" required
                      count unique);
-              Some bundle
+              Some (bundle, publication, !captured)
         with exn ->
           record profile_text generation "exception" profile_text
             (Printexc.to_string exn);
@@ -678,7 +684,7 @@ let run_all_forty_profiles_two_generations _ =
           ~leaf:(leaf_of profile "gen-a") ~generation:"A"
       in
       (match first with
-      | Some bundle ->
+      | Some (bundle, _, _) ->
           gen_a_vectors := !gen_a_vectors + vector_count bundle;
           gen_a_cases := !gen_a_cases + 2
       | None -> ());
@@ -692,14 +698,22 @@ let run_all_forty_profiles_two_generations _ =
           ~leaf:(leaf_of profile "gen-b") ~generation:"B"
       in
       (match second with
-      | Some bundle ->
+      | Some (bundle, _, _) ->
           gen_b_vectors := !gen_b_vectors + vector_count bundle;
           gen_b_cases := !gen_b_cases + 2
       | None -> ());
       (match first, second with
-      | Some left, Some right ->
+      | Some (left, publication_a, generation_a), Some (right, publication_b, generation_b) ->
           (match R5.seal left.publication_input right.publication_input with
           | Ok reproducible ->
+              (match producer with
+               | None -> ()
+               | Some producer ->
+                   (try Qualification_producer.add producer ~route ~reproducible
+                       ~publication_a ~publication_b
+                       ~generation_a:(Option.get generation_a) ~generation_b:(Option.get generation_b)
+                    with error -> record profile_text "export" "candidate-rejected" profile_text
+                        (Printexc.to_string error)));
               root_rows :=
                 `Assoc
                   [
@@ -766,7 +780,8 @@ let run_all_forty_profiles_two_generations _ =
     in
     write_json evidence_roots_path roots;
     assert_equal ~msg:"forty retained R5 roots" 40 (List.length !root_rows);
-    Printf.printf "%s\n%!" summary)
+    Printf.printf "%s\n%!" summary;
+    Option.iter Qualification_producer.finish producer)
 
 let compose_karda ?mutant observations snapshot =
   Seam.compose_route ?mutant ~generation_label:"live-d123-mutant" ~snapshot
@@ -2151,6 +2166,22 @@ let test_private_candidate_core _ =
     (Candidate.row second |> Candidate.encode);
   assert_equal ~msg:"same accepted inputs retain identical payload bytes"
     (Candidate.payloads first) (Candidate.payloads second);
+  let component = Filename.concat root "UNACCEPTED-component" in
+  Unix.mkdir component 0o700;
+  let component_files = Candidate.payloads first @ Qualification_execution.files process @
+      ["core-row.json", Bytes.of_string (Candidate.encode (Candidate.row first));
+       "core-provenance.json", Bytes.of_string (Candidate.encode (Candidate.provenance first));
+       "execution.json", Bytes.of_string (Candidate.encode (Qualification_execution.json process))] in
+  List.iter (fun (name, bytes) ->
+      let channel = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o600
+          (Filename.concat component name) in
+      Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () -> output_bytes channel bytes)) component_files;
+  write (Filename.concat component "UNACCEPTED.json") (Candidate.encode (`Assoc [
+      "schema", `String "cabol.family.qualification-component/1";
+      "status", `String "UNACCEPTED";
+      "files", `List (List.sort compare component_files |> List.map (fun (name, bytes) ->
+          Candidate.file_descriptor name bytes))]));
+  Printf.printf "UNACCEPTED selected component: %s\n%!" component;
   let module Bundle = Qualification_candidate_bundle in
   let candidate_parent = Filename.concat root "candidates" in
   Unix.mkdir candidate_parent 0o700;
