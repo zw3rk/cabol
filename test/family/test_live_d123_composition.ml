@@ -2103,6 +2103,11 @@ let test_private_candidate_core _ =
       ~snapshot_a ~snapshot_b ~retained_a ~retained_b ~compiler_path ~compiler_sha256
       ~compiler_before_a ~compiler_before_b
       ~jobs_a:1 ~jobs_b:1 in
+  assert_bool "generation A execution cannot be relabeled as B"
+    (Result.is_error (Qualification_execution.capture ~route ~reproducible:pair
+      ~snapshot_a ~snapshot_b:snapshot_a ~retained_a ~retained_b:retained_a
+      ~compiler_path ~compiler_sha256 ~compiler_before_a ~compiler_before_b:compiler_before_a
+      ~jobs_a:1 ~jobs_b:1));
   let process = match execution () with
     | Ok value -> value | Error error -> assert_failure error in
   let repeated = match execution () with
