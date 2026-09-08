@@ -1697,3 +1697,34 @@ and new limits and measured headroom. Keep historical Exceeded classification
 and unvalidated Flat. Separate final D123 source composition and exact
 map/artifact qualification remain required before tracked publication
 artifact refresh. All Astra-only, isolation and no-push limits persist.
+
+
+## PC-ARTIFACT-TEST-01 — supervisor delegated approval, 2026-09-08
+
+The supervisor APPROVED exact three-file test-only proposal SHA256
+`ea9f1c39c0cc563a73ea5801ed0d2365195f1cb5e24576d0127ce9b15cbeae97`
+at clean408d2fa76; production source remains reviewedce2. This records the
+supervisor's decision under the user's delegation, "Also review the
+APPROVAL-PACKAET, and andwer with the best/appropriate answers.", BEFORE
+isolated lane application. It is not a verbatim user selection.
+
+The supervisor read the full patch/table/packet and verified all52 retained
+files' lengths and SHA256s with zero mismatches. Evidence JSON SHA256 is
+`f0d76897d27a42dac7dcd99a505529f76d2bc081cebfe9a3fe42f2545a660909`;
+old/new filename, output argument and configuration are exact matches.
+
+Approve listed exact FC05 fingerprint/sizes/unvalidated-Flat candidate
+SHA/length/Claim and Cancel costs, FC01 historical Exceeded observations,
+and the nine finite strict limits `measured + 1` in the preserved patch.
+This deliberately permits zero additional integer growth for fixed
+deterministic samples. Keep every still-fitting limit, historical ceiling
+and Exceeded classification, FC03 limit, failed Flat validation,
+Unavailable/Uncosted assertion, semantic positive/negative and source-map
+validation. The patch/report are preserved as
+`PASCARD-PROPOSED-ARTIFACT-OBSERVATIONS-AND-LIMITS.{patch,md}`.
+
+Obtain independent scoped review and affected suites/full PasCard GREEN on
+the final candidate. Measurements cover combined source changes, not isolated
+causal attribution or performance improvement. This approves test expectations
+only: no tracked publication/map fixture refresh, final four-lane D123
+qualification, PREP_CEK, Wave6 or push. Prior approvals and constraints persist.
