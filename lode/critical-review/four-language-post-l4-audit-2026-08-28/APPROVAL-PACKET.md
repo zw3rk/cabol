@@ -1661,3 +1661,39 @@ Assess exact legitimate composition deltas and specify any finite-envelope
 change, or require a measured source repair. Validated Flat remains unavailable
 with the same parse error; rejecting paths remain Uncosted. Full final lane
 and composition qualification remain pending.
+
+
+## PC-P3-LOC and PC-CANONICAL-BOUNDS — supervisor decisions, 2026-09-08
+
+The supervisor APPROVED these decisions under the user's exact delegation,
+"Also review the APPROVAL-PACKAET, and andwer with the best/appropriate answers."
+This is a supervisor decision record, not a verbatim user selection. It
+supersedes the two pending source/test decisions immediately above and is
+recorded BEFORE isolated lane test edits.
+
+**PC-P3-LOC:** approve exactly the proposed patch SHA256
+`85ac2202209c716f0d0e07d9e634813dd907054d1587fc034b7469688cb0ec43`.
+It removes only TLocated for cross-source plan comparison, preserves complete
+program/version and exact serialization/fingerprint/structural checks, leaves
+identical-source comparison unchanged, and adds actual payment40/41 negative
+and positive guards. Obtain scoped independent review and full p3 suite.
+
+**PC-CANONICAL-BOUNDS:** explicit source compatibility approval: every source
+accepted by the shared canonical threshold/paid-walk owner uses sealed S8/O8.
+General CanonicalThresholdV2 bounded9 remains syntactically valid but compile
+rejects with exact source-located PASC-P5-E010. Keep bounded8 and authored
+capacity4 positives. Canonical FC01 eight-output success, nine-output rejection
+and early-success plus unrelated ninth rejection apply to that owner. Never
+infer enrollment by filename/contract name or add arbitrary route exceptions.
+Preserve explicitly separate existing raw compatibility/teaching helpers.
+This approves no other general language-bound ban. Add precise scope docs,
+paired regressions and scoped independent review/full gates.
+
+The supervisor read the scope document, exact p3 patch/report, probes and
+artifact packet. **No numeric ceiling refresh is approved yet.** Prepare an
+exact test-only diff for measured observation/fingerprint/Flat-candidate
+updates and the smallest justified finite-envelope revisions, including old
+and new limits and measured headroom. Keep historical Exceeded classification
+and unvalidated Flat. Separate final D123 source composition and exact
+map/artifact qualification remain required before tracked publication
+artifact refresh. All Astra-only, isolation and no-push limits persist.
