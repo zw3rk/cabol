@@ -37,6 +37,76 @@ let with_output ~source_file ~source ~output_file ~optimization f =
     (Some { source_file; source; output_file; optimization });
   Fun.protect ~finally:(fun () -> Domain.DLS.set output_key previous) f
 
+(** Fragment tables retain declaration fallback and their public evidence
+    inventory. Variable uses come from their CPS nodes: table order cannot
+    describe uses after CPS lowering and UPLC optimization. *)
+let node_source_map_locs (locs : Cabol_backend.Backend_input.source_map_locs) =
+  { locs with use_locs = [] }
+
+let map_variable_origin ~name ~origin (program : Cabol_cps.Cps_ast.program) =
+  let open Cabol_cps.Cps_ast in
+  let rec walk current = function
+    | TLocated (loc, term) -> TLocated (loc, walk (Some loc) term)
+    | TVar variable when variable = name ->
+        (match origin current with
+        | Some loc -> TLocated (loc, TVar variable)
+        | None -> TVar variable)
+    | (TVar _ | TValue _ | TError _) as term -> term
+    | TLet (v, value, body) -> TLet (v, walk current value, walk current body)
+    | TLetCont (k, ps, body, rest) ->
+        TLetCont (k, ps, walk current body, walk current rest)
+    | TApp (fn, args) -> TApp (walk current fn, List.map (walk current) args)
+    | TContApp (k, args) -> TContApp (k, List.map (walk current) args)
+    | TIf (c, yes, no) -> TIf (walk current c, walk current yes, walk current no)
+    | TPrimApp (op, args, k) -> TPrimApp (op, List.map (walk current) args, k)
+    | TSelect (body, field) -> TSelect (walk current body, field)
+    | THalt term -> THalt (walk current term)
+  in
+  { program with body = walk None program.body }
+
+(** Narrowing lowers several projections of Ctx. Their source owner is the
+    script goal for datum/redeemer projections, or tx for ledger fields.
+    Keep that distinction on each node, before optimization reorders uses. *)
+let narrowing_origins ~context ~ctx ~ctx_line ~script_line ~tx_use_lines
+    program locs =
+  let lines = String.split_on_char '\n' context.source in
+  let token_loc line =
+    let text = List.nth lines (line - 1) in
+    let ident = function
+      | 'a'..'z' | 'A'..'Z' | '0'..'9' | '_' -> true | _ -> false
+    in
+    let rec find i =
+      if i + String.length ctx > String.length text then
+        invalid_arg "narrowing origin has no context token"
+      else if String.sub text i (String.length ctx) = ctx
+        && (i = 0 || not (ident text.[i-1]))
+        && (i + String.length ctx = String.length text
+            || not (ident text.[i + String.length ctx])) then i
+      else find (i+1)
+    in
+    let column = find 0 in
+    { Cabol_common.Ast.filename = context.source_file;
+      line_start = line; line_end = line;
+      col_start = column; col_end = column + String.length ctx }
+  in
+  let script = token_loc script_line in
+  let tx = lines |> List.mapi (fun index text -> index + 1, text)
+    |> List.find_map (fun (line, text) ->
+      match String.index_opt text '(' with
+      | Some i when String.trim (String.sub text 0 i) = "tx" ->
+          Some (token_loc line)
+      | _ -> None)
+  in
+  let origin = function
+    | Some loc when List.mem loc.Cabol_common.Ast.line_start tx_use_lines ->
+        Some (Option.value tx ~default:script)
+    | _ -> Some script
+  in
+  let program = map_variable_origin ~name:ctx ~origin program in
+  let locs = node_source_map_locs locs in
+  program, { locs with loc_map = (ctx, token_loc ctx_line) ::
+    List.remove_assoc ctx locs.loc_map }
+
 (** Exact installed-profile lowering for the line-oriented production cells.
     This remains private so the compatibility Surface interface does not grow.
     The map is generated from the same fragment and exact pretty output; no
@@ -194,6 +264,6 @@ let compile_cardano_program_public ~filename ~source ~output_file
                 language_id = "cardalog";
                 language_version = "0.0.0";
                 purpose = Some purpose;
-                source_map_locs = Some source_map_locs }
+                source_map_locs = Some (node_source_map_locs source_map_locs) }
             in
             Some (Cabol_backend.Compile.compile_from_cps config input))

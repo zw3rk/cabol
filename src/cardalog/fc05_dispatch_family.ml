@@ -715,7 +715,7 @@ let compile ?output_file
         language_id;
         language_version;
         purpose = Some Cabol_kernel.Script_context.Spending;
-        source_map_locs = Some built.source_map_locs;
+        source_map_locs = Some (Cardalog_public_private.node_source_map_locs built.source_map_locs);
       }
     in
     let outcome = Backend.Compile.compile_from_cps (config ~optimization) input in

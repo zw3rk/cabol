@@ -1743,6 +1743,17 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
           | Ok locs -> locs
           | Error error -> fail (Fragment.error_message error))
   in
+  let program, source_map_locs =
+    match output_context, source_map_locs with
+    | Some context, Some locs ->
+        let tx_use_lines = List.map snd p.p_members @
+          (match p.p_deadline with None -> [] | Some (_, line) -> [line]) in
+        let program, locs = Cardalog_public_private.narrowing_origins
+          ~context ~ctx ~ctx_line:p.p_ctx_line ~script_line:p.p_script_line
+          ~tx_use_lines program locs in
+        program, Some locs
+    | _ -> program, source_map_locs
+  in
   let source_files =
     match output_context with
     | None -> []

@@ -518,7 +518,7 @@ let compile_family_fragment_exact ?output_file
           language_id = "cardalog";
           language_version = "0.0.0";
           purpose = Some Cabol_kernel.Script_context.Spending;
-          source_map_locs = Some locs;
+          source_map_locs = Some (Cardalog_public_private.node_source_map_locs locs);
         }
       in
       Cabol_backend.Compile.compile_from_cps
