@@ -549,11 +549,18 @@ type route_state = {
 }
 
 let run_root =
-  let path = Filename.temp_file "karda-rb01-" "" in
-  Sys.remove path;
-  Unix.mkdir path 0o700;
-  at_exit (fun () -> Suite.remove_tree path);
-  path
+  match Sys.getenv_opt "KARDA_RB01_RETAIN_DIR" with
+  | Some path ->
+      (* Evidence runs use a fresh exclusive directory; never replace a
+         previous candidate's artifacts. *)
+      Unix.mkdir path 0o700;
+      path
+  | None ->
+      let path = Filename.temp_file "karda-rb01-" "" in
+      Sys.remove path;
+      Unix.mkdir path 0o700;
+      at_exit (fun () -> Suite.remove_tree path);
+      path
 
 let route_states : route_state list ref = ref []
 
@@ -711,7 +718,11 @@ let signatory_behaviors =
 let test_signatory_matrix _ =
   List.iter
     (fun (route, case_id, key_spec) ->
-      let state = state_of route in
+      let artifact_route = match route with
+        | "FC05/cancel" -> "FC05/vault-claim-cancel"
+        | "FC06/claim" | "FC06/refund" -> "FC06/htlc-hashlock"
+        | _ -> route in
+      let state = state_of artifact_route in
       let base = frozen_case case_id in
       let label what = Printf.sprintf "%s %s [%s]" route case_id what in
       let key_of index =
@@ -744,6 +755,9 @@ let test_signatory_matrix _ =
           distinct_all ([ prefix_key; needed; unrelated_ninth ] @ eight)
       | None -> ());
       let case keys expected what =
+        assert_equal ~msg:(label (what ^ " cardinality"))
+          (if String.starts_with ~prefix:"S=8" what then 8 else 9)
+          (List.length keys);
         execute ~label:(label what) ~pretty:state.pretty
           (with_signatories keys base) expected
       in
@@ -751,10 +765,10 @@ let test_signatory_matrix _ =
       | Some prefix_key ->
           (* 2-of-3 threshold: the prefix key rides along, the completing
              key is placed by each case. *)
-          case (prefix_key :: seven @ [ needed ]) Accept
+          case (prefix_key :: filler 6 @ [ needed ]) Accept
             "S=8 threshold completes at 8";
-          case (prefix_key :: eight) Reject "S=8 threshold never completes";
-          case (prefix_key :: eight @ [ needed ]) Reject
+          case (prefix_key :: seven) Reject "S=8 threshold never completes";
+          case (prefix_key :: seven @ [ needed ]) Reject
             "S+1 threshold completes only at 9";
           case (prefix_key :: needed :: List.tl seven @ [ unrelated_ninth ])
             Reject "S+1 prefix success plus unrelated ninth"
@@ -1094,13 +1108,35 @@ let test_source_purpose_mutants _ =
                   (List.map fst fields |> List.sort String.compare);
                 assert_equal (Some (`String "cabol.family.diagnostic/v1"))
                   (List.assoc_opt "schema" fields);
-                (match List.assoc_opt "code" fields with
-                | Some (`String code) ->
-                    assert_bool (route ^ " mutant diagnostic code is Karda")
-                      (String.length code >= 7
-                       && String.sub code 0 6 = "KARD-E")
-                | _ ->
-                    assert_failure (route ^ " mutant diagnostic code missing"))
+                (* E2512 rejects an ignored redeemer specifically because
+                   it cannot carry the newly declared Minting gate. The
+                   structured cases reject the now-invalid datum projection;
+                   FC04 rejects its authority operation under Spending. *)
+                let code, line, first, last, operation = match route with
+                  | "FC04/nft-mint-one-shot" ->
+                      ("KARD-E2304", 21, 17, 48, "")
+                  | "FC05/vault-claim-cancel" ->
+                      ("KARD-E2610", 11, 17, 24, "s`datum")
+                  | "FC06/htlc-hashlock" ->
+                      ("KARD-E2610", 11, 16, 23, "s`datum")
+                  | "FC07/gift-simple" ->
+                      ("KARD-E2610", 7, 16, 23, "s`datum")
+                  | _ -> ("KARD-E2512", 3, 11, 12, "_")
+                in
+                assert_equal ~msg:(route ^ " purpose diagnostic code")
+                  (Some (`String code)) (List.assoc_opt "code" fields);
+                assert_equal ~msg:(route ^ " incompatible operation span")
+                  (Some (`Assoc ["line_start", `Int line;
+                    "column_start", `Int first; "line_end", `Int line;
+                    "column_end", `Int last]))
+                  (List.assoc_opt "span" fields);
+                let text = List.nth (String.split_on_char '\n' mutated) (line - 1) in
+                if operation <> "" then
+                  assert_equal ~msg:(route ^ " diagnostic selects the purpose-dependent operation")
+                    operation (String.sub text (first - 1) (last - first))
+                else
+                  assert_bool "Spending invalidates FC04 authority input operation"
+                    (Suite.contains ~needle:"authority_once" text)
             | _ -> assert_failure (route ^ " mutant diagnostic must be JSON"));
             Suite.assert_no_artifacts output;
             Suite.assert_no_publication_residue case_dir;

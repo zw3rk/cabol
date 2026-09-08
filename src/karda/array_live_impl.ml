@@ -18,6 +18,7 @@ module S = Syntax
 module T = Typed
 module I = Array_ir
 module F = Cabol_backend.Residual_sc_fragment
+module E = Cabol_backend.Enrolled_sc_fragment
 module Cps_builder = Cabol_backend.Cps_builder
 module Arts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
@@ -455,6 +456,14 @@ let compile_fused ~path ~maximum ~require_message ~require_span fused :
   with
   | Error _ as e -> e
   | Ok max_walk -> (
+      (* Explicit teaching bounds retain their source-owned contract. The
+         enrolled unannotated route always selects the sealed profile. *)
+      let mint_fragment = match max_walk with
+        | None -> E.minting_exactly_one_token ~bounds:E.bounds
+        | Some n -> F.minting_exactly_one_token ~max_policies:n in
+      let authority_fragment = match max_walk with
+        | None -> E.minting_authority_input_spent ~bounds:E.bounds
+        | Some n -> F.minting_authority_input_spent ~max_inputs:n in
       match F.scope "karda-array-live" with
       | Error e -> of_fragment (Error e)
       | Ok scope -> (
@@ -469,30 +478,30 @@ let compile_fused ~path ~maximum ~require_message ~require_span fused :
               | [ auth ], [ mint ] ->
                   of_fragment
                     (match
-                       F.minting_exactly_one_token ~scope ~context_var:"ctx"
-                         ?max_policies:max_walk
+                       mint_fragment ~scope ~context_var:"ctx"
+
                          ~site:(site ~path "mint-under-current" mint.span)
                          ~reject:require_message ~success
                      with
                      | Error _ as e -> e
                      | Ok with_mint ->
-                         F.minting_authority_input_spent ~scope
+                         authority_fragment ~scope
                            ~context_var:"ctx"
                            ~tx_id:(Bytes.of_string auth.tx_id)
-                           ~index:auth.index ?max_inputs:max_walk
+                           ~index:auth.index
                            ~site:(site ~path "authority-once" auth.span)
                            ~reject:require_message ~success:with_mint)
               | [], [ mint ] ->
                   of_fragment
-                    (F.minting_exactly_one_token ~scope ~context_var:"ctx"
-                       ?max_policies:max_walk
+                    (mint_fragment ~scope ~context_var:"ctx"
+
                        ~site:(site ~path "mint-under-current" mint.span)
                        ~reject:require_message ~success)
               | [ auth ], [] ->
                   of_fragment
-                    (F.minting_authority_input_spent ~scope ~context_var:"ctx"
+                    (authority_fragment ~scope ~context_var:"ctx"
                        ~tx_id:(Bytes.of_string auth.tx_id) ~index:auth.index
-                       ?max_inputs:max_walk
+
                        ~site:(site ~path "authority-once" auth.span)
                        ~reject:require_message ~success)
               | _ ->
