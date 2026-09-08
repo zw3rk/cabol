@@ -274,3 +274,83 @@ to keep successful temporary workspaces. Failed workspaces always remain and
 the harness reports their paths. Exact child stdout, stderr, output bytes and
 invocation metadata are captured before D2 releases its files. These copies
 are diagnostic evidence; R5 still compares the accepted original facts.
+
+## Private family document preview
+
+Prepare proposed document bytes before final policy-root measurement. This
+command writes only a new directory under the system temporary area. It does
+not update tracked documents, evidence, reviews, or qualification state.
+
+```sh
+CABOL_FAMILY_PROPOSED_ROWS=/private/tmp/proposed-levels.json \
+CABOL_FAMILY_SOURCE_OBSERVATIONS=/private/tmp/source-observations.json \
+CABOL_FAMILY_PREVIEW_OUTPUT=/private/tmp/new-family-preview \
+make preview-family-qualification
+```
+
+The proposed-levels input has exactly `schema`, `status`, and `rows`, with
+schema `cabol.family.proposed-levels/1`, status `UNACCEPTED`, and all 40 rows
+`[policy, language, variant, current_declared_level, proposed_level, gate]`.
+Source observations must come from the real 53-source measurement. The preview
+rejects stale source bytes. It writes the proposed census declaration fields,
+21 generated documents, and `UNACCEPTED.json` with exact file hashes. The R3
+source remains unchanged. Independent evidence review and approval of the
+exact document bytes remain separate steps.
+
+To retain real source observations and same-compile artifact bytes, use the
+private emitter's exclusive scratch mode after its native build is attested:
+
+```sh
+timeout 120 _build/default/test/family/emit_cell_evidence.exe \
+  --unaccepted-directory /private/tmp/new-source-observations
+```
+
+For the final measurement, append `--policy-preview /private/tmp/frozen-preview`.
+The emitter validates the chosen SPEC bytes against that preview and keeps the
+existing whole-SPEC hash domain. Sidecars retain exact source/SPEC/pretty-UPLC,
+actual effective optimization, and raw reference inputs/results. They contain
+no reviewer or approval. The positional output-path mode remains available.
+
+Validate a complete private candidate only after the real full-40 producer
+has retained its source, process, artifact and document inputs:
+
+```sh
+CABOL_FAMILY_QUALIFICATION_CANDIDATE=/private/tmp/run/candidate \
+CABOL_FAMILY_QUALIFICATION_COMMIT=<reviewed-commit> \
+CABOL_FAMILY_QUALIFICATION_TREE=<reviewed-staged-tree> \
+make check-family-qualification-envelope
+```
+
+The checker reads the sibling `candidate.publisher.json`. Exit 0 means the
+unaccepted input checks pass and the publisher reported confirmed durability.
+Exit 2 retains a valid but uncertain publication outcome; it must not count
+as confirmed qualification. Exit 1 rejects an incomplete or inconsistent
+input. Output includes the exact roots for independent review. It supplies
+no reviewer verdict and writes no acceptance ledger, overlay or documents.
+The public five-field L4 core remains separate from the private envelope.
+Run its bounded controls with `make test-family-qualification-envelope`.
+
+Run the complete unaccepted candidate sequence only from the reviewed, clean
+final source composition. This builds the real archive-owned closure, freezes
+proposed documents between preliminary and final source observations, and runs
+the complete sequential D123 suite. The full40 case exports two candidates
+from the same held A/B evidence; it is not run a second time.
+
+```sh
+CABOL_FAMILY_EXPECTED_COMMIT=<reviewed-final-commit> \
+CABOL_FAMILY_PROPOSED_ROWS=/private/tmp/proposed-levels.json \
+CABOL_FAMILY_QUALIFICATION_OUTPUT=/private/tmp/new-qualification-run \
+make run-family-qualification-candidate
+```
+
+The output is exclusive and remains UNACCEPTED. Validate `candidate-a` and
+`candidate-b` with the envelope command above. Their sibling publisher files
+must report confirmed durability. All40 current-root artifact/source reviews
+and any later acceptance decision remain separate.
+
+Private input and orchestration controls are available without running full40:
+
+```sh
+make test-family-source-sidecar test-family-qualification-inputs \
+  test-family-qualification-sequence test-family-qualification-envelope
+```

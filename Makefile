@@ -47,6 +47,30 @@ test: ## Run all tests, example compiles, and published artifact identity gates
 
 .PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-ox-d03 test-ox-d03-lsp-cmi-compat test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill
 
+test-family-source-sidecar: ## Check private source-output and frozen-policy byte boundaries
+	@OUNIT_RUNNER=sequential timeout 120 dune exec -j1 test/family/test_qualification_source_output.exe -- -runner sequential
+
+.PHONY: test-family-source-sidecar test-family-qualification-inputs test-family-qualification-sequence
+test-family-qualification-inputs: ## Check private source/artifact input joins and file boundaries
+	@OUNIT_RUNNER=sequential timeout --kill-after=10s 120 dune exec -j1 test/family/test_qualification_candidate_inputs.exe -- -runner sequential
+
+test-family-qualification-sequence: ## Check frozen-preview sequencing without compiler execution
+	@timeout 120 python3 -B scripts/test/family/test_qualification_sequence.py
+.PHONY: test-family-qualification-envelope check-family-qualification-envelope run-family-qualification-candidate
+run-family-qualification-candidate: ## Retain frozen-policy observations and an unaccepted live D123 candidate pair
+	@timeout --kill-after=30s 1200 dune build -j1 test/family/test_live_d123_composition.exe
+	@timeout --kill-after=30s 4800 python3 -B scripts/test/family/run_qualification_candidate.py --expected-commit "$${CABOL_FAMILY_EXPECTED_COMMIT:?set reviewed source commit}" --proposed-rows "$${CABOL_FAMILY_PROPOSED_ROWS:?set unaccepted proposed levels}" --output "$${CABOL_FAMILY_QUALIFICATION_OUTPUT:?set new exclusive output directory}"
+
+test-family-qualification-envelope: ## Test strict private qualification inputs without accepting evidence
+	@timeout 120 python3 -B scripts/test/family/test_qualification_envelope.py
+
+check-family-qualification-envelope: ## Validate a complete UNACCEPTED candidate and retained publisher outcome
+	@timeout 300 python3 -B scripts/test/family/qualification_envelope.py --candidate "$${CABOL_FAMILY_QUALIFICATION_CANDIDATE:?set candidate directory}" --expected-commit "$${CABOL_FAMILY_QUALIFICATION_COMMIT:?set reviewed commit}" --expected-tree "$${CABOL_FAMILY_QUALIFICATION_TREE:?set reviewed staged tree}"
+
+.PHONY: preview-family-qualification
+preview-family-qualification: ## Write an exclusive UNACCEPTED family document preview
+	@timeout 120 python3 scripts/test/family/qualification_preview.py --proposed-rows "$${CABOL_FAMILY_PROPOSED_ROWS:?set proposed rows path}" --observations "$${CABOL_FAMILY_SOURCE_OBSERVATIONS:?set source observations path}" --output "$${CABOL_FAMILY_PREVIEW_OUTPUT:?set new temporary output path}"
+
 emit-cell-evidence: ## Record qualification evidence for every family source
 	@timeout 900 dune exec test/family/emit_cell_evidence.exe 2>/dev/null
 
@@ -56,6 +80,8 @@ test-family-contract-coverage-audit: ## Audit the compact C32 family census
 test-family-contract-coverage-self-test: ## Run C32 semantic and structural self-tests
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --self-test
 	@timeout 300 python3 -m unittest -q scripts/test/family/test_family_contract_coverage.py
+	@timeout 120 python3 scripts/test/family/test_qualification_join.py
+	@timeout 120 python3 scripts/test/family/test_qualification_preview.py
 	@$(MAKE) --no-print-directory test-glm-dispatch-docs
 	@timeout 300 bash scripts/test/family/test_glm_lane_dispatch.sh
 	@$(MAKE) --no-print-directory test-glm-four-launchers

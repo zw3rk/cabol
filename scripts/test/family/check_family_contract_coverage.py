@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 import sys
@@ -41,7 +42,15 @@ def loads_strict_json(text, label):
                 fail(f"{label}-DUPLICATE-KEY:{key}")
             seen.add(key)
         return dict(pairs)
-    return json.loads(text, object_pairs_hook=pairs_hook)
+    def reject_constant(value):
+        fail(f"{label}-NONFINITE:{value}")
+    def finite_float(token):
+        value = float(token)
+        if not math.isfinite(value):
+            fail(f"{label}-NONFINITE:{token}")
+        return value
+    return json.loads(text, object_pairs_hook=pairs_hook,
+                      parse_constant=reject_constant, parse_float=finite_float)
 
 
 def frozen_policy_blocker(policy, language, variant):
@@ -1340,9 +1349,9 @@ def check_inventory_assertion(manifest, src):
 LEVEL_ORDER = ["L0", "L1", "L2", "L3", "L4"]
 
 
-def derived_implementation_gates(manifest):
+def derived_implementation_gates(manifest, *, promotion=None):
     """Map (policy, language, variant) → (level, first_gate) from evidence."""
-    rows, _ = promotion_rows(manifest)
+    rows, _ = promotion_rows(manifest) if promotion is None else promotion
     return {
         (policy, language, variant): (level, reason)
         for policy, language, variant, _, level, reason in rows
@@ -1382,14 +1391,14 @@ def primary_implementation_variant(policy, language, manifest):
          f"{sorted(row[2] for row in impls)}")
 
 
-def derived_cell_gates(manifest):
+def derived_cell_gates(manifest, *, promotion=None):
     """Map (policy, language) → (level, first_gate) from evidence.
 
     Level is the minimum across every enrolled implementation (weakest
     program). The first_gate is the gate of the primary cell face among
     implementations that share that minimum level — not a lexical pick of
     claim before port."""
-    derived_impl = derived_implementation_gates(manifest)
+    derived_impl = derived_implementation_gates(manifest, promotion=promotion)
     by_cell = {}
     for (policy, language, variant), (level, reason) in derived_impl.items():
         by_cell.setdefault((policy, language), []).append(
@@ -1578,11 +1587,8 @@ def check_implementation_source_topology(manifest, src):
         fail(f"IMPLEMENTATION-SOURCE-OWNERSHIP:{invalid_ownership}")
 
 
-def check_topology(manifest, src):
-    languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]; cells = manifest["cell_rows"]
-    if len(cells) != 32 or any(not isinstance(row, list) or len(row) != 4 for row in cells): fail("CELL-SHAPE")
-    if sorted((row[0], row[1]) for row in cells) != sorted((f"FC{i:02d}", language) for i in range(8) for language in languages): fail("CELL-SET")
-    check_cell_purpose_registry(manifest)
+def check_implementation_identities(manifest):
+    languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]
     impl = manifest["implementation_rows"]
     if len(impl) != 40 or any(not isinstance(row, list) or len(row) != 6 for row in impl): fail("IMPLEMENTATION-SHAPE")
     expected = []
@@ -1591,6 +1597,14 @@ def check_topology(manifest, src):
         for language in languages:
             for variant in variants: expected.append((f"FC{i:02d}", language, variant))
     if sorted((row[0], row[1], row[2]) for row in impl) != sorted(expected): fail("IMPLEMENTATION-SET")
+
+
+def check_topology(manifest, src):
+    languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]; cells = manifest["cell_rows"]
+    if len(cells) != 32 or any(not isinstance(row, list) or len(row) != 4 for row in cells): fail("CELL-SHAPE")
+    if sorted((row[0], row[1]) for row in cells) != sorted((f"FC{i:02d}", language) for i in range(8) for language in languages): fail("CELL-SET")
+    check_cell_purpose_registry(manifest)
+    check_implementation_identities(manifest)
     check_implementation_source_topology(manifest, src)
     check_declared_levels(manifest, cells)
 
@@ -1761,25 +1775,32 @@ def check_review_ledger_overlay(manifest):
     if data.get("schema") != "cabol.family.cell_review/1":
         fail("REVIEW-SCHEMA")
     ledger = {}
+    seen = set()
     for entry in data.get("accepted", []):
-        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
-        if key in ledger:
-            fail("REVIEW-DUPLICATE")
         if not isinstance(entry, dict):
             fail("REVIEW-ENTRY-SHAPE")
-        if sum(1 for field in entry if field == "l4_facts") > 1:
-            fail(f"REVIEW-DUPLICATE-L4-FACTS:{key[0]}/{key[1]}/{key[2]}")
+        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
+        if key in seen:
+            fail("REVIEW-DUPLICATE")
+        seen.add(key)
         if "l4_facts" in entry:
             ledger[key] = entry["l4_facts"]
-    for key, facts in ledger.items():
-        path = f"{key[0]}/{key[1]}/{key[2]}"
+    if not ledger and not overlay:
+        return
+    selected = publication_source_bindings(manifest)
+    route_for_source = {binding["review_key"]: route
+                        for route, binding in selected.items()}
+    for source_key, facts in ledger.items():
+        if source_key not in route_for_source:
+            fail("LEDGER-UNSELECTED-SOURCE:" + "/".join(source_key))
+        path = "/".join(route_for_source[source_key])
         if path not in overlay:
             fail(f"LEDGER-WITHOUT-OVERLAY:{path}")
         if overlay[path] != facts:
             fail(f"LEDGER-OVERLAY-MISMATCH:{path}")
     for path in overlay:
-        key = overlay_entry_key(path)
-        if key not in ledger:
+        source_key = selected[overlay_entry_key(path)]["review_key"]
+        if source_key not in ledger:
             fail(f"OVERLAY-WITHOUT-LEDGER:{path}")
 
 
@@ -1794,10 +1815,10 @@ def load_accepted_roots():
     if data.get("schema") != "cabol.family.cell_review/1": fail("REVIEW-SCHEMA")
     roots = {}
     for entry in data.get("accepted", []):
-        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
-        if key in roots: fail("REVIEW-DUPLICATE")
         if not isinstance(entry, dict):
             fail("REVIEW-ENTRY-SHAPE")
+        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
+        if key in roots: fail("REVIEW-DUPLICATE")
         if sum(1 for field in entry if field == "l4_facts") > 1:
             fail(f"REVIEW-DUPLICATE-L4-FACTS:{key[0]}/{key[1]}/{key[2]}")
         roots[key] = entry
@@ -1884,6 +1905,32 @@ def implementation_bound_paths(manifest):
     }
 
 
+def publication_source_bindings(manifest):
+    """Join declared public routes to their manifest-selected source reviews.
+
+    This is the live runner's sole-source/action-dispatch selection. Legacy
+    support sources remain separate evidence and cannot supply L4 route facts.
+    Validate source ownership and roles before constructing either key map.
+    """
+    check_implementation_identities(manifest)
+    src = source_rows(manifest, tracked_files())
+    check_implementation_source_topology(manifest, src)
+    selected = {}
+    review_keys = set()
+    for route, bindings in implementation_bindings(manifest).items():
+        candidates = bindings if len(bindings) == 1 else [
+            binding for binding in bindings if binding["role"] == "action-dispatch"]
+        if len(candidates) != 1:
+            fail("PUBLICATION-SOURCE-AMBIGUOUS:" + "/".join(route))
+        binding = candidates[0]
+        review_key = (route[0], route[1], Path(binding["path"]).stem)
+        if review_key in review_keys:
+            fail("PUBLICATION-REVIEW-KEY-DUPLICATE:" + "/".join(review_key))
+        review_keys.add(review_key)
+        selected[route] = dict(binding, review_key=review_key)
+    return selected
+
+
 def promotion_rows(manifest):
     """Derive a level for every declared implementation.
 
@@ -1896,10 +1943,8 @@ def promotion_rows(manifest):
     if evidence is None:
         return ([], ["No cell evidence recorded; run `dune exec "
                      "test/family/emit_cell_evidence.exe`."])
-    declared_by_policy = {}
-    for row in manifest["implementation_rows"]:
-        declared_by_policy.setdefault(row[0], set()).add(row[2])
     bound = implementation_bindings(manifest)
+    selected = publication_source_bindings(manifest)
     evidence_path_counts = {}
     for source in evidence["implementations"]:
         evidence_key = (source["policy"], source["language"],
@@ -1916,8 +1961,12 @@ def promotion_rows(manifest):
     for row in manifest["implementation_rows"]:
         policy, language, variant, declared = row[0], row[1], row[2], row[4]
         key = (policy, language, variant)
-        found = evidence_for(evidence, policy, language, variant,
-                             declared_by_policy[policy], bound[key])
+        binding = selected[key]
+        found = [source for source in evidence["implementations"]
+                 if (source["policy"], source["language"], source.get("source_path"))
+                 == (policy, language, binding["path"])]
+        if any(source["variant"] != binding["review_key"][2] for source in found):
+            fail("EVIDENCE-SOURCE-KEY:" + "/".join(key))
         if not found:
             rows.append((policy, language, variant, declared, "L0",
                          "no source matches this declared variant"))
@@ -1955,12 +2004,7 @@ def promotion_rows(manifest):
         rows.append((policy, language, variant, declared, level, reason))
     matched = {(row["policy"], row["language"], row["variant"])
                for row in evidence["implementations"]}
-    used = set()
-    for row in manifest["implementation_rows"]:
-        key = (row[0], row[1], row[2])
-        for source in evidence_for(evidence, row[0], row[1], row[2],
-                                   declared_by_policy[row[0]], bound[key]):
-            used.add((source["policy"], source["language"], source["variant"]))
+    used = {binding["review_key"] for binding in selected.values()}
     for policy, language, variant in sorted(matched - used):
         notes.append(f"{policy}/{language}/{variant}: compiled and measured, "
                      "but is not selected as qualifying implementation evidence")
@@ -2081,7 +2125,12 @@ def derive_level(implementation, validated_sources, evidence, accepted_roots,
         return ("L2", "abi execution missing declared variant")
     if not isinstance(abi, list):
         return ("L2", "abi execution missing")
-    required_abi = required_abi_ids(declared_variant)
+    # FC01's public route names are claim/port/refund; the frozen ABI law
+    # names the corresponding semantics vesting-claim/vesting-refund.
+    abi_variant = (abi_variant_for_stem(policy, declared_variant)
+                   if policy == "FC01" and declared_variant in ("claim", "port", "refund")
+                   else declared_variant)
+    required_abi = required_abi_ids(abi_variant)
     present_abi = [item.get("id") for item in abi]
     if len(present_abi) != len(set(present_abi)):
         return ("L2", "abi case duplicate id")
@@ -2151,15 +2200,19 @@ def completeness():
     for row in rows:
         counts[row[4]] = counts.get(row[4], 0) + 1
     summary = ",".join(f"{level}={counts.get(level, 0)}" for level in LEVEL_ORDER)
-    if all(level == "L4" for level in counts):
+    declared = declared_implementation_keys(manifest)
+    observed = [tuple(row[:3]) for row in rows]
+    if (len(declared) == 40 and len(observed) == len(declared)
+            and set(observed) == declared
+            and all(row[4] == "L4" for row in rows)):
         print(f"EXPECTED-COMPLETE: {summary}")
         return 0
     print(f"EXPECTED-INCOMPLETE: {summary}")
     return 1
 
 
-def qualification_boundary_text(manifest):
-    promotion, _ = promotion_rows(manifest)
+def qualification_boundary_text(manifest, *, promotion=None):
+    promotion, _ = promotion_rows(manifest) if promotion is None else promotion
     if not promotion:
         return ("- Qualification boundary: no declared implementation evidence "
                 "is recorded.")
@@ -2181,14 +2234,14 @@ def qualification_boundary_text(manifest):
     )
 
 
-def generated_block(manifest):
+def generated_block(manifest, *, promotion=None):
     live = live_inventory_counts(manifest, source_rows(manifest, tracked_files()))
     cell_dist = {}
     for row in manifest["cell_rows"]:
         cell_dist[row[2]] = cell_dist.get(row[2], 0) + 1
     cell_summary = "/".join(f"{level}×{cell_dist[level]}"
                             for level in LEVEL_ORDER if level in cell_dist)
-    qualification = qualification_boundary_text(manifest)
+    qualification = qualification_boundary_text(manifest, promotion=promotion)
     return "\n".join([BLOCK_BEGIN, "<!-- Generated by the C32 checker; manual text is outside this block. -->",
         f"- Census: {live['cell_total']} cells ({cell_summary}); sources: {live['source_total']}; Aiken references: {live['aiken_total']}.", f"- Frontend sources by language: PasCard {live['frontend_by_language']['PasCard']}, AdaBasic {live['frontend_by_language']['AdaBasic']}, Karda {live['frontend_by_language']['Karda']}, CardaLog {live['frontend_by_language']['CardaLog']}; showcases {live['showcase_by_language']['PasCard']}/{live['showcase_by_language']['AdaBasic']}/{live['showcase_by_language']['Karda']}/{live['showcase_by_language']['CardaLog']}.",
         "- Semantic kernel: 77 semantic cases + 54 derived ABI cases.",
@@ -2269,9 +2322,9 @@ def check_manual_hashes():
         if hashlib.sha256(manual_bytes(ROOT / relative)).hexdigest() != expected: fail("GENERATED-MANUAL")
 
 
-def boundary_text(manifest):
+def boundary_text(manifest, *, promotion=None):
     """State the boundary from the evidence rather than from a constant."""
-    rows, _ = promotion_rows(manifest)
+    rows, _ = promotion_rows(manifest) if promotion is None else promotion
     if not rows:
         return ("All 32 family cells remain declared L0. No cell evidence is "
                 "recorded, so this census proves source inventory only.")
@@ -2286,9 +2339,9 @@ def boundary_text(manifest):
             "its own.")
 
 
-def promotion_text(manifest):
+def promotion_text(manifest, *, promotion=None, observations=None):
     """Report what each cell has earned and what is holding it back."""
-    rows, notes = promotion_rows(manifest)
+    rows, notes = promotion_rows(manifest) if promotion is None else promotion
     if not rows:
         return ["All FC00-FC07 x PasCard/AdaBasic/Karda/CardaLog cells are L0 "
                 "(no evidence recorded)."]
@@ -2299,7 +2352,7 @@ def promotion_text(manifest):
         group = reasons[reason]
         levels = sorted({row[4] for row in group})
         lines.append(f"- {len(group)} implementations at {'/'.join(levels)}: {reason}.")
-    evidence = load_evidence()
+    evidence = load_evidence() if observations is None else observations
     if evidence is not None:
         located = sum(1 for row in evidence["implementations"]
                       if row["parser_located"] and row["checker_located"])
@@ -2315,9 +2368,9 @@ def promotion_text(manifest):
     return lines
 
 
-def report_text(manifest):
+def report_text(manifest, *, promotion=None, observations=None):
     live = live_inventory_counts(manifest, source_rows(manifest, tracked_files()))
-    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", boundary_text(manifest), "", "## Inventory", "", f"- Frontend sources by language (canonical family ports and current public samples): PasCard {live['frontend_by_language']['PasCard']}, AdaBasic {live['frontend_by_language']['AdaBasic']}, Karda {live['frontend_by_language']['Karda']}, CardaLog {live['frontend_by_language']['CardaLog']}.", f"- Language showcases (native demos and historical sources): PasCard {live['showcase_by_language']['PasCard']}, AdaBasic {live['showcase_by_language']['AdaBasic']}, Karda {live['showcase_by_language']['Karda']}, CardaLog {live['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {live['frontend_total']}.", f"- CABOL references: {live['cabol_total']}; Aiken references: {live['aiken_total']}; total source rows: {live['source_total']}.", f"- Equality groups: {live['equality_group_total']}; implementations: {live['implementation_total']}; cells: {live['cell_total']}.", "", "## Semantic kernel", "", "77 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route — library and CLI — rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 uses the enrolled unconditional always-accept route (`require_always_accept`); it must accept materially different valid Spending contexts and reject malformed and wrong-purpose inputs through the shared ABI boundary.", "", "## Declared cells", "", *promotion_text(manifest), ""])
+    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", boundary_text(manifest, promotion=promotion), "", "## Inventory", "", f"- Frontend sources by language (canonical family ports and current public samples): PasCard {live['frontend_by_language']['PasCard']}, AdaBasic {live['frontend_by_language']['AdaBasic']}, Karda {live['frontend_by_language']['Karda']}, CardaLog {live['frontend_by_language']['CardaLog']}.", f"- Language showcases (native demos and historical sources): PasCard {live['showcase_by_language']['PasCard']}, AdaBasic {live['showcase_by_language']['AdaBasic']}, Karda {live['showcase_by_language']['Karda']}, CardaLog {live['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {live['frontend_total']}.", f"- CABOL references: {live['cabol_total']}; Aiken references: {live['aiken_total']}; total source rows: {live['source_total']}.", f"- Equality groups: {live['equality_group_total']}; implementations: {live['implementation_total']}; cells: {live['cell_total']}.", "", "## Semantic kernel", "", "77 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route — library and CLI — rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 uses the enrolled unconditional always-accept route (`require_always_accept`); it must accept materially different valid Spending contexts and reject malformed and wrong-purpose inputs through the shared ABI boundary.", "", "## Declared cells", "", *promotion_text(manifest, promotion=promotion, observations=observations), ""])
 
 
 def generate():

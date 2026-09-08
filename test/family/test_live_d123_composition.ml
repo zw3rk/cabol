@@ -363,11 +363,14 @@ let retain_snapshot ~workspace snapshot =
     (D2.Snapshot.observations snapshot);
   directory
 
-let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
+let publish_one ?on_published ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
     ~generation_label ~workspace loaded profile destination_parent
     destination_leaf =
   let plan = stage_and_prepare ~workspace loaded profile in
   assert_equal 2 (List.length (D1.Plan.entries plan));
+  let compiler_before = match on_published with
+    | None -> None
+    | Some _ -> Seam.executable_sha256 (installed_executable ~bin profile) in
   let run, snapshot = execute_and_snapshot ~jobs plan in
   let observations_directory = retain_snapshot ~workspace snapshot in
   assert_equal ~msg:"two snapshot observations" 2
@@ -404,7 +407,17 @@ let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
              D3.validate_against ~evidence:bundle.publication_input
                ~directory:(D3.Publication.directory publication)
            with
-          | Ok _ -> Ok (bundle, publication, observations)
+          | Ok _ ->
+              Option.iter (fun callback ->
+                  let execution = Qualification_execution.seal_generation
+                      ~member:bundle.publication_input ~publication ~snapshot
+                      ~directory:observations_directory
+                      ~compiler_path:(installed_executable ~bin profile)
+                      ~compiler_before:(Option.get compiler_before) ~jobs in
+                  match execution with
+                  | Ok execution -> callback execution
+                  | Error reason -> assert_failure reason) on_published;
+              Ok (bundle, publication, observations)
           | Error error ->
               Error
                 { Seam.code = D3.error_code error;
@@ -412,10 +425,10 @@ let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
                   message = D3.error_message error
                 }))
 
-let publish_one_ok ?jobs ?mutant ?bin ~generation_label ~workspace loaded
+let publish_one_ok ?on_published ?jobs ?mutant ?bin ~generation_label ~workspace loaded
     profile destination_parent destination_leaf =
   match
-    publish_one ?jobs ?mutant ?bin ~generation_label ~workspace loaded profile
+    publish_one ?on_published ?jobs ?mutant ?bin ~generation_label ~workspace loaded profile
       destination_parent destination_leaf
   with
   | Ok value -> value
@@ -608,6 +621,11 @@ let run_all_forty_profiles_two_generations _ =
   with_production_install_path @@ fun () ->
   let loaded = loaded_canonical_census () in
   let routes = Runner.routes loaded in
+  let closure = ensure_isolated_closure () in
+  let producer = Qualification_producer.from_environment ~repo_root
+      ~closure_root:(Unix.realpath closure.root) ~commit:closure.commit ~tree:closure.tree
+      ~executables:closure.executable_sha256 ~census:loaded in
+  Fun.protect ~finally:(fun () -> Option.iter Qualification_producer.abort producer) @@ fun () ->
   assert_equal ~msg:"forty enrolled profiles" 40 (List.length routes);
   let destination_parent = Filename.concat root "published" in
   Unix.mkdir destination_parent 0o700;
@@ -635,8 +653,10 @@ let run_all_forty_profiles_two_generations _ =
       let run_generation ~jobs ~label ~leaf ~generation =
         reset_workspace workspace;
         try
+          let captured = ref None in
+          let on_published = Option.map (fun _ generation -> captured := Some generation) producer in
           match
-            publish_one ~jobs ~bin:(ensure_isolated_closure ()).bin
+            publish_one ?on_published ~jobs ~bin:(ensure_isolated_closure ()).bin
               ~generation_label:label ~workspace loaded profile
               destination_parent leaf
           with
@@ -645,7 +665,6 @@ let run_all_forty_profiles_two_generations _ =
                 (Seam.error_location error) (Seam.error_message error);
               None
           | Ok (bundle, publication, observations) ->
-              ignore publication;
               let unique = assert_unique_ids observations in
               let count = vector_count bundle in
               if count <> required || unique <> required then
@@ -653,7 +672,7 @@ let run_all_forty_profiles_two_generations _ =
                   profile_text
                   (Printf.sprintf "required=%d sealed=%d unique=%d" required
                      count unique);
-              Some bundle
+              Some (bundle, publication, !captured)
         with exn ->
           record profile_text generation "exception" profile_text
             (Printexc.to_string exn);
@@ -665,7 +684,7 @@ let run_all_forty_profiles_two_generations _ =
           ~leaf:(leaf_of profile "gen-a") ~generation:"A"
       in
       (match first with
-      | Some bundle ->
+      | Some (bundle, _, _) ->
           gen_a_vectors := !gen_a_vectors + vector_count bundle;
           gen_a_cases := !gen_a_cases + 2
       | None -> ());
@@ -679,14 +698,22 @@ let run_all_forty_profiles_two_generations _ =
           ~leaf:(leaf_of profile "gen-b") ~generation:"B"
       in
       (match second with
-      | Some bundle ->
+      | Some (bundle, _, _) ->
           gen_b_vectors := !gen_b_vectors + vector_count bundle;
           gen_b_cases := !gen_b_cases + 2
       | None -> ());
       (match first, second with
-      | Some left, Some right ->
+      | Some (left, publication_a, generation_a), Some (right, publication_b, generation_b) ->
           (match R5.seal left.publication_input right.publication_input with
           | Ok reproducible ->
+              (match producer with
+               | None -> ()
+               | Some producer ->
+                   (try Qualification_producer.add producer ~route ~reproducible
+                       ~publication_a ~publication_b
+                       ~generation_a:(Option.get generation_a) ~generation_b:(Option.get generation_b)
+                    with error -> record profile_text "export" "candidate-rejected" profile_text
+                        (Printexc.to_string error)));
               root_rows :=
                 `Assoc
                   [
@@ -753,7 +780,8 @@ let run_all_forty_profiles_two_generations _ =
     in
     write_json evidence_roots_path roots;
     assert_equal ~msg:"forty retained R5 roots" 40 (List.length !root_rows);
-    Printf.printf "%s\n%!" summary)
+    Printf.printf "%s\n%!" summary;
+    Option.iter Qualification_producer.finish producer)
 
 let compose_karda ?mutant observations snapshot =
   Seam.compose_route ?mutant ~generation_label:"live-d123-mutant" ~snapshot
@@ -2064,6 +2092,263 @@ let test_vector_missing_process_retention _ =
   List.iter (fun stream -> assert_equal ""
       (read_file (Filename.concat directory stream))) [ "stdout"; "stderr" ]
 
+let test_private_candidate_core _ =
+  with_temp @@ fun root ->
+  with_production_install_path @@ fun () ->
+  let module Candidate = Qualification_candidate_core in
+  let closure = ensure_isolated_closure () in
+  let loaded = loaded_canonical_census () in
+  let route = List.find (fun route ->
+      Runner.Route.route_profile_id route = karda_fc00_profile_text)
+      (Runner.routes loaded) in
+  let destination = Filename.concat root "published" in
+  Unix.mkdir destination 0o700;
+  let workspace = Filename.concat root "generation" in
+  let compiler_path = installed_executable ~bin:closure.bin karda_fc00_profile in
+  let compiler_sha256 = Option.get (Seam.executable_sha256 compiler_path) in
+  let run label =
+    reset_workspace workspace;
+    let captured = ref None in
+    let on_published execution = captured := Some execution in
+    let result = publish_one_ok ~on_published ~jobs:1 ~bin:closure.bin
+      ~generation_label:("qualification-core-" ^ label)
+      ~workspace loaded karda_fc00_profile destination label in
+    result, Option.get !captured
+  in
+  let (a, pub_a, _), generation_a = run "A" in
+  let (b, pub_b, _), generation_b = run "B" in
+  let pair = match R5.seal a.publication_input b.publication_input with
+    | Ok value -> value | Error error -> assert_failure (R5.error_message error) in
+  let execution_with generation_a generation_b = Qualification_execution.capture
+      ~route ~reproducible:pair ~generation_a ~generation_b ~publication_a:pub_a
+      ~publication_b:pub_b ~compiler_sha256 in
+  let execution () = execution_with generation_a generation_b in
+  assert_bool "generation A execution cannot be relabeled as B"
+    (Result.is_error (execution_with generation_a generation_a));
+  assert_bool "A/B execution swap is rejected"
+    (Result.is_error (execution_with generation_b generation_a));
+  let (c, _, _), generation_c = run "other-A" in
+  let (d, _, _), generation_d = run "other-B" in
+  assert_bool "other successful pair seals independently"
+    (Result.is_ok (R5.seal c.publication_input d.publication_input));
+  assert_bool "another pair's execution is rejected"
+    (Result.is_error (execution_with generation_c generation_d));
+  assert_bool "changed expected compiler identity is rejected"
+    (Result.is_error (Qualification_execution.capture ~route ~reproducible:pair
+       ~generation_a ~generation_b ~publication_a:pub_a ~publication_b:pub_b
+       ~compiler_sha256:(String.make 64 '0')));
+  let directory_a = Qualification_execution.generation_directory generation_a in
+  let process = match execution () with
+    | Ok value -> value | Error error -> assert_failure error in
+  let repeated = match execution () with
+    | Ok value -> value | Error error -> assert_failure error in
+  assert_equal (Qualification_execution.json process |> Candidate.encode)
+    (Qualification_execution.json repeated |> Candidate.encode);
+  assert_equal (Qualification_execution.files process) (Qualification_execution.files repeated);
+  let vector_directory = Sys.readdir directory_a |> Array.to_list
+    |> List.find (fun name -> name <> "0" && name <> "1") in
+  List.iter (fun leaf ->
+      let path = Filename.concat (Filename.concat directory_a vector_directory) leaf in
+      let original = read_file path in
+      Fun.protect ~finally:(fun () -> write path original) (fun () ->
+          write path (original ^ " ");
+          assert_bool ("changed retained " ^ leaf ^ " is rejected")
+            (Result.is_error (execution ()))))
+    ["stdout"; "stderr"; "input.uplc"; "observation.json"];
+  let capture route publication_b = Candidate.capture ~census:loaded ~route ~reproducible:pair
+      ~publication_a:pub_a ~publication_b in
+  let first = match capture route pub_b with
+    | Ok value -> value | Error error -> assert_failure error in
+  let second = match capture route pub_b with
+    | Ok value -> value | Error error -> assert_failure error in
+  assert_equal ~msg:"same accepted inputs produce identical canonical bytes"
+    (Candidate.row first |> Candidate.encode)
+    (Candidate.row second |> Candidate.encode);
+  assert_equal ~msg:"same accepted inputs retain identical payload bytes"
+    (Candidate.payloads first) (Candidate.payloads second);
+  let component = Filename.concat root "UNACCEPTED-component" in
+  Unix.mkdir component 0o700;
+  let component_files = Candidate.payloads first @ Qualification_execution.files process @
+      ["core-row.json", Bytes.of_string (Candidate.encode (Candidate.row first));
+       "core-provenance.json", Bytes.of_string (Candidate.encode (Candidate.provenance first));
+       "execution.json", Bytes.of_string (Candidate.encode (Qualification_execution.json process))] in
+  List.iter (fun (name, bytes) ->
+      let channel = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o600
+          (Filename.concat component name) in
+      Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () -> output_bytes channel bytes)) component_files;
+  write (Filename.concat component "UNACCEPTED.json") (Candidate.encode (`Assoc [
+      "schema", `String "cabol.family.qualification-component/1";
+      "status", `String "UNACCEPTED";
+      "files", `List (List.sort compare component_files |> List.map (fun (name, bytes) ->
+          Candidate.file_descriptor name bytes))]));
+  Printf.printf "UNACCEPTED selected component: %s\n%!" component;
+  let module Bundle = Qualification_candidate_bundle in
+  let candidate_parent = Filename.concat root "candidates" in
+  Unix.mkdir candidate_parent 0o700;
+  let start leaf = Bundle.start ~repo_root ~parent:(Unix.realpath candidate_parent)
+      ~destination_leaf:leaf ~routes:(Runner.routes loaded)
+      ~inputs:(`Assoc []) ~provenance:(`Assoc []) in
+  let rejects thunk = try thunk (); false with Bundle.Rejected _ -> true in
+  let staged = start "candidate" in
+  Fun.protect ~finally:(fun () -> Bundle.abort staged) (fun () ->
+      Bundle.add staged ~route ~execution:process first;
+      assert_bool "duplicate route is rejected"
+        (rejects (fun () -> Bundle.add staged ~route ~execution:process first));
+      assert_bool "partial candidate cannot become visible"
+        (rejects (fun () -> ignore (Bundle.finish staged)));
+      assert_bool "no visible partial candidate"
+        (not (Sys.file_exists (Filename.concat candidate_parent "candidate"))));
+  assert_equal [] (Sys.readdir candidate_parent |> Array.to_list);
+  let sentinel = Filename.concat candidate_parent "existing" in
+  write sentinel "preserved";
+  assert_bool "existing destination is rejected"
+    (rejects (fun () -> ignore (start "existing")));
+  assert_equal "preserved" (read_file sentinel);
+  assert_bool "destination traversal is rejected"
+    (rejects (fun () -> ignore (start "../escape")));
+  let alias = Filename.concat root "candidate-alias" in
+  Unix.symlink candidate_parent alias;
+  assert_bool "symlink parent is rejected" (rejects (fun () ->
+      ignore (Bundle.start ~repo_root ~parent:alias ~destination_leaf:"alias"
+        ~routes:(Runner.routes loaded) ~inputs:(`Assoc []) ~provenance:(`Assoc []))));
+  let fields = Candidate.row first |> Yojson.Safe.Util.to_assoc in
+  assert_bool "no fabricated acceptance collection" (not (List.mem_assoc "accepted" fields));
+  let core = List.assoc "l4_core" fields |> Yojson.Safe.to_string
+    |> Yojson.Basic.from_string in
+  assert_bool "closed public L4 core parses" (Result.is_ok (Evidence.L4_facts_v1.of_json core));
+  let enriched = match core with
+    | `Assoc fields -> `Assoc (("publication_provenance", `String "exact_public_route_v1") :: fields)
+    | _ -> assert_failure "core must be an object" in
+  assert_bool "public parser continues rejecting private provenance extension"
+    (Result.is_error (Evidence.L4_facts_v1.of_json enriched));
+  assert_bool "publication cannot substitute for other pair member"
+    (Result.is_error (capture route pub_a));
+  let wrong_route = List.find (fun route ->
+      Runner.Route.route_profile_id route = pascard_fc00_profile_text)
+      (Runner.routes loaded) in
+  assert_bool "wrong manifest route is rejected" (Result.is_error (capture wrong_route pub_b));
+  let changed_source = { route.Runner.route_compile_source with
+      source_bytes = Bytes.of_string "changed source" } in
+  let wrong_source = { route with Runner.route_compile_source = changed_source } in
+  assert_bool "wrong manifest source is rejected" (Result.is_error (capture wrong_source pub_b));
+  List.iter (fun source ->
+      let route = { route with Runner.route_compile_source = source } in
+      assert_bool "changed source identity metadata is rejected"
+        (Result.is_error (capture route pub_b)))
+    [{route.Runner.route_compile_source with source_role = "claim-support"};
+     {route.Runner.route_compile_source with source_path = "borrowed/main.karda"};
+     {route.Runner.route_compile_source with source_id = "borrowed"}];
+  let receipt_path = D3.Publication.receipt_path pub_b in
+  let bytes = read_file receipt_path in
+  Fun.protect ~finally:(fun () -> write receipt_path bytes) (fun () ->
+      write receipt_path (bytes ^ " ");
+      assert_bool "changed publication receipt is rejected" (Result.is_error (capture route pub_b)))
+
+let test_private_candidate_finalization _ =
+  with_temp @@ fun root ->
+  let module Bundle = Qualification_candidate_bundle in
+  let parent = Filename.concat root "writer" in
+  Unix.mkdir parent 0o700;
+  let parent = Unix.realpath parent in
+  let sentinel = Filename.concat parent "sentinel" in
+  write sentinel "unrelated user bytes";
+  let routes = Runner.routes (loaded_canonical_census ()) in
+  let publish ?failure leaf = Bundle.For_test.publish_fixture ?failure
+      ~repo_root ~parent ~destination_leaf:leaf ~routes () in
+  let good = publish "good" in
+  assert_equal Bundle.Confirmed good.durability;
+  let uncertain = publish ~failure:Bundle.For_test.Parent_sync "uncertain" in
+  let outcome (value : Bundle.publication) = `Assoc [
+      "candidate_sha256", `String value.candidate_sha256;
+      "durability", (match value.durability with
+        | Bundle.Confirmed -> `String "confirmed"
+        | Bundle.Uncertain reason -> `Assoc ["uncertain", `String reason])] in
+  write_json (Filename.concat root "writer-outcomes.json")
+    (`Assoc ["status", `String "TEST-ONLY-NOT-EVIDENCE";
+             "confirmed", outcome good; "uncertain", outcome uncertain]);
+  assert_bool "published uncertainty is a retained explicit outcome"
+    (match uncertain.durability with Bundle.Uncertain reason -> reason <> "" | _ -> false);
+  List.iter (fun leaf ->
+      let directory = Filename.concat parent leaf in
+      assert_equal ["candidate.json"; "completion.json"; "provenance.json"]
+        (Sys.readdir directory |> Array.to_list |> List.sort compare);
+      let completion = read_file (Filename.concat directory "completion.json")
+        |> Yojson.Safe.from_string in
+      assert_equal (`String "not-asserted; consume publisher outcome")
+        (Yojson.Safe.Util.member "publication_durability" completion);
+      assert_equal (`String "TEST-ONLY-NOT-EVIDENCE")
+        (read_file (Filename.concat directory "candidate.json")
+         |> Yojson.Safe.from_string |> Yojson.Safe.Util.member "status")) ["good"; "uncertain"];
+  assert_equal good.candidate_sha256 uncertain.candidate_sha256;
+  List.iter (fun name -> assert_equal
+      (read_file (Filename.concat (Filename.concat parent "good") name))
+      (read_file (Filename.concat (Filename.concat parent "uncertain") name)))
+    ["candidate.json"; "provenance.json"; "completion.json"];
+  List.iter (fun failure ->
+      assert_bool "late prepublication failure is reported"
+        (try ignore (publish ~failure "late"); false with Bundle.Rejected _ -> true);
+      assert_equal ["good"; "sentinel"; "uncertain"]
+        (Sys.readdir parent |> Array.to_list |> List.sort compare))
+    [Bundle.For_test.After_candidate; Bundle.For_test.After_provenance];
+  assert_equal "unrelated user bytes" (read_file sentinel);
+  let identities = List.map (fun name -> name, "neutral-identity-" ^ name)
+      ["adabasic"; "cardalog"; "karda"; "pascard"] in
+  List.iter (fun route ->
+      assert_equal ("neutral-identity-" ^ Runner.Route.language_id route)
+        (Qualification_producer.For_test.compiler_identity ~route identities)) routes;
+  let publish_outcome ?failure leaf = Qualification_producer.For_test.publish_fixture ?failure
+      ~repo_root ~parent ~destination_leaf:leaf ~routes () in
+  publish_outcome "producer-confirmed";
+  assert_bool "producer reports published uncertainty as caller failure"
+    (try publish_outcome ~failure:Bundle.For_test.Parent_sync "producer-uncertain"; false
+     with Invalid_argument reason ->
+       String.starts_with ~prefix:"qualification producer: published with durability uncertainty" reason);
+  List.iter (fun (leaf, state) ->
+      let outcome = read_file (Filename.concat parent (leaf ^ ".publisher.json")) |> Yojson.Safe.from_string in
+      let open Yojson.Safe.Util in
+      assert_equal (`String "UNACCEPTED") (member "status" outcome);
+      assert_equal (`String "published") (member "outcome" outcome);
+      assert_equal (`String state) (member "state" (member "durability" outcome));
+      let reason = member "reason" (member "durability" outcome) in
+      if state = "confirmed" then assert_equal `Null reason
+      else assert_bool "actual uncertainty reason retained" (String.length (to_string reason) > 0);
+      let directory = Filename.concat parent leaf in
+      assert_equal (member "candidate_sha256" outcome)
+        (`String (Cabol_common.Sha256.hex_string (read_file (Filename.concat directory "candidate.json"))));
+      assert_equal (member "provenance_sha256" outcome)
+        (`String (Cabol_common.Sha256.hex_string (read_file (Filename.concat directory "provenance.json")))))
+    ["producer-confirmed", "confirmed"; "producer-uncertain", "uncertain"];
+  List.iter (fun file -> assert_equal
+      (read_file (Filename.concat parent ("producer-confirmed/" ^ file)))
+      (read_file (Filename.concat parent ("producer-uncertain/" ^ file))))
+    ["candidate.json"; "provenance.json"; "completion.json"];
+  assert_equal "unrelated user bytes" (read_file sentinel);
+  let before = Sys.readdir parent |> Array.to_list |> List.sort compare in
+  let abort ?publication_failure ~publish ~fail_report leaf =
+    Qualification_producer.For_test.abort_fixture ?publication_failure ~publish ~fail_report
+      ~repo_root ~parent ~destination_leaf:leaf ~routes () in
+  abort ~publish:false ~fail_report:false "abort-reported";
+  assert_bool "failed report remains caller failure"
+    (try abort ~publish:false ~fail_report:true "abort-report-failed"; false
+     with Invalid_argument reason -> String.ends_with ~suffix:"injected failure-report write failure" reason);
+  let expected = List.sort compare ("abort-reported.publisher.json" :: "abort-report-failed.publisher.json" :: before) in
+  assert_equal ~msg:"report write failure must not skip owned staging cleanup" expected
+    (Sys.readdir parent |> Array.to_list |> List.sort compare);
+  List.iter (fun (leaf, state) ->
+      let outcome = read_file (Filename.concat parent (leaf ^ ".publisher.json")) |> Yojson.Safe.from_string in
+      assert_equal (`String state) (Yojson.Safe.Util.member "status" outcome))
+    ["abort-reported", "FAILED-INCOMPLETE"; "abort-report-failed", "RUNNING-UNACCEPTED"];
+  abort ~publish:true ~fail_report:true "abort-published";
+  abort ~publication_failure:Bundle.For_test.Parent_sync ~publish:true ~fail_report:true "abort-uncertain";
+  List.iter (fun (leaf, state) ->
+      let outcome = read_file (Filename.concat parent (leaf ^ ".publisher.json")) |> Yojson.Safe.from_string in
+      assert_equal (`String state) (Yojson.Safe.Util.member "state" (Yojson.Safe.Util.member "durability" outcome));
+      List.iter (fun file -> assert_equal (read_file (Filename.concat parent ("producer-confirmed/" ^ file)))
+          (read_file (Filename.concat parent (leaf ^ "/" ^ file))))
+        ["candidate.json"; "provenance.json"; "completion.json"])
+    ["abort-published", "confirmed"; "abort-uncertain", "uncertain"];
+  assert_equal "unrelated user bytes" (read_file sentinel)
+
 let suite =
   "live-d123-composition"
   >::: [
@@ -2126,6 +2411,19 @@ let suite =
            ~expected:Seam.Actual_execution_error ~status_prefix:"signal:";
          "vector missing program retains failure evidence"
          >:: test_vector_missing_process_retention;
+         "private candidate exports exact accepted pair"
+         >:: test_private_candidate_core;
+         "private candidate finalization outcomes" >:: test_private_candidate_finalization;
        ]
 
-let () = run_test_tt_main suite
+let () =
+  if Array.to_list Sys.argv = [Sys.argv.(0); "--describe-qualification-closure"] then (
+    let closure = ensure_isolated_closure () in
+    Printf.printf "%s%!" (Qualification_candidate_core.encode (`Assoc [
+        "schema", `String "cabol.family.qualification-closure/1";
+        "status", `String "UNACCEPTED";
+        "directory", `String (Unix.realpath closure.root);
+        "commit", `String closure.commit; "tree", `String closure.tree;
+        "executables", `List (List.sort compare closure.executable_sha256 |> List.map (fun (name, digest) ->
+            `Assoc ["name", `String name; "sha256", `String digest]))])))
+  else run_test_tt_main suite
