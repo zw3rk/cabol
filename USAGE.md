@@ -274,3 +274,25 @@ to keep successful temporary workspaces. Failed workspaces always remain and
 the harness reports their paths. Exact child stdout, stderr, output bytes and
 invocation metadata are captured before D2 releases its files. These copies
 are diagnostic evidence; R5 still compares the accepted original facts.
+
+## Private family document preview
+
+Prepare proposed document bytes before final policy-root measurement. This
+command writes only a new directory under the system temporary area. It does
+not update tracked documents, evidence, reviews, or qualification state.
+
+```sh
+CABOL_FAMILY_PROPOSED_ROWS=/private/tmp/proposed-levels.json \
+CABOL_FAMILY_SOURCE_OBSERVATIONS=/private/tmp/source-observations.json \
+CABOL_FAMILY_PREVIEW_OUTPUT=/private/tmp/new-family-preview \
+make preview-family-qualification
+```
+
+The proposed-levels input has exactly `schema`, `status`, and `rows`, with
+schema `cabol.family.proposed-levels/1`, status `UNACCEPTED`, and all 40 rows
+`[policy, language, variant, current_declared_level, proposed_level, gate]`.
+Source observations must come from the real 53-source measurement. The preview
+rejects stale source bytes. It writes the proposed census declaration fields,
+21 generated documents, and `UNACCEPTED.json` with exact file hashes. The R3
+source remains unchanged. Independent evidence review and approval of the
+exact document bytes remain separate steps.
