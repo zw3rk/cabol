@@ -53,9 +53,11 @@ module type AUTHORITY = sig
   val case_source_binding : slot -> string -> binding option
   val root_file_binding : slot -> string -> binding option
   val whole_tokens_binding : slot -> string array -> binding option
-  val private_output_binding : slot -> string -> binding option
+  val private_output_binding : slot -> route_cwd:string -> argv_token:string ->
+    absolute_path:string -> binding option
   val instantiate : authority -> case_class -> binding array -> invocation option
   val invocation_argv : invocation -> string array
+  val invocation_cwd : invocation -> string option
 end
 
 type error = { code : string; location : string; detail : string }
@@ -795,6 +797,7 @@ module Make (A : AUTHORITY) = struct
     entry_bare_argv : string array;
     entry_resolved_executable : string;
     entry_argv : string array;
+    entry_cwd : string;
     entry_logical_source : string;
     entry_source_path : string;
     entry_artifact_directory : string;
@@ -1232,7 +1235,7 @@ module Make (A : AUTHORITY) = struct
                               | Some leaf when not (canonical_relative_path leaf) || String.contains leaf '/' -> fail "invalid-output-leaf" leaf
                               | Some leaf ->
                                   let path = Filename.concat route_dir leaf in
-                                  (match A.private_output_binding slot path, A.slot_output_kind slot with
+                                  (match A.private_output_binding slot ~route_cwd:route_dir ~argv_token:leaf ~absolute_path:path, A.slot_output_kind slot with
                                    | Some value, Some kind -> Ok (value, Some (kind, path))
                                    | Some _, None -> fail "invalid-profile-slot-contract" "output slot has no artifact kind"
                                    | None, _ -> fail "binding-rejected" path))
@@ -1249,6 +1252,13 @@ module Make (A : AUTHORITY) = struct
               else
                 let* invocation = match A.instantiate authority case.case_class bindings with
                   | Some value -> Ok value | None -> error "profile-instantiate-rejected" route_text "R1 rejected complete bindings" in
+                let accepted_cwd = A.invocation_cwd invocation in
+                let* entry_cwd =
+                  match accepted_cwd, Array.length outputs with
+                  | None, 0 -> Ok cwd
+                  | Some directory, count when count > 0 && String.equal directory route_dir -> Ok directory
+                  | _ -> error "profile-cwd-mismatch" route_text "R1 cwd does not match reserved outputs"
+                in
                 let argv = A.invocation_argv invocation in
                 if Array.length argv = 0 then error "empty-argv" route_text "R1 returned empty argv"
                 else if Array.exists (fun token -> String.contains token '\000') argv then
@@ -1266,7 +1276,7 @@ module Make (A : AUTHORITY) = struct
                                   entry_profile_digest=A.profile_digest authority;
                                   entry_bare_argv=bare_argv;
                                   entry_resolved_executable=executable;
-                                  entry_argv=argv;
+                                  entry_argv=argv; entry_cwd;
                                   entry_logical_source=root_id_text case.discover_root_id ^ ":" ^ case.source_relative;
                                   entry_source_path=source_path;
                                   entry_artifact_directory=route_dir;
@@ -1303,6 +1313,7 @@ module Make (A : AUTHORITY) = struct
   let entry_profile_id entry = entry.entry_profile_id
   let entry_profile_digest entry = entry.entry_profile_digest
   let entry_argv entry = Array.copy entry.entry_argv
+  let entry_cwd entry = entry.entry_cwd
   let entry_logical_source entry = entry.entry_logical_source
   let entry_source_path entry = entry.entry_source_path
   let entry_artifact_directory entry = entry.entry_artifact_directory

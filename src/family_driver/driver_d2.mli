@@ -86,7 +86,7 @@ module Run : sig
 end
 
 (** Execute each accepted D1 argv directly with [/dev/null] as stdin and the
-    captured D1 invocation directory as cwd. [jobs] is in [1, 8]. Each route
+    accepted [Driver_d1.Entry.cwd] as cwd. [jobs] is in [1, 8]. Each route
     has a 600-second wall limit, a 2,000,000-byte combined stdout/stderr limit,
     and a two-second TERM grace period before KILL. Results stay in manifest
     order. Exit classification comes only from the accepted D1 route profile;

@@ -152,6 +152,17 @@ let run command =
           output_string stdout token) Sys.argv;
       flush stdout;
       0
+  | ["require-cwd-file"; expected_path] ->
+      if String.equal (Unix.getcwd ()) (read_file expected_path) then begin
+        create_outputs ();
+        output_string stdout "cwd-accepted";
+        flush stdout;
+        0
+      end else begin
+        output_string stderr "cwd-rejected";
+        flush stderr;
+        1
+      end
   | ["cwd"] -> output_string stdout (Unix.getcwd ()); flush stdout; 0
   | ["stdin-eof"] ->
       let buffer = Bytes.create 1 in

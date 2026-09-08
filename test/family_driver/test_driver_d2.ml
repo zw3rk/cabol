@@ -94,14 +94,14 @@ let fixture root =
   copy_executable helper tool;
   { root; discover; artifacts; bin; manifest_path=Filename.concat root "manifest.bin" }
 
-let prepare fixture specifications =
+let prepare ?(profile="test.compile") fixture specifications =
   let cases = ref [] and routes = ref [] in
   List.iteri (fun index (name, command) ->
       let case_id = Printf.sprintf "c%03d" index in
       let route_id = Printf.sprintf "r%03d" index in
       write (Filename.concat fixture.discover name) command;
       cases := !cases @ [case case_id "positive" "sources" name];
-      routes := !routes @ [route route_id case_id "test.compile"])
+      routes := !routes @ [route route_id case_id profile])
     specifications;
   let records = discover "sources" "cwd-relative" "discover" ".pascard"
                 :: (!cases @ !routes) in
@@ -699,7 +699,10 @@ let observation_for root command =
 let test_cwd_stdin_and_session_identity _ =
   with_temp (fun root ->
       let plan, run, observation = observation_for root "cwd" in
-      assert_equal root (D2.Observation.stdout observation |> Bytes.to_string);
+      let entry = D1.entries plan |> List.hd in
+      assert_equal (D1.entry_artifact_directory entry) (D1.entry_cwd entry);
+      assert_equal (D1.entry_cwd entry)
+        (D2.Observation.stdout observation |> Bytes.to_string);
       ignore (D2.Run.release run);
       ignore plan);
   with_temp (fun root ->
@@ -718,6 +721,76 @@ let test_cwd_stdin_and_session_identity _ =
              (group <> process_group ())
        | _ -> assert_failure "malformed helper identity");
       ignore (D2.Run.release run))
+
+(* This deliberately faulty adapter proves that the child checks the accepted
+   directory independently of D2's successful spawn and exit capture. *)
+module Wrong_cwd_d2 = Driver_d2_core_testable.Make (struct
+  include Profiles.D1
+  module Entry = struct
+    include Profiles.D1.Entry
+    let cwd entry = Filename.dirname (source_path entry)
+  end
+end)
+
+let test_route_cwd_child_accepts _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let expected = Filename.concat root "expected-cwd" in
+  let plan = prepare fixture ["case.pascard", "require-cwd-file " ^ expected] in
+  let entry = D1.entries plan |> List.hd in
+  write expected (D1.entry_artifact_directory entry);
+  let caller_cwd = Unix.getcwd () in
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let observation = only_observation run in
+  assert_equal (D2.Exited 0) (D2.Observation.status observation);
+  assert_equal D2.Success (D2.Observation.disposition observation);
+  assert_equal "cwd-accepted" (D2.Observation.stdout observation |> Bytes.to_string);
+  assert_equal caller_cwd (Unix.getcwd ());
+  let snapshot = D2.Run.consume run |> get_ok in
+  only_snapshot_observation snapshot |> D2.Snapshot.Observation.outputs
+  |> Array.iter (fun output ->
+         assert_equal D2.Snapshot.Present (D2.Snapshot.Output.presence output))
+
+let test_route_cwd_child_rejects_wrong_directory _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let expected = Filename.concat root "expected-cwd" in
+  let plan = prepare fixture ["case.pascard", "require-cwd-file " ^ expected] in
+  write expected (D1.entries plan |> List.hd |> D1.entry_artifact_directory);
+  let run =
+    match Wrong_cwd_d2.execute_with ~policy:(policy ()) plan with
+    | Ok value -> value
+    | Error value -> assert_failure (Wrong_cwd_d2.error_message value)
+  in
+  let observation = Wrong_cwd_d2.Run.observations run |> List.hd in
+  assert_equal (Wrong_cwd_d2.Exited 1) (Wrong_cwd_d2.Observation.status observation);
+  assert_equal Wrong_cwd_d2.Controlled_reject
+    (Wrong_cwd_d2.Observation.disposition observation);
+  assert_equal "cwd-rejected"
+    (Wrong_cwd_d2.Observation.stderr observation |> Bytes.to_string);
+  Wrong_cwd_d2.Observation.outputs observation
+  |> Array.iter (fun output ->
+         assert_bool "wrong cwd must not create outputs"
+           (not (Sys.file_exists (Wrong_cwd_d2.Output.path output))));
+  match Wrong_cwd_d2.Run.release run with
+  | Ok () -> ()
+  | Error value -> assert_failure (Wrong_cwd_d2.error_message value)
+
+let test_no_output_preserves_caller_cwd _ = with_temp @@ fun root ->
+  let fixture = fixture root in
+  let expected = Filename.concat root "expected-cwd" in
+  write expected root;
+  let plan = prepare ~profile:"test.no-output" fixture
+      ["case.pascard", "require-cwd-file " ^ expected] in
+  let entry = D1.entries plan |> List.hd in
+  assert_equal root (D1.entry_cwd entry);
+  assert_equal root (D1.invocation_directory plan);
+  assert_equal 0 (Array.length (D1.entry_outputs entry));
+  let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
+  let observation = only_observation run in
+  assert_equal (D2.Exited 0) (D2.Observation.status observation);
+  assert_equal D2.Success (D2.Observation.disposition observation);
+  assert_equal "cwd-accepted" (D2.Observation.stdout observation |> Bytes.to_string);
+  assert_equal 0 (Array.length (D2.Observation.outputs observation));
+  ignore (D2.Run.consume run |> get_ok)
 
 let test_child_signal_is_evidence_error _ = with_temp @@ fun root ->
   let _, run, observation = observation_for root "self-term" in
@@ -1067,6 +1140,9 @@ let suite =
     "jobs bounds" >:: test_jobs_bounds;
     "exact argv no shell" >:: test_exact_argv_no_shell;
     "cwd stdin and session identity" >:: test_cwd_stdin_and_session_identity;
+    "route cwd child accepts" >:: test_route_cwd_child_accepts;
+    "route cwd child rejects wrong directory" >:: test_route_cwd_child_rejects_wrong_directory;
+    "no output preserves caller cwd" >:: test_no_output_preserves_caller_cwd;
     "child signal is evidence error" >:: test_child_signal_is_evidence_error;
     "empty plan and policy bounds" >:: test_empty_plan_and_policy_bounds;
     "spawn and setup faults" >:: test_spawn_and_child_setup_faults;

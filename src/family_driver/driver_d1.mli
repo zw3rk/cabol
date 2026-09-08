@@ -21,6 +21,9 @@ module Entry : sig
   val route_profile_id : t -> Cabol_family_evidence.Route_profile_id.t
   val route_profile_sha256 : t -> Cabol_family_evidence.Sha256_hex.t
   val argv : t -> string array
+
+  (** Absolute accepted process directory; caller cwd for no-output routes. *)
+  val cwd : t -> string
   (* Returns a defensive copy of the complete accepted argv. The executable
      token is the absolute path resolved from the captured invocation context. *)
   val logical_source : t -> string

@@ -200,7 +200,7 @@ let path_policy_tag = function
   | R.Case_source_path -> "case-source-path"
   | R.Root_relative_input -> "root-relative-input"
   | R.Whole_token -> "whole-token"
-  | R.Private_route_output -> "private-route-output"
+  | R.Private_route_output -> "private-route-output-leaf-cwd"
 
 let transcript_pairs authority =
   let identity = Route_authority.identity authority in
@@ -261,10 +261,10 @@ let test_independent_transcript_decoder _ =
 let test_fixed_profile_evidence _ =
   let result = compile_profile () in
   let profile = authority result in
-  assert_equal ~msg:"compile transcript bytes" 1912 (Bytes.length (Route_authority.profile_payload profile));
-  assert_equal ~msg:"compile transcript digest" "feb0f6ed5c051a5a94eff4f545423ad6cde3472438b5e23d531f1992075ca835"
+  assert_equal ~msg:"compile transcript bytes" 1930 (Bytes.length (Route_authority.profile_payload profile));
+  assert_equal ~msg:"compile transcript digest" "4c2828e3fc933d6ef8385a7e4e6fdddd98b8ab6c14e228f58754a7405c311789"
     (digest result);
-  assert_equal ~msg:"compile payload hash" "feb0f6ed5c051a5a94eff4f545423ad6cde3472438b5e23d531f1992075ca835"
+  assert_equal ~msg:"compile payload hash" "4c2828e3fc933d6ef8385a7e4e6fdddd98b8ab6c14e228f58754a7405c311789"
     (Cabol_common.Sha256.hex_bytes (Route_authority.profile_payload profile));
   assert_equal ~msg:"case classes" [| R.Invalid; R.Negative; R.Positive |]
     (Route_profile_d1.case_classes profile);
@@ -479,10 +479,16 @@ let test_binding_rejections _ =
   (match Route_profile_d1.instantiate compile ~case_class:R.Positive
       [| source_binding; output_binding; map_binding; foreign |] with
    | Error _ -> () | Ok _ -> assert_failure "cross-profile/slot binding accepted");
+  let legacy_output = { output_binding with
+      R.binding_payload = R.Input_values [| "/private/route/out.uplc" |] } in
+  (match Route_profile_d1.instantiate compile ~case_class:R.Positive
+      [| source_binding; legacy_output; map_binding |] with
+   | Error _ -> () | Ok _ -> assert_failure "mixed legacy absolute-only output accepted");
   let alias_map =
     { R.binding_profile_digest = map.R.slot_profile_digest;
       binding_slot = map; binding_kind = R.Private_output_binding;
-      binding_values = [| "/private/route/out.uplc" |] }
+      binding_payload = R.Private_output_value { absolute_path = "/private/route/out.uplc";
+        route_cwd = "/private/route"; argv_token = "out.uplc" } }
   in
   (match Route_profile_d1.instantiate compile ~case_class:R.Positive
       [| source_binding; output_binding; alias_map |] with
