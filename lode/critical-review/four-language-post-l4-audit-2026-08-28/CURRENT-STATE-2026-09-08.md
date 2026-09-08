@@ -1007,3 +1007,16 @@ prepare exact transparent-consumer patch and paired controls. Independent
 review also found P3 artifact_equal transitively loses same-source raw AST
 equality; restore the already required comparison and test its guards.
 No whole-candidate qualification, publication refresh, PREP_CEK, Wave6 or push.
+
+
+Stage-labelled RP01 at1fce99ef4: bounded full-install plus selected R4 FC04
+and three diagnostic controls exited0 in239.063988seconds. OUnit32registered,
+4selected passed/28skipped,230.53seconds; all1/8,1/1,8/8 R5 pairs sealed.
+Exact log SHA65bfe72e9a1681b2bf2a327739b1b1bce290aa9a2dbbc2b59f7f30e34b4a652b
+and command/result manifest preserved. No intermittent failure recurred; no
+root-cause or whole-programme qualification inferred. Retained old full40
+zero-mismatch subgate remains distinct. Final composition worktree now
+contains reviewed UP01/paid/AdaBasic/Karda/CardaLog/RP01 source and C03.
+It awaits final PasCard and Karda approved tests and all combined gates.
+CardaLog ee3 full install/lane owns heavy slot; PasCard final a6ca07392
+409/409 and P3 17/17 pass, full lane next, then Karda full.
