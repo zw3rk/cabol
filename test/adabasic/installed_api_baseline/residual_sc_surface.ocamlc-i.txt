@@ -1,0 +1,227 @@
+module R = Cabol_backend.Residual_sc_pred
+module Arts = Cabol_backend.Backend_artifacts
+module Dsl = Cabol_backend.Residual_line_dsl
+val adabasic_fe : Dsl.fe
+type leg =
+    Signer of string
+  | Valid of int
+  | Paid of string * int
+  | Redeemer_message of string
+  | Redeemer_sha256 of string
+  | Valid_from_datum
+  | Signer_from_datum of string * int
+  | Deadline_from_datum of string * int
+  | Always_accept
+type count_clause = { threshold : int; authorized : string list; }
+type mint_clause = { mint_one : bool; authority : (string * int) option; }
+type parse_result =
+    Not_residual
+  | Residual of leg list
+  | Residual_count of count_clause
+  | Residual_mint of mint_clause
+  | Residual_error of string * int option
+val strip_q : string -> string
+val decode_hex : string -> bytes option
+val is_reserved_authorized_token : string -> bool
+val is_operator_token : string -> bool
+val has_balanced_quotes : string -> bool
+val is_valid_authorized_token : string -> string -> bool
+val is_noise : string -> bool
+val line_tokens : string -> string list
+val numbered_lines : string -> (int * string) list
+val mode_argument : string -> string option
+val explode_token : string -> string list
+val explode_tokens : string list -> string list
+val token_is_has_signer : string -> bool
+val tokens_have_has_signer : string list -> bool
+val tokens_have_in : string list -> bool
+val is_residual_candidate : string -> bool
+val parse_has_signer_call : string list -> (string * string list) option
+val signer_collection_name : string -> bool
+val parse_in_membership : string list -> (string * string list) option
+val parse_membership_expr : string list -> (string * string list) option
+val then_reject_rest : string list -> bool
+val parse_legs_lines : (int * string) list -> parse_result
+val compile_redeemer :
+  ?residual_mode:Arts.residual_mode ->
+  leg list -> Cabol_backend.Compile.compile_outcome
+val compile_datum_deadline :
+  ?residual_mode:Arts.residual_mode ->
+  leg list -> Cabol_backend.Compile.compile_outcome
+val compile_datum_bound :
+  ?residual_mode:Arts.residual_mode ->
+  leg list -> Cabol_backend.Compile.compile_outcome
+val compile_legs :
+  ?residual_mode:Arts.residual_mode ->
+  leg list -> Cabol_backend.Compile.compile_outcome
+val compile_count :
+  ?residual_mode:Arts.residual_mode ->
+  count_clause -> Cabol_backend.Compile.compile_outcome
+val compile_signer_count_ge :
+  ?residual_mode:Arts.residual_mode ->
+  authorized:string list ->
+  threshold:int -> unit -> Cabol_backend.Compile.compile_outcome
+val compile_mint :
+  ?residual_mode:Arts.residual_mode ->
+  mint_clause -> Cabol_backend.Compile.compile_outcome
+type record_element = Record_keyhash | Record_time
+type record_field = {
+  rfield_name : string;
+  rfield_kind : record_element;
+  rfield_index : int;
+}
+type record_redeemer =
+    Record_redeemer_ignored
+  | Record_redeemer_bound of record_element
+type record_leg =
+    Record_signer of string
+  | Record_signer_datum of string
+  | Record_signer_redeemer
+  | Record_deadline_literal of int
+  | Record_deadline_datum of string
+  | Record_deadline_redeemer
+type record_program = {
+  record_target : Cabol_backend.Backend_config.target;
+  record_purpose : Cabol_kernel.Script_context.purpose;
+  record_datum_type : string option;
+  record_datum_line : int;
+  record_fields : record_field list;
+  record_redeemer : record_redeemer;
+  record_redeemer_line : int;
+  record_context_line : int;
+  record_legs : (record_leg * int) list;
+}
+val record_purpose_of_token :
+  string -> Cabol_kernel.Script_context.purpose option
+val record_purpose_is_wired : Cabol_kernel.Script_context.purpose -> bool
+val record_target_of_token :
+  string -> Cabol_backend.Backend_config.target option
+val record_element_of_token : string -> record_element option
+val is_record_candidate : string -> bool
+type record_projection =
+    Proj_field of string
+  | Proj_redeemer
+  | Proj_needs_field
+  | Proj_bare_record
+  | Proj_legacy_datum of string
+  | Proj_unknown of string
+  | Proj_literal
+val classify_projection : string -> record_projection
+val parse_record_program :
+  (int * string) list -> (record_program, string * int option) result
+val compile_record_program :
+  ?residual_mode:Arts.residual_mode ->
+  record_program -> Cabol_backend.Compile.compile_outcome
+module L = Cabol_common.Ledger_v3
+val ci_equal : string -> string -> bool
+type narrow_kind = Narrow_keyhash | Narrow_time
+type narrow_field = {
+  nf_name : string;
+  nf_kind : narrow_kind;
+  nf_index : int;
+}
+type narrow_record = {
+  nr_name : string;
+  nr_line : int;
+  nr_fields : narrow_field list;
+}
+type record_origin = Origin_datum | Origin_redeemer
+type field_ref = {
+  fr_origin : record_origin;
+  fr_index : int;
+  fr_name : string;
+}
+type narrow_op =
+    Op_key of string
+  | Op_int of int
+  | Op_field of field_ref
+  | Op_redeemer
+  | Op_ref_id
+  | Op_ref_index
+  | Op_policy
+type narrow_leg = Leg_in of narrow_op * int | Leg_validity of narrow_op * int
+type raw_item =
+    Raw_in of string * string * int
+  | Raw_validity of string * string * int
+  | Raw_accept of int
+  | Raw_with of raw_with
+and raw_with = {
+  rw_subject : string;
+  rw_target : string;
+  rw_line : int;
+  rw_items : raw_item list;
+}
+type narrow_program = {
+  np_target : Cabol_backend.Backend_config.target;
+  np_context_name : string;
+  np_context_line : int;
+  np_head_line : int;
+  np_records : narrow_record list;
+  np_root : raw_item list;
+}
+val narrow_kind_of_token : string -> narrow_kind option
+val ledger_element_of_kind : narrow_kind -> L.element
+val element_is_bytes : L.element -> bool
+val element_is_int : L.element -> bool
+val field_ci : L.record_def -> string -> L.field option
+val variant_ci : string -> L.variant_def option
+val ledger_type_names : string list
+val is_ledger_type_name : string -> bool
+val is_narrowing_candidate : string -> bool
+val is_narrow_keyword : string -> bool
+val is_valid_narrow_name : string -> bool
+val parse_narrowing_program :
+  (int * string) list -> (narrow_program, string * int option) result
+type scope_entry = {
+  se_name : string;
+  se_ty : L.ty;
+  se_prov : se_prov;
+  se_line : int;
+}
+and se_prov =
+    Prov_context
+  | Prov_variant of L.variant_def
+  | Prov_record of record_origin * narrow_field
+type resolved_narrowing = {
+  rs_target : Cabol_backend.Backend_config.target;
+  rs_purpose : Cabol_kernel.Script_context.purpose;
+  rs_purpose_line : int;
+  rs_context_name : string;
+  rs_context_line : int;
+  rs_datum_records : (narrow_record * int) list;
+  rs_redeemer_records : (narrow_record * int) list;
+  rs_redeemer_value :
+    (Cabol_backend.Residual_sc_fragment.datum_element * int) option;
+  rs_ref_id : int option;
+  rs_ref_index : int option;
+  rs_policy : int option;
+  rs_legs : (narrow_leg * int) list;
+}
+val purpose_of_variant_name :
+  string -> Cabol_kernel.Script_context.purpose option
+val resolve_segments :
+  scope_entry list -> string list -> (L.ty * scope_entry, string) result
+val scope_names_hint : scope_entry list -> string
+val resolve_narrowing_program :
+  narrow_program -> (resolved_narrowing, string * int option) result
+type narrow_binders = {
+  b_fields : ((record_origin * int) * string) list;
+  b_redeemer : string option;
+  b_ref_id : string option;
+  b_ref_index : string option;
+  b_policy : string option;
+}
+val compile_narrowing_program :
+  ?residual_mode:Arts.residual_mode ->
+  ?output_file:string ->
+  ?filename:string ->
+  ?source:string ->
+  resolved_narrowing -> Cabol_backend.Compile.compile_outcome
+val error_outcome :
+  ?line:int ->
+  ?code:string ->
+  ?filename:string -> string -> Cabol_backend.Compile.compile_outcome
+val try_compile :
+  ?residual_mode:Arts.residual_mode ->
+  ?output_file:string ->
+  ?filename:string -> string -> Cabol_backend.Compile.compile_outcome option

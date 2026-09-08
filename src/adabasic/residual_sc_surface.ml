@@ -3558,15 +3558,32 @@ let compile_narrowing_program ?(residual_mode = Arts.Residual) ?output_file
               }
               legs_frag))
   in
-  let program =
+  let raw_program =
     Cabol_backend.Cps_builder.program ~name:"adabasic-scriptcontext-narrowing"
       ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
   in
-  let source_map_locs =
+  let program, source_map_locs =
     match output_file with
-    | None -> None
+    | None -> raw_program, None
     | Some output_file ->
-        Some (get (Fragment.to_source_map_locs ~output_file fragment))
+        let explicit = get (Fragment.to_source_map_locs ~output_file fragment) in
+        match filename, source with
+        | Some path, Some content ->
+            let program_loc : Cabol_common.Ast.loc =
+              {
+                filename = path;
+                line_start = 1;
+                line_end = 1;
+                col_start = 1;
+                col_end = 1;
+              }
+            in
+            let program, locs =
+              Basic_signer_runtime.Cps_spans.attach_program ~program_loc
+                ~explicit ~filename:path ~source:content raw_program
+            in
+            program, Some locs
+        | _ -> raw_program, Some explicit
   in
   let config =
     let c = Cabol_backend.Backend_config.default () in

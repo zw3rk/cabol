@@ -132,6 +132,7 @@
  (name test_adabasic_installed_api)
  (modules test_adabasic_installed_api)
  (libraries ounit2 unix)
+ (deps (glob_files installed_api_baseline/*))
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
@@ -534,3 +535,57 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Test-private sidecar: extract the exact nested implementation from the
+; existing private runtime unit. Prefix the public Syntax alias so the helper
+; type-checks outside [cabol_adabasic]. Not installed.
+(rule
+ (target adabasic_cps_spans_test_private.ml)
+ (deps ../../src/adabasic/basic_signer_runtime.ml)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '%s\\n' \
+'(* Generated test-private AdaBasic CPS sidecar. Not installed. *)' \
+'module Syntax = Cabol_adabasic.Syntax'; \
+sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
+
+(test
+ (name test_ox_b05_cps_spans)
+ (modules test_ox_b05_cps_spans adabasic_cps_spans_test_private)
+ (libraries cabol.adabasic cabol.backend cabol.cps cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_b05_source_coordinates)
+ (modules test_b05_source_coordinates)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (deps ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas
+       ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas)
+ (action
+  (setenv ADABASIC_B05_CLAIM
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas}
+   (setenv ADABASIC_B05_CANCEL
+     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas}
+    (setenv ADABASIC_B05_REFUND
+      %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+(test
+ (name test_rb01_enrolled_routes)
+ (modules test_rb01_enrolled_routes family_frozen_data family_strict_json)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc ounit2 yojson unix)
+ (deps ../../test/family/family_contract_coverage.json
+       ../../test/family/frozen_semantic_cases.json
+       (glob_files ../../examples/family/contracts/*/adabasic/*.abas))
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+(test
+ (name test_b05_operand_origins)
+ (modules test_b05_operand_origins adabasic_cps_spans_test_private)
+ (libraries cabol.adabasic cabol.backend cabol.cps ounit2)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
