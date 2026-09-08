@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# This paired unit controls tracing itself, regardless of the parent gate.
+unset GLM_TEST_TRACE_PHASES
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 helper="$root/scripts/test/family/glm_test_diagnostics.sh"
 test -f "$helper" || { echo "missing diagnostic helper: $helper" >&2; exit 1; }
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/glm-diagnostics.XXXXXX")"
-trap 'rm -rf -- "$tmp"' EXIT
+cleanup() {
+  ec=$?
+  if test "$ec" -ne 0 || test "${GLM_TEST_KEEP_WORKDIR:-0}" = 1; then
+    echo "kept diagnostic test workdir: $tmp" >&2
+  else
+    rm -rf -- "$tmp"
+  fi
+  exit "$ec"
+}
+trap cleanup EXIT
 cat >"$tmp/probe.sh" <<'SH'
 set -euo pipefail
 workdir="$1"
