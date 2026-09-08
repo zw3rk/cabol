@@ -2001,3 +2001,19 @@ unchanged serializers for the explicitly synthetic unit fixture. Record
 before application, apply only this exact change in isolation, then run the
 D3 unit/package gate and integrate if green. No real execution facts,
 outcomes, vector policies, maps or public schema change is implied.
+
+## Archive collector R3 — supervisor execution clearance, 2026-09-08
+
+Under the user's delegation, "Also review the APPROVAL-PACKAET, and andwer
+with the best/appropriate answers.", the supervisor read the full independent
+R3 review and cleared precisely `collect_archive_interfaces-r3.py`, SHA256
+`bea117157ac9b6314b88fab9472d632d626a788c76c69ff52e8ed2a6745ec969`,
+for planned trusted, quiescent archive collection. This records the supervisor's
+decision, not a verbatim user selection. Both bounded defects close with49
+independent mock controls. No further permission question is pending here.
+
+Use the original sequence RUN-UNACCEPTED.json beside its retained archive-install
+streams, an outer wall-clock bound, and pinned unchanged reference copies.
+Assess the actual167/106 census and populated CRCs. COMPLETE alone does not
+approve an interface delta. Actual collection, final source closure, maps,
+metadata acceptance, PREP_CEK and Wave6 remain separate boundaries; no push.
