@@ -296,3 +296,17 @@ rejects stale source bytes. It writes the proposed census declaration fields,
 21 generated documents, and `UNACCEPTED.json` with exact file hashes. The R3
 source remains unchanged. Independent evidence review and approval of the
 exact document bytes remain separate steps.
+
+To retain real source observations and same-compile artifact bytes, use the
+private emitter's exclusive scratch mode after its native build is attested:
+
+```sh
+timeout 120 _build/default/test/family/emit_cell_evidence.exe \
+  --unaccepted-directory /private/tmp/new-source-observations
+```
+
+For the final measurement, append `--policy-preview /private/tmp/frozen-preview`.
+The emitter validates the chosen SPEC bytes against that preview and keeps the
+existing whole-SPEC hash domain. Sidecars retain exact source/SPEC/pretty-UPLC,
+actual effective optimization, and raw reference inputs/results. They contain
+no reviewer or approval. The positional output-path mode remains available.
