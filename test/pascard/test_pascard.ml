@@ -4425,7 +4425,7 @@ let rec cps_has_primop (target : Cabol_cps.Cps_ast.primop) = function
   | TIf (c, t, e) ->
       cps_has_primop target c || cps_has_primop target t
       || cps_has_primop target e
-  | TSelect (t, _) | THalt t -> cps_has_primop target t
+  | TLocated (_, t) | TSelect (t, _) | THalt t -> cps_has_primop target t
   | TValue _ | TVar _ | TError _ -> false
 
 (** Whether a CPS term contains a [TValue (VBuiltin name)] (e.g. the
@@ -4445,8 +4445,25 @@ let rec cps_has_value_builtin (name : string) = function
   | TIf (c, t, e) ->
       cps_has_value_builtin name c || cps_has_value_builtin name t
       || cps_has_value_builtin name e
-  | TSelect (t, _) | THalt t -> cps_has_value_builtin name t
+  | TLocated (_, t) | TSelect (t, _) | THalt t -> cps_has_value_builtin name t
   | TValue _ | TVar _ | TError _ -> false
+
+let test_cps_evidence_walkers_keep_located_children _ =
+  let open Cabol_cps.Cps_ast in
+  let located term = TLocated (Cabol_common.Ast.dummy_loc, term) in
+  let prim = TPrimApp (PAdd, [], "k") in
+  let builtin = TValue (VBuiltin "fix") in
+  List.iter
+    (fun wrap ->
+      assert_bool "present primop survives transparent locations"
+        (cps_has_primop PAdd (wrap prim));
+      assert_bool "absent primop stays absent"
+        (not (cps_has_primop PAdd (wrap builtin)));
+      assert_bool "present builtin survives transparent locations"
+        (cps_has_value_builtin "fix" (wrap builtin));
+      assert_bool "absent builtin stays absent"
+        (not (cps_has_value_builtin "fix" (wrap prim))))
+    [Fun.id; located; (fun term -> located (located term))]
 
 (** PASC-4: residual fixed-length list sum (PAdd chain) + threshold accept. *)
 let test_bound_coll_sum_threshold_accept _ =
@@ -10973,6 +10990,8 @@ let test_pc_id01_residual_purpose_override_fails_closed _ =
 let suite =
   "pascard"
   >::: [
+         "CPS evidence walkers retain located children"
+         >:: test_cps_evidence_walkers_keep_located_children;
          "PC-ID-02 parse FC01 canonical AST"
          >:: test_pc_id02_parse_fc01_ast;
          "PC-ID-02 parse FC03 canonical AST"
