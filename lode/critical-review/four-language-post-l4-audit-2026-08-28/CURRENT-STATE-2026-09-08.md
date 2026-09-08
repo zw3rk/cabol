@@ -703,3 +703,50 @@ about four seconds after manager creation, close to the five-second total
 dispatch bound. This is new preserved evidence, not qualification or a
 claim that every earlier failure has the same cause. No diagnostic or
 watchdog repair has been integrated into root.
+
+
+## Astra integration and diagnostic continuation — later 2026-09-08
+
+PC-D04-CMI is independently approved and integrated as root `91688e23a`.
+The exact D04 boundary was verified before any UP-01 root composition:
+PasCard's `timeout 900 make test-pascard` exited 0, and root
+`timeout --kill-after=30s 300s dune exec test/pascard/test_pc03_installed_api.exe -- -runner sequential`
+passed 3/3. The reviewer independently checked installed CRCs, interface
+hashes and inventory, and read focused client logs; it did not rerun the
+active lane suite. Its detailed report was accidentally overwritten by
+headless `codex -o` using the same path. Controller and supervisor each
+recovered the Python report literal without executing the logged command.
+Both obtained exactly 6598 bytes, SHA-256
+`2a9880f2fe8574cb3bfacfcf2c38e7cf80045e69153b0271729b47f1eb0c5c7c`, matching
+the original SAVED hash. The full report was preserved verbatim at `e6fcbb2b0`
+before integration. Raw `astra-pc-d04-review.log` and the original brief
+`astra-pc-d04-review-final.md` are preserved separately in this dossier.
+All subsequent headless jobs use different detailed-report and final paths.
+
+PasCard alias candidate `c7a82976c..309efe924` passes its expanded 81 installed
+CLI cases and @install; full PasCard/examples checks and an independent
+Astra xhigh review remain active. The old failed partial is unchanged.
+AdaBasic AB-07 candidate `97c119c40..1ac7c8c5e` passes 31 installed checks and
+nine mutation controls. Full suite exit 2 retains four known B05 failures
+and one intermittent blueprint rejection-cause failure, which passed alone;
+its cause is not yet known. Independent Astra xhigh AB-07 review is active.
+
+AdaBasic's historical shared merge conflicted outside its ACL. The controller
+preserved that merging worktree and conflict diff, then created
+`cabol-adabasic-astra-completion-20260908` from reviewed shared `d5eb11e31`.
+Only the net AdaBasic paths from `504370356..ff09115d6` were applied with
+three-way git composition (`0a36d512d`), followed by unchanged B05 RED and
+AB-07 candidate commits (`89b4cae62`, `895fa0930`). The native Astra lane now
+owns that clean composed worktree for B05/RB01/UP-01 client repairs. Root
+has not promoted these partials or the shared UP-01 composition.
+
+Root handed the clean C03 diagnostic tree `3b90e07b3` to a bounded headless
+Astra high implementation agent (`astra-c03-cleanup.log`, 1800 seconds).
+The supervisor requires a deterministic paired timeout during post-mock
+bookkeeping/lock release, retaining all stubborn/signal assertions and
+checking attributable writers and locks are absent. The measured aggregate
+values were PasCard 124, AdaBasic 1, Karda 124, CardaLog 125; the last reported
+a non-acquiring writer lock. A success/aggregate budget proposal requires
+its own concrete supervisor review and must not conceal that cleanup path.
+No such budget change is approved merely by this handoff. Diagnostics and
+cleanup fixes remain independent authorized work. No real GLM provider ran.
