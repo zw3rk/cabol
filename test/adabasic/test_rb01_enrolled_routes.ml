@@ -26,9 +26,17 @@ let rec remove_tree path =
       (Sys.readdir path); Unix.rmdir path
   | _ -> Sys.remove path
 let with_directory f =
-  let path = Filename.temp_file "adabasic-rb01-" "" in
-  Sys.remove path; Unix.mkdir path 0o700;
-  Fun.protect ~finally:(fun () -> remove_tree path) (fun () -> f path)
+  match Sys.getenv_opt "ADABASIC_RB01_ARTIFACT_DIR" with
+  | Some path when path <> "" ->
+      (* A verification run can retain the exact installed artifacts for
+         independent replay. Existing route directories are never replaced. *)
+      if not (Sys.file_exists path) then Unix.mkdir path 0o700;
+      f path
+  | _ ->
+      let path = Filename.temp_file "adabasic-rb01-" "" in
+      Sys.remove path; Unix.mkdir path 0o700;
+      Fun.protect ~finally:(fun () -> remove_tree path) (fun () -> f path)
+
 let run program args =
   match Pluc.run_contained ~program ~argv:(Array.of_list (program :: args))
     ~environment:(Unix.environment ()) ~cwd:project_root ~stdin:Pluc.Dev_null_stdin
@@ -162,6 +170,8 @@ let test_retained_route_matrix _ =
         (published (Option.get artifacts.uplc_compact_text)) (read (path ^ ".compact"));
       incr identities;
       let retained = read path in
+      Printf.printf "RB01 retained %s %s md5=%s\n%!" route path
+        (Digest.to_hex (Digest.string retained));
       let positive id =
         let case = List.find (fun (case : Family_frozen_data.frozen_case) -> case.id = id) frozen.semantic_cases in
         assert_equal ~msg:(id ^ " frozen positive") "success-unit" case.expected;
@@ -218,6 +228,8 @@ let test_retained_route_matrix _ =
   assert_equal ~msg:"installed/direct identities" 10 !identities;
   assert_equal ~msg:"wrong-purpose executions" 50 !wrong_purpose;
   assert_equal ~msg:"source-purpose mutations" 10 !source_mutations;
-  assert_equal ~msg:"dynamic bound executions" 52 !dynamic
+  assert_equal ~msg:"dynamic bound executions" 52 !dynamic;
+  Printf.printf "RB01 verified identities=%d dynamic=%d wrong-purpose=%d source-purpose=%d Cancel9=1\n%!"
+    !identities !dynamic !wrong_purpose !source_mutations
 
 let () = run_test_tt_main ("adabasic-rb01" >::: ["retained installed route matrix" >:: test_retained_route_matrix])
