@@ -310,3 +310,11 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; K1: actual residual operations and operands own separate checked origins.
+(test
+ (name test_residual_operation_origins)
+ (modules test_residual_operation_origins)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.cps cabol.uplc ounit2)
+ (package cabol)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
