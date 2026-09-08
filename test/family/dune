@@ -258,6 +258,7 @@
 (executable
  (name test_live_d123_composition)
  (modules test_live_d123_composition live_d123_composition_seam
-          l4_public_route_runner family_frozen_data family_strict_json)
+          l4_public_route_runner family_frozen_data family_strict_json
+          qualification_candidate_core)
  (libraries cabol.common cabol.backend cabol.uplc cabol.family_evidence
             cabol.family_driver ounit2 unix yojson))

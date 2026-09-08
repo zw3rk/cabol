@@ -2064,6 +2064,65 @@ let test_vector_missing_process_retention _ =
   List.iter (fun stream -> assert_equal ""
       (read_file (Filename.concat directory stream))) [ "stdout"; "stderr" ]
 
+let test_private_candidate_core _ =
+  with_temp @@ fun root ->
+  with_production_install_path @@ fun () ->
+  let module Candidate = Qualification_candidate_core in
+  let closure = ensure_isolated_closure () in
+  let loaded = loaded_canonical_census () in
+  let route = List.find (fun route ->
+      Runner.Route.route_profile_id route = karda_fc00_profile_text)
+      (Runner.routes loaded) in
+  let destination = Filename.concat root "published" in
+  Unix.mkdir destination 0o700;
+  let workspace = Filename.concat root "generation" in
+  let run label =
+    reset_workspace workspace;
+    publish_one_ok ~jobs:1 ~bin:closure.bin
+      ~generation_label:("qualification-core-" ^ label)
+      ~workspace loaded karda_fc00_profile destination label
+  in
+  let a, pub_a, _ = run "A" in
+  let b, pub_b, _ = run "B" in
+  let pair = match R5.seal a.publication_input b.publication_input with
+    | Ok value -> value | Error error -> assert_failure (R5.error_message error) in
+  let capture route publication_b = Candidate.capture ~route ~reproducible:pair
+      ~publication_a:pub_a ~publication_b in
+  let first = match capture route pub_b with
+    | Ok value -> value | Error error -> assert_failure error in
+  let second = match capture route pub_b with
+    | Ok value -> value | Error error -> assert_failure error in
+  assert_equal ~msg:"same accepted inputs produce identical canonical bytes"
+    (Candidate.row first |> Candidate.encode)
+    (Candidate.row second |> Candidate.encode);
+  assert_equal ~msg:"same accepted inputs retain identical payload bytes"
+    (Candidate.payloads first) (Candidate.payloads second);
+  let fields = Candidate.row first |> Yojson.Safe.Util.to_assoc in
+  assert_bool "no fabricated acceptance collection" (not (List.mem_assoc "accepted" fields));
+  let core = List.assoc "l4_core" fields |> Yojson.Safe.to_string
+    |> Yojson.Basic.from_string in
+  assert_bool "closed public L4 core parses" (Result.is_ok (Evidence.L4_facts_v1.of_json core));
+  let enriched = match core with
+    | `Assoc fields -> `Assoc (("publication_provenance", `String "exact_public_route_v1") :: fields)
+    | _ -> assert_failure "core must be an object" in
+  assert_bool "public parser continues rejecting private provenance extension"
+    (Result.is_error (Evidence.L4_facts_v1.of_json enriched));
+  assert_bool "publication cannot substitute for other pair member"
+    (Result.is_error (capture route pub_a));
+  let wrong_route = List.find (fun route ->
+      Runner.Route.route_profile_id route = pascard_fc00_profile_text)
+      (Runner.routes loaded) in
+  assert_bool "wrong manifest route is rejected" (Result.is_error (capture wrong_route pub_b));
+  let changed_source = { route.Runner.route_compile_source with
+      source_bytes = Bytes.of_string "changed source" } in
+  let wrong_source = { route with Runner.route_compile_source = changed_source } in
+  assert_bool "wrong manifest source is rejected" (Result.is_error (capture wrong_source pub_b));
+  let receipt_path = D3.Publication.receipt_path pub_b in
+  let bytes = read_file receipt_path in
+  Fun.protect ~finally:(fun () -> write receipt_path bytes) (fun () ->
+      write receipt_path (bytes ^ " ");
+      assert_bool "changed publication receipt is rejected" (Result.is_error (capture route pub_b)))
+
 let suite =
   "live-d123-composition"
   >::: [
@@ -2126,6 +2185,8 @@ let suite =
            ~expected:Seam.Actual_execution_error ~status_prefix:"signal:";
          "vector missing program retains failure evidence"
          >:: test_vector_missing_process_retention;
+         "private candidate exports exact accepted pair"
+         >:: test_private_candidate_core;
        ]
 
 let () = run_test_tt_main suite
