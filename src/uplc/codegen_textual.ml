@@ -245,13 +245,17 @@ let generate_value _env = function
       | _ -> failwith (Printf.sprintf "Builtin %s not yet mapped" name))
 
 (** Generate a UPLC term while carrying the nearest enclosing CPS origin.
-    Origins attach only to variable leaves, so optimizer redex shapes remain
-    unchanged. A nested [TLocated] replaces the inherited origin for exactly
-    its subtree. *)
+    Origins attach to variable and constant leaves. Optimizers look through
+    these wrappers when matching constant redexes. A nested [TLocated]
+    replaces the inherited origin for exactly its subtree. *)
 let rec generate_term_with_origin origin env = function
   | Cabol_cps.Cps_ast.TLocated (loc, term) ->
       generate_term_with_origin (Some loc) env term
-  | TValue v -> generate_value env v
+  | TValue v ->
+      let value = generate_value env v in
+      (match origin, value with
+       | Some loc, Constant _ -> Uplc_ast.TLocated (loc, value)
+       | _ -> value)
   | TVar x ->
       let var = Var (Env.lookup_var x env) in
       (match origin with Some loc -> Uplc_ast.TLocated (loc, var) | None -> var)
