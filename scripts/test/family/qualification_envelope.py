@@ -85,6 +85,47 @@ def payload(root, descriptor, key='file'):
     return data
 
 
+def validate_private_data(value):
+    # Preserve the public grammar and duplicate-map-key checks. Python's bool
+    # is an int subclass, so the private comparison boundary also checks tags.
+    try:
+        law.validate_data(value)
+    except (ValueError, TypeError) as error:
+        raise Rejected('invalid Data: ' + str(error)) from error
+    def tags(data):
+        if data[0] == 'c':
+            require(type(data[1]) is int, 'Data constructor tag must be an integer')
+            children = data[2]
+        elif data[0] == 'l':
+            children = data[1]
+        elif data[0] == 'm':
+            children = [item for pair in data[1] for item in pair]
+        else:
+            children = []
+        for child in children:
+            tags(child)
+    tags(value)
+
+
+def validate_compile_labels(compiled):
+    require(compiled['effective_optimization'] in ['O0', 'O1', 'O2', 'O3'], 'unknown optimization label')
+    require(compiled['residual_mode'] in [None, 'host-fold', 'residual', 'fixture-residual'],
+            'unknown residual mode')
+    require(type(compiled['outer_lambdas']) is int and compiled['outer_lambdas'] >= 0,
+            'outer lambda count must be nonnegative')
+
+
+def validate_reference_text(kind, text):
+    # Eval_reference.string_of_result uses OCaml %S for string/error values.
+    quoted = r'"(?:[^"\\\r\n]|\\(?:[\\"ntrb ]|[0-9]{3}|x[0-9a-fA-F]{2}))*"'
+    other = r'(?:true|false|-?[0-9]+|<bytes>|<const>|<delay>|<builtin [^<>\r\n]+/[0-9]+>|' + quoted + ')'
+    patterns = {'success-unit': r'Success\(unit\)', 'success-closure': r'Success\(<closure>\)',
+                'success-other': r'Success\(' + other + r'\)',
+                'failure': r'Failure\(' + quoted + r'\)', 'unsupported': r'Unsupported\(' + quoted + r'\)'}
+    require(kind in patterns and re.fullmatch(patterns[kind], text) is not None,
+            'reference kind/result text mismatch')
+
+
 def shape(value, schema, label):
     """Closed recursive shapes; bool never satisfies an integer field."""
     if isinstance(schema, dict):
@@ -103,10 +144,7 @@ def shape(value, schema, label):
     elif schema == 'sha':
         hex_sha(value)
     elif schema == 'data':
-        try:
-            law.validate_data(value)
-        except ValueError as error:
-            raise Rejected(label + ': ' + str(error)) from error
+        validate_private_data(value)
     else:
         require(type(value) is type(schema) and value == schema, label + ': wrong literal')
 
@@ -295,8 +333,10 @@ def validate_source_observations(source_manifest, evidence, mapping, census, fro
     require(set(machine) == set(sidecars) == set(expected) and len(machine) == 53,
             'exact source53 inventories required')
     used = {source_manifest['evidence']['path']}
+    generic_inputs = {}
     for path, observed in machine.items():
         compiled = sidecars[path]['compile']
+        validate_compile_labels(compiled)
         require(compiled['policy'] == observed['policy'] == expected[path][5]
                 and compiled['language'] == observed['language'] == suffixes[Path(path).suffix]
                 and observed['variant'] == Path(path).stem, 'source identity mismatch: ' + path)
@@ -330,13 +370,15 @@ def validate_source_observations(source_manifest, evidence, mapping, census, fro
                 keys.add(key)
                 require(key in references, 'same-call reference missing: ' + key)
                 reference = references[key]
-                require(reference['outcome_kind'] in ['success-unit', 'success-closure', 'success-other', 'failure', 'unsupported'],
-                        'unknown reference outcome kind')
+                validate_reference_text(reference['outcome_kind'], reference['outcome'])
                 require(result['observed'] == (reference['outcome_kind'] == 'success-unit')
                         and result['artifact_digest'] == artifact, 'reference outcome/artifact mismatch')
                 if reference['outcome_kind'] == 'success-unit':
                     require(reference['outcome'] == 'Success(unit)', 'unit result text mismatch')
-                if group != 'generic':
+                if group == 'generic':
+                    require(reference['input'] == generic_inputs.setdefault(case, reference['input']),
+                            'generic reference input differs across source observations')
+                else:
                     require(reference['input'] == authority['by_id'][case]['input'], 'frozen reference input mismatch')
         require(keys == set(references), 'extra reference observations')
     require(used == set(mapping), 'unreferenced source observation payload')
