@@ -205,7 +205,8 @@ let bulk_sum_list_walk_residual_program ~max_bulk_residual_n ~sp ~threshold_sp ~
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
-let tagged_sum_list_walk_residual_program ~max_bulk_residual_n ~sp ~threshold_sp ~(name : string)
+let tagged_sum_list_walk_residual_program ~max_bulk_residual_n ~sp ~projection_sp
+    ~filter_sp ~sum_sp ~threshold_sp ~(name : string)
     ~(pairs : (int * int) list) ~(want_tag : int) ~(threshold : int)
     ~(reject_message : string) : Cps_ast.program =
   let n = List.length pairs in
@@ -216,8 +217,8 @@ let tagged_sum_list_walk_residual_program ~max_bulk_residual_n ~sp ~threshold_sp
           bound %d"
          n max_bulk_residual_n);
   let fresh_name = make_fresh_name () in
-  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
-  let fail = Cps_builder.error sp reject_message in
+  let halt_ok = Cps_builder.halt threshold_sp (Cps_builder.unit threshold_sp) in
+  let fail = Cps_builder.error threshold_sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
   let thr_check (sum_var : string) : Cps_ast.term =
     let sp = threshold_sp in
@@ -260,23 +261,25 @@ let tagged_sum_list_walk_residual_program ~max_bulk_residual_n ~sp ~threshold_sp
            (Cps_builder.letcont sp k_hamt [ hd_amt ]
               (Cps_builder.letcont sp k_tamt [ tl_amt ]
                  (* Unwrap the tag Data → integer. *)
-                 (Cps_builder.letcont sp k_unitag [ tag ]
+                 (Cps_builder.letcont projection_sp k_unitag [ tag ]
                     (* Unwrap the amount Data → integer. *)
                     (Cps_builder.letcont sp k_uniamt [ amt ]
-                       (Cps_builder.letcont sp k_keep [ keep ]
+                       (Cps_builder.letcont filter_sp k_keep [ keep ]
                           (* TIf keep ⇒ add amount, drop ⇒ carry acc. *)
                           (Cps_builder.if_ sp (Cps_builder.var sp keep)
                              (* keep: acc + amount, then walk the next pair. *)
-                             (Cps_builder.letcont sp k_added [ acc2 ]
+                             (Cps_builder.letcont sum_sp k_added [ acc2 ]
                                 (walk tl_amt acc2 (remain - 1))
-                                (Cps_builder.prim sp Cps_ast.PAdd
+                                (let sp = sum_sp in
+                                 Cps_builder.prim sp Cps_ast.PAdd
                                    [ Cps_builder.var sp acc_var;
                                      Cps_builder.var sp amt ]
                                    k_added))
                              (* drop: carry acc unchanged, walk the next pair. *)
                              (walk tl_amt acc_var (remain - 1)))
                           (* Compute the keep bool: PEq want_tag tag. *)
-                          (Cps_builder.prim sp Cps_ast.PEq
+                          (let sp = filter_sp in
+                           Cps_builder.prim sp Cps_ast.PEq
                              [ Cps_builder.int sp want_tag;
                                Cps_builder.var sp tag ]
                              k_keep))
@@ -284,7 +287,8 @@ let tagged_sum_list_walk_residual_program ~max_bulk_residual_n ~sp ~threshold_sp
                        (Cps_builder.prim sp Cps_ast.PUnIData
                           [ Cps_builder.var sp hd_amt ] k_uniamt))
                     (* Unwrap the tag Data head → integer. *)
-                    (Cps_builder.prim sp Cps_ast.PUnIData
+                    (let sp = projection_sp in
+                     Cps_builder.prim sp Cps_ast.PUnIData
                        [ Cps_builder.var sp hd_tag ] k_unitag))
                  (* Peel the amount: tail of the tag-tail. *)
                  (Cps_builder.prim sp Cps_ast.PTailList
@@ -305,7 +309,7 @@ let tagged_sum_list_walk_residual_program ~max_bulk_residual_n ~sp ~threshold_sp
   in
   let body =
     build_flat_int_list_data_with ~fresh_name sp flat (fun list_var ->
-        Cps_builder.let_ sp "tacc0" (Cps_builder.int sp 0)
+        Cps_builder.let_ sum_sp "tacc0" (Cps_builder.int sum_sp 0)
           (walk list_var "tacc0" n))
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()

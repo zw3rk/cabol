@@ -131,7 +131,11 @@ let check_signers _ =
      "custodian_signed","beneficiary_signed","k_fc05_sig_c"]
 let check_terminal make role _ =
   let checked,input = make () in
-  terminal input.Backend_input.program.body (rhs checked role) (rhs checked "selected")
+  let expected = if role = "_terminal" then
+    List.find_map (function Typed.Checked_require r -> Some (loc r.source_require.Syntax.span)
+      | _ -> None) checked |> Option.get
+    else rhs checked role in
+  terminal input.Backend_input.program.body expected (rhs checked "selected")
 let levels = [Opt.O0;Opt.O1;Opt.O2;Opt.O3]
 let compile level input =
   let config = Backend_config.default () in
@@ -173,13 +177,20 @@ let surviving make signer_roles _ =
   List.iter (fun level ->
     let arts = compile level {input with program={input.program with body}} in
     let nodes = uplc_nodes None arts.uplc_program.term in
-    let origins builtin = List.filter_map (function
-      | origin,Cabol_uplc.Uplc_ast.Builtin b when b = builtin -> Some origin
-      | _ -> None) nodes in
+    (* UPLC intentionally locates variable leaves, not builtin nodes. Read
+       the surviving operands of the actual primitive application. *)
+    let origins builtin = List.concat_map (function
+      | _,Cabol_uplc.Uplc_ast.Apply
+          (Cabol_uplc.Uplc_ast.Apply (Cabol_uplc.Uplc_ast.Builtin b,a),c)
+        when b = builtin ->
+          List.filter_map (function
+            | origin,Cabol_uplc.Uplc_ast.Var _ -> Some origin
+            | _ -> None) (uplc_nodes None a @ uplc_nodes None c)
+      | _ -> []) nodes in
     let eqs = origins Cabol_uplc.Uplc_ast.EqualsInteger in
     let adds = origins Cabol_uplc.Uplc_ast.AddInteger in
     let filter = rhs checked "matches" and sum = rhs checked "paid" in
-    assert_bool "surviving filter is nonvacuous" (List.mem (Some filter) eqs);
+    assert_bool ("surviving filter at " ^ Opt.to_string level ^ ": expected " ^ printer (Some filter) ^ "; actual " ^ String.concat "," (List.map printer eqs)) (List.mem (Some filter) eqs);
     assert_bool "surviving sum is nonvacuous" (adds <> []);
     List.iter (assert_origin "surviving sum" sum (rhs checked "selected")) adds;
     assert_bool "filter does not inherit selection" (not (List.mem (Some (rhs checked "selected")) eqs));
@@ -195,8 +206,8 @@ let () = run_test_tt_main ("residual-operation-origins" >::: [
   "FC05 repeated outputs" >:: check_outputs fc05 "k_fc05_out_keep" "k_fc05_out_added";
   "output mask repeated outputs" >:: check_outputs mask "k_keep" "k_added";
   "FC05 repeated signer siblings" >:: check_signers;
-  "FC01 terminal" >:: check_terminal fc01 "claim_ok";
-  "FC05 terminal" >:: check_terminal fc05 "authorized";
+  "FC01 terminal" >:: check_terminal fc01 "_terminal";
+  "FC05 terminal" >:: check_terminal fc05 "_terminal";
   "mask terminal" >:: check_terminal mask "paid";
   "FC01 O0-O3 removed and surviving origins" >:: surviving fc01 [];
   "FC05 O0-O3 removed and surviving siblings" >:: surviving fc05 ["beneficiary_signed";"custodian_signed"];

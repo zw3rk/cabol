@@ -232,11 +232,17 @@ let compile ?config ~path ~checked ~target ~threshold fixture ~reject_message =
         prepare_pairs checked ~target fixture with
   | Error error, _ | _, Error error -> Error error
   | Ok threshold, Ok pairs ->
+      let operation_span index =
+        Array_live_impl.Residual_cps.span_of_loc
+          (full_source_loc ~path (I.span (List.nth (I.operations checked.plan) index)))
+      in
       let program =
         Array_live_impl.Residual_cps.tagged_sum_list_walk_residual_program
           ~max_bulk_residual_n:AC.max_bulk_residual_n
-          ~sp:(Array_live_impl.Residual_cps.span_of_loc
-            (full_source_loc ~path (I.span (List.nth (I.operations checked.plan) 2))))
+          ~sp:(operation_span 2)
+          ~projection_sp:(operation_span 0)
+          ~filter_sp:(operation_span 1)
+          ~sum_sp:(operation_span 3)
           ~threshold_sp:(Array_live_impl.Residual_cps.span_of_loc
             (full_source_loc ~path (I.span (I.root checked.plan))))
           ~name:"karda-output-mask-residual" ~pairs ~want_tag:1

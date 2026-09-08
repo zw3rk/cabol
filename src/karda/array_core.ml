@@ -639,7 +639,8 @@ let compile_bulk_filter_sum_list_walk_residual ?config ~(name : string)
 let tagged_sum_list_walk_residual_program ~name ~pairs ~want_tag ~threshold ~reject_message =
   let sp = span_for name in
   let program = Array_live_impl.Residual_cps.tagged_sum_list_walk_residual_program
-    ~max_bulk_residual_n ~sp ~threshold_sp:sp ~name ~pairs ~want_tag ~threshold ~reject_message in
+    ~max_bulk_residual_n ~sp ~projection_sp:sp ~filter_sp:sp ~sum_sp:sp
+    ~threshold_sp:sp ~name ~pairs ~want_tag ~threshold ~reject_message in
   { program with body = Cabol_cps.Cps_ast.strip_locations program.body }
 
 (** Compile a residual-native tagged list-walk threshold proof (W8 rung).

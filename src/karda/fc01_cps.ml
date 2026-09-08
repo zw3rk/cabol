@@ -20,6 +20,8 @@ let located (span : Cps_builder.span) body =
 let span_of_checked ~path ~source_span checked role =
   let span = if role = "_program" then source_span else
     match List.find_map (function
+      | Typed.Checked_require require when role = "_terminal" ->
+          Some require.source_require.Syntax.span
       | Typed.Checked_binding binding
         when binding.source_binding.Syntax.node.Syntax.name.Syntax.node = role ->
           Some binding.value.Typed.source.Syntax.span
@@ -41,6 +43,8 @@ let program ~span_of ~name ~(pairs : (int * int) list) ~payment_threshold ~deadl
       (Printf.sprintf "FC01 output cardinality %d exceeds residual bound %d"
          row_count max_rows)
   else
+    (* Traversal/selection, comparison, and reduction are separate checked
+       operations even when the residual fuses them into one list walk. *)
     let span = span_of "selected" in
     (* A per-call supply makes repeated construction byte deterministic and
        cannot affect any other residual builder. *)
@@ -74,8 +78,9 @@ let program ~span_of ~name ~(pairs : (int * int) list) ~payment_threshold ~deadl
                 (Cps_builder.prim span Cps_ast.PIData
                    [ Cps_builder.int span head ] data_continuation))
     in
-    let accept = Cps_builder.halt span (Cps_builder.unit span) in
-    let reject = Cps_builder.error span reject_message in
+    let terminal_span = span_of "_terminal" in
+    let accept = Cps_builder.halt terminal_span (Cps_builder.unit terminal_span) in
+    let reject = Cps_builder.error terminal_span reject_message in
     let validity_check =
       let span = span_of "unlocked" in
       let continuation = fresh "k_fc01_time" in
@@ -125,26 +130,29 @@ let program ~span_of ~name ~(pairs : (int * int) list) ~payment_threshold ~deadl
           (Cps_builder.letcont span tail_tag_cont [ tail_tag ]
              (Cps_builder.letcont span head_amount_cont [ head_amount ]
                 (Cps_builder.letcont span tail_amount_cont [ tail_amount ]
-                   (Cps_builder.letcont span tag_cont [ tag ]
+                   (Cps_builder.letcont (span_of "credentials") tag_cont [ tag ]
                       (Cps_builder.letcont span amount_cont [ amount ]
-                         (Cps_builder.letcont span keep_cont [ keep ]
+                         (Cps_builder.letcont (span_of "matches") keep_cont [ keep ]
                             (Cps_builder.if_ span (Cps_builder.var span keep)
-                               (Cps_builder.letcont span add_cont
+                               (Cps_builder.letcont (span_of "paid") add_cont
                                   [ next_accumulator ]
                                   (walk tail_amount next_accumulator
                                      (remaining - 1))
-                                  (Cps_builder.prim span Cps_ast.PAdd
+                                  (let span = span_of "paid" in
+                                   Cps_builder.prim span Cps_ast.PAdd
                                      [ Cps_builder.var span accumulator;
                                        Cps_builder.var span amount ]
                                      add_cont))
                                (walk tail_amount accumulator (remaining - 1)))
-                            (Cps_builder.prim span Cps_ast.PEq
+                            (let span = span_of "matches" in
+                             Cps_builder.prim span Cps_ast.PEq
                                [ Cps_builder.int span 1;
                                  Cps_builder.var span tag ]
                                keep_cont))
                          (Cps_builder.prim span Cps_ast.PUnIData
                             [ Cps_builder.var span head_amount ] amount_cont))
-                      (Cps_builder.prim span Cps_ast.PUnIData
+                      (let span = span_of "credentials" in
+                       Cps_builder.prim span Cps_ast.PUnIData
                          [ Cps_builder.var span head_tag ] tag_cont))
                    (Cps_builder.prim span Cps_ast.PTailList
                       [ Cps_builder.var span tail_tag ] tail_amount_cont))
@@ -160,7 +168,8 @@ let program ~span_of ~name ~(pairs : (int * int) list) ~payment_threshold ~deadl
     in
     let walk_body =
       build_list flattened (fun list ->
-          Cps_builder.let_ span "fc01_acc0" (Cps_builder.int span 0)
+          Cps_builder.let_ (span_of "paid") "fc01_acc0"
+            (Cps_builder.int (span_of "paid") 0)
             (walk list "fc01_acc0" row_count))
     in
     let body =
@@ -185,6 +194,8 @@ let program ~span_of ~name ~(output_pairs : (int * int) list)
     Error (Printf.sprintf "FC05 signer cardinality %d exceeds residual bound %d"
              (List.length signer_pairs) max_rows)
   else
+    (* Traversal/selection, comparison, and reduction are separate checked
+       operations even when the residual fuses them into one list walk. *)
     let span = span_of "selected" in
     let serial = ref 0 in
     let fresh prefix =
@@ -192,7 +203,7 @@ let program ~span_of ~name ~(output_pairs : (int * int) list)
       serial := value + 1;
       prefix ^ string_of_int value
     in
-    let rec build_list values done_with =
+    let rec build_list span values done_with =
       match values with
       | [] ->
           let k = fresh "k_fc05_nil" in
@@ -205,7 +216,7 @@ let program ~span_of ~name ~(output_pairs : (int * int) list)
           let k_cons = fresh "k_fc05_cons" in
           let data = fresh "fc05_data" in
           let list = fresh "fc05_list" in
-          build_list tail (fun tail_list ->
+          build_list span tail (fun tail_list ->
               Cps_builder.letcont span k_data [ data ]
                 (Cps_builder.letcont span k_cons [ list ]
                    (done_with list)
@@ -215,11 +226,13 @@ let program ~span_of ~name ~(output_pairs : (int * int) list)
                 (Cps_builder.prim span Cps_ast.PIData
                    [ Cps_builder.int span head ] k_data))
     in
-    let accept = Cps_builder.halt span (Cps_builder.unit span) in
-    let reject = Cps_builder.error span reject_message in
+    let terminal_span = span_of "_terminal" in
+    let accept = Cps_builder.halt terminal_span (Cps_builder.unit terminal_span) in
+    let reject = Cps_builder.error terminal_span reject_message in
     let rec walk_outputs list accumulator remaining =
-      if remaining = 0 then Cps_builder.cont_app span "k_fc05_paid" [
-        Cps_builder.var span accumulator ]
+      if remaining = 0 then
+        let span = span_of "paid" in
+        Cps_builder.cont_app span "k_fc05_paid" [Cps_builder.var span accumulator]
       else
         let k_head_tag = fresh "k_fc05_out_head_tag" in
         let k_tail_tag = fresh "k_fc05_out_tail_tag" in
@@ -241,22 +254,25 @@ let program ~span_of ~name ~(output_pairs : (int * int) list)
           (Cps_builder.letcont span k_tail_tag [ tail_tag ]
              (Cps_builder.letcont span k_head_amount [ head_amount ]
                 (Cps_builder.letcont span k_tail_amount [ tail_amount ]
-                   (Cps_builder.letcont span k_tag [ tag ]
+                   (Cps_builder.letcont (span_of "credentials") k_tag [ tag ]
                       (Cps_builder.letcont span k_amount [ amount ]
-                         (Cps_builder.letcont span k_keep [ keep ]
+                         (Cps_builder.letcont (span_of "matches") k_keep [ keep ]
                             (Cps_builder.if_ span (Cps_builder.var span keep)
-                               (Cps_builder.letcont span k_added [ next ]
+                               (Cps_builder.letcont (span_of "paid") k_added [ next ]
                                   (walk_outputs tail_amount next (remaining - 1))
-                                  (Cps_builder.prim span Cps_ast.PAdd
+                                  (let span = span_of "paid" in
+                                   Cps_builder.prim span Cps_ast.PAdd
                                      [ Cps_builder.var span accumulator;
                                        Cps_builder.var span amount ] k_added))
                                (walk_outputs tail_amount accumulator (remaining - 1)))
-                            (Cps_builder.prim span Cps_ast.PEq
+                            (let span = span_of "matches" in
+                             Cps_builder.prim span Cps_ast.PEq
                                [ Cps_builder.int span 1;
                                  Cps_builder.var span tag ] k_keep))
                          (Cps_builder.prim span Cps_ast.PUnIData
                             [ Cps_builder.var span head_amount ] k_amount))
-                      (Cps_builder.prim span Cps_ast.PUnIData
+                      (let span = span_of "credentials" in
+                       Cps_builder.prim span Cps_ast.PUnIData
                          [ Cps_builder.var span head_tag ] k_tag))
                    (Cps_builder.prim span Cps_ast.PTailList
                       [ Cps_builder.var span tail_tag ] k_tail_amount))
@@ -269,9 +285,10 @@ let program ~span_of ~name ~(output_pairs : (int * int) list)
     in
     let rec walk_signers list beneficiary custodian remaining =
       let span = span_of "beneficiary_signed" in
+      let custodian_span = span_of "custodian_signed" in
       if remaining = 0 then
-        Cps_builder.cont_app span "k_fc05_signers" [
-          beneficiary; custodian ]
+        Cps_builder.cont_app terminal_span "k_fc05_signers"
+          [ beneficiary; custodian ]
       else
         let k_head_b = fresh "k_fc05_sig_head_b" in
         let k_tail_b = fresh "k_fc05_sig_tail_b" in
@@ -292,35 +309,41 @@ let program ~span_of ~name ~(output_pairs : (int * int) list)
         let next_b value next_c = walk_signers c_tail value next_c (remaining - 1) in
         Cps_builder.letcont span k_head_b [ b_head ]
           (Cps_builder.letcont span k_tail_b [ b_tail ]
-             (Cps_builder.letcont span k_head_c [ c_head ]
-                (Cps_builder.letcont span k_tail_c [ c_tail ]
+             (Cps_builder.letcont custodian_span k_head_c [ c_head ]
+                (Cps_builder.letcont custodian_span k_tail_c [ c_tail ]
                    (Cps_builder.letcont span k_b_tag [ b_tag ]
-                      (Cps_builder.letcont span k_c_tag [ c_tag ]
+                      (Cps_builder.letcont custodian_span k_c_tag [ c_tag ]
                          (Cps_builder.letcont span k_b [ b_hit ]
-                            (Cps_builder.letcont span k_c [ c_hit ]
+                            (Cps_builder.letcont custodian_span k_c [ c_hit ]
                                (Cps_builder.if_ span (Cps_builder.var span b_hit)
-                                  (Cps_builder.if_ span (Cps_builder.var span c_hit)
+                                  (Cps_builder.if_ custodian_span
+                                     (Cps_builder.var custodian_span c_hit)
                                      (next_b (Cps_builder.bool span true)
-                                        (Cps_builder.bool span true))
+                                        (Cps_builder.bool custodian_span true))
                                      (next_b (Cps_builder.bool span true)
                                         custodian))
-                                  (Cps_builder.if_ span (Cps_builder.var span c_hit)
+                                  (Cps_builder.if_ custodian_span
+                                     (Cps_builder.var custodian_span c_hit)
                                      (next_b beneficiary
-                                        (Cps_builder.bool span true))
+                                        (Cps_builder.bool custodian_span true))
                                      (next_b beneficiary custodian)))
-                               (Cps_builder.prim span Cps_ast.PEq
+                               (let span = custodian_span in
+                                Cps_builder.prim span Cps_ast.PEq
                                   [ Cps_builder.int span 1;
                                     Cps_builder.var span c_tag ] k_c))
                             (Cps_builder.prim span Cps_ast.PEq
                                [ Cps_builder.int span 1;
                                  Cps_builder.var span b_tag ] k_b))
-                         (Cps_builder.prim span Cps_ast.PUnIData
+                         (let span = custodian_span in
+                          Cps_builder.prim span Cps_ast.PUnIData
                             [ Cps_builder.var span c_head ] k_c_tag))
                       (Cps_builder.prim span Cps_ast.PUnIData
                          [ Cps_builder.var span b_head ] k_b_tag))
-                (Cps_builder.prim span Cps_ast.PTailList
+                (let span = custodian_span in
+                 Cps_builder.prim span Cps_ast.PTailList
                    [ Cps_builder.var span b_tail ] k_tail_c))
-             (Cps_builder.prim span Cps_ast.PHeadList
+             (let span = custodian_span in
+              Cps_builder.prim span Cps_ast.PHeadList
                 [ Cps_builder.var span b_tail ] k_head_c))
           (Cps_builder.prim span Cps_ast.PTailList
              [ Cps_builder.var span list ] k_tail_b))
@@ -382,25 +405,27 @@ let program ~span_of ~name ~(output_pairs : (int * int) list)
       List.concat_map (fun (tag, row_amount) -> [ tag; row_amount ]) output_pairs
     in
     let signer_body list =
-      Cps_builder.let_ span "fc05_beneficiary_seed"
-        (Cps_builder.bool span false)
-        (Cps_builder.let_ span "fc05_custodian_seed"
-           (Cps_builder.bool span false)
-           (walk_signers list (Cps_builder.var span "fc05_beneficiary_seed")
-              (Cps_builder.var span "fc05_custodian_seed")
+      Cps_builder.let_ (span_of "beneficiary_signed") "fc05_beneficiary_seed"
+        (Cps_builder.bool (span_of "beneficiary_signed") false)
+        (Cps_builder.let_ (span_of "custodian_signed") "fc05_custodian_seed"
+           (Cps_builder.bool (span_of "custodian_signed") false)
+           (walk_signers list
+              (Cps_builder.var (span_of "beneficiary_signed") "fc05_beneficiary_seed")
+              (Cps_builder.var (span_of "custodian_signed") "fc05_custodian_seed")
               (List.length signer_pairs)))
     in
     let output_body list =
-      Cps_builder.let_ span "fc05_acc0" (Cps_builder.int span 0)
+      Cps_builder.let_ (span_of "paid") "fc05_acc0"
+        (Cps_builder.int (span_of "paid") 0)
         (walk_outputs list "fc05_acc0" (List.length output_pairs))
     in
     let body =
-      Cps_builder.letcont span "k_fc05_paid" [ "fc05_paid" ]
-        (Cps_builder.letcont span "k_fc05_signers"
+      Cps_builder.letcont (span_of "paid") "k_fc05_paid" [ "fc05_paid" ]
+        (Cps_builder.letcont terminal_span "k_fc05_signers"
            [ "fc05_beneficiary_signed"; "fc05_custodian_signed" ]
            (dispatch "fc05_paid" "fc05_custodian_signed")
-           (build_list signer_values signer_body))
-        (build_list output_values output_body)
+           (build_list terminal_span signer_values signer_body))
+        (build_list span output_values output_body)
     in
     let body = located (span_of "_program") body in
     Ok (Cps_builder.program ~name ~params:[ "ctx" ] ~body ())
