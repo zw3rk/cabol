@@ -49,6 +49,29 @@ let test_no_map_compatibility _ =
   | None -> assert_failure "source-free narrowing must compile"
   | Some artifact -> assert_equal None artifact.source_map_v3
 
+let test_narrowing_optimization_levels _ =
+  let filename = "b05-levels.clog" in
+  List.iter (fun optimization ->
+    let config = { (Cabol_backend.Backend_config.default ()) with
+      optimization; emit_source_map = true } in
+    let outcome = Surface.compile ~name:filename ~config source in
+    match outcome.Cabol_backend.Compile.artifacts with
+    | None -> assert_failure "mapped narrowing must compile"
+    | Some artifact ->
+        assert_equal optimization artifact.effective_optimization;
+        let map = match artifact.source_map_v3 with
+          | Some map -> map | None -> assert_failure "explicit map request was ignored" in
+        let decoded = match Reader.decode ~empty_policy:Reader.Require_nonempty map with
+          | Ok d -> d | Error e -> assert_failure (Reader.error_to_string e) in
+        let points = decoded.named_mappings |> List.filter_map
+          (fun (m : Reader.named_mapping) -> if m.name = "Ctx" then
+             Some (m.source, m.original_line, m.original_column) else None)
+          |> List.sort_uniq compare in
+        assert_equal ~msg:"all levels retain exactly the three original Ctx tokens"
+          [filename,1,11; filename,3,7; filename,5,3] points)
+    Cabol_common.Optimization_level.[O0; O1; O2; O3]
+
 let () = run_test_tt_main ("B05 node origins" >::: [
   "parsed declaration and nested uses" >:: test_narrowing_occurrences;
+  "parsed origins through O0-O3" >:: test_narrowing_optimization_levels;
   "source-free no-map compatibility" >:: test_no_map_compatibility])
