@@ -9,3 +9,10 @@ val add : t -> route:L4_public_route_runner.Route.t ->
   generation_a:Qualification_execution.generation -> generation_b:Qualification_execution.generation -> unit
 val finish : t -> unit
 val abort : t -> unit
+module For_test : sig
+  val compiler_identity : route:L4_public_route_runner.Route.t -> (string * string) list -> string
+  (** Explicit Bundle writer fixture; never a fabricated accepted route. *)
+  val publish_fixture : ?failure:Qualification_candidate_bundle.For_test.failure ->
+    repo_root:string -> parent:string -> destination_leaf:string ->
+    routes:L4_public_route_runner.Route.t list -> unit -> unit
+end

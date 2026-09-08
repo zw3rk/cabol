@@ -17,17 +17,17 @@ type output = { bundle : Bundle.t; destination : string; publisher : Unix.file_d
 type t = { inputs : Inputs.t; census : Runner.t; executables : (string * string) list;
            outputs : output list; mutable closed : bool }
 
-let write_outcome output value =
+let write_outcome publisher value =
   let bytes = Core.encode value |> Bytes.of_string in
-  ignore (Unix.lseek output.publisher 0 Unix.SEEK_SET);
+  ignore (Unix.lseek publisher 0 Unix.SEEK_SET);
   let rec loop offset =
     if offset < Bytes.length bytes then (
-      let count = Unix.write output.publisher bytes offset (Bytes.length bytes - offset) in
+      let count = Unix.write publisher bytes offset (Bytes.length bytes - offset) in
       require (count > 0) "publisher write made no progress";
       loop (offset + count)) in
   loop 0;
-  Unix.ftruncate output.publisher (Bytes.length bytes);
-  os (Os.fsync output.publisher)
+  Unix.ftruncate publisher (Bytes.length bytes);
+  os (Os.fsync publisher)
 let initial_outcome status fields = `Assoc
     (["schema", str "cabol.family.qualification-publisher/1"; "status", str status] @ fields)
 let close (output : output) =
@@ -37,7 +37,7 @@ let abort_output (output : output) =
     Fun.protect ~finally:(fun () -> close output) (fun () ->
         if not output.published then (
           (* Retain a visible failure record before attempting owned staging cleanup. *)
-          write_outcome output (initial_outcome "FAILED-INCOMPLETE"
+          write_outcome output.publisher (initial_outcome "FAILED-INCOMPLETE"
               ["error", str "owner terminated before publication completed"]);
           Bundle.abort output.bundle))
 let abort t =
@@ -76,7 +76,7 @@ let from_environment ~repo_root ~closure_root ~commit ~tree ~executables ~census
           let output = {bundle; destination = Filename.concat parent destination_leaf;
                         publisher; published = false; closed = false} in
           opened := output :: !opened;
-          write_outcome output (initial_outcome "RUNNING-UNACCEPTED" []);
+          write_outcome output.publisher (initial_outcome "RUNNING-UNACCEPTED" []);
           Bundle.add_inputs bundle (Inputs.payloads inputs)) leaves;
       Some {inputs; census; executables; outputs = List.rev !opened; closed = false}
     with error ->
@@ -84,14 +84,34 @@ let from_environment ~repo_root ~closure_root ~commit ~tree ~executables ~census
           Printf.eprintf "qualification incomplete cleanup: %s\n%!" (Printexc.to_string cleanup)) !opened;
       raise error)
 
+let compiler_identity ~route executables = List.assoc (Runner.Route.language route) executables
+
 let add t ~route ~reproducible ~publication_a ~publication_b ~generation_a ~generation_b =
   require (not t.closed) "closed producer";
   let candidate = Core.capture ~census:t.census ~route ~reproducible ~publication_a ~publication_b |> get in
   Inputs.bind_candidate t.inputs candidate;
-  let compiler_sha256 = List.assoc (Runner.Route.language route) t.executables in
+  let compiler_sha256 = compiler_identity ~route t.executables in
   let execution = Execution.capture ~route ~reproducible ~publication_a ~publication_b
       ~generation_a ~generation_b ~compiler_sha256 |> get in
   List.iter (fun output -> Bundle.add output.bundle ~route ~execution candidate) t.outputs
+
+let record_publication ~destination ~publisher (result : Bundle.publication) =
+  let provenance_sha256 = sha (read (Filename.concat destination "provenance.json")) in
+  let durability = match result.durability with
+    | Bundle.Confirmed -> `Assoc ["state", str "confirmed"; "reason", `Null]
+    | Bundle.Uncertain reason -> `Assoc ["state", str "uncertain"; "reason", str reason] in
+  let outcome = initial_outcome "UNACCEPTED"
+      ["candidate_sha256", str result.candidate_sha256; "provenance_sha256", str provenance_sha256;
+       "outcome", str "published"; "durability", durability] in
+  (* A failed outcome write is an explicit caller failure. Published evidence
+     survives; the caller never converts uncertainty to ordinary success. *)
+  Printf.printf "qualification publisher %s: %s%!" destination (Core.encode outcome);
+  write_outcome publisher outcome;
+  result.candidate_sha256, provenance_sha256, result.durability
+
+let require_confirmed = function
+  | Bundle.Confirmed -> ()
+  | Bundle.Uncertain reason -> fail ("published with durability uncertainty; evidence retained: " ^ reason)
 
 let finish t =
   require (not t.closed) "closed producer";
@@ -99,22 +119,23 @@ let finish t =
   let identities = List.map (fun output ->
       let result = Bundle.finish output.bundle in
       output.published <- true;
-      let provenance_sha256 = sha (read (Filename.concat output.destination "provenance.json")) in
-      let durability = match result.durability with
-        | Bundle.Confirmed -> `Assoc ["state", str "confirmed"; "reason", `Null]
-        | Bundle.Uncertain reason -> `Assoc ["state", str "uncertain"; "reason", str reason] in
-      let outcome = initial_outcome "UNACCEPTED"
-          ["candidate_sha256", str result.candidate_sha256; "provenance_sha256", str provenance_sha256;
-           "outcome", str "published"; "durability", durability] in
-      (* Print and preserve the exact typed outcome. A failed publisher write is an
-         explicit caller failure, never permission to delete published evidence. *)
-      Printf.printf "qualification publisher %s: %s%!" output.destination (Core.encode outcome);
-      write_outcome output outcome;
+      let identity = record_publication ~destination:output.destination ~publisher:output.publisher result in
       close output;
-      result.candidate_sha256, provenance_sha256, result.durability) t.outputs in
+      identity) t.outputs in
   t.closed <- true;
   let pairs = List.map (fun (a,b,_) -> a,b) identities |> List.sort_uniq compare in
   require (List.length pairs = 1) "same held inputs produced different candidate/provenance bytes";
-  List.iter (fun (_,_,durability) -> match durability with
-      | Bundle.Confirmed -> ()
-      | Bundle.Uncertain reason -> fail ("published with durability uncertainty; evidence retained: " ^ reason)) identities
+  List.iter (fun (_,_,durability) -> require_confirmed durability) identities
+
+module For_test = struct
+  let compiler_identity = compiler_identity
+  let publish_fixture ?failure ~repo_root ~parent ~destination_leaf ~routes () =
+    let descriptor = os (Os.open_directory_nofollow parent) in
+    let publisher = Fun.protect ~finally:(fun () -> ignore (Os.close descriptor)) (fun () ->
+        os (Os.open_exclusive_regular_at descriptor (destination_leaf ^ ".publisher.json") 0o600)) in
+    Fun.protect ~finally:(fun () -> ignore (Os.close publisher)) (fun () ->
+        write_outcome publisher (initial_outcome "RUNNING-UNACCEPTED" []);
+        let result = Bundle.For_test.publish_fixture ?failure ~repo_root ~parent ~destination_leaf ~routes () in
+        ignore (record_publication ~destination:(Filename.concat parent destination_leaf) ~publisher result);
+        require_confirmed result.durability)
+end
