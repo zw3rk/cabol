@@ -288,6 +288,39 @@ let publication_identity path =
             (if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
              else path))
 
+(** Existing inodes settle identity without requiring directory writes. For
+    two absent names, let the destination filesystem compare the actual leaf
+    spellings in an exclusive child directory. This preserves its case and
+    Unicode normalization rules without reproducing them in the compiler.
+    Only the private probe is created; source/output entries remain untouched. *)
+let absent_names_alias left right =
+  let parent = Filename.dirname left in
+  if parent <> Filename.dirname right then Ok false
+  else
+    match stat_for_identity parent with
+    | Error message -> Error message
+    | Ok `Absent -> Ok false
+    | Ok (`Present _) ->
+    try
+      let probe_dir =
+        Filename.temp_dir ~temp_dir:parent ~perms:0o700 "pascard-alias-" ""
+      in
+      let probe_left = Filename.concat probe_dir (Filename.basename left) in
+      let probe_right = Filename.concat probe_dir (Filename.basename right) in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Unix.unlink probe_left with
+           | Unix.Unix_error (Unix.ENOENT, _, _) -> ());
+          Unix.rmdir probe_dir)
+        (fun () ->
+          let fd = Unix.openfile probe_left [ Unix.O_CREAT; Unix.O_EXCL; Unix.O_WRONLY ] 0o600 in
+          Unix.close fd;
+          same_file_identity probe_left probe_right)
+    with
+    | Sys_error message -> Error message
+    | Unix.Unix_error (error, operation, path) ->
+        Error (Printf.sprintf "%s(%s): %s" operation path (Unix.error_message error))
+
 let paths_alias left right =
   if String.equal left right then Ok true
   else
@@ -295,7 +328,13 @@ let paths_alias left right =
     | Error message, _ | _, Error message -> Error message
     | Ok left_identity, Ok right_identity ->
         if String.equal left_identity right_identity then Ok true
-        else same_file_identity left right
+        else
+          match stat_for_identity left, stat_for_identity right with
+          | Error message, _ | _, Error message -> Error message
+          | Ok (`Present a), Ok (`Present b) ->
+              Ok (a.Unix.st_dev = b.Unix.st_dev && a.Unix.st_ino = b.Unix.st_ino)
+          | Ok `Absent, Ok `Absent -> absent_names_alias left_identity right_identity
+          | Ok (`Present _), Ok `Absent | Ok `Absent, Ok (`Present _) -> Ok false
 
 (** The installed five-output profile has six distinct filesystem roles: the
     source and five destinations. Reject every alias before the source is
