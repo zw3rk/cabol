@@ -950,9 +950,13 @@ let test_v2_size_and_cost_envelopes _ =
      Credential tag 0/1) moved pretty to 211,378 (compact 97,838, map
      38,476, flat 1,707, double 1,713 — all still inside their caps);
      new pretty cap = measurement + ~7%. *)
+  (* Canonical bounds/provenance measurements: pretty243781, compact112505,
+     map42012, Flat candidate1888, double-CBOR candidate1894. Each changed
+     strict (<) limit is measured + 1, with no rounding or unmeasured growth
+     allowance. Existing CPU/memory limits still fit and remain unchanged. *)
   check Envelope.Fc01 fc01_source "FC01-v2"
-    { pretty = 226_000; compact = 105_000; map = 39_000; flat = 1_720;
-      double_cbor = 1_730; cpu = 34_000_000; memory = 135_000 }
+    { pretty = 243_782; compact = 112_506; map = 42_013; flat = 1_889;
+      double_cbor = 1_895; cpu = 34_000_000; memory = 135_000 }
     ~accept_data:(data ~outputs:[("ben", 40)] ["ben"])
     ~reject_data:(Fixture.to_script_context_data ~signatories:["ben"]
       ~validity_lower:999 ~output_addrs:[("ben", 40)]

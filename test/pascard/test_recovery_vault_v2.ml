@@ -293,12 +293,15 @@ let test_v2_fc05_retained_artifact_evidence _ =
        Exact-span repair (2026-08-29): claim.paid.filter maps to the
        beneficiary token (col 43); map_chars 40273 -> 40357. PC-02
        (2026-08-31): re-pinned map_chars 40357 -> 40202 on the same gated
-       FC05 route; fingerprint/pretty/compact unchanged. *)
-    { fingerprint = "a1eeaf891eba4b7f5a488bfae46c07a9";
+       FC05 route; fingerprint/pretty/compact unchanged.
+       Approved canonical bounds/provenance composition: measurements use the
+       same retained source, filename, output file and default configuration.
+       The Flat bytes below remain an unvalidated candidate. *)
+    { fingerprint = "75566389a6e358a0058f174e15780f45";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 221841;
-      compact_chars = 100935;
-      map_chars = 40202 }
+      pretty_chars = 256401;
+      compact_chars = 114225;
+      map_chars = 45695 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -460,10 +463,10 @@ let test_v2_fc05_retained_artifact_evidence _ =
      hash re-measured again below. S1 validation fixes (2026-08-22):
      Set dedup + fail-closed tag checks re-measured 1851 bytes, hash
      re-measured below. *)
-  assert_equal ~printer:string_of_int 1851
+  assert_equal ~printer:string_of_int 2107
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "e4633f4b512bb8adc9730487db6f85fb8cfca0efa0fc2239d2ebd9cb2f649f33"
+    "eba5116b1e898d946d3ec1c4249f72c3d300b02f787171d26c225b3a3a7d8110"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -513,19 +516,22 @@ let test_v2_fc05_retained_artifact_evidence _ =
      S1 validation fixes (2026-08-22): Set dedup + fail-closed tag checks
      re-measured Claim CPU 31,523,117 memory 124,808; Cancel unchanged. *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    31523117 claim_cpu;
+    34389865 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    124808 claim_memory;
+    137546 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    11992684 cancel_cpu;
+    14174338 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
-    45552 cancel_memory;
-  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 230000);
+    55386 cancel_memory;
+  (* Changed finite limits are exactly measured + 1 because these assertions
+     use strict (<). No rounding or allowance for unmeasured growth is added;
+     the unchanged limits retain their existing headroom. *)
+  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 256402);
   assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 140000);
-  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 45000);
+  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 45696);
   (* S1 rebased: Claim measured CPU 30,246,563 memory 120,140. *)
-  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 34000000);
-  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 135000);
+  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 34389866);
+  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 137547);
   assert_bool "v2 FC05 Cancel CPU finite ceiling" (cancel_cpu < 22000000);
   assert_bool "v2 FC05 Cancel memory finite ceiling" (cancel_memory < 87000)
 
