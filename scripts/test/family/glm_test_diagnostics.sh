@@ -2,6 +2,9 @@
 # Local test diagnostics only; never sources or dispatches a model provider.
 glm_test_report_failure() {
   local status="$1" line="$2" command="$3" source_file="$4"
+  # set +e surrounds expected nonzero waits. Preserve only exits that would
+  # stop the test, not the timeout/signal results the test intends to inspect.
+  case "$-" in *e*) ;; *) return 0 ;; esac
   printf 'CASE=%s\nEXIT=%s\nFILE=%s\nLINE=%s\nCOMMAND=%s\n' \
     "${GLM_TEST_CASE:-setup}" "$status" "$source_file" "$line" "$command" \
     >>"$workdir/failure.txt" || :
