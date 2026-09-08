@@ -51,7 +51,7 @@ let test_exclusive_incomplete_output _ =
   let output = Output.start ~policy_preview:None ~repo_root ~destination in
   assert_bool "existing destination" (reject (fun () -> ignore (Output.start ~policy_preview:None ~repo_root ~destination)));
   assert_bool "incomplete source set cannot finalize"
-    (reject (fun () -> Output.finish output ~evidence:"neutral fixture"));
+    (reject (fun () -> Output.finish output ~vectors:[] ~evidence:"neutral fixture"));
   assert_equal [] (Sys.readdir destination |> Array.to_list);
   Output.abort output;
   assert_bool "owned incomplete output removed" (not (Sys.file_exists destination));
@@ -76,7 +76,21 @@ let test_preview_binding _ =
       assert_bool "manifest mutation cannot retain original binding"
         (reject (fun () -> Output.verify_inputs output)))
 
+let test_generic_table _ =
+  let vectors = List.init 12 (fun n -> "test-only-" ^ string_of_int n,
+      Cabol_uplc.Uplc_ast.I (Z.of_int n)) in
+  let rows = List.mapi (fun n (id, _) -> `Assoc ["key", `String ("generic/" ^ id);
+      "input", `List [`String "i"; `Int n]]) vectors in
+  Output.For_test.validate_generic ~vectors ~observations:rows;
+  let wrong = `Assoc ["key", `String "generic/test-only-0"; "input", `List [`String "i"; `Int 99]] in
+  List.iter (fun observations -> assert_bool "generic input table rejects replacement/missing/duplicate"
+      (reject (fun () -> Output.For_test.validate_generic ~vectors ~observations)))
+    [wrong :: List.tl rows; List.tl rows; List.hd rows :: rows];
+  assert_bool "vector identity duplicate" (reject (fun () ->
+      Output.For_test.validate_generic ~vectors:(List.hd vectors :: List.tl (List.tl vectors)) ~observations:rows))
+
 let () = run_test_tt_main ("private-source-output" >::: [
+    "generic actual input table" >:: test_generic_table;
     "policy snapshot bytes" >:: test_policy_snapshot;
     "frozen manifest binding" >:: test_preview_binding;
     "exclusive incomplete output" >:: test_exclusive_incomplete_output])

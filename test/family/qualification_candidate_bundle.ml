@@ -187,6 +187,9 @@ let finish t =
 
 module For_test = struct
   type failure = injected_failure = After_candidate | After_provenance | Parent_sync
+  let finish_fixture ?failure t =
+    finalize ?failure t (`Assoc ["schema", `String "cabol.family.writer-fixture/1";
+        "status", `String "TEST-ONLY-NOT-EVIDENCE"])
   let publish_fixture ?failure ~repo_root ~parent ~destination_leaf ~routes () =
     let fixture = `Assoc ["schema", `String "cabol.family.writer-fixture/1";
         "status", `String "TEST-ONLY-NOT-EVIDENCE"] in

@@ -629,7 +629,7 @@ let () =
         ("implementations", arr (List.rev !records)) ]
   in
   (match sidecar with
-   | Some sidecar -> Qualification_source_output.finish sidecar ~evidence:(payload ^ "\n")
+   | Some sidecar -> Qualification_source_output.finish sidecar ~vectors ~evidence:(payload ^ "\n")
    | None -> Out_channel.with_open_text out_path (fun oc ->
        Out_channel.output_string oc payload;
        Out_channel.output_char oc '\n'));
