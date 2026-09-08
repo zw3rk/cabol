@@ -1,0 +1,374 @@
+[
+  {
+    "label": "Fc05_cps-baseline-compile",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-c",
+      "client.ml"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Fc05_cps-baseline",
+    "side": "baseline",
+    "exit": 0,
+    "seconds": 0.09087649965658784,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "Fc05_cps-baseline-link",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-linkpkg",
+      "-o",
+      "client.byte",
+      "client.cmo"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Fc05_cps-baseline",
+    "side": "baseline",
+    "exit": 0,
+    "seconds": 0.07709595933556557,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "Fc05_cps-baseline-run",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlrun",
+      "client.byte"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Fc05_cps-baseline",
+    "side": "baseline",
+    "exit": 0,
+    "seconds": 0.5102442498318851,
+    "stdout_sha256": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "label": "Fc05_cps-candidate-compile",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-c",
+      "client.ml"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Fc05_cps-candidate",
+    "side": "candidate",
+    "exit": 0,
+    "seconds": 0.0763242500834167,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "Fc05_cps-candidate-link",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-linkpkg",
+      "-o",
+      "client.byte",
+      "client.cmo"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Fc05_cps-candidate",
+    "side": "candidate",
+    "exit": 0,
+    "seconds": 0.0829144581221044,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "Fc05_cps-candidate-run",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlrun",
+      "client.byte"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Fc05_cps-candidate",
+    "side": "candidate",
+    "exit": 0,
+    "seconds": 0.42842720821499825,
+    "stdout_sha256": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "label": "Fc05_cps-stale-client-candidate-link",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-linkpkg",
+      "-o",
+      "stale.byte",
+      "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Fc05_cps-baseline/client.cmo"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Fc05_cps-candidate",
+    "side": "candidate",
+    "exit": 2,
+    "seconds": 0.08997991681098938,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "945ab70b8a8983a169df59b863be092d6463f93989e5292506cf392057a13bbc"
+  },
+  {
+    "label": "Smoke-baseline-compile",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-c",
+      "client.ml"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Smoke-baseline",
+    "side": "baseline",
+    "exit": 0,
+    "seconds": 0.06267395801842213,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "Smoke-baseline-link",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-linkpkg",
+      "-o",
+      "client.byte",
+      "client.cmo"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Smoke-baseline",
+    "side": "baseline",
+    "exit": 0,
+    "seconds": 0.08053862489759922,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "Smoke-baseline-run",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlrun",
+      "client.byte"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Smoke-baseline",
+    "side": "baseline",
+    "exit": 0,
+    "seconds": 0.029307791031897068,
+    "stdout_sha256": "976f6709f7d7258c55cf1f9d863ca51415bdf90df28bd4989a5311f32522a3fc",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "label": "Smoke-candidate-compile",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-c",
+      "client.ml"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Smoke-candidate",
+    "side": "candidate",
+    "exit": 0,
+    "seconds": 0.0682489168830216,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "Smoke-candidate-link",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-linkpkg",
+      "-o",
+      "client.byte",
+      "client.cmo"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Smoke-candidate",
+    "side": "candidate",
+    "exit": 0,
+    "seconds": 0.08467512484639883,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "Smoke-candidate-run",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlrun",
+      "client.byte"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Smoke-candidate",
+    "side": "candidate",
+    "exit": 0,
+    "seconds": 0.02875133417546749,
+    "stdout_sha256": "976f6709f7d7258c55cf1f9d863ca51415bdf90df28bd4989a5311f32522a3fc",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "label": "Smoke-stale-client-candidate-link",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.karda",
+      "-linkpkg",
+      "-o",
+      "stale.byte",
+      "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Smoke-baseline/client.cmo"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review/Smoke-candidate",
+    "side": "candidate",
+    "exit": 2,
+    "seconds": 0.08713958412408829,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "bf9e888601832b0933898ef186249b457bcd044711a3baa83754bcde9881ee61"
+  },
+  {
+    "label": "baseline-fc05_cps-inference",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.backend,cabol.cps,cabol.common,cabol.kernel,yojson,unix",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-karda-api-baseline-20260908/_build/default/src/karda/.cabol_karda.objs/byte",
+      "-open",
+      "Cabol_karda",
+      "-i",
+      "/Users/angerman/Projects/zw3rk/cabol-karda-api-baseline-20260908/src/karda/fc05_cps.ml"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review",
+    "side": "baseline",
+    "exit": 0,
+    "seconds": 0.147451207973063,
+    "stdout_sha256": "7fc245fbc9e48f07ae9af3c9f8b0c4564e55e6d53c53632329c27ef55948519e",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "baseline-smoke-inference",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.backend,cabol.cps,cabol.common,cabol.kernel,yojson,unix",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-karda-api-baseline-20260908/_build/default/src/karda/.cabol_karda.objs/byte",
+      "-open",
+      "Cabol_karda",
+      "-i",
+      "/Users/angerman/Projects/zw3rk/cabol-karda-api-baseline-20260908/src/karda/smoke.ml"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review",
+    "side": "baseline",
+    "exit": 0,
+    "seconds": 0.0692431665956974,
+    "stdout_sha256": "0b3b0fa14aedb32d664fb71766c74f6b07cfa4672112248093a186f689dec332",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "candidate-fc05_cps-inference",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.backend,cabol.cps,cabol.common,cabol.kernel,yojson,unix",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-karda-astra-completion-20260908/_build/default/src/karda/.cabol_karda.objs/byte",
+      "-open",
+      "Cabol_karda",
+      "-i",
+      "/Users/angerman/Projects/zw3rk/cabol-karda-astra-completion-20260908/src/karda/fc05_cps.ml"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review",
+    "side": "candidate",
+    "exit": 0,
+    "seconds": 0.07075324980542064,
+    "stdout_sha256": "7fc245fbc9e48f07ae9af3c9f8b0c4564e55e6d53c53632329c27ef55948519e",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "label": "candidate-smoke-inference",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "ocamlfind",
+      "ocamlc",
+      "-package",
+      "cabol.backend,cabol.cps,cabol.common,cabol.kernel,yojson,unix",
+      "-I",
+      "/Users/angerman/Projects/zw3rk/cabol-karda-astra-completion-20260908/_build/default/src/karda/.cabol_karda.objs/byte",
+      "-open",
+      "Cabol_karda",
+      "-i",
+      "/Users/angerman/Projects/zw3rk/cabol-karda-astra-completion-20260908/src/karda/smoke.ml"
+    ],
+    "cwd": "/private/tmp/cabol-completion-20260908/karda-final-independent-astra-review",
+    "side": "candidate",
+    "exit": 0,
+    "seconds": 0.0777765829116106,
+    "stdout_sha256": "0b3b0fa14aedb32d664fb71766c74f6b07cfa4672112248093a186f689dec332",
+    "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  }
+]
