@@ -170,7 +170,7 @@ let finalize ?failure t candidate =
   ignore (Os.close t.parent);
   let durability = match sync with
     | Ok () -> Confirmed
-    | Error error -> raise (Rejected ("candidate visible but parent sync uncertain: " ^ Os.error_message error)) in
+    | Error error -> Uncertain (Os.error_message error) in
   {candidate_sha256; durability}
 
 let finish t =
