@@ -223,6 +223,7 @@ let normalized_uplc_program (program : Uplc.program) : Uplc.program =
         Uplc.Pair
           (left_typ, right_typ, normalize_constant left, normalize_constant right)
   and normalize_term = function
+    | Uplc.TLocated (_, term) -> normalize_term term
     | Uplc.Var name -> Uplc.Var (normalize_name name)
     | Uplc.Delay term -> Uplc.Delay (normalize_term term)
     | Uplc.Lambda (name, body) ->

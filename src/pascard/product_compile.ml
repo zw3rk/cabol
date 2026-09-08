@@ -1,4 +1,4 @@
-(** PasCard product compiler: host AST and singular v2 source route →
+(* PasCard product compiler: host AST and singular v2 source route →
     [Compile.compile_from_cps].
 
     Gate 3 + C01 steps 1–5+: product track produces UPLC without the CABOL
@@ -497,7 +497,7 @@ let effective_purpose ?purpose (prog : Ast.program) :
         (Option.value prog.purpose
            ~default:Cabol_kernel.Script_context.Spending)
 
-let compile_cardano_plan ?filename ?output_file ?source ?plutus_primary
+let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
     (plan : Lower.cardano_plan) : Compile.compile_outcome =
   match plan with
   | Lower.Scalar { signers; deadline; paid } ->
@@ -564,21 +564,18 @@ let compile_cardano_plan ?filename ?output_file ?source ?plutus_primary
          surface compiled this plan — there the narrowed variant, stated
          by [with ctx.script as … do], is the gate. *)
       (match (filename, source) with
-      | Some filename, Some source -> (
-          match plutus_primary with
-          | Some primary ->
-              Script_record.compile_with_source_located ~purpose ~target
-                ~redeemer ~gated ~signer ~validity ~filename
-                ~output_file:(Option.value output_file ~default:"out.uplc")
-                ~source ~plutus_primary:primary ()
-          | None ->
-              Script_record.compile_with_source ~purpose ~target ~redeemer
-                ~gated ~signer ~validity ~filename
-                ~output_file:(Option.value output_file ~default:"out.uplc")
-                ~source ())
+      | Some filename, Some source ->
+          Script_record_core.compile_with_source_config ?config ~purpose ~target
+            ~redeemer ~gated ~signer ~validity ~filename
+            ~output_file:(Option.value output_file ~default:"out.uplc") ~source
+            ~plutus_primary:(Option.value plutus_primary
+              ~default:(Script_record_core.default_plutus_primary ~filename)) ()
       | _ ->
-          Script_record.compile ~purpose ~target ~redeemer ~gated ~signer
-            ~validity ())
+          Script_record_core.compile_with_source_config ?config ~purpose ~target
+            ~redeemer ~gated ~signer ~validity
+            ~filename:"pascard-script-record.pascard" ~output_file:"out.uplc" ~source:""
+            ~plutus_primary:(Script_record_core.default_plutus_primary ~filename:"pascard-script-record.pascard") ())
+
 (* adv0821 S3: the typed-surface FC01/FC03 fast-path dispatch used to live
    here — [extract_typed_fc01]/[extract_typed_fc03] (admission of the exact
    fixture literals ben/1000/40 and 2-of-a1,a2,a3), [wirth_lexer_envelope],
@@ -663,7 +660,7 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
   | Ok (Lower.Cardano plan) -> (
       match plan with
       | Lower.Script_record _ ->
-          compile_cardano_plan ~filename ?output_file ~source
+          compile_cardano_plan ~config ~filename ?output_file ~source
             ~plutus_primary plan
       | _ -> (
           match prog.target with
@@ -686,7 +683,7 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
                     ];
                 }
               else
-                compile_cardano_plan ~filename ?output_file ~source plan))
+                compile_cardano_plan ~config ~filename ?output_file ~source plan))
 
 (** Like [compile_program], but threads source path / text for residual
     source-map sites (OX-E10 script-record). Pre-review public signature. *)
@@ -730,7 +727,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
       Compile.compile_from_cps config input
   | Ok (Lower.Cardano plan) -> (
       match plan with
-      | Lower.Script_record _ -> compile_cardano_plan plan
+      | Lower.Script_record _ -> compile_cardano_plan ~config plan
       | _ -> (
           match prog.target with
           | Some ((Ast.Cardano_uplc_v1 | Ast.Cardano_uplc_v2) as t) ->
@@ -751,7 +748,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
                         ~language_id ~origin:Diagnostic.Lowering ();
                     ];
                 }
-              else compile_cardano_plan plan))
+              else compile_cardano_plan ~config plan))
 
 let compile_parsed_source ?config ?purpose ?(filename = "<input>") ?output_file
     ?detailed (src : string) (prog : Ast.program) : Compile.compile_outcome =
@@ -3772,35 +3769,38 @@ let cost_report_json (out : Compile.compile_outcome) : string =
 (** Flat-encode UPLC text via [pluc] (same approach as [cabol.ml] blueprint).
     Returns [Error] when pluc is missing or conversion fails. *)
 let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
-  let tmp_in = Filename.temp_file "pascard_bp_" ".uplc" in
-  let tmp_out = Filename.temp_file "pascard_bp_" ".flat" in
-  let oc = open_out tmp_in in
-  output_string oc uplc_text;
-  close_out oc;
-  let cmd =
-    Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
-      (Filename.quote tmp_in) (Filename.quote tmp_out)
+  let with_private_temp suffix action =
+    let path, channel = Filename.open_temp_file ~mode:[Open_binary] "pascard_bp_" suffix in
+    Fun.protect
+      ~finally:(fun () ->
+        close_out_noerr channel;
+        try Sys.remove path with Sys_error _ -> ())
+      (fun () ->
+        Unix.fchmod (Unix.descr_of_out_channel channel) 0o600;
+        action path channel)
   in
-  let rc = Sys.command cmd in
-  let bytes_opt =
-    if rc = 0 && Sys.file_exists tmp_out then (
-      let ic = open_in_bin tmp_out in
-      let n = in_channel_length ic in
-      let b = Bytes.create n in
-      really_input ic b 0 n;
-      close_in ic;
-      Some b)
-    else None
-  in
-  (try Sys.remove tmp_in with _ -> ());
-  (try Sys.remove tmp_out with _ -> ());
-  match (rc, bytes_opt) with
-  | 0, Some b when Bytes.length b > 0 -> Ok b
-  | 0, _ -> Error "pluc flat encode produced empty output"
-  | rc, _ ->
-      Error
-        (Printf.sprintf
-           "pluc --output-format flat failed (exit %d); ensure pluc on PATH" rc)
+  try
+    with_private_temp ".uplc" (fun tmp_in input_channel ->
+      output_string input_channel uplc_text;
+      close_out input_channel;
+      with_private_temp ".flat" (fun tmp_out output_channel ->
+        close_out output_channel;
+        let cmd =
+          Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
+            (Filename.quote tmp_in) (Filename.quote tmp_out)
+        in
+        match Sys.command cmd with
+        | 0 ->
+            let bytes = In_channel.with_open_bin tmp_out (fun channel ->
+              Bytes.of_string (In_channel.input_all channel)) in
+            if Bytes.length bytes > 0 then Ok bytes
+            else Error "pluc flat encode produced empty output"
+        | rc -> Error (Printf.sprintf
+            "pluc --output-format flat failed (exit %d); ensure pluc on PATH" rc)))
+  with
+  | Sys_error message -> Error message
+  | Unix.Unix_error (error, operation, path) ->
+      Error (Printf.sprintf "%s(%s): %s" operation path (Unix.error_message error))
 
 (** PASC-5 CIP-57-shaped blueprint with **real** double-CBOR [compiledCode]
     when [pluc] is available; otherwise reports failure (no silent empty

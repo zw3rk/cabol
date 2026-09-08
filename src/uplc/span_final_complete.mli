@@ -20,6 +20,15 @@ type enhanced_mapping = Span_flatten_stack.mapping_entry
     [LocUseSite] (synthetic name; loc is the using statement) or
     [LocDecl] (source-level name; loc is the declaration line).
 
+    A [TLocated] variable occurrence supplies a use location only when the
+    name is absent from [use_locs]. Thus an explicit declaration in [loc_map]
+    can coexist with derived occurrence locations, while an explicit use
+    queue remains authoritative.
+
+    When [pretty=true], the emitted UPLC has newlines + 2-space indentation
+    inserted at lambda boundaries and around Lambda-headed applications.
+    Default is [false] so existing callers keep single-line output.
+
     The propagation pass in [Span_tree_enhanced] then prefers a
     [LocUseSite] sibling over a [LocDecl] parent — promoting the
     most precise loc up the tree instead of pinning every reference
@@ -31,11 +40,6 @@ val generate_complete :
   synthetic_names:(string, unit) Hashtbl.t ->
   term ->
   string * enhanced_mapping list
-(** When [pretty=true], the emitted UPLC has newlines + 2-space
-    indentation inserted at lambda boundaries and around
-    Lambda-headed applications. Default is [false] so existing
-    callers (the CLI compile, the sourcemap goldens) keep their
-    single-line output. *)
 
 (** Convert enhanced mappings to source map format *)
 val enhanced_to_source_map : 

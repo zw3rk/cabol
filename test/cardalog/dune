@@ -354,3 +354,18 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+(test
+ (name test_b05_origins)
+ (modules test_b05_origins)
+ (libraries cabol.cardalog cabol.backend ounit2 yojson)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+(test
+ (name test_rb01_installed)
+ (modules test_rb01_installed retained_uplc family_frozen_data family_strict_json)
+ (libraries cardalog_public_compile_test_support cabol.cardalog cabol.backend
+   cabol.kernel cabol.uplc ounit2 unix yojson zarith)
+ (deps (package cabol)
+   ../../test/family/family_contract_coverage.json
+   ../../test/family/frozen_semantic_cases.json
+   (glob_files ../../examples/family/contracts/*/cardalog/*.clog))
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

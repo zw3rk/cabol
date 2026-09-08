@@ -88,6 +88,7 @@ let mk_value v = TValue v
     TIf branches) — never argument positions. *)
 let rec has_terminal_unit term =
   match term with
+  | TLocated (_, term) -> has_terminal_unit term
   | TValue VUnit -> true
   | TLet (_, _, body) -> has_terminal_unit body
   | TLetCont (_, _, cont_body, _) -> has_terminal_unit cont_body
@@ -101,6 +102,8 @@ let rec has_terminal_unit term =
     are preserved. *)
 let rec replace_terminal_unit term replacement =
   match term with
+  | TLocated (loc, term) ->
+      TLocated (loc, replace_terminal_unit term replacement)
   | TValue VUnit -> replacement
   | TLet (x, e, body) ->
       TLet (x, e, replace_terminal_unit body replacement)

@@ -7,6 +7,7 @@ let term_names (t : C.term) : (string, unit) Hashtbl.t =
   let seen = Hashtbl.create 64 in
   let add name = if not (Hashtbl.mem seen name) then Hashtbl.add seen name () in
   let rec walk = function
+    | C.TLocated (_, term) -> walk term
     | C.TValue _ | C.TError _ -> ()
     | C.TVar x -> add x
     | C.TLet (x, a, b) -> add x; walk a; walk b

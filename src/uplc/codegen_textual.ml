@@ -22,6 +22,7 @@ let plutus_v3_uplc_version = (1, 1, 0)
 (** Helper to extract field path from nested TSelect *)
 let rec extract_field_path term =
   match term with
+  | Cabol_cps.Cps_ast.TLocated (_, term) -> extract_field_path term
   | TSelect (inner, field) -> 
       (match extract_field_path inner with
        | Some (record_name, path) -> Some (record_name, path @ [field])
@@ -65,6 +66,8 @@ let fresh_cps_name source_name = fresh_name (sanitize_name source_name)
     binder uniques would otherwise create duplicate binders in the program. *)
 let alpha_freshen term =
   let rec go bindings = function
+    | Uplc_ast.TLocated (loc, term) ->
+        Uplc_ast.TLocated (loc, go bindings term)
     | Var name ->
         Var (Option.value ~default:name (List.assoc_opt name bindings))
     | Lambda (name, body) ->
@@ -241,16 +244,24 @@ let generate_value _env = function
           Lambda (x, Var x)
       | _ -> failwith (Printf.sprintf "Builtin %s not yet mapped" name))
 
-(** Generate UPLC term from CPS term *)
-let rec generate_term env = function
+(** Generate a UPLC term while carrying the nearest enclosing CPS origin.
+    Origins attach only to variable leaves, so optimizer redex shapes remain
+    unchanged. A nested [TLocated] replaces the inherited origin for exactly
+    its subtree. *)
+let rec generate_term_with_origin origin env = function
+  | Cabol_cps.Cps_ast.TLocated (loc, term) ->
+      generate_term_with_origin (Some loc) env term
   | TValue v -> generate_value env v
   | TVar x ->
-      Var (Env.lookup_var x env)
+      let var = Var (Env.lookup_var x env) in
+      (match origin with Some loc -> Uplc_ast.TLocated (loc, var) | None -> var)
   | TLet (x, t1, t2) ->
       (* Let binding becomes lambda application: (λx. t2) t1 *)
-      let t1_term = generate_term env t1 in
+      let t1_term = generate_term_with_origin origin env t1 in
       let name = fresh_cps_name x in
-      let t2_term = generate_term (Env.bind_var x name env) t2 in
+      let t2_term =
+        generate_term_with_origin origin (Env.bind_var x name env) t2
+      in
       Apply (Lambda (name, t2_term), t1_term)
   | TLetCont (k, params, cont_body, body) ->
       (* Continuation binding - create a lambda for the continuation *)
@@ -266,28 +277,41 @@ let rec generate_term env = function
         List.fold_right
           (fun (_, name) acc -> Lambda (name, acc))
           param_bindings
-          (generate_term cont_env cont_body)
+          (generate_term_with_origin origin cont_env cont_body)
       in
       let env' = Env.bind_cont k cont_lambda env in
-      generate_term env' body
+      generate_term_with_origin origin env' body
   | TApp (f, args) -> (
       (* Special case for builtin lambda application *)
-      match (f, args) with
-      | TValue (VBuiltin "lambda"), [ TVar param; body ] ->
+      match (Cabol_cps.Cps_ast.strip_locations f, args) with
+      | TValue (VBuiltin "lambda"), [ param_term; body ] -> (
+          match Cabol_cps.Cps_ast.strip_locations param_term with
+          | TVar param ->
           (* Transform (builtin:lambda param body) into Lambda.
              Sanitize the parameter name consistently with TVar references
              so the binder and uses agree (e.g., "I" → "I_v" everywhere). *)
           let name = fresh_cps_name param in
-          Lambda (name, generate_term (Env.bind_var param name env) body)
+          Lambda
+            (name,
+             generate_term_with_origin origin
+               (Env.bind_var param name env) body)
+          | _ ->
+              let f_term = generate_term_with_origin origin env f in
+              let args_terms =
+                List.map (generate_term_with_origin origin env) args
+              in
+              List.fold_left (fun acc arg -> Apply (acc, arg)) f_term args_terms)
       | _ ->
           (* Normal function application *)
-          let f_term = generate_term env f in
-          let args_terms = List.map (generate_term env) args in
+          let f_term = generate_term_with_origin origin env f in
+          let args_terms =
+            List.map (generate_term_with_origin origin env) args
+          in
           List.fold_left (fun acc arg -> Apply (acc, arg)) f_term args_terms)
   | TContApp (k, args) ->
       (* Continuation application *)
       let cont_term = alpha_freshen (Env.lookup_cont k env) in
-      let args_terms = List.map (generate_term env) args in
+      let args_terms = List.map (generate_term_with_origin origin env) args in
       List.fold_left (fun acc arg -> Apply (acc, arg)) cont_term args_terms
   | TPrimApp (op, args, k) -> (
       (* Primitive operation followed by continuation *)
@@ -296,23 +320,25 @@ let rec generate_term env = function
         | PError -> Error
         | PListContains -> (
             (* Special handling for list contains *)
-            match List.map (generate_term env) args with
+            match List.map (generate_term_with_origin origin env) args with
             | [ elem; list ] -> List_helpers.generate_list_contains elem list
             | _ -> failwith "PListContains expects exactly 2 arguments")
         | PListNth -> (
             (* Special handling for list nth *)
-            match List.map (generate_term env) args with
+            match List.map (generate_term_with_origin origin env) args with
             | [ index; list ] -> List_helpers.generate_list_nth index list
             | _ -> failwith "PListNth expects exactly 2 arguments")
         | PListLength -> (
             (* Special handling for list length *)
-            match List.map (generate_term env) args with
+            match List.map (generate_term_with_origin origin env) args with
             | [ list ] -> List_helpers.generate_list_length list
             | _ -> failwith "PListLength expects exactly 1 argument")
         | _ -> (
             let builtin = convert_primop op in
             let forced = force_builtin builtin in
-            let args_terms = List.map (generate_term env) args in
+            let args_terms =
+              List.map (generate_term_with_origin origin env) args
+            in
             match args_terms with
             | [] -> forced
             | [ a ] -> Apply (forced, a)
@@ -332,9 +358,13 @@ let rec generate_term env = function
       (* If-then-else using Force/Delay for laziness.
          IfThenElse is polymorphic (∀a.) so needs Force, plus we Force the
          result to evaluate the chosen Delay branch. *)
-      let cond_term = generate_term env cond in
-      let then_term = Delay (generate_term env then_branch) in
-      let else_term = Delay (generate_term env else_branch) in
+      let cond_term = generate_term_with_origin origin env cond in
+      let then_term =
+        Delay (generate_term_with_origin origin env then_branch)
+      in
+      let else_term =
+        Delay (generate_term_with_origin origin env else_branch)
+      in
       Force
         (Apply
            (Apply (Apply (force_builtin IfThenElse, cond_term),
@@ -361,7 +391,9 @@ let rec generate_term env = function
                        check LINKAGE SECTION declaration"
                       (String.concat "." field_path) record_name)
           in
-          let record_term = generate_term env (TVar record_name) in
+          let record_term =
+            generate_term_with_origin origin env (TVar record_name)
+          in
           let encoding =
             match List.assoc_opt record_name env.field_info.var_encodings with
             | Some enc -> enc
@@ -401,10 +433,12 @@ let rec generate_term env = function
              check LINKAGE SECTION declaration" field))
   | THalt t ->
       (* Halt just returns the value *)
-      generate_term env t
+      generate_term_with_origin origin env t
   | TError _msg ->
       (* Errors use the Error builtin *)
       Error
+
+let generate_term env term = generate_term_with_origin None env term
 
 let generate cps_term = generate_term Env.empty cps_term
 

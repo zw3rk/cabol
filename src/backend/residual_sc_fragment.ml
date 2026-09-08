@@ -190,6 +190,7 @@ let rec validate_no_fields_term (term : C.term) =
         validate_terms rest
   in
   match term with
+  | C.TLocated (_, term) -> validate_no_fields_term term
   | C.TValue _ | C.TVar _ | C.TError _ -> Ok ()
   | C.TSelect (_, field) ->
       error ~code:"A4G-E-FIELD-SELECT"
@@ -249,6 +250,7 @@ let private_name_candidates =
   [ "a4g0"; "a4g1"; "a4g2"; "a4g3"; "a4g4"; "a4g5"; "a4g6"; "a4g7" ]
 
 let rec reserve_term_names reserved = function
+  | C.TLocated (_, term) -> reserve_term_names reserved term
   | C.TValue _ | C.TError _ -> ()
   | C.TVar name -> Hashtbl.replace reserved name ()
   | C.TLet (name, value, body) ->
@@ -469,8 +471,10 @@ let list_walk_advance ~sp ~self ~xs ~tail_k ~tail ~next_args
               r.decrement_k))
         (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
 
-let list_walk_null ~sp ~xs ~null_k ~is_nil ~on_null ~on_element ~reject_term
+let list_walk_null ?overflow_sp ~sp ~xs ~null_k ~is_nil ~on_null ~on_element
+    ~reject_term
     (counter : remaining_counter_names option) =
+  let overflow_sp = Option.value ~default:sp overflow_sp in
   match counter with
   | None ->
       Cps_builder.letcont sp null_k [ is_nil ]
@@ -479,9 +483,11 @@ let list_walk_null ~sp ~xs ~null_k ~is_nil ~on_null ~on_element ~reject_term
   | Some r ->
       Cps_builder.letcont sp null_k [ is_nil ]
         (Cps_builder.if_ sp (v sp is_nil) on_null
-           (Cps_builder.letcont sp r.bound_k [ r.over_bound ]
-              (Cps_builder.if_ sp (v sp r.over_bound) reject_term on_element)
-              (Cps_builder.prim sp C.PLte [ v sp r.remaining; i sp 0 ]
+           (Cps_builder.letcont overflow_sp r.bound_k [ r.over_bound ]
+              (Cps_builder.if_ overflow_sp (v overflow_sp r.over_bound)
+                 reject_term on_element)
+              (Cps_builder.prim overflow_sp C.PLte
+                 [ v overflow_sp r.remaining; i overflow_sp 0 ]
                  r.bound_k)))
         (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
 
@@ -5422,10 +5428,23 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_sum_add_k = add_k;
       paid_sum_acc2 = acc2 }
 
-let bounded_value_paid_to_at_least_core ~sp ~outputs_data
+let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
+    ~filter_site ~sum_site ~threshold_site ~overflow_site ~outputs_data
     ~beneficiary_credential_term ~minimum_term ~bound ~reject ~overflow_reject
     ~success ~wrap_outputs
     (names : bounded_value_paid_to_at_least_core_names) =
+  (* Phase origins belong to the operations constructed here, independently
+     of the frozen generated-name/evidence allocation above. In particular,
+     distinct uses of the accumulator need not share its binder's origin. *)
+  let loop_sp = span loop_site and projection_sp = span projection_site in
+  let filter_sp = span filter_site and sum_sp = span sum_site in
+  let threshold_sp = span threshold_site and overflow_sp = span overflow_site in
+  (* Keep the pseudo-lambda chain raw: CPS passes recognize its binding
+     syntax structurally. Its enclosing fix application supplies the phase
+     origin to the whole chain; every nested operation owns its own span. *)
+  let fix_term sp body =
+    Cps_builder.app sp (C.TValue (C.VBuiltin "fix")) [ body ]
+  in
   let outputs_k = names.paid_outputs_list_k in
   let outputs = names.paid_outputs_list in
   let acc0 = names.paid_sum_identity in
@@ -5556,18 +5575,20 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
   let value_total = names.paid_value_total in
   let add_k = names.paid_sum_add_k in
   let acc2 = names.paid_sum_acc2 in
-  let ada_symbol = bytes sp (Bytes.of_string "") in
+  let ada_symbol = bytes sum_sp (Bytes.of_string "") in
   (* Advance the outputs fold with [next_acc]/[next_seen].  Parameter order
      after the list is (acc, seen, remaining?) and the fix below wraps the
      body in exactly that order. *)
   let advance_branch =
+    let sp = loop_sp in
     match paid_remaining with
-    | None -> C.TApp (C.TVar self, [ v sp tail; v sp next_acc; v sp next_seen ])
+    | None ->
+        Cps_builder.app sp (C.TVar self)
+          [ v sp tail; v sp next_acc; v sp next_seen ]
     | Some r ->
         Cps_builder.letcont sp r.decrement_k [ r.remaining2 ]
-          (C.TApp
-             (C.TVar self,
-              [ v sp tail; v sp next_acc; v sp next_seen; v sp r.remaining2 ]))
+          (Cps_builder.app sp (C.TVar self)
+             [ v sp tail; v sp next_acc; v sp next_seen; v sp r.remaining2 ])
           (Cps_builder.prim sp C.PSub
              [ v sp r.remaining; i sp 1 ] r.decrement_k)
   in
@@ -5579,6 +5600,7 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
      lovelace entry (empty symbol, empty name).  A non-Map Value fails the
      [PUnMapData] builtin and the validator fails closed. *)
   let inner_walk_body =
+    let sp = sum_sp in
     Cps_builder.letcont sp value_tn_null_k [ value_tn_nil ]
       (Cps_builder.if_ sp (v sp value_tn_nil)
          (Cps_builder.cont_app sp value_inner_resume_k [ v sp value_tn_acc ])
@@ -5594,10 +5616,9 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
                                  [ value_qty ]
                                  (Cps_builder.letcont sp value_inner_add_k
                                     [ value_inner_acc2 ]
-                                    (C.TApp
-                                       (C.TVar value_tn_self,
-                                        [ v sp value_inner_tail;
-                                          v sp value_inner_acc2 ]))
+                                    (Cps_builder.app sp (C.TVar value_tn_self)
+                                       [ v sp value_inner_tail;
+                                         v sp value_inner_acc2 ])
                                     (Cps_builder.prim sp C.PAdd
                                        [ v sp value_tn_acc; v sp value_qty ]
                                        value_inner_add_k))
@@ -5605,9 +5626,8 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
                                     [ v sp value_qty_data ] value_qty_k))
                               (Cps_builder.prim sp C.PSndPair
                                  [ v sp value_tn_head ] value_qty_data_k))
-                           (C.TApp
-                              (C.TVar value_tn_self,
-                               [ v sp value_inner_tail; v sp value_tn_acc ])))
+                           (Cps_builder.app sp (C.TVar value_tn_self)
+                              [ v sp value_inner_tail; v sp value_tn_acc ]))
                         (Cps_builder.prim sp C.PEqualsByteString
                            [ ada_symbol; v sp value_tn ] value_tn_ok_k))
                      (Cps_builder.prim sp C.PUnBData
@@ -5621,11 +5641,13 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
       (Cps_builder.prim sp C.PNullList [ v sp value_tn_xs ] value_tn_null_k)
   in
   let inner_walk =
-    fix_term
+    let sp = sum_sp in
+    fix_term sp
       (lambda value_tn_self
          (lambda value_tn_xs (lambda value_tn_acc inner_walk_body)))
   in
   let outer_walk_body =
+    let sp = sum_sp in
     Cps_builder.letcont sp value_sym_null_k [ value_sym_nil ]
       (Cps_builder.if_ sp (v sp value_sym_nil)
          (Cps_builder.cont_app sp value_total_k [ v sp value_sym_acc ])
@@ -5638,9 +5660,8 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
                   [ value_inner_total ]
                   (Cps_builder.letcont sp value_outer_add_k
                      [ value_outer_acc2 ]
-                     (C.TApp
-                        (C.TVar value_sym_self,
-                         [ v sp value_outer_tail; v sp value_outer_acc2 ]))
+                     (Cps_builder.app sp (C.TVar value_sym_self)
+                        [ v sp value_outer_tail; v sp value_outer_acc2 ])
                      (Cps_builder.prim sp C.PAdd
                         [ v sp value_sym_acc; v sp value_inner_total ]
                         value_outer_add_k))
@@ -5653,18 +5674,14 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
                            (Cps_builder.if_ sp (v sp value_sym_ok)
                               (Cps_builder.letcont sp value_inner_k
                                  [ value_inner ]
-                                 (C.TLet
-                                    ( value_tn_loop,
-                                      inner_walk,
-                                      C.TApp
-                                        (C.TVar value_tn_loop,
-                                         [ v sp value_inner; i sp 0 ]) ))
+                                 (Cps_builder.let_ sp value_tn_loop inner_walk
+                                    (Cps_builder.app sp (C.TVar value_tn_loop)
+                                       [ v sp value_inner; i sp 0 ]))
                                  (Cps_builder.prim sp C.PUnMapData
                                     [ v sp value_inner_map ] value_inner_k))
-                              (C.TApp
-                                 (C.TVar value_sym_self,
-                                  [ v sp value_outer_tail;
-                                    v sp value_sym_acc ])))
+                              (Cps_builder.app sp (C.TVar value_sym_self)
+                                 [ v sp value_outer_tail;
+                                   v sp value_sym_acc ]))
                            (Cps_builder.prim sp C.PEqualsByteString
                               [ ada_symbol; v sp value_sym ] value_sym_ok_k))
                         (Cps_builder.prim sp C.PSndPair
@@ -5680,17 +5697,17 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
       (Cps_builder.prim sp C.PNullList [ v sp value_sym_xs ] value_sym_null_k)
   in
   let outer_walk =
-    fix_term
+    let sp = sum_sp in
+    fix_term sp
       (lambda value_sym_self
          (lambda value_sym_xs (lambda value_sym_acc outer_walk_body)))
   in
   (* Entry of the value walk: unwrap the outer Map of the output's Value. *)
   let value_walk_start =
+    let sp = sum_sp in
     Cps_builder.letcont sp value_outer_k [ value_outer ]
-      (C.TLet
-         ( value_sym_loop,
-           outer_walk,
-           C.TApp (C.TVar value_sym_loop, [ v sp value_outer; i sp 0 ]) ))
+      (Cps_builder.let_ sp value_sym_loop outer_walk
+         (Cps_builder.app sp (C.TVar value_sym_loop) [ v sp value_outer; i sp 0 ]))
       (Cps_builder.prim sp C.PUnMapData [ v sp value_data ] value_outer_k)
   in
   (* Ledger address decode: Address = Constr 0 [Credential, Maybe Staking];
@@ -5700,6 +5717,7 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
      outside 0/1 is not a Credential and errors (fail closed), as does a
      wrong-tag Address or TxOut Constr. *)
   let address_branch =
+    let sp = projection_sp in
     Cps_builder.letcont sp addr_pair_k [ addr_pair ]
       (Cps_builder.letcont sp addr_tag_k [ addr_tag ]
          (Cps_builder.letcont sp addr_tag_ok_k [ addr_tag_ok ]
@@ -5708,26 +5726,26 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
                   (Cps_builder.letcont sp cred_data_k [ cred_data ]
                      (Cps_builder.letcont sp cred_pair_k [ cred_pair ]
                         (Cps_builder.letcont sp cred_tag_k [ cred_tag ]
-                           (Cps_builder.letcont sp cred_tag_ok_k [ cred_tag_ok ]
-                              (Cps_builder.if_ sp (v sp cred_tag_ok)
+                           (Cps_builder.letcont filter_sp cred_tag_ok_k [ cred_tag_ok ]
+                              (Cps_builder.if_ filter_sp (v filter_sp cred_tag_ok)
                                  (Cps_builder.letcont sp cred_fields_k
                                     [ cred_fields ]
                                     (Cps_builder.letcont sp pkh_data_k
                                        [ pkh_data ]
                                        (Cps_builder.letcont sp pkh_k [ pkh ]
-                                          (Cps_builder.letcont sp eq_k
+                                          (Cps_builder.letcont filter_sp eq_k
                                              [ matches ]
-                                             (Cps_builder.if_ sp
-                                                (v sp matches)
+                                             (Cps_builder.if_ filter_sp
+                                                (v filter_sp matches)
                                                 value_walk_start
-                                                (Cps_builder.cont_app sp
+                                                (Cps_builder.cont_app filter_sp
                                                    next_acc_k
-                                                   [ v sp acc ]))
-                                             (Cps_builder.prim sp
+                                                   [ v filter_sp acc ]))
+                                             (Cps_builder.prim filter_sp
                                                 C.PEqualsByteString
                                                 [
                                                   beneficiary_credential_term;
-                                                  v sp pkh;
+                                                  v filter_sp pkh;
                                                 ]
                                                 eq_k))
                                           (Cps_builder.prim sp C.PUnBData
@@ -5736,20 +5754,20 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
                                           [ v sp cred_fields ] pkh_data_k))
                                  (Cps_builder.prim sp C.PSndPair
                                     [ v sp cred_pair ] cred_fields_k))
-                              (Cps_builder.letcont sp cred_script_k
+                              (Cps_builder.letcont filter_sp cred_script_k
                                  [ cred_script ]
-                                 (Cps_builder.if_ sp (v sp cred_script)
+                                 (Cps_builder.if_ filter_sp (v filter_sp cred_script)
                                     (* Script credential: no comparable
                                        hash — skip the output, do not
                                        fail. *)
-                                    (Cps_builder.cont_app sp next_acc_k
-                                       [ v sp acc ])
-                                    (Cps_builder.error sp reject))
-                                 (Cps_builder.prim sp C.PEq
-                                    [ v sp cred_tag; i sp 1 ] cred_script_k))
+                                    (Cps_builder.cont_app filter_sp next_acc_k
+                                       [ v filter_sp acc ])
+                                    (Cps_builder.error filter_sp reject))
+                                 (Cps_builder.prim filter_sp C.PEq
+                                    [ v filter_sp cred_tag; i filter_sp 1 ] cred_script_k))
                               )
-                           (Cps_builder.prim sp C.PEq
-                              [ v sp cred_tag; i sp 0 ] cred_tag_ok_k))
+                           (Cps_builder.prim filter_sp C.PEq
+                              [ v filter_sp cred_tag; i filter_sp 0 ] cred_tag_ok_k))
                         (Cps_builder.prim sp C.PFstPair
                            [ v sp cred_pair ] cred_tag_k))
                      (Cps_builder.prim sp C.PUnConstrData
@@ -5768,6 +5786,7 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
   (* TxOut = Constr 0 [Address, Value, ...]: a wrong-tag TxOut Constr is
      not a TxOut and errors (fail closed) before any field is projected. *)
   let projection_branch =
+    let sp = projection_sp in
     Cps_builder.letcont sp txout_pair_k [ txout_pair ]
       (Cps_builder.letcont sp txout_tag_k [ txout_tag ]
          (Cps_builder.letcont sp txout_tag_ok_k [ txout_tag_ok ]
@@ -5798,6 +5817,7 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
      is the applied fix-point over the seen-list only; [tail] is bound by
      the enclosing [tail_k] so [advance_branch] can recurse on it. *)
   let dup_walk_body =
+    let sp = filter_sp in
     Cps_builder.letcont sp dup_null_k [ dup_nil ]
       (Cps_builder.if_ sp (v sp dup_nil)
          projection_branch
@@ -5806,7 +5826,7 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
                (Cps_builder.if_ sp (v sp dup_eq)
                   (Cps_builder.cont_app sp state_k [ v sp acc; v sp seen ])
                   (Cps_builder.letcont sp dup_tail_k [ dup_tail ]
-                     (C.TApp (C.TVar dup_self, [ v sp dup_tail ]))
+                     (Cps_builder.app sp (C.TVar dup_self) [ v sp dup_tail ])
                      (Cps_builder.prim sp C.PTailList
                         [ v sp dup_xs ] dup_tail_k)))
                (Cps_builder.prim sp C.PEqualsData
@@ -5815,10 +5835,10 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
       (Cps_builder.prim sp C.PNullList [ v sp dup_xs ] dup_null_k)
   in
   let dup_walk =
-    C.TLet
-      ( dup_loop,
-        fix_term (lambda dup_self (lambda dup_xs dup_walk_body)),
-        C.TApp (C.TVar dup_loop, [ v sp seen ]) )
+    let sp = filter_sp in
+    Cps_builder.let_ sp dup_loop
+      (fix_term sp (lambda dup_self (lambda dup_xs dup_walk_body)))
+      (Cps_builder.app sp (C.TVar dup_loop) [ v sp seen ])
   in
   (* Per-element composition.  [head] is bound outermost because the
      seen-list cons and the dedup comparison both consume it; [tail] next,
@@ -5829,38 +5849,41 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
      and advance).  Each join point is introduced with the next join
      point's chain as its producer; the dup walk is the entry. *)
   let per_element =
-    Cps_builder.letcont sp head_k [ head ]
-      (Cps_builder.letcont sp tail_k [ tail ]
+    let sp = sum_sp in
+    Cps_builder.letcont projection_sp head_k [ head ]
+      (Cps_builder.letcont loop_sp tail_k [ tail ]
          (Cps_builder.letcont sp state_k [ next_acc; next_seen ]
             advance_branch
             (Cps_builder.letcont sp next_acc_k [ next_acc ]
-               (Cps_builder.letcont sp seen_cons_k [ seen_cons ]
-                  (Cps_builder.cont_app sp state_k
-                     [ v sp next_acc; v sp seen_cons ])
-                  (Cps_builder.prim sp C.PMkCons
-                     [ v sp head; v sp seen ] seen_cons_k))
+               (Cps_builder.letcont filter_sp seen_cons_k [ seen_cons ]
+                  (Cps_builder.cont_app filter_sp state_k
+                     [ v filter_sp next_acc; v filter_sp seen_cons ])
+                  (Cps_builder.prim filter_sp C.PMkCons
+                     [ v filter_sp head; v filter_sp seen ] seen_cons_k))
                (Cps_builder.letcont sp value_total_k [ value_total ]
                   (Cps_builder.letcont sp add_k [ acc2 ]
                      (Cps_builder.cont_app sp next_acc_k [ v sp acc2 ])
                      (Cps_builder.prim sp C.PAdd
                         [ v sp acc; v sp value_total ] add_k))
                   dup_walk)))
-         (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k))
-      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
+         (Cps_builder.prim loop_sp C.PTailList [ v loop_sp xs ] tail_k))
+      (Cps_builder.prim projection_sp C.PHeadList [ v projection_sp xs ] head_k)
   in
-  let overflow_term = Cps_builder.error sp overflow_reject in
+  let overflow_term = Cps_builder.error overflow_sp overflow_reject in
   let recursive_loop_body =
-    list_walk_null ~sp ~xs ~null_k ~is_nil
-      ~on_null:(Cps_builder.cont_app sp threshold_k [ v sp acc ])
+    list_walk_null ~sp:loop_sp ~overflow_sp ~xs ~null_k ~is_nil
+      ~on_null:(Cps_builder.cont_app threshold_sp threshold_k [ v threshold_sp acc ])
       ~on_element:per_element ~reject_term:overflow_term paid_remaining
   in
   let fix_body =
+    let sp = loop_sp in
     match paid_remaining with
     | None ->
-        fix_term
-          (lambda self (lambda xs (lambda acc (lambda seen recursive_loop_body))))
+        fix_term sp
+          (lambda self
+             (lambda xs (lambda acc (lambda seen recursive_loop_body))))
     | Some { remaining; _ } ->
-        fix_term
+        fix_term sp
           (lambda self
              (lambda xs
                 (lambda acc
@@ -5868,18 +5891,21 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
                       (lambda remaining recursive_loop_body)))))
   in
   let start_args =
+    let sp = loop_sp in
     match bound with
     | Walk_unbounded -> [ v sp outputs; v sp acc0; v sp seen_init ]
     | Walk_at_most n -> [ v sp outputs; v sp acc0; v sp seen_init; i sp n ]
   in
   let recursive_loop_binding =
+    let sp = loop_sp in
     Cps_builder.letcont sp seen_init_k [ seen_init ]
       (Cps_builder.let_ sp loop fix_body
-         (C.TApp (C.TVar loop, start_args)))
+         (Cps_builder.app sp (C.TVar loop) start_args))
       (Cps_builder.prim sp C.PMkNilData [ Cps_builder.unit sp ] seen_init_k)
   in
-  let loop_body = Cps_builder.let_ sp acc0 (i sp 0) recursive_loop_binding in
+  let loop_body = Cps_builder.let_ sum_sp acc0 (i sum_sp 0) recursive_loop_binding in
   let output_core =
+    let sp = projection_sp in
     wrap_outputs
       (Cps_builder.letcont sp outputs_k [ outputs ]
          loop_body
@@ -5889,6 +5915,7 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
   (* The threshold continuation is outside the fold.  Every null branch
      jumps here with its current accumulator; the overflow branch errors
      before any head/projection of element M+1. *)
+  let sp = threshold_sp in
   Cps_builder.letcont sp threshold_k [ threshold_acc ]
     (Cps_builder.letcont sp threshold_ok [ threshold_result ]
        (Cps_builder.if_ sp (v sp threshold_result) success.body
@@ -5920,10 +5947,12 @@ let[@warning "-16"] bounded_value_paid_to_at_least_in_context ~context
         ~filter_site ~sum_site ~threshold_site ~overflow_site ~bound
     in
     let body =
-      bounded_value_paid_to_at_least_core ~sp:(span threshold_site)
+      bounded_value_paid_to_at_least_core
+        ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
+        ~overflow_site
         ~outputs_data:context.raw_outputs
         ~beneficiary_credential_term:
-          (bytes (span threshold_site) beneficiary_credential)
+          (bytes (span filter_site) beneficiary_credential)
         ~minimum_term:(i (span threshold_site) minimum)
         ~bound ~reject ~overflow_reject ~success
         ~wrap_outputs:(fun body -> body) names
@@ -5968,9 +5997,11 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_in_context ~context
   in
   let sp = span threshold_site in
   let core =
-    bounded_value_paid_to_at_least_core ~sp
+    bounded_value_paid_to_at_least_core
+      ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
+      ~overflow_site
       ~outputs_data:context.raw_outputs
-      ~beneficiary_credential_term:(v sp beneficiary_var)
+      ~beneficiary_credential_term:(v (span filter_site) beneficiary_var)
       ~minimum_term:(v sp minimum_var) ~bound ~reject ~overflow_reject
       ~success ~wrap_outputs:(fun body -> body) names
   in
@@ -6011,14 +6042,17 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     let* cn = context_names b loop_site in
     let* output_tail = tails b loop_site ~from_var:cn.ti_fields ~n:P.TxInfo.outputs ~k:at2_k in
     let wrap_outputs body =
-      Cps_builder.letcont sp at2_k [ at2 ]
-        (Cps_builder.letcont sp outputs_data_k [ outputs_data ] body
-           (Cps_builder.prim sp C.PHeadList [ v sp at2 ] outputs_data_k))
+      Cps_builder.letcont (span loop_site) at2_k [ at2 ]
+        (Cps_builder.letcont (span projection_site) outputs_data_k [ outputs_data ] body
+           (Cps_builder.prim (span projection_site) C.PHeadList
+              [ v (span projection_site) at2 ] outputs_data_k))
         output_tail
     in
     let core =
-      bounded_value_paid_to_at_least_core ~sp ~outputs_data
-        ~beneficiary_credential_term:(bytes sp beneficiary_credential)
+      bounded_value_paid_to_at_least_core
+        ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
+        ~overflow_site ~outputs_data
+        ~beneficiary_credential_term:(bytes (span filter_site) beneficiary_credential)
         ~minimum_term:(i sp minimum) ~bound ~reject
         ~overflow_reject ~success ~wrap_outputs names
     in
@@ -6068,14 +6102,17 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
     tails b loop_site ~from_var:cn.ti_fields ~n:P.TxInfo.outputs ~k:at2_k
   in
   let wrap_outputs body =
-    Cps_builder.letcont sp at2_k [ at2 ]
-      (Cps_builder.letcont sp outputs_data_k [ outputs_data ] body
-         (Cps_builder.prim sp C.PHeadList [ v sp at2 ] outputs_data_k))
+    Cps_builder.letcont (span loop_site) at2_k [ at2 ]
+      (Cps_builder.letcont (span projection_site) outputs_data_k [ outputs_data ] body
+         (Cps_builder.prim (span projection_site) C.PHeadList
+            [ v (span projection_site) at2 ] outputs_data_k))
       output_tail
   in
   let core =
-    bounded_value_paid_to_at_least_core ~sp ~outputs_data
-      ~beneficiary_credential_term:(v sp beneficiary_var)
+    bounded_value_paid_to_at_least_core
+      ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
+      ~overflow_site ~outputs_data
+      ~beneficiary_credential_term:(v (span filter_site) beneficiary_var)
       ~minimum_term:(v sp minimum_var) ~bound ~reject ~overflow_reject
       ~success ~wrap_outputs names
   in

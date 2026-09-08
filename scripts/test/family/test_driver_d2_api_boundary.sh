@@ -95,6 +95,7 @@ printf '%s\n' \
   '  ignore D2.Snapshot.Output.bytes;' \
   '  ignore D2.Snapshot.Output.length;' \
   '  ignore D2.Snapshot.Output.sha256;' \
+  '  let (_ : D1.Entry.t -> string) = D1.Entry.cwd in' \
   '  ignore D1.Entry.logical_source;' \
   '  ignore D1.Entry.source_path;' \
   '  ignore D1.Entry.route_profile_sha256;' \

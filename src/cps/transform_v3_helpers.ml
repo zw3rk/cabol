@@ -145,7 +145,8 @@ let construct_script_credential hash_data_var result_var body =
         (bind_primop PConstrData [TVar tag_var; TVar fields_var]
           result_var body)))
 
-let cached_script_credential ctx = function
+let rec cached_script_credential ctx = function
+  | TLocated (_, term) -> cached_script_credential ctx term
   | TVar hash_var ->
       List.find_opt
         (fun cache -> cache.script_credential_hash_var = hash_var)
@@ -153,6 +154,8 @@ let cached_script_credential ctx = function
   | _ -> None
 
 let rec replace_var_ref old_var new_var = function
+  | TLocated (loc, term) ->
+      TLocated (loc, replace_var_ref old_var new_var term)
   | TVar var when var = old_var -> TVar new_var
   | TVar _ | TValue _ | TError _ as term -> term
   | TLet (var, value, body) ->
@@ -169,12 +172,19 @@ let rec replace_var_ref old_var new_var = function
       TLetCont (cont, params, cont_body,
         replace_var_ref old_var new_var in_body)
   | TApp (fn, args) -> (
-      match fn, args with
-      | TValue (VBuiltin "lambda"), [TVar param; body] ->
-          if param = old_var then
-            TApp (fn, args)
-          else
-            TApp (fn, [TVar param; replace_var_ref old_var new_var body])
+      let rec view = function TLocated (_, term) -> view term | term -> term in
+      match view fn, args with
+      | TValue (VBuiltin "lambda"), [param_term; body] -> (
+          match view param_term with
+          | TVar param ->
+              if param = old_var then TApp (fn, args)
+              else
+                TApp
+                  (fn,
+                   [ param_term; replace_var_ref old_var new_var body ])
+          | _ ->
+              TApp (replace_var_ref old_var new_var fn,
+                List.map (replace_var_ref old_var new_var) args))
       | _ ->
           TApp (replace_var_ref old_var new_var fn,
             List.map (replace_var_ref old_var new_var) args))

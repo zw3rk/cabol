@@ -33,6 +33,7 @@ type result = { errors : issue list }
     naïve walk would treat [TVar param] as a USE and report it as
     free; the special case treats it as a BINDER instead. *)
 let rec free_vars bound = function
+  | TLocated (_, term) -> free_vars bound term
   | TValue _ -> S.empty
   | TVar x ->
       if S.mem x bound then S.empty else S.singleton x
@@ -62,6 +63,7 @@ let rec free_vars bound = function
     references that aren't bound by a [TLetCont]. Invoked by
     [validate_program]; any free cont is a compiler bug. *)
 let rec free_conts bound = function
+  | TLocated (_, term) -> free_conts bound term
   | TValue _ | TVar _ | TError _ -> S.empty
   | TLet (_, e1, e2) -> S.union (free_conts bound e1) (free_conts bound e2)
   | TLetCont (k, _, body, rest) ->

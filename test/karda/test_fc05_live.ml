@@ -328,7 +328,7 @@ let signer_bound_in_context_roles =
     ("signer_bound_list", 0); ("signer_remaining", 0);
     ("signer_remaining2", 0); ("signer_decrement_k", 0) ]
 
-let expected_use_site_names () =
+let expected_generated_site_names () =
   let group = generated_group in
   List.concat
     [
@@ -413,6 +413,7 @@ let expected_use_site_names () =
     ]
 
 let rec has_prim primitive = function
+  | C.TLocated (_, term) -> has_prim primitive term
   | C.TPrimApp (candidate, arguments, _) ->
       candidate = primitive || List.exists (has_prim primitive) arguments
   | C.TValue _ | C.TVar _ | C.TError _ -> false
@@ -425,6 +426,7 @@ let rec has_prim primitive = function
   | C.TSelect (term, _) | C.THalt term -> has_prim primitive term
 
 let rec has_if = function
+  | C.TLocated (_, term) -> has_if term
   | C.TIf _ -> true
   | C.TValue _ | C.TVar _ | C.TError _ -> false
   | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
@@ -731,8 +733,11 @@ let test_source_maps_sizes_and_determinism _ctx =
     (I.span (operation "custodian_signed"));
   assert_exact "paid_enough-datum" (I.span (operation "paid_enough"));
   assert_exact "unlocked-datum" (I.span (operation "unlocked"));
-  assert_equal ~printer:(fun xs -> String.concat "\n" xs)
-    (expected_use_site_names ()) locations.use_site_names;
+  List.iter (fun name ->
+      assert_bool ("explicit generated declaration retained: " ^ name)
+        (List.mem_assoc name locations.loc_map)) (expected_generated_site_names ());
+  assert_equal ~msg:"node origins replace name-ordered use queues" [] locations.use_site_names;
+  assert_equal [] locations.use_locs;
   let retired_names =
     List.map
       (fun role -> generated_name "karda-fc05-live_unlocked" role 0)
@@ -745,16 +750,16 @@ let test_source_maps_sizes_and_determinism _ctx =
         (not (List.mem name locations.use_site_names));
       assert_bool
         ("retired validity role leaked into public source-map evidence: " ^ name)
-        (not (List.mem name (List.map fst locations.use_locs))))
+        (not (List.mem name (List.map fst locations.loc_map))))
     retired_names;
-  assert_equal (List.map fst locations.use_locs) locations.use_site_names;
+  assert_equal [] locations.use_site_names;
   assert_equal 1
     (List.length
        (List.filter
           (String.equal
              (generated_name "karda-fc05-live_redeemer-projection-fused"
                 "context_unconstr_k" 0))
-          locations.use_site_names));
+          (List.map fst locations.loc_map)));
   assert_bool "no CPS TSelect"
     (not (contains ~needle:"TSelect"
             (Cabol_cps.Cps_pp.program_to_string (Live.cps_program canonical_compiled))));

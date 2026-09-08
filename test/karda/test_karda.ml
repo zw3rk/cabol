@@ -1300,6 +1300,7 @@ let test_library_reduce_obligation_reject _ =
 open Cabol_cps
 
 let rec cps_has_primop (target : Cps_ast.primop) = function
+  | Cps_ast.TLocated (_, term) -> cps_has_primop target term
   | Cps_ast.TPrimApp (op, args, _) ->
       op = target || List.exists (cps_has_primop target) args
   | TLet (_, e, b) -> cps_has_primop target e || cps_has_primop target b
@@ -1325,6 +1326,7 @@ let cps_primop_counts (body : Cps_ast.term) : (Cps_ast.primop * int) list =
       (succ (try Hashtbl.find tbl op with Not_found -> 0))
   in
   let rec walk = function
+    | Cps_ast.TLocated (_, term) -> walk term
     | Cps_ast.TPrimApp (op, args, _) ->
         bump op;
         List.iter walk args
@@ -3523,12 +3525,12 @@ let test_filter_map_fusion_is_real _ =
       ~reject_message:"fusion short" ()
   in
   assert_artifacts ~label:"fusion real accept" out_fusion_accept;
-  (* KARD-4 audit-normal: residual bulk emits source_map_v3 skeleton. *)
+  (* Programmatic fusion has no parsed source: map stays unavailable. *)
   (match out_fusion_accept.artifacts with
   | None -> ()
   | Some arts ->
-      assert_bool "KARD-4 fusion residual has source_map_v3 Some"
-        (match arts.source_map_v3 with Some s -> String.length s > 0 | None -> false));
+      assert_equal ~msg:"KARD-4 fusion residual map is unavailable"
+        None arts.source_map_v3);
   (match out_fusion_accept.artifacts with
   | None -> ()
   | Some arts ->
@@ -5160,16 +5162,8 @@ let test_def008_biloc_bound_enforced _ =
            (AC.bulk_table_row_biloc_sum_residual_program ~name:"Karda-d8-bound"
               ~rows:too_many ~threshold:1 ~reject_message:"bound")))
 
-(** KARD-4: fusion residual emits a {b real} source_map_v3, not the empty
-    skeleton.
-
-    An empty skeleton ([source_map_locs = None] + [emit_source_map]) still
-    emits a JSON whose [file] is the placeholder ["unknown.uplc"] and whose
-    [sources] table is empty. The real fusion source map (see
-    [Array_core.fusion_source_map_locs]) carries a non-empty [output_file]
-    ([name ^ ".uplc"]) and a populated [sources] table
-    (["karda:fusion:<name>"]). These assertions therefore {b fail} on the
-    empty skeleton, which is the KARD-4 residual bar. *)
+(** KARD-4: programmatic fusion has no parsed source, so the map is
+    unavailable rather than a fabricated [karda:fusion:<name>] table. *)
 let test_kard4_fusion_source_map _ =
   let name = "Karda-kard4-smap" in
   let amounts = [ 1; 2; 3; 10 ] in
@@ -5181,31 +5175,9 @@ let test_kard4_fusion_source_map _ =
   assert_artifacts ~label:"kard4 smap" out;
   match out.artifacts with
   | None -> assert_failure "kard4 smap: no artifacts"
-  | Some arts -> (
-      match arts.source_map_v3 with
-      | None -> assert_failure "KARD-4 fusion: expected Some source_map_v3"
-      | Some s ->
-          (* Not the empty skeleton: [file] is the named output, not the
-             ["unknown.uplc"] placeholder the [source_map_locs = None] path
-             emits. *)
-          assert_bool "KARD-4 fusion source_map is non-trivial"
-            (String.length s > 50);
-          assert_bool
-            "KARD-4 fusion source_map not skeleton file placeholder"
-            (not (contains_sub ~sub:"\"file\": \"unknown.uplc\"" s));
-          assert_bool "KARD-4 fusion source_map carries named output file"
-            (contains_sub
-               ~sub:(Printf.sprintf "\"file\": \"%s.uplc\"" name) s);
-          (* Populated sources table: the [karda:fusion:<name>] source is the
-             non-empty-skeleton signature. The empty skeleton emits
-             ["sources": []]. *)
-          assert_bool "KARD-4 fusion source_map sources non-empty"
-            (contains_sub
-               ~sub:
-                 (Printf.sprintf "\"sources\": [\"karda:fusion:%s\"" name) s);
-          (* Non-empty mappings (real VLQ segments, not a bare empty string). *)
-          assert_bool "KARD-4 fusion source_map mappings non-empty"
-            (contains_sub ~sub:"\"mappings\": \"" s))
+  | Some arts ->
+      assert_equal ~msg:"programmatic fusion map is unavailable"
+        None arts.source_map_v3
 
 (** KARD-4: pluc cost on fusion residual (when pluc on PATH). *)
 let test_kard4_fusion_pluc_cost _ =
@@ -6319,8 +6291,8 @@ let test_k1c_public_fc03_matches_direct_live _ =
       assert_equal ~msg:(name ^ " exact public source location")
         (Some location) (List.assoc_opt name locations.loc_map))
     expected_sites;
-  assert_bool "K1C emitted use locations are non-empty"
-    (locations.use_locs <> []);
+  assert_equal ~msg:"K1C uses node origins without compatibility queues"
+    [] locations.use_locs;
   assert_equal ~msg:"K1C exact use_site_names projection"
     (List.map fst locations.use_locs) locations.use_site_names;
   assert_equal ~msg:"K1C use-site names are unique"
@@ -6349,7 +6321,7 @@ let test_k1c_public_fc03_matches_direct_live _ =
       (fun (name, _) -> contains_sub ~sub:name direct.uplc_text)
       locations.use_locs
   in
-  assert_equal ~msg:"K1C decoded use-site join preserves exact evidence"
+  assert_equal ~msg:"K1C empty compatibility table invents no joined uses"
     emitted_use_locs joined_sites
 
 let test_k1c_public_fc03_live_context_and_evidence _ =
@@ -6657,16 +6629,19 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
       assert_equal ~msg:(name ^ " exact source location")
         (Some span) (List.assoc_opt name locations.loc_map))
     expected_locations;
-  assert_bool "K1D emitted use locations are nonempty"
-    (locations.use_locs <> []);
+  assert_equal ~msg:"K1D uses node origins without compatibility queues"
+    [] locations.use_locs;
   assert_equal ~msg:"K1D exact use_site_names projection"
     (List.map fst locations.use_locs) locations.use_site_names;
-  assert_equal ~msg:"K1D use-site names are unique"
-    (List.sort_uniq String.compare locations.use_site_names)
-    (List.sort String.compare locations.use_site_names);
+  assert_equal ~msg:"K1D never queues located occurrences by name"
+    [] locations.use_site_names;
   assert_bool "K1D terminal require has no invented use-site binder"
     (not (List.mem "require" locations.use_site_names));
   let decoded = public_fc01_decode_source_map public in
+  assert_equal ~msg:"one stable matches declaration and three retained node uses"
+    4 (List.length (List.filter
+      (fun mapping -> mapping.Cabol_backend.Source_map_v3.name = "matches")
+      decoded.Cabol_backend.Source_map_v3.named_mappings));
   assert_bool "K1D public source map retains the real output path"
     (contains_sub
        ~sub:("\"file\": \"" ^ public_fc01_path ^ ".uplc\"")
@@ -6687,7 +6662,7 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
            (fun (name, _) -> contains_sub ~sub:name public.uplc_text)
            locations.use_locs
        in
-       assert_equal ~msg:"K1D joined sites are exactly genuinely emitted sites"
+       assert_equal ~msg:"K1D empty compatibility table invents no joined uses"
          emitted_use_locs joined_sites)
 
 let test_k1d_public_fc01_live_context_matrix _ =
@@ -6891,8 +6866,8 @@ let test_k1e_public_fc05_source_map_and_determinism _ =
       assert_equal ~msg:(name ^ " exact source location")
         (Some span) (List.assoc_opt name locations.loc_map))
     expected;
-  assert_bool "K1E emitted use locations are nonempty"
-    (locations.use_locs <> []);
+  assert_equal ~msg:"K1E uses node origins without compatibility queues"
+    [] locations.use_locs;
   assert_equal ~msg:"K1E exact use_site_names projection"
     (List.map fst locations.use_locs) locations.use_site_names;
   assert_equal ~msg:"K1E use-site names are unique"
@@ -6914,7 +6889,7 @@ let test_k1e_public_fc05_source_map_and_determinism _ =
            (fun (name, _) -> contains_sub ~sub:name public.uplc_text)
            locations.use_locs
        in
-       assert_equal ~msg:"K1E joined sites are exactly emitted sites"
+       assert_equal ~msg:"K1E empty compatibility table invents no joined uses"
          emitted_use_locs joined_sites);
   let decoded =
     match public.source_map_v3 with

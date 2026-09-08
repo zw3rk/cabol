@@ -115,6 +115,7 @@ let substitute_paragraph_markers bodies term =
   in
   let rec sub t =
     match t with
+    | TLocated (loc, term) -> TLocated (loc, sub term)
     | TLet (x, TVar v, rest) when perform_marker_name v <> None ->
         let name = Option.get (perform_marker_name v) in
         (match resolve_marker name with

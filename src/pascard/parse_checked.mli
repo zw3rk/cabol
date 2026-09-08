@@ -28,3 +28,5 @@ val diagnostic_of_parse_error :
 val string_of_parse_error : parse_error -> string
 
 val desugar_cardano_bools : Ast.stmt -> Ast.stmt
+
+val script_uses_of_detailed : detailed -> Parse_type_meta.script_use list

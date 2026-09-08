@@ -65,8 +65,20 @@ add_close_action(posix_spawn_file_actions_t *actions, int fd)
   return posix_spawn_file_actions_addclose(actions, fd);
 }
 
+struct spawned_session_observation {
+  pid_t pid;
+  pid_t session;
+  pid_t group;
+  int session_error;
+  int group_error;
+  int wait_checked;
+  int wait_result;
+  int wait_error;
+  pid_t wait_pid;
+};
+
 static int
-confirm_spawned_session(pid_t pid)
+confirm_spawned_session(pid_t pid, struct spawned_session_observation *observed)
 {
   pid_t session;
   pid_t group;
@@ -74,12 +86,17 @@ confirm_spawned_session(pid_t pid)
   int group_error;
   siginfo_t information;
 
+  observed->pid = pid;
   errno = 0;
   session = getsid(pid);
   session_error = errno;
   errno = 0;
   group = getpgid(pid);
   group_error = errno;
+  observed->session = session;
+  observed->group = group;
+  observed->session_error = session_error;
+  observed->group_error = group_error;
   if (session == pid && group == pid) {
     return 0;
   }
@@ -91,9 +108,13 @@ confirm_spawned_session(pid_t pid)
   if ((session < 0 && session_error == ESRCH)
       || (group < 0 && group_error == ESRCH)) {
     (void)memset(&information, 0, sizeof(information));
-    if (waitid(P_PID, (id_t)pid, &information,
-          WEXITED | WNOHANG | WNOWAIT) == 0
-        && information.si_pid == pid) {
+    observed->wait_checked = 1;
+    errno = 0;
+    observed->wait_result = waitid(P_PID, (id_t)pid, &information,
+        WEXITED | WNOHANG | WNOWAIT);
+    observed->wait_error = errno;
+    observed->wait_pid = information.si_pid;
+    if (observed->wait_result == 0 && information.si_pid == pid) {
       return 0;
     }
   }
@@ -110,7 +131,8 @@ static int
 spawn_session_impl(const char *program, const char *cwd, char **argv,
     char **environment, const int *descriptors, size_t descriptor_count,
     int stdout_descriptor, int stderr_descriptor, int use_dev_null,
-    pid_t *spawned_pid)
+    pid_t *spawned_pid, const char **operation,
+    struct spawned_session_observation *observed)
 {
   posix_spawn_file_actions_t actions;
   posix_spawnattr_t attributes;
@@ -128,46 +150,54 @@ spawn_session_impl(const char *program, const char *cwd, char **argv,
   flags = (short)(flags | POSIX_SPAWN_CLOEXEC_DEFAULT);
 #endif
 
+  *operation = "posix_spawn_file_actions_init";
   result = posix_spawn_file_actions_init(&actions);
   if (result != 0) {
     goto cleanup;
   }
   actions_ready = 1;
+  *operation = "posix_spawnattr_init";
   result = posix_spawnattr_init(&attributes);
   if (result != 0) {
     goto cleanup;
   }
   attributes_ready = 1;
 
+  *operation = "posix_spawn_file_actions_addchdir_np";
   result = posix_spawn_file_actions_addchdir_np(&actions,
       cwd);
   if (result != 0) {
     goto cleanup;
   }
   if (use_dev_null != 0) {
+    *operation = "posix_spawn_file_actions_addopen";
     result = posix_spawn_file_actions_addopen(&actions, STDIN_FILENO,
         "/dev/null", O_RDONLY, 0);
     if (result != 0) {
       goto cleanup;
     }
   }
+  *operation = "posix_spawn_file_actions_adddup2";
   result = posix_spawn_file_actions_adddup2(&actions, stdout_descriptor,
       STDOUT_FILENO);
   if (result != 0) {
     goto cleanup;
   }
+  *operation = "posix_spawn_file_actions_adddup2";
   result = posix_spawn_file_actions_adddup2(&actions, stderr_descriptor,
       STDERR_FILENO);
   if (result != 0) {
     goto cleanup;
   }
   for (index = 0U; index < descriptor_count; ++index) {
+    *operation = "posix_spawn_file_actions_addclose";
     result = add_close_action(&actions, descriptors[index]);
     if (result != 0) {
       goto cleanup;
     }
   }
 #if defined(__linux__)
+  *operation = "posix_spawn_file_actions_addclosefrom_np";
   result = posix_spawn_file_actions_addclosefrom_np(&actions,
       STDERR_FILENO + 1);
   if (result != 0) {
@@ -180,18 +210,22 @@ spawn_session_impl(const char *program, const char *cwd, char **argv,
   (void)sigaddset(&defaults, SIGHUP);
   (void)sigaddset(&defaults, SIGINT);
   (void)sigaddset(&defaults, SIGTERM);
+  *operation = "posix_spawnattr_setsigmask";
   result = posix_spawnattr_setsigmask(&attributes, &child_mask);
   if (result != 0) {
     goto cleanup;
   }
+  *operation = "posix_spawnattr_setsigdefault";
   result = posix_spawnattr_setsigdefault(&attributes, &defaults);
   if (result != 0) {
     goto cleanup;
   }
+  *operation = "posix_spawnattr_setflags";
   result = posix_spawnattr_setflags(&attributes, flags);
   if (result != 0) {
     goto cleanup;
   }
+  *operation = "posix_spawn";
   result = posix_spawn(&pid, program, &actions, &attributes, argv,
       environment);
 
@@ -203,7 +237,8 @@ cleanup:
     (void)posix_spawn_file_actions_destroy(&actions);
   }
   if (result == 0) {
-    result = confirm_spawned_session(pid);
+    *operation = "confirm_spawned_session";
+    result = confirm_spawned_session(pid, observed);
     if (result != 0) {
       (void)kill(pid, SIGKILL);
       for (;;) {
@@ -237,6 +272,9 @@ cabol_secure_os_spawn_session(value request_value)
   size_t index;
   pid_t pid = -1;
   int result;
+  const char *operation = "posix_spawn";
+  struct spawned_session_observation observed = {0};
+  char confirmation_detail[320];
   if (Wosize_val(argv_value) == 0) {
     caml_invalid_argument("Secure_os argv is empty");
   }
@@ -262,13 +300,24 @@ cabol_secure_os_spawn_session(value request_value)
   result = spawn_session_impl(String_val(program_value), String_val(cwd_value),
       argv, environment, descriptors, descriptor_count,
       Int_val(Field(request_value, 5)), Int_val(Field(request_value, 6)),
-      Bool_val(Field(request_value, 7)), &pid);
+      Bool_val(Field(request_value, 7)), &pid, &operation, &observed);
   free_pointer_array(environment);
   free_pointer_array(argv);
   free(descriptors);
   if (result != 0) {
+    if (strcmp(operation, "confirm_spawned_session") == 0) {
+      int length = snprintf(confirmation_detail, sizeof(confirmation_detail),
+          "confirm_spawned_session[pid=%ld;sid=%ld;sid_errno=%d;pgid=%ld;pgid_errno=%d;"
+          "wait_checked=%d;waitid=%d;wait_errno=%d;wait_pid=%ld]",
+          (long)observed.pid, (long)observed.session, observed.session_error,
+          (long)observed.group, observed.group_error, observed.wait_checked,
+          observed.wait_result, observed.wait_error, (long)observed.wait_pid);
+      if (length >= 0 && (size_t)length < sizeof(confirmation_detail)) {
+        operation = confirmation_detail;
+      }
+    }
     errno = result;
-    caml_uerror("posix_spawn", program_value);
+    caml_uerror(operation, program_value);
   }
   CAMLreturn(Val_int(pid));
 }

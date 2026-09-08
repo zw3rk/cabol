@@ -141,6 +141,9 @@ type term =
   | TSelect of term * string  (** Record field selection *)
   | THalt of term  (** Terminate with a value (success) *)
   | TError of string  (** Error with message (failure) *)
+  | TLocated of Cabol_common.Ast.loc * term
+      (** Semantically transparent source location. External exhaustive
+          matches must handle this additive constructor. *)
 
 type program = {
   name : string;  (** Contract name *)
@@ -160,6 +163,19 @@ val mk_app : term -> term list -> term
 val mk_if : term -> term -> term -> term
 val mk_halt : term -> term
 val mk_error : string -> term
+
+val located : Cabol_common.Ast.loc -> term -> term
+(** Attach a source location without changing term semantics. *)
+
+val nearest_loc : term -> Cabol_common.Ast.loc option
+(** Return the closest enclosing location wrapper. For nested wrappers, this
+    is the outermost wrapper. Raw terms return [None]. *)
+
+val strip_locations : term -> term
+(** Remove all location wrappers recursively. *)
+
+val semantic_equal : term -> term -> bool
+(** Recursive structural equality that ignores all location wrappers. *)
 
 (* Fresh-name generation and analysis helpers used to live here
    (fresh_var, fresh_cont, is_value, free_vars, subst, etc.). All

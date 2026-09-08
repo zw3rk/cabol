@@ -9,6 +9,7 @@
     reject a well-formed arm (branch noninterference). *)
 
 module F = Cabol_backend.Residual_sc_fragment
+module E = Cabol_backend.Enrolled_sc_fragment
 module S = Surface_ast
 
 type family_spans = {
@@ -86,9 +87,9 @@ let build_fc05_fragment ~scope (plan : fc05_family_plan) :
               ~reject:"pascard-family-fc05: minimum unreadable"
               ~body:(fun minimum ->
                 let* claim_paid =
-                  F.bounded_value_paid_to_at_least_bound ~scope
+                  E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope
                     ~context_var:plan.context_name ~beneficiary_var:beneficiary
-                    ~minimum_var:minimum ?max_outputs:None
+                    ~minimum_var:minimum
                     ~loop_site:(s "fc05.claim.paid.loop" paid_span)
                     ~projection_site:(s "fc05.claim.paid.projection" paid_span)
                     ~filter_site:(s "fc05.claim.paid.filter" paid_span)
@@ -106,8 +107,10 @@ let build_fc05_fragment ~scope (plan : fc05_family_plan) :
                     ~reject:"pascard-family-fc05: claim validity starts too early"
                     ~success:claim_paid
                 in
-                F.signer_present_bound ~scope ~context_var:plan.context_name
+                E.signer_present_bound ~bounds:E.bounds ~scope ~context_var:plan.context_name
                   ~pkh_var:beneficiary
+                  ~overflow_site:(s "fc05.claim.signer.overflow" spans.claim_signer)
+                  ~overflow_reject:"pascard-family: too many signatories"
                   ~site:(s "fc05.claim.signer" spans.claim_signer)
                   ~reject:"pascard-family-fc05: claim beneficiary signer missing"
                   ~success:claim_valid)))
@@ -118,8 +121,10 @@ let build_fc05_fragment ~scope (plan : fc05_family_plan) :
       ~site:(s "fc05.datum.custodian" spans.other_signer)
       ~reject:"pascard-family-fc05: custodian unreadable"
       ~body:(fun custodian ->
-        F.signer_present_bound ~scope ~context_var:plan.context_name
+        E.signer_present_bound ~bounds:E.bounds ~scope ~context_var:plan.context_name
           ~pkh_var:custodian
+          ~overflow_site:(s "fc05.cancel.signer.overflow" spans.other_signer)
+          ~overflow_reject:"pascard-family: too many signatories"
           ~site:(s "fc05.cancel.signer" spans.other_signer)
           ~reject:"pascard-family-fc05: cancel custodian signer missing"
           ~success:cancel_done)
@@ -205,8 +210,10 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
                     ~reject:"pascard-family-fc06: hashlock mismatch"
                     ~success:claim_done
                 in
-                F.signer_present_bound ~scope ~context_var:plan.context_name
+                E.signer_present_bound ~bounds:E.bounds ~scope ~context_var:plan.context_name
                   ~pkh_var:buyer
+                  ~overflow_site:(s "fc06.claim.signer.overflow" spans.claim_signer)
+                  ~overflow_reject:"pascard-family: too many signatories"
                   ~site:(s "fc06.claim.signer" spans.claim_signer)
                   ~reject:"pascard-family-fc06: claim buyer signer missing"
                   ~success:hash_ok)))
@@ -231,8 +238,10 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
                    deadline"
                 ~success:refund_done
             in
-            F.signer_present_bound ~scope ~context_var:plan.context_name
+            E.signer_present_bound ~bounds:E.bounds ~scope ~context_var:plan.context_name
               ~pkh_var:seller
+              ~overflow_site:(s "fc06.refund.signer.overflow" spans.other_signer)
+              ~overflow_reject:"pascard-family: too many signatories"
               ~site:(s "fc06.refund.signer" spans.other_signer)
               ~reject:"pascard-family-fc06: refund seller signer missing"
               ~success:refund_valid))

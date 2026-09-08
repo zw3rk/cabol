@@ -1067,14 +1067,15 @@ let fold_reject_message (p : program) : (string option, string) result =
 let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "AdaBasic Basic_ir: empty program name"
   else
-    let sp = span_for p.name in
     match fold_stmt p.functions p.type_table p.maps p.tx_outputs (const_env p.consts) p.body with
     | Error m -> Error m
     | Ok Fold_accept ->
-        let body = Cps_builder.halt sp (Cps_builder.unit sp) in
+        (* Raw BasicIR has no source occurrence. Do not invent one from the
+           program name when returning its folded CPS. *)
+        let body = Cps_ast.THalt (Cps_ast.TValue Cps_ast.VUnit) in
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())
     | Ok (Fold_reject msg) ->
-        let body = Cps_builder.error sp msg in
+        let body = Cps_ast.TError msg in
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())
 
 (* Residual builders historically terminate successful checks with [THalt
@@ -1110,6 +1111,8 @@ let rec replace_success_halt (replacement : Cps_ast.term) (term : Cps_ast.term) 
          replace_success_halt replacement else_term)
   | Cps_ast.TSelect (term, field) ->
       Cps_ast.TSelect (replace_success_halt replacement term, field)
+  | Cps_ast.TLocated (loc, term) ->
+      Cps_ast.TLocated (loc, replace_success_halt replacement term)
   | Cps_ast.THalt _ -> replacement
 
 let residual_config_for (name : string) : Backend_config.t =
@@ -1124,7 +1127,7 @@ let residual_config_for (name : string) : Backend_config.t =
     residual_mode = Some Backend_artifacts.Residual;
   }
 
-let compile_residual_with_continuation (p : program) ~(residual : Cps_ast.program)
+let compile_residual_with_continuation (p : program) ~residual:(r : Cps_ast.program)
     ~(cont : stmt) ~(purpose : Cabol_kernel.Script_context.purpose) :
     Compile.compile_outcome =
   match to_cps { p with body = cont } with
@@ -1137,9 +1140,9 @@ let compile_residual_with_continuation (p : program) ~(residual : Cps_ast.progra
               ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
           ];
       }
-  | Ok continuation ->
+  | Ok k ->
       let program =
-        { residual with body = replace_success_halt continuation.body residual.body }
+        { r with body = replace_success_halt k.body r.body }
       in
       let input : Backend_input.t =
         {
@@ -1152,7 +1155,7 @@ let compile_residual_with_continuation (p : program) ~(residual : Cps_ast.progra
           source_map_locs = None;
         }
       in
-      Compile.compile_from_cps (residual_config_for residual.name) input
+      Compile.compile_from_cps (residual_config_for r.name) input
 
 (** Compile a fully host-folded BasicIR program through the pure backend.
 

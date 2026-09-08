@@ -28,6 +28,27 @@ Product examples must use `params Context`, `require Context.Tx.*` /
 `Context.Validity.*` (or bounded-set thresholds / FC05 case arms). There is
 **no** `--language-version` flag — v2 is the only CLI path.
 
+### Canonical context bounds
+
+Every source compiled by the shared canonical threshold or paid-walk compiler
+uses the same fixed ledger bounds: at most eight signatories and eight outputs
+for the lists it reads. This includes authored sources with symbolic keys, not
+only the enrolled example files. Program names and filenames do not select a
+different bound.
+
+`CountUnique(Context.Tx.Signatories bounded 8 in Authorizers)` asserts the
+canonical signatory bound. A positive `bounded 9` still parses, but canonical
+compilation rejects it with `PASC-P5-E010` at the bound token. The authorizer
+set's declared capacity is separate; a valid `max 4` set remains supported.
+
+A canonical payment check reads the complete output list before it can
+succeed. Eight valid outputs can succeed; nine reject even when the first
+output already pays enough. A branch that does not read outputs, such as FC05
+Cancel, does not reject merely because nine outputs exist.
+
+These rules describe the shared canonical source compiler. Existing separate
+source-free library and teaching helpers keep their own documented behavior.
+
 ## Product examples
 
 | File | Shape |

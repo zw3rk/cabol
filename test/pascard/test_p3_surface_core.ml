@@ -76,9 +76,21 @@ let assert_nonempty_valid_source_map label = function
       | Error reason ->
           assert_failure (label ^ ": source_map_v3 invalid: " ^ reason))
 
+let rec without_source_locations : Cabol_uplc.Uplc_ast.term -> Cabol_uplc.Uplc_ast.term = function
+  | Cabol_uplc.Uplc_ast.TLocated (_, term) -> without_source_locations term
+  | Apply (fn, arg) -> Apply (without_source_locations fn, without_source_locations arg)
+  | Lambda (name, body) -> Lambda (name, without_source_locations body)
+  | Delay body -> Delay (without_source_locations body)
+  | Force body -> Force (without_source_locations body)
+  | (Var _ | Constant _ | Error | Builtin _) as term -> term
+
+let plan_program (artifact : Arts.t) =
+  { artifact.uplc_program with
+    term = without_source_locations artifact.uplc_program.term }
+
 let artifact_plan_equal label expected actual =
-  assert_equal ~msg:(label ^ ": UPLC program") expected.Arts.uplc_program
-    actual.Arts.uplc_program;
+  assert_equal ~msg:(label ^ ": UPLC program without source locations")
+    (plan_program expected) (plan_program actual);
   assert_equal ~msg:(label ^ ": UPLC text") expected.uplc_text actual.uplc_text;
   assert_equal ~msg:(label ^ ": compact UPLC") expected.uplc_compact_text
     actual.uplc_compact_text;
@@ -90,6 +102,8 @@ let artifact_plan_equal label expected actual =
     actual.residual_mode
 
 let artifact_equal label expected actual =
+  assert_equal ~msg:(label ^ ": exact UPLC program including locations")
+    expected.Arts.uplc_program actual.Arts.uplc_program;
   artifact_plan_equal label expected actual;
   assert_equal ~msg:(label ^ ": source map") expected.source_map_v3
     actual.source_map_v3
@@ -123,7 +137,21 @@ let test_public_fc01_typed_artifact_identity _ =
     artifact_of_outcome "typed FC01 oracle"
       (Cabol_pascard.Canonical_v2.compile_source E.fc01_source)
   in
-  artifact_equal "public FC01 equals Canonical_v2 baseline" typed public
+  artifact_equal "public FC01 equals Canonical_v2 baseline" typed public;
+  let relocated =
+    { public with uplc_program = { public.uplc_program with
+        term = Cabol_uplc.Uplc_ast.TLocated
+          ({ Cabol_common.Ast.dummy_loc with filename = "different-location" },
+           public.uplc_program.term) } }
+  in
+  (* Only the raw location differs; the reordered-plan helper may ignore it,
+     but the identical-source helper must reject it. *)
+  artifact_plan_equal "location-only mutation keeps the plan" typed relocated;
+  let refused =
+    try artifact_equal "same-source location mutation" typed relocated; false
+    with OUnitTest.OUnit_failure _ -> true
+  in
+  assert_bool "same-source equality must reject a location-only mutation" refused
 
 let test_public_fc01_same_artifact_differential _ =
   let artifact =
@@ -173,6 +201,27 @@ let test_public_fc01_typed_authority_fail_closed _ =
   (* Same plan / UPLC; map bytes may differ because the source text differs. *)
   artifact_plan_equal "reordered FC01 still matches canonical FC01 plan" canonical
     public;
+  (* A real operand change must remain visible to the plan comparison. *)
+  let changed_source =
+    Str.global_replace (Str.regexp_string "(ben, 40)") "(ben, 41)" reordered
+  in
+  let changed =
+    artifact_of_outcome "changed FC01 payment" (Smoke.compile_source changed_source)
+  in
+  assert_bool "changed payment changes the UPLC plan"
+    (plan_program canonical <> plan_program changed);
+  assert_bool "changed payment changes compact bytes"
+    (canonical.uplc_compact_text <> changed.uplc_compact_text);
+  assert_bool "changed payment changes the fingerprint"
+    (canonical.build_fingerprint <> changed.build_fingerprint);
+  let payment40 = fixture_data ~signatories:["ben"] ~validity_lower:1000
+      ~outputs:[("ben", 40)] in
+  List.iter (fun artifact ->
+      assert_bool "original and reordered payment40 accept"
+        (Eval.is_unit_success (Eval.evaluate_validator_with_data artifact payment40)))
+    [canonical; public];
+  assert_bool "changed payment41 rejects payment40"
+    (Eval.is_failure (Eval.evaluate_validator_with_data changed payment40));
   assert_nonempty_valid_source_map "reordered FC01" public.source_map_v3;
   assert_nonempty_valid_source_map "canonical FC01" canonical.source_map_v3
 

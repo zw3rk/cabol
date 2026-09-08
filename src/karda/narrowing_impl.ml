@@ -14,6 +14,7 @@ module Structured_refuse = Typed_schema.Structured_refuse
 module L = Cabol_common.Ledger_v3
 module S = Syntax
 module F = Residual_sc_fragment
+module E = Cabol_backend.Enrolled_sc_fragment
 
 (* {1 Located errors and text helpers} *)
 
@@ -2218,7 +2219,6 @@ let record_constr_schema (record : record_decl) =
 (** Shared live-list ceiling used by the canonical Karda routes. Membership
     checks validate the complete list before searching it, so a matching key
     near either end cannot hide a ninth signer. *)
-let max_live_signatories = 8
 
 let line_indent_of indents line =
   match List.assoc_opt line indents with
@@ -2432,7 +2432,9 @@ let compile_unwrapped ~path ?script_constr_span ?output_file
     List.fold_left
       (fun acc (key, span) ->
         get_at span
-          (F.signer_present ~scope ~context_var:"ctx"
+          (E.signer_present ~bounds:E.bounds
+             ~overflow_site:(span_site "narrow-signers-literal-overflow" span)
+             ~overflow_reject:"tx.signatories length exceeds the enrolled bound" ~scope ~context_var:"ctx"
              ~pkh:(Bytes.of_string key)
              ~site:(span_site "narrow-signer-literal" span)
              ~reject:"karda: the required signer is absent" ~success:acc))
@@ -2445,8 +2447,7 @@ let compile_unwrapped ~path ?script_constr_span ?output_file
     List.fold_left
       (fun acc (leaf, span) ->
         get_at span
-          (F.signer_present_bound_with_max
-             ~max_signatories:max_live_signatories
+          (E.signer_present_bound ~bounds:E.bounds
              ~overflow_site:(span_site "narrow-signers-max8" span)
              ~overflow_reject:
                "karda: tx.signatories length exceeds the checked bound"
@@ -2599,7 +2600,8 @@ let compile_unwrapped ~path ?script_constr_span ?output_file
     | Some output_file ->
         Some
           (get_at (span_of_line sp.first_line)
-             (F.to_source_map_locs ~output_file fragment))
+             (F.to_source_map_locs ~output_file fragment)
+           |> fun locs -> {locs with use_locs = []; use_site_names = []})
   in
   let config =
     let c = Backend_config.default () in

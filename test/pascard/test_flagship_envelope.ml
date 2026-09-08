@@ -248,9 +248,11 @@ let test_native_artifact_and_sizes _ =
       (* Surface retirement (2026-08-27): v2 Menhir canonical route is the
          public default; artifact sizes rebased on the gated FC01 v2 program.
          Ceilings remain the historical ledger-budget probes — exceedance is
-         pinned to the measured observation, not relaxed. *)
+         pinned to the measured observation, not relaxed. The canonical
+         bounds/provenance composition updates only the exact observations;
+         these same historical ceilings were already exceeded before it. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Ceiling_exceeded { observed = 215662; ceiling = 30000 } -> ()
+       | E.Ceiling_exceeded { observed = 243781; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -261,7 +263,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 102122; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 112505; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -272,7 +274,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 1707; ceiling = 600 } -> ()
+       | E.Ceiling_exceeded { observed = 1888; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -283,7 +285,7 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 1713; ceiling = 620 } -> ()
+       | E.Ceiling_exceeded { observed = 1894; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf

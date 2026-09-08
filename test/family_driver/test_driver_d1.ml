@@ -106,9 +106,10 @@ let test_recursive_positive_and_release _ = with_temp @@ fun root ->
       assert_equal ~printer:(String.concat "\n")
         [Filename.concat fixture.bin "tool"; "contract"; "compile";
          "--validator"; "Vesting"; "--source"; source; "--out";
-         Filename.concat route_root "contract.uplc"; "--map";
-         Filename.concat route_root "contract.uplc.map"]
+         "contract.uplc"; "--map";
+         "contract.uplc.map"]
         (Array.to_list argv);
+      assert_equal route_root (Driver.entry_cwd entry);
       let mode = (Unix.lstat (Driver.artifact_root plan)).Unix.st_perm land 0o777 in
       assert_equal ~printer:(Printf.sprintf "%o") 0o700 mode;
       (match Driver.revalidate plan with Ok () -> () | Error value -> assert_failure (Driver.error_message value));
@@ -137,6 +138,14 @@ let test_distinct_roots _ = with_temp @@ fun root ->
   match first, second with
   | Ok left, Ok right ->
       assert_bool "unique roots" (Driver.artifact_root left <> Driver.artifact_root right);
+      let a = List.hd (Driver.entries left) and b = List.hd (Driver.entries right) in
+      assert_equal (Driver.entry_argv a) (Driver.entry_argv b);
+      assert_bool "distinct accepted cwd" (Driver.entry_cwd a <> Driver.entry_cwd b);
+      assert_bool "distinct absolute owned outputs" (Driver.entry_outputs a <> Driver.entry_outputs b);
+      Array.iter (fun (_, path) ->
+          assert_equal (Driver.entry_cwd a) (Filename.dirname path);
+          assert_bool "owned path remains absolute" (not (Filename.is_relative path)))
+        (Driver.entry_outputs a);
       ignore (Driver.release_unstarted left); ignore (Driver.release_unstarted right)
   | _ -> assert_failure "two valid preparations must pass"
 
@@ -426,8 +435,7 @@ let test_flagship_argv_shape _ = with_temp @@ fun root ->
       assert_equal ~printer:(String.concat "\n")
         [Filename.concat fixture.bin "tool"; "compile"; "--flagship"; "fc03";
          Filename.concat fixture.discover "ok.karda"; "-o";
-         Filename.concat (Filename.concat (Driver.artifact_root plan) "r1")
-           "flagship.uplc"]
+         "flagship.uplc"]
         (Array.to_list argv);
       ignore (Driver.release_unstarted plan)
 

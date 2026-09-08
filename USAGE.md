@@ -250,3 +250,27 @@ Other knobs: `BLASTER_LAKE_TIMEOUT_SECONDS` (per Lake command; default 1200),
 - Parent directories are created automatically if needed
 - Source maps follow the Source Map V3 spec with per-token line/col precision; the GAP-L10 fix landed use-site loc preference over declaration sites (2026-05-17/18)
 - See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for on-chain deployment
+
+## Family driver output directories (RP-01)
+
+`Route_profile_d1.Binding.private_output` requires `absolute_path`, `route_cwd`,
+and `argv_token`. The token must equal the slot's output leaf. The absolute
+path must equal the exact directory/token join. Every output binding in one
+invocation must have the same directory. `Invocation.cwd` returns `None` for
+profiles without outputs; D1 preserves the captured caller directory in that
+case. `Driver_d1.Entry.cwd` always returns the absolute process directory used
+by D2. Source and file inputs stay absolute; output arguments are relative leaves.
+The installed OCaml source client must be rebuilt for this API change.
+
+The descriptor records each output policy as `private-route-output-leaf-cwd`.
+This changes output-profile identities. Receipt authorization rejects the
+previous absolute-output profile identities. No-output descriptors are unchanged.
+
+Run `make test-live-d123-composition-focused` for retained Karda FC00 and
+CardaLog FC04 at 1/1, 1/8 and 8/8 workers. Run
+`make test-live-d123-composition` for the complete 40-route composition gate.
+`D123_TEST_ARGS` passes OUnit selection arguments. Set `CABOL_D123_KEEP_OUTPUTS=1`
+to keep successful temporary workspaces. Failed workspaces always remain and
+the harness reports their paths. Exact child stdout, stderr, output bytes and
+invocation metadata are captured before D2 releases its files. These copies
+are diagnostic evidence; R5 still compares the accepted original facts.

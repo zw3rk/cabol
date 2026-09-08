@@ -115,6 +115,8 @@ let starts_with ~prefix value =
   && String.sub value 0 prefix_length = prefix
 
 let rec count_raw_txinfo_decodes raw = function
+  | Cabol_cps.Cps_ast.TLocated (_, term) ->
+      count_raw_txinfo_decodes raw term
   | Cabol_cps.Cps_ast.TPrimApp
       (Cabol_cps.Cps_ast.PUnConstrData,
        [ Cabol_cps.Cps_ast.TVar variable ], _) ->
@@ -146,6 +148,8 @@ and count_raw_txinfo_decodes_in_args raw args =
     (fun count arg -> count + count_raw_txinfo_decodes raw arg) 0 args
 
 let rec count_letcont_param_prefix prefix = function
+  | Cabol_cps.Cps_ast.TLocated (_, term) ->
+      count_letcont_param_prefix prefix term
   | Cabol_cps.Cps_ast.TLetCont (_, params, cont_body, body) ->
       (List.fold_left
          (fun count param ->
@@ -181,6 +185,7 @@ let rec count_letcont_param_prefix prefix = function
   | Cabol_cps.Cps_ast.TError _ -> 0
 
 let rec count_primop primop = function
+  | Cabol_cps.Cps_ast.TLocated (_, term) -> count_primop primop term
   | Cabol_cps.Cps_ast.TPrimApp (op, args, _) ->
       (if op = primop then 1 else 0)
       + List.fold_left

@@ -63,7 +63,8 @@ module Production_authority = struct
   let case_source_binding slot path = option_of_result (R1.Binding.case_source slot ~absolute_path:path)
   let root_file_binding slot path = option_of_result (R1.Binding.root_relative_file slot ~absolute_path:path)
   let whole_tokens_binding slot tokens = option_of_result (R1.Binding.whole_tokens slot tokens)
-  let private_output_binding slot path = option_of_result (R1.Binding.private_output slot ~absolute_path:path)
+  let private_output_binding slot ~route_cwd ~argv_token ~absolute_path =
+    option_of_result (R1.Binding.private_output slot ~route_cwd ~argv_token ~absolute_path)
 
   let instantiate authority case_class bindings =
     let case_class = match case_class with
@@ -71,6 +72,7 @@ module Production_authority = struct
     option_of_result (R1.instantiate authority ~case_class bindings)
 
   let invocation_argv = R1.Invocation.argv
+  let invocation_cwd = R1.Invocation.cwd
 end
 
 module Core = Driver_d1_core.Make (Production_authority)
@@ -115,6 +117,7 @@ module Entry = struct
     Core.entry_profile_digest entry
     |> Cabol_family_evidence.Sha256_hex.of_string |> Option.get
   let argv = Core.entry_argv
+  let cwd = Core.entry_cwd
   let logical_source = Core.entry_logical_source
   let source_path = Core.entry_source_path
   let artifact_directory = Core.entry_artifact_directory

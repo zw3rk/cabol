@@ -1628,12 +1628,23 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
         invalid_arg
           (Printf.sprintf "CLOG-LC2-E-PARSE: %s"
              (Syntax.format_error error))
-    | Ok _syntax -> (
-        match Residual_sc_surface.try_compile src with
-        | Some out -> out
-        | None ->
-            invalid_arg
-              "cardalog surface: canonical narrowing program did not compile")
+    | Ok syntax -> (
+        let compile () =
+          match Residual_sc_surface.try_compile src with
+          | Some out -> out
+          | None ->
+              invalid_arg
+                "cardalog surface: canonical narrowing program did not compile"
+        in
+        match config with
+        | Some config when config.Cabol_backend.Backend_config.emit_source_map ->
+            Cardalog_public_private.with_output ~syntax ~source_file:name ~source:src
+              ~output_file:(name ^ ".uplc") ~optimization:config.optimization
+              compile
+        | Some config ->
+            Cardalog_public_private.with_unmapped_optimization
+              config.optimization compile
+        | None -> compile ())
   else if typed_declaration_line src <> None then
     match Syntax.parse ~filename:name src with
     | Error typed_error ->

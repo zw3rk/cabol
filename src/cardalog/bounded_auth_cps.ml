@@ -117,7 +117,7 @@ let compile_internal ?output_file ~optimization ~validate plan =
       field_strategy = Backend.Backend_input.No_fields; language_id = "cardalog";
       language_version = "0.0.0";
       purpose = Some Cabol_kernel.Script_context.Spending;
-      source_map_locs = Some locs }
+      source_map_locs = Some (Cardalog_public_private.node_source_map_locs locs) }
   in
   let outcome = Backend.Compile.compile_from_cps (config ~optimization) input in
   match outcome.Backend.Compile.artifacts with

@@ -18,7 +18,21 @@ type pending = {
   loc : loc;
 }
 
+(** A parsed script predicate's context occurrence and optional datum context
+    occurrence. Kept in the existing locked detailed-parse metadata, never in
+    the public host AST or in an ambient compile-time lookup table. *)
+type script_owner = Expression of Ast.expr | Statement of Ast.stmt
+
+type script_use = {
+  owner : script_owner option;
+  role : string;
+  context : loc;
+  operand : loc;
+  datum_context : loc option;
+}
+
 type t = {
+  script_uses : script_use list;
   type_name_locs : (string * loc) list;
   field_type_locs : (string * string * string * loc) list;
   pending : pending list;
@@ -51,3 +65,9 @@ val set_plutus_loc :
 
 (** Capture and clear ambient state. Call only under the parse lock. *)
 val take : unit -> t
+
+val add_script_use : role:string -> context:loc -> operand:loc -> datum_context:loc option -> unit
+
+val set_script_owner : context:loc -> owner:script_owner -> unit
+
+val replace_script_owner : original:script_owner -> replacement:script_owner -> unit

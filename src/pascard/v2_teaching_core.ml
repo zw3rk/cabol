@@ -9,6 +9,7 @@
 module P = Pascore
 module S = Surface_ast
 module F = Cabol_backend.Residual_sc_fragment
+module E = Cabol_backend.Enrolled_sc_fragment
 module Diag = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
 module Backend_config = Cabol_backend.Backend_config
@@ -253,12 +254,18 @@ let effective_purpose ~api_purpose (program : P.v2_program) =
   | None ->
       Option.value api_purpose ~default:Cabol_kernel.Script_context.Spending
 
-let wrap_leg ~scope ~context_var (item : located_leg) (success : F.fragment) :
+let wrap_leg ?bounds ~scope ~context_var (item : located_leg) (success : F.fragment) :
     (F.fragment, F.error) result =
   let span = item.span in
   match item.leg with
   | Signer pkh ->
-      F.signer_present ~scope ~context_var ~pkh:(Bytes.of_string pkh)
+      (match bounds with
+      | None -> F.signer_present
+      | Some bounds ->
+          E.signer_present ~bounds
+            ~overflow_site:(site_of ~name:"teaching.signer.overflow" span)
+            ~overflow_reject:"pascard-teaching: too many signatories")
+        ~scope ~context_var ~pkh:(Bytes.of_string pkh)
         ~site:(site_of ~name:"teaching.signer" span)
         ~reject:"pascard-teaching: required signer missing" ~success
   | Validity deadline ->
@@ -266,9 +273,11 @@ let wrap_leg ~scope ~context_var (item : located_leg) (success : F.fragment) :
         ~site:(site_of ~name:"teaching.validity" span)
         ~reject:"pascard-teaching: validity lower bound not met" ~success
   | Paid (addr, need) ->
-      F.bounded_value_paid_to_at_least ~scope ~context_var
+      (match bounds with
+      | None -> F.bounded_value_paid_to_at_least ?max_outputs:None
+      | Some bounds -> E.bounded_value_paid_to_at_least ~bounds)
+        ~scope ~context_var
         ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
-        ?max_outputs:None
         ~loop_site:(site_of ~name:"teaching.paid.loop" span)
         ~projection_site:(site_of ~name:"teaching.paid.projection" span)
         ~filter_site:(site_of ~name:"teaching.paid.filter" span)
@@ -290,12 +299,18 @@ let wrap_leg ~scope ~context_var (item : located_leg) (success : F.fragment) :
             ~site:(site_of ~name:"teaching.redeemer.sha256" span)
             ~reject:"pascard-teaching: redeemer sha256 mismatch" ~success)
   | Authority (tx_id, index) ->
-      F.minting_authority_input_spent ~scope ~context_var
-        ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
+      (match bounds with
+      | None -> F.minting_authority_input_spent ?max_inputs:None
+      | Some bounds -> E.minting_authority_input_spent ~bounds)
+        ~scope ~context_var
+        ~tx_id:(Bytes.of_string tx_id) ~index
         ~site:(site_of ~name:"teaching.authority" span)
         ~reject:"pascard-teaching: authority reference not spent" ~success
   | Mint_one ->
-      F.minting_exactly_one_token ~scope ~context_var ?max_policies:None
+      (match bounds with
+      | None -> F.minting_exactly_one_token ?max_policies:None
+      | Some bounds -> E.minting_exactly_one_token ~bounds)
+        ~scope ~context_var
         ~site:(site_of ~name:"teaching.mint_one" span)
         ~reject:"pascard-teaching: must mint exactly one token" ~success
   | Signer_datum _ | Validity_datum _ ->
@@ -331,7 +346,7 @@ let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
       in
       let program =
         Cps_builder.program ~name:"pascard-teaching" ~params:[ "ctx" ]
-          ~body:(F.term fragment) ()
+          ~body:(Datum_bound_core.with_context_origins ~context_var:"ctx" ~filename ~source (F.term fragment)) ()
       in
       let base = Option.value config ~default:(Backend_config.default ()) in
       let config =
@@ -358,7 +373,7 @@ let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
       Compile.compile_from_cps config input
 
 (** Fragment build only — no [compile_from_cps]. Shared by admit + compile. *)
-let build_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
+let build_fragment_legs ?bounds ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(accept_span : S.span) ~(purpose_span : S.span) (legs : located_leg list) :
     (F.fragment, Diag.t list) result =
   let open struct
@@ -403,7 +418,7 @@ let build_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
                   | Error _ as e -> e
                   | Ok success -> (
                       match
-                        wrap_leg ~scope ~context_var:"ctx" item success
+                        wrap_leg ?bounds ~scope ~context_var:"ctx" item success
                       with
                       | Ok frag -> Ok frag
                       | Error err
@@ -441,21 +456,21 @@ let build_fragment_legs ~(purpose : Cabol_kernel.Script_context.purpose)
         ]
   | Ok fragment -> Ok fragment
 
-let compile_fragment_legs ?config ~filename ~output_file ~source
+let compile_fragment_legs ?bounds ?config ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
-  match build_fragment_legs ~purpose ~accept_span ~purpose_span legs with
+  match build_fragment_legs ?bounds ~purpose ~accept_span ~purpose_span legs with
   | Error diagnostics -> { artifacts = None; diagnostics }
   | Ok fragment ->
       finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
         ~program_span fragment
 
-let check_fragment_legs ~filename ~output_file
+let check_fragment_legs ?bounds ~filename ~output_file
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Diag.t list =
-  match build_fragment_legs ~purpose ~accept_span ~purpose_span legs with
+  match build_fragment_legs ?bounds ~purpose ~accept_span ~purpose_span legs with
   | Error diagnostics -> diagnostics
   | Ok fragment ->
       admit_teaching_locs ~filename ~output_file ~program_span fragment
@@ -578,7 +593,7 @@ let fixed_signers_plus_deadline_datum (legs : located_leg list) =
   | _ -> None
 
 (** Build fixed-signer + datum-deadline fragment without emit. *)
-let build_fixed_signers_deadline_datum ~filename
+let build_fixed_signers_deadline_datum ?bounds ~filename
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) (legs : located_leg list) :
     (F.fragment, Diag.t list) result =
@@ -586,7 +601,7 @@ let build_fixed_signers_deadline_datum ~filename
   let wrap_ordered ~scope ~context_var (item : located_leg) (success : F.fragment)
       : (F.fragment, F.error) result =
     match item.leg with
-    | Signer _ -> wrap_leg ~scope ~context_var item success
+    | Signer _ -> wrap_leg ?bounds ~scope ~context_var item success
     | Validity_datum field when datum_field_eq "deadline" field ->
         F.validity_lower_at_least_datum_deadline ~scope ~context_var
           ~site:(named_site ~filename ~name:"datum-deadline" item.span)
@@ -626,12 +641,12 @@ let build_fixed_signers_deadline_datum ~filename
 
 (** Compose fixed Signer / Validity_datum deadline legs in source order.
     [List.rev] + fold wraps the first source leg outermost. *)
-let compile_fixed_signers_deadline_datum ?config ~filename ~output_file ~source
+let compile_fixed_signers_deadline_datum ?bounds ?config ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
   match
-    build_fixed_signers_deadline_datum ~filename ~purpose ~accept_span
+    build_fixed_signers_deadline_datum ?bounds ~filename ~purpose ~accept_span
       ~purpose_span legs
   with
   | Error diagnostics -> { artifacts = None; diagnostics }
@@ -639,19 +654,19 @@ let compile_fixed_signers_deadline_datum ?config ~filename ~output_file ~source
       finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
         ~program_span fragment
 
-let check_fixed_signers_deadline_datum ~filename ~output_file
+let check_fixed_signers_deadline_datum ?bounds ~filename ~output_file
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Diag.t list =
   match
-    build_fixed_signers_deadline_datum ~filename ~purpose ~accept_span
+    build_fixed_signers_deadline_datum ?bounds ~filename ~purpose ~accept_span
       ~purpose_span legs
   with
   | Error diagnostics -> diagnostics
   | Ok fragment ->
       admit_teaching_locs ~filename ~output_file ~program_span fragment
 
-let compile_legs ?config ~filename ~output_file ~source
+let compile_legs ?bounds ?config ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
@@ -674,7 +689,7 @@ let compile_legs ?config ~filename ~output_file ~source
                 purpose = named_site ~filename ~name:"purpose" purpose_span;
               }
             in
-            Datum_bound_core.compile ?config ~filename ~output_file ~source
+            Datum_bound_core.compile ?bounds ?config ~filename ~output_file ~source
               ~sites ~program_span
               ~beneficiary:(Some ("beneficiary", 0))
               ~deadline:(Some ("deadline", 1)) ()
@@ -682,20 +697,20 @@ let compile_legs ?config ~filename ~output_file ~source
     | Cabol_kernel.Script_context.Spending, false -> (
         match fixed_signers_plus_deadline_datum legs with
         | Some ordered_legs ->
-            compile_fixed_signers_deadline_datum ?config ~filename ~output_file
+            compile_fixed_signers_deadline_datum ?bounds ?config ~filename ~output_file
               ~source ~purpose ~accept_span ~purpose_span ~program_span
               ordered_legs
         | None -> unsupported_at (datum_refusal_span legs))
     | _ -> unsupported_at (datum_refusal_span legs)
   else
-    compile_fragment_legs ?config ~filename ~output_file ~source ~purpose
+    compile_fragment_legs ?bounds ?config ~filename ~output_file ~source ~purpose
       ~accept_span ~purpose_span ~program_span legs
 
 (** Admit teaching legs without UPLC emit. Exact datum-bound shortcut is a
     fixed residual construction that compile always completes when the shape
     matches, so check admits it after shape gate without calling the datum
     emit path. *)
-let check_legs ~filename ~output_file
+let check_legs ?bounds ~filename ~output_file
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Diag.t list =
@@ -709,12 +724,12 @@ let check_legs ~filename ~output_file
     | Cabol_kernel.Script_context.Spending, false -> (
         match fixed_signers_plus_deadline_datum legs with
         | Some ordered_legs ->
-            check_fixed_signers_deadline_datum ~filename ~output_file ~purpose
+            check_fixed_signers_deadline_datum ?bounds ~filename ~output_file ~purpose
               ~accept_span ~purpose_span ~program_span ordered_legs
         | None -> (unsupported_at (datum_refusal_span legs)).diagnostics)
     | _ -> (unsupported_at (datum_refusal_span legs)).diagnostics
   else
-    check_fragment_legs ~filename ~output_file ~purpose ~accept_span
+    check_fragment_legs ?bounds ~filename ~output_file ~purpose ~accept_span
       ~purpose_span ~program_span legs
 
 let accept_span_of_body body =
@@ -727,7 +742,7 @@ let accept_span_of_body body =
         end_pos = { S.offset = 0; line = 1; column = 1 };
       }
 
-let compile_typed ?config
+let compile_typed ?bounds ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source (program : P.v2_program) :
     Compile.compile_outcome =
@@ -760,12 +775,12 @@ let compile_typed ?config
           ];
       }
   | Ok legs ->
-      compile_legs ?config ~filename ~output_file ~source ~purpose ~accept_span
+      compile_legs ?bounds ?config ~filename ~output_file ~source ~purpose ~accept_span
         ~purpose_span ~program_span legs
 
 (** Static teaching admission: same routing / fragment / loc validation as
     [compile_typed], without [Compile.compile_from_cps] or artifact emit. *)
-let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+let check_typed ?bounds ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source (program : P.v2_program) :
     Diag.t list =
   let purpose = effective_purpose ~api_purpose:purpose program in
@@ -788,7 +803,7 @@ let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
           ~language_id ();
       ]
   | Ok legs ->
-      check_legs ~filename ~output_file ~purpose ~accept_span ~purpose_span
+      check_legs ?bounds ~filename ~output_file ~purpose ~accept_span ~purpose_span
         ~program_span legs
 
 (** —— Installed public API compatibility bridge —— *)

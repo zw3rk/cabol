@@ -9,10 +9,10 @@ let compact =
 let enrolled_route_profile_id = "pascard.fc00.always-accept.compile"
 
 let enrolled_route_profile_sha256 =
-  "05867c2be8025a94dab15d6011b8494090a2dc6afbca674a35ea8f998ef856d2"
+  "ce5e368731f3b30f770ca173e2907d4dd556fa836a1ad213436a625bdd70c32d"
 
 let enrolled_compact =
-  "{\"schema\":\"cabol.family.receipt-identity\",\"format_version\":1,\"language_id\":\"pascard\",\"language_version\":\"0.1.0-rc1\",\"route_profile_id\":\"pascard.fc00.always-accept.compile\",\"cell_id\":\"fc00\",\"purpose\":\"spending\",\"operation\":\"compile\",\"specialization_id\":null,\"route_profile_sha256\":\"05867c2be8025a94dab15d6011b8494090a2dc6afbca674a35ea8f998ef856d2\"}"
+  "{\"schema\":\"cabol.family.receipt-identity\",\"format_version\":1,\"language_id\":\"pascard\",\"language_version\":\"0.1.0-rc1\",\"route_profile_id\":\"pascard.fc00.always-accept.compile\",\"cell_id\":\"fc00\",\"purpose\":\"spending\",\"operation\":\"compile\",\"specialization_id\":null,\"route_profile_sha256\":\"ce5e368731f3b30f770ca173e2907d4dd556fa836a1ad213436a625bdd70c32d\"}"
 
 let exact_identity_transcript =
   Bytes.of_string
@@ -226,6 +226,13 @@ let test_enrolled_authority_direct _ =
   assert_equal None (F.Identity.specialization_id identity);
   assert_equal enrolled_route_profile_sha256
     (F.Sha256_hex.to_string (F.Identity.route_profile_sha256 identity));
+  let stale = replace_once enrolled_route_profile_sha256
+      "05867c2be8025a94dab15d6011b8494090a2dc6afbca674a35ea8f998ef856d2"
+      enrolled_compact in
+  (match R.parse_accepted (Bytes.of_string stale) with
+   | Error error -> assert_equal "receipt identity does not match accepted profile"
+       (R.error_message error)
+   | Ok _ -> assert_failure "pre-RP01 absolute-output profile was accepted");
   let parsed = parse_case "exact enrolled route" enrolled_compact in
   (match R.authorize parsed with
    | Error error -> fail_case "exact enrolled authorize" "%s" (R.error_message error)

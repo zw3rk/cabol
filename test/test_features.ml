@@ -5,6 +5,7 @@ open Cabol_cps.Cps_ast
 module Ast = Cabol_common.Ast
 
 let rec count_primop target = function
+  | TLocated (_, term) -> count_primop target term
   | Cabol_cps.Cps_ast.TPrimApp (op, args, _) ->
       (if op = target then 1 else 0)
       + List.fold_left (fun acc term -> acc + count_primop target term) 0 args

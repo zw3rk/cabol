@@ -80,6 +80,7 @@ let replace_once ~needle ~replacement text =
           (String.length text - i - String.length needle)
 
 let rec count_primop wanted = function
+  | Cps.TLocated (_, term) -> count_primop wanted term
   | Cps.TPrimApp (operation, arguments, _) ->
       (if operation = wanted then 1 else 0)
       + List.fold_left
@@ -100,6 +101,7 @@ let rec count_primop wanted = function
   | Cps.TValue _ | Cps.TVar _ | Cps.TError _ -> 0
 
 let rec count_if = function
+  | Cps.TLocated (_, term) -> count_if term
   | Cps.TIf (condition, yes, no) ->
       1 + count_if condition + count_if yes + count_if no
   | Cps.TLet (_, left, right) | Cps.TLetCont (_, _, left, right) ->
@@ -328,11 +330,9 @@ let test_artifacts_and_bounds _ =
            "paid_lovelace"; "paid_enough"; "unlocked"; "claim_ok";
            "require" ]
          (List.map fst locations.loc_map);
-       assert_equal ~msg:"source-map use names"
-         [ "credentials"; "matches"; "selected"; "paid";
-           "paid_lovelace"; "paid_enough"; "unlocked"; "claim_ok";
-           "require" ]
-         locations.use_site_names;
+       assert_equal ~msg:"node origins replace name-ordered use queues"
+         [] locations.use_site_names;
+       assert_equal [] locations.use_locs;
        assert_equal ~msg:"source-map output" "examples/karda/fc01_fixture.karda.uplc"
          locations.output_file);
   (match outcome.artifacts with

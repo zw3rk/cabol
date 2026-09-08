@@ -14,6 +14,8 @@
     else that still carries the [selected_claim]/[selected_cancel] marker is
     refused with a located diagnostic rather than silently lowered. *)
 
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
+
 module Backend = Cabol_backend
 module Fragment = Backend.Residual_sc_fragment
 
@@ -581,9 +583,10 @@ let build_dispatch ?output_file (claim : claim_legs)
                 ~reject:"FC05 claim: minimum unreadable"
                 ~body:(fun minimum ->
                   let* claim_paid =
-                    Fragment.bounded_value_paid_to_at_least_bound ~scope
+                    Enrolled.bounded_value_paid_to_at_least_bound
+                      ~bounds:Enrolled.bounds ~scope
                       ~context_var:"ctx" ~beneficiary_var:beneficiary
-                      ~minimum_var:minimum ?max_outputs:None
+                      ~minimum_var:minimum
                       ~loop_site:(site "fc05_claim_paid_loop" claim.aggregate_goal.span)
                       ~projection_site:
                         (site "fc05_claim_paid_projection" claim.aggregate_goal.span)
@@ -605,8 +608,11 @@ let build_dispatch ?output_file (claim : claim_legs)
                       ~reject:"FC05 claim: validity is before the deadline"
                       ~success:claim_paid
                   in
-                  Fragment.signer_present_bound ~scope ~context_var:"ctx"
+                  Enrolled.signer_present_bound
+                    ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
                     ~pkh_var:beneficiary
+                    ~overflow_site:(site "fc05_claim_signer" claim.signer_goal.span)
+                    ~overflow_reject:"CardaLog signatories exceed enrolled bound"
                     ~site:(site "fc05_claim_signer" claim.signer_goal.span)
                     ~reject:"FC05 claim: beneficiary did not sign"
                     ~success:claim_valid)))
@@ -621,8 +627,11 @@ let build_dispatch ?output_file (claim : claim_legs)
         ~site:(site "fc05_datum_custodian" cancel_datum.span)
         ~reject:"FC05 cancel: custodian unreadable"
         ~body:(fun custodian ->
-          Fragment.signer_present_bound ~scope ~context_var:"ctx"
+          Enrolled.signer_present_bound
+            ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
             ~pkh_var:custodian
+            ~overflow_site:(site "fc05_cancel_signer" cancel_signer.span)
+            ~overflow_reject:"CardaLog signatories exceed enrolled bound"
             ~site:(site "fc05_cancel_signer" cancel_signer.span)
             ~reject:"FC05 cancel: custodian did not sign" ~success:cancel_done)
     with
@@ -715,7 +724,7 @@ let compile ?output_file
         language_id;
         language_version;
         purpose = Some Cabol_kernel.Script_context.Spending;
-        source_map_locs = Some built.source_map_locs;
+        source_map_locs = Some (Cardalog_public_private.node_source_map_locs built.source_map_locs);
       }
     in
     let outcome = Backend.Compile.compile_from_cps (config ~optimization) input in
