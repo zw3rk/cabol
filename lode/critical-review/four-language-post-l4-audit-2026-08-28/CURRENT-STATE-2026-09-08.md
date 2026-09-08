@@ -950,3 +950,14 @@ now passes31/31 in14.43 seconds after bounded focused build, using the root
 installed stublib path; exact commands and logs are preserved. PasCard05aa
 now owns the serialized heavy slot for final install/full-lane and actual
 CMI/inventory evidence. No source pins or protected artifacts were refreshed.
+
+
+Supervisor reserved the next heavy slot for RP01 full40 immediately after
+current PasCard final install/lane gate. CardaLog R2 independent source review
+APPROVES exact8638ba043 and preserves the partial-bytecode/config proof limit;
+full combined gate remains pending. PasCard B05/RB independent source review
+APPROVES exact05aa1b31b with10 copied focused checks; no installed CRC/artifact
+qualification. Both detailed reports are preserved verbatim. PasCard full
+install exposed the known old AdaBasic TLocated base; controller will compose
+reviewed969d5ef5a once the owned Dune exits, then resume its gate. No new
+compatibility decision is inferred from that already-reviewed dependency.
