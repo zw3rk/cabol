@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Private qualification joins; neutral fixtures never grant review approval."""
+import copy
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import check_family_contract_coverage as law
+
+
+class QualificationJoinTests(unittest.TestCase):
+    def setUp(self):
+        self.manifest = law.load_manifest()
+        sources = {row[0]: row[1] for row in self.manifest["source_rows"]}
+        self.overlay = {}
+        self.entries = []
+        for policy, language, variant, bindings, *_ in self.manifest["implementation_rows"]:
+            selected = bindings[0] if len(bindings) == 1 else next(
+                binding for binding in bindings if binding[1] == "action-dispatch")
+            path = sources[selected[0]]
+            facts = {"neutral_join_fixture": [policy, language, variant]}
+            self.overlay[f"{policy}/{language}/{variant}"] = facts
+            self.entries.append({"policy": policy, "language": language,
+                                 "variant": Path(path).stem, "l4_facts": facts})
+
+    def check_join(self, entries=None, overlay=None, manifest=None):
+        with tempfile.TemporaryDirectory() as directory:
+            review = Path(directory) / "review.json"
+            facts = Path(directory) / "overlay.json"
+            review.write_text(json.dumps({"schema": "cabol.family.cell_review/1",
+                                          "accepted": self.entries if entries is None else entries}))
+            facts.write_text(json.dumps(self.overlay if overlay is None else overlay))
+            with mock.patch.object(law, "REVIEW", review), mock.patch.object(law, "OVERLAY", facts):
+                law.check_review_ledger_overlay(self.manifest if manifest is None else manifest)
+
+    def test_all_forty_declared_routes_join_selected_source_keys(self):
+        self.assertEqual(len(self.entries), 40)
+        self.assertEqual(len({(x["policy"], x["language"], x["variant"])
+                              for x in self.entries}), 40)
+        self.assertEqual(self.entries[0]["variant"], "port")
+        self.assertIn("FC00/PasCard/always-accept", self.overlay)
+        self.check_join()
+
+    def test_manifest_wrong_source_language_role_and_duplicate_fail(self):
+        for mutation in ("language", "role", "duplicate", "route"):
+            with self.subTest(mutation=mutation):
+                manifest = copy.deepcopy(self.manifest)
+                if mutation == "language":
+                    manifest["implementation_rows"][0][3] = manifest["implementation_rows"][1][3]
+                elif mutation == "role":
+                    manifest["implementation_rows"][0][3][0][1] = "claim-support"
+                elif mutation == "duplicate":
+                    manifest["implementation_rows"][0][3] *= 2
+                else:
+                    manifest["implementation_rows"][0][2] = "forged"
+                with self.assertRaises(ValueError):
+                    self.check_join(manifest=manifest)
+
+    def test_dispatch_support_cannot_substitute_for_selected_source(self):
+        for policy in ("FC05", "FC06"):
+            entries = copy.deepcopy(self.entries)
+            selected = next(row for row in entries
+                            if row["policy"] == policy and row["language"] == "CardaLog")
+            self.assertEqual(selected["variant"], "dispatch")
+            selected["variant"] = "claim"
+            with self.assertRaises(ValueError):
+                self.check_join(entries=entries)
+
+    def test_missing_extra_duplicate_and_conflicting_facts_fail(self):
+        for mutation in ("missing", "extra", "duplicate", "conflict", "duplicate_without_facts"):
+            with self.subTest(mutation=mutation):
+                entries = copy.deepcopy(self.entries)
+                if mutation == "missing":
+                    entries.pop()
+                elif mutation == "extra":
+                    entries.append({"policy": "FC99", "language": "PasCard",
+                                    "variant": "port", "l4_facts": {}})
+                elif mutation == "duplicate":
+                    entries.append(copy.deepcopy(entries[0]))
+                elif mutation == "conflict":
+                    entries[0]["l4_facts"] = {"different": True}
+                else:
+                    extra = {key: value for key, value in entries[0].items()
+                             if key != "l4_facts"}
+                    entries = [extra, extra] + entries[1:]
+                with self.assertRaises(ValueError):
+                    self.check_join(entries=entries)
+
+    def test_strict_json_rejects_duplicates_and_nonfinite_numbers(self):
+        self.assertEqual(law.loads_strict_json('{"x":{"y":1}}', "TEST"), {"x": {"y": 1}})
+        for text in ('{"x":1,"x":2}', '{"x":{"l4_facts":{},"l4_facts":{}}}',
+                     '{"x":NaN}', '{"x":Infinity}', '{"x":-Infinity}'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                law.loads_strict_json(text, "TEST")
+
+
+if __name__ == "__main__":
+    unittest.main()
