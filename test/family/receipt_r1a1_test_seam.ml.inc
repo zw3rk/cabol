@@ -403,13 +403,14 @@ let test_exact_instantiation_and_copies _ =
   let output_path = "/private/route/out.uplc" in
   let map_path = "/private/route/out.map" in
   let source_binding = R.Binding.case_source source ~absolute_path:source_input |> Result.get_ok in
-  let output_binding = R.Binding.private_output uplc ~absolute_path:output_path |> Result.get_ok in
-  let map_binding = R.Binding.private_output map ~absolute_path:map_path |> Result.get_ok in
+  let output_binding = R.Binding.private_output uplc ~route_cwd:"/private/route" ~argv_token:"out.uplc" ~absolute_path:output_path |> Result.get_ok in
+  let map_binding = R.Binding.private_output map ~route_cwd:"/private/route" ~argv_token:"out.map" ~absolute_path:map_path |> Result.get_ok in
   let invocation = Route_profile_d1.instantiate compile ~case_class:R.Positive
       [| map_binding; source_binding; output_binding |] |> Result.get_ok in
   assert_equal [| "tool"; "contract"; "compile"; "--validator"; "Vesting";
-                  "--source"; source_input; "--out"; output_path; "--map"; map_path |]
+                  "--source"; source_input; "--out"; "out.uplc"; "--map"; "out.map" |]
     (R.Invocation.argv invocation);
+  assert_equal (Some "/private/route") (R.Invocation.cwd invocation);
   assert_equal (Route_profile_d1.profile_sha256 compile) (R.Invocation.profile_sha256 invocation);
   let argv = R.Invocation.argv invocation in
   argv.(0) <- "caller-mutated";
@@ -429,6 +430,7 @@ let test_exact_instantiation_and_copies _ =
   let binding = R.Binding.whole_tokens arg_slot input |> Result.get_ok in
   input.(0) <- "mutated";
   let argument_invocation = Route_profile_d1.instantiate arg_profile ~case_class:R.Positive [| binding |] |> Result.get_ok in
+  assert_equal None (R.Invocation.cwd argument_invocation);
   assert_equal [| "tool"; "--args"; "--fixture"; "unchanged" |]
     (R.Invocation.argv argument_invocation)
 
@@ -438,13 +440,30 @@ let test_binding_rejections _ =
   let find id = Option.get (Array.find_opt (fun slot -> R.Slot_id.to_string (R.Slot.id slot) = id) slots) in
   let source = find "source" and uplc = find "uplc" and map = find "map" in
   let source_binding = R.Binding.case_source source ~absolute_path:"/checkout/case/main.pascard" |> Result.get_ok in
-  let output_binding = R.Binding.private_output uplc ~absolute_path:"/private/route/out.uplc" |> Result.get_ok in
-  let map_binding = R.Binding.private_output map ~absolute_path:"/private/route/out.map" |> Result.get_ok in
+  let output_binding = R.Binding.private_output uplc ~route_cwd:"/private/route" ~argv_token:"out.uplc" ~absolute_path:"/private/route/out.uplc" |> Result.get_ok in
+  let map_binding = R.Binding.private_output map ~route_cwd:"/private/route" ~argv_token:"out.map" ~absolute_path:"/private/route/out.map" |> Result.get_ok in
+  let reject_output route_cwd argv_token absolute_path =
+    match R.Binding.private_output uplc ~route_cwd ~argv_token ~absolute_path with
+    | Error _ -> () | Ok _ -> assert_failure "invalid output triple accepted" in
+  List.iter (fun token -> reject_output "/private/route" token
+      (Filename.concat "/private/route" token))
+    [ "/out.uplc"; "nested/out.uplc"; "."; ".."; "../out.uplc";
+      "nested\\out.uplc"; "out.uplc\000"; "out.uplc\001"; "out.uplc\127";
+      "wrong.uplc"; "" ];
+  List.iter (fun cwd -> reject_output cwd "out.uplc" (Filename.concat cwd "out.uplc"))
+    [ "relative"; "/private/./route"; "/private/../route"; "/private//route";
+      "/private/route/"; "/private/route\001" ];
+  reject_output "/private/route" "out.uplc" "/other/out.uplc";
+  let mixed = R.Binding.private_output map ~route_cwd:"/other"
+      ~argv_token:"out.map" ~absolute_path:"/other/out.map" |> Result.get_ok in
+  (match Route_profile_d1.instantiate compile ~case_class:R.Positive
+       [| source_binding; output_binding; mixed |] with
+   | Error _ -> () | Ok _ -> assert_failure "mixed output directories accepted");
   let bad_kind = R.Binding.whole_tokens source [| "not-source" |] in
   (match bad_kind with Error _ -> () | Ok _ -> assert_failure "wrong binding constructor accepted");
   (match R.Binding.case_source source ~absolute_path:"relative.pascard" with
    | Error _ -> () | Ok _ -> assert_failure "relative source path accepted");
-  (match R.Binding.private_output uplc ~absolute_path:"/private/route/wrong.map" with
+  (match R.Binding.private_output uplc ~route_cwd:"/private/route" ~argv_token:"out.uplc" ~absolute_path:"/private/route/wrong.map" with
    | Error _ -> () | Ok _ -> assert_failure "wrong output leaf accepted");
   (match Route_profile_d1.instantiate compile ~case_class:R.Positive [| source_binding; output_binding |] with
    | Error _ -> () | Ok _ -> assert_failure "missing binding accepted");
@@ -727,7 +746,7 @@ let test_opaque_and_hostile_values _ =
     Option.get (Array.find_opt (fun slot -> P.Slot_id.to_string (P.Slot.id slot) = "uplc")
       (profile_slots (authority (compile_profile ())))) in
   List.iter (fun path ->
-      match R.Binding.private_output output_slot ~absolute_path:path with
+      match R.Binding.private_output output_slot ~route_cwd:"/a" ~argv_token:"out.uplc" ~absolute_path:path with
       | Error _ -> () | Ok _ -> assert_failure ("invalid output path accepted: " ^ path))
     [ "relative/out.uplc"; "/a/./out.uplc"; "/a/../out.uplc"; "/a//out.uplc"; "/a/out.uplc/"; "/" ];
   expect_rejected (leaf_profile_for_test "leaf\000");
