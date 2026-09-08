@@ -16,7 +16,8 @@ repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 run_bounded mkdir -p "$prefix"
 (
   cd -- "$repo_root"
-  run_bounded env -u OCAMLFIND_DESTDIR dune build @install
+  run_bounded env -u OCAMLFIND_DESTDIR dune build \
+    @install test/family/cabol_family_evidence_r1a1_testable.ml
   run_bounded env -u OCAMLFIND_DESTDIR dune install --prefix "$prefix"
 )
 
@@ -33,6 +34,13 @@ nix_store_paths="$(
 )"
 test -n "$nix_store_paths"
 ocamlpath="$prefix_real/lib:$nix_store_paths"
+installed_stublibs="$prefix_real/lib/stublibs"
+test -f "$installed_stublibs/dllcabol_common_stubs.so"
+# Loading cabol.common's bytecode archive during an external compile resolves
+# its C stubs immediately. Keep that fresh-prefix runtime directory ahead of
+# any ambient stub roots for every consumer and negative compile below.
+CAML_LD_LIBRARY_PATH="$installed_stublibs${CAML_LD_LIBRARY_PATH:+:$CAML_LD_LIBRARY_PATH}"
+export CAML_LD_LIBRARY_PATH
 
 assert_prefix_packages() {
   local family_path common_path lookup_path
