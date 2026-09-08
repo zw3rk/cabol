@@ -32,6 +32,42 @@ module Cps_spans = struct
       col_end = span.Syntax.stop.column;
     }
 
+  type operand = { use_name : string; binding_name : string; origin : loc }
+
+  (* A use identifier belongs to one checked source operand, not to the
+     occurrence position of its binding name in a later traversal. Shared
+     fragments accept operand names; resolve these identifiers to located
+     variables before the backend sees the program. Repeated generated uses
+     of one source operand therefore retain the same origin through rewrites. *)
+  let operand ~role ~binding ~span =
+    (* '$' and ':' are outside AdaBasic identifiers and the shared fragment
+       generated-name alphabet. This namespace cannot capture a source or
+       generated binding; all such names disappear before CPS validation. *)
+    { use_name = Printf.sprintf "$adabasic-operand:%d:%s:%s"
+                   (String.length binding) binding role;
+      binding_name = binding; origin = loc_of_span span }
+
+  let replace_operands operands =
+    let rec go term =
+      match term with
+      | Cps.TVar name -> (
+          match List.find_opt (fun operand -> operand.use_name = name) operands with
+          | Some operand -> Cps.located operand.origin (Cps.TVar operand.binding_name)
+          | None -> term)
+      | Cps.TLocated (loc, inner) -> Cps.TLocated (loc, go inner)
+      | Cps.TLet (name, bound, body) -> Cps.TLet (name, go bound, go body)
+      | Cps.TLetCont (name, params, body, rest) ->
+          Cps.TLetCont (name, params, go body, go rest)
+      | Cps.TApp (fn, args) -> Cps.TApp (go fn, List.map go args)
+      | Cps.TContApp (name, args) -> Cps.TContApp (name, List.map go args)
+      | Cps.TPrimApp (op, args, cont) -> Cps.TPrimApp (op, List.map go args, cont)
+      | Cps.TIf (test, yes, no) -> Cps.TIf (go test, go yes, go no)
+      | Cps.TSelect (inner, field) -> Cps.TSelect (go inner, field)
+      | Cps.THalt inner -> Cps.THalt (go inner)
+      | Cps.TValue _ | Cps.TError _ -> term
+    in
+    go
+
   let empty_locs ~output_file : Input.source_map_locs =
     { loc_map = []; use_locs = []; use_site_names = []; output_file }
 
@@ -281,13 +317,25 @@ module Cps_spans = struct
     let locs = merge ~explicit ~derived ~source_files in
     (program, locs)
 
-  let attach_program ?program_loc ~explicit ~filename ~source program =
-    let source_files =
-      if nonempty filename then
-        [ { Input.path = filename; content = Some source } ]
-      else []
+  (* Production builders already attach the exact source occurrence to CPS
+     nodes. Preserve those nodes through optimization and UPLC codegen. The
+     explicit tables describe declarations and deliberate legacy overrides;
+     deriving a use queue here would lose occurrence identity after rewrites.
+     [attach]/[locate_term] above retain the old explicit-table adapter used
+     by the compatibility tests; production lowering does not call it. *)
+  let attach_program ?program_loc:_ ?(operands = [])
+      ~(explicit : Input.source_map_locs) ~filename:_ ~source:_
+      (program : Cps.program) =
+    let is_operand_binding name =
+      List.exists (fun operand -> operand.binding_name = name) operands
     in
-    attach ?program_loc ~explicit ~source_files program
+    let explicit =
+      { explicit with
+        use_locs = List.filter (fun (name, _) -> not (is_operand_binding name)) explicit.use_locs;
+        use_site_names = List.filter (fun name -> not (is_operand_binding name)) explicit.use_site_names }
+    in
+    ({ program with body = replace_operands operands program.body }, explicit)
+
 end
 (* END OX-B05 CPS SPANS *)
 

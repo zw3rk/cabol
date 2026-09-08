@@ -1,6 +1,7 @@
 (** Canonical CONTRACT-only CLI routing (surface retirement 2026-08-27). *)
 
 module Fragment = Cabol_backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 module Builder = Cabol_backend.Cps_builder
 module Input = Cabol_backend.Backend_input
 module Config = Cabol_backend.Backend_config
@@ -345,13 +346,21 @@ let compile_from_fragment_with_purpose ~output_file ~filename ~source ~version
     but false for a parameterized validator before its policy arguments have
     been applied. *)
 let compile_parameterized_fragment ~output_file ~filename ~source ~version
-    ~program_name ~parameter_vars fragment =
+    ~program_name ~parameter_vars ~parameter_bindings ~operands fragment =
   let span =
     { Syntax.start = { filename; line = 1; column = 1 };
       stop = { filename; line = 1; column = 1 } }
   in
   let* explicit =
     fragment_result span (Fragment.to_source_map_locs ~output_file fragment)
+  in
+  let explicit =
+    { explicit with Input.loc_map =
+        List.map2
+          (fun name (binding : Core.binding) ->
+            (name, Runtime.backend_loc binding.span))
+          parameter_vars parameter_bindings
+        @ explicit.loc_map }
   in
   let program =
     Builder.program ~name:program_name ~params:(parameter_vars @ [ "ctx" ])
@@ -360,7 +369,7 @@ let compile_parameterized_fragment ~output_file ~filename ~source ~version
   let program, locs =
     Runtime.Cps_spans.attach_program
       ~program_loc:(Runtime.Cps_spans.loc_of_span span)
-      ~explicit ~filename ~source program
+      ~operands ~explicit ~filename ~source program
   in
   let input =
     {
@@ -439,9 +448,9 @@ let parameterized_structural_plan (validator : Core.validator) =
   | [ beneficiary; deadline; minimum ],
     [ { Core.node = Core.Declare paid; _ };
       { Core.node = Core.Reduce_transaction_outputs reduction; _ };
-      { Core.node = Core.Require signer; span = signer_span; _ };
-      { Core.node = Core.Require validity; span = validity_span; _ };
-      { Core.node = Core.Require threshold; span = threshold_span; _ };
+      { Core.node = Core.Require signer; _ };
+      { Core.node = Core.Require validity; _ };
+      { Core.node = Core.Require threshold; _ };
       { Core.node = Core.Accept; span = accept_span; _ } ]
     when is_parameter Core.PaymentKeyHash beneficiary
          && is_parameter Core.PosixTime deadline
@@ -474,17 +483,17 @@ let parameterized_structural_plan (validator : Core.validator) =
                  max_outputs = Z.to_int reduction.max_outputs;
                  loop_span = reduction.loop_span;
                  projection_span = reduction.contribution.span;
-                 filter_span = reduction.predicate.span;
+                 filter_span = paid_beneficiary.span;
                  sum_span = reduction.sum_span;
-                 threshold_span;
+                 threshold_span = actual_minimum.span;
                  overflow_span = reduction.bound_span;
-                 signer_span;
-                 validity_span;
+                 signer_span = actual_signer.span;
+                 validity_span = actual_deadline.span;
                  accept_span;
                })
       | _ -> None)
   | [ custodian ],
-    [ { Core.node = Core.Require signer; span = signer_span; _ };
+    [ { Core.node = Core.Require signer; _ };
       { Core.node = Core.Accept; span = accept_span; _ } ]
     when is_parameter Core.PaymentKeyHash custodian -> (
       match signer.node with
@@ -492,11 +501,11 @@ let parameterized_structural_plan (validator : Core.validator) =
         when names_binding actual custodian ->
           Some
             (Parameterized_cancel
-               { custodian_var = parameter_var 0; signer_span; accept_span })
+               { custodian_var = parameter_var 0; signer_span = actual.span; accept_span })
       | _ -> None)
   | [ seller; deadline ],
-    [ { Core.node = Core.Require validity; span = validity_span; _ };
-      { Core.node = Core.Require signer; span = signer_span; _ };
+    [ { Core.node = Core.Require validity; _ };
+      { Core.node = Core.Require signer; _ };
       { Core.node = Core.Accept; span = accept_span; _ } ]
     when is_parameter Core.PaymentKeyHash seller
          && is_parameter Core.PosixTime deadline -> (
@@ -511,8 +520,8 @@ let parameterized_structural_plan (validator : Core.validator) =
                {
                  seller_var = parameter_var 0;
                  deadline_var = parameter_var 1;
-                 validity_span;
-                 signer_span;
+                 validity_span = actual_deadline.span;
+                 signer_span = actual_signer.span;
                  accept_span;
                })
       | _ -> None)
@@ -520,6 +529,12 @@ let parameterized_structural_plan (validator : Core.validator) =
 
 let compile_parameterized_structural ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) plan =
+  let operands = ref [] in
+  let use role binding span =
+    let operand = Runtime.Cps_spans.operand ~role ~binding ~span in
+    operands := operand :: !operands;
+    operand.use_name
+  in
   let result =
     match plan with
     | Parameterized_cancel { custodian_var; signer_span; accept_span } ->
@@ -541,7 +556,7 @@ let compile_parameterized_structural ~output_file ~filename ~source
                ~reject:"AdaBasic parameterized Cancel: script purpose mismatch"
                ~body:(fun context ->
                  Fragment.signer_present_bound_in_context ~context
-                   ~pkh_var:custodian_var
+                   ~pkh_var:(use "cancel_signer" custodian_var signer_span)
                    ~site:(fragment_site "signer" signer_span)
                    ~reject:"AdaBasic parameterized Cancel signer REQUIRE failed"
                    ~success ()))
@@ -549,7 +564,7 @@ let compile_parameterized_structural ~output_file ~filename ~source
         compile_parameterized_fragment ~output_file ~filename ~source
           ~version:"adabasic-parameterized-cancel"
           ~program_name:(contract.name ^ "-parameterized-cancel")
-          ~parameter_vars:[ custodian_var ] fragment
+          ~parameter_vars:[ custodian_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
     | Parameterized_refund
         { seller_var; deadline_var; validity_span; signer_span; accept_span } ->
@@ -572,14 +587,14 @@ let compile_parameterized_structural ~output_file ~filename ~source
                ~body:(fun context ->
                  let* signed =
                    Fragment.signer_present_bound_in_context ~context
-                     ~pkh_var:seller_var
+                     ~pkh_var:(use "refund_signer" seller_var signer_span)
                      ~site:(fragment_site "signer" signer_span)
                      ~reject:
                        "AdaBasic parameterized Refund signer REQUIRE failed"
                      ~success ()
                  in
                  Fragment.validity_starts_at_or_after_bound_in_context ~context
-                   ~deadline_var
+                   ~deadline_var:(use "deadline" deadline_var validity_span)
                    ~site:(fragment_site "validity" validity_span)
                    ~reject:
                      "AdaBasic parameterized Refund validity REQUIRE failed"
@@ -588,7 +603,7 @@ let compile_parameterized_structural ~output_file ~filename ~source
         compile_parameterized_fragment ~output_file ~filename ~source
           ~version:"adabasic-parameterized-refund"
           ~program_name:(contract.name ^ "-parameterized-refund")
-          ~parameter_vars:[ seller_var; deadline_var ] fragment
+          ~parameter_vars:[ seller_var; deadline_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
     | Parameterized_claim
         { beneficiary_var; deadline_var; minimum_var; max_outputs; loop_span;
@@ -613,7 +628,10 @@ let compile_parameterized_structural ~output_file ~filename ~source
                ~body:(fun context ->
                  let* paid =
                    Fragment.bounded_value_paid_to_at_least_bound_in_context
-                     ~context ~beneficiary_var ~minimum_var ~max_outputs
+                     ~context
+                     ~beneficiary_var:(use "paid_beneficiary" beneficiary_var filter_span)
+                     ~minimum_var:(use "paid_minimum" minimum_var threshold_span)
+                     ~max_outputs
                      ~loop_site:(fragment_site "loop" loop_span)
                      ~projection_site:
                        (fragment_site "projection" projection_span)
@@ -630,14 +648,14 @@ let compile_parameterized_structural ~output_file ~filename ~source
                  in
                  let* valid =
                    Fragment.validity_starts_at_or_after_bound_in_context ~context
-                     ~deadline_var
+                     ~deadline_var:(use "deadline" deadline_var validity_span)
                      ~site:(fragment_site "validity" validity_span)
                      ~reject:
                        "AdaBasic parameterized Claim validity REQUIRE failed"
                      ~success:paid
                  in
                  Fragment.signer_present_bound_in_context ~context
-                   ~pkh_var:beneficiary_var
+                   ~pkh_var:(use "claim_signer" beneficiary_var signer_span)
                    ~site:(fragment_site "signer" signer_span)
                    ~reject:"AdaBasic parameterized Claim signer REQUIRE failed"
                    ~success:valid ()))
@@ -646,7 +664,7 @@ let compile_parameterized_structural ~output_file ~filename ~source
           ~version:"adabasic-parameterized-claim"
           ~program_name:(contract.name ^ "-parameterized-claim")
           ~parameter_vars:[ beneficiary_var; deadline_var; minimum_var ]
-          fragment
+          ~parameter_bindings:validator.parameters ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
   in
   match result with
@@ -768,7 +786,9 @@ let compile_structural_validator ~output_file ~filename source
                     in
                     let* fragment =
                       fragment_result_string require.span
-                        (Fragment.signer_present ~scope ~context_var:"ctx" ~pkh
+                        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
+                           ~overflow_site:(fragment_site "signer-overflow" require.span)
+                           ~overflow_reject:"AdaBasic signatory overflow"
                            ~site:(fragment_site "signer" require.span)
                            ~reject:"AdaBasic shared signer REQUIRE failed"
                            ~success)
