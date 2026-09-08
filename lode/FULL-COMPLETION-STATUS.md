@@ -20,6 +20,28 @@ untracked evidence and registered worktrees were preserved.  Shell-only
 Blaster status and structural-integrity gates passed at 24/24.  Compiler tests
 require `nix develop` because ambient `dune` is unavailable.
 
+## Current four-language remediation — 2026-09-08
+
+The detailed current controller handoff is
+[`CURRENT-STATE-2026-09-08.md`](critical-review/four-language-post-l4-audit-2026-08-28/CURRENT-STATE-2026-09-08.md).
+The older ledger below retains historical evidence and does not supersede
+this post-L4 boundary. The generated census remains 40 L0 implementations;
+no current qualification is promoted by these source repairs.
+
+| Work | Verified current state | Remaining gate |
+|---|---|---|
+| Provider and decisions | Direct user override requires Astra only. Supervisor approved direct lane repairs, RP-01, UP-01 and exact PC-D04-CMI under explicit delegated authority; packet records scope. | Isolated FE worktrees, ACLs, paired tests and independent review remain required. |
+| Shared source | D04 live-chain fixtures and strict enrolled bounds are integrated. Reviewed UP-01 shared provenance candidate is composed separately at `d5eb11e31`. | All four frontend adaptations, combined tests, exact artifact review and integration. |
+| PasCard | Approved exact D04 pins integrated at `91688e23a`; independent installed-boundary review, full lane suite and root 3/3 pass. Alias candidate `309efe924` passes 81 focused cases, full lane and examples. | Alias independent review; bounds/provenance composition; measured later CRC delta needs specific review. |
+| AdaBasic | AB-07 candidate `1ac7c8c5e` passes 31 installed checks and nine mutation controls. | Independent review; four B05 failures and one unclassified intermittent blueprint diagnostic failure; bounds/provenance composition. |
+| Karda / CardaLog | Separate Astra lanes compose bounds and source occurrence provenance on `d5eb11e31`. | Paired retained-artifact matrices, full lane gates and independent reviews. |
+| RP-01 | Approved private-directory/relative-output contract is under implementation. No-output cwd is `string option`. | Exact profile deltas, R5, independent review and complete 40-route D123 run. |
+| C03 | Diagnostic tests preserve failed case/command/status under Bash 3 and 5. Measured aggregate has exits 124/1/124/125 and a CardaLog held-lock cleanup failure. | Deterministic post-mock timeout pair, cleanup repair, separately reviewed budget proposal, both-shell gates and independent review. |
+
+Wave 6 remains frozen, PREP_CEK remains unqualified, and nothing is pushed.
+Existing Nix-store OCaml/Dune are available in this session; fresh
+`nix develop` initialization stalled and was stopped by its owner.
+
 ## Live implementation ledger
 
 | ID | Owner | State | Current evidence and dependency | Completion seam |
