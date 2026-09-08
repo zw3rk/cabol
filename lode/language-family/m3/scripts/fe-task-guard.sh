@@ -617,6 +617,11 @@ run_locked() {
   }
 
   cleanup_writer_lock() {
+    # Normal completion enters EXIT without the signal handler's mask. A
+    # timeout here must not recursively exit from this sole lock retirement.
+    # Keep the existing token/child checks and finish within the owner's KILL
+    # grace, just as signal-driven cleanup does.
+    trap '' HUP INT TERM
     local current=""
     if test -n "${writer_lock_path:-}" \
       && test -f "$writer_lock_path/owner.env"; then
