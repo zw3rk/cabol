@@ -2197,7 +2197,11 @@ def completeness():
     for row in rows:
         counts[row[4]] = counts.get(row[4], 0) + 1
     summary = ",".join(f"{level}={counts.get(level, 0)}" for level in LEVEL_ORDER)
-    if all(level == "L4" for level in counts):
+    declared = declared_implementation_keys(manifest)
+    observed = [tuple(row[:3]) for row in rows]
+    if (len(declared) == 40 and len(observed) == len(declared)
+            and set(observed) == declared
+            and all(row[4] == "L4" for row in rows)):
         print(f"EXPECTED-COMPLETE: {summary}")
         return 0
     print(f"EXPECTED-INCOMPLETE: {summary}")
