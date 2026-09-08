@@ -845,3 +845,61 @@ delegated decision; old D04 approval does not cover unknown new digests.
 Heavy gates remain serialized under the recorded Astra-only rules. These
 are staged repairs, not completion or renewed L4 qualification. Wave 6 and
 PREP_CEK remain outside approval; no push has occurred.
+
+
+### Exact reviewed progress and timing checkpoint — 2026-09-08 02:24 UTC
+
+AdaBasic source `09991767c..904d392e9` is independently APPROVED. The
+controller merged approved shared paid-phase `07d8facbb` as `195751096`.
+One old enrolled FC04 MAX8 test conflicted with already approved I64/P64;
+the packet records this exact application of RB-01. Test-only `969d5ef5a`
+retains8/9 positives and adds64-last acceptance,65-last rejection and
+an early-match65-element rejection for both walks. Final full lane passes
+42 suites/707 cases and all3 examples. All50 retained files and the full
+10-identity/52-bound/50-wrong-purpose/10-source-mutation/Cancel9 matrix pass.
+The narrow independent test/composition addendum review is finishing.
+
+RP-01 diagnostics `634bd36de` are independently APPROVED; three reviewer
+controls pass with classification suffix and original test indexes unchanged.
+Two real rejected vectors and two unit-positive controls replay correctly,
+but Python replay is not an OCaml R5 generation. Original discarded process
+failure details remain unknown. Focused R5 then full40 remain the next gates.
+
+Karda staged source review REQUESTS CHANGES for private filter/sum/custodian
+construction origins beyond the repaired shared core. The reviewer also
+found that the old34/34 self-CRC JSON contains literal `Unit` values. That
+claim is **retracted as unsupported**. An older, different-substrate installed
+comparison has34 units and12 changed CRCs, which cannot be attributed to the
+Karda source range. The new Astra lane repairs exact operation origins from
+clean shared composition `1178aa2af`; actual same-substrate installed CRC,
+interface and inventory evidence remains required before a stability claim.
+
+CardaLog R2 `8638ba043` repairs same-line parsed occurrences with7/7 origin
+cases,5/5 API checks and three repeated CLI reproductions; independent
+re-review is finishing. PasCard umask/private temporary-resource repair
+`b474c0136` is independently APPROVED for its three scoped commits, with80
+independent helper controls and explicit CLI build-provenance limits.
+An alias-only integration worktree is being composed from current root;
+B05 continues separately at `86b01071d` plus lane edits. Preliminary PasCard
+CRCs remain unapproved until final installed/interface/inventory comparison.
+
+C03 final review at `e2929ed73` verified both full suites, all112 outcomes
+and no attributable writer/lock, but REQUESTS CHANGES for failed process
+observations being treated as absence. The full report is preserved.
+Controller's isolated current-root composition now has RED `ff7a2837d`,
+GREEN `0dbdff0f1`, final assertion `25ffc2272`. The supplied mock-only probe
+is imported verbatim, with actual launcher-cleanup extraction proving
+success/failed/transient observation status, diagnostics and workdir retention.
+The new checks and old cleanup regression initially passed under both shells.
+A final repetition of the old cleanup checks at `25ffc2272` timed out124
+at30.294/30.636 seconds as measured load rose to177.38/93.50/64.35. These
+are inconclusive timing results, not a new semantic failure. No attributable
+cleanup worker was found in the subsequent process snapshot; no signals
+were sent. The full-shell runner correctly did not start after the failed
+prerequisite. Preserve `c03-final01-final-cleanup-results.json` and raw logs;
+retry the smallest checks after load reduces, then both full shells and
+focused final re-review. No deadline or ownership assertion was weakened.
+
+All new work/reviews remain Astra-only; heavyweight gates are serialized.
+No root source integration, qualification promotion or push is inferred
+from these staged candidates. PREP_CEK and Wave6 remain outside approval.
