@@ -895,8 +895,12 @@ test-enrolled-route-bounds-substrate: ## Verify enrolled runtime bounds and ever
 	@dune exec test/backend/test_enrolled_route_bounds.exe -- -runner sequential
 	@bash scripts/test/family/test_enrolled_route_bounds_api.sh
 
-.PHONY: test-live-d123-composition
+.PHONY: test-live-d123-composition test-live-d123-composition-focused
 test-live-d123-composition: ## Verify forty production routes through retained D1/D2/D3 artifacts
 	@echo "Running live family D1/D2/D3 composition..."
-	@dune build @install
-	@timeout --kill-after=30s 1800 dune exec test/family/test_live_d123_composition.exe -- -runner sequential
+	@timeout --kill-after=30s 1200 dune build @install
+	@timeout --kill-after=30s 1800 dune exec test/family/test_live_d123_composition.exe -- -runner sequential $(D123_TEST_ARGS)
+
+# Both retained routes execute serial/serial, serial/eight and eight/eight pairs.
+test-live-d123-composition-focused: ## Verify retained Karda FC00 and CardaLog FC04 R5
+	@$(MAKE) test-live-d123-composition D123_TEST_ARGS='-only-test "live-d123-composition:12:r4 identity karda fc00" -only-test "live-d123-composition:13:r4 identity cardalog fc04"'

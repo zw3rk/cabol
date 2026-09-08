@@ -372,14 +372,124 @@ printf '%s\n' \
   '      let _ = Cabol_family_evidence.Route_profile_d1.Binding.case_source slot ~absolute_path:"/case/source" in' \
   '      let _ = Cabol_family_evidence.Route_profile_d1.Binding.root_relative_file slot ~absolute_path:"/case/file" in' \
   '      let _ = Cabol_family_evidence.Route_profile_d1.Binding.whole_tokens slot [| "opaque" |] in' \
-  '      let _ = Cabol_family_evidence.Route_profile_d1.Binding.private_output slot ~absolute_path:"/private/out" in' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Binding.private_output slot ~route_cwd:"/private" ~argv_token:"out" ~absolute_path:"/private/out" in' \
   '      let result = Cabol_family_evidence.Route_profile_d1.instantiate authority ~case_class:Cabol_family_evidence.Route_profile_d1.Positive [||] in' \
-  '      (match result with Ok invocation -> let _ = Cabol_family_evidence.Route_profile_d1.Invocation.argv invocation in Cabol_family_evidence.Route_profile_d1.Invocation.profile_sha256 invocation | Error _ -> Cabol_family_evidence.Route_profile_d1.profile_sha256 authority)' \
+  '      (match result with Ok invocation -> let (_ : string option) = Cabol_family_evidence.Route_profile_d1.Invocation.cwd invocation in let _ = Cabol_family_evidence.Route_profile_d1.Invocation.argv invocation in Cabol_family_evidence.Route_profile_d1.Invocation.profile_sha256 invocation | Error _ -> Cabol_family_evidence.Route_profile_d1.profile_sha256 authority)' \
   '  | [] -> Cabol_family_evidence.Route_profile_d1.profile_sha256 authority' > "$profile_api_source"
 run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
   -package cabol.family_evidence -c -o "$workdir/profile_api.cmo" "$profile_api_source"
 run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
   -package cabol.family_evidence -c -o "$workdir/profile_api.cmx" "$profile_api_source"
+
+# Exercise the installed RP-01 constructors and accepted invocation in both
+# runtimes. The public registry contains only output routes; no-output cwd is
+# covered by the synthetic R1 and D2 tests without enrolling a test authority.
+rp01_source="$workdir/rp01_runtime.ml"
+cat > "$rp01_source" <<'OCAML'
+module E = Cabol_family_evidence
+module R = E.Route_profile_d1
+
+let require label condition = if not condition then failwith label
+let ok label = function Ok value -> value | Error _ -> failwith label
+let rejects label = function Error _ -> () | Ok _ -> failwith label
+let output_binding directory slot =
+  let leaf = Option.get (R.Slot.output_leaf slot) in
+  R.Binding.private_output slot ~route_cwd:directory ~argv_token:leaf
+    ~absolute_path:(Filename.concat directory leaf)
+  |> ok "valid private output"
+
+let test_route left right authority =
+  let template = R.template authority in
+  let slots = R.Template.slots template in
+  let source_path = Filename.concat (Filename.dirname left) "source.pascard" in
+  let binding directory slot =
+    match R.Slot.path_policy slot with
+    | R.Private_route_output -> output_binding directory slot
+    | R.Case_source_path ->
+        R.Binding.case_source slot ~absolute_path:source_path |> ok "case source"
+    | _ -> failwith "unexpected production input policy"
+  in
+  let instantiate bindings = R.instantiate authority ~case_class:R.Positive bindings in
+  let first = instantiate (Array.map (binding left) slots) |> ok "first invocation" in
+  let second = instantiate (Array.map (binding right) slots) |> ok "second invocation" in
+  require "first cwd" (R.Invocation.cwd first = Some left);
+  require "second cwd" (R.Invocation.cwd second = Some right);
+  require "independent cwd" (R.Invocation.cwd first <> R.Invocation.cwd second);
+  require "identical argv across roots" (R.Invocation.argv first = R.Invocation.argv second);
+  let expected = R.Template.tokens template |> Array.to_list
+    |> List.map (function
+        | R.Fixed token -> token
+        | R.Slot slot ->
+            match R.Slot.path_policy slot with
+            | R.Private_route_output -> Option.get (R.Slot.output_leaf slot)
+            | R.Case_source_path -> source_path
+            | _ -> failwith "unexpected production template policy")
+    |> Array.of_list in
+  require "exact relative output and absolute input argv" (R.Invocation.argv first = expected);
+  let copied = R.Invocation.argv first in
+  copied.(0) <- "mutated";
+  require "defensive argv copy" (R.Invocation.argv first = expected);
+  require "profile digest preserved"
+    (E.Sha256_hex.equal (R.Invocation.profile_sha256 first) (R.profile_sha256 authority));
+  let outputs = Array.to_list slots
+    |> List.filter (fun slot -> R.Slot.path_policy slot = R.Private_route_output) in
+  require "production outputs exist" (List.length outputs >= 2);
+  List.iter (fun slot ->
+      let leaf = Option.get (R.Slot.output_leaf slot) in
+      let path = Filename.concat left leaf in
+      rejects "wrong join" (R.Binding.private_output slot ~route_cwd:right
+          ~argv_token:leaf ~absolute_path:path);
+      rejects "wrong absolute leaf" (R.Binding.private_output slot ~route_cwd:left
+          ~argv_token:leaf ~absolute_path:(Filename.concat left "wrong"));
+      rejects "relative cwd" (R.Binding.private_output slot ~route_cwd:"relative"
+          ~argv_token:leaf ~absolute_path:path);
+      rejects "relative owned path" (R.Binding.private_output slot ~route_cwd:left
+          ~argv_token:leaf ~absolute_path:leaf);
+      List.iter (fun argv_token ->
+          rejects "invalid output token" (R.Binding.private_output slot
+              ~route_cwd:left ~argv_token
+              ~absolute_path:(Filename.concat left argv_token)))
+        ["wrong"; path; "../" ^ leaf; "./" ^ leaf; "nested/" ^ leaf;
+         "nested\\" ^ leaf; "."; ".."; ""; leaf ^ "\000"; leaf ^ "\n"; leaf ^ "\t"])
+    outputs;
+  let swapped = R.Slot.id (List.hd outputs) in
+  let mixed = Array.map (fun slot ->
+      binding (if R.Slot_id.equal (R.Slot.id slot) swapped then right else left) slot) slots in
+  rejects "mixed output directories" (instantiate mixed);
+  let missing = Array.to_list slots
+    |> List.filter (fun slot -> R.Slot.path_policy slot <> R.Private_route_output)
+    |> List.map (binding left) |> Array.of_list in
+  rejects "omitted required outputs are not a no-output route" (instantiate missing)
+
+let () =
+  let left = Sys.argv.(1) and right = Sys.argv.(2) in
+  require "distinct route directories" (left <> right);
+  let routes =
+    ["fc00", "always-accept"; "fc01", "claim"; "fc01", "port";
+     "fc01", "refund"; "fc02", "hello-owner"; "fc03", "multisig-threshold";
+     "fc04", "nft-mint-one-shot"; "fc05", "vault-claim-cancel";
+     "fc06", "htlc-hashlock"; "fc07", "gift-simple"] in
+  let count = ref 0 in
+  List.iter (fun language_id ->
+      List.iter (fun (cell_id, variant) ->
+          let id = E.Family_production_registry.route_profile_id ~language_id ~cell_id ~variant
+            |> E.Route_profile_id.of_string |> Option.get in
+          let authority = E.Route_authority.lookup id |> Option.get in
+          test_route left right authority;
+          incr count) routes)
+    ["pascard"; "adabasic"; "karda"; "cardalog"];
+  require "all forty enrolled routes" (!count = 40 && E.Route_authority.count () = !count);
+  print_endline "rp01-runtime=40-routes-passed"
+OCAML
+run_bounded mkdir "$workdir/route-left" "$workdir/route-right"
+for compiler in ocamlc ocamlopt; do
+  runtime="$workdir/rp01.$compiler"
+  run_bounded env OCAMLPATH="$ocamlpath" ocamlfind "$compiler" \
+    -package cabol.family_evidence -linkpkg -o "$runtime" "$rp01_source"
+  runtime_output="$(run_bounded "$runtime" "$workdir/route-left" "$workdir/route-right")"
+  test "$runtime_output" = rp01-runtime=40-routes-passed
+  printf '%s: %s\n' "$compiler" "$runtime_output"
+done
 
 r2_api_source="$workdir/r2_api.ml"
 printf '%s\n' \

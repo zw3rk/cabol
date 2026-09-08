@@ -99,9 +99,14 @@ let with_temp action =
   let marker = Filename.temp_file "cabol-live-d123-" ".tmp" in
   Sys.remove marker;
   Unix.mkdir marker 0o700;
-  Fun.protect
-    ~finally:(fun () -> if Sys.file_exists marker then remove_tree marker)
-    (fun () -> action (Unix.realpath marker))
+  let preserve () =
+    Printf.eprintf "D123 retained workspace: %s\n%!" (Unix.realpath marker) in
+  match action (Unix.realpath marker) with
+  | result ->
+      if Sys.getenv_opt "CABOL_D123_KEEP_OUTPUTS" = Some "1" then preserve ()
+      else if Sys.file_exists marker then remove_tree marker;
+      result
+  | exception error -> preserve (); raise error
 
 let get_ok_runner = function
   | Ok value -> value
@@ -318,12 +323,50 @@ let execute_and_snapshot ?(jobs = 1) plan =
   let snapshot = D2.Run.snapshot run |> get_ok_d2 in
   (run, snapshot)
 
+(* Capture exact child observations before D2/D3 releases its owned files.
+   This is diagnostic evidence only; composition continues to use the snapshot. *)
+let retain_snapshot ~workspace snapshot =
+  let observations = D2.Snapshot.observations snapshot in
+  let nonce = match observations with
+    | first :: _ -> D2.Snapshot.Observation.entry first |> D1.Entry.artifact_directory
+                    |> Filename.dirname |> Filename.basename
+    | [] -> assert_failure "empty snapshot" in
+  let directory = workspace ^ "-observations-" ^ nonce in
+  Unix.mkdir directory 0o700;
+  List.iteri (fun index observation ->
+      let entry = D2.Snapshot.Observation.entry observation in
+      let route = Filename.concat directory (string_of_int index) in
+      Unix.mkdir route 0o700;
+      write (Filename.concat route "stdout")
+        (Bytes.to_string (D2.Snapshot.Observation.stdout observation));
+      write (Filename.concat route "stderr")
+        (Bytes.to_string (D2.Snapshot.Observation.stderr observation));
+      let output_rows =
+        D2.Snapshot.Observation.outputs observation |> Array.to_list
+        |> List.mapi (fun ordinal output ->
+            let leaf = "output-" ^ string_of_int ordinal in
+            Option.iter (fun bytes -> write (Filename.concat route leaf) (Bytes.to_string bytes))
+              (D2.Snapshot.Output.bytes output);
+            `Assoc [ "path", `String (D2.Snapshot.Output.path output);
+                     "retained_file", (match D2.Snapshot.Output.bytes output with
+                       | None -> `Null | Some _ -> `String leaf) ]) in
+      write_json (Filename.concat route "observation.json")
+        (`Assoc [ "route", `String (D1.Entry.route_id entry);
+                  "cwd", `String (D1.Entry.cwd entry);
+                  "argv", `List (Array.to_list (D1.Entry.argv entry) |> List.map (fun s -> `String s));
+                  "status", `String (match D2.Snapshot.Observation.status observation with
+                    | D2.Exited code -> "exit:" ^ string_of_int code
+                    | D2.Signaled signal -> "signal:" ^ string_of_int signal);
+                  "outputs", `List output_rows ]))
+    (D2.Snapshot.observations snapshot)
+
 let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
     ~generation_label ~workspace loaded profile destination_parent
     destination_leaf =
   let plan = stage_and_prepare ~workspace loaded profile in
   assert_equal 2 (List.length (D1.Plan.entries plan));
   let run, snapshot = execute_and_snapshot ~jobs plan in
+  retain_snapshot ~workspace snapshot;
   assert_equal ~msg:"two snapshot observations" 2
     (List.length (D2.Snapshot.observations snapshot));
   match retained_observations ~snapshot ~profile with
