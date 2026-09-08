@@ -86,7 +86,101 @@ let test_fc03_signatory_origin _ =
       && m.original_line = span.start_pos.line - 1
       && m.original_column = span.start_pos.column - 1) decoded.named_mappings)
 
+(* R2: move one parsed occurrence without changing the program. Compare every
+   emitted Ctx mapping in order, including repeated projections, so a sibling
+   occurrence cannot acquire another occurrence's span unnoticed. *)
+let tx_after_datum =
+  ":- plutus(v3).\n:- context(Ctx).\n\n\
+   script(Ctx, spending(_Ref, just(D))),\n\
+   datum(D, vesting_datum(Beneficiary, Deadline)), tx(Ctx, Tx),\n\
+   signatories(Tx, Signers), member(Beneficiary, Signers),\n\
+   validity_from(Tx, From), From >= Deadline.\n:- residual_sc.\n"
+
+let all_goals_one_line =
+  ":- plutus(v3).\n:- context(Ctx).\n\n\
+   script(Ctx, spending(_Ref, just(D))), datum(D, vesting_datum(Beneficiary, Deadline)), tx(Ctx, Tx), signatories(Tx, Signers), member(Beneficiary, Signers), validity_from(Tx, From), From >= Deadline.\n:- residual_sc.\n"
+
+let layouts = [source, (5, 3); tx_after_datum, (4, 51);
+               all_goals_one_line, (3, 89)]
+
+let origin_sequence ~filename ~output ~text ~map ~tx_point =
+  let json = Yojson.Safe.from_string map in
+  assert_equal (Some (`String output))
+    (match json with `Assoc fields -> List.assoc_opt "file" fields | _ -> None);
+  let decoded = match Reader.validate_generated_text
+    ~empty_policy:Reader.Require_nonempty ~generated_text:text map with
+    | Ok d -> d | Error e -> assert_failure (Reader.error_to_string e) in
+  let uses = List.filter (fun (m : Reader.named_mapping) -> m.name = "Ctx")
+    decoded.named_mappings in
+  let roles = List.map (fun (m : Reader.named_mapping) ->
+    assert_equal ~msg:"each use retains the actual input filename" filename m.source;
+    let point = m.original_line, m.original_column in
+    if point = (1, 11) then `Declaration
+    else if point = (3, 7) then `Script
+    else if point = tx_point then `Tx
+    else assert_failure (Printf.sprintf "unexpected Ctx owner %d:%d"
+                           m.original_line m.original_column)) uses in
+  List.iter (fun role -> assert_bool "each parsed occurrence owns emitted uses"
+    (List.mem role roles)) [`Declaration; `Script; `Tx];
+  List.iter (fun role -> assert_bool "repeated projections retain their owner"
+    (List.length (List.filter ((=) role) roles) >= 2)) [`Script; `Tx];
+  roles
+
+let test_same_line_public _ =
+  let input = Filename.temp_file "b05-r2-public-" ".clog" in
+  Fun.protect ~finally:(fun () -> Sys.remove input) (fun () ->
+    let output = input ^ ".exact.uplc" in
+    let results = List.map (fun (source, tx_point) ->
+      Out_channel.with_open_bin input (fun ch -> output_string ch source);
+      let compile () = match Cardalog_tooling.compile_public_structured
+        ~input_file:input ~output_file:output with
+        | Ok a -> a
+        | Error e -> assert_failure (Cardalog_tooling.format_compile_failure e) in
+      let a = compile () in
+      assert_equal ~msg:"public repeated compilation is byte-identical" a (compile ());
+      a.uplc_text, origin_sequence ~filename:input ~output ~text:a.uplc_text
+        ~map:a.source_map ~tx_point) layouts in
+    List.iter (assert_equal ~msg:"moving tx preserves every sibling use and UPLC"
+      (List.hd results)) (List.tl results))
+
+let test_same_line_levels _ =
+  List.iter (fun optimization ->
+    let config = { (Cabol_backend.Backend_config.default ()) with
+      optimization; emit_source_map = true } in
+    let filename = "b05-r2-exact.clog" in
+    let results = List.map (fun (source, tx_point) ->
+      let compile () = match (Surface.compile ~name:filename ~config source).artifacts with
+        | Some a -> a | None -> assert_failure "same-line narrowing must compile" in
+      let a = compile () in
+      assert_equal optimization a.effective_optimization;
+      assert_equal ~msg:"mapped compile has deterministic complete artifacts" a (compile ());
+      let map = match a.source_map_v3 with Some m -> m
+        | None -> assert_failure "mapped compilation omitted the map" in
+      a.uplc_text, origin_sequence ~filename ~output:(filename ^ ".uplc")
+        ~text:a.uplc_text ~map ~tx_point) layouts in
+    List.iter (assert_equal ~msg:"every generated use keeps its occurrence at this level"
+      (List.hd results)) (List.tl results))
+    Cabol_common.Optimization_level.[O0; O1; O2; O3]
+
+let test_same_line_raw _ =
+  let results = List.map (fun (source, _) ->
+    let lines = String.split_on_char '\n' source
+      |> List.mapi (fun i line -> i + 1, line) in
+    let p = match Residual_sc_narrowing.parse lines with
+      | Ok p -> p | Error (m, _) -> assert_failure m in
+    let raw = Residual_sc_narrowing.compile p in
+    assert_equal ~msg:"raw parsed compile keeps the legacy source-free path"
+      raw (Surface.compile source);
+    match raw.artifacts with
+    | Some a -> assert_equal None a.source_map_v3; a.uplc_text
+    | None -> assert_failure "raw narrowing must compile") layouts in
+  List.iter (assert_equal ~msg:"raw program bytes do not depend on goal layout"
+    (List.hd results)) (List.tl results)
+
 let () = run_test_tt_main ("B05 node origins" >::: [
+  "R2 same-line public occurrence ownership" >:: test_same_line_public;
+  "R2 same-line ownership through O0-O3" >:: test_same_line_levels;
+  "R2 same-line raw compatibility" >:: test_same_line_raw;
   "parsed declaration and nested uses" >:: test_narrowing_occurrences;
   "parsed origins through O0-O3" >:: test_narrowing_optimization_levels;
   "FC03 actual signatory goal" >:: test_fc03_signatory_origin;
