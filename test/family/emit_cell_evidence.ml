@@ -470,7 +470,7 @@ let canonical_cells () =
 let () =
   let out_path, sidecar, policy_preview =
     let unaccepted directory preview =
-      let sidecar = Qualification_source_output.start ~repo_root:root ~destination:directory in
+      let sidecar = Qualification_source_output.start ~repo_root:root ~destination:directory ~policy_preview:preview in
       at_exit (fun () -> Qualification_source_output.abort sidecar);
       Filename.concat directory "cell_evidence.json", Some sidecar, preview in
     match Array.to_list Sys.argv with

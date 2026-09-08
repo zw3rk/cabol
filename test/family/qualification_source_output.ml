@@ -40,7 +40,7 @@ let policy_bytes ~repo_root ~preview ~relative =
 
 type t = { directory : string; program_path : string; program_sha256 : string; mutable files : string list;
            mutable sources : (string * Yojson.Safe.t * Yojson.Safe.t list ref) list;
-           mutable closed : bool }
+           policy_preview : (string * string) option; mutable closed : bool }
 let write t name bytes =
   require (not t.closed && Filename.basename name = name && name <> "" &&
            not (List.mem name t.files)) "invalid or repeated sidecar filename";
@@ -51,7 +51,11 @@ let write t name bytes =
     (fun () -> output_string channel bytes; flush channel; Unix.fsync (Unix.descr_of_out_channel channel));
   descriptor name bytes
 
-let start ~repo_root ~destination =
+let start ~repo_root ~destination ~policy_preview =
+  let policy_preview = Option.map (fun directory ->
+      require (not (Filename.is_relative directory) && Unix.realpath directory = directory)
+        "canonical policy preview directory required";
+      directory, sha (read (Filename.concat directory "UNACCEPTED.json"))) policy_preview in
   let parent = Filename.dirname destination in
   require (not (Filename.is_relative destination) && parent = Unix.realpath parent)
     "canonical absolute temporary destination required";
@@ -67,7 +71,7 @@ let start ~repo_root ~destination =
   ancestors parent;
   Unix.mkdir destination 0o700;
   {directory = destination; program_path = Sys.executable_name;
-   program_sha256 = sha (read Sys.executable_name); files = []; sources = []; closed = false}
+   program_sha256 = sha (read Sys.executable_name); files = []; sources = []; policy_preview; closed = false}
 
 let rec data_json = function
   | U.B bytes -> `List [str "b"; str (Bytes.to_seq bytes |> List.of_seq
@@ -112,9 +116,15 @@ let abort t =
     Unix.rmdir t.directory;
     t.closed <- true)
 
+let verify_inputs t =
+  require (sha (read t.program_path) = t.program_sha256) "producer executable changed";
+  Option.iter (fun (directory, digest) ->
+      require (sha (read (Filename.concat directory "UNACCEPTED.json")) = digest)
+        "frozen policy preview manifest changed") t.policy_preview
+
 let finish t ~evidence =
   require (not t.closed && List.length t.sources = 53) "exact fifty-three sources required";
-  require (sha (read t.program_path) = t.program_sha256) "producer executable changed";
+  verify_inputs t;
   let evidence_file = write t "cell_evidence.json" evidence in
   let sources = List.sort (fun (a,_,_) (b,_,_) -> compare a b) t.sources |> List.map (fun (_,row,observations) ->
       `Assoc ["compile", row; "reference_observations", `List (List.rev !observations)]) in
@@ -122,5 +132,7 @@ let finish t ~evidence =
       "schema", str "cabol.family.source-observations/1"; "status", str "UNACCEPTED";
       "producer", `Assoc ["path", str t.program_path; "sha256_before", str t.program_sha256;
           "sha256_after", str t.program_sha256];
+      "policy_preview", (match t.policy_preview with None -> `Null
+        | Some (directory, digest) -> `Assoc ["directory", str directory; "manifest_sha256", str digest]);
       "evidence", evidence_file; "sources", `List sources])));
   t.closed <- true

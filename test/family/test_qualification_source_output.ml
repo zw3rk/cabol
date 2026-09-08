@@ -48,8 +48,8 @@ let test_exclusive_incomplete_output _ =
   with_temp @@ fun root ->
   let repo_root = Sys.getcwd () in
   let destination = Filename.concat root "new" in
-  let output = Output.start ~repo_root ~destination in
-  assert_bool "existing destination" (reject (fun () -> ignore (Output.start ~repo_root ~destination)));
+  let output = Output.start ~policy_preview:None ~repo_root ~destination in
+  assert_bool "existing destination" (reject (fun () -> ignore (Output.start ~policy_preview:None ~repo_root ~destination)));
   assert_bool "incomplete source set cannot finalize"
     (reject (fun () -> Output.finish output ~evidence:"neutral fixture"));
   assert_equal [] (Sys.readdir destination |> Array.to_list);
@@ -57,13 +57,26 @@ let test_exclusive_incomplete_output _ =
   assert_bool "owned incomplete output removed" (not (Sys.file_exists destination));
   let sentinel = Filename.concat root "sentinel" in
   write sentinel "preserve";
-  assert_bool "existing file" (reject (fun () -> ignore (Output.start ~repo_root ~destination:sentinel)));
+  assert_bool "existing file" (reject (fun () -> ignore (Output.start ~policy_preview:None ~repo_root ~destination:sentinel)));
   assert_equal "preserve" (read sentinel);
   let alias = Filename.concat root "alias" in
   Unix.symlink root alias;
   assert_bool "symlink parent" (reject (fun () -> ignore
-      (Output.start ~repo_root ~destination:(Filename.concat alias "escape"))))
+      (Output.start ~policy_preview:None ~repo_root ~destination:(Filename.concat alias "escape"))))
+
+let test_preview_binding _ =
+  with_temp @@ fun root ->
+  let manifest = Filename.concat root "UNACCEPTED.json" in
+  write manifest "explicit test-only manifest bytes";
+  let output = Output.start ~repo_root:(Sys.getcwd ())
+      ~destination:(Filename.concat root "sidecar") ~policy_preview:(Some root) in
+  Fun.protect ~finally:(fun () -> Output.abort output) (fun () ->
+      Output.verify_inputs output;
+      write manifest "changed explicit test-only manifest bytes";
+      assert_bool "manifest mutation cannot retain original binding"
+        (reject (fun () -> Output.verify_inputs output)))
 
 let () = run_test_tt_main ("private-source-output" >::: [
     "policy snapshot bytes" >:: test_policy_snapshot;
+    "frozen manifest binding" >:: test_preview_binding;
     "exclusive incomplete output" >:: test_exclusive_incomplete_output])
