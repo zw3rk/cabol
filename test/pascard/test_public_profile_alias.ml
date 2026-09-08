@@ -388,8 +388,10 @@ let test_distinct_symlink_parent_positive _ =
       remove_path parent_link;
       assert_no_residue root)
 
-let fresh_case_pair (left, right) malformed =
-  Printf.sprintf "fresh case variants %s/%s with %s source" left right
+let fresh_case_pair ?(names = ("fresh.uplc", "FRESH.UPLC")) (left, right) malformed =
+  let lower_name, upper_name = names in
+  Printf.sprintf "fresh name variants %s/%s %s/%s with %s source" left right
+    lower_name upper_name
     (if malformed then "malformed" else "valid")
   >:: fun _ ->
   with_temp_dir "case_variants" (fun root ->
@@ -398,12 +400,12 @@ let fresh_case_pair (left, right) malformed =
       write_source_and_sentinels base source;
       (* Measure the fixture filesystem independently; case-sensitive volumes
          must keep the two fresh output names distinct. *)
-      let probe = Filename.concat root "case-probe" in
+      let probe = Filename.concat root lower_name in
       write_text probe "probe";
-      let insensitive = Sys.file_exists (Filename.concat root "CASE-PROBE") in
+      let insensitive = Sys.file_exists (Filename.concat root upper_name) in
       remove_path probe;
-      let lower = Filename.concat root "fresh.uplc" in
-      let upper = Filename.concat root "FRESH.UPLC" in
+      let lower = Filename.concat root lower_name in
+      let upper = Filename.concat root upper_name in
       let roles = set_role_path (set_role_path base left lower) right upper in
       let ((status, stdout_text, stderr_text) as outcome) = run_profile roles root in
       if insensitive then assert_refusal "fresh case aliases" ~left ~right outcome
@@ -451,5 +453,10 @@ let suite =
      @ List.concat_map
          (fun pair -> List.map (fresh_case_pair pair) [ false; true ])
          (List.filter (fun (left, _) -> left <> "source") all_label_pairs)
+     @ List.concat_map
+         (fun names ->
+           List.map (fresh_case_pair ~names ("--out", "--map")) [ false; true ])
+         [ ("caf\195\169.uplc", "caf\195\137.uplc");
+           ("caf\195\169.uplc", "cafe\204\129.uplc") ]
 
 let () = run_test_tt_main suite
