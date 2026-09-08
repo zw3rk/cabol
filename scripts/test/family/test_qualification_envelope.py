@@ -49,6 +49,32 @@ class EnvelopeBoundaryTests(unittest.TestCase):
             with self.subTest(level=level, mode=mode, count=count), self.assertRaises(envelope.Rejected):
                 envelope.validate_compile_labels(dict(effective_optimization=level, residual_mode=mode, outer_lambdas=count))
 
+    def test_profile_transcript_binds_raw_bytes_and_complete_framing(self):
+        prefix = b'cabol.family.route-profile/v2\0'
+        def part(key, value):
+            return b''.join(len(x).to_bytes(8, 'big') + x for x in [key.encode(), value.encode()])
+        raw = prefix + part('template.fixed', 'test-compiler') + part('template.slot', 'source')
+        digest = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(envelope.profile_parts(raw, digest),
+                         [('template.fixed', 'test-compiler'), ('template.slot', 'source')])
+        for data, sha in [(raw, '0'*64), (raw[:-1], hashlib.sha256(raw[:-1]).hexdigest()),
+                          (raw + b'x', hashlib.sha256(raw+b'x').hexdigest()),
+                          (b'{}', hashlib.sha256(b'{}').hexdigest())]:
+            with self.subTest(data=data), self.assertRaises(envelope.Rejected):
+                envelope.profile_parts(data, sha)
+
+    def test_compiler_identity_accepts_alias_but_rejects_other_file_and_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'compiler').write_bytes(b'TEST-ONLY executable')
+            (root/'alias').symlink_to(root/'compiler')
+            (root/'other').write_bytes(b'TEST-ONLY executable')
+            sha = hashlib.sha256((root/'compiler').read_bytes()).hexdigest()
+            envelope.compiler_identity(str(root/'alias'), str(root/'compiler'), sha)
+            for actual, expected in [(str(root/'other'), sha), (str(root/'alias'), '0'*64)]:
+                with self.subTest(actual=actual), self.assertRaises(envelope.Rejected):
+                    envelope.compiler_identity(actual, str(root/'compiler'), expected)
+
     def test_payload_binds_exact_regular_file_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
