@@ -400,6 +400,15 @@ def validate_compiler_source(inputs, producer, source_manifest, expected_commit,
     return executables
 
 
+def validate_evaluator_result(status, stdout, actual):
+    # Keep the existing native Qualification_execution / Seam.contains_unit
+    # classification. This checks consistency; it does not redefine R3/R4.
+    require(re.fullmatch(r'exit:[0-9]+', status) is not None,
+            'nonterminal retained evaluator status')
+    observed = int(status[5:]) == 0 and b'(con unit ())' in stdout
+    require(observed == actual, 'retained evaluator outcome mismatch')
+
+
 def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blobs, executable):
     key = tuple(row['route'])
     require(len(key) == 3 and key[:2] == (machine['policy'], machine['language'])
@@ -523,6 +532,8 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
             shape(observation, {'cwd': str, 'argv': [str], 'status': str, 'message': (str,), 'wall_seconds': int,
                                 'retained_input': str, 'program_sha256_before': 'sha', 'program_sha256_after': 'sha'},
                   'evaluator observation')
+            validate_evaluator_result(observation['status'],
+                                      blobs[observed[vector_id]['stdout']['file']], vector['actual'])
             require(observation['message'] is None and observation['wall_seconds'] == 20
                     and observation['retained_input'] == 'input.uplc', 'evaluator invocation metadata')
             argv = observation['argv']
