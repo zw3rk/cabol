@@ -36,10 +36,18 @@ let abort_output ?(report = write_outcome) (output : output) =
   if not output.closed then
     Fun.protect ~finally:(fun () -> close output) (fun () ->
         if not output.published then (
-          (* Retain a visible failure record before attempting owned staging cleanup. *)
-          report output.publisher (initial_outcome "FAILED-INCOMPLETE"
-              ["error", str "owner terminated before publication completed"]);
-          Bundle.abort output.bundle))
+          (* Reporting and cleanup are separate obligations. A failed report
+             leaves an explicitly incomplete record and must not skip cleanup.
+             Preserve both diagnostics if both obligations fail. *)
+          let attempt action = try action (); None with error -> Some error in
+          let reporting = attempt (fun () -> report output.publisher (initial_outcome "FAILED-INCOMPLETE"
+              ["error", str "owner terminated before publication completed"])) in
+          let cleanup = attempt (fun () -> Bundle.abort output.bundle) in
+          match reporting, cleanup with
+          | None, None -> ()
+          | Some error, None | None, Some error -> raise error
+          | Some reporting, Some cleanup -> fail (Printf.sprintf "failure reporting: %s; staging cleanup: %s"
+              (Printexc.to_string reporting) (Printexc.to_string cleanup))))
 let abort t =
   if not t.closed then (
     t.closed <- true;
