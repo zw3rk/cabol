@@ -128,7 +128,7 @@ let run_profile ?umask (r : roles) root =
   in
   let command = match umask with
     | None -> command
-    | Some mask -> Printf.sprintf "umask %04o; exec %s" mask command
+    | Some mask -> Printf.sprintf "umask %04o; TMPDIR=%s exec %s" mask (quote root) command
   in
   let status = Sys.command command in
   (status, read_text stdout_path, read_text stderr_path)
@@ -498,7 +498,7 @@ let umask_case mask variants malformed =
           (contains ~needle:"cabol.family.diagnostic/v1" stderr_text);
         assert_bool "no uncaught exception" (not (contains ~needle:"Fatal error:" stderr_text)))
       else (
-        assert_equal ~msg:"distinct outputs publish under inherited umask" ~printer:string_of_int 0 status;
+        assert_equal ~msg:("distinct outputs publish under inherited umask: " ^ stderr_text) ~printer:string_of_int 0 status;
         assert_equal ~msg:"success stderr is empty" "" stderr_text;
         assert_bool "fresh output inodes are distinct" ((Unix.stat left).Unix.st_ino <> (Unix.stat right).Unix.st_ino);
         List.iter (fun (_, path) -> assert_bool "artifact is nonempty" ((Unix.stat path).Unix.st_size > 0)) (output_roles roles));

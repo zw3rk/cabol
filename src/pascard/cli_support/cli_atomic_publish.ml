@@ -19,10 +19,20 @@ type fs_ops = {
   unique_path : dir:string -> prefix:string -> string;
 }
 
-(** Reserve a unique same-directory path via [Filename.temp_file] and return
-    that exact reserved path (do not delete it). *)
+(** Reserve a unique same-directory file and restore owner access through
+    its owned descriptor. The inherited umask must not prevent later staging. *)
 let unique_path ~dir ~prefix =
-  Filename.temp_file ~temp_dir:dir (prefix ^ "-") ""
+  let path, channel = Filename.open_temp_file ~temp_dir:dir (prefix ^ "-") "" in
+  try
+    Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () ->
+        Unix.fchmod (Unix.descr_of_out_channel channel) 0o600;
+        path)
+  with exn ->
+    (try Sys.remove path with Sys_error _ -> ());
+    (match exn with
+    | Unix.Unix_error (error, operation, accessed_path) ->
+        raise (Sys_error (Printf.sprintf "%s(%s): %s" operation accessed_path (Unix.error_message error)))
+    | _ -> raise exn)
 
 let write_text ~path text =
   Out_channel.with_open_text path (fun oc ->

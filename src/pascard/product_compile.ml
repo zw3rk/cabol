@@ -3772,35 +3772,38 @@ let cost_report_json (out : Compile.compile_outcome) : string =
 (** Flat-encode UPLC text via [pluc] (same approach as [cabol.ml] blueprint).
     Returns [Error] when pluc is missing or conversion fails. *)
 let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
-  let tmp_in = Filename.temp_file "pascard_bp_" ".uplc" in
-  let tmp_out = Filename.temp_file "pascard_bp_" ".flat" in
-  let oc = open_out tmp_in in
-  output_string oc uplc_text;
-  close_out oc;
-  let cmd =
-    Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
-      (Filename.quote tmp_in) (Filename.quote tmp_out)
+  let with_private_temp suffix action =
+    let path, channel = Filename.open_temp_file ~mode:[Open_binary] "pascard_bp_" suffix in
+    Fun.protect
+      ~finally:(fun () ->
+        close_out_noerr channel;
+        try Sys.remove path with Sys_error _ -> ())
+      (fun () ->
+        Unix.fchmod (Unix.descr_of_out_channel channel) 0o600;
+        action path channel)
   in
-  let rc = Sys.command cmd in
-  let bytes_opt =
-    if rc = 0 && Sys.file_exists tmp_out then (
-      let ic = open_in_bin tmp_out in
-      let n = in_channel_length ic in
-      let b = Bytes.create n in
-      really_input ic b 0 n;
-      close_in ic;
-      Some b)
-    else None
-  in
-  (try Sys.remove tmp_in with _ -> ());
-  (try Sys.remove tmp_out with _ -> ());
-  match (rc, bytes_opt) with
-  | 0, Some b when Bytes.length b > 0 -> Ok b
-  | 0, _ -> Error "pluc flat encode produced empty output"
-  | rc, _ ->
-      Error
-        (Printf.sprintf
-           "pluc --output-format flat failed (exit %d); ensure pluc on PATH" rc)
+  try
+    with_private_temp ".uplc" (fun tmp_in input_channel ->
+      output_string input_channel uplc_text;
+      close_out input_channel;
+      with_private_temp ".flat" (fun tmp_out output_channel ->
+        close_out output_channel;
+        let cmd =
+          Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
+            (Filename.quote tmp_in) (Filename.quote tmp_out)
+        in
+        match Sys.command cmd with
+        | 0 ->
+            let bytes = In_channel.with_open_bin tmp_out (fun channel ->
+              Bytes.of_string (In_channel.input_all channel)) in
+            if Bytes.length bytes > 0 then Ok bytes
+            else Error "pluc flat encode produced empty output"
+        | rc -> Error (Printf.sprintf
+            "pluc --output-format flat failed (exit %d); ensure pluc on PATH" rc)))
+  with
+  | Sys_error message -> Error message
+  | Unix.Unix_error (error, operation, path) ->
+      Error (Printf.sprintf "%s(%s): %s" operation path (Unix.error_message error))
 
 (** PASC-5 CIP-57-shaped blueprint with **real** double-CBOR [compiledCode]
     when [pluc] is available; otherwise reports failure (no silent empty
