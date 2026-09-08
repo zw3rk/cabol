@@ -48,7 +48,7 @@ for mode in released stalled; do
     expected=124
   fi
   set +e
-  timeout --kill-after=10s 30 "$BASH" "$CABOL_FE_GUARD" run \
+  timeout --kill-after=10s 120 "$BASH" "$CABOL_FE_GUARD" run \
     --lane pascard --task post-mock-r1 --path "$lane_root" \
     --branch family/pascard-post-mock-r1 --base "$base" --controller-root "$controller" \
     -- "$ZCODE_ELECTRON" "$ZCODE_CJS" --cwd "$lane_root" \

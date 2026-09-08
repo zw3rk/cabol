@@ -10,7 +10,7 @@ if test "${0##*/}" = fe-task-guard.sh; then
     date +%s >"$MOCK_POST_GUARD_DIR/entered"
     # This guard is the direct child of GNU timeout, which waits for it.
     # Trigger that owner's alarm only after the exact normal EXIT seam. Its
-    # normal 30s timer remains an independent bound on acquisition and release.
+    # normal 120s timer remains an independent bound on acquisition and release.
     if test "$MOCK_POST_GUARD_TIMEOUT" = 1; then
       kill -ALRM "$PPID"
       sleep 1
