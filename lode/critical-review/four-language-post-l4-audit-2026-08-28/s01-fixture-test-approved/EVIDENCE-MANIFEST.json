@@ -1,0 +1,967 @@
+[
+  {
+    "path": "PROPOSED-S01-FIXTURE-AND-UNIT-CONTROLS.patch",
+    "bytes": 8187,
+    "sha256": "83960583b5cbb9952033dff18d09d4f24e35f8560fd977b7e3becddda4a22106"
+  },
+  {
+    "path": "baseline.ml",
+    "bytes": 10979,
+    "sha256": "fc8ef7188b7c617175608262f155afa97f48f4cc25a522f1b011fdcc54eba814"
+  },
+  {
+    "path": "compile.json",
+    "bytes": 388,
+    "sha256": "6158a6c161ecb63efb6580e3fd72170e9a24bd2309c179bf0978fe095c73102f"
+  },
+  {
+    "path": "compile.stderr",
+    "bytes": 288,
+    "sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "path": "compile.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "compile2.json",
+    "bytes": 304,
+    "sha256": "96aee2e0d02ac5e4d10bb975cb2d3a9440e8454da0039ace1d91253875f47e47"
+  },
+  {
+    "path": "compile2.stderr",
+    "bytes": 288,
+    "sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "path": "compile2.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "compile3.json",
+    "bytes": 304,
+    "sha256": "31f9a4b92e39887cd60f1888dfaa49b0c38437e1043e0a489cede1f2d41111d6"
+  },
+  {
+    "path": "compile3.stderr",
+    "bytes": 997,
+    "sha256": "a5329f99a2f53a2b3a9e16f4d48066bffe382befb5a2fae7b2be3caa193cd0ce"
+  },
+  {
+    "path": "compile3.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "compile4.json",
+    "bytes": 303,
+    "sha256": "dcde55dd9ba8f9026a7eb1642b04cb32d28400d9ca85e6a89ae6f663005a2d46"
+  },
+  {
+    "path": "compile4.stderr",
+    "bytes": 288,
+    "sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "path": "compile4.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_exact-two.argv-shell",
+    "bytes": 1070,
+    "sha256": "70a64489e59f0016fed236e64720440c2b018efdc381cd63a70fe7f38abf2491"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_exact-two.context",
+    "bytes": 957,
+    "sha256": "947186652ff4a4bd278e955b30f337b162cc045b7ff12b979297f7c68e7e3f24"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_exact-two.status",
+    "bytes": 2,
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_exact-two.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_exact-two.stdout",
+    "bytes": 62,
+    "sha256": "9adc7b08ed11f69086c09134f4ec80e639b72c24c45404b3dd2090f850f61337"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_exact-two.uplc",
+    "bytes": 151894,
+    "sha256": "5ba6d4d8ff3b821d5263ff067c98000517a0f8f0e45089ae445fe6d72dc61ef4"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-empty.argv-shell",
+    "bytes": 952,
+    "sha256": "403084d15b7ed57ae6d07ddd40c6cc97be11b2066a7d788070c12cc969032ef9"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-empty.context",
+    "bytes": 854,
+    "sha256": "15b984a7fb89a685de0342566ca085da6dde9a15d90bc39dd0e142ddb452af8d"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-empty.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-empty.stderr",
+    "bytes": 39,
+    "sha256": "b3819308f3d28f9a2f6bc7e6650ff44b612712a3c176badf4e592c2288a4fe6b"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-empty.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-empty.uplc",
+    "bytes": 151894,
+    "sha256": "5ba6d4d8ff3b821d5263ff067c98000517a0f8f0e45089ae445fe6d72dc61ef4"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-one.argv-shell",
+    "bytes": 1001,
+    "sha256": "eedc66a5c9b7cec9cd8159469d5e0b93aceac64ddd107f48042ffe296eacb053"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-one.context",
+    "bytes": 903,
+    "sha256": "cc252337bfeb1dc567bd68c38577b17c14a86b5739a9eff408fd7b32caa2725e"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-one.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-one.stderr",
+    "bytes": 39,
+    "sha256": "6aaa354de4481677fe87c8d01ca508f105b44f1e15410596505387a1c9032eee"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-one.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-one.uplc",
+    "bytes": 151894,
+    "sha256": "5ba6d4d8ff3b821d5263ff067c98000517a0f8f0e45089ae445fe6d72dc61ef4"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-three.argv-shell",
+    "bytes": 1109,
+    "sha256": "776f9acd75801ca2c3d2cdca307f36e26b56a4735366cf5c6183742e01599715"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-three.context",
+    "bytes": 1011,
+    "sha256": "012afa176fdccfe797b12db252a14e35f436f839cd0631b966da8f4c8f8e599e"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-three.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-three.stderr",
+    "bytes": 120,
+    "sha256": "dd017420879cb839b45ecd98ac99e02bb3e4598dbfed239575198c7e6c5e14ec"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-three.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_malformed-three.uplc",
+    "bytes": 151894,
+    "sha256": "5ba6d4d8ff3b821d5263ff067c98000517a0f8f0e45089ae445fe6d72dc61ef4"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_negative.argv-shell",
+    "bytes": 1054,
+    "sha256": "bb06a1b63891bf5aaf0409ed143ba3c9d7bf8b967076e26a4d03a0d196fe408e"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_negative.context",
+    "bytes": 956,
+    "sha256": "c48e2a21ac4199df952e96ac716362f0fcf13652ad1710ab07d352518e2716f7"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_negative.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_negative.stderr",
+    "bytes": 120,
+    "sha256": "40d81578d4917aee7969c0f09d60ea1dac2acee189ac7501864389f07f1af5c9"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_negative.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC01_Claim_negative.uplc",
+    "bytes": 151894,
+    "sha256": "5ba6d4d8ff3b821d5263ff067c98000517a0f8f0e45089ae445fe6d72dc61ef4"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_exact-two.argv-shell",
+    "bytes": 1205,
+    "sha256": "6bbec4ee5f187f9c4f0810d6308bf416dfc6b8e7b6f4666d939b3ea025098f61"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_exact-two.context",
+    "bytes": 957,
+    "sha256": "947186652ff4a4bd278e955b30f337b162cc045b7ff12b979297f7c68e7e3f24"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_exact-two.status",
+    "bytes": 2,
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_exact-two.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_exact-two.stdout",
+    "bytes": 62,
+    "sha256": "d490b8a1dc1df450093e6fd577d4baf6312e4aef33bc1fbc4467ae63ce1ff488"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_exact-two.uplc",
+    "bytes": 233311,
+    "sha256": "b9a486f5127f2fd93a00f218de8b16988d94c32b5811d5209d1f94c995346f75"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-empty.argv-shell",
+    "bytes": 1087,
+    "sha256": "71d603d6e7246236607fddef86c902ef5f0843b8ca261092ed9ca96859448087"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-empty.context",
+    "bytes": 854,
+    "sha256": "15b984a7fb89a685de0342566ca085da6dde9a15d90bc39dd0e142ddb452af8d"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-empty.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-empty.stderr",
+    "bytes": 39,
+    "sha256": "b3819308f3d28f9a2f6bc7e6650ff44b612712a3c176badf4e592c2288a4fe6b"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-empty.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-empty.uplc",
+    "bytes": 233311,
+    "sha256": "b9a486f5127f2fd93a00f218de8b16988d94c32b5811d5209d1f94c995346f75"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-one.argv-shell",
+    "bytes": 1136,
+    "sha256": "7a0dc7166a47370097f11a2ca08af8413e4388ce1960f0a2800e81ea50a876ca"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-one.context",
+    "bytes": 903,
+    "sha256": "cc252337bfeb1dc567bd68c38577b17c14a86b5739a9eff408fd7b32caa2725e"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-one.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-one.stderr",
+    "bytes": 39,
+    "sha256": "6aaa354de4481677fe87c8d01ca508f105b44f1e15410596505387a1c9032eee"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-one.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-one.uplc",
+    "bytes": 233311,
+    "sha256": "b9a486f5127f2fd93a00f218de8b16988d94c32b5811d5209d1f94c995346f75"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-three.argv-shell",
+    "bytes": 1244,
+    "sha256": "a28428204f8793367d0d210eb98beeeb057364d4203f3103c56f82a73f206006"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-three.context",
+    "bytes": 1011,
+    "sha256": "012afa176fdccfe797b12db252a14e35f436f839cd0631b966da8f4c8f8e599e"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-three.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-three.stderr",
+    "bytes": 120,
+    "sha256": "c3179a08683fa2a465296082e396714a289456d5304d1728a05184b0eada72ae"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-three.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_malformed-three.uplc",
+    "bytes": 233311,
+    "sha256": "b9a486f5127f2fd93a00f218de8b16988d94c32b5811d5209d1f94c995346f75"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_negative.argv-shell",
+    "bytes": 1189,
+    "sha256": "43480e48b744ad8fab4dbff8452b09dc13a0fc5b0d91fd32266cfc2ad8a76c5d"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_negative.context",
+    "bytes": 956,
+    "sha256": "c48e2a21ac4199df952e96ac716362f0fcf13652ad1710ab07d352518e2716f7"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_negative.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_negative.stderr",
+    "bytes": 120,
+    "sha256": "1fd8389b879104544cccf1c2cffe51f666323b20d851e1bc7277bc01d92c3122"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_negative.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_Claim_negative.uplc",
+    "bytes": 233311,
+    "sha256": "b9a486f5127f2fd93a00f218de8b16988d94c32b5811d5209d1f94c995346f75"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_under-applied.argv-shell",
+    "bytes": 1055,
+    "sha256": "56cb1c60f5ab693b621b2f3d7f6e46eb72e398e50eb86fc9cd53ad611be969e2"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_under-applied.context",
+    "bytes": 957,
+    "sha256": "78e1b6e1b02de45b703b7d1656e2b4c450249fe8c11d764ee4d81bc0e9e588da"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_under-applied.status",
+    "bytes": 2,
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_under-applied.stderr",
+    "bytes": 26,
+    "sha256": "d44f8e371744450c903f830acf1bd085c6300b64577cd4e78e7c1a60fb05d82c"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_under-applied.stdout",
+    "bytes": 109178,
+    "sha256": "3b99d325700264b346c90cf9a9b9f0be8ce0dbcf3ad71a23c44263f8338e6066"
+  },
+  {
+    "path": "individual/AdaBasic_FC05_under-applied.uplc",
+    "bytes": 233311,
+    "sha256": "b9a486f5127f2fd93a00f218de8b16988d94c32b5811d5209d1f94c995346f75"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_exact-two.argv-shell",
+    "bytes": 1070,
+    "sha256": "e9d644700938ddd33c61423af6e6b6222c54190c0133e2f99e1a2a816e083e07"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_exact-two.context",
+    "bytes": 957,
+    "sha256": "947186652ff4a4bd278e955b30f337b162cc045b7ff12b979297f7c68e7e3f24"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_exact-two.status",
+    "bytes": 2,
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_exact-two.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_exact-two.stdout",
+    "bytes": 62,
+    "sha256": "9adc7b08ed11f69086c09134f4ec80e639b72c24c45404b3dd2090f850f61337"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_exact-two.uplc",
+    "bytes": 150907,
+    "sha256": "958017ae6b80c77fcd5005385e56c9c6b5af67d181acdbce483ce135685dc695"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-empty.argv-shell",
+    "bytes": 952,
+    "sha256": "28da13a27896dfa264fb0b624efc0834d1ce00abf6de104b1a8b62d6c9a7ae8e"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-empty.context",
+    "bytes": 854,
+    "sha256": "15b984a7fb89a685de0342566ca085da6dde9a15d90bc39dd0e142ddb452af8d"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-empty.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-empty.stderr",
+    "bytes": 39,
+    "sha256": "b3819308f3d28f9a2f6bc7e6650ff44b612712a3c176badf4e592c2288a4fe6b"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-empty.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-empty.uplc",
+    "bytes": 150907,
+    "sha256": "958017ae6b80c77fcd5005385e56c9c6b5af67d181acdbce483ce135685dc695"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-one.argv-shell",
+    "bytes": 1001,
+    "sha256": "95f399b20220879acb5df6e4e91ca09032d4c721b6cf0940e872d7befbad4910"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-one.context",
+    "bytes": 903,
+    "sha256": "cc252337bfeb1dc567bd68c38577b17c14a86b5739a9eff408fd7b32caa2725e"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-one.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-one.stderr",
+    "bytes": 39,
+    "sha256": "6aaa354de4481677fe87c8d01ca508f105b44f1e15410596505387a1c9032eee"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-one.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-one.uplc",
+    "bytes": 150907,
+    "sha256": "958017ae6b80c77fcd5005385e56c9c6b5af67d181acdbce483ce135685dc695"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-three.argv-shell",
+    "bytes": 1109,
+    "sha256": "896921aafa637c07a825af60318ff5f3fa487f0dbabdb3e643d7b99a25b5665a"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-three.context",
+    "bytes": 1011,
+    "sha256": "012afa176fdccfe797b12db252a14e35f436f839cd0631b966da8f4c8f8e599e"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-three.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-three.stderr",
+    "bytes": 120,
+    "sha256": "b58f8bb2d6463cca0ec95c5c159bdfac596f602898c9a08a5ec4818dcbc9594d"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-three.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_malformed-three.uplc",
+    "bytes": 150907,
+    "sha256": "958017ae6b80c77fcd5005385e56c9c6b5af67d181acdbce483ce135685dc695"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_negative.argv-shell",
+    "bytes": 1054,
+    "sha256": "ad866056f59abae7434eca61e631487f0d8a76cd53b9ffaaaa7a7f9872ca755e"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_negative.context",
+    "bytes": 956,
+    "sha256": "c48e2a21ac4199df952e96ac716362f0fcf13652ad1710ab07d352518e2716f7"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_negative.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_negative.stderr",
+    "bytes": 120,
+    "sha256": "08864e87d47cc4f805c08d96156c83e86c17a056b789191ce88d8eeab5c3f150"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_negative.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/AdaBasic_checked-in_portfolio_FC01_negative.uplc",
+    "bytes": 150907,
+    "sha256": "958017ae6b80c77fcd5005385e56c9c6b5af67d181acdbce483ce135685dc695"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_exact-two.argv-shell",
+    "bytes": 1070,
+    "sha256": "a8819fae790dda9f0360c39dc017463df74ec3f9338112f53dd5dfd8e02593b1"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_exact-two.context",
+    "bytes": 957,
+    "sha256": "947186652ff4a4bd278e955b30f337b162cc045b7ff12b979297f7c68e7e3f24"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_exact-two.status",
+    "bytes": 2,
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_exact-two.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_exact-two.stdout",
+    "bytes": 62,
+    "sha256": "c686066c95e6b567430b0249ee0d6015c46141a2bfdc5edf58b59435205c0a8a"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_exact-two.uplc",
+    "bytes": 119480,
+    "sha256": "bbd943e636c2750c62863adc924ea6303ffa869e7e4c45d9d7bfd20543ff69e9"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-empty.argv-shell",
+    "bytes": 952,
+    "sha256": "9e810b0e3d2cfebdad3209429b439f5900d8afaca0a33fea5e842189f2ecc3ef"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-empty.context",
+    "bytes": 854,
+    "sha256": "15b984a7fb89a685de0342566ca085da6dde9a15d90bc39dd0e142ddb452af8d"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-empty.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-empty.stderr",
+    "bytes": 39,
+    "sha256": "b3819308f3d28f9a2f6bc7e6650ff44b612712a3c176badf4e592c2288a4fe6b"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-empty.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-empty.uplc",
+    "bytes": 119480,
+    "sha256": "bbd943e636c2750c62863adc924ea6303ffa869e7e4c45d9d7bfd20543ff69e9"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-one.argv-shell",
+    "bytes": 1001,
+    "sha256": "db4b957e515540926a9912479f147ffbed62b9d5779e0763a61a50c84c117ca2"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-one.context",
+    "bytes": 903,
+    "sha256": "cc252337bfeb1dc567bd68c38577b17c14a86b5739a9eff408fd7b32caa2725e"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-one.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-one.stderr",
+    "bytes": 39,
+    "sha256": "6aaa354de4481677fe87c8d01ca508f105b44f1e15410596505387a1c9032eee"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-one.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-one.uplc",
+    "bytes": 119480,
+    "sha256": "bbd943e636c2750c62863adc924ea6303ffa869e7e4c45d9d7bfd20543ff69e9"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-three.argv-shell",
+    "bytes": 1109,
+    "sha256": "b76e77cbc16f88d925e94fb4694681778c8c1d8b9ab99ccbc9268c44119c32f2"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-three.context",
+    "bytes": 1011,
+    "sha256": "012afa176fdccfe797b12db252a14e35f436f839cd0631b966da8f4c8f8e599e"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-three.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-three.stderr",
+    "bytes": 120,
+    "sha256": "a0f02a08d9e54a36efb1833aa77206c3b173bcf9687c9d15204fe2769cd7e7ad"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-three.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_malformed-three.uplc",
+    "bytes": 119480,
+    "sha256": "bbd943e636c2750c62863adc924ea6303ffa869e7e4c45d9d7bfd20543ff69e9"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_negative.argv-shell",
+    "bytes": 1054,
+    "sha256": "af18d2bf7f5d3893ce8bb83d729164f0c85c18af0cd87c74a9347677c54928c5"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_negative.context",
+    "bytes": 956,
+    "sha256": "c48e2a21ac4199df952e96ac716362f0fcf13652ad1710ab07d352518e2716f7"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_negative.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_negative.stderr",
+    "bytes": 120,
+    "sha256": "5b95171cd87234ce3ea85fbb57b0410a32240016d0fc5374dde11f3e3a997c13"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_negative.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC01_Claim_negative.uplc",
+    "bytes": 119480,
+    "sha256": "bbd943e636c2750c62863adc924ea6303ffa869e7e4c45d9d7bfd20543ff69e9"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_exact-two.argv-shell",
+    "bytes": 920,
+    "sha256": "966d800b722f6c1972bad12fca137290a0a5044d01c9a6a461f4d3f8d5f1c21e"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_exact-two.context",
+    "bytes": 807,
+    "sha256": "3a1fce9f1b4855e2ac68e4e51890519d8eca621c6c41a805c6d5f208cdc75024"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_exact-two.status",
+    "bytes": 2,
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_exact-two.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_exact-two.stdout",
+    "bytes": 62,
+    "sha256": "31509ca15736d016c4fda76876dbbaf781e6ea387a03ee8153c75886d664cced"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_exact-two.uplc",
+    "bytes": 243781,
+    "sha256": "463320f275b6c7b1e6cc45b6e7344c6111b68494b1e012bb9b67b7aedcad9127"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-empty.argv-shell",
+    "bytes": 802,
+    "sha256": "49e9c3f4a6078d25d3b746c9e6f89442dd46a360f8e1a0930d186ba3cdcd156b"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-empty.context",
+    "bytes": 704,
+    "sha256": "83b0c56446137cfcc5f4f2ecbbbeeb1bd87ae0685ae5a48cbbe94a634a660414"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-empty.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-empty.stderr",
+    "bytes": 39,
+    "sha256": "b3819308f3d28f9a2f6bc7e6650ff44b612712a3c176badf4e592c2288a4fe6b"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-empty.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-empty.uplc",
+    "bytes": 243781,
+    "sha256": "463320f275b6c7b1e6cc45b6e7344c6111b68494b1e012bb9b67b7aedcad9127"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-one.argv-shell",
+    "bytes": 851,
+    "sha256": "96d69c828ff88195bd0e128078864df49c389c316904e9c5019b4a72f3949cf3"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-one.context",
+    "bytes": 753,
+    "sha256": "05f550b881568c1e2a96f2be726a226b020a7c0d3738fa0e533c0119757464a4"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-one.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-one.stderr",
+    "bytes": 39,
+    "sha256": "6aaa354de4481677fe87c8d01ca508f105b44f1e15410596505387a1c9032eee"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-one.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-one.uplc",
+    "bytes": 243781,
+    "sha256": "463320f275b6c7b1e6cc45b6e7344c6111b68494b1e012bb9b67b7aedcad9127"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-three.argv-shell",
+    "bytes": 959,
+    "sha256": "545ba787fd62d7ac246b7bf8299b4b911db79721522d74145b392f63493369ce"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-three.context",
+    "bytes": 861,
+    "sha256": "71be404187249b7e5b3bd4628e1d4964157e9c08258d156926b65c91be91cc0d"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-three.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-three.stderr",
+    "bytes": 120,
+    "sha256": "d9b408a18597b0bd4806c40bc8454544f4685b52db06432e6dcfb63de96085b3"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-three.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_malformed-three.uplc",
+    "bytes": 243781,
+    "sha256": "463320f275b6c7b1e6cc45b6e7344c6111b68494b1e012bb9b67b7aedcad9127"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_negative.argv-shell",
+    "bytes": 904,
+    "sha256": "2445b588cbf8e5ea546790fe701ad69ae68281a2fe400e92d9934b398858bcc4"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_negative.context",
+    "bytes": 806,
+    "sha256": "0f7ee724d4115844170f91d90af067ab046aabc349ad792ac014ddb6a9928957"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_negative.status",
+    "bytes": 2,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_negative.stderr",
+    "bytes": 120,
+    "sha256": "b20181c1de4d550d22fc47d95c16521c1a54a006f7bb6ed5303d680dd5c84912"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_negative.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "individual/PasCard_FC05_Claim_negative.uplc",
+    "bytes": 243781,
+    "sha256": "463320f275b6c7b1e6cc45b6e7344c6111b68494b1e012bb9b67b7aedcad9127"
+  },
+  {
+    "path": "oUnit-validity-arity-pluc-MacBook-Air.local#00.log",
+    "bytes": 4369,
+    "sha256": "648d1a4f77a10e6a59394c7944d14756d72a077a3bca7e77c90a289eb6c32da2"
+  },
+  {
+    "path": "probe.ml",
+    "bytes": 11192,
+    "sha256": "bc05a05ea82998cf2baa1dbbbbdb2789e969af0ced40e4a6efad1bcadbf4590f"
+  },
+  {
+    "path": "probe2.ml",
+    "bytes": 11639,
+    "sha256": "52764e7bd57b3ed66f311a8af546bebc4343aa672035bee9c194dbd4c96e6de2"
+  },
+  {
+    "path": "probe3.ml",
+    "bytes": 13132,
+    "sha256": "52bc7d61d855ad550311db3634831f6a5da55e8bb8e6a29cd499dfd9a16b7497"
+  },
+  {
+    "path": "probe4.ml",
+    "bytes": 13141,
+    "sha256": "304b83cb8c3f623dcafa8fbbf9b785635fa3a6f0f90c039c8a89f179acd83745"
+  },
+  {
+    "path": "proposed-build.json",
+    "bytes": 308,
+    "sha256": "9c220c6cf5cffeb1ad871d9a833db956b742b201424b7851de35053836e8cc2a"
+  },
+  {
+    "path": "proposed-build.stderr",
+    "bytes": 288,
+    "sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+  },
+  {
+    "path": "proposed-build.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "proposed-run-validity-arity-pluc-MacBook-Air.local#00.log",
+    "bytes": 3932,
+    "sha256": "131748ec23a1af4f7f3f620f0bda710e0d2647b6e075ef7f39422747dd61c0b0"
+  },
+  {
+    "path": "proposed-run.json",
+    "bytes": 544,
+    "sha256": "7dc8afe1fc814be5b2ccc13a5cd871dce42f53659f7a29054c36a74a699e2594"
+  },
+  {
+    "path": "proposed-run.stderr",
+    "bytes": 140,
+    "sha256": "8ad52ef5b7014b7180fae0c555d6a4149b7537bfb08d00fe4e04723747e89528"
+  },
+  {
+    "path": "proposed-run.stdout",
+    "bytes": 3326,
+    "sha256": "a5645dbc4f9b7728941ed223a5262bb77bd937ebcf916a2418573176fc6fb7b6"
+  },
+  {
+    "path": "proposed.ml",
+    "bytes": 13724,
+    "sha256": "9cd933d5e1f9c7503cfa05805a5aee48a1509e4784df8c17ff4dd14df4c1ba09"
+  },
+  {
+    "path": "run.json",
+    "bytes": 407,
+    "sha256": "225aa9bc8e72a87e9d968e8c090e2d7704b8073b0870bae844c896339591ce25"
+  },
+  {
+    "path": "run.stderr",
+    "bytes": 35,
+    "sha256": "4127f8620e5947c792abfe37aab7b1ea8d95b7c065b06fa2e5f2663d6132463d"
+  },
+  {
+    "path": "run.stdout",
+    "bytes": 1945,
+    "sha256": "da32502ac8fe9ce00d1bcbd138dce7aad6f8e746054dad5e977d909ae4c004b4"
+  },
+  {
+    "path": "run2.json",
+    "bytes": 534,
+    "sha256": "6e54d4312baf27bdc5e04e99ff526cdfa6cce2dbd5cea98279ae3e44cd049259"
+  },
+  {
+    "path": "run2.stderr",
+    "bytes": 70,
+    "sha256": "62ef6970aa409a4f1dcdb50be5f6077ad3b6f67c2a5cd035e6ad888af2f4cd66"
+  },
+  {
+    "path": "run2.stdout",
+    "bytes": 3194,
+    "sha256": "3a8b67f508838f3c80fb844434c83ae7f14eeacfb2ffb4b2f2b329c84cd351cd"
+  },
+  {
+    "path": "run4-validity-arity-pluc-MacBook-Air.local#00.log",
+    "bytes": 3442,
+    "sha256": "49fe4b286d6c84fcff9ff34aa84c24ac93b05c52d4cf7d3f65e46a0ea407ba9c"
+  },
+  {
+    "path": "run4.json",
+    "bytes": 534,
+    "sha256": "d8c00b0880317e02f5010400674a364de092b77b2a5eff1138ff1af838b93bde"
+  },
+  {
+    "path": "run4.stderr",
+    "bytes": 105,
+    "sha256": "f5e3606ce8a15c9930a71c71433827dfd8ddf4ed5afc29db5e36f274f8625642"
+  },
+  {
+    "path": "run4.stdout",
+    "bytes": 4159,
+    "sha256": "2088b5eec2a87f2745c088867d5b559c927d9ba87e9e7029c38ceca41a0e3bbc"
+  }
+]

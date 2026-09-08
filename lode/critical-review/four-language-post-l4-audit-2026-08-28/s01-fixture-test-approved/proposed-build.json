@@ -1,0 +1,17 @@
+{
+  "command": [
+    "timeout",
+    "--kill-after=15s",
+    "120s",
+    "ocamlfind",
+    "ocamlopt",
+    "-package",
+    "cabol.backend,cabol.kernel,cabol.adabasic,cabol.pascard,ounit2,unix",
+    "-linkpkg",
+    "proposed.ml",
+    "-o",
+    "proposed.exe"
+  ],
+  "exit": 0,
+  "elapsed": 2.5225464166142046
+}

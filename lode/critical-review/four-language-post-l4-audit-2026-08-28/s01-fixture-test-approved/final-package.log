@@ -1,0 +1,45 @@
+.............
+Ran: 13 tests in: 0.98 seconds.
+OK
+Running S-01 real PluC validity-arity gate...
+File "src/pascard/parser.mly", line 1758, characters 16-22:
+Warning: the token V2_INT is unused.
+Warning: 16 states have shift/reduce conflicts.
+Warning: 26 shift/reduce conflicts were arbitrarily resolved.
+S-01 PluC version: pluc version 0.2.0
+Supported Plutus Core versions: 1.0.0, 1.1.0
+AdaBasic FC01 Claim exact-two status=0 stderr=
+AdaBasic FC01 Claim malformed-empty status=1 stderr=Evaluation error: headList: empty list
+AdaBasic FC01 Claim malformed-one status=1 stderr=Evaluation error: tailList: empty list
+AdaBasic FC01 Claim malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_590484.uplc:226:428: Evaluation error: Encountered error term
+AdaBasic FC01 Claim negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_7784c2.uplc:202:500: Evaluation error: Encountered error term
+AdaBasic FC05 Claim exact-two status=0 stderr=
+AdaBasic FC05 Claim malformed-empty status=1 stderr=Evaluation error: headList: empty list
+AdaBasic FC05 Claim malformed-one status=1 stderr=Evaluation error: tailList: empty list
+AdaBasic FC05 Claim malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_6496a1.uplc:506:200: Evaluation error: Encountered error term
+AdaBasic FC05 Claim negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_f7edb4.uplc:287:281: Evaluation error: Encountered error term
+PasCard FC01 Claim exact-two status=0 stderr=
+PasCard FC01 Claim malformed-empty status=1 stderr=Evaluation error: headList: empty list
+PasCard FC01 Claim malformed-one status=1 stderr=Evaluation error: tailList: empty list
+PasCard FC01 Claim malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_4793ac.uplc:203:374: Evaluation error: Encountered error term
+PasCard FC01 Claim negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_493739.uplc:179:446: Evaluation error: Encountered error term
+PasCard FC05 Claim exact-two status=0 stderr=
+PasCard FC05 Claim malformed-empty status=1 stderr=Evaluation error: headList: empty list
+PasCard FC05 Claim malformed-one status=1 stderr=Evaluation error: tailList: empty list
+PasCard FC05 Claim malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_78251e.uplc:513:210: Evaluation error: Encountered error term
+PasCard FC05 Claim negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_525c7e.uplc:296:376: Evaluation error: Encountered error term
+AdaBasic checked-in portfolio FC01 exact-two status=0 stderr=
+AdaBasic checked-in portfolio FC01 malformed-empty status=1 stderr=Evaluation error: headList: empty list
+AdaBasic checked-in portfolio FC01 malformed-one status=1 stderr=Evaluation error: tailList: empty list
+AdaBasic checked-in portfolio FC01 malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_0c7a9b.uplc:226:428: Evaluation error: Encountered error term
+AdaBasic checked-in portfolio FC01 negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_0bfe42.uplc:202:500: Evaluation error: Encountered error term
+.AdaBasic FC05 under-applied status=0 stderr=({cpu: 64100 | mem: 500})
+.PasCard raw teaching credential status=0 stderr=({cpu: 33725513 | mem: 134780})
+PasCard wrong canonical credential status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_0be6f7.uplc:74:327: Evaluation error: Encountered error term
+.
+Ran: 3 tests in: 0.94 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions

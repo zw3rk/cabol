@@ -1,0 +1,16 @@
+{
+  "command": [
+    "timeout",
+    "--kill-after=15s",
+    "120s",
+    "/private/tmp/cabol-completion-20260908/validity-arity-diagnosis/proposed.exe",
+    "-runner",
+    "sequential",
+    "-output-file",
+    "/private/tmp/cabol-completion-20260908/validity-arity-diagnosis/proposed-run-$(suite_name)-$(shard_id).log"
+  ],
+  "exit": 0,
+  "elapsed": 2.6298470003530383,
+  "stdout_sha256": "a5645dbc4f9b7728941ed223a5262bb77bd937ebcf916a2418573176fc6fb7b6",
+  "stderr_sha256": "8ad52ef5b7014b7180fae0c555d6a4149b7537bfb08d00fe4e04723747e89528"
+}

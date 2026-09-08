@@ -1140,3 +1140,31 @@ needs no further permission. An independent Astra job now reconstructs old
 and current typed preimages and the five-field descriptor propagation,
 keeping the ten assertions unchanged. No golden edit is accepted.
 The exporter writer continues in its own worktree, with no architecture wait.
+
+### Current repair checkpoints
+
+Shared constant-origin repair `613428689` is clean in its isolated worktree.
+Three UPLC source files change; no public signature or tracked artifact changes
+are proposed. Author controls are green: ten new constant occurrence cases,
+ten existing variable cases, 64 exact executable comparisons across eight
+fixtures at O0/O1/O2/O3 in compact/pretty layouts, plus 64 map-position checks.
+The complete author report is preserved verbatim. A fresh independent Astra
+review is active; source is not integrated and no regenerated map is accepted.
+
+Approved S01 candidate `b6a6b11ba` passed the actual package targets
+`make test-family-l4-route-runner test-validity-arity-pluc` with Dune jobs1
+and sequential OUnit, bounded900s. Exit0 in141.621332s; 13 route-runner and
+3 S01 cases pass. Exact log SHA-256:
+`7e122e0f8c5d92e5c1834f4fc4017f073b1ab9734ea798c4e834a81fa8a6f628`.
+The approved patch, earlier copied installed-client result and final package
+log are preserved under `s01-fixture-test-approved/`. S01 independent review
+remains before its controller integration; the route-test-only commit is
+already independently reviewed and integrated at `126e8c260`.
+
+Private exporter checkpoint `968c5a038` passed its exact selected live test
+(1 pass,32 intentionally unselected;76.201s). Independent source review is
+active. Pure unaccepted preview `a14a7b1be` passed six paired Python controls
+and seven join regressions. It rejects the22 stale tracked source observations
+rather than refreshing them. An explicitly unaccepted preliminary fresh53
+source observation run is scheduled next; final roots still wait the frozen
+proposed document bytes and reviewed final source composition.
