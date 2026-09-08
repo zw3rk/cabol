@@ -50,7 +50,12 @@ test: ## Run all tests, example compiles, and published artifact identity gates
 test-family-source-sidecar: ## Check private source-output and frozen-policy byte boundaries
 	@OUNIT_RUNNER=sequential timeout 120 dune exec -j1 test/family/test_qualification_source_output.exe -- -runner sequential
 
-.PHONY: test-family-source-sidecar
+.PHONY: test-family-source-sidecar test-family-qualification-inputs test-family-qualification-sequence
+test-family-qualification-inputs: ## Check private source/artifact input joins and file boundaries
+	@OUNIT_RUNNER=sequential timeout --kill-after=10s 120 dune exec -j1 test/family/test_qualification_candidate_inputs.exe -- -runner sequential
+
+test-family-qualification-sequence: ## Check frozen-preview sequencing without compiler execution
+	@timeout 120 python3 -B scripts/test/family/test_qualification_sequence.py
 .PHONY: test-family-qualification-envelope check-family-qualification-envelope run-family-qualification-candidate
 run-family-qualification-candidate: ## Retain frozen-policy observations and an unaccepted live D123 candidate pair
 	@timeout --kill-after=30s 1200 dune build -j1 test/family/test_live_d123_composition.exe
