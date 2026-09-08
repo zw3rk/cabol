@@ -9,6 +9,70 @@ open Cabol_backend
 
 module F = Residual_sc_fragment
 
+(** The checked surface retains identifier occurrences separately from binding
+    declarations. Match each generated context use to its owning source span
+    before optimization; never consume a queue keyed by the variable name.
+    Source-free callers provide no occurrence evidence. *)
+let with_context_origins ?context_var ~filename ~source term =
+  let module S = Surface_ast in
+  let module C = Cabol_cps.Cps_ast in
+  let module A = Cabol_common.Ast in
+  let loc (s : S.span) : A.loc =
+    { filename = s.filename; line_start = s.start_pos.line;
+      line_end = s.end_pos.line; col_start = s.start_pos.column;
+      col_end = s.end_pos.column }
+  in
+  let context = function
+    | S.V2_signed_by p -> p.context
+    | S.V2_validity_starts_at_or_after p -> p.context
+    | S.V2_validity_starts_after p -> p.context
+    | S.V2_value_paid_to_at_least p -> p.context
+    | S.V2_unique_count_at_least p -> p.context
+    | S.V2_validity_datum_deadline p -> p.context
+    | S.V2_redeemer_message p -> p.context
+    | S.V2_redeemer_sha256 p -> p.context
+    | S.V2_authority_spent p -> p.context
+    | S.V2_mints_exactly_one p -> p.context
+  in
+  let rec occurrences = function
+    | S.V2_accept _ -> []
+    | S.V2_require { requirement; span } ->
+        let ident = context requirement in
+        [ (loc span, Option.value context_var ~default:ident.spelling, loc ident.span) ]
+    | S.V2_case { arms; default; _ } ->
+        List.concat_map (fun (arm : S.v2_case_arm) -> List.concat_map occurrences arm.body) arms
+        @ List.concat_map occurrences default
+  in
+  let contains (outer : A.loc) (inner : A.loc) =
+    outer.filename = inner.filename
+    && (outer.line_start, outer.col_start) <= (inner.line_start, inner.col_start)
+    && (inner.line_end, inner.col_end) <= (outer.line_end, outer.col_end)
+  in
+  match Surface_bridge.of_v2_string ~filename source with
+  | Error _ -> term
+  | Ok surface ->
+      let uses = List.concat_map occurrences surface.body in
+      let rec walk origin = function
+        | C.TLocated (at, body) -> C.TLocated (at, walk (Some at) body)
+        | C.TVar name as term ->
+            (match origin with
+            | None -> term
+            | Some at ->
+                match List.find_opt (fun (scope, variable, _) -> variable = name && contains scope at) uses with
+                | None -> term
+                | Some (_, _, use) -> C.TLocated (use, term))
+        | C.TLet (name, value, body) -> C.TLet (name, walk origin value, walk origin body)
+        | C.TLetCont (name, params, value, body) -> C.TLetCont (name, params, walk origin value, walk origin body)
+        | C.TApp (f, args) -> C.TApp (walk origin f, List.map (walk origin) args)
+        | C.TContApp (k, args) -> C.TContApp (k, List.map (walk origin) args)
+        | C.TPrimApp (op, args, k) -> C.TPrimApp (op, List.map (walk origin) args, k)
+        | C.TIf (c, t, f) -> C.TIf (walk origin c, walk origin t, walk origin f)
+        | C.TSelect (record, field) -> C.TSelect (walk origin record, field)
+        | C.THalt value -> C.THalt (walk origin value)
+        | (C.TValue _ | C.TError _) as term -> term
+      in
+      walk None term
+
 let language_id = "pascard"
 
 (* W5 / PASC-6 freeze stamp (matches examples/pascard/AUDIT-FREEZE.md). *)
@@ -158,7 +222,9 @@ let compile ?bounds ?config ?(filename = "pascard-datum-bound.pascard") ?output_
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"pascard-datum-bound"
-      ~params:[ "ctx" ] ~body:(F.term fragment) ()
+      ~params:[ "ctx" ]
+      ~body:(with_context_origins ~context_var:"ctx" ~filename
+        ~source:(Option.value source ~default:"") (F.term fragment)) ()
   in
   let base = Option.value config ~default:(Backend_config.default ()) in
   let config =

@@ -1235,7 +1235,7 @@ let compile_typed ?config
     | Ok admitted ->
         let cps =
           Cps_builder.program ~name:admitted.name ~params:admitted.params
-            ~body:(F.term admitted.fragment) ()
+            ~body:(Datum_bound_core.with_context_origins ~filename ~source (F.term admitted.fragment)) ()
         in
         let version = "2" in
         let input : B.Backend_input.t =

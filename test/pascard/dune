@@ -424,4 +424,4 @@
 (test
  (name test_b05_source_occurrences)
  (modules test_b05_source_occurrences)
- (libraries cabol.pascard cabol.backend cabol.common cabol.uplc ounit2))
+ (libraries cabol.pascard cabol.backend cabol.common cabol.uplc yojson ounit2))

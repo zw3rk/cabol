@@ -346,7 +346,7 @@ let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
       in
       let program =
         Cps_builder.program ~name:"pascard-teaching" ~params:[ "ctx" ]
-          ~body:(F.term fragment) ()
+          ~body:(Datum_bound_core.with_context_origins ~context_var:"ctx" ~filename ~source (F.term fragment)) ()
       in
       let base = Option.value config ~default:(Backend_config.default ()) in
       let config =
