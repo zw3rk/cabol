@@ -1932,3 +1932,22 @@ proposal remains unapproved: the preserved source-aware review requests
 changes for real constant ownership errors. Repair source and regenerate
 new exact candidates before requesting delegated acceptance. The private
 qualification exporter/preview implementation continues independently.
+
+## S01-FIXTURE-TEST-01 — delegated supervisor approval, 2026-09-08
+
+The supervisor approved exact `PROPOSED-S01-FIXTURE-AND-UNIT-CONTROLS.patch`
+SHA-256 `83960583b5cbb9952033dff18d09d4f24e35f8560fd977b7e3becddda4a22106`
+under the user's delegation: "Also review the APPROVAL-PACKAET, and andwer
+with the best/appropriate answers." This records a supervisor decision under
+delegation, not a verbatim user selection. The controller verified the full
+patch hash before recording and applying it in the isolated harness worktree.
+
+Scope: apply AdaBasic FC05's three declared parameters before context; use
+actual canonical two-bound Interval constructors; keep raw `ben` only for the
+authored raw PasCard teaching source; require the complete evaluated V3 Unit
+result; retain all five sources' empty/one/three-field and early-time rejection
+assertions; add actual under-application and wrong-credential controls.
+The supervisor independently verified final run streams and 3/3 success.
+Usual independent review and relevant installed/package rerun remain gates
+before controller integration. This is test-only: no source contract,
+canonical credential, frozen vector, public API or artifact golden changes.
