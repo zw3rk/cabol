@@ -1,9 +1,9 @@
 (* OX-B07/OX-F03 installed-package boundary.
 
-   Compile clients against [_build/install/default] only. The positive client
-   proves that the supported facade links and runs. Each negative client must
-   reach the OCaml compiler and fail because one retired facade module is
-   absent; a missing compiler or package is therefore a test failure. *)
+   Compile clients against [_build/install/default] only. Bytecode and native
+   clients prove that the supported facade links and runs. Each negative client
+   must reach the OCaml compiler and fail for its exact retired/private module
+   or unsupported label; a missing compiler or package is a test failure. *)
 
 open OUnit2
 
@@ -60,20 +60,37 @@ let with_source prefix contents f =
   let source = Filename.temp_file prefix ".ml" in
   Out_channel.with_open_bin source (fun channel -> output_string channel contents);
   Fun.protect
-    ~finally:(fun () -> try Sys.remove source with Sys_error _ -> ())
+    ~finally:(fun () ->
+      List.iter
+        (fun path -> try Sys.remove path with Sys_error _ -> ())
+        (source :: List.map (fun suffix -> Filename.chop_extension source ^ suffix)
+                     [ ".cmi"; ".cmo"; ".cmx"; ".o" ]))
     (fun () -> f source)
 
-let compile source output =
+let installed_command compiler arguments =
   assert_tool "ocamlfind";
-  assert_tool "ocamlopt";
+  assert_tool compiler;
   assert_bool
     ("dune build @install must produce " ^ installed_facade)
     (Sys.file_exists installed_facade);
   let path = findlib_path () in
+  let prefix =
+    Printf.sprintf "OCAMLPATH=%s ocamlfind"
+      (Filename.quote (install_root ^ ":" ^ path))
+  in
+  let query = run_capture (prefix ^ " query cabol.adabasic") in
+  assert_equal ~msg:("installed package is required: " ^ query.stderr) 0
+    query.status;
+  assert_equal ~msg:"findlib must resolve the candidate installed package"
+    (Unix.realpath installed_api_dir)
+    (Unix.realpath (String.trim query.stdout));
   run_capture
-    (Printf.sprintf
-       "OCAMLPATH=%s:%s ocamlfind ocamlopt -package cabol.adabasic -linkpkg -o %s %s"
-       (Filename.quote install_root) (Filename.quote path)
+    (Printf.sprintf "%s %s -package cabol.adabasic %s" prefix
+       (Filename.quote compiler) arguments)
+
+let compile ?(compiler = "ocamlopt") source output =
+  installed_command compiler
+    (Printf.sprintf "-linkpkg -o %s %s"
        (Filename.quote output) (Filename.quote source))
 
 let baseline_interfaces =
@@ -122,7 +139,7 @@ let assert_exact_installed_interfaces () =
         (Digest.to_hex (Digest.string actual)))
     baseline_interfaces
 
-let test_supported_facade_compiles_and_runs _ =
+let test_supported_facade_compiles_and_runs compiler _ =
   assert_exact_installed_interfaces ();
   let client =
     {|
@@ -159,7 +176,7 @@ let () =
     ~finally:(fun () -> try Sys.remove executable with Sys_error _ -> ())
     (fun () ->
       with_source "adabasic_supported_facade" client (fun source ->
-        let compiled = compile source executable in
+        let compiled = compile ~compiler source executable in
         assert_equal
           ~msg:
             (Printf.sprintf "supported facade compile exit\nstdout=%s\nstderr=%s"
@@ -182,8 +199,10 @@ let contains text needle =
   n = 0 || loop 0
 
 let test_retired_module_is_not_importable module_name _ =
+  (* A bare module alias does not load its target CMI. [include] forces the
+     compiler to resolve it, so Dune-private aliases cannot pass vacuously. *)
   let source_text =
-    Printf.sprintf "module Retired = Cabol_adabasic.%s\n" module_name
+    Printf.sprintf "module Retired = struct include Cabol_adabasic.%s end\n" module_name
   in
   let executable = Filename.temp_file "adabasic_retired_module" ".exe" in
   Fun.protect
@@ -200,10 +219,14 @@ let test_retired_module_is_not_importable module_name _ =
           (Printf.sprintf
              "%s did not reach the expected compiler diagnostic\nstdout=%s\nstderr=%s"
              module_name result.stdout result.stderr)
-          (contains result.stderr "Unbound module"
-           && contains result.stderr module_name)))
+          (contains result.stderr
+             (Printf.sprintf "Error: Unbound module %S"
+                ("Cabol_adabasic." ^ module_name))
+           || contains result.stderr
+                (Printf.sprintf "Error: Internal path %S is dangling."
+                   ("Cabol_adabasic__" ^ module_name)))))
 
-let test_cps_spans_is_not_on_public_basic_ir path expected_unbound _ =
+let test_cps_spans_is_not_on_public_basic_ir path _ =
   let source_text = Printf.sprintf "module Spans = %s\n" path in
   let executable = Filename.temp_file "adabasic_cps_spans_leak" ".exe" in
   Fun.protect
@@ -220,37 +243,83 @@ let test_cps_spans_is_not_on_public_basic_ir path expected_unbound _ =
           (Printf.sprintf
              "%s did not stay unbound\nstdout=%s\nstderr=%s"
              path result.stdout result.stderr)
-          (contains result.stderr "Unbound module"
-           && contains result.stderr expected_unbound)))
+          (contains result.stderr (Printf.sprintf "Error: Unbound module %S" path))))
 
-let sha256_file path =
-  let result =
-    run_capture (Printf.sprintf "shasum -a 256 %s" (Filename.quote path))
-  in
-  assert_equal
-    ~msg:("sha256 " ^ path ^ " failed: " ^ result.stderr)
-    0 result.status;
-  match String.split_on_char ' ' (String.trim result.stdout) with
-  | hash :: _ -> hash
-  | [] -> assert_failure ("empty sha256 for " ^ path)
+(* AB-07, approved 2026-09-02: a one-time rebuild boundary for precompiled
+   OCaml clients. Raw CMI bytes include compiler UIDs; the source contract is
+   the complete public inventory and interfaces below, not binary identity.
 
-let exact_base_basic_ir_cmi =
-  "4f19ef25bb65b7b8f022b3e9817f0db6671b37c011940c1797350a87e449357f"
+   These fixtures are unmodified OCaml 5.3.0 output from exact historical
+   commit 504370356ec33af49b12fdfc7c3de79270f61538. Extraction used
+   [ocamlfind ocamlc -short-paths -package cabol.adabasic
+    -I <installed package>/.private -open Cabol_adabasic -i <installed unit>.ml].
+   The old non-exhaustive CPS walker required warn-error=-A for that historical
+   build only. Candidate builds and inference use the normal strict shell.
+   Basic_ir is 5,829 bytes, SHA-256
+   cf8c180c59072675ccf9459392513b2472f909e2fe1409404378fab0e0523210.
+   Every inference assertion compares the full text, without normalization. *)
+let baseline_dir =
+  Filename.concat project_root "test/adabasic/installed_api_baseline"
 
-let test_basic_ir_cmi_matches_exact_base _ =
+let inferred_units =
+  [ "basic_eval_validation"; "basic_ir"; "basic_types"; "residual_sc";
+    "residual_sc_surface"; "smoke"; "surface" ]
+
+let test_public_inventory_matches_exact_base _ =
   assert_exact_installed_interfaces ();
-  let cmi =
-    Filename.concat installed_api_dir "cabol_adabasic__Basic_ir.cmi"
+  let installed =
+    Sys.readdir installed_api_dir |> Array.to_list
+    |> List.filter (fun filename ->
+           Filename.check_suffix filename ".cmi"
+           && (Unix.stat (Filename.concat installed_api_dir filename)).Unix.st_kind
+              = Unix.S_REG)
+    |> List.sort String.compare
   in
-  assert_bool ("installed Basic_ir.cmi missing: " ^ cmi) (Sys.file_exists cmi);
-  assert_equal ~msg:"installed Basic_ir.cmi SHA-256 vs exact base 504370356"
-    exact_base_basic_ir_cmi (sha256_file cmi);
+  let expected =
+    read (Filename.concat baseline_dir "public-cmi-inventory.txt")
+    |> String.split_on_char '\n'
+    |> List.filter (fun name -> name <> "")
+    |> List.sort String.compare
+  in
+  assert_equal ~msg:"historical public CMI count" 29 (List.length expected);
+  assert_equal ~msg:"complete public CMI inventory vs exact base 504370356"
+    ~printer:(String.concat "\n") expected installed;
   assert_bool "installed basic_cps_spans.ml must not exist"
     (not (Sys.file_exists (Filename.concat installed_api_dir "basic_cps_spans.ml")));
   assert_bool "installed Basic_cps_spans.cmi must not exist"
     (not
        (Sys.file_exists
           (Filename.concat installed_api_dir "cabol_adabasic__Basic_cps_spans.cmi")))
+
+let test_inferred_interface_matches_exact_base unit_name _ =
+  assert_tool "ocamlc";
+  let version = run_capture "ocamlc -version" in
+  assert_equal ~msg:version.stderr 0 version.status;
+  assert_equal ~msg:"canonical interface compiler version" "5.3.0"
+    (String.trim version.stdout);
+  (* Private CMIs are needed to infer installed implementation sources only.
+     Supported and negative clients never receive this search path. *)
+  let result =
+    installed_command "ocamlc"
+      (Printf.sprintf "-short-paths -I %s -open Cabol_adabasic -i %s"
+         (Filename.quote (Filename.concat installed_api_dir ".private"))
+         (Filename.quote
+            (Filename.concat installed_api_dir (unit_name ^ ".ml"))))
+  in
+  assert_equal ~msg:(unit_name ^ " full interface inference: " ^ result.stderr)
+    0 result.status;
+  let expected =
+    read (Filename.concat baseline_dir (unit_name ^ ".ocamlc-i.txt"))
+  in
+  assert_equal ~msg:(unit_name ^ " complete inferred interface vs 504370356")
+    ~printer:Fun.id expected result.stdout
+
+let private_units =
+  [ "Basic_check_intrinsic"; "Basic_function_graph"; "Basic_check_function";
+    "Basic_check_reduction"; "Basic_check_type"; "Basic_signer_runtime";
+    "Basic_pluc_measurement"; "Basic_core_residual";
+    "Syntax_expression_parser"; "Syntax_for_parser"; "Syntax_nongoal";
+    "Syntax_validation" ]
 
 let test_compile_program_rejects_unknown_label label _ =
   let source_text =
@@ -286,8 +355,10 @@ let _ = Ir.compile_program ~%s:(assert false) program
 let suite =
   "adabasic-installed-api"
   >::: [
-         "supported facade compiles and runs"
-         >:: test_supported_facade_compiles_and_runs;
+         "supported bytecode facade compiles and runs"
+         >:: test_supported_facade_compiles_and_runs "ocamlc";
+         "supported native facade compiles and runs"
+         >:: test_supported_facade_compiles_and_runs "ocamlopt";
          "Basic_signer_residual is not importable"
          >:: test_retired_module_is_not_importable "Basic_signer_residual";
          "Basic_signer_envelope is not importable"
@@ -296,15 +367,15 @@ let suite =
          >:: test_retired_module_is_not_importable "Basic_vesting_residual";
          "Basic_ir.Cps_spans is not importable"
          >:: test_cps_spans_is_not_on_public_basic_ir
-               "Cabol_adabasic.Basic_ir.Cps_spans" "Cps_spans";
+               "Cabol_adabasic.Basic_ir.Cps_spans";
          "Adabasic.Basic_ir.Cps_spans is not importable"
          >:: test_cps_spans_is_not_on_public_basic_ir
-               "Cabol_adabasic.Adabasic.Basic_ir.Cps_spans" "Cps_spans";
+               "Cabol_adabasic.Adabasic.Basic_ir.Cps_spans";
          "Cabol_adabasic.Basic_cps_spans is not importable"
          >:: test_cps_spans_is_not_on_public_basic_ir
-               "Cabol_adabasic.Basic_cps_spans" "Basic_cps_spans";
-         "installed Basic_ir.cmi matches exact base"
-         >:: test_basic_ir_cmi_matches_exact_base;
+               "Cabol_adabasic.Basic_cps_spans";
+         "installed public inventory matches exact base"
+         >:: test_public_inventory_matches_exact_base;
          "compile_program rejects ~source_files"
          >:: test_compile_program_rejects_unknown_label "source_files";
          "compile_program rejects ~name_locs"
@@ -312,5 +383,15 @@ let suite =
          "compile_program rejects ~program_loc"
          >:: test_compile_program_rejects_unknown_label "program_loc";
        ]
+       @ List.map
+           (fun unit_name ->
+             (unit_name ^ " complete inferred interface")
+             >:: test_inferred_interface_matches_exact_base unit_name)
+           inferred_units
+       @ List.map
+           (fun unit_name ->
+             (unit_name ^ " private module is not importable")
+             >:: test_retired_module_is_not_importable unit_name)
+           private_units
 
 let () = run_test_tt_main suite

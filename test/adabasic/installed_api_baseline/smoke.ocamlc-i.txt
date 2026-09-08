@@ -1,0 +1,16 @@
+val language_id : string
+val language_version : string
+val smoke_program : unit -> Cabol_cps.Cps_ast.program
+val make_input :
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  Cabol_cps.Cps_ast.program -> Cabol_backend.Backend_input.t
+val default_config : unit -> Cabol_backend.Backend_config.t
+val compile_smoke :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit -> Cabol_backend.Compile.compile_outcome
+val json_escape : string -> string
+val pluc_flat_encode : string -> (bytes, string) result
+val blueprint_stub_json :
+  title:string -> Cabol_backend.Compile.compile_outcome -> string option
+val blueprint_json :
+  title:string -> Cabol_backend.Compile.compile_outcome -> string option
