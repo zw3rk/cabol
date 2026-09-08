@@ -40,7 +40,7 @@ VARIABLE_REFERENCE = re.compile(
     r"^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})$"
 )
 PARAMETER_REFERENCE = re.compile(
-    r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(:?[-+?=])([^{}$`]*)\}$"
+    r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(:?[-+?=])([^{}`]*)\}$"
 )
 EXPANSION_NAME = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*))")
 DISPATCH_ALTERNATIVE = re.compile(r"glm-dispatch\.sh(?=[^A-Za-z0-9_.-]|$)")
@@ -187,6 +187,17 @@ def resolve_static_text(text: str, variables: dict[str, str]) -> str:
 def update_static_variables(tokens: list[str], variables: dict[str, str]) -> None:
     """Retain proved literal assignments and possible literal default writes."""
 
+    def remember(name: str, value: str) -> None:
+        value = resolve_static_text(value, variables)
+        if "$" not in value and "`" not in value:
+            variables[name] = value
+        elif may_dispatch(value, variables):
+            # A conservative classification sentinel, not an expanded value.
+            # Retain possible dispatch through later aliases and transforms.
+            variables[name] = "./glm-dispatch.sh"
+        else:
+            variables.pop(name, None)
+
     for token in tokens:
         parameter = PARAMETER_REFERENCE.fullmatch(token)
         if parameter is not None:
@@ -197,7 +208,7 @@ def update_static_variables(tokens: list[str], variables: dict[str, str]) -> Non
             ):
                 # An unknown environment value may prevent this write, but a
                 # later executable use must still account for this alternative.
-                variables[name] = alternative
+                remember(name, alternative)
 
     if not tokens or not all(ASSIGNMENT.match(token) for token in tokens):
         if command_name(tokens) == "unset":
@@ -206,11 +217,7 @@ def update_static_variables(tokens: list[str], variables: dict[str, str]) -> Non
         return
     for assignment in tokens:
         name, value = assignment.split("=", maxsplit=1)
-        value = resolve_static_text(value, variables)
-        if "$" in value or "`" in value:
-            variables.pop(name, None)
-        else:
-            variables[name] = value
+        remember(name, value)
 
 
 def nested_shell_texts(tokens: list[str], variables: dict[str, str]) -> list[str]:

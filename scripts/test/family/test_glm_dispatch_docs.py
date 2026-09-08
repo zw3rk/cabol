@@ -523,6 +523,7 @@ ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZCODE_CJS" --mode yolo
                     'dispatcher=./glm-dispatch.sh\nalias="${dispatcher#not-a-prefix}"\n',
                     'dispatcher=./glm-dispatch.sh\nalias="${dispatcher%not-a-suffix}"\n',
                     'dispatcher=./glm-dispatch.sh\nalias="${dispatcher/not-present/replacement}"\n',
+                    'dispatcher=./glm-dispatch.sh\nsecond="${dispatcher#not-a-prefix}"\nalias="$second"\n',
                     'dispatcher=./glm-dispatch.sh\nprintf "%s\\n" "${alias:=$dispatcher}"\n',
                     'printf "%s\\n" "${alias:=./glm-dispatch.sh}"\n',
                     'printf "%s\\n" "${alias=./glm-dispatch.sh}"\n')
