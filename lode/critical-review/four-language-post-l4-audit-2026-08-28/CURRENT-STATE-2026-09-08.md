@@ -1108,3 +1108,35 @@ directory. Any necessary audit adaptation needs its own exact proposal and
 correct/incorrect occurrence controls.
 
 PREP_CEK qualification, Wave 6 and push remain outside this work.
+
+### Packaging follow-up census and bounded repairs
+
+All previously skipped targets ran separately at exact final source `f7c6e047e`.
+D1, D2, D3, the installed R1/R2/R3/R4/D3-input boundary, frozen data and
+public compile passed. The route runner passed 12/13; its remaining assertion
+compared relative argv leaves with typed absolute ownership paths.
+`RP01-ROUTE-TEST-01` now explicitly approves the exact adaptation. Isolated
+candidate `5cf331e09` passes all 13 copied installed-client cases; independent
+review remains before integration. No public API or production source changed.
+
+S-01 scratch probes distinguish three harness issues. Bare interval integers
+do not encode the current canonical V3 bound constructors. AdaBasic FC05
+source declares three parameters before context, and applying only context
+returns a lambda rather than evaluating the validator. Supplying all three
+parameters restores both Unit success and malformed/early rejection.
+The PasCard FC05 sample uses the explicitly separate literal `ben` teaching
+route; its signer configuration is still being checked independently.
+Original test assertions remain unchanged while the concrete proposal is
+prepared, including an actual-Unit result guard and omitted-parameter control.
+
+The map ownership review is preserved verbatim (SHA-256
+`58fa779bf0e44df82a2b293a50357eadb3f323c70c72a1502d7ecfa58a661308`).
+Astra has started the authorized constant-origin repair in isolated
+`cabol-constant-origin-repair-20260908`; paired occurrence tests and unchanged
+UPLC bytes are gates. The previous map patch is rejected.
+
+The supervisor explicitly confirmed private D3 diagnostic instrumentation
+needs no further permission. An independent Astra job now reconstructs old
+and current typed preimages and the five-field descriptor propagation,
+keeping the ten assertions unchanged. No golden edit is accepted.
+The exporter writer continues in its own worktree, with no architecture wait.
