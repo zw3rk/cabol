@@ -1,0 +1,24 @@
+[
+  {
+    "name": "test_p3_surface_core",
+    "command": [
+      "timeout",
+      "180",
+      "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_p3_surface_core.exe"
+    ],
+    "OUNIT_RUNNER": "sequential",
+    "exit_code": 0,
+    "seconds": 2.699479103088379
+  },
+  {
+    "name": "test_pascard",
+    "command": [
+      "timeout",
+      "180",
+      "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_pascard.exe"
+    ],
+    "OUNIT_RUNNER": "sequential",
+    "exit_code": 0,
+    "seconds": 5.5296430587768555
+  }
+]

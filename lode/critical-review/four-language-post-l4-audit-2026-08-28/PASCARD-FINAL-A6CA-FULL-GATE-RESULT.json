@@ -1,0 +1,30 @@
+{
+  "head": "a6ca07392f739c47e35081d5cb082a3babcc58e8",
+  "command": [
+    "timeout",
+    "900",
+    "make",
+    "test-pascard"
+  ],
+  "exit_code": 0,
+  "timeout": false,
+  "suite_groups": 33,
+  "total_cases": 868,
+  "failures": 0,
+  "skip_summaries": [],
+  "binary_hash_mismatches": [],
+  "source_status": "",
+  "log_sha256": "d03037857aef589ce9eefd309ab81ef87e9c46351f279913926e91a5287eb018",
+  "examples": {
+    "head": "eeb0618328ce38a3134e7e23e26c6fb1ff0ee229",
+    "command": [
+      "timeout",
+      "900",
+      "make",
+      "examples-pascard"
+    ],
+    "exit_code": 0,
+    "examples": 7,
+    "production_diff_to_final": ""
+  }
+}

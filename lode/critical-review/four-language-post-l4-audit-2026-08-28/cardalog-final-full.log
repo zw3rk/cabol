@@ -1,0 +1,461 @@
+Running CardaLog smoke tests (test/cardalog)...
+..
+Ran: 2 tests in: 5.10 seconds.
+OK
+...
+Ran: 3 tests in: 2.54 seconds.
+OK
+...............
+Ran: 15 tests in: 5.24 seconds.
+OK
+..
+Ran: 2 tests in: 0.82 seconds.
+OK
+...............
+Ran: 15 tests in: 5.30 seconds.
+OK
+...................................................................................................................................................................................................................................
+Ran: 227 tests in: 1.58 seconds.
+OK
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 3 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 5 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+.....................................
+Ran: 37 tests in: 0.05 seconds.
+OK
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+.............
+Ran: 13 tests in: 0.01 seconds.
+OK
+..........................
+Ran: 26 tests in: 0.02 seconds.
+OK
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+............
+Ran: 12 tests in: 0.01 seconds.
+OK
+.............
+Ran: 13 tests in: 0.02 seconds.
+OK
+.........
+Ran: 9 tests in: 0.02 seconds.
+OK
+.......................................
+Ran: 39 tests in: 0.07 seconds.
+OK
+........
+Ran: 8 tests in: 0.04 seconds.
+OK
+...............
+Ran: 15 tests in: 0.03 seconds.
+OK
+...............
+Ran: 15 tests in: 0.05 seconds.
+OK
+...........
+Ran: 11 tests in: 0.01 seconds.
+OK
+.............
+Ran: 13 tests in: 0.10 seconds.
+OK
+CPS optimizations: 2 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 3 substitutions
+CPS optimizations: 3 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 5 substitutions
+CPS optimizations: 6 substitutions
+CPS optimizations: 6 substitutions
+CPS optimizations: 6 substitutions
+CPS optimizations: 6 substitutions
+CPS optimizations: 6 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 7 substitutions
+CPS optimizations: 4 substitutions
+CPS optimizations: 4 substitutions
+........C7 sizes: pretty=60047 compact=35267 map=19511
+C7 serialization: flat=657 double-cbor=663
+.C7 accepting pluc cost: cpu=28485545 mem=119249
+C7 below-threshold pluc cost: unavailable (pluc --costs-stdout failed (exit 1); ensure pluc on PATH)
+.
+Ran: 10 tests in: 0.15 seconds.
+OK
+.....C4i sizes: pretty=104987 compact=58707 source-map=30744
+.C4i pluc cost: cpu=57868564 mem=209534
+.
+Ran: 7 tests in: 0.30 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+...C4j sizes: pretty=26910 compact=19834 source-map=11944
+.C4j pluc cost: cpu=11986710 mem=46051
+.
+Ran: 5 tests in: 0.06 seconds.
+OK
+....C5 sizes: pretty=126570 compact=71660 map=36245
+C5 pluc cost: cpu=46710676 mem=179849
+.
+Ran: 5 tests in: 0.26 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+.....C6b size tuple: pretty=144912 compact=84092 flat=1245 double-cbor=1251 map=42154
+C6b Claim PluC cost: cpu=47374952 mem=182615
+C6b Cancel PluC cost: cpu=11992646 mem=45552
+.
+Ran: 6 tests in: 0.36 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+......................................
+Ran: 38 tests in: 7.92 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+............................................................
+Ran: 60 tests in: 3.42 seconds.
+OK
+......
+Ran: 6 tests in: 0.01 seconds.
+OK
+.......
+Ran: 7 tests in: 0.08 seconds.
+OK
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+................
+Ran: 16 tests in: 1.05 seconds.
+OK
+..........
+Ran: 10 tests in: 1.51 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+.........................
+Ran: 25 tests in: 1.37 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+.......
+Ran: 7 tests in: 0.05 seconds.
+OK
+CPS O3 optimizations: 5 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+...
+Ran: 3 tests in: 0.04 seconds.
+OK
+..........
+Ran: 10 tests in: 3.55 seconds.
+OK
+.................
+Ran: 17 tests in: 0.43 seconds.
+OK
+.........
+Ran: 9 tests in: 1.40 seconds.
+OK
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+Retained RB01 artifacts: /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/build_2fce5a_dune/cardalog-rb01-retained-569310
+fc00-accept: expected=accept actual=Success(unit)
+FC00/always-accept wrong purpose 0: expected=reject actual=Failure("error term")
+FC00/always-accept wrong purpose 2: expected=reject actual=Failure("error term")
+FC00/always-accept wrong purpose 3: expected=reject actual=Failure("error term")
+FC00/always-accept wrong purpose 4: expected=reject actual=Failure("error term")
+FC00/always-accept wrong purpose 5: expected=reject actual=Failure("error term")
+FC00/always-accept changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC00/always-accept changed source rejects original purpose: expected=reject actual=Failure("error term")
+.fc01-claim-accept: expected=accept actual=Success(unit)
+FC01/claim wrong purpose 0: expected=reject actual=Failure("error term")
+FC01/claim wrong purpose 2: expected=reject actual=Failure("error term")
+FC01/claim wrong purpose 3: expected=reject actual=Failure("error term")
+FC01/claim wrong purpose 4: expected=reject actual=Failure("error term")
+FC01/claim wrong purpose 5: expected=reject actual=Failure("error term")
+FC01/claim changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC01/claim changed source rejects original purpose: expected=reject actual=Failure("error term")
+fc01-claim-accept missing needed signer: expected=reject actual=Failure("error term")
+fc01-claim-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc01-claim-accept S8 needed last: expected=accept actual=Success(unit)
+fc01-claim-accept S9 needed last: expected=reject actual=Failure("error term")
+fc01-claim-accept S9 early success: expected=reject actual=Failure("error term")
+.fc01-claim-accept: expected=accept actual=Success(unit)
+FC01/port wrong purpose 0: expected=reject actual=Failure("error term")
+FC01/port wrong purpose 2: expected=reject actual=Failure("error term")
+FC01/port wrong purpose 3: expected=reject actual=Failure("error term")
+FC01/port wrong purpose 4: expected=reject actual=Failure("error term")
+FC01/port wrong purpose 5: expected=reject actual=Failure("error term")
+FC01/port changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC01/port changed source rejects original purpose: expected=reject actual=Failure("error term")
+fc01-claim-accept missing needed signer: expected=reject actual=Failure("error term")
+fc01-claim-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc01-claim-accept S8 needed last: expected=accept actual=Success(unit)
+fc01-claim-accept S9 needed last: expected=reject actual=Failure("error term")
+fc01-claim-accept S9 early success: expected=reject actual=Failure("error term")
+.fc01-refund-accept: expected=accept actual=Success(unit)
+FC01/refund wrong purpose 0: expected=reject actual=Failure("error term")
+FC01/refund wrong purpose 2: expected=reject actual=Failure("error term")
+FC01/refund wrong purpose 3: expected=reject actual=Failure("error term")
+FC01/refund wrong purpose 4: expected=reject actual=Failure("error term")
+FC01/refund wrong purpose 5: expected=reject actual=Failure("error term")
+FC01/refund changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC01/refund changed source rejects original purpose: expected=reject actual=Failure("error term")
+fc01-refund-accept missing needed signer: expected=reject actual=Failure("error term")
+fc01-refund-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc01-refund-accept S8 needed last: expected=accept actual=Success(unit)
+fc01-refund-accept S9 needed last: expected=reject actual=Failure("error term")
+fc01-refund-accept S9 early success: expected=reject actual=Failure("error term")
+.fc02-accept: expected=accept actual=Success(unit)
+FC02/hello-owner wrong purpose 0: expected=reject actual=Failure("error term")
+FC02/hello-owner wrong purpose 2: expected=reject actual=Failure("error term")
+FC02/hello-owner wrong purpose 3: expected=reject actual=Failure("error term")
+FC02/hello-owner wrong purpose 4: expected=reject actual=Failure("error term")
+FC02/hello-owner wrong purpose 5: expected=reject actual=Failure("error term")
+FC02/hello-owner changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC02/hello-owner changed source rejects original purpose: expected=reject actual=Failure("error term")
+fc02-accept missing needed signer: expected=reject actual=Failure("error term")
+fc02-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc02-accept S8 needed last: expected=accept actual=Success(unit)
+fc02-accept S9 needed last: expected=reject actual=Failure("error term")
+fc02-accept S9 early success: expected=reject actual=Failure("error term")
+.fc03-accept: expected=accept actual=Success(unit)
+FC03/multisig-threshold wrong purpose 0: expected=reject actual=Failure("error term")
+FC03/multisig-threshold wrong purpose 2: expected=reject actual=Failure("error term")
+FC03/multisig-threshold wrong purpose 3: expected=reject actual=Failure("error term")
+FC03/multisig-threshold wrong purpose 4: expected=reject actual=Failure("error term")
+FC03/multisig-threshold wrong purpose 5: expected=reject actual=Failure("error term")
+FC03/multisig-threshold changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC03/multisig-threshold changed source rejects original purpose: expected=reject actual=Failure("error term")
+fc03-accept missing needed signer: expected=reject actual=Failure("error term")
+fc03-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc03-accept S8 needed last: expected=accept actual=Success(unit)
+fc03-accept S9 needed last: expected=reject actual=Failure("error term")
+fc03-accept S9 early success: expected=reject actual=Failure("error term")
+.fc04-accept: expected=accept actual=Success(unit)
+FC04/nft-mint-one-shot wrong purpose 1: expected=reject actual=Failure("error term")
+FC04/nft-mint-one-shot wrong purpose 2: expected=reject actual=Failure("error term")
+FC04/nft-mint-one-shot wrong purpose 3: expected=reject actual=Failure("error term")
+FC04/nft-mint-one-shot wrong purpose 4: expected=reject actual=Failure("error term")
+FC04/nft-mint-one-shot wrong purpose 5: expected=reject actual=Failure("error term")
+FC04/nft-mint-one-shot changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC04/nft-mint-one-shot changed source rejects original purpose: expected=reject actual=Failure("error term")
+I64 authority last: expected=accept actual=Success(unit)
+I65 authority last: expected=reject actual=Failure("error term")
+I65 early authority: expected=reject actual=Failure("error term")
+P64 policy last: expected=accept actual=Success(unit)
+P65 policy last: expected=reject actual=Failure("error term")
+P65 early policy: expected=reject actual=Failure("error term")
+.fc05-claim-accept: expected=accept actual=Success(unit)
+fc05-cancel-accept: expected=accept actual=Success(unit)
+FC05/vault-claim-cancel wrong purpose 0: expected=reject actual=Failure("error term")
+FC05/vault-claim-cancel wrong purpose 2: expected=reject actual=Failure("error term")
+FC05/vault-claim-cancel wrong purpose 3: expected=reject actual=Failure("error term")
+FC05/vault-claim-cancel wrong purpose 4: expected=reject actual=Failure("error term")
+FC05/vault-claim-cancel wrong purpose 5: expected=reject actual=Failure("error term")
+FC05/vault-claim-cancel changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC05/vault-claim-cancel changed source rejects original purpose: expected=reject actual=Failure("error term")
+fc05-claim-accept missing needed signer: expected=reject actual=Failure("error term")
+fc05-claim-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc05-claim-accept S8 needed last: expected=accept actual=Success(unit)
+fc05-claim-accept S9 needed last: expected=reject actual=Failure("error term")
+fc05-claim-accept S9 early success: expected=reject actual=Failure("error term")
+fc05-cancel-accept missing needed signer: expected=reject actual=Failure("error term")
+fc05-cancel-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc05-cancel-accept S8 needed last: expected=accept actual=Success(unit)
+fc05-cancel-accept S9 needed last: expected=reject actual=Failure("error term")
+fc05-cancel-accept S9 early success: expected=reject actual=Failure("error term")
+Claim O8 needed last: expected=accept actual=Success(unit)
+Claim O9 needed last: expected=reject actual=Failure("error term")
+Claim O9 early success: expected=reject actual=Failure("error term")
+Cancel nine outputs are not inspected: expected=accept actual=Success(unit)
+.fc06-claim-accept: expected=accept actual=Success(unit)
+fc06-refund-accept: expected=accept actual=Success(unit)
+FC06/htlc-hashlock wrong purpose 0: expected=reject actual=Failure("error term")
+FC06/htlc-hashlock wrong purpose 2: expected=reject actual=Failure("error term")
+FC06/htlc-hashlock wrong purpose 3: expected=reject actual=Failure("error term")
+FC06/htlc-hashlock wrong purpose 4: expected=reject actual=Failure("error term")
+FC06/htlc-hashlock wrong purpose 5: expected=reject actual=Failure("error term")
+FC06/htlc-hashlock changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC06/htlc-hashlock changed source rejects original purpose: expected=reject actual=Failure("error term")
+fc06-claim-accept missing needed signer: expected=reject actual=Failure("error term")
+fc06-claim-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc06-claim-accept S8 needed last: expected=accept actual=Success(unit)
+fc06-claim-accept S9 needed last: expected=reject actual=Failure("error term")
+fc06-claim-accept S9 early success: expected=reject actual=Failure("error term")
+fc06-refund-accept missing needed signer: expected=reject actual=Failure("error term")
+fc06-refund-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc06-refund-accept S8 needed last: expected=accept actual=Success(unit)
+fc06-refund-accept S9 needed last: expected=reject actual=Failure("error term")
+fc06-refund-accept S9 early success: expected=reject actual=Failure("error term")
+.fc07-accept: expected=accept actual=Success(unit)
+FC07/gift-simple wrong purpose 0: expected=reject actual=Failure("error term")
+FC07/gift-simple wrong purpose 2: expected=reject actual=Failure("error term")
+FC07/gift-simple wrong purpose 3: expected=reject actual=Failure("error term")
+FC07/gift-simple wrong purpose 4: expected=reject actual=Failure("error term")
+FC07/gift-simple wrong purpose 5: expected=reject actual=Failure("error term")
+FC07/gift-simple changed source selects opposite purpose: expected=accept actual=Success(unit)
+FC07/gift-simple changed source rejects original purpose: expected=reject actual=Failure("error term")
+fc07-accept missing needed signer: expected=reject actual=Failure("error term")
+fc07-accept last signer is necessary: expected=reject actual=Failure("error term")
+fc07-accept S8 needed last: expected=accept actual=Success(unit)
+fc07-accept S9 needed last: expected=reject actual=Failure("error term")
+fc07-accept S9 early success: expected=reject actual=Failure("error term")
+.
+Ran: 10 tests in: 2.07 seconds.
+OK
+Built: _build/default/src/cardalog/cardalog_main.exe
+Run:   dune exec -- cardalog …   |   after 'make install': cardalog …
+Compiling examples/cardalog/...
+  examples/cardalog/bounded_auth.clog → /tmp/cardalog_ex_bounded_auth.clog.uplc
+stamp=[RESIDUAL-SC] ok
+  examples/cardalog/shared_paid_to.clog → /tmp/cardalog_ex_shared_paid_to.clog.uplc
+stamp=[RESIDUAL-SC] ok
+CPS optimizations: 1 substitutions
+  examples/cardalog/shared_signer.clog → /tmp/cardalog_ex_shared_signer.clog.uplc
+stamp=[RESIDUAL-SC] ok
+  examples/cardalog/shared_signer_count.clog → /tmp/cardalog_ex_shared_signer_count.clog.uplc
+stamp=[RESIDUAL-SC] ok
+  examples/cardalog/shared_valid_from.clog → /tmp/cardalog_ex_shared_valid_from.clog.uplc
+stamp=[RESIDUAL-SC] ok
+OK
