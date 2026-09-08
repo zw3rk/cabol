@@ -1560,3 +1560,25 @@ Run the complete selected-shell suite under both Bash versions from the final
 exact head, then obtain final full-composition review after GREEN. A focused
 success-only copy cannot replace that suite. Astra-only, no-push, Wave 6 freeze
 and unqualified PREP_CEK rules remain in force.
+
+
+### RB-01 application to AdaBasic's old FC04 MAX8 assertions — 2026-09-08
+
+The third recorded user decision already approves the protected FC04 input
+and outer-policy boundaries as I64/P64, including exact64/65 and over-bound-tail
+controls. The composed AdaBasic full gate at `195751096` ran707 cases:706
+passed; `test_d123_public_routes.ml:521` expected nine authority inputs to
+reject, but the approved strict I64 route returned Success(unit). The same
+file's later outer-policy MAX8+1 assertion is not reached and conflicts with
+approved P64 for the same reason. New retained I64/P64 boundary controls pass.
+
+Apply the existing RB-01 decision to this enrolled-route test: retain eight
+and nine as positive controls; require64 with the authority/current policy
+last to accept,65 with it last to reject, and an early match with an unrelated
+65th element to reject, for both walks. Keep exact current-policy singleton,
+purpose, identity and every other route assertion. No new language surface,
+production limit, map/golden, or artifact qualification is approved here.
+This records controller application of the already approved protected boundary,
+not a new verbatim user selection or additional supervisor decision. The
+original failed full-gate evidence remains preserved; independent review and
+a new full gate remain required after the test migration.
