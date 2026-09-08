@@ -1,0 +1,103 @@
+Running live family D1/D2/D3 composition...
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-1601f7.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-ff45bb.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-cbb458.tmp
+...D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-e71008.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-5966b8.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-f58476.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-aad2b9.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-88ef48.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-8bc90d.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-200e64.tmp
+pascard.fc07.gift-simple.compile
+  native JSON: {"schema":"cabol.family.diagnostic/v1","code":"PASC-E1001","span":{"line_start":12,"column_start":2,"line_end":12,"column_end":3}}
+  keys=schema,code,span origin=absent exit=2 stdout_bytes=0
+  native: PASC-E1001 12,2,12,3 (mutation_line=12)
+  oracle: PASC-E1001 12,2,12,3
+cardalog.fc01.claim.compile
+  native JSON: {"schema":"cabol.family.diagnostic/v1","code":"CLOG-LC2-E-PARSE","span":{"line_start":11,"column_start":1,"line_end":11,"column_end":1}}
+  keys=schema,code,span origin=absent exit=2 stdout_bytes=0
+  native: CLOG-LC2-E-PARSE 11,1,11,1 (mutation_line=11)
+  oracle: CLOG-LC2-E-PARSE 11,1,11,1
+cardalog.fc02.hello-owner.compile
+  native JSON: {"schema":"cabol.family.diagnostic/v1","code":"CLOG-LC2-E-PARSE","span":{"line_start":11,"column_start":1,"line_end":11,"column_end":1}}
+  keys=schema,code,span origin=absent exit=2 stdout_bytes=0
+  native: CLOG-LC2-E-PARSE 11,1,11,1 (mutation_line=11)
+  oracle: CLOG-LC2-E-PARSE 11,1,11,1
+cardalog.fc07.gift-simple.compile
+  native JSON: {"schema":"cabol.family.diagnostic/v1","code":"CLOG-LC2-E-PARSE","span":{"line_start":10,"column_start":1,"line_end":10,"column_end":1}}
+  keys=schema,code,span origin=absent exit=2 stdout_bytes=0
+  native: CLOG-LC2-E-PARSE 10,1,10,1 (mutation_line=10)
+  oracle: CLOG-LC2-E-PARSE 10,1,10,1
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-63a517.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-a41395.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-a55700.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-93dc09.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-dceee2.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-7fee8d.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-9dd0ba.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-558991.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-d1808e.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-7e2b0f.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-ef08cf.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-2eb5dc.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-3f7d57.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-73b536.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-889a3b.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-8dbd02.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-2e173a.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-741005.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-30ca12.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-773379.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-9c5809.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-408a8a.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-400646.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-9763cb.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-4e1f38.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-7cad07.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-c5e879.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-b923dd.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-9f43d6.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-fb2834.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-f33fc6.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-252a02.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-fabeda.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-2aaa30.tmp
+descendant with required commit, clean: accepted head=54b780302dda09ac5595bebf5906b99b78b6a1fa required=a0a73cdd7d339c750b55db3d8ebdea145d5d5ea6
+candidate missing required commit: rejected missing required commit a0a73cdd7d339c750b55db3d8ebdea145d5d5ea6: fatal: Needed a single revision
+required HEAD with dirty tree: rejected dirty tree at f8cbcb006233acbcaa13fe5a94bed07e57947057:
+ M source.clog
+
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-cc3e8c.tmp
+...D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-bce59e.tmp
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-a15a5f.tmp
+...karda.fc00.always-accept.compile isolated serial/jobs=8 R4 sealed:
+jobs A=1 B=8: R5 sealed (raw-flat state=observed len=162 sha=8571ffec027731a87cb6e4e54a9d1a3797c0ad6de18ea86a014e0cc85456c85e reason=none tool=pluc version=pluc version 0.2.0 ; validated-flat state=unavailable len=none sha=none reason=pluc flat parse-only exited 1 tool=pluc version=pluc version 0.2.0)
+jobs A=1 B=1: R5 sealed (raw-flat state=observed len=162 sha=8571ffec027731a87cb6e4e54a9d1a3797c0ad6de18ea86a014e0cc85456c85e reason=none tool=pluc version=pluc version 0.2.0 ; validated-flat state=unavailable len=none sha=none reason=pluc flat parse-only exited 1 tool=pluc version=pluc version 0.2.0)
+jobs A=8 B=8: R5 sealed (raw-flat state=observed len=162 sha=8571ffec027731a87cb6e4e54a9d1a3797c0ad6de18ea86a014e0cc85456c85e reason=none tool=pluc version=pluc version 0.2.0 ; validated-flat state=unavailable len=none sha=none reason=pluc flat parse-only exited 1 tool=pluc version=pluc version 0.2.0)
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-2514e8.tmp
+.cardalog.fc04.nft-mint-one-shot.compile isolated serial/jobs=8 R4 sealed:
+jobs A=1 B=8: R5 sealed (raw-flat state=observed len=640 sha=5b68624d2bb5b911a45da9660ad432814817f33f454d9f94236f649bc3ef9433 reason=none tool=pluc version=pluc version 0.2.0 ; validated-flat state=unavailable len=none sha=none reason=pluc flat parse-only exited 1 tool=pluc version=pluc version 0.2.0)
+jobs A=1 B=1: R5 sealed (raw-flat state=observed len=640 sha=5b68624d2bb5b911a45da9660ad432814817f33f454d9f94236f649bc3ef9433 reason=none tool=pluc version=pluc version 0.2.0 ; validated-flat state=unavailable len=none sha=none reason=pluc flat parse-only exited 1 tool=pluc version=pluc version 0.2.0)
+jobs A=8 B=8: R5 sealed (raw-flat state=observed len=640 sha=5b68624d2bb5b911a45da9660ad432814817f33f454d9f94236f649bc3ef9433 reason=none tool=pluc version=pluc version 0.2.0 ; validated-flat state=unavailable len=none sha=none reason=pluc flat parse-only exited 1 tool=pluc version=pluc version 0.2.0)
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-c7cd96.tmp
+.attempted=40/40 gen-A-cases=80 gen-B-cases=80 gen-A-vectors=568 gen-B-vectors=568 (required 568 each) mismatches=0
+D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-874bc8.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-8d5f79.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-e1ea39.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-9d85f6.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-b59d51.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-906a65.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-41a47c.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-3f05c3.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-41d478.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-cec2b7.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-1f4cbb.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-53097e.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-a9c627.tmp
+...D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-20d530.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-51915f.tmp
+.D123 retained workspace: /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-live-d123-af9b3a.tmp
+.
+Ran: 32 tests in: 364.39 seconds.
+OK

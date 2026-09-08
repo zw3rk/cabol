@@ -1041,3 +1041,21 @@ Independent bounded D123 source-composition review is active. Remaining
 shared/backend/property/common/family/finalD123 gates are not yet green.
 Karda actual two-CMI rebuild boundary is being independently measured;
 unchanged inferred source signatures do not assert old-object linkability.
+
+
+Final actual-four-frontend D123 at f7c6e047 is GREEN: all32 registered tests,
+40/40 routes,80 cases and568 vectors per generation,zero mismatches; all
+six focusedR5pairs sealed. Command exit0 in374.896910seconds; OUnit364.39.
+The isolated archive receipt binds tree84cf97a513a573659c9984374b7222fec62e70e6
+and allfour executable hashes. Exact log SHA
+aaffc51597f783ff1cd06a79d3c95ec90a17acdc1654b6db1ff7526c07e0781d,
+receipt,roots,census/workspace list preserved. This supersedes the older
+overall31/32 gate only at this final source boundary; original failed process
+evidence and unknowncause remain. Hash-only roots are not accepted facts.
+
+Optimizer/generated-property gates now own the serialized slot. Private
+qualification producer/join implementation starts at f7 in isolated controller
+worktree; paired Python join fix a430f38bd follows RED8e7b4cabc. Architecture
+review is defining real accepted-bundle export, FC01 ABI alias and schema/
+provenance seams. No tracked evidence, reviews, overlay or R3 policy/vector
+block has been refreshed. Exact candidates still require delegated acceptance.
