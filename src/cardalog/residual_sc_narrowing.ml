@@ -1791,6 +1791,9 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
       optimization =
         (match output_context with
         | Some context -> context.optimization
+        | None when residual_mode = Arts.Residual ->
+            Option.value (Cardalog_public_private.unmapped_optimization ())
+              ~default:Cabol_common.Optimization_level.O1
         | None -> Cabol_common.Optimization_level.O1);
       pretty = true;
       emit_source_map = Option.is_some source_map_locs;

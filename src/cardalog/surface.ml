@@ -1641,7 +1641,10 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
             Cardalog_public_private.with_output ~syntax ~source_file:name ~source:src
               ~output_file:(name ^ ".uplc") ~optimization:config.optimization
               compile
-        | _ -> compile ())
+        | Some config ->
+            Cardalog_public_private.with_unmapped_optimization
+              config.optimization compile
+        | None -> compile ())
   else if typed_declaration_line src <> None then
     match Syntax.parse ~filename:name src with
     | Error typed_error ->

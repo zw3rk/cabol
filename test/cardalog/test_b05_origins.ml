@@ -177,7 +177,100 @@ let test_same_line_raw _ =
   List.iter (assert_equal ~msg:"raw program bytes do not depend on goal layout"
     (List.hd results)) (List.tl results)
 
+(* The backend deliberately raises unmapped residuals to O3. The frontend
+   must still preserve the requested level for the force diagnostic. *)
+let test_unmapped_request optimization _ =
+  let module B = Cabol_backend in
+  let module O = Cabol_common.Optimization_level in
+  let config = { (B.Backend_config.default ()) with
+    optimization; emit_source_map = false } in
+  let compile () = Surface.compile ~name:"request.clog" ~config source in
+  let outcome = compile () in
+  let artifact = match outcome.B.Compile.artifacts with
+    | Some a -> a | None -> assert_failure "unmapped request must compile" in
+  assert_equal O.O3 artifact.effective_optimization;
+  assert_equal None artifact.source_map_v3;
+  let force = List.filter (fun (d : B.Diagnostic.t) ->
+    d.code = "BE-OPT-FORCE") outcome.diagnostics in
+  let expected = if optimization = O.O3 then [] else
+    [B.Diagnostic.Info, B.Diagnostic.Backend,
+     Printf.sprintf
+       "residual artifact without source map forces optimization O3 (requested %s): constant residuals fold only at O3+, and O3 rewrites bindings a source map refers to — mapped routes are exempt"
+       (O.to_string optimization)] in
+  assert_equal ~msg:"force diagnostic names the actual request"
+    ~printer:(fun xs -> String.concat "; " (List.map (fun (_,_,m) -> m) xs))
+    expected (List.map (fun (d : B.Diagnostic.t) ->
+      d.severity, d.origin, d.message) force);
+  let absent = Surface.compile source in
+  assert_equal ~msg:"request fidelity preserves the raw artifact"
+    absent.artifacts outcome.artifacts;
+  let mapped_config = { config with emit_source_map = true } in
+  let mapped () = Surface.compile ~name:"request.clog" ~config:mapped_config source in
+  let before = mapped () in
+  (match before.artifacts with
+   | None -> assert_failure "mapped control must compile"
+   | Some a ->
+       assert_equal optimization a.effective_optimization;
+       assert_bool "mapped control retains its map" (Option.is_some a.source_map_v3));
+  assert_equal ~msg:"mapped call cannot alter a later unmapped request"
+    outcome (compile ());
+  assert_equal ~msg:"unmapped call cannot alter a later mapped request"
+    before (mapped ());
+  assert_equal ~msg:"explicit config cannot leak into absent defaults"
+    absent (Surface.compile source)
+
+(* Request forwarding repairs only the Residual force diagnostic. Fixture
+   mode must keep its prior O1 artifact even with an explicit no-map config. *)
+let test_fixture_request_preservation optimization _ =
+  let module B = Cabol_backend in
+  let module O = Cabol_common.Optimization_level in
+  let fixture_source = "mode(fixture_residual).\n" ^ source in
+  let residual_source = source ^ "mode(residual).\n" in
+  let config = { (B.Backend_config.default ()) with
+    optimization; emit_source_map = false } in
+  let baseline = Surface.compile fixture_source in
+  (match baseline.B.Compile.artifacts with
+   | None -> assert_failure "fixture baseline must compile"
+   | Some artifact ->
+       assert_equal O.O1 artifact.effective_optimization;
+       assert_equal (Some B.Backend_artifacts.Fixture_residual) artifact.residual_mode;
+       assert_equal None artifact.source_map_v3);
+  let fixture () = Surface.compile ~config fixture_source in
+  assert_equal ~msg:"fixture mode preserves complete baseline artifacts and diagnostics"
+    baseline (fixture ());
+  let implicit_residual = Surface.compile ~config source in
+  let residual () = Surface.compile ~config residual_source in
+  assert_equal ~msg:"explicit Residual retains default Residual request diagnostics"
+    implicit_residual (residual ());
+  let mapped_config = { config with emit_source_map = true } in
+  let mapped () = Surface.compile ~name:"fixture-request.clog"
+    ~config:mapped_config fixture_source in
+  let mapped_before = mapped () in
+  (match mapped_before.artifacts with
+   | None -> assert_failure "mapped fixture control must compile"
+   | Some artifact ->
+       assert_equal optimization artifact.effective_optimization;
+       assert_equal (Some B.Backend_artifacts.Fixture_residual) artifact.residual_mode;
+       assert_bool "mapped fixture control retains its map"
+         (Option.is_some artifact.source_map_v3));
+  assert_equal ~msg:"mapped fixture and Residual calls cannot change the unmapped fixture"
+    baseline (fixture ());
+  assert_equal ~msg:"fixture calls cannot change explicit Residual request fidelity"
+    implicit_residual (residual ());
+  assert_equal ~msg:"interleaved modes cannot change the mapped fixture"
+    mapped_before (mapped ());
+  assert_equal ~msg:"explicit modes do not leak into absent defaults"
+    baseline (Surface.compile fixture_source)
+
 let () = run_test_tt_main ("B05 node origins" >::: [
+  "fixture O0 request preservation" >:: test_fixture_request_preservation Cabol_common.Optimization_level.O0;
+  "fixture O1 request preservation" >:: test_fixture_request_preservation Cabol_common.Optimization_level.O1;
+  "fixture O2 request preservation" >:: test_fixture_request_preservation Cabol_common.Optimization_level.O2;
+  "fixture O3 request preservation" >:: test_fixture_request_preservation Cabol_common.Optimization_level.O3;
+  "unmapped O0 request" >:: test_unmapped_request Cabol_common.Optimization_level.O0;
+  "unmapped O1 request" >:: test_unmapped_request Cabol_common.Optimization_level.O1;
+  "unmapped O2 request" >:: test_unmapped_request Cabol_common.Optimization_level.O2;
+  "unmapped O3 request" >:: test_unmapped_request Cabol_common.Optimization_level.O3;
   "R2 same-line public occurrence ownership" >:: test_same_line_public;
   "R2 same-line ownership through O0-O3" >:: test_same_line_levels;
   "R2 same-line raw compatibility" >:: test_same_line_raw;
