@@ -781,3 +781,67 @@ The AB-07 independent review install completed at its exact candidate; its
 independent guard and mutation controls are still running. RP-01's independent
 profile check proves all 43 payloads equal the exact predicted transformation;
 D2/D3 timing failures under contention remain validation holds.
+
+
+### Approved repairs and retained checkpoints — 2026-09-08 01:52 UTC
+
+C03-TB-01 was recorded in the approval packet at `961a03c26` before the
+isolated C03 worktree applied it as `e2929ed73`. The exact approved four-edit
+budget patch and one Makefile recipe change are applied. The full selected
+Bash 5.2.37 suite passed with exit 0, including diagnostic, registration and
+post-mock paired cases; log `c03-tb01-full-bash5.log` retains its workdirs.
+The complete Bash 3.2.57 suite is running at the same clean head. Both use
+`GLM_TEST_KEEP_WORKDIR=1 GLM_TEST_TRACE_PHASES=1 timeout --kill-after=30s 900s
+make GLM_TEST_BASH=<shell> test-glm-four-launchers`. Final whole-composition
+review remains required after both pass. Individual stubborn/signal checks
+are unchanged. File mtimes do not establish phase durations.
+
+The full PasCard D04 review is preserved verbatim with recovered SHA-256
+`2a9880f2fe8574cb3bfacfcf2c38e7cf80045e69153b0271729b47f1eb0c5c7c`.
+Its original short final and raw log are separate provenance files. The full
+CardaLog handoff was also recovered from the logged Python f-string without
+executing the logged command: 11,190 bytes, SHA-256
+`5ce7bd3d85f6afe00e42947781985f1b85d00e01efa6c056b5f9d2d1c9760dd9`.
+Its reconstructed immutable diff matches original patch SHA-256
+`5a9e65e3e30f41472fe1e3c8edd4bb4bc9b4f5c70f0b26d586ef3d3f2ca2640a`;
+no original handoff hash was logged. All subsequent jobs use separate detailed
+report and final-message output paths. Root commit `d0144bec3` preserves
+CardaLog/Karda handoffs and the AB-07/scheduling independent reviews.
+
+RP-01 clean `0d3c67b4a` has independently approved source/API changes and
+verified final installed R1, D2 50/50 plus boundary, and D3 27/27 plus boundary
+(exit 0). The exact 43 profile transformations are verified. R5 remains
+unqualified: focused Karda FC00 wrong-purpose and CardaLog FC04 malformed
+outer-context vectors produced execution-error-evidence. No map comparison
+relaxation is authorized. Two Astra jobs ended on service-capacity errors,
+not compiler failures: original 225,144 tokens and retry 52,552. The second
+retry preserved a clean head and empty diff; previous all40 descendants were
+absent from the 01:50 UTC process snapshot, but their final exit is not
+recovered. A concise same-Astra retry diagnoses retained evidence read-only
+while C03 owns the runtime slot. No model switch or duplicate archive build.
+
+Karda checkpoint `fefba12d4` is clean after its bounded job expired: bounds
+13/13 and 50 wrong-purpose cases pass; provenance is 20/22 with two actual
+paid-output phase failures. A controller-owned backend agent is threading
+actual phase spans into the private bounded paid-output core without public
+signature changes or name-based location reassignment. Recomposition and
+independent Karda review remain open. CardaLog clean `3acfec772` records
+715 individually executed lane cases, 142 retained-UPLC executions and five
+examples passing. Its aggregate install still needs AdaBasic's TLocated
+adaptation, and independent CardaLog source review is running.
+
+AdaBasic `025349160` passes focused B05 5/5, OX 10/10 and new occurrence/raw
+controls 7/7. Its retained RB01 matrix typechecks; runtime, installed API,
+blueprint and full lane gates await the serialized slot. AB-07 independent
+review approved its 31-case guard and 25 rejecting mutation controls; root
+integrated exact reviewed files at `8a1c7ebd6`, with root rerun still pending.
+PasCard case-alias candidate `d0e6a04eb` passes 107/107 installed CLI cases on
+both real case-insensitive APFS and case-sensitive HFS+; independent re-review
+is running. Its RB01 checkpoint `9430fa8cd` passes retained matrix 12/12,
+private FC00 1/1 and selected existing live-purpose cases. B05 remains active.
+Later UP-01 CMI changes still need measured exact comparison and a concrete
+delegated decision; old D04 approval does not cover unknown new digests.
+
+Heavy gates remain serialized under the recorded Astra-only rules. These
+are staged repairs, not completion or renewed L4 qualification. Wave 6 and
+PREP_CEK remain outside approval; no push has occurred.
