@@ -132,6 +132,7 @@
  (name test_adabasic_installed_api)
  (modules test_adabasic_installed_api)
  (libraries ounit2 unix)
+ (deps (glob_files installed_api_baseline/*))
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
