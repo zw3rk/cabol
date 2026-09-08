@@ -1257,3 +1257,24 @@ account for both necessary builds, and do not prebuild repeated candidates.
 Earlier f7 all32/full40 GREEN is preserved historical evidence. Final roots
 must bind the repaired source closure and exact frozen proposed policy bytes.
 No qualification metadata, map, publication or reviewer row is accepted here.
+
+
+### Independent c074 source review clears bounded repairs
+
+Full PRIVATE-QUALIFICATION-C074-INDEPENDENT-ASTRA-REVIEW.md is preserved
+verbatim. It APPROVES R1/R2/R3, pure preview and manifest promotion only.
+The supervisor read it and confirms integration/completion remains authorized.
+The reviewer independently ran Python controls and rehashed retained native
+proofs; it did not rerun native/compiler/full40. Old f7 native controls remain
+implementation evidence only. Confirmed/Uncertain must be persisted and consumed.
+No source sidecar, strict envelope, full40 candidate, map or metadata acceptance
+is inferred from this bounded disposition.
+
+The controller now owns strict Python envelope/checker implementation in
+`cabol-qualification-envelope-20260908`, based on ca3376fc3. Private boundary
+RED b1f4020cc and GREEN b7fe4e99b preserve duplicate/nonfinite JSON rejection,
+exact file descriptors, changed-byte and symlink negatives. Complete contract
+is ENVELOPE-CONTRACT.md in the existing scratch implementation directory.
+The Astra author owns OCaml input capture/full40 and frozen-preview sequencing.
+A separate final source review will cover both composed slices before final
+qualification. These ordinary private implementations require no new permission.
