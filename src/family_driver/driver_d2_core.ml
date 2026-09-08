@@ -7,6 +7,7 @@ module type D1 = sig
     type t
     val route_id : t -> string
     val argv : t -> string array
+    val cwd : t -> string
     val artifact_directory : t -> string
     val outputs : t -> (artifact_kind * string) array
     val classify_exit : t -> int -> exit_disposition
@@ -16,7 +17,6 @@ module type D1 = sig
     type t
     val entries : t -> Entry.t list
     val artifact_root : t -> string
-    val invocation_directory : t -> string
     val revalidate : t -> (unit, error) result
   end
 
@@ -946,7 +946,7 @@ module Make (D1 : D1) = struct
     | Child_redirect_failure -> Some "stdio redirection failed"
     | Child_exec_failure -> Some "execve failed"
 
-  let spawn hooks policy ~cwd ~environment index entry =
+  let spawn hooks policy ~environment index entry =
     let route_id = D1.Entry.route_id entry in
     let before_spawn = protect "before-spawn-hook-failed" route_id (fun () ->
         hooks.before_spawn route_id) in
@@ -987,7 +987,7 @@ module Make (D1 : D1) = struct
               in
               let spawned =
                 protect "spawn-process-failed" route_id (fun () ->
-                    spawn_session cwd argv environment descriptor_vector)
+                    spawn_session (D1.Entry.cwd entry) argv environment descriptor_vector)
               in
               let restored =
                 protect "spawn-mask-restore-failed" route_id (fun () ->
@@ -1252,12 +1252,11 @@ module Make (D1 : D1) = struct
   let execute_children hooks policy ~jobs ~interrupted plan =
     let entries = D1.Plan.entries plan |> Array.of_list in
     let observations = Array.make (Array.length entries) None in
-    let cwd = D1.Plan.invocation_directory plan in
     let environment = Unix.environment () in
     let active = ref [] and next = ref 0 in
     let spawn_available () =
       while !next < Array.length entries && List.length !active < jobs do
-        let child = raise_error (spawn hooks policy ~cwd ~environment !next entries.(!next)) in
+        let child = raise_error (spawn hooks policy ~environment !next entries.(!next)) in
         active := child :: !active;
         incr next
       done

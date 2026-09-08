@@ -235,14 +235,25 @@ module Route_profile_d1_internal = struct
     | Whole_tokens_binding
     | Private_output_binding
 
+  type private_output = {
+    absolute_path : string;
+    route_cwd : string;
+    argv_token : string;
+  }
+
+  type binding_payload =
+    | Input_values of string array
+    | Private_output_value of private_output
+
   type binding = {
     binding_profile_digest : Sha256_hex.t;
     binding_slot : slot;
     binding_kind : binding_kind;
-    binding_values : string array;
+    binding_payload : binding_payload;
   }
 
-  type invocation = { invocation_argv : string array; invocation_digest : Sha256_hex.t }
+  type invocation = { invocation_argv : string array; invocation_cwd : string option;
+                      invocation_digest : Sha256_hex.t }
 
   type binding_error =
     | Binding_role_mismatch
@@ -316,7 +327,7 @@ module Route_profile_d1_internal = struct
 
     let make slot kind values =
       { binding_profile_digest = slot.slot_profile_digest; binding_slot = slot;
-        binding_kind = kind; binding_values = copy_values values }
+        binding_kind = kind; binding_payload = Input_values (copy_values values) }
 
     let case_source slot ~absolute_path =
       match slot.slot_direction, slot.slot_path_policy, slot.slot_cardinality with
@@ -343,28 +354,34 @@ module Route_profile_d1_internal = struct
       else if not (Array.for_all checked_token values) then Error Binding_value_invalid
       else Ok (make slot Whole_tokens_binding values)
 
-    let private_output slot ~absolute_path =
-      let leaf_matches =
-        match slot.slot_output_leaf with
-        | None -> false
-        | Some leaf ->
-            (match List.rev (String.split_on_char '/' absolute_path) with
-             | actual :: _ -> String.equal actual leaf
-             | [] -> false)
-      in
+    let checked_output slot output =
+      checked_path output.route_cwd && checked_path output.absolute_path
+      && checked_token output.argv_token
+      && output.argv_token <> "." && output.argv_token <> ".."
+      && not (String.contains output.argv_token '/')
+      && not (String.contains output.argv_token '\\')
+      && slot.slot_output_leaf = Some output.argv_token
+      && String.equal output.absolute_path
+           (Filename.concat output.route_cwd output.argv_token)
+
+    let private_output slot ~absolute_path ~route_cwd ~argv_token =
       match slot.slot_direction, slot.slot_path_policy, slot.slot_cardinality with
-      | Output (Artifact_output _), Private_route_output, 1
-        when checked_path absolute_path && leaf_matches ->
-          Ok (make slot Private_output_binding [| absolute_path |])
-      | Output (Artifact_output _), Private_route_output, 1 when not (checked_path absolute_path) ->
-          Error Binding_value_invalid
-      | Output (Artifact_output _), Private_route_output, 1 -> Error Binding_output_leaf_mismatch
+      | Output (Artifact_output _), Private_route_output, 1 ->
+          let output = { absolute_path; route_cwd; argv_token } in
+          if checked_output slot output then
+            Ok { binding_profile_digest = slot.slot_profile_digest;
+                 binding_slot = slot; binding_kind = Private_output_binding;
+                 binding_payload = Private_output_value output }
+          else if slot.slot_output_leaf <> Some argv_token then
+            Error Binding_output_leaf_mismatch
+          else Error Binding_value_invalid
       | _ -> Error Binding_role_mismatch
   end
 
   module Invocation = struct
     type t = invocation
     let argv value = Array.map (fun item -> item) value.invocation_argv
+    let cwd value = value.invocation_cwd
     let profile_sha256 value = value.invocation_digest
   end
 
@@ -393,7 +410,7 @@ module Route_profile_d1_internal = struct
     | Case_source_path -> "case-source-path"
     | Root_relative_input -> "root-relative-input"
     | Whole_token -> "whole-token"
-    | Private_route_output -> "private-route-output"
+    | Private_route_output -> "private-route-output-leaf-cwd"
 
   let capability_tag = function
     | Compile -> "compile"
@@ -728,6 +745,7 @@ module Route_profile_d1_internal = struct
       let seen = Hashtbl.create (Array.length bindings) in
       let values = Hashtbl.create (Array.length bindings) in
       let outputs = Hashtbl.create (Array.length bindings) in
+      let cwd = ref None in
       let valid_binding binding =
         if not (Sha256_hex.equal binding.binding_profile_digest profile.profile_digest) then false
         else
@@ -745,31 +763,29 @@ module Route_profile_d1_internal = struct
                   | Output (Artifact_output _), Private_route_output -> Private_output_binding, 1
                   | _ -> Case_source_binding, 0
                 in
-                if binding.binding_kind <> expected_kind || Array.length binding.binding_values <> expected_values then false
-                else
-                  let values_valid =
-                    match binding.binding_kind with
-                    | Case_source_binding | Root_relative_file_binding ->
-                        Array.for_all Binding.checked_path binding.binding_values
-                    | Whole_tokens_binding -> Array.for_all Binding.checked_token binding.binding_values
-                    | Private_output_binding ->
-                        Array.length binding.binding_values = 1
-                        && Binding.checked_path binding.binding_values.(0)
-                        && (match slot.slot_output_leaf with
-                            | Some leaf ->
-                                (match List.rev (String.split_on_char '/' binding.binding_values.(0)) with
-                                 | actual :: _ -> String.equal actual leaf
-                                 | [] -> false)
-                            | None -> false)
-                  in
-                  if not values_valid then false
-                  else
-                    (Hashtbl.add seen (Slot_id.to_string slot.slot_id) (); Hashtbl.add values (Slot_id.to_string slot.slot_id) binding.binding_values;
-                     (match binding.binding_kind with
-                       | Private_output_binding ->
-                           let path = binding.binding_values.(0) in
-                           if Hashtbl.mem outputs path then false else (Hashtbl.add outputs path (); true)
-                       | _ -> true))
+                let accepted_values =
+                  match binding.binding_kind, binding.binding_payload with
+                  | (Case_source_binding | Root_relative_file_binding), Input_values items
+                    when Array.for_all Binding.checked_path items -> Some items
+                  | Whole_tokens_binding, Input_values items
+                    when Array.for_all Binding.checked_token items -> Some items
+                  | Private_output_binding, Private_output_value output
+                    when Binding.checked_output slot output
+                         && (match !cwd with None -> true
+                             | Some directory -> String.equal directory output.route_cwd)
+                         && not (Hashtbl.mem outputs output.absolute_path) ->
+                      cwd := Some output.route_cwd;
+                      Hashtbl.add outputs output.absolute_path ();
+                      Some [| output.argv_token |]
+                  | _ -> None
+                in
+                match accepted_values with
+                | Some items when binding.binding_kind = expected_kind
+                                  && Array.length items = expected_values ->
+                    Hashtbl.add seen (Slot_id.to_string slot.slot_id) ();
+                    Hashtbl.add values (Slot_id.to_string slot.slot_id) items;
+                    true
+                | _ -> false
       in
       if not (Array.for_all valid_binding bindings) then Error Cross_profile_binding
       else if Hashtbl.length seen <> Array.length slots then
@@ -790,7 +806,8 @@ module Route_profile_d1_internal = struct
         let argv = Array.of_list (List.rev !argv) in
         if not !valid then Error Missing_binding
         else if Array.length argv > 256 || !total_bytes > 262144 then Error Expanded_argv_too_large
-        else Ok { invocation_argv = Array.copy argv; invocation_digest = profile.profile_digest }
+        else Ok { invocation_argv = Array.copy argv; invocation_cwd = !cwd;
+                  invocation_digest = profile.profile_digest }
 
   let[@warning "-32"] make_profile identity source_suffix cases template_slots template_tokens publication exits =
     validate_profile identity source_suffix cases template_slots template_tokens publication exits

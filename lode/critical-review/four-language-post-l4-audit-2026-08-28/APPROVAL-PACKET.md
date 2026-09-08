@@ -1778,3 +1778,73 @@ Paired controls,all409 main cases,fullP3,independent scoped review and full
 composed PasCard gate remain required. This resolves these compatibility
 tests only; no broader expectation refresh. Decisions are supervisor
 selections under delegation, not verbatim user selections.
+
+
+## RP-01 measured profile re-enrollment — 2026-09-08
+
+Candidate `fe45a198f` replaces only output-slot descriptor values
+`slot.path-policy=private-route-output` with
+`slot.path-policy=private-route-output-leaf-cwd`. The v2 transcript framing,
+identities, slot order, templates, output leaves, capabilities and exit policies
+are unchanged. The new value binds the approved leaf/cwd invocation policy.
+Each of the forty production descriptors changes five values and grows by 45
+bytes. A separate Python length-prefix decoder transformed saved old payloads;
+all forty live new payload hashes and lengths match that independent transform.
+Raw before/after bytes and the transform report are retained under
+`/private/tmp/cabol-completion-20260908/astra-rp01-profile-{before,after}` and
+`astra-rp01-profile-predicted.json`. Independent candidate review is a required
+integration gate; this appendix alone does not approve integration or maps.
+
+| Profile | Old bytes | New bytes | Old SHA-256 | New SHA-256 |
+|---|---:|---:|---|---|
+| `adabasic.fc00.always-accept.compile` | 2933 | 2978 | `73d461c60fb13618648e0dcf7a7f34a65c294842dfcee42934b27dbaf0b6978e` | `2690866588f086e80790dd6966a860a90685a7db1118a61fbbaf8f23db34f180` |
+| `adabasic.fc01.claim.compile` | 2925 | 2970 | `b869a5174dfdc7ad26c585a7b907ef07468a52eb3773195b7b2aa12048ee1e31` | `ac188dde1f2a34beba04733bf8baac0713ace0edb4755d11095da4391cd9e040` |
+| `adabasic.fc01.port.compile` | 2924 | 2969 | `e40f5b6eb30a21f055c005774de9b4ddb52bbd41d3d39d4e944f5a8b2b784f0e` | `b603a2c21df937c8cb7501d5b3661b736af33cf1d67e6a15d9cf7e4c57cfda52` |
+| `adabasic.fc01.refund.compile` | 2926 | 2971 | `5a0ae2d7b7006b4b31d87488b6b453515ccfe4f382e2aa2e30421d1491e03d73` | `4e896585235eafe21252d2ecba8d2a7815196f6625769bd7e0253312590bfa57` |
+| `adabasic.fc02.hello-owner.compile` | 2931 | 2976 | `086a091d5fa0168a8b4651fc3a68514aa07155c374b6dbf2a4b0b5543cc2861b` | `1ddb25eae8b23112ad5b42a509d28ec5e1a19f8c6cf2d8b44571110854fcb83b` |
+| `adabasic.fc03.multisig-threshold.compile` | 2938 | 2983 | `81216bf615be99f96ded05c005a333732e582aa7fa7a5905d553ad614f08de71` | `939d99bd0f6b46ca80113ea0528dfe7577d818183d46a359981f67c18dc03c57` |
+| `adabasic.fc04.nft-mint-one-shot.compile` | 2936 | 2981 | `cdc2c2e93f7e260e40d2214d1c4c663ad7edf63f48cc6b83c8e9a615298813de` | `2615ce1f1b116515088bf67636cfe5f40cffcdf3e870702eec9932699983adfe` |
+| `adabasic.fc05.vault-claim-cancel.compile` | 2938 | 2983 | `51d48cf26bc7cff8c910b7c39eba13b21e205ac7343c2db570a4e6400b3a6a6d` | `10134df0a587374739ad41d171efdd5ae5a9a9e32f71fa90669c65a597f67cda` |
+| `adabasic.fc06.htlc-hashlock.compile` | 2933 | 2978 | `ececcc3704e5e8871204481be500152c0c5c931029f4f501c6f502e628ec3070` | `d2a45f91d14697b0ecba1f32c83bc0b0c502f5062741ec41d149a4c341c4e6d2` |
+| `adabasic.fc07.gift-simple.compile` | 2931 | 2976 | `57413d0f1ab3277f5473d9e3c88f48917a0524b4e7d0e41d4ee048b7f7450be5` | `55bedf2f0dea3a9c717959e2ab6884c873637e26d7475963267487354c5cffa6` |
+| `cardalog.fc00.always-accept.compile` | 2933 | 2978 | `22b35905bd1ca8ddb3fc7ef30da0edadb3d2ded01f3ca128cb2319210de8f1a6` | `56ab60407efefdf04c971abcd6fdefe3b8e28f4e49147b931f3154c49a1d0f91` |
+| `cardalog.fc01.claim.compile` | 2925 | 2970 | `7c338b0f936eae080149148b918e316c910679db14d3e5e4e6329b89d83f323b` | `45e8f17ff4f9f492a829f63ed609b274bf1f2811fa82740946f2f88edbcd852a` |
+| `cardalog.fc01.port.compile` | 2924 | 2969 | `bffcdbd129010ea1dfc309b18c72e3d4aecaafe1acf30249bdc9ccfa49852e5b` | `749806f9d708964f138a81796911901e2699d48d9597e65c0efde7d989f6e776` |
+| `cardalog.fc01.refund.compile` | 2926 | 2971 | `d79f9c2b202ec81effd93cf838c4b76240895f4165b0e435c1b61d4e1ac715ae` | `fa90ea6d2ac22c63082aa93c36c7f7d7c75daff5975ca9b556eaea1e57e42b12` |
+| `cardalog.fc02.hello-owner.compile` | 2931 | 2976 | `49d40cff1f64e39d34100490654ae35a0b2a09476d1272c3cdf65d7697747e6d` | `7843293b1ba765f4c166d7a32c3b52c42ca015406779ccd9c3a0b2bbcf2abeba` |
+| `cardalog.fc03.multisig-threshold.compile` | 2938 | 2983 | `ffa7572c30a8400457266f015ffada124dccbe435f48cc6bdf9b31af48fa3699` | `ffe9c426c89b114993a7d9b1a6c26edb65a9cb5808b6fcd2afd0bc8f4651f9b9` |
+| `cardalog.fc04.nft-mint-one-shot.compile` | 2936 | 2981 | `ba284297121a99a7d59f861e93944132c30f4a343798bdad9dcb19bccd19e913` | `d7c975287a9f2b023c7171672096be54ee3c16f1c38adc5100419ebe3d7b8a80` |
+| `cardalog.fc05.vault-claim-cancel.compile` | 2938 | 2983 | `4ebeecdc1b799e9a521f1f01355188f019baab01b57f39d47b5d39c01e773480` | `cafbb591d1830aff5c9843e9e02536f832beebbf2e58a2ac82cbeca190e0fc0f` |
+| `cardalog.fc06.htlc-hashlock.compile` | 2933 | 2978 | `ddb61e84e30e34f2c4792d7bb8d3062bc5e27f986e12feb40995d24b5e248c33` | `870f3a8c563298c9f95066f2c75a970801703b82d9b14504d574116ab2a35a3c` |
+| `cardalog.fc07.gift-simple.compile` | 2931 | 2976 | `e2d3378be5961a52b6e42374e748ff344677ab7e46b12f1d157071c7b843b11c` | `1910dd1a71e13d91d0639654b52c0c600790b515aef4ce886e6d21e667d69f43` |
+| `karda.fc00.always-accept.compile` | 2925 | 2970 | `518156f26713838f9bcdd9294876069c71bb57296a8b0c9f2940e9dd9a55750c` | `15c7f37b21a414fff6da6a0badaeae3bec50812bbb4513329848e76b0e1a85a5` |
+| `karda.fc01.claim.compile` | 2917 | 2962 | `768f2655f632ee0f39a4106f34e0484816225c6a666e0793578273d8d0877e2e` | `6914cb5e89406f5d7e198bb2ce9ef42993270dac3f7aac5893bfb1b7184f35f1` |
+| `karda.fc01.port.compile` | 2916 | 2961 | `11f4ec178c867d7401b1d759442aa5cde41d2f330e54742b3747d23a69aaffff` | `37aaf767f39f3204391d70f5a43975abcf4e37efb5e85dd06cc3d854bd741380` |
+| `karda.fc01.refund.compile` | 2918 | 2963 | `898a1db17fcc18d8af173b6ee8b0192ff022c0e5abf20a22b63ca2f394b36d03` | `84347376b04dc2ccd221605d314306f3eef18648de4f73806a17c341f5888733` |
+| `karda.fc02.hello-owner.compile` | 2923 | 2968 | `5f6b54937fbc8b5b53ed974122128e13a29886da9bd7c0b47e6bbbf9478361bc` | `5c969c509277f0a2d2d1187d2dda015f50b332bd3f834a6af8ec443778d018f7` |
+| `karda.fc03.multisig-threshold.compile` | 2930 | 2975 | `d591edb6e24daaffca712bd97646c3060665ecb83b2b141e5be1ce3bd056dfe3` | `07ec2a868f6bc569ba892182a9080ee6360a7fb5649e2b4ac89b0afe90046154` |
+| `karda.fc04.nft-mint-one-shot.compile` | 2928 | 2973 | `1bd36e3ac3a99957b18787b868b9a2495cea62771635ba423d0ac07082bedfdf` | `63088f00f7cbbbd281fbd580a03ea83e6bf7249e8cf153faad2cc5f72982f432` |
+| `karda.fc05.vault-claim-cancel.compile` | 2930 | 2975 | `b2d0ca66d33402691ded2318690c1c9320e8a547a00c87dc3331a000ebfb9914` | `e9274de7bd94d63e4c0bf47969aefd0a7716e32e12fc067feb51928783838faa` |
+| `karda.fc06.htlc-hashlock.compile` | 2925 | 2970 | `db0c053761c8e234563e08b5b153075a6d772a4f4feb32a4edaad58b4421c9ca` | `787416272d064c04d0f4f696bb6e019b8596d8d6f564473235154a715e4988a0` |
+| `karda.fc07.gift-simple.compile` | 2923 | 2968 | `31cc0d6dd6faf0f8481197e6a983b33200ec0cc958c86b3d115c3fab7d9fb1da` | `f7009257538b5f71b7811530983f3aa53fca40051a4d69ddd0f15801bbab410c` |
+| `pascard.fc00.always-accept.compile` | 2937 | 2982 | `05867c2be8025a94dab15d6011b8494090a2dc6afbca674a35ea8f998ef856d2` | `ce5e368731f3b30f770ca173e2907d4dd556fa836a1ad213436a625bdd70c32d` |
+| `pascard.fc01.claim.compile` | 2929 | 2974 | `ce392b128ea10d7680c7502c129d458a0d2ee42c26c1787da502090da87e0af0` | `4d09b002b955bfc99d716aec55c330c9414f93afc30a335eb7f8d6a9acbe13d3` |
+| `pascard.fc01.port.compile` | 2928 | 2973 | `b171aa0df5f144dc91b55fe0a31ea065216510d6b8773f7044d57059141b6f7e` | `d44a7fb7a8f116c43d192c08a2d9c0fe360bdd9434b8c1615898344348ec8361` |
+| `pascard.fc01.refund.compile` | 2930 | 2975 | `af6458d5eacfcac896d45453962c7aebf280bdbe07fd7a391400d2cd0c7e5977` | `0e803d405b594705e290ec2beca2336be7e45b1341cfccbf8d48981cc84ba9be` |
+| `pascard.fc02.hello-owner.compile` | 2935 | 2980 | `615e3156e896ecdd949be531ed5777f35032de5e6f4f6564f63633c537a79dff` | `abc7276f93bbc97c8b9727521605f5d54eac30ddbf85889f9c550017d7c8546d` |
+| `pascard.fc03.multisig-threshold.compile` | 2942 | 2987 | `f0d10cfcc4967689de73c17552e420284ab4cc631adcb4f0f90d00eb065cd7d9` | `e27abb56e63fc49802246e8e45b8388ff7ede59349cd1eb53b82b807d824cdc9` |
+| `pascard.fc04.nft-mint-one-shot.compile` | 2940 | 2985 | `a3d3125fc8832621dc98c26124211287a0ff3aa97e5838ec093b6b7014547e8d` | `f880eb8c0581a526445d68271a9465677a9194de64faa699a289241b73f3f059` |
+| `pascard.fc05.vault-claim-cancel.compile` | 2942 | 2987 | `489c6f094fbd14eecdb877aff2cd62a5a01c3f968ef96150fbffae274cc9569b` | `439a56f0444340912e1dbd0e9e616708800d826b4843164bf8409b7b5c1f241b` |
+| `pascard.fc06.htlc-hashlock.compile` | 2937 | 2982 | `368f50443291b9cfe261f4670c4d17ffadf6547aab2fdad25ee77f27c2eb2d5e` | `4fc060cb47bba0b2dd9c3318450d6db8793ba600c87d8285f78d76c484f16916` |
+| `pascard.fc07.gift-simple.compile` | 2935 | 2980 | `f2ba43b0399bf6eb6d3c1bdf1d3a4f55347fd24f97d1fc8042f60f35ce014027` | `dbe81dcdc23e4293fae0b04e6d0615a60c913e8e59869291af39f0f704bfffbb` |
+| `synthetic-arguments` | 894 | 894 | `918972cf6d5ca7393e2a1f929b9418a2fef91cfeceb797741503393b30b9cff8` | `918972cf6d5ca7393e2a1f929b9418a2fef91cfeceb797741503393b30b9cff8` |
+| `synthetic-compile` | 1912 | 1930 | `feb0f6ed5c051a5a94eff4f545423ad6cde3472438b5e23d531f1992075ca835` | `4c2828e3fc933d6ef8385a7e4e6fdddd98b8ab6c14e228f58754a7405c311789` |
+| `synthetic-eval` | 1373 | 1373 | `2cb9d60dabb30647a100b51a34ab49c6cfb8aae0ad4bd411156871e02472517b` | `2cb9d60dabb30647a100b51a34ab49c6cfb8aae0ad4bd411156871e02472517b` |
+
+The synthetic compile profile changes two output policies (+18 bytes). The
+synthetic eval and arguments profiles have no output slots and retain their
+exact descriptors. R1 tests pin those independent new values and reject the
+old production profile digest. No map, vector, source, or golden was refreshed.
+The exact test-only receipt API dependency `da436a3d6038de84f1d98a9cb3c2c07df9c06b91`
+is reproduced in `c461d2b3d`; its source range is `da436a3d6^..da436a3d6`.
+It builds the private seam explicitly and loads C stubs from the fresh install.

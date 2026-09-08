@@ -631,8 +631,8 @@ let stage ~workspace loaded =
   { staged_manifest_path = manifest_path;
     staged_artifact_parent = artifact_parent }
 
-let stage_generation ~workspace loaded =
-  try Ok (stage ~workspace loaded) with
+let wrap_stage action =
+  try Ok (action ()) with
   | Reject error -> Error error
   | Invalid_argument message ->
       Error { code = "stage-invalid"; location = "$workspace"; message }
@@ -641,3 +641,22 @@ let stage_generation ~workspace loaded =
         { code = "stage-failed";
           location = if String.equal path "" then "$workspace" else path;
           message = operation ^ ": " ^ Unix.error_message reason }
+
+let stage_generation ~workspace loaded =
+  wrap_stage (fun () -> stage ~workspace loaded)
+
+let find_route loaded profile_id =
+  List.find_opt
+    (fun route -> String.equal route.route_profile_id profile_id)
+    loaded.route_values
+
+let stage_route ~workspace loaded profile_id =
+  match find_route loaded profile_id with
+  | None ->
+      Error
+        { code = "unknown-route-profile";
+          location = "$route";
+          message = "route is not in the loaded census: " ^ profile_id }
+  | Some route ->
+      wrap_stage (fun () ->
+          stage ~workspace { route_values = [ route ] })

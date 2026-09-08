@@ -939,3 +939,16 @@ test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
 test-enrolled-route-bounds-substrate: ## Verify enrolled runtime bounds and every V3 purpose
 	@dune exec test/backend/test_enrolled_route_bounds.exe -- -runner sequential
 	@bash scripts/test/family/test_enrolled_route_bounds_api.sh
+
+.PHONY: test-live-d123-composition test-live-d123-composition-focused test-live-d123-observation
+test-live-d123-composition: ## Verify forty production routes through retained D1/D2/D3 artifacts
+	@echo "Running live family D1/D2/D3 composition..."
+	@timeout --kill-after=30s 1200 dune build -j 1 @install
+	@timeout --kill-after=30s 1800 dune exec -j 1 test/family/test_live_d123_composition.exe -- -runner sequential $(D123_TEST_ARGS)
+
+test-live-d123-observation: ## Verify evaluator process evidence retention without an archive build
+	@timeout --kill-after=10s 120 dune exec -j 1 test/family/test_live_d123_composition.exe -- -runner sequential -only-test 'live-d123-composition:29:vector success retains exact process evidence' -only-test 'live-d123-composition:30:vector signal retains evidence without becoming rejection' -only-test 'live-d123-composition:31:vector missing program retains failure evidence'
+
+# Both retained routes execute serial/serial, serial/eight and eight/eight pairs.
+test-live-d123-composition-focused: ## Verify retained Karda FC00 and CardaLog FC04 R5
+	@$(MAKE) test-live-d123-composition D123_TEST_ARGS='-only-test "live-d123-composition:12:r4 identity karda fc00" -only-test "live-d123-composition:13:r4 identity cardalog fc04"'

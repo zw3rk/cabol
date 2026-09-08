@@ -135,13 +135,19 @@ module Route_profile_d1 : sig
     val whole_tokens :
       Slot.t -> string array -> (t, error) result
 
+    (** Bind one output leaf to its exact absolute path and process directory.
+        Every output in an invocation must share the same directory. *)
     val private_output :
-      Slot.t -> absolute_path:string -> (t, error) result
+      Slot.t -> absolute_path:string -> route_cwd:string -> argv_token:string ->
+      (t, error) result
   end
 
   module Invocation : sig
     type t
     val argv : t -> string array
+
+    (** [None] for profiles without private outputs: preserve the caller cwd. *)
+    val cwd : t -> string option
     val profile_sha256 : t -> Sha256_hex.t
   end
 
