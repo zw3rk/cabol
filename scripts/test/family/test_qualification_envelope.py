@@ -81,6 +81,21 @@ class EnvelopeBoundaryTests(unittest.TestCase):
             with self.subTest(mutant=mutant), self.assertRaises(envelope.Rejected):
                 envelope.validate_publisher(mutant, '1'*64, '2'*64)
 
+    def test_evaluator_result_agrees_with_retained_native_classification(self):
+        unit = b'(program 1.1.0 (con unit ()))\n'
+        # These reproduce the existing native contains_unit rule exactly.
+        envelope.validate_evaluator_result('exit:0', unit, True)
+        envelope.validate_evaluator_result('exit:1', unit, False)
+        envelope.validate_evaluator_result('exit:0', b'TEST-ONLY-NON-UNIT', False)
+        for status, stdout, actual in [('exit:1', unit, True),
+                                       ('exit:0', b'TEST-ONLY-NON-UNIT', True),
+                                       ('exit:0', unit, False),
+                                       ('signal:9', b'', False),
+                                       ('failure:timed-out', b'', False),
+                                       ('exit:abc', b'', False)]:
+            with self.subTest(status=status, actual=actual), self.assertRaises(envelope.Rejected):
+                envelope.validate_evaluator_result(status, stdout, actual)
+
     def test_copied_payload_map_retains_exact_names_and_bytes(self):
         data = b'TEST-ONLY-NOT-EVIDENCE'
         desc = {'file': 'copied', 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
