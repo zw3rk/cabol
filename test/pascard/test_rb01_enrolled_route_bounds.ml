@@ -135,14 +135,22 @@ let test_route_ledger_frozen _ =
 (* Direct lowerers use the same source and output path as the installed CLI.
    Their program is evaluated only after all serialized artifact bytes match. *)
 let assert_artifact_identity ~label (shipped : Arts.t) (direct : Arts.t) =
+  (* The public CLI's existing text publication contract appends one newline
+     when the payload lacks one. Compare that exact serialization; do not
+     trim, parse, normalize names, or otherwise rewrite artifact bytes. *)
+  let published text =
+    if String.ends_with ~suffix:"\n" text then text else text ^ "\n"
+  in
   assert_equal ~msg:(label ^ ": pretty UPLC identity")
-    shipped.Arts.uplc_text direct.Arts.uplc_text;
+    ~printer:(fun s -> Printf.sprintf "length=%d suffix=%S" (String.length s)
+      (String.sub s (max 0 (String.length s - 12)) (min 12 (String.length s))))
+    shipped.Arts.uplc_text (published direct.Arts.uplc_text);
   assert_equal ~msg:(label ^ ": compact UPLC identity")
-    shipped.Arts.uplc_compact_text direct.Arts.uplc_compact_text;
+    shipped.Arts.uplc_compact_text (Option.map published direct.Arts.uplc_compact_text);
   assert_equal ~msg:(label ^ ": fingerprint identity")
-    shipped.Arts.build_fingerprint direct.Arts.build_fingerprint;
+    shipped.Arts.build_fingerprint (published direct.Arts.build_fingerprint);
   assert_equal ~msg:(label ^ ": source map identity")
-    shipped.Arts.source_map_v3 direct.Arts.source_map_v3
+    shipped.Arts.source_map_v3 (Option.map published direct.Arts.source_map_v3)
 
 let canonical_direct ~label ~output_file path =
   let source = read_text path in
@@ -618,7 +626,7 @@ let test_fc05_fc07_s8_signer_boundaries _ =
       (* The FC07 datum-arity suite keeps first-at-8 and both S=9 orders;
          this is the missing last-at-8 order on the shipped route. *)
       accept ~label:"FC07: beneficiary last at 8" arts
-        (data (filler_signers 7 "fc07-f" @ [ "ben" ]))))
+        (data (filler_signers 7 "fc07-f" @ [ "ben" ])))
 
 (* —— FC00: no dummy on-chain walk; Spending gate stays —— *)
 
