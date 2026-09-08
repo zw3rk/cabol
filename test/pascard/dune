@@ -420,3 +420,8 @@
  (modules test_rb01_private_profile rb01_private_core)
  (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
  (libraries cabol.pascard cabol.backend cabol.cps cabol.kernel ounit2))
+
+(test
+ (name test_b05_source_occurrences)
+ (modules test_b05_source_occurrences)
+ (libraries cabol.pascard cabol.backend cabol.common cabol.uplc ounit2))
