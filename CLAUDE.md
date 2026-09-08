@@ -19,6 +19,18 @@ The four supervisor decisions in `APPROVAL-PACKET.md` remain approved; the
 provider exception is now Astra-only. This does not expand API/test/artifact
 approval scope, authorize a push, lift Wave 6, or qualify PREP_CEK.
 
+## Completion-campaign test scheduling — 2026-09-08
+
+The supervisor directed resource control after measured host load reached
+309.69 with 14.3 GiB of swap in use. Serialize heavyweight campaign builds
+and full lane gates under controller scheduling. Use explicit small Dune
+job limits (normally `-j 1`) and sequential OUnit runners. Implementation
+and read-only review may continue in parallel. Preserve interrupted or
+contended timing runs as inconclusive and rerun the smallest affected gate
+after contention drops. Never weaken semantic, timeout or cleanup assertions
+for scheduling. Never signal unrelated user processes. This does not change
+the Astra-only provider rule or the intentional concurrency inside tests.
+
 ## Language-family controller vs GLM (hard law — do not regress)
 
 **Authority:** `lode/language-family/GOAL-LANGUAGES-AMBITIOUS.md` §4,

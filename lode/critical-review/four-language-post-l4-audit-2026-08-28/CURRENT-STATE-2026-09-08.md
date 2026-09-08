@@ -750,3 +750,34 @@ a non-acquiring writer lock. A success/aggregate budget proposal requires
 its own concrete supervisor review and must not conceal that cleanup path.
 No such budget change is approved merely by this handoff. Diagnostics and
 cleanup fixes remain independent authorized work. No real GLM provider ran.
+
+
+### Resource control and fresh findings — 2026-09-08 01:25 UTC
+
+Shared UP-01 candidate `d5eb11e31` passed
+`timeout --kill-after=30s 600s dune build @test/backend/runtest @test/cps/runtest --force`
+(exit 0, 239 OUnit cases plus additional command checks). Its subsequent
+`make test-property test-o3-correctness test-opt-differential` was stopped
+by the controller with exit 143 because the host measured load
+309.69/244.31/179.46 and 14,337.56 MiB of swap in use on 32 GiB RAM. This is
+incomplete validation, not a compiler failure or a passing property/O3 gate.
+Logs and stop provenance remain under `/private/tmp/cabol-completion-20260908`.
+Controller also stopped only attributed Karda/CardaLog full-gate timeouts
+and the alias review install; exact parent chains/commands are retained in
+`controller-contention-build-stops.json`. Native PasCard stopped its own
+initial @install after checking cwd. The supervisor confirmed serialized
+heavy gates, small explicit Dune job limits and sequential OUnit, with no
+assertion weakening. `CLAUDE.md` records this scheduling rule.
+
+Independent PasCard alias review found a real untested fresh case-insensitive
+path collision: `fresh.uplc` and `FRESH.UPLC` can publish to the same file;
+malformed-source alias precedence also fails. The exact in-progress review
+was preserved before repair steering at
+`pascard-alias-review-casefold-finding-snapshot.log` in the existing temporary
+evidence root. Candidate `309efe924` is held; its 81-case/full-lane pass is
+insufficient. The PasCard Astra lane owns a separate paired repair on the
+new composed worktree. No old alias candidate is integrated into root.
+The AB-07 independent review install completed at its exact candidate; its
+independent guard and mutation controls are still running. RP-01's independent
+profile check proves all 43 payloads equal the exact predicted transformation;
+D2/D3 timing failures under contention remain validation holds.
