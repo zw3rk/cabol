@@ -137,6 +137,14 @@ class QualificationJoinTests(unittest.TestCase):
                             semantic_variant=semantic_variant),
                             ("L2", "abi case set incomplete"))
 
+    def test_json_float_overflow_is_rejected(self):
+        self.assertEqual(law.loads_strict_json('{"x":[1.25,-2.5,1e100]}', "TEST"),
+                         {"x": [1.25, -2.5, 1e100]})
+        for text in ('{"x":1e999}', '{"x":-1e999}', '[{"x":[1e999]}]',
+                     '[{"x":1,"\\u0078":2}]'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                law.loads_strict_json(text, "TEST")
+
     def promotion_fixture(self, stem):
         # Complete route census with an isolated neutral FC01 review fixture.
         # No fixture is persisted as evidence or offered for acceptance.
