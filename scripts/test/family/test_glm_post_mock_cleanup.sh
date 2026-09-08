@@ -3,6 +3,7 @@
 set -euo pipefail
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/glm-post-mock.XXXXXX")"
+source "$repo_root/scripts/test/family/glm_test_process_cleanup.sh"
 source "$repo_root/scripts/test/family/glm_test_diagnostics.sh"
 glm_test_diagnostics_init
 cleanup() {
@@ -67,8 +68,13 @@ for mode in released stalled; do
   grep -q "^token=$token$" "$MOCK_POST_GUARD_DIR/child.env"
   grep -q "^token=$token$" "$MOCK_POST_GUARD_DIR/command.env"
   # Check live processes by observation only. Never signal stale pidfiles.
+  test -s "$MOCK_GLM_PIDFILE"
+  if ! glm_test_cleanup_assert_pidfile_dead "$MOCK_GLM_PIDFILE"; then
+    exit 1
+  fi
   pgid="$(awk -F= '$1 == "child_pgid" {print $2}' "$MOCK_POST_GUARD_DIR/child.env")"
-  if ps -ax -o pgid=,stat= | awk -v pg="$pgid" '$1 == pg && $2 !~ /^Z/ {live=1} END {exit !live}'; then
+  ps -ax -o pgid=,stat= >"$MOCK_POST_GUARD_DIR/processes.txt"
+  if awk -v pg="$pgid" '$1 == pg && $2 !~ /^Z/ {live=1} END {exit !live}' "$MOCK_POST_GUARD_DIR/processes.txt"; then
     echo "$mode: attributable writer group remains: $pgid" >&2
     exit 1
   fi

@@ -37,6 +37,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Every env-bash launcher/guard must use the requested test interpreter.
+# Running only this driver with Bash 3 would otherwise leave its children on 5.
+mkdir "$workdir/bin"
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$BASH" >"$workdir/bin/bash"
+chmod +x "$workdir/bin/bash"
+export PATH="$workdir/bin:$PATH"
+
 git -C "$workdir" init -q controller
 git -C "$controller" config user.email glm-four-test@example.com
 git -C "$controller" config user.name glm-four-test
@@ -310,8 +317,7 @@ glm_test_trace_lane_artifacts "$aggregate_log" "$aggregate_ec"
 if test "$aggregate_ec" -ne 1; then
   echo "aggregate: expected 1, got $aggregate_ec" >&2
   cat "$workdir/aggregate.out" >&2
-  return_status=1
-  exit "$return_status"
+  exit 1
 fi
 for lane in "${lanes[@]}"; do
   test -f "$aggregate_log/$lane.result.env"

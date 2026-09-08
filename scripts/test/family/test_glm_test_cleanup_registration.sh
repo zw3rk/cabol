@@ -68,6 +68,9 @@ for mode in race live unreadable; do
   ec=$?
   set -e
   echo "registration $mode exit=$ec"
+  if test "$mode" = race; then
+    grep -q '^owned worker exited between kill -0 and ps$' "$workdir/$mode/evidence"
+  fi
   if test "$mode" = unreadable; then
     if test "$ec" -ne 1 || ! grep -q 'cannot identify process group' "$workdir/$mode.out"; then
       failures=$((failures + 1))
