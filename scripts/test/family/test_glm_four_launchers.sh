@@ -243,6 +243,8 @@ run_success_case() {
   wait "$launcher_pid"
   ec=$?
   set -e
+  glm_test_phase "$label:launcher-returned-$ec"
+  glm_test_trace_lane_artifacts "$logdir" "$ec"
   if test "$ec" -ne 0; then
     echo "$label: expected success, got $ec" >&2
     sed -n '1,240p' "$workdir/$label.out" >&2
@@ -303,7 +305,14 @@ set +e
 wait "$aggregate_pid"
 aggregate_ec=$?
 set -e
-test "$aggregate_ec" -eq 1
+glm_test_phase "aggregate:launcher-returned-$aggregate_ec"
+glm_test_trace_lane_artifacts "$aggregate_log" "$aggregate_ec"
+if test "$aggregate_ec" -ne 1; then
+  echo "aggregate: expected 1, got $aggregate_ec" >&2
+  cat "$workdir/aggregate.out" >&2
+  return_status=1
+  exit "$return_status"
+fi
 for lane in "${lanes[@]}"; do
   test -f "$aggregate_log/$lane.result.env"
 done

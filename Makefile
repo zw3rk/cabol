@@ -68,7 +68,12 @@ test-glm-dispatch-docs: ## Check every tracked live Markdown GLM dispatch exampl
 	@timeout 30 python3 -m unittest -q scripts/test/family/test_glm_dispatch_docs.py
 	@timeout 30 python3 scripts/test/family/check_glm_dispatch_docs.py --repo .
 
-test-glm-four-launchers: ## Prove all concurrent GLM launchers bound and reap every lane
+.PHONY: test-glm-test-diagnostics
+test-glm-test-diagnostics: ## Verify paired lifecycle failure diagnostics with Bash 3 and 5
+	@timeout 30 bash scripts/test/family/test_glm_test_diagnostics.sh
+	@timeout 30 /bin/bash scripts/test/family/test_glm_test_diagnostics.sh
+
+test-glm-four-launchers: test-glm-test-diagnostics ## Prove all concurrent GLM launchers bound and reap every lane
 	@timeout 180 bash scripts/test/family/test_glm_four_launchers.sh
 
 test-glm-installer: ## Prove glm-lane installation is serialized and interruption-safe

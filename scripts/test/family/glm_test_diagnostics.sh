@@ -24,3 +24,25 @@ glm_test_phase() {
       >>"$workdir/phases.txt"
   fi
 }
+
+# Keep raw nanosecond filesystem times and exact results, including failures.
+# This is opt-in measurement, never a timeout decision or a result substitute.
+glm_test_trace_lane_artifacts() {
+  test "${GLM_TEST_TRACE_PHASES:-0}" = 1 || return 0
+  python3 - "$1" "$2" >>"$workdir/lane-artifacts.txt" <<'PYTRACE'
+import pathlib
+import sys
+import time
+root = pathlib.Path(sys.argv[1])
+print(f"observed_ns={time.time_ns()} case={root.name} launcher_exit={sys.argv[2]}")
+for lane in ("pascard", "adabasic", "karda", "cardalog"):
+    for suffix in ("manager.pid", "manager.log", "log", "meta.env", "result.env"):
+        path = root / f"{lane}.{suffix}"
+        if path.exists():
+            print(f"{path.name} mtime_ns={path.stat().st_mtime_ns}")
+            if suffix.endswith(".env"):
+                for line in path.read_text().splitlines():
+                    if line.startswith("EXIT="):
+                        print(f"{path.name} {line}")
+PYTRACE
+}
