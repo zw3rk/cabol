@@ -1,0 +1,25 @@
+Compiling examples/karda/...
+  examples/karda/shared_paid_to.karda → /tmp/karda_ex_shared_paid_to.karda.uplc
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 104 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 123 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 104 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 123 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+  examples/karda/shared_signer.karda → /tmp/karda_ex_shared_signer.karda.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 57 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 64 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 57 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 64 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+  examples/karda/shared_signer_count.karda → /tmp/karda_ex_shared_signer_count.karda.uplc
+stamp=[RESIDUAL-SC] ok
+  examples/karda/shared_valid_from.karda → /tmp/karda_ex_shared_valid_from.karda.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 79 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 90 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 79 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 90 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+  examples/karda/vault_s3_cancel.karda → /tmp/karda_ex_vault_s3_cancel.karda.uplc
+stamp=[RESIDUAL-SC] ok
+OK

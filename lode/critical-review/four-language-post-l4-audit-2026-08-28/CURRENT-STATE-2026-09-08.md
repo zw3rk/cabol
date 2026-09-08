@@ -1020,3 +1020,24 @@ contains reviewed UP01/paid/AdaBasic/Karda/CardaLog/RP01 source and C03.
 It awaits final PasCard and Karda approved tests and all combined gates.
 CardaLog ee3 full install/lane owns heavy slot; PasCard final a6ca07392
 409/409 and P3 17/17 pass, full lane next, then Karda full.
+
+
+Individual final lanes are green: AdaBasic969707cases/3examples; CardaLog
+ee3 install and full726registered/142retainedobservations/5examples, with
+external installed B05 in bytecode/native15each and H11 sourceclients both
+modes green; PasCarda6ca full868/868,7unchanged-source examples; Karda c74
+full875visiblecases includingwrappers plus5examples. Karda44visible summaries
+do not double-count a nested26-case wrapper. Exact logs/manifests retained.
+PasCard final structural applied review APPROVES and is preserved separately
+from subsequent full-green evidence. Karda artifact/API review is active.
+
+Isolated final composition33e070788 contains reviewed four FE production
+sources, RP01 invocation/diagnostic repairs and C03. PasCard PC03 merge
+conflict resolved byte-exactly to approved a6ca pin/comment file; RP packet
+conflict preserves both append-only decision/evidence sections. Final FE
+trees compare exactly to approved lane tips, apart from not-yet-composed
+Karda test-onlyc74 artifact patch. Clean final @install is active, Dune-j1.
+Independent bounded D123 source-composition review is active. Remaining
+shared/backend/property/common/family/finalD123 gates are not yet green.
+Karda actual two-CMI rebuild boundary is being independently measured;
+unchanged inferred source signatures do not assert old-object linkability.

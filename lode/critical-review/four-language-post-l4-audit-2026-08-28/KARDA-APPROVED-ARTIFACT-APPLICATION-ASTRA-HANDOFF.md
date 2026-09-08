@@ -27,3 +27,16 @@ Raw stdout, stderr, exact argv/cwd/exit/duration JSON, native binary hashes, ins
 Ready for independent review of the exact three-file test change and the retained source/artifact/API evidence. Full Karda plus wrappers is still pending its serialized controller slot. These two selected passes do not qualify the whole lane, final D123, PREP_CEK, Wave 6 or published artifacts.
 
 The original proposal records unchanged 34-unit inventory, 29 MLI/Dune files and complete inferred interfaces, but two changed actual self CRCs: Fc05_cps `87ee8251e9d7adb97be0d8be5325e0bf` → `641d631b29343921087a0047a2f8c267`; Smoke `14dc3d1d4c509916909876bfb5a362ea` → `61900a4748c1dd1b64b5caf3d340773a`. These are retained evidence requiring distinct review; this application does not assert raw CMI or old-client binary compatibility. No API oracle change is included.
+
+## Final serialized gate follow-up
+
+Controller granted the full slot after PasCard completed. Frozen candidate remains clean `c74fed19dcd48ad145ebf5783a1280f3206d5692`; no source/test edits occurred.
+
+- `timeout --kill-after=30s 900s make test-karda` — exit 0 in 62.743504 seconds. The Make recipe runs `OUNIT_RUNNER=sequential dune build -j 1 @test/karda/runtest --force`. All 44 visible OUnit summaries pass, totaling 875 reported cases without skips.
+- The suite includes both 26-case public-profile and WO-named L4 executions, plus the one-case L4 executable wrapper. That wrapper additionally captures and requires success from another full 26-case L4 subprocess. This nested run is not included in the 875 visible count; these totals are executions, not unique assertions. Public publication suite passes 18/18.
+- RB-01 passes 13/13: installed/direct identities 10; signatory 40; output/input/policy four each; policy-inner one; noninterference four; purpose positives 10; wrong-purpose rejections 50; diagnosed mutants 10/compiled mutants zero; bound walks 52.
+- `timeout --kill-after=30s 900s make test-karda-examples` — exit 0 in 5.091269 seconds. This target is not covered by `test-karda`; all five existing examples compiled (shared_paid_to, shared_signer, shared_signer_count, shared_valid_from, vault_s3_cancel). Existing structural warnings remain visible in the retained log; every compile reports success.
+
+Evidence: `karda-artifact-approved-application/full-gate/` retains start/result JSON, merged full and example logs, exact census, all 43 available per-suite OUnit logs (shared suite name means wrapper runs share the same log name), hashes for 46 present native test/CLI executables, final head/status and log hashes, and copies/hashes of all five emitted example UPLC files. `dune.log` records the final example invocation, not the prior full gate. The full gate command and output are retained separately.
+
+The heavy slot was released immediately after both commands completed. Independent artifact/API evidence review remains separate; the successful gate does not erase or approve the two documented self-CRC changes, nor authorize publication artifacts, PREP_CEK or Wave 6.
