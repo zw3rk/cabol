@@ -66,13 +66,18 @@ let backend_config () =
 
 let compile_fragment ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) fragment =
-  let* locs =
+  let* explicit =
     fragment_result validator.span
       (Fragment.to_source_map_locs ~output_file fragment)
   in
   let program =
     Builder.program ~name:contract.name ~params:[ "ctx" ]
       ~body:(Fragment.term fragment) ()
+  in
+  let program, locs =
+    Runtime.Cps_spans.attach_program
+      ~program_loc:(Runtime.Cps_spans.loc_of_span validator.span)
+      ~explicit ~filename ~source program
   in
   let input =
     { Input.program;
@@ -546,11 +551,16 @@ let compile_boolean ~output_file ~filename ~source (contract : Core.contract)
     Builder.program ~name:contract.name ~params:[ context_var ] ~body ()
   in
   let locations = List.rev supply.locations in
-  let locs =
+  let explicit =
     { Input.loc_map = locations;
       use_locs = locations;
       use_site_names = List.map fst locations;
       output_file }
+  in
+  let program, locs =
+    Runtime.Cps_spans.attach_program
+      ~program_loc:(Runtime.Cps_spans.loc_of_span require_span)
+      ~explicit ~filename ~source program
   in
   let input =
     { Input.program;

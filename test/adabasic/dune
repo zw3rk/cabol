@@ -534,3 +534,25 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Test-private sidecar: extract the exact nested implementation from the
+; existing private runtime unit. Prefix the public Syntax alias so the helper
+; type-checks outside [cabol_adabasic]. Not installed.
+(rule
+ (target adabasic_cps_spans_test_private.ml)
+ (deps ../../src/adabasic/basic_signer_runtime.ml)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '%s\\n' \
+'(* Generated test-private AdaBasic CPS sidecar. Not installed. *)' \
+'module Syntax = Cabol_adabasic.Syntax'; \
+sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
+
+(test
+ (name test_ox_b05_cps_spans)
+ (modules test_ox_b05_cps_spans adabasic_cps_spans_test_private)
+ (libraries cabol.adabasic cabol.backend cabol.cps cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

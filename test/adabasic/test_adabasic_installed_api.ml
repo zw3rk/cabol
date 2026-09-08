@@ -137,6 +137,7 @@ module Parser = A.Syntax_parser
 module Formatter = A.Syntax_format
 module Canonical_cli = A.Adabasic_canonical_cli
 module Contract_install = A.Adabasic_contract_install
+module Ir = A.Basic_ir
 
 let () =
   ignore Check.error_to_string;
@@ -149,6 +150,7 @@ let () =
   ignore Formatter.format;
   ignore Canonical_cli.route_source;
   ignore Contract_install.install;
+  ignore (Ir.compile_program (Ir.require_positive ~name:"installed-api" ~x:1));
   print_endline A.language_id
 |}
   in
@@ -201,6 +203,86 @@ let test_retired_module_is_not_importable module_name _ =
           (contains result.stderr "Unbound module"
            && contains result.stderr module_name)))
 
+let test_cps_spans_is_not_on_public_basic_ir path expected_unbound _ =
+  let source_text = Printf.sprintf "module Spans = %s\n" path in
+  let executable = Filename.temp_file "adabasic_cps_spans_leak" ".exe" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove executable with Sys_error _ -> ())
+    (fun () ->
+      with_source "adabasic_cps_spans_leak" source_text (fun source ->
+        let result = compile source executable in
+        assert_bool
+          (Printf.sprintf
+             "%s unexpectedly compiled\nstdout=%s\nstderr=%s"
+             path result.stdout result.stderr)
+          (result.status <> 0);
+        assert_bool
+          (Printf.sprintf
+             "%s did not stay unbound\nstdout=%s\nstderr=%s"
+             path result.stdout result.stderr)
+          (contains result.stderr "Unbound module"
+           && contains result.stderr expected_unbound)))
+
+let sha256_file path =
+  let result =
+    run_capture (Printf.sprintf "shasum -a 256 %s" (Filename.quote path))
+  in
+  assert_equal
+    ~msg:("sha256 " ^ path ^ " failed: " ^ result.stderr)
+    0 result.status;
+  match String.split_on_char ' ' (String.trim result.stdout) with
+  | hash :: _ -> hash
+  | [] -> assert_failure ("empty sha256 for " ^ path)
+
+let exact_base_basic_ir_cmi =
+  "4f19ef25bb65b7b8f022b3e9817f0db6671b37c011940c1797350a87e449357f"
+
+let test_basic_ir_cmi_matches_exact_base _ =
+  assert_exact_installed_interfaces ();
+  let cmi =
+    Filename.concat installed_api_dir "cabol_adabasic__Basic_ir.cmi"
+  in
+  assert_bool ("installed Basic_ir.cmi missing: " ^ cmi) (Sys.file_exists cmi);
+  assert_equal ~msg:"installed Basic_ir.cmi SHA-256 vs exact base 504370356"
+    exact_base_basic_ir_cmi (sha256_file cmi);
+  assert_bool "installed basic_cps_spans.ml must not exist"
+    (not (Sys.file_exists (Filename.concat installed_api_dir "basic_cps_spans.ml")));
+  assert_bool "installed Basic_cps_spans.cmi must not exist"
+    (not
+       (Sys.file_exists
+          (Filename.concat installed_api_dir "cabol_adabasic__Basic_cps_spans.cmi")))
+
+let test_compile_program_rejects_unknown_label label _ =
+  let source_text =
+    Printf.sprintf
+      {|
+module Ir = Cabol_adabasic.Adabasic.Basic_ir
+let program = Ir.require_positive ~name:"installed-api" ~x:1
+let _ = Ir.compile_program ~%s:(assert false) program
+|}
+      label
+  in
+  let executable = Filename.temp_file "adabasic_compile_program_label" ".exe" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove executable with Sys_error _ -> ())
+    (fun () ->
+      with_source "adabasic_compile_program_label" source_text (fun source ->
+        let result = compile source executable in
+        assert_bool
+          (Printf.sprintf
+             "compile_program ~%s unexpectedly compiled\nstdout=%s\nstderr=%s"
+             label result.stdout result.stderr)
+          (result.status <> 0);
+        assert_bool
+          (Printf.sprintf
+             "compile_program ~%s was not rejected as an unknown label\nstdout=%s\nstderr=%s"
+             label result.stdout result.stderr)
+          (contains result.stderr label
+           && (contains result.stderr "this labeled argument"
+               || contains result.stderr "unknown label"
+               || contains result.stderr "The labels"
+               || contains result.stderr "cannot be applied"))))
+
 let suite =
   "adabasic-installed-api"
   >::: [
@@ -212,6 +294,23 @@ let suite =
          >:: test_retired_module_is_not_importable "Basic_signer_envelope";
          "Basic_vesting_residual is not importable"
          >:: test_retired_module_is_not_importable "Basic_vesting_residual";
+         "Basic_ir.Cps_spans is not importable"
+         >:: test_cps_spans_is_not_on_public_basic_ir
+               "Cabol_adabasic.Basic_ir.Cps_spans" "Cps_spans";
+         "Adabasic.Basic_ir.Cps_spans is not importable"
+         >:: test_cps_spans_is_not_on_public_basic_ir
+               "Cabol_adabasic.Adabasic.Basic_ir.Cps_spans" "Cps_spans";
+         "Cabol_adabasic.Basic_cps_spans is not importable"
+         >:: test_cps_spans_is_not_on_public_basic_ir
+               "Cabol_adabasic.Basic_cps_spans" "Basic_cps_spans";
+         "installed Basic_ir.cmi matches exact base"
+         >:: test_basic_ir_cmi_matches_exact_base;
+         "compile_program rejects ~source_files"
+         >:: test_compile_program_rejects_unknown_label "source_files";
+         "compile_program rejects ~name_locs"
+         >:: test_compile_program_rejects_unknown_label "name_locs";
+         "compile_program rejects ~program_loc"
+         >:: test_compile_program_rejects_unknown_label "program_loc";
        ]
 
 let () = run_test_tt_main suite

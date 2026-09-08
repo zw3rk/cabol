@@ -1110,6 +1110,8 @@ let rec replace_success_halt (replacement : Cps_ast.term) (term : Cps_ast.term) 
          replace_success_halt replacement else_term)
   | Cps_ast.TSelect (term, field) ->
       Cps_ast.TSelect (replace_success_halt replacement term, field)
+  | Cps_ast.TLocated (loc, term) ->
+      Cps_ast.TLocated (loc, replace_success_halt replacement term)
   | Cps_ast.THalt _ -> replacement
 
 let residual_config_for (name : string) : Backend_config.t =
@@ -1124,7 +1126,7 @@ let residual_config_for (name : string) : Backend_config.t =
     residual_mode = Some Backend_artifacts.Residual;
   }
 
-let compile_residual_with_continuation (p : program) ~(residual : Cps_ast.program)
+let compile_residual_with_continuation (p : program) ~residual:(r : Cps_ast.program)
     ~(cont : stmt) ~(purpose : Cabol_kernel.Script_context.purpose) :
     Compile.compile_outcome =
   match to_cps { p with body = cont } with
@@ -1137,9 +1139,9 @@ let compile_residual_with_continuation (p : program) ~(residual : Cps_ast.progra
               ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
           ];
       }
-  | Ok continuation ->
+  | Ok k ->
       let program =
-        { residual with body = replace_success_halt continuation.body residual.body }
+        { r with body = replace_success_halt k.body r.body }
       in
       let input : Backend_input.t =
         {
@@ -1152,7 +1154,7 @@ let compile_residual_with_continuation (p : program) ~(residual : Cps_ast.progra
           source_map_locs = None;
         }
       in
-      Compile.compile_from_cps (residual_config_for residual.name) input
+      Compile.compile_from_cps (residual_config_for r.name) input
 
 (** Compile a fully host-folded BasicIR program through the pure backend.
 

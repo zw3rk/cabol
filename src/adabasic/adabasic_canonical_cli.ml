@@ -309,14 +309,20 @@ let context_lowering_outcome (error : Syntax.error) =
 
 let compile_from_fragment_with_purpose ~output_file ~filename ~source ~version
     ~residual_mode ~program_name ~purpose fragment =
-  let* locs =
-    fragment_result
-      { Syntax.start = { filename; line = 1; column = 1 };
-        stop = { filename; line = 1; column = 1 } }
-      (Fragment.to_source_map_locs ~output_file fragment)
+  let span =
+    { Syntax.start = { filename; line = 1; column = 1 };
+      stop = { filename; line = 1; column = 1 } }
+  in
+  let* explicit =
+    fragment_result span (Fragment.to_source_map_locs ~output_file fragment)
   in
   let program =
     Builder.program ~name:program_name ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let program, locs =
+    Runtime.Cps_spans.attach_program
+      ~program_loc:(Runtime.Cps_spans.loc_of_span span)
+      ~explicit ~filename ~source program
   in
   let input =
     {
@@ -340,15 +346,21 @@ let compile_from_fragment_with_purpose ~output_file ~filename ~source ~version
     been applied. *)
 let compile_parameterized_fragment ~output_file ~filename ~source ~version
     ~program_name ~parameter_vars fragment =
-  let* locs =
-    fragment_result
-      { Syntax.start = { filename; line = 1; column = 1 };
-        stop = { filename; line = 1; column = 1 } }
-      (Fragment.to_source_map_locs ~output_file fragment)
+  let span =
+    { Syntax.start = { filename; line = 1; column = 1 };
+      stop = { filename; line = 1; column = 1 } }
+  in
+  let* explicit =
+    fragment_result span (Fragment.to_source_map_locs ~output_file fragment)
   in
   let program =
     Builder.program ~name:program_name ~params:(parameter_vars @ [ "ctx" ])
       ~body:(Fragment.term fragment) ()
+  in
+  let program, locs =
+    Runtime.Cps_spans.attach_program
+      ~program_loc:(Runtime.Cps_spans.loc_of_span span)
+      ~explicit ~filename ~source program
   in
   let input =
     {

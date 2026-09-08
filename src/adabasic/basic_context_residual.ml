@@ -435,9 +435,14 @@ let compile_contract ~output_file ~filename ~source (contract : Core.contract) =
         Builder.program ~name:(contract.name ^ "-context")
           ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
       in
-      let* locs =
+      let* explicit =
         fragment_result validator.span
           (Fragment.to_source_map_locs ~output_file fragment)
+      in
+      let program, locs =
+        Runtime.Cps_spans.attach_program
+          ~program_loc:(Runtime.Cps_spans.loc_of_span validator.span)
+          ~explicit ~filename ~source program
       in
       let outcome =
         Compile.compile_from_cps (backend_config ())
