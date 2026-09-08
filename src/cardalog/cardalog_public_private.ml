@@ -21,11 +21,50 @@ let with_compile ~checked ~output_file ~optimization f =
   Domain.DLS.set key (Some { checked; output_file; optimization });
   Fun.protect ~finally:(fun () -> Domain.DLS.set key previous) f
 
+(** Keep the actual parsed argument at each narrowing root. The validated
+    narrowing grammar permits one of each role; no variable-name lookup or
+    source-line reconstruction is involved. These locations are consumed at
+    fragment construction, before siblings are composed or optimized. *)
+type narrowing_occurrences = {
+  declaration : Cabol_common.Ast.loc option;
+  script : Cabol_common.Ast.loc option;
+  transaction : Cabol_common.Ast.loc option;
+  redeemer : Cabol_common.Ast.loc option;
+}
+
+let narrowing_occurrences (syntax : Syntax.program) =
+  let atom origins (atom : Syntax.atom Syntax.located) =
+    match atom.node.arguments with
+    | { node = Syntax.Variable _; span } :: _ ->
+        let loc = Some {
+          Cabol_common.Ast.filename = span.start_pos.filename;
+          line_start = span.start_pos.line; line_end = span.end_pos.line;
+          col_start = span.start_pos.column - 1;
+          col_end = span.end_pos.column - 1 } in
+        (match atom.node.predicate.node with
+        | "context" -> { origins with declaration = loc }
+        | "script" -> { origins with script = loc }
+        | "tx" -> { origins with transaction = loc }
+        | "redeemer" -> { origins with redeemer = loc }
+        | _ -> origins)
+    | _ -> origins
+  in
+  List.fold_left (fun origins (statement : Syntax.statement Syntax.located) ->
+    match statement.node with
+    | Syntax.Fact a -> atom origins a
+    | Syntax.Query goals ->
+        List.fold_left (fun origins (goal : Syntax.goal Syntax.located) ->
+          atom origins goal.node.atom) origins goals
+    | Syntax.Predicate _ | Syntax.Rule _ -> origins)
+    { declaration = None; script = None; transaction = None; redeemer = None }
+    syntax
+
 type output_context = {
   source_file : string;
   source : string;
   output_file : string;
   optimization : Cabol_common.Optimization_level.t;
+  occurrences : narrowing_occurrences;
 }
 
 let output_key : output_context option Domain.DLS.key =
@@ -33,10 +72,11 @@ let output_key : output_context option Domain.DLS.key =
 
 let current_output () = Domain.DLS.get output_key
 
-let with_output ~source_file ~source ~output_file ~optimization f =
+let with_output ~syntax ~source_file ~source ~output_file ~optimization f =
   let previous = current_output () in
+  let occurrences = narrowing_occurrences syntax in
   Domain.DLS.set output_key
-    (Some { source_file; source; output_file; optimization });
+    (Some { source_file; source; output_file; optimization; occurrences });
   Fun.protect ~finally:(fun () -> Domain.DLS.set output_key previous) f
 
 (** Fragment tables retain declaration fallback and their public evidence
@@ -65,49 +105,6 @@ let map_variable_origin ~name ~origin (program : Cabol_cps.Cps_ast.program) =
     | THalt term -> THalt (walk current term)
   in
   { program with body = walk None program.body }
-
-(** Narrowing lowers several projections of Ctx. Their source owner is the
-    script goal for datum/redeemer projections, or tx for ledger fields.
-    Keep that distinction on each node, before optimization reorders uses. *)
-let narrowing_origins ~context ~ctx ~ctx_line ~script_line ~tx_use_lines
-    program locs =
-  let lines = String.split_on_char '\n' context.source in
-  let token_loc line =
-    let text = List.nth lines (line - 1) in
-    let ident = function
-      | 'a'..'z' | 'A'..'Z' | '0'..'9' | '_' -> true | _ -> false
-    in
-    let rec find i =
-      if i + String.length ctx > String.length text then
-        invalid_arg "narrowing origin has no context token"
-      else if String.sub text i (String.length ctx) = ctx
-        && (i = 0 || not (ident text.[i-1]))
-        && (i + String.length ctx = String.length text
-            || not (ident text.[i + String.length ctx])) then i
-      else find (i+1)
-    in
-    let column = find 0 in
-    { Cabol_common.Ast.filename = context.source_file;
-      line_start = line; line_end = line;
-      col_start = column; col_end = column + String.length ctx }
-  in
-  let script = token_loc script_line in
-  let tx = lines |> List.mapi (fun index text -> index + 1, text)
-    |> List.find_map (fun (line, text) ->
-      match String.index_opt text '(' with
-      | Some i when String.trim (String.sub text 0 i) = "tx" ->
-          Some (token_loc line)
-      | _ -> None)
-  in
-  let origin = function
-    | Some loc when List.mem loc.Cabol_common.Ast.line_start tx_use_lines ->
-        Some (Option.value tx ~default:script)
-    | _ -> Some script
-  in
-  let program = map_variable_origin ~name:ctx ~origin program in
-  let locs = node_source_map_locs locs in
-  program, { locs with loc_map = (ctx, token_loc ctx_line) ::
-    List.remove_assoc ctx locs.loc_map }
 
 (** Exact installed-profile lowering for the line-oriented production cells.
     This remains private so the compatibility Surface interface does not grow.

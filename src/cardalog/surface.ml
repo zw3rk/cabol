@@ -1628,7 +1628,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
         invalid_arg
           (Printf.sprintf "CLOG-LC2-E-PARSE: %s"
              (Syntax.format_error error))
-    | Ok _syntax -> (
+    | Ok syntax -> (
         let compile () =
           match Residual_sc_surface.try_compile src with
           | Some out -> out
@@ -1638,7 +1638,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
         in
         match config with
         | Some config when config.Cabol_backend.Backend_config.emit_source_map ->
-            Cardalog_public_private.with_output ~source_file:name ~source:src
+            Cardalog_public_private.with_output ~syntax ~source_file:name ~source:src
               ~output_file:(name ^ ".uplc") ~optimization:config.optimization
               compile
         | _ -> compile ())
