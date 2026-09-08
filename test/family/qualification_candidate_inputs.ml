@@ -125,8 +125,9 @@ let capture ~repo_root ~closure_root ~commit ~tree ~executables
     "sidecar payload inventory";
   require (List.sort compare (Array.to_list (Sys.readdir source_directory)) =
            List.sort compare ("UNACCEPTED.json" :: source_names)) "unlisted sidecar files";
-  let source_payloads = List.map (fun (path, _) ->
-      let payload, _ = copy source_directory path ("source-" ^ path) in
+  let source_payloads = List.map (fun (path, bytes) ->
+      let payload, copied = copy source_directory path ("source-" ^ path) in
+      require (Bytes.equal bytes copied) "sidecar payload changed while copying";
       `Assoc ["path", str path; "payload", payload]) source_files in
   let previews = member "files" preview |> to_list |> List.map (descriptor preview_directory) |> List.sort compare in
   require (List.length previews = 22 && List.length (List.sort_uniq compare (List.map fst previews)) = 22)
@@ -134,7 +135,8 @@ let capture ~repo_root ~closure_root ~commit ~tree ~executables
   let preview_payloads = List.mapi (fun index (path, bytes) ->
       require (Bytes.equal bytes (read frozen_directory path)) "frozen document bytes differ";
       reads := (frozen_directory, path, Bytes.copy bytes) :: !reads;
-      let payload, _ = copy preview_directory path (Printf.sprintf "preview-%03d" index) in
+      let payload, copied = copy preview_directory path (Printf.sprintf "preview-%03d" index) in
+      require (Bytes.equal bytes copied) "preview payload changed while copying";
       `Assoc ["path", str path; "payload", payload]) previews in
   let executables = List.sort compare executables in
   require (List.map fst executables = ["adabasic"; "cardalog"; "karda"; "pascard"])

@@ -84,7 +84,7 @@ let from_environment ~repo_root ~closure_root ~commit ~tree ~executables ~census
           Printf.eprintf "qualification incomplete cleanup: %s\n%!" (Printexc.to_string cleanup)) !opened;
       raise error)
 
-let compiler_identity ~route executables = List.assoc (Runner.Route.language route) executables
+let compiler_identity ~route executables = List.assoc (Runner.Route.language_id route) executables
 
 let add t ~route ~reproducible ~publication_a ~publication_b ~generation_a ~generation_b =
   require (not t.closed) "closed producer";
