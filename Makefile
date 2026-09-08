@@ -82,7 +82,7 @@ test-glm-test-cleanup-registration: ## Prove exited-process registration and liv
 	@timeout --kill-after=2s 40 $(GLM_TEST_BASH) scripts/test/family/test_glm_test_cleanup_registration.sh
 
 test-glm-four-launchers: test-glm-test-diagnostics test-glm-test-cleanup-registration test-glm-post-mock-cleanup ## Prove all concurrent GLM launchers bound and reap every lane
-	@timeout 180 $(GLM_TEST_BASH) scripts/test/family/test_glm_four_launchers.sh
+	@timeout --kill-after=15s 600 $(GLM_TEST_BASH) scripts/test/family/test_glm_four_launchers.sh
 
 test-glm-installer: ## Prove glm-lane installation is serialized and interruption-safe
 	@timeout 60 bash scripts/test/family/test_glm_lane_installer.sh

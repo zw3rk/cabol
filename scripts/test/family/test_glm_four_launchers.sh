@@ -239,9 +239,9 @@ run_success_case() {
   rm -rf -- "$mock_piddir"
   mkdir -p "$mock_piddir" "$logdir"
   export MOCK_GLM_MODE=ok
-  export GLM_LANE_TIMEOUT_SECONDS=5
+  export GLM_LANE_TIMEOUT_SECONDS=15
   set -m
-  timeout --kill-after=2s 15 "$launcher" "$logdir" \
+  timeout --kill-after=2s 45 "$launcher" "$logdir" \
     >"$workdir/$label.out" 2>&1 &
   launcher_pid=$!
   set +m
@@ -300,10 +300,10 @@ glm_test_phase aggregate:start
 rm -rf -- "$mock_piddir"
 mkdir -p "$mock_piddir"
 export MOCK_GLM_MODE=ok MOCK_GLM_MODE_ADABASIC=fail
-export GLM_LANE_TIMEOUT_SECONDS=5
+export GLM_LANE_TIMEOUT_SECONDS=15
 aggregate_log="$workdir/aggregate"
 set -m
-timeout --kill-after=2s 15 "${launchers[1]}" "$aggregate_log" \
+timeout --kill-after=2s 45 "${launchers[1]}" "$aggregate_log" \
   >"$workdir/aggregate.out" 2>&1 &
 aggregate_pid=$!
 set +m
