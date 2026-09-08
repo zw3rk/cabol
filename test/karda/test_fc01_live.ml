@@ -242,8 +242,10 @@ let expected_use_site_names () =
       group "karda-fc01-live_context-decode"
         decoded_context_prefix_roles;
     ]
+  @ [ "matches"; "matches"; "matches" ]
 
 let rec has_prim operation = function
+  | C.TLocated (_, term) -> has_prim operation term
   | C.TPrimApp (candidate, arguments, _) ->
       candidate = operation || List.exists (has_prim operation) arguments
   | C.TValue _ | C.TVar _ | C.TError _ -> false
@@ -259,6 +261,7 @@ let rec has_prim operation = function
   | C.TSelect (term, _) | C.THalt term -> has_prim operation term
 
 let rec has_any_if = function
+  | C.TLocated (_, term) -> has_any_if term
   | C.TIf _ -> true
   | C.TValue _ | C.TVar _ | C.TError _ -> false
   | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->

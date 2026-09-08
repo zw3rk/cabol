@@ -96,6 +96,17 @@
     (echo "(* Auto-generated: forces package cabol install into dune-exec. *)")
     (echo "let ready = ()")))))
 
+; OX-B05 CPS source spans: reject fabricated fusion maps, locate real CPS.
+(test
+ (name test_ox_cps_spans)
+ (modules test_ox_cps_spans)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.cps
+   cabol.uplc digestif ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; OX source-truth P0: specialization must not bake datum-read operands.
 (test
  (name test_ox_source_truth_p0)
@@ -206,6 +217,7 @@
  (deps
   clients/ox_fl_w2_compile_located_client.ml
   clients/ox_fl_w2_api_compat_client.ml
+  clients/ox_b05_fc05_cps_api_client.ml
   installed_api_baseline.json
   (glob_files fl_w2_api_baseline/*.mli))
  (package cabol)

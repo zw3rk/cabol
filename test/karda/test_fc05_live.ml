@@ -413,6 +413,7 @@ let expected_use_site_names () =
     ]
 
 let rec has_prim primitive = function
+  | C.TLocated (_, term) -> has_prim primitive term
   | C.TPrimApp (candidate, arguments, _) ->
       candidate = primitive || List.exists (has_prim primitive) arguments
   | C.TValue _ | C.TVar _ | C.TError _ -> false
@@ -425,6 +426,7 @@ let rec has_prim primitive = function
   | C.TSelect (term, _) | C.THalt term -> has_prim primitive term
 
 let rec has_if = function
+  | C.TLocated (_, term) -> has_if term
   | C.TIf _ -> true
   | C.TValue _ | C.TVar _ | C.TError _ -> false
   | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->

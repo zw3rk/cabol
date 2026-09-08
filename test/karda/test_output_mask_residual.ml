@@ -298,6 +298,7 @@ let test_graph _ =
     ~credentials ~matches ~selected ~paid
 
 let rec count_primop wanted = function
+  | Cps.TLocated (_, term) -> count_primop wanted term
   | Cps.TPrimApp (op, args, _) ->
       (if op = wanted then 1 else 0)
       + List.fold_left (fun total term -> total + count_primop wanted term) 0 args
@@ -316,6 +317,7 @@ let rec count_primop wanted = function
   | Cps.TValue _ | Cps.TVar _ | Cps.TError _ -> 0
 
 let rec count_if = function
+  | Cps.TLocated (_, term) -> count_if term
   | Cps.TIf (test, yes, no) ->
       1 + count_if test + count_if yes + count_if no
   | Cps.TLet (_, left, right) | Cps.TLetCont (_, _, left, right) ->

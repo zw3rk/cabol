@@ -86,6 +86,20 @@ let rec walk_files root =
       else [ path ])
     entries
 
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
+
+let includes text part =
+  let n = String.length part in
+  let rec loop index =
+    index + n <= String.length text
+    && (String.sub text index n = part || loop (index + 1))
+  in
+  n = 0 || loop 0
+
 let basename_has needle path =
   let base = Filename.basename path in
   let n = String.length needle in
@@ -139,6 +153,22 @@ let test_no_public_helper_cmi _ =
   assert_equal ~msg:"public helper/typed_schema CMI"
     ~printer:(fun xs -> String.concat ", " xs)
     [] bad
+
+let test_no_cps_spans_install_unit _ =
+  skip_if (not (install_ready ())) "dune build @install missing cabol.karda";
+  let files = walk_files install_karda_lib in
+  let bad =
+    List.filter
+      (fun path ->
+        basename_has "Cps_spans" path || basename_has "cps_spans" path)
+      files
+  in
+  assert_equal ~msg:"OX-B05 must install no Cps_spans source or unit"
+    ~printer:(fun xs -> String.concat ", " xs)
+    [] bad;
+  let package = read_file install_dune_package in
+  assert_bool "dune-package must not contain a Cps_spans object"
+    (not (includes package "cabol_karda__Cps_spans"))
 
 let assert_dune_package_private obj_name =
   let ic = open_in_bin install_dune_package in
@@ -298,6 +328,15 @@ let test_fl_w2_api_compat_client _ =
   compile_and_run_client ~fatal_warning_8:true ~label:"api-compat"
     api_compat_source "ox_fl_w2_karda api compat client ok"
 
+let test_ox_b05_fc05_cps_api_client _ =
+  skip_if (not (install_ready ())) "dune build @install missing cabol.karda";
+  let source =
+    Filename.concat project_root
+      "test/karda/clients/ox_b05_fc05_cps_api_client.ml"
+  in
+  compile_and_run_client ~label:"OX-B05 Fc05_cps API" source
+    "ox_b05 Fc05_cps API compatible"
+
 let test_private_helper_import_fails _ =
   skip_if (not (install_ready ())) "dune build @install missing cabol.karda";
   let probes =
@@ -337,6 +376,9 @@ let _ = Cabol_karda.Constr_case_impl.compile_for_output
       {|
 let _ = Cabol_karda.Constr_dispatch_impl.compile_plan_for_output
 |};
+      {|
+let _ = Cabol_karda.Cps_spans.apply
+|};
       (* Wrapped raw unit names (dune private obj_name) — must not resolve. *)
       {|
 module M = Cabol_karda__Typed_schema
@@ -358,6 +400,9 @@ module M = Cabol_karda__Constr_case_impl
 |};
       {|
 module M = Cabol_karda__Constr_dispatch_impl
+|};
+      {|
+module M = Cabol_karda__Cps_spans
 |};
       {|
 module Alias = Cabol_karda
@@ -423,12 +468,6 @@ let _ = M.Structured_refuse.eof_span
                stderr)
             (status <> 0)))
     probes
-
-let read_file path =
-  let ic = open_in_bin path in
-  let data = really_input_string ic (in_channel_length ic) in
-  close_in ic;
-  data
 
 let val_names mli =
   let re = Str.regexp "^val[ \t]+\\([a-zA-Z0-9_']+\\)" in
@@ -627,7 +666,9 @@ let suite =
   >::: [
          "install client" >:: test_fl_w2_install_client;
          "api compat client" >:: test_fl_w2_api_compat_client;
+         "OX-B05 Fc05_cps API client" >:: test_ox_b05_fc05_cps_api_client;
          "no public helper CMI" >:: test_no_public_helper_cmi;
+         "no Cps_spans installed unit" >:: test_no_cps_spans_install_unit;
          "dune-package helpers private" >:: test_dune_package_helpers_private;
          "META no helper package" >:: test_meta_no_helper_package;
          "private helper import fails" >:: test_private_helper_import_fails;
