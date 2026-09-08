@@ -56,6 +56,7 @@ test-family-contract-coverage-audit: ## Audit the compact C32 family census
 test-family-contract-coverage-self-test: ## Run C32 semantic and structural self-tests
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --self-test
 	@timeout 300 python3 -m unittest -q scripts/test/family/test_family_contract_coverage.py
+	@timeout 120 python3 scripts/test/family/test_qualification_join.py
 	@$(MAKE) --no-print-directory test-glm-dispatch-docs
 	@timeout 300 bash scripts/test/family/test_glm_lane_dispatch.sh
 	@$(MAKE) --no-print-directory test-glm-four-launchers

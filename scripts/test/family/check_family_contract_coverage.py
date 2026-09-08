@@ -41,7 +41,10 @@ def loads_strict_json(text, label):
                 fail(f"{label}-DUPLICATE-KEY:{key}")
             seen.add(key)
         return dict(pairs)
-    return json.loads(text, object_pairs_hook=pairs_hook)
+    def reject_constant(value):
+        fail(f"{label}-NONFINITE:{value}")
+    return json.loads(text, object_pairs_hook=pairs_hook,
+                      parse_constant=reject_constant)
 
 
 def frozen_policy_blocker(policy, language, variant):
@@ -1578,11 +1581,8 @@ def check_implementation_source_topology(manifest, src):
         fail(f"IMPLEMENTATION-SOURCE-OWNERSHIP:{invalid_ownership}")
 
 
-def check_topology(manifest, src):
-    languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]; cells = manifest["cell_rows"]
-    if len(cells) != 32 or any(not isinstance(row, list) or len(row) != 4 for row in cells): fail("CELL-SHAPE")
-    if sorted((row[0], row[1]) for row in cells) != sorted((f"FC{i:02d}", language) for i in range(8) for language in languages): fail("CELL-SET")
-    check_cell_purpose_registry(manifest)
+def check_implementation_identities(manifest):
+    languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]
     impl = manifest["implementation_rows"]
     if len(impl) != 40 or any(not isinstance(row, list) or len(row) != 6 for row in impl): fail("IMPLEMENTATION-SHAPE")
     expected = []
@@ -1591,6 +1591,14 @@ def check_topology(manifest, src):
         for language in languages:
             for variant in variants: expected.append((f"FC{i:02d}", language, variant))
     if sorted((row[0], row[1], row[2]) for row in impl) != sorted(expected): fail("IMPLEMENTATION-SET")
+
+
+def check_topology(manifest, src):
+    languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]; cells = manifest["cell_rows"]
+    if len(cells) != 32 or any(not isinstance(row, list) or len(row) != 4 for row in cells): fail("CELL-SHAPE")
+    if sorted((row[0], row[1]) for row in cells) != sorted((f"FC{i:02d}", language) for i in range(8) for language in languages): fail("CELL-SET")
+    check_cell_purpose_registry(manifest)
+    check_implementation_identities(manifest)
     check_implementation_source_topology(manifest, src)
     check_declared_levels(manifest, cells)
 
@@ -1761,25 +1769,32 @@ def check_review_ledger_overlay(manifest):
     if data.get("schema") != "cabol.family.cell_review/1":
         fail("REVIEW-SCHEMA")
     ledger = {}
+    seen = set()
     for entry in data.get("accepted", []):
-        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
-        if key in ledger:
-            fail("REVIEW-DUPLICATE")
         if not isinstance(entry, dict):
             fail("REVIEW-ENTRY-SHAPE")
-        if sum(1 for field in entry if field == "l4_facts") > 1:
-            fail(f"REVIEW-DUPLICATE-L4-FACTS:{key[0]}/{key[1]}/{key[2]}")
+        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
+        if key in seen:
+            fail("REVIEW-DUPLICATE")
+        seen.add(key)
         if "l4_facts" in entry:
             ledger[key] = entry["l4_facts"]
-    for key, facts in ledger.items():
-        path = f"{key[0]}/{key[1]}/{key[2]}"
+    if not ledger and not overlay:
+        return
+    selected = publication_source_bindings(manifest)
+    route_for_source = {binding["review_key"]: route
+                        for route, binding in selected.items()}
+    for source_key, facts in ledger.items():
+        if source_key not in route_for_source:
+            fail("LEDGER-UNSELECTED-SOURCE:" + "/".join(source_key))
+        path = "/".join(route_for_source[source_key])
         if path not in overlay:
             fail(f"LEDGER-WITHOUT-OVERLAY:{path}")
         if overlay[path] != facts:
             fail(f"LEDGER-OVERLAY-MISMATCH:{path}")
     for path in overlay:
-        key = overlay_entry_key(path)
-        if key not in ledger:
+        source_key = selected[overlay_entry_key(path)]["review_key"]
+        if source_key not in ledger:
             fail(f"OVERLAY-WITHOUT-LEDGER:{path}")
 
 
@@ -1794,10 +1809,10 @@ def load_accepted_roots():
     if data.get("schema") != "cabol.family.cell_review/1": fail("REVIEW-SCHEMA")
     roots = {}
     for entry in data.get("accepted", []):
-        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
-        if key in roots: fail("REVIEW-DUPLICATE")
         if not isinstance(entry, dict):
             fail("REVIEW-ENTRY-SHAPE")
+        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
+        if key in roots: fail("REVIEW-DUPLICATE")
         if sum(1 for field in entry if field == "l4_facts") > 1:
             fail(f"REVIEW-DUPLICATE-L4-FACTS:{key[0]}/{key[1]}/{key[2]}")
         roots[key] = entry
@@ -1882,6 +1897,32 @@ def implementation_bound_paths(manifest):
         key: {binding["path"] for binding in bindings}
         for key, bindings in implementation_bindings(manifest).items()
     }
+
+
+def publication_source_bindings(manifest):
+    """Join declared public routes to their manifest-selected source reviews.
+
+    This is the live runner's sole-source/action-dispatch selection. Legacy
+    support sources remain separate evidence and cannot supply L4 route facts.
+    Validate source ownership and roles before constructing either key map.
+    """
+    check_implementation_identities(manifest)
+    src = source_rows(manifest, tracked_files())
+    check_implementation_source_topology(manifest, src)
+    selected = {}
+    review_keys = set()
+    for route, bindings in implementation_bindings(manifest).items():
+        candidates = bindings if len(bindings) == 1 else [
+            binding for binding in bindings if binding["role"] == "action-dispatch"]
+        if len(candidates) != 1:
+            fail("PUBLICATION-SOURCE-AMBIGUOUS:" + "/".join(route))
+        binding = candidates[0]
+        review_key = (route[0], route[1], Path(binding["path"]).stem)
+        if review_key in review_keys:
+            fail("PUBLICATION-REVIEW-KEY-DUPLICATE:" + "/".join(review_key))
+        review_keys.add(review_key)
+        selected[route] = dict(binding, review_key=review_key)
+    return selected
 
 
 def promotion_rows(manifest):
