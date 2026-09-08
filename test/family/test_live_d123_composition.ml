@@ -237,7 +237,7 @@ let pretty_bytes snapshot =
   in
   find 0
 
-let retained_observations ~snapshot ~profile =
+let retained_observations ?directory ~snapshot ~profile () =
   let ids =
     match Seam.required_vector_ids profile with
     | Some ids -> ids
@@ -261,7 +261,9 @@ let retained_observations ~snapshot ~profile =
              in
              let actual =
                Seam.observe_vector ~pluc ~uplc_bytes
+                 ?retain_directory:(Option.map (fun root -> Filename.concat root id) directory)
                  ~argument:case.Frozen.pluc_argument_bytes
+                 ()
                |> get_ok_seam
              in
              let input_bytes = Bytes.of_string case.Frozen.input_json_bytes in
@@ -358,7 +360,8 @@ let retain_snapshot ~workspace snapshot =
                     | D2.Exited code -> "exit:" ^ string_of_int code
                     | D2.Signaled signal -> "signal:" ^ string_of_int signal);
                   "outputs", `List output_rows ]))
-    (D2.Snapshot.observations snapshot)
+    (D2.Snapshot.observations snapshot);
+  directory
 
 let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
     ~generation_label ~workspace loaded profile destination_parent
@@ -366,10 +369,10 @@ let publish_one ?(jobs = 1) ?(mutant = Seam.No_mutant) ?(bin = install_bin)
   let plan = stage_and_prepare ~workspace loaded profile in
   assert_equal 2 (List.length (D1.Plan.entries plan));
   let run, snapshot = execute_and_snapshot ~jobs plan in
-  retain_snapshot ~workspace snapshot;
+  let observations_directory = retain_snapshot ~workspace snapshot in
   assert_equal ~msg:"two snapshot observations" 2
     (List.length (D2.Snapshot.observations snapshot));
-  match retained_observations ~snapshot ~profile with
+  match retained_observations ~directory:observations_directory ~snapshot ~profile () with
   | Error error ->
       ignore (D2.Run.release run);
       Error error
@@ -834,7 +837,7 @@ let test_borrowed_artifact _ =
   in
   let karda_run, karda_snapshot = execute_and_snapshot karda_plan in
   let observations =
-    retained_observations ~snapshot:karda_snapshot ~profile:karda_fc00_profile
+    retained_observations ~snapshot:karda_snapshot ~profile:karda_fc00_profile ()
     |> get_ok_seam
   in
   match
@@ -868,7 +871,7 @@ let test_missing_empty_stub_outputs _ =
   with_karda_snapshot @@ fun _loaded _root run snapshot ->
   ignore run;
   let observations =
-    retained_observations ~snapshot ~profile:karda_fc00_profile
+    retained_observations ~snapshot ~profile:karda_fc00_profile ()
     |> get_ok_seam
   in
   (match compose_karda ~mutant:Seam.Missing_pretty observations snapshot with
@@ -888,7 +891,7 @@ let test_source_path_and_digest _ =
   with_karda_snapshot @@ fun _loaded _root run snapshot ->
   ignore run;
   let observations =
-    retained_observations ~snapshot ~profile:karda_fc00_profile
+    retained_observations ~snapshot ~profile:karda_fc00_profile ()
     |> get_ok_seam
   in
   match compose_karda ~mutant:Seam.Mutate_source_path observations snapshot with
@@ -904,7 +907,7 @@ let test_source_byte_rejected_at_publish _ =
   let plan = stage_and_prepare ~workspace loaded karda_fc00_profile in
   let run, snapshot = execute_and_snapshot plan in
   let observations =
-    retained_observations ~snapshot ~profile:karda_fc00_profile
+    retained_observations ~snapshot ~profile:karda_fc00_profile ()
     |> get_ok_seam
   in
   match
@@ -938,7 +941,7 @@ let test_diagnostic_mutants _ =
   with_karda_snapshot @@ fun _loaded _root run snapshot ->
   ignore run;
   let observations =
-    retained_observations ~snapshot ~profile:karda_fc00_profile
+    retained_observations ~snapshot ~profile:karda_fc00_profile ()
     |> get_ok_seam
   in
   (match compose_karda ~mutant:Seam.Drop_diagnostic_lf observations snapshot with
@@ -970,7 +973,7 @@ let test_retained_byte_and_tool_mutants _ =
   with_karda_snapshot @@ fun _loaded _root run snapshot ->
   ignore run;
   let observations =
-    retained_observations ~snapshot ~profile:karda_fc00_profile
+    retained_observations ~snapshot ~profile:karda_fc00_profile ()
     |> get_ok_seam
   in
   let first = observations.(0) in
@@ -1053,7 +1056,7 @@ let test_outcome_and_vector_set_mutants _ =
   with_karda_snapshot @@ fun _loaded _root run snapshot ->
   ignore run;
   let observations =
-    retained_observations ~snapshot ~profile:karda_fc00_profile
+    retained_observations ~snapshot ~profile:karda_fc00_profile ()
     |> get_ok_seam
   in
   let flip_actual (observation : Seam.retained_observation) =
@@ -1137,7 +1140,7 @@ let test_publication_collision_and_receipt _ =
   let plan = stage_and_prepare ~workspace loaded karda_fc00_profile in
   let run, snapshot = execute_and_snapshot plan in
   let observations =
-    retained_observations ~snapshot ~profile:karda_fc00_profile
+    retained_observations ~snapshot ~profile:karda_fc00_profile ()
     |> get_ok_seam
   in
   let bundle =
@@ -1429,7 +1432,7 @@ let build_isolated_closure () =
         Unix.unlink tarball;
         let code =
           run_cwd ~cwd:dest ~stdout_path ~stderr_path
-            [| dune_executable (); "build"; "-j"; "2"; "@install" |]
+            [| dune_executable (); "build"; "-j"; "1"; "@install" |]
         in
         if code <> 0 then
           assert_failure
@@ -2012,6 +2015,55 @@ let test_unknown_route_plan_is_rejected _ =
       assert_equal ~printer:Fun.id "unknown-route-profile"
         (Runner.error_code error)
 
+let test_vector_process_retention ~script ~expected ~status_prefix _ =
+  with_temp @@ fun root ->
+  let program = Filename.concat root "evaluator" in
+  write ~mode:0o700 program ("#!/bin/sh\n" ^ script);
+  let directory = Filename.concat root "observation" in
+  let uplc_bytes = Bytes.of_string "(program 1.1.0 (con unit ()))\n" in
+  let argument = "(con data (I 7))" in
+  let actual = Seam.observe_vector ~retain_directory:directory
+      ~pluc:program ~uplc_bytes ~argument () |> get_ok_seam in
+  assert_equal expected actual;
+  let json = Yojson.Safe.from_string
+      (read_file (Filename.concat directory "observation.json")) in
+  let open Yojson.Safe.Util in
+  assert_equal (Sys.getcwd ()) (json |> member "cwd" |> to_string);
+  let argv = json |> member "argv" |> to_list |> List.map to_string in
+  (match argv with
+   | [ executable; "--timeout"; "15"; "--arg"; observed_argument; input ] ->
+       assert_equal program executable;
+       assert_equal argument observed_argument;
+       assert_bool "temporary input is cleaned after retention"
+         (not (Sys.file_exists input))
+   | _ -> assert_failure "retained exact evaluator argv is missing");
+  assert_bool "status preserves success versus process failure"
+    (has_prefix status_prefix (json |> member "status" |> to_string));
+  assert_equal (Bytes.to_string uplc_bytes)
+    (read_file (Filename.concat directory "input.uplc"));
+  assert_equal "(con unit ())\n"
+    (read_file (Filename.concat directory "stdout"));
+  assert_equal "diagnostic\n"
+    (read_file (Filename.concat directory "stderr"))
+
+let test_vector_missing_process_retention _ =
+  with_temp @@ fun root ->
+  let directory = Filename.concat root "observation" in
+  let actual = Seam.observe_vector ~retain_directory:directory
+      ~pluc:(Filename.concat root "missing")
+      ~uplc_bytes:(Bytes.of_string "retained input") ~argument:"argument" ()
+      |> get_ok_seam in
+  assert_equal Seam.Actual_tool_unavailable actual;
+  let json = Yojson.Safe.from_string
+      (read_file (Filename.concat directory "observation.json")) in
+  let open Yojson.Safe.Util in
+  assert_equal "failure:program-missing"
+    (json |> member "status" |> to_string);
+  assert_bool "failure message survives"
+    (String.length (json |> member "message" |> to_string) > 0);
+  List.iter (fun stream -> assert_equal ""
+      (read_file (Filename.concat directory stream))) [ "stdout"; "stderr" ]
+
 let suite =
   "live-d123-composition"
   >::: [
@@ -2064,6 +2116,16 @@ let suite =
          >:: (fun _ ->
            assert_bool "persistent D123 root file exists"
              (Sys.file_exists evidence_roots_path));
+         "vector success retains exact process evidence"
+         >:: test_vector_process_retention
+           ~script:"printf '(con unit ())\\n'; printf 'diagnostic\\n' >&2; exit 0\n"
+           ~expected:Seam.Actual_accept ~status_prefix:"exit:0";
+         "vector signal retains evidence without becoming rejection"
+         >:: test_vector_process_retention
+           ~script:"printf '(con unit ())\\n'; printf 'diagnostic\\n' >&2; kill -TERM $$\n"
+           ~expected:Seam.Actual_execution_error ~status_prefix:"signal:";
+         "vector missing program retains failure evidence"
+         >:: test_vector_missing_process_retention;
        ]
 
 let () = run_test_tt_main suite

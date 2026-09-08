@@ -412,16 +412,62 @@ let contains_unit stdout =
   in
   needle_length = 0 || loop 0
 
-let observe_vector ~pluc ~uplc_bytes ~argument =
+(* Diagnostic files are outside the temporary input pair. Retain the exact
+   invocation before cleanup, including failed spawns and captured bytes. *)
+let retain_vector_process directory ~uplc_bytes ~cwd ~argv result =
+  Unix.mkdir directory 0o700;
+  let write leaf bytes =
+    Out_channel.with_open_bin (Filename.concat directory leaf)
+      (fun channel -> output_bytes channel bytes)
+  in
+  let status, message, stdout, stderr =
+    match result with
+    | Ok (result : Pluc.contained_result) ->
+        ((match result.status with
+          | Pluc.Exited code -> "exit:" ^ string_of_int code
+          | Pluc.Signaled signal -> "signal:" ^ string_of_int signal),
+         `Null, result.stdout, result.stderr)
+    | Error failure ->
+        let kind = match Pluc.contained_failure_kind failure with
+          | Pluc.Invalid_request -> "invalid-request"
+          | Pluc.Program_missing -> "program-missing"
+          | Pluc.Program_not_executable -> "program-not-executable"
+          | Pluc.Program_format -> "program-format"
+          | Pluc.Spawn_failed -> "spawn-failed"
+          | Pluc.Timed_out -> "timed-out"
+          | Pluc.Output_limit -> "output-limit"
+          | Pluc.Supervision_failed -> "supervision-failed"
+          | Pluc.Cleanup_failed -> "cleanup-failed"
+        in
+        ("failure:" ^ kind, `String (Pluc.contained_failure_message failure),
+         Pluc.contained_failure_stdout failure,
+         Pluc.contained_failure_stderr failure)
+  in
+  write "input.uplc" uplc_bytes;
+  write "stdout" stdout;
+  write "stderr" stderr;
+  let json = `Assoc [
+      "cwd", `String cwd;
+      "argv", `List (Array.to_list argv |> List.map (fun s -> `String s));
+      "status", `String status; "message", message;
+      "wall_seconds", `Int 20;
+      "retained_input", `String "input.uplc" ] in
+  write "observation.json"
+    (Bytes.of_string (Yojson.Safe.pretty_to_string json ^ "\n"))
+
+let observe_vector ?retain_directory ~pluc ~uplc_bytes ~argument () =
   match
     Pluc.with_temp_files ~prefix:"live-d123-pluc-" (fun input _output ->
         match Pluc.try_write_text input (Bytes.to_string uplc_bytes) with
         | Error message -> Error message
         | Ok () ->
-            (match
-               run_pluc ~program:pluc
-                 [| pluc; "--timeout"; "15"; "--arg"; argument; input |]
-             with
+            (let argv = [| pluc; "--timeout"; "15"; "--arg"; argument; input |] in
+             let cwd = Sys.getcwd () in
+             let result = run_pluc ~program:pluc argv in
+             Option.iter (fun directory ->
+                 retain_vector_process directory ~uplc_bytes ~cwd ~argv result)
+               retain_directory;
+             match result with
             | Error failure ->
                 (match Pluc.contained_failure_kind failure with
                 | Pluc.Program_missing | Pluc.Program_not_executable
