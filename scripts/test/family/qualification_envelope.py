@@ -237,6 +237,7 @@ def load_bundle(directory):
 def mapped_payloads(blobs, rows, label):
     mapping = indexed(rows, 'path', label)
     require(list(mapping) == sorted(mapping), label + ': order')
+    require(len({row['payload']['file'] for row in rows}) == len(rows), label + ': copied payload alias')
     out = {}
     for path, row in mapping.items():
         fields(row, {'path', 'payload'}, label)
@@ -401,6 +402,9 @@ def validate_compiler_source(inputs, producer, source_manifest, expected_commit,
 
 def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blobs, executable):
     key = tuple(row['route'])
+    require(len(key) == 3 and key[:2] == (machine['policy'], machine['language'])
+            and row['profile']['id'] == '.'.join([key[1].lower(), key[0].lower(), key[2], 'compile']),
+            'route identity differs from source or compile profile')
     require(row['source'] == {'id': binding['source_id'], 'path': binding['path'], 'role': binding['role'],
                               'sha256': hashlib.sha256(read_regular(law.ROOT/binding['path'])).hexdigest()},
             'selected route source binding mismatch')
@@ -444,7 +448,11 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
                 and receipt['artifact_group_sha256'] == generation['artifact_group_sha256']
                 and receipt['content_sha256'] == publication['content_sha256'], 'D3 accepted member mismatch')
         require(receipt['identity']['route_profile_id'] == row['profile']['id']
-                and receipt['identity']['route_profile_sha256'] == row['profile']['sha256'], 'D3 profile mismatch')
+                and receipt['identity']['route_profile_sha256'] == row['profile']['sha256']
+                and receipt['identity']['language_id'] == key[1].lower()
+                and receipt['identity']['cell_id'] == key[0].lower()
+                and receipt['identity']['purpose'] == row['profile']['purpose']
+                and receipt['identity']['operation'] == 'compile', 'D3 profile mismatch')
         compiler_rows = indexed(process['compiler_observations'], 'case', 'compiler observations')
         require(set(compiler_rows) == {'positive', 'invalid'}, 'positive/invalid compiler cases required')
         require({item['cwd'] for item in compiler_rows.values()} == set(process['invocation_directories']),
@@ -491,6 +499,7 @@ def validate_route(row, provenance, binding, all_bindings, machine, sidecar, blo
                 require(fact[kind + '_sha256'] == hashlib.sha256(blobs[vector[kind]['file']]).hexdigest(),
                         'D3 exact vector bytes mismatch')
             authority = law.frozen_authority()['by_id'][vector_id]
+            require(vector['actual'] == (authority['expected'] == 'success-unit'), 'retained outcome violates frozen expectation')
             require(loads(blobs[vector['input']['file']]) == authority['input'], 'retained frozen input mismatch')
             serializations = indexed(fact['serializations'], 'role', 'D3 serialization roles')
             require(set(serializations) == {'raw-flat', 'validated-flat', 'double-cbor'}, 'serialization role inventory')

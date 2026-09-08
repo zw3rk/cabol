@@ -94,6 +94,8 @@ class EnvelopeBoundaryTests(unittest.TestCase):
                 envelope.mapped_descriptor(mapping, bad)
         with self.assertRaises(envelope.Rejected):
             envelope.mapped_payloads({'copied': data}, rows + rows, 'test')
+        with self.assertRaisesRegex(envelope.Rejected, 'copied payload alias'):
+            envelope.mapped_payloads({'copied': data}, rows + [{'path': 'source/other', 'payload': desc}], 'test')
 
 
 if __name__ == '__main__':
