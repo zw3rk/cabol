@@ -166,7 +166,7 @@ let test_live_matrix _ =
       ([], false); (["A"], false); (["B"], false); (["C"], false);
       (["alien"], false); (["A"; "A"], false); (["A"; "A"; "B"], true);
       (List.init 6 (fun i -> string_of_int i) @ ["A"; "B"], true);
-      (List.init 7 (fun i -> string_of_int i) @ ["A"; "B"], true) ]
+      (List.init 7 (fun i -> string_of_int i) @ ["A"; "B"], false) ]
 
 let test_bounded_malformed_context_matrix _ =
   let compiled = compile () in
@@ -176,8 +176,8 @@ let test_bounded_malformed_context_matrix _ =
     (malformed_contexts ());
   assert_bool "eight entries with two distinct authorized identities accepts"
     (accepted compiled ["A"; "0"; "1"; "B"; "2"; "3"; "4"; "5"]);
-  assert_bool "nine well-formed entries still finds two authorized identities"
-    (accepted compiled ["A"; "0"; "1"; "B"; "2"; "3"; "4"; "5"; "6"]);
+  assert_bool "nine well-formed entries overflow-reject even with authorized keys"
+    (not (accepted compiled ["A"; "0"; "1"; "B"; "2"; "3"; "4"; "5"; "6"]));
   assert_bool "duplicate-only list rejects"
     (not (accepted compiled ["A"; "A"]));
   assert_bool "malformed later element is fully validated"
@@ -203,8 +203,8 @@ let test_configuration_and_determinism _ =
   assert_equal ["ctx"] one.runtime_parameters;
   assert_equal ["SignerA"; "SignerB"; "SignerC"] one.configured_parameters;
   assert_equal 2 one.threshold;
-  (* 0 = no author MAX; the live signatories walk is unbounded. *)
-  assert_equal 0 one.max_signatories;
+  (* Enrolled S=8 remaining-counter. *)
+  assert_equal 8 one.max_signatories;
   assert_equal "Residual" one.residual_mode;
   assert_bool "pretty UPLC is nonempty" (one.uplc_text <> "");
   assert_bool "compact UPLC is nonempty" (one.compact_uplc_text <> "");
@@ -250,11 +250,23 @@ let test_configuration_and_determinism _ =
         String.length value / 2
     | None -> assert_failure "double-CBOR artifact is unavailable"
   in
-  assert_bool "pretty UPLC conservative ceiling" (pretty_size <= 60000);
-  assert_bool "compact UPLC conservative ceiling" (compact_size <= 40000);
-  assert_bool "source map conservative ceiling" (map_size <= 30000);
-  assert_bool "flat UPLC conservative ceiling" (flat_size <= 1000);
-  assert_bool "double-CBOR conservative ceiling" (double_cbor_size <= 1200);
+  (* Enrolled S=8 remaining-counter grows the pretty artifact past the
+     previous unbounded-walk 60k pin. *)
+  assert_bool
+    (Printf.sprintf "pretty UPLC conservative ceiling (%d)" pretty_size)
+    (pretty_size <= 90000);
+  assert_bool
+    (Printf.sprintf "compact UPLC conservative ceiling (%d)" compact_size)
+    (compact_size <= 60000);
+  assert_bool
+    (Printf.sprintf "source map conservative ceiling (%d)" map_size)
+    (map_size <= 40000);
+  assert_bool
+    (Printf.sprintf "flat UPLC conservative ceiling (%d)" flat_size)
+    (flat_size <= 1200);
+  assert_bool
+    (Printf.sprintf "double-CBOR conservative ceiling (%d)" double_cbor_size)
+    (double_cbor_size <= 1400);
   List.iter (fun name ->
     assert_bool ("missing site " ^ name)
       (List.exists (fun site -> site.F.name = name) one.semantic_sites))
@@ -715,14 +727,13 @@ let test_measurement_same_artifact _ =
   in
   let cost = function
     | F.Measured { cpu; memory } ->
-        (* Unbounded signatories walk (no remaining-counter of 8): CPU
-           29,807,733 -> 28,485,545; memory 124,757 -> 119,249. *)
+        (* Enrolled S=8 remaining-counter on the accepting 2-of-3 context. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 28485545"
-          28_485_545 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 29807733"
+          29_807_733 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 119249"
-          119_249 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 124757"
+          124_757 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

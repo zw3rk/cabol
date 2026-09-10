@@ -536,6 +536,23 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+(test
+ (name test_compile_contract_enrolled_bounds)
+ (modules test_compile_contract_enrolled_bounds)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_second_dim_assignment)
+ (modules test_second_dim_assignment)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Test-private sidecar: extract the exact nested implementation from the
 ; existing private runtime unit. Prefix the public Syntax alias so the helper
 ; type-checks outside [cabol_adabasic]. Not installed.

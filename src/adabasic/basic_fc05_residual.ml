@@ -2,6 +2,7 @@
 
 module Core = Basic_core
 module Fragment = Cabol_backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 module Builder = Cabol_backend.Cps_builder
 module Input = Cabol_backend.Backend_input
 module Config = Cabol_backend.Backend_config
@@ -391,7 +392,10 @@ let lower plan =
       let* parameter = parameter in
       let* _, _ = cancel_shape plan.selected parameter in
       let* fragment = fragment_result signer_span
-        (Fragment.signer_present ~scope ~context_var:"ctx"
+        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+           ~overflow_site:(fragment_site "signer-overflow" signer_span)
+           ~overflow_reject:
+             "AdaBasic Cancel signatory list exceeds approved MAX 8"
            ~pkh:policy.custodian ~site:(fragment_site "signer" signer_span)
            ~reject:"AdaBasic Cancel signer REQUIRE failed" ~success) in
       Ok (Builder.program ~name:"RecoveryVault-fc05-cancel" ~params:["ctx"]
@@ -422,7 +426,11 @@ let lower plan =
                Fragment.validity_starts_at_or_after_in_context ~context
                  ~deadline ~site:(fragment_site "validity" sites.validity)
                  ~reject:"AdaBasic Claim validity REQUIRE failed" ~success:paid in
-             Fragment.signer_present_in_context ~context
+             Enrolled.signer_present_in_context ~bounds:Enrolled.bounds
+               ~overflow_site:(fragment_site "signer-overflow" sites.signer)
+               ~overflow_reject:
+                 "AdaBasic Claim signatory list exceeds approved MAX 8"
+               ~context
                ~pkh:policy.beneficiary
                ~site:(fragment_site "signer" sites.signer)
                ~reject:"AdaBasic Claim signer REQUIRE failed" ~success:valid ())) in

@@ -24,6 +24,7 @@ let invalid_operator = "ABAS-E2207"
 let invalid_condition = "ABAS-E2208"
 let invalid_txid_literal = "ABAS-E2241"
 let immutable_assignment = "ABAS-E2209"
+let second_assignment = "ABAS-E2248"
 let invalid_for_each_iterable = "ABAS-E2235"
 let invalid_for_each_body = "ABAS-E2236"
 let unsupported_surface = "ABAS-E2210"
@@ -473,6 +474,60 @@ let immutable_kind = function
   | Basic_core.Const -> "CONST binding"
   | Basic_core.Loop_variable -> "FOR EACH loop variable"
   | Basic_core.Dim -> ""
+
+let rec first_outer_dim_assignment ~outer_environment statements =
+  let in_statement (statement : Basic_core.statement) =
+    match statement.node with
+    | Basic_core.Assign (binding, _) ->
+        if binding.kind = Basic_core.Dim
+           && String_map.mem (key binding.declared_name) outer_environment
+        then Some statement
+        else None
+    | Basic_core.If (_, then_body, else_body) -> (
+        match first_outer_dim_assignment ~outer_environment then_body with
+        | Some _ as found -> found
+        | None -> first_outer_dim_assignment ~outer_environment else_body)
+    | Basic_core.For_each (_, _, body) ->
+        first_outer_dim_assignment ~outer_environment body
+    | Basic_core.Select (_, cases, default_body) ->
+        let rec walk_cases = function
+          | [] ->
+              (match default_body with
+               | None -> None
+               | Some body ->
+                   first_outer_dim_assignment ~outer_environment body)
+          | (case : Basic_core.case) :: rest -> (
+              match first_outer_dim_assignment ~outer_environment case.body
+              with
+              | Some _ as found -> found
+              | None -> walk_cases rest)
+        in
+        walk_cases cases
+    | Basic_core.With_as (_, _, body) ->
+        first_outer_dim_assignment ~outer_environment body
+    | Basic_core.Match_as (_, arms, default_body) ->
+        let rec walk_arms = function
+          | [] -> first_outer_dim_assignment ~outer_environment default_body
+          | (arm : Basic_core.match_arm) :: rest -> (
+              match first_outer_dim_assignment ~outer_environment arm.body with
+              | Some _ as found -> found
+              | None -> walk_arms rest)
+        in
+        walk_arms arms
+    | Basic_core.Declare _ | Basic_core.Bind _ | Basic_core.Require _
+    | Basic_core.Accept | Basic_core.Reject _
+    | Basic_core.Reduce_transaction_outputs _ ->
+        None
+  in
+  let rec walk = function
+    | [] -> None
+    | statement :: rest -> (
+        match in_statement statement with
+        | Some _ as found -> found
+        | None -> walk rest)
+  in
+  walk statements
+
 let narrow_error = "ABAS-E-NARROW"
 
 let purpose_of_narrowing_name (name : string) =
@@ -961,6 +1016,10 @@ and check_statement resolver
              error_at name.span immutable_assignment
                (Printf.sprintf "cannot assign to immutable %s %S"
                   (immutable_kind binding.kind) name.spelling)
+           else if String_set.mem (key binding.declared_name) assigned then
+             error_at name.span second_assignment
+               (Printf.sprintf "DIM %S was assigned more than once"
+                  binding.declared_name)
            else
              (match
                 check_expr resolver ~functions environment assigned
@@ -1019,15 +1078,30 @@ and check_statement resolver
                         with
                         | Error error -> Error error
                         | Ok body_flow ->
-                            let checked, _ =
-                              next_statement next_id source.span
-                                (Basic_core.For_each
-                                   (binding, iterable, body_flow.statements))
-                            in
-                            Ok
-                              { statements = [ checked ]; environment; scope_keys;
-                                assigned; falls_through = true;
-                                next_id = body_flow.next_id }))
+                            (match
+                               first_outer_dim_assignment ~outer_environment:environment
+                                 body_flow.statements
+                             with
+                             | Some assigned_stmt -> (
+                                 match assigned_stmt.node with
+                                 | Basic_core.Assign (target, _) ->
+                                     error_at assigned_stmt.span second_assignment
+                                       (Printf.sprintf
+                                          "DIM %S is assigned inside FOR EACH; the loop repeats"
+                                          target.declared_name)
+                                 | _ ->
+                                     error_at assigned_stmt.span second_assignment
+                                       "DIM is assigned inside FOR EACH; the loop repeats")
+                             | None ->
+                                 let checked, _ =
+                                   next_statement next_id source.span
+                                     (Basic_core.For_each
+                                        (binding, iterable, body_flow.statements))
+                                 in
+                                 Ok
+                                   { statements = [ checked ]; environment;
+                                     scope_keys; assigned; falls_through = true;
+                                     next_id = body_flow.next_id })))
             | _ ->
                 error_at iterable_source.span invalid_for_each_iterable
                   "FOR EACH requires an explicitly declared bounded LIST iterable"))

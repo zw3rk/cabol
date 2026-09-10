@@ -210,6 +210,21 @@ let expected_public_use_sites = [
     fixed_use_site "signer" "signer_loop" 0 15 1 15 43;
     fixed_use_site "signer" "signer_list_k" 0 15 1 15 43;
     fixed_use_site "signer" "signer_list" 0 15 1 15 43;
+    (* Enrolled S=8 signatory remaining-counter (T2). *)
+    fixed_use_site "signer" "signer_bound_null_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bound_is_nil" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bound_tail_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bound_tail" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bound_self" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bound_xs" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bound_loop" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bound_list_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bound_list" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_remaining" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_remaining2" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_decrement_k" 0 15 1 15 43;
+    fixed_use_site "signer-overflow" "signer_overflow_bound_k" 0 15 1 15 43;
+    fixed_use_site "signer-overflow" "signer_overflow_bound" 0 15 1 15 43;
     fixed_use_site "validity" "validity_range_unconstr_k" 0 16 1 16 58;
     fixed_use_site "validity" "validity_range_pair" 0 16 1 16 58;
     fixed_use_site "validity" "validity_range_tag_k" 0 16 1 16 58;
@@ -558,18 +573,28 @@ let test_authorized_first_malformed_signer_tail _ =
     (succeeds cancel (malformed_after "custodian" valid_cancel))
 
 let test_ninth_signer_reject _ =
-  let signers =
+  let eight =
+    "beneficiary" :: List.init 7 (fun index -> Printf.sprintf "extra-%d" index)
+  in
+  let nine =
     "beneficiary" :: List.init 8 (fun index -> Printf.sprintf "extra-%d" index)
   in
   let claim = compile_claim () in
-  assert_bool "Claim accepts a ninth signer when the authorized key is present"
-    (succeeds claim (spending_context ~signatories:signers [10]));
+  assert_bool "Claim accepts eight signatories when the authorized key is present"
+    (succeeds claim (spending_context ~signatories:eight [10]));
+  assert_bool "Claim overflow-rejects a ninth signer even when the authorized key is present"
+    (fails claim (spending_context ~signatories:nine [10]));
   let cancel = compile_cancel () in
+  let cancel_eight =
+    "custodian" :: List.init 7 (fun index -> Printf.sprintf "extra-%d" index)
+  in
   let cancel_signers =
     "custodian" :: List.init 8 (fun index -> Printf.sprintf "extra-%d" index)
   in
-  assert_bool "Cancel accepts a ninth signer when the authorized key is present"
-    (succeeds cancel (spending_context ~signatories:cancel_signers []))
+  assert_bool "Cancel accepts eight signatories when the authorized key is present"
+    (succeeds cancel (spending_context ~signatories:cancel_eight []));
+  assert_bool "Cancel overflow-rejects a ninth signer even when the authorized key is present"
+    (fails cancel (spending_context ~signatories:cancel_signers []))
 
 let test_claim_context_shape_validation _ =
   let compiled = compile_claim () in
@@ -771,8 +796,8 @@ let test_measure_accepting_context _ =
        | F.Unit_success -> ()
        | F.Real_failure message -> assert_failure message
        | F.Unsupported message -> assert_failure message);
-      (* S1 rebased: measured compact 96,768 / flat 1,838 / double 1,844. *)
-      assert_available_under "Claim compact" 98000 sizes.compact_uplc_bytes;
+      (* Enrolled S=8 remaining-counter: measured compact 100,551. *)
+      assert_available_under "Claim compact" 110000 sizes.compact_uplc_bytes;
       assert_available_under "Claim source map" 100000 sizes.source_map_bytes;
       assert_available_under "Claim flat" 2000 sizes.flat_uplc_bytes;
       assert_available_under "Claim double-CBOR" 2000 sizes.double_cbor_bytes;
@@ -797,11 +822,9 @@ let test_measure_cancel _ =
         (match measurement.execution_cost with
          | F.Measured { cpu; memory } -> Printf.sprintf "cpu=%d mem=%d" cpu memory
          | F.Cost_unavailable reason -> "unavailable:" ^ reason);
-      (* S-02 re-pin (2026-08-17): the Spending ScriptInfo gate adds ~275
-         pretty bytes to the Cancel route, taking it from under 25,000 to
-         25,275. Ceiling moved to 25,600 to match, with headroom. *)
+      (* Enrolled S=8 remaining-counter: measured pretty 29,434. *)
       assert_bool "cancel pretty ceiling"
-        (measurement.sizes.pretty_uplc_bytes <= 25600);
+        (measurement.sizes.pretty_uplc_bytes <= 32000);
       assert_available_under "cancel compact" 20000 measurement.sizes.compact_uplc_bytes;
       (match measurement.sizes.compact_uplc_bytes with
        | F.Available value when value > 16000 ->
@@ -811,8 +834,8 @@ let test_measure_cancel _ =
        | F.Unavailable reason ->
            assert_failure ("cancel compact unavailable: " ^ reason));
       assert_available_under "cancel source map" 30000 measurement.sizes.source_map_bytes;
-      assert_available_under "cancel flat" 400 measurement.sizes.flat_uplc_bytes;
-      assert_available_under "cancel double-CBOR" 400 measurement.sizes.double_cbor_bytes;
+      assert_available_under "cancel flat" 500 measurement.sizes.flat_uplc_bytes;
+      assert_available_under "cancel double-CBOR" 500 measurement.sizes.double_cbor_bytes;
       assert_measured_cost "cancel cost" measurement.execution_cost
 
 let test_cancel_artifact_and_live_terms _ =
@@ -1289,13 +1312,12 @@ let test_all_size_ceilings _ =
   let cancel = compile_cancel () in
   let claim_evidence = F.artifact_evidence claim in
   let cancel_evidence = F.artifact_evidence cancel in
-  (* S1 rebased: measured pretty 200,140. *)
-  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 220000);
-  (* S1 rebased: measured compact 96,768. *)
-  assert_available_under "Claim compact" 98000 claim_evidence.sizes.compact_uplc_bytes;
+  (* Enrolled S=8 remaining-counter: measured pretty 231,827 / compact 100,551. *)
+  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 250000);
+  assert_available_under "Claim compact" 110000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
-  (* S-02 re-pin (2026-08-17): Spending ScriptInfo gate, as above. *)
-  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 25600);
+  (* Enrolled S=8 remaining-counter: measured pretty 29,434. *)
+  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 32000);
   assert_available_under "Cancel compact" 20000 cancel_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Cancel source map" 30000 cancel_evidence.sizes.source_map_bytes;
   List.iter
@@ -1311,7 +1333,7 @@ let test_all_size_ceilings _ =
            | cost -> assert_measured_cost (label ^ " cost") cost))
     (* S1 rebased: measured Claim flat/double 1,783/1,789. *)
     [ ("Claim", claim, 2000, 2000, spending_context [10]);
-      ("Cancel", cancel, 400, 400,
+      ("Cancel", cancel, 500, 500,
        spending_context ~signatories:["custodian"] []) ]
 
 (* 2026-08-22 adversarial review item 5: reordered Claim REQUIREs refuse
