@@ -1,5 +1,9 @@
 (** PasCard CLI — v2 Pascal surface → UPLC.
 
+    GEN-8: [pascard compile FILE -o OUT] is [Pascard.compile_file], the same
+    owner as [Pascard.compile_source]. There is no [--flagship] compile
+    overlay and no second lowerer.
+
     {[
       pascard compile FILE.pascard [-o OUT.uplc]
         [--source-map] [--cost-report] [--blueprint]
