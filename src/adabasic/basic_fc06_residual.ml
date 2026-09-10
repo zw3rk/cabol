@@ -15,6 +15,7 @@
 
 module Core = Basic_core
 module Fragment = Cabol_backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 module Builder = Cabol_backend.Cps_builder
 module Input = Cabol_backend.Backend_input
 module Config = Cabol_backend.Backend_config
@@ -242,7 +243,12 @@ let lower plan =
       in
       let* signed =
         fragment_result plan.signer_span
-          (Fragment.signer_present ~scope ~context_var:"ctx" ~pkh:buyer
+          (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
+             ~context_var:"ctx"
+             ~overflow_site:(fragment_site "signer-overflow" plan.signer_span)
+             ~overflow_reject:
+               "AdaBasic FC06 claim signatory list exceeds approved MAX 8"
+             ~pkh:buyer
              ~site:(fragment_site "signer" plan.signer_span)
              ~reject:"AdaBasic FC06 claim buyer signer REQUIRE failed"
              ~success)
@@ -275,7 +281,12 @@ let lower plan =
       in
       let* signed =
         fragment_result plan.signer_span
-          (Fragment.signer_present ~scope ~context_var:"ctx" ~pkh:seller
+          (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
+             ~context_var:"ctx"
+             ~overflow_site:(fragment_site "signer-overflow" plan.signer_span)
+             ~overflow_reject:
+               "AdaBasic FC06 refund signatory list exceeds approved MAX 8"
+             ~pkh:seller
              ~site:(fragment_site "signer" plan.signer_span)
              ~reject:"AdaBasic FC06 refund seller signer REQUIRE failed"
              ~success)

@@ -4,8 +4,8 @@
    require Context.Tx.SignedBy(ben);
 
    Value (decoded bytes), not the constant name, drives the artifact and
-   signer behavior. Undeclared bare atoms remain the legacy teaching
-   literal — approval-gated residual, not full lexical-binding closure. *)
+   signer behavior. Undeclared bare atoms in a PaymentKeyHash position are a
+   located error; they must not become UTF-8 teaching literals. *)
 
 open OUnit2
 
@@ -347,12 +347,37 @@ let test_unused_scalar_const_route_invariant _ =
     (Eval.is_unit_success (Eval.evaluate_validator_with_data bare malformed))
     (Eval.is_unit_success (Eval.evaluate_validator_with_data unused malformed))
 
-(** Residual (approval-gated): undeclared bare atoms remain teaching
-    PaymentKeyHash literals. Not full lexical-binding closure. *)
-let test_residual_undeclared_bare_name_still_teaching _ =
-  ignore
-    (assert_compile_ok "teaching bne"
-       (program ~const_lines:"" ~signer:"bne"))
+(** − Undeclared bare atoms in a PaymentKeyHash position are a located
+    error, not a UTF-8 teaching literal baked into the artifact. *)
+let undeclared_bne_source =
+  {|program ScalarPkhConst;
+params Context
+begin
+  require Context.Tx.SignedBy(bne);
+  accept
+end.|}
+
+let test_undeclared_bare_name_refused _ =
+  assert_located_refusal ~label:"undeclared bne" ~code:"PASC-P5-E005" ~line:4
+    undeclared_bne_source
+
+(** + A declared PaymentKeyHash constant still decodes to 28 bytes. *)
+let test_declared_bne_const_accepted _ =
+  let src =
+    program
+      ~const_lines:
+        (Printf.sprintf "const bne: PaymentKeyHash = \"%s\";" ben_hex)
+      ~signer:"bne"
+  in
+  let arts = assert_compile_ok "declared bne const" src in
+  let bne = Bytes.to_string ben_bytes in
+  assert_bool "declared bne accepts decoded 28-byte signer"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data arts (spending ~signatories:[ bne ])));
+  assert_bool "declared bne rejects UTF-8 spelling of the name"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data arts
+          (spending ~signatories:[ "bne" ])))
 
 let test_set_const_name_is_wrong_signer_type _ =
   let src =
@@ -1113,8 +1138,9 @@ let suite =
          >:: test_rename_preserves_artifact_and_behavior;
          "unused scalar const route invariant"
          >:: test_unused_scalar_const_route_invariant;
-         "RESIDUAL undeclared bare name still teaching"
-         >:: test_residual_undeclared_bare_name_still_teaching;
+         "undeclared bare name refused" >:: test_undeclared_bare_name_refused;
+         "declared bne const accepts decoded 28 bytes"
+         >:: test_declared_bne_const_accepted;
          "set const name is wrong signer type"
          >:: test_set_const_name_is_wrong_signer_type;
          "duplicate scalar const" >:: test_duplicate_scalar_const;

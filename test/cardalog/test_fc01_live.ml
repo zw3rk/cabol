@@ -325,7 +325,7 @@ let expected_fc01_use_site_names =
   expected_use_names "cardalog-c4i-fc01-live"
     [
       (* S1 ABI migration: the paid walk allocates through
-         allocate_bounded_value_paid_names (unbounded route here). *)
+         allocate_bounded_value_paid_names (enrolled O=8 bound). *)
       ("c4i_paid_threshold", "paid_outputs_list_k", 0);
       ("c4i_paid_threshold", "paid_outputs_list", 0);
       ("c4i_paid_sum", "paid_sum_identity", 0);
@@ -340,6 +340,11 @@ let expected_fc01_use_site_names =
       ("c4i_paid_loop", "paid_loop_seen", 0);
       ("c4i_paid_loop", "paid_loop_null_k", 0);
       ("c4i_paid_loop", "paid_loop_is_nil", 0);
+      ("c4i_paid_loop", "paid_loop_remaining", 0);
+      ("c4i_paid_overflow", "paid_overflow_bound_k", 0);
+      ("c4i_paid_overflow", "paid_overflow_bound", 0);
+      ("c4i_paid_loop", "paid_loop_decrement_k", 0);
+      ("c4i_paid_loop", "paid_loop_remaining2", 0);
       ("c4i_paid_loop", "paid_seen_init_k", 0);
       ("c4i_paid_loop", "paid_seen_init", 0);
       ("c4i_paid_sum", "paid_state_k", 0);
@@ -552,7 +557,22 @@ let test_same_artifact_live_matrix _ =
         false );
       ( "wrong validity-range tag",
         wrong_validity_tag (positive_context ()), false );
-      ( "ninth output",
+      ( "eight outputs needed last",
+        context
+          ~outputs:
+            [ output "pad" 0; output "pad" 0; output "pad" 0; output "pad" 0;
+              output "pad" 0; output "other" 9; output "ben" 2; output "ben" 3 ]
+          ~lower:100,
+        true );
+      ( "nine outputs needed last",
+        context
+          ~outputs:
+            [ output "pad" 0; output "pad" 0; output "pad" 0; output "pad" 0;
+              output "pad" 0; output "pad" 0; output "other" 9; output "ben" 2;
+              output "ben" 3 ]
+          ~lower:100,
+        false );
+      ( "ninth output malformed",
         context
           ~outputs:
             [ output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;

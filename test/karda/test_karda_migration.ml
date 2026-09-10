@@ -195,8 +195,8 @@ let run_cli_argv ~(args : string list) ~(source : string)
 let run_cli ~(command : string) ~(source : string) : string * cli_result =
   run_cli_argv ~args:[ command; "<FILE>" ] ~source ~out_path:None
 
-(** Every retired form, on compile / eval / cost: non-zero exit, pure stdout,
-    and the located diagnostic naming the actual path, line, and column. *)
+(** Every retired form, on compile / eval / cost / check: non-zero exit, pure
+    stdout, and the located diagnostic naming the actual path, line, and column. *)
 let test_cli_rejects_every_retired_form _ =
   skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
   let sources =
@@ -225,7 +225,7 @@ let test_cli_rejects_every_retired_form _ =
           assert_bool (tag ^ ": stdout must stay pure")
             (String.trim result.stdout = ""))
         sources)
-    [ "compile"; "eval"; "cost" ]
+    [ "compile"; "eval"; "cost"; "check" ]
 
 (** OX-G01/G02: the same located KARD-E1008 on every remaining public route that
     consumes source — [compile --flagship], [plan], and [audit-normalize]. *)
@@ -268,6 +268,21 @@ let test_cli_rejects_tabular_on_flagship_plan_audit_normalize _ =
         "--guard-id"; "cli-ox-g01"; "--maximum"; "8"; "--beneficiary"; "b";
         "--minimum"; "1"; "--deadline"; "2" ]
     ~out_path:None
+
+(** − [karda check] on a retired tabular source must print the located
+    KARD-E1008 (the default path used to exit 1 with empty stderr). *)
+let test_cli_check_prints_kard_e1008 _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let path, result = run_cli ~command:"check" ~source:"TABLE t\n" in
+  assert_bool "check TABLE: expected non-zero exit" (result.status <> 0);
+  assert_bool
+    ("check TABLE: expected KARD-E1008, stderr=" ^ result.stderr)
+    (contains ~sub:"KARD-E1008" result.stderr);
+  assert_bool
+    ("check TABLE: expected path:1:1:, stderr=" ^ result.stderr)
+    (contains ~sub:(path ^ ":1:1:") result.stderr);
+  assert_bool "check TABLE: stdout must stay pure"
+    (String.trim result.stdout = "")
 
 (** A tabular source must leave no UPLC behind, even with an explicit -o. *)
 let test_cli_writes_no_artifact_on_rejection _ =
@@ -644,6 +659,7 @@ let suite =
          "no installed table artifact" >:: test_no_installed_table_artifact;
          "facade does not expose Table" >:: test_facade_does_not_expose_table;
          "CLI rejects every retired form" >:: test_cli_rejects_every_retired_form;
+         "CLI check prints KARD-E1008" >:: test_cli_check_prints_kard_e1008;
          "CLI rejects tabular on flagship/plan/audit-normalize"
          >:: test_cli_rejects_tabular_on_flagship_plan_audit_normalize;
          "CLI writes no artifact on rejection"

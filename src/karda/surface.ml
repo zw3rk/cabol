@@ -291,6 +291,22 @@ let of_typed ~(origin : Diagnostic.origin) (error : Typed.error) =
 let raise_typed ?(origin = Diagnostic.Typing) (error : Typed.error) =
   raise (Structured_refuse.Controlled (of_typed ~origin error))
 
+(** Vector-leg compile raises [Structured_refuse.Controlled] so
+    [compile_located] keeps a native diagnostic. Family routes that already
+    sit under [Typed.Refuse] keep {!decode_family_authorized_keys}. *)
+let decode_vector_authorized_keys keys =
+  try decode_family_authorized_keys keys with
+  | Typed.Refuse error -> raise_typed ~origin:Diagnostic.Lowering error
+
+let decode_vector_txid ~line tx_id =
+  let span =
+    { Syntax.start_pos = { line; column = 1 };
+      end_pos = { line; column = max 1 (String.length tx_id) } }
+  in
+  match Hex_literal.decode_txid ~span tx_id with
+  | Ok decoded -> decoded
+  | Error error -> raise_typed ~origin:Diagnostic.Lowering error
+
 (** Native [span] for [compile_located]; [legacy_span] drives the historical
     [compile_auto] / [Invalid_argument] text via [Typed.string_of_error]. *)
 let raise_typed_with_legacy ~(origin : Diagnostic.origin)
@@ -1043,6 +1059,7 @@ let compile_minting_legs_impl ~path ~output_file ~residual_mode
     match legs.authority with
     | None -> inner
     | Some (line, _, tx_id, index) ->
+        let tx_id = decode_vector_txid ~line tx_id in
         get
           (Enrolled.minting_authority_input_spent ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
              ~tx_id:(Bytes.of_string tx_id) ~index
@@ -1079,6 +1096,7 @@ let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
     fail
       "REDEEMER-IS composes with ASSERT ... IN SIGNERS only; VALID-LOWER, \
        PAID-TO, and SIGNER-COUNT are not yet wired to this route";
+  let signers = decode_vector_authorized_keys legs.signers in
   let scope = get (Fragment.scope "karda-fc02-redeemer") in
   let success =
     get (Fragment.unit_success ~scope ~site:(site "fc02-accept" 1))
@@ -1094,7 +1112,7 @@ let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
                ~site:(site (Printf.sprintf "fc02-signer-%d" index) (index + 1))
                ~reject:"karda: required signer is absent" ~success:acc),
           index + 1 ))
-      (inner, 0) legs.signers
+      (inner, 0) signers
     |> fst
   in
   let inner = with_signers success in
@@ -1149,6 +1167,7 @@ let compile_datum_deadline_legs_impl ~path ~output_file ~residual_mode
     fail
       "VALID-LOWER >= DATUM-DEADLINE composes with ASSERT ... IN SIGNERS only; \
        PAID-TO and SIGNER-COUNT are not yet wired to this route";
+  let signers = decode_vector_authorized_keys legs.signers in
   let scope = get (Fragment.scope "karda-fc01-datum-deadline") in
   let success = get (Fragment.unit_success ~scope ~site:(site "fc01-accept" 1)) in
   let with_signers inner =
@@ -1162,7 +1181,7 @@ let compile_datum_deadline_legs_impl ~path ~output_file ~residual_mode
                ~site:(site (Printf.sprintf "fc01-signer-%d" index) (index + 1))
                ~reject:"karda: required signer is absent" ~success:acc),
           index + 1 ))
-      (inner, 0) legs.signers
+      (inner, 0) signers
     |> fst
   in
   let fragment =
@@ -1648,11 +1667,12 @@ let compile_vector_sc_legs_impl ?(name = "Karda-vector-sc")
         raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
           ~message:legacy ~origin:Diagnostic.Lowering ~legacy
       else
-        Residual_sc_pred.compile_signer_count_ge ~residual_mode ~authorized
-          ~threshold ()
+        Residual_sc_pred.compile_signer_count_ge ~residual_mode
+          ~authorized:(decode_vector_authorized_keys authorized) ~threshold ()
   | None ->
       Residual_sc_pred.compile_residual_sc_legs ~residual_mode
-        ~signers:legs.signers ?deadline:legs.valid ?paid:legs.paid ()
+        ~signers:(decode_vector_authorized_keys legs.signers)
+        ?deadline:legs.valid ?paid:legs.paid ()
 
 let compile_vector_sc_legs ?name ?residual_mode ?path legs =
   try compile_vector_sc_legs_impl ?name ?residual_mode ?path legs with

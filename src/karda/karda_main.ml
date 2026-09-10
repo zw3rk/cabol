@@ -788,15 +788,19 @@ let cmd_check (path : string) ~family_diagnostic : int =
   | Ok src -> (
       match Migration.detect src with
       | Some hit ->
+          (* Same located rendering as [cmd_compile]: never silent. The
+             family-diagnostic primary uses the hit's own line/column. *)
           if family_diagnostic then
             emit_machine_diagnostic
               [ Diagnostic.error ~code:"KARD-E1008"
                   ~message:(Migration.located ~path hit)
                   ~language_id:"karda" ~origin:Diagnostic.Parser
                   ~primary:
-                    { filename = path; line_start = 1; line_end = 1;
-                      col_start = 1; col_end = 1 }
-                  () ];
+                    { filename = path;
+                      line_start = hit.line; line_end = hit.line;
+                      col_start = hit.column; col_end = hit.column }
+                  () ]
+          else prerr_endline (Migration.located ~path hit);
           1
       | None ->
           match parse_and_compile ~path src with

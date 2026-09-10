@@ -293,58 +293,80 @@ let validity_datum_bound env fuel left right =
       true
   | _ -> false
 
-(** The shared paid-to fold with a literal credential. Binding names are free;
-    the chain is matched structurally. *)
-let paid_to_leg env fuel : (string * int) option =
+(** One expression as a complete paid-to fold with a literal credential.
+    Binding names are free; the chain is matched structurally. Incomplete
+    shapes return [None] without implying anything about later bindings. *)
+let paid_fold_of env fuel (expression : S.expr S.located) : (string * int) option =
   let step expression = resolve env fuel expression in
+  match step expression with
+  | Some (S.Greater_equal (left, right)) -> (
+      match (step left, right.S.node) with
+      | Some (S.Lovelace_of summed), S.Integer_literal need
+        when Z.fits_int need -> (
+          match step summed with
+          | Some (S.Reduction (S.Sum, selected)) -> (
+              match step selected with
+              | Some (S.Mask_where (source, mask)) -> (
+                  match step source with
+                  | Some (S.Projection [ "tx"; "outputs"; "value" ]) -> (
+                      let matches_bound =
+                        match mask.S.node with
+                        | S.Name name -> List.assoc_opt name env
+                        | _ -> None
+                      in
+                      match matches_bound with
+                      | None -> None
+                      | Some bound -> (
+                          match step bound with
+                          | Some (S.Equality_each (eq_left, eq_right)) -> (
+                              match (eq_left.S.node, step eq_right) with
+                              | S.Name credentials_name,
+                                Some (S.String_literal addr) -> (
+                                  match List.assoc_opt credentials_name env with
+                                  | Some credentials_expr -> (
+                                      match step credentials_expr with
+                                      | Some (S.Credential_each cred_source) -> (
+                                          match step cred_source with
+                                          | Some
+                                              (S.Projection
+                                                 [ "tx"; "outputs"; "address" ])
+                                            -> Some (addr, Z.to_int need)
+                                          | _ -> None)
+                                      | _ -> None)
+                                  | None -> None)
+                              | _ -> None)
+                          | _ -> None))
+                  | _ -> None)
+              | _ -> None)
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+let paid_fold_of_ge env fuel left right =
+  paid_fold_of env fuel
+    { S.node = S.Greater_equal (left, right); S.span = left.S.span }
+
+(** Bind a selected complete paid fold. A second complete fold is a different
+    program than one: refuse rather than picking the first. *)
+let record_selected_paid paid other found =
+  match !paid with
+  | None -> paid := Some found
+  | Some _ -> other := true
+
+(** Env walk: the first complete paid fold. An incomplete [Greater_equal]
+    (signer threshold, validity bound, decoy, …) continues the scan — it must
+    never abort the whole walk. Recognition still resolves [(addr, need)] from
+    the selected require/dispatch conjunct, not from this scan. *)
+let paid_to_leg env fuel : (string * int) option =
   let rec find_paid = function
     | [] -> None
     | (_, value) :: rest -> (
-        match step value with
-        | Some (S.Greater_equal (left, right)) -> (
-            match (step left, right.S.node) with
-            | Some (S.Lovelace_of summed), S.Integer_literal need
-              when Z.fits_int need -> (
-                match step summed with
-                | Some (S.Reduction (S.Sum, selected)) -> (
-                    match step selected with
-                    | Some (S.Mask_where (source, mask)) -> (
-                        match step source with
-                        | Some (S.Projection [ "tx"; "outputs"; "value" ]) -> (
-                            let matches_bound =
-                              match mask.S.node with
-                              | S.Name name -> List.assoc_opt name env
-                              | _ -> None
-                            in
-                            (match matches_bound with
-                             | None -> None
-                             | Some bound -> (
-                                 match step bound with
-                                 | Some (S.Equality_each (left, right')) -> (
-                                     match (left.S.node, step right') with
-                                     | S.Name credentials_name,
-                                       Some (S.String_literal addr) -> (
-                                         match List.assoc_opt credentials_name env with
-                                         | Some credentials_expr -> (
-                                             match step credentials_expr with
-                                             | Some (S.Credential_each source) -> (
-                                                 match step source with
-                                                 | Some
-                                                     (S.Projection
-                                                        [ "tx"; "outputs"; "address" ])
-                                                   -> Some (addr, Z.to_int need)
-                                                 | _ -> None)
-                                             | _ -> None)
-                                         | None -> None)
-                                     | _ -> None)
-                                 | _ -> None)))
-                        | _ -> None)
-                    | _ -> None)
-                | _ -> None)
-            | _ -> None)
-        | _ -> find_paid rest)
+        match paid_fold_of env fuel value with
+        | Some found -> Some found
+        | None -> find_paid rest)
   in
   find_paid env
+[@@warning "-32"]
 
 let empty_legs paid =
   { authorized = []; threshold = 0; deadline = None; beneficiary = false;
@@ -422,13 +444,8 @@ let dispatch_arm env fuel ~allow_validity ~allow_paid (arm : S.expr S.located) :
           match conjuncts env fuel guard with
           | None -> None
           | Some parts ->
-              let signer = ref None and deadline = ref None in
-              let other = ref false and used_paid = ref false in
-              let is_paid_threshold left right =
-                match (resolve env fuel left, right) with
-                | Some (S.Lovelace_of _), S.Integer_literal _ -> true
-                | _ -> false
-              in
+              let signer = ref None and deadline = ref None and paid = ref None in
+              let other = ref false in
               List.iter
                 (fun (part, _, _) ->
                   match part with
@@ -442,19 +459,15 @@ let dispatch_arm env fuel ~allow_validity ~allow_paid (arm : S.expr S.located) :
                             when allow_validity && !deadline = None ->
                               deadline := Some found
                           | Some _ -> other := true
-                          | None ->
-                              if is_paid_threshold left right.S.node then
-                                if allow_paid then used_paid := true
-                                else other := true
-                              else other := true))
+                          | None -> (
+                              match paid_fold_of_ge env fuel left right with
+                              | Some found when allow_paid ->
+                                  record_selected_paid paid other found
+                              | Some _ -> other := true
+                              | None -> other := true)))
                   | _ -> other := true)
                 parts;
-              let paid =
-                if not !used_paid then None
-                else match paid_to_leg env fuel with
-                  | Some found -> Some found
-                  | None -> other := true; None
-              in
+              let paid = !paid in
               (match !signer with
                | Some (authorized, _spans, threshold)
                  when not !other && threshold = List.length authorized ->
@@ -526,12 +539,7 @@ let recognise_located (program : S.program) : recognition option =
           let beneficiary = ref false and deadline_datum = ref false in
           let message = ref None and sha256 = ref None in
           let authority = ref None and minted_one = ref false in
-          let paid = paid_to_leg env fuel in
-          let is_paid_threshold left right =
-            match (resolve env fuel left, right) with
-            | Some (S.Lovelace_of _), S.Integer_literal _ -> true
-            | _ -> false
-          in
+          let paid = ref None in
           List.iter
             (fun (part, public_span, native_span) ->
               match part with
@@ -554,10 +562,11 @@ let recognise_located (program : S.program) : recognition option =
                             else (
                               deadline_datum := true;
                               validity_span := Some native_span)
-                          else if paid <> None
-                                  && is_paid_threshold left right.S.node
-                          then ()
-                          else other := true))
+                          else
+                            match paid_fold_of_ge env fuel left right with
+                            | Some found ->
+                                record_selected_paid paid other found
+                            | None -> other := true))
               | S.Membership (needle, haystack) ->
                   if datum_beneficiary_signed env fuel needle haystack then
                     if !beneficiary then other := true else beneficiary := true
@@ -573,8 +582,6 @@ let recognise_located (program : S.program) : recognition option =
                       if mints_one env fuel left right.S.node
                          && not !minted_one
                       then minted_one := true
-                      else if paid <> None && is_paid_threshold left right.S.node
-                      then ()
                       else other := true)
               | S.Reduction (S.Any, operand) -> (
                   match authority_spent env fuel operand with
@@ -605,7 +612,7 @@ let recognise_located (program : S.program) : recognition option =
               if !authority <> None || !minted_one then
                 if !signer <> None || !deadline <> None || !message <> None
                    || !sha256 <> None || !beneficiary || !deadline_datum
-                   || paid <> None
+                   || !paid <> None
                 then None
                 else
                   finish
@@ -619,7 +626,7 @@ let recognise_located (program : S.program) : recognition option =
                    checker's located "unknown projection" (the default schema
                    has no datum fields) rather than being half-lowered. *)
                 if !signer <> None || !message <> None || !sha256 <> None
-                   || paid <> None
+                   || !paid <> None
                 then None
                 else
                   finish
@@ -629,18 +636,18 @@ let recognise_located (program : S.program) : recognition option =
                 match !signer with
                 | None ->
                     if !message <> None || !sha256 <> None then None
-                    else if !deadline <> None && paid = None && not !deadline_datum
+                    else if !deadline <> None && !paid = None && not !deadline_datum
                     then
                       finish ({ (empty_legs None) with deadline = !deadline })
-                    else if paid <> None && !deadline = None && not !deadline_datum
-                    then finish (empty_legs paid)
+                    else if !paid <> None && !deadline = None && not !deadline_datum
+                    then finish (empty_legs !paid)
                     else None
                 | Some (authorized, _spans, threshold) ->
-                    if paid <> None && threshold <> List.length authorized then
+                    if !paid <> None && threshold <> List.length authorized then
                       None
                     else
                       finish
-                        { (empty_legs paid) with authorized; threshold;
+                        { (empty_legs !paid) with authorized; threshold;
                           deadline = !deadline; beneficiary = false;
                           deadline_datum = !deadline_datum;
                           message = !message; sha256 = !sha256;

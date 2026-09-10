@@ -1,11 +1,12 @@
 (** A4g-S4 — normal checked-Core FC03 residual route.
 
     The source is checked first and the lowering recognizes only the exact
-    checked 2-of-3 Boolean DNF.  The runtime count walk is supplied solely by
-    [Residual_sc_fragment.bounded_authorized_signer_count_at_least]. *)
+    checked 2-of-3 Boolean DNF.  The runtime count walk is the enrolled
+    [Enrolled_sc_fragment.bounded_authorized_signer_count_at_least] bound. *)
 
 module Core = Basic_core
 module Fragment = Cabol_backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 module Builder = Cabol_backend.Cps_builder
 module Input = Cabol_backend.Backend_input
 module Config = Cabol_backend.Backend_config
@@ -314,9 +315,10 @@ let lower plan =
   let* success = fragment_result plan.sites.accept
     (Fragment.unit_success ~scope ~site:(fragment_site "fc03-accept" plan.sites.accept)) in
   let* fragment = fragment_result plan.sites.require
-    (Fragment.bounded_authorized_signer_count_at_least ~scope ~context_var:"ctx"
+    (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds
+       ~scope ~context_var:"ctx"
        ~authorized:[plan.policy.signer_a; plan.policy.signer_b; plan.policy.signer_c]
-       ~threshold:2 ?max_signatories:None
+       ~threshold:2
        ~loop_site:(fragment_site "fc03-loop" plan.sites.require)
        ~membership_site:(fragment_site "fc03-membership" plan.sites.require)
        ~sum_site:(fragment_site "fc03-sum" plan.sites.require)
@@ -434,7 +436,8 @@ let artifact_evidence compiled =
   { validator_name = compiled.plan.validator.name; purpose = "Spending";
     residual_mode = "Residual"; runtime_parameters = ["ctx"];
     configured_parameters = ["SignerA"; "SignerB"; "SignerC"];
-    threshold = 2; max_signatories = 0; semantic_sites; unemitted_sites = [];
+    threshold = 2; max_signatories = Enrolled.bounds.max_signatories;
+    semantic_sites; unemitted_sites = [];
     generated_names; generated_locations; policy_identity = policy_identity compiled.plan;
     source_filename = compiled.plan.filename; source_content = compiled.plan.source;
     fingerprint = artifacts.build_fingerprint; cps_text = compiled.cps_text;

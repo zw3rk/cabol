@@ -93,14 +93,6 @@ let rules program =
       | _ -> None)
     program
 
-let pkh_atoms atoms =
-  List.filter_map
-    (fun (atom : Checked.atom) ->
-      match atom.arguments with
-      | [ arg ] -> atom_name arg
-      | _ -> None)
-    atoms
-
 (** Authorized-signer facts: quoted literals must be exact 56-hex → 28 bytes
     at this domain boundary; teaching atom names stay raw. Refusals are
     located on the fact span. *)
@@ -307,6 +299,16 @@ let key_bytes (t : Checked.term) =
   | Syntax.Atom name -> Some name
   | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.Compound _ -> None
 
+(** Unary payment_key_hash fact values: teaching atoms stay raw; quoted
+    56-hex decodes to 28 bytes. *)
+let pkh_atoms atoms =
+  List.filter_map
+    (fun (atom : Checked.atom) ->
+      match atom.arguments with
+      | [ arg ] -> key_bytes arg
+      | _ -> None)
+    atoms
+
 let unary_pkh_in_decl (d : Checked.declaration) =
   match d.arguments with
   | [ arg ] ->
@@ -374,15 +376,16 @@ let is_var_term t =
 let string_literal_term (t : Checked.term) =
   match t.source with Syntax.String_literal s -> Some s | _ -> None
 
-(** Ground a key variable via a unary fact predicate, or accept an atom
-    literal that equals that fact. A mismatched atom (e.g. head [attacker]
-    with fact [buyer(buyer)]) must refuse — never launder the fact into an
-    unrelated residual while the rule names a different key. *)
+(** Ground a key variable via a unary fact predicate, or accept a ground
+    term whose bytes equal that fact (teaching atom or decoded 56-hex).
+    A mismatched atom (e.g. head [attacker] with fact [buyer(buyer)]) must
+    refuse — never launder the fact into an unrelated residual while the
+    rule names a different key. *)
 let resolve_key ~fact_pred (checked : Checked.program) (t : Checked.term) =
-  match pkh_atoms (facts checked fact_pred), term_id t with
-  | [ fact_name ], Some (Tid_atom name) when String.equal name fact_name ->
-      Some name
-  | [ fact_name ], Some (Tid_var _) -> Some fact_name
+  match pkh_atoms (facts checked fact_pred), key_bytes t, term_id t with
+  | [ fact_bytes ], Some term_bytes, _ when String.equal term_bytes fact_bytes ->
+      Some fact_bytes
+  | [ fact_bytes ], _, Some (Tid_var _) -> Some fact_bytes
   | _ -> None
 
 type body_slot =

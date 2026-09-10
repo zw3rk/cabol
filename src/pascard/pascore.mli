@@ -149,7 +149,9 @@ type pkh_constant = {
 }
 
 (** [Bytes_lit (value, use_span)] pairs decoded or teaching bytes with the
-    exact reference/use span (not the enclosing predicate span). *)
+    exact reference/use span (not the enclosing predicate span).
+    [Bytes_datum] keeps the Datum field spelling; family residuals map that
+    name to a frozen ABI Constr index. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string

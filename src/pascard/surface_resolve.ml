@@ -1043,7 +1043,14 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                 add "PASC-P5-E005" span
                   "expected a PaymentKeyHash element or Datum.<field>";
                 P.Bytes_lit ("<invalid>", span)
-            | None -> P.Bytes_lit (value, span)))
+            | None ->
+                add "PASC-P5-E005" span
+                  (Printf.sprintf
+                     "undeclared PaymentKeyHash identifier %S (expected a \
+                      declared constant, quoted 56-hex literal, or \
+                      Datum.<field>)"
+                     value);
+                P.Bytes_lit ("<invalid>", span)))
     | S.String_literal { value; span } -> (
         match decode_quoted_pkh span value with
         | Some decoded -> P.Bytes_lit (decoded, span)
@@ -1060,7 +1067,11 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                 P.Bytes_lit ("<invalid>", ident.S.span)
             | None ->
                 add "PASC-P5-E005" ident.S.span
-                  "expected a PaymentKeyHash element or Datum.<field>";
+                  (Printf.sprintf
+                     "undeclared PaymentKeyHash identifier %S (expected a \
+                      declared constant, quoted 56-hex literal, or \
+                      Datum.<field>)"
+                     ident.S.spelling);
                 P.Bytes_lit ("<invalid>", ident.S.span)))
     | _ ->
         add "PASC-P5-E005" use_span
@@ -1298,19 +1309,19 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
               add "PASC-P5-E016" action.P.span
                 (Printf.sprintf "missing case arm %S" constructor.P.spelling))
           action.P.constructors;
-        let same_bytes_operand a b = P.equal_bytes_operand a b in
         let branch_shape label body =
           match key label, body with
           | "claim",
-            [ P.V2_require (P.V2_signed_by { signer; _ }, _);
+            [ P.V2_require (P.V2_signed_by _, _);
               P.V2_require
                 ( ( P.V2_validity_starts_at_or_after _
                   | P.V2_validity_datum_deadline _ ),
                   _ );
-              P.V2_require
-                (P.V2_value_paid_to_at_least { beneficiary; _ }, _);
+              P.V2_require (P.V2_value_paid_to_at_least _, _);
               P.V2_accept _ ] ->
-              same_bytes_operand signer beneficiary
+              (* Signer and paid beneficiary are independent Datum fields;
+                 family lowering maps each name to its frozen ABI index. *)
+              true
           | "claim",
             [ P.V2_require (P.V2_redeemer_sha256 _, _);
               P.V2_require (P.V2_signed_by _, _);

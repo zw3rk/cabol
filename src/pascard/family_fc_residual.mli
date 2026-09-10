@@ -21,6 +21,13 @@ type fc05_family_plan = {
   context_name : string;
   claim_tag : int;
   cancel_tag : int;
+  (** Frozen FC05 ABI Constr 0 [beneficiary, custodian, deadline, minimum].
+      Indices come from Datum field names, not from predicate roles. *)
+  claim_signer_index : int;
+  claim_deadline_index : int;
+  claim_paid_index : int;
+  claim_minimum_index : int;
+  cancel_signer_index : int;
   spans : family_spans;
 }
 
@@ -28,6 +35,11 @@ type fc06_family_plan = {
   context_name : string;
   claim_tag : int;
   refund_tag : int;
+  (** Frozen FC06 ABI Constr 0 [seller, buyer, hashlock, deadline]. *)
+  claim_buyer_index : int;
+  claim_hashlock_index : int;
+  refund_seller_index : int;
+  refund_deadline_index : int;
   spans : family_spans;
 }
 

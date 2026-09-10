@@ -311,17 +311,44 @@ let test_fc04_named_authority_wrong_width_located _ =
     ~line:1
     (fc04_named_authority_program bad)
 
-let test_vector_signer_count_keeps_near_width_teaching _ =
+(** − SIGNER of an exact 56-hex PaymentKeyHash must decode to 28 bytes, so a
+    ScriptContext whose signatory is that hash accepts. Passing the raw hex
+    string through the residual builder compares against the 56-char text. *)
+let test_vector_signer_56_hex_accepts_decoded_pkh _ =
+  let src = Printf.sprintf "SIGNER \"%s\"\n" a1_hex in
+  let arts = assert_public_arts ~label:"vector SIGNER 56-hex" src in
+  assert_bool "56-hex SIGNER accepts the 28-byte signatory of that hash"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (spending_ctx [ a1 ])));
+  assert_bool "56-hex SIGNER rejects a teaching-label signatory"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ "ben" ])))
+
+(** − Near-digest widths are botched 56-hex attempts, not teaching labels. *)
+let test_vector_signer_near_width_refuses _ =
+  assert_located_refusal ~label:"SIGNER 55-hex" ~code:"KARD-E2501" ~line:1
+    (Printf.sprintf "SIGNER \"%s\"\n" (String.make 55 '0'));
+  assert_located_refusal ~label:"SIGNER 57-hex" ~code:"KARD-E2501" ~line:1
+    (Printf.sprintf "SIGNER \"%s\"\n" (String.make 57 '0'))
+
+(** + Teaching short labels stay unchanged. *)
+let test_vector_signer_teaching_ben_unchanged _ =
+  let arts = assert_public_arts ~label:"vector SIGNER ben" "SIGNER \"ben\"\n" in
+  assert_bool "SIGNER ben accepts ben"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ "ben" ])));
+  assert_bool "SIGNER ben rejects another label"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ "cust" ])))
+
+let test_vector_signer_count_near_width_refuses _ =
   let near = String.make 55 '0' in
   let src = Printf.sprintf "SIGNER-COUNT 1 OF \"%s\"\n" near in
-  let out = Surface.compile_located ~path:"vector-teaching-near-width" src in
-  match out.Compile.artifacts with
-  | Some _ -> ()
-  | None ->
-      assert_failure
-        ("vector SIGNER-COUNT must keep near-width teaching; got "
-        ^ String.concat "; "
-            (List.map Diagnostic.to_string out.diagnostics))
+  assert_located_refusal ~label:"vector SIGNER-COUNT 55-hex" ~code:"KARD-E2501"
+    ~line:1 src
 
 let suite =
   "fc0304-exact-bindings"
@@ -336,8 +363,14 @@ let suite =
          >:: test_fc04_named_authority_txid_resolves;
          "FC04 named authority wrong width located"
          >:: test_fc04_named_authority_wrong_width_located;
-         "vector SIGNER-COUNT keeps near-width teaching"
-         >:: test_vector_signer_count_keeps_near_width_teaching;
+         "vector SIGNER 56-hex accepts decoded pkh"
+         >:: test_vector_signer_56_hex_accepts_decoded_pkh;
+         "vector SIGNER near-width refuses"
+         >:: test_vector_signer_near_width_refuses;
+         "vector SIGNER teaching ben unchanged"
+         >:: test_vector_signer_teaching_ben_unchanged;
+         "vector SIGNER-COUNT near-width refuses"
+         >:: test_vector_signer_count_near_width_refuses;
        ]
 
 let () = run_test_tt_main suite

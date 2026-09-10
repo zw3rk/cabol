@@ -6,6 +6,7 @@ module Backend = Cabol_backend
 module Cps = Cabol_cps.Cps_ast
 module Cps_builder = Backend.Cps_builder
 module Fragment = Backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 
 type error = Plan.error
 
@@ -125,10 +126,13 @@ let build_lowered (plan : Plan.candidate) =
               ~site:(site "c4i_validity" plan.spans.validity)
               ~reject:"FC01 validity too early" ~success:finish
           in
-          (* Source does not declare a walk bound: omit [?max_outputs]. *)
-          Fragment.bounded_value_paid_to_at_least_in_context ~context
+          (* Enrolled RB-01 walk bound (O=8). Canonical [plan.max_outputs]
+             fits an int and is ≤ that ceiling, so Enrolled.bounds is the
+             plan bound. *)
+          Enrolled.bounded_value_paid_to_at_least_in_context
+            ~bounds:Enrolled.bounds ~context
             ~beneficiary_credential:(Bytes.of_string plan.beneficiary)
-            ~minimum ?max_outputs:None
+            ~minimum
             ~loop_site:(site "c4i_paid_loop" plan.spans.paid_loop)
             ~projection_site:(site "c4i_output_projection" plan.spans.projection)
             ~filter_site:(site "c4i_beneficiary_filter" plan.spans.filter)
