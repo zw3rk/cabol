@@ -98,6 +98,20 @@ let pretty (program : S.v2_program) =
           (Z.to_string decl.S.capacity))
       program.S.sets
   in
+  let record_lines =
+    List.map
+      (fun (decl : S.v2_record_decl) ->
+        let fields =
+          String.concat " "
+            (List.map
+               (fun (field : S.v2_record_field) ->
+                 Printf.sprintf "%s: %s;" field.S.field_name.S.spelling
+                   (type_ref_name field.S.typ))
+               decl.S.fields)
+        in
+        Printf.sprintf "type %s record %s end;" decl.S.name.S.spelling fields)
+      program.S.records
+  in
   let action_lines =
     List.map
       (fun (decl : S.v2_action_decl) ->
@@ -166,7 +180,7 @@ let pretty (program : S.v2_program) =
        "params " ^ String.concat ", "
          (List.map (fun (p : S.parameter) -> p.S.name.S.spelling)
             program.S.parameters) ]
-     @ type_lines @ action_lines @ const_lines @ [ "begin" ] @ body_lines
+     @ type_lines @ record_lines @ action_lines @ const_lines @ [ "begin" ] @ body_lines
      @ [ "end." ])
 
 let diagnostic_loc_of_span (span : S.span) : B.Diagnostic.loc =
@@ -829,7 +843,8 @@ let is_fc05_case = function
 
 (* Family Constr+datum plans: recognized from typed predicate shapes.
    Constructor tags stay constructor identity. Datum field spellings map to
-   frozen ABI Constr indices; unknown names are a located family error. *)
+   Constr indices from the declared record's field order; unknown names and
+   a missing record are located family errors. *)
 
 type family_shape_error =
   [ `Shape of F.error | `Refused of B.Diagnostic.t ]
@@ -868,31 +883,41 @@ let family_case_entry (program : P.v2_program) =
       family_shape "PASC-P5-E012"
         "family typed program must contain exactly one Context.Redeemer case"
 
-let fc05_datum_index ~span name =
-  match String.lowercase_ascii name with
-  | "beneficiary" -> Ok 0
-  | "custodian" -> Ok 1
-  | "deadline" -> Ok 2
-  | "minimum" -> Ok 3
-  | _ ->
-      family_refused "PASC-P5-E023" span
-        (Printf.sprintf
-           "unknown family FC05 datum field %S (expected beneficiary, \
-            custodian, deadline, or minimum)"
-           name)
+let record_field_index (record : P.v2_record) name =
+  let key = String.lowercase_ascii name in
+  let rec find index = function
+    | [] -> None
+    | (field : P.v2_record_field) :: rest ->
+        if String.equal (String.lowercase_ascii field.P.name) key then Some index
+        else find (index + 1) rest
+  in
+  find 0 record.P.fields
 
-let fc06_datum_index ~span name =
-  match String.lowercase_ascii name with
-  | "seller" -> Ok 0
-  | "buyer" -> Ok 1
-  | "hashlock" -> Ok 2
-  | "deadline" -> Ok 3
-  | _ ->
+let record_datum_index ~span records name =
+  match records with
+  | [] ->
       family_refused "PASC-P5-E023" span
         (Printf.sprintf
-           "unknown family FC06 datum field %S (expected seller, buyer, \
-            hashlock, or deadline)"
+           "Datum.%s used but no record is declared; declare a record for \
+            datum fields"
            name)
+  | _ :: _ :: _ ->
+      family_refused "PASC-P5-E023" span
+        (Printf.sprintf
+           "Datum.%s used but more than one record is declared; declare \
+            exactly one datum record"
+           name)
+  | [ record ] -> (
+      match record_field_index record name with
+      | Some index -> Ok index
+      | None ->
+          family_refused "PASC-P5-E023" span
+            (Printf.sprintf "unknown datum field %S" name))
+
+let program_datum_arity (program : P.v2_program) =
+  match program.P.records with
+  | [ record ] -> List.length record.P.fields
+  | [] | _ :: _ :: _ -> 0
 
 let family_fc05_of_typed (program : P.v2_program) :
     (Family_fc_residual.fc05_family_plan, family_shape_error) result =
@@ -952,16 +977,20 @@ let family_fc05_of_typed (program : P.v2_program) :
         claim_third, claim_terminal ),
     Some (cancel, cancel_field, cancel_pred, other_signer, other_terminal)
     when claim.P.constructor.P.id <> cancel.P.constructor.P.id ->
-      let* claim_signer_index = fc05_datum_index ~span:signer_pred signer_field in
-      let* claim_deadline_index =
-        fc05_datum_index ~span:deadline_pred deadline_field
+      let* claim_signer_index =
+        record_datum_index ~span:signer_pred program.P.records signer_field
       in
-      let* claim_paid_index = fc05_datum_index ~span:paid_pred paid_field in
+      let* claim_deadline_index =
+        record_datum_index ~span:deadline_pred program.P.records deadline_field
+      in
+      let* claim_paid_index =
+        record_datum_index ~span:paid_pred program.P.records paid_field
+      in
       let* claim_minimum_index =
-        fc05_datum_index ~span:paid_pred minimum_field
+        record_datum_index ~span:paid_pred program.P.records minimum_field
       in
       let* cancel_signer_index =
-        fc05_datum_index ~span:cancel_pred cancel_field
+        record_datum_index ~span:cancel_pred program.P.records cancel_field
       in
       Ok
         { Family_fc_residual.context_name = context.P.spelling;
@@ -969,6 +998,7 @@ let family_fc05_of_typed (program : P.v2_program) :
           cancel_tag = cancel.P.constructor.P.tag;
           claim_signer_index; claim_deadline_index; claim_paid_index;
           claim_minimum_index; cancel_signer_index;
+          datum_arity = program_datum_arity program;
           spans =
             { case_span;
               claim_label = claim.P.constructor.P.span;
@@ -1031,15 +1061,17 @@ let family_fc06_of_typed (program : P.v2_program) :
       ( refund, seller_field, seller_pred, deadline_field, deadline_pred,
         other_signer, other_validity, other_terminal )
     when claim.P.constructor.P.id <> refund.P.constructor.P.id ->
-      let* claim_buyer_index = fc06_datum_index ~span:buyer_pred buyer_field in
+      let* claim_buyer_index =
+        record_datum_index ~span:buyer_pred program.P.records buyer_field
+      in
       let* claim_hashlock_index =
-        fc06_datum_index ~span:hashlock_pred hashlock_field
+        record_datum_index ~span:hashlock_pred program.P.records hashlock_field
       in
       let* refund_seller_index =
-        fc06_datum_index ~span:seller_pred seller_field
+        record_datum_index ~span:seller_pred program.P.records seller_field
       in
       let* refund_deadline_index =
-        fc06_datum_index ~span:deadline_pred deadline_field
+        record_datum_index ~span:deadline_pred program.P.records deadline_field
       in
       Ok
         { Family_fc_residual.context_name = context.P.spelling;
@@ -1047,6 +1079,7 @@ let family_fc06_of_typed (program : P.v2_program) :
           refund_tag = refund.P.constructor.P.tag;
           claim_buyer_index; claim_hashlock_index; refund_seller_index;
           refund_deadline_index;
+          datum_arity = program_datum_arity program;
           spans =
             { case_span;
               claim_label = claim.P.constructor.P.span;
@@ -1098,70 +1131,153 @@ let general_unsupported_error : F.error =
       "unsupported teaching lowering: this checked require combination has no \
        correct residual lowerer" }
 
-let wrap_general_require ~scope ~context_var ~tag pred span success =
+let of_frag r = Result.map_error (fun e -> `Shape e) r
+
+let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
+    : (F.fragment, family_shape_error) result =
   match pred with
   | P.V2_signed_by { signer = P.Bytes_lit (pkh, use_span); _ } ->
-      E.signer_present ~bounds:E.bounds
-        ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
-        ~overflow_reject:"pascard: too many signatories" ~scope ~context_var
-        ~pkh:(Bytes.of_string pkh)
-        ~site:(case_site ~tag ~role:"signer" use_span)
-        ~reject:"pascard: required signer missing" ~success
+      of_frag
+        (E.signer_present ~bounds:E.bounds
+           ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
+           ~overflow_reject:"pascard: too many signatories" ~scope ~context_var
+           ~pkh:(Bytes.of_string pkh)
+           ~site:(case_site ~tag ~role:"signer" use_span)
+           ~reject:"pascard: required signer missing" ~success)
+  | P.V2_signed_by { signer = P.Bytes_datum field; span = use_span; _ } ->
+      let* index = datum_index ~span:use_span field in
+      of_frag
+        (F.with_datum_field ~scope ~context_var ~index ~element:F.Datum_bytes
+           ~site:(case_site ~tag ~role:"signer.datum" use_span)
+           ~reject:"pascard: datum signer unreadable"
+           ~body:(fun pkh_var ->
+             E.signer_present_bound ~bounds:E.bounds
+               ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
+               ~overflow_reject:"pascard: too many signatories" ~scope
+               ~context_var ~pkh_var
+               ~site:(case_site ~tag ~role:"signer" use_span)
+               ~reject:"pascard: required signer missing" ~success))
   | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
       let* deadline =
-        finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline
+        of_frag
+          (finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline)
       in
-      F.validity_starts_at_or_after ~scope ~context_var ~deadline
-        ~site:(case_site ~tag ~role:"validity" span)
-        ~reject:"pascard: validity lower bound not met" ~success
-  | P.V2_validity_datum_deadline _ ->
-      F.validity_lower_at_least_datum_deadline ~scope ~context_var
-        ~site:(case_site ~tag ~role:"datum-deadline" span)
-        ~reject:"pascard: validity lower bound is before the datum deadline"
-        ~success
+      of_frag
+        (F.validity_starts_at_or_after ~scope ~context_var ~deadline
+           ~site:(case_site ~tag ~role:"validity" span)
+           ~reject:"pascard: validity lower bound not met" ~success)
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_datum field; span = use_span; _ } ->
+      let* index = datum_index ~span:use_span field in
+      of_frag
+        (F.with_datum_field ~scope ~context_var ~index ~element:F.Datum_int
+           ~site:(case_site ~tag ~role:"validity.datum" use_span)
+           ~reject:"pascard: datum deadline unreadable"
+           ~body:(fun deadline_var ->
+             F.validity_starts_at_or_after_bound ~scope ~context_var
+               ~deadline_var
+               ~site:(case_site ~tag ~role:"validity" span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_validity_starts_after
+      { deadline = P.Int_datum field; span = use_span; _ } ->
+      let* index = datum_index ~span:use_span field in
+      of_frag
+        (F.with_datum_field ~scope ~context_var ~index ~element:F.Datum_int
+           ~site:(case_site ~tag ~role:"validity.datum" use_span)
+           ~reject:"pascard: datum deadline unreadable"
+           ~body:(fun deadline_var ->
+             F.validity_starts_after_bound ~scope ~context_var ~deadline_var
+               ~site:(case_site ~tag ~role:"validity" span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_validity_datum_deadline { span = use_span; _ } ->
+      let* index = datum_index ~span:use_span "deadline" in
+      of_frag
+        (F.with_datum_field ~scope ~context_var ~index ~element:F.Datum_int
+           ~site:(case_site ~tag ~role:"datum-deadline" use_span)
+           ~reject:"pascard: datum deadline unreadable"
+           ~body:(fun deadline_var ->
+             F.validity_starts_at_or_after_bound ~scope ~context_var
+               ~deadline_var
+               ~site:(case_site ~tag ~role:"validity" span)
+               ~reject:"pascard: validity lower bound is before the datum deadline"
+               ~success))
   | P.V2_value_paid_to_at_least
       { beneficiary = P.Bytes_lit (beneficiary, beneficiary_span);
         amount = P.Int_lit amount; _ } ->
       let* minimum =
-        finite_int ~code:"PASC-P5-E009" ~label:"minimum amount" span amount
+        of_frag
+          (finite_int ~code:"PASC-P5-E009" ~label:"minimum amount" span amount)
       in
-      E.bounded_value_paid_to_at_least ~bounds:E.bounds ~scope ~context_var
-        ~beneficiary_credential:(Bytes.of_string beneficiary) ~minimum
-        ~loop_site:(case_site ~tag ~role:"paid.loop" span)
-        ~projection_site:(case_site ~tag ~role:"paid.projection" span)
-        ~filter_site:(case_site ~tag ~role:"paid.filter" beneficiary_span)
-        ~sum_site:(case_site ~tag ~role:"paid.sum" span)
-        ~threshold_site:(case_site ~tag ~role:"paid.threshold" span)
-        ~overflow_site:(case_site ~tag ~role:"paid.overflow" span)
-        ~reject:"pascard: value paid below minimum"
-        ~overflow_reject:"pascard: too many paid outputs" ~success
+      of_frag
+        (E.bounded_value_paid_to_at_least ~bounds:E.bounds ~scope ~context_var
+           ~beneficiary_credential:(Bytes.of_string beneficiary) ~minimum
+           ~loop_site:(case_site ~tag ~role:"paid.loop" span)
+           ~projection_site:(case_site ~tag ~role:"paid.projection" span)
+           ~filter_site:(case_site ~tag ~role:"paid.filter" beneficiary_span)
+           ~sum_site:(case_site ~tag ~role:"paid.sum" span)
+           ~threshold_site:(case_site ~tag ~role:"paid.threshold" span)
+           ~overflow_site:(case_site ~tag ~role:"paid.overflow" span)
+           ~reject:"pascard: value paid below minimum"
+           ~overflow_reject:"pascard: too many paid outputs" ~success)
+  | P.V2_value_paid_to_at_least
+      { beneficiary = P.Bytes_datum paid_field;
+        amount = P.Int_datum min_field;
+        span = paid_span; _ } ->
+      let* paid_index = datum_index ~span:paid_span paid_field in
+      let* min_index = datum_index ~span:paid_span min_field in
+      of_frag
+        (F.with_datum_field ~scope ~context_var ~index:paid_index
+           ~element:F.Datum_bytes
+           ~site:(case_site ~tag ~role:"paid.datum" paid_span)
+           ~reject:"pascard: paid beneficiary unreadable"
+           ~body:(fun paid_var ->
+             F.with_datum_field ~scope ~context_var ~index:min_index
+               ~element:F.Datum_int
+               ~site:(case_site ~tag ~role:"paid.minimum.datum" paid_span)
+               ~reject:"pascard: minimum unreadable"
+               ~body:(fun min_var ->
+                 E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope
+                   ~context_var ~beneficiary_var:paid_var ~minimum_var:min_var
+                   ~loop_site:(case_site ~tag ~role:"paid.loop" span)
+                   ~projection_site:(case_site ~tag ~role:"paid.projection" span)
+                   ~filter_site:(case_site ~tag ~role:"paid.filter" paid_span)
+                   ~sum_site:(case_site ~tag ~role:"paid.sum" span)
+                   ~threshold_site:(case_site ~tag ~role:"paid.threshold" span)
+                   ~overflow_site:(case_site ~tag ~role:"paid.overflow" span)
+                   ~reject:"pascard: value paid below minimum"
+                   ~overflow_reject:"pascard: too many paid outputs" ~success)))
   | P.V2_redeemer_sha256 { digest = P.Bytes_lit (digest, _); _ } -> (
       match hex_bytes digest with
-      | None -> Error general_unsupported_error
+      | None -> Error (`Shape general_unsupported_error)
       | Some digest_bytes ->
-          F.redeemer_hash_is ~scope ~context_var ~digest:digest_bytes
-            ~site:(case_site ~tag ~role:"sha256" span)
-            ~reject:"pascard: redeemer sha256 mismatch" ~success)
-  | _ -> Error general_unsupported_error
+          of_frag
+            (F.redeemer_hash_is ~scope ~context_var ~digest:digest_bytes
+               ~site:(case_site ~tag ~role:"sha256" span)
+               ~reject:"pascard: redeemer sha256 mismatch" ~success))
+  | _ -> Error (`Shape general_unsupported_error)
 
-let compose_general_arm ~scope ~context_var (arm : P.v2_case_arm) =
+let compose_general_arm ~scope ~context_var ~datum_index (arm : P.v2_case_arm) =
   let tag = arm.P.constructor.P.tag in
   match List.rev arm.P.body with
-  | P.V2_accept accept_span :: prefix_rev ->
+  | P.V2_accept accept_span :: prefix_rev -> (
       let requires = List.rev prefix_rev in
-      let* terminal =
+      match
         F.unit_success ~scope
           ~site:(case_site ~tag ~role:"accept" accept_span)
-      in
-      List.fold_right
-        (fun stmt acc ->
-          let* success = acc in
-          match stmt with
-          | P.V2_require (pred, span) ->
-              wrap_general_require ~scope ~context_var ~tag pred span success
-          | P.V2_accept _ | P.V2_case _ -> Error general_unsupported_error)
-        requires (Ok terminal)
-  | _ -> Error general_unsupported_error
+      with
+      | Error err -> Error (`Shape err)
+      | Ok terminal ->
+          List.fold_right
+            (fun stmt acc ->
+              let* success = acc in
+              match stmt with
+              | P.V2_require (pred, span) ->
+                  wrap_general_require ~scope ~context_var ~tag ~datum_index pred
+                    span success
+              | P.V2_accept _ | P.V2_case _ ->
+                  Error (`Shape general_unsupported_error))
+            requires (Ok terminal))
+  | _ -> Error (`Shape general_unsupported_error)
 
 let first_unsupported_span (arm : P.v2_case_arm) =
   List.find_map
@@ -1169,10 +1285,15 @@ let first_unsupported_span (arm : P.v2_case_arm) =
       | P.V2_require (pred, span) -> (
           match pred with
           | P.V2_signed_by { signer = P.Bytes_lit _; _ }
+          | P.V2_signed_by { signer = P.Bytes_datum _; _ }
           | P.V2_validity_starts_at_or_after { deadline = P.Int_lit _; _ }
+          | P.V2_validity_starts_at_or_after { deadline = P.Int_datum _; _ }
+          | P.V2_validity_starts_after { deadline = P.Int_datum _; _ }
           | P.V2_validity_datum_deadline _
           | P.V2_value_paid_to_at_least
               { beneficiary = P.Bytes_lit _; amount = P.Int_lit _; _ }
+          | P.V2_value_paid_to_at_least
+              { beneficiary = P.Bytes_datum _; amount = P.Int_datum _; _ }
           | P.V2_redeemer_sha256 { digest = P.Bytes_lit _; _ } ->
               None
           | _ -> Some span)
@@ -1226,20 +1347,26 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
     when context.P.typ = P.Scalar P.ScriptContext && context.P.immutable
          && same_context context entry_context && default = [] && arms <> []
          && not (is_canonical_vault_lit_pair arms) -> (
+      let datum_index ~span name =
+        record_datum_index ~span program.P.records name
+      in
       let rec lower_arms acc = function
         | [] -> Ok (List.rev acc)
         | (arm : P.v2_case_arm) :: rest -> (
-            match compose_general_arm ~scope ~context_var:context.P.spelling arm
+            match
+              compose_general_arm ~scope ~context_var:context.P.spelling
+                ~datum_index arm
             with
-            | Error err
-              when String.equal (F.error_code err) general_unsupported_error.F.code
-              ->
+            | Error (`Refused diagnostic) -> Error (`Located diagnostic)
+            | Error (`Shape err)
+              when String.equal (F.error_code err)
+                     general_unsupported_error.F.code ->
                 Error
                   (`Unsupported
                      (Option.value
                         (first_unsupported_span arm)
                         ~default:arm.P.span))
-            | Error err -> Error (`Frag err)
+            | Error (`Shape err) -> Error (`Frag err)
             | Ok branch_body ->
                 let branch =
                   { F.constr_tag = arm.P.constructor.P.tag;
@@ -1252,6 +1379,7 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
                 lower_arms (branch :: acc) rest)
       in
       match lower_arms [] arms with
+      | Error (`Located diagnostic) -> Some (Family_located diagnostic)
       | Error (`Unsupported span) ->
           Some (Family_located (general_unsupported_diagnostic span))
       | Error (`Frag err) -> Some (Family_built (Error err))
@@ -1263,17 +1391,30 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
               branches
           in
           let projection = site "case.projection" projection_span in
-          Some
-            (Family_built
-               (F.with_decoded_context ~purpose:F.Guard_spending ~scope
-                  ~context_var:context.P.spelling ~decoder_use_site:projection
-                  ~stable_projection_site:(Some projection)
-                  ~reject:"pascard: unknown action"
-                  ~body:(fun decoded ->
-                    F.dispatch_redeemer_constr_in_context ~context:decoded
-                      ~branches:ordered
-                      ~dispatch_site:(site "case.dispatch" case_span)
-                      ~reject:"pascard: unknown action"))))
+          let dispatch =
+            F.with_decoded_context ~purpose:F.Guard_spending ~scope
+              ~context_var:context.P.spelling ~decoder_use_site:projection
+              ~stable_projection_site:(Some projection)
+              ~reject:"pascard: unknown action"
+              ~body:(fun decoded ->
+                F.dispatch_redeemer_constr_in_context ~context:decoded
+                  ~branches:ordered
+                  ~dispatch_site:(site "case.dispatch" case_span)
+                  ~reject:"pascard: unknown action")
+          in
+          let fragment =
+            match program.P.records with
+            | [ record ] when record.P.fields <> [] ->
+                let* inner = dispatch in
+                F.guard_spending_datum_constr ~scope
+                  ~context_var:context.P.spelling ~constr_tag:0
+                  ~constr_arity:(List.length record.P.fields)
+                  ~site:(site "case.datum.constr" projection_span)
+                  ~reject:"pascard: datum constructor shape mismatch"
+                  ~success:inner
+            | _ -> dispatch
+          in
+          Some (Family_built fragment))
   | _ -> None
 
 let use_teaching_route ?purpose (program : P.v2_program) =

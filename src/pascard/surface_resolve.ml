@@ -704,6 +704,101 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         else duplicate_sets (key decl.S.name.S.spelling :: seen) rest
   in
   duplicate_sets [] program.S.sets;
+  let rec duplicate_records seen = function
+    | [] -> ()
+    | (decl : S.v2_record_decl) :: rest ->
+        if List.exists (fun name -> String.equal name (key decl.S.name.S.spelling)) seen then
+          let previous =
+            List.find
+              (fun (prior : S.v2_record_decl) ->
+                String.equal (key prior.S.name.S.spelling)
+                  (key decl.S.name.S.spelling))
+              program.S.records
+          in
+          add ~related:previous.S.name.S.span "PASC-P5-E001"
+            decl.S.name.S.span
+            (Printf.sprintf "duplicate record type %S" decl.S.name.S.spelling)
+        else duplicate_records (key decl.S.name.S.spelling :: seen) rest
+  in
+  duplicate_records [] program.S.records;
+  (match program.S.records with
+   | [] | [ _ ] -> ()
+   | first :: second :: _ ->
+       add ~related:first.S.name.S.span "PASC-P5-E023" second.S.name.S.span
+         "exactly one datum record is required; do not guess among multiple records");
+  let record_field_scalar = function
+    | S.Scalar S.PaymentKeyHash -> Some P.PaymentKeyHash
+    | S.Scalar S.Integer -> Some P.Integer
+    | S.Scalar S.PosixTime -> Some P.PosixTime
+    | S.Scalar S.Lovelace -> Some P.Lovelace
+    | _ -> None
+  in
+  let typed_records =
+    List.map
+      (fun (decl : S.v2_record_decl) ->
+        let rec walk_fields seen acc = function
+          | [] -> List.rev acc
+          | (field : S.v2_record_field) :: rest ->
+              let field_key = key field.S.field_name.S.spelling in
+              if List.mem field_key seen then (
+                add "PASC-P5-E001" field.S.field_name.S.span
+                  (Printf.sprintf "duplicate record field %S"
+                     field.S.field_name.S.spelling);
+                walk_fields seen acc rest)
+              else
+                let typ =
+                  match record_field_scalar field.S.typ with
+                  | Some scalar -> scalar
+                  | None ->
+                      add "PASC-P5-E005" field.S.span
+                        (Printf.sprintf
+                           "record field %S must have type PaymentKeyHash, \
+                            Integer, PosixTime, or Lovelace"
+                           field.S.field_name.S.spelling);
+                      P.Integer
+                in
+                let typed =
+                  { P.name = field.S.field_name.S.spelling; typ;
+                    span = field.S.span }
+                in
+                walk_fields (field_key :: seen) (typed :: acc) rest
+        in
+        { P.name = decl.S.name.S.spelling;
+          fields = walk_fields [] [] decl.S.fields;
+          span = decl.S.span })
+      program.S.records
+  in
+  let find_record_field (name : S.ident) =
+    match program.S.records with
+    | [] ->
+        add "PASC-P5-E023" name.S.span
+          (Printf.sprintf
+             "Datum.%s used but no record is declared; declare a record for \
+              datum fields"
+             name.S.spelling);
+        None
+    | _ :: _ :: _ ->
+        add "PASC-P5-E023" name.S.span
+          (Printf.sprintf
+             "Datum.%s used but more than one record is declared; declare \
+              exactly one datum record"
+             name.S.spelling);
+        None
+    | [ record ] ->
+        let rec find = function
+          | [] ->
+              add "PASC-P5-E023" name.S.span
+                (Printf.sprintf "unknown datum field %S" name.S.spelling);
+              None
+          | (field : S.v2_record_field) :: rest ->
+              if
+                String.equal (key field.S.field_name.S.spelling)
+                  (key name.S.spelling)
+              then Some field
+              else find rest
+        in
+        find record.S.fields
+  in
   let set_types =
     List.map
       (fun ((id, decl) : int * S.v2_set_decl) ->
@@ -1088,7 +1183,18 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         match decode_quoted_pkh span value with
         | Some decoded -> P.Bytes_lit (decoded, span)
         | None -> P.Bytes_lit ("<invalid>", span))
-    | S.Datum_field_ref { field; _ } -> P.Bytes_datum field.S.spelling
+    | S.Datum_field_ref { field; _ } ->
+        (match find_record_field field with
+         | None -> P.Bytes_datum field.S.spelling
+         | Some declared -> (
+             match declared.S.typ with
+             | S.Scalar S.PaymentKeyHash -> P.Bytes_datum field.S.spelling
+             | _ ->
+                 add "PASC-P5-E005" field.S.span
+                   (Printf.sprintf
+                      "datum field %S has type %s, expected PaymentKeyHash"
+                      field.S.spelling (v2_type_name declared.S.typ));
+                 P.Bytes_datum field.S.spelling))
     | S.Identifier ident -> (
         match find_pkh_constant ident.S.spelling with
         | Some constant -> P.Bytes_lit (constant.P.value, ident.S.span)
@@ -1108,7 +1214,20 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
   let expect_int_operand expr =
     match expr with
     | S.Integer_literal { value; _ } -> P.Int_lit value
-    | S.Datum_field_ref { field; _ } -> P.Int_datum field.S.spelling
+    | S.Datum_field_ref { field; _ } ->
+        (match find_record_field field with
+         | None -> P.Int_datum field.S.spelling
+         | Some declared -> (
+             match declared.S.typ with
+             | S.Scalar S.Integer | S.Scalar S.PosixTime | S.Scalar S.Lovelace ->
+                 P.Int_datum field.S.spelling
+             | _ ->
+                 add "PASC-P5-E005" field.S.span
+                   (Printf.sprintf
+                      "datum field %S has type %s, expected Integer, PosixTime, \
+                       or Lovelace"
+                      field.S.spelling (v2_type_name declared.S.typ));
+                 P.Int_datum field.S.spelling))
     | _ ->
         add "PASC-P5-E005" (S.span_of_expr expr)
           "expected an integer literal or Datum.<field>";
@@ -1119,7 +1238,9 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     match expr with
     | S.Payment_key_hash_literal { value; span } -> P.Bytes_lit (value, span)
     | S.String_literal { value; span } -> P.Bytes_lit (value, span)
-    | S.Datum_field_ref { field; _ } -> P.Bytes_datum field.S.spelling
+    | S.Datum_field_ref { field; _ } ->
+        ignore (find_record_field field);
+        P.Bytes_datum field.S.spelling
     | _ ->
         add "PASC-P5-E010" use_span
           "expected a sha256 digest literal or Datum.<field>";
@@ -1153,6 +1274,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         P.V2_validity_starts_after
           { context = expect_context context; deadline = deadline_value; span }
     | S.V2_validity_datum_deadline { context; span; _ } ->
+        ignore (find_record_field { S.spelling = "deadline"; span });
         P.V2_validity_datum_deadline { context = expect_context context; span }
     | S.V2_redeemer_message { context; message; span; _ } ->
         let message_value =
@@ -1426,7 +1548,8 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
   else
     Ok { P.name = program.S.name.S.spelling; name_span = program.S.name.S.span;
          parameters; purpose = program.S.purpose; sets = List.map snd set_types;
-         constants; pkh_constants; actions; body; span = program.S.span }
+         constants; pkh_constants; actions; records = typed_records; body;
+         span = program.S.span }
   with Resolve_refused -> Error (List.rev !diagnostics)
 
 let resolve_v2 (program : S.v2_program) =

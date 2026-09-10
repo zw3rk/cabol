@@ -189,6 +189,18 @@ type v2_action_decl = {
   span : span;
 }
 
+type v2_record_field = {
+  field_name : ident;
+  typ : type_ref;
+  span : span;
+}
+
+type v2_record_decl = {
+  name : ident;
+  fields : v2_record_field list;
+  span : span;
+}
+
 type v2_requirement =
   | V2_signed_by of {
       context : ident;
@@ -280,6 +292,7 @@ type v2_program = {
   sets : v2_set_decl list;
   constants : v2_const_decl list;
   actions : v2_action_decl list;
+  records : v2_record_decl list;
   body : v2_statement list;
   span : span;
 }

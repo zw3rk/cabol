@@ -54,6 +54,10 @@ let fc01_port_bound =
   Printf.sprintf
     {|program FamilyVesting;
 params Context
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
 %s
 begin
   require Context.Tx.SignedBy(ben);
@@ -114,6 +118,12 @@ end.
 let fc05_local =
   {|program VaultClaimCancelV2;
 params Context
+type VaultDatum record
+  beneficiary: PaymentKeyHash;
+  custodian: PaymentKeyHash;
+  deadline: Integer;
+  minimum: Integer;
+end;
 type RecoveryAction = (Claim, Cancel);
 begin
   case Context.Redeemer of

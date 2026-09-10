@@ -35,6 +35,7 @@ type fc05_family_plan = {
   claim_paid_index : int;
   claim_minimum_index : int;
   cancel_signer_index : int;
+  datum_arity : int;
   spans : family_spans;
 }
 
@@ -46,6 +47,7 @@ type fc06_family_plan = {
   claim_hashlock_index : int;
   refund_seller_index : int;
   refund_deadline_index : int;
+  datum_arity : int;
   spans : family_spans;
 }
 
@@ -181,7 +183,7 @@ let build_fc05_fragment ~scope (plan : fc05_family_plan) :
           ~reject:"pascard-family-fc05: unknown vault action")
   in
   F.guard_spending_datum_constr ~scope ~context_var:plan.context_name
-    ~constr_tag:0 ~constr_arity:4
+    ~constr_tag:0 ~constr_arity:plan.datum_arity
     ~site:(s "fc05.datum.constr" spans.projection)
     ~reject:"pascard-family-fc05: datum constructor shape mismatch"
     ~success:inner
@@ -299,7 +301,7 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
           ~reject:"pascard-family-fc06: unknown htlc action")
   in
   F.guard_spending_datum_constr ~scope ~context_var:plan.context_name
-    ~constr_tag:0 ~constr_arity:4
+    ~constr_tag:0 ~constr_arity:plan.datum_arity
     ~site:(s "fc06.datum.constr" spans.projection)
     ~reject:"pascard-family-fc06: datum constructor shape mismatch"
     ~success:inner

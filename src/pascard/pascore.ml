@@ -231,7 +231,7 @@ type pkh_constant = {
 }
 
 (** Literal vs datum-field operand. Field spellings name Constr indices on
-    the family FC05/FC06 ABI; unknown names are a located family error. *)
+    the declared datum record; unknown names are a located family error. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
@@ -308,6 +308,18 @@ type v2_action = {
   span : Surface_ast.span;
 }
 
+type v2_record_field = {
+  name : string;
+  typ : scalar;
+  span : Surface_ast.span;
+}
+
+type v2_record = {
+  name : string;
+  fields : v2_record_field list;
+  span : Surface_ast.span;
+}
+
 type v2_statement =
   | V2_accept of Surface_ast.span
   | V2_require of v2_predicate * Surface_ast.span
@@ -334,6 +346,7 @@ type v2_program = {
   constants : set_value list;
   pkh_constants : pkh_constant list;
   actions : v2_action list;
+  records : v2_record list;
   body : v2_statement list;
   span : Surface_ast.span;
 }
@@ -375,6 +388,16 @@ let rec equal_v2_semantic a b =
                 && a.owner.id = b.owner.id)
               a.constructors b.constructors)
        a.actions b.actions
+  && List.length a.records = List.length b.records
+  && List.for_all2
+       (fun (a : v2_record) (b : v2_record) ->
+         String.equal a.name b.name
+         && List.length a.fields = List.length b.fields
+         && List.for_all2
+              (fun (a : v2_record_field) (b : v2_record_field) ->
+                String.equal a.name b.name && a.typ = b.typ)
+              a.fields b.fields)
+       a.records b.records
   && a.purpose = b.purpose
   && List.length a.body = List.length b.body
   && List.for_all2
