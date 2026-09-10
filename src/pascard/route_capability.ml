@@ -1,7 +1,8 @@
 (** Internal capability-by-route ledger for enrolled PasCard public sources.
 
-    A purpose is claimed only when retained UPLC enforces it. V2 may parse
-    Spending and Minting; other purposes are unsupported at the v2 owner. *)
+    A purpose is claimed only when retained UPLC enforces it. V2 parses all
+    six Plutus V3 purposes. Remaining-purpose empty accept is a purpose-gated
+    residual (GEN-7), not an FC00 catalog. *)
 
 module Purpose = Cabol_kernel.Script_context
 
@@ -15,18 +16,22 @@ type enrolled = {
   claim : purpose_claim;
 }
 
+let parsed_purposes =
+  [ Purpose.Spending; Purpose.Minting; Purpose.Rewarding; Purpose.Certifying;
+    Purpose.Voting; Purpose.Proposing ]
+
 let spending_enforced rel id =
   { id;
     rel_source = rel;
     required_purpose = Purpose.Spending;
-    parsed_purposes = [ Purpose.Spending; Purpose.Minting ];
+    parsed_purposes;
     claim = Enforced Purpose.Spending }
 
 let minting_enforced rel id =
   { id;
     rel_source = rel;
     required_purpose = Purpose.Minting;
-    parsed_purposes = [ Purpose.Spending; Purpose.Minting ];
+    parsed_purposes;
     claim = Enforced Purpose.Minting }
 
 let enrolled : enrolled list =

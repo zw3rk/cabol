@@ -698,8 +698,10 @@ let purpose_mutation (id, rel, _) =
   let mutated =
     match id with
     | "FC00" ->
+        (* Empty accept is GEN-7 purpose-generic. Keep a parse-level
+           refusal with an unknown purpose token. *)
         replace_first source "params Context\n"
-          "params Context\npurpose rewarding\n"
+          "params Context\npurpose not-a-purpose\n"
     | "FC01-claim" ->
         replace_first source "params Context\n"
           "params Context\npurpose minting\n"
@@ -707,11 +709,13 @@ let purpose_mutation (id, rel, _) =
         replace_first source "params Context;\n"
           "params Context\npurpose minting\n"
     | "FC01-refund" ->
+        (* Signer-only teaching legs compose under a remaining purpose.
+           Keep a parse-level refusal with an unknown purpose token. *)
         replace_first source "params Context\n"
-          "params Context\npurpose rewarding\n"
+          "params Context\npurpose not-a-purpose\n"
     | "FC02" ->
         replace_first source "params Context\n"
-          "params Context\npurpose rewarding\n"
+          "params Context\npurpose not-a-purpose\n"
     | "FC03" ->
         replace_first source "params Context\n"
           "params Context\npurpose minting\n"
