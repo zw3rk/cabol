@@ -171,10 +171,18 @@ let v2_atom ~filename cursor =
   | [] -> Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ~filename) "expected an expression")
 
 let deadline_requirement context validity start_token close cursor deadline =
-  Ok
-    ( S.V2_validity_starts_at_or_after
-        { context; validity; deadline; span = v2_span start_token close },
-      cursor )
+  match deadline with
+  | S.Datum_field_ref { field; _ }
+    when String.equal (String.lowercase_ascii field.S.spelling) "deadline" ->
+      Ok
+        ( S.V2_validity_datum_deadline
+            { context; validity; span = v2_span start_token close },
+          cursor )
+  | _ ->
+      Ok
+        ( S.V2_validity_starts_at_or_after
+            { context; validity; deadline; span = v2_span start_token close },
+          cursor )
 
 let v2_context_requirement ~filename context cursor start_token =
   let* _, cursor = v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in

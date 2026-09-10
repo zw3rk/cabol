@@ -1274,6 +1274,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         P.V2_validity_starts_after
           { context = expect_context context; deadline = deadline_value; span }
     | S.V2_validity_datum_deadline { context; span; _ } ->
+        ignore (find_record_field { S.spelling = "deadline"; span });
         P.V2_validity_datum_deadline { context = expect_context context; span }
     | S.V2_redeemer_message { context; message; span; _ } ->
         let message_value =

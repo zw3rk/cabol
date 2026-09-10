@@ -152,6 +152,12 @@ let fc05_dispatch ~claim_signer ~paid_beneficiary =
   Printf.sprintf
     {|program VaultClaimCancelV2;
 params Context
+type VaultDatum record
+  beneficiary: PaymentKeyHash;
+  custodian: PaymentKeyHash;
+  deadline: Integer;
+  minimum: Integer;
+end;
 type RecoveryAction = (Claim, Cancel);
 begin
   case Context.Redeemer of
@@ -185,9 +191,10 @@ let test_claim_signed_by_custodian_reads_index_1 _ =
 
 let test_unknown_fc05_datum_field_located _ =
   let src = fc05_dispatch ~claim_signer:"owner" ~paid_beneficiary:"beneficiary" in
-  (* SignedBy(Datum.owner) sits on line 7 of [fc05_dispatch]. *)
+  (* SignedBy(Datum.owner) sits on line 13 of [fc05_dispatch] after the
+     four-field record header. The record does not declare [owner]. *)
   assert_located_refusal ~label:"unknown Datum.owner" ~code:"PASC-P5-E023"
-    ~line:7 src
+    ~line:13 src
 
 let test_vault_pascard_still_binds_frozen_abi _ =
   let src = read_file (Filename.concat fc05_cell "vault.pascard") in

@@ -447,6 +447,10 @@ let datum_shortcut_source =
   {|program DatumShortcut;
 params Context
 purpose spending
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
 begin
   require Context.Tx.SignedBy(Datum.beneficiary);
   require Context.Validity.StartsAtOrAfter(Datum.deadline);
@@ -489,24 +493,32 @@ let datum_unknown_signer_source =
   {|program DatumUnknownSigner;
 params Context
 purpose spending
+type VaultDatum record
+  custodian: PaymentKeyHash;
+  deadline: Integer;
+end;
 begin
   require Context.Tx.SignedBy(Datum.custodian);
   require Context.Validity.StartsAtOrAfter(Datum.deadline);
   accept
 end.|}
 
-(* Line 5: "  require Context.Tx.SignedBy(Datum.custodian);"
-   (program/params/purpose/begin precede it)
+(* Line 9: "  require Context.Tx.SignedBy(Datum.custodian);"
+   (program/params/purpose/record/begin precede it)
    len=47 → columns 3..47 inclusive, exclusive end 48. *)
 let test_datum_unknown_signer_field_e022 _ =
   assert_exact_unsupported ~label:"unknown Datum signer field"
-    ~line:5 ~col_start:3 ~col_end:48 datum_unknown_signer_source
+    ~line:9 ~col_start:3 ~col_end:48 datum_unknown_signer_source
 
 (* Extra duplicate Validity_datum must not collapse into one Datum_bound. *)
 let datum_duplicate_validity_source =
   {|program DatumDupValidity;
 params Context
 purpose spending
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
 begin
   require Context.Tx.SignedBy(Datum.beneficiary);
   require Context.Validity.StartsAtOrAfter(Datum.deadline);
@@ -514,28 +526,32 @@ begin
   accept
 end.|}
 
-(* Line 7: second deadline require (extra datum leg after the exact pair).
+(* Line 11: second deadline require (extra datum leg after the exact pair).
    len=59 → columns 3..59 inclusive, exclusive end 60. *)
 let test_datum_duplicate_validity_e022 _ =
   assert_exact_unsupported ~label:"duplicate Datum.deadline validity"
-    ~line:7 ~col_start:3 ~col_end:60 datum_duplicate_validity_source
+    ~line:11 ~col_start:3 ~col_end:60 datum_duplicate_validity_source
 
 (* Unknown Validity_datum field must not compile as the deadline shortcut. *)
 let datum_unknown_validity_source =
   {|program DatumUnknownValidity;
 params Context
 purpose spending
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  unlock_time: Integer;
+end;
 begin
   require Context.Tx.SignedBy(Datum.beneficiary);
   require Context.Validity.StartsAtOrAfter(Datum.unlock_time);
   accept
 end.|}
 
-(* Line 6: "  require Context.Validity.StartsAtOrAfter(Datum.unlock_time);"
+(* Line 10: "  require Context.Validity.StartsAtOrAfter(Datum.unlock_time);"
    len=62 → columns 3..62 inclusive, exclusive end 63. *)
 let test_datum_unknown_validity_field_e022 _ =
   assert_exact_unsupported ~label:"unknown Datum validity field"
-    ~line:6 ~col_start:3 ~col_end:63 datum_unknown_validity_source
+    ~line:10 ~col_start:3 ~col_end:63 datum_unknown_validity_source
 
 (* —— 9. Deliberate unsupported: literal StartsAfter (FC06-only) —— *)
 
@@ -857,6 +873,10 @@ let fixed_signer_datum_deadline_source =
   {|program FixedSignerDatumDeadline;
 params Context
 purpose spending
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
 begin
   require Context.Tx.SignedBy(ben);
   require Context.Validity.StartsAtOrAfter(Datum.deadline);
@@ -930,11 +950,11 @@ let test_fixed_signer_plus_validity_datum _ =
                 && m.Smr.original_column = col0)
               decoded.Smr.named_mappings
           in
-          (* L5 SignedBy(ben); L6 StartsAtOrAfter(Datum.deadline) — Ast col 3. *)
-          assert_bool "teaching.signer a4g at fixed SignedBy (L5C3)"
-            (has_named ~stable:"teaching.signer.L5C3" ~line0:4 ~col0:3);
-          assert_bool "datum-deadline at Validity_datum REQUIRE (L6C3)"
-            (has_named ~stable:"datum-deadline" ~line0:5 ~col0:3)
+          (* L9 SignedBy(ben); L10 StartsAtOrAfter(Datum.deadline) — Ast col 3. *)
+          assert_bool "teaching.signer a4g at fixed SignedBy (L9C3)"
+            (has_named ~stable:"teaching.signer.L9C3" ~line0:8 ~col0:3);
+          assert_bool "datum-deadline at Validity_datum REQUIRE (L10C3)"
+            (has_named ~stable:"datum-deadline" ~line0:9 ~col0:3)
 
 (* —— Fixed Signer + Validity_datum: source order must survive lowering ——
    Partitioned lowering wraps deadline outside every signer, so Signer→deadline
@@ -946,6 +966,10 @@ let fixed_deadline_then_signer_source =
   {|program FixedDeadlineThenSigner;
 params Context
 purpose spending
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
 begin
   require Context.Validity.StartsAtOrAfter(Datum.deadline);
   require Context.Tx.SignedBy(ben);
@@ -1083,21 +1107,28 @@ let fixed_signer_unknown_validity_source =
   {|program FixedSignerUnknownValidity;
 params Context
 purpose spending
+type VestingDatum record
+  unlock_time: Integer;
+end;
 begin
   require Context.Tx.SignedBy(ben);
   require Context.Validity.StartsAtOrAfter(Datum.unlock_time);
   accept
 end.|}
 
-(* L6 unlock_time require: len=62 → columns 3..62 inclusive, exclusive end 63. *)
+(* L9 unlock_time require: len=62 → columns 3..62 inclusive, exclusive end 63. *)
 let test_fixed_signer_unknown_validity_e022_at_datum _ =
   assert_exact_unsupported ~label:"fixed Signer + unknown Datum.unlock_time"
-    ~line:6 ~col_start:3 ~col_end:63 fixed_signer_unknown_validity_source
+    ~line:9 ~col_start:3 ~col_end:63 fixed_signer_unknown_validity_source
 
 let fixed_signer_duplicate_validity_source =
   {|program FixedSignerDupValidity;
 params Context
 purpose spending
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
 begin
   require Context.Tx.SignedBy(ben);
   require Context.Validity.StartsAtOrAfter(Datum.deadline);
@@ -1105,11 +1136,11 @@ begin
   accept
 end.|}
 
-(* L7 second deadline require (extra after the accepted pair shape). *)
+(* L11 second deadline require (extra after the accepted pair shape). *)
 let test_fixed_signer_duplicate_validity_e022_at_extra _ =
   assert_exact_unsupported
     ~label:"fixed Signer + duplicate Datum.deadline"
-    ~line:7 ~col_start:3 ~col_end:60 fixed_signer_duplicate_validity_source
+    ~line:11 ~col_start:3 ~col_end:60 fixed_signer_duplicate_validity_source
 
 (* —— General E022 ownership: first combination-breaking leg, not the valid Signer —— *)
 
@@ -1117,6 +1148,10 @@ let fixed_signer_deadline_then_paid_source =
   {|program FixedSignerDeadlinePaid;
 params Context
 purpose spending
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
 begin
   require Context.Tx.SignedBy(ben);
   require Context.Validity.StartsAtOrAfter(Datum.deadline);
@@ -1124,16 +1159,20 @@ begin
   accept
 end.|}
 
-(* L7 Paid REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
+(* L11 Paid REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
 let test_fixed_signer_deadline_paid_e022_at_paid _ =
   assert_exact_unsupported
     ~label:"fixed Signer+deadline then Paid"
-    ~line:7 ~col_start:3 ~col_end:50 fixed_signer_deadline_then_paid_source
+    ~line:11 ~col_start:3 ~col_end:50 fixed_signer_deadline_then_paid_source
 
 let fixed_signer_then_signer_datum_deadline_source =
   {|program FixedSignerPlusSignerDatum;
 params Context
 purpose spending
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
 begin
   require Context.Tx.SignedBy(ben);
   require Context.Tx.SignedBy(Datum.beneficiary);
@@ -1141,11 +1180,11 @@ begin
   accept
 end.|}
 
-(* L6 conflicting Signer_datum REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
+(* L10 conflicting Signer_datum REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
 let test_fixed_signer_then_signer_datum_e022_at_signer_datum _ =
   assert_exact_unsupported
     ~label:"fixed Signer then Signer_datum+deadline"
-    ~line:6 ~col_start:3 ~col_end:50 fixed_signer_then_signer_datum_deadline_source
+    ~line:10 ~col_start:3 ~col_end:50 fixed_signer_then_signer_datum_deadline_source
 
 (* Unlowerable Redeemer.Sha256 digest must keep a located E022 on the REQUIRE.
    Odd-length hex fails hex_bytes inside wrap_leg; that must not become a
@@ -1276,18 +1315,18 @@ let test_teaching_source_map_filename_and_uplc _ =
                 && m.Smr.original_column = col0)
               decoded.Smr.named_mappings
           in
-          (* L3 purpose → Ast col 1; L5/L6 requires → Ast col 3.
+          (* L3 purpose → Ast col 1; L9/L10 requires → Ast col 3.
              Writer stores Ast.col_start as original_column (not col-1).
              Declared-purpose routes have no unique retained ACCEPT binder —
              do not assert an ACCEPT named mapping. *)
-          assert_bool "datum-beneficiary at signer REQUIRE (L5C3)"
-            (has_named ~stable:"datum-beneficiary" ~line0:4 ~col0:3);
-          assert_bool "signer-bound at signer REQUIRE (L5C3)"
-            (has_named ~stable:"signer-bound" ~line0:4 ~col0:3);
-          assert_bool "datum-deadline at validity REQUIRE (L6C3)"
-            (has_named ~stable:"datum-deadline" ~line0:5 ~col0:3);
-          assert_bool "validity-bound at validity REQUIRE (L6C3)"
-            (has_named ~stable:"validity-bound" ~line0:5 ~col0:3);
+          assert_bool "datum-beneficiary at signer REQUIRE (L9C3)"
+            (has_named ~stable:"datum-beneficiary" ~line0:8 ~col0:3);
+          assert_bool "signer-bound at signer REQUIRE (L9C3)"
+            (has_named ~stable:"signer-bound" ~line0:8 ~col0:3);
+          assert_bool "datum-deadline at validity REQUIRE (L10C3)"
+            (has_named ~stable:"datum-deadline" ~line0:9 ~col0:3);
+          assert_bool "validity-bound at validity REQUIRE (L10C3)"
+            (has_named ~stable:"validity-bound" ~line0:9 ~col0:3);
           assert_bool "purpose guard at PURPOSE keyword (L3C1)"
             (has_purpose ~line0:2 ~col0:1))
 
