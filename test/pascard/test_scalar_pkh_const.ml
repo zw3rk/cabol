@@ -4,8 +4,8 @@
    require Context.Tx.SignedBy(ben);
 
    Value (decoded bytes), not the constant name, drives the artifact and
-   signer behavior. Undeclared bare atoms in a PaymentKeyHash position are a
-   located error; they must not become UTF-8 teaching literals. *)
+   signer behavior. Undeclared short labels remain teaching UTF-8 atoms.
+   Unbound hex-shaped idents (56 or near-width 54–58) are a located error. *)
 
 open OUnit2
 
@@ -347,19 +347,57 @@ let test_unused_scalar_const_route_invariant _ =
     (Eval.is_unit_success (Eval.evaluate_validator_with_data bare malformed))
     (Eval.is_unit_success (Eval.evaluate_validator_with_data unused malformed))
 
-(** − Undeclared bare atoms in a PaymentKeyHash position are a located
-    error, not a UTF-8 teaching literal baked into the artifact. *)
-let undeclared_bne_source =
-  {|program ScalarPkhConst;
+(** + Undeclared short labels remain teaching UTF-8 atoms. *)
+let test_residual_undeclared_bare_name_still_teaching _ =
+  let src = program ~const_lines:"" ~signer:"bne" in
+  let arts = assert_compile_ok "teaching bne" src in
+  (match V2.parse ~filename:"teaching-bne.pascard" src with
+   | Error error ->
+       assert_failure
+         ("parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
+   | Ok parsed -> (
+       match parsed.V2.typed.P.body with
+       | P.V2_require (P.V2_signed_by { signer; _ }, _) :: _ -> (
+           match signer with
+           | P.Bytes_lit (value, _) ->
+               assert_equal ~msg:"teaching atom is UTF-8 bne" "bne" value
+           | P.Bytes_datum _ ->
+               assert_failure "expected Bytes_lit teaching atom, not Datum")
+       | _ -> assert_failure "expected SignedBy require"));
+  assert_bool "teaching bne accepts UTF-8 signatory"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data arts (spending ~signatories:[ "bne" ])));
+  assert_bool "teaching bne rejects other signatory"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data arts
+          (spending ~signatories:[ "other" ])))
+
+(** − Unbound hex-shaped PKH idents (exact 56 or near-width 54–58) refuse.
+    The lexer emits IDENT for hexdigit+ runs that are not pure digits, so
+    these unquoted spellings reach resolve. *)
+let hex56_ident =
+  "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+
+let hex55_ident =
+  "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbee"
+
+let signed_by_ident ident =
+  Printf.sprintf
+    {|program ScalarPkhConst;
 params Context
 begin
-  require Context.Tx.SignedBy(bne);
+  require Context.Tx.SignedBy(%s);
   accept
 end.|}
+    ident
 
-let test_undeclared_bare_name_refused _ =
-  assert_located_refusal ~label:"undeclared bne" ~code:"PASC-P5-E005" ~line:4
-    undeclared_bne_source
+let test_hex_shaped_bare_name_refused _ =
+  assert_equal ~msg:"56-hex ident width" 56 (String.length hex56_ident);
+  assert_equal ~msg:"55-hex ident width" 55 (String.length hex55_ident);
+  assert_located_refusal ~label:"56-hex ident" ~code:"PASC-P5-E005" ~line:4
+    (signed_by_ident hex56_ident);
+  assert_located_refusal ~label:"55-hex ident" ~code:"PASC-P5-E005" ~line:4
+    (signed_by_ident hex55_ident)
 
 (** + A declared PaymentKeyHash constant still decodes to 28 bytes. *)
 let test_declared_bne_const_accepted _ =
@@ -1138,7 +1176,9 @@ let suite =
          >:: test_rename_preserves_artifact_and_behavior;
          "unused scalar const route invariant"
          >:: test_unused_scalar_const_route_invariant;
-         "undeclared bare name refused" >:: test_undeclared_bare_name_refused;
+         "RESIDUAL undeclared bare name still teaching"
+         >:: test_residual_undeclared_bare_name_still_teaching;
+         "hex-shaped bare name refused" >:: test_hex_shaped_bare_name_refused;
          "declared bne const accepts decoded 28 bytes"
          >:: test_declared_bne_const_accepted;
          "set const name is wrong signer type"

@@ -600,6 +600,22 @@ let v2_type_name = function
   | S.Scalar S.PosixTime -> "PosixTime"
   | S.Named name -> name.S.spelling
 
+(** Hex-alphabet check (Karda [Hex_literal] spirit). *)
+let is_hex_alphabet value =
+  String.length value > 0
+  && String.for_all
+       (function
+         | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+         | _ -> false)
+       value
+
+(** Near-digest PKH widths including exact 56. Unbound hex-shaped idents
+    must not bake as UTF-8 teaching atoms. Short teaching labels such as
+    ["bne"] / ["deadbeef"] stay teaching. *)
+let pkh_hex_shaped value =
+  let len = String.length value in
+  is_hex_alphabet value && len >= 54 && len <= 58
+
 (** Decode a quoted hex source literal after the structural length gate.
     [normalize] is the shared Residual_line_dsl keyhash/TxId normalizer.
     Teaching (unquoted) literals never enter this helper. *)
@@ -1031,6 +1047,29 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           (Printf.sprintf "unknown context %S" ident.S.spelling);
         context_binding
   in
+  let refuse_hex_shaped_pkh span value =
+    let len = String.length value in
+    let message =
+      if len = 56 then
+        Printf.sprintf
+          "undeclared hexadecimal PaymentKeyHash identifier %S must be a \
+           quoted 56-hex literal or a declared constant (unquoted hex must \
+           not become a UTF-8 teaching atom)"
+          value
+      else
+        Printf.sprintf
+          "PaymentKeyHash identifier %S looks like hexadecimal of length %d; \
+           expected exactly 56 hexadecimal characters (28 bytes), a declared \
+           constant, or a teaching label"
+          value len
+    in
+    add "PASC-P5-E005" span message;
+    P.Bytes_lit ("<invalid>", span)
+  in
+  let teaching_or_hex_shaped_pkh span value =
+    if pkh_hex_shaped value then refuse_hex_shaped_pkh span value
+    else P.Bytes_lit (value, span)
+  in
   let expect_bytes_operand expr =
     let use_span = S.span_of_expr expr in
     match expr with
@@ -1043,14 +1082,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                 add "PASC-P5-E005" span
                   "expected a PaymentKeyHash element or Datum.<field>";
                 P.Bytes_lit ("<invalid>", span)
-            | None ->
-                add "PASC-P5-E005" span
-                  (Printf.sprintf
-                     "undeclared PaymentKeyHash identifier %S (expected a \
-                      declared constant, quoted 56-hex literal, or \
-                      Datum.<field>)"
-                     value);
-                P.Bytes_lit ("<invalid>", span)))
+            | None -> teaching_or_hex_shaped_pkh span value))
     | S.String_literal { value; span } -> (
         match decode_quoted_pkh span value with
         | Some decoded -> P.Bytes_lit (decoded, span)
@@ -1066,13 +1098,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                   "expected a PaymentKeyHash element or Datum.<field>";
                 P.Bytes_lit ("<invalid>", ident.S.span)
             | None ->
-                add "PASC-P5-E005" ident.S.span
-                  (Printf.sprintf
-                     "undeclared PaymentKeyHash identifier %S (expected a \
-                      declared constant, quoted 56-hex literal, or \
-                      Datum.<field>)"
-                     ident.S.spelling);
-                P.Bytes_lit ("<invalid>", ident.S.span)))
+                teaching_or_hex_shaped_pkh ident.S.span ident.S.spelling))
     | _ ->
         add "PASC-P5-E005" use_span
           "expected a PaymentKeyHash element or Datum.<field>";

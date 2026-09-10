@@ -228,27 +228,38 @@ let test_purpose_gate _ =
   reject compiled "Rewarding ScriptInfo refused on cancel"
     (rewarding_purpose (cancel [ ("other", 0) ] [ "cust" ] 0))
 
-(* Legacy stems used undeclared teaching atoms (SignedBy(ben) / SignedBy(cust)).
-   Those are now a located PKH error; the vault dispatch remains the product
-   Constr+Just-datum artifact. *)
-let assert_stem_refuses_undeclared_pkh name =
-  let src = read_file (Filename.concat fc05_cell name) in
-  let out = Cabol_pascard.Pascard.compile_source src in
-  assert_equal ~msg:(name ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  let has_e005 =
-    List.exists
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-        && String.equal d.Cabol_backend.Diagnostic.code "PASC-P5-E005")
-      out.Cabol_backend.Compile.diagnostics
-  in
-  assert_bool (name ^ ": located PASC-P5-E005 for undeclared PKH atom") has_e005
-
+(* Stems remain teaching/literal ABI; vault is Constr+Just-datum. Both keep
+   their own acceptance, without requiring a shared ScriptContext shape. *)
 let test_stems_agree_with_dispatch _ =
   let compiled = vault_artifact () in
-  assert_stem_refuses_undeclared_pkh "claim.pascard";
-  assert_stem_refuses_undeclared_pkh "cancel.pascard";
+  let compile_stem name =
+    let out =
+      Cabol_pascard.Pascard.compile_source
+        (read_file (Filename.concat fc05_cell name))
+    in
+    match out.Cabol_backend.Compile.artifacts with
+    | Some artifact -> artifact
+    | None ->
+        assert_failure
+          (name ^ " no longer compiles through the public route: "
+          ^ String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string
+                 out.Cabol_backend.Compile.diagnostics))
+  in
+  let claim_stem = compile_stem "claim.pascard" in
+  let cancel_stem = compile_stem "cancel.pascard" in
+  let stem_claim =
+    spending_data ~redeemer:0 ~signatories:[ "ben" ] ~validity_lower:1000
+      ~outputs:[ ("ben", 40) ]
+  in
+  let stem_cancel =
+    spending_data ~redeemer:1 ~signatories:[ "cust" ] ~validity_lower:0
+      ~outputs:[ ("other", 0) ]
+  in
+  accept claim_stem "claim stem accepts literal claim evidence" stem_claim;
+  accept cancel_stem "cancel stem accepts literal cancel evidence" stem_cancel;
+  reject claim_stem "claim stem rejects cancel evidence" stem_cancel;
+  reject cancel_stem "cancel stem rejects claim evidence" stem_claim;
   accept compiled "dispatch claim Constr+Just-datum"
     (claim [ ("ben", 40) ] [ "ben" ] 1000);
   accept compiled "dispatch cancel Constr+Just-datum"
@@ -413,20 +424,19 @@ let result_exit_code result =
       assert_failure ("CLI did not exit cleanly: "
                       ^ cli_process_status_description status)
 
-(* Product FC05/FC06 dispatch sources compile and check through the public
-   pascard CLI. Legacy teaching stems with undeclared PKH atoms refuse. *)
+(* Acceptance 1 of the work order: every FC05/FC06 family source — the
+   legacy stems and the new dispatch layer — compiles and checks through the
+   public pascard CLI. *)
 let test_family_sources_through_public_cli _ =
   let executable =
     Filename.concat project_root "_build/default/src/pascard/pascard_main.exe"
   in
   skip_if (not (Sys.file_exists executable)) "pascard_main.exe not built";
-  let product_sources =
-    [ "FC05 dispatch vault", Filename.concat fc05_cell "vault.pascard";
-      "FC06 claim port", Filename.concat fc06_cell "port.pascard" ]
-  in
-  let teaching_stems =
+  let sources =
     [ "FC05 claim stem", Filename.concat fc05_cell "claim.pascard";
-      "FC05 cancel stem", Filename.concat fc05_cell "cancel.pascard" ]
+      "FC05 cancel stem", Filename.concat fc05_cell "cancel.pascard";
+      "FC05 dispatch vault", Filename.concat fc05_cell "vault.pascard";
+      "FC06 claim port", Filename.concat fc06_cell "port.pascard" ]
   in
   let outputs = ref [] in
   Fun.protect
@@ -455,26 +465,7 @@ let test_family_sources_through_public_cli _ =
             assert_equal ~msg:(label ^ ": pascard check exit")
               ~printer:string_of_int 0
               (result_exit_code check_result))
-         product_sources;
-       List.iter
-         (fun (label, path) ->
-            skip_if (not (Sys.file_exists path)) (label ^ " absent");
-            let outcome = Filename.temp_file "pascard-family-cli-" ".uplc" in
-            outputs := outcome :: !outputs;
-            let compile_result =
-              cli_process_run ~command:executable
-                (Array.of_list
-                   [ executable; "compile"; path; "-o"; outcome ])
-            in
-            assert_bool (label ^ ": undeclared PKH stem must not compile")
-              (result_exit_code compile_result <> 0);
-            let check_result =
-              cli_process_run ~command:executable
-                (Array.of_list [ executable; "check"; path ])
-            in
-            assert_bool (label ^ ": undeclared PKH stem must not check")
-              (result_exit_code check_result <> 0))
-         teaching_stems)
+         sources)
 
 (** {1 FC03/FC04 exact hex bindings (public route)}
 
@@ -729,8 +720,7 @@ let suite =
     "unknown action rejects" >:: test_unknown_action;
     "malformed redeemer rejects" >:: test_malformed_redeemer;
     "spending purpose gate" >:: test_purpose_gate;
-    "legacy stems refuse undeclared PKH; vault dispatch holds"
-    >:: test_stems_agree_with_dispatch;
+    "stems agree with dispatch" >:: test_stems_agree_with_dispatch;
     "family sources through public cli" >:: test_family_sources_through_public_cli;
     "FC03 exact hex public route" >:: test_fc03_exact_hex_public_route;
     "FC04 exact hex public route" >:: test_fc04_exact_hex_public_route;

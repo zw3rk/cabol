@@ -296,12 +296,15 @@ let test_v2_fc05_retained_artifact_evidence _ =
        FC05 route; fingerprint/pretty/compact unchanged.
        Approved canonical bounds/provenance composition: measurements use the
        same retained source, filename, output file and default configuration.
-       The Flat bytes below remain an unvalidated candidate. *)
+       The Flat bytes below remain an unvalidated candidate.
+       T8 teaching-atom restore (2026-09-10): SignedBy(beneficiary)/custodian
+       compile again as UTF-8 atoms. Fingerprint/pretty/compact unchanged;
+       map_chars 45695 -> 45709 (source-map JSON only). *)
     { fingerprint = "75566389a6e358a0058f174e15780f45";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
       pretty_chars = 256401;
       compact_chars = 114225;
-      map_chars = 45695 }
+      map_chars = 45709 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -528,7 +531,7 @@ let test_v2_fc05_retained_artifact_evidence _ =
      the unchanged limits retain their existing headroom. *)
   assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 256402);
   assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 140000);
-  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 45696);
+  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 45710);
   (* S1 rebased: Claim measured CPU 30,246,563 memory 120,140. *)
   assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 34389866);
   assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 137547);
