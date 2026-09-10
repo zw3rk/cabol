@@ -353,6 +353,15 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-6: generic sha256+signer without FC06 catalog names.
+(test
+ (name test_gen6_hashlock)
+ (modules test_gen6_hashlock)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)

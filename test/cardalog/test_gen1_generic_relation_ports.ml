@@ -3,9 +3,11 @@
     User-chosen fact/head names ([payee] / [ok]) with an exact [tx_signatory]
     body must compile as signer-present. Public typed compile must not demand
     [beneficiary] / [fc05_claim] / [hashlock]. Extra unexplained predicates
-    and extra hashlock legs stay fail-closed. A signer+paid extra leg is a
-    legal GEN-3 conjunction: it must compile as signer+paid and evaluate the
-    paid threshold, never as signer-only that ignores paid. *)
+    stay fail-closed. A signer+paid extra leg is a legal GEN-3 conjunction:
+    it must compile as signer+paid and evaluate the paid threshold, never as
+    signer-only that ignores paid. A hashlock extra leg is a legal GEN-6
+    sha256+signer slot graph: it must compile and hash live redeemer bytes,
+    never as signer-only that ignores the digest. *)
 
 open OUnit2
 open Cabol_cardalog
@@ -133,6 +135,9 @@ let extra_goal_source =
      ok(X) :- payee(X), tx_signatory(X), ghost(X).\n"
     a1_hex
 
+let open_sesame_digest_hex =
+  "d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7"
+
 let extra_hashlock_source =
   Printf.sprintf
     "pred tx_signatory(payment_key_hash::out) is nondet.\n\
@@ -140,9 +145,9 @@ let extra_hashlock_source =
      pred hashlock(string::in) is semidet.\n\
      pred ok(payment_key_hash::out) is semidet.\n\
      payee(\"%s\").\n\
-     hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
+     hashlock(\"%s\").\n\
      ok(X) :- payee(X), hashlock(Digest), tx_signatory(X).\n"
-    a1_hex
+    a1_hex open_sesame_digest_hex
 
 let extra_paid_source =
   Printf.sprintf
@@ -159,6 +164,17 @@ let signer_ctx ~signatories =
   Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~output_addrs:[]
     ~validity_lower:0
     (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+
+let with_redeemer redeemer = function
+  | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
+      Cabol_uplc.Uplc_ast.Constr
+        (tag, List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
+  | other -> other
+
+let hashlock_ctx ~signatories ~preimage =
+  with_redeemer
+    (Cabol_uplc.Uplc_ast.B (Bytes.of_string preimage))
+    (signer_ctx ~signatories)
 
 let claim_ctx ~signatories ~outputs ~lower =
   Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
@@ -247,8 +263,22 @@ let test_extra_unexplained_predicates_fail_closed _ =
   assert_refused ~label:"extra-fact" extra_fact_source;
   assert_refused ~label:"extra-goal" extra_goal_source
 
-let test_extra_hashlock_leg_is_not_stolen _ =
-  assert_refused ~label:"extra-hashlock" extra_hashlock_source
+let test_extra_hashlock_compiles_as_sha256_signer _ =
+  let arts = assert_arts ~label:"extra-hashlock" extra_hashlock_source in
+  assert_decoded_bytestring ~label:"extra-hashlock" arts;
+  assert_bool "sha256+signer matching preimage accepts"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (hashlock_ctx ~signatories:[ a1 ] ~preimage:"open-sesame")));
+  assert_bool "sha256+signer digest-as-preimage rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (hashlock_ctx ~signatories:[ a1 ]
+             ~preimage:(decode_hex open_sesame_digest_hex))));
+  assert_bool "sha256+signer missing signer rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (hashlock_ctx ~signatories:[ "payee" ] ~preimage:"open-sesame")))
 
 let test_extra_paid_compiles_as_signer_paid _ =
   let arts = assert_arts ~label:"extra-paid" extra_paid_source in
@@ -278,8 +308,8 @@ let () =
            >:: test_named_fc05_claim_still_compiles;
            "extra unexplained predicates fail closed"
            >:: test_extra_unexplained_predicates_fail_closed;
-           "extra hashlock leg is not stolen"
-           >:: test_extra_hashlock_leg_is_not_stolen;
+           "extra hashlock compiles as sha256+signer; eval preimage"
+           >:: test_extra_hashlock_compiles_as_sha256_signer;
            "extra paid compiles as signer+paid; eval paid threshold"
            >:: test_extra_paid_compiles_as_signer_paid;
          ])

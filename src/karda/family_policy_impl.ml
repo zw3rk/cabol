@@ -17,6 +17,12 @@
     and hands the legs to the shared [Residual_sc_pred] builders, the same ones
     the scanner uses. Same policy, same artifact, different route.
 
+    GEN-6: a sha256-only (or message-only) redeemer policy is the enrolled
+    hashlock / exact-message primitive. Binding names stay free; no FC06
+    English catalog ([hashlock], [buyer], [htlc], [fc06_*]) is required.
+    A literal validity bound beside the redeemer is kept so lowering can
+    refuse the mix (KARD-E2216) rather than drop a leg.
+
     FC00 is enrolled here as its own leg: [require_always_accept["..."]] as
     the whole program is the unconditional always-accept policy, lowered to
     the same shared purpose-gated accept-all residual the other three family
@@ -68,9 +74,10 @@ type legs = {
           position in this list. *)
   message : string option;
   sha256 : (string * S.span) option;
-      (** FC06 leg: [sha256' redeemer.message = "<hex>"].  The literal is
-          paired with its source span so a malformed digest is a located
-          diagnostic, never a host [Failure] out of the hex decoder. *)
+      (** Enrolled sha256 hashlock: [sha256' redeemer.message = "<hex>"].
+          The literal is paired with its source span so a malformed digest is
+          a located diagnostic, never a host [Failure] out of the hex decoder.
+          User binding names are free; this is not an FC06 catalog match. *)
   authority : (string * int * S.span) option;
   mints_one : bool;
   paid : (string * int) option;
@@ -694,7 +701,20 @@ let recognise_located (program : S.program) : recognition option =
               else
                 match !signer with
                 | None ->
-                    if !message <> None || !sha256 <> None then None
+                    if !message <> None || !sha256 <> None then
+                      (* Redeemer-only (exact message or sha256 preimage).
+                         Binding names stay free — no FC06 catalog. Keep a
+                         literal validity bound so mixed sha256+validity is
+                         recognised and fail-closed by lowering (KARD-E2216)
+                         rather than dropped. Paid or a datum validity field
+                         beside a redeemer is a different program: refuse
+                         recognition rather than compile a hashlock that
+                         ignores those legs. *)
+                      if !paid <> None || !validity_field <> None then None
+                      else
+                        finish
+                          { (empty_legs None) with deadline = !deadline;
+                            message = !message; sha256 = !sha256 }
                     else if !deadline <> None && !paid = None
                             && !validity_field = None
                     then

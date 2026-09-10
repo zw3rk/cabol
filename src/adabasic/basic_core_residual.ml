@@ -141,6 +141,7 @@ type requirement =
   | Redeemer_message of bytes
   | Authority of bytes * int
   | Mints_exactly_one
+  | Sha2_256 of bytes
 
 let requirement (expression : Core.expr) =
   let expression = strip expression in
@@ -157,6 +158,14 @@ let requirement (expression : Core.expr) =
           Some (Authority (tx_id, index))
       | _ -> None)
   | Core.Transaction_mints_exactly_one -> Some Mints_exactly_one
+  | Core.Sha2_256_equals { preimage; digest } -> (
+      match
+        bytes_literal Core.ByteString preimage,
+        bytes_literal Core.ByteString digest
+      with
+      | Some _, Some digest when Bytes.length digest = 32 ->
+          Some (Sha2_256 digest)
+      | _ -> None)
   | _ -> None
 
 let body_without_script_narrowing (validator : Core.validator) =
@@ -184,7 +193,8 @@ let requirement_body (validator : Core.validator) =
                       novel
                       ||
                       match requirement with
-                      | Redeemer_message _ | Authority _ | Mints_exactly_one ->
+                      | Redeemer_message _ | Authority _ | Mints_exactly_one
+                      | Sha2_256 _ ->
                           true
                       | Signer _ -> false
                     in
@@ -199,7 +209,7 @@ let requirement_body (validator : Core.validator) =
       | _ -> None)
 
 let requirement_allowed purpose = function
-  | Signer _ | Redeemer_message _ -> purpose = Core.Spending
+  | Signer _ | Redeemer_message _ | Sha2_256 _ -> purpose = Core.Spending
   | Authority _ | Mints_exactly_one -> purpose = Core.Minting
 
 let has_mints_exactly_one requirements =
@@ -207,15 +217,22 @@ let has_mints_exactly_one requirements =
     (function _, Mints_exactly_one -> true | _ -> false)
     requirements
 
+let has_sha2_256 requirements =
+  List.exists (function _, Sha2_256 _ -> true | _ -> false) requirements
+
 (** Enrolled REQUIRE+ACCEPT bodies that [try_compile] must own. GEN-5
     mint-only MINTING ([TRANSACTION_MINTS_EXACTLY_ONE], no CONTEXT, no
     authority) is included even if the [novel] flag is later restricted
-    to redeemer/authority, so it cannot fall through to ABAS-E2402. *)
+    to redeemer/authority, so it cannot fall through to ABAS-E2402.
+    GEN-6 structural SHA2_256_EQ (literal preimage and 32-byte digest, no
+    CONTEXT, no FC06 names) is included the same way. *)
 let enrolled_requirement_body (validator : Core.validator) =
   match requirement_body validator with
   | Some (requirements, novel, signer, accept_span)
     when requirements <> []
-         && (novel || has_mints_exactly_one requirements)
+         && (novel
+            || has_mints_exactly_one requirements
+            || has_sha2_256 requirements)
          && List.for_all
               (fun (_, requirement) ->
                 requirement_allowed validator.purpose requirement)
@@ -246,6 +263,11 @@ let lower_requirement ~scope (statement : Core.statement) requirement success =
         (Enrolled.minting_exactly_one_token ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
            ~site:require_site
            ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~success)
+  | Sha2_256 digest ->
+      fragment_result statement.span
+        (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+           ~site:require_site
+           ~reject:"AdaBasic sha256 REQUIRE failed" ~success)
 
 let lower_requirement_body ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) requirements
