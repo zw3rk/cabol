@@ -48,6 +48,9 @@ let transaction_authority_spent_arity = "ABAS-E2244"
 let transaction_authority_spent_txid_type = "ABAS-E2245"
 let transaction_authority_spent_index_type = "ABAS-E2246"
 let transaction_mints_exactly_one_arity = "ABAS-E2247"
+let sha2_256_eq_arity = "ABAS-E2249"
+let sha2_256_eq_preimage_type = "ABAS-E2250"
+let sha2_256_eq_digest_type = "ABAS-E2251"
 
 let error_at span code message = Error { code; message; span }
 
@@ -198,6 +201,49 @@ let keyhash_literal (source : Syntax_ast.expr) =
             (error_at source.span signer_present_signer_type
                "a PaymentKeyHash literal must contain only hexadecimal \
                 characters"))
+  | _ -> None
+
+(* Quoted ByteString payload: the characters themselves, not hex. Used for
+   SHA2_256_EQ's preimage (the expected redeemer secret). *)
+let bytestring_literal (source : Syntax_ast.expr) =
+  match source.node with
+  | String value ->
+      Some
+        (Ok
+           { Core.node = Core.Bytes_literal (Bytes.of_string value);
+             typ = Core.ByteString; span = source.span })
+  | _ -> None
+
+(* SHA2_256_EQ digest: a quoted 64-hex string of the 32-byte sha256 digest.
+   Odd length, wrong length, and non-hex fail-close here so a structural
+   hashlock cannot fall through as a raw ASCII ByteString. *)
+let sha2_digest_literal (source : Syntax_ast.expr) =
+  match source.node with
+  | String hex when String.length hex mod 2 <> 0 ->
+      Some
+        (error_at source.span sha2_256_eq_digest_type
+           (Printf.sprintf
+              "SHA2_256_EQ digest hex has odd length (%d characters); a sha256 \
+               digest is 64 hexadecimal characters (32 bytes)"
+              (String.length hex)))
+  | String hex when String.length hex <> 64 ->
+      Some
+        (error_at source.span sha2_256_eq_digest_type
+           (Printf.sprintf
+              "SHA2_256_EQ digest must be a quoted string of exactly 64 \
+               hexadecimal characters (32 bytes); %d characters given"
+              (String.length hex)))
+  | String hex -> (
+      match Cabol_backend.Residual_line_dsl.decode_hex hex with
+      | Some bytes when Bytes.length bytes = 32 ->
+          Some
+            (Ok
+               { Core.node = Core.Bytes_literal bytes;
+                 typ = Core.ByteString; span = source.span })
+      | _ ->
+          Some
+            (error_at source.span sha2_256_eq_digest_type
+               "SHA2_256_EQ digest must contain only hexadecimal characters"))
   | _ -> None
 
 (* A PosixTime deadline stated as an integer literal (posix-ms). *)
@@ -430,21 +476,31 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
   else if is_sha2_256_eq callee then
     match arguments with
     | [ preimage_source; digest_source ] ->
-        (match check preimage_source, check digest_source with
+        let preimage =
+          match bytestring_literal preimage_source with
+          | Some result -> result
+          | None -> check preimage_source
+        in
+        let digest =
+          match sha2_digest_literal digest_source with
+          | Some result -> result
+          | None -> check digest_source
+        in
+        (match preimage, digest with
          | Error error, _ | _, Error error -> Error error
          | Ok preimage, Ok digest ->
              if preimage.Core.typ <> Core.ByteString then
-               error_at preimage_source.span output_paid_to_arity
+               error_at preimage_source.span sha2_256_eq_preimage_type
                  "SHA2_256_EQ preimage must be ByteString"
              else if digest.Core.typ <> Core.ByteString then
-               error_at digest_source.span output_paid_to_arity
+               error_at digest_source.span sha2_256_eq_digest_type
                  "SHA2_256_EQ digest must be ByteString"
              else
                Ok
                  ({ Core.node = Core.Sha2_256_equals { preimage; digest };
                     typ = Core.Boolean; span = source.span } : Core.expr))
     | _ ->
-        error_at source.span output_paid_to_arity
+        error_at source.span sha2_256_eq_arity
           "SHA2_256_EQ expects exactly 2 arguments"
   else if is_transaction_validity_starts_at_or_after callee then
     match arguments with
