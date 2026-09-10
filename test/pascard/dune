@@ -28,6 +28,28 @@
    ../../examples/family/contracts/FC06-htlc-hashlock/pascard/*.pascard))
  (package cabol))
 
+; GEN-8: CLI compile FILE -o equals Pascard.compile_source. Dedicated
+; stanza so PASCARD_GEN8_CLI is injected (the grouped (tests names) stanza
+; cannot setenv per executable).
+(test
+ (name test_gen8_flagship_general)
+ (modules test_gen8_flagship_general)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+ (deps ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_GEN8_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(rule
+ (alias gen8-flagship)
+ (deps test_gen8_flagship_general.exe ../../src/pascard/pascard_main.exe)
+ (action
+  (setenv PASCARD_GEN8_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_gen8_flagship_general.exe)))))
+
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 

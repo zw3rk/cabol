@@ -22,12 +22,6 @@ let bounded_auth_fixture =
 
 type command_result = { stdout : string; stderr : string; status : int }
 
-let flagship_compile_diagnostics = function
-  | "fc01" -> "CPS optimizations: 1 substitutions\n"
-  | "fc03" -> ""
-  | "fc05" -> "CPS optimizations: 1 substitutions\n"
-  | _ -> assert_failure "unknown flagship diagnostics"
-
 let read_all channel =
   let buffer = Buffer.create 1024 in
   (try while true do Buffer.add_channel buffer channel 4096 done with End_of_file -> ());
@@ -447,10 +441,9 @@ let test_rejected_injection_and_cross_route _ =
     assert_bool "cross-flag source rejected as selected FC03" (result.status <> 0 && contains result.stderr "fc03_live.clog");
     assert_bool "cross-flag source did not fall back" (not (contains result.stderr "fc01_live.clog")))
 
-(** The canonical-source refusal is a located, explanatory boundary: it
-    names the selected route, the retained canonical file it alone accepts,
-    the first differing line of the GIVEN source, and the general route
-    that compiles a modified policy. *)
+(** GEN-8: [--flagship] compile is not a canonical-byte lowerer. An edited
+    source is compiled or refused via the general path, never with
+    [canonical-source mismatch]. *)
 let test_canonical_mismatch_is_located_and_explanatory _ =
   let edited =
     String.concat "\n"
@@ -459,23 +452,17 @@ let test_canonical_mismatch_is_located_and_explanatory _ =
       ; "vested(Paid) :- Paid >= 5." ]
   in
   with_file ".clog" edited (fun path ->
-    let result = run [ "compile"; path; "--flagship"; "fc01" ] in
-    assert_bool "edited source refused" (result.status <> 0);
-    let err = result.stderr in
-    assert_bool "refusal is located (file:line:col)"
-      (contains err (path ^ ":2:1:"));
-    assert_bool "refusal names the canonical-source mismatch"
-      (contains err "canonical-source mismatch");
-    assert_bool "refusal names the selected route"
-      (contains err "--flagship fc01 route accepts ONLY the retained canonical source fc01_live.clog");
-    assert_bool "refusal explains why (pinned plan/lowering)"
-      (contains err "pinned to that exact program");
-    assert_bool "refusal names the first differing line"
-      (contains err "First difference from fc01_live.clog is at line 2");
-    assert_bool "refusal names the alternative route"
-      (contains err "cardalog compile FILE (no --flagship)");
-    assert_bool "refusal quotes the differing source line"
-      (contains err "\"pred vested(integer::out) is semidet.\""))
+    let flagged = run [ "compile"; path; "--flagship"; "fc01" ] in
+    let general = run [ "compile"; path ] in
+    assert_bool "must not print canonical-source mismatch"
+      (not (contains flagged.stderr "canonical-source mismatch")
+       && not (contains flagged.stdout "canonical-source mismatch"));
+    assert_equal ~msg:"--flagship must not change the general compile status"
+      general.status flagged.status;
+    assert_bool "edited source is still refused by the general path"
+      (flagged.status <> 0);
+    assert_equal "" flagged.stdout;
+    assert_bool "refusal names the input file" (contains flagged.stderr path))
 
 (** The tx_output Set-multiplicity parity (S1: the model deduplicates
     duplicate identical outputs AND the shared residual paid-value walk
@@ -779,45 +766,65 @@ let test_flagship_compile_exact_native_artifacts _ =
       in
       let direct = direct_artifact flagship in
       let output = Filename.temp_file ("cardalog_" ^ flagship ^ "_") ".uplc" in
+      let output_general =
+        Filename.temp_file ("cardalog_" ^ flagship ^ "_general_") ".uplc"
+      in
       Fun.protect
         ~finally:(fun () ->
           List.iter (fun path -> try Sys.remove path with _ -> ())
-            [ output; output ^ ".map" ])
+            [ output; output ^ ".map"; output_general; output_general ^ ".map" ])
         (fun () ->
           with_file ".neutral" source (fun path ->
-            let result =
-              run [ "compile"; "-o"; output; "--source-map"; path;
-                    "--flagship"; flagship ]
+            let selected =
+              match flagship with
+              | "fc01" -> Cardalog_tooling.Fc01
+              | "fc03" -> Cardalog_tooling.Fc03
+              | "fc05" -> Cardalog_tooling.Fc05
+              | _ -> assert_failure "unknown flagship"
             in
-            if result.status <> 0 then
-              assert_failure
-                (Printf.sprintf "%s compile status=%d stdout=%S stderr=%S"
-                   flagship result.status result.stdout result.stderr);
-            assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
-            if result.stderr <> flagship_compile_diagnostics flagship then
-              assert_failure
-                (Printf.sprintf "%s diagnostics=%S" flagship result.stderr);
-            assert_equal (cli_text direct.uplc) (read_file output);
             let public =
-              match Cardalog_tooling.compile_flagship ~input_file:path
-                      (match flagship with
-                       | "fc01" -> Cardalog_tooling.Fc01
-                       | "fc03" -> Cardalog_tooling.Fc03
-                       | "fc05" -> Cardalog_tooling.Fc05
-                       | _ -> assert_failure "unknown flagship") with
+              match Cardalog_tooling.compile_flagship ~input_file:path selected with
               | Ok artifact -> artifact
               | Error message -> assert_failure message
             in
-            assert_equal (cli_text public.source_map) (read_file (output ^ ".map"));
-            let sources = json_list "sources" (Yojson.Safe.from_string public.source_map) in
+            assert_equal direct.uplc public.uplc_text;
+            let sources =
+              json_list "sources" (Yojson.Safe.from_string public.source_map)
+            in
             assert_bool (flagship ^ " public map sources are actual input")
-              (sources <> [] && List.for_all (function `String source -> source = path | _ -> false) sources);
+              (sources <> []
+              && List.for_all
+                   (function `String source -> source = path | _ -> false)
+                   sources);
             assert_equal direct.pretty_bytes (String.length direct.uplc);
             let positive, negative = direct_contexts flagship in
             assert_bool (flagship ^ " direct native positive runtime evidence")
               (direct.evaluate positive);
             assert_bool (flagship ^ " direct native negative runtime evidence")
-              (not (direct.evaluate negative)))))
+              (not (direct.evaluate negative));
+            (* GEN-8: CLI [--flagship] uses the general path, same as
+               [compile FILE]. *)
+            let flagged =
+              run
+                [ "compile"; "-o"; output; "--source-map"; path; "--flagship";
+                  flagship ]
+            in
+            let general =
+              run [ "compile"; "-o"; output_general; "--source-map"; path ]
+            in
+            assert_bool
+              (flagship ^ " CLI --flagship must not print canonical-source mismatch")
+              (not (contains flagged.stderr "canonical-source mismatch")
+              && not (contains flagged.stdout "canonical-source mismatch"));
+            assert_equal
+              ~msg:(flagship ^ " CLI --flagship status matches compile FILE")
+              general.status flagged.status;
+            assert_equal general.stdout flagged.stdout;
+            if flagged.status = 0 then (
+              assert_equal (read_file output_general) (read_file output);
+              assert_equal
+                (read_file (output_general ^ ".map"))
+                (read_file (output ^ ".map"))))))
     [ "fc01"; "fc03"; "fc05" ]
 
 let test_actual_input_source_map_provenance _ =
@@ -851,18 +858,33 @@ let test_actual_input_source_map_provenance _ =
           (List.for_all (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
              mapping.source = path) decoded.named_mappings);
         let output = Filename.temp_file ("cardalog_" ^ flagship ^ "_provenance_") ".uplc" in
+        let output_general =
+          Filename.temp_file ("cardalog_" ^ flagship ^ "_general_prov_") ".uplc"
+        in
         Fun.protect
           ~finally:(fun () ->
             List.iter (fun file -> try Sys.remove file with _ -> ())
-              [ output; output ^ ".map" ])
+              [ output; output ^ ".map"; output_general; output_general ^ ".map" ])
           (fun () ->
             let result =
               run [ "compile"; path; "--flagship"; flagship; "--source-map";
                     "-o"; output ]
             in
-            assert_equal 0 result.status;
-            assert_equal (cli_text api.uplc_text) (read_file output);
-            assert_equal (cli_text api.source_map) (read_file (output ^ ".map")));
+            let general =
+              run [ "compile"; path; "--source-map"; "-o"; output_general ]
+            in
+            assert_bool
+              (flagship ^ " CLI --flagship must not print canonical-source mismatch")
+              (not (contains result.stderr "canonical-source mismatch")
+              && not (contains result.stdout "canonical-source mismatch"));
+            assert_equal
+              ~msg:(flagship ^ " CLI --flagship status matches compile FILE")
+              general.status result.status;
+            if result.status = 0 then (
+              assert_equal (read_file output_general) (read_file output);
+              assert_equal
+                (read_file (output_general ^ ".map"))
+                (read_file (output ^ ".map"))));
         let source_map_without_sources map =
           match Yojson.Safe.from_string map with
           | `Assoc fields ->
@@ -1156,40 +1178,44 @@ let test_legacy_compile_argument_diagnostics _ =
     "cardalog compile: unexpected extra argument\n"
 
 let test_flagship_compile_fail_closed _ =
-  let direct = direct_artifact "fc01" in
   with_file ".misleading" fc01 (fun path ->
-    let result = run [ "compile"; path; "--flagship"; "fc01" ] in
-    if result.status <> 0 then
-      assert_failure
-        (Printf.sprintf "neutral compile status=%d stdout=%S stderr=%S"
-           result.status result.stdout result.stderr);
-    assert_equal (cli_text direct.uplc ^ "stamp=[RESIDUAL-SC] ok\n") result.stdout;
-    if result.stderr <> flagship_compile_diagnostics "fc01" then
-      assert_failure (Printf.sprintf "neutral diagnostics=%S" result.stderr));
+    let flagged = run [ "compile"; path; "--flagship"; "fc01" ] in
+    let general = run [ "compile"; path ] in
+    assert_bool "must not print canonical-source mismatch"
+      (not (contains flagged.stderr "canonical-source mismatch")
+      && not (contains flagged.stdout "canonical-source mismatch"));
+    assert_equal ~msg:"CLI --flagship status matches compile FILE"
+      general.status flagged.status;
+    assert_equal general.stdout flagged.stdout);
   with_file ".misleading" (fc01 ^ "\n") (fun path ->
     let result = run [ "compile"; path; "--flagship"; "fc01" ] in
-    assert_bool "flagship compile rejects canonical byte mutation"
-      (result.status <> 0 && contains result.stderr "canonical-source mismatch");
-    assert_bool "mutated compile has input location" (contains result.stderr path);
-    assert_equal "" result.stdout);
+    let general = run [ "compile"; path ] in
+    assert_bool "mutated source is not refused as canonical-source mismatch"
+      (not (contains result.stderr "canonical-source mismatch"));
+    assert_equal general.status result.status;
+    if result.status <> 0 then
+      assert_bool "mutated compile has input location" (contains result.stderr path));
   with_file ".misleading" fc01 (fun path ->
     let result = run [ "compile"; path; "--flagship"; "fc03" ] in
-    assert_bool "cross-route compile is rejected as FC03"
-      (result.status <> 0 && contains result.stderr "fc03_live.clog");
-    assert_bool "cross-route compile does not fall back to FC01"
-      (not (contains result.stderr "fc01_live.clog"));
-    assert_equal "" result.stdout);
+    let general = run [ "compile"; path ] in
+    assert_bool "cross-route --flagship still uses the general path"
+      (not (contains result.stderr "canonical-source mismatch"));
+    assert_equal general.status result.status);
   with_file ".misleading" "pred broken(integer::in) is det.\nbroken(\n"
     (fun path ->
       let result = run [ "compile"; path; "--flagship"; "fc01" ] in
       assert_bool "malformed flagship compile is rejected"
         (result.status <> 0 && contains result.stderr path);
+      assert_bool "malformed compile is not a canonical-source mismatch"
+        (not (contains result.stderr "canonical-source mismatch"));
       assert_equal "" result.stdout);
   with_file ".misleading"
     "pred p(integer::in) is det.\np(\"wrong\").\n" (fun path ->
       let result = run [ "compile"; path; "--flagship"; "fc01" ] in
       assert_bool "checked flagship compile is rejected"
         (result.status <> 0 && contains result.stderr path);
+      assert_bool "checked compile is not a canonical-source mismatch"
+        (not (contains result.stderr "canonical-source mismatch"));
       assert_equal "" result.stdout);
   let assert_sentinels source suffix =
     let output = Filename.temp_file "cardalog_fail_closed_" ".uplc" in
@@ -1205,12 +1231,14 @@ let test_flagship_compile_fail_closed _ =
                   "-o"; output ]
           in
           assert_bool "failed compile does not succeed" (result.status <> 0);
+          assert_bool "failed compile is not a canonical-source mismatch"
+            (not (contains result.stderr "canonical-source mismatch"));
           assert_equal "" result.stdout;
           assert_equal "UPLC-SENTINEL" (read_file output);
           assert_equal "MAP-SENTINEL" (read_file map)))
   in
   assert_sentinels "pred broken(integer::in) is det.\nbroken(\n" ".malformed";
-  assert_sentinels (fc01 ^ "\n") ".canonical-byte-mismatch"
+  assert_sentinels "pred p(integer::in) is det.\np(\"wrong\").\n" ".checked-fail"
 
 
 let test_bounded_native_arguments _ =
@@ -1761,7 +1789,7 @@ let suite =
     "missing source-map evidence" >:: test_missing_source_map_evidence;
     "location-free semantic projection" >:: test_semantic_projection_is_location_free;
     "injection and cross-route rejection" >:: test_rejected_injection_and_cross_route;
-    "canonical mismatch is located and explanatory" >:: test_canonical_mismatch_is_located_and_explanatory;
+    "compile --flagship is not a canonical-byte lowerer" >:: test_canonical_mismatch_is_located_and_explanatory;
     "plan JSON carries tx_output residual sum limitation" >:: test_plan_json_carries_tx_output_residual_limitation;
     "default missing file refusal is clean" >:: test_default_missing_file_is_clean;
     "located input errors" >:: test_located_input_errors;

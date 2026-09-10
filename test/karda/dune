@@ -334,3 +334,16 @@
   (setenv KARDA_GEN4_CLI %{dep:../../src/karda/karda_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; GEN-8: --flagship compile uses compile_auto even with factory flags.
+(test
+ (name test_gen8_flagship_general)
+ (modules test_gen8_flagship_general)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv KARDA_GEN8_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

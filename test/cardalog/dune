@@ -371,6 +371,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-8: --flagship compile uses the general path (not canonical bytes).
+(test
+ (name test_gen8_flagship_general)
+ (modules test_gen8_flagship_general)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str unix)
+ (deps ../../src/cardalog/cardalog_main.exe)
+ (action
+  (setenv CARDALOG_GEN8_CLI %{dep:../../src/cardalog/cardalog_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)

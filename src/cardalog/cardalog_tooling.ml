@@ -1434,6 +1434,8 @@ let compile_artifact ~input_file = function
                 source_map; build_fingerprint = artifact.build_fingerprint;
                 residual_mode = (Fc05_dispatch_cps.metadata compiled).residual_mode })
 
+(* Library/plan specialized compiler. CLI [compile --flagship] does not
+   call this (GEN-8): it uses [compile_bounded_auth_structured]. *)
 let compile_flagship ~input_file flagship =
   match compile_canonical_file ~input_file flagship with
   | Error message -> Error message
@@ -1629,9 +1631,9 @@ let compile_bounded_auth_structured ~input_file =
             (* Ownership invariant: parse and IO failures are final. A
                bounded-auth miss that is not parse/IO may reach Family_ports
                / Surface.compile so public [cardalog compile FILE] owns the
-               product. [--flagship] stays an optional overlay. Recursion,
-               checked, and planner refusals stay fail-closed when Surface
-               does not admit the program. *)
+               product. [--flagship] stays an optional overlay and is not
+               used for lowering. Recursion, checked, and planner refusals
+               stay fail-closed when Surface does not admit the program. *)
             match failure.phase with
             | Phase_parse | Phase_io -> Error failure
             | Phase_checked | Phase_planner | Phase_recursion

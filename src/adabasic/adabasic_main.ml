@@ -1,5 +1,11 @@
 (** AdaBasic CLI — line-oriented surface → UPLC + residual eval (W8).
 
+    Public [adabasic compile FILE -o OUT.uplc] owns the product (GEN-8): a
+    GEN-1 CONST signer CONTRACT compiles through the canonical CONTRACT
+    parser and checker. [compile-contract] remains an optional overlay;
+    [--validator Claim] on a Main source is a missing validator, not a
+    factory-enum lecture.
+
     Product-ish invoke path for the AdaBasic teaching frontend. Mirrors the
     PasCard CLI shape, but the AdaBasic surface is a teaching dialect and the
     standout feature is the {e residual-sum} mode: a top-level
