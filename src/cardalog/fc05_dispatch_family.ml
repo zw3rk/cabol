@@ -1,18 +1,21 @@
 (** FC05 claim/cancel Constr+datum family port — public compile route.
 
-    Recognizes the frozen typed-Horn dispatch shape and lowers it to ONE
-    residual UPLC through the shared backend fragments:
+    Recognizes the typed-Horn dispatch shape and lowers it to ONE residual
+    UPLC through the shared backend fragments:
 
       - Constr redeemer action dispatch
-        ([Fragment.dispatch_redeemer_constr_in_context]): Claim = Constr 0 [],
-        Cancel = Constr 1 []; unknown tags / wrong arities reject;
-      - Spending Just-datum Constr 0 [beneficiary; custodian; deadline; minimum];
-      - claim branch reads beneficiary/deadline/minimum only;
-      - cancel branch reads custodian only.
+        ([Fragment.dispatch_redeemer_constr_in_context]): tags are the source
+        [claim_tag] / [cancel_tag] integers (distinct; not frozen 0/1);
+      - Spending Just-datum Constr 0 with the declared product arity;
+      - field index = argument position of that product predicate;
+      - claim/cancel legs read the fields they use (signer / deadline /
+        minimum), not English vault slots.
 
-    Fail-closed: the program must state the Constr+datum skeleton. Anything
-    else that still carries the [selected_claim]/[selected_cancel] marker is
-    refused with a located diagnostic rather than silently lowered. *)
+    Fail-closed: the program must state a datum product and the Constr
+    skeleton. Anything else that still carries the
+    [selected_claim]/[selected_cancel] marker is refused with a located
+    diagnostic rather than silently lowered. Named [fc05_claim] heads remain
+    valid when the source declares them; they are not required. *)
 
 module Enrolled = Cabol_backend.Enrolled_sc_fragment
 
@@ -116,19 +119,16 @@ let is_dispatch_port (program : Checked.program) =
   let heads = List.map (fun (r : Checked.rule) -> head_name r) (rules program) in
   List.mem "selected_claim" heads && List.mem "selected_cancel" heads
 
-let canonical_declarations =
+let known_relation_specs =
   [
     ("tx_signatory", [ (`Pkh, `Out) ], `Nondet);
     ("tx_redeemer_constr", [ (`Integer, `Out) ], `Semidet);
     ("claim_tag", [ (`Integer, `In) ], `Semidet);
     ("cancel_tag", [ (`Integer, `In) ], `Semidet);
-    ("vault_datum", [ (`Pkh, `Out); (`Pkh, `Out); (`Integer, `Out); (`Integer, `Out) ], `Semidet);
     ("tx_validity_lower", [ (`Integer, `Out) ], `Semidet);
     ("tx_output", [ (`Pkh, `Out); (`Integer, `Out) ], `Nondet);
     ("selected_claim", [ (`Integer, `Out) ], `Semidet);
     ("selected_cancel", [ (`Integer, `Out) ], `Semidet);
-    ("fc05_claim", [ (`Integer, `Out); (`Integer, `Out) ], `Semidet);
-    ("fc05_cancel", [ (`Pkh, `Out) ], `Semidet);
   ]
 
 let expected_typ = function
@@ -248,13 +248,32 @@ let validate_selection_rule (rule : Checked.rule) tag_predicate =
             tx_redeemer_constr(A), %s(A).` with the canonical goal order"
            rule.head.predicate rule.head.predicate tag_predicate)
 
+type field_kind = Field_pkh | Field_int
+
+type datum_layout = {
+  predicate : string;
+  fields : field_kind list;
+  arity : int;
+}
+
 type claim_legs = {
   claim_rule : Checked.rule;
   signer_goal : Checked.goal;
-  aggregate_goal : Checked.goal;
-  payout_comparison : Checked.goal;
-  validity_goal : Checked.goal;
-  validity_comparison : Checked.goal;
+  signer_index : int;
+  aggregate_goal : Checked.goal option;
+  payout_comparison : Checked.goal option;
+  minimum_index : int option;
+  validity_goal : Checked.goal option;
+  validity_comparison : Checked.goal option;
+  deadline_index : int option;
+  datum_goal : Checked.goal;
+  layout : datum_layout;
+}
+
+type cancel_legs = {
+  cancel_rule : Checked.rule;
+  signer_goal : Checked.goal;
+  signer_index : int;
   datum_goal : Checked.goal;
 }
 
@@ -274,202 +293,110 @@ let require_distinct_binders ~code ~span ~label names =
          label)
   else Ok ()
 
-let validate_claim_rule (rule : Checked.rule) =
-  let head_paid_lower () =
-    match rule.head.predicate, rule.head.arguments with
-    | "fc05_claim", [ paid_term; lower_term ] -> (
-        match term_var paid_term, term_var lower_term with
-        | Some paid, Some lower when paid <> lower -> Ok (paid, lower)
-        | _ ->
-            error "CLOG-E2772" rule.head.span
-              "FC05 dispatch port: fc05_claim head must be fc05_claim(Paid, \
-               Lower) with two distinct variables")
-    | "fc05_claim", _ ->
-        error "CLOG-E2772" rule.head.span
-          "FC05 dispatch port: fc05_claim head must be fc05_claim(Paid, Lower)"
-    | _ ->
-        error "CLOG-E2772" rule.head.span
-          "FC05 dispatch port: claim rule head must be fc05_claim/2"
-  in
-  let* paid_var, lower_var = head_paid_lower () in
-  match rule.body with
-  | [ selection; datum; signer; aggregate; payout; validity; deadline ]
-    when plain_goal selection && plain_goal datum && plain_goal signer
-         && plain_goal validity
-         && Option.is_some aggregate.aggregate
-         && Option.is_some payout.comparison
-         && Option.is_some deadline.comparison
-         && selection.atom.predicate = "selected_claim"
-         && datum.atom.predicate = "vault_datum"
-         && signer.atom.predicate = "tx_signatory"
-         && validity.atom.predicate = "tx_validity_lower" -> (
-      match
-        ( selection.atom.arguments,
-          datum.atom.arguments,
-          signer.atom.arguments,
-          aggregate.aggregate,
-          aggregate.atom.arguments,
-          payout.comparison,
-          validity.atom.arguments,
-          deadline.comparison )
-      with
-      | ( [ selection_term ],
-          [ ben_term; cust_term; deadline_term; minimum_term ],
-          [ signer_term ],
-          Some (Checked.Sum { value; result; _ }),
-          [ out_ben_term; out_amount_term ],
-          Some
-            {
-              operator = Syntax.Greater_equal;
-              left = payout_left;
-              right = payout_right;
-              _;
-            },
-          [ lower_term ],
-          Some
-            {
-              operator = Syntax.Greater_equal;
-              left = deadline_left;
-              right = deadline_right;
-              _;
-            } ) -> (
-          match
-            ( term_var selection_term,
-              term_var ben_term,
-              term_var cust_term,
-              term_var deadline_term,
-              term_var minimum_term,
-              term_var out_amount_term,
-              term_var value,
-              term_var result,
-              term_var signer_term,
-              term_var out_ben_term,
-              term_var payout_left,
-              term_var payout_right,
-              term_var lower_term,
-              term_var deadline_left,
-              term_var deadline_right )
-          with
-          | ( Some action,
-              Some ben,
-              Some cust,
-              Some deadline_v,
-              Some minimum,
-              Some amount,
-              Some value_v,
-              Some result_v,
-              Some signer_v,
-              Some out_ben,
-              Some payout_l,
-              Some payout_r,
-              Some lower_t,
-              Some deadline_l,
-              Some deadline_r )
-            when ben = signer_v && ben = out_ben && amount = value_v
-                 && result_v = paid_var && payout_l = paid_var
-                 && payout_r = minimum && lower_t = lower_var
-                 && deadline_l = lower_var && deadline_r = deadline_v
-                 && aggregate.atom.predicate = "tx_output" -> (
-              let* () =
-                require_distinct_binders ~code:"CLOG-E2772" ~span:rule.span
-                  ~label:"fc05_claim"
-                  [ action; ben; cust; deadline_v; minimum; amount; paid_var;
-                    lower_var ]
-              in
-              Ok
-                {
-                  claim_rule = rule;
-                  signer_goal = signer;
-                  aggregate_goal = aggregate;
-                  payout_comparison = payout;
-                  validity_goal = validity;
-                  validity_comparison = deadline;
-                  datum_goal = datum;
-                })
-          | _ ->
-              error "CLOG-E2772" rule.span
-                "FC05 dispatch port: the fc05_claim rule does not match the \
-                 Constr family shape (selected_claim/1, vault_datum/4, \
-                 tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), \
-                 Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline)")
-      | _ ->
-          error "CLOG-E2772" rule.span
-            "FC05 dispatch port: the fc05_claim rule does not match the Constr \
-             family shape (selected_claim/1, vault_datum/4, tx_signatory(Ben), \
-             sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, \
-             tx_validity_lower(Lower), Lower >= Deadline)")
-  | _ ->
-      error "CLOG-E2772" rule.span
-        "FC05 dispatch port: the fc05_claim rule must state the seven canonical \
-         goals in order (selected_claim, vault_datum, tx_signatory, \
-         sum(tx_output), Paid >= Minimum, tx_validity_lower, Lower >= Deadline)"
+let reserved_pred = function
+  | "tx_signatory" | "tx_redeemer_constr" | "claim_tag" | "cancel_tag"
+  | "tx_validity_lower" | "tx_output" | "selected_claim" | "selected_cancel" ->
+      true
+  | _ -> false
 
-let validate_cancel_rule (rule : Checked.rule) =
-  let head_custodian () =
-    match rule.head.predicate, rule.head.arguments with
-    | "fc05_cancel", [ head_term ] -> (
-        match term_var head_term with
-        | Some name -> Ok name
-        | None ->
-            error "CLOG-E2772" rule.head.span
-              "FC05 dispatch port: fc05_cancel head must carry the custodian \
-               variable")
-    | "fc05_cancel", _ ->
-        error "CLOG-E2772" rule.head.span
-          "FC05 dispatch port: fc05_cancel head must be unary"
-    | _ ->
-        error "CLOG-E2772" rule.head.span
-          "FC05 dispatch port: cancel rule head must be fc05_cancel/1"
+let body_has_pred (rule : Checked.rule) name =
+  List.exists (fun (g : Checked.goal) -> g.atom.predicate = name) rule.body
+
+let plain_pred_names (rule : Checked.rule) =
+  List.filter_map
+    (fun (g : Checked.goal) ->
+      if plain_goal g then Some g.atom.predicate else None)
+    rule.body
+
+let field_kind_of_typ = function
+  | Checked.Named "payment_key_hash" -> Some Field_pkh
+  | Checked.Integer -> Some Field_int
+  | Checked.String | Checked.Named _ -> None
+
+let inspect_datum_declaration (declaration : Checked.declaration) span =
+  if
+    declaration.determinism <> Checked.Semidet
+    || declaration.multiplicity <> Checked.Set
+  then
+    error "CLOG-E2770" span
+      (Printf.sprintf
+         "FC05 dispatch port: datum product `%s` must be semidet Set"
+         declaration.name)
+  else
+    let rec loop index kinds unplaceable = function
+      | [] ->
+          if unplaceable <> [] then
+            error "CLOG-E2770" span
+              (Printf.sprintf
+                 "FC05 dispatch port: datum product `%s` has an extra field \
+                  that cannot be placed in Constr 0 (index %s is not \
+                  payment_key_hash or integer)"
+                 declaration.name
+                 (String.concat ", " (List.map string_of_int (List.rev unplaceable))))
+          else if kinds = [] then
+            error "CLOG-E2770" span
+              (Printf.sprintf
+                 "FC05 dispatch port: datum product `%s` must declare at least \
+                  one field"
+                 declaration.name)
+          else
+            let fields = List.rev kinds in
+            Ok
+              {
+                predicate = declaration.name;
+                fields;
+                arity = List.length fields;
+              }
+      | (arg : Checked.declaration_argument) :: rest ->
+          if arg.mode <> Checked.Out then
+            error "CLOG-E2770" arg.span
+              (Printf.sprintf
+                 "FC05 dispatch port: datum product `%s` field %d must be an \
+                  output"
+                 declaration.name index)
+          else (
+            match field_kind_of_typ arg.typ with
+            | Some kind -> loop (index + 1) (kind :: kinds) unplaceable rest
+            | None -> loop (index + 1) kinds (index :: unplaceable) rest)
+    in
+    loop 0 [] [] declaration.arguments
+
+let find_datum_layout program (claim_rule : Checked.rule)
+    (cancel_rule : Checked.rule) span =
+  let claim_plain = plain_pred_names claim_rule in
+  let cancel_plain = plain_pred_names cancel_rule in
+  let shared =
+    List.filter
+      (fun name ->
+        (not (reserved_pred name)) && List.mem name cancel_plain)
+      claim_plain
+    |> List.sort_uniq String.compare
   in
-  let* head_var = head_custodian () in
-  match rule.body with
-  | [ selection; datum; signer ]
-    when plain_goal selection && plain_goal datum && plain_goal signer
-         && selection.atom.predicate = "selected_cancel"
-         && datum.atom.predicate = "vault_datum"
-         && signer.atom.predicate = "tx_signatory" -> (
-      match
-        ( selection.atom.arguments,
-          datum.atom.arguments,
-          signer.atom.arguments )
-      with
-      | [ selection_term ], [ ben_term; cust_term; deadline_term; minimum_term ],
-        [ signer_term ] -> (
-          match
-            ( term_var selection_term,
-              term_var ben_term,
-              term_var cust_term,
-              term_var deadline_term,
-              term_var minimum_term,
-              term_var signer_term )
-          with
-          | ( Some action,
-              Some ben,
-              Some cust,
-              Some deadline_v,
-              Some minimum,
-              Some signer_v )
-            when cust = head_var && signer_v = head_var -> (
-              let* () =
-                require_distinct_binders ~code:"CLOG-E2772" ~span:rule.span
-                  ~label:"fc05_cancel"
-                  [ action; ben; cust; deadline_v; minimum ]
-              in
-              Ok (rule, signer, datum))
-          | _ ->
-              error "CLOG-E2772" rule.span
-                "FC05 dispatch port: the fc05_cancel rule must use one \
-                 selection variable and the same custodian variable in \
-                 vault_datum field 1, the head, and tx_signatory")
-      | _ ->
-          error "CLOG-E2772" rule.span
-            "FC05 dispatch port: the fc05_cancel rule must use one selection \
-             variable and the same custodian variable in vault_datum field 1, \
-             the head, and tx_signatory")
-  | _ ->
-      error "CLOG-E2772" rule.span
-        "FC05 dispatch port: the fc05_cancel rule must state the three canonical \
-         goals in order (selected_cancel, vault_datum, tx_signatory)"
+  match shared with
+  | [] ->
+      error "CLOG-E2770" span
+        "FC05 dispatch port: no datum product predicate is declared; claim \
+         and cancel must share one product whose argument order is the Constr \
+         0 layout"
+  | _ :: _ :: _ as extra ->
+      error "CLOG-E2770" span
+        (Printf.sprintf
+           "FC05 dispatch port: unexpected extra datum predicate set (found: \
+            %s)"
+           (String.concat ", " extra))
+  | [ name ] -> (
+      match find_declaration program name with
+      | Some { form = Checked.Predicate declaration; span = decl_span; _ } ->
+          inspect_datum_declaration declaration decl_span
+      | Some { span = decl_span; _ } ->
+          error "CLOG-E2770" decl_span
+            (Printf.sprintf
+               "FC05 dispatch port: `%s` is not a predicate declaration" name)
+      | None ->
+          error "CLOG-E2770" span
+            (Printf.sprintf
+               "FC05 dispatch port: datum product declaration `%s` is missing"
+               name))
 
 let exact_name_set ~code ~span ~label found expected =
   let sort = List.sort String.compare in
@@ -480,10 +407,44 @@ let exact_name_set ~code ~span ~label found expected =
          "FC05 dispatch port: unexpected %s set (found: %s)" label
          (String.concat ", " found))
 
-let validate_rule_set program span =
-  let names = List.map (fun (r : Checked.rule) -> head_name r) (rules program) in
-  exact_name_set ~code:"CLOG-E2772" ~span ~label:"rule" names
-    [ "selected_claim"; "selected_cancel"; "fc05_claim"; "fc05_cancel" ]
+let find_claim_cancel_rules program span =
+  let all = rules program in
+  let names = List.map head_name all in
+  let legs =
+    List.filter
+      (fun (r : Checked.rule) ->
+        let name = head_name r in
+        name <> "selected_claim" && name <> "selected_cancel")
+      all
+  in
+  if List.length all <> 4 then
+    error "CLOG-E2772" span
+      (Printf.sprintf "FC05 dispatch port: unexpected rule set (found: %s)"
+         (String.concat ", " names))
+  else
+    let claims =
+      List.filter (fun r -> body_has_pred r "selected_claim") legs
+    in
+    let cancels =
+      List.filter (fun r -> body_has_pred r "selected_cancel") legs
+    in
+    match claims, cancels with
+    | [ claim_rule ], [ cancel_rule ]
+      when head_name claim_rule <> head_name cancel_rule ->
+        let* () =
+          exact_name_set ~code:"CLOG-E2772" ~span ~label:"rule" names
+            [
+              "selected_claim";
+              "selected_cancel";
+              head_name claim_rule;
+              head_name cancel_rule;
+            ]
+        in
+        Ok (claim_rule, cancel_rule)
+    | _ ->
+        error "CLOG-E2772" span
+          "FC05 dispatch port: expected one claim rule that calls \
+           selected_claim and one cancel rule that calls selected_cancel"
 
 let validate_fact_set program span =
   let names =
@@ -497,7 +458,7 @@ let validate_fact_set program span =
   exact_name_set ~code:"CLOG-E2771" ~span ~label:"fact" names
     [ "claim_tag"; "cancel_tag" ]
 
-let validate_declaration_set program span =
+let validate_declaration_set program ~layout ~claim_rule ~cancel_rule span =
   let names =
     List.filter_map
       (fun (statement : Checked.statement) ->
@@ -507,9 +468,49 @@ let validate_declaration_set program span =
       program
   in
   let expected =
-    List.map (fun (name, _, _) -> name) canonical_declarations
+    [
+      "tx_signatory";
+      "tx_redeemer_constr";
+      "claim_tag";
+      "cancel_tag";
+      "selected_claim";
+      "selected_cancel";
+      layout.predicate;
+      head_name claim_rule;
+      head_name cancel_rule;
+    ]
+  in
+  let expected =
+    if body_has_pred claim_rule "tx_validity_lower"
+       || body_has_pred cancel_rule "tx_validity_lower"
+    then "tx_validity_lower" :: expected
+    else expected
+  in
+  let expected =
+    if body_has_pred claim_rule "tx_output" || body_has_pred cancel_rule "tx_output"
+    then "tx_output" :: expected
+    else expected
   in
   exact_name_set ~code:"CLOG-E2770" ~span ~label:"declaration" names expected
+
+let validate_present_relations program ~claim_rule ~cancel_rule span =
+  let needed name =
+    match name with
+    | "tx_validity_lower" ->
+        body_has_pred claim_rule name || body_has_pred cancel_rule name
+    | "tx_output" ->
+        body_has_pred claim_rule name || body_has_pred cancel_rule name
+    | _ -> true
+  in
+  List.fold_left
+    (fun acc spec ->
+      let* () = acc in
+      let name, _, _ = spec in
+      if needed name then
+        let* _ = validate_declaration program ~fallback:span spec in
+        Ok ()
+      else Ok ())
+    (Ok ()) known_relation_specs
 
 let validate_no_queries program _span =
   match
@@ -525,6 +526,449 @@ let validate_no_queries program _span =
       error "CLOG-E2772" query_span
         "FC05 dispatch port: source queries are outside this finite family route"
 
+let unary_var_goal ~label (goal : Checked.goal) =
+  match goal.atom.arguments with
+  | [ term ] -> (
+      match term_var term with
+      | Some name -> Ok name
+      | None ->
+          error "CLOG-E2772" goal.span
+            (Printf.sprintf
+               "FC05 dispatch port: %s must carry one variable" label))
+  | _ ->
+      error "CLOG-E2772" goal.span
+        (Printf.sprintf "FC05 dispatch port: %s must be unary" label)
+
+let datum_field_vars ~layout (goal : Checked.goal) =
+  if goal.atom.predicate <> layout.predicate then
+    error "CLOG-E2772" goal.span
+      (Printf.sprintf
+         "FC05 dispatch port: expected datum product `%s`" layout.predicate)
+  else if List.length goal.atom.arguments <> layout.arity then
+    error "CLOG-E2772" goal.span
+      (Printf.sprintf
+         "FC05 dispatch port: datum product `%s` must have %d arguments"
+         layout.predicate layout.arity)
+  else
+    let rec loop index acc = function
+      | [], [] -> Ok (List.rev acc)
+      | term :: terms, kind :: kinds -> (
+          match term_var term with
+          | Some name -> loop (index + 1) ((index, name, kind) :: acc) (terms, kinds)
+          | None ->
+              error "CLOG-E2772" term.span
+                (Printf.sprintf
+                   "FC05 dispatch port: datum product field %d must be a \
+                    variable"
+                   index))
+      | _ ->
+          error "CLOG-E2772" goal.span
+            "FC05 dispatch port: datum product arity mismatch"
+    in
+    loop 0 [] (goal.atom.arguments, layout.fields)
+
+let lookup_field fields name =
+  List.find_opt (fun (_index, var, _kind) -> var = name) fields
+
+let collect_goals ~layout_pred ~selection_pred (body : Checked.goal list) =
+  let rec loop sel dat sigg sums vals cmps extras = function
+    | [] ->
+        Ok
+          ( List.rev sel,
+            List.rev dat,
+            List.rev sigg,
+            List.rev sums,
+            List.rev vals,
+            List.rev cmps,
+            List.rev extras )
+    | (goal : Checked.goal) :: rest ->
+        if Option.is_some goal.comparison then
+          loop sel dat sigg sums vals (goal :: cmps) extras rest
+        else if Option.is_some goal.aggregate then (
+          match goal.aggregate with
+          | Some (Checked.Sum _) when goal.atom.predicate = "tx_output" ->
+              loop sel dat sigg (goal :: sums) vals cmps extras rest
+          | _ -> loop sel dat sigg sums vals cmps (goal :: extras) rest)
+        else if not (plain_goal goal) then
+          loop sel dat sigg sums vals cmps (goal :: extras) rest
+        else if goal.atom.predicate = selection_pred then
+          loop (goal :: sel) dat sigg sums vals cmps extras rest
+        else if goal.atom.predicate = layout_pred then
+          loop sel (goal :: dat) sigg sums vals cmps extras rest
+        else if goal.atom.predicate = "tx_signatory" then
+          loop sel dat (goal :: sigg) sums vals cmps extras rest
+        else if goal.atom.predicate = "tx_validity_lower" then
+          loop sel dat sigg sums (goal :: vals) cmps extras rest
+        else loop sel dat sigg sums vals cmps (goal :: extras) rest
+  in
+  loop [] [] [] [] [] [] [] body
+
+let ge_operands (goal : Checked.goal) =
+  match goal.comparison with
+  | Some
+      {
+        operator = Syntax.Greater_equal;
+        left;
+        right;
+        _;
+      } -> (
+      match term_var left, term_var right with
+      | Some l, Some r -> Ok (l, r)
+      | _ ->
+          error "CLOG-E2772" goal.span
+            "FC05 dispatch port: comparison operands must be variables")
+  | Some _ ->
+      error "CLOG-E2772" goal.span
+        "FC05 dispatch port: claim comparisons must use >="
+  | None ->
+      error "CLOG-E2772" goal.span
+        "FC05 dispatch port: expected a comparison goal"
+
+let validate_claim_rule ~layout (rule : Checked.rule) =
+  let* sel, dat, sigg, sums, vals, cmps, extras =
+    collect_goals ~layout_pred:layout.predicate ~selection_pred:"selected_claim"
+      rule.body
+  in
+  match extras with
+  | extra :: _ ->
+      error "CLOG-E2772" extra.span
+        (Printf.sprintf
+           "FC05 dispatch port: unexplained extra predicate `%s` in the claim \
+            rule"
+           extra.atom.predicate)
+  | [] -> (
+      match sel, dat, sigg with
+      | [ selection ], [ datum ], [ signer ] ->
+          let* action = unary_var_goal ~label:"selected_claim" selection in
+          let* fields = datum_field_vars ~layout datum in
+          let* signer_v = unary_var_goal ~label:"tx_signatory" signer in
+          let* signer_index, signer_kind =
+            match lookup_field fields signer_v with
+            | Some (index, _, kind) -> Ok (index, kind)
+            | None ->
+                error "CLOG-E2772" signer.span
+                  "FC05 dispatch port: tx_signatory must use a datum product \
+                   argument (signer index = that argument position)"
+          in
+          let* () =
+            match signer_kind with
+            | Field_pkh -> Ok ()
+            | Field_int ->
+                error "CLOG-E2772" signer.span
+                  "FC05 dispatch port: claim signer must be a \
+                   payment_key_hash datum field"
+          in
+          let* paid =
+            match sums with
+            | [] -> Ok None
+            | [ aggregate ] -> (
+                match
+                  ( aggregate.aggregate,
+                    aggregate.atom.arguments )
+                with
+                | ( Some (Checked.Sum { value; result; _ }),
+                    [ out_payee; out_amount ] ) -> (
+                    match
+                      ( term_var out_payee,
+                        term_var out_amount,
+                        term_var value,
+                        term_var result )
+                    with
+                    | Some payee, Some amount, Some value_v, Some paid_v
+                      when payee = signer_v && amount = value_v ->
+                        Ok (Some (aggregate, amount, paid_v))
+                    | _ ->
+                        error "CLOG-E2772" aggregate.span
+                          "FC05 dispatch port: paid fold must be \
+                           sum(tx_output(Signer, Amount), Amount, Paid) using \
+                           the claim signer")
+                | _ ->
+                    error "CLOG-E2772" aggregate.span
+                      "FC05 dispatch port: paid fold must be a tx_output sum")
+            | extra :: _ ->
+                error "CLOG-E2772" extra.span
+                  "FC05 dispatch port: claim rule states more than one paid fold"
+          in
+          let* lower =
+            match vals with
+            | [] -> Ok None
+            | [ validity ] ->
+                let* lower_v =
+                  unary_var_goal ~label:"tx_validity_lower" validity
+                in
+                Ok (Some (validity, lower_v))
+            | extra :: _ ->
+                error "CLOG-E2772" extra.span
+                  "FC05 dispatch port: claim rule states more than one \
+                   tx_validity_lower"
+          in
+          let assign_cmp ~paid_var ~lower_var remaining (goal : Checked.goal) =
+            let* left, right = ge_operands goal in
+            match remaining, paid_var, lower_var with
+            | `Need_both, Some paid_v, Some _lower_v when left = paid_v -> (
+                match lookup_field fields right with
+                | Some (index, _, Field_int) ->
+                    Ok (`Need_deadline, Some (goal, index), None)
+                | Some _ | None ->
+                    error "CLOG-E2772" goal.span
+                      "FC05 dispatch port: paid comparison must be Paid >= a \
+                       datum integer field (minimum index = that argument \
+                       position)")
+            | `Need_both, Some _, Some lower_v when left = lower_v -> (
+                match lookup_field fields right with
+                | Some (index, _, Field_int) ->
+                    Ok (`Need_minimum, None, Some (goal, index))
+                | Some _ | None ->
+                    error "CLOG-E2772" goal.span
+                      "FC05 dispatch port: validity comparison must be Lower \
+                       >= a datum integer field (deadline index = that \
+                       argument position)")
+            | `Need_minimum, Some paid_v, _ when left = paid_v -> (
+                match lookup_field fields right with
+                | Some (index, _, Field_int) ->
+                    Ok (`Done, Some (goal, index), None)
+                | Some _ | None ->
+                    error "CLOG-E2772" goal.span
+                      "FC05 dispatch port: paid comparison must be Paid >= a \
+                       datum integer field")
+            | `Need_deadline, _, Some lower_v when left = lower_v -> (
+                match lookup_field fields right with
+                | Some (index, _, Field_int) ->
+                    Ok (`Done, None, Some (goal, index))
+                | Some _ | None ->
+                    error "CLOG-E2772" goal.span
+                      "FC05 dispatch port: validity comparison must be Lower \
+                       >= a datum integer field")
+            | `Need_paid, Some paid_v, _ when left = paid_v -> (
+                match lookup_field fields right with
+                | Some (index, _, Field_int) ->
+                    Ok (`Done, Some (goal, index), None)
+                | Some _ | None ->
+                    error "CLOG-E2772" goal.span
+                      "FC05 dispatch port: paid comparison must be Paid >= a \
+                       datum integer field")
+            | `Need_deadline_only, _, Some lower_v when left = lower_v -> (
+                match lookup_field fields right with
+                | Some (index, _, Field_int) ->
+                    Ok (`Done, None, Some (goal, index))
+                | Some _ | None ->
+                    error "CLOG-E2772" goal.span
+                      "FC05 dispatch port: validity comparison must be Lower \
+                       >= a datum integer field")
+            | _ ->
+                error "CLOG-E2772" goal.span
+                  "FC05 dispatch port: unexplained extra comparison in the \
+                   claim rule"
+          in
+          let paid_var = Option.map (fun (_, _, p) -> p) paid in
+          let lower_var = Option.map snd lower in
+          let initial_state =
+            match paid, lower with
+            | Some _, Some _ -> `Need_both
+            | Some _, None -> `Need_paid
+            | None, Some _ -> `Need_deadline_only
+            | None, None -> `Need_none
+          in
+          let* payout, deadline_cmp =
+            match initial_state, cmps with
+            | `Need_none, [] -> Ok (None, None)
+            | `Need_none, extra :: _ ->
+                error "CLOG-E2772" extra.span
+                  "FC05 dispatch port: unexplained extra comparison in the \
+                   claim rule"
+            | _, [] ->
+                error "CLOG-E2772" rule.span
+                  "FC05 dispatch port: claim must compare a datum field to \
+                   the paid sum and/or tx_validity_lower"
+            | state, first :: rest ->
+                let rec walk state payout deadline = function
+                  | [] -> (
+                      match state with
+                      | `Done | `Need_none -> Ok (payout, deadline)
+                      | `Need_both | `Need_minimum | `Need_deadline
+                      | `Need_paid | `Need_deadline_only ->
+                          error "CLOG-E2772" rule.span
+                            "FC05 dispatch port: claim must compare a datum \
+                             field to the paid sum and/or tx_validity_lower")
+                  | goal :: more ->
+                      let* next, pay_part, dead_part =
+                        assign_cmp ~paid_var ~lower_var state goal
+                      in
+                      let payout =
+                        match pay_part with
+                        | Some _ as v -> v
+                        | None -> payout
+                      in
+                      let deadline =
+                        match dead_part with
+                        | Some _ as v -> v
+                        | None -> deadline
+                      in
+                      walk next payout deadline more
+                in
+                walk state None None (first :: rest)
+          in
+          let* () =
+            match paid, payout with
+            | None, None | Some _, Some _ -> Ok ()
+            | Some _, None | None, Some _ ->
+                error "CLOG-E2772" rule.span
+                  "FC05 dispatch port: paid fold and Paid >= Minimum must \
+                   occur together"
+          in
+          let* () =
+            match lower, deadline_cmp with
+            | None, None | Some _, Some _ -> Ok ()
+            | Some _, None | None, Some _ ->
+                error "CLOG-E2772" rule.span
+                  "FC05 dispatch port: tx_validity_lower and Lower >= \
+                   Deadline must occur together"
+          in
+          let* () =
+            match paid, lower with
+            | None, None ->
+                error "CLOG-E2772" rule.span
+                  "FC05 dispatch port: claim must compare a datum field to \
+                   the paid sum and/or tx_validity_lower"
+            | _ -> Ok ()
+          in
+          let* () =
+            let expected_head =
+              match paid_var, lower_var with
+              | Some paid_v, Some lower_v -> [ paid_v; lower_v ]
+              | Some paid_v, None -> [ paid_v ]
+              | None, Some lower_v -> [ lower_v ]
+              | None, None -> []
+            in
+            let head_vars =
+              List.filter_map term_var rule.head.arguments
+            in
+            if
+              List.length head_vars = List.length rule.head.arguments
+              && head_vars = expected_head
+            then Ok ()
+            else
+              error "CLOG-E2772" rule.head.span
+                "FC05 dispatch port: claim head must bind the paid sum \
+                 and/or validity lower variables the body computes"
+          in
+          let distinct =
+            let datum_names = List.map (fun (_i, name, _) -> name) fields in
+            let amount =
+              match paid with Some (_, amount, _) -> [ amount ] | None -> []
+            in
+            let paid_name =
+              match paid_var with Some name -> [ name ] | None -> []
+            in
+            let lower_name =
+              match lower_var with Some name -> [ name ] | None -> []
+            in
+            [ action ] @ datum_names @ amount @ paid_name @ lower_name
+          in
+          let* () =
+            require_distinct_binders ~code:"CLOG-E2772" ~span:rule.span
+              ~label:rule.head.predicate distinct
+          in
+          Ok
+            {
+              claim_rule = rule;
+              signer_goal = signer;
+              signer_index;
+              aggregate_goal = Option.map (fun (g, _, _) -> g) paid;
+              payout_comparison = Option.map fst payout;
+              minimum_index = Option.map snd payout;
+              validity_goal = Option.map fst lower;
+              validity_comparison = Option.map fst deadline_cmp;
+              deadline_index = Option.map snd deadline_cmp;
+              datum_goal = datum;
+              layout;
+            }
+      | _ ->
+          error "CLOG-E2772" rule.span
+            "FC05 dispatch port: the claim rule must use selected_claim, the \
+             datum product, and tx_signatory")
+
+let validate_cancel_rule ~layout (rule : Checked.rule) =
+  let* sel, dat, sigg, sums, vals, cmps, extras =
+    collect_goals ~layout_pred:layout.predicate ~selection_pred:"selected_cancel"
+      rule.body
+  in
+  match extras, sums, vals, cmps with
+  | extra :: _, _, _, _ ->
+      error "CLOG-E2772" extra.span
+        (Printf.sprintf
+           "FC05 dispatch port: unexplained extra predicate `%s` in the \
+            cancel rule"
+           extra.atom.predicate)
+  | [], extra :: _, _, _ ->
+      error "CLOG-E2772" extra.span
+        "FC05 dispatch port: the cancel rule must state selected_cancel, the \
+         datum product, and tx_signatory only"
+  | [], [], extra :: _, _ ->
+      error "CLOG-E2772" extra.span
+        "FC05 dispatch port: the cancel rule must state selected_cancel, the \
+         datum product, and tx_signatory only"
+  | [], [], [], extra :: _ ->
+      error "CLOG-E2772" extra.span
+        "FC05 dispatch port: the cancel rule must state selected_cancel, the \
+         datum product, and tx_signatory only"
+  | [], [], [], [] -> (
+      match sel, dat, sigg with
+      | [ selection ], [ datum ], [ signer ] ->
+          let* action = unary_var_goal ~label:"selected_cancel" selection in
+          let* fields = datum_field_vars ~layout datum in
+          let* signer_v = unary_var_goal ~label:"tx_signatory" signer in
+          let* head_var =
+            match rule.head.arguments with
+            | [ term ] -> (
+                match term_var term with
+                | Some name -> Ok name
+                | None ->
+                    error "CLOG-E2772" rule.head.span
+                      "FC05 dispatch port: cancel head must carry the signer \
+                       variable")
+            | _ ->
+                error "CLOG-E2772" rule.head.span
+                  "FC05 dispatch port: cancel head must be unary"
+          in
+          let* signer_index, signer_kind =
+            match lookup_field fields signer_v with
+            | Some (index, _, kind) -> Ok (index, kind)
+            | None ->
+                error "CLOG-E2772" signer.span
+                  "FC05 dispatch port: cancel tx_signatory must use a datum \
+                   product argument"
+          in
+          let* () =
+            match signer_kind with
+            | Field_pkh -> Ok ()
+            | Field_int ->
+                error "CLOG-E2772" signer.span
+                  "FC05 dispatch port: cancel signer must be a \
+                   payment_key_hash datum field"
+          in
+          if signer_v <> head_var then
+            error "CLOG-E2772" rule.span
+              "FC05 dispatch port: the cancel rule must use the same signer \
+               variable in the datum product, the head, and tx_signatory"
+          else
+            let datum_names = List.map (fun (_i, name, _) -> name) fields in
+            let* () =
+              require_distinct_binders ~code:"CLOG-E2772" ~span:rule.span
+                ~label:rule.head.predicate (action :: datum_names)
+            in
+            Ok
+              {
+                cancel_rule = rule;
+                signer_goal = signer;
+                signer_index;
+                datum_goal = datum;
+              }
+      | _ ->
+          error "CLOG-E2772" rule.span
+            "FC05 dispatch port: the cancel rule must state selected_cancel, \
+             the datum product, and tx_signatory")
+
 let fragment_failure span label fragment_error =
   error "CLOG-E2775" span
     (Printf.sprintf "%s: %s: %s" label (Fragment.error_code fragment_error)
@@ -537,10 +981,17 @@ type dispatch = {
   source_map_locs : Backend.Backend_input.source_map_locs;
 }
 
-let build_dispatch ?output_file (claim : claim_legs)
-    ((cancel_rule : Checked.rule), (cancel_signer : Checked.goal),
-     (cancel_datum : Checked.goal)) ~(claim_selection : Checked.rule) ~claim_tag
-    ~cancel_tag span =
+let rec with_datum_reads ~scope reads k =
+  match reads with
+  | [] -> k []
+  | (index, element, site_name, span, reject) :: rest ->
+      Fragment.with_datum_field ~scope ~context_var:"ctx" ~index ~element
+        ~site:(site site_name span) ~reject
+        ~body:(fun binder ->
+          with_datum_reads ~scope rest (fun acc -> k ((index, binder) :: acc)))
+
+let build_dispatch ?output_file (claim : claim_legs) (cancel : cancel_legs)
+    ~(claim_selection : Checked.rule) ~claim_tag ~cancel_tag span =
   let* scope =
     match Fragment.make_scope scope_name with
     | Ok scope -> Ok scope
@@ -560,80 +1011,131 @@ let build_dispatch ?output_file (claim : claim_legs)
   let* cancel_done =
     match
       Fragment.unit_success ~scope
-        ~site:(site "fc05_cancel_finish" cancel_rule.head.span)
+        ~site:(site "fc05_cancel_finish" cancel.cancel_rule.head.span)
     with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC05 cancel finish" e
   in
+  let claim_reads =
+    let signer =
+      [
+        ( claim.signer_index,
+          Fragment.Datum_bytes,
+          "fc05_datum_claim_signer",
+          claim.signer_goal.span,
+          "FC05 claim: signer unreadable" );
+      ]
+    in
+    let deadline =
+      match claim.deadline_index, claim.validity_comparison with
+      | Some index, Some goal ->
+          [
+            ( index,
+              Fragment.Datum_int,
+              "fc05_datum_deadline",
+              goal.span,
+              "FC05 claim: deadline unreadable" );
+          ]
+      | _ -> []
+    in
+    let minimum =
+      match claim.minimum_index, claim.payout_comparison with
+      | Some index, Some goal ->
+          [
+            ( index,
+              Fragment.Datum_int,
+              "fc05_datum_minimum",
+              goal.span,
+              "FC05 claim: minimum unreadable" );
+          ]
+      | _ -> []
+    in
+    signer @ deadline @ minimum
+  in
   let* claim_branch =
     match
-      Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:0
-        ~element:Fragment.Datum_bytes
-        ~site:(site "fc05_datum_beneficiary" claim.datum_goal.span)
-        ~reject:"FC05 claim: beneficiary unreadable"
-        ~body:(fun beneficiary ->
-          Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:2
-            ~element:Fragment.Datum_int
-            ~site:(site "fc05_datum_deadline" claim.validity_comparison.span)
-            ~reject:"FC05 claim: deadline unreadable"
-            ~body:(fun deadline ->
-              Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:3
-                ~element:Fragment.Datum_int
-                ~site:(site "fc05_datum_minimum" claim.payout_comparison.span)
-                ~reject:"FC05 claim: minimum unreadable"
-                ~body:(fun minimum ->
-                  let* claim_paid =
-                    Enrolled.bounded_value_paid_to_at_least_bound
-                      ~bounds:Enrolled.bounds ~scope
-                      ~context_var:"ctx" ~beneficiary_var:beneficiary
-                      ~minimum_var:minimum
-                      ~loop_site:(site "fc05_claim_paid_loop" claim.aggregate_goal.span)
-                      ~projection_site:
-                        (site "fc05_claim_paid_projection" claim.aggregate_goal.span)
-                      ~filter_site:
-                        (site "fc05_claim_paid_filter" claim.aggregate_goal.span)
-                      ~sum_site:(site "fc05_claim_paid_sum" claim.aggregate_goal.span)
-                      ~threshold_site:
-                        (site "fc05_claim_paid_threshold" claim.payout_comparison.span)
-                      ~overflow_site:
-                        (site "fc05_claim_paid_overflow" claim.payout_comparison.span)
-                      ~reject:"FC05 claim: paid to beneficiary is below the minimum"
-                      ~overflow_reject:"FC05 claim: output walk exceeded its bound"
-                      ~success:claim_done
-                  in
-                  let* claim_valid =
-                    Fragment.validity_starts_at_or_after_bound ~scope
-                      ~context_var:"ctx" ~deadline_var:deadline
-                      ~site:(site "fc05_claim_validity" claim.validity_comparison.span)
-                      ~reject:"FC05 claim: validity is before the deadline"
-                      ~success:claim_paid
-                  in
-                  Enrolled.signer_present_bound
-                    ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
-                    ~pkh_var:beneficiary
-                    ~overflow_site:(site "fc05_claim_signer" claim.signer_goal.span)
-                    ~overflow_reject:"CardaLog signatories exceed enrolled bound"
-                    ~site:(site "fc05_claim_signer" claim.signer_goal.span)
-                    ~reject:"FC05 claim: beneficiary did not sign"
-                    ~success:claim_valid)))
+      with_datum_reads ~scope claim_reads (fun binders ->
+          let signer_var = List.assoc claim.signer_index binders in
+          let* after_paid =
+            match
+              ( claim.aggregate_goal,
+                claim.payout_comparison,
+                claim.minimum_index )
+            with
+            | Some aggregate, Some payout, Some minimum_index ->
+                let minimum_var = List.assoc minimum_index binders in
+                Enrolled.bounded_value_paid_to_at_least_bound
+                  ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                  ~beneficiary_var:signer_var ~minimum_var
+                  ~loop_site:(site "fc05_claim_paid_loop" aggregate.span)
+                  ~projection_site:
+                    (site "fc05_claim_paid_projection" aggregate.span)
+                  ~filter_site:(site "fc05_claim_paid_filter" aggregate.span)
+                  ~sum_site:(site "fc05_claim_paid_sum" aggregate.span)
+                  ~threshold_site:
+                    (site "fc05_claim_paid_threshold" payout.span)
+                  ~overflow_site:
+                    (site "fc05_claim_paid_overflow" payout.span)
+                  ~reject:"FC05 claim: paid to signer is below the minimum"
+                  ~overflow_reject:"FC05 claim: output walk exceeded its bound"
+                  ~success:claim_done
+            | None, None, None -> Ok claim_done
+            | _ ->
+                Error
+                  {
+                    code = "CLOG-E2775";
+                    message = "FC05 claim: paid fold is only partially stated";
+                  }
+          in
+          let* after_valid =
+            match claim.validity_comparison, claim.deadline_index with
+            | Some vcmp, Some deadline_index ->
+                let deadline_var = List.assoc deadline_index binders in
+                Fragment.validity_starts_at_or_after_bound ~scope
+                  ~context_var:"ctx" ~deadline_var
+                  ~site:(site "fc05_claim_validity" vcmp.span)
+                  ~reject:"FC05 claim: validity is before the deadline"
+                  ~success:after_paid
+            | None, None -> Ok after_paid
+            | _ ->
+                Error
+                  {
+                    code = "CLOG-E2775";
+                    message =
+                      "FC05 claim: validity comparison is only partially stated";
+                  }
+          in
+          Enrolled.signer_present_bound ~bounds:Enrolled.bounds ~scope
+            ~context_var:"ctx" ~pkh_var:signer_var
+            ~overflow_site:(site "fc05_claim_signer" claim.signer_goal.span)
+            ~overflow_reject:"CardaLog signatories exceed enrolled bound"
+            ~site:(site "fc05_claim_signer" claim.signer_goal.span)
+            ~reject:"FC05 claim: required signer did not sign"
+            ~success:after_valid)
     with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC05 claim branch" e
   in
+  let cancel_reads =
+    [
+      ( cancel.signer_index,
+        Fragment.Datum_bytes,
+        "fc05_datum_cancel_signer",
+        cancel.datum_goal.span,
+        "FC05 cancel: signer unreadable" );
+    ]
+  in
   let* cancel_branch =
     match
-      Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:1
-        ~element:Fragment.Datum_bytes
-        ~site:(site "fc05_datum_custodian" cancel_datum.span)
-        ~reject:"FC05 cancel: custodian unreadable"
-        ~body:(fun custodian ->
-          Enrolled.signer_present_bound
-            ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
-            ~pkh_var:custodian
-            ~overflow_site:(site "fc05_cancel_signer" cancel_signer.span)
+      with_datum_reads ~scope cancel_reads (fun binders ->
+          let signer_var = List.assoc cancel.signer_index binders in
+          Enrolled.signer_present_bound ~bounds:Enrolled.bounds ~scope
+            ~context_var:"ctx" ~pkh_var:signer_var
+            ~overflow_site:(site "fc05_cancel_signer" cancel.signer_goal.span)
             ~overflow_reject:"CardaLog signatories exceed enrolled bound"
-            ~site:(site "fc05_cancel_signer" cancel_signer.span)
-            ~reject:"FC05 cancel: custodian did not sign" ~success:cancel_done)
+            ~site:(site "fc05_cancel_signer" cancel.signer_goal.span)
+            ~reject:"FC05 cancel: required signer did not sign"
+            ~success:cancel_done)
     with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC05 cancel branch" e
@@ -650,7 +1152,7 @@ let build_dispatch ?output_file (claim : claim_legs)
     {
       Fragment.constr_tag = cancel_tag;
       constr_arity = 0;
-      constr_site = site "fc05_cancel_branch" cancel_rule.span;
+      constr_site = site "fc05_cancel_branch" cancel.cancel_rule.span;
       constr_branch = cancel_branch;
     }
   in
@@ -674,7 +1176,7 @@ let build_dispatch ?output_file (claim : claim_legs)
   let* fragment =
     match
       Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx" ~constr_tag:0
-        ~constr_arity:4
+        ~constr_arity:claim.layout.arity
         ~site:(site "fc05_datum_constr" claim.datum_goal.span)
         ~reject:"FC05 dispatch: datum constructor shape mismatch"
         ~success:fragment
@@ -759,44 +1261,33 @@ let compile ?output_file
           }
     in
     let* () = validate_no_queries program span in
-    let* () = validate_rule_set program span in
+    let* claim_rule, cancel_rule = find_claim_cancel_rules program span in
     let* () = validate_fact_set program span in
-    let* () = validate_declaration_set program span in
+    let* layout = find_datum_layout program claim_rule cancel_rule span in
     let* () =
-      List.fold_left
-        (fun acc expected ->
-          let* () = acc in
-          let* _ = validate_declaration program ~fallback:span expected in
-          Ok ())
-        (Ok ()) canonical_declarations
+      validate_declaration_set program ~layout ~claim_rule ~cancel_rule span
+    in
+    let* () =
+      validate_present_relations program ~claim_rule ~cancel_rule span
     in
     let* claim_selection_rule = rule_for program "selected_claim" span in
     let* cancel_selection_rule = rule_for program "selected_cancel" span in
-    let* claim_rule = rule_for program "fc05_claim" span in
-    let* cancel_rule = rule_for program "fc05_cancel" span in
     let* claim_selection =
       validate_selection_rule claim_selection_rule "claim_tag"
     in
     let* _cancel_selection =
       validate_selection_rule cancel_selection_rule "cancel_tag"
     in
-    let* claim = validate_claim_rule claim_rule in
-    let* cancel = validate_cancel_rule cancel_rule in
+    let* claim = validate_claim_rule ~layout claim_rule in
+    let* cancel = validate_cancel_rule ~layout cancel_rule in
     let* claim_tag, claim_tag_span = integer_fact program "claim_tag" span in
-    let* cancel_tag, cancel_tag_span = integer_fact program "cancel_tag" span in
+    let* cancel_tag, _cancel_tag_span = integer_fact program "cancel_tag" span in
     let* () =
-      if claim_tag = 0 then Ok ()
+      if claim_tag <> cancel_tag then Ok ()
       else
         error "CLOG-E2773" claim_tag_span
-          "FC05 dispatch port: claim_tag must be exactly 0 (frozen Claim Constr \
-           tag)"
-    in
-    let* () =
-      if cancel_tag = 1 then Ok ()
-      else
-        error "CLOG-E2773" cancel_tag_span
-          "FC05 dispatch port: cancel_tag must be exactly 1 (frozen Cancel \
-           Constr tag)"
+          "FC05 dispatch port: claim_tag and cancel_tag must be distinct \
+           Constr tags"
     in
     let* lowered =
       build_dispatch ?output_file claim cancel ~claim_selection ~claim_tag

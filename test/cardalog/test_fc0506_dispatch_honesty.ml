@@ -1,6 +1,7 @@
 (* Review follow-up (red-first): semantic honesty for FC05/FC06 Constr ports.
-   Exact frozen tags 0/1; refuse miswired Horn / illicit variable aliases that
-   the specialized residual ignores; order-insensitive unique rule/fact sets.
+   Source claim/cancel/refund tags (distinct integers; not frozen 0/1);
+   refuse miswired Horn / illicit variable aliases that the specialized
+   residual ignores; order-insensitive unique rule/fact sets.
    Env: CARDALOG_FC05_PORT / CARDALOG_FC06_PORT. *)
 
 open OUnit2
@@ -68,39 +69,53 @@ let assert_compiles source =
               (List.map Diagnostic.to_string out.diagnostics)))
   | Some arts -> arts
 
-(* ---------- 1. Exact frozen Constr tags ---------- *)
+(* ---------- 1. Source Constr tags (distinct; not frozen 0/1) ---------- *)
 
-let test_fc05_swapped_tags_refused _ =
+let test_fc05_swapped_tags_compile _ =
   let source = read_file fc05_port in
-  let bad =
+  let swapped =
     source
     |> replace_once ~needle:"claim_tag(0)." ~replacement:"claim_tag(1)."
     |> replace_once ~needle:"cancel_tag(1)." ~replacement:"cancel_tag(0)."
   in
-  assert_refused ~msg:"FC05 swapped tags" ~name:"fc05-swap-tags.clog" bad
+  ignore (assert_compiles swapped)
 
-let test_fc05_noncanonical_claim_tag_refused _ =
+let test_fc05_source_claim_tag_two_compiles _ =
   let source = read_file fc05_port in
-  let bad =
+  let tagged =
     replace_once ~needle:"claim_tag(0)." ~replacement:"claim_tag(2)." source
   in
-  assert_refused ~msg:"FC05 claim_tag(2)" ~name:"fc05-tag2.clog" bad
+  ignore (assert_compiles tagged)
 
-let test_fc06_swapped_tags_refused _ =
-  let source = read_file fc06_port in
+let test_fc05_equal_tags_refused _ =
+  let source = read_file fc05_port in
   let bad =
+    replace_once ~needle:"cancel_tag(1)." ~replacement:"cancel_tag(0)." source
+  in
+  assert_refused ~msg:"FC05 equal tags" ~name:"fc05-equal-tags.clog" bad
+
+let test_fc06_swapped_tags_compile _ =
+  let source = read_file fc06_port in
+  let swapped =
     source
     |> replace_once ~needle:"claim_tag(0)." ~replacement:"claim_tag(1)."
     |> replace_once ~needle:"refund_tag(1)." ~replacement:"refund_tag(0)."
   in
-  assert_refused ~msg:"FC06 swapped tags" ~name:"fc06-swap-tags.clog" bad
+  ignore (assert_compiles swapped)
 
-let test_fc06_noncanonical_refund_tag_refused _ =
+let test_fc06_source_refund_tag_three_compiles _ =
   let source = read_file fc06_port in
-  let bad =
+  let tagged =
     replace_once ~needle:"refund_tag(1)." ~replacement:"refund_tag(3)." source
   in
-  assert_refused ~msg:"FC06 refund_tag(3)" ~name:"fc06-tag3.clog" bad
+  ignore (assert_compiles tagged)
+
+let test_fc06_equal_tags_refused _ =
+  let source = read_file fc06_port in
+  let bad =
+    replace_once ~needle:"refund_tag(1)." ~replacement:"refund_tag(0)." source
+  in
+  assert_refused ~msg:"FC06 equal tags" ~name:"fc06-equal-tags.clog" bad
 
 (* ---------- 2. Miswired Horn must not emit canonical residual ---------- *)
 
@@ -389,12 +404,14 @@ tx_signatory(Buyer).\n\
 
 let suite =
   "cardalog_fc0506_dispatch_honesty"
-  >::: [ "fc05_swapped_tags_refused" >:: test_fc05_swapped_tags_refused;
-         "fc05_noncanonical_claim_tag_refused"
-         >:: test_fc05_noncanonical_claim_tag_refused;
-         "fc06_swapped_tags_refused" >:: test_fc06_swapped_tags_refused;
-         "fc06_noncanonical_refund_tag_refused"
-         >:: test_fc06_noncanonical_refund_tag_refused;
+  >::: [ "fc05_swapped_tags_compile" >:: test_fc05_swapped_tags_compile;
+         "fc05_source_claim_tag_two_compiles"
+         >:: test_fc05_source_claim_tag_two_compiles;
+         "fc05_equal_tags_refused" >:: test_fc05_equal_tags_refused;
+         "fc06_swapped_tags_compile" >:: test_fc06_swapped_tags_compile;
+         "fc06_source_refund_tag_three_compiles"
+         >:: test_fc06_source_refund_tag_three_compiles;
+         "fc06_equal_tags_refused" >:: test_fc06_equal_tags_refused;
          "fc05_wrong_output_beneficiary_refused"
          >:: test_fc05_wrong_output_beneficiary_refused;
          "fc05_sum_amount_aliases_minimum_refused"
