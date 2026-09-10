@@ -253,8 +253,12 @@ let test_datum_bound_legs _ =
   with
   | None -> assert_failure "datum-bound vesting should be recognised"
   | Some legs ->
-      assert_bool "beneficiary leg" legs.FP.beneficiary;
-      assert_bool "datum deadline leg" legs.FP.deadline_datum;
+      assert_equal ~printer:(function None -> "none" | Some s -> s)
+        (Some "beneficiary") legs.FP.signer_datum_field;
+      assert_equal ~printer:(function None -> "none" | Some s -> s)
+        (Some "deadline") legs.FP.validity_datum_field;
+      assert_equal ~printer:(String.concat ",") [ "beneficiary"; "deadline" ]
+        legs.FP.datum_fields;
       assert_equal ~printer:(String.concat ",") [] legs.FP.authorized;
       assert_equal None legs.FP.deadline
 
@@ -270,8 +274,9 @@ let test_datum_bound_literal_deadline _ =
   with
   | None -> assert_failure "datum beneficiary + literal deadline should be recognised"
   | Some legs ->
-      assert_bool "beneficiary leg" legs.FP.beneficiary;
-      assert_bool "no datum deadline leg" (not legs.FP.deadline_datum);
+      assert_equal ~printer:(function None -> "none" | Some s -> s)
+        (Some "beneficiary") legs.FP.signer_datum_field;
+      assert_equal None legs.FP.validity_datum_field;
       assert_equal ~printer:(function None -> "none" | Some d -> string_of_int d)
         (Some 1000) legs.FP.deadline
 

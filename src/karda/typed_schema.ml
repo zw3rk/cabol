@@ -189,6 +189,12 @@ type schema = {
   keyed_projections : keyed_projection list;
   scalar_projections : scalar_projection list;
   allow_scalar_equality : bool;
+  open_datum_fields : bool;
+      (** When true, [datum.<ident>] used as a signatories needle types as
+          PaymentKeyHash and [datum.<ident>] compared with [tx.validity.from]
+          types as PosixTime, unless the path already has a scalar in this
+          schema (so [datum.deadline] stays a time, [datum.beneficiary] a
+          key hash). Standalone [datum.<ident>] still fail-closes. *)
 }
 
 type schema_error = {
@@ -226,7 +232,7 @@ let default_schema =
       { path = [ "tx"; "inputs"; "index" ]; element = Integer;
         axis = Input; bound = Unbounded };
     ]; keyed_projections = []; scalar_projections = [];
-    allow_scalar_equality = false }
+    allow_scalar_equality = false; open_datum_fields = false }
 
 let same_projection (left : projection) (right : projection) =
   left.element = right.element && left.axis = right.axis

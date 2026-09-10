@@ -31,11 +31,18 @@ type legs = {
   authorized : string list;
   threshold : int;
   deadline : int option;
-  beneficiary : bool;
-      (** [datum.beneficiary in tx.signatories] -- signer read from the datum;
-          exclusive with a non-empty [authorized]. *)
-  deadline_datum : bool;
-      (** [tx.validity.from >= datum.deadline] -- exclusive with [deadline]. *)
+  signer_datum_field : string option;
+      (** [datum.<field> in tx.signatories] -- signer read from the datum at
+          the Constr 0 index of [field] in [datum_fields]. Exclusive with a
+          non-empty [authorized]. Any field name is legal; typical
+          [datum.beneficiary] is index 0 only because it appears first. *)
+  validity_datum_field : string option;
+      (** [tx.validity.from >= datum.<field>] -- exclusive with [deadline].
+          Any int field name is legal; typical [datum.deadline] is index 1
+          only because it is the second unique [datum.<name>]. *)
+  datum_fields : string list;
+      (** First unique [datum.<name>] appearance in the program. Constr 0
+          field index is the position in this list. *)
   message : string option;  (** [redeemer.message = "..."] *)
   sha256 : (string * Syntax.span) option;
       (** [sha256' redeemer.message = "hex"] -- paired with the span of the
@@ -47,7 +54,7 @@ type legs = {
   mints_one : bool;  (** [(+/ tx.mint.quantity) = 1] *)
   paid : (string * int) option;
       (** address-filtered output lovelace sum ≥ need — the FC01/FC05 paid fold
-          with a compile-time credential literal rather than [datum.beneficiary]. *)
+          with a compile-time credential literal rather than a datum signer field. *)
   always : bool;
       (** [require_always_accept["..."]] as the WHOLE program — the enrolled
           unconditional policy. True only for the exact single-statement

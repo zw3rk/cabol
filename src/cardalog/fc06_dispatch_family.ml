@@ -1,9 +1,10 @@
 (** FC06 claim/refund Constr+datum family port — public compile route.
 
-    One residual UPLC: Constr 0 [preimage] Claim, Constr 1 [] Refund; Spending
-    Just-datum Constr 0 [seller; buyer; hashlock; deadline]. Claim reads
-    buyer/hashlock + redeemer preimage; Refund reads seller/deadline with
-    strict validity lower > deadline. *)
+    One residual UPLC: Constr claim_tag [preimage] Claim, Constr refund_tag []
+    Refund (source integers; distinct, not frozen 0/1); Spending Just-datum
+    Constr 0 [seller; buyer; hashlock; deadline]. Claim reads buyer/hashlock +
+    redeemer preimage; Refund reads seller/deadline with strict validity
+    lower > deadline. *)
 
 module Enrolled = Cabol_backend.Enrolled_sc_fragment
 
@@ -743,20 +744,13 @@ let compile ?output_file
     let* claim = validate_claim_rule claim_rule in
     let* refund = validate_refund_rule refund_rule in
     let* claim_tag, claim_tag_span = integer_fact program "claim_tag" span in
-    let* refund_tag, refund_tag_span = integer_fact program "refund_tag" span in
+    let* refund_tag, _refund_tag_span = integer_fact program "refund_tag" span in
     let* () =
-      if claim_tag = 0 then Ok ()
+      if claim_tag <> refund_tag then Ok ()
       else
         error "CLOG-E2793" claim_tag_span
-          "FC06 dispatch port: claim_tag must be exactly 0 (frozen Claim Constr \
-           tag)"
-    in
-    let* () =
-      if refund_tag = 1 then Ok ()
-      else
-        error "CLOG-E2793" refund_tag_span
-          "FC06 dispatch port: refund_tag must be exactly 1 (frozen Refund \
-           Constr tag)"
+          "FC06 dispatch port: claim_tag and refund_tag must be distinct Constr \
+           tags"
     in
     let* lowered =
       build_dispatch ?output_file claim refund ~claim_selection ~claim_tag

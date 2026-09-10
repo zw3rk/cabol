@@ -521,8 +521,9 @@ let fp_legs : Family_policy.legs =
     authorized = [ "ben" ];
     threshold = 1;
     deadline = None;
-    beneficiary = false;
-    deadline_datum = false;
+    signer_datum_field = None;
+    validity_datum_field = None;
+    datum_fields = [];
     message = Some "hi";
     sha256 = Some ("aa", fp_span);
     authority = Some ("txid", 0, fp_span);
@@ -538,8 +539,9 @@ let (_ : Family_policy.legs) =
    authorized;
    threshold;
    deadline;
-   beneficiary;
-   deadline_datum;
+   signer_datum_field;
+   validity_datum_field;
+   datum_fields;
    message;
    sha256;
    authority;
@@ -551,8 +553,9 @@ let (_ : Family_policy.legs) =
       let (_ : string list) = authorized in
       let (_ : int) = threshold in
       let (_ : int option) = deadline in
-      let (_ : bool) = beneficiary in
-      let (_ : bool) = deadline_datum in
+      let (_ : string option) = signer_datum_field in
+      let (_ : string option) = validity_datum_field in
+      let (_ : string list) = datum_fields in
       let (_ : string option) = message in
       let (_ : (string * Syntax.span) option) = sha256 in
       let (_ : (string * int * Syntax.span) option) = authority in
@@ -803,8 +806,9 @@ let () =
          authorized = [];
          threshold = 0;
          deadline = None;
-         beneficiary = false;
-         deadline_datum = false;
+         signer_datum_field = None;
+         validity_datum_field = None;
+         datum_fields = [];
          message = None;
          sha256 = None;
          authority = None;

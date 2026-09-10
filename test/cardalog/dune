@@ -315,6 +315,15 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-2: source claim/cancel tags and declared datum-product argument order.
+(test
+ (name test_gen2_datum_records)
+ (modules test_gen2_datum_records)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)

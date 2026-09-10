@@ -371,7 +371,22 @@ let rec infer ?(names = []) ?resolve_name schema expression =
       error ~code:"KARD-E2213" expression
         "alignment is not supported by the current Karda type layer"
   | Syntax.Membership (literal, projection) ->
-      (match infer ~names ?resolve_name schema literal,
+      (* GEN-2: any [datum.<ident>] used as a signatories needle is a
+         PaymentKeyHash, unless the schema already assigned that path (so
+         [datum.deadline] stays a time and still fail-closes here). *)
+      let infer_needle () =
+        match (literal.Syntax.node, projection.Syntax.node) with
+        | ( Syntax.Projection ([ "datum"; field ] as path),
+            Syntax.Projection [ "tx"; "signatories" ] )
+          when schema.open_datum_fields && field <> ""
+               && find_scalar_projection schema path = None ->
+            Ok
+              { source = literal;
+                typ = Scalar Payment_key_hash;
+                form = Checked_projection }
+        | _ -> infer ~names ?resolve_name schema literal
+      in
+      (match infer_needle (),
              infer ~names ?resolve_name schema projection with
        | Error error, _ -> Error error
        | _, Error error -> Error error
@@ -415,8 +430,29 @@ let rec infer ?(names = []) ?resolve_name schema expression =
         "strict `>` is not supported on this typed route; use `>=` for \
          at-or-after, or a Constr-case route that lowers strict-after"
   | Syntax.Greater_equal (left_source, right_source) ->
-      (match infer ~names ?resolve_name schema left_source,
-             infer ~names ?resolve_name schema right_source with
+      (* GEN-2: any [datum.<ident>] compared with [tx.validity.from] is a
+         PosixTime, unless the schema already assigned that path (so
+         [datum.beneficiary] stays a key hash and still fail-closes here). *)
+      let is_validity_from expression =
+        match expression.Syntax.node with
+        | Syntax.Projection [ "tx"; "validity"; "from" ] -> true
+        | _ -> false
+      in
+      let infer_ge_side ~peer_is_from expression =
+        match expression.Syntax.node with
+        | Syntax.Projection ([ "datum"; field ] as path)
+          when peer_is_from && schema.open_datum_fields && field <> ""
+               && find_scalar_projection schema path = None ->
+            Ok
+              { source = expression;
+                typ = Scalar Posix_time;
+                form = Checked_projection }
+        | _ -> infer ~names ?resolve_name schema expression
+      in
+      (match infer_ge_side ~peer_is_from:(is_validity_from right_source)
+               left_source,
+             infer_ge_side ~peer_is_from:(is_validity_from left_source)
+               right_source with
        | Error error, _ | _, Error error -> Error error
        | Ok left, Ok right ->
            (* Lovelace and PosixTime are UNITS, not widths. Every integer here
@@ -908,7 +944,9 @@ let family_policy_schema ~guard_id ~source ?maximum () =
         | Error _ -> schema
         | Ok schema -> schema)
   in
-  Result.map (fun schema -> with_scalar_equality (with_outputs (with_inputs schema)))
+  Result.map (fun schema ->
+      { (with_scalar_equality (with_outputs (with_inputs schema))) with
+        open_datum_fields = true })
   @@ List.fold_left
     (fun result (path, element) ->
       match result with
