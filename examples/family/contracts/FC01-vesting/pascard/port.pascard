@@ -1,5 +1,9 @@
 program FamilyVesting;
 params Context;
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
 begin
   require Context.Tx.SignedBy(Datum.beneficiary);
   require Context.Validity.StartsAtOrAfter(Datum.deadline);

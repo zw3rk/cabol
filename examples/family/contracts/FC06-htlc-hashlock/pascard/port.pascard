@@ -5,6 +5,12 @@
 
 program FamilyHashlockPort;
 params Context
+type HashlockDatum record
+  seller: PaymentKeyHash;
+  buyer: PaymentKeyHash;
+  hashlock: PaymentKeyHash;
+  deadline: Integer;
+end;
 type HashlockAction = (Claim, Refund);
 begin
   case Context.Redeemer of

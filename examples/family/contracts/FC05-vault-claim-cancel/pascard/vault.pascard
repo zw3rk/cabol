@@ -4,6 +4,12 @@
 
 program VaultClaimCancelV2;
 params Context
+type VaultDatum record
+  beneficiary: PaymentKeyHash;
+  custodian: PaymentKeyHash;
+  deadline: Integer;
+  minimum: Integer;
+end;
 type RecoveryAction = (Claim, Cancel);
 begin
   case Context.Redeemer of

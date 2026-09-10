@@ -34,3 +34,20 @@ eval fixtures keep working. That is an example ABI, not compiler law.
 | CardaLog | `WO-GEN2-CARDALOG.md` |
 
 No Co-authored-by. No push. ACL per lane. TDD −/+.
+
+## Slice 2 landed (2026-09-10)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | `type Name record … end;` owns Constr 0 indices. Missing record / unknown field is `PASC-P5-E023`. |
+| AdaBasic | CONTEXT `WITH DATUM AS Record` already used declaration order; GEN-2 proves `TYPE Box` Owner/Unlock. |
+| Karda | Any `datum.<field>` in signatories / validity; Constr 0 order is first unique use. |
+| CardaLog | `claim_tag`/`cancel_tag` are source integers; datum indices follow the declared product arguments. |
+
+Focused suites: PasCard `test_gen2_datum_records` + `test_family_datum_field_names` + `test_family_fc05_dispatch`; AdaBasic `test_gen2_datum_records`; Karda `test_gen2_datum_records`; CardaLog `test_gen2_datum_records`. GEN-1 suites still green.
+
+Family PasCard FC01/FC05/FC06 ports now declare the record so the example ABI is source, not compiler law.
+
+Not done: `--flagship` catalog; AdaBasic compile-contract still a multi-validator CLI; Karda `x: 1` still KARD-E2213; general IF/functions/Horn recursion.
