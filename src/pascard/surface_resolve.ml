@@ -847,23 +847,16 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           action_entries
         |> Option.map snd
   in
-  let validate_action (decl : S.v2_action_decl) (action : P.v2_action) =
-    let labels =
-      List.map
-        (fun (constructor : P.v2_action_constructor) ->
-          key constructor.P.spelling)
-        action.P.constructors
-      |> List.sort String.compare
-    in
-    let vault = labels = [ "cancel"; "claim" ] in
-    let htlc = labels = [ "claim"; "refund" ] in
-    if not (vault || htlc) then
-      add "PASC-P5-E016" decl.S.name.S.span
-        (Printf.sprintf
-           "action %S must declare constructors (Claim, Cancel) or (Claim, Refund)"
-           decl.S.name.S.spelling)
+  let action_name_span (action : P.v2_action) =
+    match
+      List.find_opt
+        (fun ((_decl : S.v2_action_decl), (candidate : P.v2_action)) ->
+          candidate.P.id = action.P.id)
+        action_entries
+    with
+    | Some (decl, _) -> decl.S.name.S.span
+    | None -> action.P.span
   in
-  List.iter (fun (decl, action) -> validate_action decl action) action_entries;
   let actions = List.map snd action_entries in
   let normalize (members : P.set_member list) =
     (* Decoded PaymentKeyHash values are opaque bytes. Do not pass them
@@ -1337,38 +1330,42 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
               else duplicate_arm_labels (key arm.S.label.S.spelling :: seen) rest
         in
         duplicate_arm_labels [] arms;
+        let missing_constructors =
+          List.filter
+            (fun (constructor : P.v2_action_constructor) ->
+              not (List.mem (key constructor.P.spelling) labels))
+            action.P.constructors
+        in
+        let missing_span =
+          if
+            missing_constructors <> []
+            && List.length missing_constructors
+               = List.length action.P.constructors
+          then action_name_span action
+          else action.P.span
+        in
         List.iter
           (fun (constructor : P.v2_action_constructor) ->
-            if not (List.mem (key constructor.P.spelling) labels) then
-              add "PASC-P5-E016" action.P.span
-                (Printf.sprintf "missing case arm %S" constructor.P.spelling))
-          action.P.constructors;
-        let branch_shape label body =
-          match key label, body with
-          | "claim",
-            [ P.V2_require (P.V2_signed_by _, _);
-              P.V2_require
-                ( ( P.V2_validity_starts_at_or_after _
-                  | P.V2_validity_datum_deadline _ ),
-                  _ );
-              P.V2_require (P.V2_value_paid_to_at_least _, _);
-              P.V2_accept _ ] ->
-              (* Signer and paid beneficiary are independent Datum fields;
-                 family lowering maps each name to its frozen ABI index. *)
+            add "PASC-P5-E016" missing_span
+              (Printf.sprintf "missing case arm %S" constructor.P.spelling))
+          missing_constructors;
+        let supported_require = function
+          | P.V2_signed_by _
+          | P.V2_validity_starts_at_or_after _
+          | P.V2_validity_starts_after _
+          | P.V2_validity_datum_deadline _
+          | P.V2_value_paid_to_at_least _
+          | P.V2_redeemer_sha256 _ ->
               true
-          | "claim",
-            [ P.V2_require (P.V2_redeemer_sha256 _, _);
-              P.V2_require (P.V2_signed_by _, _);
-              P.V2_accept _ ] ->
-              true
-          | "cancel",
-            [ P.V2_require (P.V2_signed_by _, _); P.V2_accept _ ] ->
-              true
-          | "refund",
-            [ P.V2_require (P.V2_validity_starts_after _, _);
-              P.V2_require (P.V2_signed_by _, _);
-              P.V2_accept _ ] ->
-              true
+          | P.V2_redeemer_message _ | P.V2_authority_spent _
+          | P.V2_mints_exactly_one _ | P.V2_unique_count_at_least _ ->
+              false
+        in
+        let rec branch_shape body =
+          match body with
+          | [ P.V2_accept _ ] -> true
+          | P.V2_require (pred, _) :: rest when supported_require pred ->
+              branch_shape rest
           | _ -> false
         in
         List.iter2
@@ -1379,10 +1376,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             match first_statement_after_accept_list typed_arm.P.body with
             | Some _ -> ()
             | None ->
-                if
-                  not
-                    (branch_shape surface_arm.S.label.S.spelling typed_arm.P.body)
-                then
+                if not (branch_shape typed_arm.P.body) then
                   add "PASC-P5-E019" surface_arm.S.span
                     (Printf.sprintf "wrong statement shape for %s case arm"
                        surface_arm.S.label.S.spelling))
