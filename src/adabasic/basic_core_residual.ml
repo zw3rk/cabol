@@ -693,6 +693,148 @@ let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
              (site (Printf.sprintf "%s-paid-overflow" prefix) statement.span)
            ~reject ~overflow_reject:"AdaBasic output overflow" ~success)
 
+(** GEN-4: compile-time unfold of a non-recursive FUNCTION. Substitute
+    parameters for arguments; do not evaluate arithmetic. Recursion is
+    refused at check; a visiting stack still fail-closes a slipped cycle. *)
+let function_key name = String.lowercase_ascii name
+
+let find_function functions name =
+  let key = function_key name in
+  List.find_opt
+    (fun (definition : Core.function_definition) ->
+      String.equal (function_key definition.signature.name) key)
+    functions
+
+let parameter_matches (parameter : Core.function_parameter)
+    (binding : Core.binding) =
+  binding.kind = Core.Parameter && binding.typ = parameter.typ
+  && String.equal binding.declared_name parameter.declared_name
+  && binding.span = parameter.span
+
+let map_expr f (expression : Core.expr) =
+  let node =
+    match expression.node with
+    | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Name _
+    | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
+    | Core.Transaction_mints_exactly_one | Core.Transaction_outputs _ ->
+        expression.node
+    | Core.Signer_present { signers; signer } ->
+        Core.Signer_present { signers = f signers; signer = f signer }
+    | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
+        Core.Validity_starts_at_or_after
+          { validity_lower = f validity_lower; deadline = f deadline }
+    | Core.Output_paid_to { output; beneficiary } ->
+        Core.Output_paid_to { output = f output; beneficiary = f beneficiary }
+    | Core.Transaction_signed_by { signer } ->
+        Core.Transaction_signed_by { signer = f signer }
+    | Core.Transaction_redeemer_message { message } ->
+        Core.Transaction_redeemer_message { message = f message }
+    | Core.Transaction_authority_spent { tx_id; index } ->
+        Core.Transaction_authority_spent { tx_id = f tx_id; index = f index }
+    | Core.Transaction_validity_starts_at_or_after { deadline } ->
+        Core.Transaction_validity_starts_at_or_after { deadline = f deadline }
+    | Core.Transaction_validity_starts_after { deadline } ->
+        Core.Transaction_validity_starts_after { deadline = f deadline }
+    | Core.Value_paid_to_at_least { beneficiary; minimum } ->
+        Core.Value_paid_to_at_least
+          { beneficiary = f beneficiary; minimum = f minimum }
+    | Core.Sha2_256_equals { preimage; digest } ->
+        Core.Sha2_256_equals { preimage = f preimage; digest = f digest }
+    | Core.Call (signature, arguments) ->
+        Core.Call (signature, List.map f arguments)
+    | Core.Field_projection (receiver, field) ->
+        Core.Field_projection (f receiver, field)
+    | Core.Parenthesized inner -> Core.Parenthesized (f inner)
+    | Core.Unary (operator, inner) -> Core.Unary (operator, f inner)
+    | Core.Binary (operator, left, right) ->
+        Core.Binary (operator, f left, f right)
+  in
+  { expression with node }
+
+let rec substitute_expr bindings (expression : Core.expr) =
+  match expression.node with
+  | Core.Name binding -> (
+      match
+        List.find_map
+          (fun (parameter, argument) ->
+            if parameter_matches parameter binding then Some argument else None)
+          bindings
+      with
+      | Some argument -> argument
+      | None -> map_expr (substitute_expr bindings) expression)
+  | _ -> map_expr (substitute_expr bindings) expression
+
+let rec inline_expr ~stack functions (expression : Core.expr) =
+  let expression = map_expr (inline_expr ~stack functions) expression in
+  match (strip expression).node with
+  | Core.Call (signature, arguments) -> (
+      let key = function_key signature.name in
+      if List.exists (String.equal key) stack then expression
+      else
+        match find_function functions signature.name with
+        | Some definition
+          when List.length definition.signature.parameters
+               = List.length arguments ->
+            let bindings =
+              List.combine definition.signature.parameters arguments
+            in
+            inline_expr ~stack:(key :: stack) functions
+              (substitute_expr bindings definition.body)
+        | Some _ | None -> expression)
+  | _ -> expression
+
+let rec map_statements f statements =
+  List.map (map_statement f) statements
+
+and map_statement f (statement : Core.statement) =
+  let node =
+    match statement.node with
+    | Core.Declare _ | Core.Accept | Core.Reject _ -> statement.node
+    | Core.Assign (binding, value) -> Core.Assign (binding, f value)
+    | Core.Bind (binding, value) -> Core.Bind (binding, f value)
+    | Core.If (test, then_body, else_body) ->
+        Core.If (f test, map_statements f then_body, map_statements f else_body)
+    | Core.Select (scrutinee, cases, default_body) ->
+        let cases =
+          List.map
+            (fun (case : Core.case) ->
+              { case with
+                pattern = f case.pattern;
+                body = map_statements f case.body })
+            cases
+        in
+        let default_body = Option.map (map_statements f) default_body in
+        Core.Select (f scrutinee, cases, default_body)
+    | Core.For_each (binding, iterable, body) ->
+        Core.For_each (binding, f iterable, map_statements f body)
+    | Core.Reduce_transaction_outputs reduction ->
+        Core.Reduce_transaction_outputs
+          { reduction with
+            predicate = f reduction.predicate;
+            contribution = f reduction.contribution }
+    | Core.Require condition -> Core.Require (f condition)
+    | Core.With_as (path, typ, body) ->
+        Core.With_as (f path, typ, map_statements f body)
+    | Core.Match_as (path, arms, default_body) ->
+        let arms =
+          List.map
+            (fun (arm : Core.match_arm) ->
+              { arm with body = map_statements f arm.body })
+            arms
+        in
+        Core.Match_as (f path, arms, map_statements f default_body)
+  in
+  { statement with node }
+
+let inline_validator functions (validator : Core.validator) =
+  { validator with
+    body = map_statements (inline_expr ~stack:[] functions) validator.body }
+
+let inline_helpers (contract : Core.contract) =
+  let functions = contract.functions in
+  { contract with
+    validators = List.map (inline_validator functions) contract.validators }
+
 let lower_if_body ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) (if_statement : Core.statement) condition
     then_requires accept_span else_message =
@@ -724,6 +866,7 @@ let lower_if_body ~output_file ~filename ~source (contract : Core.contract)
 
 let try_compile ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
+  let validator = inline_validator contract.functions validator in
   match if_body validator with
   | Some (if_statement, condition, then_body, else_body) -> (
       match

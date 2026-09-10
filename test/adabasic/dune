@@ -567,6 +567,16 @@
    (run %{test}))))
 
 (test
+ (name test_gen4_helpers_compile)
+ (modules test_gen4_helpers_compile)
+ (libraries cabol.adabasic cabol.backend unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_GEN4_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
  (name test_compile_contract_enrolled_bounds)
  (modules test_compile_contract_enrolled_bounds)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
