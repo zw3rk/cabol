@@ -104,10 +104,14 @@ let payment_matches target address =
       Cabol_kernel.Types.Pub_key_hash.equal hash target
   | Cabol_kernel.Credential.Script _ -> false
 
-let encode_action_tag = function
-  | "CLAIM" -> 1
-  | "CANCEL" -> 2
-  | _ -> 0
+let encode_action_tag span = function
+  | "CLAIM" -> Ok 1
+  | "CANCEL" -> Ok 2
+  | action ->
+      error "KARD-E2418" span
+        (Printf.sprintf
+           "unknown FC05 fixture action %S; expected CLAIM or CANCEL"
+           action)
 
 let prepare_outputs checked fixture =
   let bound = checked_bound checked "credentials" (T.Dynamic {
@@ -287,41 +291,53 @@ let compile ?config ~path ~(checked : checked_plan) fixture =
         prepare_outputs checked fixture,
         prepare_signers checked fixture with
   | Ok (amount, deadline, validity_from), Ok output_pairs, Ok signer_pairs ->
-      let tag = encode_action_tag fixture.action in
-      let message =
-        match List.rev (normalized checked) with
-        | T.Checked_require require :: _ -> require.source_require.S.node.S.message.S.node
-        | _ -> "FC05 action unauthorized"
-      in
-      (match Fc01_cps.Fc05.program
-                 ~span_of:(Fc01_cps.span_of_checked ~path
-                   ~source_span:(Fc05.source_span checked) (normalized checked)) ~name:"karda-fc05-residual" ~output_pairs
-               ~signer_pairs ~action_tag:tag ~amount ~deadline ~validity_from
-               ~reject_message:message with
-       | Error message -> error "KARD-E2414" (Fc05.source_span checked) message
-       | Ok program ->
-           let input =
-             { Cabol_backend.Backend_input.program;
-               source_files = [ { path; content = Some (Fc05.source checked) } ];
-               field_strategy = Cabol_backend.Backend_input.No_fields;
-               language_id = "karda";
-               language_version = "0.0.0";
-               purpose = Some Cabol_kernel.Script_context.Spending;
-               source_map_locs = Some (source_map_locs ~path checked) }
+      (match encode_action_tag (Fc05.source_span checked) fixture.action with
+       | Error error -> Error error
+       | Ok tag ->
+           let message =
+             match List.rev (normalized checked) with
+             | T.Checked_require require :: _ ->
+                 require.source_require.S.node.S.message.S.node
+             | _ -> "FC05 action unauthorized"
            in
-           let outcome = Cabol_backend.Compile.compile_from_cps
-               (residual_config config) input in
-           match outcome.artifacts with
-           | None ->
-               let diagnostics =
-                 String.concat "; "
-                   (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics)
-               in
-               error "KARD-E2417" (Fc05.source_span checked)
-                 ("FC05 residual compiler produced no artifacts" ^
-                  if diagnostics = "" then "" else "; " ^ diagnostics)
-           | Some _ -> Ok { checked; fixture; output_pairs; signer_pairs;
-                            action_tag = tag; cps_program = program; input; outcome })
+           (match Fc01_cps.Fc05.program
+                    ~span_of:(Fc01_cps.span_of_checked ~path
+                      ~source_span:(Fc05.source_span checked)
+                      (normalized checked))
+                    ~name:"karda-fc05-residual" ~output_pairs ~signer_pairs
+                    ~action_tag:tag ~amount ~deadline ~validity_from
+                    ~reject_message:message with
+            | Error message ->
+                error "KARD-E2414" (Fc05.source_span checked) message
+            | Ok program ->
+                let input =
+                  { Cabol_backend.Backend_input.program;
+                    source_files =
+                      [ { path; content = Some (Fc05.source checked) } ];
+                    field_strategy = Cabol_backend.Backend_input.No_fields;
+                    language_id = "karda";
+                    language_version = "0.0.0";
+                    purpose = Some Cabol_kernel.Script_context.Spending;
+                    source_map_locs = Some (source_map_locs ~path checked) }
+                in
+                let outcome =
+                  Cabol_backend.Compile.compile_from_cps
+                    (residual_config config) input
+                in
+                match outcome.artifacts with
+                | None ->
+                    let diagnostics =
+                      String.concat "; "
+                        (List.map Cabol_backend.Diagnostic.to_string
+                           outcome.diagnostics)
+                    in
+                    error "KARD-E2417" (Fc05.source_span checked)
+                      ("FC05 residual compiler produced no artifacts" ^
+                       if diagnostics = "" then "" else "; " ^ diagnostics)
+                | Some _ ->
+                    Ok { checked; fixture; output_pairs; signer_pairs;
+                         action_tag = tag; cps_program = program; input;
+                         outcome }))
   | Error error, _, _ | _, Error error, _ | _, _, Error error -> Error error
 
 let eval_residual artifact =

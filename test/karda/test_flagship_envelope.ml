@@ -142,8 +142,47 @@ let scenarios =
       expected = E.Reject; build = (fun () -> fc03_build [ "alice" ]) };
     { id = E.FC05; label = "canonical CLAIM action accept";
       expected = E.Accept; build = (fun () -> fc05_build ()) };
-    { id = E.FC05; label = "canonical unknown action reject";
-      expected = E.Reject; build = (fun () -> fc05_build ~action:"UNKNOWN" ()) } ]
+    { id = E.FC05; label = "canonical CLAIM missing-beneficiary reject";
+      expected = E.Reject;
+      build = (fun () -> fc05_build ~signers:[ fc05_custodian ] ()) } ]
+
+(** − Unknown / lowercase fixture actions are a located compile diagnostic,
+    not Constr tag 0 baked into a residual. *)
+let test_unknown_action_is_located_diagnostic _ =
+  let checked =
+    match F05.lower_source ~output_guard_id:"fc05-envelope-outputs"
+            ~signer_guard_id:"fc05-envelope-signers"
+            ~output_source:"tx.outputs length"
+            ~signer_source:"tx.signatories length"
+            ~output_maximum:(Z.of_int 8) ~signer_maximum:(Z.of_int 8) source_fc05 with
+    | Ok checked -> checked
+    | Error error -> assert_failure (F05.string_of_error error)
+  in
+  let fixture action =
+    { F05.outputs =
+        [ { F05.address = fc05_address fc05_beneficiary;
+            value = V.of_lovelace (Types.Lovelace.of_z (Z.of_int 5)) } ];
+      signers = [ fc05_beneficiary ];
+      beneficiary = fc05_beneficiary;
+      custodian = fc05_custodian;
+      amount = Z.of_int 5;
+      deadline = Z.of_int 10;
+      validity_from = Z.of_int 10;
+      action }
+  in
+  List.iter
+    (fun action ->
+      match F05.compile ~path:"examples/karda/fc05-envelope.karda" ~checked
+              (fixture action) with
+      | Ok artifact ->
+          assert_failure
+            (Printf.sprintf
+               "unknown action %S must not compile (got tag %d)"
+               action (F05.action_tag artifact))
+      | Error error ->
+          assert_equal ~msg:("unknown action " ^ action) "KARD-E2418"
+            error.Karda.Typed.code)
+    [ "UNKNOWN"; "STEAL"; "claim" ]
 
 let first_scenario () =
   match scenarios with
@@ -464,6 +503,8 @@ let test_nonzero_cost_line_is_measured _ =
 let suite =
   "karda flagship envelope" >::: [
     "six representative reports" >:: test_six_representative_reports;
+    "unknown action is a located compile diagnostic"
+    >:: test_unknown_action_is_located_diagnostic;
     "repeat measurement deterministic" >:: test_repeat_measurement_is_byte_deterministic;
     "opaque evidence binds exact artifact" >:: test_opaque_evidence_binds_exact_artifact;
     "source map decoder rejects malformed maps" >:: test_source_map_decoder_rejects_malformed;

@@ -3,6 +3,7 @@
 
     - FC03 authorized array members in {!Fc03_residual} extraction
     - Family-policy / vector authorized signer lists (shared_signer, FC02, N-of-M)
+    - Vector PAID-TO and family paid payment credentials
     - FC04 Family_policy authority TxId literal
     - Input-axis authority TxId literal fused by {!Array_live}
 

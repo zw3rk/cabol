@@ -170,7 +170,6 @@ let test_reference_ir_differential _ =
       ("cancel missing custodian", fixture ~action:"CANCEL" ~signers:[ beneficiary ] (), false);
       ("claim with cancel evidence", fixture ~signers:[ custodian ] (), false);
       ("cancel with claim evidence", fixture ~action:"CANCEL" ~signers:[ beneficiary ] (), false);
-      ("unknown action", fixture ~action:"OTHER" (), false);
       ("duplicate beneficiary signer", fixture
          ~signers:[ beneficiary; beneficiary ] (), true);
       ("split aggregate", fixture ~outputs:[ output stranger 99; output beneficiary 2;
@@ -194,7 +193,17 @@ let test_reference_ir_differential _ =
       let artifact = compile fixture in
       assert_equal ~msg:(label ^ " residual") expected
         (residual_accepted artifact))
-    cases
+    cases;
+  (* Unknown actions still reject on the interpreter; residual compile must
+     not invent Constr tag 0. *)
+  let unknown = fixture ~action:"OTHER" () in
+  let plan = checked () in
+  (match M.eval_reference plan unknown with
+   | Ok value -> assert_equal ~msg:"unknown action reference" false (accepted value)
+   | Error error -> assert_failure ("unknown action reference: " ^ M.string_of_error error));
+  (match M.eval_array_ir plan unknown with
+   | Ok value -> assert_equal ~msg:"unknown action array IR" false (accepted value)
+   | Error error -> assert_failure ("unknown action array IR: " ^ M.string_of_error error))
 
 let test_full_value_survives_and_rows_are_lovelace_only _ =
   let asset = { V.policy = Types.Policy_id.of_string "k3g-policy";
@@ -224,9 +233,32 @@ let test_fixture_bounds_and_action_tags _ =
   in
   assert_compile_error "KARD-E2413" (fixture ~outputs:nine_outputs ());
   assert_compile_error "KARD-E2413" (fixture ~signers:nine_signers ());
+  (* + CLAIM/CANCEL keep the canonical residual tags. *)
   assert_equal 1 (M.action_tag (compile (fixture ~action:"CLAIM" ())));
   assert_equal 2 (M.action_tag (compile (fixture ~action:"CANCEL" ())));
-  assert_equal 0 (M.action_tag (compile (fixture ~action:"OTHER" ())))
+  (* − Unknown / lowercase actions must not bake Constr tag 0. *)
+  List.iter
+    (fun action ->
+      match M.compile ~path:"examples/karda/vault_s3_claim_cancel.karda"
+              ~checked:(checked ()) (fixture ~action ()) with
+      | Ok artifact ->
+          assert_failure
+            (Printf.sprintf
+               "unknown action %S must not compile (got tag %d)"
+               action (M.action_tag artifact))
+      | Error error ->
+          assert_equal ~msg:("unknown action " ^ action) "KARD-E2418"
+            error.T.code;
+          assert_bool
+            ("unknown action " ^ action ^ " names the text")
+            (let needle = "\"" ^ action ^ "\"" in
+             let rec contains i =
+               i + String.length needle <= String.length error.T.message
+               && (String.sub error.T.message i (String.length needle) = needle
+                   || contains (i + 1))
+             in
+             contains 0))
+    [ "STEAL"; "claim"; "OTHER" ]
 
 let rec count_primop wanted = function
   | Cps.TLocated (_, term) -> count_primop wanted term

@@ -5624,6 +5624,40 @@ let test_cli_missing_input_file _ =
              && not (contains_sub ~sub:"Sys_error" out)))
         [ "compile"; "eval"; "cost" ])
 
+(** − [karda cost] without pluc on PATH must not exit 0 (missing measurement
+    is not success). PATH is emptied so the in-process [command -v pluc]
+    check cannot see a host pluc. *)
+let test_cli_cost_without_pluc _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let src = k5_vector_src () in
+  let tmp = Filename.temp_file "karda_cli_cost_no_pluc" ".karda" in
+  let out_tmp = tmp ^ ".out" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove tmp with _ -> ());
+      (try Sys.remove out_tmp with _ -> ()))
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc src;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "PATH= %s cost %s >%s 2>&1"
+             (Filename.quote karda_exe) (Filename.quote tmp)
+             (Filename.quote out_tmp))
+      in
+      let ic = open_in out_tmp in
+      let len = in_channel_length ic in
+      let buf = Bytes.create len in
+      really_input ic buf 0 len;
+      close_in ic;
+      let out = Bytes.sub_string buf 0 len in
+      assert_bool
+        ("karda cost without pluc must exit non-zero, got "
+         ^ string_of_int status ^ " out=" ^ out)
+        (status <> 0);
+      assert_bool ("karda cost without pluc names pluc, got: " ^ out)
+        (contains_sub ~sub:"pluc" out))
 
 (** [karda eval] exit codes are part of the CLI contract and are documented
     in the usage text: 0 accept, 1 reject/error, 3 the reference evaluator
@@ -7879,6 +7913,8 @@ let suite =
            >:: test_vector_hashlock_digest_diagnostics;
          "S6: missing input file is a clean error + exit 1"
            >:: test_cli_missing_input_file;
+         "T7: karda cost without pluc exits non-zero"
+           >:: test_cli_cost_without_pluc;
          "S7: karda eval exit codes documented in usage"
            >:: test_cli_eval_exit_codes_documented;
          "Karda review: trailing % comments legal in vector legs"
