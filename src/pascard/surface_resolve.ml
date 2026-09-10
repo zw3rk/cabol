@@ -894,19 +894,74 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
   List.iter
     (fun (decl, _) -> duplicate_action_constructors decl)
     action_entries;
+  let () =
+    let rec walk seen = function
+      | [] -> ()
+      | (fn : S.v2_function_decl) :: rest -> (
+          let name_key = key fn.S.name.S.spelling in
+          match List.assoc_opt name_key seen with
+          | Some previous_span ->
+              add ~related:previous_span "PASC-P5-E001" fn.S.name.S.span
+                (Printf.sprintf "duplicate function %S" fn.S.name.S.spelling);
+              walk seen rest
+          | None -> walk ((name_key, fn.S.name.S.span) :: seen) rest)
+    in
+    walk [] program.S.functions
+  in
+  let functions_by_name =
+    List.map
+      (fun (fn : S.v2_function_decl) -> (key fn.S.name.S.spelling, fn))
+      program.S.functions
+  in
+  let rec expand_calls ~stack stmts =
+    List.concat_map (expand_statement ~stack) stmts
+  and expand_statement ~stack = function
+    | S.V2_call { name; span } -> (
+        let name_key = key name.S.spelling in
+        if List.mem name_key stack then (
+          add "PASC-P5-E024" span
+            (Printf.sprintf
+               "recursive call of function %S is not permitted"
+               name.S.spelling);
+          [])
+        else
+          match List.assoc_opt name_key functions_by_name with
+          | None ->
+              add "PASC-P5-E024" span
+                (Printf.sprintf "unknown function %S" name.S.spelling);
+              []
+          | Some (fn : S.v2_function_decl) ->
+              expand_calls ~stack:(name_key :: stack) fn.S.body)
+    | S.V2_case { scrutinee; arms; default; span } ->
+        [
+          S.V2_case
+            {
+              scrutinee;
+              arms =
+                List.map
+                  (fun (arm : S.v2_case_arm) ->
+                    { arm with S.body = expand_calls ~stack arm.S.body })
+                  arms;
+              default = expand_calls ~stack default;
+              span;
+            };
+        ]
+    | (S.V2_accept _ | S.V2_require _) as stmt -> [ stmt ]
+  in
+  let expanded_body = expand_calls ~stack:[] program.S.body in
   let has_case =
     List.exists
       (function
         | S.V2_case _ -> true
-        | S.V2_accept _ | S.V2_require _ -> false)
-      program.S.body
+        | S.V2_accept _ | S.V2_require _ | S.V2_call _ -> false)
+      expanded_body
   in
   let case_span =
     List.find_map
       (function
         | S.V2_case { span; _ } -> Some span
-        | S.V2_accept _ | S.V2_require _ -> None)
-      program.S.body
+        | S.V2_accept _ | S.V2_require _ | S.V2_call _ -> None)
+      expanded_body
   in
   let admitted_action =
     if not has_case then None
@@ -1484,6 +1539,10 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     | S.V2_accept span -> P.V2_accept span
     | S.V2_require { requirement; span } ->
         P.V2_require (resolve_requirement requirement, span)
+    | S.V2_call { span; name = _ } ->
+        (* Unfolding already reported PASC-P5-E024; keep a located accept so
+           later shape checks stay attached to the call site. *)
+        P.V2_accept span
     | S.V2_case { scrutinee; arms; default; span } ->
         let action = action_of_scrutinee scrutinee in
         let typed_arms =
@@ -1568,7 +1627,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           { scrutinee = resolve_scrutinee scrutinee; action; arms = typed_arms;
             default = List.map resolve_statement default; span }
   in
-  let body = List.map resolve_statement program.S.body in
+  let body = List.map resolve_statement expanded_body in
   let rec validate_accept_terminality stmts =
     (match first_statement_after_accept_list stmts with
     | Some stmt ->

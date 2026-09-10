@@ -35,7 +35,7 @@ let with_context_origins ?context_var ~filename ~source term =
     | S.V2_mints_exactly_one p -> p.context
   in
   let rec occurrences = function
-    | S.V2_accept _ -> []
+    | S.V2_accept _ | S.V2_call _ -> []
     | S.V2_require { requirement; span } ->
         let ident = context requirement in
         [ (loc span, Option.value context_var ~default:ident.spelling, loc ident.span) ]
@@ -52,7 +52,13 @@ let with_context_origins ?context_var ~filename ~source term =
   match Surface_bridge.of_v2_string ~filename source with
   | Error _ -> term
   | Ok surface ->
-      let uses = List.concat_map occurrences surface.body in
+      let uses =
+        List.concat_map occurrences surface.body
+        @ List.concat_map
+            (fun (fn : S.v2_function_decl) ->
+              List.concat_map occurrences fn.body)
+            surface.functions
+      in
       let rec walk origin = function
         | C.TLocated (at, body) -> C.TLocated (at, walk (Some at) body)
         | C.TVar name as term ->
