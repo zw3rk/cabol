@@ -258,6 +258,11 @@ val try_fc05_claim :
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
 
+val try_sha256_signer :
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
 val try_fc06_claim :
   filename:string ->
   source:string ->
