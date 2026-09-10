@@ -139,6 +139,10 @@ let fc05_claim_port =
    ok: signer_ok & unlocked & paid_ok\n\
    require[\"claim\"] ok\n"
 
+let printer_paid = function
+  | None -> "none"
+  | Some (a, n) -> a ^ "," ^ string_of_int n
+
 let test_signer_validity_and_paid _ =
   match legs_of fc05_claim_port with
   | None -> assert_failure "signer + validity + paid should be recognised"
@@ -146,9 +150,96 @@ let test_signer_validity_and_paid _ =
       assert_equal ~printer:(String.concat ",") [ "ben" ] legs.FP.authorized;
       assert_equal ~printer:(function None -> "none" | Some d -> string_of_int d)
         (Some 1000) legs.FP.deadline;
-      assert_equal
-        ~printer:(function None -> "none" | Some (a, n) -> a ^ "," ^ string_of_int n)
-        (Some ("ben", 40)) legs.FP.paid
+      assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.FP.paid
+
+(** Shared paid-fold bindings. [suffix] distinguishes a decoy fold from the
+    required one so both can sit in one program. *)
+let paid_fold_bindings ~suffix ~addr ~need ~threshold_name =
+  let n s = s ^ suffix in
+  Printf.sprintf
+    "%s: credential' tx`outputs`address\n\
+     %s: %s = \"%s\"\n\
+     %s: tx`outputs`value where %s\n\
+     %s: +/ %s\n\
+     %s: lovelace' %s\n\
+     %s: %s >= %d\n"
+    (n "credentials") (n "matches") (n "credentials") addr (n "selected")
+    (n "matches") (n "paid") (n "selected") (n "paid_lovelace") (n "paid")
+    threshold_name (n "paid_lovelace") need
+
+(** − decoy complete fold [paid_lovelace >= 1] is declared first, but the
+    require names [paid_ok] ([paid_lovelace2 >= 40]). The selected conjunct
+    must win; scanning env for the first complete fold would bind 1. *)
+let decoy_then_required_paid =
+  paid_fold_bindings ~suffix:"" ~addr:"ben" ~need:1 ~threshold_name:"decoy"
+  ^ paid_fold_bindings ~suffix:"2" ~addr:"ben" ~need:40 ~threshold_name:"paid_ok"
+  ^ "require[\"x\"] paid_ok\n"
+
+let compile_arts ~label src =
+  let out = Cabol_karda.Surface.compile_located ~path:label src in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some a -> a
+  | None ->
+      assert_failure
+        (label ^ ": compile failed: "
+        ^ String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string
+               out.Cabol_backend.Compile.diagnostics))
+
+let spending_paid ~output_addrs =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+    ~output_addrs
+    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+
+let test_decoy_paid_fold_does_not_win _ =
+  match legs_of decoy_then_required_paid with
+  | None -> assert_failure "require paid_ok should still recognise the paid fold"
+  | Some legs ->
+      assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.FP.paid;
+      let arts =
+        compile_arts ~label:"decoy-paid-fold" decoy_then_required_paid
+      in
+      let eval addrs =
+        Cabol_backend.Eval_reference.evaluate_validator_with_data arts
+          (spending_paid ~output_addrs:addrs)
+      in
+      assert_bool "1 lovelace to the decoy address must not satisfy need=40"
+        (Cabol_backend.Eval_reference.is_failure (eval [ ("ben", 1) ]));
+      assert_bool "40 lovelace to ben satisfies the selected paid_ok conjunct"
+        (Cabol_backend.Eval_reference.is_unit_success (eval [ ("ben", 40) ]))
+
+(** + signer_ok is declared BEFORE paid_ok. A scan that aborts at the first
+    non-paid Greater_equal would drop the paid fold; the require names both. *)
+let signer_ok_before_paid_ok =
+  "authorized: [\"ben\"]\n\
+   signed: authorized in tx`signatories\n\
+   flags: int' signed\n\
+   count: +/ flags\n\
+   signer_ok: count >= 1\n"
+  ^ paid_fold_bindings ~suffix:"" ~addr:"ben" ~need:40 ~threshold_name:"paid_ok"
+  ^ "ok: signer_ok & paid_ok\n\
+     require[\"claim\"] ok\n"
+
+let test_signer_ok_declared_before_paid_ok _ =
+  match legs_of signer_ok_before_paid_ok with
+  | None ->
+      assert_failure
+        "signer_ok declared before paid_ok must still recognise paid (ben, 40)"
+  | Some legs ->
+      assert_equal ~printer:(String.concat ",") [ "ben" ] legs.FP.authorized;
+      assert_equal ~printer:string_of_int 1 legs.FP.threshold;
+      assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.FP.paid
+
+(** Two complete paid folds both selected by the require: refuse rather than
+    picking the first. *)
+let two_selected_paid_folds =
+  paid_fold_bindings ~suffix:"" ~addr:"ben" ~need:1 ~threshold_name:"decoy"
+  ^ paid_fold_bindings ~suffix:"2" ~addr:"ben" ~need:40 ~threshold_name:"paid_ok"
+  ^ "ok: decoy & paid_ok\n\
+     require[\"x\"] ok\n"
+
+let test_two_selected_paid_folds_refuse _ =
+  assert_equal None (legs_of two_selected_paid_folds)
 
 (** The datum-bound vesting shape: the beneficiary and the deadline are
     read from the datum instead of written into the source. *)
@@ -399,6 +490,11 @@ let suite =
          "validity only" >:: test_validity_only;
          "paid only" >:: test_paid_only;
          "signer validity and paid" >:: test_signer_validity_and_paid;
+         "decoy paid fold does not win" >:: test_decoy_paid_fold_does_not_win;
+         "signer_ok declared before paid_ok"
+         >:: test_signer_ok_declared_before_paid_ok;
+         "two selected paid folds refuse"
+         >:: test_two_selected_paid_folds_refuse;
          "datum bound legs" >:: test_datum_bound_legs;
          "datum bound literal deadline" >:: test_datum_bound_literal_deadline;
          "datum bound mixing refused" >:: test_datum_bound_mixing_refused;
