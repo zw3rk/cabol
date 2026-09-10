@@ -6,9 +6,31 @@
 - **Diff**: product tree review; 651 tracked FE files; vs master 206 files +21380/-4549
 - **Artifacts**: `/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/grok-501/multi-review-loop-4fe06476/round-01/`
 - **Round**: 1 / 10
-- **HEAD**: 712c500711f076067d08a312044360edd7ab81f8
+- **HEAD before**: 712c500711f076067d08a312044360edd7ab81f8
+- **HEAD after**: 45a19ea0f
 - **Severity counts (actionable this round)**: C=3 H=6 M=0 L=0
+- **Implement**: done (isolated worktrees; T8 narrowed after teaching-atom lane red)
 - **Queued later**: additional highs/mediums (surface-retirement, eval fixture, CMI sealing) — see below
+
+## Status — round 1 FIXED
+
+| T# | Status | Notes |
+|----|--------|-------|
+| T1 | FIXED | Name-sensitive FC05/FC06 datum indices. Tests: `test_family_datum_field_names.exe` 4/4. |
+| T2 | FIXED | Enrolled S=8 on compile-contract FC03/FC05/FC06. |
+| T3 | FIXED | Paid fold from require conjunct; scan continues. `test_family_policy.exe` 19/19. |
+| T4 | FIXED | Checker `ABAS-E2248`. A3c fixture now a single DIM assign per path. |
+| T5 | FIXED | Vector hex decode. |
+| T6 | FIXED | `karda check` prints located KARD-E1008. |
+| T7 | FIXED | Flagship uses `Enrolled.bounds`. C8 site counts refreshed. |
+| T8 | FIXED (narrowed) | Teaching labels remain UTF-8 atoms. Hex-alphabet idents length 54–58 refuse. Unquoted 56-hex in OX-E11 tests now quoted. |
+| T9 | FIXED | Standalone FC05/FC06 hex PKH facts decode. |
+
+Focused post-merge commands (all OK): `test_ox_e11_nongoal_negatives`, `test_threshold_v2`, `test_family_datum_field_names`, `test_tooling_cli`, `test_flagship_enrolled_bounds`, `test_adabasic -only-test adabasic:3`, `test_second_dim_assignment`, `test_family_policy`.
+
+Pre-existing reds (reproduced on 712c50071 or documented as unrelated): Karda `audit-plan` FC05 JSON map size 8795 vs 8789; AdaBasic `test_typed_immutable_const` REQUIRE line pin; Karda installed-client CMI mismatch without fresh `@install`.
+
+Loop halt: round 1 of 10. Not starting round 2 in this session — remaining full-lane reds are pre-existing or install-tree, and queued surface-retirement todos need their own −/+ matrix.
 
 ## Executive summary
 
