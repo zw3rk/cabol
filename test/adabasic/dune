@@ -537,6 +537,19 @@
    (run %{test}))))
 
 (test
+ (name test_gen1_source_validator_names)
+ (modules test_gen1_source_validator_names)
+ (libraries cabol.adabasic cabol.backend unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (setenv ADABASIC_GEN1_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_GEN1_RECOVERY
+    %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
  (name test_compile_contract_enrolled_bounds)
  (modules test_compile_contract_enrolled_bounds)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc

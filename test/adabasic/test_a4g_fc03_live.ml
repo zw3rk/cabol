@@ -375,9 +375,17 @@ let test_canonical_envelope_rejections _ =
         assert_equal error.code second.code;
         assert_equal error.span second.span
   in
-  expect ~code:F.canonical_envelope
-    (Str.global_replace (Str.regexp_string "MultisigThreshold")
-       "OtherContract" source);
+  (match
+     F.compile_source ~filename
+       ~source:
+         (Str.global_replace (Str.regexp_string "MultisigThreshold")
+            "OtherContract" source)
+       ~signer_a:a ~signer_b:b ~signer_c:c
+   with
+   | Error error ->
+       assert_failure
+         ("GEN-1: renamed FC03 must compile: " ^ F.error_to_string error)
+   | Ok _ -> ());
   expect ~code:"ABAS-A4G-E-SIGNER-TYPE"
     (Str.global_replace (Str.regexp_string "PARAMETER SignerC AS PaymentKeyHash")
        "PARAMETER SignerC AS ByteString" source);

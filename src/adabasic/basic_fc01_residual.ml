@@ -230,10 +230,9 @@ let exact_type_declaration (contract : Core.contract) =
         "FC01 admits exactly one canonical Signers list type"
 
 let exact_envelope (contract : Core.contract) =
-  if not (String.equal (key contract.Core.name) "fc01vesting") then
-    error_at contract.Core.span canonical_envelope
-      "FC01 contract identity must be Fc01Vesting"
-  else if contract.Core.functions <> [] then
+  (* GEN-1: contract.name is not a compiler gate. Fc01Vesting remains the
+     example spelling; OtherContract with the same Claim body must compile. *)
+  if contract.Core.functions <> [] then
     error_at (List.hd contract.Core.functions).Core.span canonical_envelope
       "FC01 canonical envelope admits no FUNCTION declarations"
   else

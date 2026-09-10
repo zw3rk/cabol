@@ -273,12 +273,16 @@ let test_negative_flags_and_inputs _ =
   let other_source = write_source (Str.global_replace
       (Str.regexp_string "Fc01Vesting") "OtherContract" source) in
   Fun.protect ~finally:(fun () -> Sys.remove other_source) (fun () ->
-    test_negative_case "non-FC01 envelope" "ABAS-A4H-FC01-ENVELOPE"
-      "FC01 contract identity"
-      (fun output ->
-        ["compile-contract"; other_source; "--validator"; "Vesting";
-         "--beneficiary-hex"; beneficiary_hex; "--deadline"; "100";
-         "-o"; output; "--emit-flat"]));
+    let output = output_path () in
+    Fun.protect ~finally:(fun () -> cleanup ~emit_flat:true output) (fun () ->
+      let code, text =
+        run
+          [ "compile-contract"; other_source; "--validator"; "Vesting";
+            "--beneficiary-hex"; beneficiary_hex; "--deadline"; "100";
+            "-o"; output; "--emit-flat" ]
+      in
+      assert_equal ~msg:("GEN-1 renamed FC01 should compile: " ^ text) 0 code;
+      assert_bool "renamed FC01 wrote pretty" (Sys.file_exists output)));
   test_negative_case "missing beneficiary" "ABAS-CLI-CONTRACT-MISSING"
     "--beneficiary-hex is required"
     (fun output ->

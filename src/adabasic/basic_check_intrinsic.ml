@@ -287,15 +287,22 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
        HAS_SIGNER name remains scanner sugar for the same walk. *)
     match arguments with
     | [ signer_source ] ->
-        (match check signer_source with
-         | Error error -> Error error
-         | Ok signer when signer.Core.typ <> Core.PaymentKeyHash ->
-             error_at signer_source.span transaction_signed_by_type
-               "HAS_SIGNER expects a PaymentKeyHash"
-         | Ok signer ->
+        (match keyhash_literal signer_source with
+         | Some (Ok keyhash) ->
              Ok
-               ({ Core.node = Core.Transaction_signed_by { signer };
-                  typ = Core.Boolean; span = source.span } : Core.expr))
+               ({ Core.node = Core.Transaction_signed_by { signer = keyhash };
+                  typ = Core.Boolean; span = source.span } : Core.expr)
+         | Some (Error error) -> Error error
+         | None -> (
+             match check signer_source with
+             | Error error -> Error error
+             | Ok signer when signer.Core.typ <> Core.PaymentKeyHash ->
+                 error_at signer_source.span transaction_signed_by_type
+                   "HAS_SIGNER expects a PaymentKeyHash"
+             | Ok signer ->
+                 Ok
+                   ({ Core.node = Core.Transaction_signed_by { signer };
+                      typ = Core.Boolean; span = source.span } : Core.expr)))
     | _ ->
         error_at source.span transaction_signed_by_arity
           "HAS_SIGNER expects exactly 1 argument"
@@ -323,15 +330,22 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
   else if is_transaction_signed_by callee then
     match arguments with
     | [ signer_source ] ->
-        (match check signer_source with
-         | Error error -> Error error
-         | Ok signer when signer.Core.typ <> Core.PaymentKeyHash ->
-             error_at signer_source.span transaction_signed_by_type
-               "TRANSACTION_SIGNED_BY expects a PaymentKeyHash"
-         | Ok signer ->
+        (match keyhash_literal signer_source with
+         | Some (Ok keyhash) ->
              Ok
-               ({ Core.node = Core.Transaction_signed_by { signer };
-                  typ = Core.Boolean; span = source.span } : Core.expr))
+               ({ Core.node = Core.Transaction_signed_by { signer = keyhash };
+                  typ = Core.Boolean; span = source.span } : Core.expr)
+         | Some (Error error) -> Error error
+         | None -> (
+             match check signer_source with
+             | Error error -> Error error
+             | Ok signer when signer.Core.typ <> Core.PaymentKeyHash ->
+                 error_at signer_source.span transaction_signed_by_type
+                   "TRANSACTION_SIGNED_BY expects a PaymentKeyHash"
+             | Ok signer ->
+                 Ok
+                   ({ Core.node = Core.Transaction_signed_by { signer };
+                      typ = Core.Boolean; span = source.span } : Core.expr)))
     | _ ->
         error_at source.span transaction_signed_by_arity
           "TRANSACTION_SIGNED_BY expects exactly 1 argument"
