@@ -44,3 +44,18 @@ Full Horn SLD remains later.
 | CardaLog | `WO-GEN8-CARDALOG.md` |
 
 No Co-authored-by. No push. ACL per lane. TDD −/+.
+
+## Slice 8 landed (2026-09-10)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | CLI `pascard compile FILE -o` matches `compile_source`. No `--flagship`. |
+| AdaBasic | CLI `adabasic compile FILE -o` is the product. `--validator Claim` on Main is missing-validator, not a factory lecture. |
+| Karda | `--flagship fc05` always uses `compile_auto`, including with factory flags. Signer-only is not stolen as a vault. |
+| CardaLog | CLI `--flagship fc01` uses the general path. No `canonical-source mismatch` for payee/ok. |
+
+Focused suites: `test_gen8_flagship_general` on all four lanes.
+
+Not done: deleting `--flagship` tokens from `--help`; full Horn SLD.
