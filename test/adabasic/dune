@@ -593,6 +593,14 @@
    (run %{test}))))
 
 (test
+ (name test_gen7_purposes)
+ (modules test_gen7_purposes)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
  (name test_compile_contract_enrolled_bounds)
  (modules test_compile_contract_enrolled_bounds)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc

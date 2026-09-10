@@ -1,6 +1,9 @@
 (** OX purpose / PosixTime-width P0 — enrolled structural routes must refuse
-    non-Spending declarations with ABAS-E2402 and out-of-int PosixTime
-    literals with ABAS-E2403, without host overflow or value substitution. *)
+    empty MINTING ACCEPT with ABAS-E2402 and out-of-int PosixTime literals
+    with ABAS-E2403, without host overflow or value substitution. GEN-7
+    purpose-gated empty ACCEPT on CERTIFYING / REWARDING / VOTING /
+    PROPOSING compiles; Spending empty ACCEPT remains the structural
+    accept. *)
 
 open OUnit2
 open Cabol_adabasic
@@ -136,8 +139,10 @@ let assert_exact_e2403 ~label ~filename source =
 let purposes =
   [ "SPENDING"; "MINTING"; "CERTIFYING"; "REWARDING"; "VOTING"; "PROPOSING" ]
 
-let unsupported_purposes =
-  [ "MINTING"; "CERTIFYING"; "REWARDING"; "VOTING"; "PROPOSING" ]
+let unsupported_purposes = [ "MINTING" ]
+
+let purpose_gated_accept_purposes =
+  [ "CERTIFYING"; "REWARDING"; "VOTING"; "PROPOSING" ]
 
 let test_spending_accept_compiles_and_gates_purpose _ =
   let src = accept_source ~name:"PurposeAccept" ~purpose:"SPENDING" in
@@ -183,12 +188,24 @@ let test_all_six_purposes_are_checked_source_owned _ =
       assert_equal ~msg:(purpose ^ " keeps a located validator span") true
         (validator.span.start.line > 0);
       match purpose with
-      | "SPENDING" ->
-          let out = compile_cli ~filename src in
-          assert_bool (purpose ^ " compiles") (Option.is_some out.artifacts)
+      | "MINTING" ->
+          assert_exact_e2402 ~label:(purpose ^ " owned refusal") ~filename src
       | _ ->
-          assert_exact_e2402 ~label:(purpose ^ " owned refusal") ~filename src)
+          let out = compile_cli ~filename src in
+          assert_bool (purpose ^ " compiles") (Option.is_some out.artifacts))
     purposes
+
+let test_purpose_gated_accept_compiles purpose =
+  purpose >:: fun _ ->
+    let src = accept_source ~name:"PurposeAccept" ~purpose in
+    let filename = "purpose-" ^ String.lowercase_ascii purpose ^ ".abas" in
+    let out = compile_cli ~filename src in
+    match out.artifacts with
+    | Some _ -> ()
+    | None ->
+        assert_failure
+          (purpose ^ " ACCEPT must compile: "
+          ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
 
 (* —— PosixTime width —— *)
 
@@ -468,6 +485,7 @@ let suite =
          >:: test_minting_e2402_via_surface;
        ]
       @ List.map test_unsupported_purpose_e2402 unsupported_purposes
+      @ List.map test_purpose_gated_accept_compiles purpose_gated_accept_purposes
       @ [
           test_boundary_int_compiles_without_substitution min_int_z "min_int";
           test_boundary_int_compiles_without_substitution max_int_z "max_int";

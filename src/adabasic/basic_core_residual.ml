@@ -220,12 +220,23 @@ let has_mints_exactly_one requirements =
 let has_sha2_256 requirements =
   List.exists (function _, Sha2_256 _ -> true | _ -> false) requirements
 
+(** GEN-7: empty ACCEPT is a purpose-gated always-accept for the four
+    remaining Plutus V3 purposes. Spending ACCEPT stays the structural
+    FC00 route. Minting empty ACCEPT (with or without CONTEXT, and with
+    no mint REQUIRE) stays Not_applicable so canonical compile can emit
+    ABAS-E2402. *)
+let purpose_gated_always_accept = function
+  | Core.Certifying | Core.Rewarding | Core.Voting | Core.Proposing -> true
+  | Core.Spending | Core.Minting -> false
+
 (** Enrolled REQUIRE+ACCEPT bodies that [try_compile] must own. GEN-5
     mint-only MINTING ([TRANSACTION_MINTS_EXACTLY_ONE], no CONTEXT, no
     authority) is included even if the [novel] flag is later restricted
     to redeemer/authority, so it cannot fall through to ABAS-E2402.
     GEN-6 structural SHA2_256_EQ (literal preimage and 32-byte digest, no
-    CONTEXT, no FC06 names) is included the same way. *)
+    CONTEXT, no FC06 names) is included the same way. GEN-7 purpose-gated
+    empty ACCEPT on CERTIFYING / REWARDING / VOTING / PROPOSING is owned
+    here so it cannot fall through to ABAS-E2402. *)
 let enrolled_requirement_body (validator : Core.validator) =
   match requirement_body validator with
   | Some (requirements, novel, signer, accept_span)
@@ -238,6 +249,9 @@ let enrolled_requirement_body (validator : Core.validator) =
                 requirement_allowed validator.purpose requirement)
               requirements ->
       Some (requirements, signer, accept_span)
+  | Some ([], _novel, _signer, accept_span)
+    when purpose_gated_always_accept validator.purpose ->
+      Some ([], None, accept_span)
   | _ -> None
 
 let lower_requirement ~scope (statement : Core.statement) requirement success =
