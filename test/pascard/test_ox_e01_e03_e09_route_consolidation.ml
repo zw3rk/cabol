@@ -119,20 +119,22 @@ type enrolled = {
   claim : P.Route_capability.purpose_claim;
 }
 
-let spending_and_minting = [ Purpose.Spending; Purpose.Minting ]
+let parsed_v2_purposes =
+  [ Purpose.Spending; Purpose.Minting; Purpose.Rewarding; Purpose.Certifying;
+    Purpose.Voting; Purpose.Proposing ]
 
 let spending_enforced id rel : enrolled =
   { id;
     rel;
     required = Purpose.Spending;
-    parsed_purposes = spending_and_minting;
+    parsed_purposes = parsed_v2_purposes;
     claim = P.Route_capability.Enforced Purpose.Spending }
 
 let minting_enforced id rel : enrolled =
   { id;
     rel;
     required = Purpose.Minting;
-    parsed_purposes = spending_and_minting;
+    parsed_purposes = parsed_v2_purposes;
     claim = P.Route_capability.Enforced Purpose.Minting }
 
 let enrolled_routes : enrolled list =
@@ -313,9 +315,36 @@ accept
 |}
 
 let rewarding_source =
-  {|program RewardRefuse;
+  {|program AnyReward;
 params Context
 purpose rewarding
+begin
+  accept
+end.
+|}
+
+let certifying_accept_source =
+  {|program AnyCert;
+params Context
+purpose certifying
+begin
+  accept
+end.
+|}
+
+let voting_accept_source =
+  {|program AnyVote;
+params Context
+purpose voting
+begin
+  accept
+end.
+|}
+
+let proposing_accept_source =
+  {|program AnyPropose;
+params Context
+purpose proposing
 begin
   accept
 end.
@@ -787,7 +816,7 @@ let test_private_retired_clients_cannot_compile_or_link _ =
 
 (* —— D. Purpose ledger —— *)
 
-let test_v2_parses_spending_and_minting_only _ =
+let test_v2_parses_all_six_purposes _ =
   let spending = P.compile_source spending_accept_source in
   assert_bool "spending accept compiles"
     (Option.is_some spending.Compile.artifacts);
@@ -804,9 +833,13 @@ let test_v2_parses_spending_and_minting_only _ =
   assert_bool "minting accept accepts Minting context"
     (Eval.is_unit_success
        (Eval.evaluate_validator_with_data minting_arts (minting_data ())));
-  let rewarding = P.compile_source rewarding_source in
-  ignore
-    (assert_one_located_owner ~label:"purpose rewarding" rewarding)
+  List.iter
+    (fun (label, source) ->
+      let outcome = P.compile_source source in
+      assert_bool (label ^ " accept compiles")
+        (Option.is_some outcome.Compile.artifacts))
+    [ "rewarding", rewarding_source; "certifying", certifying_accept_source;
+      "voting", voting_accept_source; "proposing", proposing_accept_source ]
 
 let test_enrolled_routes_exist _ =
   List.iter
@@ -849,7 +882,19 @@ let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
     Purpose.Spending;
   assert_purpose_matrix ~label:"minting-accept"
     (arts_of_source ~label:"minting-accept" minting_accept_source)
-    Purpose.Minting
+    Purpose.Minting;
+  assert_purpose_matrix ~label:"rewarding-accept"
+    (arts_of_source ~label:"rewarding-accept" rewarding_source)
+    Purpose.Rewarding;
+  assert_purpose_matrix ~label:"certifying-accept"
+    (arts_of_source ~label:"certifying-accept" certifying_accept_source)
+    Purpose.Certifying;
+  assert_purpose_matrix ~label:"voting-accept"
+    (arts_of_source ~label:"voting-accept" voting_accept_source)
+    Purpose.Voting;
+  assert_purpose_matrix ~label:"proposing-accept"
+    (arts_of_source ~label:"proposing-accept" proposing_accept_source)
+    Purpose.Proposing
 
 let test_enrolled_purpose_accepts_selected_and_rejects_others _ =
   List.iter
@@ -1073,8 +1118,8 @@ let suite =
          >:: test_retired_symbol_probe_fails_to_compile;
          "private_retired_clients_cannot_compile_or_link"
          >:: test_private_retired_clients_cannot_compile_or_link;
-         "v2_parses_spending_and_minting_only"
-         >:: test_v2_parses_spending_and_minting_only;
+         "v2_parses_all_six_purposes"
+         >:: test_v2_parses_all_six_purposes;
          "enrolled_routes_exist" >:: test_enrolled_routes_exist;
          "six_purpose_scriptinfo_accepts_selected_and_rejects_others"
          >:: test_six_purpose_scriptinfo_accepts_selected_and_rejects_others;

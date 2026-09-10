@@ -6,13 +6,13 @@
    test_recovery_vault_v2 test_l_p2_properties test_family_fc05_dispatch
    test_family_datum_field_names test_gen1_case_arms test_gen2_datum_records
    test_gen3_aliases_control test_gen4_helpers_compile test_gen5_nested_mint
-   test_gen6_hashlock)
+   test_gen6_hashlock test_gen7_purposes)
  (modules test_pascard test_flagship_envelope test_vesting_portfolio
    test_p3_surface_core test_recovery_vault test_threshold_v2
    test_recovery_vault_v2 test_l_p2_properties test_family_fc05_dispatch
    test_family_datum_field_names test_gen1_case_arms test_gen2_datum_records
    test_gen3_aliases_control test_gen4_helpers_compile test_gen5_nested_mint
-   test_gen6_hashlock)
+   test_gen6_hashlock test_gen7_purposes)
  (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.kernel
    cabol.uplc ounit2 unix)
  (deps

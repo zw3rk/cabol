@@ -694,23 +694,29 @@ let of_v2_bridged ?(filename = "<input>") source =
     let* _, cursor = v2_take ~filename ~what:"params" (fun t -> t.token = Parser.PARAMS) cursor in
     let* context, cursor = v2_take_ident ~filename ~what:"a context parameter" cursor in
     let parameter = { S.name = context; typ = S.Scalar S.ScriptContext; span = context.span } in
+    let purpose_of_token = function
+      | Parser.SPENDING -> Some Cabol_kernel.Script_context.Spending
+      | Parser.MINTING -> Some Cabol_kernel.Script_context.Minting
+      | Parser.REWARDING -> Some Cabol_kernel.Script_context.Rewarding
+      | Parser.CERTIFYING -> Some Cabol_kernel.Script_context.Certifying
+      | Parser.VOTING -> Some Cabol_kernel.Script_context.Voting
+      | Parser.PROPOSING -> Some Cabol_kernel.Script_context.Proposing
+      | Parser.IDENT id -> Cabol_kernel.Script_context.purpose_of_string id
+      | _ -> None
+    in
+    let purpose_expected =
+      "purpose must be spending, minting, rewarding, certifying, voting, or proposing"
+    in
     let parse_purpose cursor =
       match cursor with
       | { token = Parser.SEMI; _ } :: rest -> Ok (None, rest)
       | { token = Parser.PURPOSE; span } :: rest -> (
           match rest with
-          | { token = Parser.MINTING; _ } :: after_purpose ->
-              Ok (Some Cabol_kernel.Script_context.Minting, after_purpose)
-          | { token = Parser.SPENDING; _ } :: after_purpose ->
-              Ok (Some Cabol_kernel.Script_context.Spending, after_purpose)
-          | token :: _ ->
-              Error
-                (v2_error ~code:"PASC-P5-E010" token.span
-                   "purpose must be spending or minting")
-          | [] ->
-              Error
-                (v2_error ~code:"PASC-P5-E010" span
-                   "purpose must be spending or minting"))
+          | token :: after_purpose -> (
+              match purpose_of_token token.token with
+              | Some purpose -> Ok (Some purpose, after_purpose)
+              | None -> Error (v2_error ~code:"PASC-P5-E010" token.span purpose_expected))
+          | [] -> Error (v2_error ~code:"PASC-P5-E010" span purpose_expected))
       | _ -> Ok (None, cursor)
     in
     let* purpose, cursor = parse_purpose cursor in

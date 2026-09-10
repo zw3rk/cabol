@@ -1427,16 +1427,18 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
           Some (Family_built fragment))
   | _ -> None
 
-let use_teaching_route ?purpose (program : P.v2_program) =
-  let _purpose =
-    match program.P.purpose, purpose with
-    | Some p, _ -> Some p
-    | None, Some p -> Some p
-    | None, None -> Some Cabol_kernel.Script_context.Spending
-  in
+let use_teaching_route ?purpose:_ (program : P.v2_program) =
+  (* Canonical residuals stay Spending-only (PASC-P5-E013). Source-stated
+     remaining purposes — empty accept included — belong to teaching
+     [declare_purpose], not the FC00 Spending decoder. *)
   match program.P.purpose with
-  | Some Cabol_kernel.Script_context.Minting -> true
-  | _ -> (
+  | Some Cabol_kernel.Script_context.Minting
+  | Some Cabol_kernel.Script_context.Rewarding
+  | Some Cabol_kernel.Script_context.Certifying
+  | Some Cabol_kernel.Script_context.Voting
+  | Some Cabol_kernel.Script_context.Proposing ->
+      true
+  | Some Cabol_kernel.Script_context.Spending | None -> (
       match flagship program with
       | Ok _ -> false
       | Error _ -> not (is_fc05_case program.P.body))

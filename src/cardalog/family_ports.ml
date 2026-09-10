@@ -396,6 +396,14 @@ let mints_exactly_one_sig =
     multiplicity = Checked.Set;
   }
 
+let always_accept_sig name =
+  {
+    name;
+    arguments = [];
+    determinism = Checked.Semidet;
+    multiplicity = Checked.Set;
+  }
+
 let unary_int_out_semidet (d : Checked.declaration) =
   match d.arguments with
   | [ arg ] ->
@@ -458,10 +466,16 @@ let is_tx_relation name =
       true
   | _ -> false
 
+let is_always_accept_name name =
+  String.equal name "always_accept" || String.equal name "accept"
+
 (** Enrolled Cardano primitives: they are not user helpers and must not be
-    unfolded away. [mints_exactly_one] is the minting catalog atom. *)
+    unfolded away. [mints_exactly_one] is the minting catalog atom.
+    [always_accept] / [accept] are the GEN-7 empty-conjunction atoms. *)
 let is_enrolled_primitive name =
-  is_tx_relation name || String.equal name "mints_exactly_one"
+  is_tx_relation name
+  || String.equal name "mints_exactly_one"
+  || is_always_accept_name name
 
 let is_var_term t =
   match term_id t with Some (Tid_var _) -> true | _ -> false
@@ -904,6 +918,43 @@ let compile_mints_exactly_one_fragment_exact ?output_file ?optimization ~filenam
                ~program_name:("CardaLog-family-" ^ head_param)
                ~params:[ head_param ] ~body ~error_span:rule.head.span
                ~purpose:Cabol_kernel.Script_context.Minting fragment))
+
+(** GEN-7: empty enrolled conjunction under a user head. Same S-02 Spending
+    gate as line-oriented [always_accept.]; the English name is not required. *)
+let compile_user_head_always_accept_fragment_exact ?output_file ?optimization
+    ~filename ~source ~head ~head_span ~error_span () =
+  let site = fragment_site ~input_file:filename in
+  match Fragment.make_scope "cardalog-family-always-accept" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:error_span
+           (Printf.sprintf "always-accept scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        (match Fragment.unit_success ~scope ~site:(site head head_span) with
+         | Error e -> Error e
+         | Ok finish ->
+             Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+               ~scope ~context_var:head
+               ~decoder_use_site:(site (head ^ "_context") head_span)
+               ~stable_projection_site:None
+               ~reject:(head ^ ": malformed ScriptContext")
+               ~body:(fun _context -> Ok finish))
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:error_span
+               (Printf.sprintf "always-accept fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          Some
+            (compile_family_fragment_exact ?output_file ?optimization ~filename
+               ~source ~seed:"cardalog-family-always-accept-v1"
+               ~program_name:("CardaLog-family-" ^ head)
+               ~params:[ head ]
+               ~body:(Fragment.term fragment) ~error_span
+               ~purpose:Cabol_kernel.Script_context.Spending fragment))
 
 let compile_validity_only_fragment_exact ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(lower_goal : Checked.goal) ~deadline
@@ -2184,6 +2235,110 @@ let try_mints_exactly_one_exact ?output_file ?optimization ~filename ~source
       | _ -> None)
   | _ -> None
 
+let is_user_always_accept_head name =
+  (not (is_tx_relation name)) && not (String.equal name "mints_exactly_one")
+
+let user_head_inventory_ok checked ~declaration_sigs ~fact_predicates ~rule_count
+    ~query_count =
+  let expected_decl_names =
+    List.map (fun (d : decl_sig) -> d.name) declaration_sigs
+  in
+  let _, fact_count, actual_rules, actual_queries =
+    statement_form_counts checked
+  in
+  actual_queries = query_count
+  && actual_rules = rule_count
+  && List.length (rules checked) = rule_count
+  && exact_declaration_signatures checked declaration_sigs
+  && exact_name_set (declaration_names checked) expected_decl_names
+  && exact_multiset (fact_predicate_multiset checked) fact_predicates
+  && fact_count = List.length fact_predicates
+  && no_positive_recursion checked
+
+(** GEN-7: [pred go() is semidet. go.] / [:- go.] / [go :- always_accept]
+    compile as Spending always-accept. Extra unexplained Horn stays
+    unmatched, so it fail-closes at the typed-port boundary. *)
+let try_user_head_always_accept_exact ?output_file ?optimization ~filename
+    ~source (checked : Checked.program) =
+  let queries =
+    List.filter_map
+      (function
+        | { Checked.form = Checked.Query query; _ } -> Some query | _ -> None)
+      checked
+  in
+  let emit ~head ~head_span ~error_span =
+    compile_user_head_always_accept_fragment_exact ?output_file ?optimization
+      ~filename ~source ~head ~head_span ~error_span ()
+  in
+  match rules checked, queries with
+  | [], [] -> (
+      match
+        List.filter_map
+          (function
+            | { Checked.form = Checked.Fact atom; _ } -> Some atom | _ -> None)
+          checked
+      with
+      | [ atom ]
+        when atom.arguments = []
+             && is_user_always_accept_head atom.predicate
+             &&
+             match find_declaration checked atom.predicate with
+             | Some head_d when nullary_semidet head_d ->
+                 user_head_inventory_ok checked
+                   ~declaration_sigs:[ decl_sig_of head_d ]
+                   ~fact_predicates:[ atom.predicate ] ~rule_count:0
+                   ~query_count:0
+             | _ -> false ->
+          emit ~head:atom.predicate ~head_span:atom.span ~error_span:atom.span
+      | _ -> None)
+  | [], [ query ] -> (
+      match query.goals with
+      | [ goal ]
+        when (not goal.negated)
+             && Option.is_none goal.aggregate
+             && Option.is_none goal.comparison
+             && goal.atom.arguments = []
+             && is_user_always_accept_head goal.atom.predicate
+             &&
+             match find_declaration checked goal.atom.predicate with
+             | Some head_d when nullary_semidet head_d ->
+                 user_head_inventory_ok checked
+                   ~declaration_sigs:[ decl_sig_of head_d ]
+                   ~fact_predicates:[] ~rule_count:0 ~query_count:1
+             | _ -> false ->
+          emit ~head:goal.atom.predicate ~head_span:goal.atom.span
+            ~error_span:query.span
+      | _ -> None)
+  | [ rule ], []
+    when is_user_always_accept_head (head_name rule)
+         && rule.head.arguments = []
+         && (not (is_enrolled_primitive (head_name rule))) -> (
+      match rule.body with
+      | [ accept_goal ]
+        when (not accept_goal.negated)
+             && Option.is_none accept_goal.aggregate
+             && Option.is_none accept_goal.comparison
+             && is_always_accept_name accept_goal.atom.predicate
+             && accept_goal.atom.arguments = [] -> (
+          match
+            ( find_declaration checked (head_name rule),
+              find_declaration checked accept_goal.atom.predicate )
+          with
+          | Some head_d, Some accept_d
+            when nullary_semidet head_d && nullary_semidet accept_d
+                 && residual_program_ok checked rule
+                      ~declaration_sigs:
+                        [ always_accept_sig accept_d.name; decl_sig_of head_d ]
+                      ~fact_predicates:[]
+                      ~body_slots:
+                        [ Atom_slot { predicate = accept_d.name; arity = 0 } ]
+                      ~required_head:(head_name rule) ->
+              emit ~head:(head_name rule) ~head_span:rule.head.span
+                ~error_span:rule.head.span
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
 let compile_signer_message_fragment_exact ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(sig_goal : Checked.goal)
     ~(msg_goal : Checked.goal) ~signer ~message =
@@ -2958,7 +3113,9 @@ let unfold_helper_dag (checked : Checked.program) =
     non-recursive helpers until one query remains and retry. Recursion
     and extra unexplained Horn still fail closed. A user head whose body
     is exactly [mints_exactly_one] compiles as Minting without FC04
-    catalog names. *)
+    catalog names. GEN-7: a nullary user fact/query [go.] (or
+    [go :- always_accept]) compiles as Spending always-accept without
+    [fc00_*] names. *)
 let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   let run checked =
     first_some
@@ -2973,6 +3130,8 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
         try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
         try_mints_exactly_one_exact ?output_file ?optimization ~filename ~source
           checked;
+        try_user_head_always_accept_exact ?output_file ?optimization ~filename
+          ~source checked;
         try_sha256_signer_exact ?output_file ?optimization ~filename ~source
           checked;
         Fc05_dispatch_family.try_compile ~filename ~source checked;
