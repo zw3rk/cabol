@@ -8123,8 +8123,8 @@ let a3c_source =
    DIM amount AS Integer\n\
    LET first = Add(1, 2)\n\
    CONST second = Zero()\n\
-   amount = Add(first, second)\n\
-   REQUIRE Add(amount, 1) = 4\n\
+   LET total = Add(first, second)\n\
+   REQUIRE Add(total, 1) = 4\n\
    IF Add(1, 2) = 3 THEN\n\
    amount = 4\n\
    ELSE\n\
@@ -8358,8 +8358,8 @@ let test_abas_id_06_a3c_parse_format_and_core _ =
         "  DIM amount AS Integer";
         "  LET first = Add(1, 2)";
         "  CONST second = Zero()";
-        "  amount = Add(first, second)";
-        "  REQUIRE Add(amount, 1) = 4";
+        "  LET total = Add(first, second)";
+        "  REQUIRE Add(total, 1) = 4";
         "  IF Add(1, 2) = 3 THEN";
         "    amount = 4";
         "  ELSE";

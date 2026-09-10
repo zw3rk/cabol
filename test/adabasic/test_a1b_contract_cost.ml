@@ -97,11 +97,13 @@ let assert_accepting_sizes validator stdout =
       double_ceiling =
     match validator with
     | "Vesting" -> 60_000, 40_000, 100_000, 1_100, 1_100
-    | "Authorize" -> 60_000, 40_000, 100_000, 1_100, 1_100
+    (* Enrolled S=8 remaining-counter: measured pretty 61,291. *)
+    | "Authorize" -> 65_000, 40_000, 100_000, 1_100, 1_100
     (* S1 ABI migration: the FC05 Claim route carries the real-shape paid
        walk (Address/credential layers, Map Value decode, byte-identical
        dedup); measured 200,140/86,890/35,731/1,783/1,789, ceilings ~+10%. *)
-    | "Claim" -> 220_000, 97_500, 100_000, 2_000, 2_000
+    (* Enrolled S=8 remaining-counter: measured pretty 231,929 / compact 100,653. *)
+    | "Claim" -> 250_000, 110_000, 100_000, 2_000, 2_000
     (* S-02 re-pin (2026-08-17): the Spending ScriptInfo gate takes the Cancel
        route's pretty size from under 25,000 to 25,275. *)
     (* S-02 gate re-pin, corrected 2026-08-17 after independent review.
@@ -112,7 +114,8 @@ let assert_accepting_sizes validator stdout =
        cost on this route is ~76 flat bytes, not the ~212 claimed. The ceiling
        is set just above the measured value rather than left at 700, which was
        loose enough to hide a real regression. *)
-    | "Cancel" -> 25_600, 20_000, 30_000, 450, 450
+    (* Enrolled S=8 remaining-counter: measured pretty 29,472. *)
+    | "Cancel" -> 32_000, 20_000, 30_000, 450, 450
     | _ -> assert_failure ("unknown size ceilings for " ^ validator)
   in
   assert_under "pretty" pretty_ceiling (int_of_string (field "pretty" stdout));
