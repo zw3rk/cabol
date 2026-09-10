@@ -461,8 +461,10 @@ let rec infer ?(names = []) ?resolve_name schema expression =
               `lovelace >= posixtime`, which is nonsense, not to bound a range.
 
               A literal carries no unit, so it may take the unit of the other
-              operand. That is what lets a family port say
-              `tx.validity.from >= 1000`: the policy IS a constant deadline, and
+              operand. GEN-3: a well-typed binding that stands for an integer
+              literal may do the same. That is what lets a family port say
+              `tx.validity.from >= 1000` or `tx.validity.from >= floor` after
+              `floor: 1000`: the policy IS a constant deadline, and
               writing it as `>= datum.deadline` to satisfy the checker would
               change what the contract means. Two PROJECTIONS of different
               units still do not compare.
@@ -471,8 +473,17 @@ let rec infer ?(names = []) ?resolve_name schema expression =
               fits_int with a located "outside the host integer domain" error,
               so an out-of-range literal is refused with a diagnostic rather
               than wrapping. *)
-           let is_literal = function
-             | { Syntax.node = Syntax.Integer_literal _; _ } -> true
+           let rec is_literal expression =
+             match expression.Syntax.node with
+             | Syntax.Integer_literal _ -> true
+             | Syntax.Name name -> (
+                 match List.assoc_opt name names with
+                 | Some bound -> (
+                     match bound.form with
+                     | Checked_integer_literal _ -> true
+                     | Checked_name _ -> is_literal bound.source
+                     | _ -> false)
+                 | None -> false)
              | _ -> false
            in
            let compatible =

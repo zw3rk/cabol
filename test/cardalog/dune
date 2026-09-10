@@ -324,6 +324,15 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-3: generic paid-sum and signer+paid+validity ports with user names.
+(test
+ (name test_gen3_aliases_control)
+ (modules test_gen3_aliases_control)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)

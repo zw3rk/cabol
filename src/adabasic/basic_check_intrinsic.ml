@@ -448,33 +448,48 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
           "SHA2_256_EQ expects exactly 2 arguments"
   else if is_transaction_validity_starts_at_or_after callee then
     match arguments with
-    | [ deadline_source ] ->
-        (match check deadline_source with
-         | Error error -> Error error
-         | Ok deadline when deadline.Core.typ <> Core.PosixTime ->
-             error_at deadline_source.span transaction_validity_deadline_type
-               "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER expects PosixTime"
-         | Ok deadline ->
-             Ok
-               ({ Core.node = Core.Transaction_validity_starts_at_or_after
-                             { deadline };
-                  typ = Core.Boolean; span = source.span } : Core.expr))
+    | [ deadline_source ] -> (
+        match time_literal deadline_source with
+        | Some (Ok deadline) ->
+            Ok
+              ({ Core.node =
+                   Core.Transaction_validity_starts_at_or_after { deadline };
+                 typ = Core.Boolean; span = source.span } : Core.expr)
+        | Some (Error error) -> Error error
+        | None -> (
+            match check deadline_source with
+            | Error error -> Error error
+            | Ok deadline when deadline.Core.typ <> Core.PosixTime ->
+                error_at deadline_source.span transaction_validity_deadline_type
+                  "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER expects PosixTime"
+            | Ok deadline ->
+                Ok
+                  ({ Core.node =
+                       Core.Transaction_validity_starts_at_or_after { deadline };
+                     typ = Core.Boolean; span = source.span } : Core.expr)))
     | _ ->
         error_at source.span transaction_validity_arity
           "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER expects exactly 1 argument"
   else if is_transaction_validity_starts_after callee then
     match arguments with
-    | [ deadline_source ] ->
-        (match check deadline_source with
-         | Error error -> Error error
-         | Ok deadline when deadline.Core.typ <> Core.PosixTime ->
-             error_at deadline_source.span transaction_validity_deadline_type
-               "TRANSACTION_VALIDITY_STARTS_AFTER expects PosixTime"
-         | Ok deadline ->
-             Ok
-               ({ Core.node = Core.Transaction_validity_starts_after
-                             { deadline };
-                  typ = Core.Boolean; span = source.span } : Core.expr))
+    | [ deadline_source ] -> (
+        match time_literal deadline_source with
+        | Some (Ok deadline) ->
+            Ok
+              ({ Core.node = Core.Transaction_validity_starts_after { deadline };
+                 typ = Core.Boolean; span = source.span } : Core.expr)
+        | Some (Error error) -> Error error
+        | None -> (
+            match check deadline_source with
+            | Error error -> Error error
+            | Ok deadline when deadline.Core.typ <> Core.PosixTime ->
+                error_at deadline_source.span transaction_validity_deadline_type
+                  "TRANSACTION_VALIDITY_STARTS_AFTER expects PosixTime"
+            | Ok deadline ->
+                Ok
+                  ({ Core.node =
+                       Core.Transaction_validity_starts_after { deadline };
+                     typ = Core.Boolean; span = source.span } : Core.expr)))
     | _ ->
         error_at source.span transaction_validity_arity
           "TRANSACTION_VALIDITY_STARTS_AFTER expects exactly 1 argument"

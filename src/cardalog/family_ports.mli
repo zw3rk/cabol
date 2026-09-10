@@ -213,6 +213,18 @@ val compile_paid_sum_fragment :
   cmp_operator_span:Syntax.span ->
   Cabol_backend.Compile.compile_outcome option
 
+val compile_signer_paid_fragment :
+  filename:string ->
+  source:string ->
+  Checked.rule ->
+  sig_goal:Checked.goal ->
+  sum_goal:Checked.goal ->
+  payee:string ->
+  minimum:int ->
+  sum_span:Syntax.span ->
+  paid_cmp_operator_span:Syntax.span ->
+  Cabol_backend.Compile.compile_outcome option
+
 val compile_fc05_claim_fragment :
   filename:string ->
   source:string ->
@@ -277,6 +289,11 @@ val try_signer_only :
   Checked.program -> Cabol_backend.Compile.compile_outcome option
 
 val try_paid_sum :
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
+val try_signer_paid :
   filename:string ->
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option

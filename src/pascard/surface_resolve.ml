@@ -917,11 +917,11 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             (Option.value ~default:program.S.span case_span)
             "case dispatch requires exactly one action type declaration";
           None
-      | [ (_decl, action) ] when List.length action.P.constructors = 2 ->
+      | [ (_decl, action) ] when List.length action.P.constructors >= 2 ->
           Some action
       | [ (decl, _) ] ->
           add "PASC-P5-E016" decl.S.name.S.span
-            "case action type must declare exactly two constructors";
+            "case action type must declare at least two constructors";
           None
       | (first_decl, _) :: (second_decl, _) :: _ ->
           add ~related:first_decl.S.name.S.span "PASC-P5-E016"
@@ -966,7 +966,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     in
     loop [] [] members
   in
-  let constants, pkh_constants =
+  let constants, pkh_constants, int_constants =
     let pkh_constants =
       List.filter_map
         (fun (constant : S.v2_const_decl) ->
@@ -1079,7 +1079,11 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                          the additive bridge sidecar; otherwise declaration span. *)
                       span = set_expr_span;
                     })
-          | S.Scalar S.PaymentKeyHash -> None
+          | S.Scalar S.PaymentKeyHash
+          | S.Scalar S.Integer
+          | S.Scalar S.PosixTime
+          | S.Scalar S.Lovelace ->
+              None
           | _ ->
               add "PASC-P5-E004" constant.S.span
                 (Printf.sprintf
@@ -1089,7 +1093,29 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
               None)
         program.S.constants
     in
-    (constants, pkh_constants)
+    let int_constants =
+      List.filter_map
+        (fun (constant : S.v2_const_decl) ->
+          match constant.S.typ with
+          | S.Scalar (S.Integer | S.PosixTime | S.Lovelace) -> (
+              match constant.S.elements with
+              | [ S.Integer_literal { value; _ } ] ->
+                  Some
+                    (constant.S.name.S.spelling, value, constant.S.span)
+              | [ expr ] ->
+                  add "PASC-P5-E005" (S.span_of_expr expr)
+                    "Integer, PosixTime, or Lovelace constant requires an \
+                     integer literal";
+                  None
+              | _ ->
+                  add "PASC-P5-E005" constant.S.span
+                    "Integer, PosixTime, or Lovelace constant requires a \
+                     single integer literal";
+                  None)
+          | _ -> None)
+        program.S.constants
+    in
+    (constants, pkh_constants, int_constants)
   in
   (* One value namespace for scalar and bounded-set constants; report the
      second declaration in source order (with the first as related). *)
@@ -1133,6 +1159,16 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                previous.P.spelling)
       | None -> ())
     constants;
+  List.iter
+    (fun (name, _, span) ->
+      match find_ident name parameter_scope with
+      | Some previous ->
+          add ~related:previous.P.declaration_span "PASC-P5-E001" span
+            (Printf.sprintf
+               "constant %S collides with entry parameter %S" name
+               previous.P.spelling)
+      | None -> ())
+    int_constants;
   let find_constant name =
     List.find_opt
       (fun (constant : P.set_value) ->
@@ -1144,6 +1180,12 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
       (fun (constant : P.pkh_constant) ->
         String.equal (key constant.P.name) (key name))
       pkh_constants
+  in
+  let find_int_constant name =
+    List.find_opt
+      (fun (constant_name, _, _) ->
+        String.equal (key constant_name) (key name))
+      int_constants
   in
   let expect_context ident =
     match find_ident ident.S.spelling parameter_scope with
@@ -1173,12 +1215,12 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         match find_pkh_constant value with
         | Some constant -> P.Bytes_lit (constant.P.value, span)
         | None -> (
-            match find_constant value with
-            | Some _ ->
+            match find_int_constant value, find_constant value with
+            | Some _, _ | _, Some _ ->
                 add "PASC-P5-E005" span
                   "expected a PaymentKeyHash element or Datum.<field>";
                 P.Bytes_lit ("<invalid>", span)
-            | None -> teaching_or_hex_shaped_pkh span value))
+            | None, None -> teaching_or_hex_shaped_pkh span value))
     | S.String_literal { value; span } -> (
         match decode_quoted_pkh span value with
         | Some decoded -> P.Bytes_lit (decoded, span)
@@ -1199,12 +1241,15 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         match find_pkh_constant ident.S.spelling with
         | Some constant -> P.Bytes_lit (constant.P.value, ident.S.span)
         | None -> (
-            match find_constant ident.S.spelling with
-            | Some _ ->
+            match
+              ( find_int_constant ident.S.spelling,
+                find_constant ident.S.spelling )
+            with
+            | Some _, _ | _, Some _ ->
                 add "PASC-P5-E005" ident.S.span
                   "expected a PaymentKeyHash element or Datum.<field>";
                 P.Bytes_lit ("<invalid>", ident.S.span)
-            | None ->
+            | None, None ->
                 teaching_or_hex_shaped_pkh ident.S.span ident.S.spelling))
     | _ ->
         add "PASC-P5-E005" use_span
@@ -1212,9 +1257,17 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         P.Bytes_lit ("<invalid>", use_span)
   in
   let expect_int_operand expr =
-    match expr with
-    | S.Integer_literal { value; _ } -> P.Int_lit value
-    | S.Datum_field_ref { field; _ } ->
+    let named =
+      match expr with
+      | S.Payment_key_hash_literal { value; span } -> Some (value, span)
+      | S.Identifier ident -> Some (ident.S.spelling, ident.S.span)
+      | _ -> None
+    in
+    match expr, named with
+    | S.Integer_literal { value; _ }, _ -> P.Int_lit value
+    | S.Lovelace_literal { value; _ }, _ -> P.Int_lit value
+    | S.Posix_time_literal { value; _ }, _ -> P.Int_lit value
+    | S.Datum_field_ref { field; _ }, _ ->
         (match find_record_field field with
          | None -> P.Int_datum field.S.spelling
          | Some declared -> (
@@ -1228,9 +1281,20 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                        or Lovelace"
                       field.S.spelling (v2_type_name declared.S.typ));
                  P.Int_datum field.S.spelling))
-    | _ ->
+    | _, Some (name, span) -> (
+        match find_int_constant name with
+        | Some (_, value, _) -> P.Int_lit value
+        | None ->
+            add "PASC-P5-E005" span
+              (match find_pkh_constant name, find_constant name with
+               | Some _, _ | _, Some _ ->
+                   "expected an integer literal, integer const, or Datum.<field>"
+               | None, None ->
+                   Printf.sprintf "unknown integer constant %S" name);
+            P.Int_lit Z.zero)
+    | _, None ->
         add "PASC-P5-E005" (S.span_of_expr expr)
-          "expected an integer literal or Datum.<field>";
+          "expected an integer literal, integer const, or Datum.<field>";
         P.Int_lit Z.zero
   in
   let expect_digest_operand expr =
@@ -1459,10 +1523,14 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             action.P.constructors
         in
         let missing_span =
-          if
-            missing_constructors <> []
-            && List.length missing_constructors
-               = List.length action.P.constructors
+          if missing_constructors = [] then action.P.span
+          else if List.length action.P.constructors <> 2 then
+            (* Non-pair declarations used to be refused at the type name
+               ("exactly two constructors"). Exhaustive N-arm cases never
+               reach here; incomplete ones keep that declaration site. *)
+            action_name_span action
+          else if
+            List.length missing_constructors = List.length action.P.constructors
           then action_name_span action
           else action.P.span
         in
@@ -1471,23 +1539,14 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             add "PASC-P5-E016" missing_span
               (Printf.sprintf "missing case arm %S" constructor.P.spelling))
           missing_constructors;
-        let supported_require = function
-          | P.V2_signed_by _
-          | P.V2_validity_starts_at_or_after _
-          | P.V2_validity_starts_after _
-          | P.V2_validity_datum_deadline _
-          | P.V2_value_paid_to_at_least _
-          | P.V2_redeemer_sha256 _ ->
-              true
-          | P.V2_redeemer_message _ | P.V2_authority_spent _
-          | P.V2_mints_exactly_one _ | P.V2_unique_count_at_least _ ->
-              false
-        in
+        (* Require shape is require* + accept. Enrolled predicates that have
+           no case-arm residual (MintsExactlyOne, …) still parse so lowering
+           can fail-close with PASC-P5-E022 rather than a statement-shape
+           E019. Nested case / missing accept remain E019. *)
         let rec branch_shape body =
           match body with
           | [ P.V2_accept _ ] -> true
-          | P.V2_require (pred, _) :: rest when supported_require pred ->
-              branch_shape rest
+          | P.V2_require _ :: rest -> branch_shape rest
           | _ -> false
         in
         List.iter2

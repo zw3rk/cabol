@@ -36,8 +36,9 @@
     Recognition runs only after {!Typed.check_program} has accepted the program
     under {!Typed.family_policy_schema}, so the source really has traversed the
     parser, the checker and the typed IR. What is matched here is the surface
-    program, because the legs are literals the syntax carries directly; the
-    typed check is what proves the projections are legal, not this walk. *)
+    program: legs are literals the syntax carries, or names that [resolve] to
+    those literals (GEN-3 integer bindings on paid minimum and validity bound).
+    The typed check is what proves the projections are legal, not this walk. *)
 
 module S = Syntax
 
@@ -113,6 +114,16 @@ let rec resolve_located env fuel (expression : S.expr S.located) :
         | Some bound -> resolve_located env (fuel - 1) bound
         | None -> None)
     | node -> Some (node, expression.S.span)
+
+(** Integer operand: a literal, or a name that [resolve]s to one.
+
+    GEN-3: a well-typed binding may stand where an integer literal already may
+    in enrolled primitive operands (paid minimum, validity bound). Binding
+    names stay free; this does not consult an English catalog. *)
+let integer_operand env fuel (expression : S.expr S.located) : int option =
+  match resolve env fuel expression with
+  | Some (S.Integer_literal n) when Z.fits_int n -> Some (Z.to_int n)
+  | _ -> None
 
 (** Flatten [a & b & c] into its conjuncts, resolving names as it goes.
     Returns [(node, public_span, native_span)]: [public_span] is the
@@ -266,12 +277,11 @@ let mints_one env fuel left right =
       | _ -> false)
   | _ -> false
 
-(** [tx.validity.from >= k]. *)
+(** [tx.validity.from >= k], where [k] is an integer literal or a name that
+    resolves to one. *)
 let validity_bound env fuel left right =
-  match (resolve env fuel left, right) with
-  | Some (S.Projection [ "tx"; "validity"; "from" ]), S.Integer_literal k
-    when Z.fits_int k ->
-      Some (Z.to_int k)
+  match (resolve env fuel left, integer_operand env fuel right) with
+  | Some (S.Projection [ "tx"; "validity"; "from" ]), Some k -> Some k
   | _ -> None
 
 (** First unique [datum.<name>] appearance in [expression], left-to-right. *)
@@ -353,9 +363,8 @@ let paid_fold_of env fuel (expression : S.expr S.located) : (string * int) optio
   let step expression = resolve env fuel expression in
   match step expression with
   | Some (S.Greater_equal (left, right)) -> (
-      match (step left, right.S.node) with
-      | Some (S.Lovelace_of summed), S.Integer_literal need
-        when Z.fits_int need -> (
+      match (step left, integer_operand env fuel right) with
+      | Some (S.Lovelace_of summed), Some need -> (
           match step summed with
           | Some (S.Reduction (S.Sum, selected)) -> (
               match step selected with
@@ -370,7 +379,7 @@ let paid_fold_of env fuel (expression : S.expr S.located) : (string * int) optio
                               match step cred_source with
                               | Some
                                   (S.Projection [ "tx"; "outputs"; "address" ])
-                                -> Some (addr, Z.to_int need)
+                                -> Some (addr, need)
                               | _ -> None)
                           | _ -> None)
                       | _ -> None)
@@ -493,7 +502,7 @@ let dispatch_arm env fuel ~allow_validity ~allow_paid (arm : S.expr S.located) :
                       | Some found when !signer = None -> signer := Some found
                       | Some _ -> other := true
                       | None -> (
-                          match validity_bound env fuel left right.S.node with
+                          match validity_bound env fuel left right with
                           | Some found
                             when allow_validity && !deadline = None ->
                               deadline := Some found
@@ -591,7 +600,7 @@ let recognise_located (program : S.program) : recognition option =
                       authorized_spans := Some spans
                   | Some _ -> other := true
                   | None -> (
-                      match validity_bound env fuel left right.S.node with
+                      match validity_bound env fuel left right with
                       | Some found when !deadline = None ->
                           deadline := Some found;
                           validity_span := Some native_span

@@ -584,9 +584,11 @@ begin
 end.|}
       ben_hex
   in
-  assert_located_refusal ~label:"wrong type" ~code:"PASC-P5-E004" ~line:3 src
+  (* GEN-3 admits Lovelace as an integer-like scalar const; a quoted hex
+     initializer is still the wrong shape. *)
+  assert_located_refusal ~label:"wrong type" ~code:"PASC-P5-E005" ~line:3 src
 
-let test_integer_type_kw_reaches_e004 _ =
+let test_integer_type_kw_is_scalar_const _ =
   let src =
     {|program IntTypeKw;
 params Context
@@ -595,8 +597,8 @@ begin
   accept
 end.|}
   in
-  assert_located_refusal ~label:"Integer type kw" ~code:"PASC-P5-E004" ~line:3
-    src
+  (* GEN-3: Integer (and PosixTime/Lovelace) consts are scalar aliases. *)
+  ignore (assert_compile_ok "Integer type kw scalar const" src)
 
 let test_boolean_type_kw_reaches_e004 _ =
   let src =
@@ -1289,7 +1291,7 @@ let suite =
          "scalar/set name collision" >:: test_scalar_set_name_collision;
          "scalar/param name collision" >:: test_scalar_param_name_collision;
          "wrong const type Lovelace" >:: test_wrong_const_type_lovelace;
-         "Integer type kw reaches E004" >:: test_integer_type_kw_reaches_e004;
+         "Integer type kw is a scalar const" >:: test_integer_type_kw_is_scalar_const;
          "Boolean type kw reaches E004" >:: test_boolean_type_kw_reaches_e004;
          "unquoted pkh initializer rejected"
          >:: test_unquoted_pkh_initializer_rejected;

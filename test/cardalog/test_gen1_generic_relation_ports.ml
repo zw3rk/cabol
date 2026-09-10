@@ -3,7 +3,9 @@
     User-chosen fact/head names ([payee] / [ok]) with an exact [tx_signatory]
     body must compile as signer-present. Public typed compile must not demand
     [beneficiary] / [fc05_claim] / [hashlock]. Extra unexplained predicates
-    and extra paid/hashlock legs stay fail-closed. *)
+    and extra hashlock legs stay fail-closed. A signer+paid extra leg is a
+    legal GEN-3 conjunction: it must compile as signer+paid and evaluate the
+    paid threshold, never as signer-only that ignores paid. *)
 
 open OUnit2
 open Cabol_cardalog
@@ -245,9 +247,24 @@ let test_extra_unexplained_predicates_fail_closed _ =
   assert_refused ~label:"extra-fact" extra_fact_source;
   assert_refused ~label:"extra-goal" extra_goal_source
 
-let test_extra_paid_and_hashlock_legs_are_not_stolen _ =
-  assert_refused ~label:"extra-hashlock" extra_hashlock_source;
-  assert_refused ~label:"extra-paid" extra_paid_source
+let test_extra_hashlock_leg_is_not_stolen _ =
+  assert_refused ~label:"extra-hashlock" extra_hashlock_source
+
+let test_extra_paid_compiles_as_signer_paid _ =
+  let arts = assert_arts ~label:"extra-paid" extra_paid_source in
+  assert_decoded_bytestring ~label:"extra-paid" arts;
+  assert_bool "signer+paid accepts at the paid threshold"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (claim_ctx ~signatories:[ a1 ] ~outputs:[ (a1, 5) ] ~lower:0)));
+  assert_bool "signer+paid rejects below the paid threshold"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (claim_ctx ~signatories:[ a1 ] ~outputs:[ (a1, 4) ] ~lower:0)));
+  assert_bool "signer+paid rejects a missing signer"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (claim_ctx ~signatories:[ "payee" ] ~outputs:[ (a1, 5) ] ~lower:0)))
 
 let () =
   run_test_tt_main
@@ -261,6 +278,8 @@ let () =
            >:: test_named_fc05_claim_still_compiles;
            "extra unexplained predicates fail closed"
            >:: test_extra_unexplained_predicates_fail_closed;
-           "extra paid/hashlock legs are not stolen"
-           >:: test_extra_paid_and_hashlock_legs_are_not_stolen;
+           "extra hashlock leg is not stolen"
+           >:: test_extra_hashlock_leg_is_not_stolen;
+           "extra paid compiles as signer+paid; eval paid threshold"
+           >:: test_extra_paid_compiles_as_signer_paid;
          ])

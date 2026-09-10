@@ -413,7 +413,12 @@ let validate_named_consts_against_final_sets ~sets
                     "constant type %s is not PaymentKeyHash or a declared \
                      bounded set"
                     name.S.spelling))
-        | S.Named _ | S.Scalar S.PaymentKeyHash -> loop rest
+        | S.Named _
+        | S.Scalar S.PaymentKeyHash
+        | S.Scalar S.Integer
+        | S.Scalar S.PosixTime
+        | S.Scalar S.Lovelace ->
+            loop rest
         | S.Scalar _ ->
             Error
               (v2_error ~code:"PASC-P5-E004" constant.S.span
@@ -447,6 +452,24 @@ let v2_parse_const ~filename cursor const_token =
           Error
             (v2_error ~code:"PASC-P5-E005" (S.span_of_expr value)
                "PaymentKeyHash constant requires a quoted 56-hex literal"))
+  | S.Scalar (S.Integer | S.PosixTime | S.Lovelace) -> (
+      let* value, cursor = v2_atom ~filename cursor in
+      match value with
+      | S.Integer_literal _ ->
+          let* semi, cursor =
+            v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI)
+              cursor
+          in
+          Ok
+            ( { S.name; typ; elements = [ value ];
+                span = v2_span const_token semi },
+              None,
+              cursor )
+      | _ ->
+          Error
+            (v2_error ~code:"PASC-P5-E005" (S.span_of_expr value)
+               "Integer, PosixTime, or Lovelace constant requires an integer \
+                literal"))
   | S.Named _ ->
         (* Provisional set(...) parse; membership is checked against the
            complete final [program.sets] after headers finish. *)
@@ -536,6 +559,11 @@ let rec v2_statement ~filename ~action_type cursor =
         match cursor with
         | { token = Parser.END_KW; span = case_end } :: rest ->
             Ok (List.rev acc, case_end, rest)
+        | { token = Parser.ELSE; span } :: _
+        | { token = Parser.OTHERWISE; span } :: _ ->
+            Error
+              (v2_error ~code:"PASC-P5-E020" span
+                 "extra default case arm is not permitted")
         | _ ->
             let* label, cursor = v2_take_ident ~filename ~what:"a case constructor" cursor in
             let* _, cursor = v2_take ~filename ~what:"':'" (fun t -> t.token = Parser.COLON) cursor in

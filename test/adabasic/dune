@@ -559,6 +559,14 @@
    (run %{test}))))
 
 (test
+ (name test_gen3_aliases_control)
+ (modules test_gen3_aliases_control)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
  (name test_compile_contract_enrolled_bounds)
  (modules test_compile_contract_enrolled_bounds)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc

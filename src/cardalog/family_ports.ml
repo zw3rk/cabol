@@ -317,6 +317,23 @@ let unary_pkh_in_decl (d : Checked.declaration) =
       && d.multiplicity = Checked.Set
   | _ -> false
 
+(** Unary [payment_key_hash::in] facts: teaching atoms stay raw; quoted
+    56-hex decodes to 28 bytes. A 56-hex string fact of another type is
+    ignored, not treated as a credential. *)
+let unary_pkh_facts (checked : Checked.program) =
+  List.filter_map
+    (function
+      | { Checked.form = Checked.Fact atom; _ } -> (
+          match find_declaration checked atom.predicate, atom.arguments with
+          | Some decl, [ arg ]
+            when unary_pkh_in_decl decl && arg.typ = pkh -> (
+              match key_bytes arg with
+              | Some bytes -> Some (atom.predicate, bytes)
+              | None -> None)
+          | _ -> None)
+      | _ -> None)
+    checked
+
 (** Unary ground facts whose declaration is [payment_key_hash::in]. A 56-hex
     string fact of another type is ignored, not treated as a credential. *)
 let unary_hex_pkh_facts (checked : Checked.program) =
@@ -362,6 +379,31 @@ let tx_validity_lower_sig =
     determinism = Checked.Semidet;
     multiplicity = Checked.Set;
   }
+
+let tx_output_sig =
+  {
+    name = "tx_output";
+    arguments = [ (pkh, Checked.Out); (ty_int, Checked.Out) ];
+    determinism = Checked.Nondet;
+    multiplicity = Checked.Set;
+  }
+
+let unary_int_out_semidet (d : Checked.declaration) =
+  match d.arguments with
+  | [ arg ] ->
+      arg.typ = ty_int && arg.mode = Checked.Out
+      && d.determinism = Checked.Semidet
+      && d.multiplicity = Checked.Set
+  | _ -> false
+
+let binary_int_out_semidet (d : Checked.declaration) =
+  match d.arguments with
+  | [ first; second ] ->
+      first.typ = ty_int && first.mode = Checked.Out
+      && second.typ = ty_int && second.mode = Checked.Out
+      && d.determinism = Checked.Semidet
+      && d.multiplicity = Checked.Set
+  | _ -> false
 
 let is_tx_relation name =
   match name with
@@ -962,6 +1004,7 @@ let compile_paid_sum_fragment_exact ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(sum_goal : Checked.goal) ~payee ~minimum
     ~(sum_span : Syntax.span) ~(cmp_operator_span : Syntax.span) =
   let site = fragment_site ~input_file:filename in
+  let head_param = head_name rule in
   let head_pred_span = rule.head.source.predicate.span in
   let output_pred_span = sum_goal.atom.source.predicate.span in
   match Fragment.make_scope "cardalog-family-paid-sum" with
@@ -981,7 +1024,7 @@ let compile_paid_sum_fragment_exact ?output_file ?optimization ~filename ~source
           ~body:(fun context ->
             match
               Fragment.unit_success ~scope
-                ~site:(site "shared_paid_to" head_pred_span)
+                ~site:(site head_param head_pred_span)
             with
             | Error e -> Error e
             | Ok finish ->
@@ -1006,9 +1049,8 @@ let compile_paid_sum_fragment_exact ?output_file ?optimization ~filename ~source
                   (Fragment.error_code e) (Fragment.error_message e)))
       | Ok fragment ->
           let body =
-            live_identity_body ~filename ~head_param:"shared_paid_to"
-              ~head_span:head_pred_span ~context_var:"tx_output"
-              ~context_span:output_pred_span
+            live_identity_body ~filename ~head_param ~head_span:head_pred_span
+              ~context_var:"tx_output" ~context_span:output_pred_span
               ~middles:
                 [
                   ("paid_comparison", cmp_operator_span); ("sum", sum_span);
@@ -1019,7 +1061,7 @@ let compile_paid_sum_fragment_exact ?output_file ?optimization ~filename ~source
             (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-paid-sum-v1"
                ~program_name:"CardaLog-family-paid-sum"
-               ~params:[ "shared_paid_to" ] ~body ~error_span:rule.head.span
+               ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
 
 let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~source
@@ -1029,6 +1071,10 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
     ~(sum_span : Syntax.span) ~(paid_cmp_operator_span : Syntax.span)
     ~(validity_cmp_operator_span : Syntax.span) =
   let site = fragment_site ~input_file:filename in
+  let head_param = head_name rule in
+  let reject_prefix =
+    if String.equal head_param "fc05_claim" then "FC05 claim" else head_param
+  in
   let head_pred_span = rule.head.source.predicate.span in
   let sig_pred_span = sig_goal.atom.source.predicate.span in
   let output_pred_span = sum_goal.atom.source.predicate.span in
@@ -1037,8 +1083,8 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
   | Error e ->
       Some
         (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
-           (Printf.sprintf "FC05 claim scope: %s: %s" (Fragment.error_code e)
-              (Fragment.error_message e)))
+           (Printf.sprintf "%s scope: %s: %s" reject_prefix
+              (Fragment.error_code e) (Fragment.error_message e)))
   | Ok scope -> (
       match
         Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
@@ -1046,11 +1092,11 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
           ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
           ~stable_projection_site:
             (Some (site "tx_validity_lower" lower_pred_span))
-          ~reject:"FC05 claim: malformed ScriptContext"
+          ~reject:(reject_prefix ^ ": malformed ScriptContext")
           ~body:(fun context ->
             match
               Fragment.unit_success ~scope
-                ~site:(site "fc05_claim" head_pred_span)
+                ~site:(site head_param head_pred_span)
             with
             | Error e -> Error e
             | Ok finish -> (
@@ -1059,7 +1105,7 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
                     ~deadline
                     ~site:
                       (site "validity_comparison" validity_cmp_operator_span)
-                    ~reject:"FC05 claim: validity lower before bound"
+                    ~reject:(reject_prefix ^ ": validity lower before bound")
                     ~success:finish
                 with
                 | Error e -> Error e
@@ -1079,9 +1125,9 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
                           (site "paid_comparison" paid_cmp_operator_span)
                         ~overflow_site:
                           (site "tx_output_overflow" output_pred_span)
-                        ~reject:"FC05 claim: paid amount below minimum"
+                        ~reject:(reject_prefix ^ ": paid amount below minimum")
                         ~overflow_reject:
-                          "FC05 claim: output walk exceeded its bound"
+                          (reject_prefix ^ ": output walk exceeded its bound")
                         ~success:after_valid
                     with
                     | Error e -> Error e
@@ -1090,19 +1136,18 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
                           ~bounds:Enrolled.bounds ~context
                           ~pkh:(Bytes.of_string beneficiary)
                           ~site:(site "tx_signatory" sig_pred_span)
-                          ~reject:"FC05 claim: beneficiary did not sign"
+                          ~reject:(reject_prefix ^ ": required signer missing")
                           ~success:after_paid ())))
       with
       | Error e ->
           Some
             (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
-               (Printf.sprintf "FC05 claim fragment: %s: %s"
+               (Printf.sprintf "%s fragment: %s: %s" reject_prefix
                   (Fragment.error_code e) (Fragment.error_message e)))
       | Ok fragment ->
           let body =
-            live_identity_body ~filename ~head_param:"fc05_claim"
-              ~head_span:head_pred_span ~context_var:"tx_signatory"
-              ~context_span:sig_pred_span
+            live_identity_body ~filename ~head_param ~head_span:head_pred_span
+              ~context_var:"tx_signatory" ~context_span:sig_pred_span
               ~middles:
                 [
                   ("validity_comparison", validity_cmp_operator_span);
@@ -1117,7 +1162,86 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
             (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-fc05-claim-v1"
                ~program_name:"CardaLog-family-FC05-claim"
-               ~params:[ "fc05_claim" ] ~body ~error_span:rule.head.span
+               ~params:[ head_param ] ~body ~error_span:rule.head.span
+               fragment))
+
+let compile_signer_paid_fragment_exact ?output_file ?optimization ~filename
+    ~source (rule : Checked.rule) ~(sig_goal : Checked.goal)
+    ~(sum_goal : Checked.goal) ~payee ~minimum ~(sum_span : Syntax.span)
+    ~(paid_cmp_operator_span : Syntax.span) =
+  let site = fragment_site ~input_file:filename in
+  let head_param = head_name rule in
+  let head_pred_span = rule.head.source.predicate.span in
+  let sig_pred_span = sig_goal.atom.source.predicate.span in
+  let output_pred_span = sum_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-signer-paid" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "signer-paid scope: %s: %s" (Fragment.error_code e)
+              (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+          ~context_var:"tx_signatory"
+          ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
+          ~stable_projection_site:
+            (Some (site "tx_output_projection" output_pred_span))
+          ~reject:"signer-paid: malformed ScriptContext"
+          ~body:(fun context ->
+            match
+              Fragment.unit_success ~scope
+                ~site:(site head_param head_pred_span)
+            with
+            | Error e -> Error e
+            | Ok finish -> (
+                match
+                  Enrolled.bounded_value_paid_to_at_least_in_context
+                    ~bounds:Enrolled.bounds ~context
+                    ~beneficiary_credential:(Bytes.of_string payee) ~minimum
+                    ~loop_site:(site "sum" sum_span)
+                    ~projection_site:(site "tx_output" output_pred_span)
+                    ~filter_site:(site "tx_output_filter" output_pred_span)
+                    ~sum_site:(site "sum_acc" sum_span)
+                    ~threshold_site:
+                      (site "paid_comparison" paid_cmp_operator_span)
+                    ~overflow_site:(site "tx_output_overflow" output_pred_span)
+                    ~reject:"signer-paid: paid amount below minimum"
+                    ~overflow_reject:
+                      "signer-paid: output walk exceeded its bound"
+                    ~success:finish
+                with
+                | Error e -> Error e
+                | Ok after_paid ->
+                    Enrolled.signer_present_in_context
+                      ~bounds:Enrolled.bounds ~context
+                      ~pkh:(Bytes.of_string payee)
+                      ~site:(site "tx_signatory" sig_pred_span)
+                      ~reject:"signer-paid: required signer missing"
+                      ~success:after_paid ()))
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "signer-paid fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          let body =
+            live_identity_body ~filename ~head_param ~head_span:head_pred_span
+              ~context_var:"tx_signatory" ~context_span:sig_pred_span
+              ~middles:
+                [
+                  ("paid_comparison", paid_cmp_operator_span);
+                  ("sum", sum_span);
+                  ("tx_output", output_pred_span);
+                ]
+              fragment
+          in
+          Some
+            (compile_family_fragment_exact ?output_file ?optimization ~filename
+               ~source ~seed:"cardalog-family-signer-paid-v1"
+               ~program_name:"CardaLog-family-signer-paid"
+               ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
 
 let compile_fc06_claim_fragment_exact ?output_file ?optimization ~filename ~source
@@ -1317,53 +1441,38 @@ let try_signer_count_exact ?output_file ?optimization ~filename ~source
 
 let try_fc05_claim_exact ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
-  match pkh_atoms (facts checked "beneficiary"), rules checked with
-  | [ ben_fact ], [ rule ]
-    when residual_program_ok checked rule
-           ~declaration_sigs:
-             [
-               {
-                 name = "tx_signatory";
-                 arguments = [ (pkh, Checked.Out) ];
-                 determinism = Checked.Nondet;
-                 multiplicity = Checked.Set;
-               };
-               {
-                 name = "beneficiary";
-                 arguments = [ (pkh, Checked.In) ];
-                 determinism = Checked.Semidet;
-                 multiplicity = Checked.Set;
-               };
-               {
-                 name = "tx_validity_lower";
-                 arguments = [ (ty_int, Checked.Out) ];
-                 determinism = Checked.Semidet;
-                 multiplicity = Checked.Set;
-               };
-               {
-                 name = "tx_output";
-                 arguments = [ (pkh, Checked.Out); (ty_int, Checked.Out) ];
-                 determinism = Checked.Nondet;
-                 multiplicity = Checked.Set;
-               };
-               {
-                 name = "fc05_claim";
-                 arguments = [ (ty_int, Checked.Out); (ty_int, Checked.Out) ];
-                 determinism = Checked.Semidet;
-                 multiplicity = Checked.Set;
-               };
-             ]
-           ~fact_predicates:[ "beneficiary" ]
-           ~body_slots:
-             [
-               Atom_slot { predicate = "beneficiary"; arity = 1 };
-               Atom_slot { predicate = "tx_signatory"; arity = 1 };
-               Sum_slot { relation = "tx_output" };
-               Comparison_ge_slot;
-               Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
-               Comparison_ge_slot;
-             ]
-           ~required_head:"fc05_claim" -> (
+  (* Named [beneficiary] / [fc05_claim] remain a fallback of this same slot
+     graph. Any unary [payment_key_hash::in] fact and any non-tx_* binary
+     integer head with the exact signer+paid+validity body must compile. *)
+  match unary_pkh_facts checked, rules checked with
+  | [ (fact_pred, ben_fact) ], [ rule ]
+    when (not (is_tx_relation (head_name rule)))
+         && (match
+               ( find_declaration checked (head_name rule),
+                 find_declaration checked fact_pred )
+             with
+             | Some head_d, Some fact_d when binary_int_out_semidet head_d ->
+                 residual_program_ok checked rule
+                   ~declaration_sigs:
+                     [
+                       tx_signatory_sig;
+                       decl_sig_of fact_d;
+                       tx_validity_lower_sig;
+                       tx_output_sig;
+                       decl_sig_of head_d;
+                     ]
+                   ~fact_predicates:[ fact_pred ]
+                   ~body_slots:
+                     [
+                       Atom_slot { predicate = fact_pred; arity = 1 };
+                       Atom_slot { predicate = "tx_signatory"; arity = 1 };
+                       Sum_slot { relation = "tx_output" };
+                       Comparison_ge_slot;
+                       Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
+                       Comparison_ge_slot;
+                     ]
+                   ~required_head:(head_name rule)
+             | _ -> false) -> (
       match rule.head.arguments, rule.body with
       | ( [ head_paid; head_lower ],
           [ ben_goal; sig_goal; sum_goal; paid_cmp; lower_goal; lower_cmp ] ) -> (
@@ -1407,7 +1516,7 @@ let try_fc05_claim_exact ?output_file ?optimization ~filename ~source
                  && same_term lower_key lower_left
                  && same_term lower_key head_lower -> (
               match
-                ( resolve_key ~fact_pred:"beneficiary" checked ben_key,
+                ( resolve_key ~fact_pred checked ben_key,
                   int_literal paid_right,
                   int_literal lower_right )
               with
@@ -1425,11 +1534,11 @@ let try_fc05_claim_exact ?output_file ?optimization ~filename ~source
                   | None, _ ->
                       Some
                         (refused_int_out_of_range ~span:lower_cmp.span
-                           ~label:"FC05 claim deadline" bound)
+                           ~label:(head_name rule ^ " deadline") bound)
                   | _, None ->
                       Some
                         (refused_int_out_of_range ~span:paid_cmp.span
-                           ~label:"FC05 claim paid minimum" paid_amt))
+                           ~label:(head_name rule ^ " paid minimum") paid_amt))
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -2004,28 +2113,22 @@ let try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
 
 let try_paid_sum_exact ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
+  (* Named [shared_paid_to] remains a fallback of this same slot graph.
+     Any non-tx_* unary integer head with [sum(tx_output(Payee, Amount),
+     Amount, Paid), Paid >= N] must compile. Payee may be a teaching atom
+     or a decoded 56-hex literal. *)
   match rules checked with
   | [ rule ]
-    when residual_program_ok checked rule
-           ~declaration_sigs:
-             [
-               {
-                 name = "tx_output";
-                 arguments = [ (pkh, Checked.Out); (ty_int, Checked.Out) ];
-                 determinism = Checked.Nondet;
-                 multiplicity = Checked.Set;
-               };
-               {
-                 name = "shared_paid_to";
-                 arguments = [ (ty_int, Checked.Out) ];
-                 determinism = Checked.Semidet;
-                 multiplicity = Checked.Set;
-               };
-             ]
-           ~fact_predicates:[]
-           ~body_slots:
-             [ Sum_slot { relation = "tx_output" }; Comparison_ge_slot ]
-           ~required_head:"shared_paid_to" -> (
+    when (not (is_tx_relation (head_name rule)))
+         && (match find_declaration checked (head_name rule) with
+             | Some head_d when unary_int_out_semidet head_d ->
+                 residual_program_ok checked rule
+                   ~declaration_sigs:[ tx_output_sig; decl_sig_of head_d ]
+                   ~fact_predicates:[]
+                   ~body_slots:
+                     [ Sum_slot { relation = "tx_output" }; Comparison_ge_slot ]
+                   ~required_head:(head_name rule)
+             | _ -> false) -> (
       match sole_arg rule.head, rule.body with
       | Some head_paid, [ sum_goal; cmp_goal ] -> (
           match
@@ -2048,7 +2151,7 @@ let try_paid_sum_exact ?output_file ?optimization ~filename ~source
             when same_term amount_arg value
                  && same_term result paid_left
                  && same_term result head_paid -> (
-              match key_string payee, int_literal paid_right with
+              match key_bytes payee, int_literal paid_right with
               | Some payee_name, Some amount -> (
                   match int_of_z_finite amount with
                   | Some paid ->
@@ -2059,7 +2162,88 @@ let try_paid_sum_exact ?output_file ?optimization ~filename ~source
                   | None ->
                       Some
                         (refused_int_out_of_range ~span:cmp_goal.span
-                           ~label:"shared_paid_to minimum" amount))
+                           ~label:(head_name rule ^ " minimum") amount))
+              | _ -> None)
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+let try_signer_paid_exact ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
+  (* Signer+paid without validity. Weaker than [try_fc05_claim_exact];
+     [residual_program_ok] exact-body checks keep this port from stealing a
+     paid+validity program. Extra paid must evaluate the threshold, never
+     lower as signer-only. *)
+  match unary_pkh_facts checked, rules checked with
+  | [ (fact_pred, signer_fact) ], [ rule ]
+    when (not (is_tx_relation (head_name rule)))
+         && (match
+               ( find_declaration checked (head_name rule),
+                 find_declaration checked fact_pred )
+             with
+             | Some head_d, Some fact_d when unary_int_out_semidet head_d ->
+                 residual_program_ok checked rule
+                   ~declaration_sigs:
+                     [
+                       decl_sig_of fact_d;
+                       tx_signatory_sig;
+                       tx_output_sig;
+                       decl_sig_of head_d;
+                     ]
+                   ~fact_predicates:[ fact_pred ]
+                   ~body_slots:
+                     [
+                       Atom_slot { predicate = fact_pred; arity = 1 };
+                       Atom_slot { predicate = "tx_signatory"; arity = 1 };
+                       Sum_slot { relation = "tx_output" };
+                       Comparison_ge_slot;
+                     ]
+                   ~required_head:(head_name rule)
+             | _ -> false) -> (
+      match sole_arg rule.head, rule.body with
+      | Some head_paid, [ fact_goal; sig_goal; sum_goal; paid_cmp ] -> (
+          match
+            ( sole_arg fact_goal.atom,
+              sole_arg sig_goal.atom,
+              sum_goal.aggregate,
+              nth_arg sum_goal.atom 0,
+              nth_arg sum_goal.atom 1,
+              paid_cmp.comparison )
+          with
+          | ( Some fact_key,
+              Some sig_key,
+              Some (Checked.Sum { value; result; span = sum_span; _ }),
+              Some out_payee,
+              Some out_amount,
+              Some
+                {
+                  left = paid_left;
+                  operator = Syntax.Greater_equal;
+                  right = paid_right;
+                  source = paid_cmp_source;
+                  _;
+                } )
+            when same_term fact_key sig_key
+                 && same_term fact_key out_payee
+                 && same_term out_amount value
+                 && same_term result paid_left
+                 && same_term result head_paid -> (
+              match
+                ( resolve_key ~fact_pred checked fact_key,
+                  int_literal paid_right )
+              with
+              | Some payee, Some paid_amt
+                when String.equal payee signer_fact -> (
+                  match int_of_z_finite paid_amt with
+                  | Some paid ->
+                      compile_signer_paid_fragment_exact ?output_file
+                        ?optimization ~filename ~source rule ~sig_goal ~sum_goal
+                        ~payee ~minimum:paid ~sum_span
+                        ~paid_cmp_operator_span:paid_cmp_source.operator.span
+                  | None ->
+                      Some
+                        (refused_int_out_of_range ~span:paid_cmp.span
+                           ~label:(head_name rule ^ " paid minimum") paid_amt))
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -2240,8 +2424,16 @@ let try_signer_only ~filename ~source checked =
 let try_paid_sum ~filename ~source checked =
   try_paid_sum_exact ~filename ~source checked
 
+let try_signer_paid ~filename ~source checked =
+  try_signer_paid_exact ~filename ~source checked
+
 let try_validity_only ~filename ~source checked =
   try_validity_only_exact ~filename ~source checked
+
+let compile_signer_paid_fragment ~filename ~source rule ~sig_goal ~sum_goal
+    ~payee ~minimum ~sum_span ~paid_cmp_operator_span =
+  compile_signer_paid_fragment_exact ~filename ~source rule ~sig_goal ~sum_goal
+    ~payee ~minimum ~sum_span ~paid_cmp_operator_span
 
 (** Compile an already parsed and checked typed-family program.  The exact
     public profile uses this entry point so parsing and checking have one
@@ -2249,11 +2441,14 @@ let try_validity_only ~filename ~source checked =
 
     Generic Cardano-relation ports run first: a unary [payment_key_hash::in]
     fact may use any name ([payee], …) and the query head may be any
-    non-tx_* predicate ([ok], …) when the body is an exact enrolled slot
-    recipe. Named FC05/FC06 matchers remain for recipes the generic ports
-    do not admit (paid+validity conjunctions, hashlock, two-arm Constr
-    dispatch). [residual_program_ok] slot checks keep a weaker generic
-    port from stealing extra paid/hashlock legs. *)
+    non-tx_* predicate ([ok], [go], …) when the body is an exact enrolled
+    slot recipe. GEN-3 admits paid-sum and signer+paid+validity under those
+    user names; named [shared_paid_to] / [beneficiary] / [fc05_claim]
+    matchers remain fallbacks of the same slot graphs. Hashlock and two-arm
+    Constr dispatch stay on the named FC05/FC06 matchers.
+    [residual_program_ok] slot checks keep a weaker port from stealing extra
+    paid/validity/hashlock legs: signer+paid must evaluate the paid
+    threshold, never ignore it as signer-only. *)
 let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   first_some
     [
@@ -2261,6 +2456,7 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
         checked;
       try_signer_count_exact ?output_file ?optimization ~filename ~source checked;
       try_signer_validity_exact ?output_file ?optimization ~filename ~source checked;
+      try_signer_paid_exact ?output_file ?optimization ~filename ~source checked;
       try_signer_only_exact ?output_file ?optimization ~filename ~source checked;
       try_paid_sum_exact ?output_file ?optimization ~filename ~source checked;
       try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
