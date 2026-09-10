@@ -42,3 +42,14 @@ datum records without a frozen ABI, retiring `--flagship` / compile-contract
 factories from the product path.
 
 No Co-authored-by. No push. ACL per lane. TDD −/+.
+
+## Slice 1 landed (2026-09-10)
+
+Integrated on `integration/four-language-completion-20260908` at `5a814886e`.
+Focused GEN-1 suites: PasCard `test_gen1_case_arms`, AdaBasic
+`test_gen1_source_validator_names`, Karda `test_gen1_family_structure`,
+CardaLog `test_gen1_generic_relation_ports`.
+
+Not done: `--flagship` catalog, AdaBasic compile-contract still a
+multi-validator CLI, Karda `x: 1` still KARD-E2213, CardaLog named
+FC05/FC06 matchers still exist as fallbacks.
