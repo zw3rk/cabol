@@ -337,9 +337,9 @@ let assert_unavailable_reason json =
 
 let assert_source_map_counts json ~mapped ~retained =
   let source_map = json_member "source_map" (json_member "artifact" json) in
-  assert_equal ~printer:string_of_int mapped
+  assert_equal ~msg:"mapped_site_count" ~printer:string_of_int mapped
     (json_int "mapped_site_count" source_map);
-  assert_equal ~printer:string_of_int retained
+  assert_equal ~msg:"retained_unemitted_site_count" ~printer:string_of_int retained
     (json_int "retained_unemitted_site_count" source_map)
 
 let planner_rule_by_predicate predicate planner =
@@ -369,8 +369,10 @@ let test_representative_evidence _ =
     (* S1 ABI migration: the paid walk's generated-name set grew with the
        ledger decode layers (bounds/credentials/Map Value/dedup). S1
        validation re-pin: the fail-closed tag checks add five more
-       generated names (txout/addr tag pairs, cred_script), 103 -> 108. *)
-    assert_source_map_counts json ~mapped:108 ~retained:108;
+       generated names (txout/addr tag pairs, cred_script), 103 -> 108.
+       T7 --flagship enrolled O=8 overflow names (remaining/bound/decrement)
+       add 3 mapped + 2 retained-unemitted: 108/108 -> 111/110. *)
+    assert_source_map_counts json ~mapped:111 ~retained:110;
     assert_unavailable_reason json
   in
   let check_fc03 json =
@@ -407,8 +409,11 @@ let test_representative_evidence _ =
                          "cancel_tag", 1; "selected_claim", 1; "selected_cancel", 1 ];
     (* S1 ABI migration: fc05 carries the paid leg (see fc01 note). S1
        validation re-pin: fail-closed tag checks add five generated names
-       (txout/addr tag pairs, cred_script), 126/123 -> 131/128. *)
-    assert_source_map_counts json ~mapped:131 ~retained:128;
+       (txout/addr tag pairs, cred_script), 126/123 -> 131/128.
+       T7 --flagship enrolled O=8/S=8 overflow names (paid remaining/bound
+       plus claim and cancel signer-bound walks) add 21 mapped + 12
+       retained-unemitted: 131/128 -> 152/140. *)
+    assert_source_map_counts json ~mapped:152 ~retained:140;
     assert_unavailable_reason json
   in
   with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"])));
