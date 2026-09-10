@@ -5,6 +5,7 @@ module Backend = Cabol_backend
 module Cps = Cabol_cps.Cps_ast
 module Cps_builder = Backend.Cps_builder
 module Fragment = Backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 
 type error = Plan.error
 
@@ -102,26 +103,34 @@ let build_decoded_fragment_internal ~context ~scope ~minimum ~deadline
     | Error e -> Error e
   in
   let* paid =
-    (* Source does not declare a walk bound: omit [?max_outputs]. *)
-    match Fragment.bounded_value_paid_to_at_least_in_context ~context
-      ~beneficiary_credential:(Bytes.of_string plan.beneficiary_atom)
-      ~minimum ?max_outputs:None
-      ~loop_site:(site "c5_claim_paid_loop" plan.spans.paid_loop)
-      ~projection_site:(site "c5_claim_output_projection" plan.spans.projection)
-      ~filter_site:(site "c5_claim_beneficiary_filter" plan.spans.filter)
-      ~sum_site:(site "c5_claim_paid_sum" plan.spans.sum)
-      ~threshold_site:(site "c5_claim_paid_threshold" plan.spans.payout_threshold)
-      ~overflow_site:(site "c5_claim_paid_overflow" plan.spans.overflow)
-      ~reject:"C5 paid below minimum" ~overflow_reject:"C5 output bound exceeded"
-      ~success:validity with
+    (* Enrolled RB-01 walk bound (O=8). Canonical [plan.max_outputs] fits
+       an int and is ≤ that ceiling, so Enrolled.bounds is the plan bound. *)
+    match
+      Enrolled.bounded_value_paid_to_at_least_in_context
+        ~bounds:Enrolled.bounds ~context
+        ~beneficiary_credential:(Bytes.of_string plan.beneficiary_atom)
+        ~minimum
+        ~loop_site:(site "c5_claim_paid_loop" plan.spans.paid_loop)
+        ~projection_site:(site "c5_claim_output_projection" plan.spans.projection)
+        ~filter_site:(site "c5_claim_beneficiary_filter" plan.spans.filter)
+        ~sum_site:(site "c5_claim_paid_sum" plan.spans.sum)
+        ~threshold_site:(site "c5_claim_paid_threshold" plan.spans.payout_threshold)
+        ~overflow_site:(site "c5_claim_paid_overflow" plan.spans.overflow)
+        ~reject:"C5 paid below minimum" ~overflow_reject:"C5 output bound exceeded"
+        ~success:validity
+    with
     | Ok fragment -> Ok fragment
     | Error e -> Error e
   in
   let* signer =
-    match Fragment.signer_present_in_context ~context
-      ~pkh:(Bytes.of_string plan.beneficiary_atom)
-      ~site:(site "c5_claim_signer" plan.spans.signer)
-      ~reject:"C5 signer missing" ~success:paid () with
+    match
+      Enrolled.signer_present_in_context ~bounds:Enrolled.bounds
+        ~overflow_site:(site "c5_claim_signer" plan.spans.signer)
+        ~overflow_reject:"C5 signatories exceed enrolled bound" ~context
+        ~pkh:(Bytes.of_string plan.beneficiary_atom)
+        ~site:(site "c5_claim_signer" plan.spans.signer)
+        ~reject:"C5 signer missing" ~success:paid ()
+    with
     | Ok fragment -> Ok fragment
     | Error e -> Error e
   in

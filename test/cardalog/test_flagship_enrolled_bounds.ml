@@ -1,0 +1,233 @@
+(** T7 — --flagship FC01/FC05 honour enrolled O=8 / S=8 walk bounds.
+
+    Public [--source] already uses [Enrolled.bounds] (see
+    [test_rb01_installed.ml]). Flagship live CPS must reject the ninth
+    output or signatory the same way. These cases are red on a tree that
+    still passes [?max_outputs:None] / unbounded [signer_present_in_context]. *)
+
+open OUnit2
+
+module Tooling = Cabol_cardalog.Cardalog_tooling
+module Fc01_plan = Cabol_cardalog.Fc01_live_plan
+module Fc01_cps = Cabol_cardalog.Fc01_live_cps
+module Fc05_plan = Cabol_cardalog.Fc05_dispatch_plan
+module Fc05_cps = Cabol_cardalog.Fc05_dispatch_cps
+module E = Cabol_backend.Eval_reference
+module F = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
+module Layout = Cabol_kernel.Script_context.Layout
+
+let contains haystack needle =
+  let n = String.length needle in
+  let rec loop i =
+    i + n <= String.length haystack
+    && (String.sub haystack i n = needle || loop (i + 1))
+  in
+  n = 0 || loop 0
+
+let write path contents =
+  Out_channel.with_open_bin path (fun channel -> output_string channel contents)
+
+let with_temp_source source f =
+  let path = Filename.temp_file "cardalog-flagship-" ".clog" in
+  write path source;
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () -> f path)
+
+let compile_flagship flagship source =
+  with_temp_source source (fun path ->
+      match Tooling.compile_flagship ~input_file:path flagship with
+      | Ok artifact -> artifact
+      | Error message -> assert_failure message)
+
+let check label expected outcome =
+  assert_bool
+    (label ^ ": " ^ E.string_of_outcome outcome)
+    (if expected then E.is_unit_success outcome else E.is_failure outcome)
+
+let list = function
+  | U.DataList values -> values
+  | _ -> assert_failure "ledger list"
+
+let tx_field index = function
+  | U.Constr (_, [ U.Constr (_, fields); _; _ ]) -> List.nth fields index
+  | _ -> assert_failure "canonical ScriptContext"
+
+let replace_at index value fields =
+  List.mapi (fun i old -> if i = index then value else old) fields
+
+let with_tx_field index value = function
+  | U.Constr (tag, [ U.Constr (tx_tag, fields); redeemer; info ]) ->
+      U.Constr (tag, [ U.Constr (tx_tag, replace_at index value fields); redeemer; info ])
+  | _ -> assert_failure "canonical ScriptContext"
+
+let set_list field_index values data =
+  with_tx_field field_index (U.DataList values) data
+
+let late n ~required ~filler =
+  let extra = n - List.length required in
+  assert_bool "late padding is non-negative" (extra >= 0);
+  List.init extra (fun _ -> filler) @ required
+
+let fc01_plan () =
+  match Fc01_plan.build () with
+  | Ok plan -> plan
+  | Error error -> assert_failure (Fc01_plan.format_error error)
+
+let fc01_compiled () =
+  match Fc01_cps.compile (fc01_plan ()) with
+  | Ok compiled -> compiled
+  | Error error -> assert_failure (Fc01_cps.format_error error)
+
+let fc05_plan () =
+  match Fc05_plan.build () with
+  | Ok plan -> plan
+  | Error error -> assert_failure (Fc05_plan.format_error error)
+
+let fc05_compiled () =
+  match Fc05_cps.compile (fc05_plan ()) with
+  | Ok compiled -> compiled
+  | Error error -> assert_failure (Fc05_cps.format_error error)
+
+let fc01_base =
+  F.to_script_context_data ~signatories:[]
+    ~output_addrs:[ ("other", 9); ("ben", 2); ("ben", 3) ]
+    ~validity_lower:100
+    (F.Spending
+       {
+         tx_id = "tx";
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = 100;
+         lovelace_have = 0;
+         lovelace_need = 0;
+         datum_beneficiary = "ben";
+       })
+
+let fc05_claim_base =
+  F.to_script_context_data ~signatories:[ "ben" ]
+    ~output_addrs:[ ("ben", 2); ("ben", 3) ] ~validity_lower:100
+    (F.Spending
+       {
+         tx_id = "tx";
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = 100;
+         lovelace_have = 0;
+         lovelace_need = 0;
+         datum_beneficiary = "ben";
+       })
+
+let fc05_cancel_base =
+  F.to_script_context_data ~signatories:[ "cust" ] ~output_addrs:[]
+    ~validity_lower:0
+    (F.Spending
+       {
+         tx_id = "tx";
+         out_index = 0;
+         redeemer_int = 1;
+         deadline_posix_ms = 0;
+         lovelace_have = 0;
+         lovelace_need = 0;
+         datum_beneficiary = "ben";
+       })
+
+let filler_output =
+  F.data_teaching_txout ~address:"pad" ~lovelace:0 ()
+
+let filler_signer = U.B (Bytes.make 28 '\238')
+
+let output_values data = list (tx_field Layout.TxInfo.outputs data)
+let signer_values data = list (tx_field Layout.TxInfo.signatories data)
+
+let with_outputs data values =
+  set_list Layout.TxInfo.outputs values data
+
+let with_signers data values =
+  set_list Layout.TxInfo.signatories values data
+
+let test_fc01_flagship_output_bounds _ =
+  let artifact = compile_flagship Tooling.Fc01 Fc01_plan.canonical_source in
+  let compiled = fc01_compiled () in
+  assert_equal ~msg:"--flagship fc01 matches live CPS compact"
+    (Fc01_cps.artifacts compiled).compact_uplc artifact.compact_uplc;
+  assert_bool "CPS program text records the output overflow reject"
+    (contains (Fc01_cps.program_text compiled) "FC01 output bound exceeded");
+  let required = output_values fc01_base in
+  check "FC01 O8 needed last" true
+    (Fc01_cps.evaluate compiled
+       (with_outputs fc01_base (late 8 ~required ~filler:filler_output)));
+  check "FC01 O9 needed last" false
+    (Fc01_cps.evaluate compiled
+       (with_outputs fc01_base (late 9 ~required ~filler:filler_output)));
+  check "FC01 O9 early success" false
+    (Fc01_cps.evaluate compiled
+       (with_outputs fc01_base
+          (required
+          @ List.init (9 - List.length required) (fun _ -> filler_output))))
+
+let test_fc05_flagship_output_and_signer_bounds _ =
+  let artifact = compile_flagship Tooling.Fc05 Fc05_plan.canonical_source in
+  let compiled = fc05_compiled () in
+  assert_equal ~msg:"--flagship fc05 matches live CPS compact"
+    (Fc05_cps.artifacts compiled).compact_uplc artifact.compact_uplc;
+  let program = Fc05_cps.program_text compiled in
+  assert_bool "CPS program text records the claim output overflow reject"
+    (contains program "C5 output bound exceeded");
+  assert_bool "CPS program text records the claim signer overflow reject"
+    (contains program "C5 signatories exceed enrolled bound");
+  assert_bool "CPS program text records the cancel signer overflow reject"
+    (contains program "FC05 cancel signatories exceed enrolled bound");
+  let required_outputs = output_values fc05_claim_base in
+  check "FC05 claim O8 needed last" true
+    (Fc05_cps.evaluate compiled
+       (with_outputs fc05_claim_base
+          (late 8 ~required:required_outputs ~filler:filler_output)));
+  check "FC05 claim O9 needed last" false
+    (Fc05_cps.evaluate compiled
+       (with_outputs fc05_claim_base
+          (late 9 ~required:required_outputs ~filler:filler_output)));
+  check "FC05 claim O9 early success" false
+    (Fc05_cps.evaluate compiled
+       (with_outputs fc05_claim_base
+          (required_outputs
+          @ List.init
+              (9 - List.length required_outputs)
+              (fun _ -> filler_output))));
+  let required_signers = signer_values fc05_claim_base in
+  check "FC05 claim S8 needed last" true
+    (Fc05_cps.evaluate compiled
+       (with_signers fc05_claim_base
+          (late 8 ~required:required_signers ~filler:filler_signer)));
+  check "FC05 claim S9 needed last" false
+    (Fc05_cps.evaluate compiled
+       (with_signers fc05_claim_base
+          (late 9 ~required:required_signers ~filler:filler_signer)));
+  check "FC05 claim S9 early success" false
+    (Fc05_cps.evaluate compiled
+       (with_signers fc05_claim_base
+          (required_signers
+          @ List.init
+              (9 - List.length required_signers)
+              (fun _ -> filler_signer))));
+  let cancel_signers = signer_values fc05_cancel_base in
+  check "FC05 cancel S8 needed last" true
+    (Fc05_cps.evaluate compiled
+       (with_signers fc05_cancel_base
+          (late 8 ~required:cancel_signers ~filler:filler_signer)));
+  check "FC05 cancel S9 needed last" false
+    (Fc05_cps.evaluate compiled
+       (with_signers fc05_cancel_base
+          (late 9 ~required:cancel_signers ~filler:filler_signer)));
+  check "FC05 cancel nine outputs are not inspected" true
+    (Fc05_cps.evaluate compiled
+       (with_outputs fc05_cancel_base (List.init 9 (fun _ -> filler_output))))
+
+let () =
+  run_test_tt_main
+    ("flagship enrolled bounds"
+    >::: [
+           "fc01 O8/O9" >:: test_fc01_flagship_output_bounds;
+           "fc05 O8/O9 S8/S9" >:: test_fc05_flagship_output_and_signer_bounds;
+         ])

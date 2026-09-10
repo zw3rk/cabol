@@ -5,6 +5,7 @@ module Backend = Cabol_backend
 module Cps = Cabol_cps.Cps_ast
 module Cps_builder = Backend.Cps_builder
 module Fragment = Backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 
 type error = Plan.error
 
@@ -125,7 +126,10 @@ let build_decoded_fragment_internal ~context ~scope ~credential
     (plan : Plan.candidate) =
   let* finish = Fragment.unit_success ~scope
       ~site:(site "c4j_finish" plan.spans.head) in
-  Fragment.signer_present_in_context ~context ~pkh:credential
+  Enrolled.signer_present_in_context ~bounds:Enrolled.bounds
+    ~overflow_site:(site "c4j_cancel_signer" plan.spans.signer_goal)
+    ~overflow_reject:"FC05 cancel signatories exceed enrolled bound"
+    ~context ~pkh:credential
     ~site:(site "c4j_cancel_signer" plan.spans.signer_goal)
     ~reject:"FC05 cancel signer missing" ~success:finish ()
 

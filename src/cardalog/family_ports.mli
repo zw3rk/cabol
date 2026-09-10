@@ -25,6 +25,8 @@ val refused_int_out_of_range :
 val facts : Checked.statement list -> string -> Checked.atom list
 val rules : Checked.statement list -> Checked.rule list
 val pkh_atoms : Checked.atom list -> string list
+(** Unary payment_key_hash fact values: teaching atoms stay raw; quoted
+    56-hex decodes to 28 bytes. *)
 
 val authorized_signer_values :
   Checked.atom list ->
