@@ -287,7 +287,7 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
-; T7: --flagship FC01/FC05 honour enrolled O=8/S=8 overflow rejects.
+; T7/T2: --flagship FC01/FC03/FC05 honour enrolled O=8/S=8 overflow rejects.
 (test
  (name test_flagship_enrolled_bounds)
  (modules test_flagship_enrolled_bounds)

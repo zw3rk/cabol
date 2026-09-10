@@ -555,7 +555,12 @@ let compile_parameterized_structural ~output_file ~filename ~source
                ~stable_projection_site:None
                ~reject:"AdaBasic parameterized Cancel: script purpose mismatch"
                ~body:(fun context ->
-                 Fragment.signer_present_bound_in_context ~context
+                 Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
+                   ~overflow_site:
+                     (fragment_site "signer-overflow" signer_span)
+                   ~overflow_reject:
+                     "AdaBasic parameterized Cancel signatory list exceeds approved MAX 8"
+                   ~context
                    ~pkh_var:(use "cancel_signer" custodian_var signer_span)
                    ~site:(fragment_site "signer" signer_span)
                    ~reject:"AdaBasic parameterized Cancel signer REQUIRE failed"
@@ -586,7 +591,12 @@ let compile_parameterized_structural ~output_file ~filename ~source
                ~reject:"AdaBasic parameterized Refund: script purpose mismatch"
                ~body:(fun context ->
                  let* signed =
-                   Fragment.signer_present_bound_in_context ~context
+                   Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
+                     ~overflow_site:
+                       (fragment_site "signer-overflow" signer_span)
+                     ~overflow_reject:
+                       "AdaBasic parameterized Refund signatory list exceeds approved MAX 8"
+                     ~context
                      ~pkh_var:(use "refund_signer" seller_var signer_span)
                      ~site:(fragment_site "signer" signer_span)
                      ~reject:
@@ -654,7 +664,12 @@ let compile_parameterized_structural ~output_file ~filename ~source
                        "AdaBasic parameterized Claim validity REQUIRE failed"
                      ~success:paid
                  in
-                 Fragment.signer_present_bound_in_context ~context
+                 Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
+                   ~overflow_site:
+                     (fragment_site "signer-overflow" signer_span)
+                   ~overflow_reject:
+                     "AdaBasic parameterized Claim signatory list exceeds approved MAX 8"
+                   ~context
                    ~pkh_var:(use "claim_signer" beneficiary_var signer_span)
                    ~site:(fragment_site "signer" signer_span)
                    ~reject:"AdaBasic parameterized Claim signer REQUIRE failed"

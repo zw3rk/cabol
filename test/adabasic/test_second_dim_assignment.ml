@@ -3,8 +3,9 @@
     DIM declaration does not assign. The first `X = 1` does. A second
     assignment is a located check-phase error (ABAS-E2248), including on
     the canonical CLI check path. Mutually exclusive IF branches that each
-    assign once still check. An outer DIM assignment inside FOR EACH fails
-    because the loop repeats. *)
+    assign once still check. An IF whose ELSE does not assign, then a later
+    `X = 2`, is E2248 because THEN already assigned. An outer DIM assignment
+    inside FOR EACH fails because the loop repeats. *)
 
 open OUnit2
 open Cabol_adabasic
@@ -124,7 +125,72 @@ END CONTRACT
 |}
 
 let test_both_if_branches_assign_still_checks _ =
-  ignore (check_ok ~filename:"branches.abas" both_branches)
+  ignore (check_ok ~filename:"branches.abas" both_branches);
+  ignore (cli_check_ok ~filename:"branches-cli.abas" both_branches)
+
+(* − empty-of-assignment ELSE then X=2 is a second assignment on the THEN
+   path. AdaBasic IF requires a non-empty ELSE; REQUIRE TRUE assigns
+   nothing. Intersection merge treated that ELSE as unassigned, so this
+   was accepted on the pre-fix tree and eval second-assigned when THEN
+   ran. *)
+
+let empty_else_then_second =
+  {|CONTRACT EmptyElse
+TARGET Cardano.PlutusV3
+VALIDATOR V SPENDING
+DIM X AS INTEGER
+IF TRUE THEN
+X = 1
+ELSE
+REQUIRE TRUE
+END IF
+X = 2
+ACCEPT
+END VALIDATOR
+END CONTRACT
+|}
+
+let test_empty_else_then_second_assignment_fails_check _ =
+  let error =
+    check_error ~filename:"empty-else.abas" empty_else_then_second
+  in
+  assert_second_assignment ~label:"Basic_check empty ELSE then X=2"
+    ~filename:"empty-else.abas" ~line:10 error
+
+let test_empty_else_then_second_assignment_fails_cli_check _ =
+  let error =
+    cli_check_error ~filename:"empty-else-cli.abas" empty_else_then_second
+  in
+  assert_second_assignment ~label:"CLI check empty ELSE then X=2"
+    ~filename:"empty-else-cli.abas" ~line:10 error
+
+(* + empty-of-assignment ELSE does not make X definitely assigned;
+   REQUIRE X is still use-before-assign (intersection, not union). *)
+
+let empty_else_then_use =
+  {|CONTRACT EmptyElseUse
+TARGET Cardano.PlutusV3
+VALIDATOR V SPENDING
+DIM X AS INTEGER
+IF TRUE THEN
+X = 1
+ELSE
+REQUIRE TRUE
+END IF
+REQUIRE X = 1
+ACCEPT
+END VALIDATOR
+END CONTRACT
+|}
+
+let test_empty_else_then_use_is_still_use_before_assign _ =
+  let error =
+    check_error ~filename:"empty-else-use.abas" empty_else_then_use
+  in
+  assert_equal ~msg:"empty ELSE REQUIRE X code" ~printer:(fun v -> v)
+    "ABAS-E2205" error.Syntax.code;
+  assert_equal ~msg:"empty ELSE REQUIRE X line" ~printer:string_of_int 10
+    error.span.start.line
 
 (* − outer DIM assignment inside FOR EACH (loop repeats). *)
 
@@ -183,6 +249,12 @@ let suite =
          >:: test_single_assign_then_require_checks;
          "both IF branches assign still checks"
          >:: test_both_if_branches_assign_still_checks;
+         "empty ELSE then X=2 fails Basic_check"
+         >:: test_empty_else_then_second_assignment_fails_check;
+         "empty ELSE then X=2 fails CLI check"
+         >:: test_empty_else_then_second_assignment_fails_cli_check;
+         "empty ELSE then REQUIRE X is still use-before-assign"
+         >:: test_empty_else_then_use_is_still_use_before_assign;
          "outer DIM assignment inside FOR EACH fails"
          >:: test_outer_dim_assignment_in_for_each_fails;
          "loop-local DIM still checks" >:: test_loop_local_dim_still_checks ]

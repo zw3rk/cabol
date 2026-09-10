@@ -616,6 +616,23 @@ let pkh_hex_shaped value =
   let len = String.length value in
   is_hex_alphabet value && len >= 54 && len <= 58
 
+(** Shared PASC-P5-E005 copy for unbound hex-shaped PKH idents (SignedBy
+    operands and bounded-set members). *)
+let hex_shaped_pkh_refusal_message value =
+  let len = String.length value in
+  if len = 56 then
+    Printf.sprintf
+      "undeclared hexadecimal PaymentKeyHash identifier %S must be a \
+       quoted 56-hex literal or a declared constant (unquoted hex must \
+       not become a UTF-8 teaching atom)"
+      value
+  else
+    Printf.sprintf
+      "PaymentKeyHash identifier %S looks like hexadecimal of length %d; \
+       expected exactly 56 hexadecimal characters (28 bytes), a declared \
+       constant, or a teaching label"
+      value len
+
 (** Decode a quoted hex source literal after the structural length gate.
     [normalize] is the shared Residual_line_dsl keyhash/TxId normalizer.
     Teaching (unquoted) literals never enter this helper. *)
@@ -900,11 +917,17 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           String.equal (key constant.P.name) (key name))
         pkh_constants
     in
+    let teaching_or_hex_shaped_set_member span value =
+      if pkh_hex_shaped value then (
+        add "PASC-P5-E005" span (hex_shaped_pkh_refusal_message value);
+        None)
+      else Some { P.value; span }
+    in
     let resolve_set_member = function
       | S.Payment_key_hash_literal { value; span } -> (
           match find_pkh_constant_name value with
           | Some constant -> Some { P.value = constant.P.value; span }
-          | None -> Some { P.value; span })
+          | None -> teaching_or_hex_shaped_set_member span value)
       | S.String_literal { value; span } -> (
           match decode_quoted_pkh span value with
           | Some decoded -> Some { P.value = decoded; span }
@@ -914,7 +937,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           | Some constant ->
               Some { P.value = constant.P.value; span = ident.S.span }
           | None ->
-              Some { P.value = ident.S.spelling; span = ident.S.span })
+              teaching_or_hex_shaped_set_member ident.S.span ident.S.spelling)
       | expr ->
           add "PASC-P5-E005" (S.span_of_expr expr)
             "bounded-set members must have type PaymentKeyHash";
@@ -1048,22 +1071,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         context_binding
   in
   let refuse_hex_shaped_pkh span value =
-    let len = String.length value in
-    let message =
-      if len = 56 then
-        Printf.sprintf
-          "undeclared hexadecimal PaymentKeyHash identifier %S must be a \
-           quoted 56-hex literal or a declared constant (unquoted hex must \
-           not become a UTF-8 teaching atom)"
-          value
-      else
-        Printf.sprintf
-          "PaymentKeyHash identifier %S looks like hexadecimal of length %d; \
-           expected exactly 56 hexadecimal characters (28 bytes), a declared \
-           constant, or a teaching label"
-          value len
-    in
-    add "PASC-P5-E005" span message;
+    add "PASC-P5-E005" span (hex_shaped_pkh_refusal_message value);
     P.Bytes_lit ("<invalid>", span)
   in
   let teaching_or_hex_shaped_pkh span value =

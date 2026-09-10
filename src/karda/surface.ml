@@ -298,6 +298,17 @@ let decode_vector_authorized_keys keys =
   try decode_family_authorized_keys keys with
   | Typed.Refuse error -> raise_typed ~origin:Diagnostic.Lowering error
 
+(** Exact 56-hex paid addresses → 28-byte payment credentials; teaching
+    labels such as ["ben"] stay unchanged. Near-width hex is KARD-E2501. *)
+let decode_paid_address ?(line = 1) addr =
+  let span =
+    { Syntax.start_pos = { line; column = 1 };
+      end_pos = { line; column = max 1 (String.length addr) } }
+  in
+  match Hex_literal.decode_payment_key_hash ~span addr with
+  | Ok decoded -> decoded
+  | Error error -> raise_typed ~origin:Diagnostic.Lowering error
+
 let decode_vector_txid ~line tx_id =
   let span =
     { Syntax.start_pos = { line; column = 1 };
@@ -973,6 +984,17 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
       in
       Residual_sc_pred.compile_signer_member ~residual_mode ~pkh ()
   | Vec_paid (addr, need) ->
+      let addr =
+        match
+          Hex_literal.decode_payment_key_hash
+            ~span:
+              { Syntax.start_pos = { line = 1; column = 1 };
+                end_pos = { line = 1; column = max 1 (String.length addr) } }
+            addr
+        with
+        | Ok decoded -> decoded
+        | Error error -> refuse error
+      in
       Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr ~need ()
   | Vec_valid deadline ->
       Residual_sc_pred.compile_validity_lower_ok ~residual_mode ~deadline ()
@@ -1227,7 +1249,9 @@ let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
     | Some (addr, need) ->
         (* Owning Fragment map path for value-paid-to ≥ need (same builder as
            FC05 claim / family ports). [need] remains [int] on the family-policy
-           surface; the Fragment fold still walks arbitrary-precision lovelace. *)
+           surface; the Fragment fold still walks arbitrary-precision lovelace.
+           56-hex payment credentials decode like SIGNER; teaching labels stay. *)
+        let addr = decode_paid_address addr in
         get
           (Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
              ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
@@ -1585,6 +1609,7 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
              match claim.Family_policy.paid with
              | None -> after_signers
              | Some (addr, need) ->
+                 let addr = decode_paid_address addr in
                  get
                    (Enrolled.bounded_value_paid_to_at_least_in_context ~bounds:Enrolled.bounds ~context
 
@@ -1672,7 +1697,12 @@ let compile_vector_sc_legs_impl ?(name = "Karda-vector-sc")
   | None ->
       Residual_sc_pred.compile_residual_sc_legs ~residual_mode
         ~signers:(decode_vector_authorized_keys legs.signers)
-        ?deadline:legs.valid ?paid:legs.paid ()
+        ?deadline:legs.valid
+        ?paid:
+          (Option.map
+             (fun (addr, need) -> (decode_paid_address addr, need))
+             legs.paid)
+        ()
 
 let compile_vector_sc_legs ?name ?residual_mode ?path legs =
   try compile_vector_sc_legs_impl ?name ?residual_mode ?path legs with

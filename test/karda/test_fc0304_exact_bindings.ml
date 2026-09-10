@@ -350,6 +350,72 @@ let test_vector_signer_count_near_width_refuses _ =
   assert_located_refusal ~label:"vector SIGNER-COUNT 55-hex" ~code:"KARD-E2501"
     ~line:1 src
 
+let paid_ctx addr amount =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+    ~output_addrs:[ (addr, amount) ]
+    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+
+(** − PAID-TO of an exact 56-hex PaymentKeyHash must decode to 28 bytes, so a
+    ScriptContext whose output payment credential is that hash accepts. *)
+let test_vector_paid_to_56_hex_accepts_decoded_pkh _ =
+  let src = Printf.sprintf "PAID-TO \"%s\" >= 1\n" a1_hex in
+  let arts = assert_public_arts ~label:"vector PAID-TO 56-hex" src in
+  assert_bool "56-hex PAID-TO accepts the 28-byte payment credential"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx a1 1)));
+  assert_bool "56-hex PAID-TO rejects a teaching-label address"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx "ben" 1)))
+
+(** − Near-digest widths are botched 56-hex attempts, not teaching labels. *)
+let test_vector_paid_to_near_width_refuses _ =
+  assert_located_refusal ~label:"PAID-TO 55-hex" ~code:"KARD-E2501" ~line:1
+    (Printf.sprintf "PAID-TO \"%s\" >= 1\n" (String.make 55 '0'));
+  assert_located_refusal ~label:"PAID-TO 57-hex" ~code:"KARD-E2501" ~line:1
+    (Printf.sprintf "PAID-TO \"%s\" >= 1\n" (String.make 57 '0'))
+
+(** + Teaching short labels stay unchanged. *)
+let test_vector_paid_to_teaching_ben_unchanged _ =
+  let arts =
+    assert_public_arts ~label:"vector PAID-TO ben" "PAID-TO \"ben\" >= 1\n"
+  in
+  assert_bool "PAID-TO ben accepts ben"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx "ben" 1)));
+  assert_bool "PAID-TO ben rejects another label"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx "cust" 1)))
+
+let family_paid_only addr need =
+  Printf.sprintf
+    "credentials: credential' tx`outputs`address\n\
+     matches: credentials = \"%s\"\n\
+     selected: tx`outputs`value where matches\n\
+     paid: +/ selected\n\
+     paid_lovelace: lovelace' paid\n\
+     ok: paid_lovelace >= %d\n\
+     require[\"x\"] ok\n"
+    addr need
+
+(** − Family paid-only uses the same 56-hex → 28-byte decode as PAID-TO. *)
+let test_family_paid_56_hex_accepts_decoded_pkh _ =
+  let src = family_paid_only a1_hex 1 in
+  let arts = assert_public_arts ~label:"family paid 56-hex" src in
+  assert_bool "family 56-hex paid accepts the 28-byte payment credential"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx a1 1)));
+  assert_bool "family 56-hex paid rejects a teaching-label address"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx "ben" 1)))
+
+let test_family_paid_near_width_refuses _ =
+  assert_located_refusal ~label:"family paid 55-hex" ~code:"KARD-E2501"
+    ~line:1
+    (family_paid_only (String.make 55 '0') 1);
+  assert_located_refusal ~label:"family paid 57-hex" ~code:"KARD-E2501"
+    ~line:1
+    (family_paid_only (String.make 57 '0') 1)
+
 let suite =
   "fc0304-exact-bindings"
   >::: [
@@ -371,6 +437,16 @@ let suite =
          >:: test_vector_signer_teaching_ben_unchanged;
          "vector SIGNER-COUNT near-width refuses"
          >:: test_vector_signer_count_near_width_refuses;
+         "vector PAID-TO 56-hex accepts decoded pkh"
+         >:: test_vector_paid_to_56_hex_accepts_decoded_pkh;
+         "vector PAID-TO near-width refuses"
+         >:: test_vector_paid_to_near_width_refuses;
+         "vector PAID-TO teaching ben unchanged"
+         >:: test_vector_paid_to_teaching_ben_unchanged;
+         "family paid 56-hex accepts decoded pkh"
+         >:: test_family_paid_56_hex_accepts_decoded_pkh;
+         "family paid near-width refuses"
+         >:: test_family_paid_near_width_refuses;
        ]
 
 let () = run_test_tt_main suite

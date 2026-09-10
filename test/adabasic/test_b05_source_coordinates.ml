@@ -109,11 +109,13 @@ let assert_coordinates label name expected decoded =
     expected (coordinates_of name decoded)
 
 let assert_uplc_identity label (artifacts : Arts.t) pretty_sha compact_sha =
-  assert_equal ~msg:(label ^ " pretty UPLC identity") pretty_sha
+  assert_equal ~msg:(label ^ " pretty UPLC identity") ~printer:(fun v -> v)
+    pretty_sha
     (Digest.to_hex (Digest.string artifacts.Arts.uplc_text));
   match artifacts.Arts.uplc_compact_text with
   | Some compact ->
-      assert_equal ~msg:(label ^ " compact UPLC identity") compact_sha
+      assert_equal ~msg:(label ^ " compact UPLC identity") ~printer:(fun v -> v)
+        compact_sha
         (Digest.to_hex (Digest.string compact))
   | None -> assert_failure (label ^ " ships no compact UPLC")
 
@@ -159,8 +161,8 @@ let test_claim_parameter_truth _ =
 let test_claim_uplc_identity _ =
   let filename = claim_path in
   let artifacts = compile_public ~filename (read_file filename) in
-  assert_uplc_identity "claim" artifacts "f0555baa05480e7f73126b5f90a8eda9"
-    "2b963e02d2f36c50c80fb235fd5f725d"
+  assert_uplc_identity "claim" artifacts "daecac76f553c2c98e0c543dcc10bc60"
+    "09e93248fc7c9a8e16826fb5cd3ed8a7"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -227,8 +229,8 @@ let test_cancel_parameter_truth _ =
     decoded;
   assert_coordinates "cancel" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
   assert_exact_filename "adabasic_parameter_0" filename decoded;
-  assert_uplc_identity "cancel" artifacts "c0b7a41ae21392509fbe927239fa55ea"
-    "b7ee0d6142a3bed1246b33fe2521bff0"
+  assert_uplc_identity "cancel" artifacts "b4445ee0660184064c7533404b203f30"
+    "36fccfcc156457ca40397470459eff0e"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -245,8 +247,8 @@ let test_refund_parameter_truth _ =
     decoded;
   assert_coordinates "refund" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
   assert_exact_filename "adabasic_parameter_1" filename decoded;
-  assert_uplc_identity "refund" artifacts "543711abd9b43fd33bbbaf2978411662"
-    "92a145d35cc761797f39469b872acbc5"
+  assert_uplc_identity "refund" artifacts "2f3b386f95db6991cc5c838dd015ec03"
+    "3bb232f9b40316328ea876ae8f646573"
 
 let suite =
   "b05-source-coordinates"

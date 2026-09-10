@@ -381,6 +381,12 @@ let hex56_ident =
 let hex55_ident =
   "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbee"
 
+let hex57_ident =
+  "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefa"
+
+let quoted_set_hex =
+  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
 let signed_by_ident ident =
   Printf.sprintf
     {|program ScalarPkhConst;
@@ -398,6 +404,96 @@ let test_hex_shaped_bare_name_refused _ =
     (signed_by_ident hex56_ident);
   assert_located_refusal ~label:"55-hex ident" ~code:"PASC-P5-E005" ~line:4
     (signed_by_ident hex55_ident)
+
+let set_member_program member =
+  Printf.sprintf
+    {|program HexSetMember;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const Authorizers: AuthorizerSet = set(%s);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 1;
+  accept
+end.|}
+    member
+
+let typed_first_set_member ~label src =
+  match V2.parse ~filename:(label ^ ".pascard") src with
+  | Error error ->
+      assert_failure
+        (label ^ " parse: "
+        ^ Cabol_pascard.Surface_bridge.error_to_string error)
+  | Ok parsed -> (
+      match parsed.V2.typed.P.constants with
+      | [ set_value ] ->
+          assert_equal ~msg:(label ^ ": one member") 1
+            (List.length set_value.P.elements);
+          (List.hd set_value.P.elements).P.value
+      | _ -> assert_failure (label ^ ": expected one bounded-set constant"))
+
+(** − Unquoted hex-shaped set members (exact 56, and 55/57 IDENT widths the
+    lexer admits) refuse as PASC-P5-E005 and emit no artifact. *)
+let test_hex_shaped_set_member_refused _ =
+  assert_equal ~msg:"56-hex ident width" 56 (String.length hex56_ident);
+  assert_equal ~msg:"55-hex ident width" 55 (String.length hex55_ident);
+  assert_equal ~msg:"57-hex ident width" 57 (String.length hex57_ident);
+  List.iter
+    (fun (label, ident) ->
+      let src = set_member_program ident in
+      assert_located_refusal ~label ~code:"PASC-P5-E005" ~line:4 src;
+      let out = Cabol_pascard.Pascard.compile_source src in
+      let matching =
+        List.filter
+          (fun (d : Cabol_backend.Diagnostic.t) ->
+            d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
+            && String.equal d.Cabol_backend.Diagnostic.code "PASC-P5-E005")
+          out.Cabol_backend.Compile.diagnostics
+      in
+      match matching with
+      | [] -> assert_failure (label ^ ": missing PASC-P5-E005")
+      | diag :: _ ->
+          assert_bool (label ^ ": hex-shaped refuse message")
+            (contains diag.Cabol_backend.Diagnostic.message "hexadecimal"))
+    [
+      ("56-hex set member", hex56_ident);
+      ("55-hex set member", hex55_ident);
+      ("57-hex set member", hex57_ident);
+    ]
+
+(** + Teaching short labels in set(...) remain UTF-8 atoms. *)
+let test_set_teaching_short_labels _ =
+  List.iter
+    (fun label ->
+      let src = set_member_program label in
+      let value = typed_first_set_member ~label:("set-" ^ label) src in
+      assert_equal ~msg:("set(" ^ label ^ ") is UTF-8 teaching") label value;
+      let arts = assert_compile_ok ("set(" ^ label ^ ") teaching") src in
+      assert_bool ("set(" ^ label ^ ") accepts UTF-8 signatory")
+        (Eval.is_unit_success
+           (Eval.evaluate_validator_with_data arts
+              (spending ~signatories:[ label ])));
+      assert_bool ("set(" ^ label ^ ") rejects other signatory")
+        (Eval.is_failure
+           (Eval.evaluate_validator_with_data arts
+              (spending ~signatories:[ "other" ]))))
+    [ "bne"; "ben" ]
+
+(** + Quoted 56-hex set members still decode to 28 bytes. *)
+let test_quoted_56_hex_set_member_decodes _ =
+  assert_equal ~msg:"quoted set hex width" 56 (String.length quoted_set_hex);
+  let src = set_member_program (Printf.sprintf "\"%s\"" quoted_set_hex) in
+  let value = typed_first_set_member ~label:"quoted-set-hex" src in
+  assert_equal ~msg:"quoted set member is 28 bytes" 28 (String.length value);
+  assert_bool "quoted set member is not the hex spelling"
+    (value <> quoted_set_hex);
+  let arts = assert_compile_ok "quoted 56-hex set member" src in
+  assert_bool "quoted set member accepts decoded 28-byte signer"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data arts (spending ~signatories:[ value ])));
+  assert_bool "quoted set member rejects UTF-8 hex spelling"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data arts
+          (spending ~signatories:[ quoted_set_hex ])))
 
 (** + A declared PaymentKeyHash constant still decodes to 28 bytes. *)
 let test_declared_bne_const_accepted _ =
@@ -1179,6 +1275,12 @@ let suite =
          "RESIDUAL undeclared bare name still teaching"
          >:: test_residual_undeclared_bare_name_still_teaching;
          "hex-shaped bare name refused" >:: test_hex_shaped_bare_name_refused;
+         "hex-shaped set member refused"
+         >:: test_hex_shaped_set_member_refused;
+         "set(bne)/set(ben) still teaching"
+         >:: test_set_teaching_short_labels;
+         "quoted 56-hex set member decodes 28 bytes"
+         >:: test_quoted_56_hex_set_member_decodes;
          "declared bne const accepts decoded 28 bytes"
          >:: test_declared_bne_const_accepted;
          "set const name is wrong signer type"

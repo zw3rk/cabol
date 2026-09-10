@@ -41,7 +41,8 @@ let usage () =
     \    (exit 0 = accept under teaching ScriptContext fixture,\n\
     \     1 = reject or error, 3 = no truthful fixture / unsupported)\n\
     \  karda cost FILE\n\
-    \    (measures cost with the same teaching fixture as eval; requires pluc)\n\
+    \    (measures cost with the same teaching fixture as eval; requires pluc;\n\
+    \     exit 3 when pluc is not on PATH)\n\
     \  karda plan FILE --flagship fc01 ...\n\
     \  karda audit-normalize FILE --flagship fc01 ...\n\
     \  (a missing or unreadable FILE is a clean error message + exit 1)\n\
@@ -903,8 +904,8 @@ let cmd_cost (path : string) : int =
                3
            | route ->
           if not (Array_core.pluc_on_path ()) then begin
-            prerr_endline "karda cost: pluc not on PATH; skipping cost report";
-            0
+            prerr_endline "karda cost: pluc not on PATH";
+            3
           end
           else
             (match Karda_cli_honesty.pluc_apply route with

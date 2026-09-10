@@ -1,15 +1,18 @@
-(** T7 — --flagship FC01/FC05 honour enrolled O=8 / S=8 walk bounds.
+(** T7/T2 — --flagship FC01/FC03/FC05 honour enrolled O=8 / S=8 walk bounds.
 
     Public [--source] already uses [Enrolled.bounds] (see
     [test_rb01_installed.ml]). Flagship live CPS must reject the ninth
     output or signatory the same way. These cases are red on a tree that
-    still passes [?max_outputs:None] / unbounded [signer_present_in_context]. *)
+    still passes [?max_outputs:None] / [?max_signatories:None] /
+    unbounded [signer_present_in_context]. *)
 
 open OUnit2
 
 module Tooling = Cabol_cardalog.Cardalog_tooling
 module Fc01_plan = Cabol_cardalog.Fc01_live_plan
 module Fc01_cps = Cabol_cardalog.Fc01_live_cps
+module Fc03_plan = Cabol_cardalog.Fc03_live_plan
+module Fc03_cps = Cabol_cardalog.Fc03_live_cps
 module Fc05_plan = Cabol_cardalog.Fc05_dispatch_plan
 module Fc05_cps = Cabol_cardalog.Fc05_dispatch_cps
 module E = Cabol_backend.Eval_reference
@@ -80,6 +83,16 @@ let fc01_compiled () =
   | Ok compiled -> compiled
   | Error error -> assert_failure (Fc01_cps.format_error error)
 
+let fc03_plan () =
+  match Fc03_plan.build () with
+  | Ok plan -> plan
+  | Error error -> assert_failure (Fc03_plan.format_error error)
+
+let fc03_compiled () =
+  match Fc03_cps.compile (fc03_plan ()) with
+  | Ok compiled -> compiled
+  | Error error -> assert_failure (Fc03_cps.format_error error)
+
 let fc05_plan () =
   match Fc05_plan.build () with
   | Ok plan -> plan
@@ -94,6 +107,20 @@ let fc01_base =
   F.to_script_context_data ~signatories:[]
     ~output_addrs:[ ("other", 9); ("ben", 2); ("ben", 3) ]
     ~validity_lower:100
+    (F.Spending
+       {
+         tx_id = "tx";
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = 100;
+         lovelace_have = 0;
+         lovelace_need = 0;
+         datum_beneficiary = "ben";
+       })
+
+let fc03_base =
+  F.to_script_context_data ~signatories:[ "alice"; "bob" ]
+    ~output_addrs:[] ~validity_lower:100
     (F.Spending
        {
          tx_id = "tx";
@@ -167,6 +194,26 @@ let test_fc01_flagship_output_bounds _ =
           (required
           @ List.init (9 - List.length required) (fun _ -> filler_output))))
 
+let test_fc03_flagship_signer_bounds _ =
+  let artifact = compile_flagship Tooling.Fc03 Fc03_plan.canonical_source in
+  let compiled = fc03_compiled () in
+  assert_equal ~msg:"--flagship fc03 matches live CPS compact"
+    (Fc03_cps.artifacts compiled).compact_uplc artifact.compact_uplc;
+  assert_bool "CPS program text records the signatory overflow reject"
+    (contains (Fc03_cps.program_text compiled) "FC03 signatory bound exceeded");
+  let required = signer_values fc03_base in
+  check "FC03 S8 needed last" true
+    (Fc03_cps.evaluate compiled
+       (with_signers fc03_base (late 8 ~required ~filler:filler_signer)));
+  check "FC03 S9 needed last" false
+    (Fc03_cps.evaluate compiled
+       (with_signers fc03_base (late 9 ~required ~filler:filler_signer)));
+  check "FC03 S9 early success" false
+    (Fc03_cps.evaluate compiled
+       (with_signers fc03_base
+          (required
+          @ List.init (9 - List.length required) (fun _ -> filler_signer))))
+
 let test_fc05_flagship_output_and_signer_bounds _ =
   let artifact = compile_flagship Tooling.Fc05 Fc05_plan.canonical_source in
   let compiled = fc05_compiled () in
@@ -229,5 +276,6 @@ let () =
     ("flagship enrolled bounds"
     >::: [
            "fc01 O8/O9" >:: test_fc01_flagship_output_bounds;
+           "fc03 S8/S9" >:: test_fc03_flagship_signer_bounds;
            "fc05 O8/O9 S8/S9" >:: test_fc05_flagship_output_and_signer_bounds;
          ])

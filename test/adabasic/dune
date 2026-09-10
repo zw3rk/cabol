@@ -546,6 +546,14 @@
    (run %{test}))))
 
 (test
+ (name test_parameterized_enrolled_signers)
+ (modules test_parameterized_enrolled_signers)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
  (name test_second_dim_assignment)
  (modules test_second_dim_assignment)
  (libraries cabol.adabasic cabol.backend ounit2)
