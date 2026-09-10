@@ -333,6 +333,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-4: unfold one non-recursive helper; public compile FILE owns the product.
+(test
+ (name test_gen4_helpers_compile)
+ (modules test_gen4_helpers_compile)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str unix)
+ (deps ../../src/cardalog/cardalog_main.exe)
+ (action
+  (setenv CARDALOG_GEN4_CLI %{dep:../../src/cardalog/cardalog_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)

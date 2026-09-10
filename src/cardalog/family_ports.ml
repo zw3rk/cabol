@@ -2435,6 +2435,200 @@ let compile_signer_paid_fragment ~filename ~source rule ~sig_goal ~sum_goal
   compile_signer_paid_fragment_exact ~filename ~source rule ~sig_goal ~sum_goal
     ~payee ~minimum ~sum_span ~paid_cmp_operator_span
 
+(** GEN-4: unfold one non-recursive user helper into the query body.
+
+    [signed(X) :- tx_signatory(X)] used as [ok(X) :- payee(X), signed(X)]
+    becomes the enrolled conjunction [ok(X) :- payee(X), tx_signatory(X)].
+    Residual ports still require a single remaining rule, so the helper
+    declaration and rule are dropped after a successful splice. Recursion,
+    negation, aggregate uses of the helper, leftover helper facts, and
+    unused extra Horn stay un-unfolded and fail-closed. *)
+let env_find name env =
+  let rec loop = function
+    | [] -> None
+    | (n, term) :: rest ->
+        if String.equal n name then Some term else loop rest
+  in
+  loop env
+
+let subst_term env (term : Checked.term) =
+  match term.source with
+  | Syntax.Variable name -> (
+      match env_find name env with
+      | Some replacement -> replacement
+      | None -> term)
+  | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _
+  | Syntax.Compound _ ->
+      term
+
+let located_term (term : Checked.term) : Syntax.term Syntax.located =
+  { Syntax.node = term.source; span = term.span }
+
+let subst_aggregate env = function
+  | None -> None
+  | Some (Checked.Count c) ->
+      let result = subst_term env c.result in
+      Some
+        (Checked.Count
+           {
+             c with
+             result;
+             source =
+               (match c.source with
+               | Syntax.Count count ->
+                   Syntax.Count { count with result = located_term result }
+               | other -> other);
+           })
+  | Some (Checked.Sum s) ->
+      let value = subst_term env s.value in
+      let result = subst_term env s.result in
+      Some
+        (Checked.Sum
+           {
+             s with
+             value;
+             result;
+             source =
+               (match s.source with
+               | Syntax.Sum sum ->
+                   Syntax.Sum
+                     {
+                       sum with
+                       value = located_term value;
+                       result = located_term result;
+                     }
+               | other -> other);
+           })
+
+let subst_comparison env = function
+  | None -> None
+  | Some (c : Checked.comparison) ->
+      let left = subst_term env c.left in
+      let right = subst_term env c.right in
+      Some
+        {
+          c with
+          left;
+          right;
+          source =
+            {
+              c.source with
+              left = located_term left;
+              right = located_term right;
+            };
+        }
+
+let subst_atom env (atom : Checked.atom) =
+  let arguments = List.map (subst_term env) atom.arguments in
+  {
+    atom with
+    arguments;
+    source =
+      { atom.source with arguments = List.map located_term arguments };
+  }
+
+let subst_goal env (goal : Checked.goal) =
+  let atom = subst_atom env goal.atom in
+  {
+    goal with
+    atom;
+    source =
+      {
+        goal.source with
+        atom = { Syntax.node = atom.source; span = atom.span };
+      };
+    aggregate = subst_aggregate env goal.aggregate;
+    comparison = subst_comparison env goal.comparison;
+  }
+
+let env_of_helper_call (helper : Checked.rule) (call : Checked.atom) =
+  let helper_args = helper.head.arguments in
+  let call_args = call.arguments in
+  if List.length helper_args <> List.length call_args then None
+  else
+    let rec loop acc helper_args call_args =
+      match helper_args, call_args with
+      | [], [] -> Some (List.rev acc)
+      | (head_arg : Checked.term) :: helper_args, call_arg :: call_args -> (
+          match head_arg.source with
+          | Syntax.Variable name ->
+              if List.exists (fun (n, _) -> String.equal n name) acc then None
+              else loop ((name, call_arg) :: acc) helper_args call_args
+          | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _
+          | Syntax.Compound _ ->
+              None)
+      | _ -> None
+    in
+    loop [] helper_args call_args
+
+let plain_atom_call pred (goal : Checked.goal) =
+  (not goal.negated)
+  && Option.is_none goal.aggregate
+  && Option.is_none goal.comparison
+  && String.equal goal.atom.predicate pred
+
+let uses_as_relation pred (goal : Checked.goal) =
+  match goal.aggregate with
+  | Some _ when String.equal goal.atom.predicate pred -> true
+  | _ -> false
+
+let splice_helper ~helper body =
+  let helper_name = head_name helper in
+  let rec loop acc saw = function
+    | [] -> if saw then Some (List.rev acc) else None
+    | goal :: rest when plain_atom_call helper_name goal -> (
+        match env_of_helper_call helper goal.atom with
+        | None -> None
+        | Some env ->
+            let inlined = List.map (subst_goal env) helper.body in
+            loop (List.rev_append inlined acc) true rest)
+    | goal :: _rest when uses_as_relation helper_name goal -> None
+    | goal :: rest -> loop (goal :: acc) saw rest
+  in
+  loop [] false body
+
+let drop_helper_and_install_query checked ~helper_name (query : Checked.rule) =
+  List.filter_map
+    (fun (stmt : Checked.statement) ->
+      match stmt.form with
+      | Checked.Predicate declaration when String.equal declaration.name helper_name
+        ->
+          None
+      | Checked.Rule rule when String.equal (head_name rule) helper_name -> None
+      | Checked.Rule rule
+        when String.equal (head_name rule) (head_name query) ->
+          Some { stmt with form = Checked.Rule query }
+      | Checked.Fact atom when String.equal atom.predicate helper_name -> None
+      | _ -> Some stmt)
+    checked
+
+let unfold_one_nonrecursive_helper (checked : Checked.program) =
+  match rules checked with
+  | [ first; second ] ->
+      let attempt helper query =
+        let helper_name = head_name helper in
+        let query_name = head_name query in
+        if String.equal helper_name query_name then None
+        else if is_tx_relation helper_name || is_tx_relation query_name then None
+        else if helper.body = [] then None
+        else if facts checked helper_name <> [] then None
+        else if
+          not (no_head_self_call helper && no_negated_goals helper.body)
+        then None
+        else if List.exists (plain_atom_call query_name) helper.body then None
+        else if List.exists (uses_as_relation helper_name) query.body then None
+        else
+          match splice_helper ~helper query.body with
+          | None -> None
+          | Some body ->
+              let query = { query with body } in
+              Some (drop_helper_and_install_query checked ~helper_name query)
+      in
+      (match attempt first second with
+       | Some _ as ok -> ok
+       | None -> attempt second first)
+  | _ -> None
+
 (** Compile an already parsed and checked typed-family program.  The exact
     public profile uses this entry point so parsing and checking have one
     owner.  Legacy callers keep [try_compile], which performs those stages.
@@ -2448,26 +2642,38 @@ let compile_signer_paid_fragment ~filename ~source rule ~sig_goal ~sum_goal
     Constr dispatch stay on the named FC05/FC06 matchers.
     [residual_program_ok] slot checks keep a weaker port from stealing extra
     paid/validity/hashlock legs: signer+paid must evaluate the paid
-    threshold, never ignore it as signer-only. *)
+    threshold, never ignore it as signer-only.
+
+    GEN-4: if those ports miss, unfold one non-recursive helper rule into
+    the query and retry. Recursion and extra unexplained Horn still fail
+    closed. *)
 let try_compile_checked ?output_file ?optimization ~filename ~source checked =
-  first_some
-    [
-      try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
-        checked;
-      try_signer_count_exact ?output_file ?optimization ~filename ~source checked;
-      try_signer_validity_exact ?output_file ?optimization ~filename ~source checked;
-      try_signer_paid_exact ?output_file ?optimization ~filename ~source checked;
-      try_signer_only_exact ?output_file ?optimization ~filename ~source checked;
-      try_paid_sum_exact ?output_file ?optimization ~filename ~source checked;
-      try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
-      Fc05_dispatch_family.try_compile ~filename ~source checked;
-      Fc06_dispatch_family.try_compile ~filename ~source checked;
-      try_fc05_claim_exact ?output_file ?optimization ~filename ~source checked;
-      try_fc05_cancel_exact ?output_file ?optimization ~filename ~source checked;
-      try_custodian_cancel_exact ?output_file ?optimization ~filename ~source checked;
-      try_fc06_claim_exact ?output_file ?optimization ~filename ~source checked;
-      try_fc06_refund_exact ?output_file ?optimization ~filename ~source checked;
-    ]
+  let run checked =
+    first_some
+      [
+        try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
+          checked;
+        try_signer_count_exact ?output_file ?optimization ~filename ~source checked;
+        try_signer_validity_exact ?output_file ?optimization ~filename ~source checked;
+        try_signer_paid_exact ?output_file ?optimization ~filename ~source checked;
+        try_signer_only_exact ?output_file ?optimization ~filename ~source checked;
+        try_paid_sum_exact ?output_file ?optimization ~filename ~source checked;
+        try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
+        Fc05_dispatch_family.try_compile ~filename ~source checked;
+        Fc06_dispatch_family.try_compile ~filename ~source checked;
+        try_fc05_claim_exact ?output_file ?optimization ~filename ~source checked;
+        try_fc05_cancel_exact ?output_file ?optimization ~filename ~source checked;
+        try_custodian_cancel_exact ?output_file ?optimization ~filename ~source checked;
+        try_fc06_claim_exact ?output_file ?optimization ~filename ~source checked;
+        try_fc06_refund_exact ?output_file ?optimization ~filename ~source checked;
+      ]
+  in
+  match run checked with
+  | Some _ as ok -> ok
+  | None -> (
+      match unfold_one_nonrecursive_helper checked with
+      | None -> None
+      | Some unfolded -> run unfolded)
 
 let try_typed_residual ~filename src =
   match Cardalog_public_private.current () with

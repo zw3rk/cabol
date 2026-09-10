@@ -1,9 +1,11 @@
 (** CardaLog CLI — typed Horn/Datalog → residual UPLC.
 
-    The public CLI uses the native **bounded-auth** typed route by default
-    ([Cardalog_tooling.prepare_bounded_auth] / [compile_bounded_auth]).
-    Family canonical plans compile via [--flagship fc01|fc03|fc05]. The retired
-    line [.clog] surface is not reachable from this binary. *)
+    Public [cardalog compile FILE] owns the product: bounded-auth when that
+    specialization matches, otherwise [Family_ports] / [Surface.compile].
+    [--flagship fc01|fc03|fc05] remains an optional catalog overlay; it is
+    not required when the source already states the policy. Parse and IO
+    failures stay final. The retired line [.clog] surface is not reachable
+    from this binary. *)
 
 open Cabol_cardalog
 
