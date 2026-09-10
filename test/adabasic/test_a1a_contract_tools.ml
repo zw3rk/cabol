@@ -292,7 +292,7 @@ let test_explain_errors_no_writes_and_determinism _ =
       "--custodian-hex must contain exactly 56 hexadecimal characters (28 bytes)";
     expect_error (explain_args source_path "Unknown" [])
       "ABAS-CLI-CONTRACT-VALIDATOR"
-      "--validator must be exactly Vesting, Claim, Cancel, or Authorize";
+      "source has no Unknown validator (found Claim, Cancel)";
     let malformed = Filename.concat directory "type-error.abas" in
     write malformed
       ("CONTRACT Fc01Vesting\nTARGET Cardano.PlutusV3\n"

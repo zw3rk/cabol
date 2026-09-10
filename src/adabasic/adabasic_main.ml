@@ -60,6 +60,8 @@ let usage () =
       "  adabasic compile-contract FILE.abas --validator Cancel --custodian-hex HEX -o OUT.uplc [--emit-flat]";
       "  adabasic compile-contract FILE.abas --validator Authorize --signer-a-hex HEX --signer-b-hex HEX --signer-c-hex HEX -o OUT.uplc [--emit-flat]";
       "    compile-contract writes OUT.uplc, OUT.compact.uplc, and OUT.uplc.map.";
+      "    --validator NAME selects a VALIDATOR from the source (case-insensitive);";
+      "    it is a source identifier, not a closed Vesting|Claim|Cancel|Authorize enum.";
       "    --emit-flat additionally writes OUT.flat and OUT.double-cbor.hex.";
       "  adabasic eval FILE.abas [--tx-signer NAME] ... [--tx-validity-lower N]";
       "  adabasic cost FILE.abas";

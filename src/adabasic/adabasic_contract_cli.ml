@@ -1,9 +1,14 @@
 open Cabol_adabasic
 
+module Canonical = Adabasic_canonical_cli
+module Core = Basic_core
 module F = Basic_fc05_residual
 module F3 = Basic_fc03_residual
 module F1 = Basic_fc01_residual
 module Install = Adabasic_contract_install
+module Diagnostic = Cabol_backend.Diagnostic
+module Arts = Cabol_backend.Backend_artifacts
+module Eval_reference = Cabol_backend.Eval_reference
 
 let ( let* ) = Result.bind
 
@@ -17,11 +22,23 @@ type cancel_policy = { custodian : bytes }
 type authorize_policy = { signer_a : bytes; signer_b : bytes; signer_c : bytes }
 type vesting_policy = { beneficiary : bytes; deadline : Z.t }
 
+type source_validator_policy = {
+  validator_name : string;
+  beneficiary : bytes option;
+  deadline : Z.t option;
+  minimum : Z.t option;
+  custodian : bytes option;
+  signer_a : bytes option;
+  signer_b : bytes option;
+  signer_c : bytes option;
+}
+
 type policy =
   | Claim_policy of claim_policy
   | Cancel_policy of cancel_policy
   | Authorize_policy of authorize_policy
   | Vesting_policy of vesting_policy
+  | Source_validator of source_validator_policy
 
 type operation = Compile | Check | Eval | Cost | Format | Explain
 
@@ -50,15 +67,13 @@ let read_binary path =
         (Printf.sprintf "[ABAS-CLI-CONTRACT-INPUT] cannot read %s: %s" path
            message)
 
-let validator_of_string value =
+let product_validator_of_string value =
   match String.lowercase_ascii value with
-  | "claim" -> Ok `Claim
-  | "cancel" -> Ok `Cancel
-  | "authorize" -> Ok `Authorize
-  | "vesting" -> Ok `Vesting
-  | _ ->
-      cli_error "ABAS-CLI-CONTRACT-VALIDATOR"
-        "--validator must be exactly Vesting, Claim, Cancel, or Authorize"
+  | "claim" -> Some `Claim
+  | "cancel" -> Some `Cancel
+  | "authorize" -> Some `Authorize
+  | "vesting" -> Some `Vesting
+  | _ -> None
 
 let max_decimal_digits = String.length (string_of_int max_int)
 
@@ -122,6 +137,14 @@ let hash ~name value =
               (Printf.sprintf "%s must contain hexadecimal characters only" name)
     in
     loop 0
+
+let optional_hash ~name = function
+  | None -> Ok None
+  | Some value -> Result.map Option.some (hash ~name value)
+
+let optional_decimal ~name = function
+  | None -> Ok None
+  | Some value -> Result.map Option.some (decimal ~name value)
 
 let bytes_hex ~name value =
   if value = "" || String.length value mod 2 <> 0 then
@@ -207,9 +230,12 @@ let parse_args operation args =
           | Some path -> Ok path
           | None -> missing "ABAS-CLI-CONTRACT-SOURCE" "FILE.abas"
         in
-        let* validator =
+        let* validator_name =
           match validator with
-          | Some value -> validator_of_string value
+          | Some value when String.trim value = "" ->
+              cli_error "ABAS-CLI-CONTRACT-MISSING"
+                "--validator requires a source validator name"
+          | Some value -> Ok value
           | None -> missing "ABAS-CLI-CONTRACT-VALIDATOR" "--validator"
         in
         let* output =
@@ -256,8 +282,8 @@ let parse_args operation args =
                 "contract format does not accept flags"
         in
         let* policy =
-            match validator with
-            | `Claim ->
+            match product_validator_of_string validator_name with
+            | Some `Claim ->
                 if custodian <> None || signer_a <> None || signer_b <> None
                    || signer_c <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
@@ -279,7 +305,7 @@ let parse_args operation args =
                     | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--minimum"
                   in
                   Ok (Claim_policy { beneficiary; deadline; minimum })
-            | `Cancel ->
+            | Some `Cancel ->
                 if beneficiary <> None || deadline <> None || minimum <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
                     "--beneficiary-hex, --deadline, and --minimum are only valid with --validator Claim"
@@ -293,7 +319,7 @@ let parse_args operation args =
                     | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--custodian-hex"
                   in
                   Ok (Cancel_policy { custodian })
-            | `Authorize ->
+            | Some `Authorize ->
                 if beneficiary <> None || deadline <> None || minimum <> None
                    || custodian <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
@@ -315,7 +341,7 @@ let parse_args operation args =
                     | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--signer-c-hex"
                   in
                   Ok (Authorize_policy { signer_a; signer_b; signer_c })
-            | `Vesting ->
+            | Some `Vesting ->
                 if minimum <> None || custodian <> None || signer_a <> None
                    || signer_b <> None || signer_c <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
@@ -332,6 +358,20 @@ let parse_args operation args =
                     | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--deadline"
                   in
                   Ok (Vesting_policy { beneficiary; deadline })
+            | None ->
+                let* beneficiary =
+                  optional_hash ~name:"--beneficiary-hex" beneficiary
+                in
+                let* deadline = optional_decimal ~name:"--deadline" deadline in
+                let* minimum = optional_decimal ~name:"--minimum" minimum in
+                let* custodian = optional_hash ~name:"--custodian-hex" custodian in
+                let* signer_a = optional_hash ~name:"--signer-a-hex" signer_a in
+                let* signer_b = optional_hash ~name:"--signer-b-hex" signer_b in
+                let* signer_c = optional_hash ~name:"--signer-c-hex" signer_c in
+                Ok
+                  (Source_validator
+                     { validator_name; beneficiary; deadline; minimum;
+                       custodian; signer_a; signer_b; signer_c })
         in
         let* () =
             match operation with
@@ -351,14 +391,15 @@ let parse_args operation args =
                      (match tx_validity_lower with
                       | Some _ -> Ok ()
                       | None -> missing "ABAS-CLI-CONTRACT-LIVE-MISSING" "--tx-validity-lower")
-                 | Authorize_policy _ | Cancel_policy _ -> Ok ())
+                 | Authorize_policy _ | Cancel_policy _ | Source_validator _ ->
+                     Ok ())
             | Format ->
                 cli_error "ABAS-CLI-CONTRACT-FLAG"
                   "contract format does not accept flags"
         in
         let* () =
             match operation, policy with
-            | (Eval | Cost), (Authorize_policy _ | Cancel_policy _)
+            | (Eval | Cost), (Authorize_policy _ | Cancel_policy _ | Source_validator _)
               when tx_validity_lower <> None || tx_outputs <> [] ->
                 cli_error "ABAS-CLI-CONTRACT-LIVE-CROSS-VALIDATOR"
                   "--tx-validity-lower and --tx-output are not used by this validator"
@@ -382,7 +423,7 @@ let parse_args operation args =
              live_context = { tx_signers; tx_validity_lower; tx_outputs } }
     | "--validator" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING"
-          "--validator requires Vesting, Claim, Cancel, or Authorize"
+          "--validator requires a source validator name"
     | "--validator" :: value :: rest ->
         if validator <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --validator"
@@ -533,6 +574,8 @@ type compiled_request =
 
 let compile_request request source =
   match request.policy with
+  | Source_validator _ ->
+      invalid_arg "source-named validators are prepared separately"
   | Claim_policy { beneficiary; deadline; minimum } ->
       Result.map (fun value -> Legacy_compiled value)
         (F.compile_claim_source ~filename:request.contract_source ~source
@@ -548,6 +591,78 @@ let compile_request request source =
       Result.map (fun value -> Vesting_compiled value)
         (F1.compile_source ~filename:request.contract_source ~source
            ~beneficiary ~deadline)
+
+let rec strip_expr (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Parenthesized inner -> strip_expr inner
+  | _ -> expression
+
+let binding_key (binding : Core.binding) =
+  String.lowercase_ascii binding.declared_name
+
+let stated_signer_keyhashes (validator : Core.validator) =
+  let rec walk constants = function
+    | [] -> []
+    | stmt :: rest -> (
+        match stmt.Core.node with
+        | Core.Bind (binding, value) when binding.kind = Core.Const ->
+            walk ((binding, value) :: constants) rest
+        | Core.Require expr ->
+            let add_signer signer =
+              let signer = strip_expr signer in
+              match signer.Core.node with
+              | Core.Keyhash bytes -> (bytes, signer.span) :: walk constants rest
+              | Core.Name binding -> (
+                  match
+                    List.find_opt
+                      (fun (candidate, _) ->
+                        String.equal (binding_key candidate) (binding_key binding))
+                      constants
+                  with
+                  | Some (_, value) -> (
+                      match (strip_expr value).Core.node with
+                      | Core.Keyhash bytes ->
+                          (bytes, value.span) :: walk constants rest
+                      | _ -> walk constants rest)
+                  | None -> walk constants rest)
+              | _ -> walk constants rest
+            in
+            (match (strip_expr expr).Core.node with
+             | Core.Transaction_signed_by { signer } -> add_signer signer
+             | Core.Signer_present { signer; _ } -> add_signer signer
+             | _ -> walk constants rest)
+        | _ -> walk constants rest)
+  in
+  walk [] validator.body
+
+let missing_validator_message name found =
+  match found with
+  | [] ->
+      Printf.sprintf "[ABAS-CLI-CONTRACT-VALIDATOR] source has no %s validator"
+        name
+  | names ->
+      Printf.sprintf
+        "[ABAS-CLI-CONTRACT-VALIDATOR] source has no %s validator (found %s)"
+        name (String.concat ", " names)
+
+let agree_beneficiary beneficiary (validator : Core.validator) =
+  match beneficiary, stated_signer_keyhashes validator with
+  | Some cli, (src, _) :: _ when not (Bytes.equal cli src) ->
+      cli_error "ABAS-CLI-CONTRACT-POLICY"
+        "--beneficiary-hex does not match the source CONST/literal signer"
+  | _ -> Ok ()
+
+let compile_output_file request =
+  match request.contract_output with
+  | Some path -> path
+  | None -> request.contract_source ^ ".uplc"
+
+let selected_validator name (contract : Core.contract) =
+  let key value = String.lowercase_ascii value in
+  List.find_opt
+    (fun (validator : Core.validator) ->
+      key validator.name = key name)
+    contract.validators
 
 let size_string value = string_of_int (String.length value)
 
@@ -683,33 +798,75 @@ type prepared_request =
   | Prepared_legacy of contract_request * F.compiled * F.output_artifacts
   | Prepared_authorize of contract_request * F3.compiled * F3.output_artifacts
   | Prepared_vesting of contract_request * F1.compiled * F1.output_artifacts
+  | Prepared_source of contract_request * string * Arts.t * string
+
+let prepare_source_validator request named source =
+  match Canonical.check_source ~filename:request.contract_source source with
+  | Error error -> Error (Syntax.error_to_string error)
+  | Ok contract -> (
+      match selected_validator named.validator_name contract with
+      | None ->
+          Error
+            (missing_validator_message named.validator_name
+               (List.map
+                  (fun (validator : Core.validator) -> validator.name)
+                  contract.validators))
+      | Some selected -> (
+          match agree_beneficiary named.beneficiary selected with
+          | Error message -> Error message
+          | Ok () -> (
+              let outcome =
+                Canonical.compile_source_for_output
+                  ~output_file:(compile_output_file request)
+                  ~filename:request.contract_source source
+              in
+              match outcome.artifacts with
+              | Some artifacts
+                when not (Diagnostic.has_error outcome.diagnostics) ->
+                  Ok
+                    (Prepared_source
+                       (request, selected.name, artifacts, source))
+              | _ ->
+                  Error
+                    (let text =
+                       String.concat "\n"
+                         (List.map Diagnostic.to_string outcome.diagnostics)
+                     in
+                     if text = "" then
+                       "adabasic compile-contract: source validator did not compile"
+                     else text))))
 
 let prepare_request request source =
-  match compile_request request source with
-  | Error error ->
-      Error
-        (match request.policy with
-         | Authorize_policy _ -> F3.error_to_string error
-         | Vesting_policy _ -> F1.error_to_string error
-         | Claim_policy _ | Cancel_policy _ -> F.error_to_string error)
-  | Ok (Authorize_compiled compiled) ->
-      Result.map_error
-        (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
-        (Result.map
-           (fun artifacts -> Prepared_authorize (request, compiled, artifacts))
-           (F3.output_artifacts ~emit_flat:request.emit_flat compiled))
-  | Ok (Vesting_compiled compiled) ->
-      Result.map_error
-        (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
-        (Result.map
-           (fun artifacts -> Prepared_vesting (request, compiled, artifacts))
-           (F1.output_artifacts ~emit_flat:request.emit_flat compiled))
-  | Ok (Legacy_compiled compiled) ->
-      Result.map_error
-        (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
-        (Result.map
-           (fun artifacts -> Prepared_legacy (request, compiled, artifacts))
-           (F.output_artifacts ~emit_flat:request.emit_flat compiled))
+  match request.policy with
+  | Source_validator named -> prepare_source_validator request named source
+  | Claim_policy _ | Cancel_policy _ | Authorize_policy _ | Vesting_policy _ ->
+      (match compile_request request source with
+       | Error error ->
+           Error
+             (match request.policy with
+              | Authorize_policy _ -> F3.error_to_string error
+              | Vesting_policy _ -> F1.error_to_string error
+              | Claim_policy _ | Cancel_policy _ -> F.error_to_string error
+              | Source_validator _ ->
+                  "source-named validators are prepared separately")
+       | Ok (Authorize_compiled compiled) ->
+           Result.map_error
+             (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
+             (Result.map
+                (fun artifacts -> Prepared_authorize (request, compiled, artifacts))
+                (F3.output_artifacts ~emit_flat:request.emit_flat compiled))
+       | Ok (Vesting_compiled compiled) ->
+           Result.map_error
+             (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
+             (Result.map
+                (fun artifacts -> Prepared_vesting (request, compiled, artifacts))
+                (F1.output_artifacts ~emit_flat:request.emit_flat compiled))
+       | Ok (Legacy_compiled compiled) ->
+           Result.map_error
+             (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
+             (Result.map
+                (fun artifacts -> Prepared_legacy (request, compiled, artifacts))
+                (F.output_artifacts ~emit_flat:request.emit_flat compiled)))
 
 let check_summary ~validator ~fingerprint ~policy_identity ~source_filename
     ~source_content ~map_size =
@@ -746,11 +903,16 @@ let check_prepared = function
         ~source_content:evidence.F1.source_content
         ~map_size:(String.length artifacts.F1.source_map);
       0
-
-let selected_validator name (contract : Basic_core.contract) =
-  let key value = String.lowercase_ascii value in
-  List.find_opt (fun (validator : Basic_core.validator) ->
-    key validator.name = key name) contract.validators
+  | Prepared_source (request, validator, artifacts, source) ->
+      let map_size =
+        match artifacts.Arts.source_map_v3 with
+        | Some text -> String.length text
+        | None -> 0
+      in
+      check_summary ~validator ~fingerprint:artifacts.Arts.build_fingerprint
+        ~policy_identity:"source" ~source_filename:request.contract_source
+        ~source_content:source ~map_size;
+      0
 
 let explain_metadata ~validator ~purpose ~residual_mode ~fingerprint
     ~policy_identity ~source_filename ~source_content =
@@ -800,6 +962,15 @@ let explain_prepared contract = function
         ~policy_identity:artifacts.F1.policy_identity
         ~source_filename:evidence.F1.source_filename
         ~source_content:evidence.F1.source_content
+  | Prepared_source (request, validator, artifacts, source) ->
+      let residual_mode =
+        Arts.string_of_residual_mode
+          (Option.value ~default:Arts.Residual artifacts.Arts.residual_mode)
+      in
+      explain_checked contract ~validator ~purpose:"Spending"
+        ~residual_mode ~fingerprint:artifacts.Arts.build_fingerprint
+        ~policy_identity:"source" ~source_filename:request.contract_source
+        ~source_content:source
 
 let run_format args =
   match parse_format_args args with
@@ -946,6 +1117,21 @@ let eval_prepared = function
         ~source_filename:evidence.F1.source_filename
         ~source_content:evidence.F1.source_content
         ~map_size:(String.length artifacts.F1.source_map) runtime
+  | Prepared_source (request, validator, artifacts, source) ->
+      let map_size =
+        match artifacts.Arts.source_map_v3 with
+        | Some text -> String.length text
+        | None -> 0
+      in
+      let runtime =
+        classify
+          (Ok
+             (Eval_reference.evaluate_validator_with_data artifacts
+                (live_context_data request)))
+      in
+      eval_summary ~validator ~fingerprint:artifacts.Arts.build_fingerprint
+        ~policy_identity:"source" ~source_filename:request.contract_source
+        ~source_content:source ~map_size runtime
 
 let availability_f5 = function
   | F.Available value -> "available:" ^ string_of_int value
@@ -1103,6 +1289,73 @@ let cost_prepared = function
             | Error message, _ | _, Error message ->
                 prerr_endline message;
                 1))
+  | Prepared_source (request, validator, artifacts, source) ->
+      let compact =
+        match artifacts.Arts.uplc_compact_text with
+        | Some text -> text
+        | None -> artifacts.Arts.uplc_text
+      in
+      let map =
+        match artifacts.Arts.source_map_v3 with
+        | Some text -> text
+        | None -> ""
+      in
+      let residual_mode =
+        Arts.string_of_residual_mode
+          (Option.value ~default:Arts.Residual artifacts.Arts.residual_mode)
+      in
+      render_cost_summary ~validator
+        ~fingerprint:artifacts.Arts.build_fingerprint ~policy_identity:"source"
+        ~source_filename:request.contract_source ~source_content:source
+        ~residual_mode ~runtime:"Unchecked" ~runtime_detail:""
+        ~pretty:(String.length artifacts.Arts.uplc_text)
+        ~compact:(string_of_int (String.length compact))
+        ~map:(string_of_int (String.length map)) ~flat:"unavailable"
+        ~double:"unavailable" ~cost_status:"Uncosted" ~cost_cpu:"unavailable"
+        ~cost_memory:"unavailable" ~cost_reason:"source-named validator";
+      0
+
+let write_source_request request (artifacts : Arts.t) =
+  if request.emit_flat then
+    Error "source-named compile-contract does not emit flat artifacts"
+  else
+    let output = output_path request in
+    let stem = Filename.chop_suffix output ".uplc" in
+    let compact =
+      match artifacts.Arts.uplc_compact_text with
+      | Some text -> text
+      | None -> artifacts.Arts.uplc_text
+    in
+    let map =
+      match artifacts.Arts.source_map_v3 with
+      | Some text -> text
+      | None -> ""
+    in
+    install_contract_files
+      [ { Install.path = output;
+          contents = Bytes.of_string artifacts.Arts.uplc_text };
+        { Install.path = stem ^ ".compact.uplc";
+          contents = Bytes.of_string compact };
+        { Install.path = output ^ ".map"; contents = Bytes.of_string map } ]
+
+let summary_source request validator (artifacts : Arts.t) =
+  let output = output_path request in
+  let compact =
+    match artifacts.Arts.uplc_compact_text with
+    | Some text -> text
+    | None -> artifacts.Arts.uplc_text
+  in
+  let map =
+    match artifacts.Arts.source_map_v3 with
+    | Some text -> text
+    | None -> ""
+  in
+  Printf.printf
+    "validator=%s residual_stamp=%s pretty=%s compact=%s map=%s flat=not-requested double=not-requested build_fingerprint=%s policy_identity=source output=%s\n"
+    validator
+    (Arts.cli_stamp_of_option artifacts.Arts.residual_mode)
+    (size_string artifacts.Arts.uplc_text) (size_string compact)
+    (size_string map) artifacts.Arts.build_fingerprint output
 
 let run ?(operation = Compile) args =
   if operation = Format then run_format args
@@ -1141,5 +1394,12 @@ let run ?(operation = Compile) args =
                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
                          1
                      | Ok () -> summary request artifacts; 0)
+                | Compile, Prepared_source (request, validator, artifacts, _) ->
+                    (match write_source_request request artifacts with
+                     | Error message ->
+                         prerr_endline
+                           (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
+                         1
+                     | Ok () -> summary_source request validator artifacts; 0)
                 | (Format | Explain), _ ->
                     invalid_arg "format and explain use their dedicated routes"))

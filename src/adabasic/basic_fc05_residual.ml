@@ -195,10 +195,11 @@ let check_canonical_envelope (contract : Core.contract) =
                  "FC05 %s family envelope requires exactly one %s validator"
                  contract.name expected))
   | _ ->
-      if not (canonical_name "RecoveryVault" contract.name) then
-        error_at contract.span canonical_envelope
-          "FC05 contract identity must be RecoveryVault"
-      else if contract.functions <> [] then
+      (* GEN-1: contract.name is not a compiler gate. RecoveryVault remains
+         the two-validator example spelling; a rename with Claim then Cancel
+         must still compile. FamilyVaultClaim/Cancel keep the single-action
+         envelope above. *)
+      if contract.functions <> [] then
         reject_functions ()
       else
         match contract.validators with

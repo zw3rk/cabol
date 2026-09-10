@@ -161,10 +161,10 @@ let exact_parameters validator =
     Ok [a; b; c]
 
 let exact_validator (contract : Core.contract) =
-  if not (String.equal (key contract.name) "multisigthreshold") then
-    error_at contract.span canonical_envelope
-      "FC03 contract identity must be MultisigThreshold"
-  else if contract.type_declarations <> [] || contract.functions <> [] then
+  (* GEN-1: contract.name is not a compiler gate. MultisigThreshold remains
+     the example spelling; OtherContract with the same Authorize body must
+     compile. *)
+  if contract.type_declarations <> [] || contract.functions <> [] then
     error_at contract.span canonical_envelope
       "FC03 canonical envelope admits no TYPE or FUNCTION declarations"
   else

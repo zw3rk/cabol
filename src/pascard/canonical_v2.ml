@@ -1076,6 +1076,206 @@ let try_family_fragment ~scope (program : P.v2_program) :
       | Error (`Refused diagnostic) -> Some (Family_located diagnostic)
       | Error (`Shape _) -> None)
 
+let hex_bytes hex =
+  let n = String.length hex in
+  if n mod 2 <> 0 then None
+  else
+    try
+      Some
+        (Bytes.init (n / 2) (fun i ->
+             Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
+    with _ -> None
+
+let case_site ~tag ~role (span : S.span) =
+  site
+    (Printf.sprintf "case.arm%d.%s.L%dC%d" tag role span.S.start_pos.line
+       span.S.start_pos.column)
+    span
+
+let general_unsupported_error : F.error =
+  { F.code = "PASC-P5-E022";
+    message =
+      "unsupported teaching lowering: this checked require combination has no \
+       correct residual lowerer" }
+
+let wrap_general_require ~scope ~context_var ~tag pred span success =
+  match pred with
+  | P.V2_signed_by { signer = P.Bytes_lit (pkh, use_span); _ } ->
+      E.signer_present ~bounds:E.bounds
+        ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
+        ~overflow_reject:"pascard: too many signatories" ~scope ~context_var
+        ~pkh:(Bytes.of_string pkh)
+        ~site:(case_site ~tag ~role:"signer" use_span)
+        ~reject:"pascard: required signer missing" ~success
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
+      let* deadline =
+        finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline
+      in
+      F.validity_starts_at_or_after ~scope ~context_var ~deadline
+        ~site:(case_site ~tag ~role:"validity" span)
+        ~reject:"pascard: validity lower bound not met" ~success
+  | P.V2_validity_datum_deadline _ ->
+      F.validity_lower_at_least_datum_deadline ~scope ~context_var
+        ~site:(case_site ~tag ~role:"datum-deadline" span)
+        ~reject:"pascard: validity lower bound is before the datum deadline"
+        ~success
+  | P.V2_value_paid_to_at_least
+      { beneficiary = P.Bytes_lit (beneficiary, beneficiary_span);
+        amount = P.Int_lit amount; _ } ->
+      let* minimum =
+        finite_int ~code:"PASC-P5-E009" ~label:"minimum amount" span amount
+      in
+      E.bounded_value_paid_to_at_least ~bounds:E.bounds ~scope ~context_var
+        ~beneficiary_credential:(Bytes.of_string beneficiary) ~minimum
+        ~loop_site:(case_site ~tag ~role:"paid.loop" span)
+        ~projection_site:(case_site ~tag ~role:"paid.projection" span)
+        ~filter_site:(case_site ~tag ~role:"paid.filter" beneficiary_span)
+        ~sum_site:(case_site ~tag ~role:"paid.sum" span)
+        ~threshold_site:(case_site ~tag ~role:"paid.threshold" span)
+        ~overflow_site:(case_site ~tag ~role:"paid.overflow" span)
+        ~reject:"pascard: value paid below minimum"
+        ~overflow_reject:"pascard: too many paid outputs" ~success
+  | P.V2_redeemer_sha256 { digest = P.Bytes_lit (digest, _); _ } -> (
+      match hex_bytes digest with
+      | None -> Error general_unsupported_error
+      | Some digest_bytes ->
+          F.redeemer_hash_is ~scope ~context_var ~digest:digest_bytes
+            ~site:(case_site ~tag ~role:"sha256" span)
+            ~reject:"pascard: redeemer sha256 mismatch" ~success)
+  | _ -> Error general_unsupported_error
+
+let compose_general_arm ~scope ~context_var (arm : P.v2_case_arm) =
+  let tag = arm.P.constructor.P.tag in
+  match List.rev arm.P.body with
+  | P.V2_accept accept_span :: prefix_rev ->
+      let requires = List.rev prefix_rev in
+      let* terminal =
+        F.unit_success ~scope
+          ~site:(case_site ~tag ~role:"accept" accept_span)
+      in
+      List.fold_right
+        (fun stmt acc ->
+          let* success = acc in
+          match stmt with
+          | P.V2_require (pred, span) ->
+              wrap_general_require ~scope ~context_var ~tag pred span success
+          | P.V2_accept _ | P.V2_case _ -> Error general_unsupported_error)
+        requires (Ok terminal)
+  | _ -> Error general_unsupported_error
+
+let first_unsupported_span (arm : P.v2_case_arm) =
+  List.find_map
+    (function
+      | P.V2_require (pred, span) -> (
+          match pred with
+          | P.V2_signed_by { signer = P.Bytes_lit _; _ }
+          | P.V2_validity_starts_at_or_after { deadline = P.Int_lit _; _ }
+          | P.V2_validity_datum_deadline _
+          | P.V2_value_paid_to_at_least
+              { beneficiary = P.Bytes_lit _; amount = P.Int_lit _; _ }
+          | P.V2_redeemer_sha256 { digest = P.Bytes_lit _; _ } ->
+              None
+          | _ -> Some span)
+      | P.V2_accept _ -> None
+      | P.V2_case { span; _ } -> Some span)
+    arm.P.body
+
+let lit_claim_shape = function
+  | [ P.V2_require (P.V2_signed_by { signer = P.Bytes_lit _; _ }, _);
+      P.V2_require
+        (P.V2_validity_starts_at_or_after { deadline = P.Int_lit _; _ }, _);
+      P.V2_require
+        ( P.V2_value_paid_to_at_least
+            { beneficiary = P.Bytes_lit _; amount = P.Int_lit _; _ },
+          _ );
+      P.V2_accept _ ] ->
+      true
+  | _ -> false
+
+let lit_cancel_shape = function
+  | [ P.V2_require (P.V2_signed_by { signer = P.Bytes_lit _; _ }, _);
+      P.V2_accept _ ] ->
+      true
+  | _ -> false
+
+(* Canonical FC05 lit vault (claim 4-stmt + cancel 2-stmt) stays on the
+   existing named FC05 fragment path so RecoveryAction/Claim/Cancel
+   admission and its near-miss diagnostics remain unchanged. *)
+let is_canonical_vault_lit_pair (arms : P.v2_case_arm list) =
+  match arms with
+  | [ a; b ] ->
+      (lit_claim_shape a.P.body && lit_cancel_shape b.P.body)
+      || (lit_cancel_shape a.P.body && lit_claim_shape b.P.body)
+  | _ -> false
+
+let general_unsupported_diagnostic span =
+  B.Diagnostic.error ~code:"PASC-P5-E022"
+    ~message:general_unsupported_error.F.message
+    ~primary:(diagnostic_loc_of_span span) ~origin:B.Diagnostic.Lowering
+    ~language_id:"pascard" ()
+
+let try_general_case_fragment ~scope (program : P.v2_program) :
+    family_fragment_attempt option =
+  match program.P.parameters, program.P.body with
+  | [ context ],
+    [ P.V2_case
+        { scrutinee =
+            P.Context_redeemer
+              { context = entry_context; projection_span; _ };
+          arms; default; span = case_span; _ } ]
+    when context.P.typ = P.Scalar P.ScriptContext && context.P.immutable
+         && same_context context entry_context && default = [] && arms <> []
+         && not (is_canonical_vault_lit_pair arms) -> (
+      let rec lower_arms acc = function
+        | [] -> Ok (List.rev acc)
+        | (arm : P.v2_case_arm) :: rest -> (
+            match compose_general_arm ~scope ~context_var:context.P.spelling arm
+            with
+            | Error err
+              when String.equal (F.error_code err) general_unsupported_error.F.code
+              ->
+                Error
+                  (`Unsupported
+                     (Option.value
+                        (first_unsupported_span arm)
+                        ~default:arm.P.span))
+            | Error err -> Error (`Frag err)
+            | Ok branch_body ->
+                let branch =
+                  { F.constr_tag = arm.P.constructor.P.tag;
+                    constr_arity = 0;
+                    constr_site =
+                      case_site ~tag:arm.P.constructor.P.tag ~role:"label"
+                        arm.P.constructor.P.span;
+                    constr_branch = branch_body }
+                in
+                lower_arms (branch :: acc) rest)
+      in
+      match lower_arms [] arms with
+      | Error (`Unsupported span) ->
+          Some (Family_located (general_unsupported_diagnostic span))
+      | Error (`Frag err) -> Some (Family_built (Error err))
+      | Ok branches ->
+          let ordered =
+            List.sort
+              (fun (a : F.constr_branch) (b : F.constr_branch) ->
+                compare a.F.constr_tag b.F.constr_tag)
+              branches
+          in
+          let projection = site "case.projection" projection_span in
+          Some
+            (Family_built
+               (F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                  ~context_var:context.P.spelling ~decoder_use_site:projection
+                  ~stable_projection_site:(Some projection)
+                  ~reject:"pascard: unknown action"
+                  ~body:(fun decoded ->
+                    F.dispatch_redeemer_constr_in_context ~context:decoded
+                      ~branches:ordered
+                      ~dispatch_site:(site "case.dispatch" case_span)
+                      ~reject:"pascard: unknown action"))))
+  | _ -> None
+
 let use_teaching_route ?purpose (program : P.v2_program) =
   let _purpose =
     match program.P.purpose, purpose with
@@ -1277,7 +1477,13 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                           fragment_result, None
                       | Some (Family_located diagnostic) ->
                           Error teach_err, Some diagnostic
-                      | None -> Error teach_err, None))
+                      | None -> (
+                          match try_general_case_fragment ~scope program with
+                          | Some (Family_built fragment_result) ->
+                              fragment_result, None
+                          | Some (Family_located diagnostic) ->
+                              Error teach_err, Some diagnostic
+                          | None -> Error teach_err, None)))
               | _ -> Error { F.code = "PASC-P5-E012"; message }, None)
           | _, Error error -> Error error, None
         in

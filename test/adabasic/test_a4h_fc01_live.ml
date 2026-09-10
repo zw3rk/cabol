@@ -201,7 +201,15 @@ let test_checked_boundary _ =
     | Ok _ -> assert_failure "mutated FC01 source unexpectedly compiled"
     | Error error -> assert_equal ~printer:(fun value -> value) code error.code
   in
-  expect F.canonical_envelope (replace "Fc01Vesting" "OtherContract");
+  (match
+     F.compile_source ~filename
+       ~source:(replace "Fc01Vesting" "OtherContract") ~beneficiary
+       ~deadline:(Z.of_int 100)
+   with
+   | Error error ->
+       assert_failure
+         ("GEN-1: renamed FC01 must compile: " ^ F.error_to_string error)
+   | Ok _ -> ());
   expect "ABAS-E2204"
     (replace "PARAMETER Beneficiary AS PaymentKeyHash"
        "PARAMETER Foreign AS PaymentKeyHash");
