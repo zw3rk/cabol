@@ -40,3 +40,18 @@ CLI flags from the binary.
 | CardaLog | `WO-GEN4-CARDALOG.md` |
 
 No Co-authored-by. No push. ACL per lane. TDD −/+.
+
+## Slice 4 landed (2026-09-10)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | `function` / `end-function` / `call` inlines a require-block. Recursion and unknown call fail-close. |
+| AdaBasic | `FUNCTION` + `RETURN` enrolled primitive inlines at `REQUIRE Call`. `compile-contract --validator NAME -o` needs no factory flags when the source states the policy. |
+| Karda | `karda compile FILE -o` is the product owner. `--flagship fc05` without factory flags compiles via `compile_auto`. |
+| CardaLog | One extra non-recursive helper rule unfolds. CLI `cardalog compile FILE` (no `--flagship`) falls through to Surface after bounded-auth miss. |
+
+Focused suites: `test_gen4_helpers_compile` on all four lanes. GEN-3 and CardaLog GEN-1 still green.
+
+Not done: full Horn SLD; nested recursive functions; deleting `--flagship` / compile-contract from the binaries.
