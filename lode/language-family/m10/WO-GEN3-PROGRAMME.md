@@ -38,3 +38,18 @@ Not this slice: full function recursion, full Horn SLD, retiring
 | CardaLog | `WO-GEN3-CARDALOG.md` |
 
 No Co-authored-by. No push. ACL per lane. TDD −/+.
+
+## Slice 3 landed (2026-09-10)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | N-arm Constr dispatch (`>= 2` constructors). Integer/PosixTime/Lovelace consts as validity/paid operands. |
+| AdaBasic | CONTRACT `IF` enrolled primitive THEN ACCEPT/REQUIRE ELSE REJECT. Non-enrolled IF fail-closes. |
+| Karda | Bindings `need` / `floor` stand where paid/validity integer literals already could. `x: 1; require x>=1` still KARD-E2213. |
+| CardaLog | Generic paid-sum and signer+paid(+validity) ports by slot graph. `shared_paid_to` / `fc05_claim` remain fallbacks. |
+
+Focused suites: `test_gen3_aliases_control` on all four lanes. GEN-1 and GEN-2 suites still green. CardaLog GEN-1 `extra_paid` now compiles as signer+paid and evals the threshold (product expansion).
+
+Not done: `--flagship` catalog; AdaBasic compile-contract CLI; full function recursion; full Horn SLD.
