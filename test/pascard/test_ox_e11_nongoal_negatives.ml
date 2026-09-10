@@ -448,9 +448,9 @@ let test_adjacent_set_type _ =
     wrap
       (String.concat "\n"
          [ "type AuthorizerSet = set of PaymentKeyHash max 3;";
-           "const Authorizers: AuthorizerSet = set(" ^ sample_pkh ^ ");";
+           "const Authorizers: AuthorizerSet = set(\"" ^ sample_pkh ^ "\");";
            "begin";
-           "require Context.Tx.SignedBy(" ^ sample_pkh ^ ");";
+           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
            "accept";
            "" ])
   in
@@ -461,7 +461,7 @@ let test_adjacent_require_reject _ =
     wrap
       (String.concat "\n"
          [ "begin";
-           "require Context.Tx.SignedBy(" ^ sample_pkh ^ ");";
+           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
            "accept";
            "" ])
   in
@@ -509,9 +509,9 @@ let test_exact_object_as_type_binder _ =
     wrap
       (String.concat "\n"
          [ "type object = set of PaymentKeyHash max 3;";
-           "const Keys: object = set(" ^ sample_pkh ^ ");";
+           "const Keys: object = set(\"" ^ sample_pkh ^ "\");";
            "begin";
-           "require Context.Tx.SignedBy(" ^ sample_pkh ^ ");";
+           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
            "accept";
            "" ])
   in
@@ -523,9 +523,9 @@ let test_exact_raise_as_type_binder _ =
     wrap
       (String.concat "\n"
          [ "type raise = set of PaymentKeyHash max 3;";
-           "const Keys: raise = set(" ^ sample_pkh ^ ");";
+           "const Keys: raise = set(\"" ^ sample_pkh ^ "\");";
            "begin";
-           "require Context.Tx.SignedBy(" ^ sample_pkh ^ ");";
+           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
            "accept";
            "" ])
   in
@@ -537,9 +537,9 @@ let test_exact_exception_as_type_binder _ =
     wrap
       (String.concat "\n"
          [ "type exception = set of PaymentKeyHash max 3;";
-           "const Keys: exception = set(" ^ sample_pkh ^ ");";
+           "const Keys: exception = set(\"" ^ sample_pkh ^ "\");";
            "begin";
-           "require Context.Tx.SignedBy(" ^ sample_pkh ^ ");";
+           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
            "accept";
            "" ])
   in
@@ -551,9 +551,9 @@ let test_exact_class_as_type_binder _ =
     wrap
       (String.concat "\n"
          [ "type class = set of PaymentKeyHash max 3;";
-           "const Keys: class = set(" ^ sample_pkh ^ ");";
+           "const Keys: class = set(\"" ^ sample_pkh ^ "\");";
            "begin";
-           "require Context.Tx.SignedBy(" ^ sample_pkh ^ ");";
+           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
            "accept";
            "" ])
   in
