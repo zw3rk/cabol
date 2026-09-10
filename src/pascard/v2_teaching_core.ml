@@ -666,45 +666,60 @@ let check_fixed_signers_deadline_datum ?bounds ~filename ~output_file
   | Ok fragment ->
       admit_teaching_locs ~filename ~output_file ~program_span fragment
 
+(** [MintsExactlyOne] is enrolled on Minting purpose only. A default
+    Spending program that names the mint primitive fail-closes (PASC-P5-E022)
+    rather than emitting a spending residual. *)
+let mint_one_purpose_mismatch ~purpose (legs : located_leg list) =
+  match purpose with
+  | Cabol_kernel.Script_context.Minting -> None
+  | _ ->
+      List.find_map
+        (fun (item : located_leg) ->
+          match item.leg with Mint_one -> Some item.span | _ -> None)
+        legs
+
 let compile_legs ?bounds ?config ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
-  let has_datum = List.exists (fun i -> is_datum_leg i.leg) legs in
-  if has_datum then
-    match (purpose, exact_datum_shortcut_legs legs) with
-    | Cabol_kernel.Script_context.Spending, true -> (
-        match legs with
-        | [ { span = signer_span; _ }; { span = validity_span; _ } ] ->
-            let sites : Datum_bound_core.sites =
-              {
-                beneficiary_field =
-                  named_site ~filename ~name:"datum-beneficiary" signer_span;
-                deadline_field =
-                  named_site ~filename ~name:"datum-deadline" validity_span;
-                signer = named_site ~filename ~name:"signer-bound" signer_span;
-                validity =
-                  named_site ~filename ~name:"validity-bound" validity_span;
-                accept = named_site ~filename ~name:"accept" accept_span;
-                purpose = named_site ~filename ~name:"purpose" purpose_span;
-              }
-            in
-            Datum_bound_core.compile ?bounds ?config ~filename ~output_file ~source
-              ~sites ~program_span
-              ~beneficiary:(Some ("beneficiary", 0))
-              ~deadline:(Some ("deadline", 1)) ()
-        | _ -> unsupported_at (datum_refusal_span legs))
-    | Cabol_kernel.Script_context.Spending, false -> (
-        match fixed_signers_plus_deadline_datum legs with
-        | Some ordered_legs ->
-            compile_fixed_signers_deadline_datum ?bounds ?config ~filename ~output_file
-              ~source ~purpose ~accept_span ~purpose_span ~program_span
-              ordered_legs
-        | None -> unsupported_at (datum_refusal_span legs))
-    | _ -> unsupported_at (datum_refusal_span legs)
-  else
-    compile_fragment_legs ?bounds ?config ~filename ~output_file ~source ~purpose
-      ~accept_span ~purpose_span ~program_span legs
+  match mint_one_purpose_mismatch ~purpose legs with
+  | Some span -> unsupported_at span
+  | None ->
+      let has_datum = List.exists (fun i -> is_datum_leg i.leg) legs in
+      if has_datum then
+        match (purpose, exact_datum_shortcut_legs legs) with
+        | Cabol_kernel.Script_context.Spending, true -> (
+            match legs with
+            | [ { span = signer_span; _ }; { span = validity_span; _ } ] ->
+                let sites : Datum_bound_core.sites =
+                  {
+                    beneficiary_field =
+                      named_site ~filename ~name:"datum-beneficiary" signer_span;
+                    deadline_field =
+                      named_site ~filename ~name:"datum-deadline" validity_span;
+                    signer = named_site ~filename ~name:"signer-bound" signer_span;
+                    validity =
+                      named_site ~filename ~name:"validity-bound" validity_span;
+                    accept = named_site ~filename ~name:"accept" accept_span;
+                    purpose = named_site ~filename ~name:"purpose" purpose_span;
+                  }
+                in
+                Datum_bound_core.compile ?bounds ?config ~filename ~output_file ~source
+                  ~sites ~program_span
+                  ~beneficiary:(Some ("beneficiary", 0))
+                  ~deadline:(Some ("deadline", 1)) ()
+            | _ -> unsupported_at (datum_refusal_span legs))
+        | Cabol_kernel.Script_context.Spending, false -> (
+            match fixed_signers_plus_deadline_datum legs with
+            | Some ordered_legs ->
+                compile_fixed_signers_deadline_datum ?bounds ?config ~filename
+                  ~output_file ~source ~purpose ~accept_span ~purpose_span
+                  ~program_span ordered_legs
+            | None -> unsupported_at (datum_refusal_span legs))
+        | _ -> unsupported_at (datum_refusal_span legs)
+      else
+        compile_fragment_legs ?bounds ?config ~filename ~output_file ~source
+          ~purpose ~accept_span ~purpose_span ~program_span legs
 
 (** Admit teaching legs without UPLC emit. Exact datum-bound shortcut is a
     fixed residual construction that compile always completes when the shape
@@ -714,23 +729,26 @@ let check_legs ?bounds ~filename ~output_file
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Diag.t list =
-  let has_datum = List.exists (fun i -> is_datum_leg i.leg) legs in
-  if has_datum then
-    match (purpose, exact_datum_shortcut_legs legs) with
-    | Cabol_kernel.Script_context.Spending, true -> (
-        match legs with
-        | [ _; _ ] -> []
-        | _ -> (unsupported_at (datum_refusal_span legs)).diagnostics)
-    | Cabol_kernel.Script_context.Spending, false -> (
-        match fixed_signers_plus_deadline_datum legs with
-        | Some ordered_legs ->
-            check_fixed_signers_deadline_datum ?bounds ~filename ~output_file ~purpose
-              ~accept_span ~purpose_span ~program_span ordered_legs
-        | None -> (unsupported_at (datum_refusal_span legs)).diagnostics)
-    | _ -> (unsupported_at (datum_refusal_span legs)).diagnostics
-  else
-    check_fragment_legs ?bounds ~filename ~output_file ~purpose ~accept_span
-      ~purpose_span ~program_span legs
+  match mint_one_purpose_mismatch ~purpose legs with
+  | Some span -> (unsupported_at span).diagnostics
+  | None ->
+      let has_datum = List.exists (fun i -> is_datum_leg i.leg) legs in
+      if has_datum then
+        match (purpose, exact_datum_shortcut_legs legs) with
+        | Cabol_kernel.Script_context.Spending, true -> (
+            match legs with
+            | [ _; _ ] -> []
+            | _ -> (unsupported_at (datum_refusal_span legs)).diagnostics)
+        | Cabol_kernel.Script_context.Spending, false -> (
+            match fixed_signers_plus_deadline_datum legs with
+            | Some ordered_legs ->
+                check_fixed_signers_deadline_datum ?bounds ~filename ~output_file
+                  ~purpose ~accept_span ~purpose_span ~program_span ordered_legs
+            | None -> (unsupported_at (datum_refusal_span legs)).diagnostics)
+        | _ -> (unsupported_at (datum_refusal_span legs)).diagnostics
+      else
+        check_fragment_legs ?bounds ~filename ~output_file ~purpose ~accept_span
+          ~purpose_span ~program_span legs
 
 let accept_span_of_body body =
   match List.rev body with
