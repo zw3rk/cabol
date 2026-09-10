@@ -114,6 +114,28 @@ let nonnegative_host_int (expression : Core.expr) =
       Some (Z.to_int value)
   | _ -> None
 
+let posix_deadline (expression : Core.expr) =
+  let expression = strip expression in
+  match expression.node with
+  | Core.Time value
+    when expression.typ = Core.PosixTime && Z.sign value >= 0
+         && Z.fits_int value ->
+      Some (Z.to_int value)
+  | Core.Int value
+    when (expression.typ = Core.PosixTime || expression.typ = Core.Integer)
+         && Z.sign value >= 0 && Z.fits_int value ->
+      Some (Z.to_int value)
+  | _ -> None
+
+let paid_minimum (expression : Core.expr) =
+  let expression = strip expression in
+  match expression.node with
+  | Core.Int value
+    when (expression.typ = Core.Integer || expression.typ = Core.Lovelace)
+         && Z.sign value >= 0 && Z.fits_int value ->
+      Some (Z.to_int value)
+  | _ -> None
+
 type requirement =
   | Signer of bytes
   | Redeemer_message of bytes
@@ -571,8 +593,151 @@ let compile_boolean ~output_file ~filename ~source (contract : Core.contract)
   in
   Compile.compile_from_cps (backend_config ()) input
 
+type enrolled_leg =
+  | Signer of bytes
+  | Validity of int
+  | Paid of bytes * int
+
+let enrolled_leg (expression : Core.expr) =
+  let expression = strip expression in
+  match expression.node with
+  | Core.Transaction_signed_by { signer } ->
+      Option.map (fun pkh -> Signer pkh) (keyhash_literal signer)
+  | Core.Signer_present { signer; _ } ->
+      Option.map (fun pkh -> Signer pkh) (keyhash_literal signer)
+  | Core.Transaction_validity_starts_at_or_after { deadline }
+  | Core.Validity_starts_at_or_after { deadline; _ } ->
+      Option.map (fun deadline -> Validity deadline) (posix_deadline deadline)
+  | Core.Value_paid_to_at_least { beneficiary; minimum } -> (
+      match keyhash_literal beneficiary, paid_minimum minimum with
+      | Some beneficiary, Some minimum -> Some (Paid (beneficiary, minimum))
+      | _ -> None)
+  | Core.Sha2_256_equals _ -> None
+  | _ -> None
+
+let enrolled_requires (statements : Core.statement list) =
+  let rec collect acc = function
+    | [] -> Some (List.rev acc)
+    | ({ Core.node = Core.Require expression; _ } as statement) :: rest -> (
+        match enrolled_leg expression with
+        | None -> None
+        | Some leg -> collect ((statement, leg) :: acc) rest)
+    | _ -> None
+  in
+  collect [] statements
+
+let accept_arm (statements : Core.statement list) =
+  match List.rev statements with
+  | { Core.node = Core.Accept; span; _ } :: reversed ->
+      Option.map
+        (fun requires -> (requires, span))
+        (enrolled_requires (List.rev reversed))
+  | _ -> None
+
+let reject_only (statements : Core.statement list) =
+  match statements with
+  | [ { Core.node = Core.Reject message; _ } ] when message <> "" ->
+      Some message
+  | _ -> None
+
+let if_body (validator : Core.validator) =
+  match body_without_script_narrowing validator with
+  | Some
+      [ ({ Core.node = Core.If (condition, then_body, else_body); _ } as
+         statement) ]
+    when validator.purpose = Core.Spending ->
+      Some (statement, condition, then_body, else_body)
+  | _ -> None
+
+let enrolled_require_reject = function
+  | Signer _ -> "AdaBasic signer REQUIRE failed"
+  | Validity _ -> "AdaBasic validity REQUIRE failed"
+  | Paid _ -> "AdaBasic paid REQUIRE failed"
+
+let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
+    success =
+  let role =
+    match leg with
+    | Signer _ -> "signer"
+    | Validity _ -> "validity"
+    | Paid _ -> "paid"
+  in
+  let require_site = site (Printf.sprintf "%s-%s" prefix role) statement.span in
+  match leg with
+  | Signer pkh ->
+      fragment_result statement.span
+        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
+           ~context_var:"ctx" ~pkh
+           ~overflow_site:
+             (site (Printf.sprintf "%s-signer-overflow" prefix) statement.span)
+           ~overflow_reject:"AdaBasic signatory overflow" ~site:require_site
+           ~reject ~success)
+  | Validity deadline ->
+      fragment_result statement.span
+        (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
+           ~site:require_site ~reject ~success)
+  | Paid (beneficiary_credential, minimum) ->
+      fragment_result statement.span
+        (Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds ~scope
+           ~context_var:"ctx" ~beneficiary_credential ~minimum
+           ~loop_site:
+             (site (Printf.sprintf "%s-paid-loop" prefix) statement.span)
+           ~projection_site:
+             (site (Printf.sprintf "%s-paid-project" prefix) statement.span)
+           ~filter_site:
+             (site (Printf.sprintf "%s-paid-filter" prefix) statement.span)
+           ~sum_site:(site (Printf.sprintf "%s-paid-sum" prefix) statement.span)
+           ~threshold_site:
+             (site (Printf.sprintf "%s-paid-threshold" prefix) statement.span)
+           ~overflow_site:
+             (site (Printf.sprintf "%s-paid-overflow" prefix) statement.span)
+           ~reject ~overflow_reject:"AdaBasic output overflow" ~success)
+
+let lower_if_body ~output_file ~filename ~source (contract : Core.contract)
+    (validator : Core.validator) (if_statement : Core.statement) condition
+    then_requires accept_span else_message =
+  let* scope =
+    fragment_result if_statement.span
+      (Fragment.make_scope "adabasic-checked-if")
+  in
+  let* success =
+    fragment_result accept_span
+      (Fragment.unit_success ~scope ~site:(site "if-accept" accept_span))
+  in
+  let* then_fragment =
+    List.fold_right
+      (fun (index, (statement, leg)) result ->
+        let* success = result in
+        let prefix =
+          if index = 0 then "if-then" else Printf.sprintf "if-then-%d" index
+        in
+        lower_enrolled_leg ~scope ~prefix
+          ~reject:(enrolled_require_reject leg) statement leg success)
+      (List.mapi (fun index item -> (index, item)) then_requires)
+      (Ok success)
+  in
+  let* fragment =
+    lower_enrolled_leg ~scope ~prefix:"if-cond" ~reject:else_message
+      if_statement condition then_fragment
+  in
+  compile_fragment ~output_file ~filename ~source contract validator fragment
+
 let try_compile ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
+  match if_body validator with
+  | Some (if_statement, condition, then_body, else_body) -> (
+      match
+        enrolled_leg condition, accept_arm then_body, reject_only else_body
+      with
+      | Some condition, Some (then_requires, accept_span), Some else_message -> (
+          match
+            lower_if_body ~output_file ~filename ~source contract validator
+              if_statement condition then_requires accept_span else_message
+          with
+          | Ok outcome -> Compiled outcome
+          | Error error -> Lowering_error error)
+      | _ -> Not_applicable)
+  | None -> (
   match boolean_body validator with
   | Some (condition, _keys, require_span, accept_span) ->
       Compiled
@@ -591,4 +756,4 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
       with
       | Ok outcome -> Compiled outcome
       | Error error -> Lowering_error error)
-  | _ -> Not_applicable)
+  | _ -> Not_applicable))
