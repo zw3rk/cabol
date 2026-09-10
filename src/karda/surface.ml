@@ -2357,10 +2357,13 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                   sha256_span; _ }
            when legs.Family_policy.message <> None
                           || legs.Family_policy.sha256 <> None ->
-             (* Redeemer policy (FC02 / FC06). Composes with signer membership
-                only, which is what the shared builder supports, so a validity
-                bound alongside is declined rather than dropped. *)
-             if legs.Family_policy.deadline <> None then
+             (* Redeemer policy (exact message / enrolled sha256 hashlock).
+                Composes with signer membership only, which is what the shared
+                builder supports, so a validity bound alongside is declined
+                rather than dropped. GEN-6 sha256-only (no authorized set)
+                uses this same route; no FC06 catalog names are required. *)
+             if legs.Family_policy.deadline <> None
+                || legs.Family_policy.validity_datum_field <> None then
                let legacy =
                  "karda: a redeemer leg with a validity bound is not yet lowered"
                in
