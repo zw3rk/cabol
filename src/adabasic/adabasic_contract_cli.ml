@@ -39,6 +39,11 @@ type policy =
   | Authorize_policy of authorize_policy
   | Vesting_policy of vesting_policy
   | Source_validator of source_validator_policy
+  (* Incomplete Claim/Cancel/Authorize factory flags: look at the source
+     before lecturing. Payload is (source validator spelling, missing
+     factory flag). A missing Claim validator is a missing validator
+     (GEN-1 / GEN-8), not a factory-enum lecture. *)
+  | Pending_catalog of (string * string)
 
 type operation = Compile | Check | Eval | Cost | Format | Explain
 
@@ -68,9 +73,12 @@ let read_binary path =
            message)
 
 (* Catalog identity names still select the factory overlay when the caller
-   supplies factory flags. Any other --validator value is a source identifier
-   (GEN-1 / GEN-4): it must not force --beneficiary-hex / --deadline / … when
-   the source already states the policy. *)
+   supplies complete factory flags. Incomplete Claim/Cancel/Authorize flags
+   stay pending until the source is read: a missing Claim validator is a
+   missing validator (GEN-1 / GEN-8), not a factory-enum lecture. Vesting
+   keeps parse-time factory flags because FC01's overlay name is not the
+   source validator spelling. Any other --validator value is a source
+   identifier (GEN-1 / GEN-4). *)
 let product_validator_of_string value =
   match String.lowercase_ascii value with
   | "claim" -> Some `Claim
@@ -285,6 +293,9 @@ let parse_args operation args =
               cli_error "ABAS-CLI-CONTRACT-FLAG"
                 "contract format does not accept flags"
         in
+        let pending_catalog missing_flag =
+          Ok (Pending_catalog (validator_name, missing_flag))
+        in
         let* policy =
             match product_validator_of_string validator_name with
             | Some `Claim ->
@@ -292,23 +303,20 @@ let parse_args operation args =
                    || signer_c <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
                     "--custodian-hex and signer flags are not valid with --validator Claim"
-                else
-                  let* beneficiary =
-                    match beneficiary with
-                    | Some value -> hash ~name:"--beneficiary-hex" value
-                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--beneficiary-hex"
-                  in
-                  let* deadline =
-                    match deadline with
-                    | Some value -> decimal ~name:"--deadline" value
-                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--deadline"
-                  in
-                  let* minimum =
-                    match minimum with
-                    | Some value -> decimal ~name:"--minimum" value
-                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--minimum"
-                  in
-                  Ok (Claim_policy { beneficiary; deadline; minimum })
+                else (
+                  match beneficiary with
+                  | None -> pending_catalog "--beneficiary-hex"
+                  | Some beneficiary_hex ->
+                      let* beneficiary = hash ~name:"--beneficiary-hex" beneficiary_hex in
+                      match deadline with
+                      | None -> pending_catalog "--deadline"
+                      | Some deadline_text ->
+                          let* deadline = decimal ~name:"--deadline" deadline_text in
+                          match minimum with
+                          | None -> pending_catalog "--minimum"
+                          | Some minimum_text ->
+                              let* minimum = decimal ~name:"--minimum" minimum_text in
+                              Ok (Claim_policy { beneficiary; deadline; minimum }))
             | Some `Cancel ->
                 if beneficiary <> None || deadline <> None || minimum <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
@@ -316,36 +324,36 @@ let parse_args operation args =
                 else if signer_a <> None || signer_b <> None || signer_c <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
                     "--signer-a-hex, --signer-b-hex, and --signer-c-hex are only valid with --validator Authorize"
-                else
-                  let* custodian =
-                    match custodian with
-                    | Some value -> hash ~name:"--custodian-hex" value
-                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--custodian-hex"
-                  in
-                  Ok (Cancel_policy { custodian })
+                else (
+                  match custodian with
+                  | None -> pending_catalog "--custodian-hex"
+                  | Some custodian_hex ->
+                      let* custodian = hash ~name:"--custodian-hex" custodian_hex in
+                      Ok (Cancel_policy { custodian }))
             | Some `Authorize ->
                 if beneficiary <> None || deadline <> None || minimum <> None
                    || custodian <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
                     "Claim and Cancel policy flags are not valid with --validator Authorize"
-                else
-                  let* signer_a =
-                    match signer_a with
-                    | Some value -> hash ~name:"--signer-a-hex" value
-                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--signer-a-hex"
-                  in
-                  let* signer_b =
-                    match signer_b with
-                    | Some value -> hash ~name:"--signer-b-hex" value
-                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--signer-b-hex"
-                  in
-                  let* signer_c =
-                    match signer_c with
-                    | Some value -> hash ~name:"--signer-c-hex" value
-                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--signer-c-hex"
-                  in
-                  Ok (Authorize_policy { signer_a; signer_b; signer_c })
+                else (
+                  match signer_a with
+                  | None -> pending_catalog "--signer-a-hex"
+                  | Some signer_a_hex ->
+                      let* signer_a = hash ~name:"--signer-a-hex" signer_a_hex in
+                      match signer_b with
+                      | None -> pending_catalog "--signer-b-hex"
+                      | Some signer_b_hex ->
+                          let* signer_b = hash ~name:"--signer-b-hex" signer_b_hex in
+                          match signer_c with
+                          | None -> pending_catalog "--signer-c-hex"
+                          | Some signer_c_hex ->
+                              let* signer_c = hash ~name:"--signer-c-hex" signer_c_hex in
+                              Ok (Authorize_policy { signer_a; signer_b; signer_c }))
             | Some `Vesting ->
+                (* FC01 identity uses --validator Vesting as a factory overlay
+                   while the source validator is named Claim. Incomplete flags
+                   stay a parse-time factory requirement; they must not be
+                   rewritten as "source has no Vesting validator". *)
                 if minimum <> None || custodian <> None || signer_a <> None
                    || signer_b <> None || signer_c <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
@@ -395,7 +403,8 @@ let parse_args operation args =
                      (match tx_validity_lower with
                       | Some _ -> Ok ()
                       | None -> missing "ABAS-CLI-CONTRACT-LIVE-MISSING" "--tx-validity-lower")
-                 | Authorize_policy _ | Cancel_policy _ | Source_validator _ ->
+                 | Authorize_policy _ | Cancel_policy _ | Source_validator _
+                 | Pending_catalog _ ->
                      Ok ())
             | Format ->
                 cli_error "ABAS-CLI-CONTRACT-FLAG"
@@ -403,7 +412,9 @@ let parse_args operation args =
         in
         let* () =
             match operation, policy with
-            | (Eval | Cost), (Authorize_policy _ | Cancel_policy _ | Source_validator _)
+            | (Eval | Cost),
+              (Authorize_policy _ | Cancel_policy _ | Source_validator _
+              | Pending_catalog _)
               when tx_validity_lower <> None || tx_outputs <> [] ->
                 cli_error "ABAS-CLI-CONTRACT-LIVE-CROSS-VALIDATOR"
                   "--tx-validity-lower and --tx-output are not used by this validator"
@@ -578,7 +589,7 @@ type compiled_request =
 
 let compile_request request source =
   match request.policy with
-  | Source_validator _ ->
+  | Source_validator _ | Pending_catalog _ ->
       invalid_arg "source-named validators are prepared separately"
   | Claim_policy { beneficiary; deadline; minimum } ->
       Result.map (fun value -> Legacy_compiled value)
@@ -804,6 +815,21 @@ type prepared_request =
   | Prepared_vesting of contract_request * F1.compiled * F1.output_artifacts
   | Prepared_source of contract_request * string * Arts.t * string
 
+let resolve_pending_catalog request (validator_name, missing_flag) source =
+  match Canonical.check_source ~filename:request.contract_source source with
+  | Error error -> Error (Syntax.error_to_string error)
+  | Ok contract -> (
+      match selected_validator validator_name contract with
+      | None ->
+          Error
+            (missing_validator_message validator_name
+               (List.map
+                  (fun (validator : Core.validator) -> validator.name)
+                  contract.validators))
+      | Some _ ->
+          cli_error "ABAS-CLI-CONTRACT-MISSING"
+            (missing_flag ^ " is required"))
+
 let prepare_source_validator request named source =
   match Canonical.check_source ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
@@ -842,6 +868,7 @@ let prepare_source_validator request named source =
 
 let prepare_request request source =
   match request.policy with
+  | Pending_catalog pending -> resolve_pending_catalog request pending source
   | Source_validator named -> prepare_source_validator request named source
   | Claim_policy _ | Cancel_policy _ | Authorize_policy _ | Vesting_policy _ ->
       (match compile_request request source with
@@ -851,7 +878,7 @@ let prepare_request request source =
               | Authorize_policy _ -> F3.error_to_string error
               | Vesting_policy _ -> F1.error_to_string error
               | Claim_policy _ | Cancel_policy _ -> F.error_to_string error
-              | Source_validator _ ->
+              | Source_validator _ | Pending_catalog _ ->
                   "source-named validators are prepared separately")
        | Ok (Authorize_compiled compiled) ->
            Result.map_error
