@@ -362,6 +362,15 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-7: user-head always-accept without FC00 catalog names.
+(test
+ (name test_gen7_purposes)
+ (modules test_gen7_purposes)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
