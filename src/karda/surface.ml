@@ -2189,12 +2189,13 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
   | Ok ((_ :: _) as program) ->
       let first_statement = List.hd program in
       let compile_fallback () =
-        (* Coarse gate only (no Check): full classify would burn three schema
-           checks before family. Recognise family once and match on that. *)
-        match
-          if Semantic_specialization.classify_coarse program <> None then None
-          else family_policy_recognition_of program
-        with
+        (* Family-policy structure owns Auto fallback even when a coarse
+           FC01/FC03/FC05 binding-count hint fired. Those hints are not
+           ownership: exact classifiers still get the first attempt via
+           [attempt_hinted_*], and exact FC01/FC05 graphs are not family
+           (datum paid-fold / datum dispatch). Skipping family here used
+           to turn a renamed signer threshold into KARD-E2213. *)
+        match family_policy_recognition_of program with
          | Some ({ legs; _ } as family) when legs.Family_policy.dispatch <> None -> (
              (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
                 this shape alone (every other leg field is empty when the
@@ -2492,9 +2493,10 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
 
       in
       (* Expected-route ownership: one check/lower via compile_owned_*.
-         Otherwise coarse hint only for one-pass FC01/FC03/FC05; exact classify
-         stays on fallback. Schema/check/normalize miss must not become route
-         ownership — fall through. *)
+         Otherwise coarse hint only for one-pass FC01/FC03/FC05; exact
+         classify miss falls through to family-policy structure then the
+         canonical route. Schema/check/normalize miss must not become route
+         ownership. *)
       (match route_control with
        | Expected `Fc01 ->
            (match fc01_specialization with

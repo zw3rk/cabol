@@ -309,33 +309,18 @@ let paid_fold_of env fuel (expression : S.expr S.located) : (string * int) optio
               | Some (S.Mask_where (source, mask)) -> (
                   match step source with
                   | Some (S.Projection [ "tx"; "outputs"; "value" ]) -> (
-                      let matches_bound =
-                        match mask.S.node with
-                        | S.Name name -> List.assoc_opt name env
-                        | _ -> None
-                      in
-                      match matches_bound with
-                      | None -> None
-                      | Some bound -> (
-                          match step bound with
-                          | Some (S.Equality_each (eq_left, eq_right)) -> (
-                              match (eq_left.S.node, step eq_right) with
-                              | S.Name credentials_name,
-                                Some (S.String_literal addr) -> (
-                                  match List.assoc_opt credentials_name env with
-                                  | Some credentials_expr -> (
-                                      match step credentials_expr with
-                                      | Some (S.Credential_each cred_source) -> (
-                                          match step cred_source with
-                                          | Some
-                                              (S.Projection
-                                                 [ "tx"; "outputs"; "address" ])
-                                            -> Some (addr, Z.to_int need)
-                                          | _ -> None)
-                                      | _ -> None)
-                                  | None -> None)
+                      match step mask with
+                      | Some (S.Equality_each (eq_left, eq_right)) -> (
+                          match (step eq_left, step eq_right) with
+                          | ( Some (S.Credential_each cred_source),
+                              Some (S.String_literal addr) ) -> (
+                              match step cred_source with
+                              | Some
+                                  (S.Projection [ "tx"; "outputs"; "address" ])
+                                -> Some (addr, Z.to_int need)
                               | _ -> None)
-                          | _ -> None))
+                          | _ -> None)
+                      | _ -> None)
                   | _ -> None)
               | _ -> None)
           | _ -> None)

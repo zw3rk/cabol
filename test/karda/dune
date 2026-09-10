@@ -2,8 +2,8 @@
 ; Dep on karda_main.exe so K4 CLI binary tests do not Skip (mirrors cardalog).
 
 (tests
-(names test_datum_bound test_family_policy test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_output_mask_residual test_fc01_scalar test_fc01_residual test_fc01_live test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing)
-(modules test_datum_bound test_family_policy test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_output_mask_residual test_fc01_scalar test_fc01_residual test_fc01_live test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing)
+(names test_datum_bound test_family_policy test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_output_mask_residual test_fc01_scalar test_fc01_residual test_fc01_live test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing test_gen1_family_structure)
+(modules test_datum_bound test_family_policy test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_output_mask_residual test_fc01_scalar test_fc01_residual test_fc01_live test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing test_gen1_family_structure)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
    digestif ounit2 unix)
  (deps
@@ -13,10 +13,12 @@
   ;; rather than passing on an inline copy. Without the source_tree dep dune
   ;; never copies them into the build directory and the suite reports missing
   ;; files under `dune test`.
+  (source_tree ../../examples/family/contracts/FC01-vesting)
   (source_tree ../../examples/family/contracts/FC03-multisig-threshold)
   (source_tree ../../examples/family/contracts/FC04-nft-mint-one-shot)
   (source_tree ../../examples/family/contracts/FC05-vault-claim-cancel)
   (source_tree ../../examples/family/contracts/FC06-htlc-hashlock)
+  (source_tree ../../examples/karda)
   audit_fc01.json.golden
   audit_fc01.text.golden
   audit_fc03.json.golden
