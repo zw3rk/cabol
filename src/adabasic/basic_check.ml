@@ -75,6 +75,7 @@ type flow = {
   environment : environment;
   scope_keys : String_set.t;
   assigned : String_set.t;
+  maybe_assigned : String_set.t;
   falls_through : bool;
   next_id : int;
 }
@@ -453,7 +454,8 @@ let statement id span node : Basic_core.statement =
   { id; span; node }
 
 let next_statement id span node = (statement id span node, id + 1)
-let check_live_reduction resolver ~functions environment _scope_keys assigned next_id
+let check_live_reduction resolver ~functions environment _scope_keys assigned
+    maybe_assigned next_id
     (source : Syntax_ast.statement) (name : Syntax_ast.identifier)
     (iterable_source : Syntax_ast.expr) (body : Syntax_ast.block) =
   match
@@ -466,7 +468,9 @@ let check_live_reduction resolver ~functions environment _scope_keys assigned ne
   | Ok result ->
       Ok
         { statements = [ result.statement ]; environment; scope_keys = _scope_keys;
-          assigned = result.assigned; falls_through = true;
+          assigned = result.assigned;
+          maybe_assigned = String_set.union maybe_assigned result.assigned;
+          falls_through = true;
           next_id = result.next_id }
 let immutable_kind = function
   | Basic_core.Parameter -> "parameter"
@@ -602,16 +606,16 @@ let open_constr_bindings (constr : Basic_core.constr_declaration) environment
 let rec check_items resolver
     ?(functions : function_environment = String_map.empty)
     ?(validator_purpose = Basic_core.Spending) environment scope_keys
-    assigned next_id items =
+    assigned maybe_assigned next_id items =
   match items with
   | [] ->
       Ok
-        { statements = []; environment; scope_keys; assigned;
+        { statements = []; environment; scope_keys; assigned; maybe_assigned;
           falls_through = true; next_id }
   | item :: rest ->
       (match
          check_item resolver ~functions ~validator_purpose environment scope_keys
-           assigned next_id item
+           assigned maybe_assigned next_id item
        with
        | Error error -> Error error
        | Ok first ->
@@ -629,7 +633,8 @@ let rec check_items resolver
            else
              (match
                 check_items resolver ~functions ~validator_purpose first.environment
-                  first.scope_keys first.assigned first.next_id rest
+                  first.scope_keys first.assigned first.maybe_assigned first.next_id
+                  rest
               with
               | Error error -> Error error
               | Ok tail ->
@@ -638,12 +643,13 @@ let rec check_items resolver
                       environment = tail.environment;
                       scope_keys = tail.scope_keys;
                       assigned = tail.assigned;
+                      maybe_assigned = tail.maybe_assigned;
                       falls_through = tail.falls_through;
       next_id = tail.next_id }))
 and check_item resolver
     ?(functions : function_environment = String_map.empty)
     ?(validator_purpose = Basic_core.Spending) environment scope_keys
-    assigned next_id = function
+    assigned maybe_assigned next_id = function
   | Declaration declaration ->
       (match declaration.node with
        | Dim (name, type_name) ->
@@ -667,19 +673,19 @@ and check_item resolver
                        { statements = [ checked ]; environment;
                          scope_keys =
                            String_set.add (key name.spelling) scope_keys;
-                         assigned; falls_through = true; next_id }))
+                         assigned; maybe_assigned; falls_through = true; next_id }))
        | Let (name, source) ->
            check_binding_declaration resolver ~functions environment scope_keys
-            assigned next_id declaration name source Basic_core.Let
+            assigned maybe_assigned next_id declaration name source Basic_core.Let
        | Const (name, source) ->
            check_const_declaration resolver ~functions environment scope_keys
-             assigned next_id declaration name None source
+             assigned maybe_assigned next_id declaration name None source
        | Typed_const (name, type_name, source) ->
            check_const_declaration resolver ~functions environment scope_keys
-             assigned next_id declaration name (Some type_name) source)
+             assigned maybe_assigned next_id declaration name (Some type_name) source)
   | Statement source ->
       check_statement resolver ~functions ~validator_purpose environment scope_keys
-        assigned next_id source
+        assigned maybe_assigned next_id source
 and check_const_initializer resolver
     ?(functions : function_environment = String_map.empty) environment assigned
     ?declared_type (source : Syntax_ast.expr) =
@@ -747,7 +753,7 @@ and check_const_initializer resolver
       mismatch Basic_core.Boolean "a Boolean literal"
   | Some typ, _ ->
       mismatch typ "a literal of that type"
-and bind_checked_declaration environment scope_keys assigned next_id
+and bind_checked_declaration environment scope_keys assigned maybe_assigned next_id
     (declaration : Syntax_ast.declaration) (name : Syntax_ast.identifier)
     kind (value : Basic_core.expr) =
   let binding =
@@ -757,18 +763,20 @@ and bind_checked_declaration environment scope_keys assigned next_id
   match add_binding environment scope_keys assigned binding name.span with
   | Error error -> Error error
   | Ok (environment, assigned) ->
-      let assigned = String_set.add (key name.spelling) assigned in
+      let name_key = key name.spelling in
+      let assigned = String_set.add name_key assigned in
+      let maybe_assigned = String_set.add name_key maybe_assigned in
       let checked, next_id =
         next_statement next_id declaration.span
           (Basic_core.Bind (binding, value))
       in
       Ok
         { statements = [ checked ]; environment;
-          scope_keys = String_set.add (key name.spelling) scope_keys;
-          assigned; falls_through = true; next_id }
+          scope_keys = String_set.add name_key scope_keys;
+          assigned; maybe_assigned; falls_through = true; next_id }
 and check_const_declaration resolver
     ?(functions : function_environment = String_map.empty) environment scope_keys
-    assigned next_id declaration name declared_type_name source =
+    assigned maybe_assigned next_id declaration name declared_type_name source =
   let checked_type =
     match declared_type_name with
     | None -> Ok None
@@ -784,18 +792,18 @@ and check_const_declaration resolver
       with
       | Error error -> Error error
       | Ok value ->
-          bind_checked_declaration environment scope_keys assigned next_id
-            declaration name Basic_core.Const value)
+          bind_checked_declaration environment scope_keys assigned maybe_assigned
+            next_id declaration name Basic_core.Const value)
 and check_binding_declaration resolver
    ?(functions : function_environment = String_map.empty) environment scope_keys
-   assigned next_id declaration name source kind =
+   assigned maybe_assigned next_id declaration name source kind =
   match check_expr resolver ~functions environment assigned source with
   | Error error -> Error error
   | Ok value ->
-      bind_checked_declaration environment scope_keys assigned next_id
-        declaration name kind value
+      bind_checked_declaration environment scope_keys assigned maybe_assigned
+        next_id declaration name kind value
 and check_with_as resolver ~functions ~validator_purpose environment scope_keys
-    assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
+    assigned maybe_assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
     (type_name : Syntax_ast.type_name) (items : Syntax_ast.item list) =
   let statement_id = next_id in
   let body_next_id = next_id + 1 in
@@ -813,9 +821,10 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
          (match open_record_bindings record environment scope_keys assigned with
           | Error error -> Error error
           | Ok (environment, scope_keys, assigned) ->
+              let maybe_assigned = String_set.union maybe_assigned assigned in
               (match
                  check_items resolver ~functions ~validator_purpose environment
-                   scope_keys assigned body_next_id items
+                   scope_keys assigned maybe_assigned body_next_id items
                with
                | Error error -> Error error
                | Ok flow ->
@@ -833,7 +842,9 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
                      in
                      Ok
                        { statements = [ checked ]; environment; scope_keys;
-                         assigned = flow.assigned; falls_through = false;
+                         assigned = flow.assigned;
+                         maybe_assigned = flow.maybe_assigned;
+                         falls_through = false;
                          next_id = flow.next_id })))
   else
     match check_expr resolver ~functions environment assigned path with
@@ -857,7 +868,7 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
         | Some _ -> (
             match
               check_items resolver ~functions ~validator_purpose environment
-                scope_keys assigned body_next_id items
+                scope_keys assigned maybe_assigned body_next_id items
             with
             | Error error -> Error error
             | Ok flow ->
@@ -875,11 +886,13 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
                   in
                   Ok
                     { statements = [ checked ]; environment; scope_keys;
-                      assigned = flow.assigned; falls_through = false;
+                      assigned = flow.assigned;
+                      maybe_assigned = flow.maybe_assigned;
+                      falls_through = false;
                       next_id = flow.next_id }))
 
 and check_match_as resolver ~functions ~validator_purpose environment scope_keys
-    assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
+    assigned maybe_assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
     (arms : Syntax_ast.match_arm list) (default_arm : Syntax_ast.default_arm) =
   if not (path_ends_with path "redeemer") then
     error_at path.span narrow_error
@@ -930,10 +943,14 @@ and check_match_as resolver ~functions ~validator_purpose environment scope_keys
                           with
                           | Error error -> Error error
                           | Ok (environment, _, assigned) ->
+                              let maybe_assigned =
+                                String_set.union maybe_assigned assigned
+                              in
                               (match
                                  check_items resolver ~functions
                                    ~validator_purpose environment
-                                   (binding_keys environment) assigned next_id
+                                   (binding_keys environment) assigned
+                                   maybe_assigned next_id
                                    arm.body.items
                                with
                                | Error error -> Error error
@@ -955,7 +972,7 @@ and check_match_as resolver ~functions ~validator_purpose environment scope_keys
                | Ok (checked_arms, next_id) ->
                    (match
                       check_items resolver ~functions ~validator_purpose
-                        environment scope_keys assigned next_id
+                        environment scope_keys assigned maybe_assigned next_id
                         default_arm.body.items
                     with
                     | Error error -> Error error
@@ -973,13 +990,14 @@ and check_match_as resolver ~functions ~validator_purpose environment scope_keys
                           Ok
                             { statements = [ checked ]; environment;
                               scope_keys; assigned = default_flow.assigned;
+                              maybe_assigned = default_flow.maybe_assigned;
                               falls_through = false;
                               next_id = default_flow.next_id }))))
 
 and check_statement resolver
     ?(functions : function_environment = String_map.empty)
     ?(validator_purpose = Basic_core.Spending) environment scope_keys
-    assigned next_id source =
+    assigned maybe_assigned next_id source =
   match source.node with
   | Require expression ->
       (match condition resolver ~functions environment assigned expression with
@@ -990,21 +1008,21 @@ and check_statement resolver
            in
            Ok
              { statements = [ checked ]; environment; scope_keys; assigned;
-               falls_through = true; next_id })
+               maybe_assigned; falls_through = true; next_id })
   | Accept ->
       let checked, next_id =
         next_statement next_id source.span Basic_core.Accept
       in
       Ok
         { statements = [ checked ]; environment; scope_keys; assigned;
-          falls_through = false; next_id }
+          maybe_assigned; falls_through = false; next_id }
   | Reject message ->
       let checked, next_id =
         next_statement next_id source.span (Basic_core.Reject message)
       in
       Ok
           { statements = [ checked ]; environment; scope_keys; assigned;
-            falls_through = false; next_id }
+            maybe_assigned; falls_through = false; next_id }
   | Sum_into (_, _) ->
       error_at source.span "ABAS-A4G-SUM-OUTSIDE-LOOP"
         "SUM is only supported inside a live transaction-output loop"
@@ -1016,7 +1034,7 @@ and check_statement resolver
              error_at name.span immutable_assignment
                (Printf.sprintf "cannot assign to immutable %s %S"
                   (immutable_kind binding.kind) name.spelling)
-           else if String_set.mem (key binding.declared_name) assigned then
+           else if String_set.mem (key binding.declared_name) maybe_assigned then
              error_at name.span second_assignment
                (Printf.sprintf "DIM %S was assigned more than once"
                   binding.declared_name)
@@ -1035,20 +1053,21 @@ and check_statement resolver
                          binding.declared_name (Basic_core.typ_name binding.typ)
                          (Basic_core.typ_name value.typ))
                   else
+                    let name_key = key binding.declared_name in
                     let checked, next_id =
                       next_statement next_id source.span
                         (Basic_core.Assign (binding, value))
                     in
                     Ok
                       { statements = [ checked ]; environment; scope_keys;
-                        assigned =
-                          String_set.add (key binding.declared_name) assigned;
+                        assigned = String_set.add name_key assigned;
+                        maybe_assigned = String_set.add name_key maybe_assigned;
                         falls_through = true; next_id }))
   | For_each (name, iterable_source, body) ->
       (match iterable_source.node with
        | Transaction_outputs _ ->
            check_live_reduction resolver ~functions environment scope_keys assigned
-             next_id source name iterable_source body
+             maybe_assigned next_id source name iterable_source body
        | _ ->
       match check_expr resolver ~functions environment assigned iterable_source with
        | Error error -> Error error
@@ -1069,12 +1088,13 @@ and check_statement resolver
                        error_at source.span invalid_for_each_body
                          "FOR EACH requires a non-empty body"
                      else
-                       let body_assigned =
-                         String_set.add (key name.spelling) assigned
-                       in
+                       let loop_key = key name.spelling in
+                       let body_assigned = String_set.add loop_key assigned in
+                       let body_maybe = String_set.add loop_key maybe_assigned in
                        (match
                           check_items resolver ~functions body_environment
-                            String_set.empty body_assigned (next_id + 1) body.items
+                            String_set.empty body_assigned body_maybe (next_id + 1)
+                            body.items
                         with
                         | Error error -> Error error
                         | Ok body_flow ->
@@ -1100,7 +1120,8 @@ and check_statement resolver
                                  in
                                  Ok
                                    { statements = [ checked ]; environment;
-                                     scope_keys; assigned; falls_through = true;
+                                     scope_keys; assigned; maybe_assigned;
+                                     falls_through = true;
                                      next_id = body_flow.next_id })))
             | _ ->
                 error_at iterable_source.span invalid_for_each_iterable
@@ -1113,35 +1134,43 @@ and check_statement resolver
            let body_next_id = next_id + 1 in
            (match
               check_items resolver ~functions environment String_set.empty assigned
-                body_next_id then_block.items
+                maybe_assigned body_next_id then_block.items
             with
             | Error error -> Error error
             | Ok then_flow ->
                 (match
                    check_items resolver ~functions environment String_set.empty assigned
-                     then_flow.next_id
+                     maybe_assigned then_flow.next_id
                      else_block.items
                  with
                  | Error error -> Error error
                  | Ok else_flow ->
                 let outer = binding_keys environment in
-                let then_assigned =
-                  String_set.filter (fun name -> String_set.mem name outer)
-                    then_flow.assigned
+                let visible set =
+                  String_set.filter (fun name -> String_set.mem name outer) set
                 in
-                let else_assigned =
-                  String_set.filter (fun name -> String_set.mem name outer)
-                    else_flow.assigned
-                in
+                let then_assigned = visible then_flow.assigned in
+                let else_assigned = visible else_flow.assigned in
+                let then_maybe = visible then_flow.maybe_assigned in
+                let else_maybe = visible else_flow.maybe_assigned in
                 let falls_through =
                   then_flow.falls_through || else_flow.falls_through
                 in
+                (* Intersection: definitely assigned for use-before-assign.
+                   Union: maybe assigned for E2248 second-assign. *)
                 let merged =
                   match then_flow.falls_through, else_flow.falls_through with
                   | true, true -> String_set.inter then_assigned else_assigned
                   | true, false -> then_assigned
                   | false, true -> else_assigned
                   | false, false -> assigned
+                in
+                let merged_maybe =
+                  match then_flow.falls_through, else_flow.falls_through with
+                  | true, true -> String_set.union then_maybe else_maybe
+                  | true, false -> then_maybe
+                  | false, true -> else_maybe
+                  | false, false -> maybe_assigned
                 in
                 let checked =
                   statement statement_id source.span
@@ -1150,7 +1179,9 @@ and check_statement resolver
                 in
                 Ok
                   { statements = [ checked ]; environment; scope_keys;
-                    assigned = merged; falls_through;
+                    assigned = merged;
+                    maybe_assigned = String_set.union maybe_assigned merged_maybe;
+                    falls_through;
                     next_id = else_flow.next_id })))
   (* SELECT without CASE ELSE deliberately remains fall-through; complete
      enum exhaustiveness analysis is deferred. *)
@@ -1161,7 +1192,8 @@ and check_statement resolver
            let statement_id = next_id in
            let body_next_id = next_id + 1 in
            (match
-              check_cases resolver ~functions environment assigned body_next_id scrutinee
+              check_cases resolver ~functions environment assigned maybe_assigned
+                body_next_id scrutinee
                 cases
             with
             | Error error -> Error error
@@ -1171,8 +1203,8 @@ and check_statement resolver
                   | None -> Ok None
                   | Some arm ->
                       (match
-                         check_items resolver ~functions environment String_set.empty assigned
-                           next_id arm.body.items
+                         check_items resolver ~functions environment String_set.empty
+                           assigned maybe_assigned next_id arm.body.items
                        with
                        | Error error -> Error error
                        | Ok flow -> Ok (Some flow))
@@ -1195,11 +1227,26 @@ and check_statement resolver
                            (fun flow -> keep_visible environment flow.assigned)
                            continuing
                      in
+                     let maybe_paths =
+                       (if default_flow = None then
+                          [ keep_visible environment maybe_assigned ]
+                        else [])
+                       @ List.map
+                           (fun flow ->
+                             keep_visible environment flow.maybe_assigned)
+                           continuing
+                     in
                      let merged =
                        match assigned_paths with
                        | [] -> assigned
                        | first :: rest ->
                            List.fold_left String_set.inter first rest
+                     in
+                     let merged_maybe =
+                       match maybe_paths with
+                       | [] -> maybe_assigned
+                       | first :: rest ->
+                           List.fold_left String_set.union first rest
                      in
                      let falls_through =
                        default_flow = None
@@ -1214,17 +1261,20 @@ and check_statement resolver
                      in
                      Ok
                        { statements = [ checked ]; environment; scope_keys;
-                         assigned = merged; falls_through;
+                         assigned = merged;
+                         maybe_assigned =
+                           String_set.union maybe_assigned merged_maybe;
+                         falls_through;
                          next_id =
                            (match default_flow with
                             | Some flow -> flow.next_id
                              | None -> next_id) })))
   | With_as (path, type_name, body) ->
       check_with_as resolver ~functions ~validator_purpose environment scope_keys
-        assigned next_id source path type_name body.items
+        assigned maybe_assigned next_id source path type_name body.items
   | Match_as (path, arms, default_arm) ->
       check_match_as resolver ~functions ~validator_purpose environment scope_keys
-        assigned next_id source path arms default_arm
+        assigned maybe_assigned next_id source path arms default_arm
 and lookup_assigned_or_declared environment (name : Syntax_ast.identifier) =
   match String_map.find_opt (key name.spelling) environment with
   | None ->
@@ -1233,7 +1283,7 @@ and lookup_assigned_or_declared environment (name : Syntax_ast.identifier) =
   | Some binding -> Ok binding
 and check_cases resolver
     ?(functions : function_environment = String_map.empty) environment assigned
-    next_id scrutinee
+    maybe_assigned next_id scrutinee
     (cases : Syntax_ast.case_arm list) =
   let rec loop next_id checked reversed_flows = function
     | [] -> Ok (List.rev checked, List.rev reversed_flows, next_id)
@@ -1253,7 +1303,7 @@ and check_cases resolver
              else
                (match
                   check_items resolver ~functions environment String_set.empty assigned
-                    next_id arm.body.items
+                    maybe_assigned next_id arm.body.items
                 with
                 | Error error -> Error error
                 | Ok flow ->
@@ -1326,7 +1376,7 @@ let check_validator resolver
        | Ok (environment, _scope_keys, assigned, next_id, parameters) ->
            (match
               check_items resolver ~functions ~validator_purpose:purpose
-                environment (binding_keys environment) assigned next_id
+                environment (binding_keys environment) assigned assigned next_id
                 validator.items
             with
             | Error error -> Error error
