@@ -306,6 +306,15 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-1: generic Cardano-relation ports admit user-chosen fact/head names.
+(test
+ (name test_gen1_generic_relation_ports)
+ (modules test_gen1_generic_relation_ports)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)

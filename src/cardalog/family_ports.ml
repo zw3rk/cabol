@@ -2245,10 +2245,25 @@ let try_validity_only ~filename ~source checked =
 
 (** Compile an already parsed and checked typed-family program.  The exact
     public profile uses this entry point so parsing and checking have one
-    owner.  Legacy callers keep [try_compile], which performs those stages. *)
+    owner.  Legacy callers keep [try_compile], which performs those stages.
+
+    Generic Cardano-relation ports run first: a unary [payment_key_hash::in]
+    fact may use any name ([payee], …) and the query head may be any
+    non-tx_* predicate ([ok], …) when the body is an exact enrolled slot
+    recipe. Named FC05/FC06 matchers remain for recipes the generic ports
+    do not admit (paid+validity conjunctions, hashlock, two-arm Constr
+    dispatch). [residual_program_ok] slot checks keep a weaker generic
+    port from stealing extra paid/hashlock legs. *)
 let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   first_some
     [
+      try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
+        checked;
+      try_signer_count_exact ?output_file ?optimization ~filename ~source checked;
+      try_signer_validity_exact ?output_file ?optimization ~filename ~source checked;
+      try_signer_only_exact ?output_file ?optimization ~filename ~source checked;
+      try_paid_sum_exact ?output_file ?optimization ~filename ~source checked;
+      try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
       Fc05_dispatch_family.try_compile ~filename ~source checked;
       Fc06_dispatch_family.try_compile ~filename ~source checked;
       try_fc05_claim_exact ?output_file ?optimization ~filename ~source checked;
@@ -2256,13 +2271,6 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
       try_custodian_cancel_exact ?output_file ?optimization ~filename ~source checked;
       try_fc06_claim_exact ?output_file ?optimization ~filename ~source checked;
       try_fc06_refund_exact ?output_file ?optimization ~filename ~source checked;
-      try_signer_count_exact ?output_file ?optimization ~filename ~source checked;
-      try_signer_validity_exact ?output_file ?optimization ~filename ~source checked;
-      try_signer_only_exact ?output_file ?optimization ~filename ~source checked;
-      try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
-        checked;
-      try_paid_sum_exact ?output_file ?optimization ~filename ~source checked;
-      try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
     ]
 
 let try_typed_residual ~filename src =
