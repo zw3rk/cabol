@@ -202,6 +202,27 @@ let requirement_allowed purpose = function
   | Signer _ | Redeemer_message _ -> purpose = Core.Spending
   | Authority _ | Mints_exactly_one -> purpose = Core.Minting
 
+let has_mints_exactly_one requirements =
+  List.exists
+    (function _, Mints_exactly_one -> true | _ -> false)
+    requirements
+
+(** Enrolled REQUIRE+ACCEPT bodies that [try_compile] must own. GEN-5
+    mint-only MINTING ([TRANSACTION_MINTS_EXACTLY_ONE], no CONTEXT, no
+    authority) is included even if the [novel] flag is later restricted
+    to redeemer/authority, so it cannot fall through to ABAS-E2402. *)
+let enrolled_requirement_body (validator : Core.validator) =
+  match requirement_body validator with
+  | Some (requirements, novel, signer, accept_span)
+    when requirements <> []
+         && (novel || has_mints_exactly_one requirements)
+         && List.for_all
+              (fun (_, requirement) ->
+                requirement_allowed validator.purpose requirement)
+              requirements ->
+      Some (requirements, signer, accept_span)
+  | _ -> None
+
 let lower_requirement ~scope (statement : Core.statement) requirement success =
   let require_site = site (Printf.sprintf "require-%d" statement.id) statement.span in
   match requirement with
@@ -693,9 +714,11 @@ let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
              (site (Printf.sprintf "%s-paid-overflow" prefix) statement.span)
            ~reject ~overflow_reject:"AdaBasic output overflow" ~success)
 
-(** GEN-4: compile-time unfold of a non-recursive FUNCTION. Substitute
-    parameters for arguments; do not evaluate arithmetic. Recursion is
-    refused at check; a visiting stack still fail-closes a slipped cycle. *)
+(** GEN-4/GEN-5: compile-time unfold of a finite DAG of non-recursive
+    FUNCTION helpers. Substitute parameters for arguments; do not evaluate
+    arithmetic. Nested Call ([FUNCTION F] RETURNS [G(…)]) is unfolded by
+    the recursive walk. Recursion is refused at check; a visiting stack
+    still fail-closes a slipped cycle. *)
 let function_key name = String.lowercase_ascii name
 
 let find_function functions name =
@@ -887,16 +910,12 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
         (compile_boolean ~output_file ~filename ~source contract validator
            condition require_span accept_span)
   | None -> (
-  match requirement_body validator with
-  | Some (requirements, true, signer, accept_span)
-    when List.for_all
-           (fun (_, requirement) ->
-             requirement_allowed validator.purpose requirement)
-           requirements -> (
+  match enrolled_requirement_body validator with
+  | Some (requirements, signer, accept_span) -> (
       match
         lower_requirement_body ~output_file ~filename ~source contract validator
           requirements signer accept_span
       with
       | Ok outcome -> Compiled outcome
       | Error error -> Lowering_error error)
-  | _ -> Not_applicable))
+  | None -> Not_applicable))

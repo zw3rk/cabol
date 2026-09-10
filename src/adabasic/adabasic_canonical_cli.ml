@@ -1080,8 +1080,9 @@ let compile_checked_contract ~output_file ~filename source
           context_lowering_outcome error
       | Basic_core_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
-         A valid non-Spending CONTEXT must not reach a more specific lowerer
-         and replace frozen ABAS-E2402 with a structural error or artifact. *)
+         GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE is owned by
+         [try_compile] and must not fall through here. Remaining non-Spending
+         CONTEXT/structural shapes stay ABAS-E2402. *)
       match validator.purpose with
       | Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
       | Core.Proposing ->
