@@ -34,3 +34,16 @@ Not this slice: remaining purposes, deleting `--flagship`.
 | CardaLog | `WO-GEN6-CARDALOG.md` |
 
 No Co-authored-by. No push. ACL per lane. TDD −/+.
+
+## Slice 6 landed (2026-09-10)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | Literal `Redeemer.Sha256` already taught. Spending hashlock without HTLC. |
+| AdaBasic | Structural `SHA2_256_EQ("secret", "<64-hex>")` enrolled residual. |
+| Karda | Sha256-only (no signer) recognised. Nested `ok: digest`. |
+| CardaLog | Generic `payee`/`lock`/`go` sha256+signer port. Named FC06 remains fallback. |
+
+Focused suites: `test_gen6_hashlock` on all four lanes. CardaLog GEN-1 extra_hashlock now compiles as sha256+signer (product expansion).
