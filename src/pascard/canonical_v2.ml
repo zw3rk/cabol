@@ -156,6 +156,7 @@ let pretty (program : S.v2_program) =
     | S.V2_accept _ -> [ indent ^ "accept" ]
     | S.V2_require { requirement; _ } ->
         [ indent ^ "require " ^ requirement_text requirement ^ ";" ]
+    | S.V2_call { name; _ } -> [ indent ^ "call " ^ name.S.spelling ]
     | S.V2_case { scrutinee; arms; _ } ->
         let case_head =
           match scrutinee with
@@ -174,13 +175,22 @@ let pretty (program : S.v2_program) =
         @ List.concat (List.mapi (fun index arm -> arm_lines index arm) arms)
         @ [ indent ^ "end" ]
   in
+  let function_lines =
+    List.concat_map
+      (fun (fn : S.v2_function_decl) ->
+        [ Printf.sprintf "function %s" fn.S.name.S.spelling; "begin" ]
+        @ List.concat_map (statement_lines "  ") fn.S.body
+        @ [ "end-function" ])
+      program.S.functions
+  in
   let body_lines = List.concat_map (statement_lines "  ") program.S.body in
   String.concat "\n"
     ([ Printf.sprintf "program %s;" program.S.name.S.spelling;
        "params " ^ String.concat ", "
          (List.map (fun (p : S.parameter) -> p.S.name.S.spelling)
             program.S.parameters) ]
-     @ type_lines @ record_lines @ action_lines @ const_lines @ [ "begin" ] @ body_lines
+     @ type_lines @ record_lines @ action_lines @ const_lines @ function_lines
+     @ [ "begin" ] @ body_lines
      @ [ "end." ])
 
 let diagnostic_loc_of_span (span : S.span) : B.Diagnostic.loc =

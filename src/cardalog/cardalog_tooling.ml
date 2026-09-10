@@ -1626,21 +1626,22 @@ let compile_bounded_auth_structured ~input_file =
         match prepare_bounded_auth_structured ~input_file with
         | Ok prepared -> compile_artifact_of_prepared prepared
         | Error failure -> (
-            (* Ownership invariant: typed parse, checked, planner, recursion,
-               bounded-auth, and IO failures are final. Only a proven
-               specialization miss (CLOG-LC2-E-SHAPE) may reach exact family
-               ports / Surface. *)
+            (* Ownership invariant: parse and IO failures are final. A
+               bounded-auth miss that is not parse/IO may reach Family_ports
+               / Surface.compile so public [cardalog compile FILE] owns the
+               product. [--flagship] stays an optional overlay. Recursion,
+               checked, and planner refusals stay fail-closed when Surface
+               does not admit the program. *)
             match failure.phase with
-            | Phase_parse | Phase_checked | Phase_planner | Phase_recursion
-            | Phase_bounded_auth | Phase_io | Phase_surface ->
-                Error failure
-            | Phase_specialization -> (
+            | Phase_parse | Phase_io -> Error failure
+            | Phase_checked | Phase_planner | Phase_recursion
+            | Phase_bounded_auth | Phase_surface | Phase_specialization -> (
                 match compile_surface ~input_file source with
                 | Ok artifact -> Ok artifact
                 | Error surface_failure ->
                     (* Prefer Surface FE-boundary codes (E277x/E278x) with their
                        real spans. Never collapse them into CLOG-SURFACE at the
-                       specialization span. *)
+                       specialization span. Do not swallow parse errors. *)
                     let is_family_fe code =
                       String.length code >= 8
                       && String.sub code 0 6 = "CLOG-E"
@@ -1781,15 +1782,17 @@ let public_typed_compile ~input_file ~source ~output_file =
               | Error error -> Error (failure_of_plan_error error))
           | Error error ->
               let failure = failure_of_structured_error error in
-              if failure.phase <> Phase_specialization then Error failure
-              else
-                match
-                  Family_ports.try_compile ~filename:input_file source
-                with
-                | None -> Error failure
-                | Some outcome ->
-                    public_artifact_of_outcome ~input_file ~source ~output_file
-                      outcome))
+              (match failure.phase with
+               | Phase_parse | Phase_io -> Error failure
+               | Phase_checked | Phase_planner | Phase_recursion
+                 | Phase_bounded_auth | Phase_surface | Phase_specialization -> (
+                   match
+                     Family_ports.try_compile ~filename:input_file source
+                   with
+                   | Some outcome ->
+                       public_artifact_of_outcome ~input_file ~source
+                         ~output_file outcome
+                   | None -> Error failure))))
 
 let numbered_source_lines source =
   String.split_on_char '\n' source

@@ -276,6 +276,16 @@ and v2_statement =
       default : v2_statement list;
       span : span;
     }
+  | V2_call of {
+      name : ident;
+      span : span;
+    }
+
+type v2_function_decl = {
+  name : ident;
+  body : v2_statement list;
+  span : span;
+}
 
 type v2_program = {
   name : ident;
@@ -285,6 +295,7 @@ type v2_program = {
   constants : v2_const_decl list;
   actions : v2_action_decl list;
   records : v2_record_decl list;
+  functions : v2_function_decl list;
   body : v2_statement list;
   span : span;
 }

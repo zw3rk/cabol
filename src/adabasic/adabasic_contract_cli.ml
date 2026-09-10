@@ -67,6 +67,10 @@ let read_binary path =
         (Printf.sprintf "[ABAS-CLI-CONTRACT-INPUT] cannot read %s: %s" path
            message)
 
+(* Catalog identity names still select the factory overlay when the caller
+   supplies factory flags. Any other --validator value is a source identifier
+   (GEN-1 / GEN-4): it must not force --beneficiary-hex / --deadline / … when
+   the source already states the policy. *)
 let product_validator_of_string value =
   match String.lowercase_ascii value with
   | "claim" -> Some `Claim

@@ -1060,6 +1060,7 @@ let normalize_compile_constants (contract : Core.contract) =
 let compile_checked_contract ~output_file ~filename source
     (contract : Core.contract) =
   let contract = normalize_compile_constants contract in
+  let contract = Basic_core_residual.inline_helpers contract in
   match contract.validators with
   | [] -> e2401_outcome ~span:contract.span
   | _ :: _ :: _ as validators ->

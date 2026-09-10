@@ -320,3 +320,17 @@
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.cps cabol.uplc ounit2)
  (package cabol)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; GEN-4: public `karda compile FILE` owns the product path. Dedicated stanza
+; so KARDA_GEN4_CLI is set (do not rely on bare `dune exec` env).
+(test
+ (name test_gen4_helpers_compile)
+ (modules test_gen4_helpers_compile)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv KARDA_GEN4_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

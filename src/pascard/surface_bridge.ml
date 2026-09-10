@@ -604,8 +604,67 @@ let rec v2_statement ~filename ~action_type cursor =
       let* arms, case_end, cursor = arms [] rest in
       Ok (S.V2_case { scrutinee; arms; default = [];
                       span = v2_span case_token { token = Parser.END_KW; span = case_end } }, cursor)
+  | ({ token = Parser.CALL; _ } as start) :: rest ->
+      let* name, rest = v2_take_ident ~filename ~what:"a function name" rest in
+      (match rest with
+       | { token = Parser.LPAREN; span } :: _ ->
+           Error
+             (v2_error ~code:"PASC-P5-E010" span
+                "call does not take arguments")
+       | _ ->
+           let rest =
+             match rest with
+             | { token = Parser.SEMI; _ } :: tail -> tail
+             | _ -> rest
+           in
+           Ok
+             ( S.V2_call
+                 { name;
+                   span =
+                     { S.filename = start.span.filename;
+                       start_pos = start.span.start_pos;
+                       end_pos = name.S.span.end_pos } },
+               rest ))
   | token :: _ -> Error (v2_error ~code:"PASC-P5-E012" token.span "wrong canonical v2 statement shape")
   | [] -> Error (v2_error ~code:"PASC-P5-E012" (v2_eof_span ~filename) "expected a statement before end of input")
+
+let v2_parse_function ~filename ~action_type cursor fun_token =
+  let* name, cursor = v2_take_ident ~filename ~what:"a function name" cursor in
+  let* () =
+    match cursor with
+    | { token = Parser.LPAREN; span } :: _ ->
+        Error
+          (v2_error ~code:"PASC-P5-E010" span
+             "non-recursive require-block helpers do not take parameters")
+    | _ -> Ok ()
+  in
+  let cursor =
+    match cursor with
+    | { token = Parser.SEMI; _ } :: rest -> rest
+    | _ -> cursor
+  in
+  let* _, cursor =
+    v2_take ~filename ~what:"function begin" (fun t -> t.token = Parser.BEGIN_KW)
+      cursor
+  in
+  let rec function_body acc cursor =
+    match cursor with
+    | { token = Parser.END_FUNCTION; span } :: rest ->
+        Ok (List.rev acc, span, rest)
+    | _ ->
+        let* statement, cursor = v2_statement ~filename ~action_type cursor in
+        function_body (statement :: acc) cursor
+  in
+  let* body, end_span, cursor = function_body [] cursor in
+  let cursor =
+    match cursor with
+    | { token = Parser.SEMI; _ } :: rest -> rest
+    | _ -> cursor
+  in
+  Ok
+    ( { S.name; body;
+        span = v2_span fun_token { token = Parser.END_FUNCTION; span = end_span } },
+      cursor )
 
 type v2_bridged = {
   program : S.v2_program;
@@ -660,17 +719,17 @@ let of_v2_bridged ?(filename = "<input>") source =
       | { token = Parser.SEMI; _ } :: rest -> rest
       | _ -> cursor
     in
-    let rec headers sets constants set_expr_spans actions records cursor =
+    let rec headers sets constants set_expr_spans actions records functions cursor =
       match cursor with
       | { token = Parser.TYPE; span } :: rest ->
           let* declaration, cursor = v2_type_decl ~filename rest { token = Parser.TYPE; span } in
           (match declaration with
            | `Set set ->
-               headers (set :: sets) constants set_expr_spans actions records cursor
+               headers (set :: sets) constants set_expr_spans actions records functions cursor
            | `Action action ->
-               headers sets constants set_expr_spans (action :: actions) records cursor
+               headers sets constants set_expr_spans (action :: actions) records functions cursor
            | `Record record ->
-               headers sets constants set_expr_spans actions (record :: records) cursor)
+               headers sets constants set_expr_spans actions (record :: records) functions cursor)
       | { token = Parser.CONST; span } :: rest ->
           let* constant, set_expr_span, cursor =
             v2_parse_const ~filename rest { token = Parser.CONST; span }
@@ -680,7 +739,20 @@ let of_v2_bridged ?(filename = "<input>") source =
             | Some span -> (constant.S.name.S.spelling, span) :: set_expr_spans
             | None -> set_expr_spans
           in
-          headers sets (constant :: constants) set_expr_spans actions records cursor
+          headers sets (constant :: constants) set_expr_spans actions records functions cursor
+      | { token = Parser.FUNCTION; span } :: rest ->
+          let action_type =
+            match List.rev actions with
+            | [ action ] -> action.S.name
+            | [] -> { S.spelling = "<unknown-action>"; span = name.span }
+            | _ -> { S.spelling = "<ambiguous-action>"; span = name.span }
+          in
+          let* fn, cursor =
+            v2_parse_function ~filename ~action_type rest
+              { token = Parser.FUNCTION; span }
+          in
+          headers sets constants set_expr_spans actions records (fn :: functions)
+            cursor
       | { token = Parser.BEGIN_KW; _ } :: rest ->
           Ok
             ( List.rev sets,
@@ -688,12 +760,13 @@ let of_v2_bridged ?(filename = "<input>") source =
               List.rev set_expr_spans,
               List.rev actions,
               List.rev records,
+              List.rev functions,
               rest )
-      | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "expected type/const declarations or begin")
+      | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "expected type/const/function declarations or begin")
       | [] -> Error (v2_error ~code:"PASC-P5-E010" name.span "expected begin before end of input")
     in
-    let* sets, constants, set_expr_spans, actions, records, cursor =
-      headers [] [] [] [] [] cursor
+    let* sets, constants, set_expr_spans, actions, records, functions, cursor =
+      headers [] [] [] [] [] [] cursor
     in
     let* () = validate_named_consts_against_final_sets ~sets constants in
     let action_type =
@@ -725,6 +798,7 @@ let of_v2_bridged ?(filename = "<input>") source =
                 constants;
                 actions;
                 records;
+                functions;
                 body;
                 span = v2_span program_token dot;
               };
