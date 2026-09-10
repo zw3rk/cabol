@@ -344,6 +344,15 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; GEN-5: finite helper DAG unfold and minting without FC04 catalog names.
+(test
+ (name test_gen5_nested_mint)
+ (modules test_gen5_nested_mint)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)

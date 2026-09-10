@@ -388,6 +388,14 @@ let tx_output_sig =
     multiplicity = Checked.Set;
   }
 
+let mints_exactly_one_sig =
+  {
+    name = "mints_exactly_one";
+    arguments = [];
+    determinism = Checked.Semidet;
+    multiplicity = Checked.Set;
+  }
+
 let unary_int_out_semidet (d : Checked.declaration) =
   match d.arguments with
   | [ arg ] ->
@@ -405,12 +413,22 @@ let binary_int_out_semidet (d : Checked.declaration) =
       && d.multiplicity = Checked.Set
   | _ -> false
 
+let nullary_semidet (d : Checked.declaration) =
+  d.arguments = []
+  && d.determinism = Checked.Semidet
+  && d.multiplicity = Checked.Set
+
 let is_tx_relation name =
   match name with
   | "tx_signatory" | "tx_validity_lower" | "tx_output" | "tx_redeemer_message"
   | "tx_redeemer_constr" | "tx_redeemer_int" ->
       true
   | _ -> false
+
+(** Enrolled Cardano primitives: they are not user helpers and must not be
+    unfolded away. [mints_exactly_one] is the minting catalog atom. *)
+let is_enrolled_primitive name =
+  is_tx_relation name || String.equal name "mints_exactly_one"
 
 let is_var_term t =
   match term_id t with Some (Tid_var _) -> true | _ -> false
@@ -545,7 +563,8 @@ let family_fragment_config_exact ~seed ~optimization =
   }
 
 let compile_family_fragment_exact ?output_file
-    ?(optimization = Cabol_common.Optimization_level.O1) ~filename ~source ~seed
+    ?(optimization = Cabol_common.Optimization_level.O1)
+    ?(purpose = Cabol_kernel.Script_context.Spending) ~filename ~source ~seed
     ~program_name ~params ~body ~error_span fragment =
   let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
   match Fragment.to_source_map_locs ~output_file fragment with
@@ -564,7 +583,7 @@ let compile_family_fragment_exact ?output_file
           field_strategy = Cabol_backend.Backend_input.No_fields;
           language_id = "cardalog";
           language_version = "0.0.0";
-          purpose = Some Cabol_kernel.Script_context.Spending;
+          purpose = Some purpose;
           source_map_locs = Some (Cardalog_public_private.node_source_map_locs locs);
         }
       in
@@ -804,6 +823,54 @@ let compile_signer_only_fragment_exact ?output_file ?optimization ~filename ~sou
                ~program_name:"CardaLog-family-signer-only"
                ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
+
+let compile_mints_exactly_one_fragment_exact ?output_file ?optimization ~filename
+    ~source (rule : Checked.rule) ~(mint_goal : Checked.goal) =
+  let site = fragment_site ~input_file:filename in
+  let head_param = head_name rule in
+  let head_pred_span = rule.head.source.predicate.span in
+  let mint_pred_span = mint_goal.atom.source.predicate.span in
+  match Fragment.make_scope "cardalog-family-mints-exactly-one" with
+  | Error e ->
+      Some
+        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+           (Printf.sprintf "mints-exactly-one scope: %s: %s"
+              (Fragment.error_code e) (Fragment.error_message e)))
+  | Ok scope -> (
+      match
+        (match
+           Fragment.unit_success ~scope
+             ~site:(site head_param head_pred_span)
+         with
+         | Error e -> Error e
+         | Ok finish ->
+             Enrolled.minting_exactly_one_token ~bounds:Enrolled.bounds ~scope
+               ~context_var:"mints_exactly_one"
+               ~site:(site "mints_exactly_one" mint_pred_span)
+               ~reject:(head_param ^ ": policy must mint exactly one token")
+               ~success:finish)
+      with
+      | Error e ->
+          Some
+            (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+               (Printf.sprintf "mints-exactly-one fragment: %s: %s"
+                  (Fragment.error_code e) (Fragment.error_message e)))
+      | Ok fragment ->
+          let head_sp = cps_span ~input_file:filename head_pred_span in
+          let mint_sp = cps_span ~input_file:filename mint_pred_span in
+          let k = "cardalog_family_mints_exactly_one_boundary" in
+          let body =
+            Cps_builder.letcont mint_sp k [ "mints_exactly_one" ]
+              (Fragment.term fragment)
+              (Cps_builder.cont_app head_sp k
+                 [ Cps_builder.var head_sp head_param ])
+          in
+          Some
+            (compile_family_fragment_exact ?output_file ?optimization ~filename
+               ~source ~seed:"cardalog-family-mints-exactly-one-v1"
+               ~program_name:("CardaLog-family-" ^ head_param)
+               ~params:[ head_param ] ~body ~error_span:rule.head.span
+               ~purpose:Cabol_kernel.Script_context.Minting fragment))
 
 let compile_validity_only_fragment_exact ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(lower_goal : Checked.goal) ~deadline
@@ -1931,6 +1998,39 @@ let try_signer_only_exact ?output_file ?optimization ~filename ~source
       | _ -> None)
   | _ -> None
 
+let try_mints_exactly_one_exact ?output_file ?optimization ~filename ~source
+    (checked : Checked.program) =
+  (* User head [go :- mints_exactly_one] (or any non-enrolled 0-arity name).
+     No [fc04_*] / [oneshot] / [authority_spent] catalog is required. A
+     spending conjunction that also names mint stays unmatched: this port
+     demands an exact mint-only body, so it cannot emit a spending residual
+     that ignores mint. *)
+  match rules checked with
+  | [ rule ]
+    when (not (is_enrolled_primitive (head_name rule)))
+         && (match
+               ( find_declaration checked (head_name rule),
+                 find_declaration checked "mints_exactly_one" )
+             with
+             | Some head_d, Some mint_d
+               when nullary_semidet head_d && nullary_semidet mint_d ->
+                 residual_program_ok checked rule
+                   ~declaration_sigs:
+                     [ mints_exactly_one_sig; decl_sig_of head_d ]
+                   ~fact_predicates:[]
+                   ~body_slots:
+                     [ Atom_slot { predicate = "mints_exactly_one"; arity = 0 } ]
+                   ~required_head:(head_name rule)
+             | _ -> false) -> (
+      match rule.head.arguments, rule.body with
+      | [], [ mint_goal ]
+        when String.equal mint_goal.atom.predicate "mints_exactly_one"
+             && mint_goal.atom.arguments = [] ->
+          compile_mints_exactly_one_fragment_exact ?output_file ?optimization
+            ~filename ~source rule ~mint_goal
+      | _ -> None)
+  | _ -> None
+
 let compile_signer_message_fragment_exact ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(sig_goal : Checked.goal)
     ~(msg_goal : Checked.goal) ~signer ~message =
@@ -2435,14 +2535,13 @@ let compile_signer_paid_fragment ~filename ~source rule ~sig_goal ~sum_goal
   compile_signer_paid_fragment_exact ~filename ~source rule ~sig_goal ~sum_goal
     ~payee ~minimum ~sum_span ~paid_cmp_operator_span
 
-(** GEN-4: unfold one non-recursive user helper into the query body.
+(** GEN-4/GEN-5: unfold a finite acyclic DAG of non-recursive user helpers.
 
-    [signed(X) :- tx_signatory(X)] used as [ok(X) :- payee(X), signed(X)]
-    becomes the enrolled conjunction [ok(X) :- payee(X), tx_signatory(X)].
-    Residual ports still require a single remaining rule, so the helper
-    declaration and rule are dropped after a successful splice. Recursion,
-    negation, aggregate uses of the helper, leftover helper facts, and
-    unused extra Horn stay un-unfolded and fail-closed. *)
+    Each helper whose head is a plain atom in another rule is spliced into
+    every remaining caller, then dropped. Repeat until one query remains.
+    The step count is bounded by the original rule count; a cycle, a
+    self-call after splice, an aggregate use, leftover helper facts, or a
+    helper nobody calls makes no progress and fail-closes. *)
 let env_find name env =
   let rec loop = function
     | [] -> None
@@ -2587,47 +2686,99 @@ let splice_helper ~helper body =
   in
   loop [] false body
 
-let drop_helper_and_install_query checked ~helper_name (query : Checked.rule) =
-  List.filter_map
-    (fun (stmt : Checked.statement) ->
-      match stmt.form with
-      | Checked.Predicate declaration when String.equal declaration.name helper_name
-        ->
-          None
-      | Checked.Rule rule when String.equal (head_name rule) helper_name -> None
-      | Checked.Rule rule
-        when String.equal (head_name rule) (head_name query) ->
-          Some { stmt with form = Checked.Rule query }
-      | Checked.Fact atom when String.equal atom.predicate helper_name -> None
-      | _ -> Some stmt)
-    checked
+let unfold_helper_into_callers (checked : Checked.program)
+    (helper : Checked.rule) =
+  let helper_name = head_name helper in
+  let rec loop (acc : Checked.program) spliced (stmts : Checked.program) =
+    match stmts with
+    | [] -> if spliced then Some (List.rev acc) else None
+    | stmt :: rest -> (
+        match stmt.Checked.form with
+        | Checked.Predicate declaration
+          when String.equal declaration.name helper_name ->
+            loop acc spliced rest
+        | Checked.Rule rule when String.equal (head_name rule) helper_name ->
+            loop acc spliced rest
+        | Checked.Fact atom when String.equal atom.predicate helper_name ->
+            None
+        | Checked.Rule rule ->
+            if List.exists (uses_as_relation helper_name) rule.body then None
+            else if List.exists (plain_atom_call helper_name) rule.body then (
+              match splice_helper ~helper rule.body with
+              | None -> None
+              | Some body ->
+                  let rule = { rule with body } in
+                  if
+                    not
+                      (no_head_self_call rule && no_negated_goals rule.body)
+                  then None
+                  else
+                    loop
+                      ({ stmt with form = Checked.Rule rule } :: acc)
+                      true rest)
+            else loop (stmt :: acc) spliced rest
+        | Checked.Predicate _ | Checked.Fact _ | Checked.Query _ ->
+            loop (stmt :: acc) spliced rest)
+  in
+  loop [] false checked
 
-let unfold_one_nonrecursive_helper (checked : Checked.program) =
-  match rules checked with
-  | [ first; second ] ->
-      let attempt helper query =
+let try_unfold_one_helper (checked : Checked.program) =
+  let rs = rules checked in
+  let same_head name =
+    List.filter (fun rule -> String.equal (head_name rule) name) rs
+  in
+  let called_by_others name =
+    List.exists
+      (fun (rule : Checked.rule) ->
+        (not (String.equal (head_name rule) name))
+        && (List.exists (plain_atom_call name) rule.body
+           || List.exists (uses_as_relation name) rule.body))
+      rs
+  in
+  let used_as_relation name =
+    List.exists
+      (fun (rule : Checked.rule) ->
+        List.exists (uses_as_relation name) rule.body)
+      rs
+  in
+  let rec try_helpers = function
+    | [] -> None
+    | helper :: rest ->
         let helper_name = head_name helper in
-        let query_name = head_name query in
-        if String.equal helper_name query_name then None
-        else if is_tx_relation helper_name || is_tx_relation query_name then None
-        else if helper.body = [] then None
-        else if facts checked helper_name <> [] then None
-        else if
-          not (no_head_self_call helper && no_negated_goals helper.body)
-        then None
-        else if List.exists (plain_atom_call query_name) helper.body then None
-        else if List.exists (uses_as_relation helper_name) query.body then None
+        if
+          is_enrolled_primitive helper_name
+          || helper.body = []
+          || facts checked helper_name <> []
+          || not (no_head_self_call helper && no_negated_goals helper.body)
+          || List.length (same_head helper_name) <> 1
+          || not (called_by_others helper_name)
+          || used_as_relation helper_name
+        then try_helpers rest
+        else (
+          match unfold_helper_into_callers checked helper with
+          | Some _ as ok -> ok
+          | None -> try_helpers rest)
+  in
+  try_helpers rs
+
+let unfold_helper_dag (checked : Checked.program) =
+  let rec loop steps_left current =
+    match rules current with
+    | [] -> None
+    | [ _ ] -> Some current
+    | rs ->
+        if steps_left <= 0 then None
         else
-          match splice_helper ~helper query.body with
+          match try_unfold_one_helper current with
           | None -> None
-          | Some body ->
-              let query = { query with body } in
-              Some (drop_helper_and_install_query checked ~helper_name query)
-      in
-      (match attempt first second with
-       | Some _ as ok -> ok
-       | None -> attempt second first)
-  | _ -> None
+          | Some next ->
+              let next_n = List.length (rules next) in
+              if next_n >= List.length rs then None
+              else loop (steps_left - 1) next
+  in
+  match rules checked with
+  | [] | [ _ ] -> None
+  | rs -> loop (List.length rs) checked
 
 (** Compile an already parsed and checked typed-family program.  The exact
     public profile uses this entry point so parsing and checking have one
@@ -2644,9 +2795,11 @@ let unfold_one_nonrecursive_helper (checked : Checked.program) =
     paid/validity/hashlock legs: signer+paid must evaluate the paid
     threshold, never ignore it as signer-only.
 
-    GEN-4: if those ports miss, unfold one non-recursive helper rule into
-    the query and retry. Recursion and extra unexplained Horn still fail
-    closed. *)
+    GEN-4/GEN-5: if those ports miss, unfold a finite acyclic DAG of
+    non-recursive helpers until one query remains and retry. Recursion
+    and extra unexplained Horn still fail closed. A user head whose body
+    is exactly [mints_exactly_one] compiles as Minting without FC04
+    catalog names. *)
 let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   let run checked =
     first_some
@@ -2659,6 +2812,8 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
         try_signer_only_exact ?output_file ?optimization ~filename ~source checked;
         try_paid_sum_exact ?output_file ?optimization ~filename ~source checked;
         try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
+        try_mints_exactly_one_exact ?output_file ?optimization ~filename ~source
+          checked;
         Fc05_dispatch_family.try_compile ~filename ~source checked;
         Fc06_dispatch_family.try_compile ~filename ~source checked;
         try_fc05_claim_exact ?output_file ?optimization ~filename ~source checked;
@@ -2671,7 +2826,7 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   match run checked with
   | Some _ as ok -> ok
   | None -> (
-      match unfold_one_nonrecursive_helper checked with
+      match unfold_helper_dag checked with
       | None -> None
       | Some unfolded -> run unfolded)
 
