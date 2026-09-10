@@ -31,8 +31,8 @@ let usage () =
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
     \    [--mode residual|fixture-residual]\n\
     \  karda check FILE\n\
-    \  karda compile FILE [-o OUT.uplc] [--map-output FILE] --flagship fc05\n\
-    \    --beneficiary PKH --custodian PKH --minimum INT --deadline INT\n\
+    \  karda compile FILE [-o OUT.uplc] [--map-output FILE] [--flagship fc05]\n\
+    \    [--beneficiary PKH --custodian PKH --minimum INT --deadline INT]\n\
     \  (--map-output requires -o and a distinct output path)\n\
     \  (--mode selects the vector-route artifact honesty stamp; it must agree\n\
     \   with the source's own `MODE RESIDUAL|MODE FIXTURE-RESIDUAL` directive\n\
@@ -710,8 +710,10 @@ let cmd_compile (path : string) (out_opt : string option)
       prerr_endline (Migration.located ~path hit);
       1
   | None ->
-  (* --flagship fc05 is CLI fail-closed via one shared expected-route compile:
-     parse/check/enforce/lower exactly once. Library [compile_auto
+  (* Complete --flagship fc05 factory overlay is CLI fail-closed via one
+     shared expected-route compile: parse/check/enforce/lower exactly once.
+     Without those factory PKH/int flags, public [compile_auto] owns the
+     product — the source already states the policy. Library [compile_auto
      ~fc05_specialization] stays probe-only on FC01/FC03. *)
   let compile_for_cli () =
     match fc05_specialization with
@@ -1027,11 +1029,13 @@ let parse_legacy_compile_args (args : string list) :
   in
   loop None None None None None None None args
 
-(** Parse the strict FC05 grammar. This parser is called only when the exact
-    [--flagship] token is present, and requires the complete FC05 option group.
+(** Parse the [--flagship] compile grammar. Called only when the exact
+    [--flagship] token is present. Factory PKH/int flags are an optional
+    overlay: all four select the FC05 specialization route; all four absent
+    compiles via public [compile_auto]. A partial overlay still fail-closes.
     Integer values stay arbitrary-precision until [Fc05_live] validates their
-    semantic domain. [--mode] is refused here: the FC05 route fixes its own
-    residual stamp, so a mode flag would be silently ignored. *)
+    semantic domain. [--mode] is refused here: the FC05 overlay route fixes
+    its own residual stamp, so a mode flag would be silently ignored. *)
 let parse_fc05_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
      Fc05_live.specialization option * Cabol_backend.Backend_artifacts.residual_mode
@@ -1063,6 +1067,11 @@ let parse_fc05_compile_args (args : string list) :
                     Error "karda compile: --flagship fc05 is required"
                   else
                     match beneficiary, custodian, minimum, deadline with
+                    | None, None, None, None ->
+                        (* Optional overlay: --flagship fc05 without factory
+                           flags compiles via Surface.compile_auto. The source
+                           owns the policy. *)
+                        Ok (p, out, map_output, None, None, None)
                     | Some beneficiary, Some custodian, Some minimum, Some deadline ->
                         if beneficiary = "" then
                           Error "karda compile: --beneficiary requires a nonempty PKH"
