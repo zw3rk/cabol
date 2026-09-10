@@ -230,8 +230,8 @@ type pkh_constant = {
   span : Surface_ast.span;
 }
 
-(** Literal vs datum-field operand. Field spellings are provenance only;
-    family residuals bind ABI indices from predicate roles, not names. *)
+(** Literal vs datum-field operand. Field spellings name Constr indices on
+    the family FC05/FC06 ABI; unknown names are a located family error. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string

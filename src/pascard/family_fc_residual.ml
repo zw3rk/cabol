@@ -30,6 +30,11 @@ type fc05_family_plan = {
   context_name : string;
   claim_tag : int;
   cancel_tag : int;
+  claim_signer_index : int;
+  claim_deadline_index : int;
+  claim_paid_index : int;
+  claim_minimum_index : int;
+  cancel_signer_index : int;
   spans : family_spans;
 }
 
@@ -37,6 +42,10 @@ type fc06_family_plan = {
   context_name : string;
   claim_tag : int;
   refund_tag : int;
+  claim_buyer_index : int;
+  claim_hashlock_index : int;
+  refund_seller_index : int;
+  refund_deadline_index : int;
   spans : family_spans;
 }
 
@@ -69,64 +78,73 @@ let build_fc05_fragment ~scope (plan : fc05_family_plan) :
   let paid_span =
     match spans.claim_third with Some sp -> sp | None -> spans.claim_second
   in
-  (* Claim reads indices 0/2/3 only; Cancel reads index 1 only. *)
+  (* Field indices come from Datum names. Claim and Cancel still read only
+     inside their own arm so the other arm's fields cannot reject it. *)
   let* claim_branch =
-    F.with_datum_field ~scope ~context_var:plan.context_name ~index:0
-      ~element:F.Datum_bytes
-      ~site:(s "fc05.datum.beneficiary" spans.claim_signer)
-      ~reject:"pascard-family-fc05: beneficiary unreadable"
-      ~body:(fun beneficiary ->
-        F.with_datum_field ~scope ~context_var:plan.context_name ~index:2
-          ~element:F.Datum_int
-          ~site:(s "fc05.datum.deadline" spans.claim_second)
+    F.with_datum_field ~scope ~context_var:plan.context_name
+      ~index:plan.claim_signer_index ~element:F.Datum_bytes
+      ~site:(s "fc05.claim.signer.datum" spans.claim_signer)
+      ~reject:"pascard-family-fc05: claim signer unreadable"
+      ~body:(fun claim_signer ->
+        F.with_datum_field ~scope ~context_var:plan.context_name
+          ~index:plan.claim_deadline_index ~element:F.Datum_int
+          ~site:(s "fc05.claim.deadline.datum" spans.claim_second)
           ~reject:"pascard-family-fc05: deadline unreadable"
           ~body:(fun deadline ->
-            F.with_datum_field ~scope ~context_var:plan.context_name ~index:3
-              ~element:F.Datum_int
-              ~site:(s "fc05.datum.minimum" paid_span)
-              ~reject:"pascard-family-fc05: minimum unreadable"
-              ~body:(fun minimum ->
-                let* claim_paid =
-                  E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope
-                    ~context_var:plan.context_name ~beneficiary_var:beneficiary
-                    ~minimum_var:minimum
-                    ~loop_site:(s "fc05.claim.paid.loop" paid_span)
-                    ~projection_site:(s "fc05.claim.paid.projection" paid_span)
-                    ~filter_site:(s "fc05.claim.paid.filter" paid_span)
-                    ~sum_site:(s "fc05.claim.paid.sum" paid_span)
-                    ~threshold_site:(s "fc05.claim.paid.threshold" paid_span)
-                    ~overflow_site:(s "fc05.claim.paid.overflow" paid_span)
-                    ~reject:"pascard-family-fc05: claim minimum payout not met"
-                    ~overflow_reject:"pascard-family-fc05: too many paid outputs"
-                    ~success:claim_done
-                in
-                let* claim_valid =
-                  F.validity_starts_at_or_after_bound ~scope
-                    ~context_var:plan.context_name ~deadline_var:deadline
-                    ~site:(s "fc05.claim.validity" spans.claim_second)
-                    ~reject:"pascard-family-fc05: claim validity starts too early"
-                    ~success:claim_paid
-                in
-                E.signer_present_bound ~bounds:E.bounds ~scope ~context_var:plan.context_name
-                  ~pkh_var:beneficiary
-                  ~overflow_site:(s "fc05.claim.signer.overflow" spans.claim_signer)
-                  ~overflow_reject:"pascard-family: too many signatories"
-                  ~site:(s "fc05.claim.signer" spans.claim_signer)
-                  ~reject:"pascard-family-fc05: claim beneficiary signer missing"
-                  ~success:claim_valid)))
+            F.with_datum_field ~scope ~context_var:plan.context_name
+              ~index:plan.claim_paid_index ~element:F.Datum_bytes
+              ~site:(s "fc05.claim.paid.datum" paid_span)
+              ~reject:"pascard-family-fc05: paid beneficiary unreadable"
+              ~body:(fun paid_beneficiary ->
+                F.with_datum_field ~scope ~context_var:plan.context_name
+                  ~index:plan.claim_minimum_index ~element:F.Datum_int
+                  ~site:(s "fc05.claim.minimum.datum" paid_span)
+                  ~reject:"pascard-family-fc05: minimum unreadable"
+                  ~body:(fun minimum ->
+                    let* claim_paid =
+                      E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds
+                        ~scope ~context_var:plan.context_name
+                        ~beneficiary_var:paid_beneficiary ~minimum_var:minimum
+                        ~loop_site:(s "fc05.claim.paid.loop" paid_span)
+                        ~projection_site:(s "fc05.claim.paid.projection" paid_span)
+                        ~filter_site:(s "fc05.claim.paid.filter" paid_span)
+                        ~sum_site:(s "fc05.claim.paid.sum" paid_span)
+                        ~threshold_site:(s "fc05.claim.paid.threshold" paid_span)
+                        ~overflow_site:(s "fc05.claim.paid.overflow" paid_span)
+                        ~reject:"pascard-family-fc05: claim minimum payout not met"
+                        ~overflow_reject:
+                          "pascard-family-fc05: too many paid outputs"
+                        ~success:claim_done
+                    in
+                    let* claim_valid =
+                      F.validity_starts_at_or_after_bound ~scope
+                        ~context_var:plan.context_name ~deadline_var:deadline
+                        ~site:(s "fc05.claim.validity" spans.claim_second)
+                        ~reject:
+                          "pascard-family-fc05: claim validity starts too early"
+                        ~success:claim_paid
+                    in
+                    E.signer_present_bound ~bounds:E.bounds ~scope
+                      ~context_var:plan.context_name ~pkh_var:claim_signer
+                      ~overflow_site:
+                        (s "fc05.claim.signer.overflow" spans.claim_signer)
+                      ~overflow_reject:"pascard-family: too many signatories"
+                      ~site:(s "fc05.claim.signer" spans.claim_signer)
+                      ~reject:"pascard-family-fc05: claim signer missing"
+                      ~success:claim_valid))))
   in
   let* cancel_branch =
-    F.with_datum_field ~scope ~context_var:plan.context_name ~index:1
-      ~element:F.Datum_bytes
-      ~site:(s "fc05.datum.custodian" spans.other_signer)
-      ~reject:"pascard-family-fc05: custodian unreadable"
-      ~body:(fun custodian ->
-        E.signer_present_bound ~bounds:E.bounds ~scope ~context_var:plan.context_name
-          ~pkh_var:custodian
+    F.with_datum_field ~scope ~context_var:plan.context_name
+      ~index:plan.cancel_signer_index ~element:F.Datum_bytes
+      ~site:(s "fc05.cancel.signer.datum" spans.other_signer)
+      ~reject:"pascard-family-fc05: cancel signer unreadable"
+      ~body:(fun cancel_signer ->
+        E.signer_present_bound ~bounds:E.bounds ~scope
+          ~context_var:plan.context_name ~pkh_var:cancel_signer
           ~overflow_site:(s "fc05.cancel.signer.overflow" spans.other_signer)
           ~overflow_reject:"pascard-family: too many signatories"
           ~site:(s "fc05.cancel.signer" spans.other_signer)
-          ~reject:"pascard-family-fc05: cancel custodian signer missing"
+          ~reject:"pascard-family-fc05: cancel signer missing"
           ~success:cancel_done)
   in
   let claim_br =
@@ -184,17 +202,17 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
     | Some sp -> sp
     | None -> spans.other_signer
   in
-  (* Claim reads buyer(1)/hashlock(2) + redeemer preimage; Refund reads
-     seller(0)/deadline(3) only. *)
+  (* Field indices come from Datum names. Claim reads its signer/hashlock
+     plus the redeemer preimage; Refund reads its signer/deadline only. *)
   let* claim_branch =
-    F.with_datum_field ~scope ~context_var:plan.context_name ~index:1
-      ~element:F.Datum_bytes
-      ~site:(s "fc06.datum.buyer" spans.claim_signer)
-      ~reject:"pascard-family-fc06: buyer unreadable"
-      ~body:(fun buyer ->
-        F.with_datum_field ~scope ~context_var:plan.context_name ~index:2
-          ~element:F.Datum_bytes
-          ~site:(s "fc06.datum.hashlock" spans.claim_second)
+    F.with_datum_field ~scope ~context_var:plan.context_name
+      ~index:plan.claim_buyer_index ~element:F.Datum_bytes
+      ~site:(s "fc06.claim.signer.datum" spans.claim_signer)
+      ~reject:"pascard-family-fc06: claim signer unreadable"
+      ~body:(fun claim_signer ->
+        F.with_datum_field ~scope ~context_var:plan.context_name
+          ~index:plan.claim_hashlock_index ~element:F.Datum_bytes
+          ~site:(s "fc06.claim.hashlock.datum" spans.claim_second)
           ~reject:"pascard-family-fc06: hashlock unreadable"
           ~body:(fun hashlock ->
             F.with_redeemer_field ~purpose:F.Guard_spending ~scope
@@ -210,23 +228,24 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
                     ~reject:"pascard-family-fc06: hashlock mismatch"
                     ~success:claim_done
                 in
-                E.signer_present_bound ~bounds:E.bounds ~scope ~context_var:plan.context_name
-                  ~pkh_var:buyer
-                  ~overflow_site:(s "fc06.claim.signer.overflow" spans.claim_signer)
+                E.signer_present_bound ~bounds:E.bounds ~scope
+                  ~context_var:plan.context_name ~pkh_var:claim_signer
+                  ~overflow_site:
+                    (s "fc06.claim.signer.overflow" spans.claim_signer)
                   ~overflow_reject:"pascard-family: too many signatories"
                   ~site:(s "fc06.claim.signer" spans.claim_signer)
-                  ~reject:"pascard-family-fc06: claim buyer signer missing"
+                  ~reject:"pascard-family-fc06: claim signer missing"
                   ~success:hash_ok)))
   in
   let* refund_branch =
-    F.with_datum_field ~scope ~context_var:plan.context_name ~index:0
-      ~element:F.Datum_bytes
-      ~site:(s "fc06.datum.seller" spans.other_signer)
-      ~reject:"pascard-family-fc06: seller unreadable"
-      ~body:(fun seller ->
-        F.with_datum_field ~scope ~context_var:plan.context_name ~index:3
-          ~element:F.Datum_int
-          ~site:(s "fc06.datum.deadline" refund_validity_span)
+    F.with_datum_field ~scope ~context_var:plan.context_name
+      ~index:plan.refund_seller_index ~element:F.Datum_bytes
+      ~site:(s "fc06.refund.signer.datum" spans.other_signer)
+      ~reject:"pascard-family-fc06: refund signer unreadable"
+      ~body:(fun refund_signer ->
+        F.with_datum_field ~scope ~context_var:plan.context_name
+          ~index:plan.refund_deadline_index ~element:F.Datum_int
+          ~site:(s "fc06.refund.deadline.datum" refund_validity_span)
           ~reject:"pascard-family-fc06: deadline unreadable"
           ~body:(fun deadline ->
             let* refund_valid =
@@ -238,12 +257,12 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
                    deadline"
                 ~success:refund_done
             in
-            E.signer_present_bound ~bounds:E.bounds ~scope ~context_var:plan.context_name
-              ~pkh_var:seller
+            E.signer_present_bound ~bounds:E.bounds ~scope
+              ~context_var:plan.context_name ~pkh_var:refund_signer
               ~overflow_site:(s "fc06.refund.signer.overflow" spans.other_signer)
               ~overflow_reject:"pascard-family: too many signatories"
               ~site:(s "fc06.refund.signer" spans.other_signer)
-              ~reject:"pascard-family-fc06: refund seller signer missing"
+              ~reject:"pascard-family-fc06: refund signer missing"
               ~success:refund_valid))
   in
   let claim_br =

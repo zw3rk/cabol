@@ -3,10 +3,12 @@
 (tests
  (names test_pascard test_flagship_envelope test_vesting_portfolio
    test_p3_surface_core test_recovery_vault test_threshold_v2
-   test_recovery_vault_v2 test_l_p2_properties test_family_fc05_dispatch)
+   test_recovery_vault_v2 test_l_p2_properties test_family_fc05_dispatch
+   test_family_datum_field_names)
  (modules test_pascard test_flagship_envelope test_vesting_portfolio
    test_p3_surface_core test_recovery_vault test_threshold_v2
-   test_recovery_vault_v2 test_l_p2_properties test_family_fc05_dispatch)
+   test_recovery_vault_v2 test_l_p2_properties test_family_fc05_dispatch
+   test_family_datum_field_names)
  (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.kernel
    cabol.uplc ounit2 unix)
  (deps
