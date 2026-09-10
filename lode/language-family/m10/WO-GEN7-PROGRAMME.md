@@ -43,3 +43,16 @@ Not this slice: deleting `--flagship`.
 | CardaLog | `WO-GEN7-CARDALOG.md` |
 
 No Co-authored-by. No push. ACL per lane. TDD −/+.
+
+## Slice 7 landed (2026-09-10)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | All six purposes parse. Empty accept on certifying/rewarding/voting/proposing is purpose-gated. |
+| AdaBasic | CERTIFYING/REWARDING/VOTING/PROPOSING + ACCEPT is Compiled (not E2402). Empty MINTING ACCEPT stays E2402. |
+| Karda | Named `|/` authority-spent DAG is Minting. Mixed signer+authority fail-closes. |
+| CardaLog | Nullary user-head `go.` is Spending always-accept. No typed non-Spending purpose fact. |
+
+Focused suites: `test_gen7_purposes` on all four lanes.
