@@ -1,0 +1,36 @@
+# GEN-6 — hashlock / sha256 without an FC06 catalog
+
+**Law (same as GEN-1–GEN-5):** the four languages are general, scoped to
+smart-contract work. They must not hardcode a specific contract.
+
+GEN-5 admitted minting without FC04 names. GEN-6 admits the enrolled
+**redeemer sha256 / hashlock** primitive without HTLC English names
+(`seller`, `buyer`, `hashlock`, `fc06_*`).
+
+## Slice 6
+
+1. A spending program whose policy is “the redeemer preimage hashes to
+   this digest” must compile from source structure:
+   - PasCard `require Context.Redeemer.Sha256("<64-hex>"); accept`
+   - AdaBasic `REQUIRE SHA2_256_EQ("<preimage>", "<64-hex-digest>")`
+     (literals; no CONTEXT record required)
+   - Karda `sha256' redeemer`message = "<64-hex>"`
+   - CardaLog user fact/head names with the sha256 slot graph, not
+     `buyer`/`hashlock`/`fc06_claim`
+2. No FC06 two-arm HTLC catalog is required. Named FC06 matchers remain
+   fallbacks.
+3. Malformed digest (odd hex, wrong length) fail-closes. Spending+mint
+   still fail-closes. Recursion still fail-closes.
+
+Not this slice: remaining purposes, deleting `--flagship`.
+
+## Lanes
+
+| Lane | WO |
+|------|----|
+| PasCard | `WO-GEN6-PASCARD.md` |
+| AdaBasic | `WO-GEN6-ADABASIC.md` |
+| Karda | `WO-GEN6-KARDA.md` |
+| CardaLog | `WO-GEN6-CARDALOG.md` |
+
+No Co-authored-by. No push. ACL per lane. TDD −/+.
