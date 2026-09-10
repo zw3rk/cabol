@@ -5,6 +5,7 @@ module Backend = Cabol_backend
 module Cps = Cabol_cps.Cps_ast
 module Cps_builder = Backend.Cps_builder
 module Fragment = Backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
 
 type error = Plan.error
 
@@ -147,16 +148,20 @@ let build_lowered (plan : Plan.candidate) =
     | Error e -> fragment_failure plan.spans.finish "C7 finish" e
   in
   let* residual =
-    (* Source does not declare a walk bound: omit [?max_signatories]. *)
-    match Fragment.bounded_authorized_signer_count_at_least ~scope ~context_var:"ctx"
-      ~authorized:plan.authorized_bytes ~threshold ?max_signatories:None
-      ~loop_site:(site "c7_loop" plan.spans.present_rule)
-      ~membership_site:(site "c7_membership" plan.spans.authorized_goal)
-      ~sum_site:(site "c7_sum" plan.spans.threshold_count)
-      ~threshold_site:(site "c7_threshold" plan.spans.threshold_comparison)
-      ~overflow_site:(site "c7_overflow" plan.spans.overflow)
-      ~reject:"FC03 threshold not met"
-      ~overflow_reject:"FC03 signatory bound exceeded" ~success:finish with
+    (* Enrolled RB-01 walk bound (S=8). Canonical [plan.max_signatories]
+       fits an int and is ≤ that ceiling, so Enrolled.bounds is the
+       plan bound. Flagship --flagship fc03 must not omit [?max_signatories]. *)
+    match
+      Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds
+        ~scope ~context_var:"ctx" ~authorized:plan.authorized_bytes ~threshold
+        ~loop_site:(site "c7_loop" plan.spans.present_rule)
+        ~membership_site:(site "c7_membership" plan.spans.authorized_goal)
+        ~sum_site:(site "c7_sum" plan.spans.threshold_count)
+        ~threshold_site:(site "c7_threshold" plan.spans.threshold_comparison)
+        ~overflow_site:(site "c7_overflow" plan.spans.overflow)
+        ~reject:"FC03 threshold not met"
+        ~overflow_reject:"FC03 signatory bound exceeded" ~success:finish
+    with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure plan.spans.present_rule "C7 authorized signer residual" e
   in
