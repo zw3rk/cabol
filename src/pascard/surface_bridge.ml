@@ -171,18 +171,10 @@ let v2_atom ~filename cursor =
   | [] -> Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ~filename) "expected an expression")
 
 let deadline_requirement context validity start_token close cursor deadline =
-  match deadline with
-  | S.Datum_field_ref { field; _ }
-    when String.equal (String.lowercase_ascii field.S.spelling) "deadline" ->
-      Ok
-        ( S.V2_validity_datum_deadline
-            { context; validity; span = v2_span start_token close },
-          cursor )
-  | _ ->
-      Ok
-        ( S.V2_validity_starts_at_or_after
-            { context; validity; deadline; span = v2_span start_token close },
-          cursor )
+  Ok
+    ( S.V2_validity_starts_at_or_after
+        { context; validity; deadline; span = v2_span start_token close },
+      cursor )
 
 let v2_context_requirement ~filename context cursor start_token =
   let* _, cursor = v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in
@@ -318,6 +310,49 @@ let v2_parse_action ~filename cursor type_token =
   let* semi, cursor = v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor in
   Ok ({ S.name; constructors; span = v2_span type_token semi }, cursor)
 
+let v2_parse_record ~filename cursor type_token =
+  let* name, cursor = v2_take_ident ~filename ~what:"a record type name" cursor in
+  let* _, cursor =
+    v2_take ~filename ~what:"record" (fun t -> t.token = Parser.RECORD) cursor
+  in
+  let rec fields acc cursor =
+    match cursor with
+    | { token = Parser.END_KW; _ } :: rest -> Ok (List.rev acc, rest)
+    | [] ->
+        Error
+          (v2_error ~code:"PASC-P5-E010" name.S.span
+             "expected record fields or 'end' before end of input")
+    | _ ->
+        let* field_name, cursor =
+          v2_take_ident ~filename ~what:"a record field name" cursor
+        in
+        let* _, cursor =
+          v2_take ~filename ~what:"':'" (fun t -> t.token = Parser.COLON) cursor
+        in
+        let* typ, cursor = v2_type_ref ~filename cursor in
+        let* semi, cursor =
+          v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor
+        in
+        let field =
+          { S.field_name;
+            typ;
+            span =
+              { S.filename = field_name.S.span.filename;
+                start_pos = field_name.S.span.start_pos;
+                end_pos = semi.span.end_pos } }
+        in
+        fields (field :: acc) cursor
+  in
+  let* fields, cursor = fields [] cursor in
+  let* semi, cursor =
+    v2_take ~filename ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor
+  in
+  if fields = [] then
+    Error
+      (v2_error ~code:"PASC-P5-E010" name.S.span
+         "record type requires at least one field")
+  else Ok ({ S.name; fields; span = v2_span type_token semi }, cursor)
+
 let v2_type_decl ~filename cursor type_token =
   match cursor with
   | { token = Parser.IDENT _; _ } ::
@@ -325,6 +360,10 @@ let v2_type_decl ~filename cursor type_token =
     { token = Parser.LPAREN; _ } :: _ ->
       let* action, cursor = v2_parse_action ~filename cursor type_token in
       Ok (`Action action, cursor)
+  | { token = Parser.IDENT _; _ } ::
+    { token = Parser.RECORD; _ } :: _ ->
+      let* record, cursor = v2_parse_record ~filename cursor type_token in
+      Ok (`Record record, cursor)
   | _ ->
       let* set, cursor = v2_parse_set ~filename cursor type_token in
       Ok (`Set set, cursor)
@@ -585,13 +624,17 @@ let of_v2_bridged ?(filename = "<input>") source =
       | { token = Parser.SEMI; _ } :: rest -> rest
       | _ -> cursor
     in
-    let rec headers sets constants set_expr_spans actions cursor =
+    let rec headers sets constants set_expr_spans actions records cursor =
       match cursor with
       | { token = Parser.TYPE; span } :: rest ->
           let* declaration, cursor = v2_type_decl ~filename rest { token = Parser.TYPE; span } in
           (match declaration with
-           | `Set set -> headers (set :: sets) constants set_expr_spans actions cursor
-           | `Action action -> headers sets constants set_expr_spans (action :: actions) cursor)
+           | `Set set ->
+               headers (set :: sets) constants set_expr_spans actions records cursor
+           | `Action action ->
+               headers sets constants set_expr_spans (action :: actions) records cursor
+           | `Record record ->
+               headers sets constants set_expr_spans actions (record :: records) cursor)
       | { token = Parser.CONST; span } :: rest ->
           let* constant, set_expr_span, cursor =
             v2_parse_const ~filename rest { token = Parser.CONST; span }
@@ -601,19 +644,20 @@ let of_v2_bridged ?(filename = "<input>") source =
             | Some span -> (constant.S.name.S.spelling, span) :: set_expr_spans
             | None -> set_expr_spans
           in
-          headers sets (constant :: constants) set_expr_spans actions cursor
+          headers sets (constant :: constants) set_expr_spans actions records cursor
       | { token = Parser.BEGIN_KW; _ } :: rest ->
           Ok
             ( List.rev sets,
               List.rev constants,
               List.rev set_expr_spans,
               List.rev actions,
+              List.rev records,
               rest )
       | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "expected type/const declarations or begin")
       | [] -> Error (v2_error ~code:"PASC-P5-E010" name.span "expected begin before end of input")
     in
-    let* sets, constants, set_expr_spans, actions, cursor =
-      headers [] [] [] [] cursor
+    let* sets, constants, set_expr_spans, actions, records, cursor =
+      headers [] [] [] [] [] cursor
     in
     let* () = validate_named_consts_against_final_sets ~sets constants in
     let action_type =
@@ -644,6 +688,7 @@ let of_v2_bridged ?(filename = "<input>") source =
                 sets;
                 constants;
                 actions;
+                records;
                 body;
                 span = v2_span program_token dot;
               };

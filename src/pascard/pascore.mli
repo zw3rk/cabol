@@ -151,7 +151,7 @@ type pkh_constant = {
 (** [Bytes_lit (value, use_span)] pairs decoded or teaching bytes with the
     exact reference/use span (not the enclosing predicate span).
     [Bytes_datum] keeps the Datum field spelling; family residuals map that
-    name to a frozen ABI Constr index. *)
+    name to a Constr index from the declared record's field order. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
@@ -219,6 +219,18 @@ type v2_action = {
   span : Surface_ast.span;
 }
 
+type v2_record_field = {
+  name : string;
+  typ : scalar;
+  span : Surface_ast.span;
+}
+
+type v2_record = {
+  name : string;
+  fields : v2_record_field list;
+  span : Surface_ast.span;
+}
+
 type v2_statement =
   | V2_accept of Surface_ast.span
   | V2_require of v2_predicate * Surface_ast.span
@@ -245,6 +257,7 @@ type v2_program = {
   constants : set_value list;
   pkh_constants : pkh_constant list;
   actions : v2_action list;
+  records : v2_record list;
   body : v2_statement list;
   span : Surface_ast.span;
 }
