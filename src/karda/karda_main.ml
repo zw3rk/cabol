@@ -710,19 +710,15 @@ let cmd_compile (path : string) (out_opt : string option)
       prerr_endline (Migration.located ~path hit);
       1
   | None ->
-  (* Complete --flagship fc05 factory overlay is CLI fail-closed via one
-     shared expected-route compile: parse/check/enforce/lower exactly once.
-     Without those factory PKH/int flags, public [compile_auto] owns the
-     product — the source already states the policy. Library [compile_auto
-     ~fc05_specialization] stays probe-only on FC01/FC03. *)
+  (* GEN-8: --flagship always dispatches compile_auto. Factory PKH/int
+     flags remain an optional overlay (fc05_specialization). They take
+     effect only when the source itself classifies as the FC05 vault;
+     they must not force Fc05_live ownership of a GEN-1 signer+paid or
+     other general source. Library [compile_auto ~fc05_specialization]
+     stays probe-only on FC01/FC03. *)
   let compile_for_cli () =
-    match fc05_specialization with
-    | Some _ ->
-        Surface.compile_expected_route ~expected_route:`Fc05 ~path
-          ?fc01_specialization ?fc05_specialization src
-    | None ->
-        Surface.compile_auto ~path ?fc01_specialization ?fc05_specialization
-          ?residual_mode src
+    Surface.compile_auto ~path ?fc01_specialization ?fc05_specialization
+      ?residual_mode src
   in
   match
     (try Some (compile_for_cli ()) with
@@ -1030,12 +1026,15 @@ let parse_legacy_compile_args (args : string list) :
   loop None None None None None None None args
 
 (** Parse the [--flagship] compile grammar. Called only when the exact
-    [--flagship] token is present. Factory PKH/int flags are an optional
-    overlay: all four select the FC05 specialization route; all four absent
-    compiles via public [compile_auto]. A partial overlay still fail-closes.
-    Integer values stay arbitrary-precision until [Fc05_live] validates their
-    semantic domain. [--mode] is refused here: the FC05 overlay route fixes
-    its own residual stamp, so a mode flag would be silently ignored. *)
+    [--flagship] token is present. Compile always uses public
+    [compile_auto] (GEN-8): [--flagship] is not a second lowerer.
+    Factory PKH/int flags are an optional overlay passed into
+    [compile_auto]; they do not force Fc05_live ownership. All four
+    absent or all four present both compile via [compile_auto]. A
+    partial overlay still fail-closes. Integer values stay
+    arbitrary-precision until [Fc05_live] validates their semantic
+    domain. [--mode] is refused here: a mode flag would be silently
+    ignored beside the overlay tokens. *)
 let parse_fc05_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
      Fc05_live.specialization option * Cabol_backend.Backend_artifacts.residual_mode
@@ -1073,6 +1072,10 @@ let parse_fc05_compile_args (args : string list) :
                            owns the policy. *)
                         Ok (p, out, map_output, None, None, None)
                     | Some beneficiary, Some custodian, Some minimum, Some deadline ->
+                        (* GEN-8: still compile_auto. The specialization is an
+                           overlay used only when the source itself classifies
+                           as FC05; it must not steal a GEN-1 signer+paid
+                           source. *)
                         if beneficiary = "" then
                           Error "karda compile: --beneficiary requires a nonempty PKH"
                         else if custodian = "" then

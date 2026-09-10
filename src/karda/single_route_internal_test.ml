@@ -360,9 +360,11 @@ let check_unowned_vector_still_retried () =
   require_identical_fallback ~label:"unowned-vector-fc01-spec" with_fc01;
   require_identical_fallback ~label:"unowned-vector-fc05-spec" with_fc05
 
-(** Additive {!Surface.compile_expected_route} library seam used by CLI
-    [--flagship]: one parse/check/lower. Black-box CLI exit/stdout/artifact
-    evidence lives in the source-truth suite, not here. *)
+(** Additive {!Surface.compile_expected_route} library seam: one
+    parse/check/lower for an explicit Expected route. CLI [--flagship]
+    compile uses {!Surface.compile_auto} (GEN-8); this probe stays on the
+    library Expected entry. Black-box CLI exit/stdout/artifact evidence
+    lives in the source-truth suite, not here. *)
 let check_flagship_orchestration_seam () =
   let specialization =
     { Fc05_live.beneficiary = pkh "single-route-flagship-ben";

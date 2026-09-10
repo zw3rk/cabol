@@ -854,14 +854,26 @@ let assert_fail_closed label result =
   assert_bool (label ^ " no artifact") (result.artifact = None)
 
 let test_fc05_structural_dispatch_negatives _ctx =
+  (* GEN-8: --flagship is not a second lowerer. Sources compile_auto can
+     compile (FC03) keep that residual even with the FC05 factory overlay.
+     Catalog FC01 still needs its own specialization, and a non-program
+     note is still fail-closed. *)
   List.iter
     (fun (label, source, prefix) ->
       with_cli ~prefix ~source ~args:fc05_args ~output:true
         (fun _path result -> assert_fail_closed label result))
     [ ("FC05 on FC01", fc01_source, "karda-k1f-fc01");
-      ("FC05 on FC03", fc03_source, "karda-k1f-fc03");
       ("FC05 on ordinary misleading source",
-       "note: \"CLAIM CANCEL\"\n", "misleading-fc05-CLAIM-CANCEL") ]
+       "note: \"CLAIM CANCEL\"\n", "misleading-fc05-CLAIM-CANCEL") ];
+  with_cli ~prefix:"karda-k1f-fc03" ~source:fc03_source ~args:fc05_args
+    ~output:true (fun path result ->
+      assert_equal ~msg:"FC05 on FC03 exit" 0 result.status;
+      let direct =
+        artifact_of_outcome "FC03 direct public artifact"
+          (Surface.compile_auto ~path fc03_source)
+      in
+      assert_artifact "FC05 overlay on FC03 uses compile_auto" direct.uplc_text
+        result)
 
 let test_fc05_semantic_integer_diagnostic _ctx =
   let args =
