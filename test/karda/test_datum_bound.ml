@@ -147,12 +147,14 @@ let expect_diagnostic src ~code ~needle ~line =
         (Some line)
         (primary_line diagnostic)
 
-(** A datum field the language does not know is refused where it is written,
-    not silently dropped. *)
+(** A datum field the checker cannot bind (not a signatories needle and not
+    a validity bound) is refused where it is written, not silently dropped
+    as Constr 0 field 0. GEN-2 makes [datum.<name> in tx.signatories] a
+    legal signer field, so the fail-closed case is a standalone projection. *)
 let test_unknown_datum_field_is_located _ =
   expect_diagnostic
-    "signed: datum`unknown in tx`signatories\n\
-     require[\"x\"] signed"
+    "held: datum`unknown\n\
+     require[\"x\"] held"
     ~code:"KARD-E2001" ~needle:"datum.unknown" ~line:1;
   (* The same mistake further down reports its own line, not the first. The
      preceding binding is one the default schema accepts, because the route
@@ -160,8 +162,8 @@ let test_unknown_datum_field_is_located _ =
      on the first datum reference it sees. *)
   expect_diagnostic
     "count: +/ [1; 2]\n\
-     signed: datum`later in tx`signatories\n\
-     require[\"x\"] signed"
+     held: datum`later\n\
+     require[\"x\"] held"
     ~code:"KARD-E2001" ~needle:"datum.later" ~line:2
 
 (** A datum field used at the wrong type is a located checker error under the

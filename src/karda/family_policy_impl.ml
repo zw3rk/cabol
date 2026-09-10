@@ -54,15 +54,17 @@ type legs = {
   authorized : string list;
   threshold : int;
   deadline : int option;
-  beneficiary : bool;
-      (** [datum.beneficiary in tx.signatories] -- the signer is read from the
-          Spending datum at run time, so one artifact serves every agreement
-          instead of one per beneficiary. Mutually exclusive with [authorized]:
-          a policy with both is refused rather than half-lowered. *)
-  deadline_datum : bool;
-      (** [tx.validity.from >= datum.deadline] -- the deadline read from the
-          datum alongside a literal [deadline]. At most one of the two forms
-          may appear. *)
+  signer_datum_field : string option;
+      (** [datum.<field> in tx.signatories] -- the signer is read from the
+          Spending datum at the Constr 0 index of [field] in [datum_fields].
+          Mutually exclusive with [authorized]: a policy with both is refused
+          rather than half-lowered. *)
+  validity_datum_field : string option;
+      (** [tx.validity.from >= datum.<field>] -- exclusive with a literal
+          [deadline]. At most one of the two forms may appear. *)
+  datum_fields : string list;
+      (** First unique [datum.<name>] in the program; Constr 0 index is the
+          position in this list. *)
   message : string option;
   sha256 : (string * S.span) option;
       (** FC06 leg: [sha256' redeemer.message = "<hex>"].  The literal is
@@ -272,26 +274,77 @@ let validity_bound env fuel left right =
       Some (Z.to_int k)
   | _ -> None
 
-(** [datum.beneficiary in tx.signatories] -- scalar membership with the needle
+(** First unique [datum.<name>] appearance in [expression], left-to-right. *)
+let rec collect_expr_datum_fields acc (expression : S.expr S.located) =
+  match expression.S.node with
+  | S.String_literal _ | S.Integer_literal _ | S.Name _ -> acc
+  | S.Projection [ "datum"; name ] ->
+      if name = "" || List.exists (String.equal name) acc then acc
+      else acc @ [ name ]
+  | S.Projection _ -> acc
+  | S.Array_literal values ->
+      List.fold_left collect_expr_datum_fields acc values
+  | S.Int_each value
+  | S.Credential_each value
+  | S.Lovelace_of value
+  | S.Sha256_of value
+  | S.Scan value
+  | S.Reduction (_, value) ->
+      collect_expr_datum_fields acc value
+  | S.Generic_each (_, values) ->
+      List.fold_left collect_expr_datum_fields acc values
+  | S.Equality_each (left, right)
+  | S.Mask_where (left, right)
+  | S.Membership (left, right)
+  | S.Greater_equal (left, right)
+  | S.Greater_than (left, right)
+  | S.Boolean_and (left, right)
+  | S.Boolean_or (left, right) ->
+      collect_expr_datum_fields (collect_expr_datum_fields acc left) right
+  | S.Alignment { left; right; on; missing } ->
+      List.fold_left collect_expr_datum_fields acc
+        [ left; right; on; missing ]
+  | S.Lookup (source, key, default) ->
+      let acc =
+        collect_expr_datum_fields (collect_expr_datum_fields acc source) key
+      in
+      (match default with
+       | None -> acc
+       | Some value -> collect_expr_datum_fields acc value)
+
+(** Constr 0 field order: first unique [datum.<name>] in the program. *)
+let program_datum_fields (program : S.program) =
+  List.fold_left
+    (fun acc (statement : S.statement S.located) ->
+      match statement.S.node with
+      | S.Binding { value; _ } -> collect_expr_datum_fields acc value
+      | S.Require { predicate; _ } -> collect_expr_datum_fields acc predicate
+      | S.Require_always_accept _ -> acc)
+    [] program
+
+(** [datum.<field> in tx.signatories] -- scalar membership with the needle
     read from the datum. The recogniser works on the surface syntax while
     {!Typed.check_program} is what proves the operands type-check
     (Payment_key_hash against the bounded signer projection), so this only
-    decides shape. *)
-let datum_beneficiary_signed env fuel needle haystack =
+    decides shape. Any field name is legal; Constr 0 index is first unique
+    use, not an English-name table. *)
+let datum_signer_field env fuel needle haystack =
   match (resolve env fuel needle, resolve env fuel haystack) with
-  | ( Some (S.Projection [ "datum"; "beneficiary" ]),
-      Some (S.Projection [ "tx"; "signatories" ]) ) ->
-      true
-  | _ -> false
+  | ( Some (S.Projection [ "datum"; field ]),
+      Some (S.Projection [ "tx"; "signatories" ]) )
+    when field <> "" ->
+      Some field
+  | _ -> None
 
-(** [tx.validity.from >= datum.deadline] -- the bound is the datum deadline
+(** [tx.validity.from >= datum.<field>] -- the bound is a datum int field
     rather than a source literal. *)
-let validity_datum_bound env fuel left right =
+let validity_datum_field env fuel left right =
   match (resolve env fuel left, resolve env fuel right) with
   | Some (S.Projection [ "tx"; "validity"; "from" ]),
-    Some (S.Projection [ "datum"; "deadline" ]) ->
-      true
-  | _ -> false
+    Some (S.Projection [ "datum"; field ])
+    when field <> "" ->
+      Some field
+  | _ -> None
 
 (** One expression as a complete paid-to fold with a literal credential.
     Binding names are free; the chain is matched structurally. Incomplete
@@ -354,8 +407,9 @@ let paid_to_leg env fuel : (string * int) option =
 [@@warning "-32"]
 
 let empty_legs paid =
-  { authorized = []; threshold = 0; deadline = None; beneficiary = false;
-    deadline_datum = false; message = None; sha256 = None; authority = None;
+  { authorized = []; threshold = 0; deadline = None;
+    signer_datum_field = None; validity_datum_field = None; datum_fields = [];
+    message = None; sha256 = None; authority = None;
     mints_one = false; paid; always = false; dispatch = None }
 
 (** Additive sidecar: [legs] keep base public spans; [signer_threshold_span],
@@ -521,10 +575,11 @@ let recognise_located (program : S.program) : recognition option =
           let signer_threshold_span = ref None and validity_span = ref None in
           let authorized_spans = ref None in
           let sha256_native = ref None in
-          let beneficiary = ref false and deadline_datum = ref false in
+          let signer_field = ref None and validity_field = ref None in
           let message = ref None and sha256 = ref None in
           let authority = ref None and minted_one = ref false in
           let paid = ref None in
+          let datum_fields = program_datum_fields program in
           List.iter
             (fun (part, public_span, native_span) ->
               match part with
@@ -541,21 +596,23 @@ let recognise_located (program : S.program) : recognition option =
                           deadline := Some found;
                           validity_span := Some native_span
                       | Some _ -> other := true
-                      | None ->
-                          if validity_datum_bound env fuel left right then
-                            if !deadline_datum then other := true
-                            else (
-                              deadline_datum := true;
-                              validity_span := Some native_span)
-                          else
-                            match paid_fold_of_ge env fuel left right with
-                            | Some found ->
-                                record_selected_paid paid other found
-                            | None -> other := true))
-              | S.Membership (needle, haystack) ->
-                  if datum_beneficiary_signed env fuel needle haystack then
-                    if !beneficiary then other := true else beneficiary := true
-                  else other := true
+                      | None -> (
+                          match validity_datum_field env fuel left right with
+                          | Some field when !validity_field = None ->
+                              validity_field := Some field;
+                              validity_span := Some native_span
+                          | Some _ -> other := true
+                          | None -> (
+                              match paid_fold_of_ge env fuel left right with
+                              | Some found ->
+                                  record_selected_paid paid other found
+                              | None -> other := true))))
+              | S.Membership (needle, haystack) -> (
+                  match datum_signer_field env fuel needle haystack with
+                  | Some field when !signer_field = None ->
+                      signer_field := Some field
+                  | Some _ -> other := true
+                  | None -> other := true)
               | S.Equality_each (left, right) -> (
                   match redeemer_equality env fuel left right with
                   | Some (`Message m) when !message = None -> message := Some m
@@ -583,48 +640,58 @@ let recognise_located (program : S.program) : recognition option =
                  ~validity_span:!validity_span
                  ~sha256_span:!sha256_native legs)
           in
+          let same_field_as_bytes_and_int =
+            match (!signer_field, !validity_field) with
+            | Some a, Some b -> String.equal a b
+            | _ -> false
+          in
           (* Anything unrecognised means this is not the family shape, and
              falling through beats compiling a policy we only partly understood. *)
           if !other then None
           else if !message <> None && !sha256 <> None then
             (* One redeemer cannot be both an exact message and a preimage. *)
             None
-          else if !deadline <> None && !deadline_datum then
+          else if !deadline <> None && !validity_field <> None then
             (* Two lower bounds is a different program than one; refuse rather
                than pick. *)
+            None
+          else if same_field_as_bytes_and_int then
             None
           else
               if !authority <> None || !minted_one then
                 if !signer <> None || !deadline <> None || !message <> None
-                   || !sha256 <> None || !beneficiary || !deadline_datum
+                   || !sha256 <> None || !signer_field <> None
+                   || !validity_field <> None
                    || !paid <> None
                 then None
                 else
                   finish
                     { (empty_legs None) with authority = !authority;
                       mints_one = !minted_one }
-              else if !beneficiary then
-                (* The datum-bound vesting shape: the beneficiary comes from
-                   the datum, optionally with a deadline from the datum or a
-                   literal one. A literal authorized set alongside it is a
-                   different policy, so it is refused here and surfaces as the
-                   checker's located "unknown projection" (the default schema
-                   has no datum fields) rather than being half-lowered. *)
+              else if !signer_field <> None then
+                (* Datum-bound vesting: a datum field is the signer, optionally
+                   with a validity bound from another datum field or a literal.
+                   A literal authorized set alongside it is a different policy,
+                   so it is refused here rather than being half-lowered. *)
                 if !signer <> None || !message <> None || !sha256 <> None
                    || !paid <> None
                 then None
                 else
                   finish
                     { (empty_legs None) with deadline = !deadline;
-                      beneficiary = true; deadline_datum = !deadline_datum }
+                      signer_datum_field = !signer_field;
+                      validity_datum_field = !validity_field;
+                      datum_fields }
               else
                 match !signer with
                 | None ->
                     if !message <> None || !sha256 <> None then None
-                    else if !deadline <> None && !paid = None && not !deadline_datum
+                    else if !deadline <> None && !paid = None
+                            && !validity_field = None
                     then
                       finish ({ (empty_legs None) with deadline = !deadline })
-                    else if !paid <> None && !deadline = None && not !deadline_datum
+                    else if !paid <> None && !deadline = None
+                            && !validity_field = None
                     then finish (empty_legs !paid)
                     else None
                 | Some (authorized, _spans, threshold) ->
@@ -633,8 +700,10 @@ let recognise_located (program : S.program) : recognition option =
                     else
                       finish
                         { (empty_legs !paid) with authorized; threshold;
-                          deadline = !deadline; beneficiary = false;
-                          deadline_datum = !deadline_datum;
+                          deadline = !deadline;
+                          signer_datum_field = None;
+                          validity_datum_field = !validity_field;
+                          datum_fields;
                           message = !message; sha256 = !sha256;
                           authority = None; mints_one = false }))
 

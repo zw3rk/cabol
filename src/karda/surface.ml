@@ -1369,14 +1369,17 @@ let compile_family_always_accept ?residual_mode ~path ~output_file ~accept_span 
   with Structured_refuse.Controlled error ->
     Structured_refuse.raise_invalid_argument error
 
-(** Compile the datum-bound vesting shape: the beneficiary (and, when stated,
-    the deadline) are read from the Spending datum at run time, so one
+(** Compile the datum-bound vesting shape: a signer field (and, when stated,
+    a validity field) is read from the Spending datum at run time, so one
     artifact serves every agreement.
 
-    Composition follows the fragment API's contract: bindings outermost (the
-    beneficiary at field 0, then the deadline at field 1), legs innermost
-    (validity, then the signer membership). The route carries the S-02
-    spending purpose gate, so a Minting context fails closed. *)
+    Constr 0 field index is the position of each unique [datum.<name>] in
+    [legs.datum_fields] (first unique appearance in the program). Typical
+    [datum.beneficiary] then [datum.deadline] stays 0 then 1 by that rule,
+    not a compiler table. Composition follows the fragment API's contract:
+    bindings outermost in index order, legs innermost (validity, then the
+    signer membership). The route carries the S-02 spending purpose gate, so
+    a Minting context fails closed. *)
 let compile_family_datum_bound_impl
     ?(residual_mode = Backend_artifacts.Residual)
     ~path ~output_file (legs : Family_policy.legs) :
@@ -1401,43 +1404,106 @@ let compile_family_datum_bound_impl
   let success =
     get (Fragment.unit_success ~scope ~site:(site "datum-vesting-accept" 1))
   in
-  (* The deadline leg is innermost: it runs only when the beneficiary binder
-     is in scope, which is the whole point of the binding. *)
-  let deadline_leg inner =
-    if legs.Family_policy.deadline_datum then
-      get
-        (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:1
-           ~element:Fragment.Datum_int ~site:(site "datum-deadline" 1)
-           ~reject:"karda: datum deadline unreadable"
-           ~body:(fun deadline ->
-             Fragment.validity_starts_at_or_after_bound ~scope
-               ~context_var:"ctx" ~deadline_var:deadline
-               ~site:(site "datum-vesting-validity" 1)
-               ~reject:"karda: validity lower bound is before the datum deadline"
-               ~success:inner))
-    else
-      match legs.Family_policy.deadline with
-      | None -> inner
-      | Some deadline ->
-          get
-            (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
-               ~deadline ~site:(site "datum-vesting-validity" 1)
-               ~reject:"karda: validity lower bound is before the deadline"
-               ~success:inner)
+  let signer_name = legs.Family_policy.signer_datum_field in
+  let validity_name = legs.Family_policy.validity_datum_field in
+  let fields =
+    match legs.Family_policy.datum_fields with
+    | _ :: _ as named -> named
+    | [] ->
+        List.filter_map
+          (fun x -> x)
+          [ signer_name;
+            (match validity_name with
+             | Some name when signer_name <> Some name -> Some name
+             | _ -> None) ]
+  in
+  let index_of name =
+    let rec loop i = function
+      | [] ->
+          fail
+            (Printf.sprintf "no Constr 0 index for datum.%s" name)
+      | field :: rest ->
+          if String.equal field name then i else loop (i + 1) rest
+    in
+    loop 0 fields
+  in
+  let needed =
+    let acc =
+      match signer_name with
+      | Some name -> [ (index_of name, Fragment.Datum_bytes, name) ]
+      | None -> []
+    in
+    match validity_name with
+    | Some name ->
+        List.sort
+          (fun (left, _, _) (right, _, _) -> compare left right)
+          ((index_of name, Fragment.Datum_int, name) :: acc)
+    | None -> acc
+  in
+  let rec nest binders_rev remaining =
+    match remaining with
+    | [] ->
+        let binders = List.rev binders_rev in
+        let lookup name = List.assoc name binders in
+        let after_validity =
+          match validity_name with
+          | Some name ->
+              get
+                (Fragment.validity_starts_at_or_after_bound ~scope
+                   ~context_var:"ctx" ~deadline_var:(lookup name)
+                   ~site:(site ("datum-vesting-validity-" ^ name) 1)
+                   ~reject:
+                     (Printf.sprintf
+                        "karda: validity lower bound is before the datum %s"
+                        name)
+                   ~success)
+          | None -> (
+              match legs.Family_policy.deadline with
+              | None -> success
+              | Some deadline ->
+                  get
+                    (Fragment.validity_starts_at_or_after ~scope
+                       ~context_var:"ctx" ~deadline
+                       ~site:(site "datum-vesting-validity" 1)
+                       ~reject:
+                         "karda: validity lower bound is before the deadline"
+                       ~success))
+        in
+        (match signer_name with
+         | Some name ->
+             Enrolled.signer_present_bound ~bounds:Enrolled.bounds
+               ~overflow_site:(site "datum-vesting-signers-overflow" 1)
+               ~overflow_reject:
+                 "tx.signatories length exceeds the enrolled bound"
+               ~scope ~context_var:"ctx" ~pkh_var:(lookup name)
+               ~site:(site ("datum-vesting-signer-" ^ name) 1)
+               ~reject:
+                 (Printf.sprintf "karda: the datum %s did not sign" name)
+               ~success:after_validity
+         | None -> Ok after_validity)
+    | (index, element, name) :: rest ->
+        Fragment.with_datum_field ~scope ~context_var:"ctx" ~index ~element
+          ~site:(site ("datum-" ^ name) 1)
+          ~reject:(Printf.sprintf "karda: datum %s unreadable" name)
+          ~body:(fun var -> nest ((name, var) :: binders_rev) rest)
   in
   let fragment =
-    get
-      (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:0
-         ~element:Fragment.Datum_bytes ~site:(site "datum-beneficiary" 1)
-         ~reject:"karda: datum beneficiary unreadable"
-         ~body:(fun beneficiary ->
-           let valid = deadline_leg success in
-           Enrolled.signer_present_bound ~bounds:Enrolled.bounds
-             ~overflow_site:(site "datum-vesting-signers-overflow" 1)
-             ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
-             ~scope ~context_var:"ctx"
-             ~pkh_var:beneficiary ~site:(site "datum-vesting-signer" 1)
-             ~reject:"karda: the datum beneficiary did not sign" ~success:valid))
+    match (signer_name, validity_name, needed) with
+    | None, None, [] ->
+        (* Public empty-legs compile: still a datum-bytes field-0 residual. *)
+        get
+          (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:0
+             ~element:Fragment.Datum_bytes ~site:(site "datum-field" 1)
+             ~reject:"karda: datum field unreadable"
+             ~body:(fun pkh ->
+               Enrolled.signer_present_bound ~bounds:Enrolled.bounds
+                 ~overflow_site:(site "datum-vesting-signers-overflow" 1)
+                 ~overflow_reject:
+                   "tx.signatories length exceeds the enrolled bound"
+                 ~scope ~context_var:"ctx" ~pkh_var:pkh
+                 ~site:(site "datum-vesting-signer" 1)
+                 ~reject:"karda: the datum field did not sign" ~success))
+    | _ -> get (nest [] needed)
   in
   compile_owned_fragment ~path ~output_file
     ~program_name:"karda-datum-vesting"
@@ -1736,8 +1802,9 @@ let family_policy_legs_of_impl (legs : Family_policy_impl.legs) :
     Family_policy.authorized = legs.Family_policy_impl.authorized;
     threshold = legs.Family_policy_impl.threshold;
     deadline = legs.Family_policy_impl.deadline;
-    beneficiary = legs.Family_policy_impl.beneficiary;
-    deadline_datum = legs.Family_policy_impl.deadline_datum;
+    signer_datum_field = legs.Family_policy_impl.signer_datum_field;
+    validity_datum_field = legs.Family_policy_impl.validity_datum_field;
+    datum_fields = legs.Family_policy_impl.datum_fields;
     message = legs.Family_policy_impl.message;
     sha256 = legs.Family_policy_impl.sha256;
     authority = legs.Family_policy_impl.authority;
@@ -2231,9 +2298,10 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
                ~accept_span ()
-         | Some { legs; _ } when legs.Family_policy.beneficiary ->
-             (* Datum-bound vesting: the beneficiary (and deadline, when stated)
-                are read from the datum, not baked into the artifact. The
+         | Some { legs; _ } when legs.Family_policy.signer_datum_field <> None ->
+             (* Datum-bound vesting: a datum field (and a validity field, when
+                stated) is read from the datum, not baked into the artifact.
+                Constr 0 indices follow first unique [datum.<name>] use. The
                 recogniser refuses every other combination, so this case owns
                 the shape alone. *)
              compile_family_datum_bound_impl
@@ -2356,7 +2424,8 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                    vacuous = false;
                    mode = None;
                  }
-         | Some { legs; authorized_spans; _ } when legs.Family_policy.deadline_datum ->
+         | Some { legs; authorized_spans; _ }
+           when legs.Family_policy.validity_datum_field <> None ->
              compile_datum_deadline_legs_impl ~path ~output_file
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
