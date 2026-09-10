@@ -39,3 +39,18 @@ Not this slice: full Horn SLD, deleting `--flagship` from the binaries.
 | CardaLog | `WO-GEN5-CARDALOG.md` |
 
 No Co-authored-by. No push. ACL per lane. TDD −/+.
+
+## Slice 5 landed (2026-09-10)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | Nested `call Inner` from Outer already unfolded. Minting `MintsExactlyOne` is teaching-owned. Spending+mint fail-closes PASC-P5-E022. |
+| AdaBasic | Nested FUNCTION F/G. Structural mint-only MINTING compiles (not E2402). SPENDING+mint fail-closes. |
+| Karda | Named `minted`/`ok` DAG already lowered. Mixed spending+mint fail-closes. |
+| CardaLog | Finite helper DAG unfold. User-head `go :- mints_exactly_one` is Minting. |
+
+Focused suites: `test_gen5_nested_mint` on all four lanes. GEN-4 still green.
+
+Not done: full Horn SLD; deleting `--flagship` / compile-contract from the binaries.
