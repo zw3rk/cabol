@@ -23,6 +23,13 @@
     A literal validity bound beside the redeemer is kept so lowering can
     refuse the mix (KARD-E2216) rather than drop a leg.
 
+    GEN-7: Karda has no purpose keyword. Authority-spent is the remaining
+    minting primitive without an FC04 catalog ([fc04], [oneshot], [nft]).
+    Binding names stay free: a nested [spent] / [ok] DAG, or a direct
+    [require] of [|/ (tx.inputs.txid = t & tx.inputs.index = i)], lowers
+    to the minting residual. A spending signer conjoined with authority
+    is refused rather than dropping a leg.
+
     FC00 is enrolled here as its own leg: [require_always_accept["..."]] as
     the whole program is the unconditional always-accept policy, lowered to
     the same shared purpose-gated accept-all residual the other three family

@@ -2310,8 +2310,10 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                ~path ~output_file legs
          | Some { legs; _ } when legs.Family_policy.authority <> None
                           || legs.Family_policy.mints_one ->
-             (* FC04: a MINTING validator, so it carries the Minting purpose
-                gate rather than the Spending one.
+             (* Minting residual: GEN-5 mint-exactly-one and GEN-7
+                authority-spent (with or without mint-one). Binding names
+                stay free; no FC04 English catalog is required. The
+                ScriptInfo purpose gate is Minting, not Spending.
 
                 Verified blocker (WO-FC03-FC04-KARDA §4): the typed schema only
                 exposes [tx.mint.quantity]; there is no general typed projection
