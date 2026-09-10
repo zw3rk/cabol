@@ -6,9 +6,9 @@ Typed Horn/Datalog fixtures for the **CardaLog** frontend
 ## Product surface (2026-08-27 retirement)
 
 No-flag `cardalog compile`, `check`, `format`, `plan`, `explain`, `eval`,
-`cost`, and `map` all use the **native bounded-auth** typed route. Family
-FC01/FC03/FC05 cells compile via `--flagship fc01|fc03|fc05` with canonical
-retained sources (`fc01_live.clog`, etc.).
+`cost`, and `map` all use the **native bounded-auth** typed route, falling
+through to family ports / `Surface.compile`. `--flagship fc01|fc03|fc05`
+remains an optional overlay on `compile` and is not a second lowerer.
 
 Legacy line `.clog` (`FACT`, `THRESHOLD`, `:- residual_sc`, …) is archived
 under `legacy/` and is not a public compile path.

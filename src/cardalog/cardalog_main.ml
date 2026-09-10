@@ -3,9 +3,9 @@
     Public [cardalog compile FILE] owns the product: bounded-auth when that
     specialization matches, otherwise [Family_ports] / [Surface.compile].
     [--flagship fc01|fc03|fc05] remains an optional catalog overlay; it is
-    not required when the source already states the policy. Parse and IO
-    failures stay final. The retired line [.clog] surface is not reachable
-    from this binary. *)
+    not a second lowerer and is not required when the source already states
+    the policy. Parse and IO failures stay final. The retired line [.clog]
+    surface is not reachable from this binary. *)
 
 open Cabol_cardalog
 
@@ -548,29 +548,6 @@ let cmd_version () =
   print_endline version_string;
   0
 
-let cmd_compile_flagship (path : string) (out_opt : string option)
-    ~(source_map : bool) (flagship : Cardalog_tooling.flagship)
-    ~family_diagnostic : int =
-  match Cardalog_tooling.compile_flagship ~input_file:path flagship with
-  | Error message ->
-      if family_diagnostic then (
-        (* Flagship path has no structured prepare failure; keep empty machine
-           output rather than inventing a Surface re-parse. *)
-        flush stdout;
-        print_string "";
-        1)
-      else (
-        prerr_endline (Printf.sprintf "cardalog compile: %s" message);
-        1)
-  | Ok artifact ->
-      let uplc_path =
-        match out_opt with
-        | Some p -> Some p
-        | None when source_map -> Some (default_uplc_path path)
-        | None -> None
-      in
-      emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map artifact
-
 let cmd_compile_native (path : string) (out_opt : string option)
     ~(source_map : bool) ~family_diagnostic : int =
   match Cardalog_tooling.compile_bounded_auth_structured ~input_file:path with
@@ -585,6 +562,14 @@ let cmd_compile_native (path : string) (out_opt : string option)
         | None -> None
       in
       emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map artifact
+
+let cmd_compile_flagship (path : string) (out_opt : string option)
+    ~(source_map : bool) (_flagship : Cardalog_tooling.flagship)
+    ~family_diagnostic : int =
+  (* GEN-8: [--flagship] stays in argv as an optional overlay. It is not a
+     second lowerer and must not pin compile to retained canonical bytes.
+     Lowering is the same general path as [cardalog compile FILE]. *)
+  cmd_compile_native path out_opt ~source_map ~family_diagnostic
 
 let parse_public_compile_args args =
   let duplicate flag = Error ("cardalog compile: duplicate " ^ flag) in

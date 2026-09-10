@@ -771,15 +771,16 @@ let typed_query_line (src : string) : int option =
 
 (** The single message naming the boundary a fully typed program hits: the
     general compile route lowers the line-oriented surface grammar only;
-    typed Datalog compiles through the canonical flagship fixtures and the
-    bounded-auth native route. *)
+    typed Datalog compiles through family ports / bounded-auth on the
+    default [cardalog compile FILE] path. [--flagship] is not a second
+    lowerer. *)
 let typed_no_route_message : string =
   "typed Datalog program: no general typed Datalog compile route exists. \
    This route compiles the line-oriented surface grammar (FACT / THRESHOLD \
    / PREDICATE / COLUMN / FORBID / RULE / tx_* policy legs). Typed programs \
-   compile only through the canonical flagship routes (cardalog compile \
-   --flagship fc01|fc03|fc05, which accept the exact canonical fixture \
-   source only) or the default bounded-auth route (cardalog compile FILE)"
+   compile through the default route (cardalog compile FILE) when they match \
+   a family port or bounded-auth. [--flagship fc01|fc03|fc05] is an optional \
+   overlay and is not a second lowerer"
 
 (** Improve a line-grammar parse error by consulting the typed Datalog
     grammar ([Syntax.parse]):
