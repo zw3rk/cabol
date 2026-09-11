@@ -392,7 +392,7 @@ let validate_layout (program : S.program) =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Require _ -> true
-        | S.Binding _ | S.Require_always_accept _ -> false)
+        | S.Purpose _ | S.Binding _ | S.Require_always_accept _ -> false)
       program
   in
   match requires with

@@ -56,6 +56,7 @@ let first_span = function
   | [] -> point
   | first :: rest ->
       let statement_span = function
+        | S.{ span; node = S.Purpose _ } -> span
         | S.{ span; node = S.Binding _ } -> span
         | S.{ span; node = S.Require _ } -> span
         | S.{ span; node = S.Require_always_accept _ } -> span

@@ -2,13 +2,16 @@
 
     The C6b flagship route compiles the retained canonical integer-dispatch
     fixture ([Fc05_dispatch_plan]); this module compiles the FAMILY port shape:
-    Constr redeemer tags ([selected_claim]/[selected_cancel]), Spending
-    Just-datum [vault_datum] binders, and claim/cancel legs stated by that
-    source's own comparisons. *)
+    Constr redeemer tags ([selected_claim]/[selected_cancel] or user-named
+    [selected_take]/[selected_drop] pairs), Spending Just-datum product
+    binders, and take/claim vs drop/cancel legs stated by that source's own
+    comparisons. Named [fc05_claim] heads remain valid; they are not
+    required. *)
 
 val is_dispatch_port : Checked.program -> bool
 (** Does the checked program carry the dispatch marker — both a
-    [selected_claim] and a [selected_cancel] rule? *)
+    [selected_claim] and a [selected_cancel] rule, or a generic two-arm
+    selection graph with source tags? *)
 
 val try_compile :
   filename:string ->

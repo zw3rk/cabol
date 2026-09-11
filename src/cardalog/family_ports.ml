@@ -469,13 +469,32 @@ let is_tx_relation name =
 let is_always_accept_name name =
   String.equal name "always_accept" || String.equal name "accept"
 
+let is_purpose_predicate name =
+  String.equal name "purpose" || String.equal name "script_purpose"
+
 (** Enrolled Cardano primitives: they are not user helpers and must not be
     unfolded away. [mints_exactly_one] is the minting catalog atom.
-    [always_accept] / [accept] are the GEN-7 empty-conjunction atoms. *)
+    [always_accept] / [accept] are the GEN-7 empty-conjunction atoms.
+    [purpose] / [script_purpose] are the GEN-10 Cardano purpose atoms. *)
 let is_enrolled_primitive name =
   is_tx_relation name
   || String.equal name "mints_exactly_one"
   || is_always_accept_name name
+  || is_purpose_predicate name
+
+let guard_of_kernel_purpose = function
+  | Cabol_kernel.Script_context.Spending ->
+      Cabol_backend.Residual_sc_fragment.Guard_spending
+  | Cabol_kernel.Script_context.Minting ->
+      Cabol_backend.Residual_sc_fragment.Guard_minting
+  | Cabol_kernel.Script_context.Rewarding ->
+      Cabol_backend.Residual_sc_fragment.Guard_rewarding
+  | Cabol_kernel.Script_context.Certifying ->
+      Cabol_backend.Residual_sc_fragment.Guard_certifying
+  | Cabol_kernel.Script_context.Voting ->
+      Cabol_backend.Residual_sc_fragment.Guard_voting
+  | Cabol_kernel.Script_context.Proposing ->
+      Cabol_backend.Residual_sc_fragment.Guard_proposing
 
 let is_var_term t =
   match term_id t with Some (Tid_var _) -> true | _ -> false
@@ -919,11 +938,22 @@ let compile_mints_exactly_one_fragment_exact ?output_file ?optimization ~filenam
                ~params:[ head_param ] ~body ~error_span:rule.head.span
                ~purpose:Cabol_kernel.Script_context.Minting fragment))
 
-(** GEN-7: empty enrolled conjunction under a user head. Same S-02 Spending
-    gate as line-oriented [always_accept.]; the English name is not required. *)
+(** GEN-7/GEN-10: empty enrolled conjunction under a user head. Default
+    purpose is Spending (same S-02 gate as line-oriented [always_accept.]).
+    A Cardano purpose atom selects another ScriptInfo constructor. *)
 let compile_user_head_always_accept_fragment_exact ?output_file ?optimization
-    ~filename ~source ~head ~head_span ~error_span () =
+    ?(purpose = Cabol_kernel.Script_context.Spending) ~filename ~source ~head
+    ~head_span ~error_span () =
   let site = fragment_site ~input_file:filename in
+  let guard = guard_of_kernel_purpose purpose in
+  let seed =
+    match purpose with
+    | Cabol_kernel.Script_context.Spending ->
+        "cardalog-family-always-accept-v1"
+    | other ->
+        "cardalog-family-always-accept-v1-"
+        ^ Cabol_kernel.Script_context.purpose_to_string other
+  in
   match Fragment.make_scope "cardalog-family-always-accept" with
   | Error e ->
       Some
@@ -935,8 +965,8 @@ let compile_user_head_always_accept_fragment_exact ?output_file ?optimization
         (match Fragment.unit_success ~scope ~site:(site head head_span) with
          | Error e -> Error e
          | Ok finish ->
-             Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
-               ~scope ~context_var:head
+             Fragment.with_decoded_context ~purpose:guard ~scope
+               ~context_var:head
                ~decoder_use_site:(site (head ^ "_context") head_span)
                ~stable_projection_site:None
                ~reject:(head ^ ": malformed ScriptContext")
@@ -950,11 +980,10 @@ let compile_user_head_always_accept_fragment_exact ?output_file ?optimization
       | Ok fragment ->
           Some
             (compile_family_fragment_exact ?output_file ?optimization ~filename
-               ~source ~seed:"cardalog-family-always-accept-v1"
+               ~source ~seed
                ~program_name:("CardaLog-family-" ^ head)
                ~params:[ head ]
-               ~body:(Fragment.term fragment) ~error_span
-               ~purpose:Cabol_kernel.Script_context.Spending fragment))
+               ~body:(Fragment.term fragment) ~error_span ~purpose fragment))
 
 let compile_validity_only_fragment_exact ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(lower_goal : Checked.goal) ~deadline
@@ -2236,7 +2265,9 @@ let try_mints_exactly_one_exact ?output_file ?optimization ~filename ~source
   | _ -> None
 
 let is_user_always_accept_head name =
-  (not (is_tx_relation name)) && not (String.equal name "mints_exactly_one")
+  (not (is_tx_relation name))
+  && (not (String.equal name "mints_exactly_one"))
+  && not (is_purpose_predicate name)
 
 let user_head_inventory_ok checked ~declaration_sigs ~fact_predicates ~rule_count
     ~query_count =
@@ -2338,6 +2369,220 @@ let try_user_head_always_accept_exact ?output_file ?optimization ~filename
           | _ -> None)
       | _ -> None)
   | _ -> None
+
+let purpose_facts (checked : Checked.program) =
+  List.filter_map
+    (function
+      | { Checked.form = Checked.Fact atom; _ }
+        when is_purpose_predicate atom.predicate ->
+          Some atom
+      | _ -> None)
+    checked
+
+let catalog_purpose_name name =
+  let lower = String.lowercase_ascii name in
+  String.length lower >= 3
+  && String.sub lower 0 2 = "fc"
+  &&
+  let rec digits i =
+    i = String.length lower
+    || ((lower.[i] >= '0' && lower.[i] <= '9') && digits (i + 1))
+  in
+  digits 2
+
+let purpose_unstated ~span detail =
+  refused ~code:"CLOG-E2783" ~span
+    (Printf.sprintf
+       "purpose unstated: a Cardano script purpose must be a purpose atom \
+        (spending, minting, rewarding, certifying, voting, proposing); %s"
+       detail)
+
+let cardano_purpose_of_term (term : Checked.term) =
+  match term.source with
+  | Syntax.Atom name ->
+      if catalog_purpose_name name then
+        Error
+          (purpose_unstated ~span:term.span
+             (Printf.sprintf "catalog name `%s` is forbidden" name))
+      else (
+        match Cabol_kernel.Script_context.purpose_of_string name with
+        | Some purpose -> Ok purpose
+        | None ->
+            Error
+              (purpose_unstated ~span:term.span
+                 (Printf.sprintf "`%s` is not a Cardano script purpose" name)))
+  | Syntax.String_literal value ->
+      Error
+        (purpose_unstated ~span:term.span
+           (Printf.sprintf
+              "quoted catalog names such as %S are forbidden" value))
+  | Syntax.Integer_literal n ->
+      Error
+        (purpose_unstated ~span:term.span
+           (Printf.sprintf "integer %s is not a Cardano script purpose"
+              (Z.to_string n)))
+  | Syntax.Variable name ->
+      Error
+        (purpose_unstated ~span:term.span
+           (Printf.sprintf "variable `%s` does not state a script purpose" name))
+  | Syntax.Compound _ ->
+      Error
+        (purpose_unstated ~span:term.span
+           "a compound term does not state a Cardano script purpose")
+
+let purpose_decl_sigs checked purpose_pred head_sigs =
+  match find_declaration checked purpose_pred with
+  | Some declaration -> decl_sig_of declaration :: head_sigs
+  | None -> head_sigs
+
+(** GEN-10: [purpose(certifying).] / [script_purpose(proposing).] plus a
+    nullary user head compile as purpose-gated always-accept. Catalog
+    spellings [purpose("fc00")] / [purpose(fc00)] fail closed here rather
+    than silently Spending. Extra unexplained Horn is owned and refused. *)
+let try_user_head_purpose_always_accept_exact ?output_file ?optimization
+    ~filename ~source (checked : Checked.program) =
+  match purpose_facts checked with
+  | [] -> None
+  | purpose_atom :: extra_purpose -> (
+      let refuse_owned span message =
+        Some (refused ~code:"CLOG-E2783" ~span message)
+      in
+      let emit ~head ~head_span ~error_span purpose =
+        compile_user_head_always_accept_fragment_exact ?output_file
+          ?optimization ~purpose ~filename ~source ~head ~head_span ~error_span
+          ()
+      in
+      let resolve_purpose () =
+        if extra_purpose <> [] then
+          Error
+            (purpose_unstated ~span:purpose_atom.span
+               "the script purpose is stated more than once")
+        else
+          match purpose_atom.arguments with
+          | [ term ] -> cardano_purpose_of_term term
+          | _ ->
+              Error
+                (purpose_unstated ~span:purpose_atom.span
+                   "the purpose fact must carry one Cardano purpose atom")
+      in
+      let queries =
+        List.filter_map
+          (function
+            | { Checked.form = Checked.Query query; _ } -> Some query
+            | _ -> None)
+          checked
+      in
+      match rules checked, queries with
+      | [], [] -> (
+          match
+            List.filter_map
+              (function
+                | { Checked.form = Checked.Fact atom; _ }
+                  when not (is_purpose_predicate atom.predicate) ->
+                    Some atom
+                | _ -> None)
+              checked
+          with
+          | [ atom ]
+            when atom.arguments = []
+                 && is_user_always_accept_head atom.predicate
+                 &&
+                 match find_declaration checked atom.predicate with
+                 | Some head_d when nullary_semidet head_d ->
+                     user_head_inventory_ok checked
+                       ~declaration_sigs:
+                         (purpose_decl_sigs checked purpose_atom.predicate
+                            [ decl_sig_of head_d ])
+                       ~fact_predicates:
+                         [ purpose_atom.predicate; atom.predicate ]
+                       ~rule_count:0 ~query_count:0
+                 | _ -> false -> (
+              match resolve_purpose () with
+              | Error outcome -> Some outcome
+              | Ok purpose ->
+                  emit ~head:atom.predicate ~head_span:atom.span
+                    ~error_span:atom.span purpose)
+          | _ ->
+              refuse_owned purpose_atom.span
+                "purpose unstated: extra unexplained Horn accompanies the \
+                 purpose fact; a purpose-gated accept is a nullary user head \
+                 plus one Cardano purpose atom")
+      | [], [ query ] -> (
+          match query.goals with
+          | [ goal ]
+            when (not goal.negated)
+                 && Option.is_none goal.aggregate
+                 && Option.is_none goal.comparison
+                 && goal.atom.arguments = []
+                 && is_user_always_accept_head goal.atom.predicate
+                 &&
+                 match find_declaration checked goal.atom.predicate with
+                 | Some head_d when nullary_semidet head_d ->
+                     user_head_inventory_ok checked
+                       ~declaration_sigs:
+                         (purpose_decl_sigs checked purpose_atom.predicate
+                            [ decl_sig_of head_d ])
+                       ~fact_predicates:[ purpose_atom.predicate ]
+                       ~rule_count:0 ~query_count:1
+                 | _ -> false -> (
+              match resolve_purpose () with
+              | Error outcome -> Some outcome
+              | Ok purpose ->
+                  emit ~head:goal.atom.predicate ~head_span:goal.atom.span
+                    ~error_span:query.span purpose)
+          | _ ->
+              refuse_owned purpose_atom.span
+                "purpose unstated: extra unexplained Horn accompanies the \
+                 purpose fact; a purpose-gated accept is a nullary user head \
+                 plus one Cardano purpose atom")
+      | [ rule ], []
+        when is_user_always_accept_head (head_name rule)
+             && rule.head.arguments = []
+             && not (is_enrolled_primitive (head_name rule)) -> (
+          match rule.body with
+          | [ accept_goal ]
+            when (not accept_goal.negated)
+                 && Option.is_none accept_goal.aggregate
+                 && Option.is_none accept_goal.comparison
+                 && is_always_accept_name accept_goal.atom.predicate
+                 && accept_goal.atom.arguments = [] -> (
+              match
+                ( find_declaration checked (head_name rule),
+                  find_declaration checked accept_goal.atom.predicate )
+              with
+              | Some head_d, Some accept_d
+                when nullary_semidet head_d && nullary_semidet accept_d
+                     && residual_program_ok checked rule
+                          ~declaration_sigs:
+                            (purpose_decl_sigs checked purpose_atom.predicate
+                               [
+                                 always_accept_sig accept_d.name;
+                                 decl_sig_of head_d;
+                               ])
+                          ~fact_predicates:[ purpose_atom.predicate ]
+                          ~body_slots:
+                            [
+                              Atom_slot
+                                { predicate = accept_d.name; arity = 0 };
+                            ]
+                          ~required_head:(head_name rule) -> (
+                  match resolve_purpose () with
+                  | Error outcome -> Some outcome
+                  | Ok purpose ->
+                      emit ~head:(head_name rule) ~head_span:rule.head.span
+                        ~error_span:rule.head.span purpose)
+              | _ ->
+                  refuse_owned purpose_atom.span
+                    "purpose unstated: extra unexplained Horn accompanies \
+                     the purpose fact")
+          | _ ->
+              refuse_owned purpose_atom.span
+                "purpose unstated: extra unexplained Horn accompanies the \
+                 purpose fact")
+      | _ ->
+          refuse_owned purpose_atom.span
+            "purpose unstated: extra unexplained Horn accompanies the \
+             purpose fact")
 
 let compile_signer_message_fragment_exact ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(sig_goal : Checked.goal)
@@ -3103,7 +3348,8 @@ let unfold_helper_dag (checked : Checked.program) =
     matchers remain fallbacks of the same slot graphs. GEN-6 admits
     sha256+signer under user names ([payee]/[lock]/[go]); named
     [buyer]/[hashlock]/[fc06_claim] remains a fallback of that slot graph.
-    Two-arm Constr dispatch stays on the named FC05/FC06 matchers.
+    Two-arm Constr dispatch accepts user-named heads and source tags;
+    named [try_fc05_*] / [try_fc06_*] remain fallbacks.
     [residual_program_ok] slot checks keep a weaker port from stealing extra
     paid/validity/hashlock legs: signer+paid must evaluate the paid
     threshold, never ignore it as signer-only. The sha256+signer port
@@ -3115,7 +3361,11 @@ let unfold_helper_dag (checked : Checked.program) =
     is exactly [mints_exactly_one] compiles as Minting without FC04
     catalog names. GEN-7: a nullary user fact/query [go.] (or
     [go :- always_accept]) compiles as Spending always-accept without
-    [fc00_*] names. *)
+    [fc00_*] names. GEN-10: a Cardano purpose atom
+    [purpose(certifying).] gates that empty conjunction; catalog
+    [purpose("fc00")] fail-closes. Two-arm Constr dispatch accepts
+    user-named heads ([take]/[drop]) on the generic port; named
+    [try_fc05_*] / [try_fc06_*] remain fallbacks. *)
 let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   let run checked =
     first_some
@@ -3130,6 +3380,8 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
         try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
         try_mints_exactly_one_exact ?output_file ?optimization ~filename ~source
           checked;
+        try_user_head_purpose_always_accept_exact ?output_file ?optimization
+          ~filename ~source checked;
         try_user_head_always_accept_exact ?output_file ?optimization ~filename
           ~source checked;
         try_sha256_signer_exact ?output_file ?optimization ~filename ~source
@@ -3150,6 +3402,26 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
       | None -> None
       | Some unfolded -> run unfolded)
 
+let syntax_purpose_non_primitive (syntax : Syntax.program) =
+  let term_is_non_primitive (term : Syntax.term Syntax.located) =
+    match term.node with
+    | Syntax.Atom name ->
+        Option.is_none (Cabol_kernel.Script_context.purpose_of_string name)
+    | Syntax.String_literal _ | Syntax.Integer_literal _ | Syntax.Variable _
+    | Syntax.Compound _ ->
+        true
+  in
+  List.find_map
+    (fun (statement : Syntax.statement Syntax.located) ->
+      match statement.node with
+      | Syntax.Fact atom when is_purpose_predicate atom.node.predicate.node -> (
+          match atom.node.arguments with
+          | [ term ] when term_is_non_primitive term -> Some term.span
+          | [] | _ :: _ -> Some atom.span)
+      | Syntax.Fact _ | Syntax.Predicate _ | Syntax.Rule _ | Syntax.Query _ ->
+          None)
+    syntax
+
 let try_typed_residual ~filename src =
   match Cardalog_public_private.current () with
   | Some context ->
@@ -3162,7 +3434,14 @@ let try_typed_residual ~filename src =
       match Checked.check_declarative_program syntax with
       | Error error when String.equal error.code "CLOG-E2013" ->
           Some (payment_key_hash_literal_error_outcome error)
-      | Error _ -> None
+      | Error _ -> (
+          match syntax_purpose_non_primitive syntax with
+          | Some span ->
+              Some
+                (purpose_unstated ~span
+                   "catalog names such as purpose(\"fc00\") / purpose(fc00) \
+                    are forbidden")
+          | None -> None)
       | Ok checked ->
           first_some
             [

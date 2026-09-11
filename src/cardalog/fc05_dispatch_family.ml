@@ -13,9 +13,11 @@
 
     Fail-closed: the program must state a datum product and the Constr
     skeleton. Anything else that still carries the
-    [selected_claim]/[selected_cancel] marker is refused with a located
-    diagnostic rather than silently lowered. Named [fc05_claim] heads remain
-    valid when the source declares them; they are not required. *)
+    [selected_claim]/[selected_cancel] marker, or a generic two-arm
+    selection graph with source tags, is refused with a located diagnostic
+    rather than silently lowered. Named [fc05_claim] heads remain valid
+    when the source declares them; they are not required. User heads
+    [take]/[drop] with [take_tag]/[drop_tag] compile on the same port. *)
 
 module Enrolled = Cabol_backend.Enrolled_sc_fragment
 
@@ -115,21 +117,143 @@ let term_var (term : Checked.term) =
 let plain_goal (goal : Checked.goal) =
   (not goal.negated) && Option.is_none goal.aggregate && Option.is_none goal.comparison
 
+type dispatch_names = {
+  claim_tag : string;
+  cancel_tag : string;
+  selected_claim : string;
+  selected_cancel : string;
+}
+
+let classic_dispatch_names =
+  {
+    claim_tag = "claim_tag";
+    cancel_tag = "cancel_tag";
+    selected_claim = "selected_claim";
+    selected_cancel = "selected_cancel";
+  }
+
+let unary_var_of atom =
+  match atom.Checked.arguments with
+  | [ term ] -> term_var term
+  | _ -> None
+
+let selection_tag_of_rule (rule : Checked.rule) =
+  match rule.head.arguments, rule.body with
+  | [ head_arg ], [ redeemer; tag ]
+    when plain_goal redeemer && plain_goal tag
+         && redeemer.atom.predicate = "tx_redeemer_constr"
+         && List.length redeemer.atom.arguments = 1
+         && List.length tag.atom.arguments = 1 -> (
+      match term_var head_arg, unary_var_of redeemer.atom, unary_var_of tag.atom with
+      | Some action, Some bound, Some checked
+        when action = bound && bound = checked ->
+          Some (rule.head.predicate, tag.atom.predicate)
+      | _ -> None)
+  | _ -> None
+
+let selection_pairs program = List.filter_map selection_tag_of_rule (rules program)
+
+let body_has_pred (rule : Checked.rule) name =
+  List.exists (fun (g : Checked.goal) -> g.atom.predicate = name) rule.body
+
+let is_claim_like (rule : Checked.rule) =
+  body_has_pred rule "tx_validity_lower" || body_has_pred rule "tx_output"
+
+let discover_generic_dispatch_names program span =
+  match selection_pairs program with
+  | [ (sel_a, tag_a); (sel_b, tag_b) ]
+    when sel_a <> sel_b && tag_a <> tag_b -> (
+      let legs =
+        List.filter
+          (fun (r : Checked.rule) ->
+            let name = head_name r in
+            name <> sel_a && name <> sel_b)
+          (rules program)
+      in
+      match legs with
+      | [ leg1; leg2 ] -> (
+          let uses sel (rule : Checked.rule) = body_has_pred rule sel in
+          let assign ~claim_sel ~cancel_sel ~claim_tag ~cancel_tag =
+            Ok
+              {
+                claim_tag;
+                cancel_tag;
+                selected_claim = claim_sel;
+                selected_cancel = cancel_sel;
+              }
+          in
+          match uses sel_a leg1, uses sel_b leg1, uses sel_a leg2, uses sel_b leg2 with
+          | true, false, false, true ->
+              if is_claim_like leg1 && not (is_claim_like leg2) then
+                assign ~claim_sel:sel_a ~cancel_sel:sel_b ~claim_tag:tag_a
+                  ~cancel_tag:tag_b
+              else if is_claim_like leg2 && not (is_claim_like leg1) then
+                assign ~claim_sel:sel_b ~cancel_sel:sel_a ~claim_tag:tag_b
+                  ~cancel_tag:tag_a
+              else
+                error "CLOG-E2772" span
+                  "FC05 dispatch port: expected one take/claim rule with a \
+                   paid or validity comparison and one drop/cancel rule that \
+                   only checks a signer"
+          | false, true, true, false ->
+              if is_claim_like leg1 && not (is_claim_like leg2) then
+                assign ~claim_sel:sel_b ~cancel_sel:sel_a ~claim_tag:tag_b
+                  ~cancel_tag:tag_a
+              else if is_claim_like leg2 && not (is_claim_like leg1) then
+                assign ~claim_sel:sel_a ~cancel_sel:sel_b ~claim_tag:tag_a
+                  ~cancel_tag:tag_b
+              else
+                error "CLOG-E2772" span
+                  "FC05 dispatch port: expected one take/claim rule with a \
+                   paid or validity comparison and one drop/cancel rule that \
+                   only checks a signer"
+          | _ ->
+              error "CLOG-E2772" span
+                "FC05 dispatch port: expected one policy rule per selection \
+                 predicate")
+      | _ ->
+          error "CLOG-E2772" span
+            "FC05 dispatch port: expected two policy heads besides the two \
+             selection rules")
+  | _ ->
+      error "CLOG-E2772" span
+        "FC05 dispatch port: expected two selection rules of the form \
+         Sel(A) :- tx_redeemer_constr(A), Tag(A)."
+
+let discover_dispatch_names program span =
+  let heads = List.map head_name (rules program) in
+  if
+    List.mem classic_dispatch_names.selected_claim heads
+    && List.mem classic_dispatch_names.selected_cancel heads
+  then Ok classic_dispatch_names
+  else discover_generic_dispatch_names program span
+
 let is_dispatch_port (program : Checked.program) =
   let heads = List.map (fun (r : Checked.rule) -> head_name r) (rules program) in
-  List.mem "selected_claim" heads && List.mem "selected_cancel" heads
+  (List.mem "selected_claim" heads && List.mem "selected_cancel" heads)
+  ||
+  match selection_pairs program with
+  | [ (sel_a, tag_a); (sel_b, tag_b) ]
+    when sel_a <> sel_b && tag_a <> tag_b && List.length (rules program) = 4 ->
+      true
+  | _ -> false
 
-let known_relation_specs =
+let tx_relation_specs =
   [
     ("tx_signatory", [ (`Pkh, `Out) ], `Nondet);
     ("tx_redeemer_constr", [ (`Integer, `Out) ], `Semidet);
-    ("claim_tag", [ (`Integer, `In) ], `Semidet);
-    ("cancel_tag", [ (`Integer, `In) ], `Semidet);
     ("tx_validity_lower", [ (`Integer, `Out) ], `Semidet);
     ("tx_output", [ (`Pkh, `Out); (`Integer, `Out) ], `Nondet);
-    ("selected_claim", [ (`Integer, `Out) ], `Semidet);
-    ("selected_cancel", [ (`Integer, `Out) ], `Semidet);
   ]
+
+let dispatch_relation_specs (names : dispatch_names) =
+  tx_relation_specs
+  @ [
+      (names.claim_tag, [ (`Integer, `In) ], `Semidet);
+      (names.cancel_tag, [ (`Integer, `In) ], `Semidet);
+      (names.selected_claim, [ (`Integer, `Out) ], `Semidet);
+      (names.selected_cancel, [ (`Integer, `Out) ], `Semidet);
+    ]
 
 let expected_typ = function
   | `Integer -> Checked.Integer
@@ -293,14 +417,12 @@ let require_distinct_binders ~code ~span ~label names =
          label)
   else Ok ()
 
-let reserved_pred = function
-  | "tx_signatory" | "tx_redeemer_constr" | "claim_tag" | "cancel_tag"
-  | "tx_validity_lower" | "tx_output" | "selected_claim" | "selected_cancel" ->
+let reserved_pred (names : dispatch_names) = function
+  | "tx_signatory" | "tx_redeemer_constr" | "tx_validity_lower" | "tx_output" ->
       true
-  | _ -> false
-
-let body_has_pred (rule : Checked.rule) name =
-  List.exists (fun (g : Checked.goal) -> g.atom.predicate = name) rule.body
+  | name ->
+      name = names.claim_tag || name = names.cancel_tag
+      || name = names.selected_claim || name = names.selected_cancel
 
 let plain_pred_names (rule : Checked.rule) =
   List.filter_map
@@ -361,14 +483,14 @@ let inspect_datum_declaration (declaration : Checked.declaration) span =
     in
     loop 0 [] [] declaration.arguments
 
-let find_datum_layout program (claim_rule : Checked.rule)
+let find_datum_layout program ~dispatch (claim_rule : Checked.rule)
     (cancel_rule : Checked.rule) span =
   let claim_plain = plain_pred_names claim_rule in
   let cancel_plain = plain_pred_names cancel_rule in
   let shared =
     List.filter
       (fun name ->
-        (not (reserved_pred name)) && List.mem name cancel_plain)
+        (not (reserved_pred dispatch name)) && List.mem name cancel_plain)
       claim_plain
     |> List.sort_uniq String.compare
   in
@@ -407,35 +529,35 @@ let exact_name_set ~code ~span ~label found expected =
          "FC05 dispatch port: unexpected %s set (found: %s)" label
          (String.concat ", " found))
 
-let find_claim_cancel_rules program span =
+let find_claim_cancel_rules program ~dispatch span =
   let all = rules program in
-  let names = List.map head_name all in
+  let rule_names = List.map head_name all in
   let legs =
     List.filter
       (fun (r : Checked.rule) ->
         let name = head_name r in
-        name <> "selected_claim" && name <> "selected_cancel")
+        name <> dispatch.selected_claim && name <> dispatch.selected_cancel)
       all
   in
   if List.length all <> 4 then
     error "CLOG-E2772" span
       (Printf.sprintf "FC05 dispatch port: unexpected rule set (found: %s)"
-         (String.concat ", " names))
+         (String.concat ", " rule_names))
   else
     let claims =
-      List.filter (fun r -> body_has_pred r "selected_claim") legs
+      List.filter (fun r -> body_has_pred r dispatch.selected_claim) legs
     in
     let cancels =
-      List.filter (fun r -> body_has_pred r "selected_cancel") legs
+      List.filter (fun r -> body_has_pred r dispatch.selected_cancel) legs
     in
     match claims, cancels with
     | [ claim_rule ], [ cancel_rule ]
       when head_name claim_rule <> head_name cancel_rule ->
         let* () =
-          exact_name_set ~code:"CLOG-E2772" ~span ~label:"rule" names
+          exact_name_set ~code:"CLOG-E2772" ~span ~label:"rule" rule_names
             [
-              "selected_claim";
-              "selected_cancel";
+              dispatch.selected_claim;
+              dispatch.selected_cancel;
               head_name claim_rule;
               head_name cancel_rule;
             ]
@@ -443,11 +565,13 @@ let find_claim_cancel_rules program span =
         Ok (claim_rule, cancel_rule)
     | _ ->
         error "CLOG-E2772" span
-          "FC05 dispatch port: expected one claim rule that calls \
-           selected_claim and one cancel rule that calls selected_cancel"
+          (Printf.sprintf
+             "FC05 dispatch port: expected one claim rule that calls `%s` \
+              and one cancel rule that calls `%s`"
+             dispatch.selected_claim dispatch.selected_cancel)
 
-let validate_fact_set program span =
-  let names =
+let validate_fact_set program ~dispatch span =
+  let fact_names =
     List.filter_map
       (fun (statement : Checked.statement) ->
         match statement.form with
@@ -455,11 +579,12 @@ let validate_fact_set program span =
         | Checked.Predicate _ | Checked.Rule _ | Checked.Query _ -> None)
       program
   in
-  exact_name_set ~code:"CLOG-E2771" ~span ~label:"fact" names
-    [ "claim_tag"; "cancel_tag" ]
+  exact_name_set ~code:"CLOG-E2771" ~span ~label:"fact" fact_names
+    [ dispatch.claim_tag; dispatch.cancel_tag ]
 
-let validate_declaration_set program ~layout ~claim_rule ~cancel_rule span =
-  let names =
+let validate_declaration_set program ~dispatch ~layout ~claim_rule ~cancel_rule
+    span =
+  let decl_names =
     List.filter_map
       (fun (statement : Checked.statement) ->
         match statement.form with
@@ -471,10 +596,10 @@ let validate_declaration_set program ~layout ~claim_rule ~cancel_rule span =
     [
       "tx_signatory";
       "tx_redeemer_constr";
-      "claim_tag";
-      "cancel_tag";
-      "selected_claim";
-      "selected_cancel";
+      dispatch.claim_tag;
+      dispatch.cancel_tag;
+      dispatch.selected_claim;
+      dispatch.selected_cancel;
       layout.predicate;
       head_name claim_rule;
       head_name cancel_rule;
@@ -491,9 +616,10 @@ let validate_declaration_set program ~layout ~claim_rule ~cancel_rule span =
     then "tx_output" :: expected
     else expected
   in
-  exact_name_set ~code:"CLOG-E2770" ~span ~label:"declaration" names expected
+  exact_name_set ~code:"CLOG-E2770" ~span ~label:"declaration" decl_names
+    expected
 
-let validate_present_relations program ~claim_rule ~cancel_rule span =
+let validate_present_relations program ~dispatch ~claim_rule ~cancel_rule span =
   let needed name =
     match name with
     | "tx_validity_lower" ->
@@ -510,7 +636,7 @@ let validate_present_relations program ~claim_rule ~cancel_rule span =
         let* _ = validate_declaration program ~fallback:span spec in
         Ok ()
       else Ok ())
-    (Ok ()) known_relation_specs
+    (Ok ()) (dispatch_relation_specs dispatch)
 
 let validate_no_queries program _span =
   match
@@ -624,10 +750,9 @@ let ge_operands (goal : Checked.goal) =
       error "CLOG-E2772" goal.span
         "FC05 dispatch port: expected a comparison goal"
 
-let validate_claim_rule ~layout (rule : Checked.rule) =
+let validate_claim_rule ~layout ~selection_pred (rule : Checked.rule) =
   let* sel, dat, sigg, sums, vals, cmps, extras =
-    collect_goals ~layout_pred:layout.predicate ~selection_pred:"selected_claim"
-      rule.body
+    collect_goals ~layout_pred:layout.predicate ~selection_pred rule.body
   in
   match extras with
   | extra :: _ ->
@@ -639,7 +764,7 @@ let validate_claim_rule ~layout (rule : Checked.rule) =
   | [] -> (
       match sel, dat, sigg with
       | [ selection ], [ datum ], [ signer ] ->
-          let* action = unary_var_goal ~label:"selected_claim" selection in
+          let* action = unary_var_goal ~label:selection_pred selection in
           let* fields = datum_field_vars ~layout datum in
           let* signer_v = unary_var_goal ~label:"tx_signatory" signer in
           let* signer_index, signer_kind =
@@ -885,13 +1010,14 @@ let validate_claim_rule ~layout (rule : Checked.rule) =
             }
       | _ ->
           error "CLOG-E2772" rule.span
-            "FC05 dispatch port: the claim rule must use selected_claim, the \
-             datum product, and tx_signatory")
+            (Printf.sprintf
+               "FC05 dispatch port: the claim rule must use `%s`, the datum \
+                product, and tx_signatory"
+               selection_pred))
 
-let validate_cancel_rule ~layout (rule : Checked.rule) =
+let validate_cancel_rule ~layout ~selection_pred (rule : Checked.rule) =
   let* sel, dat, sigg, sums, vals, cmps, extras =
-    collect_goals ~layout_pred:layout.predicate ~selection_pred:"selected_cancel"
-      rule.body
+    collect_goals ~layout_pred:layout.predicate ~selection_pred rule.body
   in
   match extras, sums, vals, cmps with
   | extra :: _, _, _, _ ->
@@ -902,20 +1028,26 @@ let validate_cancel_rule ~layout (rule : Checked.rule) =
            extra.atom.predicate)
   | [], extra :: _, _, _ ->
       error "CLOG-E2772" extra.span
-        "FC05 dispatch port: the cancel rule must state selected_cancel, the \
-         datum product, and tx_signatory only"
+        (Printf.sprintf
+           "FC05 dispatch port: the cancel rule must state `%s`, the datum \
+            product, and tx_signatory only"
+           selection_pred)
   | [], [], extra :: _, _ ->
       error "CLOG-E2772" extra.span
-        "FC05 dispatch port: the cancel rule must state selected_cancel, the \
-         datum product, and tx_signatory only"
+        (Printf.sprintf
+           "FC05 dispatch port: the cancel rule must state `%s`, the datum \
+            product, and tx_signatory only"
+           selection_pred)
   | [], [], [], extra :: _ ->
       error "CLOG-E2772" extra.span
-        "FC05 dispatch port: the cancel rule must state selected_cancel, the \
-         datum product, and tx_signatory only"
+        (Printf.sprintf
+           "FC05 dispatch port: the cancel rule must state `%s`, the datum \
+            product, and tx_signatory only"
+           selection_pred)
   | [], [], [], [] -> (
       match sel, dat, sigg with
       | [ selection ], [ datum ], [ signer ] ->
-          let* action = unary_var_goal ~label:"selected_cancel" selection in
+          let* action = unary_var_goal ~label:selection_pred selection in
           let* fields = datum_field_vars ~layout datum in
           let* signer_v = unary_var_goal ~label:"tx_signatory" signer in
           let* head_var =
@@ -966,8 +1098,10 @@ let validate_cancel_rule ~layout (rule : Checked.rule) =
               }
       | _ ->
           error "CLOG-E2772" rule.span
-            "FC05 dispatch port: the cancel rule must state selected_cancel, \
-             the datum product, and tx_signatory")
+            (Printf.sprintf
+               "FC05 dispatch port: the cancel rule must state `%s`, the \
+                datum product, and tx_signatory"
+               selection_pred))
 
 let fragment_failure span label fragment_error =
   error "CLOG-E2775" span
@@ -1261,33 +1395,51 @@ let compile ?output_file
           }
     in
     let* () = validate_no_queries program span in
-    let* claim_rule, cancel_rule = find_claim_cancel_rules program span in
-    let* () = validate_fact_set program span in
-    let* layout = find_datum_layout program claim_rule cancel_rule span in
-    let* () =
-      validate_declaration_set program ~layout ~claim_rule ~cancel_rule span
+    let* names = discover_dispatch_names program span in
+    let* claim_rule, cancel_rule =
+      find_claim_cancel_rules program ~dispatch:names span
+    in
+    let* () = validate_fact_set program ~dispatch:names span in
+    let* layout =
+      find_datum_layout program ~dispatch:names claim_rule cancel_rule span
     in
     let* () =
-      validate_present_relations program ~claim_rule ~cancel_rule span
+      validate_declaration_set program ~dispatch:names ~layout ~claim_rule
+        ~cancel_rule span
     in
-    let* claim_selection_rule = rule_for program "selected_claim" span in
-    let* cancel_selection_rule = rule_for program "selected_cancel" span in
+    let* () =
+      validate_present_relations program ~dispatch:names ~claim_rule
+        ~cancel_rule span
+    in
+    let* claim_selection_rule = rule_for program names.selected_claim span in
+    let* cancel_selection_rule = rule_for program names.selected_cancel span in
     let* claim_selection =
-      validate_selection_rule claim_selection_rule "claim_tag"
+      validate_selection_rule claim_selection_rule names.claim_tag
     in
     let* _cancel_selection =
-      validate_selection_rule cancel_selection_rule "cancel_tag"
+      validate_selection_rule cancel_selection_rule names.cancel_tag
     in
-    let* claim = validate_claim_rule ~layout claim_rule in
-    let* cancel = validate_cancel_rule ~layout cancel_rule in
-    let* claim_tag, claim_tag_span = integer_fact program "claim_tag" span in
-    let* cancel_tag, _cancel_tag_span = integer_fact program "cancel_tag" span in
+    let* claim =
+      validate_claim_rule ~layout ~selection_pred:names.selected_claim
+        claim_rule
+    in
+    let* cancel =
+      validate_cancel_rule ~layout ~selection_pred:names.selected_cancel
+        cancel_rule
+    in
+    let* claim_tag, claim_tag_span =
+      integer_fact program names.claim_tag span
+    in
+    let* cancel_tag, _cancel_tag_span =
+      integer_fact program names.cancel_tag span
+    in
     let* () =
       if claim_tag <> cancel_tag then Ok ()
       else
         error "CLOG-E2773" claim_tag_span
-          "FC05 dispatch port: claim_tag and cancel_tag must be distinct \
-           Constr tags"
+          (Printf.sprintf
+             "FC05 dispatch port: `%s` and `%s` must be distinct Constr tags"
+             names.claim_tag names.cancel_tag)
     in
     let* lowered =
       build_dispatch ?output_file claim cancel ~claim_selection ~claim_tag

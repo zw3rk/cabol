@@ -69,6 +69,9 @@ type require = {
 (** The enrolled always-accept policy: a require that imposes no predicate
     (see the implementation). The message is the whole payload. *)
 type statement =
+  | Purpose of Cabol_kernel.Script_context.purpose located
+      (** Optional first-line header [purpose: certifying] (GEN-10). Values
+          are the six Plutus V3 purposes. Not an FC00/FC04/FC05 name. *)
   | Binding of binding
   | Require of require
   | Require_always_accept of string located
@@ -93,3 +96,14 @@ val pretty : program -> string
 val string_of_position : position -> string
 val string_of_span : span -> string
 val string_of_parse_error : parse_error -> string
+
+(** Canonical source spelling of a Plutus V3 purpose ([spending],
+    [minting], [certifying], [rewarding], [voting], [proposing]). *)
+val source_purpose_name : Cabol_kernel.Script_context.purpose -> string
+
+(** [declared_purpose program] is the GEN-10 header when the first statement
+    is [purpose: …], otherwise [None]. Inference (mint/authority → minting,
+    headerless always-accept → spending) is Surface's job when this is
+    [None]. *)
+val declared_purpose :
+  program -> (Cabol_kernel.Script_context.purpose * span) option

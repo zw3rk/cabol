@@ -72,6 +72,17 @@
    (setenv OUNIT_RUNNER sequential
     (run ./test_gen9_cli_honesty.exe)))))
 
+; GEN-10: remaining-purpose accept + minting + hashlock characterization.
+; Dedicated stanza so the focused executable can run alone (no CLI setenv).
+(test
+ (name test_gen10_context_purpose)
+ (modules test_gen10_context_purpose)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 

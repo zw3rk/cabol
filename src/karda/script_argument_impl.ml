@@ -492,6 +492,7 @@ let split_private (src : string) : private_split =
   let program_started = ref false in
   (* Local to this invocation only. *)
   let bad = ref (None : (Typed.error * S.span option) option) in
+  let purpose_err = ref (None : (Typed.error * S.span) option) in
   let set_bad ?native e =
     if !bad = None then bad := Some (e, native)
   in
@@ -525,7 +526,12 @@ let split_private (src : string) : private_split =
               plutus_native := Some value_native)
       | "purpose" -> (
           match parse_purpose ~line:lineno ~column value with
-          | Error e -> set_bad ~native:value_native e
+          | Error e ->
+              (* A lone [purpose:] line is the canonical-array GEN-10 header,
+                 not this route. Remember the error only if later keywords
+                 prove a script-argument header. *)
+              if !purpose_err = None then
+                purpose_err := Some (e, value_native)
           | Ok p -> purpose := Some p)
       | "datum" -> (
           match
@@ -581,7 +587,20 @@ let split_private (src : string) : private_split =
       if !seen = [] then
         Private_ok
           { split = None; line_indents = []; plutus_span = None }
-      else begin
+      else if
+        match !seen with
+        | [ ("purpose", _) ] -> true
+        | _ -> false
+      then
+        (* GEN-10: [purpose: certifying] (or spending/minting) alone is the
+           canonical array header. A script-argument header also names
+           [plutus:] and datum/redeemer. *)
+        Private_ok
+          { split = None; line_indents = []; plutus_span = None }
+      else
+        match !purpose_err with
+        | Some (e, native) -> Private_err (e, Some native)
+        | None -> begin
         let first_line = Option.value !first_decl_line ~default:1 in
         let at_first = point first_line 1 in
         let first_token =
@@ -822,7 +841,7 @@ let program_argument_projections (program : S.program) :
       match statement.S.node with
       | S.Binding binding -> argument_projections binding.S.value
       | S.Require require -> argument_projections require.S.predicate
-      | S.Require_always_accept _ -> [])
+      | S.Purpose _ | S.Require_always_accept _ -> [])
       (* the enrolled policy reads nothing, so it demands no argument field *)
     program
 
@@ -986,7 +1005,7 @@ let recognise_legs (program : S.program) : leg list =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Binding binding -> Some (binding.S.name.S.node, binding.S.value)
-        | S.Require _ | S.Require_always_accept _ -> None)
+        | S.Purpose _ | S.Require _ | S.Require_always_accept _ -> None)
       program
   in
   let fuel = List.length env + 1 in
@@ -995,7 +1014,7 @@ let recognise_legs (program : S.program) : leg list =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Require _ -> true
-        | S.Binding _ | S.Require_always_accept _ -> false)
+        | S.Purpose _ | S.Binding _ | S.Require_always_accept _ -> false)
       program
   in
   let predicate =
@@ -1021,7 +1040,7 @@ let recognise_legs (program : S.program) : leg list =
         then
           match terminal.S.node with
           | S.Require require -> require.S.predicate
-          | S.Binding _ | S.Require_always_accept _ -> assert false
+          | S.Purpose _ | S.Binding _ | S.Require_always_accept _ -> assert false
         else
           refuse_lowering
             (error ~code:"KARD-E2511" ~span:terminal.S.span

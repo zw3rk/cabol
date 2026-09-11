@@ -71,7 +71,7 @@ let first_span = function
   | first :: rest ->
       let statement_span statement =
         match statement.S.node with
-        | S.Binding _ | S.Require _ | S.Require_always_accept _ ->
+        | S.Purpose _ | S.Binding _ | S.Require _ | S.Require_always_accept _ ->
             statement.S.span
       in
       let first_span = statement_span first in

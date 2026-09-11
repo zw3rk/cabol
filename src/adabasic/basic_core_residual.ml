@@ -168,13 +168,43 @@ let requirement (expression : Core.expr) =
       | _ -> None)
   | _ -> None
 
+let script_purpose_narrowing_type = function
+  | Core.Enum _ -> true
+  | _ -> false
+
+let prefix_declaration (statement : Core.statement) =
+  match statement.node with
+  | Core.Declare _ | Core.Bind _ | Core.Assign _ -> true
+  | _ -> false
+
+(** Peel [WITH … SCRIPT AS <purpose>] so enrolled REQUIRE+ACCEPT legs are
+    visible to [try_compile]. GEN-10: CONTEXT may be [validator.context],
+    a leftover Bind/Declare beside the WITH, or absent with the WITH still
+    in [validator.body]. Prefix DIM/CONST/LET/Assign next to the WITH must
+    not hide an enrolled mint/hashlock body. A structural REQUIRE+ACCEPT
+    body (no script WITH) is returned unchanged, including unused DIM, so
+    those shapes stay Not_applicable rather than silently dropping
+    statements. Nested [WITH DATUM] (Record) is not a script-purpose WITH
+    and is left in place for the CONTEXT residual. *)
+let rec peel_script_narrowing (statements : Core.statement list) =
+  match statements with
+  | [ { Core.node = Core.With_as (_, typ, body); _ } ]
+    when script_purpose_narrowing_type typ ->
+      peel_script_narrowing body
+  | stmts ->
+      let rec find_script = function
+        | [ { Core.node = Core.With_as (_, typ, body); _ } ]
+          when script_purpose_narrowing_type typ ->
+            Some (peel_script_narrowing body)
+        | stmt :: rest when prefix_declaration stmt -> find_script rest
+        | _ -> None
+      in
+      match find_script stmts with
+      | Some body -> body
+      | None -> stmts
+
 let body_without_script_narrowing (validator : Core.validator) =
-  match validator.context, validator.body with
-  | Some _,
-    [ { Core.node = Core.With_as (_, Core.Enum _, body); _ } ] ->
-      Some body
-  | None, body -> Some body
-  | _ -> None
+  Some (peel_script_narrowing validator.body)
 
 let requirement_body (validator : Core.validator) =
   match body_without_script_narrowing validator with
@@ -236,7 +266,11 @@ let purpose_gated_always_accept = function
     GEN-6 structural SHA2_256_EQ (literal preimage and 32-byte digest, no
     CONTEXT, no FC06 names) is included the same way. GEN-7 purpose-gated
     empty ACCEPT on CERTIFYING / REWARDING / VOTING / PROPOSING is owned
-    here so it cannot fall through to ABAS-E2402. *)
+    here so it cannot fall through to ABAS-E2402. GEN-10 CONTEXT +
+    [WITH … SCRIPT AS MINTING] + enrolled mint/authority REQUIREs, and
+    CONTEXT hashlock + signer on SPENDING, use the same residual after
+    [peel_script_narrowing]. Empty CONTEXT minting ACCEPT (no mint
+    REQUIRE) stays Not_applicable. *)
 let enrolled_requirement_body (validator : Core.validator) =
   match requirement_body validator with
   | Some (requirements, novel, signer, accept_span)
