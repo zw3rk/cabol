@@ -1740,12 +1740,41 @@ let named_fc06_claim_names ~pkh_pred ~digest_pred ~head =
   && String.equal digest_pred "hashlock"
   && String.equal head "fc06_claim"
 
+(** GEN-6 exact order [payee, lock, tx_signatory], plus GEN-11 extra sha256
+    conjunct after the signer recipe [payee, tx_signatory, lock] (helper
+    unfold of [signed(X) :- payee(X), tx_signatory(X)] then
+    [go(X) :- signed(X), lock(D)]). Extra paid/validity stay unmatched. *)
+let sha256_signer_slot_orders ~pkh_pred ~digest_pred =
+  let pkh = Atom_slot { predicate = pkh_pred; arity = 1 } in
+  let digest = Atom_slot { predicate = digest_pred; arity = 1 } in
+  let signatory = Atom_slot { predicate = "tx_signatory"; arity = 1 } in
+  [ [ pkh; digest; signatory ]; [ pkh; signatory; digest ] ]
+
+let sha256_goals_of_body ~pkh_pred ~digest_pred (body : Checked.goal list) =
+  match body with
+  | [ first; second; third ] ->
+      let pred (goal : Checked.goal) = goal.atom.predicate in
+      if
+        String.equal (pred first) pkh_pred
+        && String.equal (pred second) digest_pred
+        && String.equal (pred third) "tx_signatory"
+      then Some (first, third, second)
+      else if
+        String.equal (pred first) pkh_pred
+        && String.equal (pred second) "tx_signatory"
+        && String.equal (pred third) digest_pred
+      then Some (first, second, third)
+      else None
+  | _ -> None
+
 (** GEN-6: sha256+signer without FC06 catalog names. Same slot graph as
     [try_fc06_claim_exact] — unary [payment_key_hash::in] fact, unary
     [string::in] digest fact, [tx_signatory], unary pkh-out head — with user
     names ([payee]/[lock]/[go]). Named [buyer]/[hashlock]/[fc06_claim] remains
     a fallback. Exact body slots keep this port from stealing extra
-    paid/validity legs. The residual hashes live redeemer bytes (W10-D004). *)
+    paid/validity legs. GEN-11 also admits the extra digest conjunct after
+    the signer recipe in source order. The residual hashes live redeemer
+    bytes (W10-D004). *)
 let try_sha256_signer_exact ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match unary_pkh_facts checked, unary_string_facts checked, rules checked with
@@ -1765,25 +1794,25 @@ let try_sha256_signer_exact ?output_file ?optimization ~filename ~source
           | Some head_d, Some pkh_d, Some digest_d
             when unary_pkh_out_semidet head_d
                  && unary_pkh_in_decl pkh_d && unary_string_in_decl digest_d ->
-              residual_program_ok checked rule
-                ~declaration_sigs:
-                  [
-                    tx_signatory_sig;
-                    decl_sig_of pkh_d;
-                    decl_sig_of digest_d;
-                    decl_sig_of head_d;
-                  ]
-                ~fact_predicates:[ pkh_pred; digest_pred ]
-                ~body_slots:
-                  [
-                    Atom_slot { predicate = pkh_pred; arity = 1 };
-                    Atom_slot { predicate = digest_pred; arity = 1 };
-                    Atom_slot { predicate = "tx_signatory"; arity = 1 };
-                  ]
-                ~required_head:(head_name rule)
+              List.exists
+                (fun body_slots ->
+                  residual_program_ok checked rule
+                    ~declaration_sigs:
+                      [
+                        tx_signatory_sig;
+                        decl_sig_of pkh_d;
+                        decl_sig_of digest_d;
+                        decl_sig_of head_d;
+                      ]
+                    ~fact_predicates:[ pkh_pred; digest_pred ]
+                    ~body_slots ~required_head:(head_name rule))
+                (sha256_signer_slot_orders ~pkh_pred ~digest_pred)
           | _ -> false) -> (
-      match sole_arg rule.head, rule.body with
-      | Some head_key, [ pkh_goal; hash_goal; sig_goal ] -> (
+      match
+        ( sole_arg rule.head,
+          sha256_goals_of_body ~pkh_pred ~digest_pred rule.body )
+      with
+      | Some head_key, Some (pkh_goal, sig_goal, hash_goal) -> (
           match
             ( sole_arg pkh_goal.atom,
               sole_arg hash_goal.atom,
@@ -3336,6 +3365,51 @@ let unfold_helper_dag (checked : Checked.program) =
   | [] | [ _ ] -> None
   | rs -> loop (List.length rs) checked
 
+(** GEN-11: a negated enrolled atom as the whole policy (or any leftover
+    negated enrolled goal) fail-closes located. This is not general NAF
+    and must not become always-accept. *)
+let try_refuse_negated_enrolled_policy (checked : Checked.program) =
+  let rec find_negated = function
+    | [] -> None
+    | (goal : Checked.goal) :: rest ->
+        if goal.negated && is_enrolled_primitive goal.atom.predicate then
+          Some goal
+        else find_negated rest
+  in
+  match
+    List.find_map
+      (fun (rule : Checked.rule) -> find_negated rule.body)
+      (rules checked)
+  with
+  | None -> None
+  | Some goal ->
+      Some
+        (refused ~code:"CLOG-LC2-E-SHAPE" ~span:goal.span
+           "negated enrolled atom is not a CardaLog policy (general NAF is \
+            not compiled)")
+
+(** GEN-11: sha256+signer plus an extra enrolled primitive the backend
+    cannot compose (validity, paid, mint, …) fail-closes with a shape
+    code rather than falling through to a named FC06 residual. *)
+let try_refuse_uncomposed_sha256_extra (checked : Checked.program) =
+  match unary_pkh_facts checked, unary_string_facts checked, rules checked with
+  | [ _ ], [ _ ], [ rule ] -> (
+      let extras =
+        List.filter
+          (fun (goal : Checked.goal) ->
+            is_enrolled_primitive goal.atom.predicate
+            && not (String.equal goal.atom.predicate "tx_signatory"))
+          rule.body
+      in
+      match extras with
+      | [] -> None
+      | extra :: _ ->
+          Some
+            (refused ~code:"CLOG-LC2-E-SHAPE" ~span:extra.span
+               "bounded extra enrolled conjunct cannot be composed into this \
+                residual"))
+  | _ -> None
+
 (** Compile an already parsed and checked typed-family program.  The exact
     public profile uses this entry point so parsing and checking have one
     owner.  Legacy callers keep [try_compile], which performs those stages.
@@ -3365,7 +3439,10 @@ let unfold_helper_dag (checked : Checked.program) =
     [purpose(certifying).] gates that empty conjunction; catalog
     [purpose("fc00")] fail-closes. Two-arm Constr dispatch accepts
     user-named heads ([take]/[drop]) on the generic port; named
-    [try_fc05_*] / [try_fc06_*] remain fallbacks. *)
+    [try_fc05_*] / [try_fc06_*] remain fallbacks. GEN-11: after unfold,
+    one extra enrolled sha256 conjunct after the signer recipe compiles;
+    extra enrolled legs the backend cannot compose, and negated enrolled
+    atoms, fail-close with a shape code (not an FC06 name). *)
 let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   let run checked =
     first_some
@@ -3393,6 +3470,8 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
         try_custodian_cancel_exact ?output_file ?optimization ~filename ~source checked;
         try_fc06_claim_exact ?output_file ?optimization ~filename ~source checked;
         try_fc06_refund_exact ?output_file ?optimization ~filename ~source checked;
+        try_refuse_negated_enrolled_policy checked;
+        try_refuse_uncomposed_sha256_extra checked;
       ]
   in
   match run checked with

@@ -171,9 +171,17 @@ let rec check_expr resolver
               ({ Basic_core.name = "TransactionOutputs";
                  span = source.span }, Basic_core.TxOutput, max_outputs))
            (Basic_core.Transaction_outputs { max_outputs; bound_span }))
-  | String _ ->
-      error_at source.span unsupported_surface
-        "string literals are only valid as REJECT messages"
+  | String value -> (
+      (* FUNCTION/assignment ByteString arguments. SHA2_256_EQ digest hex
+         is still decoded in the intrinsic checker, not here. *)
+      match expected with
+      | Some Basic_core.ByteString ->
+          Ok
+            (expr source.span Basic_core.ByteString
+               (Basic_core.Bytes_literal (Bytes.of_string value)))
+      | _ ->
+          error_at source.span unsupported_surface
+            "string literals are only valid as REJECT messages")
   | Identifier name ->
       (match String_map.find_opt (key name.spelling) environment with
        | Some _ ->

@@ -99,6 +99,29 @@ let bytes_literal expected (expression : Core.expr) =
   | Core.Bytes_literal bytes when expression.typ = expected -> Some bytes
   | _ -> None
 
+(** GEN-11: SHA2 digest after FUNCTION inlining. Direct [SHA2_256_EQ]
+    hex-decodes a quoted 64-hex string at check. A [FUNCTION] ByteString
+    argument stays ASCII bytes, so a 64-hex digest CONST/literal must be
+    decoded here or the enrolled residual never sees 32 digest bytes. *)
+let sha2_digest_bytes (expression : Core.expr) =
+  match bytes_literal Core.ByteString expression with
+  | Some bytes when Bytes.length bytes = 32 -> Some bytes
+  | Some bytes when Bytes.length bytes = 64 -> (
+      match
+        Cabol_backend.Residual_line_dsl.decode_hex (Bytes.to_string bytes)
+      with
+      | Some decoded when Bytes.length decoded = 32 -> Some decoded
+      | _ -> None)
+  | _ -> None
+
+let canonicalize_sha2_digest (expression : Core.expr) =
+  match sha2_digest_bytes expression with
+  | Some bytes ->
+      { expression with
+        node = Core.Bytes_literal bytes;
+        typ = Core.ByteString }
+  | None -> expression
+
 let keyhash_literal expression =
   let expression = strip expression in
   match expression.node with
@@ -160,8 +183,7 @@ let requirement (expression : Core.expr) =
   | Core.Transaction_mints_exactly_one -> Some Mints_exactly_one
   | Core.Sha2_256_equals { preimage; digest } -> (
       match
-        bytes_literal Core.ByteString preimage,
-        bytes_literal Core.ByteString digest
+        bytes_literal Core.ByteString preimage, sha2_digest_bytes digest
       with
       | Some _, Some digest when Bytes.length digest = 32 ->
           Some (Sha2_256 digest)
@@ -264,7 +286,9 @@ let purpose_gated_always_accept = function
     authority) is included even if the [novel] flag is later restricted
     to redeemer/authority, so it cannot fall through to ABAS-E2402.
     GEN-6 structural SHA2_256_EQ (literal preimage and 32-byte digest, no
-    CONTEXT, no FC06 names) is included the same way. GEN-7 purpose-gated
+    CONTEXT, no FC06 names) is included the same way. GEN-11 unfolds a
+    non-recursive FUNCTION that returns SHA2_256_EQ (or FUNCTION Signed
+    plus a SHA2 REQUIRE) into those same enrolled legs. GEN-7 purpose-gated
     empty ACCEPT on CERTIFYING / REWARDING / VOTING / PROPOSING is owned
     here so it cannot fall through to ABAS-E2402. GEN-10 CONTEXT +
     [WITH … SCRIPT AS MINTING] + enrolled mint/authority REQUIREs, and
@@ -784,11 +808,14 @@ let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
              (site (Printf.sprintf "%s-paid-overflow" prefix) statement.span)
            ~reject ~overflow_reject:"AdaBasic output overflow" ~success)
 
-(** GEN-4/GEN-5: compile-time unfold of a finite DAG of non-recursive
-    FUNCTION helpers. Substitute parameters for arguments; do not evaluate
-    arithmetic. Nested Call ([FUNCTION F] RETURNS [G(…)]) is unfolded by
-    the recursive walk. Recursion is refused at check; a visiting stack
-    still fail-closes a slipped cycle. *)
+(** GEN-4/GEN-5/GEN-11: compile-time unfold of a finite DAG of
+    non-recursive FUNCTION helpers. Substitute parameters for arguments;
+    do not evaluate arithmetic. Nested Call ([FUNCTION F] RETURNS [G(…)])
+    is unfolded by the recursive walk. A SHA2_256_EQ body whose digest
+    argument is 64-hex ASCII (FUNCTION ByteString / CONST) is canonicalized
+    to 32 digest bytes so the enrolled hashlock residual can own it.
+    Recursion is refused at check; a visiting stack still fail-closes a
+    slipped cycle. *)
 let function_key name = String.lowercase_ascii name
 
 let find_function functions name =
@@ -874,6 +901,11 @@ let rec inline_expr ~stack functions (expression : Core.expr) =
             inline_expr ~stack:(key :: stack) functions
               (substitute_expr bindings definition.body)
         | Some _ | None -> expression)
+  | Core.Sha2_256_equals { preimage; digest } ->
+      { expression with
+        node =
+          Core.Sha2_256_equals
+            { preimage; digest = canonicalize_sha2_digest digest } }
   | _ -> expression
 
 let rec map_statements f statements =

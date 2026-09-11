@@ -380,6 +380,15 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-11: one extra enrolled Horn conjunct after DAG unfold.
+(test
+ (name test_gen11_bounded_horn)
+ (modules test_gen11_bounded_horn)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; GEN-8: --flagship compile uses the general path (not canonical bytes).
 (test
  (name test_gen8_flagship_general)

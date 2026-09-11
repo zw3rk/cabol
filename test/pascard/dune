@@ -83,6 +83,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-11: helper + Sha256 in one program (bounded extra conjunct).
+; Dedicated stanza so the focused executable can run alone (no CLI setenv).
+(test
+ (name test_gen11_bounded_horn)
+ (modules test_gen11_bounded_horn)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 

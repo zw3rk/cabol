@@ -371,3 +371,14 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; GEN-11: named helper DAG around sha256-only (or honest KARD-E2216).
+(test
+ (name test_gen11_bounded_horn)
+ (modules test_gen11_bounded_horn)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
