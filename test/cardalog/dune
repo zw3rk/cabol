@@ -371,6 +371,15 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; GEN-10: typed Cardano purpose atom and user-named Constr dispatch.
+(test
+ (name test_gen10_context_purpose)
+ (modules test_gen10_context_purpose)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; GEN-8: --flagship compile uses the general path (not canonical bytes).
 (test
  (name test_gen8_flagship_general)

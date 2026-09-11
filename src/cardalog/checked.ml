@@ -231,6 +231,53 @@ let uses_narrowing_relations (source : Syntax.program) =
       | Syntax.Predicate _ | Syntax.Fact _ | Syntax.Rule _ -> false)
     source
 
+let goal_atom_predicate (goal : Syntax.goal Syntax.located) =
+  goal.node.atom.node.predicate.node
+
+let statement_uses_predicate (statement : Syntax.statement Syntax.located) name =
+  match statement.node with
+  | Syntax.Fact atom -> String.equal atom.node.predicate.node name
+  | Syntax.Rule rule ->
+      String.equal rule.head.node.predicate.node name
+      || List.exists
+           (fun goal -> String.equal (goal_atom_predicate goal) name)
+           rule.body
+  | Syntax.Query goals ->
+      List.exists
+        (fun goal -> String.equal (goal_atom_predicate goal) name)
+        goals
+  | Syntax.Predicate _ -> false
+
+let predicate_is_used source name =
+  List.exists
+    (fun statement -> statement_uses_predicate statement name)
+    source
+
+let user_declares_predicate source name =
+  List.exists
+    (fun (statement : Syntax.statement Syntax.located) ->
+      match statement.node with
+      | Syntax.Predicate declaration ->
+          String.equal declaration.name.node name
+      | Syntax.Fact _ | Syntax.Rule _ | Syntax.Query _ -> false)
+    source
+
+(** Cardano script-purpose atoms. A source may state [purpose(certifying).]
+    or [script_purpose(proposing).] without a user [pred] line; the argument
+    is a kernel purpose atom, not an FC* catalog name. A user declaration of
+    the same name keeps ownership (GEN-7 [pred purpose(string::in)]). *)
+let add_purpose_implicits environment source span =
+  let purpose_sig = implicit_signature span [ (Named "script_purpose", In) ] in
+  List.fold_left
+    (fun environment name ->
+      if
+        (not (StringMap.mem name environment))
+        && (not (user_declares_predicate source name))
+        && predicate_is_used source name
+      then StringMap.add name purpose_sig environment
+      else environment)
+    environment [ "purpose"; "script_purpose" ]
+
 let collect_declarations (source : Syntax.program) :
     (signature StringMap.t, error) result =
   let add_statement environment (statement : Syntax.statement Syntax.located) =
@@ -254,11 +301,23 @@ let collect_declarations (source : Syntax.program) :
       | [] -> StringMap.empty
     else StringMap.empty
   in
-  List.fold_left
-    (fun result statement ->
-      let* environment = result in
-      add_statement environment statement)
-    (Ok initial) source
+  let* environment =
+    List.fold_left
+      (fun result statement ->
+        let* environment = result in
+        add_statement environment statement)
+      (Ok initial) source
+  in
+  let span =
+    match source with
+    | statement :: _ -> statement.span
+    | [] ->
+        {
+          Syntax.start_pos = { filename = ""; line = 1; column = 1 };
+          end_pos = { filename = ""; line = 1; column = 1 };
+        }
+  in
+  Ok (add_purpose_implicits environment source span)
 
 let signature_for (environment : signature StringMap.t)
     (predicate : string Syntax.located) ~arity : (signature, error) result =
