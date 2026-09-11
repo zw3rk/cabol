@@ -48,3 +48,18 @@ should not become full SLD in one slice.
 | CardaLog | `WO-GEN11-CARDALOG.md` | One more enrolled conjunct after unfold; negation fail-close; matcher non-steal tests |
 
 ACL per lane. TDD −/+. No push. No Co-authored-by.
+
+## Slice 11 landed (2026-09-12)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | Helper + Sha256 in one program (GEN-4 unfold already composed). Extra ghost / recursion fail-close. |
+| AdaBasic | FUNCTION `Lock` returning `SHA2_256_EQ` compiles. ByteString string literals allowed as FUNCTION args. Extra `REQUIRE 1 >= 1` fail-closes. |
+| Karda | Named DAG around sha256-only compiles. `sha256' + validity` stays KARD-E2216. Tautology stays KARD-E2213. |
+| CardaLog | After DAG unfold, one extra enrolled sha256 conjunct (signer+lock) compiles. `not tx_signatory` fail-closes CLOG-LC2-E-SHAPE, not always-accept. Matcher non-steal + extra-ghost hold. |
+
+Focused suites: `test_gen11_bounded_horn` on all four lanes.
+
+Not done: Prolog-complete SLD, recursive Horn, deleting named matchers.
