@@ -1081,8 +1081,9 @@ let compile_checked_contract ~output_file ~filename source
       | Basic_core_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
-         structural SHA2_256_EQ, and GEN-7 purpose-gated empty ACCEPT on
-         CERTIFYING / REWARDING / VOTING / PROPOSING are owned by
+         structural SHA2_256_EQ, GEN-7 purpose-gated empty ACCEPT on
+         CERTIFYING / REWARDING / VOTING / PROPOSING, and GEN-10 CONTEXT
+         minting / CONTEXT hashlock+signer of enrolled legs are owned by
          [try_compile] and must not fall through here. Remaining
          non-Spending CONTEXT/structural shapes (including empty MINTING
          ACCEPT and CONTEXT minting with no mint REQUIRE) stay ABAS-E2402.
