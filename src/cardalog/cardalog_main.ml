@@ -32,15 +32,18 @@ let usage () =
     "Usage:\n\
     \  cardalog check FILE\n\
     \  cardalog format FILE\n\
-    \  cardalog plan FILE [--flagship fc01|fc03|fc05]\n\
+    \  cardalog plan FILE\n\
     \  cardalog explain FILE\n\
     \  cardalog eval FILE [--tx-signer KEY ...]\n\
     \  cardalog cost FILE [--tx-signer KEY ...]\n\
     \  cardalog map FILE\n\
-    \  cardalog compile FILE [--flagship fc01|fc03|fc05] [-o OUT.uplc] [--source-map]\n\
+    \  cardalog compile FILE [-o OUT.uplc] [--source-map]\n\
     \  cardalog compile --family-diagnostic --source FILE.clog --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT\n\
     \  cardalog version\n\
-    \  cardalog help"
+    \  cardalog help\n\
+    \n\
+    \  --flagship fc01|fc03|fc05 is an optional catalog overlay on compile and plan\n\
+    \  (not required; ignored for lowering)"
 
 let default_uplc_path (src : string) : string =
   let base =
