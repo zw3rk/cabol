@@ -37,6 +37,15 @@
     refuses a declared spending purpose beside mint/authority rather than
     dropping a leg.
 
+    GEN-11: the helper analog is a finite named DAG around the GEN-6
+    sha256 primitive (GEN-5 [resolve] then [sha256']): [locked] then
+    [ok: locked], or [hashed] then [locked: hashed = "<hex>"] then [ok].
+    Extra unexplained conjuncts in [require] are [other] and refuse
+    recognition rather than compiling a residual that drops them. Mixed
+    sha256 + validity stays the shape code KARD-E2216, never an FC06
+    name. Tautology [x: 1; require x >= 1] is not an SC primitive. Do
+    not add general NAF here.
+
     FC00 is enrolled here as its own leg: [require_always_accept["..."]] as
     the whole program is the unconditional always-accept policy, lowered to
     the same shared purpose-gated accept-all residual the other three family
