@@ -52,11 +52,11 @@ must not claim `--flagship` is required for compile.
 
 ## Lanes
 
-| Lane | Owns |
-|------|------|
-| PasCard | usage/help already honest; characterization test |
-| AdaBasic | `adabasic_main.ml` usage; compile-contract example lines |
-| Karda | `karda_main.ml` usage; `karda_tooling.ml` plan/audit; `karda_cli_honesty.ml` |
-| CardaLog | `cardalog_main.ml` usage; plan `--flagship` story |
+| Lane | WO | Owns |
+|------|----|------|
+| PasCard | `WO-GEN9-PASCARD.md` | usage/help already honest; characterization test |
+| AdaBasic | `WO-GEN9-ADABASIC.md` | `adabasic_main.ml` usage; compile-contract example lines |
+| Karda | `WO-GEN9-KARDA.md` | `karda_main.ml` usage; plan/audit without `--flagship`; `karda_cli_honesty.ml` |
+| CardaLog | `WO-GEN9-CARDALOG.md` | `cardalog_main.ml` usage; plan `--flagship` story |
 
 ACL per lane. TDD −/+. No push. No Co-authored-by.
