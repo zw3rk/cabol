@@ -6,6 +6,16 @@
 > `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
+**2026-09-12 general-lowering campaign (GEN-1…GEN-8):** public `compile FILE`
+owns lowering of checked IR of Cardano primitives (signer, paid, validity,
+Constr dispatch, helpers, mint, sha256, purpose-gated accept). Flagships are
+examples, not compile owners. Named FC05/FC06 matchers remain fallbacks.
+`--flagship compile` uses the general path (GEN-8). GEN-8.5 removed the 31
+merged `cabol-<lane>-gen*` worktrees; local `family/<lane>-gen*` branches
+are kept. Help-text catalog advertising is GEN-9. Remaining CONTEXT/purpose
+holes are GEN-10. Bounded extra Horn is GEN-11. This does not promote L3/L4
+or publication.
+
 **2026-09-08 integration update:** reviewed route/source repairs are composed
 on `integration/four-language-completion-20260908` through `91688e23a`.
 The independently approved D04 live-chain slice now reproduces five exact

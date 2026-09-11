@@ -76,3 +76,11 @@ local dune `_build`). Retired `*-dev` checkouts ~2.7 GiB more
 - Integration branch still has all GEN-1…GEN-8 tests and history.
 - `LANGUAGE-READINESS.md` mentions the general-lowering campaign in
   one short, dated paragraph.
+
+## Slice 8.5 landed (2026-09-12)
+
+Controller-only. `git worktree remove` of 31 merged `cabol-<lane>-gen*`
+checkouts: removed=31 skipped=0 dirty=0. Remaining gen worktrees: none.
+Retired `cabol-{pascard,adabasic,karda,cardalog}` / `family/*-dev` kept.
+Local `family/<lane>-gen*` branches kept (31). Untracked `_build_*` left
+in the integration tree. No FE source change.
