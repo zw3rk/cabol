@@ -56,3 +56,18 @@ accept. These holes remain **inside** the languages:
 | CardaLog | `WO-GEN10-CARDALOG.md` | Typed purpose atom **or** located “purpose unstated”; user-named Constr dispatch without `fc05_claim` head |
 
 ACL per lane. TDD −/+. No push. No Co-authored-by.
+
+## Slice 10 landed (2026-09-12)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | Characterization: remaining-purpose accept, mint+MintsExactlyOne, sha256, and minting+hashlock in one program still compose. |
+| AdaBasic | CONTEXT `WITH SCRIPT AS MINTING` + `TRANSACTION_MINTS_EXACTLY_ONE` compiles. CONTEXT hashlock+signer compiles. Empty CONTEXT minting ACCEPT stays E2402. |
+| Karda | `purpose: certifying` header + `require_always_accept` purpose-gates. Six V3 purposes only. Mixed spending+mint/authority still fail-closes. |
+| CardaLog | Typed `purpose(certifying).` / `script_purpose(proposing).` purpose-gate always-accept. User-named `take`/`drop` Constr dispatch without `fc05_claim`. `purpose("fc00")` fail-closes CLOG-E2783. |
+
+Focused suites: `test_gen10_context_purpose` on all four lanes.
+
+Not done: bounded extra Horn (GEN-11). Karda `sha256' + validity` stays KARD-E2216.

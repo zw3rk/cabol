@@ -40,11 +40,11 @@ should not become full SLD in one slice.
 
 ## Lanes
 
-| Lane | Owns |
-|------|------|
-| PasCard | Helper + Sha256 (or mint) in one program; fail-closed extras |
-| AdaBasic | FUNCTION + SHA2 or mint in one CONTRACT; fail-closed extras |
-| Karda | Named helper DAG + sha256 **or** honest E2216; tautology E2213 |
-| CardaLog | One more enrolled conjunct after unfold; negation fail-close; matcher non-steal tests |
+| Lane | WO | Owns |
+|------|----|------|
+| PasCard | `WO-GEN11-PASCARD.md` | Helper + Sha256 (or mint) in one program; fail-closed extras |
+| AdaBasic | `WO-GEN11-ADABASIC.md` | FUNCTION + SHA2 or mint in one CONTRACT; fail-closed extras |
+| Karda | `WO-GEN11-KARDA.md` | Named helper DAG + sha256 **or** honest E2216; tautology E2213 |
+| CardaLog | `WO-GEN11-CARDALOG.md` | One more enrolled conjunct after unfold; negation fail-close; matcher non-steal tests |
 
 ACL per lane. TDD −/+. No push. No Co-authored-by.
