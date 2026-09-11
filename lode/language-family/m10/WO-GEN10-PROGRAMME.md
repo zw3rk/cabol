@@ -48,11 +48,11 @@ accept. These holes remain **inside** the languages:
 
 ## Lanes
 
-| Lane | Owns |
-|------|------|
-| PasCard | Characterization: remaining-purpose accept + minting + hashlock still compose; no new catalog |
-| AdaBasic | CONTEXT minting enrolled legs |
-| Karda | Purpose spelling **or** documented inference + mixed-leg fail-close tests |
-| CardaLog | Typed purpose atom **or** located “purpose unstated”; user-named Constr dispatch without `fc05_claim` head |
+| Lane | WO | Owns |
+|------|----|------|
+| PasCard | `WO-GEN10-PASCARD.md` | Characterization: remaining-purpose accept + minting + hashlock still compose; no new catalog |
+| AdaBasic | `WO-GEN10-ADABASIC.md` | CONTEXT minting enrolled legs; CONTEXT hashlock + signer |
+| Karda | `WO-GEN10-KARDA.md` | Purpose spelling **or** documented inference + mixed-leg fail-close tests |
+| CardaLog | `WO-GEN10-CARDALOG.md` | Typed purpose atom **or** located “purpose unstated”; user-named Constr dispatch without `fc05_claim` head |
 
 ACL per lane. TDD −/+. No push. No Co-authored-by.

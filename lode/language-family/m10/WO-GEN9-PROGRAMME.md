@@ -60,3 +60,18 @@ must not claim `--flagship` is required for compile.
 | CardaLog | `WO-GEN9-CARDALOG.md` | `cardalog_main.ml` usage; plan `--flagship` story |
 
 ACL per lane. TDD −/+. No push. No Co-authored-by.
+
+## Slice 9 landed (2026-09-12)
+
+Integrated on `integration/four-language-completion-20260908`.
+
+| Lane | What landed |
+|------|-------------|
+| PasCard | Characterization: `pascard help` has `compile FILE`, no `--flagship`. |
+| AdaBasic | Usage uses `--validator NAME`. Four Vesting/Claim/Cancel/Authorize factory example lines removed. |
+| Karda | `plan FILE` / `audit-normalize FILE` without `--flagship` use `compile_auto` (`route=general`). `classify_route` of Fc01/Fc05 without a spec is `Teaching_vector`. Catalog `Karda_tooling.parse_args` still requires `--flagship`. |
+| CardaLog | Product compile/plan lines omit `--flagship`; help marks it optional catalog overlay, ignored for lowering. |
+
+Focused suites: `test_gen9_cli_honesty` on all four lanes.
+
+Not done: CONTEXT minting / typed purpose (GEN-10); bounded extra Horn (GEN-11). `cardalog plan FILE` of a GEN-1 payee/ok source still fail-closes `CLOG-LC2-E-SHAPE` (bounded-auth planner, not a missing-flagship error).
