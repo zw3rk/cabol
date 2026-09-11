@@ -50,6 +50,28 @@
    (setenv OUNIT_RUNNER sequential
     (run ./test_gen8_flagship_general.exe)))))
 
+; GEN-9: CLI help/usage matches GEN-8 (compile FILE, no --flagship).
+; Dedicated stanza so PASCARD_GEN9_CLI is injected (the grouped
+; (tests names) stanza cannot setenv per executable).
+(test
+ (name test_gen9_cli_honesty)
+ (modules test_gen9_cli_honesty)
+ (libraries ounit2 unix)
+ (deps ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_GEN9_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(rule
+ (alias gen9-cli-honesty)
+ (deps test_gen9_cli_honesty.exe ../../src/pascard/pascard_main.exe)
+ (action
+  (setenv PASCARD_GEN9_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run ./test_gen9_cli_honesty.exe)))))
+
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 

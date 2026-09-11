@@ -382,6 +382,17 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; GEN-9: product compile/plan usage does not require --flagship.
+(test
+ (name test_gen9_cli_honesty)
+ (modules test_gen9_cli_honesty)
+ (libraries ounit2 unix)
+ (deps ../../src/cardalog/cardalog_main.exe)
+ (action
+  (setenv CARDALOG_GEN9_CLI %{dep:../../src/cardalog/cardalog_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 (test
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)

@@ -347,3 +347,16 @@
   (setenv KARDA_GEN8_CLI %{dep:../../src/karda/karda_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; GEN-9: CLI honesty — catalogs are not advertised as compile owners.
+(test
+ (name test_gen9_cli_honesty)
+ (modules test_gen9_cli_honesty)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv KARDA_GEN9_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
