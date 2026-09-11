@@ -4,6 +4,10 @@
     truthful execution input.  This module selects a teaching fixture for the
     compiled route or refuses with an explicit honesty stamp.
 
+    GEN-9: a source [karda compile FILE] accepts must eval/cost without
+    [--flagship]. When no factory specialization is supplied, the teaching
+    fixture is [Teaching_vector] (from the source), not a catalog demand.
+
     Specialization amounts stay [Z.t] end-to-end: this file never truncates
     [Z.t] to host [int]. Map-ADA TxOut values and interval bounds are built
     locally from [Z.t]. FC05 datums are the exact four-field teaching product
@@ -175,16 +179,17 @@ let classify_route ?fc01_specialization ?fc05_specialization (src : string) :
                   match fc01_specialization with
                   | Some spec -> Teaching_fc01 spec
                   | None ->
-                      Unsupported
-                        "canonical FC01 eval/cost requires --beneficiary, \
-                         --minimum, and --deadline on compile")
+                      (* GEN-9: compile FILE does not require factory flags.
+                         Teaching fixtures come from the source, not from a
+                         catalog overlay. *)
+                      Teaching_vector)
               | Some Semantic_specialization.Fc05 -> (
                   match fc05_specialization with
                   | Some spec -> Teaching_fc05 spec
                   | None ->
-                      Unsupported
-                        "canonical FC05 eval/cost requires --flagship fc05 with \
-                         the full specialization group")
+                      (* GEN-9: eval/cost of a compile-FILE-accepted source
+                         must not demand --flagship. *)
+                      Teaching_vector)
               | None -> Teaching_vector)
           | Error _ -> (
               match Surface.parse_vector_sc_legs src with

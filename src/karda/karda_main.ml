@@ -30,9 +30,8 @@ let usage () =
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
     \    [--mode residual|fixture-residual]\n\
+    \    [--flagship fc05]  (optional catalog overlay; not required for compile)\n\
     \  karda check FILE\n\
-    \  karda compile FILE [-o OUT.uplc] [--map-output FILE] [--flagship fc05]\n\
-    \    [--beneficiary PKH --custodian PKH --minimum INT --deadline INT]\n\
     \  (--map-output requires -o and a distinct output path)\n\
     \  (--mode selects the vector-route artifact honesty stamp; it must agree\n\
     \   with the source's own `MODE RESIDUAL|MODE FIXTURE-RESIDUAL` directive\n\
@@ -43,7 +42,9 @@ let usage () =
     \  karda cost FILE\n\
     \    (measures cost with the same teaching fixture as eval; requires pluc;\n\
     \     exit 3 when pluc is not on PATH)\n\
-    \  karda plan FILE --flagship fc01 ...\n\
+    \  karda plan FILE\n\
+    \  karda plan FILE --flagship fc01 ...   (catalog overlay; not how you compile)\n\
+    \  karda audit-normalize FILE\n\
     \  karda audit-normalize FILE --flagship fc01 ...\n\
     \  (a missing or unreadable FILE is a clean error message + exit 1)\n\
     \  karda help"
@@ -919,6 +920,48 @@ let cmd_cost (path : string) : int =
                         (Array_core.string_of_pluc_cost cost);
                       0)))
 
+(** GEN-9: [plan] / [audit-normalize] without [--flagship] compile through
+    [compile_auto] and print a short general plan. [--flagship] remains the
+    catalog overlay and still uses {!Karda_tooling}. *)
+let parse_general_tooling_file command args =
+  match args with
+  | [ file ] when String.length file > 0 && file.[0] <> '-' -> Ok file
+  | _ -> Error (Printf.sprintf "Usage: karda %s FILE" command)
+
+let cmd_general_plan command path =
+  match read_file path with
+  | Error message -> unreadable_file path message
+  | Ok src -> (
+      match Migration.detect src with
+      | Some hit ->
+          prerr_endline (Migration.located ~path hit);
+          1
+      | None -> (
+          match parse_and_compile ~path src with
+          | None -> 1
+          | Some out ->
+              if Diagnostic.has_error out.diagnostics then (
+                print_diagnostics out.diagnostics;
+                1)
+              else
+                match out.artifacts with
+                | None ->
+                    prerr_endline
+                      (Printf.sprintf
+                         "karda %s: compile produced no artifacts without Error \
+                          diagnostics (internal)"
+                         command);
+                    print_diagnostics out.diagnostics;
+                    1
+                | Some a ->
+                    let stamp =
+                      Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                        a.residual_mode
+                    in
+                    Printf.printf "file=%s\nroute=general\nstamp=%s\n" path stamp;
+                    print_diagnostics out.diagnostics;
+                    0))
+
 (** Parse the original no-flag [compile] grammar byte-for-byte, adapting only
     the successful result with no FC05 specialization. [--mode] selects the
     artifact honesty stamp ([residual], the default, or [fixture-residual])
@@ -1227,9 +1270,24 @@ let main () =
   | _ :: "cost" :: _ ->
       prerr_endline "Usage: karda cost FILE";
       1
-  | _ :: "plan" :: rest -> Karda_tooling.run Karda_tooling.Plan rest
+  | _ :: "plan" :: rest ->
+      if List.mem "--flagship" rest then
+        Karda_tooling.run Karda_tooling.Plan rest
+      else (
+        match parse_general_tooling_file "plan" rest with
+        | Error msg ->
+            prerr_endline msg;
+            1
+        | Ok path -> cmd_general_plan "plan" path)
   | _ :: "audit-normalize" :: rest ->
-      Karda_tooling.run Karda_tooling.Audit_normalize rest
+      if List.mem "--flagship" rest then
+        Karda_tooling.run Karda_tooling.Audit_normalize rest
+      else (
+        match parse_general_tooling_file "audit-normalize" rest with
+        | Error msg ->
+            prerr_endline msg;
+            1
+        | Ok path -> cmd_general_plan "audit-normalize" path)
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "karda: unknown command %S" other);
       usage ();
