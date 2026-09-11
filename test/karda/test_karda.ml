@@ -432,7 +432,7 @@ let semantic_program (program : KS.program) =
       match statement.node with
       | KS.Binding binding ->
           (binding.name.node, semantic_expr binding.value)
-      | KS.Require _ | KS.Require_always_accept _ ->
+      | KS.Purpose _ | KS.Require _ | KS.Require_always_accept _ ->
           assert_failure "unexpected require in legacy semantic test")
     program
 

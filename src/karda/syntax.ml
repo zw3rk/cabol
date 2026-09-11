@@ -56,10 +56,25 @@ type require = { message : string located; predicate : expr located }
     name. It is the whole program: the recogniser in {!Family_policy}
     accepts it alone and the lowering refuses anything around it. *)
 type statement =
+  | Purpose of Cabol_kernel.Script_context.purpose located
+      (** Optional first-line header [purpose: certifying] (GEN-10). *)
   | Binding of binding
   | Require of require
   | Require_always_accept of string located
 type program = statement located list
+
+let source_purpose_name = function
+  | Cabol_kernel.Script_context.Spending -> "spending"
+  | Minting -> "minting"
+  | Certifying -> "certifying"
+  | Rewarding -> "rewarding"
+  | Voting -> "voting"
+  | Proposing -> "proposing"
+
+let declared_purpose (program : program) =
+  match program with
+  | { node = Purpose purpose; span } :: _ -> Some (purpose.node, span)
+  | _ -> None
 
 (** Array literals may contain scalar literals and names for scalar bindings.
     The parser can still reject two visibly different literal kinds, but a
@@ -686,6 +701,49 @@ let parse_require_always_accept_line ~line_no line =
                 | _ -> parse_fail p "require message must be a nonempty string"))
       | _ -> parse_fail p "expected `require_always_accept`"
 
+(* GEN-10: one header line. Values are the six Plutus V3 purposes.
+   Unknown names (including [fc00] / [fc05]) fail-close on the value token. *)
+let purpose_expected =
+  "purpose must be spending, minting, certifying, rewarding, voting, or proposing"
+
+let parse_purpose_line ~line_no line =
+  match lex ~line_no line with
+  | Error _ as e -> e
+  | Ok tokens ->
+      let p = { line_no; tokens = Array.of_list tokens; index = 0 } in
+      match current p with
+      | Some { kind = Ident "purpose"; _ } ->
+          ignore (take p);
+          (match expect p Colon "expected `:` after `purpose`" with
+           | Error _ as e -> e
+           | Ok _ -> (
+               match take p with
+               | Some { kind = Ident name; first; last } ->
+                   if current p <> None then
+                     parse_fail p "unexpected text after purpose"
+                   else (
+                     match Cabol_kernel.Script_context.purpose_of_string name with
+                     | Some purpose ->
+                         Ok (Purpose (located p purpose first last))
+                     | None ->
+                         Error
+                           {
+                             span = tok_span p first last;
+                             message =
+                               Printf.sprintf "unknown purpose `%s`; %s" name
+                                 purpose_expected;
+                           })
+               | Some t ->
+                   Error { span = tok_span p t.first t.last; message = purpose_expected }
+               | None -> parse_fail p purpose_expected))
+      | _ -> parse_fail p "expected `purpose`"
+
+let starts_with_keyword ~line ~first keyword =
+  let n = String.length keyword in
+  String.length line - first >= n
+  && String.sub line first n = keyword
+  && (first + n = String.length line || not (is_ident_char line.[first + n]))
+
 let parse source =
   Compile_stage_probe.emit Canonical_parse;
   let lines = String.split_on_char '\n' source in
@@ -713,16 +771,12 @@ let parse source =
           loop (line_no + 1) acc names rest
         else
           let parsed =
-            if String.length line - first >= 21 &&
-               String.sub line first 21 = "require_always_accept" &&
-               (first + 21 = String.length line
-                || not (is_ident_char line.[first + 21]))
-            then parse_require_always_accept_line ~line_no line
-            else if String.length line - first >= 7 &&
-                    String.sub line first 7 = "require" &&
-                    (first + 7 = String.length line
-                     || not (is_ident_char line.[first + 7]))
-            then parse_require_line ~line_no line
+            if starts_with_keyword ~line ~first "purpose" then
+              parse_purpose_line ~line_no line
+            else if starts_with_keyword ~line ~first "require_always_accept" then
+              parse_require_always_accept_line ~line_no line
+            else if starts_with_keyword ~line ~first "require" then
+              parse_require_line ~line_no line
             else parse_binding_line ~line_no line
           in
           (match parsed with
@@ -733,9 +787,33 @@ let parse source =
                     Error { span = binding.name.span;
                             message = Printf.sprintf
                               "duplicate binding name `%s`" binding.name.node }
+                | Purpose _ when
+                    List.exists
+                      (fun (s : statement located) ->
+                        match s.node with Purpose _ -> true | _ -> false)
+                      acc ->
+                    Error
+                      {
+                        span =
+                          span ~line:line_no ~start_column:(first + 1)
+                            ~end_column:(first + 8);
+                        message = "duplicate `purpose:` header";
+                      }
+                | Purpose _ when acc <> [] ->
+                    Error
+                      {
+                        span =
+                          span ~line:line_no ~start_column:(first + 1)
+                            ~end_column:(first + 8);
+                        message =
+                          "the `purpose:` header must be the first statement";
+                      }
                 | _ ->
                let s = { node = statement; span =
                  match statement with
+                 | Purpose p ->
+                     { start_pos = position ~line:line_no ~column:(first + 1);
+                       end_pos = p.span.end_pos }
                  | Binding b -> { start_pos = b.name.span.start_pos;
                                   end_pos = b.value.span.end_pos }
                  | Require r -> { start_pos =
@@ -747,7 +825,7 @@ let parse source =
                loop (line_no + 1) (s :: acc)
                  (match statement with
                   | Binding b -> b.name.node :: names
-                  | Require _ | Require_always_accept _ -> names) rest))
+                  | Purpose _ | Require _ | Require_always_accept _ -> names) rest))
   in loop 1 [] [] lines
 
 let escape_string value =
@@ -781,6 +859,8 @@ let validate_binding_name value =
   else if value = "require_always_accept" then
     invalid_shape
       "binding names must not be the reserved `require_always_accept` keyword"
+  else if value = "purpose" then
+    invalid_shape "binding names must not be the reserved `purpose` keyword"
 
 let validate_string kind value =
   if String.contains value '\n' then
@@ -951,6 +1031,7 @@ let serialize program =
     | [] -> ()
     | statement :: rest ->
         (match statement.node with
+         | Purpose _ -> validate_program names rest
          | Binding { name; value } ->
              validate_binding_name name.node;
              if List.mem name.node names then
@@ -972,6 +1053,7 @@ let serialize program =
   validate_program [] program;
   List.map (fun statement ->
     match statement.node with
+    | Purpose p -> "purpose: " ^ source_purpose_name p.node
     | Binding b -> b.name.node ^ ": " ^ serialize_expr b.value
     | Require r -> "require[" ^ Printf.sprintf "\"%s\"" (escape_string r.message.node)
                    ^ "] " ^ serialize_expr r.predicate

@@ -23,12 +23,19 @@
     A literal validity bound beside the redeemer is kept so lowering can
     refuse the mix (KARD-E2216) rather than drop a leg.
 
-    GEN-7: Karda has no purpose keyword. Authority-spent is the remaining
-    minting primitive without an FC04 catalog ([fc04], [oneshot], [nft]).
-    Binding names stay free: a nested [spent] / [ok] DAG, or a direct
-    [require] of [|/ (tx.inputs.txid = t & tx.inputs.index = i)], lowers
-    to the minting residual. A spending signer conjoined with authority
-    is refused rather than dropping a leg.
+    GEN-7: minting is inferred from mint/authority legs. Authority-spent is
+    the remaining minting primitive without an FC04 catalog ([fc04],
+    [oneshot], [nft]). Binding names stay free: a nested [spent] / [ok]
+    DAG, or a direct [require] of [|/ (tx.inputs.txid = t & tx.inputs.index
+    = i)], lowers to the minting residual. A spending signer conjoined
+    with authority is refused rather than dropping a leg.
+
+    GEN-10: an optional first-line [purpose: certifying] header (the six
+    Plutus V3 purposes, never [fc00]/[fc05]) purpose-gates always-accept.
+    The recogniser still treats [require_always_accept] as the whole
+    program, with the header as the only allowed neighbour. Surface
+    refuses a declared spending purpose beside mint/authority rather than
+    dropping a leg.
 
     FC00 is enrolled here as its own leg: [require_always_accept["..."]] as
     the whole program is the unconditional always-accept policy, lowered to
@@ -90,9 +97,10 @@ type legs = {
   paid : (string * int) option;
   always : bool;
       (** [require_always_accept["..."]] — the enrolled unconditional policy.
-          Set only when that statement is the WHOLE program; the recogniser
-          returns [None] for anything around it, and the lowering reports the
-          refusal where the source states it. *)
+          Set when that statement is the whole program, optionally with a
+          leading [purpose:] header (GEN-10). The recogniser returns [None]
+          for anything else around it, and the lowering reports the refusal
+          where the source states it. *)
   dispatch : (action_branch * action_branch) option;
       (** FC05: [(claim, cancel)] — the terminal predicate is a two-arm
           redeemer-action dispatch. Every top-level leg field is empty when
@@ -343,7 +351,7 @@ let program_datum_fields (program : S.program) =
       match statement.S.node with
       | S.Binding { value; _ } -> collect_expr_datum_fields acc value
       | S.Require { predicate; _ } -> collect_expr_datum_fields acc predicate
-      | S.Require_always_accept _ -> acc)
+      | S.Purpose _ | S.Require_always_accept _ -> acc)
     [] program
 
 (** [datum.<field> in tx.signatories] -- scalar membership with the needle
@@ -551,24 +559,29 @@ let recognise_located (program : S.program) : recognition option =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Binding { name; value } -> Some (name.S.node, value)
-        | S.Require _ | S.Require_always_accept _ -> None)
+        | S.Purpose _ | S.Require _ | S.Require_always_accept _ -> None)
       program
   in
   let fuel = List.length env + 1 in
+  let is_purpose_header (s : S.statement S.located) =
+    match s.S.node with S.Purpose _ -> true | _ -> false
+  in
   (* Exactly one terminal require, and it must be the last statement: a
      canonical family port states one policy and states it at the end. *)
   match List.rev program with
   (* The enrolled always-accept policy IS the whole program. A binding (or a
      second policy) around it is dead code beside "no condition", which says
      something different from "no condition" -- refuse rather than silently
-     drop it; the lowering reports the refusal at the statement. *)
-  | { S.node = S.Require_always_accept _; _ } :: [] ->
+     drop it; the lowering reports the refusal at the statement. GEN-10
+     allows a single leading [purpose:] header as the only neighbour. *)
+  | { S.node = S.Require_always_accept _; _ } :: rest
+    when List.for_all is_purpose_header rest && List.length rest <= 1 ->
       Some (recognition { (empty_legs None) with always = true })
   | { S.node = S.Require { predicate; _ }; _ } :: earlier
     when List.for_all
            (fun (s : S.statement S.located) ->
              match s.S.node with
-             | S.Binding _ -> true
+             | S.Binding _ | S.Purpose _ -> true
              | S.Require _ | S.Require_always_accept _ -> false)
            earlier -> (
       (* The FC05 shape first: a two-arm redeemer-action dispatch. Tried

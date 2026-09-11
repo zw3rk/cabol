@@ -639,7 +639,8 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         match statement.node with
         | Syntax.Binding binding ->
             Some (binding.name.node, statement)
-        | Syntax.Require _ | Syntax.Require_always_accept _ -> None)
+        | Syntax.Purpose _ | Syntax.Require _ | Syntax.Require_always_accept _ ->
+            None)
       program
   in
   let duplicate =
@@ -650,8 +651,8 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
            | Syntax.Binding binding ->
                if List.mem binding.name.node seen then Some statement
                else find (binding.name.node :: seen) rest
-           | Syntax.Require _ | Syntax.Require_always_accept _ ->
-               find seen rest)
+           | Syntax.Purpose _ | Syntax.Require _ | Syntax.Require_always_accept _
+             -> find seen rest)
     in
     find [] program
   in
@@ -665,6 +666,9 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
        | Syntax.Require require ->
           Error { code = "KARD-E2007"; span = require.predicate.span;
                   message = "duplicate binding check encountered a require statement" }
+       | Syntax.Purpose purpose ->
+          Error { code = "KARD-E2007"; span = purpose.span;
+                  message = "duplicate binding check encountered a purpose header" }
        | Syntax.Require_always_accept message ->
           Error { code = "KARD-E2007"; span = message.span;
                   message = "duplicate binding check encountered a require statement" })
@@ -731,6 +735,10 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                       Error ({ code = "KARD-E2001"; span = require.predicate.span;
                                message = Printf.sprintf "unknown name `%s`" name },
                              state)
+                  | Syntax.Purpose purpose ->
+                      Error ({ code = "KARD-E2001"; span = purpose.span;
+                               message = Printf.sprintf "unknown name `%s`" name },
+                             state)
                   | Syntax.Require_always_accept message ->
                       Error ({ code = "KARD-E2001"; span = message.span;
                                message = Printf.sprintf "unknown name `%s`" name },
@@ -785,6 +793,9 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Some { node = Syntax.Require require; _ } ->
             Error ({ code = "KARD-E2001"; span = require.predicate.span;
                      message = Printf.sprintf "unknown name `%s`" name }, state)
+        | Some { node = Syntax.Purpose purpose; _ } ->
+            Error ({ code = "KARD-E2001"; span = purpose.span;
+                     message = Printf.sprintf "unknown name `%s`" name }, state)
         | Some { node = Syntax.Require_always_accept message; _ } ->
             Error ({ code = "KARD-E2001"; span = message.span;
                      message = Printf.sprintf "unknown name `%s`" name }, state)
@@ -834,6 +845,11 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                            check_statements state
                              (Checked_require { source_require; predicate } :: checked)
                              rest))
+             | Syntax.Purpose _ ->
+                 (* GEN-10 header: no expression to infer. Surface owns the
+                    purpose gate; the checker skips it so checked programs
+                    stay the enrolled binding/require shape. *)
+                 check_statements state checked rest
              | Syntax.Require_always_accept message ->
                  (* No predicate to infer: the enrolled policy states nothing
                     about the context, so there is nothing to resolve and no
@@ -1308,7 +1324,8 @@ let validate_plan_program ?(schema = default_schema) program =
       (fun (statement : Syntax.statement Syntax.located) ->
         match statement.node with
         | Syntax.Require _ -> true
-        | Syntax.Binding _ | Syntax.Require_always_accept _ -> false)
+        | Syntax.Purpose _ | Syntax.Binding _ | Syntax.Require_always_accept _ ->
+            false)
       program
   in
   let layout_error =

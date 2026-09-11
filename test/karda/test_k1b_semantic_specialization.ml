@@ -207,7 +207,7 @@ let test_empty_fc03_message_keeps_routing _ =
                     S.Require
                       { require with
                         message = { require.S.message with node = "" } } }
-            | S.Binding _ | S.Require_always_accept _ -> statement)
+            | S.Purpose _ | S.Binding _ | S.Require_always_accept _ -> statement)
           program
   in
   assert_equal `Fc03 (Surface.canonical_route program)
@@ -266,7 +266,7 @@ let parsed_binding_values source =
         (fun statement ->
           match statement.S.node with
           | S.Binding binding -> Some binding.S.value
-          | S.Require _ | S.Require_always_accept _ -> None)
+          | S.Purpose _ | S.Require _ | S.Require_always_accept _ -> None)
         program
 
 let test_direct_live_provenance _ =

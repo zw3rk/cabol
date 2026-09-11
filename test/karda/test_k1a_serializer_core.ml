@@ -36,6 +36,7 @@ type sexpr =
   | Lookup of sexpr * sexpr * sexpr option
 
 type sstatement =
+  | Purpose of string
   | Binding of string * sexpr
   | Require of string * sexpr
   | Require_always_accept of string
@@ -71,6 +72,7 @@ let rec semantic expression =
 
 let semantic_statement statement =
   match statement.S.node with
+  | S.Purpose purpose -> Purpose (S.source_purpose_name purpose.S.node)
   | S.Binding { name; value } -> Binding (name.S.node, semantic value)
   | S.Require { message; predicate } -> Require (message.S.node, semantic predicate)
   | S.Require_always_accept message -> Require_always_accept message.S.node

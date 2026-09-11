@@ -1297,13 +1297,26 @@ let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
 
-(** Compile the enrolled FC00 always-accept policy with a genuine Source Map
-    v3. The residual still purpose-gates Spending (S-02) and otherwise
-    accepts; [emit_source_map=true] plus fragment locs own the map for the
-    public compile profile (FL-W-1-04: no fabricated map facts). *)
+let guard_of_purpose = function
+  | Cabol_kernel.Script_context.Spending -> Fragment.Guard_spending
+  | Minting -> Fragment.Guard_minting
+  | Rewarding -> Fragment.Guard_rewarding
+  | Certifying -> Fragment.Guard_certifying
+  | Voting -> Fragment.Guard_voting
+  | Proposing -> Fragment.Guard_proposing
+
+(** Compile the enrolled always-accept policy with a genuine Source Map v3.
+
+    Headerless (and [purpose: spending]) still purpose-gates Spending via
+    the shared decoded-context residual (FC00 / S-02). GEN-10 remaining
+    purposes wrap unit success in [declare_purpose] — matching ScriptInfo
+    accepts, every other purpose rejects. [emit_source_map=true] plus
+    fragment locs own the map for the public compile profile. *)
 let compile_family_always_accept_impl
     ?(residual_mode = Backend_artifacts.Residual) ~path ~output_file
-    ~(accept_span : Syntax.span) () : Compile.compile_outcome =
+    ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(purpose_span : Syntax.span) ~(accept_span : Syntax.span) () :
+    Compile.compile_outcome =
   Compile_stage_probe.emit Lower_family;
   let fail message =
     let legacy = "karda family always accept: " ^ message in
@@ -1329,13 +1342,22 @@ let compile_family_always_accept_impl
     get (Fragment.unit_success ~scope ~site:(site "fc00-accept" accept_span))
   in
   let fragment =
-    get
-      (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
-         ~context_var:"ctx"
-         ~decoder_use_site:(site "fc00-purpose" accept_span)
-         ~stable_projection_site:None
-         ~reject:"S-02: script purpose is not Spending"
-         ~body:(fun _ -> Ok success))
+    match purpose with
+    | Cabol_kernel.Script_context.Spending ->
+        get
+          (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+             ~context_var:"ctx"
+             ~decoder_use_site:(site "fc00-purpose" purpose_span)
+             ~stable_projection_site:None
+             ~reject:"S-02: script purpose is not Spending"
+             ~body:(fun _ -> Ok success))
+    | _ ->
+        get
+          (Fragment.declare_purpose ~purpose:(guard_of_purpose purpose) ~scope
+             ~context_var:"ctx"
+             ~site:(site "family-purpose" purpose_span)
+             ~reject:"karda: the script does not run for this purpose"
+             ~success)
   in
   let locs =
     get (Fragment.to_source_map_locs ~output_file fragment)
@@ -1357,15 +1379,16 @@ let compile_family_always_accept_impl
       field_strategy = No_fields;
       language_id = "karda";
       language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
+      purpose = Some purpose;
       source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
   in
   Compile.compile_from_cps config input
 
-let compile_family_always_accept ?residual_mode ~path ~output_file ~accept_span () =
+let compile_family_always_accept ?residual_mode ~path ~output_file ~purpose
+    ~purpose_span ~accept_span () =
   try
     compile_family_always_accept_impl ?residual_mode ~path ~output_file
-      ~accept_span ()
+      ~purpose ~purpose_span ~accept_span ()
   with Structured_refuse.Controlled error ->
     Structured_refuse.raise_invalid_argument error
 
@@ -1863,6 +1886,24 @@ let family_policy_of (program : Syntax.program) : Family_policy.legs option =
   Option.map (fun (r : family_policy_located) -> r.legs)
     (family_policy_recognition_of program)
 
+(** GEN-10: a declared [purpose:] must match the legs being lowered.
+    Always-accept uses the declared purpose instead of this check. *)
+let refuse_declared_purpose_mismatch
+    ~(inferred : Cabol_kernel.Script_context.purpose) program =
+  match Syntax.declared_purpose program with
+  | None -> ()
+  | Some (declared, _)
+    when Cabol_kernel.Script_context.purpose_equal declared inferred -> ()
+  | Some (declared, span) ->
+      let message =
+        Printf.sprintf
+          "declared purpose `%s` cannot lower %s legs; refusing rather than \
+           dropping a purpose or a leg"
+          (Syntax.source_purpose_name declared)
+          (Syntax.source_purpose_name inferred)
+      in
+      refuse { Typed.code = "KARD-E2216"; span; message }
+
 let selected_leg_span (span : Syntax.span option) : Structured_refuse.span =
   match span with
   | Some s -> sr_span s
@@ -1953,7 +1994,7 @@ let program_mentions_minting_array (program : Syntax.program) =
       match statement.Syntax.node with
       | Syntax.Binding b -> expr_mentions_minting_array b.value
       | Syntax.Require r -> expr_mentions_minting_array r.predicate
-      | Syntax.Require_always_accept _ -> false)
+      | Syntax.Purpose _ | Syntax.Require_always_accept _ -> false)
     program
 
 (** The located route carries the result of its one Array semantic pass from
@@ -2272,6 +2313,8 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                 at the selector's span. *)
              match legs.Family_policy.dispatch with
              | Some (claim, cancel) ->
+                 refuse_declared_purpose_mismatch
+                   ~inferred:Cabol_kernel.Script_context.Spending program;
                  compile_family_fc05_dispatch ~path ~output_file
                    ~residual_mode:
                      (Option.value ~default:Backend_artifacts.Residual residual_mode)
@@ -2281,29 +2324,42 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                    claim cancel
              | None -> assert false)
          | Some { legs; _ } when legs.Family_policy.always ->
-             (* FC00: the enrolled unconditional policy. The recogniser accepts
-                [require_always_accept["..."]] only as the whole program, so
-                this case owns the shape alone. Purpose-gated accept-all
-                residual with a genuine Source Map v3 (public profile). *)
+             (* FC00 / GEN-10: the enrolled unconditional policy. The
+                recogniser accepts [require_always_accept["..."]] as the whole
+                program, optionally with a leading [purpose:] header. Remaining
+                purposes use [declare_purpose]; Spending keeps the shared
+                decoded-context residual. *)
              let accept_span =
-               match program with
-               | { Syntax.node = Syntax.Require_always_accept message; _ } :: []
-                 -> message.span
-               | { Syntax.span; _ } :: _ -> span
-               | [] ->
-                   { Syntax.start_pos = { line = 1; column = 1 };
-                     end_pos = { line = 1; column = 1 } }
+               List.find_map
+                 (function
+                   | { Syntax.node = Syntax.Require_always_accept message; _ } ->
+                       Some message.span
+                   | _ -> None)
+                 program
+               |> Option.value ~default:
+                    (match program with
+                     | { Syntax.span; _ } :: _ -> span
+                     | [] ->
+                         { Syntax.start_pos = { line = 1; column = 1 };
+                           end_pos = { line = 1; column = 1 } })
+             in
+             let purpose, purpose_span =
+               match Syntax.declared_purpose program with
+               | Some (p, span) -> (p, span)
+               | None -> (Cabol_kernel.Script_context.Spending, accept_span)
              in
              compile_family_always_accept ~path ~output_file
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
-               ~accept_span ()
+               ~purpose ~purpose_span ~accept_span ()
          | Some { legs; _ } when legs.Family_policy.signer_datum_field <> None ->
              (* Datum-bound vesting: a datum field (and a validity field, when
                 stated) is read from the datum, not baked into the artifact.
                 Constr 0 indices follow first unique [datum.<name>] use. The
                 recogniser refuses every other combination, so this case owns
                 the shape alone. *)
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
              compile_family_datum_bound_impl
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
@@ -2314,8 +2370,12 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                 authority-spent (with or without mint-one). Binding names
                 stay free; no FC04 English catalog is required. The
                 ScriptInfo purpose gate is Minting, not Spending.
-
-                Verified blocker (WO-FC03-FC04-KARDA §4): the typed schema only
+                GEN-10: [purpose: minting] is allowed; [purpose: spending]
+                beside mint/authority fail-closes rather than dropping a
+                leg. *)
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Minting program;
+             (* Verified blocker (WO-FC03-FC04-KARDA §4): the typed schema only
                 exposes [tx.mint.quantity]; there is no general typed projection
                 for mint policy / token-name / ScriptInfo CurrencySymbol, and
                 [Mask_where] is Output-only. This route still lowers via the
@@ -2359,6 +2419,8 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                   sha256_span; _ }
            when legs.Family_policy.message <> None
                           || legs.Family_policy.sha256 <> None ->
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
              (* Redeemer policy (exact message / enrolled sha256 hashlock).
                 Composes with signer membership only, which is what the shared
                 builder supports, so a validity bound alongside is declined
@@ -2431,6 +2493,8 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                  }
          | Some { legs; authorized_spans; _ }
            when legs.Family_policy.validity_datum_field <> None ->
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
              compile_datum_deadline_legs_impl ~path ~output_file
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
@@ -2450,6 +2514,8 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                  mode = None;
                }
          | Some { legs; signer_threshold_span; authorized_spans; validity_span; _ } ->
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
              let signers =
                decode_family_authorized_keys ?authorized_spans
                  legs.Family_policy.authorized
@@ -2517,15 +2583,21 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
              (match fc01_specialization with
               | None -> refuse (route_miss ~first_statement)
               | Some specialization ->
+                  refuse_declared_purpose_mismatch
+                    ~inferred:Cabol_kernel.Script_context.Spending program;
                   compile_owned_fc01 ~first_statement:first_statement program specialization)
 
          | `Fc03 ->
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
              compile_owned_fc03 ~first_statement:first_statement program
          | `Fc05 ->
              (match fc05_specialization with
               | None ->
                   refuse (route_miss ~first_statement)
               | Some specialization ->
+                  refuse_declared_purpose_mismatch
+                    ~inferred:Cabol_kernel.Script_context.Spending program;
                   compile_owned_fc05 ~first_statement:first_statement program specialization)
 
          | `Array_live ->
@@ -2533,6 +2605,12 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
              Residual_sc_fragment. Owns well-typed minting-array programs and
              malformed uses of minting-only projections; preserve located
              Typed.error from Array_live. *)
+          refuse_declared_purpose_mismatch
+            ~inferred:
+              (if program_mentions_minting_array program then
+                 Cabol_kernel.Script_context.Minting
+               else Cabol_kernel.Script_context.Spending)
+            program;
           if located_diagnostics then
             (match !canonical_array_staged with
              | Some (Ok plan) -> (

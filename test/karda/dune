@@ -360,3 +360,14 @@
   (setenv KARDA_GEN9_CLI %{dep:../../src/karda/karda_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; GEN-10: one-line purpose: header gates always-accept (compile_auto).
+(test
+ (name test_gen10_context_purpose)
+ (modules test_gen10_context_purpose)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

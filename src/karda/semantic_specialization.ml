@@ -429,7 +429,7 @@ let program_mentions_projection path (program : S.program) =
       match statement.S.node with
       | S.Binding binding -> expr_mentions_projection path binding.S.value
       | S.Require require -> expr_mentions_projection path require.S.predicate
-      | S.Require_always_accept _ -> false)
+      | S.Purpose _ | S.Require_always_accept _ -> false)
     program
 
 let syn_binding_count (program : S.program) =
