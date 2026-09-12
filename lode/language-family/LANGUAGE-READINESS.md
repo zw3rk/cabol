@@ -6,20 +6,24 @@
 > `m9/WO-SURFACE-RETIREMENT-*.md`. Readiness rows below that still describe
 > dual legacy/canonical paths are **historical until migration WOs close**.
 
-**2026-09-12 general-lowering campaign (GEN-1…GEN-11):** public `compile FILE`
-owns lowering of checked IR of Cardano primitives (signer, paid, validity,
-Constr dispatch, helpers, mint, sha256, purpose-gated accept). Flagships are
-examples, not compile owners. Named FC05/FC06 matchers remain fallbacks.
-`--flagship compile` uses the general path (GEN-8). GEN-8.5 removed merged
-`cabol-<lane>-gen*` worktrees; local `family/<lane>-gen*` branches are kept.
-GEN-9 help/plan/eval do not advertise catalogs as compile owners. GEN-10
-CONTEXT minting and typed purpose atoms. GEN-11 bounded extra enrolled
-conjunct after DAG unfold; negation and extra ghosts fail-close. After
-GEN-11, `cardalog plan FILE` of a GEN-1 payee/ok source uses the general
-compile path (`route=general`) rather than `CLOG-LC2-E-SHAPE`, and Karda
-`sha256' +` a literal validity bound lowers both enrolled legs. Named
-`try_fc05_*` / `try_fc06_*` matchers remain fallbacks. Not full SLD. This
-does not promote L3/L4 or publication.
+**2026-09-12 general-lowering campaign (GEN-1…GEN-11) plus leftover compose:**
+public `compile FILE` owns lowering of checked IR of Cardano primitives
+(signer, paid, validity, Constr dispatch, helpers, mint, sha256,
+purpose-gated accept). Flagships are examples, not compile owners. Named
+FC05/FC06 matchers remain fallbacks. `--flagship compile` uses the general
+path (GEN-8). GEN-8.5 removed merged `cabol-<lane>-gen*` worktrees; local
+`family/<lane>-gen*` branches are kept. GEN-9 help/plan/eval do not advertise
+catalogs as compile owners. GEN-10 CONTEXT minting and typed purpose atoms.
+GEN-11 bounded extra enrolled conjunct after DAG unfold; negation and extra
+ghosts fail-close. After GEN-11, `cardalog plan FILE` of a GEN-1 payee/ok
+source uses the general compile path (`route=general`) rather than
+`CLOG-LC2-E-SHAPE`, and Karda `sha256' +` a literal validity bound lowers
+both enrolled legs. Leftover compose: Karda `sha256' +` a datum validity
+field and N-of-M + a literal validity bound lower both legs; CardaLog
+sha256-like programs compose enrolled paid and/or validity extras after
+unfold (mint extras fail-close `CLOG-LC2-E-SHAPE`). Named `try_fc05_*` /
+`try_fc06_*` matchers remain fallbacks. Not full SLD. This does not promote
+L3/L4 or publication.
 
 **2026-09-08 integration update:** reviewed route/source repairs are composed
 on `integration/four-language-completion-20260908` through `91688e23a`.
