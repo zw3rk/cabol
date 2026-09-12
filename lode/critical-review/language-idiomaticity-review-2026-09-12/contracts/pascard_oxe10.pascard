@@ -1,0 +1,11 @@
+program BoundedVesting;
+plutus v3
+purpose spending
+type Deadline = 1..16;
+type VestingDatum record deadline:Deadline
+params Context: ScriptContext of VestingDatum
+redeemer _
+begin
+  require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);
+  accept
+end.

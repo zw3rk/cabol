@@ -1,0 +1,128 @@
+=== V1-compile-always-accept: cabol compile --stdout test/contracts/always_accept.cabol
+exit=0
+(program 1.1.0
+(lam ctx_0
+  [(lam v3_ctx_pair_1177
+     [(lam v3_ctx_tag_1178
+        [(lam v3_shape_tag_equal_74_1179
+           (force
+             [(force (builtin ifThenElse))
+               v3_shape_tag_equal_74_1179
+               (delay
+                 [(lam v3_ctx_fields_1180
+                    [(lam v3_shape_tail_63_1181
+                       [(lam CONTRACT_TRANSACTION_1182
+                          [(lam v3_shape_tail_64_1183
+                             [(lam v3_shape_tail_65_1185
+                                [(lam SCRIPT_INFO_1186
+                                   [(lam v3_shape_is_null_66_1187
+                                      (force
+                                  
+=== V2-FC01-vesting: cabol compile -o /tmp/v2.uplc examples/family/contracts/FC01-vesting/cabol/ref.cabol
+exit=0
+CPS optimizations: 1 substitutions
+Wrote /tmp/v2.uplc
+
+=== V3-FC03-multisig: cabol compile -o /tmp/v3.uplc examples/family/contracts/FC03-multisig-threshold/cabol/ref.cabol
+exit=0
+CPS optimizations: 15 substitutions
+Wrote /tmp/v3.uplc
+
+=== V4-FC05-vault: cabol compile -o /tmp/v4.uplc examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+exit=0
+CPS optimizations: 26 substitutions
+Wrote /tmp/v4.uplc
+
+=== V5-FC06-htlc: cabol compile -o /tmp/v5.uplc examples/family/contracts/FC06-htlc-hashlock/cabol/ref.cabol
+exit=0
+CPS optimizations: 6 substitutions
+Wrote /tmp/v5.uplc
+
+=== V6-lp-token-policy: cabol compile -o /tmp/v6.uplc test/contracts/lp_token_policy.cabol
+exit=0
+CPS optimizations: 23 substitutions
+Wrote /tmp/v6.uplc
+
+=== V7-conway-treasury: cabol compile -o /tmp/v7.uplc examples/complex/conway_treasury_propose.cabol
+exit=0
+CPS optimizations: 47 substitutions
+Wrote /tmp/v7.uplc
+
+=== V8-preprocess-suppressing: cabol preprocess test/contracts/test_copy_suppressing.cabol
+exit=1
+Error: test/contracts/test_copy_suppressing.cabol: copybook not found: test_suppress (searched in: .)
+
+=== V9-demo1-signed-gift: cabol compile -o /tmp/v9.uplc SCRATCH/langreview/cabol_demo1.cabol
+exit=0
+CPS optimizations: 1 substitutions
+Wrote /tmp/v9.uplc
+
+=== V10-demo2-escalation-vault: cabol compile -o /tmp/v10.uplc SCRATCH/langreview/cabol_demo2.cabol
+exit=0
+CPS optimizations: 6 substitutions
+Wrote /tmp/v10.uplc
+
+=== V11-demo3-function-hashlock: cabol compile -o /tmp/v11.uplc SCRATCH/langreview/cabol_demo3.cabol
+exit=0
+CPS optimizations: 3 substitutions
+Wrote /tmp/v11.uplc
+
+=== V12-anti-column-cliff: cabol compile -o /tmp/v12.uplc SCRATCH/langreview/cabol_anti_column.cabol
+exit=1
+SCRATCH/langreview/cabol_anti_column.cabol:10:31: SCRATCH/langreview/cabol_anti_column.cabol:10:31: Syntax error
+
+  10 |                              05 DEEP-FIELD PIC X(5).
+     |                               ^
+
+Error: Unexpected token or missing punctuation
+
+Possible issues:
+  - Missing period (.) at end of statement
+  - Missing keyword (DIVISION, SECTION, etc.)
+  - Incorrect syntax structure
+
+
+  10 |                              05 DEEP-FIELD PIC X(5).
+     |                               ^
+
+
+=== V13-anti-exit-perform: cabol compile -o /tmp/v13.uplc SCRATCH/langreview/cabol_anti_exit.cabol
+exit=0
+CPS optimizations: 10 substitutions
+Wrote /tmp/v13.uplc
+
+=== V14-anti-target-alias: cabol compile -o /tmp/v14.uplc SCRATCH/langreview/cabol_anti_target.cabol
+exit=1
+SCRATCH/langreview/cabol_anti_target.cabol:7:16: Unknown COMPILER-TARGET PLUTUS-UPLC-V3. PLUTUS-UPLC-V3 is not an alias; use CARDANO-UPLC-V3 for the Cardano UPLC backend or MIDNIGHT-ZKIR-V1 for Midnight.
+
+   7 |        PROCEDURE DIVISION.
+     |                ^
+
+
+=== V15-anti-target-missing: cabol compile -o /tmp/v15.uplc SCRATCH/langreview/cabol_anti_notarget.cabol
+exit=1
+SCRATCH/langreview/cabol_anti_notarget.cabol:6:16: CONFIGURATION SECTION requires COMPILER-TARGET. Expected COMPILER-TARGET. CARDANO-UPLC-V3. or COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+   6 |        PROCEDURE DIVISION.
+     |                ^
+
+
+=== V16-parse-blaster-theorem: cabol parse test/contracts/ctf_02_vesting_defect.cabol
+exit=0
+Successfully parsed: test/contracts/ctf_02_vesting_defect.cabol
+Contract: CTF-02-VESTING-DEFECT
+
+=== V8b-preprocess-from-contracts-dir
+path "/Users/angerman/Projects/zw3rk/cabol/test/contracts" does not contain a 'flake.nix', searching up
+CABOL Development Environment
+=============================
+OCaml version: The OCaml toplevel, version 5.3.0
+Dune version: 3.18.2
+
+Available tools:
+  - ocaml: OCaml interpreter
+  - dune: OCaml build system
+  - utop: Enhanced OCaml REPL
+  - make: Build automation
+  - elan/lake: Lean toolchain manager for Blaster verification
+exit=0

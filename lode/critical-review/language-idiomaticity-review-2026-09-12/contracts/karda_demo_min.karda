@@ -1,0 +1,3 @@
+% demo_min.karda
+unlocked: tx`validity`from >= 1000
+require["not yet valid"] unlocked

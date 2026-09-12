@@ -1,0 +1,5 @@
+% anti_boolred.karda
+credentials: credential' tx`outputs`address
+matches: credentials = "ben"
+ok: &/ matches
+require["boolred refused"] ok

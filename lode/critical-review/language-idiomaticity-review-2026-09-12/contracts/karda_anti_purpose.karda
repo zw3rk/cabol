@@ -1,0 +1,8 @@
+plutus: v3
+purpose: minting
+datum: [beneficiary: PaymentKeyHash; deadline: PosixTime]
+redeemer: _
+
+signed:   datum`beneficiary in tx`signatories
+unlocked: tx`validity`from >= datum`deadline
+require["vesting claim failed"] signed & unlocked

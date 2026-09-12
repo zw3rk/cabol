@@ -1,0 +1,10 @@
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred allow_member(payment_key_hash::in) is semidet.
+pred blocked_member(payment_key_hash::in) is semidet.
+pred authorized_now(payment_key_hash::out) is semidet.
+
+allow_member(alice).
+allow_member(carol).
+
+authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).
+?- authorized_now(Key).

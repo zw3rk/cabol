@@ -1,0 +1,13 @@
+% demo_paid_datum.karda (script-argument header surface)
+plutus: v3
+purpose: spending
+datum: [beneficiary: PaymentKeyHash; minimum: Lovelace]
+redeemer: _
+
+credentials: credential' tx`outputs`address
+matches: credentials = datum`beneficiary
+selected: tx`outputs`value where matches
+paid: +/ selected
+paid_lovelace: lovelace' paid
+paid_ok: paid_lovelace >= datum`minimum
+require["beneficiary underpaid"] paid_ok

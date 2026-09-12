@@ -1,0 +1,12 @@
+CONTRACT EscrowDemo
+TARGET Cardano.PlutusV3
+TYPE Stage AS ENUM (Locked, Released)
+VALIDATOR Main SPENDING
+PARAMETER S AS Stage
+IF S = Locked THEN
+  ACCEPT
+ELSE
+  REJECT "already released"
+END IF
+END VALIDATOR
+END CONTRACT

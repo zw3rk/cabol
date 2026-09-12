@@ -1,0 +1,13 @@
+plutus: v3
+ctx: ScriptContext
+HtlcDatum: [seller: PaymentKeyHash; buyer: PaymentKeyHash; hashlock: ByteString; deadline: PosixTime]
+Claim: Constr 0 [preimage: ByteString]
+
+s: Spending $ ctx`script
+d: HtlcDatum $ s`datum
+
+on Claim:
+  digest_ok: sha256' preimage = d`hashlock
+  signed: d`buyer in ctx`tx`signatories
+  ok: digest_ok & signed
+  require["hashlock claim unauthorized"] ok

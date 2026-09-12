@@ -1,0 +1,3 @@
+pred path(integer::out) is nondet.
+path(1).
+path(X) :- path(X).

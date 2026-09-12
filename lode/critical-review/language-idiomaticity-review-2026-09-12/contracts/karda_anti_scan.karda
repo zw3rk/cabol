@@ -1,0 +1,5 @@
+% anti_scan.karda
+amounts: [5; 4; 3]
+running: +\ amounts
+ok: (+/ running) >= 10
+require["scan refused"] ok

@@ -1,0 +1,40 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. DEMO-ESCALATION-VAULT.
+       AUTHOR. "LANGUAGE-REVIEW".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VAULT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 VAULT-REDEEMER.
+          10 ACTION           PIC X(8).
+             88 CLAIM         VALUE "CLAIM".
+             88 ESCALATE      VALUE "ESCALATE".
+       05 SCRIPT-INFO.
+
+       10 VAULT-DATUM.
+          15 OWNER            PIC X(28).
+          15 GUARDIAN-A       PIC X(28).
+          15 GUARDIAN-B       PIC X(28).
+          15 OPEN-AFTER       PIC S9(18) USAGE COMP-5.
+       PROCEDURE DIVISION.
+       VALIDATE-VAULT.
+           EVALUATE TRUE
+              WHEN CLAIM
+                 VALIDATE TIME-RANGE IS AFTER OPEN-AFTER
+                 VALIDATE SIGNATURE OF OWNER
+              WHEN ESCALATE
+                 VALIDATE SIGNATURES OF GUARDIAN-A, GUARDIAN-B
+                    AT LEAST 2
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+           ACCEPT.
+       END CONTRACT DEMO-ESCALATION-VAULT.
