@@ -65,9 +65,9 @@ let legacy_sa_missing_version =
   "KARD-E2501 line 1, column 1-line 1, column 1: a source with a declaration \
    header must state its Plutus version: `plutus: v3`"
 
-let legacy_redeemer_validity =
+let legacy_redeemer_paid =
   "karda vector redeemer: REDEEMER-IS composes with ASSERT ... IN SIGNERS \
-   only; VALID-LOWER, PAID-TO, and SIGNER-COUNT are not yet wired to this route"
+   and VALID-LOWER; PAID-TO and SIGNER-COUNT are not yet wired to this route"
 
 let legacy_threshold_validity =
   "karda: signer threshold with a validity bound is not yet lowered"
@@ -139,9 +139,21 @@ let legacy_mode_conflict =
 let test_auto_legacy_vector_empty _ =
   assert_equal ~printer:Fun.id legacy_empty (auto_message "")
 
-let test_auto_legacy_vector_redeemer_validity _ =
+let test_auto_vector_redeemer_validity_composes _ =
   let src = "REDEEMER-IS \"x\"\nVALID-LOWER >= 1\n" in
-  assert_equal ~printer:Fun.id legacy_redeemer_validity (auto_message src)
+  let out = Surface.compile_auto ~path:"auto.karda" src in
+  (match out.Compile.artifacts with
+   | Some arts when not (Diag.has_error out.diagnostics) ->
+       assert_bool "REDEEMER-IS + VALID-LOWER UPLC is nonempty"
+         (String.length arts.uplc_text > 0)
+   | _ ->
+       assert_failure
+         ("REDEEMER-IS + VALID-LOWER must compile, got: "
+         ^ String.concat "; " (List.map Diag.to_string out.diagnostics)))
+
+let test_auto_legacy_vector_redeemer_paid _ =
+  let src = "REDEEMER-IS \"x\"\nPAID-TO \"addr\" >= 1\n" in
+  assert_equal ~printer:Fun.id legacy_redeemer_paid (auto_message src)
 
 let test_auto_legacy_threshold_validity _ =
   let src =
@@ -372,13 +384,28 @@ let test_located_redeemer_with_validity _ =
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
+  (match out.Compile.artifacts with
+   | Some arts when not (Diag.has_error out.diagnostics) ->
+       assert_bool "located REDEEMER-IS + VALID-LOWER UPLC is nonempty"
+         (String.length arts.uplc_text > 0)
+   | _ ->
+       assert_failure
+         ("located REDEEMER-IS + VALID-LOWER must compile, got: "
+         ^ String.concat "; " (List.map Diag.to_string out.diagnostics)))
+
+let test_located_redeemer_with_paid _ =
+  let path = "redeemer-paid.karda" in
+  let src = "REDEEMER-IS \"x\"\nPAID-TO \"addr\" >= 1\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
   assert_no_artifacts out;
   let d = sole_error out in
   assert_equal ~printer:Fun.id "KARD-E2400" d.code;
   assert_equal Diag.Lowering d.origin;
-  assert_equal ~printer:Fun.id legacy_redeemer_validity d.message;
-  (* Failing conjunct is VALID-LOWER on line 2. *)
-  assert_primary ~path ~line:2 ~col_start:1 ~col_end:12 d
+  assert_equal ~printer:Fun.id legacy_redeemer_paid d.message;
+  (* Failing conjunct is PAID-TO on line 2. *)
+  assert_primary ~path ~line:2 ~col_start:1 ~col_end:8 d
 
 let test_located_threshold_with_validity _ =
   let path = "threshold-validity.karda" in
@@ -2724,7 +2751,8 @@ let suite =
   "fl-w2-compile-located"
   >::: [
          "auto-legacy-vector-empty" >:: test_auto_legacy_vector_empty;
-         "auto-legacy-redeemer-validity" >:: test_auto_legacy_vector_redeemer_validity;
+         "auto-redeemer-validity-composes" >:: test_auto_vector_redeemer_validity_composes;
+         "auto-legacy-redeemer-paid" >:: test_auto_legacy_vector_redeemer_paid;
          "auto-legacy-threshold-validity" >:: test_auto_legacy_threshold_validity;
          "auto-legacy-syntax" >:: test_auto_legacy_syntax;
          "auto-legacy-typing" >:: test_auto_legacy_typing;
@@ -2746,6 +2774,7 @@ let suite =
          "located-table" >:: test_located_table_retirement_native;
          "located-empty-vector" >:: test_located_empty_vector_shape;
          "located-redeemer-validity" >:: test_located_redeemer_with_validity;
+         "located-redeemer-paid" >:: test_located_redeemer_with_paid;
          "located-threshold-validity" >:: test_located_threshold_with_validity;
          "located-redeemer-threshold" >:: test_located_redeemer_with_signer_threshold;
          "located-threshold-decoy" >:: test_located_threshold_decoy_ignored;

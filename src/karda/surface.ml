@@ -888,11 +888,11 @@ let parse_vector_sc_legs_unguarded (src : string) : vector_scan =
                 ~legacy:vacuous_mix_legacy span vacuous_mix_legacy)
         else if
           has_redeemer_leg ()
-          && (!valid <> None || !paid <> None || !signer_count <> None)
+          && (!paid <> None || !signer_count <> None)
         then (
           let msg =
             "karda vector redeemer: REDEEMER-IS composes with ASSERT ... IN \
-             SIGNERS only; VALID-LOWER, PAID-TO, and SIGNER-COUNT are not yet \
+             SIGNERS and VALID-LOWER; PAID-TO and SIGNER-COUNT are not yet \
              wired to this route"
           in
           let span =
