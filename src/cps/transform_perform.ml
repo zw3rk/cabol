@@ -176,12 +176,24 @@ let rec body_has_exit_perform stmts =
     | _ -> false)
     stmts
 
+(** Parent WS / LINKAGE name of an 88-level condition, same map as
+    [Transform.transform_set_stmt]. [SET IS-OK TO TRUE] writes the
+    parent flag, not the condition identifier. *)
+let parent_of_condition condition_values id =
+  let rec find = function
+    | [] -> id
+    | (var_name, conditions) :: rest ->
+        if List.mem_assoc id conditions then var_name else find rest
+  in
+  find condition_values
+
 (** Collect variables mutated in a statement list (AST level).
     Walks the body and returns unique variable names that are targets
-    of ADD TO, SUBTRACT FROM, MOVE TO, or COMPUTE statements. Only
-    considers direct statements — mutations inside called paragraphs
-    are invisible to the loop's scope. *)
-let collect_body_mutations stmts =
+    of ADD TO, SUBTRACT FROM, MOVE TO, COMPUTE, or SET (including
+    SET <88> TO TRUE, which mutates the 88 parent). Only considers
+    direct statements — mutations inside called paragraphs are
+    invisible to the loop's scope. *)
+let collect_body_mutations ?(condition_values = []) stmts =
   let dest_var = function
     | OpIdentifier id -> Some id
     | _ -> None
@@ -226,7 +238,8 @@ let collect_body_mutations stmts =
          | Some stmts -> List.fold_left collect acc stmts
          | None -> acc)
     | SetStmt (SetIndex (id, _)) -> id :: acc
-    | SetStmt (SetCondition _) -> acc
+    | SetStmt (SetCondition (id, _)) ->
+        parent_of_condition condition_values id :: acc
     | StringStmt { target; _ } -> target :: acc
     | UnstringStmt { targets; _ } -> targets @ acc
     | InspectStmt { tallying; _ } -> tallying :: acc
@@ -364,7 +377,9 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let from_term = Transform_expr.transform_operand ctx from.node in
   let by_term = Transform_expr.transform_operand ctx by.node in
 
-  let mutated = collect_body_mutations body in
+  let mutated =
+    collect_body_mutations ~condition_values:ctx.condition_values body
+  in
   let accumulators = List.filter (fun v -> v <> counter_var) mutated in
 
   let inner_overrides =
@@ -445,7 +460,9 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     ctx ~rest_stmts until body =
   let loop_var = fresh_var "loop" in
 
-  let mutated = collect_body_mutations body in
+  let mutated =
+    collect_body_mutations ~condition_values:ctx.condition_values body
+  in
   let inner_overrides =
     List.map (fun acc -> (acc, acc)) mutated @ ctx.local_overrides
   in
@@ -552,7 +569,9 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
      resolve to the lambda param. *)
   let map_term = Transform_expr.transform_identifier ctx map_name in
 
-  let mutated = collect_body_mutations body in
+  let mutated =
+    collect_body_mutations ~condition_values:ctx.condition_values body
+  in
   let accumulators =
     List.filter (fun v -> v <> key_var && v <> value_var) mutated in
   let inner_overrides =

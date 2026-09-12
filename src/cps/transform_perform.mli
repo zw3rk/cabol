@@ -28,6 +28,7 @@ val substitute_paragraph_markers :
 val body_has_exit_perform :
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> bool
 val collect_body_mutations :
+  ?condition_values:(string * (string * string) list) list ->
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> String.t list
 val transform_perform_thru :
   Transform_context.context ->
