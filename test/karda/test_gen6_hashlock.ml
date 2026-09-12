@@ -10,7 +10,7 @@
     + direct [require["lock"] sha256' redeemer`message = "<hex>"] still compiles.
     + GEN-5 minted/ok still compiles.
     − malformed hex fail-closes; tautology still KARD-E2213.
-    − sha256' + validity fail-closes KARD-E2216 (must not drop a leg). *)
+    − sha256' + validity lowers both enrolled legs (must not drop a leg). *)
 
 open OUnit2
 open Cabol_backend
@@ -267,53 +267,29 @@ let test_tautology_still_e2213 _ =
         (contains message
            "canonical lowering through Surface.compile_auto is not yet supported")
 
-let test_sha256_plus_validity_fail_closes_e2216 _ =
+let test_sha256_plus_validity_lowers_both_legs _ =
   let src = mixed_sha256_validity secret_digest in
   assert_no_catalog ~label:"gen6-mixed-validity" src;
   (match Family_policy.recognise (parse src) with
    | None ->
        assert_failure
-         "sha256' + validity must be recognised so lowering can refuse \
-          (KARD-E2216) rather than drop a leg"
+         "sha256' + validity must be recognised so lowering owns both legs"
    | Some legs ->
        assert_bool "mixed shape keeps the sha256 leg"
          (legs.Family_policy.sha256 <> None);
        assert_equal ~msg:"mixed shape keeps the validity leg" (Some 1000)
          legs.Family_policy.deadline);
-  match
-    compile_auto ~path:"test/karda/gen6-sha256-validity.karda" src
-  with
-  | Error message ->
-      assert_bool
-        ("mixed sha256+validity must not be generic E2213, got: " ^ message)
-        (not
-           (contains message
-              "canonical lowering through Surface.compile_auto is not yet \
-               supported"));
-      assert_bool
-        ("mixed sha256+validity expected KARD-E2216 / validity bound, got: "
-        ^ message)
-        (contains message "KARD-E2216"
-         || contains message "validity bound is not yet lowered")
-  | Ok (outcome : Compile.compile_outcome) -> (
-      match outcome.artifacts with
-      | None ->
-          assert_bool "mixed sha256+validity refused with a diagnostic"
-            (Diagnostic.has_error outcome.diagnostics);
-          let text =
-            String.concat "; "
-              (List.map Diagnostic.to_string outcome.diagnostics)
-          in
-          assert_bool
-            ("mixed sha256+validity diagnostic should be E2216, got: " ^ text)
-            (contains text "KARD-E2216"
-             || contains text "validity bound is not yet lowered")
-      | Some arts ->
-          assert_reject ~label:"must not ignore validity" arts
-            (spending_preimage ~validity_lower:0 secret);
-          assert_failure
-            "sha256' + validity must fail-close rather than compile a \
-             hashlock that drops the validity leg")
+  let arts =
+    artifacts_of ~label:"gen6-sha256-validity"
+      (compile_auto ~path:"test/karda/gen6-sha256-validity.karda" src)
+  in
+  assert_sha256_residual ~label:"gen6-sha256-validity" arts;
+  assert_accept ~label:"matching preimage and validity-from >= 1000" arts
+    (spending_preimage ~validity_lower:1000 secret);
+  assert_reject ~label:"wrong preimage at validity-from 1000" arts
+    (spending_preimage ~validity_lower:1000 "password");
+  assert_reject ~label:"matching preimage but validity-from below bound" arts
+    (spending_preimage ~validity_lower:0 secret)
 
 let suite =
   "karda_gen6_hashlock"
@@ -326,8 +302,8 @@ let suite =
          "GEN-5 minted/ok still compiles" >:: test_gen5_minted_ok_still_compiles;
          "malformed hex fail-closes" >:: test_malformed_hex_fail_closes;
          "tautology still KARD-E2213" >:: test_tautology_still_e2213;
-         "sha256' + validity fail-closes KARD-E2216"
-         >:: test_sha256_plus_validity_fail_closes_e2216;
+         "sha256' + validity lowers both enrolled legs"
+         >:: test_sha256_plus_validity_lowers_both_legs;
        ]
 
 let () = run_test_tt_main suite

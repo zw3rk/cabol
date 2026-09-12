@@ -20,8 +20,8 @@
     GEN-6: a sha256-only (or message-only) redeemer policy is the enrolled
     hashlock / exact-message primitive. Binding names stay free; no FC06
     English catalog ([hashlock], [buyer], [htlc], [fc06_*]) is required.
-    A literal validity bound beside the redeemer is kept so lowering can
-    refuse the mix (KARD-E2216) rather than drop a leg.
+    A literal validity bound beside the redeemer is kept so lowering owns
+    both enrolled legs rather than drop a leg.
 
     GEN-7: minting is inferred from mint/authority legs. Authority-spent is
     the remaining minting primitive without an FC04 catalog ([fc04],
@@ -42,9 +42,9 @@
     [ok: locked], or [hashed] then [locked: hashed = "<hex>"] then [ok].
     Extra unexplained conjuncts in [require] are [other] and refuse
     recognition rather than compiling a residual that drops them. Mixed
-    sha256 + validity stays the shape code KARD-E2216, never an FC06
-    name. Tautology [x: 1; require x >= 1] is not an SC primitive. Do
-    not add general NAF here.
+    sha256 + a literal validity bound lowers both enrolled legs, never
+    an FC06 name. Tautology [x: 1; require x >= 1] is not an SC
+    primitive. Do not add general NAF here.
 
     FC00 is enrolled here as its own leg: [require_always_accept["..."]] as
     the whole program is the unconditional always-accept policy, lowered to
@@ -734,7 +734,7 @@ let recognise_located (program : S.program) : recognition option =
                       (* Redeemer-only (exact message or sha256 preimage).
                          Binding names stay free — no FC06 catalog. Keep a
                          literal validity bound so mixed sha256+validity is
-                         recognised and fail-closed by lowering (KARD-E2216)
+                         recognised and lowered as both enrolled legs
                          rather than dropped. Paid or a datum validity field
                          beside a redeemer is a different program: refuse
                          recognition rather than compile a hashlock that

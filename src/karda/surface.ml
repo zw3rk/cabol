@@ -1114,14 +1114,24 @@ let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
     | Ok value -> value
     | Error error -> fail (Fragment.error_message error)
   in
-  if legs.valid <> None || legs.paid <> None || legs.signer_count <> None then
+  if legs.paid <> None || legs.signer_count <> None then
     fail
-      "REDEEMER-IS composes with ASSERT ... IN SIGNERS only; VALID-LOWER, \
-       PAID-TO, and SIGNER-COUNT are not yet wired to this route";
+      "REDEEMER-IS composes with ASSERT ... IN SIGNERS and VALID-LOWER; \
+       PAID-TO and SIGNER-COUNT are not yet wired to this route";
   let signers = decode_vector_authorized_keys legs.signers in
   let scope = get (Fragment.scope "karda-fc02-redeemer") in
   let success =
     get (Fragment.unit_success ~scope ~site:(site "fc02-accept" 1))
+  in
+  let with_valid inner =
+    match legs.valid with
+    | None -> inner
+    | Some deadline ->
+        get
+          (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
+             ~deadline ~site:(site "fc02-validity" 1)
+             ~reject:"karda: validity lower bound is before the deadline"
+             ~success:inner)
   in
   let with_signers inner =
     List.fold_left
@@ -1137,7 +1147,7 @@ let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
       (inner, 0) signers
     |> fst
   in
-  let inner = with_signers success in
+  let inner = with_signers (with_valid success) in
   let fragment =
     match (legs.redeemer_message, legs.redeemer_sha256) with
     | Some _, Some _ ->
@@ -2422,14 +2432,13 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
              refuse_declared_purpose_mismatch
                ~inferred:Cabol_kernel.Script_context.Spending program;
              (* Redeemer policy (exact message / enrolled sha256 hashlock).
-                Composes with signer membership only, which is what the shared
-                builder supports, so a validity bound alongside is declined
-                rather than dropped. GEN-6 sha256-only (no authorized set)
-                uses this same route; no FC06 catalog names are required. *)
-             if legs.Family_policy.deadline <> None
-                || legs.Family_policy.validity_datum_field <> None then
+                GEN leftover: a literal validity lower bound composes through
+                the same shared builder as family signer+validity. A datum-
+                projected deadline beside the redeemer is still declined
+                rather than dropped. No FC06 catalog names are required. *)
+             if legs.Family_policy.validity_datum_field <> None then
                let legacy =
-                 "karda: a redeemer leg with a validity bound is not yet lowered"
+                 "karda: a redeemer leg with a datum validity field is not yet lowered"
                in
                raise_legacy ~code:"KARD-E2216"
                  ~span:(selected_leg_span validity_span) ~message:legacy
@@ -2480,7 +2489,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                    signers =
                      decode_family_authorized_keys ?authorized_spans
                        legs.Family_policy.authorized;
-                   valid = None;
+                   valid = legs.Family_policy.deadline;
                    paid = None;
                    signer_count = None;
                    redeemer_message = legs.Family_policy.message;
