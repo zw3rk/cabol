@@ -4,8 +4,9 @@
     bindings ([minted] then [ok: minted]) applied to GEN-6 [sha256'].
     Binding names stay free; no FC06 catalog ([hashlock], [htlc], [buyer],
     [fc06_*]) is required. Extra unexplained conjuncts in [require] stay
-    fail-closed. Mixed [sha256' + validity] lowers both enrolled legs
-    rather than an FC06 residual. Tautology stays KARD-E2213.
+    fail-closed. Mixed [sha256' + validity] (literal or a datum field)
+    lowers both enrolled legs rather than an FC06 residual. Tautology
+    stays KARD-E2213.
 
     − named DAG around sha256-only compiles; matching preimage accepts,
       other bytes reject.
@@ -13,6 +14,8 @@
     − sha256' + validity lowers both enrolled legs (matching preimage and
       validity-from ≥ bound accept; wrong preimage or too-early validity
       reject; no FC06/HTLC residual).
+    − sha256' + datum.unlock lowers both legs (Constr 0 field 0; matching
+      preimage and validity_lower ≥ unlock accept).
     − tautology still KARD-E2213; extra unexplained binding in require
       fail-closes.
     − mixed spending signer + mint still fail-closes. *)
@@ -123,6 +126,14 @@ let mixed_sha256_validity digest =
      ok: digest & unlocked\n\
      require[\"lock\"] ok\n"
 
+(** sha256' plus a datum-projected validity field (not the literal 1000 mix). *)
+let mixed_sha256_datum_validity digest =
+  "locked: sha256' redeemer`message = \"" ^ digest
+  ^ "\"\n\
+     unlocked: tx`validity`from >= datum`unlock\n\
+     ok: locked & unlocked\n\
+     require[\"lock\"] ok\n"
+
 (** Extra unexplained conjunct in the require DAG: well-typed, not enrolled. *)
 let extra_unexplained_source digest =
   "locked: sha256' redeemer`message = \"" ^ digest
@@ -158,6 +169,32 @@ let spending_preimage ?(signatories = []) ?(validity_lower = 0) message =
   with_redeemer_bytes
     (spending ~signatories ~validity_lower ())
     (Bytes.of_string message)
+
+let map_spending_datum f = function
+  | U.Constr
+      ( outer_tag,
+        [ txinfo; redeemer;
+          U.Constr
+            ( script_tag,
+              [ out_ref; U.Constr (maybe_tag, [ datum ]) ] ) ] ) ->
+      U.Constr
+        ( outer_tag,
+          [ txinfo; redeemer;
+            U.Constr
+              ( script_tag,
+                [ out_ref; U.Constr (maybe_tag, [ f datum ]) ] ) ] )
+  | _ ->
+      assert_failure "expected Spending ScriptContext with Just datum"
+
+(** Constr 0 index 0 is the first unique [datum.<name>]; [unlock] alone is
+    field 0, so the teaching datum is [Constr 0 [I unlock]]. *)
+let with_unlock_datum ~unlock ctx =
+  map_spending_datum
+    (fun _ -> U.Constr (Z.zero, [ U.I (Z.of_int unlock) ]))
+    ctx
+
+let spending_preimage_unlock ?(validity_lower = 0) ~unlock message =
+  with_unlock_datum ~unlock (spending_preimage ~validity_lower message)
 
 let policy = "deadbeef"
 
@@ -360,6 +397,114 @@ let test_sha256_plus_validity_lowers_both_legs _ =
   assert_reject ~label:"matching preimage but validity-from below bound" arts
     (spending_preimage ~validity_lower:0 secret)
 
+let test_sha256_plus_datum_validity_lowers_both_legs _ =
+  let src = mixed_sha256_datum_validity secret_digest in
+  assert_no_catalog ~label:"sha256+datum-validity" src;
+  (match Family_policy.recognise (parse src) with
+   | None ->
+       assert_failure
+         "sha256' + datum validity field must be recognised so lowering owns \
+          both legs"
+   | Some legs ->
+       (match legs.Family_policy.sha256 with
+        | Some (hex, _) ->
+            assert_equal ~msg:"keeps the sha256 digest" secret_digest hex
+        | None -> assert_failure "mixed shape must keep the sha256 leg");
+       assert_equal ~msg:"keeps the datum validity field"
+         (Some "unlock") legs.Family_policy.validity_datum_field;
+       assert_equal ~msg:"no literal deadline beside the datum field" None
+         legs.Family_policy.deadline;
+       assert_equal ~msg:"Constr 0 order is first unique datum name"
+         [ "unlock" ] legs.Family_policy.datum_fields;
+       assert_equal ~msg:"no paid leg" None legs.Family_policy.paid;
+       assert_equal ~msg:"no authorized set" [] legs.Family_policy.authorized);
+  let arts =
+    artifacts_of ~label:"sha256+datum-validity"
+      (compile_auto ~path:"test/karda/gen11-sha256-datum-validity.karda" src)
+  in
+  assert_bool "mixed sha256+datum-validity UPLC is nonempty"
+    (String.length arts.uplc_text > 0);
+  assert_bool
+    ("mixed sha256+datum-validity must not name an FC06 factory, got: "
+   ^ arts.uplc_text)
+    (not (contains_fc06_name arts.uplc_text));
+  assert_bool "UPLC must hash the redeemer (sha2_256)"
+    (contains arts.uplc_text "sha2_256");
+  assert_accept
+    ~label:"matching preimage and validity_lower >= datum.unlock" arts
+    (spending_preimage_unlock ~validity_lower:2000 ~unlock:1000 secret);
+  assert_reject ~label:"wrong preimage even when time is late" arts
+    (spending_preimage_unlock ~validity_lower:2000 ~unlock:1000 "password");
+  assert_reject ~label:"matching preimage but validity_lower < datum.unlock"
+    arts
+    (spending_preimage_unlock ~validity_lower:999 ~unlock:1000 secret);
+  assert_reject
+    ~label:"matching preimage but datum.unlock is still in the future" arts
+    (spending_preimage_unlock ~validity_lower:2000 ~unlock:5000 secret);
+  assert_reject
+    ~label:"default vesting datum (bytes at Constr 0 field 0) is not unlock"
+    arts (spending_preimage ~validity_lower:2000 secret)
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      really_input_string ic (in_channel_length ic))
+
+let write_file path text =
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc text)
+
+let with_terminal_newline text =
+  if String.length text > 0 && text.[String.length text - 1] = '\n' then text
+  else text ^ "\n"
+
+let test_cli_compile_sha256_datum_validity_file _ =
+  let src = mixed_sha256_datum_validity secret_digest in
+  assert_no_catalog ~label:"cli-sha256-datum-validity" src;
+  let source = Filename.temp_file "karda-gen11-source-" ".karda" in
+  let output = Filename.temp_file "karda-gen11-" ".uplc" in
+  let stdout_path = Filename.temp_file "karda-gen11-" ".stdout" in
+  let stderr_path = Filename.temp_file "karda-gen11-" ".stderr" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter
+        (fun path -> try Sys.remove path with Sys_error _ -> ())
+        [ source; output; stdout_path; stderr_path ])
+    (fun () ->
+      write_file source src;
+      (try Sys.remove output with Sys_error _ -> ());
+      let status =
+        Sys.command
+          (String.concat " "
+             (List.map Filename.quote
+                [ Gen11_cli_path.path; "compile"; source; "-o"; output ])
+          ^ " >" ^ Filename.quote stdout_path ^ " 2>"
+          ^ Filename.quote stderr_path)
+      in
+      let stderr = read_file stderr_path in
+      let combined = read_file stdout_path ^ stderr in
+      assert_equal
+        ~msg:("karda compile FILE must exit 0, stderr: " ^ stderr)
+        0 status;
+      assert_bool ("must not raise KARD-E2216, got: " ^ combined)
+        (not (contains combined "KARD-E2216"));
+      assert_bool ("CLI must not name an FC06 factory, got: " ^ combined)
+        (not (contains_fc06_name combined));
+      assert_bool "karda compile FILE wrote UPLC" (Sys.file_exists output);
+      let cli_uplc = read_file output in
+      assert_bool "CLI UPLC is nonempty" (String.length cli_uplc > 0);
+      assert_bool
+        ("CLI UPLC must not name an FC06 factory, got: " ^ cli_uplc)
+        (not (contains_fc06_name cli_uplc));
+      let arts =
+        artifacts_of ~label:"cli-sha256-datum-validity"
+          (compile_auto ~path:source src)
+      in
+      assert_equal ~msg:"CLI UPLC matches Surface.compile_auto"
+        (with_terminal_newline arts.uplc_text)
+        (with_terminal_newline cli_uplc))
+
 let test_tautology_still_e2213 _ =
   match compile_auto ~path:"test/karda/gen11-tautology.karda" tautology_source
   with
@@ -425,6 +570,10 @@ let suite =
          "GEN-5 minted/ok still compiles" >:: test_gen5_minted_ok_still_compiles;
          "sha256' + validity lowers both enrolled legs"
          >:: test_sha256_plus_validity_lowers_both_legs;
+         "sha256' + datum validity field lowers both enrolled legs"
+         >:: test_sha256_plus_datum_validity_lowers_both_legs;
+         "karda compile FILE of sha256' + datum validity"
+         >:: test_cli_compile_sha256_datum_validity_file;
          "tautology still KARD-E2213" >:: test_tautology_still_e2213;
          "extra unexplained binding in require fail-closes"
          >:: test_extra_unexplained_binding_fail_closes;

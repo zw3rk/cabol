@@ -1175,6 +1175,111 @@ let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
 
+(** Compile sha256' wrapped with a datum-field validity bound.
+
+    Constr 0 index is the first unique [datum.<name>] in [legs.datum_fields]
+    ([unlock] is field 0 when it is the only datum field). Bindings sit
+    outermost ([with_datum_field]); [redeemer_hash_is] wraps
+    [validity_starts_at_or_after_bound] so both enrolled legs stay
+    load-bearing. No FC06 catalog names. *)
+let compile_sha256_with_datum_validity_impl ~path ~output_file ~residual_mode
+    ~digest_hex ?(signers = []) (legs : Family_policy.legs) :
+    Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda sha256 datum validity: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let validity_name =
+    match legs.Family_policy.validity_datum_field with
+    | Some name -> name
+    | None -> fail "missing datum validity field"
+  in
+  let fields =
+    match legs.Family_policy.datum_fields with
+    | _ :: _ as named -> named
+    | [] -> [ validity_name ]
+  in
+  let index_of name =
+    let rec loop i = function
+      | [] ->
+          fail (Printf.sprintf "no Constr 0 index for datum.%s" name)
+      | field :: rest ->
+          if String.equal field name then i else loop (i + 1) rest
+    in
+    loop 0 fields
+  in
+  let index = index_of validity_name in
+  let digest =
+    match decode_hex digest_hex with
+    | Some value -> value
+    | None -> fail "sha256 digest is not valid hex"
+  in
+  let scope = get (Fragment.scope "karda-sha256-datum-validity") in
+  let success =
+    get (Fragment.unit_success ~scope ~site:(site "sha256-datum-accept" 1))
+  in
+  let with_signers inner =
+    List.fold_left
+      (fun (acc, signer_index) pkh ->
+        ( get
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
+               ~context_var:"ctx"
+               ~overflow_site:
+                 (site
+                    (Printf.sprintf "sha256-datum-signer-overflow-%d" signer_index)
+                    (signer_index + 1))
+               ~overflow_reject:
+                 "tx.signatories length exceeds the enrolled bound"
+               ~pkh:(Bytes.of_string pkh)
+               ~site:
+                 (site
+                    (Printf.sprintf "sha256-datum-signer-%d" signer_index)
+                    (signer_index + 1))
+               ~reject:"karda: required signer is absent" ~success:acc),
+          signer_index + 1 ))
+      (inner, 0) signers
+    |> fst
+  in
+  let fragment =
+    get
+      (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index
+         ~element:Fragment.Datum_int
+         ~site:(site ("datum-" ^ validity_name) 1)
+         ~reject:(Printf.sprintf "karda: datum %s unreadable" validity_name)
+         ~body:(fun deadline_var ->
+           let after_validity =
+             get
+               (Fragment.validity_starts_at_or_after_bound ~scope
+                  ~context_var:"ctx" ~deadline_var
+                  ~site:(site ("datum-validity-" ^ validity_name) 1)
+                  ~reject:
+                    (Printf.sprintf
+                       "karda: validity lower bound is before the datum %s"
+                       validity_name)
+                  ~success)
+           in
+           Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+             ~site:(site "sha256-digest" 1)
+             ~reject:"karda: preimage does not match the digest"
+             ~success:(with_signers after_validity)))
+  in
+  compile_owned_fragment ~path ~output_file
+    ~program_name:"karda-sha256-datum-validity"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
+
 (** Compile the FC01 datum-projected deadline leg, conjoined with the signer
     legs. The deadline comes from the Spending datum, not from this source. *)
 let compile_datum_deadline_legs_impl ~path ~output_file ~residual_mode
@@ -1304,6 +1409,60 @@ let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
   let fragment = with_signers (with_valid (with_paid success)) in
   compile_owned_fragment ~path ~output_file
     ~program_name:"karda-family-sc-legs"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
+
+(** Genuine N-of-M conjoined with a literal validity lower bound.
+
+    [compile_signer_count_ge] alone would drop the bound. Compose
+    [Enrolled.bounded_authorized_signer_count_at_least] with
+    [Fragment.validity_starts_at_or_after] so both legs stay load-bearing. *)
+let compile_threshold_with_validity_impl ~path ~output_file ~residual_mode
+    ~signers ~threshold ~deadline () : Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda family threshold validity: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let scope = get (Fragment.scope "karda-family-threshold-validity") in
+  let success =
+    get
+      (Fragment.unit_success ~scope ~site:(site "family-threshold-accept" 1))
+  in
+  let with_valid =
+    get
+      (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
+         ~site:(site "family-threshold-validity" 1)
+         ~reject:"karda: validity lower bound is before the deadline"
+         ~success)
+  in
+  let fragment =
+    get
+      (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds
+         ~scope ~context_var:"ctx"
+         ~authorized:(List.map Bytes.of_string signers) ~threshold
+         ~loop_site:(site "family-threshold-loop" 1)
+         ~membership_site:(site "family-threshold-membership" 1)
+         ~sum_site:(site "family-threshold-sum" 1)
+         ~threshold_site:(site "family-threshold-enough" 1)
+         ~overflow_site:(site "family-threshold-overflow" 1)
+         ~reject:"karda: authorized signer count is below the threshold"
+         ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
+         ~success:with_valid)
+  in
+  compile_owned_fragment ~path ~output_file
+    ~program_name:"karda-family-threshold-validity"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
 
@@ -2434,17 +2593,67 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
              (* Redeemer policy (exact message / enrolled sha256 hashlock).
                 GEN leftover: a literal validity lower bound composes through
                 the same shared builder as family signer+validity. A datum-
-                projected deadline beside the redeemer is still declined
-                rather than dropped. No FC06 catalog names are required. *)
+                projected deadline beside sha256 wraps the hashlock with
+                with_datum_field rather than dropping a stated leg. Exact
+                message + datum validity, or sha256 + a genuine N-of-M
+                threshold, stay KARD-E2216. No FC06 catalog names. *)
+             let digest_hex =
+               Option.map
+                 (fun (hex, public_span) ->
+                   (* A sha256 digest is exactly 32 bytes, so anything that is
+                      not 64 hex characters can never equal the digest of any
+                      preimage: compiling it would silently produce a
+                      never-true comparison. Refuse it here, located at the
+                      conjunct that stated it, instead of crashing out of
+                      [int_of_string] (or compiling a dead check). *)
+                   match decode_hex hex with
+                   | Some bytes when Bytes.length bytes = 32 -> hex
+                   | Some _ | None ->
+                       let error : Typed.error =
+                         { code = "KARD-E2215";
+                           span = public_span;
+                           message =
+                             Printf.sprintf
+                               "sha256' digest must be 64 hex characters \
+                                (32 bytes), got %S"
+                               hex }
+                       in
+                       let native_span =
+                         Option.value sha256_span ~default:public_span
+                       in
+                       raise_typed_with_legacy ~origin:Diagnostic.Lowering
+                         ~native_span:(sr_span native_span)
+                         ~legacy_span:public_span error)
+                 legs.Family_policy.sha256
+             in
+             let residual_mode =
+               Option.value ~default:Backend_artifacts.Residual residual_mode
+             in
+             let authorized_len = List.length legs.Family_policy.authorized in
              if legs.Family_policy.validity_datum_field <> None then
-               let legacy =
-                 "karda: a redeemer leg with a datum validity field is not yet lowered"
-               in
-               raise_legacy ~code:"KARD-E2216"
-                 ~span:(selected_leg_span validity_span) ~message:legacy
-                 ~origin:Diagnostic.Lowering ~legacy
-             else if legs.Family_policy.threshold <> List.length legs.Family_policy.authorized
-             then
+               (match digest_hex with
+                | Some hex when legs.Family_policy.threshold = authorized_len ->
+                    compile_sha256_with_datum_validity_impl ~path ~output_file
+                      ~residual_mode ~digest_hex:hex
+                      ~signers:
+                        (decode_family_authorized_keys ?authorized_spans
+                           legs.Family_policy.authorized)
+                      legs
+                | Some _ ->
+                    let legacy =
+                      "karda: a redeemer leg with a signer threshold is not yet lowered"
+                    in
+                    raise_legacy ~code:"KARD-E2216"
+                      ~span:(selected_leg_span signer_threshold_span)
+                      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+                | None ->
+                    let legacy =
+                      "karda: a redeemer leg with a datum validity field is not yet lowered"
+                    in
+                    raise_legacy ~code:"KARD-E2216"
+                      ~span:(selected_leg_span validity_span) ~message:legacy
+                      ~origin:Diagnostic.Lowering ~legacy)
+             else if legs.Family_policy.threshold <> authorized_len then
                let legacy =
                  "karda: a redeemer leg with a signer threshold is not yet lowered"
                in
@@ -2452,38 +2661,6 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                  ~span:(selected_leg_span signer_threshold_span) ~message:legacy
                  ~origin:Diagnostic.Lowering ~legacy
              else
-               let digest_hex =
-                 Option.map
-                   (fun (hex, public_span) ->
-                     (* A sha256 digest is exactly 32 bytes, so anything that is
-                        not 64 hex characters can never equal the digest of any
-                        preimage: compiling it would silently produce a
-                        never-true comparison. Refuse it here, located at the
-                        conjunct that stated it, instead of crashing out of
-                        [int_of_string] (or compiling a dead check). *)
-                     match decode_hex hex with
-                     | Some bytes when Bytes.length bytes = 32 -> hex
-                     | Some _ | None ->
-                         let error : Typed.error =
-                           { code = "KARD-E2215";
-                             span = public_span;
-                             message =
-                               Printf.sprintf
-                                 "sha256' digest must be 64 hex characters \
-                                  (32 bytes), got %S"
-                                 hex }
-                         in
-                         let native_span =
-                           Option.value sha256_span ~default:public_span
-                         in
-                         raise_typed_with_legacy ~origin:Diagnostic.Lowering
-                           ~native_span:(sr_span native_span)
-                           ~legacy_span:public_span error)
-                   legs.Family_policy.sha256
-               in
-               let residual_mode =
-                 Option.value ~default:Backend_artifacts.Residual residual_mode
-               in
                compile_redeemer_legs_impl ~path ~output_file ~residual_mode
                  {
                    signers =
@@ -2522,7 +2699,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                  vacuous = false;
                  mode = None;
                }
-         | Some { legs; signer_threshold_span; authorized_spans; validity_span; _ } ->
+         | Some { legs; signer_threshold_span; authorized_spans; _ } ->
              refuse_declared_purpose_mismatch
                ~inferred:Cabol_kernel.Script_context.Spending program;
              let signers =
@@ -2541,25 +2718,22 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                   names the emitted --out. *)
                compile_family_sc_legs_impl ~path ~output_file ~residual_mode
                  ~signers ?deadline ?paid ()
-             else
-               (* A genuine N-of-M threshold cannot be conjoined with a validity
-                  bound by the shared builders, so decline rather than drop the
-                  bound. *)
-               (match deadline with
-                | Some _ ->
-                    let legacy =
-                      "karda: signer threshold with a validity bound is not yet lowered"
-                    in
-                    raise_legacy ~code:"KARD-E2216"
-                      ~span:(selected_leg_span validity_span) ~message:legacy
-                      ~origin:Diagnostic.Lowering ~legacy
-                | None ->
-                    refuse_family_signer_count_args
-                      ~span:signer_threshold_span ~authorized_spans
-                      ~authorized:signers
-                      ~threshold:legs.Family_policy.threshold;
-                    Cabol_backend.Residual_sc_pred.compile_signer_count_ge
-                      ~authorized:signers ~threshold:legs.Family_policy.threshold ())
+             else (
+               refuse_family_signer_count_args
+                 ~span:signer_threshold_span ~authorized_spans
+                 ~authorized:signers ~threshold:legs.Family_policy.threshold;
+               match deadline with
+               | Some deadline ->
+                   (* Genuine N-of-M plus a literal validity bound: compose
+                      both enrolled legs. Do not call compile_signer_count_ge
+                      alone — that drops the bound. *)
+                   compile_threshold_with_validity_impl ~path ~output_file
+                     ~residual_mode ~signers
+                     ~threshold:legs.Family_policy.threshold ~deadline ()
+               | None ->
+                   Cabol_backend.Residual_sc_pred.compile_signer_count_ge
+                     ~authorized:signers
+                     ~threshold:legs.Family_policy.threshold ())
          | None ->
         (* Canonical FC01/FC03/FC05 / Array_live / unsupported path. *)
         (* The enrolled always-accept policy reached this arm, so the family
