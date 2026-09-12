@@ -405,11 +405,14 @@ let preprocess_command filename copy_dirs =
         Cabol_preprocessor.Preprocessor.preprocess_file ~copy_dirs ~filename ~content
       with
       | Cabol_preprocessor.Preprocessor.CopyFileNotFound name ->
-          Printf.eprintf "Error: Copybook not found: %s\n" name;
+          Printf.eprintf
+            "Error: %s: copybook not found: %s (searched in: %s)\n" filename
+            name
+            (String.concat ", " ("." :: copy_dirs));
           exit 1
       | Cabol_preprocessor.Preprocessor.CircularCopy files ->
-          Printf.eprintf "Error: Circular COPY dependency: %s\n" 
-            (String.concat " -> " files);
+          Printf.eprintf "Error: %s: circular COPY dependency: %s\n" filename
+            (String.concat " -> " (List.rev files));
           exit 1
     in
     

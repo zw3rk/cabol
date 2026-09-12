@@ -134,6 +134,18 @@
  (libraries cabol.common ounit2 unix)
  (modules test_secure_os secure_os_core_testable))
 
+; C1: COPY expansion failures fail closed (not * comments).
+(test
+ (name test_preprocess_copy_fail)
+ (libraries cabol.preprocessor ounit2 unix)
+ (modules test_preprocess_copy_fail)
+ (deps ../src/cabol.exe (source_tree ../copybooks/common))
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_PREPROCESS_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; S7: `cabol batch` exit-code honesty — drives the real CLI executable.
 (test
  (name test_batch_cli)

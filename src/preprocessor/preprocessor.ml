@@ -1,7 +1,5 @@
 (** CABOL Preprocessor Implementation *)
 
-open Printf
-
 (* Global cache instance *)
 let cache = Preprocessor_cache.create ()
 
@@ -261,11 +259,7 @@ and preprocess_content_uncached ~copy_dirs ~seen content =
   List.fold_right (fun (stmt, start_pos, end_pos, _) acc ->
     let prefix = String.sub acc 0 start_pos in
     let suffix = String.sub acc end_pos (String.length acc - end_pos) in
-    let expanded = 
-      try expand_copy ~copy_dirs ~seen stmt
-      with exn ->
-        (* Add comment about expansion failure *)
-        sprintf "* COPY expansion failed: %s\n" (Printexc.to_string exn)
+    let expanded = expand_copy ~copy_dirs ~seen stmt
     in
     (* Ensure proper line breaks: if the prefix doesn't end with a newline
        and the expanded content doesn't start with one, add one *)
@@ -310,15 +304,7 @@ let preprocess_string ~copy_dirs content =
   preprocess_content ~copy_dirs ~seen:[] content
 
 let preprocess_file ~copy_dirs ~filename ~content =
-  try
-    preprocess_content ~copy_dirs ~seen:[filename] content
-  with
-  | CopyFileNotFound name ->
-      failwith (sprintf "Copybook not found: %s (searched in: %s)" 
-        name (String.concat ", " ("." :: copy_dirs)))
-  | CircularCopy files ->
-      failwith (sprintf "Circular COPY dependency detected: %s" 
-        (String.concat " -> " (List.rev files)))
+  preprocess_content ~copy_dirs ~seen:[filename] content
 
 (** A byte-boundary origin table for preprocessed text.  Each table has
     [String.length text + 1] entries.  A transformed boundary can join two
@@ -531,11 +517,7 @@ let rec preprocess_located_content ~copy_dirs ~seen located =
         sub_text current end_pos (String.length current.text - end_pos)
       in
       let statement_origin = current.right_origins.(start_pos) in
-      let expanded =
-        try expand_copy_located ~copy_dirs ~seen stmt
-        with exn ->
-          constant_origin_text statement_origin
-            (sprintf "* COPY expansion failed: %s\n" (Printexc.to_string exn))
+      let expanded = expand_copy_located ~copy_dirs ~seen stmt
       in
       let separator =
         if
@@ -566,18 +548,8 @@ and expand_copy_located ~copy_dirs ~seen stmt =
   preprocess_located_content ~copy_dirs ~seen:(filepath :: seen) located
 
 let preprocess_file_with_origins ~copy_dirs ~filename ~content =
-  try
-    preprocess_located_content ~copy_dirs ~seen:[ filename ]
-      (source_text ~filename content)
-  with
-  | CopyFileNotFound name ->
-      failwith
-        (sprintf "Copybook not found: %s (searched in: %s)" name
-           (String.concat ", " ("." :: copy_dirs)))
-  | CircularCopy files ->
-      failwith
-        (sprintf "Circular COPY dependency detected: %s"
-           (String.concat " -> " (List.rev files)))
+  preprocess_located_content ~copy_dirs ~seen:[ filename ]
+    (source_text ~filename content)
 
 let preprocessed_text preprocessed = preprocessed.text
 
