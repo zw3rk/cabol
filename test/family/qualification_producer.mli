@@ -14,7 +14,7 @@ module For_test : sig
   val abort_fixture : ?publication_failure:Qualification_candidate_bundle.For_test.failure ->
     publish:bool -> fail_report:bool -> repo_root:string -> parent:string -> destination_leaf:string ->
     routes:L4_public_route_runner.Route.t list -> unit -> unit
-  (** Explicit Bundle writer fixture; never a fabricated accepted route. *)
+  (* Explicit Bundle writer fixture; never a fabricated accepted route. *)
   val publish_fixture : ?failure:Qualification_candidate_bundle.For_test.failure ->
     repo_root:string -> parent:string -> destination_leaf:string ->
     routes:L4_public_route_runner.Route.t list -> unit -> unit

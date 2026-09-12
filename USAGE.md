@@ -201,7 +201,8 @@ scripts/test_pluc_integration.sh
 | `scripts/test_pluc_integration.sh` | Integration tests with mock ScriptContext |
 | `scripts/test_cip171.sh` | Validate CIP-0171 manifest generation and optional uplx encoding |
 | `scripts/compile_all_contracts.sh` | Batch compile all test contracts |
-| `scripts/regression_test.sh` | Run regression test suite |
+| `scripts/regression_test.sh` | Compile test/contracts and compare to goldens (manual) |
+| `make test-golden-uplc` | Fail-closed recompile+diff of `test/golden/*.uplc` (H6; also in `make test`) |
 
 ## Blaster theorem verification
 

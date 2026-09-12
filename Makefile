@@ -28,6 +28,9 @@ lsp: build-lsp ## Run the CABOL LSP server
 test: ## Run all tests, example compiles, and published artifact identity gates
 	@echo "Running tests..."
 	@dune test
+	# H6: recompile+diff the Cardano golden UPLC corpus. Sourcemap goldens
+	# (test-golden-sourcemaps) do not cover test/golden/*.uplc.
+	@$(MAKE) --no-print-directory test-golden-uplc
 	@$(MAKE) --no-print-directory test-family-native-identity
 	@$(MAKE) --no-print-directory compile-examples
 	@$(MAKE) --no-print-directory test-example-sourcemaps
@@ -524,6 +527,15 @@ dev: ## Start development mode with auto-rebuild
 test-golden-sourcemaps: ## Test sourcemap generation against golden files
 	@echo "Testing sourcemap generation against golden files..."
 	@./scripts/test_golden_sourcemaps.sh
+
+.PHONY: test-golden-uplc update-golden-uplc
+test-golden-uplc: ## Recompile sources and fail if test/golden/*.uplc differs
+	@echo "Recompiling and diffing golden UPLC corpus..."
+	@./scripts/check_golden_uplc.sh
+
+update-golden-uplc: ## Rewrite test/golden/*.uplc from current compiler output
+	@echo "Updating golden UPLC corpus from current compiler..."
+	@CABOL_GOLDEN_UPDATE=1 ./scripts/check_golden_uplc.sh
 
 test-example-sourcemaps: ## Verify every published example UPLC/map pair is tracked and current
 	@./scripts/test_example_sourcemaps.sh

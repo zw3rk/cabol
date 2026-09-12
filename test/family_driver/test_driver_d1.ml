@@ -8,10 +8,15 @@ let counter = ref 0
 
 let fresh_temp () =
   incr counter;
-  let marker = Filename.temp_file (Printf.sprintf "cabol-d1-%d-" !counter) ".tmp" in
-  Sys.remove marker;
-  Unix.mkdir marker 0o700;
-  Unix.realpath marker
+  (* Unix domain sockets on macOS reject paths longer than ~104 bytes.
+     Dune's test TMPDIR is already that long, so Filename.temp_file would
+     make bind(2) fail with ENAMETOOLONG. Keep the fixture under /tmp. *)
+  let path =
+    Filename.concat "/tmp"
+      (Printf.sprintf "cd1-%d-%d" (Unix.getpid ()) !counter)
+  in
+  Unix.mkdir path 0o700;
+  Unix.realpath path
 
 let rec remove_tree path =
   match (Unix.lstat path).Unix.st_kind with

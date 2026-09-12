@@ -17,10 +17,31 @@ jobs:
             experimental-features = nix-command flakes
 
       - name: Build compiler
-        run: nix develop -c dune build
+        run: nix develop -c dune build -j 1
 
       - name: Run unit / integration dune tests
-        run: nix develop -c dune build @runtest --force
+        # family_driver D1/D2/D3 are (test) stanzas; they run here (H9).
+        run: nix develop -c dune build @runtest --force -j 1
+
+      - name: Golden UPLC recompile and diff
+        # H6: test/golden/*.uplc is not covered by sourcemap goldens.
+        run: nix develop -c make test-golden-uplc
+
+      - name: Family native identity
+        # H10: make test identity gate. Not covered by dune @runtest.
+        run: nix develop -c make test-family-native-identity
+
+      - name: Family contract coverage self-test
+        run: nix develop -c make test-family-contract-coverage-self-test
+
+      - name: Refresh family cell evidence
+        run: nix develop -c make emit-cell-evidence
+
+      - name: Family contract coverage audit
+        run: nix develop -c make test-family-contract-coverage-audit
+
+      - name: Language sample parity audit
+        run: nix develop -c make test-language-sample-parity-audit
 
       - name: Pluc-parse all golden UPLC files
         run: nix develop -c make test-pluc-parse
@@ -47,7 +68,10 @@ jobs:
         continue-on-error: true
         run: nix develop -c make test-equivalence
 
-      - name: UPLC execution-cost regression check (non-blocking)
+      - name: UPLC execution-cost regression check (advisory)
+        # Cost envelopes are not a semantic gate. A bench miss must not
+        # hide census/parity/identity or golden-UPLC failures above.
+        # Keep continue-on-error: this step does not claim those gates.
         continue-on-error: true
         run: nix develop -c make bench-check
 
