@@ -206,7 +206,7 @@
 (test
  (name test_fl_w2_compile_located)
  (modules test_fl_w2_compile_located)
- (libraries cabol.karda cabol.backend ounit2)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.uplc ounit2)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -372,12 +372,23 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Bake the CLI path so `dune exec test/karda/test_gen11_bounded_horn.exe`
+; still builds src/karda/karda_main.exe (action-only deps are runtest-only).
+(rule
+ (target gen11_cli_path.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
 ; GEN-11: named helper DAG around sha256-only (or honest KARD-E2216).
 (test
  (name test_gen11_bounded_horn)
- (modules test_gen11_bounded_horn)
+ (modules test_gen11_bounded_horn gen11_cli_path)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
-   ounit2)
+   unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

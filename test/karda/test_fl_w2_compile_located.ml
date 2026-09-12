@@ -13,6 +13,8 @@ module Diag = Cabol_backend.Diagnostic
 module Migration = Cabol_karda.Migration
 module Artifacts = Cabol_backend.Backend_artifacts
 module SMap = Cabol_backend.Source_map_v3_reader
+module Eval = Cabol_backend.Eval_reference
+module Fixture = Cabol_kernel.Sc_fixture
 
 let assert_no_artifacts (out : Compile.compile_outcome) =
   assert_equal ~msg:"no artifacts on controlled failure" None out.artifacts
@@ -69,8 +71,87 @@ let legacy_redeemer_paid =
   "karda vector redeemer: REDEEMER-IS composes with ASSERT ... IN SIGNERS \
    and VALID-LOWER; PAID-TO and SIGNER-COUNT are not yet wired to this route"
 
-let legacy_threshold_validity =
-  "karda: signer threshold with a validity bound is not yet lowered"
+let threshold_validity_src =
+  "authorized: [\"a1\"; \"a2\"; \"a3\"]\n\
+   signed: authorized in tx`signatories\n\
+   flags: int' signed\n\
+   count: +/ flags\n\
+   signer_ok: count >= 2\n\
+   unlocked: tx`validity`from >= 1000\n\
+   ok: signer_ok & unlocked\n\
+   require[\"x\"] ok\n"
+
+let threshold_validity_decoy_src =
+  "authorized: [\"a1\"; \"a2\"; \"a3\"]\n\
+   signed: authorized in tx`signatories\n\
+   flags: int' signed\n\
+   count: +/ flags\n\
+   signer_ok: count >= 2\n\
+   unlocked: tx`validity`from >= 999\n\
+   time_ok: tx`validity`from >= 1000\n\
+   ok: signer_ok & time_ok\n\
+   require[\"x\"] ok\n"
+
+let parse src =
+  match Syntax.parse src with
+  | Ok program -> program
+  | Error error -> assert_failure (Syntax.string_of_parse_error error)
+
+let contains_fc06_name text =
+  let lower = String.lowercase_ascii text in
+  let find haystack needle =
+    let n = String.length needle in
+    let rec loop i =
+      i + n <= String.length haystack
+      && (String.sub haystack i n = needle || loop (i + 1))
+    in
+    loop 0
+  in
+  List.exists (find lower) [ "fc06"; "htlc"; "hashlock"; "buyer"; "seller" ]
+
+let spending ~signatories ~validity_lower =
+  Fixture.to_script_context_data ~signatories ~validity_lower
+    (Fixture.c01_accept_fixture ())
+
+let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+let assert_accept ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected accept, got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.is_unit_success outcome)
+
+let assert_reject ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected reject, got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.is_failure outcome)
+
+let assert_n_of_m_validity_eval ~label (arts : Artifacts.t) =
+  assert_bool (label ^ ": UPLC is nonempty")
+    (String.length arts.Artifacts.uplc_text > 0);
+  assert_bool
+    (label ^ ": must not name an FC06 factory, got: " ^ arts.Artifacts.uplc_text)
+    (not (contains_fc06_name arts.Artifacts.uplc_text));
+  assert_accept ~label:(label ^ ": 2 signers and validity_lower >= 1000") arts
+    (spending ~signatories:[ "a1"; "a2" ] ~validity_lower:1000);
+  assert_reject ~label:(label ^ ": 1 signer even when time is late") arts
+    (spending ~signatories:[ "a1" ] ~validity_lower:1000);
+  assert_reject ~label:(label ^ ": 2 signers but validity_lower < 1000") arts
+    (spending ~signatories:[ "a1"; "a2" ] ~validity_lower:999)
+
+let compiled_artifacts ~label ~path src : Artifacts.t =
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  match out.Compile.artifacts with
+  | Some arts when not (Diag.has_error out.diagnostics) -> arts
+  | _ ->
+      assert_failure
+        (label ^ " must compile, got: "
+        ^ String.concat "; " (List.map Diag.to_string out.diagnostics))
 
 let legacy_syntax =
   "karda syntax line 1, column 13-line 1, column 13: expected an expression"
@@ -156,17 +237,22 @@ let test_auto_legacy_vector_redeemer_paid _ =
   assert_equal ~printer:Fun.id legacy_redeemer_paid (auto_message src)
 
 let test_auto_legacy_threshold_validity _ =
-  let src =
-    "authorized: [\"a1\"; \"a2\"; \"a3\"]\n\
-     signed: authorized in tx`signatories\n\
-     flags: int' signed\n\
-     count: +/ flags\n\
-     signer_ok: count >= 2\n\
-     unlocked: tx`validity`from >= 1000\n\
-     ok: signer_ok & unlocked\n\
-     require[\"x\"] ok\n"
-  in
-  assert_equal ~printer:Fun.id legacy_threshold_validity (auto_message src)
+  let src = threshold_validity_src in
+  (match Family_policy.recognise (parse src) with
+   | None ->
+       assert_failure "2-of-3 + literal validity must be recognised"
+   | Some legs ->
+       assert_equal ~msg:"threshold is 2" 2 legs.Family_policy.threshold;
+       assert_equal ~msg:"literal validity bound" (Some 1000)
+         legs.Family_policy.deadline);
+  let out = Surface.compile_auto ~path:"auto.karda" src in
+  match out.Compile.artifacts with
+  | Some arts when not (Diag.has_error out.diagnostics) ->
+      assert_n_of_m_validity_eval ~label:"auto 2-of-3 + validity" arts
+  | _ ->
+      assert_failure
+        ("2-of-3 + validity must compile, got: "
+        ^ String.concat "; " (List.map Diag.to_string out.diagnostics))
 
 let test_auto_legacy_syntax _ =
   assert_equal ~printer:Fun.id legacy_syntax
@@ -409,26 +495,11 @@ let test_located_redeemer_with_paid _ =
 
 let test_located_threshold_with_validity _ =
   let path = "threshold-validity.karda" in
-  let src =
-    "authorized: [\"a1\"; \"a2\"; \"a3\"]\n\
-     signed: authorized in tx`signatories\n\
-     flags: int' signed\n\
-     count: +/ flags\n\
-     signer_ok: count >= 2\n\
-     unlocked: tx`validity`from >= 1000\n\
-     ok: signer_ok & unlocked\n\
-     require[\"x\"] ok\n"
+  let src = threshold_validity_src in
+  let arts =
+    compiled_artifacts ~label:"located 2-of-3 + validity" ~path src
   in
-  let out =
-    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
-  in
-  assert_no_artifacts out;
-  let d = sole_error out in
-  assert_equal ~printer:Fun.id "KARD-E2216" d.code;
-  assert_equal Diag.Lowering d.origin;
-  assert_equal ~printer:Fun.id legacy_threshold_validity d.message;
-  (* validity expression `tx`validity`from >= 1000`, not the whole binding *)
-  assert_primary ~path ~line:6 ~col_start:11 ~col_end:35 d
+  assert_n_of_m_validity_eval ~label:"located 2-of-3 + validity" arts
 
 let test_located_redeemer_with_signer_threshold _ =
   let path = "redeemer-threshold.karda" in
@@ -479,29 +550,20 @@ let test_located_threshold_decoy_ignored _ =
   assert_primary ~path ~line:6 ~col_start:12 ~col_end:22 d
 
 (** Dead earlier binding named [unlocked] with a different deadline must not
-    steal the span; recognition selected [time_ok: ... >= 1000]. *)
+    steal the selected conjunct; recognition selected [time_ok: ... >= 1000]. *)
 let test_located_validity_decoy_ignored _ =
   let path = "threshold-validity-decoy.karda" in
-  let src =
-    "authorized: [\"a1\"; \"a2\"; \"a3\"]\n\
-     signed: authorized in tx`signatories\n\
-     flags: int' signed\n\
-     count: +/ flags\n\
-     signer_ok: count >= 2\n\
-     unlocked: tx`validity`from >= 999\n\
-     time_ok: tx`validity`from >= 1000\n\
-     ok: signer_ok & time_ok\n\
-     require[\"x\"] ok\n"
+  let src = threshold_validity_decoy_src in
+  (match Family_policy.recognise (parse src) with
+   | None ->
+       assert_failure "decoy 2-of-3 + validity must still be recognised"
+   | Some legs ->
+       assert_equal ~msg:"selected conjunct is time_ok >= 1000, not unlocked >= 999"
+         (Some 1000) legs.Family_policy.deadline);
+  let arts =
+    compiled_artifacts ~label:"located validity decoy" ~path src
   in
-  let out =
-    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
-  in
-  assert_no_artifacts out;
-  let d = sole_error out in
-  assert_equal ~printer:Fun.id "KARD-E2216" d.code;
-  assert_equal Diag.Lowering d.origin;
-  assert_equal ~printer:Fun.id legacy_threshold_validity d.message;
-  assert_primary ~path ~line:7 ~col_start:10 ~col_end:34 d
+  assert_n_of_m_validity_eval ~label:"located validity decoy" arts
 
 (** Missing-version: native compile_located uses real first token span;
     public legacy facades keep exact 1:1-1:1 strings (tested separately). *)

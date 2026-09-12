@@ -42,8 +42,9 @@
     [ok: locked], or [hashed] then [locked: hashed = "<hex>"] then [ok].
     Extra unexplained conjuncts in [require] are [other] and refuse
     recognition rather than compiling a residual that drops them. Mixed
-    sha256 + a literal validity bound lowers both enrolled legs, never
-    an FC06 name. Tautology [x: 1; require x >= 1] is not an SC
+    sha256 + a literal validity bound, or sha256 + a datum validity
+    field, lowers both enrolled legs, never an FC06 name. Paid beside a
+    redeemer still refuses. Tautology [x: 1; require x >= 1] is not an SC
     primitive. Do not add general NAF here.
 
     FC00 is enrolled here as its own leg: [require_always_accept["..."]] as
@@ -735,14 +736,18 @@ let recognise_located (program : S.program) : recognition option =
                          Binding names stay free — no FC06 catalog. Keep a
                          literal validity bound so mixed sha256+validity is
                          recognised and lowered as both enrolled legs
-                         rather than dropped. Paid or a datum validity field
+                         rather than dropped. A datum validity field beside
+                         sha256 is kept the same way so lowering can wrap
+                         the hashlock rather than drop a stated leg. Paid
                          beside a redeemer is a different program: refuse
                          recognition rather than compile a hashlock that
-                         ignores those legs. *)
-                      if !paid <> None || !validity_field <> None then None
+                         ignores that leg. *)
+                      if !paid <> None then None
                       else
                         finish
                           { (empty_legs None) with deadline = !deadline;
+                            validity_datum_field = !validity_field;
+                            datum_fields;
                             message = !message; sha256 = !sha256 }
                     else if !deadline <> None && !paid = None
                             && !validity_field = None
