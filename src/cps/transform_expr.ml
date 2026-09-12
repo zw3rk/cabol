@@ -125,14 +125,15 @@ let rec generate_numeric_extraction base_term offset length =
     let k_sub = fresh_cont "sub_cont" in
     let div_result = fresh_var "div_res" in
     let mul_result = fresh_var "mul_res" in
+    let mod_result = fresh_var "mod_result" in
     (* n - (n/modulus)*modulus *)
     TLetCont (
       k_div, [div_result],
       TLetCont (
         k_mul, [mul_result],
         TLetCont (
-          k_sub, [fresh_var "mod_result"],
-          TVar (fresh_var "mod_result"),
+          k_sub, [mod_result],
+          TVar mod_result,
           TPrimApp (PSub, [base_term; TVar mul_result], k_sub)),
         TPrimApp (PMul, [TVar div_result; mk_value (VInt modulus)], k_mul)),
       TPrimApp (PDiv, [base_term; mk_value (VInt modulus)], k_div))

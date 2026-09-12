@@ -54,10 +54,18 @@ let build_field_map entries =
               (acc, current_offset)
             else
               let length = Option.fold ~none:1 ~some:pic_length desc.picture in
+              let offset =
+                match desc.redefines with
+                | Some base_name -> (
+                    match List.find_opt (fun fi -> fi.name = base_name) acc with
+                    | Some base -> base.offset
+                    | None -> current_offset)
+                | None -> current_offset
+              in
               let field_info = {
                 name = desc.name;
                 pic = desc.picture;
-                offset = current_offset;
+                offset;
                 length;
                 level;
                 redefines = desc.redefines;
@@ -69,8 +77,18 @@ let build_field_map entries =
                 let (sub_acc, sub_offset) = process_entries current_offset level sub_items [] in
                 process_entries sub_offset parent_level sub_rest ((field_info :: sub_acc) @ acc)
               else if desc.redefines <> None then
-                (* REDEFINES - don't advance offset *)
-                process_entries current_offset parent_level rest (field_info :: acc)
+                (* REDEFINES overlays the base; do not advance the record
+                   offset. Group REDEFINES still walks subordinates from the
+                   base offset so YEAR/MONTH sit at 0/4, not after the base. *)
+                let sub_items, sub_rest =
+                  if desc.picture = None then collect_subordinates level rest
+                  else [], rest
+                in
+                let sub_acc, _ =
+                  process_entries field_info.offset level sub_items []
+                in
+                process_entries current_offset parent_level sub_rest
+                  ((field_info :: sub_acc) @ acc)
               else
                 (* Elementary item - advance offset *)
                 process_entries (current_offset + length) parent_level rest (field_info :: acc)

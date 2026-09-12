@@ -55,6 +55,16 @@
  (modules test_redefines))
 
 (test
+ (name test_cps_review_c2_h4)
+ (libraries cabol_parser cabol_common cabol_cps ounit2 unix)
+ (modules test_cps_review_c2_h4)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
  (name test_error_ranges)
  (libraries cabol_parser ounit2 str)
  (modules test_error_ranges))

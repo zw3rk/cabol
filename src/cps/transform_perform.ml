@@ -207,6 +207,38 @@ let collect_body_mutations stmts =
         List.fold_left collect acc body
     | PerformStmt (PerformVaryingMap { body; _ }) ->
         List.fold_left collect acc body
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        let acc =
+          List.fold_left
+            (fun acc (_, stmts) -> List.fold_left collect acc stmts)
+            acc when_clauses
+        in
+        (match when_other with
+         | Some stmts -> List.fold_left collect acc stmts
+         | None -> acc)
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        let acc =
+          List.fold_left
+            (fun acc arm -> List.fold_left collect acc arm.arm_stmts)
+            acc arms
+        in
+        (match when_other with
+         | Some stmts -> List.fold_left collect acc stmts
+         | None -> acc)
+    | SetStmt (SetIndex (id, _)) -> id :: acc
+    | SetStmt (SetCondition _) -> acc
+    | StringStmt { target; _ } -> target :: acc
+    | UnstringStmt { targets; _ } -> targets @ acc
+    | InspectStmt { tallying; _ } -> tallying :: acc
+    | InspectReplacingStmt { target; _ } -> target :: acc
+    | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+        let acc = List.fold_left collect acc at_end in
+        List.fold_left
+          (fun acc (_, stmts) -> List.fold_left collect acc stmts)
+          acc when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
+        let acc = List.fold_left collect acc at_end in
+        List.fold_left collect acc stmts
     | _ -> acc
   in
   List.sort_uniq String.compare (List.fold_left collect [] stmts)

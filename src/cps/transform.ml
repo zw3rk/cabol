@@ -2435,10 +2435,18 @@ and transform_set_stmt ctx = function
       in
       match find_condition ctx.condition_values with
       | Some (var_name, true_val) ->
-          if bool_val then
-            TLet (var_name, mk_value (VString true_val), mk_value VUnit)
-          else
-            TLet (var_name, mk_value (VString ""), mk_value VUnit)
+          let value_term =
+            if bool_val then
+              try mk_value (VInt (int_of_string true_val))
+              with Failure _ ->
+                mk_value (VByteString (Bytes.of_string true_val))
+            else
+              try
+                ignore (int_of_string true_val);
+                mk_value (VInt 0)
+              with Failure _ -> mk_value (VByteString (Bytes.of_string ""))
+          in
+          TLet (var_name, value_term, mk_value VUnit)
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
           TLet (id, bool_term, mk_value VUnit)
@@ -3542,10 +3550,15 @@ and transform_call_stmt ctx call =
       List.fold_right (fun (name, builder) fallback ->
         let k_eq = fresh_cont "call_eq" in
         let eq_result = fresh_var "call_match" in
+        let branch =
+          try builder ctx call
+          with Error.Error _ ->
+            TError (Printf.sprintf "CALL does not match %s" name)
+        in
         TLetCont (k_eq, [eq_result],
-          TIf (TVar eq_result, builder ctx call, fallback),
+          TIf (TVar eq_result, branch, fallback),
           TPrimApp (PEqualsByteString,
-            [id_term; mk_value (VString name)], k_eq))
+            [id_term; mk_value (VByteString (Bytes.of_string name))], k_eq))
       ) dispatch_table
         (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id))
 
