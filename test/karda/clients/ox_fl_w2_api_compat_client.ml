@@ -583,9 +583,9 @@ let legacy_a_compile =
 
 let legacy_empty = "karda vector: empty"
 
-let legacy_redeemer_validity =
+let legacy_redeemer_paid =
   "karda vector redeemer: REDEEMER-IS composes with ASSERT ... IN SIGNERS \
-   only; VALID-LOWER, PAID-TO, and SIGNER-COUNT are not yet wired to this route"
+   and VALID-LOWER; PAID-TO and SIGNER-COUNT are not yet wired to this route"
 
 let legacy_narrow_split =
   "KARD-E2601 line 1, column 1-line 1, column 1: a narrowing source must \
@@ -761,15 +761,38 @@ let () =
    | _ ->
        prerr_endline "A.split expected Some";
        exit 1);
-  (* Surface helper controlled-failure boundaries. *)
-  expect_ia ~label:"compile_redeemer_legs" ~exact:legacy_redeemer_validity
+  (* Surface helper: VALID-LOWER now composes with REDEEMER-IS on the shipped
+     redeemer route. PAID-TO still fail-closes with the exact KARD-E2400 IA. *)
+  (match
+     Surface.compile_redeemer_legs ~path:"r.karda" ~residual_mode:Arts.Residual
+       { empty_legs with redeemer_message = Some "x"; valid = Some 1 }
+   with
+   | { Compile.artifacts = Some arts; diagnostics }
+     when not (Cabol_backend.Diagnostic.has_error diagnostics)
+          && String.length arts.uplc_text > 0 ->
+       ()
+   | _ ->
+       prerr_endline "compile_redeemer_legs+valid must emit artifacts";
+       exit 1);
+  (match
+     Surface.compile_vector_sc_legs ~path:"v.karda"
+       { empty_legs with redeemer_message = Some "x"; valid = Some 1 }
+   with
+   | { Compile.artifacts = Some arts; diagnostics }
+     when not (Cabol_backend.Diagnostic.has_error diagnostics)
+          && String.length arts.uplc_text > 0 ->
+       ()
+   | _ ->
+       prerr_endline "compile_vector_sc_legs+valid must emit artifacts";
+       exit 1);
+  expect_ia ~label:"compile_redeemer_legs_paid" ~exact:legacy_redeemer_paid
     (fun () ->
       Surface.compile_redeemer_legs ~path:"r.karda" ~residual_mode:Arts.Residual
-        { empty_legs with redeemer_message = Some "x"; valid = Some 1 });
-  expect_ia ~label:"compile_vector_sc_legs" ~exact:legacy_redeemer_validity
+        { empty_legs with redeemer_message = Some "x"; paid = Some ("addr", 1) });
+  expect_ia ~label:"compile_vector_sc_legs_paid" ~exact:legacy_redeemer_paid
     (fun () ->
       Surface.compile_vector_sc_legs ~path:"v.karda"
-        { empty_legs with redeemer_message = Some "x"; valid = Some 1 });
+        { empty_legs with redeemer_message = Some "x"; paid = Some ("addr", 1) });
   expect_ia ~label:"compile_datum_deadline_legs" ~exact:legacy_datum_deadline
     (fun () ->
       Surface.compile_datum_deadline_legs ~path:"d.karda"
