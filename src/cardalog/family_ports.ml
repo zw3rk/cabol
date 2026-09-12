@@ -1424,10 +1424,76 @@ let compile_signer_paid_fragment_exact ?output_file ?optimization ~filename
                ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
 
+(** Leftover enrolled conjuncts on a sha256-like program, in source order.
+    Validity and paid wrap after the hashlock+signer fragment. Mint and
+    unexplained extras stay unmatched so the shape refuse path owns them. *)
+type sha256_extra =
+  | Extra_validity of {
+      lower_goal : Checked.goal;
+      deadline : int;
+      cmp_operator_span : Syntax.span;
+    }
+  | Extra_paid of {
+      sum_goal : Checked.goal;
+      payee : string;
+      minimum : int;
+      sum_span : Syntax.span;
+      cmp_operator_span : Syntax.span;
+    }
+
+let sha256_extra_body_slots extras =
+  List.concat_map
+    (function
+      | Extra_validity _ ->
+          [
+            Atom_slot { predicate = "tx_validity_lower"; arity = 1 };
+            Comparison_ge_slot;
+          ]
+      | Extra_paid _ ->
+          [ Sum_slot { relation = "tx_output" }; Comparison_ge_slot ])
+    extras
+
+let sha256_extra_decl_sigs extras =
+  let rec loop acc = function
+    | [] -> List.rev acc
+    | Extra_validity _ :: rest ->
+        if
+          List.exists
+            (fun (d : decl_sig) -> String.equal d.name "tx_validity_lower")
+            acc
+        then loop acc rest
+        else loop (tx_validity_lower_sig :: acc) rest
+    | Extra_paid _ :: rest ->
+        if
+          List.exists
+            (fun (d : decl_sig) -> String.equal d.name "tx_output")
+            acc
+        then loop acc rest
+        else loop (tx_output_sig :: acc) rest
+  in
+  loop [] extras
+
+let sha256_extra_middles extras =
+  extras
+  |> List.rev
+  |> List.concat_map (function
+       | Extra_validity v ->
+           [
+             ("validity_comparison", v.cmp_operator_span);
+             ( "tx_validity_lower",
+               v.lower_goal.atom.source.predicate.span );
+           ]
+       | Extra_paid p ->
+           [
+             ("paid_comparison", p.cmp_operator_span);
+             ("sum", p.sum_span);
+             ("tx_output", p.sum_goal.atom.source.predicate.span);
+           ])
+
 let compile_sha256_signer_fragment_exact ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(hash_goal : Checked.goal)
-    ~(sig_goal : Checked.goal) ~signer ~digest ~seed ~program_name ~scope_name
-    ~reject_signer ~reject_hash ~label =
+    ~(sig_goal : Checked.goal) ~signer ~digest ~extras ~seed
+    ~program_name ~scope_name ~reject_signer ~reject_hash ~label =
   let site = fragment_site ~input_file:filename in
   let head_param = head_name rule in
   let hash_pred = hash_goal.atom.predicate in
@@ -1441,6 +1507,30 @@ let compile_sha256_signer_fragment_exact ?output_file ?optimization ~filename
            (Printf.sprintf "%s scope: %s: %s" label (Fragment.error_code e)
               (Fragment.error_message e)))
   | Ok scope -> (
+      let wrap_extra extra inner =
+        match extra with
+        | Extra_validity v ->
+            Fragment.validity_starts_at_or_after ~scope
+              ~context_var:"tx_signatory" ~deadline:v.deadline
+              ~site:(site "validity_comparison" v.cmp_operator_span)
+              ~reject:(head_param ^ ": validity lower before bound")
+              ~success:inner
+        | Extra_paid p ->
+            let output_pred_span = p.sum_goal.atom.source.predicate.span in
+            Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds
+              ~scope ~context_var:"tx_signatory"
+              ~beneficiary_credential:(Bytes.of_string p.payee)
+              ~minimum:p.minimum ~loop_site:(site "sum" p.sum_span)
+              ~projection_site:(site "tx_output" output_pred_span)
+              ~filter_site:(site "tx_output_filter" output_pred_span)
+              ~sum_site:(site "sum_acc" p.sum_span)
+              ~threshold_site:(site "paid_comparison" p.cmp_operator_span)
+              ~overflow_site:(site "tx_output_overflow" output_pred_span)
+              ~reject:(head_param ^ ": paid amount below minimum")
+              ~overflow_reject:
+                (head_param ^ ": output walk exceeded its bound")
+              ~success:inner
+      in
       match
         Fragment.unit_success ~scope ~site:(site head_param head_pred_span)
       with
@@ -1451,50 +1541,67 @@ let compile_sha256_signer_fragment_exact ?output_file ?optimization ~filename
                   (Fragment.error_message e)))
       | Ok finish -> (
           match
-            Enrolled.signer_present
-              ~bounds:Enrolled.bounds ~scope ~context_var:"tx_signatory"
-              ~pkh:(Bytes.of_string signer)
-              ~overflow_site:(site "tx_signatory" sig_pred_span)
-              ~overflow_reject:"CardaLog signatories exceed enrolled bound"
-              ~site:(site "tx_signatory" sig_pred_span)
-              ~reject:reject_signer ~success:finish
+            List.fold_right
+              (fun extra acc ->
+                match acc with
+                | Error e -> Error e
+                | Ok nested -> wrap_extra extra nested)
+              extras (Ok finish)
           with
           | Error e ->
               Some
                 (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
-                   (Printf.sprintf "%s signer: %s: %s" label
+                   (Printf.sprintf "%s extra: %s: %s" label
                       (Fragment.error_code e) (Fragment.error_message e)))
-          | Ok after_signer -> (
+          | Ok after_extras -> (
               match
-                Fragment.redeemer_hash_is ~scope ~context_var:"tx_signatory"
-                  ~digest
-                  ~site:(site hash_pred hash_pred_span)
-                  ~reject:reject_hash ~success:after_signer
+                Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
+                  ~context_var:"tx_signatory" ~pkh:(Bytes.of_string signer)
+                  ~overflow_site:(site "tx_signatory" sig_pred_span)
+                  ~overflow_reject:"CardaLog signatories exceed enrolled bound"
+                  ~site:(site "tx_signatory" sig_pred_span)
+                  ~reject:reject_signer ~success:after_extras
               with
               | Error e ->
                   Some
                     (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
-                       (Printf.sprintf "%s %s: %s: %s" label hash_pred
+                       (Printf.sprintf "%s signer: %s: %s" label
                           (Fragment.error_code e) (Fragment.error_message e)))
-              | Ok fragment ->
-                  let body =
-                    live_identity_body ~filename ~head_param
-                      ~head_span:head_pred_span ~context_var:"tx_signatory"
-                      ~context_span:sig_pred_span
-                      ~middles:[ (hash_pred, hash_pred_span) ]
-                      fragment
-                  in
-                  Some
-                    (compile_family_fragment_exact ?output_file ?optimization
-                       ~filename ~source ~seed ~program_name
-                       ~params:[ head_param ] ~body ~error_span:rule.head.span
-                       fragment))))
+              | Ok after_signer -> (
+                  match
+                    Fragment.redeemer_hash_is ~scope
+                      ~context_var:"tx_signatory" ~digest
+                      ~site:(site hash_pred hash_pred_span)
+                      ~reject:reject_hash ~success:after_signer
+                  with
+                  | Error e ->
+                      Some
+                        (refused ~code:"CLOG-SURFACE" ~span:rule.head.span
+                           (Printf.sprintf "%s %s: %s: %s" label hash_pred
+                              (Fragment.error_code e)
+                              (Fragment.error_message e)))
+                  | Ok fragment ->
+                      let body =
+                        live_identity_body ~filename ~head_param
+                          ~head_span:head_pred_span
+                          ~context_var:"tx_signatory"
+                          ~context_span:sig_pred_span
+                          ~middles:
+                            (sha256_extra_middles extras
+                            @ [ (hash_pred, hash_pred_span) ])
+                          fragment
+                      in
+                      Some
+                        (compile_family_fragment_exact ?output_file
+                           ?optimization ~filename ~source ~seed ~program_name
+                           ~params:[ head_param ] ~body
+                           ~error_span:rule.head.span fragment)))))
 
 let compile_fc06_claim_fragment_exact ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(hash_goal : Checked.goal)
     ~(sig_goal : Checked.goal) ~buyer ~digest =
   compile_sha256_signer_fragment_exact ?output_file ?optimization ~filename
-    ~source rule ~hash_goal ~sig_goal ~signer:buyer ~digest
+    ~source rule ~hash_goal ~sig_goal ~signer:buyer ~digest ~extras:[]
     ~seed:"cardalog-family-fc06-claim-v1"
     ~program_name:"CardaLog-family-FC06-claim"
     ~scope_name:"cardalog-family-fc06-claim"
@@ -1743,7 +1850,8 @@ let named_fc06_claim_names ~pkh_pred ~digest_pred ~head =
 (** GEN-6 exact order [payee, lock, tx_signatory], plus GEN-11 extra sha256
     conjunct after the signer recipe [payee, tx_signatory, lock] (helper
     unfold of [signed(X) :- payee(X), tx_signatory(X)] then
-    [go(X) :- signed(X), lock(D)]). Extra paid/validity stay unmatched. *)
+    [go(X) :- signed(X), lock(D)]). Leftover paid/validity extras are
+    parsed after this 3-slot prefix and composed in source order. *)
 let sha256_signer_slot_orders ~pkh_pred ~digest_pred =
   let pkh = Atom_slot { predicate = pkh_pred; arity = 1 } in
   let digest = Atom_slot { predicate = digest_pred; arity = 1 } in
@@ -1752,28 +1860,141 @@ let sha256_signer_slot_orders ~pkh_pred ~digest_pred =
 
 let sha256_goals_of_body ~pkh_pred ~digest_pred (body : Checked.goal list) =
   match body with
-  | [ first; second; third ] ->
+  | first :: second :: third :: rest ->
       let pred (goal : Checked.goal) = goal.atom.predicate in
       if
         String.equal (pred first) pkh_pred
         && String.equal (pred second) digest_pred
         && String.equal (pred third) "tx_signatory"
-      then Some (first, third, second)
+      then Some (first, third, second, rest)
       else if
         String.equal (pred first) pkh_pred
         && String.equal (pred second) "tx_signatory"
         && String.equal (pred third) digest_pred
-      then Some (first, second, third)
+      then Some (first, second, third, rest)
       else None
-  | _ -> None
+  | [] | [ _ ] | [ _; _ ] -> None
+
+let sha256_prefix_slots ~pkh_pred ~digest_pred (body : Checked.goal list) =
+  match body with
+  | first :: second :: third :: _ ->
+      let slot (goal : Checked.goal) =
+        Atom_slot { predicate = goal.atom.predicate; arity = 1 }
+      in
+      let slots = [ slot first; slot second; slot third ] in
+      if
+        List.exists
+          (fun expected -> expected = slots)
+          (sha256_signer_slot_orders ~pkh_pred ~digest_pred)
+      then Some slots
+      else None
+  | [] | [ _ ] | [ _; _ ] -> None
+
+type sha256_rest =
+  | Sha256_rest_ok of sha256_extra list
+  | Sha256_rest_refuse of Cabol_backend.Compile.compile_outcome
+  | Sha256_rest_uncomposed
+
+(** Consume leftover enrolled conjuncts after the sha256 3-slot prefix.
+    Validity and paid compose; mint / duplicates / unexplained stay
+    unmatched so [try_refuse_uncomposed_sha256_extra] owns the shape. *)
+let parse_sha256_extras ~signer_key ~signer rest =
+  let rec loop seen_validity seen_paid acc = function
+    | [] -> Sha256_rest_ok (List.rev acc)
+    | lower_goal :: cmp_goal :: rest
+      when matches_slot lower_goal
+             (Atom_slot { predicate = "tx_validity_lower"; arity = 1 })
+           && matches_slot cmp_goal Comparison_ge_slot -> (
+        if seen_validity then Sha256_rest_uncomposed
+        else
+          match sole_arg lower_goal.atom, cmp_goal.comparison with
+          | ( Some lower_key,
+              Some
+                {
+                  left;
+                  operator = Syntax.Greater_equal;
+                  right;
+                  source = cmp_source;
+                  _;
+                } )
+            when same_term lower_key left -> (
+              match int_literal right with
+              | None -> Sha256_rest_uncomposed
+              | Some bound -> (
+                  match int_of_z_finite bound with
+                  | None ->
+                      Sha256_rest_refuse
+                        (refused_int_out_of_range ~span:cmp_goal.span
+                           ~label:"sha256+signer validity bound" bound)
+                  | Some deadline ->
+                      loop true seen_paid
+                        (Extra_validity
+                           {
+                             lower_goal;
+                             deadline;
+                             cmp_operator_span = cmp_source.operator.span;
+                           }
+                        :: acc)
+                        rest))
+          | _ -> Sha256_rest_uncomposed)
+    | sum_goal :: cmp_goal :: rest
+      when matches_slot sum_goal (Sum_slot { relation = "tx_output" })
+           && matches_slot cmp_goal Comparison_ge_slot -> (
+        if seen_paid then Sha256_rest_uncomposed
+        else
+          match
+            ( sum_goal.aggregate,
+              nth_arg sum_goal.atom 0,
+              nth_arg sum_goal.atom 1,
+              cmp_goal.comparison )
+          with
+          | ( Some (Checked.Sum { value; result; span = sum_span; _ }),
+              Some out_payee,
+              Some out_amount,
+              Some
+                {
+                  left;
+                  operator = Syntax.Greater_equal;
+                  right;
+                  source = cmp_source;
+                  _;
+                } )
+            when same_term out_payee signer_key
+                 && same_term out_amount value
+                 && same_term result left -> (
+              match int_literal right with
+              | None -> Sha256_rest_uncomposed
+              | Some amount -> (
+                  match int_of_z_finite amount with
+                  | None ->
+                      Sha256_rest_refuse
+                        (refused_int_out_of_range ~span:cmp_goal.span
+                           ~label:"sha256+signer paid minimum" amount)
+                  | Some minimum ->
+                      loop seen_validity true
+                        (Extra_paid
+                           {
+                             sum_goal;
+                             payee = signer;
+                             minimum;
+                             sum_span;
+                             cmp_operator_span = cmp_source.operator.span;
+                           }
+                        :: acc)
+                        rest))
+          | _ -> Sha256_rest_uncomposed)
+    | _ :: _ -> Sha256_rest_uncomposed
+  in
+  loop false false [] rest
 
 (** GEN-6: sha256+signer without FC06 catalog names. Same slot graph as
     [try_fc06_claim_exact] — unary [payment_key_hash::in] fact, unary
     [string::in] digest fact, [tx_signatory], unary pkh-out head — with user
     names ([payee]/[lock]/[go]). Named [buyer]/[hashlock]/[fc06_claim] remains
-    a fallback. Exact body slots keep this port from stealing extra
-    paid/validity legs. GEN-11 also admits the extra digest conjunct after
-    the signer recipe in source order. The residual hashes live redeemer
+    a fallback. GEN-11 also admits the extra digest conjunct after the
+    signer recipe in source order. Leftover paid/validity extras wrap after
+    the hashlock+signer fragment; mint and unexplained extras stay unmatched
+    so they cannot drop a stated leg. The residual hashes live redeemer
     bytes (W10-D004). *)
 let try_sha256_signer_exact ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
@@ -1782,91 +2003,112 @@ let try_sha256_signer_exact ?output_file ?optimization ~filename ~source
       [ (digest_pred, digest_hex, digest_span) ],
       [ rule ] )
     when (not (is_tx_relation (head_name rule)))
-         && (not
-               (named_fc06_claim_names ~pkh_pred ~digest_pred
-                  ~head:(head_name rule)))
-         &&
-         (match
-            ( find_declaration checked (head_name rule),
-              find_declaration checked pkh_pred,
-              find_declaration checked digest_pred )
-          with
-          | Some head_d, Some pkh_d, Some digest_d
-            when unary_pkh_out_semidet head_d
-                 && unary_pkh_in_decl pkh_d && unary_string_in_decl digest_d ->
-              List.exists
-                (fun body_slots ->
-                  residual_program_ok checked rule
-                    ~declaration_sigs:
-                      [
-                        tx_signatory_sig;
-                        decl_sig_of pkh_d;
-                        decl_sig_of digest_d;
-                        decl_sig_of head_d;
-                      ]
-                    ~fact_predicates:[ pkh_pred; digest_pred ]
-                    ~body_slots ~required_head:(head_name rule))
-                (sha256_signer_slot_orders ~pkh_pred ~digest_pred)
-          | _ -> false) -> (
+         && not
+              (named_fc06_claim_names ~pkh_pred ~digest_pred
+                 ~head:(head_name rule)) -> (
       match
-        ( sole_arg rule.head,
-          sha256_goals_of_body ~pkh_pred ~digest_pred rule.body )
+        ( find_declaration checked (head_name rule),
+          find_declaration checked pkh_pred,
+          find_declaration checked digest_pred )
       with
-      | Some head_key, Some (pkh_goal, sig_goal, hash_goal) -> (
+      | Some head_d, Some pkh_d, Some digest_d
+        when unary_pkh_out_semidet head_d && unary_pkh_in_decl pkh_d
+             && unary_string_in_decl digest_d -> (
           match
-            ( sole_arg pkh_goal.atom,
-              sole_arg hash_goal.atom,
-              sole_arg sig_goal.atom )
+            ( sole_arg rule.head,
+              sha256_goals_of_body ~pkh_pred ~digest_pred rule.body,
+              sha256_prefix_slots ~pkh_pred ~digest_pred rule.body )
           with
-          | Some pkh_key, Some digest_arg, Some sig_key
-            when same_term head_key pkh_key && same_term head_key sig_key -> (
-              match resolve_key ~fact_pred:pkh_pred checked head_key with
-              | Some signer when String.equal signer signer_fact -> (
-                  let body_witness_ok =
-                    match term_id digest_arg with
-                    | Some (Tid_var _) -> Ok ()
-                    | Some (Tid_string body_hex)
-                      when String.equal body_hex digest_hex ->
-                        Ok ()
-                    | Some (Tid_string _) ->
-                        Error
-                          (refused ~code:"CLOG-E2782" ~span:digest_arg.span
-                             "sha256+signer port: digest body literal must \
-                              equal the singleton digest fact")
-                    | _ ->
-                        Error
-                          (refused ~code:"CLOG-E2782" ~span:digest_arg.span
-                             "sha256+signer port: digest body argument must be \
-                              a variable or the fact digest string literal")
-                  in
-                  match body_witness_ok with
-                  | Error outcome -> Some outcome
-                  | Ok () -> (
-                      let invalid_fact () =
-                        refused ~code:"CLOG-E2780" ~span:digest_span
-                          (Printf.sprintf
-                             "sha256+signer port: the digest fact must be a \
-                              sha256 digest of 64 hex characters (32 bytes), \
-                              found %S"
-                             (String.escaped digest_hex))
-                      in
-                      if String.length digest_hex <> 64 then
-                        Some (invalid_fact ())
-                      else
-                        match Dsl.decode_hex digest_hex with
-                        | Some digest when Bytes.length digest = 32 ->
-                            compile_sha256_signer_fragment_exact ?output_file
-                              ?optimization ~filename ~source rule ~hash_goal
-                              ~sig_goal ~signer ~digest
-                              ~seed:"cardalog-family-sha256-signer-v1"
-                              ~program_name:("CardaLog-family-" ^ head_name rule)
-                              ~scope_name:"cardalog-family-sha256-signer"
-                              ~reject_signer:
-                                (head_name rule ^ ": required signer missing")
-                              ~reject_hash:
-                                (head_name rule ^ ": redeemer sha256 mismatch")
-                              ~label:"sha256+signer"
-                        | _ -> Some (invalid_fact ())))
+          | Some head_key, Some (pkh_goal, sig_goal, hash_goal, rest), Some prefix_slots
+            -> (
+              match
+                ( sole_arg pkh_goal.atom,
+                  sole_arg hash_goal.atom,
+                  sole_arg sig_goal.atom )
+              with
+              | Some pkh_key, Some digest_arg, Some sig_key
+                when same_term head_key pkh_key && same_term head_key sig_key -> (
+                  match resolve_key ~fact_pred:pkh_pred checked head_key with
+                  | Some signer when String.equal signer signer_fact -> (
+                      match parse_sha256_extras ~signer_key:head_key ~signer rest
+                      with
+                      | Sha256_rest_uncomposed -> None
+                      | Sha256_rest_refuse outcome -> Some outcome
+                      | Sha256_rest_ok extras ->
+                          if
+                            not
+                              (residual_program_ok checked rule
+                                 ~declaration_sigs:
+                                   ([
+                                      tx_signatory_sig;
+                                      decl_sig_of pkh_d;
+                                      decl_sig_of digest_d;
+                                      decl_sig_of head_d;
+                                    ]
+                                   @ sha256_extra_decl_sigs extras)
+                                 ~fact_predicates:[ pkh_pred; digest_pred ]
+                                 ~body_slots:
+                                   (prefix_slots
+                                   @ sha256_extra_body_slots extras)
+                                 ~required_head:(head_name rule))
+                          then None
+                          else
+                            let body_witness_ok =
+                              match term_id digest_arg with
+                              | Some (Tid_var _) -> Ok ()
+                              | Some (Tid_string body_hex)
+                                when String.equal body_hex digest_hex ->
+                                  Ok ()
+                              | Some (Tid_string _) ->
+                                  Error
+                                    (refused ~code:"CLOG-E2782"
+                                       ~span:digest_arg.span
+                                       "sha256+signer port: digest body \
+                                        literal must equal the singleton \
+                                        digest fact")
+                              | _ ->
+                                  Error
+                                    (refused ~code:"CLOG-E2782"
+                                       ~span:digest_arg.span
+                                       "sha256+signer port: digest body \
+                                        argument must be a variable or the \
+                                        fact digest string literal")
+                            in
+                            match body_witness_ok with
+                            | Error outcome -> Some outcome
+                            | Ok () -> (
+                                let invalid_fact () =
+                                  refused ~code:"CLOG-E2780" ~span:digest_span
+                                    (Printf.sprintf
+                                       "sha256+signer port: the digest fact \
+                                        must be a sha256 digest of 64 hex \
+                                        characters (32 bytes), found %S"
+                                       (String.escaped digest_hex))
+                                in
+                                if String.length digest_hex <> 64 then
+                                  Some (invalid_fact ())
+                                else
+                                  match Dsl.decode_hex digest_hex with
+                                  | Some digest when Bytes.length digest = 32 ->
+                                      compile_sha256_signer_fragment_exact
+                                        ?output_file ?optimization ~filename
+                                        ~source rule ~hash_goal ~sig_goal
+                                        ~signer ~digest ~extras
+                                        ~seed:"cardalog-family-sha256-signer-v1"
+                                        ~program_name:
+                                          ("CardaLog-family-"
+                                          ^ head_name rule)
+                                        ~scope_name:
+                                          "cardalog-family-sha256-signer"
+                                        ~reject_signer:
+                                          (head_name rule
+                                         ^ ": required signer missing")
+                                        ~reject_hash:
+                                          (head_name rule
+                                         ^ ": redeemer sha256 mismatch")
+                                        ~label:"sha256+signer"
+                                  | _ -> Some (invalid_fact ())))
+                  | _ -> None)
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -3388,9 +3630,11 @@ let try_refuse_negated_enrolled_policy (checked : Checked.program) =
            "negated enrolled atom is not a CardaLog policy (general NAF is \
             not compiled)")
 
-(** GEN-11: sha256+signer plus an extra enrolled primitive the backend
-    cannot compose (validity, paid, mint, …) fail-closes with a shape
-    code rather than falling through to a named FC06 residual. *)
+(** GEN leftover: sha256+signer plus an extra enrolled primitive the
+    backend cannot compose (mint, unexplained, …) fail-closes with a
+    shape code rather than falling through to a named FC06 residual.
+    Paid and validity extras are composed by [try_sha256_signer_exact]
+    and never reach this refuse. *)
 let try_refuse_uncomposed_sha256_extra (checked : Checked.program) =
   match unary_pkh_facts checked, unary_string_facts checked, rules checked with
   | [ _ ], [ _ ], [ rule ] -> (
@@ -3427,7 +3671,8 @@ let try_refuse_uncomposed_sha256_extra (checked : Checked.program) =
     [residual_program_ok] slot checks keep a weaker port from stealing extra
     paid/validity/hashlock legs: signer+paid must evaluate the paid
     threshold, never ignore it as signer-only. The sha256+signer port
-    likewise refuses extra paid/validity rather than dropping those legs.
+    composes leftover paid/validity extras in source order, or leaves
+    mint/unexplained extras unmatched rather than dropping those legs.
 
     GEN-4/GEN-5: if those ports miss, unfold a finite acyclic DAG of
     non-recursive helpers until one query remains and retry. Recursion
@@ -3440,8 +3685,9 @@ let try_refuse_uncomposed_sha256_extra (checked : Checked.program) =
     [purpose("fc00")] fail-closes. Two-arm Constr dispatch accepts
     user-named heads ([take]/[drop]) on the generic port; named
     [try_fc05_*] / [try_fc06_*] remain fallbacks. GEN-11: after unfold,
-    one extra enrolled sha256 conjunct after the signer recipe compiles;
-    extra enrolled legs the backend cannot compose, and negated enrolled
+    one extra enrolled sha256 conjunct after the signer recipe compiles.
+    Leftover paid/validity extras on that sha256-like program compose in
+    source order; mint and unexplained extras, and negated enrolled
     atoms, fail-close with a shape code (not an FC06 name). *)
 let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   let run checked =

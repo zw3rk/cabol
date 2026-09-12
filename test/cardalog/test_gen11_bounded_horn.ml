@@ -1,10 +1,10 @@
-(** GEN-11 — one extra enrolled Horn conjunct after DAG unfold.
+(** GEN-11 leftover-compose — extra enrolled conjuncts after DAG unfold.
 
     GEN-4/5 unfold a finite acyclic helper DAG into one query, then reuse
-    enrolled ports. After unfold, admit one extra enrolled primitive in
-    source order when today's generic ports drop it. Preferred compile:
-    user-named signer + sha256 (validity optional; if the backend cannot
-    compose those legs, fail closed with a shape code, not an FC06 name).
+    enrolled ports. After unfold, admit enrolled extras beyond one
+    sha256-style conjunct on a sha256-like program: paid and/or validity
+    compose in source order; mint beside a spending hashlock fail-closes
+    with a shape code (not an FC06 name) rather than dropping a leg.
 
     A negated enrolled atom as the whole policy fail-closes located and
     must not become always-accept. Named [try_fc05_*] / [try_fc06_*] /
@@ -92,6 +92,55 @@ let assert_arts ~label source =
 let write path contents =
   Out_channel.with_open_bin path (fun channel -> output_string channel contents)
 
+let read path = In_channel.with_open_bin path In_channel.input_all
+
+let gen11_cli () =
+  match Sys.getenv_opt "CARDALOG_GEN11_CLI" with
+  | Some path -> path
+  | None ->
+      let candidates =
+        [
+          "src/cardalog/cardalog_main.exe";
+          "_build/default/src/cardalog/cardalog_main.exe";
+          Filename.concat
+            (Filename.concat
+               (Filename.concat Filename.parent_dir_name Filename.parent_dir_name)
+               "src")
+            "cardalog/cardalog_main.exe";
+        ]
+      in
+      match List.find_opt Sys.file_exists candidates with
+      | Some path -> path
+      | None -> assert_failure "cardalog_main.exe not found for leftover CLI"
+
+let status_code = function
+  | Unix.WEXITED code -> code
+  | Unix.WSIGNALED signal | Unix.WSTOPPED signal -> 128 + signal
+
+let run_cli args =
+  let cli = gen11_cli () in
+  let argv = Array.of_list (cli :: args) in
+  let stdout_channel, stdin_channel, stderr_channel =
+    Unix.open_process_args_full cli argv (Unix.environment ())
+  in
+  close_out stdin_channel;
+  let read_all channel =
+    let buffer = Buffer.create 1024 in
+    (try
+       while true do
+         Buffer.add_channel buffer channel 4096
+       done
+     with End_of_file -> ());
+    Buffer.contents buffer
+  in
+  let stdout = read_all stdout_channel in
+  let stderr = read_all stderr_channel in
+  let status =
+    status_code
+      (Unix.close_process_full (stdout_channel, stdin_channel, stderr_channel))
+  in
+  status, stdout, stderr
+
 let with_temp_pair ~prefix source k =
   let input = Filename.temp_file prefix ".clog" in
   let output = Filename.temp_file prefix ".uplc" in
@@ -142,6 +191,67 @@ let helper_then_lock_validity_source =
      lock(\"%s\").\n\
      signed(X) :- payee(X), tx_signatory(X).\n\
      go(X) :- signed(X), lock(D), tx_validity_lower(T), T >= 1000.\n"
+    a1_hex secret_digest_hex
+
+let helper_then_lock_paid_source =
+  Printf.sprintf
+    "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+     pred payee(payment_key_hash::in) is semidet.\n\
+     pred lock(string::in) is semidet.\n\
+     pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+     pred signed(payment_key_hash::out) is semidet.\n\
+     pred go(payment_key_hash::out) is semidet.\n\
+     payee(\"%s\").\n\
+     lock(\"%s\").\n\
+     signed(X) :- payee(X), tx_signatory(X).\n\
+     go(X) :- signed(X), lock(D), sum(tx_output(X, Amount), Amount, Paid), \
+     Paid >= 5.\n"
+    a1_hex secret_digest_hex
+
+let helper_then_lock_mint_source =
+  Printf.sprintf
+    "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+     pred payee(payment_key_hash::in) is semidet.\n\
+     pred lock(string::in) is semidet.\n\
+     pred mints_exactly_one() is semidet.\n\
+     pred signed(payment_key_hash::out) is semidet.\n\
+     pred go(payment_key_hash::out) is semidet.\n\
+     payee(\"%s\").\n\
+     lock(\"%s\").\n\
+     signed(X) :- payee(X), tx_signatory(X).\n\
+     go(X) :- signed(X), lock(D), mints_exactly_one.\n"
+    a1_hex secret_digest_hex
+
+let helper_then_lock_paid_then_validity_source =
+  Printf.sprintf
+    "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+     pred payee(payment_key_hash::in) is semidet.\n\
+     pred lock(string::in) is semidet.\n\
+     pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+     pred tx_validity_lower(integer::out) is semidet.\n\
+     pred signed(payment_key_hash::out) is semidet.\n\
+     pred go(payment_key_hash::out) is semidet.\n\
+     payee(\"%s\").\n\
+     lock(\"%s\").\n\
+     signed(X) :- payee(X), tx_signatory(X).\n\
+     go(X) :- signed(X), lock(D), sum(tx_output(X, Amount), Amount, Paid), \
+     Paid >= 5, tx_validity_lower(T), T >= 1000.\n"
+    a1_hex secret_digest_hex
+
+let helper_then_lock_validity_then_paid_source =
+  Printf.sprintf
+    "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+     pred payee(payment_key_hash::in) is semidet.\n\
+     pred lock(string::in) is semidet.\n\
+     pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+     pred tx_validity_lower(integer::out) is semidet.\n\
+     pred signed(payment_key_hash::out) is semidet.\n\
+     pred go(payment_key_hash::out) is semidet.\n\
+     payee(\"%s\").\n\
+     lock(\"%s\").\n\
+     signed(X) :- payee(X), tx_signatory(X).\n\
+     go(X) :- signed(X), lock(D), tx_validity_lower(T), T >= 1000, \
+     sum(tx_output(X, Amount), Amount, Paid), Paid >= 5.\n"
     a1_hex secret_digest_hex
 
 let negated_signatory_source =
@@ -236,10 +346,11 @@ let with_redeemer redeemer = function
       U.Constr (tag, List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
   | other -> other
 
-let hashlock_ctx ~signatories ~preimage =
+let hashlock_ctx ?(validity_lower = 0) ?(outputs = []) ~signatories ~preimage () =
   with_redeemer
     (U.B (Bytes.of_string preimage))
-    (signer_ctx ~signatories)
+    (F.to_script_context_data ~signatories ~output_addrs:outputs ~validity_lower
+       (F.c01_accept_fixture ()))
 
 let minting_ctx ~entries ~input_refs =
   F.to_script_context_data
@@ -372,18 +483,18 @@ let test_helper_then_lock_compiles_or_shape _ =
       assert_decoded_bytestring ~label:"helper-then-lock" arts;
       assert_bool "matching ASCII secret preimage accepts after extra conjunct"
         (Eval_reference.is_unit_success
-           (eval_ok arts (hashlock_ctx ~signatories:[ a1 ] ~preimage:secret)));
+           (eval_ok arts (hashlock_ctx ~signatories:[ a1 ] ~preimage:secret ())));
       assert_bool "W10-D004 digest-as-preimage rejects"
         (Eval_reference.is_failure
            (eval_ok arts
-              (hashlock_ctx ~signatories:[ a1 ] ~preimage:secret_digest)));
+              (hashlock_ctx ~signatories:[ a1 ] ~preimage:secret_digest ())));
       assert_bool "wrong preimage bytes reject"
         (Eval_reference.is_failure
-           (eval_ok arts (hashlock_ctx ~signatories:[ a1 ] ~preimage:"guess")));
+           (eval_ok arts (hashlock_ctx ~signatories:[ a1 ] ~preimage:"guess" ())));
       assert_bool "missing signer rejects"
         (Eval_reference.is_failure
            (eval_ok arts
-              (hashlock_ctx ~signatories:[ "payee" ] ~preimage:secret)));
+              (hashlock_ctx ~signatories:[ "payee" ] ~preimage:secret ())));
       let uplc = lower_all arts.Backend_artifacts.uplc_text in
       assert_bool "compiled extra conjunct must not bake an FC06 catalog name"
         (not (includes uplc "fc06"))
@@ -400,22 +511,142 @@ let test_helper_then_lock_compiles_or_shape _ =
         "prefer compile of signer+sha256 after helper unfold; got shape \
          fail-close"
 
-let test_helper_then_lock_validity_compiles_or_shape _ =
+let assert_sha256_composed ~label source k =
+  assert_bool (label ^ " source has no FC06 catalog names")
+    (not
+       (includes source "buyer" || includes source "hashlock"
+       || includes source "fc06_claim" || includes source "fc05_claim"
+       || includes source "beneficiary"));
+  let arts = assert_arts ~label source in
+  let uplc = lower_all arts.Backend_artifacts.uplc_text in
+  assert_bool (label ^ " must not bake an FC06 catalog name")
+    (not (includes uplc "fc06"));
+  assert_bool (label ^ " must not bake an FC05 catalog name")
+    (not (includes uplc "fc05"));
+  k arts
+
+let test_helper_then_lock_validity_composes _ =
+  assert_sha256_composed ~label:"helper-then-lock-validity"
+    helper_then_lock_validity_source (fun arts ->
+      assert_decoded_bytestring ~label:"helper-then-lock-validity" arts;
+      assert_bool "matching preimage + signer + validity_lower >= 1000 accepts"
+        (Eval_reference.is_unit_success
+           (eval_ok arts
+              (hashlock_ctx ~validity_lower:1000 ~signatories:[ a1 ]
+                 ~preimage:secret ())));
+      assert_bool "wrong preimage rejects even when validity is late"
+        (Eval_reference.is_failure
+           (eval_ok arts
+              (hashlock_ctx ~validity_lower:1000 ~signatories:[ a1 ]
+                 ~preimage:"guess" ())));
+      assert_bool "too-early validity rejects even with matching preimage"
+        (Eval_reference.is_failure
+           (eval_ok arts
+              (hashlock_ctx ~validity_lower:999 ~signatories:[ a1 ]
+                 ~preimage:secret ())));
+      assert_bool "digest-as-preimage still rejects (W10-D004)"
+        (Eval_reference.is_failure
+           (eval_ok arts
+              (hashlock_ctx ~validity_lower:1000 ~signatories:[ a1 ]
+                 ~preimage:secret_digest ()))))
+
+let test_cli_compile_file_sha256_validity _ =
+  with_temp_pair ~prefix:"cardalog-leftover-cli-sha256-validity-"
+    helper_then_lock_validity_source (fun input output ->
+      let status, stdout, stderr = run_cli [ "compile"; input; "-o"; output ] in
+      assert_equal
+        ~msg:
+          ("cardalog compile FILE of sha256+validity must succeed: stdout="
+         ^ stdout ^ " stderr=" ^ stderr)
+        0 status;
+      assert_bool "CLI compile FILE emitted UPLC" (Sys.file_exists output);
+      let uplc = read output in
+      assert_bool "CLI UPLC is nonempty" (String.length (String.trim uplc) > 0);
+      assert_bool "CLI UPLC embeds decoded 56-hex" (includes uplc a1_hex);
+      assert_bool "CLI UPLC must not bake FC06"
+        (not (includes (lower_all uplc) "fc06"));
+      assert_bool "CLI must not require --flagship"
+        (not (includes (stdout ^ stderr) "--flagship")))
+
+let test_helper_then_lock_paid_composes_or_shape _ =
+  assert_bool "paid leftover source has no FC05/FC06 catalog names"
+    (not
+       (includes helper_then_lock_paid_source "fc05_claim"
+       || includes helper_then_lock_paid_source "beneficiary"
+       || includes helper_then_lock_paid_source "fc06_claim"));
   let out =
-    compile_surface ~name:"helper-then-lock-validity"
-      helper_then_lock_validity_source
+    compile_surface ~name:"helper-then-lock-paid" helper_then_lock_paid_source
   in
   match out.Compile.artifacts with
   | Some arts ->
       let uplc = lower_all arts.Backend_artifacts.uplc_text in
-      assert_bool "composed validity extra must not bake FC06" (not (includes uplc "fc06"));
-      assert_bool "matching preimage + signer + late validity accepts"
+      assert_bool "composed paid extra must not bake FC06"
+        (not (includes uplc "fc06"));
+      assert_bool "composed paid extra must not bake FC05"
+        (not (includes uplc "fc05"));
+      assert_bool "matching preimage + signer + paid-to >= 5 accepts"
         (Eval_reference.is_unit_success
-           (eval_ok arts (hashlock_ctx ~signatories:[ a1 ] ~preimage:secret)))
+           (eval_ok arts
+              (hashlock_ctx ~outputs:[ (a1, 5) ] ~signatories:[ a1 ]
+                 ~preimage:secret ())));
+      assert_bool "unpaid rejects even with matching preimage"
+        (Eval_reference.is_failure
+           (eval_ok arts
+              (hashlock_ctx ~outputs:[] ~signatories:[ a1 ] ~preimage:secret ())));
+      assert_bool "wrong preimage rejects even when paid"
+        (Eval_reference.is_failure
+           (eval_ok arts
+              (hashlock_ctx ~outputs:[ (a1, 5) ] ~signatories:[ a1 ]
+                 ~preimage:"guess" ())));
   | None ->
       ignore
-        (assert_shape_not_fc06 ~label:"helper-then-lock-validity"
-           helper_then_lock_validity_source)
+        (assert_shape_not_fc06 ~label:"helper-then-lock-paid"
+           helper_then_lock_paid_source)
+
+let test_helper_then_lock_mint_shape_fail_closes _ =
+  ignore
+    (assert_shape_not_fc06 ~label:"helper-then-lock-mint"
+       helper_then_lock_mint_source)
+
+let assert_paid_and_validity_legs ~label source =
+  assert_bool (label ^ " source has no catalog names")
+    (not
+       (includes source "fc05_claim" || includes source "beneficiary"
+       || includes source "fc06_claim" || includes source "buyer"
+       || includes source "hashlock"));
+  let out = compile_surface ~name:label source in
+  match out.Compile.artifacts with
+  | Some arts ->
+      let uplc = lower_all arts.Backend_artifacts.uplc_text in
+      assert_bool (label ^ " must not bake FC06") (not (includes uplc "fc06"));
+      assert_bool (label ^ " must not bake FC05") (not (includes uplc "fc05"));
+      assert_bool (label ^ " matching preimage + signer + paid + late accepts")
+        (Eval_reference.is_unit_success
+           (eval_ok arts
+              (hashlock_ctx ~validity_lower:1000 ~outputs:[ (a1, 5) ]
+                 ~signatories:[ a1 ] ~preimage:secret ())));
+      assert_bool (label ^ " unpaid rejects even when validity is late")
+        (Eval_reference.is_failure
+           (eval_ok arts
+              (hashlock_ctx ~validity_lower:1000 ~outputs:[]
+                 ~signatories:[ a1 ] ~preimage:secret ())));
+      assert_bool (label ^ " too-early rejects even when paid")
+        (Eval_reference.is_failure
+           (eval_ok arts
+              (hashlock_ctx ~validity_lower:999 ~outputs:[ (a1, 5) ]
+                 ~signatories:[ a1 ] ~preimage:secret ())));
+      assert_bool (label ^ " wrong preimage rejects even when paid and late")
+        (Eval_reference.is_failure
+           (eval_ok arts
+              (hashlock_ctx ~validity_lower:1000 ~outputs:[ (a1, 5) ]
+                 ~signatories:[ a1 ] ~preimage:"guess" ())));
+  | None -> ignore (assert_shape_not_fc06 ~label source)
+
+let test_helper_then_lock_paid_and_validity_source_order _ =
+  assert_paid_and_validity_legs ~label:"helper-then-lock-paid-then-validity"
+    helper_then_lock_paid_then_validity_source;
+  assert_paid_and_validity_legs ~label:"helper-then-lock-validity-then-paid"
+    helper_then_lock_validity_then_paid_source
 
 let test_negated_signatory_fail_closes_located _ =
   let out = assert_refused ~label:"not-tx-signatory" negated_signatory_source in
@@ -528,8 +759,16 @@ let () =
     >::: [
            "helper unfold + extra lock compiles as signer+sha256 (or shape)"
            >:: test_helper_then_lock_compiles_or_shape;
-           "helper+lock+validity compiles or shape fail-closes (not FC06)"
-           >:: test_helper_then_lock_validity_compiles_or_shape;
+           "helper+lock+validity composes both enrolled legs (not FC06)"
+           >:: test_helper_then_lock_validity_composes;
+           "cardalog compile FILE of sha256-like + validity"
+           >:: test_cli_compile_file_sha256_validity;
+           "helper+lock+paid composes or shape fail-closes (not drop paid)"
+           >:: test_helper_then_lock_paid_composes_or_shape;
+           "helper+lock+mint purpose mix shape fail-closes (not FC06)"
+           >:: test_helper_then_lock_mint_shape_fail_closes;
+           "helper+lock+paid+validity compose in source order or shape"
+           >:: test_helper_then_lock_paid_and_validity_source_order;
            "not tx_signatory as whole policy fail-closes; not always-accept"
            >:: test_negated_signatory_fail_closes_located;
            "GEN-1 payee/ok is not stolen by a named matcher"
