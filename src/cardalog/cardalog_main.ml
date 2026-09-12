@@ -695,6 +695,47 @@ let bounded_auth_status_code command = function
   | Cardalog_tooling.Bounded_auth_reject -> if command = "cost" then 0 else 2
   | Cardalog_tooling.Bounded_auth_unsupported -> 3
 
+(** GEN leftover: [cardalog plan FILE] without [--flagship] shares compile
+    FILE ownership. A bounded-auth hit still prints the bounded-auth plan.
+    A bounded-auth miss that is not parse/IO may plan the general
+    Surface / family_ports program ([route=general]) instead of dying as
+    [CLOG-LC2-E-SHAPE]. [--flagship] remains the catalog overlay. *)
+let cmd_plan args ~family_diagnostic =
+  match parse_tooling_cli_args ~command:"plan" ~allow_signers:false args with
+  | Error message ->
+      prerr_string message;
+      1
+  | Ok { input_file = path; signers = _ } -> (
+      match Cardalog_tooling.prepare_bounded_auth_structured ~input_file:path
+      with
+      | Ok prepared ->
+          print_cli_text (Cardalog_tooling.plan_bounded_auth prepared);
+          0
+      | Error failure -> (
+          match failure.phase with
+          | Cardalog_tooling.Phase_parse | Cardalog_tooling.Phase_io ->
+              emit_structured_failure ~command:"plan" failure ~family_diagnostic;
+              1
+          | Cardalog_tooling.Phase_checked | Cardalog_tooling.Phase_planner
+          | Cardalog_tooling.Phase_recursion
+          | Cardalog_tooling.Phase_specialization | Cardalog_tooling.Phase_surface
+          | Cardalog_tooling.Phase_bounded_auth -> (
+              match
+                Cardalog_tooling.compile_bounded_auth_structured
+                  ~input_file:path
+              with
+              | Error surface_failure ->
+                  emit_structured_failure ~command:"plan" surface_failure
+                    ~family_diagnostic;
+                  1
+              | Ok artifact ->
+                  let stamp =
+                    Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                      artifact.residual_mode
+                  in
+                  Printf.printf "file=%s\nroute=general\nstamp=%s\n" path stamp;
+                  0)))
+
 let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =
   match parse_tooling_cli_args ~command ~allow_signers args with
   | Error message ->
@@ -806,7 +847,11 @@ let main () =
     when List.exists (fun token -> token = "--flagship") rest ->
       Cabol_cardalog.Cardalog_tooling.run_plan rest
   | _ :: "plan" :: rest ->
-      cmd_bounded_auth "plan" ~allow_signers:false ~family_diagnostic:false rest
+      let family_diagnostic = List.mem "--family-diagnostic" rest in
+      let rest =
+        List.filter (fun token -> token <> "--family-diagnostic") rest
+      in
+      cmd_plan rest ~family_diagnostic
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "cardalog: unknown command %S" other);
       usage ();

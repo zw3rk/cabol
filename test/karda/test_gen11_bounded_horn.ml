@@ -4,13 +4,15 @@
     bindings ([minted] then [ok: minted]) applied to GEN-6 [sha256'].
     Binding names stay free; no FC06 catalog ([hashlock], [htlc], [buyer],
     [fc06_*]) is required. Extra unexplained conjuncts in [require] stay
-    fail-closed. Mixed [sha256' + validity] stays the shape code
-    KARD-E2216 rather than an FC06 residual. Tautology stays KARD-E2213.
+    fail-closed. Mixed [sha256' + validity] lowers both enrolled legs
+    rather than an FC06 residual. Tautology stays KARD-E2213.
 
     − named DAG around sha256-only compiles; matching preimage accepts,
       other bytes reject.
     + GEN-5 minted/ok still compiles (one-token mint accepts).
-    − sha256' + validity fail-closes KARD-E2216 (no artifact, no FC06 name).
+    − sha256' + validity lowers both enrolled legs (matching preimage and
+      validity-from ≥ bound accept; wrong preimage or too-early validity
+      reject; no FC06/HTLC residual).
     − tautology still KARD-E2213; extra unexplained binding in require
       fail-closes.
     − mixed spending signer + mint still fail-closes. *)
@@ -327,30 +329,36 @@ let test_gen5_minted_ok_still_compiles _ =
   assert_reject ~label:"spending purpose" arts
     (spending ~signatories:[ "ben" ] ())
 
-let test_sha256_plus_validity_fail_closes_e2216 _ =
+let test_sha256_plus_validity_lowers_both_legs _ =
   let src = mixed_sha256_validity secret_digest in
+  assert_no_catalog ~label:"sha256+validity" src;
   (match Family_policy.recognise (parse src) with
    | None ->
        assert_failure
-         "sha256' + validity must be recognised so lowering can refuse \
-          (KARD-E2216) rather than drop a leg"
+         "sha256' + validity must be recognised so lowering owns both legs"
    | Some legs ->
        assert_bool "mixed shape keeps the sha256 leg"
          (legs.Family_policy.sha256 <> None);
        assert_equal ~msg:"mixed shape keeps the validity leg" (Some 1000)
-         legs.Family_policy.deadline);
-  let text =
-    fail_closed_text ~label:"test/karda/gen11-sha256-validity.karda" src
+         legs.Family_policy.deadline;
+       assert_equal ~msg:"mixed shape has no paid leg" None
+         legs.Family_policy.paid);
+  let arts =
+    artifacts_of ~label:"sha256+validity"
+      (compile_auto ~path:"test/karda/gen11-sha256-validity.karda" src)
   in
+  assert_bool "mixed sha256+validity UPLC is nonempty"
+    (String.length arts.uplc_text > 0);
   assert_bool
-    ("mixed sha256+validity must not be generic E2213, got: " ^ text)
-    (not
-       (contains text
-          "canonical lowering through Surface.compile_auto is not yet supported"));
-  assert_bool
-    ("mixed sha256+validity expected KARD-E2216 / validity bound, got: " ^ text)
-    (contains text "KARD-E2216"
-     || contains text "validity bound is not yet lowered")
+    ("mixed sha256+validity must not name an FC06 factory, got: "
+   ^ arts.uplc_text)
+    (not (contains_fc06_name arts.uplc_text));
+  assert_accept ~label:"matching preimage and validity-from >= 1000" arts
+    (spending_preimage ~validity_lower:1000 secret);
+  assert_reject ~label:"wrong preimage at validity-from 1000" arts
+    (spending_preimage ~validity_lower:1000 "password");
+  assert_reject ~label:"matching preimage but validity-from below bound" arts
+    (spending_preimage ~validity_lower:0 secret)
 
 let test_tautology_still_e2213 _ =
   match compile_auto ~path:"test/karda/gen11-tautology.karda" tautology_source
@@ -415,8 +423,8 @@ let suite =
          "named hashed then locked then ok compiles and evals"
          >:: test_named_hashed_then_locked_compiles_and_evals;
          "GEN-5 minted/ok still compiles" >:: test_gen5_minted_ok_still_compiles;
-         "sha256' + validity fail-closes KARD-E2216"
-         >:: test_sha256_plus_validity_fail_closes_e2216;
+         "sha256' + validity lowers both enrolled legs"
+         >:: test_sha256_plus_validity_lowers_both_legs;
          "tautology still KARD-E2213" >:: test_tautology_still_e2213;
          "extra unexplained binding in require fail-closes"
          >:: test_extra_unexplained_binding_fail_closes;
