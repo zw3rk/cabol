@@ -416,7 +416,7 @@ let rec constant_fold term =
            folded left right (Integer (Z.mul a b))
        | DivideInteger, Constant (Integer a), Constant (Integer b)
          when not (Z.equal b Z.zero) ->
-           folded left right (Integer (Z.div a b))
+           folded left right (Integer (Z.fdiv a b))
        | EqualsInteger, Constant (Integer a), Constant (Integer b) ->
            folded left right (Bool (Z.equal a b))
        | LessThanInteger, Constant (Integer a), Constant (Integer b) ->
