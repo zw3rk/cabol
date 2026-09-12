@@ -14,8 +14,12 @@ examples, not compile owners. Named FC05/FC06 matchers remain fallbacks.
 `cabol-<lane>-gen*` worktrees; local `family/<lane>-gen*` branches are kept.
 GEN-9 help/plan/eval do not advertise catalogs as compile owners. GEN-10
 CONTEXT minting and typed purpose atoms. GEN-11 bounded extra enrolled
-conjunct after DAG unfold; negation and extra ghosts fail-close. Not full
-SLD. This does not promote L3/L4 or publication.
+conjunct after DAG unfold; negation and extra ghosts fail-close. After
+GEN-11, `cardalog plan FILE` of a GEN-1 payee/ok source uses the general
+compile path (`route=general`) rather than `CLOG-LC2-E-SHAPE`, and Karda
+`sha256' +` a literal validity bound lowers both enrolled legs. Named
+`try_fc05_*` / `try_fc06_*` matchers remain fallbacks. Not full SLD. This
+does not promote L3/L4 or publication.
 
 **2026-09-08 integration update:** reviewed route/source repairs are composed
 on `integration/four-language-completion-20260908` through `91688e23a`.
