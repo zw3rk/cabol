@@ -168,26 +168,27 @@ let test_plan_without_flagship _ =
     (fun input ->
       let status, stdout, stderr = run_cli [ "plan"; input ] in
       let text = combined stdout stderr in
+      assert_equal
+        ~msg:
+          ("plan FILE of a GEN-1 payee/ok source must exit 0 (same owner as \
+            compile FILE), not CLOG-LC2-E-SHAPE: stdout=" ^ stdout
+         ^ " stderr=" ^ stderr)
+        0 status;
       assert_bool
-        ("plan FILE without --flagship must not be a missing-flagship error: \
-          status=" ^ string_of_int status ^ " stdout=" ^ stdout ^ " stderr="
-       ^ stderr)
+        ("plan FILE without --flagship must not be a missing-flagship error: "
+       ^ text)
         (not (missing_flagship text));
-      if status = 0 then
-        assert_bool
-          ("plan FILE without --flagship must print a documented plan: stdout="
-         ^ stdout)
-          (includes stdout "cardalog.lc1a.plan.v1"
-          || includes stdout "cardalog.c8.plan.v1"
-          || includes stdout "bounded-auth"
-          || includes stdout "\"command\": \"plan\""
-          || includes stdout "plan")
-      else
-        assert_bool
-          ("plan FILE without --flagship must be a documented bounded-auth plan \
-            (not a catalog requirement): stdout=" ^ stdout ^ " stderr=" ^ stderr)
-          (includes text "CLOG-LC2" || includes text "bounded-auth"
-          || includes text "cardalog plan:"))
+      assert_bool
+        ("plan FILE must not fail-close as CLOG-LC2-E-SHAPE from the \
+          bounded-auth planner: " ^ text)
+        (not (includes text "CLOG-LC2-E-SHAPE"));
+      assert_bool
+        ("plan FILE must emit a general (non-catalog) plan: stdout=" ^ stdout)
+        (includes stdout "route=general"
+        || includes stdout "stamp="
+        || includes stdout "cardalog.lc1a.plan.v1"
+        || includes stdout "cardalog.c8.plan.v1"
+        || includes stdout "\"command\": \"plan\""))
 
 let test_compile_file_without_flagship_emits_uplc _ =
   with_temp_pair ~prefix:"cardalog-gen9-compile-payee-ok-" payee_ok_source
