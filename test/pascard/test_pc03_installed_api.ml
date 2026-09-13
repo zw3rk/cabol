@@ -33,7 +33,7 @@ let client_source =
    Surface_bridge moves only with the
    approved [of_string] removal — it must not export [parse_fc05_recovery]. *)
 let lower_cmi_digest = "b77c16ebed4391b52a2b7e254b2893ee"
-let pascard_cmi_digest = "abcab6ac1b1e00a1c3334c4de2ea8f2a"
+let pascard_cmi_digest = "a8385346fa3c737060b969b63be266b9"
 let surface_bridge_cmi_digest = "383883f3e997e6fcd319b9fa0ef88200"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
