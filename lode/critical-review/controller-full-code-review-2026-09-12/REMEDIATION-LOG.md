@@ -217,3 +217,25 @@ suggestions (suggestions_for_line extracted for testability; reg_L5).
   karda-human-source stderr 52/57→57/64 + artifact record (base
   byte-identical — pre-campaign), regenerated parity Markdown.
   coverage-audit, parity-audit, native-identity all green.
+
+### Phase 4 complete; Phase 7 nearly complete (2026-09-13, late)
+
+Phase 4 validation verdicts: CAR 19/19 VALID; ABA 17/17 VALID;
+PAS ALL VALID; KAR PASS-with-repairs (all applied, fafdc9b31);
+substrate 40/44 VALID with four bookkeeping repairs applied
+(4510ff1b9: L60 re-landed, M11 re-annotated as verified-already-correct
+at the cps anchor + reg pin, M49/M22 ticked with rationales, H12/M53
+attribution corrections). No semantic gate weakened anywhere.
+
+Phase 7 landings this stretch: M48/M53 e7c9cfd4d, M49 5b0c0ab0d,
+M20 824fa01c1, M21 500f6d8ee, M23 801680bc4 (partial derivation, seam
+documented), M22 acb523dea, L13 b01cd99ab, L8 96d7aeaf7, L12/L14
+cd517bfcb, L5 75fa80580, L22 c325a0e18, L54/L55 b321ff7cd, L11
+004e5957f, L61 labels 7461be44c. M3 deferral recorded in GAPS
+(938628983). L26 GAPS note added (7431e2250).
+
+In flight: M51/M52 midnight test-lib agent (uncommitted edits in
+src/midnight + test/test_midnight.ml in the shared tree). Queued after
+it: M59 (typed-error sweep of the 66 asserts), M61 (flagship_envelope
+substrate module + two lane swaps), L56/L57 (tracked with the M51/M52
+test-lib work). Then Phase 5 verification and Phase 6 regression audit.
