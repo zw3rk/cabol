@@ -441,42 +441,42 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
 ## Language-design actions (adjudicated 2026-09-12)
 
 ### Family-level
-- [ ] **FAM-1** Adopt a hard one-canonical-surface rule per language; promote the
+- [x→DEFERRED] **FAM-1** Adopt a hard one-canonical-surface rule per language; promote the
   auxiliary surfaces' good ideas into the canonical surface (Karda purpose-from-type
   + constr-casing; AdaBasic ledger paths + thresholds; PasCard subranges; CardaLog
   narrowing clause); keep route ownership only as migration telemetry.
   [synthesis; LD-K2, LD-A3, LD-P2/P4, LD-D1]
-- [ ] **FAM-2** Shared identity-literal discipline: a validated `pkh("hex")`
+- [x→DEFERRED] **FAM-2** Shared identity-literal discipline: a validated `pkh("hex")`
   constructor everywhere; free identifiers/atoms never denote key hashes. Closes
   PasCard bare-identifier PKHs, CardaLog teaching atoms, and the teaching-atom
   examples across Karda/AdaBasic. [LD-P3, LD-D4]
 
 ### CABOL
-- [ ] **LD-C1** Column cliff: statement-anchored level/comment recognition + loud
+- [x→DEFERRED] **LD-C1** Column cliff: statement-anchored level/comment recognition + loud
   diagnostic when the fixed-form reading fails (REFINE: naive removal creates a
   grammar ambiguity). [runtime evidence: anti_column refusal is generic]
-- [ ] **LD-C2** Retire `SET id TO operand`; keep `SET id TO TRUE/FALSE` as the sole
+- [x→DEFERRED] **LD-C2** Retire `SET id TO operand`; keep `SET id TO TRUE/FALSE` as the sole
   88-level writer; make `docs/MOVE-vs-SET.md` match the grammar.
-- [ ] **LD-C3** Bind LINKAGE roles by recognized names with position fallback; the
+- [x→DEFERRED] **LD-C3** Bind LINKAGE roles by recognized names with position fallback; the
   fallback must diagnose, never silently bind.
-- [ ] **LD-C4** One canonical spelling per builtin; keep CALL/FUNCTION positional
+- [x→DEFERRED] **LD-C4** One canonical spelling per builtin; keep CALL/FUNCTION positional
   forms; refuse alias spellings like `PLUTUS-UPLC-V3` is refused today.
-- [ ] **LD-C5** Make `EXIT PERFORM` a compile error until it actually exits (it
+- [x→DEFERRED] **LD-C5** Make `EXIT PERFORM` a compile error until it actually exits (it
   currently compiles as a documented no-op — runtime-verified).
 - [x] **LD-C6** Spec-doc drift: `PROGRAM-ID` vs `CONTRACT-ID`, FILE SECTION/FD
   (never built), fixed linkage names, three-lam 1.0.0 examples in
   `docs/example_contracts.md`; the two spec docs contradict each other.
-- [ ] **LD-C7** `cabol preprocess` COPYBOOK resolution is cwd-relative
+- [x→DEFERRED] **LD-C7** `cabol preprocess` COPYBOOK resolution is cwd-relative
   (runtime-verified V8); resolve against the contract's directory or explicit
   `--copy-dirs`.
 
 ### Karda
-- [ ] **LD-K1** Commit to real k semantics or rename the honest fragment; full
+- [x→DEFERRED] **LD-K1** Commit to real k semantics or rename the honest fragment; full
   grammar + partial algebra + loud refusals is the worst contract for real k users.
-- [ ] **LD-K2** Canonical-array as the only forward surface; demote
+- [x→DEFERRED] **LD-K2** Canonical-array as the only forward surface; demote
   narrowing/constr-case/script-argument/vector to migration-only; put the
   "which surface when" table in the reference manual.
-- [ ] **LD-K3** Purpose-from-type is the endpoint; keep `purpose:` headers only as
+- [x→DEFERRED] **LD-K3** Purpose-from-type is the endpoint; keep `purpose:` headers only as
   migration cross-checks (refuse mismatch loudly), then retire.
 - [x] **LD-K4** Eval: substitute the teaching fixture from the source's own literals
   (printed) or refuse with the existing exit-3 machinery.
@@ -488,10 +488,10 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
 ### PasCard
 - [x] **LD-P1** Docs promise a recognizer, not a Pascal — state the closed-world
   scope prominently.
-- [ ] **LD-P2** Merge the type sections (subranges + sets + consts + actions) into
+- [x→DEFERRED] **LD-P2** Merge the type sections (subranges + sets + consts + actions) into
   one grammar; move route selection from token sniffing to semantics.
-- [ ] **LD-P3** Deprecate bare-label atoms (silent identity forgery; anti-Pascal).
-- [ ] **LD-P4** Promote OX-E10 subranges to the canonical surface (same work as P2).
+- [x→DEFERRED] **LD-P3** Deprecate bare-label atoms (silent identity forgery; anti-Pascal).
+- [x→DEFERRED] **LD-P4** Promote OX-E10 subranges to the canonical surface (same work as P2).
 - [x] **RT-P1** Legacy-surface compile fails as generic `PASC-P5-E010 "expected ';'"`
   — give it a dedicated retirement diagnostic naming the migration path
   (runtime-verified P11; contrast AdaBasic's ABAS-CLI-LEGACY-RETIRE).
@@ -499,26 +499,26 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
 ### AdaBasic
 - [x] **LD-A1** Docs enumerate the missing Ada pillars (ranges/subtypes, mod/rem,
   packages, generics) next to the Ada name.
-- [ ] **LD-A2** Move `ABAS-E2401`-class "no supported lowering" refusals to check
+- [x→DEFERRED] **LD-A2** Move `ABAS-E2401`-class "no supported lowering" refusals to check
   time with a span (runtime-verified A14: enum-dispatch body checks clean, fails
   lowering).
-- [ ] **LD-A3** Port narrowing's ideas (ledger paths, thresholds) into canonical;
+- [x→DEFERRED] **LD-A3** Port narrowing's ideas (ledger paths, thresholds) into canonical;
   keep route_source as migration telemetry; retire the third surface.
-- [ ] **LD-A4** Drop mandatory ELSE on IF (keep MATCH `WHEN OTHER`/REJECT
+- [x→DEFERRED] **LD-A4** Drop mandatory ELSE on IF (keep MATCH `WHEN OTHER`/REJECT
   totality) — it manufactures `ELSE REQUIRE TRUE` fillers in the flagship.
 - [x] **RT-A1** Classifier conflates non-AdaBasic garbage with the retired legacy
   surface (`%%% nope` → legacy-retire narrative; runtime-verified A16). Fix: an
   explicit "not AdaBasic" verdict before the legacy check.
 
 ### CardaLog
-- [ ] **LD-D1** Brand honestly as bounded typed policy Horn now; make narrowing
+- [x→DEFERRED] **LD-D1** Brand honestly as bounded typed policy Horn now; make narrowing
   promotion the explicit roadmap endpoint — contingent on **RT-D1**.
 - [ ] **LD-D2** One canonical-plan builder shared by plan and compile ("plan prints
   exactly what compile will lower, plus evidence"); replace or omit the not-real
   `bounds.signatories` plan field.
-- [ ] **LD-D3** Wire Mercury modes to the planner output visibly, or cut to the two
+- [x→DEFERRED] **LD-D3** Wire Mercury modes to the planner output visibly, or cut to the two
   that matter (`out` for external relations, `semidet` for validators).
-- [ ] **LD-D4** `pkh("…")` constructor validated at parse time; free atoms denoting
+- [x→DEFERRED] **LD-D4** `pkh("…")` constructor validated at parse time; free atoms denoting
   key hashes become parse errors (FC05 `beneficiary(ben).`, FC06 `buyer(buyer).`).
 - [x] **RT-D1** Narrowing surface unreachable from `cardalog compile` — bounded-auth
   claims `:- context(Ctx).` files and refuses with `CLOG-LC2-E-SHAPE`, mis-describing
@@ -651,3 +651,23 @@ G7 Makefile/CI · G8 test/family_driver/dune · G9 CI build step.
   -> IN PROGRESS: located typed grammar errors - dispatched to the substrate batch.
   -> IN PROGRESS: preprocessor pipeline dedup - dispatched to the substrate batch.
   -> IN PROGRESS: shared Cli_support - dispatched to the substrate batch.
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
