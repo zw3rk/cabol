@@ -13,6 +13,10 @@ type copy_stmt = {
 (** Exception raised when a copybook cannot be found *)
 exception CopyFileNotFound of string
 
+(* M55: a declared REPLACING/SUPPRESSING clause that yields zero parsed
+   pairs is malformed COPY syntax. *)
+exception InvalidReplacingClause of string
+
 (** Exception raised for circular COPY dependencies *)
 exception CircularCopy of string list
 

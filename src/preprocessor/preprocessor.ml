@@ -10,6 +10,10 @@ type copy_stmt = {
 }
 
 exception CopyFileNotFound of string
+(* M55: a REPLACING/SUPPRESSING clause that parses to zero pairs is a
+   malformed COPY — refuse loudly instead of silently proceeding with no
+   replacements applied. *)
+exception InvalidReplacingClause of string
 exception CircularCopy of string list
 
 (** Regular expression for matching COPY statements *)
@@ -140,7 +144,14 @@ let extract_copy_stmts content =
                     clause
               with _ -> clause
             in
-            (Some (parse_replacing replacing_text), None)
+            let pairs = parse_replacing replacing_text in
+            if pairs = [] then
+              raise
+                (InvalidReplacingClause
+                   (Printf.sprintf
+                      "COPY %s declares REPLACING but no pattern => replacement                        pairs could be parsed"
+                      (String.trim filename)));
+            (Some pairs, None)
           else if Str.string_match (Str.regexp ".*SUPPRESSING") clause 0 then
             (* Extract just the SUPPRESSING part *)
             let suppressing_text = 
@@ -159,7 +170,14 @@ let extract_copy_stmts content =
                     clause
               with _ -> clause
             in
-            (None, Some (parse_suppressing suppressing_text))
+            let suppressing = parse_suppressing suppressing_text in
+            if suppressing = [] then
+              raise
+                (InvalidReplacingClause
+                   (Printf.sprintf
+                      "COPY %s declares SUPPRESSING but it could not be parsed"
+                      (String.trim filename)));
+            (None, Some suppressing)
           else
             (None, None)
         with Not_found | Invalid_argument _ -> (None, None)
