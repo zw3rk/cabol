@@ -43,6 +43,23 @@ let run args =
   let status = status_code (Unix.close_process_full (stdout_channel, stdin_channel, stderr_channel)) in
   { stdout; stderr; status }
 
+(* L47: same as [run] with extra NAME=VALUE environment entries for the CLI
+   child (needed to export CABOL_CARDALOG_TEST_FAIL_MANIFEST). *)
+let run_with_env extra args =
+  let env =
+    Array.append (Unix.environment ())
+      (Array.of_list (List.map (fun (name, value) -> name ^ "=" ^ value) extra))
+  in
+  let argv = Array.of_list (cardalog_exe :: args) in
+  let stdout_channel, stdin_channel, stderr_channel =
+    Unix.open_process_args_full cardalog_exe argv env
+  in
+  close_out stdin_channel;
+  let stdout = read_all stdout_channel in
+  let stderr = read_all stderr_channel in
+  let status = status_code (Unix.close_process_full (stdout_channel, stdin_channel, stderr_channel)) in
+  { stdout; stderr; status }
+
 let write_file path contents =
   let channel = open_out_bin path in
   Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () -> output_string channel contents)
@@ -2147,6 +2164,54 @@ let reg_RT_D1_narrowing_route_refusal _ctxt =
       ("reg_RT_D1 C14 FC07 port", rtd1_c14_fc07_port) ]
 
 (* ------------------------------------------------------------------ *)
+(* L47 — the bounded-auth manifest builder's internal failure is typed   *)
+(* and rendered as a diagnostic at the CLI boundary, not an unhandled    *)
+(* exception.                                                            *)
+
+(** L47 `+`: the normal route is unaffected — with the injection seam
+    unset, check builds its manifest and exits 0. *)
+let test_l47_normal_route_unaffected _ctxt =
+  let result = run [ "check"; "examples/cardalog/bounded_auth.clog" ] in
+  assert_equal ~msg:"L47: normal check exits 0" ~printer:string_of_int 0
+    result.status;
+  assert_bool "L47: normal check still emits the manifest"
+    (contains result.stdout "cardalog.lc1a.manifest.v1")
+
+(** L47 `−`: the manifest failure becomes a diagnostic with its own code
+    (CLOG-E-INTERNAL) and a non-zero exit — never an unhandled exception. *)
+let test_l47_manifest_failure_is_diagnostic _ctxt =
+  let result =
+    run_with_env [ ("CABOL_CARDALOG_TEST_FAIL_MANIFEST", "1") ]
+      [ "check"; "examples/cardalog/bounded_auth.clog" ]
+  in
+  assert_equal ~msg:"L47: injected failure exits 1" ~printer:string_of_int 1
+    result.status;
+  assert_bool
+    "L47: diagnostic carries the CLOG-E-INTERNAL code"
+    (contains result.stderr "CLOG-E-INTERNAL");
+  assert_bool
+    "L47: diagnostic carries the failure message"
+    (contains result.stderr "injected manifest failure")
+
+(** L47 R (reg_L47_manifest_failure_not_unhandled): the original repro —
+    before the fix the failwith escaped [let () = exit (main ())] as an
+    unhandled Failure with an OCaml backtrace on stderr. Regression: no
+    unhandled-exception signature remains. *)
+let reg_L47_manifest_failure_not_unhandled _ctxt =
+  let result =
+    run_with_env [ ("CABOL_CARDALOG_TEST_FAIL_MANIFEST", "1") ]
+      [ "check"; "examples/cardalog/bounded_auth.clog" ]
+  in
+  assert_bool "reg_L47: exit is the diagnostic exit, not a crash"
+    (result.status = 1);
+  assert_bool
+    "reg_L47: no unhandled Failure exception escapes"
+    (not (contains result.stderr "Fatal error: exception Failure"));
+  assert_bool
+    "reg_L47: no unhandled-exception backtrace is printed"
+    (not (contains result.stderr "Raised at") && not (contains result.stderr "Re-raised at"))
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -2209,6 +2274,13 @@ let suite =
       >:: test_rtd1_narrowing_gets_dedicated_refusal;
     "RT-D1 reg: C13/C14 narrowing repros refuse honestly"
       >:: reg_RT_D1_narrowing_route_refusal;
+    (* L47 — typed manifest failure at the CLI boundary *)
+    "L47 normal manifest route unaffected"
+      >:: test_l47_normal_route_unaffected;
+    "L47 injected manifest failure becomes a diagnostic"
+      >:: test_l47_manifest_failure_is_diagnostic;
+    "L47 reg: manifest failure is never an unhandled exception"
+      >:: reg_L47_manifest_failure_not_unhandled;
   ]
 
 let () = run_test_tt_main suite

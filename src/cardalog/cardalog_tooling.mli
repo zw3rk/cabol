@@ -38,6 +38,13 @@ type compile_failure = {
   message : string;
 }
 
+(** L47 (defect campaign 2026-09-13): the bounded-auth manifest builder used
+    to [failwith] on an internal manifest encoding error with no top-level
+    handler, crashing the CLI with an unhandled exception. It now raises
+    this typed error, which the CLI boundary converts into a diagnostic
+    (CLOG-E-INTERNAL) and a non-zero exit. *)
+exception Manifest_internal_error of string
+
 (** One immutable, retained preparation of a native bounded-auth source file. *)
 type prepared_bounded_auth
 

@@ -3,6 +3,13 @@ module Backend = Cabol_backend
 module Fixture = Cabol_kernel.Sc_fixture
 module U = Cabol_uplc.Uplc_ast
 
+(** L47 (defect campaign 2026-09-13): [bounded_manifest] used to [failwith]
+    when the semantic checked program could not be round-tripped, and the
+    CLI had no top-level handler — an unhandled [Failure] crash. The
+    failure is now typed and converted to a CLOG-E-INTERNAL diagnostic at
+    the [cardalog_main] boundary. *)
+exception Manifest_internal_error of string
+
 let field name value = (name, value)
 let obj fields = `Assoc fields
 let list values = `List values
@@ -1086,8 +1093,17 @@ let bounded_manifest ~input_file ~source ~(plan : Bounded_auth_plan.candidate) ~
   let checked_program =
     match json_value_of_string "semantic checked program" (semantic_checked_program plan.checked_program) with
     | Ok value -> value
-    | Error message -> failwith message
+    | Error message -> raise (Manifest_internal_error message)
   in
+  (* L47 test seam (precedent: CABOL_CARDALOG_TEST_FAIL_RENAME_AT): makes
+     the typed-error path observable end to end so the CLI boundary can be
+     proven to render it as a diagnostic, not an unhandled exception. *)
+  (match Sys.getenv_opt "CABOL_CARDALOG_TEST_FAIL_MANIFEST" with
+   | Some "1" ->
+       raise
+         (Manifest_internal_error
+            "injected manifest failure (CABOL_CARDALOG_TEST_FAIL_MANIFEST=1)")
+   | _ -> ());
   J.to_string (obj [
     field "schema" (str "cardalog.lc1a.manifest.v1");
     field "route" (str "bounded-auth");

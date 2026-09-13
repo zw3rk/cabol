@@ -857,4 +857,16 @@ let main () =
       usage ();
       1
 
-let () = exit (main ())
+(* L47 (defect campaign 2026-09-13): [let () = exit (main ())] had no
+   top-level handler, so a manifest build failure escaped as an unhandled
+   OCaml exception. The typed [Cardalog_tooling.Manifest_internal_error] is
+   now converted into a diagnostic with its own code and a non-zero exit;
+   any other exception still escapes unchanged. *)
+let () =
+  try exit (main ()) with
+  | Cardalog_tooling.Manifest_internal_error message ->
+      prerr_endline
+        (Printf.sprintf
+           "cardalog: CLOG-E-INTERNAL: bounded-auth manifest build failed: %s"
+           message);
+      exit 1
