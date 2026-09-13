@@ -629,33 +629,16 @@ END CONTRACT test-unknown.
 |} in
   match Parse.parse_string ~filename:"test_unknown.cabol" code with
   | Ok prog ->
-      (* Transform to CPS *)
-      let cps = Transform.transform_program prog in
-      
-      (* Check that error is generated for unknown function *)
-      let rec contains_error = function
-        | Cps_ast.TLocated (_, term) -> contains_error term
-        | Cps_ast.TError msg -> 
-            (try let _ = Str.search_forward (Str.regexp "Unknown function") msg 0 in true
-             with Not_found -> false)
-        | Cps_ast.TLet (_, e1, e2) -> contains_error e1 || contains_error e2
-        | Cps_ast.TLetCont (_, _, e1, e2) -> contains_error e1 || contains_error e2
-        | Cps_ast.TIf (_, t, f) -> contains_error t || contains_error f
-        | _ -> false
-      in
-      let located term = Cps_ast.TLocated (prog.environment.loc, term) in
-      List.iter
-        (fun wrap ->
-          assert_bool "contains_error: expected node"
-            (contains_error (wrap (Cps_ast.TError "Unknown function: unknown-function")));
-          assert_bool "contains_error: reject different node"
-            (not (contains_error (wrap (Cps_ast.TError "Other failure")))))
-        [ (fun term -> term); located; (fun term -> located (located term)) ];
-      assert_bool "compiled CPS retains its source location"
-        (match cps.body with
-         | Cps_ast.TLocated (loc, _) -> loc.filename = "test_unknown.cabol"
-         | _ -> false);
-      assert_bool "CPS should contain error for unknown function" (contains_error cps.body)
+      (* L13: unknown static CALL now refuses at transform time with the
+         typed located InvalidCallUsage instead of lowering to a runtime
+         TError artifact. The old pin expected the TError; the refusal
+         contract moved earlier in the pipeline (same user-facing
+         outcome, diagnosable at compile time). *)
+      assert_raises
+        (Cabol_cps.Transform_error.Error
+           (Cabol_cps.Transform_error.InvalidCallUsage
+              "Unknown function: unknown-function"))
+        (fun () -> ignore (Transform.transform_program prog))
       
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))

@@ -202,13 +202,17 @@ let propagate_locations root =
   in
   down root.source_loc root
 
-(* Debug output if CABOL_DEBUG_SOURCEMAP is set *)
+(* Debug output if CABOL_DEBUG_SOURCEMAP is set. L21: the env lookup ran
+   per call; it is now resolved once at module init (the knob is read at
+   startup, matching how the rest of the debug knobs behave). *)
+let debug_enabled = Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None
+
 let debug_print msg =
-  if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then
+  if debug_enabled then
     Printf.eprintf "[SPAN_TREE] %s\n" msg
 
 let debug_span_tree root =
-  if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
+  if debug_enabled then begin
     Printf.eprintf "\n=== Span Tree Structure ===\n";
     pp_span_tree root;
     Printf.eprintf "===========================\n\n"
