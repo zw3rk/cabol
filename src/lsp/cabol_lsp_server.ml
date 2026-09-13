@@ -143,7 +143,13 @@ class cabol_lsp_server =
                       Lsp_logger.log "No document found for folding range";
                       `List []
                   | Some doc ->
-                      let ranges = Lsp_folding.get_folding_ranges doc.content in
+                      (* L22: reuse the analyzed document's AST instead of
+                         re-parsing the content. *)
+                      let ranges =
+                        match doc.ast with
+                        | Some ast -> Lsp_folding.get_folding_ranges_ast ast
+                        | None -> Lsp_folding.get_folding_ranges doc.content
+                      in
                       Lsp_logger.log (Printf.sprintf "Found %d folding ranges" (List.length ranges));
                       let json_ranges = List.map FoldingRange.yojson_of_t ranges in
                       `List json_ranges

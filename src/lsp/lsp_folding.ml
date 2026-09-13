@@ -129,7 +129,13 @@ let extract_folding_ranges (ast : program) =
   (* Return the collected ranges *)
   List.rev !ranges
 
-(* Get folding ranges for a document *)
+(* Get folding ranges for a document. L22: the caller holds the parsed
+   AST in the document state; re-parsing here duplicated the work and
+   could disagree with the AST-driven features. The AST-taking entry is
+   primary; the content-taking variant remains for callers without a
+   document (and preserves the old empty-on-parse-error behavior). *)
+let get_folding_ranges_ast ast = extract_folding_ranges ast
+
 let get_folding_ranges content =
   try
     match Cabol_parser.Parse.parse_string ~filename:"" content with
