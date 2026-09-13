@@ -1341,6 +1341,9 @@ let pluc_costs (uplc_text : string) : (int * int) option =
     Fun.protect ~finally:cleanup (fun () ->
         try
           input_path := Some (Filename.temp_file "pascard_cost_" ".uplc");
+          Option.iter
+            (fun path -> try Unix.chmod path 0o600 with Unix.Unix_error _ -> ())
+            !input_path;
           match !input_path with
           | None -> None
           | Some input_path -> (

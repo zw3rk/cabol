@@ -105,6 +105,16 @@ let run ?(timeout_seconds = 5.0) ~command argv =
       try
         stdout_path := Some (Filename.temp_file "pascard_flagship_stdout_" ".tmp");
         stderr_path := Some (Filename.temp_file "pascard_flagship_stderr_" ".tmp");
+        (* M25 follow-up: Filename.temp_file creates with 0600 & ~umask; a
+           restrictive inherited umask (e.g. 0300) masks owner-write, and
+           the O_WRONLY reopen below would fail with EACCES. chmod is not
+           umask-masked, so force the mode explicitly. *)
+        Option.iter
+          (fun path -> try Unix.chmod path 0o600 with Unix.Unix_error _ -> ())
+          !stdout_path;
+        Option.iter
+          (fun path -> try Unix.chmod path 0o600 with Unix.Unix_error _ -> ())
+          !stderr_path;
         match (!stdout_path, !stderr_path) with
         | None, _ | _, None -> unavailable "process output paths unavailable"
         | Some stdout_path, Some stderr_path ->

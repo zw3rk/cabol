@@ -17,6 +17,9 @@ let flat_encode ?(command = "pluc") ?(timeout_seconds = default_timeout_seconds)
   Fun.protect ~finally:cleanup (fun () ->
       try
         input_path := Some (Filename.temp_file "pascard_measure_uplc_" ".uplc");
+        Option.iter
+          (fun path -> try Unix.chmod path 0o600 with Unix.Unix_error _ -> ())
+          !input_path;
         match !input_path with
         | None -> Error "pluc flat input unavailable: temporary path allocation failed"
         | Some input_path ->
@@ -147,6 +150,9 @@ let cost_with_data ?(command = "pluc") ?(timeout_seconds = default_timeout_secon
   Fun.protect ~finally:cleanup (fun () ->
       try
         input_path := Some (Filename.temp_file "pascard_measure_cost_" ".uplc");
+        Option.iter
+          (fun path -> try Unix.chmod path 0o600 with Unix.Unix_error _ -> ())
+          !input_path;
         match !input_path with
         | None -> Uncosted "pluc cost input unavailable: temporary path allocation failed"
         | Some input_path ->
