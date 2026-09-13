@@ -16,6 +16,13 @@ type t =
         references, unsupported selected-reference comparisons — so the
         diagnostic points at the offending CABOL line/column instead of
         surfacing as a bare [Failure] with no location. *)
+  | Internal_invariant of string
+    (** M59: an internal-invariant refutation in the transformer (a
+        branch the preceding guard/arity check has already excluded).
+        Raised as a typed error carrying the site description instead
+        of an opaque [assert false] abort, so a transformer bug is
+        diagnosable at the CLI boundary like any other transform
+        error. Not reachable from user input. *)
 
 exception Error of t
 
@@ -41,6 +48,8 @@ let to_string = function
         loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
         loc.Cabol_common.Ast.col_start msg
   | Located (None, msg) -> msg
+  | Internal_invariant msg ->
+      Printf.sprintf "Internal invariant violated (compiler bug): %s" msg
 
 let raise err = raise (Error err)
 

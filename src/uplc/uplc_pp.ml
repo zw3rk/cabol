@@ -188,6 +188,8 @@ let rec pp_term ppf term =
   | Force t -> fprintf ppf "@[<hv 2>(force@ %a)@]" pp_term t
   | Error -> fprintf ppf "(error)"
   | Builtin b -> fprintf ppf "(builtin %a)" pp_default_fun b
+  (* M59: defensive, unreachable — [view] above strips [TLocated] wrappers
+     recursively, so this match cannot observe one; kept for exhaustiveness. *)
   | TLocated _ -> assert false
 
 (** Pretty-print a program *)

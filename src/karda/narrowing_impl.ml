@@ -1636,7 +1636,13 @@ let env_of (sp : split) : (string * value) list =
   let script_def =
     match L.variant sp.script_variant with
     | Some v -> v
-    | None -> assert false
+    | None ->
+        (* M59: the splitter only admits recognised ledger variants; typed
+           internal refusal instead of [assert false]. *)
+        refuse
+          (error ~code:"KARD-E2019" ~span:(span_of_line sp.script_line)
+             (Printf.sprintf "internal: script variant `%s` split without a \
+                              ledger variant definition" sp.script_variant))
   in
   let arg_value =
     { shape = Ledger (L.Record L.script_context.L.record_name);
@@ -1727,7 +1733,15 @@ let step_value ~(so_far : string) (v : value) (f : string) :
                 Error
                   (Printf.sprintf "`%s` is a %s; it has no field `%s`" so_far
                      name f))
-        | None -> assert false)
+        | None ->
+            (* M59: a [Ledger (Record _)] shape is only built from an
+               existing record definition; report the internal-invariant
+               refutation through the located error channel (rendered by
+               [walk] at the projection span) instead of [assert false]. *)
+            Error
+              (Printf.sprintf
+                 "internal: record shape `%s` has no record definition; \
+                  this is a compiler bug" name))
     | Ledger (L.Sum name) ->
         Error
           (Printf.sprintf
@@ -1759,7 +1773,15 @@ let step_value ~(so_far : string) (v : value) (f : string) :
                   (Printf.sprintf
                      "`%s` is a list of %s; it has no element field `%s`" so_far
                      record_name f))
-        | None -> assert false)
+        | None ->
+            (* M59: same invariant as the [Record] arm above — a
+               [List_of (Record _)] shape is only built from an existing
+               record definition; located typed error instead of
+               [assert false]. *)
+            Error
+              (Printf.sprintf
+                 "internal: list-of-record shape `%s` has no record \
+                  definition; this is a compiler bug" record_name))
     | Ledger (L.List_of _) ->
         Error (Printf.sprintf "`%s` is a list; it has no field `%s`" so_far f)
 
@@ -2238,7 +2260,15 @@ let compile_unwrapped ~path ?script_constr_span ?output_file
   let kernel_purpose =
     match kernel_purpose_of_variant sp.script_variant with
     | Some p -> p
-    | None -> assert false
+    | None ->
+        (* M59: the guard arm above refuses unknown variants; reaching
+           here means the variant table lost an entry — typed internal
+           refusal instead of [assert false]. *)
+        refuse_lowering
+          (error ~code:"KARD-E2019" ~span:(span_of_line sp.script_line)
+             (Printf.sprintf
+                "internal: script variant `%s` recognised without a kernel \
+                 purpose" sp.script_variant))
   in
   let require_line =
     match
@@ -2448,7 +2478,15 @@ let compile_unwrapped ~path ?script_constr_span ?output_file
              ~element:
                (match datum_element_of f.element with
                 | Some e -> e
-                | None -> assert false)
+                | None ->
+                    (* M59: the recogniser only produces datum leaves with
+                       datum elements; typed internal refusal instead of
+                       [assert false]. *)
+                    refuse_lowering
+                      (error ~code:"KARD-E2019" ~span:(field_span f)
+                         (Printf.sprintf
+                            "internal: datum field `%s` narrowed without a \
+                             datum element" f.name)))
              ~site:(site_of_leaf leaf)
              ~reject:
                (Printf.sprintf "karda: datum field `%s` is unreadable" f.name)
@@ -2460,7 +2498,14 @@ let compile_unwrapped ~path ?script_constr_span ?output_file
              ~element:
                (match datum_element_of f.element with
                 | Some e -> e
-                | None -> assert false)
+                | None ->
+                    (* M59: same invariant as the datum leaf above; typed
+                       internal refusal instead of [assert false]. *)
+                    refuse_lowering
+                      (error ~code:"KARD-E2019" ~span:(field_span f)
+                         (Printf.sprintf
+                            "internal: redeemer field `%s` narrowed without \
+                             a datum element" f.name)))
              ~site:(site_of_leaf leaf)
              ~reject:
                (Printf.sprintf "karda: redeemer field `%s` is unreadable" f.name)
@@ -2486,8 +2531,24 @@ let compile_unwrapped ~path ?script_constr_span ?output_file
                 | Some e -> (
                     match datum_element_of e with
                     | Some de -> de
-                    | None -> assert false)
-                | None -> assert false)
+                    | None ->
+                        (* M59: reference leaves carry datum-backed types;
+                           typed internal refusal instead of
+                           [assert false]. *)
+                        refuse_lowering
+                          (error ~code:"KARD-E2019" ~span:purpose_span
+                             (Printf.sprintf
+                                "internal: output reference field `%s` \
+                                 element is not a datum element" field.L.name)))
+                | None ->
+                    (* M59: same invariant — reference leaves are only
+                       built over element-typed ledger fields; typed
+                       internal refusal instead of [assert false]. *)
+                    refuse_lowering
+                      (error ~code:"KARD-E2019" ~span:purpose_span
+                         (Printf.sprintf
+                            "internal: output reference field `%s` has no \
+                             element type" field.L.name)))
              ~site:(site_of_leaf leaf)
              ~reject:
                (Printf.sprintf

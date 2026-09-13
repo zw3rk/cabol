@@ -1422,7 +1422,23 @@ let compile_redeemer_legs ?(residual_mode = Backend_artifacts.Residual)
               ~site:(site digest_site 3)
               ~reject:"residual redeemer legs: preimage does not open the hashlock"
               ~success:inner
-        | _ -> assert false
+        (* M59: every caller refuses combined or absent locks before
+           reaching this route (exactly-one-of contract); report a
+           structured fragment error (rendered as a BE-REDEEMER-LEGS
+           diagnostic by [fail] below) instead of [assert false]. *)
+        | Some _, Some _ ->
+            Error
+              { Fragment.code = "BE-REDEEMER-LEGS";
+                Fragment.message =
+                  "internal: compile_redeemer_legs received both a redeemer \
+                   message and a sha256 digest; this is a compiler bug" }
+        | None, None ->
+            Error
+              { Fragment.code = "BE-REDEEMER-LEGS";
+                Fragment.message =
+                  "internal: compile_redeemer_legs received neither a \
+                   redeemer message nor a sha256 digest; this is a compiler \
+                   bug" }
       in
       match built with
       | Error e -> fail (Fragment.error_message e)

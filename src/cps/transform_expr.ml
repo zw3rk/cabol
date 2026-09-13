@@ -800,6 +800,16 @@ and transform_operand ctx = function
             (Printf.sprintf "FUNCTION %s expects %d argument(s)"
                label expected))
       in
+      (* M59: the inner arg-shape matches under [expect_args] are
+         guaranteed by the arity check just performed; if one ever sees
+         a different shape, report a typed internal error naming the
+         FUNCTION instead of an opaque [assert false] abort. *)
+      let invariant_arg_shape label =
+        Error.raise (Internal_invariant
+          (Printf.sprintf
+             "FUNCTION %s: argument shape does not match the arity \
+              just checked by expect_args" label))
+      in
       let unwrap_integer_arg_if_linkage op raw =
         let needs_unwrap =
           match op with
@@ -968,7 +978,7 @@ and transform_operand ctx = function
                    TLet (right, lift_data_arg right_op,
                      TLetCont (k, [r], TVar r,
                        TPrimApp (PEqualsData, [TVar left; TVar right], k))))
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "EQUALS-DATA")
        | "I-DATA" | "I_DATA"
                               -> unary_fn PIData "i_data"
        | "B-DATA" | "B_DATA"
@@ -995,7 +1005,7 @@ and transform_operand ctx = function
                          [transform_operand ctx tag_op; TVar fields],
                          k_constr),
                        TPrimApp (PUnListData, [TVar fields_data], k_unlist))))
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "CONSTR-DATA")
        | "HEAD-LIST" | "HEAD_LIST" ->
            expect_args "HEAD-LIST" 1 (fun () ->
              match args with
@@ -1005,7 +1015,7 @@ and transform_operand ctx = function
                    let r = fresh_var "head_list_result" in
                    TLetCont (k, [r], TVar r,
                      TPrimApp (PHeadList, [TVar list], k)))
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "HEAD-LIST")
        | "TAIL-LIST" | "TAIL_LIST" ->
            expect_args "TAIL-LIST" 1 (fun () ->
              match args with
@@ -1019,7 +1029,7 @@ and transform_operand ctx = function
                      TLetCont (k_tail, [tail],
                        TPrimApp (PListData, [TVar tail], k_data),
                        TPrimApp (PTailList, [TVar list], k_tail))))
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "TAIL-LIST")
        | "NULL-LIST" | "NULL_LIST" ->
            expect_args "NULL-LIST" 1 (fun () ->
              match args with
@@ -1029,7 +1039,7 @@ and transform_operand ctx = function
                    let r = fresh_var "null_list_result" in
                    TLetCont (k, [r], TVar r,
                      TPrimApp (PNullList, [TVar list], k)))
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "NULL-LIST")
        | "UN-I-DATA" | "UN_I_DATA" ->
            expect_args "UN-I-DATA" 1 (fun () ->
              match args with
@@ -1038,7 +1048,7 @@ and transform_operand ctx = function
                  let r = fresh_var "un_i_data_result" in
                  TLetCont (k, [r], TVar r,
                    TPrimApp (PUnIData, [lift_data_arg data_op], k))
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "UN-I-DATA")
        | "UN-B-DATA" | "UN_B_DATA" ->
            expect_args "UN-B-DATA" 1 (fun () ->
              match args with
@@ -1047,7 +1057,7 @@ and transform_operand ctx = function
                  let r = fresh_var "un_b_data_result" in
                  TLetCont (k, [r], TVar r,
                    TPrimApp (PUnBData, [lift_data_arg data_op], k))
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "UN-B-DATA")
        | "SERIALISE-DATA" | "SERIALISE_DATA"
        | "SERIALIZE-DATA" | "SERIALIZE_DATA" ->
            expect_args "SERIALISE-DATA" 1 (fun () ->
@@ -1057,7 +1067,7 @@ and transform_operand ctx = function
                  let r = fresh_var "serialise_data_result" in
                  TLetCont (k, [r], TVar r,
                    TPrimApp (PSerialiseData, [lift_data_arg data_op], k))
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "SERIALISE-DATA")
        (* BLS12-381 — full set; arity from uplc_ast comments. *)
        | "BLS12-381-G1-ADD" | "BLS12_381_G1_ADD"
                               -> binary_fn PBls12_381_G1_add  "bls_g1_add"
@@ -1101,7 +1111,7 @@ and transform_operand ctx = function
                    ~pkh_data_term:(lift_data_arg pkh_op)
                    ~policy_data_term:(lift_data_arg policy_op)
                    ~name_data_term:(lift_data_arg name_op)
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "VALUE-PAID-TO-PUBKEY")
        | "COUNT-SIGNATURES-IN" | "COUNT_SIGNATURES_IN" ->
            let rec pairs_of_args = function
              | [] -> []
@@ -1132,21 +1142,21 @@ and transform_operand ctx = function
                  Transform_v3_helpers.value_spent_of_asset_lookup ctx
                    ~policy_data_term:(lift_data_arg policy_op)
                    ~name_data_term:(lift_data_arg name_op)
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "VALUE-SPENT-OF-ASSET")
        | "COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT_TX_INPUTS_AT_SCRIPT" ->
            expect_args "COUNT-TX-INPUTS-AT-SCRIPT" 1 (fun () ->
              match args with
              | [hash_op] ->
                  Transform_v3_helpers.count_inputs_at_script_lookup ctx
                    ~hash_data_term:(lift_data_arg hash_op)
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "COUNT-TX-INPUTS-AT-SCRIPT")
        | "COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT_TX_OUTPUTS_AT_SCRIPT" ->
            expect_args "COUNT-TX-OUTPUTS-AT-SCRIPT" 1 (fun () ->
              match args with
              | [hash_op] ->
                  Transform_v3_helpers.count_outputs_at_script_lookup ctx
                    ~hash_data_term:(lift_data_arg hash_op)
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "COUNT-TX-OUTPUTS-AT-SCRIPT")
        | "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM_INPUT_VALUE_AT_SCRIPT" ->
            expect_args "SUM-INPUT-VALUE-AT-SCRIPT" 3 (fun () ->
              match args with
@@ -1173,7 +1183,7 @@ and transform_operand ctx = function
                   | _ ->
                       Transform_v3_helpers.sum_input_value_at_script_lookup ctx
                         ~hash_data_term ~policy_data_term ~name_data_term)
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "SUM-INPUT-VALUE-AT-SCRIPT")
        | "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT" ->
            expect_args "SUM-OUTPUT-VALUE-AT-SCRIPT" 3 (fun () ->
              match args with
@@ -1200,7 +1210,7 @@ and transform_operand ctx = function
                   | _ ->
                       Transform_v3_helpers.sum_output_value_at_script_lookup ctx
                         ~hash_data_term ~policy_data_term ~name_data_term)
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "SUM-OUTPUT-VALUE-AT-SCRIPT")
        | "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM_OUTPUT_VALUE_AT_ADDRESS" ->
            expect_args "SUM-OUTPUT-VALUE-AT-ADDRESS" 3 (fun () ->
              match args with
@@ -1232,7 +1242,7 @@ and transform_operand ctx = function
                       Transform_v3_helpers.sum_output_value_at_address_lookup
                         ctx ~address_data_term ~policy_data_term
                         ~name_data_term)
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "SUM-OUTPUT-VALUE-AT-ADDRESS")
        | "SUM-INPUT-VALUE-AT-ADDRESS" | "SUM_INPUT_VALUE_AT_ADDRESS" ->
            expect_args "SUM-INPUT-VALUE-AT-ADDRESS" 3 (fun () ->
              match args with
@@ -1241,7 +1251,7 @@ and transform_operand ctx = function
                    ~address_data_term:(lift_data_arg address_op)
                    ~policy_data_term:(lift_data_arg policy_op)
                    ~name_data_term:(lift_data_arg name_op)
-             | _ -> assert false)
+             | _ -> invariant_arg_shape "SUM-INPUT-VALUE-AT-ADDRESS")
        | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
        | "COUNT_TX_OUTPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
            expect_args
@@ -1256,7 +1266,7 @@ and transform_operand ctx = function
                      ~minimum_term:
                        (unwrap_integer_arg_if_linkage minimum_op
                           (transform_operand ctx minimum_op))
-               | _ -> assert false)
+               | _ -> invariant_arg_shape "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST")
        | "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
        | "COUNT_TX_INPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
            expect_args
@@ -1271,7 +1281,7 @@ and transform_operand ctx = function
                      ~minimum_term:
                        (unwrap_integer_arg_if_linkage minimum_op
                           (transform_operand ctx minimum_op))
-               | _ -> assert false)
+               | _ -> invariant_arg_shape "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST")
        | "TX-VALID-FROM" | "TX_VALID_FROM" ->
            expect_args "TX-VALID-FROM" 0 (fun () ->
              Transform_v3_helpers.valid_from_lookup ctx)
@@ -1681,7 +1691,13 @@ and transform_condition_body ctx cond =
         match extract_bool_lit left, extract_bool_lit right with
         | Some b, None -> b, right
         | None, Some b -> b, left
-        | _ -> assert false (* guarded by `when` above *)
+        | _ ->
+            (* M59: unreachable — the `when` guard above proved exactly
+               one side is a Bool literal; typed internal error instead
+               of [assert false] if the guard logic ever regresses. *)
+            Error.raise (Internal_invariant
+              "boolean-literal condition rewrite: expected exactly one \
+               Bool literal operand")
       in
       (* Equal+TRUE or NotEqual+FALSE → bool expression itself.
          Equal+FALSE or NotEqual+TRUE → negate. *)
@@ -1689,7 +1705,13 @@ and transform_condition_body ctx cond =
         match op, lit with
         | Equal, true | NotEqual, false -> false
         | Equal, false | NotEqual, true -> true
-        | _ -> assert false
+        | _ ->
+            (* M59: unreachable — the `when` guard restricted op to
+               Equal/NotEqual; typed internal error instead of
+               [assert false]. *)
+            Error.raise (Internal_invariant
+              "boolean-literal condition rewrite: operator/literal shape \
+               mismatch after Equal/NotEqual guard")
       in
       let bool_term = transform_arith_expr ctx other in
       if not negate then bool_term

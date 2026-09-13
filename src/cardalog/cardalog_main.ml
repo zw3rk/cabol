@@ -789,7 +789,16 @@ let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =
                  in
                  text, Some status
              | "map" -> Cardalog_tooling.map_bounded_auth prepared, None
-             | _ -> assert false
+             | _ ->
+                 (* M59: [main] only dispatches the literal commands above;
+                    any other value is an internal dispatch bug. Raise the
+                    shared typed internal error (rendered as CLOG-E-INTERNAL
+                    by the top-level handler) instead of [assert false]. *)
+                 raise
+                   (Residual_sc_narrowing.Internal_invariant
+                      (Printf.sprintf
+                         "cardalog bounded-auth dispatch: unknown command %S"
+                         command))
            in
            print_cli_text rendered;
            match status with
