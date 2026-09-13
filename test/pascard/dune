@@ -595,3 +595,12 @@
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; L28 (2026-09-12 defect campaign): host `not`-on-int pins the chain fold.
+(test
+ (name test_l28_host_not)
+ (modules test_l28_host_not)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential (run %{test}))))
