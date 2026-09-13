@@ -118,7 +118,7 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   `427-552`. Fix: derive or delete.
 - [ ] **M10** `cabol.ml:156-238` vs `src/batch_compile.ml:5-71` — byte-identical CLI
   helpers already diverging. Fix: shared `Cli_support`.
-- [ ] **M55** COPY REPLACING/SUPPRESSING clause parse failures silently degrade
+- [x] **M55** COPY REPLACING/SUPPRESSING clause parse failures silently degrade
   (`with _ -> clause`; `Not_found -> (None,None)`). `preprocessor.ml:130-143,149-162,167`.
   Fix: raise located error.
 - [x] **M62** `eval_reference.ml:212-217` stale "ALL FOUR truncate" comment (code is
@@ -672,3 +672,4 @@ G7 Makefile/CI · G8 test/family_driver/dune · G9 CI build step.
  → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
  → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
  -> FIRST STEP LANDED (CAR lane ad39c673d: single canonical general_plan_of_artifact builder; fabricated bounds.signatories omitted, reg_L53 golden pair); FULL promotion (evidence-backed plan fields) deferred to GAPS with LD-D1.
+ -> REMEDIATED: 22289e586 - a COPY whose REPLACING/SUPPRESSING clause parses to zero pairs now raises the typed InvalidReplacingClause naming the COPY instead of silently expanding with no replacements. +valid clause applies, -malformed clause raises InvalidReplacingClause, R repro (test/reg_M55_replacing_clause.ml, wired in test/dune).
