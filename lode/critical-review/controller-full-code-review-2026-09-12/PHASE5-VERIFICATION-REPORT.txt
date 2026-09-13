@@ -1,0 +1,93 @@
+[MATCH] A1-version: adabasic version
+[MATCH] A2-always-accept: adabasic compile examples/adabasic/always_accept.abas -o /tmp/a2.uplc
+[MATCH] A3-shared-signer: adabasic compile examples/adabasic/shared_signer.abas -o /tmp/a3.uplc
+[MATCH] A4-check-valid-from: adabasic check examples/adabasic/shared_valid_from.abas
+[MATCH] A5-legacy-compile: adabasic compile examples/adabasic/legacy/vault_host_fold.abas -o /tmp/a5.uplc
+[EXPECTED-DELTA] A6-legacy-eval: adabasic eval examples/adabasic/legacy/hello_gate.abas  (M30: eval legacy refusal exits 1, not the reject verdict 2 [exit 2->1 (predicted)])
+[MATCH] A7-eval-always-accept: adabasic eval examples/adabasic/always_accept.abas
+[MATCH] A8-eval-shared-signer: adabasic eval examples/adabasic/shared_signer.abas
+[MATCH] A9-FC01-claim: adabasic compile examples/family/contracts/FC01-vesting/adabasic/claim.abas -o /tmp/a9.uplc
+[MATCH] A10-FC05-port: adabasic compile examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas -o /tmp/a10.uplc
+[MATCH] A11-FC03-port: adabasic compile examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas -o /tmp/a11.uplc
+[MATCH] A12-FC04-port: adabasic compile examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas -o /tmp/a12.uplc
+[MATCH] A13-FC06-port: adabasic compile examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas -o /tmp/a13.uplc
+[MATCH] A14-demo-enum: adabasic compile SCRATCH/langreview/adabasic_demoA.abas -o /tmp/a14.uplc
+[MATCH] A15-anti-no-endif: adabasic compile SCRATCH/langreview/adabasic_anti_noendif.abas
+[EXPECTED-DELTA] A16-garbage: adabasic compile SCRATCH/langreview/adabasic_garbage.abas  (RT-A1: explicit not-AdaBasic verdict before the legacy check [1 archived line(s) changed])
+[MATCH] A17-mode-host-reject: adabasic compile examples/adabasic/always_accept.abas --mode=host
+[MATCH] V1-compile-always-accept: cabol compile --stdout test/contracts/always_accept.cabol
+[MATCH] V2-FC01-vesting: cabol compile -o /tmp/v2.uplc examples/family/contracts/FC01-vesting/cabol/ref.cabol
+[MATCH] V3-FC03-multisig: cabol compile -o /tmp/v3.uplc examples/family/contracts/FC03-multisig-threshold/cabol/ref.cabol
+[MATCH] V4-FC05-vault: cabol compile -o /tmp/v4.uplc examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+[MATCH] V5-FC06-htlc: cabol compile -o /tmp/v5.uplc examples/family/contracts/FC06-htlc-hashlock/cabol/ref.cabol
+[MATCH] V6-lp-token-policy: cabol compile -o /tmp/v6.uplc test/contracts/lp_token_policy.cabol
+[MATCH] V7-conway-treasury: cabol compile -o /tmp/v7.uplc examples/complex/conway_treasury_propose.cabol
+[MATCH] V8-preprocess-suppressing: cabol preprocess test/contracts/test_copy_suppressing.cabol
+[MATCH] V9-demo1-signed-gift: cabol compile -o /tmp/v9.uplc SCRATCH/langreview/cabol_demo1.cabol
+[MATCH] V10-demo2-escalation-vault: cabol compile -o /tmp/v10.uplc SCRATCH/langreview/cabol_demo2.cabol
+[MATCH] V11-demo3-function-hashlock: cabol compile -o /tmp/v11.uplc SCRATCH/langreview/cabol_demo3.cabol
+[MATCH] V12-anti-column-cliff: cabol compile -o /tmp/v12.uplc SCRATCH/langreview/cabol_anti_column.cabol
+[MATCH] V13-anti-exit-perform: cabol compile -o /tmp/v13.uplc SCRATCH/langreview/cabol_anti_exit.cabol
+[MATCH] V14-anti-target-alias: cabol compile -o /tmp/v14.uplc SCRATCH/langreview/cabol_anti_target.cabol
+[MATCH] V15-anti-target-missing: cabol compile -o /tmp/v15.uplc SCRATCH/langreview/cabol_anti_notarget.cabol
+[MATCH] V16-parse-blaster-theorem: cabol parse test/contracts/ctf_02_vesting_defect.cabol
+[MATCH] C1-version: cardalog version
+[MATCH] C2-bounded-auth: cardalog compile examples/cardalog/bounded_auth.clog -o /tmp/c2.uplc
+[MATCH] C3-bounded-auth-check: cardalog check examples/cardalog/bounded_auth.clog
+[MATCH] C4-bounded-auth-plan: cardalog plan examples/cardalog/bounded_auth.clog
+[MATCH] C5-eval-alice: cardalog eval examples/cardalog/bounded_auth.clog --tx-signer alice
+[MATCH] C6-eval-bob: cardalog eval examples/cardalog/bounded_auth.clog --tx-signer bob
+[MATCH] C7-cost: cardalog cost examples/cardalog/bounded_auth.clog --tx-signer alice
+[MATCH] C8-legacy: cardalog compile examples/cardalog/legacy/payment_threshold.clog -o /tmp/c8.uplc
+[MATCH] C9-anti-recursion: cardalog compile SCRATCH/langreview/cardalog_anti_recursion.clog
+[MATCH] C10-anti-query: cardalog compile SCRATCH/langreview/cardalog_anti_query.clog
+[MATCH] C11-FC03-plan: cardalog plan examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+[MATCH] C12-FC03-compile: cardalog compile examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog -o /tmp/c12.uplc
+[EXPECTED-DELTA] C13-FC01-narrowing: cardalog compile examples/family/contracts/FC01-vesting/cardalog/port.clog -o /tmp/c13.uplc  (RT-D1: narrowing route refusal (CLOG-SC-NARROW-ROUTE) [1 archived line(s) changed])
+[EXPECTED-DELTA] C14-FC07-narrowing: cardalog compile examples/family/contracts/FC07-gift-simple/cardalog/port.clog -o /tmp/c14.uplc  (RT-D1: narrowing route refusal (CLOG-SC-NARROW-ROUTE) [1 archived line(s) changed])
+[MATCH] C15-FC05-dispatch: cardalog compile examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog -o /tmp/c15.uplc
+[MATCH] C16-demo-vault: cardalog compile SCRATCH/langreview/cardalog_demo_vault.clog -o /tmp/c16.uplc
+[MATCH] C17-flagship-plan-mismatch: cardalog plan --flagship fc01 examples/cardalog/bounded_auth.clog
+[MATCH] C18-native-retired: cardalog compile examples/cardalog/bounded_auth.clog --native
+[MATCH] K1-version: karda version
+[MATCH] K2-shared-signer: karda compile examples/karda/shared_signer.karda -o /tmp/k2.uplc
+[MATCH] K3-shared-paid-to: karda compile examples/karda/shared_paid_to.karda -o /tmp/k3.uplc
+[MATCH] K4-shared-valid-from: karda compile examples/karda/shared_valid_from.karda -o /tmp/k4.uplc
+[MATCH] K5-FC03-port: karda compile examples/family/contracts/FC03-multisig-threshold/karda/port.karda -o /tmp/k5.uplc
+[MATCH] K6-FC06-constr-case: karda compile examples/family/contracts/FC06-htlc-hashlock/karda/port.karda -o /tmp/k6.uplc
+[MATCH] K7-FC04-mint: karda compile examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda -o /tmp/k7.uplc
+[MATCH] K8-FC00-always-accept: karda compile examples/family/contracts/FC00-always-accept/karda/port.karda -o /tmp/k8.uplc
+[MATCH] K9-vector-legacy: karda compile examples/karda/legacy/vector_paid_to.karda -o /tmp/k9.uplc
+[MATCH] K10-mode-stamp: karda compile examples/karda/legacy/vault_fixture_residual.karda -o /tmp/k10.uplc
+[MATCH] K11-mode-conflict: karda compile examples/karda/legacy/vault_fixture_residual.karda --mode residual
+[MATCH] K12-anti-tabular: karda compile SCRATCH/langreview/karda_anti_tabular.karda
+[MATCH] K13-anti-scan: karda compile SCRATCH/langreview/karda_anti_scan.karda
+[MATCH] K14-anti-boolred: karda compile SCRATCH/langreview/karda_anti_boolred.karda
+[MATCH] K15-demo-min: karda compile SCRATCH/langreview/karda_demo_min.karda -o /tmp/k15.uplc
+[EXPECTED-DELTA] K16-demo-paid-datum: karda compile SCRATCH/langreview/karda_demo_paid.karda -o /tmp/k16.uplc  (K16: E2015->E2511 from the pre-campaign Constr-case hardening ce4ee1efb (2026-08-29) [1 archived line(s) changed])
+[MATCH] K17-anti-purpose: karda compile SCRATCH/langreview/karda_anti_purpose.karda
+[MATCH] K18-anti-no-other: karda compile SCRATCH/langreview/karda_anti_noother.karda
+[EXPECTED-DELTA] K19-eval-vault-s3: karda eval examples/karda/vault_s3_cancel.karda  (RT-K1/LD-K4: source-literal fixtures; error residuals exit 3 [exit 1->0 (predicted); 1 archived line(s) changed])
+[EXPECTED-DELTA] K20-eval-shared-signer: karda eval examples/karda/shared_signer.karda  (RT-K1/LD-K4: source-literal fixtures; error residuals exit 3 [exit 1->3 (predicted); 1 archived line(s) changed])
+[MATCH] K21-check-shared-signer: karda check examples/karda/shared_signer.karda
+[MATCH] K22-flagship-mismatch: karda compile examples/karda/shared_signer.karda --flagship fc05
+[MATCH] K16b-demo-paid-fixed: karda compile SCRATCH/langreview/karda_demo_paid.karda -o /tmp/k16.uplc
+[MATCH] P1-version: pascard version
+[MATCH] P2-claim-compile: pascard compile examples/pascard/canonical_claim_v2.pascard -o /tmp/p2.uplc
+[MATCH] P3-threshold-check: pascard check examples/pascard/canonical_threshold_v2.pascard
+[MATCH] P4-threshold-parse: pascard parse examples/pascard/canonical_threshold_v2.pascard
+[MATCH] P5-recovery-vault: pascard compile examples/pascard/canonical_recovery_vault.pascard -o /tmp/p5.uplc
+[MATCH] P6-FC00-port: pascard compile examples/family/contracts/FC00-always-accept/pascard/port.pascard -o /tmp/p6.uplc
+[MATCH] P7-FC03-port: pascard compile examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard -o /tmp/p7.uplc
+[MATCH] P8-FC05-vault: pascard compile examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard -o /tmp/p8.uplc
+[MATCH] P9-FC06-hashlock: pascard compile examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard -o /tmp/p9.uplc
+[MATCH] P10-FC04-mint: pascard compile examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard -o /tmp/p10.uplc
+[MATCH] P11-legacy-refusal: pascard compile examples/pascard/legacy/always_accept.pascard -o /tmp/p11.uplc
+[MATCH] P12-retired-flag: pascard compile --language-version 2 examples/pascard/canonical_claim_v2.pascard
+[MATCH] P13-bound-9-refusal: pascard check SCRATCH/langreview/pascard_th9.pascard
+[MATCH] P14-subrange-compile: pascard compile SCRATCH/langreview/pascard_oxe10.pascard -o /tmp/p14.uplc
+[MATCH] P15-subrange-reversed: pascard check SCRATCH/langreview/pascard_oxe10_rev.pascard
+[MATCH] P16-anti-pointer: pascard compile SCRATCH/langreview/pascard_anti_pointer.pascard
+[MATCH] P17-demo-two-signers: pascard compile SCRATCH/langreview/pascard_demo_two_signers.pascard -o /tmp/p17.uplc
+
+TOTAL 91: MATCH 84, EXPECTED-DELTA 7, UNEXPECTED 0
