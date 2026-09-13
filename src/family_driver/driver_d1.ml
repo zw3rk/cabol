@@ -114,8 +114,14 @@ module Entry = struct
   let case_class = Core.entry_case_class
   let route_profile_id = Core.entry_profile_id
   let route_profile_sha256 entry =
-    Core.entry_profile_digest entry
-    |> Cabol_family_evidence.Sha256_hex.of_string |> Option.get
+    match
+      Cabol_family_evidence.Sha256_hex.of_string (Core.entry_profile_digest entry)
+    with
+    | Some hex -> hex
+    | None ->
+        raise
+          (Driver_d1_core.Driver_internal_error
+             "entry profile digest is not hex")
   let argv = Core.entry_argv
   let cwd = Core.entry_cwd
   let logical_source = Core.entry_logical_source
