@@ -277,6 +277,48 @@ let is_inline_profitable ~weight:w ~uses:n =
     partial decoders such as UnListData/UnConstrData expands Blaster's
     proof-preparation workload. Never drops error-containing arguments.
     Unused bindings with Error are left to eliminate_dead_bindings. *)
+(* M13: multi-use inlining splices arg' once per use. Exact-name
+   substitution does not alpha-rename, so a Lambda inside arg' would be
+   duplicated with the SAME binder name, breaking the post-optimization
+   unique-binder invariant (BE-UPLC-STRUCT fails with duplicate uniques).
+   Freshen every binder inside the spliced copy; the freshened names are
+   globally unique, so each spliced copy is distinct. Single-use splices
+   duplicate nothing and keep the original names (no golden churn). *)
+let rec alpha_freshen_binders term =
+  match term with
+  | TLocated (loc, t) -> TLocated (loc, alpha_freshen_binders t)
+  | Lambda ((Name (prefix, _) as n), body) ->
+      let n' = fresh_name prefix in
+      let body' = uplc_subst_name n (Var n') (alpha_freshen_binders body) in
+      Lambda (n', body')
+  | Lambda (DeBruijn _, _) as db ->
+      (* De Bruijn binders are positional — no renaming needed. *)
+      db
+  | Apply (f, x) -> Apply (alpha_freshen_binders f, alpha_freshen_binders x)
+  | Delay t -> Delay (alpha_freshen_binders t)
+  | Force t -> Force (alpha_freshen_binders t)
+  | other -> other
+
+(* M13: multi-use inlining splices arg' once per use site; each site gets
+   its OWN alpha-freshened copy (substituting one shared copy would give
+   every site the same binder uniques). Mirrors [uplc_subst_name]'s
+   shadowing rules. *)
+let rec uplc_subst_name_fresh_copies target arg = function
+  | TLocated (loc, t) ->
+      TLocated (loc, uplc_subst_name_fresh_copies target arg t)
+  | Var n when n = target -> alpha_freshen_binders arg
+  | Var _ as var -> var
+  | Lambda (n, body) when n = target -> Lambda (n, body)
+  | Lambda (n, body) ->
+      Lambda (n, uplc_subst_name_fresh_copies target arg body)
+  | Apply (f, x) ->
+      Apply
+        ( uplc_subst_name_fresh_copies target arg f,
+          uplc_subst_name_fresh_copies target arg x )
+  | Delay t -> Delay (uplc_subst_name_fresh_copies target arg t)
+  | Force t -> Force (uplc_subst_name_fresh_copies target arg t)
+  | term -> term
+
 let rec beta_reduce = function
   | TLocated (loc, term) -> TLocated (loc, beta_reduce term)
   | Apply (Lambda (name, body), arg) ->
@@ -300,8 +342,10 @@ let rec beta_reduce = function
         if uses = 1 || (arg_is_total && is_inline_profitable ~weight:w ~uses) then
           (* Inline: either single use or small enough arg that
              duplication is cheaper than the let-binding overhead.
-             Don't recurse into the result — the fixpoint loop handles it. *)
-          uplc_subst_name name arg' body'
+             Don't recurse into the result — the fixpoint loop handles it.
+             M13: multi-use splices carry alpha-freshened binders. *)
+          if uses = 1 then uplc_subst_name name arg' body'
+          else uplc_subst_name_fresh_copies name arg' body'
         else
           Apply (Lambda (name, body'), arg')
       else

@@ -214,6 +214,18 @@
  (libraries cabol_parser cabol_common cabol_validation ounit2)
  (modules reg_M5_statement_recursion))
 
+; M13: multi-use inlining must alpha-freshen spliced lambda binders.
+(test
+ (name reg_M13_alpha_freshened_inline)
+ (libraries cabol.uplc ounit2)
+ (modules reg_M13_alpha_freshened_inline))
+
+; M11: may-fail primop bindings must survive O3 (effects, not dead data).
+(test
+ (name reg_M11_may_fail_effects)
+ (libraries cabol_common cabol_cps ounit2 zarith)
+ (modules reg_M11_may_fail_effects))
+
 ; M1/M2: classifier fix + validator recursion into nested entries.
 (test
  (name reg_M1_M2_validator)
