@@ -1779,6 +1779,125 @@ let test_bounded_failure_compatibility _ =
      | Ok _ -> assert_failure "missing file unexpectedly prepared"
      | Error error -> error)
 
+(* ------------------------------------------------------------------ *)
+(* M45 — pluc shell-outs standardized on Pluc_process.run_contained.    *)
+(*                                                                       *)
+(* The L5 cost route (Relcore.pluc_cost_of_uplc) and the C7/C6b flat     *)
+(* serialization routes (Relcore.pluc_flat_encode, used by fc03/fc05)    *)
+(* used to shell out with Sys.command: no wall-clock bound on the cost   *)
+(* route, GNU-[timeout]-only spelling (always None on machines without   *)
+(* coreutils), and stderr discarded to /dev/null. The routes now run     *)
+(* inside the shared contained runner with a wall clock and captured     *)
+(* stderr. [~program]/[~wall_seconds] seams let these tests exercise the *)
+(* routes against stub executables without touching PATH.                *)
+
+let m45_with_stub ?(mode = 0o755) body f =
+  let path = Filename.temp_file "m45_pluc_stub_" ".sh" in
+  Fun.protect
+    (fun () ->
+      let oc = open_out path in
+      output_string oc ("#!/bin/sh\n" ^ body);
+      close_out oc;
+      Unix.chmod path mode;
+      f path)
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+
+(** M45 `+`: through the contained runner the cost route parses a real
+    cost line and the flat route yields flat bytes — the same result shape
+    the old shell-outs promised (cost: Ok {cpu; mem}; flat: Some bytes),
+    without GNU timeout. Without pluc the routes keep their honest
+    unavailable results (cost Error, flat None). *)
+let test_m45_pluc_routes_results_via_contained_runner _ctxt =
+  m45_with_stub "echo \"({cpu: 16100 | mem: 200})\"\n" (fun stub ->
+      match
+        Cabol_cardalog.Relcore.pluc_cost_of_uplc ~program:stub
+          ~wall_seconds:10.0 "(program)"
+      with
+      | Error message ->
+          assert_failure ("M45: cost route stub should report costs: " ^ message)
+      | Ok cost ->
+          let option_int = function
+            | Some n -> "Some " ^ string_of_int n
+            | None -> "None"
+          in
+          assert_equal ~printer:option_int (Some 16100) cost.cpu;
+          assert_equal ~printer:option_int (Some 200) cost.mem);
+  m45_with_stub "printf 'FLATBYTES'\n" (fun stub ->
+      match Cabol_cardalog.Relcore.pluc_flat_encode ~program:stub ~wall_seconds:10.0 "x" with
+      | None -> assert_failure "M45: flat route stub should yield flat bytes"
+      | Some bytes ->
+          assert_equal ~printer:string_of_int 9 (Bytes.length bytes);
+          assert_equal "FLATBYTES" (Bytes.to_string bytes));
+  if not (Cabol_cardalog.Relcore.pluc_on_path ()) then begin
+    match Cabol_cardalog.Relcore.pluc_cost_of_uplc "(program)" with
+    | Ok _ -> assert_failure "M45: cost route succeeded without pluc"
+    | Error _ -> ()
+  end
+
+(** M45 `−`: a failing pluc is bounded and its captured stderr lands in
+    the diagnostic (the old route printed a bare exit code and threw stderr
+    away); a hung pluc is killed at the wall clock instead of hanging the
+    suite forever. *)
+let test_m45_failing_or_hung_pluc_bounded_with_stderr _ctxt =
+  m45_with_stub "echo 'stub stderr complaint' >&2\nexit 3\n" (fun stub ->
+      match
+        Cabol_cardalog.Relcore.pluc_cost_of_uplc ~program:stub
+          ~wall_seconds:10.0 "(program)"
+      with
+      | Ok _ -> assert_failure "M45: failing stub must not yield costs"
+      | Error message -> (
+          assert_bool
+            "M45: diagnostic carries the exit code"
+            (contains message "exit 3");
+          assert_bool
+            "M45: diagnostic carries the captured stderr"
+            (contains message "stub stderr complaint")));
+  let started = Unix.gettimeofday () in
+  m45_with_stub "sleep 60\n" (fun stub ->
+      match
+        Cabol_cardalog.Relcore.pluc_cost_of_uplc ~program:stub
+          ~wall_seconds:1.0 "(program)"
+      with
+      | Ok _ -> assert_failure "M45: hung stub must not yield costs"
+      | Error message ->
+          assert_bool
+            "M45: timeout diagnostic names the wall clock"
+            (contains message "wall-clock limit exceeded"
+            || contains message "signal"));
+  let elapsed = Unix.gettimeofday () -. started in
+  assert_bool
+    (Printf.sprintf "M45: hung pluc bounded (took %.1fs)" elapsed)
+    (elapsed < 30.0)
+
+(** M45 R (reg_M45_contained_pluc_runner): the original defect — the flat
+    serialization route spelled its wall clock as a GNU-[timeout] shell
+    prefix, so on any machine without coreutils' [timeout] (macOS) it
+    returned None EVEN WITH a working pluc, and a hung pluc on the cost
+    route hung the whole suite with no wall clock at all. Regression: the
+    route produces bytes for a working pluc without any [timeout] binary
+    in its spelling, and is wall-clock bounded. *)
+let reg_M45_contained_pluc_runner _ctxt =
+  m45_with_stub "printf 'FLAT'\n" (fun stub ->
+      match Cabol_cardalog.Relcore.pluc_flat_encode ~program:stub ~wall_seconds:10.0 "x" with
+      | Some bytes -> assert_equal "FLAT" (Bytes.to_string bytes)
+      | None ->
+          assert_failure
+            "reg_M45: flat route still unavailable where GNU timeout is absent");
+  let started = Unix.gettimeofday () in
+  m45_with_stub "sleep 60\n" (fun stub ->
+      let result =
+        Cabol_cardalog.Relcore.pluc_cost_of_uplc ~program:stub
+          ~wall_seconds:1.0 "(program)"
+      in
+      assert_bool "reg_M45: hung cost route returns an Error, not a hang"
+        (match result with Error _ -> true | Ok _ -> false));
+  let elapsed = Unix.gettimeofday () -. started in
+  assert_bool
+    (Printf.sprintf "reg_M45: bounded wall clock (took %.1fs)" elapsed)
+    (elapsed < 30.0)
+
+(* ------------------------------------------------------------------ *)
+
 let suite =
   "cardalog C8 tooling CLI" >::: [
     "strict arguments" >:: test_strict_arguments;
@@ -1819,6 +1938,13 @@ let suite =
     "bounded deterministic and no writes" >:: test_bounded_determinism_and_no_writes;
     "bounded uncosted" >:: test_bounded_uncosted_accept_and_reject;
     "bounded failure compatibility" >:: test_bounded_failure_compatibility;
+    (* M45 — pluc routes through Pluc_process.run_contained *)
+    "M45 pluc routes keep results through the contained runner"
+      >:: test_m45_pluc_routes_results_via_contained_runner;
+    "M45 failing or hung pluc is bounded with stderr in the diagnostic"
+      >:: test_m45_failing_or_hung_pluc_bounded_with_stderr;
+    "M45 reg: contained pluc runner (GNU-timeout independence + wall clock)"
+      >:: reg_M45_contained_pluc_runner;
   ]
 
 let () = run_test_tt_main suite
