@@ -24,6 +24,12 @@ let error_to_string = function
 let v2_error ?(code = "PASC-P5-E010") span message =
   Diagnostics [ { S.code; primary = span; message; related = None } ]
 
+(* M28: stable code for escaping internal faults (Failure /
+   Invalid_argument) caught by the v2 bridge. Distinct from every
+   [PASC-P5-E0xx] parse code so an internal fault can never be mistaken
+   for — or reported as — a syntax error in the user's program. *)
+let internal_error_code = "PASC-INTERNAL-E900"
+
 let v2_position (p : Lexing.position) : S.position =
   { S.offset = p.pos_cnum; line = p.pos_lnum;
     column = (p.pos_cnum - p.pos_bol) + 1 }
@@ -817,7 +823,17 @@ let of_v2_bridged ?(filename = "<input>") source =
       Error (v2_error ~code:"PASC-P5-E010"
                { S.filename = filename; start_pos = pos; end_pos = pos } message)
   | Failure message | Invalid_argument message ->
-      Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ~filename) message)
+      (* M28: an escaping internal fault is a compiler bug, not a parse
+         error. It keeps its exception message under a distinct internal
+         code instead of being laundered into [PASC-P5-E010] pinned at
+         EOF, which misreported the fault as a syntax error at the end
+         of the user's program. The span stays the end-of-input marker
+         because the exception carries no location — the distinct code,
+         not a fabricated span, is what keeps the diagnostic honest. *)
+      Error
+        (v2_error ~code:internal_error_code
+           (v2_eof_span ~filename)
+           message)
 
 let of_v2_string ?(filename = "<input>") source =
   match of_v2_bridged ~filename source with

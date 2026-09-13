@@ -572,3 +572,16 @@
     (setenv PASCARD_M26_CANONICAL_SRC %{dep:../../src/pascard/canonical_v2.ml}
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
+
+; M28 (2026-09-12 defect campaign): internal faults carry a distinct code.
+; Injects the bridge source for the no-laundering census.
+(test
+ (name test_m28_internal_errors)
+ (modules test_m28_internal_errors)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (deps ../../src/pascard/surface_bridge.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M28_BRIDGE_SRC %{dep:../../src/pascard/surface_bridge.ml}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
