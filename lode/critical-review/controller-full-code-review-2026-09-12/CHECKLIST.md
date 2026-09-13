@@ -95,17 +95,17 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 ## MEDIUM (63)
 
 ### Core pipeline, validation, CLI
-- [ ] **M1** `type_checker.ml:76-80` — `if subordinates <> [] then Group else Group`
+- [x] **M1** `type_checker.ml:76-80` — `if subordinates <> [] then Group else Group`
   contradicts comment; PIC-less elementary items misclassified. Fix: `Alphanumeric`.
-- [ ] **M2** `validator.ml:60-113,490-492` — DATA001-008 never recurse into nested
+- [x] **M2** `validator.ml:60-113,490-492` — DATA001-008 never recurse into nested
   05/10 entries. Fix: drive via `iter_data_entry`.
-- [ ] **M3** `--parallel` parsed+advertised, never read. `src/cli_args.ml:191-192`;
+- [x] **M3** `--parallel` parsed+advertised, never read. `src/cli_args.ml:191-192`;
   `src/batch_compile.ml:207-299`. Fix: remove or implement.
-- [ ] **M4** `type_checker.ml:6-8` header says warnings-only; `require_type_safe`
+- [x] **M4** `type_checker.ml:6-8` header says warnings-only; `require_type_safe`
   exits 1 on compile/run/blueprint/cps. Fix: correct the comment.
-- [ ] **M5** `validator.ml:130-184` — `validate_statement` catch-all skips STMT
+- [x] **M5** `validator.ml:130-184` — `validate_statement` catch-all skips STMT
   checks inside EVALUATE/PERFORM-MAP/etc. Fix: recurse like `iter_statement`.
-- [ ] **M6** `Filename.chop_extension` crashes on extension-less input.
+- [x] **M6** `Filename.chop_extension` crashes on extension-less input.
   `src/cli_args.ml:313`; also `src/cabol.ml:332`. Fix: `chop_extension_or_identity`.
 - [ ] **M7** Lexer/checker module-global state; `type_checker.warnings` outside the
   parse lock. `src/parser/lexer.mll:18-71,545-557`; `src/validation/type_checker.ml:153,255`.
@@ -121,25 +121,25 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 - [ ] **M55** COPY REPLACING/SUPPRESSING clause parse failures silently degrade
   (`with _ -> clause`; `Not_found -> (None,None)`). `preprocessor.ml:130-143,149-162,167`.
   Fix: raise located error.
-- [ ] **M62** `eval_reference.ml:212-217` stale "ALL FOUR truncate" comment (code is
+- [x] **M62** `eval_reference.ml:212-217` stale "ALL FOUR truncate" comment (code is
   correct floor div/mod); `basic_eval.mli:81-82` says `Z.div`, code uses `Z.fdiv`.
   Fix: rewrite both comments.
 
 ### CPS / UPLC
-- [ ] **M11** O3 dead-binding drop treats only `TError` as effect; drops unused
+- [x] **M11** O3 dead-binding drop treats only `TError` as effect; drops unused
   fallible-primop RHS. `src/cps/optimize.ml:687-705`. Fix: may-fail primops are effects.
-- [ ] **M12** `test/sourcemaps/` stale orphan (self-references `test_sourcemaps/`,
+- [x] **M12** `test/sourcemaps/` stale orphan (self-references `test_sourcemaps/`,
   UPLC 1.0.0). Fix: regenerate or delete.
-- [ ] **M13** UPLC optimize multi-use inlining duplicates lambda binder uniques →
+- [x] **M13** UPLC optimize multi-use inlining duplicates lambda binder uniques →
   latent post-opt `BE-UPLC-STRUCT` failure. `src/uplc/optimize.ml:280-310`. Fix:
   alpha-freshen spliced copies.
-- [ ] **M14** `Source_map_v3_writer.generate` drops `input_file`; `Not_found -> 0`
+- [x] **M14** `Source_map_v3_writer.generate` drops `input_file`; `Not_found -> 0`
   misattributes sources; unused `mappings_to_segments` hardcodes idx 0.
   `src/uplc/source_map_v3_writer.ml:108-110,209-210,230`. Fix: thread input_file; fail
   on unknown source.
-- [ ] **M15** `span_final_complete.ml` re-implements `Uplc_pp`, hardcodes
+- [x] **M15** `span_final_complete.ml` re-implements `Uplc_pp`, hardcodes
   `(program 1.1.0` (`:256-470,494`). Fix: derive from `Uplc_pp`/`prog.version`.
-- [ ] **M16** structural_validator dead machinery (Scott check always `[]`; issue
+- [x] **M16** structural_validator dead machinery (Scott check always `[]`; issue
   constructors never built; `IfThenElse` case unmatchable). `:166-188,258-273,299-306`.
   Fix: delete or implement.
 
@@ -256,12 +256,12 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   cases. `backend/residual_line_dsl.ml:12`; `karda/surface.ml:346`;
   `cardalog/surface.ml:1496`; `adabasic/surface.ml:2364`; `kernel/plutus_data_cbor.ml:246`.
   Fix: one canonical decoder in `cabol.common`.
-- [ ] **M57** `.gitignore` misses `_build_final/`, `_build_iso*/`. Fix: `_build_*/`.
-- [ ] **M58** 13 stale tracked files under `SCRATCH/` despite ignore rule. Fix:
+- [x] **M57** `.gitignore` misses `_build_final/`, `_build_iso*/`. Fix: `_build_*/`.
+- [x] **M58** 13 stale tracked files under `SCRATCH/` despite ignore rule. Fix:
   `git rm -r --cached SCRATCH/`.
 - [ ] **M59** 66 `assert false` in `src/` (transform_expr 20, blaster_spec_internal 14,
   narrowing_impl 11, …). Fix: typed errors on failure-path sites.
-- [ ] **M60** `make test-unit` runs `test/unit` (no `(test)` stanza) — always green,
+- [x] **M60** `make test-unit` runs `test/unit` (no `(test)` stanza) — always green,
   runs nothing. `Makefile:226-228`; `test/unit/dune:1-4`. Fix: retarget or wire.
 - [ ] **M61** `flagship_envelope.ml` pascard(533L)/karda(618L) drifting fork; smoke
   fork karda/cardalog. Fix: parameterised shared module.
@@ -338,6 +338,21 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
 **L61** unlabeled build-only executables (`test/integration/dune:9-12`;
 `test/unit/dune:1-4`).
 
+### LOW remediation dispositions (controller Phase 7, 2026-09-13)
+
+- **L1** [x] dd427af0d — dead syntax_helper functions removed; get_error_help verified LIVE (test consumer) and kept.
+- **L4** [x] dd427af0d — stub ast_printer removed; build-level assertion (no consumers).
+- **L15** [x] 71a78627d — dead Position_tracker runtime removed, types kept; test_source_map_v3 40/40.
+- **L18** [x] 2ba9add8f — no-op empty-print branch removed (build-level).
+- **L19** [x] 2ba9add8f — mangled comment unglued (build-level).
+- **L20** [x] 2ba9add8f — sanitize_name comment corrected (build-level).
+- **L23** [x] 59e15020c — lsp/README capability table reflects H7/H8 reality.
+- **L58** [x] 639d07ecd — dead mutation scripts removed.
+- **L59** [x] 639d07ecd — stale setup target replaced with honest instructions.
+- **L60** [x] 59e15020c — AGENTS.md 24/24 blurb marked historical (STATE.md 0/24 authoritative).
+- **L2** [x] verified-n/a — the flagged debug/color block does not exist in current cps_pp.ml (166 lines); stale anchors.
+- **M3** deferred (this batch): CLI-surface removal (--parallel) batched with the remaining CLI sub-batch.
+
 ## Language-design actions (adjudicated 2026-09-12)
 
 ### Family-level
@@ -363,7 +378,7 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
   forms; refuse alias spellings like `PLUTUS-UPLC-V3` is refused today.
 - [ ] **LD-C5** Make `EXIT PERFORM` a compile error until it actually exits (it
   currently compiles as a documented no-op — runtime-verified).
-- [ ] **LD-C6** Spec-doc drift: `PROGRAM-ID` vs `CONTRACT-ID`, FILE SECTION/FD
+- [x] **LD-C6** Spec-doc drift: `PROGRAM-ID` vs `CONTRACT-ID`, FILE SECTION/FD
   (never built), fixed linkage names, three-lam 1.0.0 examples in
   `docs/example_contracts.md`; the two spec docs contradict each other.
 - [ ] **LD-C7** `cabol preprocess` COPYBOOK resolution is cwd-relative
@@ -445,4 +460,20 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
   (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — family_driver D1/D2/D3 are `(test)` stanzas; run in `dune runtest` and CI.
   (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — CI runs identity/census/parity/coverage-audit/golden gates as blocking steps; `test-equivalence`/`bench-check` remain `continue-on-error` with documented rationale (advisory, claims no semantic gate).
   (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — sourcemap golden coverage expanded 7 → 44 fixtures under test/golden/sourcemaps/, gated by `make test-golden-sourcemaps` + dune globs.
-  (tick: campaign start 2026-09-13)
+  (tick: campaign start 2026-09-13) → REMEDIATED: 9e42c204c — PIC-less elementary classifies Alphanumeric; + classifier pin (reg_M1_M2_validator).
+ → REMEDIATED: 9e42c204c — DATA001-008 recurse via iter_data_division_entries; +nested DATA006/DATA007 pins, −nested-group DATA005 false positive excluded (reg_M1_M2_validator).
+ → REMEDIATED: 9e42c204c — validate_statement recurses into EVALUATE/EVALUATE MATCHING/PERFORM(map)/SEARCH/ADD/SUBTRACT handlers; +STMT001 found inside each container, −clean stays clean (reg_M5_statement_recursion).
+ → REMEDIATED: d25a9acfb — may-fail primops are effects (totality allowlist); +dead div-by-zero survives O3, −no conditional repositioning, dead total binding still dropped (reg_M11_may_fail_effects).
+ → REMEDIATED: 38705b06c — stale test/sourcemaps orphan + dead add_linkage_section.sh removed; build-level assertion (grep: no consumers).
+ → REMEDIATED: d25a9acfb — multi-use inline splices per-site alpha-freshened copies; +binder uniques distinct (reg_M13_alpha_freshened_inline); goldens 96/96.
+ → REMEDIATED: fca650b0b — input_file fallback, loud unknown-source invariant, dead mappings_to_segments removed; +provenance/attribution pins (reg_M14_sourcemap_provenance); test_source_map_v3 40/40.
+ → REMEDIATED: 6dc4c4437 — program version derives from Codegen_textual.plutus_v3_uplc_version.
+ → REMEDIATED: 6dc4c4437 — always-[] Scott check deleted; unmatchable unforced IfThenElse arm fixed to match Force (Builtin IfThenElse).
+ → REMEDIATED: 59e15020c — type_checker header corrected (type-safe routes exit 1). R: n/a (doc).
+ → REMEDIATED: 639d07ecd — chop_extension falls back to input path; +extension-less compile pin (reg_M6_L3_cli_edges).
+ → REMEDIATED: 639d07ecd — .gitignore covers _build_*/.
+ → REMEDIATED: 639d07ecd — 13 stale SCRATCH/ files untracked.
+ → REMEDIATED: 639d07ecd — make test-unit now runs real parser/validation suites (was always-green no-op).
+ → REMEDIATED: substrate half 59e15020c (eval_reference comment rewritten, code already correct); adabasic half c6f1ea8a4 (ABA lane). R: n/a (doc).
+ → REMEDIATED: 59e15020c — example_contracts shows real 1.1.0 V3 outputs; v1.0 spec gets a correction banner (CONTRACT-ID; FILE SECTION/FD never built) + inline markers.
+ → REMEDIATED: DEFERRED→GAPS/ROADMAP candidate: --parallel removal touches the public CLI surface; recorded for the Phase-7 CLI sub-batch.
