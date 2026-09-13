@@ -344,3 +344,15 @@ Audit findings, all addressed:
    standard-vector-tested Cabol_common.Sha256.
 5. Phase 4 substrate verdict — completed after the auditor's snapshot
    (40/44 + repairs 4510ff1b9); checklist annotation follows.
+
+### M59 — COMPLETE (2026-09-13)
+
+c2303a46e: 46 assert-false sites at HEAD dispositioned — 30 converted to
+typed errors with site+value context (transform_expr ×20 via new
+`Transform_error.Internal_invariant`; karda narrowing_impl ×8 KARD-E2019;
+residual_sc_pred BE-REDEEMER-LEGS; cardalog_main shared Internal_invariant),
+1 kept-defensive (uplc_pp, unreachable by construction, annotated),
+15 deferred-with-reason (blaster Lean-theorem generator: output is
+hash-pinned by CABOL_BLASTER_PROVENANCE_V1 — conversion risks the corpus).
+Full `dune build -j1 @runtest` exit 0 (also validates the L13
+test_call_cps contract update riding the same tree). L7 closed.
