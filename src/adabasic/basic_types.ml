@@ -102,10 +102,12 @@ let check_init (tt : type_table) ~(surface : surface) ~(init_kind : host_kind)
   | Bool, _ -> Error (no_coerce init_kind)
   | Enum _, _ -> Error (no_coerce init_kind)
 
-(** Fixture table: [Status = { Pending, Ok, Failed }]. *)
+(** Fixture table: [Status = { Pending, Ok, Failed }].
+
+    Built directly instead of through [declare_enum]: all three validation
+    preconditions hold by construction (non-empty name, non-empty tags, no
+    prior declaration on the empty table), so the fallible constructor
+    cannot fail here — L37: the old code papered over that totality with
+    [failwith] on an impossible case. *)
 let fixture_status_enum () : type_table =
-  match
-    declare_enum empty_table ~name:"Status" ~tags:[ "Pending"; "Ok"; "Failed" ]
-  with
-  | Ok tt -> tt
-  | Error m -> failwith ("Basic_types fixture: " ^ m)
+  { enums = [ { name = "Status"; tags = [ "Pending"; "Ok"; "Failed" ] } ] }

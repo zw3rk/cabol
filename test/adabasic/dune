@@ -798,3 +798,11 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_l37_fixture_table)
+ (modules test_l37_fixture_table)
+ (libraries cabol.adabasic ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
