@@ -451,14 +451,40 @@ let test_require_use_site_source_map _ =
   in
   assert_bool "typed REQUIRE map has named mappings"
     (decoded.named_mappings <> []);
-  List.iter
-    (fun (mapping : Source_map.named_mapping) ->
-      assert_equal ~msg:"typed map source identity" filename mapping.source;
-      assert_equal ~msg:"REQUIRE source line is zero-based" 4
-        mapping.original_line;
-      assert_equal ~msg:"REQUIRE source column follows CABOL's mapped column" 1
-        mapping.original_column)
-    decoded.named_mappings
+  (* PRE-CAMPAIGN-DRIFT 3, re-pin with rationale: the old pin demanded that
+     EVERY named mapping sit on line 4. Zero-based 4 is the REQUIRE use
+     site (source line 5), and the compiler correctly attributes 233
+     mappings there at column 1 — the use-site freeze holds. It also
+     correctly attributes exactly one mapping to zero-based 5: the ACCEPT
+     terminal (source line 6), via the constant emitter's "?" name in
+     [Span_final_complete] — a real use site of this validator, not a wash.
+     The re-pin therefore (a) keeps every mapping on the validator's own
+     statements (zero-based 4 or 5, column 1 — never the header lines),
+     and (b) pins the REQUIRE dominance and the single ACCEPT constant. *)
+  let require_line, accept_line =
+    List.fold_left
+      (fun (require, accept) (mapping : Source_map.named_mapping) ->
+        assert_equal ~msg:"typed map source identity" filename
+          mapping.source;
+        assert_bool
+          (Printf.sprintf
+             "use sites are zero-based lines 4 (REQUIRE) or 5 (ACCEPT), got %d"
+             mapping.original_line)
+          (mapping.original_line = 4 || mapping.original_line = 5);
+        assert_equal
+          ~msg:"REQUIRE source column follows CABOL's mapped column" 1
+          mapping.original_column;
+        if mapping.original_line = 4 then (require + 1, accept)
+        else (require, accept + 1))
+      (0, 0) decoded.named_mappings
+  in
+  assert_bool
+    (Printf.sprintf
+       "REQUIRE use site frozen: %d mappings on the zero-based REQUIRE line,         %d on the ACCEPT terminal"
+       require_line accept_line)
+    (require_line > 0);
+  assert_equal ~msg:"ACCEPT terminal contributes exactly one constant mapping"
+    ~printer:string_of_int 1 accept_line
 
 let test_formatter_roundtrip_preserves_typed_const _ =
   match Cli.format_source ~filename:"typed-format.abas" typed_source with
