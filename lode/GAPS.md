@@ -41,6 +41,11 @@
   is in the vesting contract's deadline/range lowering (current
   compiler), not only a stale artifact.
 
+- Reproduction detail (pluc): the failing accept-side scenario errors with
+  `Evaluation error: tailList: empty list` — the lowered vesting walks a
+  list structure that is empty for this ctx shape (signature/list
+  navigation or range-walk arity), i.e. a lowering/layout mismatch rather
+  than a comparison inversion.
 - Fix path (needs its own focused effort, controller scope): recompile
   `examples/*/vesting.cabol` with the current compiler, compare the
   oracle verdict per input, and either fix the contract source's
