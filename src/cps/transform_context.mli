@@ -42,7 +42,6 @@ type proven_output_script_count_one = {
 }
 type context = {
   vars : (Cabol_common.Ast.identifier * Cps_ast.var) list;
-  cont : Cps_ast.cont option;
   linkage_fields : (string * (Cabol_common.Ast.identifier * int) list) list;
   linkage_param_names : string list;
   script_purpose : Cabol_common.Ast.script_purpose;

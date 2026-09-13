@@ -60,8 +60,6 @@ type proven_output_script_count_one = {
 type context = {
   vars : (identifier * var) list;
   (** Variable name mappings *)
-  cont : cont option;
-  (** Current continuation *)
   linkage_fields : (string * (identifier * int) list) list;
   (** Linkage record field mappings: record name -> (field name -> position) *)
   linkage_param_names : string list;
@@ -173,7 +171,6 @@ type context = {
 let empty_context =
   {
     vars = [];
-    cont = None;
     linkage_fields = [];
     linkage_param_names = [];
     script_purpose = Spending;

@@ -1884,6 +1884,10 @@ and transform_condition_body ctx cond =
         TIf (TVar left_result, mk_value (VBool true), right))
   | CondTrue -> mk_value (VBool true)
   | CondFalse -> mk_value (VBool false)
+  (* L6: the parser's qualified-condition paths desugar to CondIdentifier
+     before CPS, so this arm is believed unreachable; it is retained
+     because the condition TYPE admits the constructor and the match
+     must stay exhaustive. *)
   | CondQualified (cond_name, field, record) ->
       let field_term = TSelect (transform_identifier ctx record, field) in
       TApp (mk_value (VBuiltin "hasCondition"),
