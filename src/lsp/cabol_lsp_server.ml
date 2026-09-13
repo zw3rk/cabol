@@ -6,6 +6,35 @@ open Cabol_common
 
 let () = Lsp_logger.init_log_file ()
 
+(* M21: single renderer for the hover "Subordinate items" block. It used to be
+   duplicated in the LINKAGE 01-level branch and the group-item branch of the
+   hover handler below and had to be kept byte-identical by hand. Empty
+   string when the item has no children — same convention as both copies. *)
+let subordinate_items_markdown ast name =
+  match Lsp_utils.get_data_item_children ast name with
+  | [] -> ""
+  | children ->
+    let child_strs =
+      List.map
+        (fun child ->
+          match child.Ast.node with
+          | Ast.DataDescription cd ->
+              let level = match cd.level with
+                | Ast.Level01 -> "01" | Ast.Level05 -> "05" | Ast.Level10 -> "10"
+                | Ast.Level15 -> "15" | Ast.Level20 -> "20" | Ast.Level25 -> "25"
+                | Ast.Level77 -> "77" | Ast.Level88 -> "88"
+              in
+              let pic = match cd.picture with
+                | Some p -> Printf.sprintf " PIC %s" p
+                | None -> " (group)"
+              in
+              Printf.sprintf "  %s %s%s" level cd.name pic
+          | Ast.ConditionName cn ->
+              Printf.sprintf "  88 %s VALUE %s" cn.cn_name cn.cn_value)
+        children
+    in
+    "\n\nSubordinate items:\n```\n" ^ (String.concat "\n" child_strs) ^ "\n```"
+
 (* CABOL LSP Server class *)
 class cabol_lsp_server =
   object (self)
@@ -543,31 +572,10 @@ class cabol_lsp_server =
                                 search_linkage data_div.linkage_records
                           in
                           (* Check if this is a LINKAGE SECTION 01-level item *)
-                          let linkage_info = 
+                          let linkage_info =
                             if List.exists (fun (name, _, _) -> name = word) ast.data.Ast.node.linkage_records then
                               (* This is a 01-level LINKAGE item, build info *)
-                              let children_info = 
-                                let children = Lsp_utils.get_data_item_children ast word in
-                                if children = [] then ""
-                                else
-                                  let child_strs = List.map (fun child ->
-                                    match child.Ast.node with
-                                    | Ast.DataDescription cd ->
-                                        let level = match cd.level with
-                                          | Ast.Level01 -> "01" | Ast.Level05 -> "05" | Ast.Level10 -> "10"
-                                          | Ast.Level15 -> "15" | Ast.Level20 -> "20" | Ast.Level25 -> "25"
-                                          | Ast.Level77 -> "77" | Ast.Level88 -> "88"
-                                        in
-                                        let pic = match cd.picture with
-                                          | Some p -> Printf.sprintf " PIC %s" p
-                                          | None -> " (group)"
-                                        in
-                                        Printf.sprintf "  %s %s%s" level cd.name pic
-                                    | Ast.ConditionName cn ->
-                                        Printf.sprintf "  88 %s VALUE %s" cn.cn_name cn.cn_value
-                                  ) children in
-                                  "\n\nSubordinate items:\n```\n" ^ (String.concat "\n" child_strs) ^ "\n```"
-                              in
+                              let children_info = subordinate_items_markdown ast word in
                               Some (Printf.sprintf "\n\nLevel: 01\nType: Group item (LINKAGE SECTION)%s" children_info)
                             else
                               None
@@ -629,28 +637,9 @@ class cabol_lsp_server =
                                      | None -> ""
                                    in
                                    (* Add children info for group items *)
-                                  let children_info = 
+                                  let children_info =
                                     if desc.picture = None then
-                                      let children = Lsp_utils.get_data_item_children ast desc.name in
-                                      if children = [] then ""
-                                      else
-                                        let child_strs = List.map (fun child ->
-                                          match child.Ast.node with
-                                          | Ast.DataDescription cd ->
-                                              let level = match cd.level with
-                                                | Ast.Level01 -> "01" | Ast.Level05 -> "05" | Ast.Level10 -> "10"
-                                                | Ast.Level15 -> "15" | Ast.Level20 -> "20" | Ast.Level25 -> "25"
-                                                | Ast.Level77 -> "77" | Ast.Level88 -> "88"
-                                              in
-                                              let pic = match cd.picture with
-                                                | Some p -> Printf.sprintf " PIC %s" p
-                                                | None -> " (group)"
-                                              in
-                                              Printf.sprintf "  %s %s%s" level cd.name pic
-                                          | Ast.ConditionName cn ->
-                                              Printf.sprintf "  88 %s VALUE %s" cn.cn_name cn.cn_value
-                                        ) children in
-                                        "\n\nSubordinate items:\n```\n" ^ (String.concat "\n" child_strs) ^ "\n```"
+                                      subordinate_items_markdown ast desc.name
                                     else ""
                                   in
                                   level_info ^ struct_info ^ pic ^ usage ^ value ^ occurs_info ^ children_info
@@ -674,11 +663,15 @@ class cabol_lsp_server =
               Lsp_logger.log "Hover object created successfully";
               let result = Some hover in
               Lsp_logger.log (Printf.sprintf "Returning hover result: %b" (result <> None));
-              (try
-                let hover_json = Hover.yojson_of_t hover in
-                Lsp_logger.log (Printf.sprintf "Hover JSON: %s" (Yojson.Safe.to_string hover_json))
-              with e -> 
-                Lsp_logger.log (Printf.sprintf "Error serializing hover: %s" (Printexc.to_string e)));
+              (* M21: the full hover JSON used to be serialized eagerly on
+                 every hover call even with debug logging off; serialize it
+                 only when the opt-in debug gate is open. *)
+              if !Lsp_logger.debug_enabled then
+                (try
+                  let hover_json = Hover.yojson_of_t hover in
+                  Lsp_logger.log (Printf.sprintf "Hover JSON: %s" (Yojson.Safe.to_string hover_json))
+                with e ->
+                  Lsp_logger.log (Printf.sprintf "Error serializing hover: %s" (Printexc.to_string e)));
               Linol_lwt.return result
       with e ->
         Lsp_logger.log (Printf.sprintf "Exception in on_req_hover: %s\nStacktrace: %s" 
