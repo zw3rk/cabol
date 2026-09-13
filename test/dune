@@ -146,7 +146,12 @@
   ounit2
   str
   unix)
- (modules test_midnight))
+ (modules test_midnight)
+ ; Campaign scheduling law: the heavy midnight lifecycle cases exceed the
+ ; parallel runner's 600s per-test timeout; run sequentially instead.
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 
 (test
  (name test_roundtrip)

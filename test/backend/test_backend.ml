@@ -1934,8 +1934,13 @@ let test_eval_string_unit_trace _ =
     (U.Apply (U.Builtin U.DecodeUtf8, bytes "\xff\xfe"));
   expect_int ~msg:"trace yields payload"
     (app2 U.Trace (str "note") (int 7)) 7;
+  (* H5 fix: chooseUnit :: unit -> a -> a (arity 2, strict second arg);
+     the old pin applied a third argument under the former wrong
+     arity-3 evaluator table. *)
   expect_int ~msg:"chooseUnit takes unit branch"
-    (app3 U.ChooseUnit (U.Constant U.Unit) (int 1) (int 2)) 1
+    (app2 U.ChooseUnit (U.Constant U.Unit) (int 1)) 1;
+  expect_failure ~msg:"chooseUnit rejects non-unit first argument"
+    (app2 U.ChooseUnit (int 0) (int 1))
 
 let test_eval_data_misc_builtins _ =
   let open U in
@@ -1944,12 +1949,18 @@ let test_eval_data_misc_builtins _ =
   let d_list = Data (DataList [ I Z.one ]) in
   let d_i = Data (I (Z.of_int 5)) in
   let d_b = Data (B (Bytes.of_string "x")) in
+  (* Corrected arity: scrutinee + six branches (constr/map/list/int/
+     bytestring/string) = 7. The string branch is accepted but
+     unreachable here — this backend's Data model has no String
+     variant. *)
   let choose d =
-    Apply
-      (Apply (Apply (Apply (Apply (Apply (Builtin ChooseData, Constant d),
-        Constant (Integer (Z.of_int 0))), Constant (Integer (Z.of_int 1))),
-        Constant (Integer (Z.of_int 2))), Constant (Integer (Z.of_int 3))),
-      Constant (Integer (Z.of_int 4)))
+    let a1 = Apply (Builtin ChooseData, Constant d) in
+    let a2 = Apply (a1, Constant (Integer (Z.of_int 0))) in
+    let a3 = Apply (a2, Constant (Integer (Z.of_int 1))) in
+    let a4 = Apply (a3, Constant (Integer (Z.of_int 2))) in
+    let a5 = Apply (a4, Constant (Integer (Z.of_int 3))) in
+    let a6 = Apply (a5, Constant (Integer (Z.of_int 4))) in
+    Apply (a6, Constant (Integer (Z.of_int 5)))
   in
   expect_int ~msg:"chooseData constr → 0" (choose d_case) 0;
   expect_int ~msg:"chooseData map → 1" (choose d_map) 1;

@@ -64,8 +64,17 @@ let symbols_cache : (string, cache_entry) Hashtbl.t = Hashtbl.create 64
     empty list — a single broken file shouldn't taint the whole
     workspace search. *)
 let parse_symbols path =
+  (* C1 interaction: parse_file preprocesses COPY directives and now
+     FAILS CLOSED (typed CopyFileNotFound/CircularCopy) when a copybook
+     is not resolvable from the file's directory — e.g. test fixtures
+     whose copybooks live beside them, not on the preprocess path. A
+     workspace indexer must skip such files (their diagnostics surface
+     when opened in the editor), not taint the whole search. *)
   match Cabol_parser.Parse.parse_file path with
   | Error _ -> []
+  (* parse_file converts COPY resolution failures to [Failure]; a
+     workspace indexer skips those files (see the comment above). *)
+  | exception Failure _ -> []
   | Ok prog ->
     let uri = DocumentUri.t_of_yojson (`String ("file://" ^ path)) in
     Lsp_utils.extract_symbols prog
