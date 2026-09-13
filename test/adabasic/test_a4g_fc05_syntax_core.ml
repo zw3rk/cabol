@@ -2,7 +2,7 @@ open OUnit2
 
 module A = Cabol_adabasic
 module Core = A.Basic_core
-module E = A.Basic_eval
+module E = Basic_eval
 
 let source = {|CONTRACT RecoveryVault
 TARGET Cardano.PlutusV3
@@ -419,7 +419,7 @@ let test_live_binding_identity _ =
          E.Lovelace Z.zero ]
    with
    | Ok _ -> ()
-   | Error error -> assert_failure (A.Basic_eval.error_to_string error));
+   | Error error -> assert_failure (Basic_eval.error_to_string error));
   assert_live_preflight_rejects
     (update_reduction checked forged_predicate_output)
     "forged live output operand";
@@ -496,7 +496,7 @@ let test_forged_paid_to_outside_reduction _ =
        { E.signer_bytes = []; validity_lower = Z.zero; outputs = [] } []
    with
    | Error error ->
-       assert_equal A.Basic_eval.malformed_core error.code;
+       assert_equal Basic_eval.malformed_core error.code;
        assert_equal [] error.trace
    | Ok _ -> assert_failure "forged OUTPUT_PAID_TO outside reduction executed");
   test_live_binding_identity ()

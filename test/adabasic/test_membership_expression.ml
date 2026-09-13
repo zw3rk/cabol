@@ -167,23 +167,23 @@ let test_max9_structured_does_not_die _ =
 let test_structured_let_if_evaluates _ =
   let contract = check_source ~filename:"let-if.abas" structured_let_if in
   let evaluate elements required =
-    A.Basic_eval.evaluate_validator contract ~validator:"authorize"
-      [ A.Basic_eval.List
+    Basic_eval.evaluate_validator contract ~validator:"authorize"
+      [ Basic_eval.List
           { type_name = "Signers";
-            elements = List.map (fun value -> A.Basic_eval.PaymentKeyHash value)
+            elements = List.map (fun value -> Basic_eval.PaymentKeyHash value)
               elements;
             max_size = Z.of_int 16 };
-        A.Basic_eval.PaymentKeyHash required ]
+        Basic_eval.PaymentKeyHash required ]
   in
   (match evaluate [ "a"; "beneficiary" ] "beneficiary" with
-   | Ok { decision = A.Basic_eval.Accepted; _ } -> ()
-   | Ok { decision = A.Basic_eval.Rejected message; _ } ->
+   | Ok { decision = Basic_eval.Accepted; _ } -> ()
+   | Ok { decision = Basic_eval.Rejected message; _ } ->
        assert_failure ("expected LET/IF acceptance, got " ^ message)
-   | Error error -> assert_failure (A.Basic_eval.error_to_string error));
+   | Error error -> assert_failure (Basic_eval.error_to_string error));
   match evaluate [ "a" ] "beneficiary" with
-  | Ok { decision = A.Basic_eval.Rejected "missing signer"; _ } -> ()
+  | Ok { decision = Basic_eval.Rejected "missing signer"; _ } -> ()
   | Ok _ -> assert_failure "missing signer did not take the LET/IF reject path"
-  | Error error -> assert_failure (A.Basic_eval.error_to_string error)
+  | Error error -> assert_failure (Basic_eval.error_to_string error)
 
 let test_structured_let_if_in _ =
   let contract = check_source ~filename:"let-if.abas" structured_let_if in
@@ -230,42 +230,42 @@ let structured_let_if_else_reject =
 
 let test_structured_let_if_else_reject _ =
   let arguments =
-    [ A.Basic_eval.List
+    [ Basic_eval.List
         { type_name = "Signers";
           elements =
-            [ A.Basic_eval.PaymentKeyHash "a";
-              A.Basic_eval.PaymentKeyHash "beneficiary" ];
+            [ Basic_eval.PaymentKeyHash "a";
+              Basic_eval.PaymentKeyHash "beneficiary" ];
           max_size = Z.of_int 16 };
-      A.Basic_eval.PaymentKeyHash "beneficiary" ]
+      Basic_eval.PaymentKeyHash "beneficiary" ]
   in
   let contract =
     check_source ~filename:"let-if-else.abas" structured_let_if_else_reject
   in
-  match A.Basic_eval.evaluate_validator contract ~validator:"authorize" arguments with
-  | Ok { decision = A.Basic_eval.Rejected "always"; _ } -> ()
-  | Ok { decision = A.Basic_eval.Rejected message; _ } ->
+  match Basic_eval.evaluate_validator contract ~validator:"authorize" arguments with
+  | Ok { decision = Basic_eval.Rejected "always"; _ } -> ()
+  | Ok { decision = Basic_eval.Rejected message; _ } ->
       assert_failure ("explicit ELSE took the wrong reject path: " ^ message)
   | Ok _ -> assert_failure "explicit ELSE REJECT unexpectedly accepted"
-  | Error error -> assert_failure (A.Basic_eval.error_to_string error)
+  | Error error -> assert_failure (Basic_eval.error_to_string error)
 
 let test_structured_eval_in _ =
   let contract = check_source ~filename:"eval-in.abas" structured_max9 in
   let signers elements =
-    A.Basic_eval.List
+    Basic_eval.List
       { type_name = "Signers";
-        elements = List.map (fun value -> A.Basic_eval.PaymentKeyHash value)
+        elements = List.map (fun value -> Basic_eval.PaymentKeyHash value)
           elements;
         max_size = Z.of_int 9 }
   in
   match
-    A.Basic_eval.evaluate_validator contract ~validator:"authorize"
+    Basic_eval.evaluate_validator contract ~validator:"authorize"
       [ signers [ "a"; "b"; "beneficiary" ];
-        A.Basic_eval.PaymentKeyHash "beneficiary" ]
+        Basic_eval.PaymentKeyHash "beneficiary" ]
   with
-  | Ok { decision = A.Basic_eval.Accepted; _ } -> ()
-  | Ok { decision = A.Basic_eval.Rejected message; _ } ->
+  | Ok { decision = Basic_eval.Accepted; _ } -> ()
+  | Ok { decision = Basic_eval.Rejected message; _ } ->
       assert_failure ("expected acceptance, got " ^ message)
-  | Error error -> assert_failure (A.Basic_eval.error_to_string error)
+  | Error error -> assert_failure (Basic_eval.error_to_string error)
 
 let test_fc01_max8_still_compiles _ =
   let source =

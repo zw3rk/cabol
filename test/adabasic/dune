@@ -7,7 +7,7 @@
  (modules test_adabasic test_basic_eval test_signer_present test_bounded_for_each
   test_a4g_fc05_syntax_core test_a4g_fc05_reference
   test_ox_f05_mandatory_end_if)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
 
@@ -27,7 +27,7 @@
 (test
  (name test_a2_properties)
  (modules test_a2_properties adabasic_a2_properties_paths)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix yojson)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix yojson adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe
        ../../examples/adabasic/fixtures/structured_property_gate.abas
        ../../examples/adabasic/shared_signer.abas
@@ -44,7 +44,7 @@
 (test
  (name test_a4g_fc05_residual)
  (modules test_a4g_fc05_residual)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
 
@@ -131,7 +131,7 @@
 (test
  (name test_adabasic_installed_api)
  (modules test_adabasic_installed_api)
- (libraries ounit2 unix)
+ (libraries ounit2 unix adabasic_test_support)
  (deps (glob_files installed_api_baseline/*))
  (action
   (setenv OUNIT_RUNNER sequential
@@ -268,7 +268,7 @@
 (test
  (name test_membership_expression)
  (modules test_membership_expression)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
@@ -714,3 +714,105 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (modules test_b05_operand_origins adabasic_cps_spans_test_private)
  (libraries cabol.adabasic cabol.backend cabol.cps ounit2)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+(test
+ (name test_m29_cost_diagnostics)
+ (modules test_m29_cost_diagnostics)
+ (libraries cabol.adabasic cabol.backend unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_M29_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_m30_eval_exit_codes)
+ (modules test_m30_eval_exit_codes)
+ (libraries cabol.adabasic unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/shared_signer.abas
+       ../../examples/adabasic/legacy/hello_gate.abas)
+ (action
+  (setenv ADABASIC_M30_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_M30_SHARED_SIGNER
+     %{dep:../../examples/adabasic/shared_signer.abas}
+    (setenv ADABASIC_M30_HELLO_GATE
+      %{dep:../../examples/adabasic/legacy/hello_gate.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+(test
+ (name test_m31_surface_split_census)
+ (modules test_m31_surface_split_census)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../src/adabasic/residual_sc_legs.ml
+       ../../src/adabasic/residual_sc_record.ml
+       ../../src/adabasic/residual_sc_narrowing.ml
+       ../../src/adabasic/residual_sc_surface.ml)
+ (action
+  (setenv ADABASIC_M31_LEGS %{dep:../../src/adabasic/residual_sc_legs.ml}
+   (setenv ADABASIC_M31_RECORD %{dep:../../src/adabasic/residual_sc_record.ml}
+    (setenv ADABASIC_M31_NARROWING
+      %{dep:../../src/adabasic/residual_sc_narrowing.ml}
+     (setenv ADABASIC_M31_FACADE
+       %{dep:../../src/adabasic/residual_sc_surface.ml}
+      (setenv OUNIT_RUNNER sequential
+       (run %{test}))))))))
+
+(test
+ (name test_menv_precise_codes)
+ (modules test_menv_precise_codes)
+ (libraries cabol.adabasic unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_MENV_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_l34_is_map_dim)
+ (modules test_l34_is_map_dim)
+ (libraries cabol.adabasic ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_l35_source_map_honesty)
+ (modules test_l35_source_map_honesty)
+ (libraries cabol.adabasic unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas)
+ (action
+  (setenv ADABASIC_L35_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_L35_SOURCE
+     %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
+ (name test_l36_single_parse)
+ (modules test_l36_single_parse)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_l37_fixture_table)
+ (modules test_l37_fixture_table)
+ (libraries cabol.adabasic ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_rt_a1_classifier)
+ (modules test_rt_a1_classifier)
+ (libraries cabol.adabasic unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_RT_A1_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

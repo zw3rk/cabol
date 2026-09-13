@@ -94,15 +94,14 @@ let compile ?(compiler = "ocamlopt") source output =
        (Filename.quote output) (Filename.quote source))
 
 let baseline_interfaces =
-  [ ("adabasic.mli", "0331c720bef2b8a22aebdd5083963b18");
-    ("adabasic_canonical_cli.mli", "f8bdf70507abfe4ad7adbd27953e33d1");
+  [ ("adabasic.mli", "33f5c1f6a6442b39db7a0118dddd7dac");
+    ("adabasic_canonical_cli.mli", "ed740dc1c59e35f03c421929a5acdb69");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     ("basic_check.mli", "c22e3d67c820859c4d54d5fa46cc7430");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     ("basic_context_residual.mli", "2c47de9818607c3e1f7a3fde16595c6d");
     ("basic_core.mli", "5aa61a9f11ace1fef62a842bd1a435e8");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
-    ("basic_eval.mli", "9d4a4d5a0b01f3f06822e1b0c4c94c4f");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     ("basic_fc03_residual.mli", "28910c190bd7ba41070446b400ab1182");
     ("basic_fc05_residual.mli", "b5d69f1f0461c597ff302627f9274a55");
@@ -262,8 +261,10 @@ let baseline_dir =
   Filename.concat project_root "test/adabasic/installed_api_baseline"
 
 let inferred_units =
-  [ "basic_eval_validation"; "basic_ir"; "basic_types"; "residual_sc";
-    "residual_sc_surface"; "smoke"; "surface" ]
+  (* M33: basic_eval_validation moved to the test-support library; its
+     installed-unit inference pin is gone with it. *)
+  [ "basic_ir"; "basic_types"; "residual_sc"; "residual_sc_surface"; "smoke";
+    "surface" ]
 
 let test_public_inventory_matches_exact_base _ =
   assert_exact_installed_interfaces ();
@@ -281,7 +282,7 @@ let test_public_inventory_matches_exact_base _ =
     |> List.filter (fun name -> name <> "")
     |> List.sort String.compare
   in
-  assert_equal ~msg:"historical public CMI count" 29 (List.length expected);
+  assert_equal ~msg:"historical public CMI count" 27 (List.length expected);
   assert_equal ~msg:"complete public CMI inventory vs exact base 504370356"
     ~printer:(String.concat "\n") expected installed;
   assert_bool "installed basic_cps_spans.ml must not exist"
@@ -313,6 +314,45 @@ let test_inferred_interface_matches_exact_base unit_name _ =
   in
   assert_equal ~msg:(unit_name ^ " complete inferred interface vs 504370356")
     ~printer:Fun.id expected result.stdout
+
+(* M33: Basic_eval / Basic_eval_validation were test-only and no longer ship
+   in cabol.adabasic. They moved to the workspace-private test-support
+   library (adabasic_test_support), so tests keep using them under the same
+   module names while the installed package stops advertising them. *)
+let test_support_still_serves_tests _ =
+  (* Compile-time evidence that the moved evaluator is reachable from tests
+     under its old name (+ side of the M33 trio). *)
+  ignore Basic_eval.divide_by_zero;
+  ignore Basic_eval.error_to_string;
+  ignore Basic_eval_validation.typ_equal;
+  ()
+
+let test_only_units = [ "Basic_eval"; "Basic_eval_validation" ]
+
+let reg_M33_surface_census _ =
+  let installed =
+    Sys.readdir installed_api_dir |> Array.to_list
+    |> List.filter (fun filename -> Filename.check_suffix filename ".cmi")
+  in
+  assert_equal ~msg:"reg M33: public CMI count after moving test-only eval"
+    27 (List.length installed);
+  List.iter
+    (fun unit ->
+      assert_bool
+        (Printf.sprintf "reg M33: %s.cmi must not be installed" unit)
+        (not
+           (List.exists
+              (fun filename ->
+                String.equal filename
+                  (Printf.sprintf "cabol_adabasic__%s.cmi" unit))
+              installed));
+      assert_bool
+        (Printf.sprintf "reg M33: %s.ml must not be installed" unit)
+        (not
+           (Sys.file_exists
+              (Filename.concat installed_api_dir
+                 (Printf.sprintf "%s.ml" (String.uncapitalize_ascii unit))))))
+    test_only_units
 
 let private_units =
   [ "Basic_check_intrinsic"; "Basic_function_graph"; "Basic_check_function";
@@ -376,6 +416,13 @@ let suite =
                "Cabol_adabasic.Basic_cps_spans";
          "installed public inventory matches exact base"
          >:: test_public_inventory_matches_exact_base;
+         "test-support library still serves Basic_eval to tests"
+         >:: test_support_still_serves_tests;
+         "Basic_eval is not importable (M33)"
+         >:: test_retired_module_is_not_importable "Basic_eval";
+         "Basic_eval_validation is not importable (M33)"
+         >:: test_retired_module_is_not_importable "Basic_eval_validation";
+         "reg_M33_surface_census" >:: reg_M33_surface_census;
          "compile_program rejects ~source_files"
          >:: test_compile_program_rejects_unknown_label "source_files";
          "compile_program rejects ~name_locs"

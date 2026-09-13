@@ -964,12 +964,16 @@ let parse_residual_sum line :
     typed scalar [Dim]. *)
 let is_map_dim (line : string) : bool =
   let ul = String.uppercase_ascii line in
-  String.starts_with ~prefix:"DIM " ul
-  && (try
-        let _ = String.index ul 'M' in
-        let toks = tokens line in
-        (match toks with "DIM" :: _ :: "AS" :: ty :: _ -> String.uppercase_ascii ty = "MAP" | _ -> false)
-      with _ -> false)
+  (* L34: the old shape wrapped this in [try String.index ul 'M' with _ ->
+     false] — vacuous, because every "DIM "-prefixed line already contains
+     an 'M' in the prefix itself, so the guard never guarded anything. The
+     predicate now tests exactly what it claims: the DIM's type token is
+     MAP. *)
+  if String.starts_with ~prefix:"DIM " ul then
+    match tokens line with
+    | "DIM" :: _ :: "AS" :: ty :: _ -> String.uppercase_ascii ty = "MAP"
+    | _ -> false
+  else false
 
 (** Parse a map entry value body [{ "a" = 1, "b" = 5 }] into an
     [(string * int)] association list.
@@ -1659,6 +1663,8 @@ let parse_program (src : string) : (program, parse_error) result =
       err 1
         "narrowing sources use PLUTUS V3 WITH … END WITH and are not legacy \
          PROGRAM programs"
+  | Adabasic_canonical_cli.Not_adabasic ->
+      err 1 "source is not AdaBasic (RT-A1: never a legacy PROGRAM)"
   | Canonical -> (
       match Syntax_parser.parse ~filename:"<input>" src with
       | Ok contract ->
@@ -2480,34 +2486,43 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
             ~message:
               "narrowing source did not compile (expected PLUTUS V3 WITH … END \
                WITH)")
-  | Adabasic_canonical_cli.Legacy_program -> (
-  match Residual_sc_surface.try_compile src with
-  | Some out -> out
-  | None -> (
-  let canonical_policy =
-    match parse_program src with
-    | Ok p -> (
-        match cardano_policy_legs p.body with
-        | Some legs -> compile_cardano_policy legs
-        | None -> None)
-    | Error _ -> None
-  in
-  match canonical_policy with
-  | Some out -> out
-  | None -> (
-  match parse_program src with
-  | Error { line; message } ->
+  | Adabasic_canonical_cli.Not_adabasic ->
       {
         Compile.artifacts = None;
         diagnostics =
           [
             Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
-              ~message:(Printf.sprintf "line %d: %s" line message)
+              ~message:"source is not AdaBasic (RT-A1)"
               ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic"
               ();
           ];
       }
-  | Ok p -> compile_program p)))
+  | Adabasic_canonical_cli.Legacy_program -> (
+      match Residual_sc_surface.try_compile src with
+      | Some out -> out
+      | None -> (
+          (* L36: the source used to be parsed twice here — once for the
+             cardano-policy projection, then once more for the fallback.
+             One parse now feeds both. *)
+          match parse_program src with
+          | Error { line; message } ->
+              {
+                Compile.artifacts = None;
+                diagnostics =
+                  [
+                    Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
+                      ~message:(Printf.sprintf "line %d: %s" line message)
+                      ~origin:Cabol_backend.Diagnostic.Parser
+                      ~language_id:"adabasic" ();
+                  ];
+              }
+          | Ok p -> (
+              match cardano_policy_legs p.body with
+              | Some legs -> (
+                  match compile_cardano_policy legs with
+                  | Some out -> out
+                  | None -> compile_program p)
+              | None -> compile_program p)))
 
 (** Teaching ScriptContext stand-in under which [parse_and_eval] observes the
     compiled artifact.

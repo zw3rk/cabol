@@ -168,7 +168,9 @@ let assert_check_diagnostic ~label ~filename ~inner_code ~inner_message ~column
   assert_bool (label ^ ": no artifacts") (out.Compile.artifacts = None);
   match out.diagnostics with
   | [ diagnostic ] ->
-      assert_equal ~msg:(label ^ ": outer code") "ABAS-CHECK" diagnostic.code;
+      (* MENV: the outer code is the precise ABAS-E* code itself — the
+         generic ABAS-CHECK envelope is retired. *)
+      assert_equal ~msg:(label ^ ": outer code") inner_code diagnostic.code;
       assert_equal ~msg:(label ^ ": origin") origin diagnostic.origin;
       assert_equal ~msg:(label ^ ": exact message")
         (Printf.sprintf "%s:4:%d: [%s] %s" filename column inner_code
@@ -255,8 +257,8 @@ let assert_cli_diagnostic ~label ~source ~column ~column_end ~inner_code
       assert_equal ~msg:(label ^ ": CLI exit") 1 code;
       assert_equal ~msg:(label ^ ": CLI stdout") "" stdout;
       assert_equal ~msg:(label ^ ": exact CLI stderr")
-        (Printf.sprintf "%s:4:%d: error: [ABAS-CHECK] %s:4:%d: [%s] %s\n"
-           path column path column inner_code inner_message)
+        (Printf.sprintf "%s:4:%d: error: [%s] %s:4:%d: [%s] %s\n"
+           path column inner_code path column inner_code inner_message)
         stderr;
       let machine_code, machine_stdout, machine_stderr =
         run_cli [ "compile"; path; "--family-diagnostic" ]
@@ -265,9 +267,9 @@ let assert_cli_diagnostic ~label ~source ~column ~column_end ~inner_code
       assert_equal ~msg:(label ^ ": machine CLI stdout") "" machine_stdout;
       assert_equal ~msg:(label ^ ": exact machine code/span")
         (Printf.sprintf
-           {|{"schema":"cabol.family.diagnostic/v1","code":"ABAS-CHECK","span":{"line_start":4,"column_start":%d,"line_end":4,"column_end":%d}}
+           {|{"schema":"cabol.family.diagnostic/v1","code":"%s","span":{"line_start":4,"column_start":%d,"line_end":4,"column_end":%d}}
 |}
-           column column_end)
+           inner_code column column_end)
         machine_stderr)
 
 let test_cli_parser_diagnostic _ =

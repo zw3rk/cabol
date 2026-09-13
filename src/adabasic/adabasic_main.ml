@@ -66,6 +66,8 @@ let usage () =
       "    --validator NAME selects a VALIDATOR from the source (case-insensitive);";
       "    it is a source identifier, not a closed Vesting|Claim|Cancel|Authorize enum.";
       "    --emit-flat additionally writes OUT.flat and OUT.double-cbor.hex.";
+      "  contract / compile-contract policy flags: --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER --custodian-hex HEX --signer-a-hex HEX --signer-b-hex HEX --signer-c-hex HEX";
+      "    (the flag set per factory policy; --validator NAME is a source identifier, not a closed enum)";
       "  adabasic eval FILE.abas [--tx-signer NAME] ... [--tx-validity-lower N]";
       "  adabasic cost FILE.abas";
       "  adabasic check FILE.abas";
@@ -261,29 +263,22 @@ let default_uplc_path (src : string) : string =
   in
   base ^ ".uplc"
 
-let compatibility_check_envelope (outcome : Compile.compile_outcome) =
-  let diagnostics =
-    List.map
-      (fun (diagnostic : Diagnostic.t) ->
-        match diagnostic.origin with
-        | Diagnostic.Parser | Diagnostic.Typing
-          when String.starts_with ~prefix:"ABAS-E" diagnostic.code ->
-            { diagnostic with code = "ABAS-CHECK" }
-        | _ -> diagnostic)
-      outcome.diagnostics
-  in
-  { outcome with diagnostics }
-
 let cmd_version () =
   print_endline version_string;
   0
 
+(* RT-A1: refuses both the retired legacy surface and sources that are not
+   AdaBasic at all; each with its own verdict, never conflated. *)
 let reject_legacy_program ~command ~filename source =
   match Adabasic_canonical_cli.route_source ~filename source with
   | Adabasic_canonical_cli.Legacy_program ->
       prerr_string (Adabasic_canonical_cli.legacy_retire_message ~command);
       true
-  | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing -> false
+  | Adabasic_canonical_cli.Not_adabasic ->
+      prerr_string (Adabasic_canonical_cli.not_adabasic_message ~command);
+      true
+  | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing ->
+      false
 
 let cmd_parse path =
   match read_file path with
@@ -364,7 +359,6 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
         | Some output ->
             Adabasic_canonical_cli.compile_source_for_output ~output_file:output
               ~filename:path src
-            |> compatibility_check_envelope
         | None -> Adabasic_canonical_cli.compile_source ~filename:path src
       in
       let emit_blueprint () =
@@ -669,8 +663,10 @@ let cmd_check path ~family_diagnostic =
     eval used to run the legacy host fold, whose [Require_cardano] case
     errors — so every policy source the compiler accepts (HAS_SIGNER /
     TX_LOWER_BOUND / VALUE_PAID_TO / SIGNER_COUNT / ALWAYS_ACCEPT) printed
-    "reject" / exit 2. Eval now shares [Surface.parse_and_compile] with
-    [compile] (agreement by construction) and observes the artifact with the
+    "reject" / exit 2. Eval now shares the canonical compile route
+    ([Adabasic_canonical_cli.compile_source]) with [compile] (agreement by
+    construction; L36: this comment previously named the retired
+    [Surface.parse_and_compile]) and observes the artifact with the
     reference CEK evaluator over a teaching ScriptContext stand-in.
 
     Context flags (all optional): [--tx-signer NAME] (repeatable) supplies
@@ -681,6 +677,9 @@ let cmd_check path ~family_diagnostic =
     error — on Cardano an evaluation error {e is} a validation failure) /
     unsupported (exit 3). A compile failure is a compile failure: diagnostics
     on stderr, exit 1 — the same exit code [compile] uses, never a fabricated
+    verdict. M30: a legacy-[PROGRAM] refusal is likewise a refusal, not a
+    verdict — it prints the legacy-retire diagnostic and exits 1 like every
+    other command, leaving exit 2 reserved for the documented reject
     verdict. *)
 let cmd_eval path ctx_args =
   let rec parse_ctx acc = function
@@ -718,7 +717,8 @@ let cmd_eval path ctx_args =
   | Error msg ->
       prerr_endline msg;
       1
-  | Ok src when reject_legacy_program ~command:"eval" ~filename:path src -> 2
+  | Ok src when reject_legacy_program ~command:"eval" ~filename:path src ->
+      1 (* M30: was 2, which is the documented reject verdict. *)
   | Ok src -> (
       match parse_ctx Surface.default_eval_context ctx_args with
       | Error msg ->
@@ -753,7 +753,10 @@ let cmd_eval path ctx_args =
 
     Reports Cardano execution units (CPU steps + memory units) — the metric
     CABOL performance is measured in. Requires [pluc] on PATH (nix develop).
-    Exits 0 on a measured cost, 1 on compile error or missing [pluc]. *)
+    M29: the source is compiled exactly once and the failing compile's
+    diagnostics are surfaced (never discarded), with one
+    ["adabasic cost: "] prefix. Exits 0 on a measured cost, 1 on compile
+    error or missing [pluc]. *)
 let cmd_cost path =
   match read_file path with
   | Error msg ->
@@ -765,17 +768,34 @@ let cmd_cost path =
         Adabasic_canonical_cli.cost_source ~filename:path src
           { eval_signatories = []; eval_validity_lower = 0 }
       with
-      | Error msg ->
-          prerr_endline ("adabasic cost: " ^ msg);
+      | Error (message, outcome) ->
+          (match outcome with
+           | Some out -> print_diagnostics out.diagnostics
+           | None -> ());
+          prerr_endline ("adabasic cost: " ^ message);
           1
-      | Ok (cpu, mem) ->
-          let out = Adabasic_canonical_cli.compile_source ~filename:path src in
-          let arts = Option.get out.artifacts in
-          let cpu_s = match cpu with Some n -> string_of_int n | None -> "?" in
-          let mem_s = match mem with Some n -> string_of_int n | None -> "?" in
-          Printf.printf "cost: cpu=%s mem=%s (mode=%s stamp=%s)\n" cpu_s mem_s
-            (mode_label arts) (mode_stamp arts);
-          0)
+      | Ok cost -> (
+          let cpu_s =
+            match cost.Adabasic_canonical_cli.cost_cpu with
+            | Some n -> string_of_int n
+            | None -> "?"
+          in
+          let mem_s =
+            match cost.Adabasic_canonical_cli.cost_mem with
+            | Some n -> string_of_int n
+            | None -> "?"
+          in
+          (* [cost_source] only returns [Ok] for an outcome with artifacts. *)
+          match cost.Adabasic_canonical_cli.cost_outcome.artifacts with
+          | None ->
+              prerr_endline
+                "adabasic cost: no artifacts without error diagnostics \
+                 (internal)";
+              1
+          | Some arts ->
+              Printf.printf "cost: cpu=%s mem=%s (mode=%s stamp=%s)\n" cpu_s
+                mem_s (mode_label arts) (mode_stamp arts);
+              0))
 
 (** Parse [compile FILE [-o OUT] [--source-map] [--blueprint] [--mode=HOST|RESIDUAL]].
 

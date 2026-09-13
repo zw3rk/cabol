@@ -4,6 +4,10 @@
     Values supplied to {!evaluate_validator} are normalized against the
     contract declarations before the validator is run. *)
 
+(* M33: this interface now lives in the test-support library; open the
+   shipped package for the sibling types it still describes. *)
+open Cabol_adabasic
+
 type decision = Accepted | Rejected of string
 
 (** [ByteString], [PaymentKeyHash], and [Credential] strings are opaque OCaml
@@ -78,8 +82,9 @@ val malformed_core : string
 val unassigned_dim : string
 val second_assignment : string
 val immutable_assignment : string
-(* Division uses exactly Zarith [Z.div] semantics; division by zero remains
-   an explicit evaluator error. *)
+(* Division uses exactly Zarith [Z.fdiv] (floor) semantics, matching Plutus
+   divideInteger (not [Z.div], which zarith >=1.13 truncates toward zero);
+   division by zero remains an explicit evaluator error. *)
 val divide_by_zero : string
 val call_depth_exceeded : string
 val missing_terminal : string

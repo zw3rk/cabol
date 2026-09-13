@@ -1,3 +1,10 @@
+(* M33: moved out of the shipped cabol.adabasic library into the
+   test-support library — the validator-side evaluator helpers are
+   exercised by tests only and must not advertise themselves as public
+   API. [Cabol_adabasic] is opened for the sibling modules that used to be
+   library-local. *)
+open Cabol_adabasic
+
 module String_map = Map.Make (String)
 
 type declarations = {

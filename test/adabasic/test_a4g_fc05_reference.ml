@@ -1,7 +1,7 @@
 open OUnit2
 
 module A = Cabol_adabasic
-module E = A.Basic_eval
+module E = Basic_eval
 
 let source = {|CONTRACT RecoveryVault
 TARGET Cardano.PlutusV3

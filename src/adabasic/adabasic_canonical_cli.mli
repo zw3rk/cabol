@@ -6,25 +6,35 @@
 
 open Cabol_backend
 
-type surface_route = Canonical | Narrowing | Legacy_program
+type surface_route =
+  | Canonical
+  | Narrowing
+  | Legacy_program
+  | Not_adabasic
+(** RT-A1: lexically-broken garbage that is not AdaBasic at all gets its
+    own verdict instead of the legacy-retire narrative. *)
 
 val route_source : filename:string -> string -> surface_route
 
 val legacy_retire_message : command:string -> string
+
+val not_adabasic_message : command:string -> string
 
 val parse_summary : Syntax_ast.program -> string
 
 val check_source :
   filename:string -> string -> (Basic_core.contract, Syntax.error) result
 
-(** Parser-phase diagnostic wrapper: one Parser-origin [ABAS-CHECK] Error and
-    no artifacts. The installed signature is retained for compatibility.
-    Basic-check failures must use {!typing_error_outcome}. *)
+(** Parser-phase diagnostic wrapper: one Parser-origin Error carrying the
+    precise [ABAS-E*] code and no artifacts. (MENV: these outcomes used to
+    be wrapped in a generic [ABAS-CHECK] envelope; the envelope was retired
+    so precise codes win on every route.) Basic-check failures must use
+    {!typing_error_outcome}. *)
 val check_error_outcome : Syntax.error -> Compile.compile_outcome
 
-(** The source-compatible semantic-check counterpart to
-    {!check_error_outcome}. It preserves the same [ABAS-CHECK] envelope and
-    located inner error, but records [Diagnostic.Typing] origin. *)
+(** The semantic-check counterpart to {!check_error_outcome}: same precise
+    [ABAS-E*] code and located error, but records [Diagnostic.Typing]
+    origin. *)
 val typing_error_outcome : Syntax.error -> Compile.compile_outcome
 
 val format_source :
@@ -58,5 +68,20 @@ val eval_source :
   eval_context ->
   (Eval_reference.t, string) result
 
+(** M29: a [cost] run's single kept compile outcome plus the measured cost. *)
+type cost_result = {
+  cost_outcome : Compile.compile_outcome;
+  cost_cpu : int option;
+  cost_mem : int option;
+}
+
 val cost_source :
-  filename:string -> string -> eval_context -> (int option * int option, string) result
+  filename:string -> string -> eval_context ->
+  (cost_result, string * Compile.compile_outcome option) result
+(** M29: measure ledger cost with a single compile whose outcome is kept.
+    [Ok r] reports the measured cost over [r.cost_outcome] — the exact
+    compile outcome the CLI then summarizes (mode label/stamp), never a
+    second compile. [Error (message, outcome)] carries the reason and, when
+    a compile ran, the failing outcome so its diagnostics reach the user
+    instead of being discarded. Messages are unprefixed; the CLI adds the
+    single ["adabasic cost: "] prefix. *)

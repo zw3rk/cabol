@@ -503,11 +503,22 @@ let test_command_help _ =
     (fun form ->
       assert_bool ("missing compile-contract help form: " ^ form)
         (find_substring stderr form 0 <> None))
-    [ "adabasic compile-contract FILE.abas --validator Claim";
-      "adabasic compile-contract FILE.abas --validator Cancel";
-      "adabasic contract compile FILE.abas --validator Claim";
+    (* PRE-CAMPAIGN-DRIFT 2, re-pin with rationale: the forms naming
+       --validator Claim/Cancel advertised a closed factory enum, which
+       GEN-9's honesty contract forbids (--validator NAME is a source
+       identifier). Help must show the generic NAME forms plus the program
+       alias and the canonical-route note. *)
+    [ "adabasic compile-contract FILE.abas --validator NAME -o OUT.uplc";
+      "adabasic contract compile FILE.abas --validator NAME [policy flags] -o OUT.uplc";
       "adabasic program compile FILE.abas";
       "existing generic commands use the canonical CONTRACT route" ];
+  List.iter
+    (fun owner ->
+      assert_bool
+        ("help must not advertise factory validator " ^ owner)
+        (find_substring stderr owner 0 = None))
+    [ "--validator Vesting"; "--validator Claim"; "--validator Cancel";
+      "--validator Authorize" ];
   List.iter
     (fun sentence -> assert_equal 1 (count_substring stderr sentence))
     [ "compile-contract writes OUT.uplc, OUT.compact.uplc, and OUT.uplc.map.";

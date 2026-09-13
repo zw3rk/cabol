@@ -4,7 +4,7 @@ module A = Cabol_adabasic
 module F = A.Basic_fc05_residual
 module U = Cabol_uplc.Uplc_ast
 module E = Cabol_backend.Eval_reference
-module R = A.Basic_eval
+module R = Basic_eval
 
 let source = {|CONTRACT RecoveryVault
 TARGET Cardano.PlutusV3
