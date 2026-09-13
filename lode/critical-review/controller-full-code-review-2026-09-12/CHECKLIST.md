@@ -395,7 +395,7 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
 - **L59** [x] 639d07ecd — stale setup target replaced with honest instructions.
 - **L60** [x] 59e15020c — AGENTS.md 24/24 blurb marked historical (STATE.md 0/24 authoritative).
 - **L2** [x] verified-n/a — the flagged debug/color block does not exist in current cps_pp.ml (166 lines); stale anchors.
-- **M3** deferred (this batch): CLI-surface removal (--parallel) batched with the remaining CLI sub-batch.
+- **M3** [x→DEFERRED] moved to GAPS.md (2026-09-13 substrate deferral section): removal/implement decision is a CLI-surface change or performance work — both outside campaign scope. Explicit deferral, not silently dropped.
 
 ## Language-design actions (adjudicated 2026-09-12)
 
