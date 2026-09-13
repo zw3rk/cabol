@@ -2212,6 +2212,69 @@ let reg_L47_manifest_failure_not_unhandled _ctxt =
     (not (contains result.stderr "Raised at") && not (contains result.stderr "Re-raised at"))
 
 (* ------------------------------------------------------------------ *)
+(* L44 — compile --flagship is validated then deliberately ignored       *)
+(* (GEN-8). The silence was the defect: the ignore is now announced      *)
+(* loudly on stderr, naming the flag.                                    *)
+
+(** Drives [cardalog compile FILE --flagship fc01 -o OUT] and returns the
+    run record plus the output path. *)
+let l44_flagship_compile () =
+  let out = Filename.temp_file "l44_flagship_" ".uplc" in
+  let result =
+    run
+      [ "compile"; "examples/cardalog/bounded_auth.clog"; "--flagship"; "fc01";
+        "-o"; out ]
+  in
+  (result, out)
+
+(** L44 `+`: despite the ignored flag, the compile still succeeds and
+    emits real UPLC through the general route. *)
+let test_l44_flagship_compile_still_succeeds _ctxt =
+  let result, out = l44_flagship_compile () in
+  Fun.protect
+    (fun () ->
+      assert_equal ~msg:"L44: flagship compile exits 0"
+        ~printer:string_of_int 0 result.status;
+      assert_bool "L44: flagship compile emits non-empty UPLC"
+        (Sys.file_exists out
+        && (let ic = open_in out in
+            let n = in_channel_length ic in
+            close_in ic;
+            n > 0)))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** L44 `−`: silence is the defect — the ignored --flagship must produce a
+    loud stderr warning naming the flag. *)
+let test_l44_flagship_compile_warns_when_ignored _ctxt =
+  let result, out = l44_flagship_compile () in
+  Fun.protect
+    (fun () ->
+      assert_bool
+        "L44: the ignore is announced as a warning"
+        (contains result.stderr "warning:");
+      assert_bool
+        "L44: the warning names the exact flag"
+        (contains result.stderr "--flagship fc01"))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** L44 R (reg_L44_flagship_ignore_is_loud): the original defect — the
+    validated flag vanished silently into the general route. Regression:
+    the warning names the flag AND the compile still lowers (exit 0). *)
+let reg_L44_flagship_ignore_is_loud _ctxt =
+  let result, out = l44_flagship_compile () in
+  Fun.protect
+    (fun () ->
+      assert_bool
+        "reg_L44: warning names --flagship fc01"
+        (contains result.stderr "--flagship fc01");
+      assert_bool
+        "reg_L44: warning states the general-route ownership (GEN-8)"
+        (contains result.stderr "GEN-8");
+      assert_equal ~msg:"reg_L44: compile still succeeds" ~printer:string_of_int
+        0 result.status)
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -2281,6 +2344,13 @@ let suite =
       >:: test_l47_manifest_failure_is_diagnostic;
     "L47 reg: manifest failure is never an unhandled exception"
       >:: reg_L47_manifest_failure_not_unhandled;
+    (* L44 — the ignored --flagship warns loudly *)
+    "L44 flagship compile still succeeds via the general route"
+      >:: test_l44_flagship_compile_still_succeeds;
+    "L44 ignored --flagship warns on stderr"
+      >:: test_l44_flagship_compile_warns_when_ignored;
+    "L44 reg: the ignored flag is named loudly"
+      >:: reg_L44_flagship_ignore_is_loud;
   ]
 
 let () = run_test_tt_main suite

@@ -566,12 +566,27 @@ let cmd_compile_native (path : string) (out_opt : string option)
       in
       emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map artifact
 
+let flagship_name = function
+  | Cardalog_tooling.Fc01 -> "fc01"
+  | Cardalog_tooling.Fc03 -> "fc03"
+  | Cardalog_tooling.Fc05 -> "fc05"
+
 let cmd_compile_flagship (path : string) (out_opt : string option)
-    ~(source_map : bool) (_flagship : Cardalog_tooling.flagship)
+    ~(source_map : bool) (flagship : Cardalog_tooling.flagship)
     ~family_diagnostic : int =
   (* GEN-8: [--flagship] stays in argv as an optional overlay. It is not a
      second lowerer and must not pin compile to retained canonical bytes.
-     Lowering is the same general path as [cardalog compile FILE]. *)
+     Lowering is the same general path as [cardalog compile FILE].
+     L44 (defect campaign 2026-09-13): the flag is validated, then
+     deliberately ignored — say so loudly on stderr instead of swallowing
+     it silently. *)
+  prerr_endline
+    (Printf.sprintf
+       "cardalog compile: warning: --flagship %s is an optional catalog \
+        overlay; it is validated but does not select a lowerer — this \
+        compile lowers %s through the same general route as plain \
+        'cardalog compile FILE' (GEN-8)"
+       (flagship_name flagship) path);
   cmd_compile_native path out_opt ~source_map ~family_diagnostic
 
 let parse_public_compile_args args =
