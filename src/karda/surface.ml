@@ -2242,6 +2242,31 @@ type route_control = Auto | Expected of expected_route
     {!compile_owned_fc01} / FC03 / {!compile_owned_fc05} path. Only [Expected]
     suppresses vector fallback. Not part of the public {!compile_without_header}
     signature. *)
+(* M42: the three vector-leg MODE-conflict call sites share one span and
+   one message so a conflict reports identically at every public entry. *)
+let mode_conflict_span line =
+  { Syntax.start_pos = { line; column = 1 }; end_pos = { line; column = 1 } }
+
+let mode_conflict_message ~declared ~line ~requested =
+  Printf.sprintf
+    "the source declares MODE %s (line %d) but the caller requested mode %s; remove one of them"
+    (Backend_artifacts.string_of_residual_mode declared) line
+    (Backend_artifacts.string_of_residual_mode requested)
+
+let resolve_vector_mode ~refuse ?residual_mode
+    (declared : (Backend_artifacts.residual_mode * int) option) :
+    Backend_artifacts.residual_mode =
+  match (residual_mode, declared) with
+  | (None, None) -> Backend_artifacts.Residual
+  | (Some mode, None) -> mode
+  | (None, Some (mode, _)) -> mode
+  | (Some mode, Some (declared_mode, _)) when mode = declared_mode -> mode
+  | (Some mode, Some (declared_mode, line)) ->
+      refuse
+        { Typed.code = "KARD-E2470";
+          span = mode_conflict_span line;
+          message = mode_conflict_message ~declared:declared_mode ~line ~requested:mode }
+
 let compile_without_header_impl ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto)
@@ -2895,28 +2920,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
            (match parse_vector_sc_legs src with
             | Ok legs ->
                 let residual_mode =
-                  match residual_mode, legs.mode with
-                  | None, None -> Backend_artifacts.Residual
-                  | Some mode, None -> mode
-                  | None, Some (mode, _) -> mode
-                  | Some mode, Some (declared, _) when mode = declared -> mode
-                  | Some mode, Some (declared, line) ->
-                      let span =
-                        { Syntax.start_pos = { line; column = 1 };
-                          end_pos = { line; column = 1 } }
-                      in
-                      let error : Typed.error =
-                        { code = "KARD-E2470";
-                          span;
-                          message =
-                            Printf.sprintf
-                              "the source declares MODE %s (line %d) but the caller \
-                               requested mode %s; remove one of them"
-                              (Backend_artifacts.string_of_residual_mode declared)
-                              line
-                              (Backend_artifacts.string_of_residual_mode mode) }
-                      in
-                      refuse error
+                  resolve_vector_mode ~refuse ?residual_mode legs.mode
                 in
                 compile_vector_sc_legs ~name ~residual_mode ~path legs
             | Error vec_err ->
@@ -2937,28 +2941,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
            (match parse_vector_sc_legs src with
       | Ok legs ->
           let residual_mode =
-            match residual_mode, legs.mode with
-            | None, None -> Backend_artifacts.Residual
-            | Some mode, None -> mode
-            | None, Some (mode, _) -> mode
-            | Some mode, Some (declared, _) when mode = declared -> mode
-            | Some mode, Some (declared, line) ->
-                let span =
-                  { Syntax.start_pos = { line; column = 1 };
-                    end_pos = { line; column = 1 } }
-                in
-                let error : Typed.error =
-                  { code = "KARD-E2470";
-                    span;
-                    message =
-                      Printf.sprintf
-                        "the source declares MODE %s (line %d) but the caller \
-                         requested mode %s; remove one of them"
-                        (Backend_artifacts.string_of_residual_mode declared)
-                        line
-                        (Backend_artifacts.string_of_residual_mode mode) }
-                in
-                refuse error
+            resolve_vector_mode ~refuse ?residual_mode legs.mode
           in
           compile_vector_sc_legs ~name ~residual_mode ~path legs
       | Error vec_err -> raise (Invalid_argument vec_err)))
@@ -3120,6 +3103,8 @@ let compile_without_header_located ?(name = "Karda-surface-residual")
             | None, Some (mode, _) -> mode
             | Some mode, Some (declared, _) when mode = declared -> mode
             | Some mode, Some (declared, line) ->
+                (* M42: the conflict span and message come from the shared
+                   helpers, as at the other two call sites. *)
                 let raw =
                   Option.value
                     (List.nth_opt (String.split_on_char '\n' src) (line - 1))
@@ -3127,16 +3112,9 @@ let compile_without_header_located ?(name = "Karda-surface-residual")
                 in
                 let native = token_span_on_raw ~lineno:line
                     ~raw:(strip_line_comment raw) ~token:"MODE" in
-                let legacy_span : Syntax.span =
-                  { start_pos = { line; column = 1 };
-                    end_pos = { line; column = 1 } }
-                in
+                let legacy_span = mode_conflict_span line in
                 let message =
-                  Printf.sprintf
-                    "the source declares MODE %s (line %d) but the caller \
-                     requested mode %s; remove one of them"
-                    (Backend_artifacts.string_of_residual_mode declared) line
-                    (Backend_artifacts.string_of_residual_mode mode)
+                  mode_conflict_message ~declared ~line ~requested:mode
                 in
                 raise_typed_with_legacy ~origin:Diagnostic.Lowering
                   ~native_span:native ~legacy_span
@@ -3188,9 +3166,9 @@ let empty_assert_hit (src : string) (hit : Migration.hit) : bool =
 
 (** Additive structured entry. It uses the private facades so no controlled
     error is projected through the legacy Invalid_argument API. *)
-let compile_located ?(name = "Karda-surface-residual")
+let compile_located_common ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
-    ?residual_mode (src : string) : Compile.compile_outcome =
+    ?residual_mode ?output_file (src : string) : Compile.compile_outcome =
   try
     (match Migration.detect src with
      | Some hit when empty_assert_hit src hit -> ()
@@ -3204,9 +3182,18 @@ let compile_located ?(name = "Karda-surface-residual")
     | Some located_split ->
         let public_split = narrowing_split_of_impl located_split.split in
         let outcome =
-          if Constr_case.owns public_split then
-            Constr_case.compile ~path public_split
-          else Narrowing_impl.compile_from_located ~path located_split
+          match output_file with
+          | Some output_file ->
+              if Constr_case.owns public_split then
+                Constr_case_impl.compile_for_output ~path ~output_file
+                  public_split
+              else
+                Narrowing_impl.compile_from_located ~path ~output_file
+                  located_split
+          | None ->
+              if Constr_case.owns public_split then
+                Constr_case.compile ~path public_split
+              else Narrowing_impl.compile_from_located ~path located_split
         in
         Narrowing_impl.enrich_be_e011 ~path
           ~plutus_span:located_split.plutus_span outcome
@@ -3216,45 +3203,24 @@ let compile_located ?(name = "Karda-surface-residual")
             Script_argument_impl.compile_from_structured ~path structured
         | None ->
             compile_without_header_located ~name ~path ?fc01_specialization
-              ?fc05_specialization ?residual_mode src)
+              ?fc05_specialization ?residual_mode ?output_file src)
   with Structured_refuse.Controlled error ->
     Structured_refuse.outcome ~path error
 
+let compile_located ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
+    ?residual_mode (src : string) : Compile.compile_outcome =
+  compile_located_common ~name ~path ?fc01_specialization ?fc05_specialization
+    ?residual_mode src
+
 (** Narrow additive public-profile entry: same structured diagnostics as
-    {!compile_located}, with owning Source Map [file] stamped to [output_file]. *)
+    {!compile_located}, with owning Source Map [file] stamped to [output_file].
+    M42: both entries are one shared body; only [output_file] differs. *)
 let compile_located_for_output ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode ~output_file (src : string) : Compile.compile_outcome =
-  try
-    (match Migration.detect src with
-     | Some hit when empty_assert_hit src hit -> ()
-     | Some hit ->
-         raise_legacy ~code:Migration.code
-           ~span:(sr_span (Migration.error hit).span)
-           ~message:(Migration.message hit) ~origin:Diagnostic.Parser
-           ~legacy:(Migration.located ~path hit)
-     | None -> ());
-    match Narrowing_impl.split_structured src with
-    | Some located_split ->
-        let public_split = narrowing_split_of_impl located_split.split in
-        let outcome =
-          if Constr_case.owns public_split then
-            Constr_case_impl.compile_for_output ~path ~output_file public_split
-          else
-            Narrowing_impl.compile_from_located ~path ~output_file
-              located_split
-        in
-        Narrowing_impl.enrich_be_e011 ~path
-          ~plutus_span:located_split.plutus_span outcome
-    | None -> (
-        match Script_argument_impl.split_structured src with
-        | Some structured ->
-            Script_argument_impl.compile_from_structured ~path structured
-        | None ->
-            compile_without_header_located ~name ~path ?fc01_specialization
-              ?fc05_specialization ?residual_mode ~output_file src)
-  with Structured_refuse.Controlled error ->
-    Structured_refuse.outcome ~path error
+  compile_located_common ~name ~path ?fc01_specialization ?fc05_specialization
+    ?residual_mode ~output_file src
 
 (** Thin additive flagship entry: threads [Expected expected_route] through
     {!compile_body} / {!compile_without_header_impl}. Raises [Invalid_argument]
