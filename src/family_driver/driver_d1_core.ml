@@ -63,20 +63,23 @@ end
 type error = { code : string; location : string; detail : string }
 
 let error code location detail = Error { code; location; detail }
+
+(* M20: error formatting, protection, and result-bind plumbing are shared
+   with the D2/D3 cores through Driver_common.  D1 keeps the bounded
+   protection surface: unexpected exceptions propagate. *)
+module Error_kit = Driver_common.Make_error_kit (struct
+  type nonrec error = error
+
+  let make code location detail = { code; location; detail }
+  let location value = value.location
+  let detail value = value.detail
+end)
+
 let error_code value = value.code
 let error_location value = value.location
-let error_message value =
-  if String.equal value.location "" then value.detail
-  else value.location ^ ": " ^ value.detail
-
-let protect code location action =
-  try Ok (action ()) with
-  | Unix.Unix_error (kind, call, path) ->
-      error code location
-        (Printf.sprintf "%s(%s): %s" call path (Unix.error_message kind))
-  | Sys_error message -> error code location message
-
-let ( let* ) value next = match value with Ok value -> next value | Error _ as value -> value
+let error_message = Error_kit.message
+let ( let* ) = Error_kit.let_star
+let protect = Error_kit.protect
 
 let valid_utf8_string value =
   let length = String.length value in

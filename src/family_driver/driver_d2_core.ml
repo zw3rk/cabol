@@ -111,19 +111,14 @@ let waitid_nohang pid =
 let group_other_count group excluded =
   Cabol_common.Secure_os.(or_raise (group_other_count group excluded))
 
-let open_directory_nofollow path =
-  Cabol_common.Secure_os.(or_raise (open_directory_nofollow path))
+let open_directory_nofollow = Driver_common.open_directory_nofollow
 
 let open_regular_at_nofollow directory leaf =
   Cabol_common.Secure_os.(or_raise (open_entry_at_nofollow directory leaf))
 
-let unlinkat directory leaf directory_flag =
-  Cabol_common.Secure_os.(or_raise
-      (unlinkat directory leaf ~directory:directory_flag))
+let unlinkat = Driver_common.unlinkat
 
-let entry_matches_descriptor parent leaf descriptor =
-  Cabol_common.Secure_os.(or_raise
-      (entry_matches_descriptor parent leaf descriptor))
+let entry_matches_descriptor = Driver_common.entry_matches_descriptor
 
 module Make (D1 : D1) = struct
   type disposition = D1.exit_disposition =
@@ -217,23 +212,26 @@ module Make (D1 : D1) = struct
   let error ?normalized_exit code location detail =
     Error { code; location; detail; normalized_exit }
 
+  (* M20: error formatting, protection, and result-bind plumbing are shared
+     with the D1/D3 cores through Driver_common.  D2 keeps the catch-all
+     protection surface (protect_all) so no exception leaks across the
+     process boundary. *)
+  module Error_kit = Driver_common.Make_error_kit (struct
+    type nonrec error = error
+
+    let make code location detail = { code; location; detail; normalized_exit=None }
+    let location value = value.location
+    let detail value = value.detail
+  end)
+
   let error_code value = value.code
   let error_location value = value.location
-  let error_message value =
-    if String.equal value.location "" then value.detail
-    else value.location ^ ": " ^ value.detail
+  let error_message = Error_kit.message
   let normalized_exit value = value.normalized_exit
 
-  let protect code location action =
-    try Ok (action ()) with
-    | Unix.Unix_error (kind, call, path) ->
-        error code location
-          (Printf.sprintf "%s(%s): %s" call path (Unix.error_message kind))
-    | Sys_error message -> error code location message
-    | exn -> error code location (Printexc.to_string exn)
+  let protect = Error_kit.protect_all
 
-  let ( let* ) value next =
-    match value with Ok value -> next value | Error _ as value -> value
+  let ( let* ) = Error_kit.let_star
 
   let identity stats = {
     dev=stats.Unix.st_dev;
@@ -356,7 +354,7 @@ module Make (D1 : D1) = struct
     in
     loop 0
 
-  let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
+  let close_noerr = Driver_common.close_noerr
 
   let claim_layout hooks plan =
     let* () = protect "before-claim-hook-failed" "artifact-root" hooks.before_claim in

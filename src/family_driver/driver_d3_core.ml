@@ -151,8 +151,19 @@ let no_hooks = {
 
 let make_error code location detail = Error { code; location; detail }
 
-let open_directory_nofollow path =
-  Cabol_common.Secure_os.(or_raise (open_directory_nofollow path))
+(* M20: error formatting, protection, and result-bind plumbing are shared
+   with the D1/D2 cores through Driver_common.  D3 keeps the catch-all
+   protection surface (protect_all) so no exception leaks across the
+   process boundary. *)
+module Error_kit = Driver_common.Make_error_kit (struct
+  type nonrec error = error
+
+  let make code location detail = { code; location; detail }
+  let location value = value.location
+  let detail value = value.detail
+end)
+
+let open_directory_nofollow = Driver_common.open_directory_nofollow
 
 let open_regular_at_nofollow directory leaf =
   Cabol_common.Secure_os.(or_raise (open_regular_at_nofollow directory leaf))
@@ -179,13 +190,9 @@ let entry_kind_at directory leaf =
 let list_directory directory =
   Cabol_common.Secure_os.(or_raise (list_directory directory))
 
-let entry_matches_descriptor parent leaf descriptor =
-  Cabol_common.Secure_os.(or_raise
-      (entry_matches_descriptor parent leaf descriptor))
+let entry_matches_descriptor = Driver_common.entry_matches_descriptor
 
-let unlinkat directory leaf directory_flag =
-  Cabol_common.Secure_os.(or_raise
-      (unlinkat directory leaf ~directory:directory_flag))
+let unlinkat = Driver_common.unlinkat
 
 let renameat_noreplace directory source destination =
   Cabol_common.Secure_os.(or_raise
@@ -198,9 +205,7 @@ module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
 
   let error_code value = value.code
   let error_location value = value.location
-  let error_message value =
-    if String.equal value.location "" then value.detail
-    else value.location ^ ": " ^ value.detail
+  let error_message = Error_kit.message
 
   module Publication = struct
     type t = publication
@@ -212,19 +217,11 @@ module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
     let durability value = value.durability
   end
 
-  let ( let* ) value next =
-    match value with Ok value -> next value | Error _ as failure -> failure
+  let ( let* ) = Error_kit.let_star
 
-  let protect code location action =
-    try Ok (action ()) with
-    | Unix.Unix_error (kind, call, path) ->
-        make_error code location
-          (Printf.sprintf "%s(%s): %s" call path (Unix.error_message kind))
-    | Sys_error message -> make_error code location message
-    | exn -> make_error code location (Printexc.to_string exn)
+  let protect = Error_kit.protect_all
 
-  let close_noerr descriptor =
-    try Unix.close descriptor with Unix.Unix_error _ -> ()
+  let close_noerr = Driver_common.close_noerr
 
   let sha256 bytes =
     Cabol_common.Sha256.hex_bytes bytes

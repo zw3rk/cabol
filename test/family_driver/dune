@@ -1,4 +1,9 @@
 (rule
+ (target driver_common.ml)
+ (deps ../../src/family_driver/driver_common.ml)
+ (action (copy %{dep:../../src/family_driver/driver_common.ml} %{target})))
+
+(rule
  (target driver_d1_core_testable.ml)
  (deps ../../src/family_driver/driver_d1_core.ml)
  (action (copy %{dep:../../src/family_driver/driver_d1_core.ml} %{target})))
@@ -17,7 +22,7 @@
 ; Manual `make test-driver-d*` still owns the installed-API boundary checks.
 (test
  (name test_driver_d1)
- (modules test_driver_d1 test_profiles driver_d1_core_testable)
+ (modules driver_common test_driver_d1 test_profiles driver_d1_core_testable)
  (libraries cabol.family_driver cabol.family_evidence cabol.common unix ounit2)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -26,7 +31,7 @@
 
 (test
  (name test_driver_d2)
- (modules test_driver_d2 test_profiles driver_d1_core_testable driver_d2_core_testable)
+ (modules driver_common test_driver_d2 test_profiles driver_d1_core_testable driver_d2_core_testable)
  (deps d2_helper.exe)
  (libraries cabol.family_driver cabol.family_evidence cabol.common unix ounit2)
  (action
@@ -41,7 +46,7 @@
 
 (test
  (name test_driver_d3)
- (modules test_driver_d3 test_profiles driver_d1_core_testable
+ (modules driver_common test_driver_d3 test_profiles driver_d1_core_testable
    driver_d2_core_testable driver_d3_core_testable)
  (deps d2_helper.exe)
  (libraries cabol.family_driver cabol.family_evidence cabol.common unix ounit2 yojson)
