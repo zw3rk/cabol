@@ -208,7 +208,16 @@ let analyze_document ~filename content =
              with e ->
                stage_failed := true;
                diags := !diags @ [ internal "type-check" e ]);
-            if not !stage_failed then
+            (* The documented fail-fast contract: the CPS stage is skipped
+               whenever the type stage produced any diagnostic (restored —
+               the H8 rewrite accidentally dropped it and the CPS stage
+               duplicated the type stage's report). *)
+            if not !stage_failed
+               && not (List.exists
+                         (fun (d : Lsp.Types.Diagnostic.t) ->
+                           d.severity = Some DiagnosticSeverity.Error)
+                         !diags)
+            then
               (* CPS transform: parity for "Unsupported pattern" errors
                  we raise from transform_validate (INSPECT TALLYING
                  guard etc.). No loc available, so attach to document
