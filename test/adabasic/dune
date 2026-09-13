@@ -7,7 +7,7 @@
  (modules test_adabasic test_basic_eval test_signer_present test_bounded_for_each
   test_a4g_fc05_syntax_core test_a4g_fc05_reference
   test_ox_f05_mandatory_end_if)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
 
@@ -27,7 +27,7 @@
 (test
  (name test_a2_properties)
  (modules test_a2_properties adabasic_a2_properties_paths)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix yojson)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix yojson adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe
        ../../examples/adabasic/fixtures/structured_property_gate.abas
        ../../examples/adabasic/shared_signer.abas
@@ -44,7 +44,7 @@
 (test
  (name test_a4g_fc05_residual)
  (modules test_a4g_fc05_residual)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
 
@@ -131,7 +131,7 @@
 (test
  (name test_adabasic_installed_api)
  (modules test_adabasic_installed_api)
- (libraries ounit2 unix)
+ (libraries ounit2 unix adabasic_test_support)
  (deps (glob_files installed_api_baseline/*))
  (action
   (setenv OUNIT_RUNNER sequential
@@ -268,7 +268,7 @@
 (test
  (name test_membership_expression)
  (modules test_membership_expression)
- (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))

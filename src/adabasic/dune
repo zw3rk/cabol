@@ -7,7 +7,7 @@
  (public_name cabol.adabasic)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith unix)
  (modules adabasic smoke adabasic_contract_install basic_ir basic_types basic_core basic_core_explain basic_type_check basic_check_type basic_check
-  basic_function_graph basic_check_function basic_check_reduction basic_eval_validation basic_eval residual basic_core_residual
+  basic_function_graph basic_check_function basic_check_reduction residual basic_core_residual
   basic_check_intrinsic basic_signer_runtime basic_source_map_evidence basic_pluc_measurement basic_fc05_residual basic_fc06_residual basic_fc03_residual basic_fc01_residual basic_context_residual adabasic_canonical_cli residual_sc
   ; M31: residual_sc_surface is now a facade over one module per sub-surface.
   residual_sc_legs residual_sc_record residual_sc_narrowing residual_sc_surface surface syntax syntax_ast syntax_nongoal syntax_parser syntax_for_parser
@@ -18,6 +18,16 @@
   ; M31: sub-surface implementation units behind the residual_sc_surface
   ; facade; the facade is the installed public name.
   residual_sc_legs residual_sc_record residual_sc_narrowing))
+
+; M33: Basic_eval / Basic_eval_validation are test-only (~1.8k LOC) and no
+; longer ship inside cabol.adabasic. They live in a workspace-private
+; test-support library so tests keep the same module names while the
+; installed package stops advertising test-only surface.
+(library
+ (name adabasic_test_support)
+ (wrapped false)
+ (modules basic_eval basic_eval_validation)
+ (libraries cabol.adabasic cabol.backend cabol.kernel zarith))
 
 (library
  (name adabasic_public_profile_private)

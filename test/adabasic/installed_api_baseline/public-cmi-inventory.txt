@@ -6,8 +6,6 @@ cabol_adabasic__Basic_check.cmi
 cabol_adabasic__Basic_context_residual.cmi
 cabol_adabasic__Basic_core.cmi
 cabol_adabasic__Basic_core_explain.cmi
-cabol_adabasic__Basic_eval.cmi
-cabol_adabasic__Basic_eval_validation.cmi
 cabol_adabasic__Basic_fc01_residual.cmi
 cabol_adabasic__Basic_fc03_residual.cmi
 cabol_adabasic__Basic_fc05_residual.cmi

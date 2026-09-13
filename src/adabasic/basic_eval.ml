@@ -1,4 +1,8 @@
 module String_map = Map.Make (String)
+(* M33: moved out of the shipped cabol.adabasic library into the
+   test-support library (test-only evaluator). [Cabol_adabasic] is opened
+   for the sibling modules that used to be library-local. *)
+open Cabol_adabasic
 open Basic_eval_validation
 
 type decision = Accepted | Rejected of string

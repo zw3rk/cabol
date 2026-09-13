@@ -4,6 +4,10 @@
     Values supplied to {!evaluate_validator} are normalized against the
     contract declarations before the validator is run. *)
 
+(* M33: this interface now lives in the test-support library; open the
+   shipped package for the sibling types it still describes. *)
+open Cabol_adabasic
+
 type decision = Accepted | Rejected of string
 
 (** [ByteString], [PaymentKeyHash], and [Credential] strings are opaque OCaml
