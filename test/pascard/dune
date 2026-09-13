@@ -585,3 +585,13 @@
   (setenv PASCARD_M28_BRIDGE_SRC %{dep:../../src/pascard/surface_bridge.ml}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; L27 (2026-09-12 defect campaign): two sequential parses must not leak
+; ambient parse state; ordering independence pinned via fingerprints.
+(test
+ (name test_l27_parse_state_isolation)
+ (modules test_l27_parse_state_isolation)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential (run %{test}))))
