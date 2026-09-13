@@ -173,16 +173,19 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
-; One-pass route law: private self-test via -linkall + env handshake.
+; L39: single-route self-test as a plain lane member. Binds cabol.karda's
+; private CMIs in-tree via the library objs include path (PAS M27 pattern,
+; cf. pascard_main/Product_compile); installed consumers cannot resolve
+; them, and cabol.karda ships without the self-test.
 (test
- (name test_ox_single_route_linkall)
- (modules test_ox_single_route_linkall)
- (libraries cabol.karda)
- (link_flags (:standard -linkall))
+ (name test_ox_single_route_internal)
+ (modules test_ox_single_route_internal)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.cps
+   cabol.uplc unix)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
  (package cabol)
  (action
-  (setenv CABOL_KARDA_INTERNAL_SINGLE_ROUTE_TEST_STATE pending
-   (run %{test}))))
+  (run %{test})))
 
 ; Review-blocker regressions for Constr-case (red then green).
 (test
