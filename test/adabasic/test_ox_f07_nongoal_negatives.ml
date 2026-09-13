@@ -93,8 +93,11 @@ let assert_surface_compile_reject ~msg expect source =
     ~printer:string_of_int 1 (List.length errors);
   let text = Diagnostic.to_string (List.hd errors) in
   assert_bool (msg ^ ": carries " ^ expect.code) (contains ~sub:expect.code text);
+  (* MENV: the outer diagnostic code is the precise code, which also
+     appears verbatim inside the located message; count the outer
+     diagnostic form. *)
   assert_equal ~msg:(msg ^ ": single code occurrence") ~printer:string_of_int 1
-    (count_sub ~sub:expect.code text);
+    (count_sub ~sub:("error: [" ^ expect.code ^ "]") text);
   assert_bool
     (msg ^ ": located " ^ loc_token expect ^ " in " ^ text)
     (contains ~sub:(loc_token expect) text)
@@ -144,7 +147,7 @@ let assert_cli_reject ~msg expect source =
       assert_bool (msg ^ ": nonzero exit") (result.status <> 0);
       assert_bool (msg ^ ": pure stdout") (String.trim result.stdout = "");
       assert_equal ~msg:(msg ^ ": single code in stderr") ~printer:string_of_int 1
-        (count_sub ~sub:expect.code result.stderr);
+        (count_sub ~sub:("error: [" ^ expect.code ^ "]") result.stderr);
       assert_bool (msg ^ ": names path") (contains ~sub:path result.stderr);
       assert_bool
         (msg ^ ": line:column")
@@ -193,7 +196,7 @@ let assert_cli_compile_no_artifact ~msg expect source =
           assert_bool (msg ^ ": nonzero compile exit") (status <> 0);
           assert_bool (msg ^ ": pure compile stdout") (String.trim stdout = "");
           assert_equal ~msg:(msg ^ ": single compile code") ~printer:string_of_int
-            1 (count_sub ~sub:expect.code stderr);
+            1 (count_sub ~sub:("error: [" ^ expect.code ^ "]") stderr);
           assert_no_artifacts ~msg [ uplc; map; flat; cbor ]))
 
 let assert_reject_all_routes ~msg expect source =
