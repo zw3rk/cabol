@@ -449,6 +449,71 @@ let test_fc06_branch_field_noninterference _ =
     (ctx ~redeemer:claim_redeemer ~datum:claim_bad_buyer ~outputs:[]
        ~signatories:[ buyer ] ~lower:0)
 
+(* Regression (contract-context follow-up, 2026-09-13): the original
+   repro — a Claim/Cancel vault skeleton whose arms are bare accept — must
+   stay refused with the located FC05 diagnostic (code, line, column
+   pinned), and a valid literal vault of the same shape must keep
+   compiling. Before the fail-closed fix the GEN-1 general case route
+   rescued the skeleton into a vacuous accept-all residual. *)
+let contains_str ~sub text =
+  let n = String.length sub and m = String.length text in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub text i n = sub then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let test_reg_fail_closed_malformed_case_arm _ =
+  let bad =
+    {|program Probe;
+params Context
+type RecoveryAction = (Claim, Cancel);
+begin
+  case Context.Redeemer of
+  Claim: begin
+    accept
+  end;
+  Cancel: begin
+    accept
+  end
+  end
+end.
+|}
+  in
+  let out = Pascard.compile_source bad in
+  (match out.Compile.artifacts with
+  | None -> ()
+  | Some _ -> assert_failure "reg: malformed case-arm source must not compile");
+  let e019 =
+    List.find_opt
+      (fun (d : Cabol_backend.Diagnostic.t) -> d.Diagnostic.code = "PASC-P5-E019")
+      out.diagnostics
+  in
+  (match e019 with
+  | None ->
+      assert_failure
+        ("reg: expected the located PASC-P5-E019 refusal, got: "
+        ^ String.concat "; "
+            (List.map Diagnostic.to_string out.diagnostics))
+  | Some d ->
+      assert_bool "reg: refusal names the Claim arm shape"
+        (contains_str ~sub:"FC05 Claim arm must be SignedBy" d.message);
+      (match d.primary with
+      | None -> assert_failure "reg: refusal must be located"
+      | Some loc ->
+          assert_equal ~msg:"reg: refusal line" ~printer:string_of_int 5
+            loc.line_start;
+          assert_equal ~msg:"reg: refusal column" ~printer:string_of_int 3
+            loc.col_start));
+  (* Positive control: the shipped literal vault of the same skeleton still
+     compiles. *)
+  let vault = read_file (port_path "PASCARD_FC05_PORT"
+      "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard") in
+  let vault_out = Pascard.compile_source vault in
+  assert_bool "reg: valid vault still compiles"
+    (Option.is_some vault_out.Compile.artifacts)
+
 let test_rename_program_type_still_dispatches _ =
   (* Structural family routing: renaming program + action type must not change
      Claim/Cancel Constr redeemer dispatch or datum-bound operands. *)
@@ -501,6 +566,8 @@ let suite =
          >:: test_fc06_branch_field_noninterference;
          "malformed_source_located_diagnostic"
          >:: test_malformed_source_located_diagnostic;
+         "reg_fail_closed_malformed_case_arm"
+         >:: test_reg_fail_closed_malformed_case_arm;
          "rename_program_type_still_dispatches"
          >:: test_rename_program_type_still_dispatches ]
 

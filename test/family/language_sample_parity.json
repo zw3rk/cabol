@@ -281,7 +281,7 @@
             },
             "stderr": {
               "mode": "exact",
-              "value": "CPS optimizations: 1 substitutions\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_21497\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 136 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 226 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 135 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 225 (consider optimizing)\n"
+              "value": "CPS optimizations: 1 substitutions\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_23791\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 143 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 245 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 142 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 244 (consider optimizing)\n"
             },
             "expected_files": [
               "{artifact}"
@@ -289,8 +289,8 @@
           },
           "artifact": {
             "path": "{artifact}",
-            "length": 215663,
-            "sha256": "1d7406178e870bdbc09f3f7d7977a67bf32bdfccecaadff67bf3af134009d8ba"
+            "length": 243782,
+            "sha256": "3d6613059e6e981e743fc940b8b03300ad779c83f9525a3e0ecfd72cb0f1e8f2"
           },
           "version_command": {
             "argv": [

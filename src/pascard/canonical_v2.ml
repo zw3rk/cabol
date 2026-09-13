@@ -503,6 +503,29 @@ let constructor_for_label action label =
       same_normalized_nominal_identifier constructor.P.spelling label)
     action.P.constructors
 
+(* Contract-context fail-closed (2026-09-13): [true] iff the program
+   announces the FC05 vault skeleton — one immutable ScriptContext
+   parameter, a single Context.Redeemer case over the admitted
+   RecoveryAction (constructors exactly Claim/Cancel), exactly two arms and
+   no default. Such programs belong to the FC05 gates; when those gates
+   refuse them, the GEN-1 general case route must not rescue them into a
+   vacuous accept-all residual. *)
+let is_fc05_vault_skeleton (program : P.v2_program) : bool =
+  match validate_fc05_action program.P.actions with
+  | Error _ -> false
+  | Ok _action -> (
+      match program.P.parameters, program.P.body with
+      | [ context ],
+        [ P.V2_case
+            { scrutinee = P.Context_redeemer { context = entry_context; _ };
+              arms; default; _ } ] ->
+          context.P.typ = P.Scalar P.ScriptContext
+          && context.P.immutable
+          && same_context context entry_context
+          && default = []
+          && List.length arms = 2
+      | _ -> false)
+
 let validate_fc05_typed (program : P.v2_program) =
   let* action = validate_fc05_action program.P.actions in
   let expected_owner = canonical_action_owner action in
@@ -1623,6 +1646,25 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                           fragment_result, None
                       | Some (Family_located diagnostic) ->
                           Error teach_err, Some diagnostic
+                      | None when is_fc05_vault_skeleton program -> (
+                          (* Contract-context fail-closed (2026-09-13): the
+                             program announces the FC05 vault skeleton
+                             (Claim/Cancel action, two arms) but its arms do
+                             not satisfy a frozen vault shape. The GEN-1
+                             general case route must not rescue it into a
+                             vacuous accept-all residual — refuse with the
+                             located FC05 diagnostic instead. *)
+                          match program.P.body with
+                          | [ P.V2_case { span = case_span; _ } ] ->
+                              Error teach_err,
+                              Some
+                                (B.Diagnostic.error
+                                   ~code:(F.error_code teach_err)
+                                   ~message:(F.error_message teach_err)
+                                   ~primary:(diagnostic_loc_of_span case_span)
+                                   ~origin:B.Diagnostic.Lowering
+                                   ~language_id:"pascard" ())
+                          | _ -> Error teach_err, None)
                       | None -> (
                           match try_general_case_fragment ~scope program with
                           | Some (Family_built fragment_result) ->
