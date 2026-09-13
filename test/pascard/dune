@@ -645,3 +645,13 @@
        %{dep:../../test/pascard/test_family_fc05_dispatch.ml}
        (setenv OUNIT_RUNNER sequential
         (run %{test})))))))))
+
+; RT-P1 (2026-09-12 defect campaign): legacy-surface retirement
+; diagnostic; generic E010 gone for the legacy class.
+(test
+ (name test_rt_p1_legacy_retire)
+ (modules test_rt_p1_legacy_retire)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential (run %{test}))))

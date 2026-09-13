@@ -541,6 +541,67 @@ let looks_like_script_argument_surface (src : string) : bool =
   in
   has_plutus state || has_with_as_do state || has_params_scriptcontext state
 
+(* ------------------------------------------------------------------ *)
+(* RT-P1 / L31 (2026-09-12 defect campaign): retired legacy surface.    *)
+(* ------------------------------------------------------------------ *)
+
+(** Stable retirement diagnostic for the legacy line-oriented PROGRAM
+    surface (contrast AdaBasic's ABAS-CLI-LEGACY-RETIRE). *)
+let legacy_retire_code = "PASC-CLI-LEGACY-RETIRE"
+
+(** Migration guidance carried by the retirement diagnostic. The final
+    clause keeps honest guidance for an author who is writing {e current}
+    v2 syntax and merely dropped the [;] after the program name. *)
+let legacy_retire_message : string =
+  "legacy line-oriented PROGRAM surface is retired (v2-only product \
+   default); migrate to the current v2 syntax — see \
+   examples/pascard/README.md for the supported shape and \
+   examples/pascard/legacy/ for archived samples — or, if you are writing \
+   current v2 syntax, check the ';' after the program name and the \
+   params/const/begin headers"
+
+let legacy_retire_diagnostics ~filename : Diagnostic.t list =
+  [
+    Diagnostic.error ~code:legacy_retire_code ~message:legacy_retire_message
+      ~primary:
+        { filename; line_start = 1; line_end = 1; col_start = 1; col_end = 2 }
+      ~origin:Diagnostic.Parser ~language_id ();
+  ]
+
+let legacy_surface_tokens (src : string) : Parser.token list =
+  List.rev (fold_surface_tokens src ~f:(fun st tok -> tok :: st) [])
+
+(** Positive, token-shaped discriminator for the retired surface: the first
+    meaningful token is [PROGRAM] and the header does not match the current
+    shape [program <name>; <params|plutus|const …>] — either the [';']
+    after the program name is missing, or [begin] follows it directly with
+    no params/plutus header. Every source classified legacy is one the
+    current grammar would refuse anyway, so this diagnostic can never
+    shadow a compilable current source (RT-P1). *)
+let looks_like_legacy_surface (src : string) : bool =
+  let rec significant = function
+    | [] -> []
+    | Parser.NEWLINE :: rest -> significant rest
+    | tok :: rest -> tok :: significant rest
+  in
+  let rec skip_newlines = function
+    | Parser.NEWLINE :: rest -> skip_newlines rest
+    | toks -> toks
+  in
+  match significant (legacy_surface_tokens src) with
+  | Parser.PROGRAM :: Parser.IDENT _ :: rest -> (
+      (* After the program name: the current shape requires [';'] and then
+         a params/plutus/const header — [begin] directly after (even across
+         newlines) is the retired Wirth form; no [';'] at all is the retired
+         line-oriented form. *)
+      match rest with
+      | Parser.SEMI :: rest2 -> (
+          match skip_newlines rest2 with
+          | Parser.BEGIN_KW :: _ -> true
+          | _ -> false)
+      | _ -> true)
+  | _ -> false
+
 (** The two supported current v2 syntax families and the one deterministic
     rule that picks between them (R1 parse-route repair). Shared by
     [compile_source_v2], [check_source], and the shipped CLI parse via the
@@ -566,8 +627,16 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
     (src : string) : Compile.compile_outcome =
   (* Singular v2 owner (OX-E03/E09): [select_current_route], then exactly
      one parser. The chosen owner's error is final — no residual, RD,
-     recovery-vault, or Menhir-after-canonical fallback. *)
-  match select_current_route ~filename src with
+     recovery-vault, or Menhir-after-canonical fallback. RT-P1: retired
+     legacy-surface sources are refused up front with the named retirement
+     diagnostic instead of a generic [PASC-P5-E010] from the v2 parser. *)
+  if looks_like_legacy_surface src then
+    {
+      artifacts = None;
+      diagnostics = legacy_retire_diagnostics ~filename;
+    }
+  else
+    match select_current_route ~filename src with
   | Error hit -> nongoal_outcome hit
   | Ok Route_script_record -> (
       match Parse_checked.menhir_of_string_detailed ~filename src with
@@ -675,10 +744,12 @@ let menhir_check_source ~filename src =
             ())
 
 let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
-  match select_current_route ~filename src with
-  | Error hit -> (nongoal_outcome hit).diagnostics
-  | Ok Route_script_record -> menhir_check_source ~filename src
-  | Ok Route_canonical_current -> Canonical_v2.check_source ~filename src
+  if looks_like_legacy_surface src then legacy_retire_diagnostics ~filename
+  else
+    match select_current_route ~filename src with
+    | Error hit -> (nongoal_outcome hit).diagnostics
+    | Ok Route_script_record -> menhir_check_source ~filename src
+    | Ok Route_canonical_current -> Canonical_v2.check_source ~filename src
 
 (** Syntax-only parse result for either supported current family. Private to
     the product unit: the public facade ([Pascard]) does not re-export it, and
@@ -695,17 +766,20 @@ type parsed_current =
     and no typing, lowering, or backend compile runs here. *)
 let parse_source ?(filename = "<input>") (src : string) :
     (parsed_current, Diagnostic.t list) result =
-  match select_current_route ~filename src with
-  | Error hit -> Error (nongoal_outcome hit).diagnostics
-  | Ok Route_script_record -> (
-      match Parse_checked.menhir_of_string_detailed ~filename src with
-      | Ok d ->
-          Ok (Parsed_script_record (Parse_checked.program_of_detailed d))
-      | Error err -> Error [ Parse_checked.diagnostic_of_parse_error err ])
-  | Ok Route_canonical_current -> (
-      match Canonical_v2.parse ~filename src with
-      | Ok parsed -> Ok (Parsed_canonical_current parsed)
-      | Error err -> Error (diagnostics_of_bridge_error ~filename err))
+  if looks_like_legacy_surface src then
+    Error (legacy_retire_diagnostics ~filename)
+  else
+    match select_current_route ~filename src with
+    | Error hit -> Error (nongoal_outcome hit).diagnostics
+    | Ok Route_script_record -> (
+        match Parse_checked.menhir_of_string_detailed ~filename src with
+        | Ok d ->
+            Ok (Parsed_script_record (Parse_checked.program_of_detailed d))
+        | Error err -> Error [ Parse_checked.diagnostic_of_parse_error err ])
+    | Ok Route_canonical_current -> (
+        match Canonical_v2.parse ~filename src with
+        | Ok parsed -> Ok (Parsed_canonical_current parsed)
+        | Error err -> Error (diagnostics_of_bridge_error ~filename err))
 
 let check_file (path : string) : Diagnostic.t list =
   match
