@@ -214,12 +214,12 @@ type step_err =
 (* UPLC small-value helpers                                                   *)
 (* -------------------------------------------------------------------------- *)
 
-(** UPLC integer division family: ALL FOUR builtins truncate toward zero
-    (divide = quotient; mod = remainder, sign of the dividend) — unlike
-    OCaml's floor [Z.div]/[Z.mod_]. Zarith's [Z.div]/[Z.rem] are exactly
-    the UPLC semantics (note: zarith [Z.div]/[Z.rem] themselves truncate
-    toward zero — unlike OCaml stdlib's floor (/) and (mod)). Division by
-    zero is a hard failure on chain. *)
+(** UPLC integer division family. Per Plutus: [divideInteger]/[modInteger]
+    are FLOOR division/modulo (sign of the divisor), while
+    [quotientInteger]/[remainderInteger] truncate toward zero (sign of
+    the dividend). Zarith's [Z.fdiv]/[Z.fmod] implement the floor pair;
+    [Z.div]/[Z.rem] the truncating pair. Division by zero is a hard
+    failure on chain. *)
 let uplc_div name op x y =
   if Z.sign y = 0 then Error (Step_fail (name ^ ": divide by zero"))
   else Ok (VConst (Uplc_ast.Integer (op x y)))

@@ -12,9 +12,18 @@ This document provides an overview of the example CABOL contracts that successfu
 - Always returns success (ACCEPT)
 - Useful as a baseline test
 
-**UPLC Output**: 
+**UPLC Output** (abbreviated; compiled at 2026-09 with the V3 ScriptContext-decoding preamble, version 1.1.0):
 ```
-(program 1.0.0 (lam CONTRACT_DATUM (lam CONTRACT_REDEEMER (lam CONTRACT_CONTEXT (con ? )))))
+(program 1.1.0
+(lam ctx_0
+  [(lam v3_ctx_pair_1177
+     [(lam v3_ctx_tag_1178
+        [(lam v3_shape_tag_equal_74_1179
+           (force
+             [(force (builtin ifThenElse))
+               v3_shape_tag_equal_74_1179
+  … (v3 ScriptContext preamble continues; full output in the compiled .uplc)
+    [(builtin unConstrData) ctx_0]]))
 ```
 
 ### 2. Minimal Reject (`test/contracts/minimal.cabol`)
@@ -25,9 +34,18 @@ This document provides an overview of the example CABOL contracts that successfu
 - Tests error handling
 - Demonstrates rejection flow
 
-**UPLC Output**:
+**UPLC Output** (abbreviated; V3 preamble, version 1.1.0):
 ```
-(program 1.0.0 (lam CONTRACT_DATUM (lam CONTRACT_REDEEMER (lam CONTRACT_CONTEXT (error)))))
+(program 1.1.0
+(lam ctx_0
+  [(lam v3_ctx_pair_1177
+     [(lam v3_ctx_tag_1178
+        [(lam v3_shape_tag_equal_74_1179
+           (force
+             [(force (builtin ifThenElse))
+               v3_shape_tag_equal_74_1179
+  … (v3 ScriptContext preamble continues; full output in the compiled .uplc)
+    [(builtin unConstrData) ctx_0]]))
 ```
 
 ## Arithmetic Contracts

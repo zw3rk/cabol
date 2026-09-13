@@ -10,9 +10,9 @@ Advertised by `initialize` and verified live:
 | Capability | Status | Notes |
 |------------|--------|-------|
 | Document sync (open/close/change) | DONE | Full-content sync, no incremental yet |
-| Diagnostics | PARTIAL | Parse errors + a small semantic check. Does NOT yet match the full validator chain `cabol compile` runs (see GAP entries) |
+| Diagnostics | DONE | Same validator chain `cabol compile` runs: parse → semantic validation → unsafe-type check → CPS transform/well-formedness. Stages accumulate; an internal exception surfaces as a `cabol-internal` diagnostic instead of wiping earlier results (H8) |
 | Go to definition | DONE | Variables, paragraphs, condition-names |
-| Find references | DONE | Same scope; handled in `on_unknown_request` |
+| Find references | DONE | Definitions and operand occurrences with real source locations (operands carry the enclosing node's location since H7) |
 | Hover | DONE | Symbol kind + PIC clause example |
 | Document symbols | DONE | Hierarchical (level-01 → subordinates) |
 | Folding range | DONE | Division, section, paragraph blocks |

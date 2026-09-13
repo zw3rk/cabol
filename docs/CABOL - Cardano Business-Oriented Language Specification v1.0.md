@@ -1,3 +1,12 @@
+> **⚠ SPEC-DOC CORRECTION (LD-C6, 2026-09).** This document is a historical
+> design specification and contradicts the implemented language in places:
+> the implemented keyword is **CONTRACT-ID** (not `PROGRAM-ID`), and the
+> **FILE SECTION / FD "repurposed for UTxOs" design below was NEVER BUILT** —
+> the implemented grammar has no FILE SECTION; transaction context comes
+> through the LINKAGE SECTION and the built-in V3 ledger vocabulary. The
+> implemented grammar is `docs/CABOL - Formal Grammar Specification.md`;
+> `lode/STATE.md` is the authoritative feature record.
+
 # **CABOL: Cardano Business-Oriented Language Specification v1.0**
 
 ## **1\. Introduction & Philosophy**
@@ -27,7 +36,7 @@ Every CABOL program is composed of four distinct divisions, ensuring a clean sep
 Contains metadata about the contract. It is primarily for documentation and has no impact on UPLC compilation, but is mandatory for code clarity.
 
 IDENTIFICATION DIVISION.  
-PROGRAM-ID. VESTING-CONTRACT.  
+CONTRACT-ID. VESTING-CONTRACT.  
 AUTHOR. A. TURING.  
 DATE-WRITTEN. 2025-06-19.  
 REMARKS. A simple time-locked vesting contract.
@@ -55,7 +64,7 @@ INPUT-OUTPUT SECTION.
 
 Describes all data structures used by the program. This is the most critical division for mapping to UPLC types.
 
-#### **FILE SECTION (Repurposed for UTxOs)**
+#### **FILE SECTION (Repurposed for UTxOs)** — *NOT IMPLEMENTED (never built; see correction banner)*
 
 Defines the record structure for UTxOs in the transaction's inputs and outputs.
 

@@ -4,8 +4,10 @@
     categories, builds a symbol table, and checks that arithmetic operations
     have numeric operands and MOVEs are type-compatible.
 
-    All type violations are reported as warnings to avoid breaking existing
-    contracts — the UPLC codegen will still proceed. *)
+    Type violations are collected as warnings. They are advisory ONLY
+    when type-safety is not required: on the type-safe routes
+    ([require_type_safe] — the compile/run/blueprint/CPS paths that
+    demand it) any warning fails the compile with exit 1. *)
 
 open Cabol_common.Ast
 
