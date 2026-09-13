@@ -63,7 +63,7 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   INSPECT bodies (`| _ -> acc`) → updates lost per iteration, non-termination
   possible. `src/cps/transform_perform.ml:189-210,416`. Fix: recurse through those
   containers in `collect_body_mutations`.
-- [ ] **H5** Seven UPLC builtins unreachable from any CABOL surface (AppendString,
+- [x] **H5** Seven UPLC builtins unreachable from any CABOL surface (AppendString,
   EqualsString, EncodeUtf8, DecodeUtf8, ChooseData, ChooseUnit, MkNilPairData) —
   violates the "expose every builtin" rule. `src/uplc/uplc_ast.ml:112-148`;
   `src/cps/cps_ast.ml:43-46`; `src/uplc/codegen_textual.ml:109-195`. Fix: add
@@ -71,11 +71,11 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 - [x] **H6** The 114-file `test/golden/*.uplc` corpus is never recompiled+diffed in
   any gate; `scripts/regression_test.sh` referenced only by USAGE.md; only the 7
   sourcemap goldens are wired. Fix: Makefile/CI/dune diff gate over the corpus.
-- [ ] **H7** LSP `textDocument/references` returns dummy-loc junk (URI `""`, LSP
+- [x] **H7** LSP `textDocument/references` returns dummy-loc junk (URI `""`, LSP
   line −1) for most occurrences while the capability is advertised and README says
   DONE. `src/lsp/lsp_utils.ml:91`; `src/lsp/lsp_protocol.ml:14`;
   `src/lsp/cabol_lsp_server.ml:370`. Fix: stop advertising or thread real locations.
-- [ ] **H8** `analyze_document` outer `with _ -> (None, [])` wipes all diagnostics
+- [x] **H8** `analyze_document` outer `with _ -> (None, [])` wipes all diagnostics
   (incl. earlier stages) on any internal exception; inner `type_diags … with _ -> []`
   same class. `src/lsp/diagnostics.ml:183-187,221`. Fix: per-stage catch, keep
   accumulated diagnostics, internal-error diagnostic on unexpected exn.
@@ -338,6 +338,12 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
 **L61** unlabeled build-only executables (`test/integration/dune:9-12`;
 `test/unit/dune:1-4`).
 
+### LOW remediation dispositions — controller substrate (2026-09-13, second pass)
+
+- **L3** [x] 639d07ecd — batch distinguishes a missing path (names it) from an existing path without .cabol files, and no longer dies on the uncaught Sys_error from Sys.is_directory. +both messages through the real CLI (reg_M6_L3_cli_edges).
+- **L6** [x] 91a3dbd0b — verified-unreachable CondQualified arm retained for match exhaustiveness with the analysis recorded in-code; build-level assertion.
+- **L10** [x] 91a3dbd0b — dead context cont field removed from type/mli/construction site; build-level; full @runtest green.
+
 ### LOW remediation dispositions — Karda lane (2026-09-13)
 
 - **L38** [x] 1c0838316 — dead `ignore raise_parse` effect removed; build-level (warning-clean).
@@ -549,3 +555,6 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
  → REMEDIATED: 1b512ef1f (KAR) — residual error under fixture → exit-3 fidelity refusal, never bare Failure; R reg_RT_K1 (K19/K20).
  → REMEDIATED: 1b512ef1f (KAR) — deviation accepted: documented-loudly (KARD-E2400 stderr warning) because GEN-8 pins exit-0 for the K22 shape; R reg_RT_K2_flagship_honored.
  → REMEDIATED: 1b512ef1f (KAR) — fixture from the source's own literals (K19 prints fixture=[FIXTURE-FROM-SOURCE], exit 0); mismatch → exit-3; R reg_RT_K1_LD_K4_fixture_literals.
+ → REMEDIATED: 8ef525cad — EXPOSED (no carve-out): all seven previously-unreachable builtins have CALL surface (append-string, equals-string, encode-utf8, decode-utf8, choose-data 7-operand eager dispatch with codegen branch-lambda wrapping, choose-unit compiler-supplied unit, mk-nil-pair-data nullary). Evaluator bugs surfaced and fixed to Plutus semantics (chooseUnit arity 3→2, chooseData 6→7 with the missing string branch, branch thunk now applied to unit). +O0 structural pins for all seven + choose-unit value-passthrough REJECT-guarded semantic eval, −7 wrong-usage refusals naming the op, R all-seven repro (reg_H5_seven_builtins_exposed, 16 cases). Documented residuals: Data model has no String variant (string branch accepted but unreachable); chooseList latent convention recorded, not changed.
+ → REMEDIATED: 8ef525cad — check_operand threads the enclosing node's real location; dummy-loc operand results gone; capability stays advertised. +real lines / multi-statement spread, −no dummy locations survive (reg_H7_lsp_references_real_locs, 3 cases). README table refreshed under L23.
+ → REMEDIATED: 8ef525cad — analyze_document catches per stage, accumulates, skips downstream after internal failure, converts unexpected exns into visible cabol-internal diagnostics; the outer (None, []) wipe is gone. +multi-stage accumulation, −CPS refusal keeps its source / parse failures never wiped, R reg_H8_diagnostics_never_wiped (4 cases). Caveat recorded in file header: unhandled-exn arm not end-to-end triggerable without injecting a production bug.
