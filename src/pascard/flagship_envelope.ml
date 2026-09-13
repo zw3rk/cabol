@@ -7,13 +7,19 @@
     replacement, and the flat/double-CBOR size metrics — is shared with the
     other FEs through the backend; this file keeps the PasCard
     expectation/metric/report vocabulary, its fixture table and canonical
-    source proofs, and the report codecs. *)
+    source proofs, and the report codecs.
+
+    Since M61 the envelope vocabulary core (canonical size/exunits types,
+    ceiling verdict arithmetic, and the canonical strict Source Map v3
+    metrics decoder) is the shared parameterised backend module
+    [Flagship_envelope_core]; this facade keeps the pinned PasCard-spelled
+    interface and maps it onto that core. *)
 
 module Arts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
+module Core = Cabol_backend.Flagship_envelope_core
 module Diagnostic = Cabol_backend.Diagnostic
 module Eval = Cabol_backend.Eval_reference
-module Source_map = Cabol_backend.Source_map_v3
 module U = Cabol_uplc.Uplc_ast
 module Process = Flagship_process
 module Pluc = Cabol_backend.Pluc_process
@@ -135,20 +141,20 @@ let source_map_gap =
   "v1 parser→AST→lower residual route does not emit a source map "
   ^ "(retired public path; v2 Menhir emits source maps)"
 
+(* Canonical strict Source Map v3 validation is the shared backend decoder
+   (M61 [Flagship_envelope_core]); PasCard's pinned record spelling maps
+   from the canonical metrics at this seam. *)
 let validate_source_map_v3 text =
-  match Source_map.decode ~empty_policy:Source_map.Require_nonempty text with
-  | Error error -> Error (Source_map.error_to_string error)
-  | Ok parsed ->
+  match Core.validate_source_map text with
+  | Ok metrics ->
       Ok
-        { byte_count = parsed.stats.byte_count;
-          source_count = parsed.stats.source_count;
-          name_count = parsed.stats.name_count;
-          decoded_vlq_segments = parsed.stats.segment_count }
+        { byte_count = metrics.byte_count;
+          source_count = metrics.source_count;
+          name_count = metrics.name_count;
+          decoded_vlq_segments = metrics.segment_count }
+  | Error message -> Error message
 
-let mapped_source_map_names text =
-  match Source_map.decode ~empty_policy:Source_map.Require_nonempty text with
-  | Error error -> Error (Source_map.error_to_string error)
-  | Ok parsed -> Ok parsed.mapped_names
+let mapped_source_map_names text = Core.mapped_source_map_names text
 
 let source_map_status = function
   | None -> Source_map_unavailable source_map_gap
@@ -262,10 +268,14 @@ let ceiling_for : flagship -> ceilings option = function
       Some { pretty_text = 18000; compact_text = 3500; flat = 450; double_cbor = 470 }
   | Fc05 -> None
 
+(* Ceiling verdict arithmetic is the shared core (M61); the PasCard-spelled
+   status vocabulary maps from the canonical verdict at this seam. *)
 let check_ceiling_status ~ceiling = function
-  | Measured_bytes observed when observed <= ceiling -> Within_ceiling
-  | Measured_bytes observed -> Ceiling_exceeded { observed; ceiling }
   | Unavailable_bytes reason -> Ceiling_unavailable reason
+  | Measured_bytes observed -> (
+      match Core.check_ceiling ~ceiling ~actual:observed with
+      | Core.Within -> Within_ceiling
+      | Core.Exceeded -> Ceiling_exceeded { observed; ceiling })
 
 let ceiling_checks (ceilings : ceilings) (artifact : artifact_metrics) =
   {

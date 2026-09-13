@@ -22,7 +22,8 @@
   enrolled_sc_fragment
   residual_line_dsl
   source_map_v3_reader
-  source_map_v3)
+  source_map_v3
+  flagship_envelope_core)
  ; Seal the operation-parameterized cores in their public facade modules.
  (preprocessor_deps pluc_process_contained_core.ml publication_fs_core.ml
    purpose_gate_names.ml)

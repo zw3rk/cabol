@@ -8,15 +8,36 @@
     pluc argv construction, cost-line handling, and the
     text/compact/flat/double-CBOR size metrics — is the shared backend
     harness [Cabol_backend.Pluc_process]; this file keeps only the Karda
-    report vocabulary, its codecs, ceilings, and evidence validation. *)
+    report vocabulary, its codecs, ceilings, and evidence validation.
+
+    Since M61 the canonical envelope vocabulary (size/exunits types) and
+    the ceiling verdict arithmetic live in the shared parameterised backend
+    module [Flagship_envelope_core]; Karda aliases the canonical types and
+    delegates the arithmetic.  The Source Map v3 metrics decoder below
+    stays Karda-side on purpose: it is deliberately more lenient than the
+    canonical [Source_map_v3_reader] validation (it tolerates empty mapping
+    segments, requires the [file] field, and pins its own diagnostic
+    vocabulary, all pinned by test_flagship_envelope).  Unifying it means
+    picking a side on pinned accept/reject behavior — recorded as a
+    divergence in REMEDIATION-LOG M61, not silently resolved here. *)
 
 module Arts = Cabol_backend.Backend_artifacts
+module Core = Cabol_backend.Flagship_envelope_core
 module Eval = Cabol_backend.Eval_reference
 module Pluc = Cabol_backend.Pluc_process
 
 type flagship = FC01 | FC03 | FC05
 type decision = Accept | Reject
-type artifact_size = Available of int | Unavailable of string
+
+(* Canonical shared envelope vocabulary (M61): Karda's pinned spellings are
+   exactly the canonical [Flagship_envelope_core] types (rebound so the
+   constructors stay in scope unqualified). *)
+type artifact_size = Core.size = Available of int | Unavailable of string
+
+type exunits =
+  Core.exunits =
+    Measured of { cpu : int; memory : int }
+  | Uncosted of string
 
 type source_map_metrics = {
   byte_size : int;
@@ -26,7 +47,6 @@ type source_map_metrics = {
 }
 
 type source_map = Present of source_map_metrics | Unavailable of string
-type exunits = Measured of { cpu : int; memory : int } | Uncosted of string
 
 type ceiling_metric = Text | Compact | Flat | Double_cbor | Source_map
 
@@ -368,17 +388,9 @@ let observed_decision = function
   | Eval.Unsupported reason ->
       Error ("Eval_reference outcome is unsupported: " ^ reason)
 
-(* The size-metric core computes the shared backend [Pluc.size]; Karda's
-   report vocabulary is nominal, so map it at the seam. *)
-let artifact_size_of (size : Pluc.size) : artifact_size =
-  match size with
-  | Pluc.Available n -> Available n
-  | Pluc.Unavailable reason -> Unavailable reason
-
-let flat_and_double_cbor_sizes
-    (flat : (bytes, string) result) : artifact_size * artifact_size =
-  match Pluc.flat_and_double_cbor flat with
-  | flat, double_cbor -> (artifact_size_of flat, artifact_size_of double_cbor)
+(* Flat/double-CBOR sizes come straight from the shared backend
+   [Pluc.flat_and_double_cbor]; since M61 [artifact_size] is the canonical
+   [Core.size], so no vocabulary mapping is needed at this seam. *)
 
 let make_evidence ?(pluc_path = "pluc") ~flagship ~scenario ~expected
     (artifacts : Arts.t) (evaluation : Eval.t) =
@@ -388,7 +400,7 @@ let make_evidence ?(pluc_path = "pluc") ~flagship ~scenario ~expected
        | Error _ as error -> error
        | Ok observed ->
            let (flat_serialized, double_cbor : artifact_size * artifact_size) =
-             flat_and_double_cbor_sizes
+             Pluc.flat_and_double_cbor
                (flat_encode ~pluc_path artifacts.uplc_text)
            in
            let report =
@@ -470,9 +482,14 @@ let ceilings = function
   | FC05 -> { text_bytes = 24200; compact_bytes = 13500; flat_bytes = 1110;
               double_cbor_bytes = 1110; source_map_bytes = 11000 }
 
+(* Ceiling verdict arithmetic is the shared core (M61); Karda's
+   metric/status vocabulary wraps the canonical verdict at this seam. *)
 let check metric actual ceiling =
-  { metric; status = if actual <= ceiling then Within { actual; ceiling }
-                     else Exceeded { actual; ceiling } }
+  { metric;
+    status =
+      (match Core.check_ceiling ~ceiling ~actual with
+       | Core.Within -> Within { actual; ceiling }
+       | Core.Exceeded -> Exceeded { actual; ceiling }) }
 
 let optional_check metric ceiling = function
   | Available actual -> check metric actual ceiling
