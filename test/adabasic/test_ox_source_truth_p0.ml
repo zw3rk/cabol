@@ -497,7 +497,8 @@ END CONTRACT
 
 let test_malformed_context_owned_lowering _ =
   (* CONTEXT residual failure must be final with Lowering origin — not a
-     Parser-origin ABAS-CHECK fallthrough. *)
+     Parser-origin parse-check fallthrough (the generic ABAS-CHECK envelope
+     was retired by MENV; codes are precise on every route). *)
   let src =
     {|CONTRACT BadCtx
 TARGET Cardano.PlutusV3

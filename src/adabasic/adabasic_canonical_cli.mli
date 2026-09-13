@@ -17,14 +17,16 @@ val parse_summary : Syntax_ast.program -> string
 val check_source :
   filename:string -> string -> (Basic_core.contract, Syntax.error) result
 
-(** Parser-phase diagnostic wrapper: one Parser-origin [ABAS-CHECK] Error and
-    no artifacts. The installed signature is retained for compatibility.
-    Basic-check failures must use {!typing_error_outcome}. *)
+(** Parser-phase diagnostic wrapper: one Parser-origin Error carrying the
+    precise [ABAS-E*] code and no artifacts. (MENV: these outcomes used to
+    be wrapped in a generic [ABAS-CHECK] envelope; the envelope was retired
+    so precise codes win on every route.) Basic-check failures must use
+    {!typing_error_outcome}. *)
 val check_error_outcome : Syntax.error -> Compile.compile_outcome
 
-(** The source-compatible semantic-check counterpart to
-    {!check_error_outcome}. It preserves the same [ABAS-CHECK] envelope and
-    located inner error, but records [Diagnostic.Typing] origin. *)
+(** The semantic-check counterpart to {!check_error_outcome}: same precise
+    [ABAS-E*] code and located error, but records [Diagnostic.Typing]
+    origin. *)
 val typing_error_outcome : Syntax.error -> Compile.compile_outcome
 
 val format_source :

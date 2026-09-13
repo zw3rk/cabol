@@ -425,8 +425,10 @@ END CONTRACT
   match outcome.diagnostics with
   | [] -> assert_failure "malformed compile produced no diagnostic"
   | diagnostic :: _ ->
-      assert_equal ~msg:"public compatibility envelope" "ABAS-CHECK"
-        diagnostic.code;
+      (* MENV: precise code wins on every route; the generic ABAS-CHECK
+         envelope is retired. *)
+      assert_equal ~msg:"public compatibility envelope"
+        "ABAS-E-UNSUPPORTED-CHAR" diagnostic.code;
       assert_equal ~msg:"parser origin" Diagnostic.Parser diagnostic.origin;
       (match diagnostic.primary with
        | None -> assert_failure "malformed diagnostic has no primary location"

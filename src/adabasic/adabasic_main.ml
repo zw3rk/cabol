@@ -261,19 +261,6 @@ let default_uplc_path (src : string) : string =
   in
   base ^ ".uplc"
 
-let compatibility_check_envelope (outcome : Compile.compile_outcome) =
-  let diagnostics =
-    List.map
-      (fun (diagnostic : Diagnostic.t) ->
-        match diagnostic.origin with
-        | Diagnostic.Parser | Diagnostic.Typing
-          when String.starts_with ~prefix:"ABAS-E" diagnostic.code ->
-            { diagnostic with code = "ABAS-CHECK" }
-        | _ -> diagnostic)
-      outcome.diagnostics
-  in
-  { outcome with diagnostics }
-
 let cmd_version () =
   print_endline version_string;
   0
@@ -364,7 +351,6 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
         | Some output ->
             Adabasic_canonical_cli.compile_source_for_output ~output_file:output
               ~filename:path src
-            |> compatibility_check_envelope
         | None -> Adabasic_canonical_cli.compile_source ~filename:path src
       in
       let emit_blueprint () =

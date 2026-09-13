@@ -95,7 +95,7 @@ let compile ?(compiler = "ocamlopt") source output =
 
 let baseline_interfaces =
   [ ("adabasic.mli", "33f5c1f6a6442b39db7a0118dddd7dac");
-    ("adabasic_canonical_cli.mli", "dc3a0e65a22e9662900826ce92e0464a");
+    ("adabasic_canonical_cli.mli", "4371f07bc3cf0c881445eb6a8828db8e");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     ("basic_check.mli", "c22e3d67c820859c4d54d5fa46cc7430");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");

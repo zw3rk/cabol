@@ -403,7 +403,9 @@ END CONTRACT
       match out.diagnostics with
       | [] -> assert_failure "expected a diagnostic"
       | d :: _ -> (
-          assert_equal ~msg:"public check envelope" "ABAS-CHECK" d.code;
+          (* MENV: precise code wins on every route; the generic ABAS-CHECK
+             envelope is retired. *)
+          assert_equal ~msg:"public check envelope" "ABAS-E-NARROW" d.code;
           assert_bool "inner narrow code in message"
             (includes d.message "ABAS-E-NARROW");
           assert_bool "message names the purpose disagreement"

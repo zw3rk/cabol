@@ -759,3 +759,13 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
        %{dep:../../src/adabasic/residual_sc_surface.ml}
       (setenv OUNIT_RUNNER sequential
        (run %{test}))))))))
+
+(test
+ (name test_menv_precise_codes)
+ (modules test_menv_precise_codes)
+ (libraries cabol.adabasic unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_MENV_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
