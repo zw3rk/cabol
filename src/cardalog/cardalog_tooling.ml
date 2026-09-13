@@ -1133,6 +1133,43 @@ let compile_artifact_of_prepared prepared =
        source_map = artifact.source_map; build_fingerprint = artifact.build_fingerprint;
        residual_mode = Bounded_auth_cps.residual_mode prepared.compiled }
 
+(* RT-D1 (defect campaign 2026-09-13, runtime-verified C13/C14): bounded-auth
+   used to claim narrowing-surface programs — files whose [:- context(Ctx).]
+   prelude or [script(...)] goal selects the m8 narrowing route — and refuse
+   them as CLOG-LC2-E-SHAPE "bounded-auth selects its derived authorization
+   rule; source queries are outside this finite route", mis-describing the
+   narrowing prelude as a source query. Narrowing files now get a dedicated,
+   final refusal naming the route that owns them: the public [--source]
+   compile profile ([compile_public_structured] → [public_narrowing_compile]
+   → [Residual_sc_narrowing]). The default route still does not lower the
+   narrowing surface — no new evidence is built here. [Phase_parse] is the
+   established "terminal at this boundary" phase: neither the compile
+   fallthrough nor the plan general-route may attempt another lowerer. *)
+let narrowing_marker_line source =
+  let rec go n = function
+    | [] -> 1
+    | line :: rest ->
+        if Residual_sc_narrowing.is_marker line then n else go (n + 1) rest
+  in
+  go 1 (String.split_on_char '\n' source)
+
+let narrowing_route_failure ~input_file source =
+  let line = narrowing_marker_line source in
+  { phase = Phase_parse;
+    code = "CLOG-SC-NARROW-ROUTE";
+    span =
+      { Syntax.start_pos = { filename = input_file; line; column = 1 };
+        end_pos = { filename = input_file; line; column = 1 } };
+    message =
+      Printf.sprintf
+        "narrowing-surface program (its `:- context(...)` prelude or \
+         `script(...)` goal starts at line %d); the default cardalog routes \
+         (compile, check, plan, eval) do not lower the narrowing surface — \
+         use the public `--source` compile profile (cardalog compile --source \
+         FILE ... --family-diagnostic), which owns the Residual_sc_narrowing \
+         route, or the typed/family port for this contract"
+        line }
+
 let prepare_bounded_auth_structured ~input_file =
   match read_file input_file with
   | Error message ->
@@ -1143,6 +1180,8 @@ let prepare_bounded_auth_structured ~input_file =
           span = default_failure_span input_file;
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
+  | Ok source when Surface.has_narrowing_header source ->
+      Error (narrowing_route_failure ~input_file source)
   | Ok source -> (
       match Syntax.parse ~filename:input_file source with
       | Error parse_error ->

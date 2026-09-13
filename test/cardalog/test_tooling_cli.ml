@@ -2025,6 +2025,128 @@ let reg_M46_signer_line_in_fragment_errors _ctxt =
             ^ ")"))
 
 (* ------------------------------------------------------------------ *)
+(* RT-D1 — narrowing-surface programs get a dedicated, honest route      *)
+(* refusal instead of the mis-describing CLOG-LC2-E-SHAPE "source        *)
+(* queries" text (runtime-verified C13/C14).                             *)
+
+(** C13 repro text (archived runtime evidence,
+    lode/critical-review/language-idiomaticity-review-2026-09-12/,
+    verification/cardalog.log C13): the FC01 vesting narrowing port. *)
+let rtd1_c13_fc01_port =
+  "% FC01 port — m8 narrowing: spending just-datum, vesting_datum fields.\n\
+   :- plutus(v3).\n\
+   :- context(Ctx).\n\
+   \n\
+   script(Ctx, spending(_Ref, just(D))),\n\
+   datum(D, vesting_datum(Beneficiary, Deadline)),\n\
+   tx(Ctx, Tx),\n\
+   signatories(Tx, Signers), member(Beneficiary, Signers),\n\
+   validity_from(Tx, From), From >= Deadline.\n"
+
+(** C14 repro text (same archived evidence, C14): the FC07 gift narrowing
+    port. *)
+let rtd1_c14_fc07_port =
+  "% FC07 gift — m8 narrowing: one-field gift_datum, then member of signers.\n\
+   :- plutus(v3).\n\
+   :- context(Ctx).\n\
+   \n\
+   script(Ctx, spending(_Ref, just(D))),\n\
+   datum(D, gift_datum(Beneficiary)),\n\
+   tx(Ctx, Tx),\n\
+   signatories(Tx, Signers), member(Beneficiary, Signers).\n"
+
+(** RT-D1 `+`: the supported routes are unchanged — bounded-auth still
+    compiles, the FC03 general route still compiles and plans, and a
+    genuine typed bounded-auth source query keeps its honest E-SHAPE
+    refusal (only NARROWING files move to the dedicated diagnostic). *)
+let test_rtd1_supported_routes_unchanged _ctxt =
+  with_file ".clog" rtd1_c13_fc01_port (fun _ -> ());
+  let out = Filename.temp_file "rtd1_ok_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let bounded = run [ "compile"; "examples/cardalog/bounded_auth.clog"; "-o"; out ] in
+      assert_equal ~msg:"RT-D1: bounded-auth route unchanged" ~printer:string_of_int
+        0 bounded.status;
+      let fc03 =
+        run
+          [
+            "compile";
+            "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog";
+            "-o"; out;
+          ]
+      in
+      assert_equal ~msg:"RT-D1: FC03 general route unchanged"
+        ~printer:string_of_int 0 fc03.status;
+      (* A typed bounded-auth source query is NOT a narrowing program: it
+         keeps the honest typed-route E-SHAPE refusal. *)
+      let typed_query =
+        "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+         pred allow_member(payment_key_hash::in) is semidet.\n\
+         pred authorized_now(payment_key_hash::out) is semidet.\n\
+         allow_member(alice).\n\
+         authorized_now(Key) :- tx_signatory(Key), allow_member(Key).\n\
+         ?- authorized_now(Key).\n"
+      in
+      with_file ".clog" typed_query (fun path ->
+          let refused = run [ "compile"; path ] in
+          assert_bool "RT-D1: typed source query still refused"
+            (refused.status <> 0);
+          assert_bool "RT-D1: typed query keeps the typed-route code"
+            (contains refused.stderr "CLOG-LC2-E-SHAPE");
+          assert_bool
+            "RT-D1: typed query is not mis-routed to the narrowing refusal"
+            (not (contains refused.stderr "CLOG-SC-NARROW-ROUTE"))))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** RT-D1 `−`: a narrowing file gets the honest, specific refusal — the
+    dedicated CLOG-SC-NARROW-ROUTE code naming the route the file needs —
+    never the mis-describing E-SHAPE text. *)
+let test_rtd1_narrowing_gets_dedicated_refusal _ctxt =
+  with_file ".clog" rtd1_c13_fc01_port (fun path ->
+      let result = run [ "compile"; path ] in
+      assert_bool "RT-D1: narrowing file refuses" (result.status <> 0);
+      assert_bool
+        "RT-D1: refusal carries the dedicated code"
+        (contains result.stderr "CLOG-SC-NARROW-ROUTE");
+      assert_bool
+        "RT-D1: refusal names the public --source narrowing route"
+        (contains result.stderr "--source");
+      assert_bool
+        "RT-D1: the mis-describing E-SHAPE text is gone"
+        (not (contains result.stderr "CLOG-LC2-E-SHAPE"));
+      assert_bool
+        "RT-D1: the source-query mis-description is gone"
+        (not (contains result.stderr "source queries are outside")));
+  with_file ".clog" rtd1_c14_fc07_port (fun path ->
+      let result = run [ "plan"; path ] in
+      assert_bool "RT-D1: plan refuses the narrowing file" (result.status <> 0);
+      assert_bool
+        "RT-D1: plan carries the dedicated code"
+        (contains result.stderr "CLOG-SC-NARROW-ROUTE");
+      assert_bool
+        "RT-D1: plan never emits the mis-describing text"
+        (not (contains result.stderr "source queries are outside")))
+
+(** RT-D1 R (reg_RT_D1_narrowing_route_refusal): the original C13/C14
+    repros, verbatim: both archived narrowing ports must refuse with the
+    dedicated diagnostic and never reappear as CLOG-LC2-E-SHAPE "source
+    queries". *)
+let reg_RT_D1_narrowing_route_refusal _ctxt =
+  List.iter
+    (fun (label, source) ->
+      with_file ".clog" source (fun path ->
+          let result = run [ "compile"; path ] in
+          assert_bool (label ^ ": refuses") (result.status <> 0);
+          assert_bool
+            (label ^ ": dedicated code")
+            (contains result.stderr "CLOG-SC-NARROW-ROUTE");
+          assert_bool
+            (label ^ ": mis-describing E-SHAPE never reappears")
+            (not (contains result.stderr "CLOG-LC2-E-SHAPE"))))
+    [ ("reg_RT_D1 C13 FC01 port", rtd1_c13_fc01_port);
+      ("reg_RT_D1 C14 FC07 port", rtd1_c14_fc07_port) ]
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -2080,6 +2202,13 @@ let suite =
       >:: test_m46_error_not_pinned_to_line_one;
     "M46 reg: signer line threaded into fragment errors"
       >:: reg_M46_signer_line_in_fragment_errors;
+    (* RT-D1 — narrowing programs get the dedicated honest route refusal *)
+    "RT-D1 supported routes unchanged"
+      >:: test_rtd1_supported_routes_unchanged;
+    "RT-D1 narrowing file gets the dedicated refusal, never E-SHAPE"
+      >:: test_rtd1_narrowing_gets_dedicated_refusal;
+    "RT-D1 reg: C13/C14 narrowing repros refuse honestly"
+      >:: reg_RT_D1_narrowing_route_refusal;
   ]
 
 let () = run_test_tt_main suite
