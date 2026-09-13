@@ -187,6 +187,7 @@ let test_plan_file_without_flagship_exits_0 _ =
 
 let string_of_honesty_route = function
   | Karda_cli_honesty.Teaching_vector -> "Teaching_vector"
+  | Karda_cli_honesty.Teaching_vector_source _ -> "Teaching_vector_source"
   | Karda_cli_honesty.Teaching_fc03 -> "Teaching_fc03"
   | Karda_cli_honesty.Teaching_fc01 _ -> "Teaching_fc01"
   | Karda_cli_honesty.Teaching_fc05 _ -> "Teaching_fc05"
