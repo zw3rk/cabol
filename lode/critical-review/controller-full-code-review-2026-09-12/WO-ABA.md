@@ -92,6 +92,18 @@ packages, generics) next to the Ada name
 Doc-only, inside examples/adabasic/ (and adabasic.mli header if needed).
 Report the sections changed. `R: n/a (doc)`.
 
+### PRE-CAMPAIGN-DRIFT — three stale lane pins (controller-attributed;
+reproduce at pristine base e57b844b4, evidence in REMEDIATION-LOG.md)
+1. `a4g-fc03-cli` / help-and-complete-flag-isolation: `usage()` never
+   enumerated the `--validator Claim` factory forms.
+2. `a4g-fc05-cli` / command help: missing
+   `adabasic compile-contract FILE.abas --validator Claim` help form.
+3. `typed-immutable-const` / "REQUIRE source line is zero-based" pins
+   `original_line = 4`; verify against current line reporting and re-pin
+   if the compiler is right (or fix the reporter if wrong).
+Each re-pin must land as its own commit with rationale; never silently
+regenerate. `R` = the pin itself.
+
 ## Protocol
 
 Identical to the family protocol: `-j1`, sequential runners, per-item
