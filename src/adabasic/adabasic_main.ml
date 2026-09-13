@@ -655,8 +655,10 @@ let cmd_check path ~family_diagnostic =
     eval used to run the legacy host fold, whose [Require_cardano] case
     errors — so every policy source the compiler accepts (HAS_SIGNER /
     TX_LOWER_BOUND / VALUE_PAID_TO / SIGNER_COUNT / ALWAYS_ACCEPT) printed
-    "reject" / exit 2. Eval now shares [Surface.parse_and_compile] with
-    [compile] (agreement by construction) and observes the artifact with the
+    "reject" / exit 2. Eval now shares the canonical compile route
+    ([Adabasic_canonical_cli.compile_source]) with [compile] (agreement by
+    construction; L36: this comment previously named the retired
+    [Surface.parse_and_compile]) and observes the artifact with the
     reference CEK evaluator over a teaching ScriptContext stand-in.
 
     Context flags (all optional): [--tx-signer NAME] (repeatable) supplies

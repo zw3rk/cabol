@@ -790,3 +790,11 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
      %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
+
+(test
+ (name test_l36_single_parse)
+ (modules test_l36_single_parse)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

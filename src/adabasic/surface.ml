@@ -2485,33 +2485,31 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
               "narrowing source did not compile (expected PLUTUS V3 WITH … END \
                WITH)")
   | Adabasic_canonical_cli.Legacy_program -> (
-  match Residual_sc_surface.try_compile src with
-  | Some out -> out
-  | None -> (
-  let canonical_policy =
-    match parse_program src with
-    | Ok p -> (
-        match cardano_policy_legs p.body with
-        | Some legs -> compile_cardano_policy legs
-        | None -> None)
-    | Error _ -> None
-  in
-  match canonical_policy with
-  | Some out -> out
-  | None -> (
-  match parse_program src with
-  | Error { line; message } ->
-      {
-        Compile.artifacts = None;
-        diagnostics =
-          [
-            Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
-              ~message:(Printf.sprintf "line %d: %s" line message)
-              ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic"
-              ();
-          ];
-      }
-  | Ok p -> compile_program p)))
+      match Residual_sc_surface.try_compile src with
+      | Some out -> out
+      | None -> (
+          (* L36: the source used to be parsed twice here — once for the
+             cardano-policy projection, then once more for the fallback.
+             One parse now feeds both. *)
+          match parse_program src with
+          | Error { line; message } ->
+              {
+                Compile.artifacts = None;
+                diagnostics =
+                  [
+                    Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
+                      ~message:(Printf.sprintf "line %d: %s" line message)
+                      ~origin:Cabol_backend.Diagnostic.Parser
+                      ~language_id:"adabasic" ();
+                  ];
+              }
+          | Ok p -> (
+              match cardano_policy_legs p.body with
+              | Some legs -> (
+                  match compile_cardano_policy legs with
+                  | Some out -> out
+                  | None -> compile_program p)
+              | None -> compile_program p)))
 
 (** Teaching ScriptContext stand-in under which [parse_and_eval] observes the
     compiled artifact.
