@@ -10,8 +10,8 @@
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2))
 
 (test
- (name test_divide_floor_fold)
- (modules test_divide_floor_fold)
+ (name reg_C3_divide_floor_fold)
+ (modules reg_C3_divide_floor_fold)
  (libraries cabol.backend cabol.uplc cabol.common ounit2))
 
 (test

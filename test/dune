@@ -54,11 +54,38 @@
  (libraries cabol_parser cabol_common cabol_cps ounit2)
  (modules test_redefines))
 
+; C2/H1-H4 regression canaries from the 2026-09-12 review. One file per
+; checklist ID so each defect has a named test that fails if it returns.
 (test
- (name test_cps_review_c2_h4)
+ (name reg_C2_redefines_free_var)
+ (libraries cabol_parser cabol_common cabol_cps ounit2 unix)
+ (modules reg_C2_redefines_free_var)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name reg_H1_redefines_base_offset)
+ (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (modules reg_H1_redefines_base_offset))
+
+(test
+ (name reg_H2_set88_writes_bytestring)
+ (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (modules reg_H2_set88_writes_bytestring))
+
+(test
+ (name reg_H3_dynamic_call_bytestring)
+ (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (modules reg_H3_dynamic_call_bytestring))
+
+(test
+ (name reg_H4_perform_until_mutations)
  (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
- (modules test_cps_review_c2_h4)
+ (modules reg_H4_perform_until_mutations)
  (deps ../src/cabol.exe)
  (action
   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
@@ -147,9 +174,9 @@
 
 ; C1: COPY expansion failures fail closed (not * comments).
 (test
- (name test_preprocess_copy_fail)
+ (name reg_C1_copy_expansion_fail)
  (libraries cabol.preprocessor ounit2 unix)
- (modules test_preprocess_copy_fail)
+ (modules reg_C1_copy_expansion_fail)
  (deps ../src/cabol.exe (source_tree ../copybooks/common))
  (action
   (chdir %{workspace_root}
