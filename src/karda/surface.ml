@@ -2674,22 +2674,35 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                            legs.Family_policy.authorized)
                       legs
                 | Some _ ->
+                    (* M43 hole, named: sha256' + datum deadline + N-of-M. *)
                     let legacy =
-                      "karda: a redeemer leg with a signer threshold is not yet lowered"
+                      "karda: a redeemer leg with a signer threshold is not yet lowered; \
+                       this program composes sha256' + a datum-projected deadline + an \
+                       N-of-M threshold, which has no lowering - lower sha256' with the \
+                       datum deadline and the all-authorized threshold, or lower the \
+                       threshold alone"
                     in
                     raise_legacy ~code:"KARD-E2216"
                       ~span:(selected_leg_span signer_threshold_span)
                       ~message:legacy ~origin:Diagnostic.Lowering ~legacy
                 | None ->
+                    (* M43 hole, named: exact redeemer message + datum deadline. *)
                     let legacy =
-                      "karda: a redeemer leg with a datum validity field is not yet lowered"
+                      "karda: a redeemer leg with a datum validity field is not yet lowered; \
+                       this program composes an exact redeemer message + a datum-projected \
+                       deadline, which has no lowering - pair the datum deadline with \
+                       sha256' instead, or state the message leg alone"
                     in
                     raise_legacy ~code:"KARD-E2216"
                       ~span:(selected_leg_span validity_span) ~message:legacy
                       ~origin:Diagnostic.Lowering ~legacy)
              else if legs.Family_policy.threshold <> authorized_len then
+               (* M43 hole, named: redeemer message/sha256' + N-of-M threshold. *)
                let legacy =
-                 "karda: a redeemer leg with a signer threshold is not yet lowered"
+                 "karda: a redeemer leg with a signer threshold is not yet lowered; \
+                  this program composes a redeemer message or sha256' leg with an N-of-M \
+                  threshold, which has no lowering - the threshold lowers alone (or with \
+                  a literal validity bound), without a redeemer leg beside it"
                in
                raise_legacy ~code:"KARD-E2216"
                  ~span:(selected_leg_span signer_threshold_span) ~message:legacy
