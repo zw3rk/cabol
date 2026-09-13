@@ -198,3 +198,22 @@ M32 controller half applied: LANGUAGE-READINESS.md AdaBasic row
 (b0d9e5abc).
 L5 `75fa80580`: early-'*' comment-cliff rule surfaced in parse
 suggestions (suggestions_for_line extracted for testability; reg_L5).
+
+### All four lanes merged (2026-09-13, later)
+
+- PAS follow-up merge: 9bb88a1ce fixes the malformed case-arm fail-open
+  (GEN-1's try_general_case_fragment rescue no longer rescues FC05-gated
+  skeletons; located PASC-P5-E019 at the case keyword; existing
+  test_malformed_source_located_diagnostic green + new
+  reg_fail_closed_malformed_case_arm) and 35584f278 re-pins the
+  pascard-human-source stderr inventory (worker proved the stale side:
+  drift numbers identical in both trees, unused-binding warning present
+  at its base — NOT M11-caused). PC-03 verified digest-neutral and green.
+- KAR L39 merge: 712fd1707 (test-support seam deviation accepted —
+  dune forbids installed→non-installed deps; PAS -I precedent used).
+- Family inventories re-pinned controller-side `233e4386c` after the
+  four-way merge: coverage manifest +L45 source row (sids renumbered,
+  implementation refs remapped), 4 compose-era pascard fixture digests,
+  karda-human-source stderr 52/57→57/64 + artifact record (base
+  byte-identical — pre-campaign), regenerated parity Markdown.
+  coverage-audit, parity-audit, native-identity all green.

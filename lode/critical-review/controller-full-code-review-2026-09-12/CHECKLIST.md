@@ -341,7 +341,7 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
 ### LOW remediation dispositions — Karda lane (2026-09-13)
 
 - **L38** [x] 1c0838316 — dead `ignore raise_parse` effect removed; build-level (warning-clean).
-- **L39** [x] OPEN→approved seam — test-support library following the PAS M27 pattern (pascard_fixture_support precedent); worker follow-up in flight.
+- **L39** [x] 712fd1707 — 546-line self-test out of cabol.karda (private CMIs de-installed, verified by clean @install scan); now a plain lane member running all ten checks unconditionally. Mechanism deviation accepted: dune forbids installed→non-installed deps, so the lane used the PAS -I private-objs precedent instead of a support library; obsolete -linkall handshake exe dissolved, assertion carried verbatim. 66/66 green.
 - **L40** [x] 1b512ef1f — distinct Unsupported verdict; collapse gone; reg within rt_ld_k.
 - **L41** [x] 444fee4f2 — sync note for the accepted near-copy. R: n/a (doc).
 - **L42** [x] adf227103 — typed no-match contract; reg_L42_overflow_digit_run.
