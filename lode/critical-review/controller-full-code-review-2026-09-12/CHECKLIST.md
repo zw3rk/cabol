@@ -86,7 +86,7 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   (test-family-contract-coverage-audit, test-language-sample-parity-audit,
   test-family-native-identity); `test-equivalence` and `bench-check` are
   `continue-on-error: true`. `.github/workflows/ci.yml:22-52`; `Makefile:28-46`.
-- [ ] **H11** [known] Official .zkir serializer unimplemented, fail-closed — tracked
+- [x] **H11** [known] Official .zkir serializer unimplemented, fail-closed — tracked
   in GAPS MZK rows; listed for completeness, no action here.
   `src/midnight/direct_zkir_emit.ml:12049-12051`; `src/midnight/backend.ml:239-242`.
 - [x] **H12** Golden sourcemap fixture coverage is only 7 files (folded into H6
@@ -147,7 +147,7 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 - [x] **M17** LSP always-on debug logger; unbounded `~/.cabol-lsp.log`; advertised
   `CABOL_LSP_LOG` knob read by no code. `src/lsp/lsp_logger.ml:2-36`;
   `cabol_lsp_server.ml:674`; README:85-88. Fix: wire knob, default off, rotate.
-- [ ] **M18** ~300 lines dead LSP capability/protocol machinery; server never
+- [x] **M18** ~300 lines dead LSP capability/protocol machinery; server never
   consults client capabilities. `lsp_state.ml:40-88,120-153`; `lsp_protocol.ml:36-92`;
   `cabol_lsp_server.ml:343,363-388,410`. Fix: delete or consult.
 - [x] **M19** didChange applies only the first change; `\n`-only offsets (latent,
@@ -645,3 +645,9 @@ LOW 52/52 · LD/RT 9/9.
 Gate shorthand: G1 test/dune · G2 test/backend/dune · G3 test/pascard/dune ·
 G4 test/adabasic/dune · G5 test/karda/dune · G6 test/cardalog/dune ·
 G7 Makefile/CI · G8 test/family_driver/dune · G9 CI build step.
+ -> REMEDIATED: ce2a816e4 - deleted the unconsulted capability plumbing (stored client_capabilities + set_client_capabilities + never-called client_supports) and slimmed Lsp_protocol to its only live export (~300 lines dead). Behavior-neutral. Phase 4 substrate validator confirmed.
+ -> DISPOSITION: known, fail-closed, tracked in GAPS MZK rows (per the item's own text). R: n/a (known). No action this campaign.
+  -> IN PROGRESS: per-parse context record - dispatched to the substrate batch.
+  -> IN PROGRESS: located typed grammar errors - dispatched to the substrate batch.
+  -> IN PROGRESS: preprocessor pipeline dedup - dispatched to the substrate batch.
+  -> IN PROGRESS: shared Cli_support - dispatched to the substrate batch.

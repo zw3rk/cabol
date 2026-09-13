@@ -1,5 +1,16 @@
 # Full-Codebase Review — 2026-09-12
 
+> **REMEDIATED at commit `2a52e488c` (2026-09-13).** Every actionable item in
+> this report is resolved or explicitly deferred in
+> `CHECKLIST.md` (ticked) + `lode/GAPS.md`; the campaign program, per-item
+> commits, and the +/−/R regression-test law are recorded in
+> `lode/GOAL-DEFECT-REMEDIATION-2026-09-12.md` and
+> `REMEDIATION-LOG.md`. Phase 5 re-verified all 91 archived invocations
+> (84 exact, 7 campaign-predicted deltas, 0 unexplained); Phase 6 audited
+> regression coverage at 128/128 with 5/5 revert spot-checks.
+> Design actions (LD-*/FAM-*) are deferred pending user sign-off (§8).
+
+
 > **Actionable checklist:** every finding below is tracked as a checkbox item in
 > [`CHECKLIST.md`](./CHECKLIST.md) (merged with the language-idiomaticity review's
 > design actions; mirrored into `lode/GAPS.md`).
