@@ -1,7 +1,13 @@
 (** Karda vertical smoke: hand CPS → [Compile.compile_from_cps].
 
     Gate 4 start: prove the prototype track can produce UPLC without a surface
-    frontend. No parser, no field access, no product semantics. *)
+    frontend. No parser, no field access, no product semantics.
+
+    L41 sync note: this file is an accepted near-copy of the Cardalog smoke
+    (src/cardalog/smoke.ml) — same skeleton, different language_id/version
+    constants. Keep the two in sync when the backend input/config records
+    change; the shared skeleton deliberately lives per-language because each
+    pins its own identity strings. *)
 
 open Cabol_backend
 
