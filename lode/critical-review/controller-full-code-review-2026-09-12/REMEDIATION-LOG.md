@@ -33,4 +33,13 @@ the R tests do not yet carry the mandated `reg_<ID>_*` file names. Retrofit
 planned as the first campaign commit; checklist ticks for C1–C3/H1–H4 wait for
 it.
 
-Baseline build result: (recorded when the running build completes)
+Baseline build result: **green** — `nix develop -c dune build -j1` exit 0
+(2026-09-13, incremental on existing `_build`; no warnings-as-errors hits).
+
+## Campaign start commit
+
+- `5f38e188a` test(reg): per-ID reg_<ID>_* canaries for C1-C3 and H1-H4
+  (test-law retrofit; all seven reg tests run green sequentially, none
+  skipped; every assertion from the dissolved combined files preserved).
+- Checklist ticks for H14, C1, C2, C3, H1, H2, H3, H4, H6, H9, H10, H12
+  recorded with their pre-campaign fix hashes and test names.

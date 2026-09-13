@@ -27,21 +27,21 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 
 ## P0 — fix first (build + criticals)
 
-- [ ] **H14** Dev-profile build broken at HEAD: warning 50 (ambiguous docstring) is an
+- [x] **H14** Dev-profile build broken at HEAD: warning 50 (ambiguous docstring) is an
   error at `test/family/qualification_candidate_bundle.mli:13-14` and `:19`;
   `nix develop -c dune build -j1` fails (reproduced). Fix: downgrade the two comments
   to `(* … *)` or reposition; re-run devshell build.
-- [ ] **C1** Preprocessor swallows COPY/REPLACE expansion exceptions as
+- [x] **C1** Preprocessor swallows COPY/REPLACE expansion exceptions as
   `* COPY expansion failed:` comment text (col 0 → lexer comment), so
   `cabol preprocess` exits 0 and the dedicated `CopyFileNotFound`/`CircularCopy`
   handlers are dead. Anchors: `src/preprocessor/preprocessor.ml:264-269,534-538`;
   dead handlers `:568-580`, `src/parser/parse.ml:244-253`, `src/cabol.ml:402-414`.
   Fix: raise a typed `Preprocessor_error` instead of embedding comment text.
-- [ ] **C2** CPS numeric REDEFINES emits a dangling free variable (`fresh_var
+- [x] **C2** CPS numeric REDEFINES emits a dangling free variable (`fresh_var
   "mod_result"` called twice: binder ≠ use) → backend BE-CPS-WF hard-fails any
   REDEFINES with offset 0 and length < 8. Anchor: `src/cps/transform_expr.ml:133-135`.
   Fix: bind once, reuse (`let v = fresh_var "mod_result" in`).
-- [ ] **C3** UPLC optimizer constant-folds `divideInteger` with truncating `Z.div`
+- [x] **C3** UPLC optimizer constant-folds `divideInteger` with truncating `Z.div`
   while the chain (correctly, per Plutus `div`) uses floor `Z.fdiv` → O≥1 compiles
   disagree with O0 on negative/mixed-sign constant operands. Anchor:
   `src/uplc/optimize.ml:417-419`. Fix: `Z.fdiv a b` + negative-operand fold pins
@@ -49,17 +49,17 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 
 ## HIGH (12)
 
-- [ ] **H1** REDEFINES relative offset = base length, not 0 → full-width REDEFINES
+- [x] **H1** REDEFINES relative offset = base length, not 0 → full-width REDEFINES
   extracts `n/10^8` (silently wrong digits). `src/cps/redefines_utils.ml:71-76,115`.
   Fix: stamp redefining entries at the base field's offset.
-- [ ] **H2** `SET <88> TO TRUE` writes `VString`; condition reader matches only
+- [x] **H2** `SET <88> TO TRUE` writes `VString`; condition reader matches only
   `VInt`/`VByteString` → guaranteed runtime fault. `src/cps/transform.ml:2439-2441`
   vs `src/cps/transform_expr.ml:1798-1806`. Fix: emit `VByteString`/`VInt` per reader.
-- [ ] **H3** Dynamic CALL dispatch compares a bytestring target via
+- [x] **H3** Dynamic CALL dispatch compares a bytestring target via
   `PEqualsByteString` against `VString` (UPLC `String`) → every dispatch faults;
   GAP-M8 cannot work end-to-end. `src/cps/transform.ml:3547-3548`. Fix:
   `VByteString` literal (finish the VByteString-everywhere purge).
-- [ ] **H4** `PERFORM UNTIL` mutation threading misses EVALUATE/SEARCH/SET/STRING/
+- [x] **H4** `PERFORM UNTIL` mutation threading misses EVALUATE/SEARCH/SET/STRING/
   INSPECT bodies (`| _ -> acc`) → updates lost per iteration, non-termination
   possible. `src/cps/transform_perform.ml:189-210,416`. Fix: recurse through those
   containers in `collect_body_mutations`.
@@ -68,7 +68,7 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   violates the "expose every builtin" rule. `src/uplc/uplc_ast.ml:112-148`;
   `src/cps/cps_ast.ml:43-46`; `src/uplc/codegen_textual.ml:109-195`. Fix: add
   primops/CALL names or document the carve-out.
-- [ ] **H6** The 114-file `test/golden/*.uplc` corpus is never recompiled+diffed in
+- [x] **H6** The 114-file `test/golden/*.uplc` corpus is never recompiled+diffed in
   any gate; `scripts/regression_test.sh` referenced only by USAGE.md; only the 7
   sourcemap goldens are wired. Fix: Makefile/CI/dune diff gate over the corpus.
 - [ ] **H7** LSP `textDocument/references` returns dummy-loc junk (URI `""`, LSP
@@ -79,17 +79,17 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   (incl. earlier stages) on any internal exception; inner `type_diags … with _ -> []`
   same class. `src/lsp/diagnostics.ml:183-187,221`. Fix: per-stage catch, keep
   accumulated diagnostics, internal-error diagnostic on unexpected exn.
-- [ ] **H9** family_driver D1/D2/D3 OUnit suites have no `(test)` stanzas → never run
+- [x] **H9** family_driver D1/D2/D3 OUnit suites have no `(test)` stanzas → never run
   in `dune runtest`; manual Makefile targets only; absent from CI.
   `test/family_driver/dune:16-37`; `Makefile:264-288`. Fix: `(test)` stanzas or CI.
-- [ ] **H10** CI never runs the `make test` census/parity/identity gates
+- [x] **H10** CI never runs the `make test` census/parity/identity gates
   (test-family-contract-coverage-audit, test-language-sample-parity-audit,
   test-family-native-identity); `test-equivalence` and `bench-check` are
   `continue-on-error: true`. `.github/workflows/ci.yml:22-52`; `Makefile:28-46`.
 - [ ] **H11** [known] Official .zkir serializer unimplemented, fail-closed — tracked
   in GAPS MZK rows; listed for completeness, no action here.
   `src/midnight/direct_zkir_emit.ml:12049-12051`; `src/midnight/backend.ml:239-242`.
-- [ ] **H12** Golden sourcemap fixture coverage is only 7 files (folded into H6
+- [x] **H12** Golden sourcemap fixture coverage is only 7 files (folded into H6
   wiring work). `test/backend/dune:16-23`.
 
 ## MEDIUM (63)
@@ -433,3 +433,16 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
   diagnostics-laundering sweep (M28, M40, M46, M53, M55, MENV) → dead-code/dedup
   (M12-M18, M20, M26, M56, M61, L-block) → doc rot (M32, M4, M62, L23, L29, L60,
   LD-C6, LD-A1, LD-P1) → language-design actions per FAM-1/FAM-2.
+ → REMEDIATED: 4da9135cc — comments are ordinary `(* *)`; devshell `dune build -j1` green at campaign start.
+  (tick: campaign start 2026-09-13) → REMEDIATED: 48b420577 — typed `CopyFileNotFound`/`CircularCopy`; +`test_preprocess_copy_fail` real-copybook-expands, −missing/circular refuse with located diagnostic; R `test/reg_C1_copy_expansion_fail.ml` (5f38e188a).
+  (tick: campaign start 2026-09-13) → REMEDIATED: f9b7816ce — single `mod_result` binder; +CPS validates + CLI compiles REDEFINES repro, −`Cps_validator` reports free var if binder dangled; R `test/reg_C2_redefines_free_var.ml` (5f38e188a).
+  (tick: campaign start 2026-09-13) → REMEDIATED: 2070c9994 — `Z.fdiv` fold; +(-7)/2→-4 O0/O2/O3, 7/(-2)→-4, −no truncating -3 pin; R `test/backend/reg_C3_divide_floor_fold.ml` incl. fold/eval agreement (5f38e188a). Pins live in reg_C3 rather than test_constant_provenance (noted deviation, same coverage).
+  (tick: campaign start 2026-09-13) → REMEDIATED: f9b7816ce — redefining entries stamped at base offset; +YEAR/DATE-COPY offset 0 map pin, −(offset≠0 fails assertion); R `test/reg_H1_redefines_base_offset.ml` (5f38e188a).
+  (tick: campaign start 2026-09-13) → REMEDIATED: f9b7816ce — SET 88 writes VByteString/VInt; +walk asserts VByteString present, −VString absence asserted; R `test/reg_H2_set88_writes_bytestring.ml` (5f38e188a).
+  (tick: campaign start 2026-09-13) → REMEDIATED: f9b7816ce — dynamic CALL compares VByteString; +VByteString present, −`PEqualsByteString`-vs-VString absence; R `test/reg_H3_dynamic_call_bytestring.ml` (5f38e188a).
+  (tick: campaign start 2026-09-13) → REMEDIATED: f9b7816ce — `collect_body_mutations` recurses into EVALUATE/SEARCH/SET/STRING/INSPECT; +PERFORM UNTIL EVALUATE ADD validates + SET-88 threads WS-FLAG and eval terminates, −unit-only recursion refused; R `test/reg_H4_perform_until_mutations.ml` (5f38e188a).
+  (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — `make test-golden-uplc` (scripts/check_golden_uplc.sh) recompiles+diffs the 114-file corpus, wired into `make test` and CI; 96 sourced goldens re-pinned to 1.1.0 (rationale in commit).
+  (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — family_driver D1/D2/D3 are `(test)` stanzas; run in `dune runtest` and CI.
+  (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — CI runs identity/census/parity/coverage-audit/golden gates as blocking steps; `test-equivalence`/`bench-check` remain `continue-on-error` with documented rationale (advisory, claims no semantic gate).
+  (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — sourcemap golden coverage expanded 7 → 44 fixtures under test/golden/sourcemaps/, gated by `make test-golden-sourcemaps` + dune globs.
+  (tick: campaign start 2026-09-13)
