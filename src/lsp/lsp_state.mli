@@ -10,7 +10,6 @@ type t
 val create : unit -> t
 
 (** Update client capabilities *)
-val set_client_capabilities : t -> ClientCapabilities.t -> t
 
 (** Set initialization options *)
 val set_initialization_options : t -> Yojson.Safe.t -> t
@@ -67,7 +66,3 @@ val find_references : t -> DocumentUri.t -> string -> Location.t list
 val find_symbol_info : t -> DocumentUri.t -> string -> symbol_info option
 
 (** Check if client supports a specific capability *)
-val client_supports :
-  t ->
-  [< `WorkspaceEdit | `DocumentChanges | `SymbolKind of SymbolKind.t list ] ->
-  bool

@@ -340,7 +340,6 @@ class cabol_lsp_server =
     method! on_req_initialize ~notify_back:_ init_params =
       Lsp_logger.log "on_req_initialize called";
       (* Store client capabilities *)
-      state <- Lsp_state.set_client_capabilities state init_params.InitializeParams.capabilities;
       (* Capture the workspace root for cross-file features
          (workspace/symbol). Prefer workspaceFolders[0], fall
          back to rootUri, then rootPath. *)

@@ -7,7 +7,6 @@ open Lsp_types
 type t = {
   documents : (DocumentUri.t, document_info) Hashtbl.t;
   symbols : (DocumentUri.t, (string, symbol_info) Hashtbl.t) Hashtbl.t;
-  client_capabilities : ClientCapabilities.t option;
   initialization_options : Yojson.Safe.t option;
   mutable workspace_root : string option;
     (* Captured from [initialize.rootUri]; used by the
@@ -22,7 +21,6 @@ type t = {
 let create () = {
   documents = Hashtbl.create 10;
   symbols = Hashtbl.create 10;
-  client_capabilities = None;
   initialization_options = None;
   workspace_root = None;
   settings = Lsp_settings.defaults;
@@ -35,10 +33,6 @@ let workspace_root state = state.workspace_root
 
 let set_settings state s = state.settings <- s
 let settings state = state.settings
-
-(* Update client capabilities *)
-let set_client_capabilities state caps =
-  { state with client_capabilities = Some caps }
 
 (* Set initialization options *)
 let set_initialization_options state opts =
@@ -117,37 +111,3 @@ let find_symbol_info state uri symbol_name =
   | None -> None
   | Some sym_table -> Hashtbl.find_opt sym_table symbol_name
 
-(* Check client capabilities *)
-let client_supports state capability =
-  match state.client_capabilities with
-  | None -> false
-  | Some caps ->
-      match capability with
-      | `WorkspaceEdit ->
-          (match caps.workspace with
-          | None -> false
-          | Some ws ->
-              match ws.workspaceEdit with
-              | None -> false
-              | Some _ -> true)
-      | `DocumentChanges ->
-          (match caps.workspace with
-          | None -> false
-          | Some ws ->
-              match ws.workspaceEdit with
-              | None -> false
-              | Some we -> we.documentChanges = Some true)
-      | `SymbolKind kinds ->
-          (match caps.textDocument with
-          | None -> false
-          | Some td ->
-              match td.documentSymbol with
-              | None -> false
-              | Some ds ->
-                  match ds.symbolKind with
-                  | None -> false
-                  | Some sk ->
-                      match sk.valueSet with
-                      | None -> false
-                      | Some value_set ->
-                          List.for_all (fun k -> List.mem k value_set) kinds)
