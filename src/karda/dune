@@ -14,7 +14,7 @@
  (private_modules array_live_impl compile_stage_probe leg_recogniser constr_case_impl
    constr_dispatch_impl family_policy_impl fc01_cps fc01_live_core fc03_live_core
    fc03_residual_core fc05_live_core narrowing_impl reference_scalar
-   script_argument_impl semantic_specialization single_route_internal_test
+   script_argument_impl semantic_specialization
    typed_refusal_boundary typed_schema)
  (modules array_core array_ir array_live array_live_impl audit_plan compatibility leg_recogniser
    compile_stage_probe migration family_policy family_policy_impl fc01 fc01_cps
@@ -23,7 +23,7 @@
    flagship_envelope hex_literal karda karda_cli_honesty karda_tooling narrowing
    narrowing_impl constr_dispatch constr_dispatch_impl constr_case constr_case_impl
    output_mask output_mask_residual
-   reference reference_scalar single_route_internal_test smoke residual_sc
+   reference reference_scalar smoke residual_sc
    script_argument script_argument_impl semantic_specialization surface syntax typed
    typed_refusal_boundary typed_schema))
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.

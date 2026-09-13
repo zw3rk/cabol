@@ -1,13 +1,18 @@
-(** Private self-test for one-parse / one-check / one-owned-lower.
+(** L39 — single-route self-test, now a plain lane-suite member.
 
-    Runs only when [CABOL_KARDA_INTERNAL_SINGLE_ROUTE_TEST_STATE=pending],
-    typically from the [-linkall] handshake executable. Sets the env to
-    [passed] only after both FC01 and FC05 route sequences match. This
-    module must not be re-exported from {!Cabol_karda}. *)
+    One parse / one check / one owned lower, for FC01, FC03, FC05, the
+    family fallback, and the located-for-output entries. Runs the checks
+    directly on every gate; the old [-linkall] + env handshake is gone.
+
+    It reads cabol.karda's private CMIs (Compile_stage_probe,
+    Semantic_specialization, Fc01_live_core) through the in-tree include
+    path into the library objs dir — the PAS M27 pattern
+    (cf. pascard_main binding the private Product_compile seam). Installed
+    consumers cannot resolve those CMIs; the modules stay sealed out of the
+    installed cabol.karda interface. *)
 
 open Cabol_backend
-
-let env_key = "CABOL_KARDA_INTERNAL_SINGLE_ROUTE_TEST_STATE"
+open Cabol_karda
 
 let fc01_source =
   "credentials: credential' tx`outputs`address\n\
@@ -530,17 +535,14 @@ let check_fc01_located_for_output () =
   require_exact_sequence ~label:"FC01-located-for-output" ~expected events
 
 let () =
-  match Sys.getenv_opt env_key with
-  | Some "pending" ->
-      check_fc00_located_for_output ();
-      check_fc01_located_for_output ();
-      check_fc01 ();
-      check_fc03 ();
-      check_fc05 ();
-      check_owned_canonical_syntax_error ();
-      check_unowned_vector_still_retried ();
-      check_flagship_orchestration_seam ();
-      check_coarse_false_positive_fc01 ();
-      check_source_checked_provenance ();
-      Unix.putenv env_key "passed"
-  | _ -> ()
+  check_fc00_located_for_output ();
+  check_fc01_located_for_output ();
+  check_fc01 ();
+  check_fc03 ();
+  check_fc05 ();
+  check_owned_canonical_syntax_error ();
+  check_unowned_vector_still_retried ();
+  check_flagship_orchestration_seam ();
+  check_coarse_false_positive_fc01 ();
+  check_source_checked_provenance ();
+  print_endline "single-route internal self-test passed"
