@@ -355,6 +355,14 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
   RT-K2 doc blemishes (stale header paragraph) noted, non-blocking.
 - **Substrate validator**: in flight.
 
+### LOW remediation dispositions — third pass (2026-09-13, late)
+
+- **L54** [x] b321ff7cd — totality violations name the corpus file + exception on stderr before failing.
+- **L55** [x] b321ff7cd — dual-Error agrees only on identical messages. Immediate honest consequence, recorded not re-hidden: two vesting property scenarios surface as real CABOL/Aiken disagreements (previously collapsed); the equivalence gate remains CI-advisory per its documented caveat.
+- **M48** [x] e7c9cfd4d / **M53** [x] e7c9cfd4d / **M49** [x] 5b0c0ab0d — see HIGH/MEDIUM rows above.
+- **L56** deferred→GAPS-eligible: string_list_json ×14 + unique_strings ×7 dedup spans the midnight modules being reorganized by M51/M52; dedup lands with that reorganization (tracked).
+- **L57** deferred→GAPS-eligible: property run loops exiting on first failure — bounded follow-up with the M51/M52 test-lib work (tracked).
+
 ### LOW remediation dispositions — controller substrate (2026-09-13, second pass)
 
 - **L3** [x] 639d07ecd — batch distinguishes a missing path (names it) from an existing path without .cabol files, and no longer dies on the uncaught Sys_error from Sys.is_directory. +both messages through the real CLI (reg_M6_L3_cli_edges).
