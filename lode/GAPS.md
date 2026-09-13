@@ -44,6 +44,19 @@
   is in the vesting contract's deadline/range lowering (current
   compiler), not only a stale artifact.
 
+- ROOT CAUSE FOUND (2026-09-14, fixed): the equivalence harness encoded
+  the interval Bound closure as a BYTESTRING (`B #01`) instead of
+  canonical constructor Data (`Constr 1 []`). The closure-honoring
+  TIME-RANGE lowering (2026-08-21) forces that closure with
+  UnConstrData, so every accept-corner scenario died in the walk;
+  reject corners masked it at verdict level. The harness now emits
+  canonical `Constr 1 []` closures (test/equivalence, fixed), matching
+  the adjudication in scripts/test_pluc_integration.sh
+  (assert_canonical_interval_closures). Aiken only appeared to accept
+  the malformed closure because its validator never forces
+  `is_inclusive`. Fixed in test/equivalence/test_equivalence.ml; the
+  suite is 15/15 green.
+
 - Reproduction detail (pluc): the failing accept-side scenario errors with
   `Evaluation error: tailList: empty list` — the lowered vesting walks a
   list structure that is empty for this ctx shape (signature/list
