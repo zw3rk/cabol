@@ -1,3 +1,19 @@
+## 2026-09-13 defect-remediation campaign — L55 vesting cross-implementation disagreements — OPEN
+
+- **L55 residual**: the equivalence suite's two vesting property cases
+  (`vesting_equivalence`, `vesting_accept_when_signed_after_deadline`)
+  surface REAL CABOL-vs-Aiken verdict disagreements on property-generated
+  inputs (e.g. `{beneficiary=382f3ac3, deadline=7567, range_start=8770,
+  signers=[382f3ac3,b6643fbf,f94a87e9]}` — both implementations REJECT but
+  with different error causes). Hidden for the suite's whole life by the
+  dual-Error-counts-as-agreement collapse that L55 fixed (b321ff7cd).
+  These are pre-existing semantic divergences in the vesting corner
+  (deadline/range-start interplay), NOT campaign regressions. The
+  equivalence suite is CI-advisory (`continue-on-error` with documented
+  external-tooling caveat); resolution belongs to vesting-semantics work
+  against the Aiken reference. Failure inputs are printed by the suite on
+  each run for reproduction.
+
 ## 2026-09-13 defect-remediation campaign — L26 documented behavior note — OPEN
 
 - **L26** Kernel non-Spending purpose views report `is_stub=true`. This is
