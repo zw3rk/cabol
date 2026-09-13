@@ -30,7 +30,7 @@ let version_string =
 let usage () =
   prerr_endline
     "Usage:\n\
-    \  cardalog check FILE\n\
+    \  cardalog check FILE [--family-diagnostic]\n\
     \  cardalog format FILE\n\
     \  cardalog plan FILE\n\
     \  cardalog explain FILE\n\
@@ -43,7 +43,9 @@ let usage () =
     \  cardalog help\n\
     \n\
     \  --flagship fc01|fc03|fc05 is an optional catalog overlay on compile and plan\n\
-    \  (not required; ignored for lowering)"
+    \  (not required; ignored for lowering)\n\
+    \  --family-diagnostic switches the failure output to the machine-readable\n\
+    \  cabol.family.diagnostic/v1 JSON; it may appear before or after FILE"
 
 let default_uplc_path (src : string) : string =
   let base =
@@ -798,10 +800,14 @@ let main () =
       cmd_version ()
   | _ :: "explain" :: rest ->
       cmd_bounded_auth "explain" ~allow_signers:false ~family_diagnostic:false rest
-  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
-      cmd_bounded_auth "check" ~allow_signers:false ~family_diagnostic:true [ path ]
+  (* L49 (defect campaign 2026-09-13): `check --family-diagnostic FILE` was
+     special-cased to an exact argument order — `check FILE
+     --family-diagnostic` died with "unknown option". The flag is now
+     recognized anywhere among check's arguments, like compile and plan. *)
   | _ :: "check" :: rest ->
-      cmd_bounded_auth "check" ~allow_signers:false ~family_diagnostic:false rest
+      let family_diagnostic = List.mem "--family-diagnostic" rest in
+      let rest = List.filter (fun token -> token <> "--family-diagnostic") rest in
+      cmd_bounded_auth "check" ~allow_signers:false ~family_diagnostic rest
   | _ :: "format" :: rest ->
       cmd_bounded_auth "format" ~allow_signers:false ~family_diagnostic:false rest
   | _ :: "eval" :: rest ->

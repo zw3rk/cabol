@@ -2281,6 +2281,57 @@ let reg_L44_flagship_ignore_is_loud _ctxt =
     ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
 
 (* ------------------------------------------------------------------ *)
+(* L49 — check --family-diagnostic is order-insensitive and documented.  *)
+
+(** L49 `+`: the documented order (flag before FILE) keeps working and
+    emits the manifest. *)
+let test_l49_check_family_diagnostic_first_position _ctxt =
+  let result =
+    run
+      [ "check"; "--family-diagnostic"; "examples/cardalog/bounded_auth.clog" ]
+  in
+  assert_equal ~msg:"L49: documented order exits 0" ~printer:string_of_int 0
+    result.status;
+  assert_bool "L49: documented order emits the manifest"
+    (contains result.stdout "cardalog.lc1a.manifest.v1")
+
+(** L49 `−`: the wrong order used to die with "unknown option
+    \"--family-diagnostic\""; it now behaves identically, and a missing FILE
+    still gets a clear diagnostic. *)
+let test_l49_check_family_diagnostic_any_position _ctxt =
+  let after =
+    run
+      [ "check"; "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
+  in
+  assert_equal ~msg:"L49: flag after FILE exits 0" ~printer:string_of_int 0
+    after.status;
+  assert_bool "L49: flag after FILE emits the manifest"
+    (contains after.stdout "cardalog.lc1a.manifest.v1");
+  let missing = run [ "check"; "--family-diagnostic" ] in
+  assert_bool "L49: missing FILE still refused" (missing.status <> 0);
+  assert_bool "L49: missing FILE diagnostic is clear"
+    (contains missing.stderr "missing FILE")
+
+(** L49 R (reg_L49_check_family_diagnostic_order_insensitive): both orders
+    produce byte-identical manifests and the usage text documents the flag
+    position-insensitively. *)
+let reg_L49_check_family_diagnostic_order_insensitive _ctxt =
+  let before =
+    run
+      [ "check"; "--family-diagnostic"; "examples/cardalog/bounded_auth.clog" ]
+  in
+  let after =
+    run
+      [ "check"; "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
+  in
+  assert_bool "reg_L49: both orders emit byte-identical manifests"
+    (String.equal before.stdout after.stdout);
+  let help = run [ "help" ] in
+  assert_bool
+    "reg_L49: usage documents check FILE [--family-diagnostic]"
+    (contains help.stderr "cardalog check FILE [--family-diagnostic]")
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -2357,6 +2408,13 @@ let suite =
       >:: test_l44_flagship_compile_warns_when_ignored;
     "L44 reg: the ignored flag is named loudly"
       >:: reg_L44_flagship_ignore_is_loud;
+    (* L49 — check --family-diagnostic order-insensitive + documented *)
+    "L49 check --family-diagnostic documented order"
+      >:: test_l49_check_family_diagnostic_first_position;
+    "L49 check --family-diagnostic any position"
+      >:: test_l49_check_family_diagnostic_any_position;
+    "L49 reg: both orders identical and documented"
+      >:: reg_L49_check_family_diagnostic_order_insensitive;
   ]
 
 let () = run_test_tt_main suite
