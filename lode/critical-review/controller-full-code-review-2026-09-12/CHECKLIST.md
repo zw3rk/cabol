@@ -199,26 +199,26 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   retire the envelope or apply uniformly. [impl R6-F1, validator MEDIUM]
 
 ### Karda
-- [ ] **M36** Parseable-but-unlowerable surface: Scan, Alignment, Generic_each,
+- [x] **M36** Parseable-but-unlowerable surface: Scan, Alignment, Generic_each,
   All/Any reductions, FC03-plan lookup refused (`KARD-E2213` etc.); Sum/`&`/`|`/
   sha256' do lower. `src/karda/typed.ml:363-372`; `src/karda/array_ir.ml:64-111`.
   Fix: stop parsing unlowerable forms or mark in docs.
-- [ ] **M37** `canonical_array_staged` global ref + `assert false` read; second
+- [x] **M37** `canonical_array_staged` global ref + `assert false` read; second
   global in `compile_stage_probe`. `src/karda/surface.ml:2012-2031,2624-2636`. Fix:
   thread explicitly.
-- [ ] **M38** Karda cost pluc via raw `Sys.command`, no timeout, `--arg '%s'` quoting
+- [x] **M38** Karda cost pluc via raw `Sys.command`, no timeout, `--arg '%s'` quoting
   hazard (latent). `src/karda/array_core.ml:2853-2928`. Fix: `Pluc_process.run_contained`.
-- [ ] **M39** Three process/pluc harnesses family-wide. `src/karda/karda_tooling.ml:541-641`.
+- [x] **M39** Three process/pluc harnesses family-wide. `src/karda/karda_tooling.ml:541-641`.
   Fix: standardize on `Pluc_process`.
-- [ ] **M40** karda_tooling collapses flat validator/serializer failure causes to one
+- [x] **M40** karda_tooling collapses flat validator/serializer failure causes to one
   generic message + blanket `with _`. `karda_tooling.ml:678,693,711-730`. Fix:
   propagate cause.
-- [ ] **M41** Leg-recognition skeleton duplicated narrowing_impl/script_argument_impl
+- [x] **M41** Leg-recognition skeleton duplicated narrowing_impl/script_argument_impl
   (family_policy related). `narrowing_impl.ml:1885-2147`; `script_argument_impl.ml:967-1114`.
   Fix: shared parameterised recogniser.
-- [ ] **M42** Karda MODE-conflict block ×3 + `compile_located`/`_for_output` dup.
+- [x] **M42** Karda MODE-conflict block ×3 + `compile_located`/`_for_output` dup.
   `surface.ml:2704-2773,2925-2952,3000-3066`. Fix: hoist helper.
-- [ ] **M43** [known] E2216 composition holes (datum-validity, threshold+validity).
+- [x] **M43** [known] E2216 composition holes (datum-validity, threshold+validity).
   `surface.ml:2439-2453,2548-2562`.
 
 ### CardaLog
@@ -422,11 +422,11 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
   "which surface when" table in the reference manual.
 - [ ] **LD-K3** Purpose-from-type is the endpoint; keep `purpose:` headers only as
   migration cross-checks (refuse mismatch loudly), then retire.
-- [ ] **LD-K4** Eval: substitute the teaching fixture from the source's own literals
+- [x] **LD-K4** Eval: substitute the teaching fixture from the source's own literals
   (printed) or refuse with the existing exit-3 machinery.
-- [ ] **RT-K1** `karda eval` faults with `Failure("error term")` (exit 1) on
+- [x] **RT-K1** `karda eval` faults with `Failure("error term")` (exit 1) on
   canonical programs — fixture fidelity gap (runtime-verified K19/K20). feeds LD-K4.
-- [ ] **RT-K2** `--flagship` accepted-and-ignored by `karda compile` (runtime-verified
+- [x] **RT-K2** `--flagship` accepted-and-ignored by `karda compile` (runtime-verified
   K22). Fix: refuse like `plan` does, or document loudly.
 
 ### PasCard
@@ -529,3 +529,14 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
  → REMEDIATED: 3d9fc65dd (ABA) — envelope retired in both files; precise ABAS-E* codes win on every route; R reg_MENV A15 repro.
  → REMEDIATED: 92e6438ac (ABA) — explicit not-AdaBasic verdict ([ABAS-CLI-NOT-ADABASIC]) before legacy check; R reg_RT_A1 (%%% nope).
  → REMEDIATED: c4d3a3a4f (ABA) — missing Ada pillars enumerated next to the Ada name. R: n/a (doc).
+ → REMEDIATED: 344efa0ef + 87c2cbba0 (KAR) — unlowerable forms refuse at parse with precise diagnostics (E2213; new E2219 for boolean reductions/lookup); +lowering forms still lower, −end-to-end refusals, R reg_M36_scan/boolean_reduction/lookup (K13/K14 seeds). Plus drift-repair restoring GEN-9-broken tooling_cli refusal pins.
+ → REMEDIATED: 74751b8e9 (KAR) — staged global deleted, explicit state; assert → typed KARD-E2019; R reg_M37_no_staged_leak.
+ → REMEDIATED: 0f7925df2 (KAR) — cost via Pluc_process.run_contained; +argv-quoting pin (reg_M38_quote_survives_to_pluc), −bounded failure with pluc's diagnostic.
+ → REMEDIATED: 16402332d (KAR) — single harness (run_contained); R reg_M39_single_harness_run.
+ → REMEDIATED: 8d7b20617 (KAR) — causes propagate; R reg_M40_cause_in_reason.
+ → REMEDIATED: f74243843 (KAR) — shared Leg_recogniser; +parity pins (reg_M41_shared_terminal_require).
+ → REMEDIATED: 5d07b4611 (KAR) — hoisted MODE-conflict helpers, 3-entry parity (reg_M42_mode_conflict_parity, K11 repro).
+ → REMEDIATED: 22291032b (KAR) — three holes (not two) each refuse naming its composition; implemented neighbours still lower; R reg_M43_threshold_composition.
+ → REMEDIATED: 1b512ef1f (KAR) — residual error under fixture → exit-3 fidelity refusal, never bare Failure; R reg_RT_K1 (K19/K20).
+ → REMEDIATED: 1b512ef1f (KAR) — deviation accepted: documented-loudly (KARD-E2400 stderr warning) because GEN-8 pins exit-0 for the K22 shape; R reg_RT_K2_flagship_honored.
+ → REMEDIATED: 1b512ef1f (KAR) — fixture from the source's own literals (K19 prints fixture=[FIXTURE-FROM-SOURCE], exit 0); mismatch → exit-3; R reg_RT_K1_LD_K4_fixture_literals.
