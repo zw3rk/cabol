@@ -22,6 +22,27 @@
   here so the purpose-completeness roadmap work (non-Spending lowering)
   resolves it; not a silent drop.
 
+## 2026-09-13 NEW CRITICAL — CABOL vesting golden wrongly rejects deadline < range_start — OPEN
+
+- **Discovered** by the equivalence suite's verdict-level L55 comparison
+  (previously masked by dual-Error agreement): for property-generated
+  inputs where `deadline < range_start` (e.g. `{beneficiary=a2121399,
+  deadline=2893, range_start=8521, signers=[a2121399]}`), the golden
+  CABOL vesting artifact REJECTS a claim that the oracle model and the
+  Aiken reference both ACCEPT. Reproduces at the pristine campaign base
+  e57b844b4 (verified) — pre-campaign, not a campaign regression.
+- The equivalence suite's two vesting property cases
+  (`vesting_equivalence`, `vesting_accept_when_signed_after_deadline`)
+  fail on this and stay red, honestly, until fixed. The suite is
+  CI-advisory (`continue-on-error`), so the red does not block the
+  semantic gates but is visible on every run.
+- Fix path (needs its own focused effort, controller scope): recompile
+  `examples/*/vesting.cabol` with the current compiler, compare the
+  oracle verdict per input, and either fix the contract source's
+  deadline/range comparison or the compiler's validity-range lowering;
+  then re-pin the golden. The stale golden artifact vs current compiler
+  output must also be reconciled.
+
 ## 2026-09-13 defect-remediation campaign — substrate deferral (M3) — OPEN
 
 - **M3** `--parallel` is parsed+advertised and never read
