@@ -259,3 +259,88 @@ exit-code equality plus recorded-line presence with excerpt-truncation
 tolerance (the archived logs are curated excerpts, not full captures);
 devshell banner lines filtered. Full report:
 PHASE5-VERIFICATION-REPORT.txt. Phase 6 regression auditor dispatched.
+
+### M61 — parameterised flagship envelope (2026-09-13)
+
+Deep diff of `src/pascard/flagship_envelope.ml` (533L) vs
+`src/karda/flagship_envelope.ml` (618L) after both lanes merged. The
+review's ~1001/1151 diff-line estimate is mostly *vocabulary and pinned
+codecs*, not copy-paste logic: since DEBT-SURF1 the pluc envelope core
+(subprocess/timeout/argv/cost-line/size metrics) already lives in
+`Cabol_backend.Pluc_process`, and both files say so in their headers.
+Per-item classification:
+
+- **Shared → landed in the new `Cabol_backend.Flagship_envelope_core`**
+  (cabol.backend — the substrate both lanes depend on; cabol.common
+  cannot host it because the core needs `Source_map_v3_reader` and
+  `Pluc_process.size`): canonical `size`/`exunits` vocabulary, ceiling
+  verdict arithmetic (`check_ceiling`, `check_optional_ceiling`), and the
+  canonical strict Source Map v3 metrics decoder
+  (`validate_source_map`, `mapped_source_map_names`) over
+  `Source_map_v3_reader`.  PasCard delegates source-map validation and
+  ceiling checks to the core; Karda aliases `artifact_size = Core.size`
+  and `exunits = Core.exunits` and delegates ceiling arithmetic.
+  Both lanes' `flagship_envelope.mli` files are **byte-identical to
+  before** (Karda's is MD5-pinned by
+  `test/karda/installed_api_baseline.json`
+  `33c08aca22dab894c8bf8e55bd4f772e`), so no re-pin was needed.
+- **Parameterised lane-side values (unchanged by design):** flagship
+  spellings (`Fc01`/`FC01`), ceiling tables, fixture tables, report
+  record shapes, JSON/text codecs (different pinned output schemas),
+  orchestration (PasCard compiles canonical sources; Karda consumes
+  artifacts), and per-FE pluc transports (PasCard `Flagship_process`
+  separate-stream vs Karda merged-stream cost capture — both already
+  share argv/cost parsing through `Pluc_process`).
+- **Semantic divergences found — NOT silently resolved:** Karda's
+  hand-rolled Source Map v3 metrics decoder vs the canonical
+  `Source_map_v3_reader`: (1) Karda tolerates empty mapping segments
+  (`"AAAA,;A"` must decode `Present` with 2 segments — pinned by
+  `test/karda/test_flagship_envelope.ml`
+  `source map decoder rejects malformed maps`); the reader rejects them
+  (SMAP-E010).  (2) Karda requires the `file` field; the reader does
+  not (the repo writer always emits `file`).  (3) Diagnostic vocabulary
+  is pinned per-lane (Karda needles "unterminated VLQ" / "invalid field
+  arity"; reader says "VLQ continuation is unterminated" / "mapping
+  segment has N fields; expected 1, 4, or 5").  Unifying means picking a
+  side on pinned accept/reject behavior — left to a supervisor decision
+  (either the reader grows an explicit lenient policy or Karda adopts
+  strict validation with a re-pinned test; until then the decoder stays
+  Karda-side with a pointer comment).
+- **Smoke fork karda/cardalog (same M61 row):** `src/karda/smoke.ml`
+  documents itself as an accepted near-copy (L41 sync note; identity
+  constants per language).  Cardalog is outside this task's edit scope
+  (PAS/KAR only).  One behavioral delta to verify with the CAR lane:
+  Karda strips CPS locations from the smoke program
+  (`Cps_ast.strip_locations`), CardaLog does not.
+
+Gates: both `test_flagship_envelope` suites, karda API-drift test
+(`test_fl_w2_installed_client`), and
+`make test-language-sample-parity-audit` — results recorded in the
+commit message.
+
+### Phase 6 — REGRESSION AUDIT COMPLETE (2026-09-13)
+
+Coverage: **128 ticked IDs — nominal coverage 128/128**. 68 IDs carry a
+named reg_<ID> test wired into a dune/Makefile/CI gate (confirmed for
+each); 60 carry explicit n/a/known/build-level dispositions recorded in
+their ticks. Spot-checks (scratch worktrees at 6948ac7c5, never pushed):
+C3, H2, H3, M19, M1 all **failed-as-expected** with the fix reverted and
+pass restored.
+
+Audit findings, all addressed:
+1. **L13 CRITICAL (live red gate)** — b01cd99ab (compile-time unknown-
+   CALL refusal) invalidated the pre-existing test_call_unknown_function
+   pin of the OLD runtime-TError behavior. Fixed controller-side: the
+   test now asserts the typed located InvalidCallUsage raise (a
+   documented semantic-consequence pin update, the same pattern the
+   RT-P1 follow-up used), pending rebuild behind the concurrent agents'
+   dune lock. A dedicated reg_L13 canary is the same assert_raises case.
+2. L7 contingent tick — noted; closes when the in-flight M59 agent lands.
+3. L5 bookkeeping — disposition row added to the checklist (it was
+   remediated with a wired reg test; only the tick was missing).
+4. Weak/unnamed carriers (L52/L54/L55/M15/M47/M36-3-of-5) — recorded as
+   accepted dispositions in Phase 4/the coverage table; M47's original
+   circular-coverage criticism is answered by the delegation to the
+   standard-vector-tested Cabol_common.Sha256.
+5. Phase 4 substrate verdict — completed after the auditor's snapshot
+   (40/44 + repairs 4510ff1b9); checklist annotation follows.
