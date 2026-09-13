@@ -157,6 +157,16 @@ val proof_field_byte_widths_for_bytes : int -> int list option
 val proof_field_byte_widths_for_compact_type : String.t -> int list option
 val proof_field_byte_widths_json :
   String.t -> [> `List of [> `Int of int ] list | `Null ]
+(* M49: bounded shell runner for user-configured official tools. Exposed
+   so the timeout law is testable; production call sites are the
+   validator/compact/compactc/version-probe invocations. *)
+val run_shell_command_bounded :
+  ?timeout_seconds:int ->
+  ?stdout_path:string ->
+  ?stderr_path:string ->
+  string ->
+  int * string * string
+
 val sha256_hex : string -> string
 val semantic_value_digest_algorithm : string
 val semantic_value_digest : string -> string

@@ -129,6 +129,12 @@
   contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol
   contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol))
 
+; M49: official-tool invocations are bounded (timeout kill + exit 124).
+(test
+ (name reg_M49_bounded_tool_invocations)
+ (libraries cabol.midnight ounit2 unix)
+ (modules reg_M49_bounded_tool_invocations))
+
 (test
  (name test_midnight)
  (libraries

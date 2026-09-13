@@ -3881,14 +3881,60 @@ let read_file_if_exists path =
 let remove_file_if_exists path =
   if Sys.file_exists path then try Sys.remove path with Sys_error _ -> ()
 
-let run_captured_shell_command command =
-  let stdout_path = Filename.temp_file "cabol-zkir-validator-stdout" ".log" in
-  let stderr_path = Filename.temp_file "cabol-zkir-validator-stderr" ".log" in
-  let redirected_command =
+(* M49: user-configured official-tool invocations used to run without any
+   wall-clock bound — a hung tool wedged the compile forever. The bounded
+   runner polls with a deadline (default 900s, overridable via
+   CABOL_MIDNIGHT_TOOL_TIMEOUT_SECONDS), SIGKILLs on expiry and reports
+   exit code 124 (the conventional timeout status). Shell redirections
+   capture stdout/stderr, so no descriptor juggling is needed. *)
+let tool_timeout_seconds () =
+  match Sys.getenv_opt "CABOL_MIDNIGHT_TOOL_TIMEOUT_SECONDS" with
+  | Some v -> (try max 1 (int_of_string (String.trim v)) with _ -> 900)
+  | None -> 900
+
+let run_shell_command_bounded ?(timeout_seconds = tool_timeout_seconds ())
+    ?stdout_path ?stderr_path command =
+  let default_log tag = Filename.temp_file ("cabol-midnight-tool-" ^ tag ^ "-") ".log" in
+  let stdout_path = match stdout_path with Some p -> p | None -> default_log "out" in
+  let stderr_path = match stderr_path with Some p -> p | None -> default_log "err" in
+  let redirected =
     Printf.sprintf "%s > %s 2> %s" command (Filename.quote stdout_path)
       (Filename.quote stderr_path)
   in
-  let exit_code = Sys.command redirected_command in
+  let argv = [ "/bin/sh"; "-c"; redirected ] in
+  let pid =
+    Unix.create_process "/bin/sh" (Array.of_list argv) Unix.stdin Unix.stdout Unix.stderr
+  in
+  let deadline = Unix.gettimeofday () +. float_of_int timeout_seconds in
+  let rec poll () =
+    let waited, status = Unix.waitpid [ Unix.WNOHANG ] pid in
+    if waited = pid then
+      match status with
+      | Unix.WEXITED code -> code
+      | Unix.WSIGNALED signal -> 128 + signal
+      | Unix.WSTOPPED signal -> 128 + signal
+    else if Unix.gettimeofday () > deadline then begin
+      (try Unix.kill pid Sys.sigkill with _ -> ());
+      (match Unix.waitpid [] pid with
+       | _, Unix.WEXITED _ | _, Unix.WSIGNALED _ | _, Unix.WSTOPPED _ -> 124
+       | exception _ -> 124)
+    end
+    else begin
+      Unix.sleep 1;
+      poll ()
+    end
+  in
+  let exit_code = poll () in
+  (exit_code, stdout_path, stderr_path)
+
+let run_captured_shell_command command =
+  let stdout_path = Filename.temp_file "cabol-zkir-validator-stdout" ".log" in
+  let stderr_path = Filename.temp_file "cabol-zkir-validator-stderr" ".log" in
+  let exit_code, out_path, _err_path =
+    run_shell_command_bounded
+      ~stdout_path ~stderr_path command
+  in
+  ignore out_path;
   let stdout = read_file_if_exists stdout_path in
   let stderr = read_file_if_exists stderr_path in
   remove_file_if_exists stdout_path;
@@ -10198,7 +10244,14 @@ let official_replay_input_expansion ~output_dir replay_input_path =
               ~status:"replay-bundle-expanded" ~is_bundle:true
               ~expanded_paths ~failures:[];
         }
-  with _ -> single "single-replay-input" []
+  (* M53: the blanket catch degraded ANY exception — including internal
+     bugs — into "treat as a single replay input". Only the two causes
+     that legitimately mean "not a (readable) bundle" fall back now:
+     unparseable JSON and an unreadable/missing file. Everything else
+     propagates. *)
+  with
+  | Yojson.Json_error _ -> single "single-replay-input" []
+  | Sys_error _ -> single "single-replay-input" []
 
 let official_verified_replay_run_summary_json run =
   `Assoc
@@ -14689,9 +14742,13 @@ let read_channel ic =
   Buffer.contents buffer
 
 let version_probe_json command =
-  let ic = Unix.open_process_in command in
-  let output = read_channel ic in
-  let status = Unix.close_process_in ic in
+  (* M49: bounded — a hung version probe no longer wedges the run. *)
+  let code, out_path, _err_path =
+    run_shell_command_bounded ~timeout_seconds:60 command
+  in
+  let output = read_file_if_exists out_path in
+  remove_file_if_exists out_path;
+  let status = Unix.WEXITED code in
   let value = String.trim output in
   `Assoc
     [
@@ -14863,7 +14920,9 @@ let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits
   with
   | Some report -> report
   | None ->
-      let rc = Sys.command cmd in
+      let rc, _compact_out, _compact_err =
+        run_shell_command_bounded cmd
+      in
       if rc = 0 then
         let requires_proof_artifacts = proof_circuits <> [] in
         let message =
@@ -14894,7 +14953,9 @@ let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits
   with
   | Some report -> report
   | None ->
-      let rc = Sys.command cmd in
+      let rc, _compact_out, _compact_err =
+        run_shell_command_bounded cmd
+      in
       if rc = 0 then
         let requires_proof_artifacts = proof_circuits <> [] in
         let message =
