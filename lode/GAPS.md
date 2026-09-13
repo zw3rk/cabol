@@ -1,3 +1,67 @@
+## 2026-09-13 defect-remediation campaign — DESIGN-ACTION DEFERRALS (sign-off gated) — OPEN
+
+Campaign: `lode/GOAL-DEFECT-REMEDIATION-2026-09-12.md`. The following items
+from
+`lode/critical-review/controller-full-code-review-2026-09-12/CHECKLIST.md`
+are **explicitly deferred, not forgotten**: they change an accepted language
+surface or a behavioral contract (breaking changes — memory rule 7), so
+GOAL §8 requires user sign-off in the ledger before any code lands. Each is
+recorded here with its rationale and lands later as its own user-approved
+work order with migration notes, spec/doc updates, and retirement
+diagnostics.
+
+- **FAM-1** — adopt a hard canonical-surface rule per language (promote
+  narrowing ideas/constr-case/ledger paths/thresholds/subranges/narrowing
+  clause to canonical; keep routes as migration telemetry). Rationale:
+  family-wide surface consolidation; supersedes several per-language LD
+  rows; breaking.
+- **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
+  everywhere; free identifiers/atoms never denote key hashes. Rationale:
+  breaking (outlaws today's bare-identifier PKHs and teaching atoms).
+- **LD-C1** — column cliff: statement-anchored level/comment recognition +
+  loud diagnostic on fixed-form reading failure. Rationale: behavioral
+  lexer change; the naive removal was REFINE-flagged (grammar ambiguity) —
+  needs a designed proposal and sign-off.
+- **LD-C2** — retire `SET id TO operand`; keep `SET id TO TRUE/FALSE` as
+  the sole 88-level writer. Rationale: breaking grammar change.
+- **LD-C3** — bind LINKAGE roles by recognized names with position fallback
+  that must diagnose. Rationale: behavioral binding-contract change.
+- **LD-C4** — one canonical spelling per builtin; refuse alias spellings.
+  Rationale: behavioral (breaks sources using aliases).
+- **LD-C5** — make `EXIT PERFORM` a compile error until it actually exits.
+  Rationale: turns a documented no-op into a refusal — behavioral.
+- **LD-C7** — `cabol preprocess` COPYBOOK resolution against the contract's
+  directory or explicit `--copy-dirs` (runtime-verified V8). Rationale:
+  behavioral change to CLI resolution semantics.
+- **LD-K1** — commit to real-k semantics or rename the honest fragment.
+  Rationale: product-identity decision requiring user direction.
+- **LD-K2** — canonical-array as the only forward surface; demote
+  narrowing/constr-case/script-argument/vector to migration-only.
+  Rationale: breaking surface retirement.
+- **LD-K3** — purpose-from-type endpoint; `purpose:` headers become
+  migration cross-checks then retire. Rationale: breaking.
+- **LD-P2 / LD-P4** — merge PasCard type sections; promote OX-E10 subranges
+  to canonical. Rationale: breaking grammar changes (same work).
+- **LD-P3** — deprecate bare-label atoms (silent identity forgery).
+  Rationale: breaking (FAM-2 prerequisite).
+- **LD-A2** — move `ABAS-E2401`-class "no supported lowering" refusals to
+  check time with a span. Rationale: behavioral (check-time contract).
+- **LD-A3** — port narrowing's ideas into canonical; retire the third
+  surface. Rationale: breaking (FAM-1 dependent).
+- **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
+  change; §8 ledger row.
+- **LD-D1** — brand CardaLog honestly as bounded typed policy Horn;
+  narrowing promotion as the roadmap endpoint (contingent on RT-D1).
+  Rationale: product-branding + roadmap decision.
+- **LD-D3** — wire Mercury modes visibly or cut to the two that matter.
+  Rationale: behavioral surface cut.
+- **LD-D4** — `pkh("…")` constructor validated at parse time; free atoms
+  denoting key hashes become parse errors (FC05 `beneficiary(ben).`, FC06
+  `buyer(buyer).`). Rationale: breaking; §8 ledger row.
+
+Exit condition: user fills the §8 sign-off ledger in the GOAL doc (or
+approves equivalent); each row then lands as its own work order.
+
 ## 2026-09-12 full codebase + language-idiomaticity review — OPEN
 
 Two controller-run reviews landed: the implementation review

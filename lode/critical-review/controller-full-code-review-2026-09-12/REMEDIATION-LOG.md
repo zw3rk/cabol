@@ -43,3 +43,52 @@ Baseline build result: **green** — `nix develop -c dune build -j1` exit 0
   skipped; every assertion from the dissolved combined files preserved).
 - Checklist ticks for H14, C1, C2, C3, H1, H2, H3, H4, H6, H9, H10, H12
   recorded with their pre-campaign fix hashes and test names.
+
+## Phase 2 — HIGH wave (2026-09-13, in progress)
+
+- **H5** (controller): all seven previously-unreachable UPLC builtins now
+  have a CALL surface — decision: EXPOSE, not carve-out (the expose-every-
+  builtin rule; no new surface syntax needed since the CALL dispatch table
+  is the canonical extension point).
+  - `PAppendString/PEqualsString/PEncodeUtf8/PDecodeUtf8/PChooseData/
+    PChooseUnit/PMkNilPairData` in the CPS AST + printer + codegen
+    (chooseData lowers to the builtin with each eager branch wrapped in a
+    trivial lambda; UPLC chooseData applies the selected branch to unit).
+  - CALL rows: `append-string`, `equals-string`, `encode-utf8`,
+    `decode-utf8`, `choose-data` (data + 6 eager branches), `choose-unit`
+    (compiler supplies the unit), `mk-nil-pair-data` (nullary).
+  - **Evaluator bugs surfaced by exposure (dormant until now):**
+    `eval_reference.ml` had chooseUnit at arity 3 (Plutus: 2), chooseData
+    at arity 6 with NO string branch (Plutus: 7 — constr/map/list/int/
+    bytestring/string), and neither applied the selected branch thunk to
+    unit. Fixed to Plutus semantics. NOTE: this backend's Data model has
+    no String variant, so the string branch cannot be selected by any
+    scrutinee today; accepted at arity for spec conformance. Also noted
+    (latent, no in-tree producer, NOT fixed here): `chooseList` returns
+    the selected branch unapplied.
+  - Tests: `test/reg_H5_seven_builtins_exposed.ml` — 16 cases (structural
+    exposure pins at O0 — at O>=1 the optimizer legitimately DCEs unused
+    CALL results; chooseUnit value-passthrough REJECT-guarded semantic
+    eval; 7 wrong-usage refusals naming the op; all-seven repro).
+- **H7** (controller): `check_operand` now threads the enclosing node's
+  real location; dummy-loc operand references are gone. Capability stays
+  advertised (README table refresh is L23, Phase 7).
+  - Tests: `test/reg_H7_lsp_references_real_locs.ml` (real lines, spread
+    across statements, no dummy locs).
+- **H8** (controller): `analyze_document` catches per stage, accumulates,
+  and converts unexpected exceptions into `cabol-internal` diagnostics;
+  nothing can erase earlier stages' output.
+  - Tests: `test/reg_H8_diagnostics_never_wiped.ml` (multi-stage
+    accumulation, CPS refusal keeps its source, parse failures never
+    wiped, clean stays clean). Caveat recorded in the file header: the
+    unhandled-exception arm cannot be triggered end-to-end without
+    injecting a production bug — reachable user mistakes are all typed
+    errors today.
+- **Runtest note:** the first full `@runtest --force` after these edits
+  overlapped in-flight file edits and is INCONCLUSIVE per campaign
+  scheduling rules; clean rerun follows the karda fingerprint attribution
+  below.
+- **Open attribution:** `karda-public-compile-profile` canonical FC01
+  fingerprint pin (94e5e4e2…) mismatched in that run. Cause isolation in
+  progress: same gate re-run at the pristine campaign base in the karda
+  defects worktree.
