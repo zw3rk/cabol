@@ -5,6 +5,8 @@
  (deps
   (glob_files ../contracts/*.cabol)))
 
+; L61: build-only sanity executable (no assertions, not a test stanza) —
+; the labeled form keeps it out of any runtest alias and documents why.
 (executable
  (name test_compilation_simple)
  (modules test_compilation_simple)

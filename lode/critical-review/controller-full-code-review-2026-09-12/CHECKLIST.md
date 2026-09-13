@@ -361,7 +361,7 @@ PasCard (branch family/pascard-defects, merged):
 - **L29** [x] 4e4a43c62 — header names real consumers. R: n/a (doc).
 - **L30** [x] ba0ff208f+86c0ab8d6 — client probes compile temp-dir copies; clean-tree pin (reg_L30).
 - **L31** [x] 7a3c8fbfb — in-code fence invariant + product-route retire refusal; two-sided fence test (reg_L31). parser.mly is verbatim-copied into the sealed legacy lib, so productions are not deletable there.
-- **L32** [x] 2409d55df — 35 skips audited: 20 hardened, 15 justified (install/pluc gates with escape); reg_L32.
+- **L32** [x] 2409d55df — 35 skips audited: 21 hardened, 14 justified (install/pluc gates with escape) — tally corrected per the Phase 4 validator's count; reg_L32.
 - **L33** [x] no change — R: n/a (known, pinned at 45709).
 
 AdaBasic (branch family/adabasic-defects, merged):
