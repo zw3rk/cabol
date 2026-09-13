@@ -153,15 +153,15 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 - [x] **M19** didChange applies only the first change; `\n`-only offsets (latent,
   Full sync advertised). `src/lsp/document_manager.ml:6-46`. Fix: full change list or
   reject incremental sync.
-- [ ] **M20** driver_d1/d2/d3_core triplicated infra, already drifting.
+- [x] **M20** driver_d1/d2/d3_core triplicated infra, already drifting.
   `driver_d1_core.ml:63-79`; `driver_d2_core.ml:163-256`; `driver_d3_core.ml:125-233`.
   Fix: shared functor.
-- [ ] **M21** 235-line hover handler; subordinate-items renderer duplicated
+- [x] **M21** 235-line hover handler; subordinate-items renderer duplicated
   (544-565 vs 627-648); full hover JSON logged per call. `cabol_lsp_server.ml:447-681`.
 - [x] **M22** `Option.get`/`assert false` in otherwise-typed driver paths.
   `driver_d1.ml:116-118`; `driver_d1_core.ml:547,884,1076-1078`; `driver_d3_core.ml:232-233,508-511`.
   Fix: typed internal errors.
-- [ ] **M23** LSP compile_helper hand-mirrors ~670 lines of Midnight preview JSON
+- [x] **M23** LSP compile_helper hand-mirrors ~670 lines of Midnight preview JSON
   vocabulary. `src/lsp/compile_helper.ml:70-741`; `cabol_lsp_server.ml:1069-1204`.
   Fix: derive from Backend serialization.
 
@@ -589,3 +589,6 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
  → REMEDIATED: verified-known (no change) — advisory promotion gate tracked in GAPS MZK-L; R: n/a (known).
  → REMEDIATED: 5b0c0ab0d — run_shell_command_bounded (default 900s, CABOL_MIDNIGHT_TOOL_TIMEOUT_SECONDS override, SIGKILL→124) wired into run_captured_shell_command, version probes, and both compact/compactc invocations; +fast capture, −hung sleep-600 killed at a 2s deadline, R contract (reg_M49_bounded_tool_invocations, 3 cases).
  → REMEDIATED: acb523dea — Driver_internal_error replaces assert false/Option.get at every anchor-listed site (d1_core 547/884/1076-1078, d3_core 232-233/508-511, d1.ml 116-118). Test disposition: the sites are structurally unreachable after the preceding validation (rationale in-code + commit), so reg test = n/a; the Phase 4 substrate validator verified all anchors converted (remaining Option.get sites were outside the stated anchors).
+ → REMEDIATED: 824fa01c1 — triplicated infra extracted to sealed Driver_common (Make_error_kit functor per error record, bounded protect/protect_all, let* bind, Secure_os wrappers); genuine per-driver drift preserved deliberately. family_driver runtest 58+50+27 OK; installed-API boundary PASS files=26. Sealed via dune preprocessor copy so the installed package is unchanged.
+ → REMEDIATED: 500f6d8ee — subordinate-items renderer deduplicated into one helper (hover output unchanged); per-call full-hover-JSON serialization now behind the opt-in debug gate. lsp runtest stanzas all OK.
+ → REMEDIATED: 801680bc4 — partial derivation, seam documented in-code: status/mode vocabulary bound once (33 literals); artifact key/path pairs derived from Cli_summary.artifact_navigation (26 hand-copied names collapsed). Remaining seam (12 officialArtifacts entries + all-preview block shapes) needs new preview-mode serializers in src/midnight — a design decision recorded for the M51/M52 follow-on; output byte-identical, test_compile_helper 8/8.
