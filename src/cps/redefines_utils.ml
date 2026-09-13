@@ -17,17 +17,14 @@ let pic_length pic_str =
   let count_chars c str = 
     String.fold_left (fun acc ch -> if ch = c then acc + 1 else acc) 0 str 
   in
-  try
-    (* Try to match 9(n) or X(n) format *)
-    let re = Str.regexp "\\([9X]\\)(\\([0-9]+\\))" in
-    if Str.string_match re pic_str 0 then
-      int_of_string (Str.matched_group 2 pic_str)
-    else
-      (* Count consecutive 9s or Xs *)
-      let nines = count_chars '9' pic_str in
-      let exes = count_chars 'X' pic_str in
-      max 1 (max nines exes)
-  with _ -> 1
+  (* L12: mixed pictures like 99X99 hold FOUR display positions, but the
+     old max(nines, exes) reported 2. Sum all 9/X positions; the 1 floor
+     stays only for a pathological empty picture. *)
+  let re = Str.regexp "\\([9X]\\)(\\([0-9]+\\))" in
+  if Str.string_match re pic_str 0 then
+    int_of_string (Str.matched_group 2 pic_str)
+  else
+    max 1 (count_chars '9' pic_str + count_chars 'X' pic_str)
 
 (** Get numeric level from level_number type *)
 let level_to_int = function

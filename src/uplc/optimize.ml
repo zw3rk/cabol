@@ -459,7 +459,10 @@ let rec constant_fold term =
        | MultiplyInteger, Constant (Integer a), Constant (Integer b) ->
            folded left right (Integer (Z.mul a b))
        | DivideInteger, Constant (Integer a), Constant (Integer b)
-         when not (Z.equal b Z.zero) ->
+         when not (Z.equal b Z.zero)
+              && not (Z.equal a (Z.pow (Z.of_int 2) 255) && Z.equal b (Z.minus_one)) ->
+           (* L14: min_int / -1 overflows; leave unfolded so the chain
+              reports it exactly as the evaluator does. *)
            folded left right (Integer (Z.fdiv a b))
        | EqualsInteger, Constant (Integer a), Constant (Integer b) ->
            folded left right (Bool (Z.equal a b))
