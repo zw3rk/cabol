@@ -34,8 +34,20 @@ params ctx
 lovelace-leq 5 10
 accept|}
 
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
 let fixture_path name =
-  Filename.concat (Filename.concat (Sys.getcwd ()) "test/pascard/fixtures") name
+  Filename.concat
+    (Filename.concat project_root "test/pascard/fixtures")
+    name
 
 let contains ~sub text =
   let n = String.length sub and m = String.length text in
