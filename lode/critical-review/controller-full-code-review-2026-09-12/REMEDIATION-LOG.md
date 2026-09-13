@@ -377,3 +377,24 @@ Open items after this pass (all recorded):
 2. M7/M8/M9/M10 substrate batch (module-global state, grammar failwiths,
    preprocessor dedup, Cli_support) — dispatched next.
 3. Phase 8 design actions — deferred pending user sign-off (GAPS).
+
+### Status addendum (2026-09-13, final gate verification round)
+
+Second full gate pass on the settled tree (@runtest --force -j1):
+- Roundtrip 355/355 green (chdir-to-workspace-root + copybooks passed to
+  parse fixed the last 2 cases).
+- Remaining red: equivalence suite 15:2 — the two L55-documented vesting
+  verdict disagreements (CABOL rejects where Oracle+Aiken accept on
+  {deadline=2893, range_start=8521} and {deadline=7567,
+  range_start=8770}). Base-reproduced at e57b844b4: pre-campaign.
+  Root cause localized to the vesting TIME-RANGE/signatories navigation
+  (`tailList: empty list` in pluc on the accept-side corner). Recorded
+  as a NEW CRITICAL in GAPS with pluc-level reproduction; needs focused
+  lowering-semantics work (controller scope, CABOL root language).
+- pascard PC-03: green after re-pinning the facade CRC (a8385346) — the
+  M61 envelope unification moved the facade import set again; measured
+  on the freshly built install tree.
+
+M7-M10 substrate batch and the vesting lowering fix are the remaining
+implementation items; both are GAPS-recorded with reproduction and fix
+direction.
