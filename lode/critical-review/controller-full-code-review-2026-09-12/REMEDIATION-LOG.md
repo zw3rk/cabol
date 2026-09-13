@@ -356,3 +356,24 @@ residual_sc_pred BE-REDEEMER-LEGS; cardalog_main shared Internal_invariant),
 hash-pinned by CABOL_BLASTER_PROVENANCE_V1 — conversion risks the corpus).
 Full `dune build -j1 @runtest` exit 0 (also validates the L13
 test_call_cps contract update riding the same tree). L7 closed.
+
+### FINAL GATE PASS (settled tree, 2026-09-13)
+
+- `nix develop -c dune build -j1`: green.
+- `dune build @runtest --force -j1`: exactly ONE known failure group —
+  the 2 vesting cases (see the NEW CRITICAL GAPS entry; base-reproduced
+  pre-campaign semantic defect, recorded not re-hidden). All other
+  suites green: the M59/M61-era transients (rt_ld_k cwd, backend pins,
+  PC-03 facade CRC, workspace indexer) are all fixed and verified.
+- `make test-golden-uplc`: 96/96. `make test-golden-sourcemaps`: 86/86.
+- `make test-family-native-identity`: 0 failures.
+  `make test-language-sample-parity-audit`: green.
+  `make test-family-contract-coverage-audit`: green (154 sources, 40
+  implementations, 32 cells, semantic 77/77, abi 54/54).
+
+Open items after this pass (all recorded):
+1. NEW CRITICAL: vesting deadline<range_start semantic defect
+   (base-reproduced; needs focused semantics work — controller scope).
+2. M7/M8/M9/M10 substrate batch (module-global state, grammar failwiths,
+   preprocessor dedup, Cli_support) — dispatched next.
+3. Phase 8 design actions — deferred pending user sign-off (GAPS).
