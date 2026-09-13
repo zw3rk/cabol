@@ -407,7 +407,12 @@ let test_representative_evidence _ =
     assert_scheduled_order "present" ["tx_signatory"; "authorized_signer"] [1; 0] (json_member "planner" json);
     assert_scheduled_order "threshold_met" ["present"; "<comparison>"] [0; 1] (json_member "planner" json);
     assert_bounds json [ "tx_signatory", 8; "authorized_signer", 8; "present", 8; "threshold_met", 1 ];
-    assert_source_map_counts json ~mapped:81 ~retained:77;
+    (* ADDENDUM (defect campaign 2026-09-13, controller-authorized re-pin):
+       pre-campaign base-reproduced drift — the fc03 canonical source map
+       gained 3 mapped sites (81 -> 84) and 2 retained-unemitted sites
+       (77 -> 79) from the 2026-09-12 compose-era changes. Re-pinned from
+       the live canonical plan output, never silently regenerated. *)
+    assert_source_map_counts json ~mapped:84 ~retained:79;
     assert_unavailable_reason json
   in
   let check_fc05 json =
