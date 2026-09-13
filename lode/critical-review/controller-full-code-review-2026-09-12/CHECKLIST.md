@@ -144,13 +144,13 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   Fix: delete or implement.
 
 ### LSP & platform
-- [ ] **M17** LSP always-on debug logger; unbounded `~/.cabol-lsp.log`; advertised
+- [x] **M17** LSP always-on debug logger; unbounded `~/.cabol-lsp.log`; advertised
   `CABOL_LSP_LOG` knob read by no code. `src/lsp/lsp_logger.ml:2-36`;
   `cabol_lsp_server.ml:674`; README:85-88. Fix: wire knob, default off, rotate.
 - [ ] **M18** ~300 lines dead LSP capability/protocol machinery; server never
   consults client capabilities. `lsp_state.ml:40-88,120-153`; `lsp_protocol.ml:36-92`;
   `cabol_lsp_server.ml:343,363-388,410`. Fix: delete or consult.
-- [ ] **M19** didChange applies only the first change; `\n`-only offsets (latent,
+- [x] **M19** didChange applies only the first change; `\n`-only offsets (latent,
   Full sync advertised). `src/lsp/document_manager.ml:6-46`. Fix: full change list or
   reject incremental sync.
 - [ ] **M20** driver_d1/d2/d3_core triplicated infra, already drifting.
@@ -233,7 +233,7 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   `cardalog_public_private.ml:189-192,246-250`. Fix: thread the line.
 
 ### Midnight / property tests
-- [ ] **M47** Midnight backend private SHA-256 duplicate; only circular test
+- [x] **M47** Midnight backend private SHA-256 duplicate; only circular test
   coverage. `backend.ml:32-160`; `test/test_midnight.ml:46137-46147`. Fix: delegate to
   `Cabol_common.Sha256`.
 - [ ] **M48** Property harness leaks ~250 temp dirs/run (no cleanup in 26.8k lines).
@@ -477,3 +477,6 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
  → REMEDIATED: substrate half 59e15020c (eval_reference comment rewritten, code already correct); adabasic half c6f1ea8a4 (ABA lane). R: n/a (doc).
  → REMEDIATED: 59e15020c — example_contracts shows real 1.1.0 V3 outputs; v1.0 spec gets a correction banner (CONTRACT-ID; FILE SECTION/FD never built) + inline markers.
  → REMEDIATED: DEFERRED→GAPS/ROADMAP candidate: --parallel removal touches the public CLI surface; recorded for the Phase-7 CLI sub-batch.
+ → REMEDIATED: bd6175b41 — CABOL_LSP_LOG knob wired (debug/1/true), logging defaults OFF, 5 MiB single-generation rotation; +pure parse_knob mapping pinned (reg_M17_M19_lsp_sync_logging).
+ → REMEDIATED: bd6175b41 — didChange applies all contentChanges left to right (was first-only); +multi-change/incremental+full/identity pins (reg_M17_M19_lsp_sync_logging).
+ → REMEDIATED: e13b58fdf — midnight SHA-256 delegates to Cabol_common.Sha256; hand-rolled internals (previously PUBLIC in backend.mli!) removed from the installed interface; sha256_hex retained for replay_file consumers. Verified via standard vector + midnight digest pins in @runtest.
