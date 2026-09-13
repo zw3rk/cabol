@@ -259,12 +259,16 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 - [x] **M57** `.gitignore` misses `_build_final/`, `_build_iso*/`. Fix: `_build_*/`.
 - [x] **M58** 13 stale tracked files under `SCRATCH/` despite ignore rule. Fix:
   `git rm -r --cached SCRATCH/`.
-- [ ] **M59** 66 `assert false` in `src/` (transform_expr 20, blaster_spec_internal 14,
+- [x] **M59** 66 `assert false` in `src/` (transform_expr 20, blaster_spec_internal 14,
   narrowing_impl 11, …). Fix: typed errors on failure-path sites.
 - [x] **M60** `make test-unit` runs `test/unit` (no `(test)` stanza) — always green,
   runs nothing. `Makefile:226-228`; `test/unit/dune:1-4`. Fix: retarget or wire.
-- [ ] **M61** `flagship_envelope.ml` pascard(533L)/karda(618L) drifting fork; smoke
-  fork karda/cardalog. Fix: parameterised shared module.
+- [x] **M61** `flagship_envelope.ml` pascard(533L)/karda(618L) drifting fork; smoke
+  fork karda/cardalog. Fix: parameterised shared module. Landed as
+  `Cabol_backend.Flagship_envelope_core` + both lane facades (mli
+  byte-identical); Karda's lenient smap decode kept lane-side as a recorded
+  divergence (REMEDIATION-LOG M61); smoke fork verified deliberate, cardalog
+  out of PAS/KAR scope.
 
 ## LOW (62)
 
@@ -362,7 +366,7 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
 - **L21** [x] resolved — span_tree_enhanced resolves CABOL_DEBUG_SOURCEMAP once at module init instead of per call; build-level.
 - **L24** [x] verified-adequate — the stringly layer exists only at the serialization boundary (Driver_d3 renders the typed Driver_d2 variants via an exhaustive match); typed variants are the internal currency, so no untyped dispositions flow internally. No code change needed; build-level.
 - **L26** [x] GAPS note added (kernel non-Spending purpose views report is_stub=true — documented behavior, tracked for the purpose-completeness roadmap item).
-- **L7** [x] folded into M59 — the 20 guarded FUNCTION-dispatch asserts are part of the M59 typed-error sweep scope.
+- **L7** [x] CLOSED by M59 (c2303a46e) — all 20 guarded FUNCTION-dispatch asserts converted to typed `Transform_error.Internal_invariant` with the FUNCTION named.
 - **L16/L17** [x] verified-known — both are documented pass-throughs (unread backend_config fields; Backend_input.purpose), tracked in their GAPS rows. R: n/a (known).
 - **L25** deferred→tracked: two parallel LSP symbol stores dedup is bundled with the LSP work that M18 started; recorded as tracked cleanup, not forgotten.
 - **L62** [x] verified-n/a — the `| _ -> ()` note is a style observation in validator/type_checker where the catches are deliberate; no action. R: n/a (style).
@@ -606,3 +610,13 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
  → REMEDIATED: 801680bc4 — partial derivation, seam documented in-code: status/mode vocabulary bound once (33 literals); artifact key/path pairs derived from Cli_summary.artifact_navigation (26 hand-copied names collapsed). Remaining seam (12 officialArtifacts entries + all-preview block shapes) needs new preview-mode serializers in src/midnight — a design decision recorded for the M51/M52 follow-on; output byte-identical, test_compile_helper 8/8.
  → REMEDIATED: 8c3b5b0fb — fake lifecycle constructors (make_official_fake_tool_lifecycle / make_official_fake_serializer_lifecycle) moved verbatim into the new workspace-private unwrapped midnight_test_support library (adabasic_test_support pattern); fake classification/JSON machinery (fake_output_state_name, official_fake_output_state_for_path, fake_artifact_status_json, fake_serializer_artifact_status_json, official_fake_{tool,serializer}_lifecycle_result, official_fake_{tool,serializer}_lifecycle_json, disabled-json variants) unexported from the installed interface. The three lifecycle record types stay: the production config records embed them and the compile-path fake lifecycle JSON is pinned by seven test_midnight assertions (env parsers hard-code fake_lifecycle = None). Dependency direction verified: only test stanzas link the support library. +midnight suites 576/576 and property suite green, −no assertion weakened.
  → REMEDIATED: ea7fdbacf — shared fake serializer/proof-tool scripts and the three verified-official pin fixtures defined once in midnight_test_support; test_midnight (:3874/:3887/:4417 + local pins) and the property harness (:580-686) now alias the single definition. Script values hash-verified byte-identical to all five replaced definitions; pin values resolve identically (selected_* constants equal the previously hard-coded names). Suite files NOT merged; per-circuit runner scripts untouched; 576/576 before and after (assertions byte-identical). L56/L57 stay tracked separately.
+ → REMEDIATED: c2303a46e — typed-error sweep of the assert-false inventory (46 sites at HEAD; the checklist's 66 predates earlier lane conversions):
+  30 converted with typed errors carrying site+value context (transform_expr ×20 via the new
+  `Transform_error.Internal_invariant` at the existing CLI boundary; karda narrowing_impl ×8 as
+  KARD-E2019 following the M37 precedent; residual_sc_pred ×1 BE-REDEEMER-LEGS; cardalog_main ×1
+  shared Internal_invariant), 1 kept-defensive (uplc_pp TLocated arm, unreachable by construction,
+  annotated), 15 deferred-with-reason (blaster_spec_internal/blaster_validation_internal: the Lean
+  theorem generator's output is hash-pinned by CABOL_BLASTER_PROVENANCE_V1 — conversion risks the
+  Blaster corpus; recorded per the sweep's stop rule). Full `dune build -j1 @runtest` exit 0.
+  Test disposition per law: internal-invariant sites unreachable from user input — suite-green +
+  build-level assertion; the sweep itself is the deliverable.
