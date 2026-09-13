@@ -604,3 +604,17 @@
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; L31 (2026-09-12 defect campaign): legacy lovelace-leq fence. Injects
+; parser.mly for the in-code fence-invariant census.
+(test
+ (name test_l31_legacy_fence)
+ (modules test_l31_legacy_fence)
+ (libraries cabol.pascard pascard_fixture_support pascard_legacy_regression
+   cabol.backend cabol.kernel cabol.uplc ounit2)
+ (deps ../../src/pascard/parser.mly (glob_files fixtures/*.pascard))
+ (package cabol)
+ (action
+  (setenv PASCARD_L31_PARSER_MLY %{dep:../../src/pascard/parser.mly}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
