@@ -21,6 +21,7 @@ module P = Cabol_common.Plutus_v3
 
 type route =
   | Teaching_vector
+  | Teaching_vector_source of data
   | Teaching_fc03
   | Teaching_fc01 of Fc01_live.specialization
   | Teaching_fc05 of Fc05_live.specialization
@@ -163,8 +164,78 @@ let teaching_fc05_context (spec : Fc05_live.specialization) : data =
   in
   Constr (Z.zero, [ txinfo; I (Z.of_int 1); script_info ])
 
+(* LD-K4: a teaching fixture built from the source's own printed literals —
+   the authorized keys, the validity lower bound, and the paid-to leg the
+   program itself states — so a source-faithful fixture makes the program's
+   business decision truthfully decidable. [None] when the source does not
+   state the recognizable family shape. *)
+let fixture_from_source_literals (src : string) : data option =
+  match Syntax.parse src with
+  | Error _ -> None
+  | Ok program -> (
+      (* Authorized entries may be names bound to string literals
+         (e.g. [ben: "070..."; authorized: [ben]]); substitute the
+         literals so the fixture carries the source's own keys. *)
+      let string_bindings =
+        List.filter_map
+          (fun (statement : Syntax.statement Syntax.located) ->
+            match statement.Syntax.node with
+            | Syntax.Binding binding -> (
+                match binding.Syntax.value.Syntax.node with
+                | Syntax.String_literal value ->
+                    Some (binding.Syntax.name.Syntax.node, value)
+                | _ -> None)
+            | _ -> None)
+          program
+      in
+      let resolve_key key = Option.value (List.assoc_opt key string_bindings) ~default:key in
+      match Family_policy.recognise program with
+      | Some legs when legs.authorized <> [] ->
+          let authorized = List.map resolve_key legs.authorized in
+          let validity_lower =
+            match legs.deadline with Some d -> d | None -> 2000
+          in
+          let output_addrs =
+            match legs.paid with
+            | Some (addr, need) -> [ (addr, need); ("other", 10) ]
+            | None -> [ ("other", 10); ("ben", 50) ]
+          in
+          Some
+            (Fix.to_script_context_data ~value_encoding:Fix.Map_ada
+               ~signatories:authorized ~validity_lower ~output_addrs
+               (Fix.c01_accept_fixture ()))
+      | _ -> None)
+
+(** RT-K2: does [src] itself own the named flagship's product? A
+    --flagship request never retargets a program: the canonical flagship
+    graph owns it, or the family shape that delivers the same product
+    (FC01 vesting = threshold+paid family; FC03 multisig = plain
+    threshold family; FC05 vault = the two-arm dispatch family). *)
+let classifies_as_flagship (flag : string) (src : string) : bool =
+  match Syntax.parse src with
+  | Error _ -> false
+  | Ok program -> (
+      match Semantic_specialization.classify program with
+      | Some Semantic_specialization.Fc01 -> flag = "fc01"
+      | Some Semantic_specialization.Fc03 -> flag = "fc03"
+      | Some Semantic_specialization.Fc05 -> flag = "fc05"
+      | None -> (
+          match Family_policy.recognise program with
+          | Some legs -> (
+              match flag with
+              | "fc01" ->
+                  legs.Family_policy.dispatch = None
+                  && legs.Family_policy.paid <> None
+              | "fc03" ->
+                  legs.Family_policy.dispatch = None
+                  && legs.Family_policy.paid = None
+              | "fc05" -> legs.Family_policy.dispatch <> None
+              | _ -> false)
+          | None -> false))
+
 let classify_route ?fc01_specialization ?fc05_specialization (src : string) :
     route =
+  let from_source = fixture_from_source_literals src in
   match Narrowing.split src with
   | Ok (Some _) -> Teaching_vector
   | Ok None | Error _ -> (
@@ -174,36 +245,50 @@ let classify_route ?fc01_specialization ?fc05_specialization (src : string) :
           match Syntax.parse src with
           | Ok program -> (
               match Semantic_specialization.classify program with
-              | Some Semantic_specialization.Fc03 -> Teaching_fc03
+              | Some Semantic_specialization.Fc03 -> (
+                  (* LD-K4: the FC03 residual's authorized keys are the
+                     source's own literals; a static fixture cannot match a
+                     source that named different keys. *)
+                  match from_source with
+                  | Some data -> Teaching_vector_source data
+                  | None -> Teaching_fc03)
               | Some Semantic_specialization.Fc01 -> (
                   match fc01_specialization with
                   | Some spec -> Teaching_fc01 spec
                   | None ->
                       (* GEN-9: compile FILE does not require factory flags.
-                         Teaching fixtures come from the source, not from a
-                         catalog overlay. *)
-                      Teaching_vector)
+                         LD-K4: the fixture comes from the source's own
+                         literals when it states a family shape. *)
+                      match from_source with
+                      | Some data -> Teaching_vector_source data
+                      | None -> Teaching_vector)
               | Some Semantic_specialization.Fc05 -> (
                   match fc05_specialization with
                   | Some spec -> Teaching_fc05 spec
                   | None ->
                       (* GEN-9: eval/cost of a compile-FILE-accepted source
                          must not demand --flagship. *)
-                      Teaching_vector)
-              | None -> Teaching_vector)
+                      match from_source with
+                      | Some data -> Teaching_vector_source data
+                      | None -> Teaching_vector)
+              | None -> (
+                  match from_source with
+                  | Some data -> Teaching_vector_source data
+                  | None -> Teaching_vector))
+          (* L40: the parse-error arm is its own verdict, not a collapse
+             into [Teaching_vector] — an unparsable source has no truthful
+             fixture, so eval/cost refuse (RT-K1 exit-3 machinery). *)
           | Error _ -> (
               match Surface.parse_vector_sc_legs src with
-              | Ok legs
-                when legs.vacuous && legs.signers = [] && legs.paid = None
-                     && legs.valid = None && legs.signer_count = None
-                     && legs.redeemer_message = None
-                     && legs.redeemer_sha256 = None && legs.mint_one = None
-                     && legs.authority = None ->
-                  Teaching_vector
-              | Ok _ | Error _ -> Teaching_vector)))
+              | Ok _ -> Teaching_vector
+              | Error _ ->
+                  Unsupported
+                    ("the source does not parse as a Karda program; "
+                    ^ "eval and cost have no truthful teaching fixture for it"))))
 
 let fixture_data = function
   | Teaching_vector -> teaching_vector_context ()
+  | Teaching_vector_source data -> data
   | Teaching_fc03 -> teaching_fc03_context ()
   | Teaching_fc01 spec -> teaching_fc01_context spec
   | Teaching_fc05 spec -> teaching_fc05_context spec
@@ -211,6 +296,7 @@ let fixture_data = function
 
 let honesty_stamp = function
   | Teaching_vector -> "[FIXTURE-RESIDUAL]"
+  | Teaching_vector_source _ -> "[FIXTURE-FROM-SOURCE]"
   | Teaching_fc03 | Teaching_fc01 _ | Teaching_fc05 _ -> "[FIXTURE-RESIDUAL]"
   | Unsupported _ -> "[RESIDUAL-SC:NO-BUSINESS-DECISION]"
 

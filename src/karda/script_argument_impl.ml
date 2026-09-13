@@ -954,24 +954,12 @@ let check_reads ?(line_indent = fun _ -> 0) (h : header) (program : S.program)
 
 (* Follow [Name] bindings to the expression they stand for, bounded by the
    binding count so a cycle cannot loop the recogniser. *)
-let rec resolve env fuel (e : S.expr S.located) : S.expr S.located option =
-  if fuel < 0 then None
-  else
-    match e.S.node with
-    | S.Name name -> (
-        match List.assoc_opt name env with
-        | Some bound -> resolve env (fuel - 1) bound
-        | None -> None)
-    | _ -> Some e
+(* M41: resolve and conjuncts are the shared Leg_recogniser skeleton. *)
+let resolve env fuel (e : S.expr S.located) : S.expr S.located option =
+  Leg_recogniser.resolve ~bindings:env ~fuel e
 
-let rec conjuncts env fuel (e : S.expr S.located) : S.expr S.located list option =
-  match resolve env fuel e with
-  | None -> None
-  | Some { S.node = S.Boolean_and (left, right); _ } -> (
-      match (conjuncts env fuel left, conjuncts env fuel right) with
-      | Some l, Some r -> Some (l @ r)
-      | _ -> None)
-  | Some other -> Some [ other ]
+let conjuncts env fuel (e : S.expr S.located) : S.expr S.located list option =
+  Leg_recogniser.conjuncts ~bindings:env ~fuel e
 
 (* The legs this route lowers. Each carries the span it was written at, so
    an unrecognised one can be refused where it stands. *)
@@ -1009,42 +997,11 @@ let recognise_legs (program : S.program) : leg list =
       program
   in
   let fuel = List.length env + 1 in
-  let requires =
-    List.filter
-      (fun (statement : S.statement S.located) ->
-        match statement.S.node with
-        | S.Require _ -> true
-        | S.Purpose _ | S.Binding _ | S.Require_always_accept _ -> false)
-      program
-  in
+  (* M41: the terminal-require shape and its wording are shared. *)
   let predicate =
-    match requires with
-    | [] ->
-        refuse_lowering
-          (error ~code:"KARD-E2511"
-             ~span:
-               (match program with
-                | first :: _ -> first.S.span
-                | [] -> point 1 1)
-             "a policy must end in one require[\"...\"] <predicate>")
-    | first :: _ :: _ ->
-        refuse_lowering
-          (error ~code:"KARD-E2511" ~span:first.S.span
-             "this route lowers exactly one require; several stated policies is a \
-              different program")
-    | [ terminal ] -> (
-        if
-          (match List.rev program with
-           | last :: _ -> last == terminal
-           | [] -> false)
-        then
-          match terminal.S.node with
-          | S.Require require -> require.S.predicate
-          | S.Purpose _ | S.Binding _ | S.Require_always_accept _ -> assert false
-        else
-          refuse_lowering
-            (error ~code:"KARD-E2511" ~span:terminal.S.span
-               "the require must be the terminal statement"))
+    Leg_recogniser.terminal_require ~refuse:refuse_lowering
+      ~code:"KARD-E2511" ~empty_program_span:(point 1 1)
+      program
   in
   match conjuncts env fuel predicate with
   | None -> unrecognised predicate
@@ -1096,28 +1053,16 @@ let recognise_legs (program : S.program) : leg list =
       in
       (* Two lower bounds is a different program than one; refuse_lowering rather than
          pick either. *)
-      let validity =
-        List.filter
-          (function Literal_validity _ | Datum_validity _ -> true | _ -> false)
+      let validity_spans =
+        List.filter_map
+          (function
+            | Literal_validity (_, span) | Datum_validity (_, span) -> Some span
+            | _ -> None)
           legs
       in
-      (match validity with
-       | first :: second :: _ ->
-           let legacy_span =
-             match first with
-             | Literal_validity (_, span) | Datum_validity (_, span) -> span
-             | _ -> assert false
-           in
-           let native_span =
-             match second with
-             | Literal_validity (_, span) | Datum_validity (_, span) -> span
-             | _ -> assert false
-           in
-           refuse_lowering_legacy ~native_span ~legacy_span
-             (error ~code:"KARD-E2511" ~span:legacy_span
-                "at most one validity lower bound; two bounds is a different \
-                 program than one")
-       | _ -> ());
+      Leg_recogniser.at_most_one_validity
+        ~refuse_legacy:refuse_lowering_legacy ~code:"KARD-E2511"
+        ~validity_spans;
       legs
 
 (* {1 Lowering} *)

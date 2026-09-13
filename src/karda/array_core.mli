@@ -976,13 +976,16 @@ val pluc_on_path : unit -> bool
 val parse_pluc_cost : string -> pluc_cost
 
 (** Measure the ledger cost of [uplc_text] via [pluc --costs-stdout].
-    Writes the UPLC to a temp file, runs [pluc], captures the trailing cost
-    line, and parses it. [apply], when given, is applied to the program via
-    [pluc --arg '<apply>'] — residuals are [program (lam ctx body)] and need a
-    dummy argument applied to actually execute the body (a bare lambda only
-    incurs pluc's parse+wrap baseline). Returns [Error] when [pluc] is
-    missing, exits non-zero, or emits no cost line — guard with
-    [pluc_on_path]. *)
+    Writes the UPLC to a temp file, runs [pluc] through the contained
+    bounded runner (shell-free, wall-clock bounded, byte-capped), finds the
+    cost line on pluc's stdout or stderr, and parses it. [apply], when
+    given, is applied to the program via [--arg] as its own argv element —
+    quoting cannot break the command (M38) — residuals are
+    [program (lam ctx body)] and need a dummy argument applied to actually
+    execute the body (a bare lambda only incurs pluc's parse+wrap baseline).
+    Returns [Error] when [pluc] is missing, fails, is killed, exceeds a
+    byte cap, or emits no cost line; failure messages carry pluc's own
+    diagnostic where available — guard with [pluc_on_path]. *)
 val pluc_cost_of_uplc :
   ?apply:string -> string -> (pluc_cost, string) result
 

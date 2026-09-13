@@ -6142,8 +6142,10 @@ let test_compile_auto_canonical_typed_error _ =
         assert_equal "KARD-E2213" error.code;
         assert_equal "line 2, column 9-line 2, column 14"
           (KS.string_of_span error.span);
+        (* M36: the message names the not-lowerable fact and the enrolled
+           replacements; code and span pins are unchanged. *)
         assert_equal
-          "generic each function `f` is not supported by the current Karda type layer"
+          "generic each function `f` is parsed but not lowerable on the canonical route; use the enrolled each forms int', credential', lovelace' or an explicit array literal"
           error.message;
         KT.string_of_error error
   in

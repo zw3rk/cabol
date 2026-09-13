@@ -4,6 +4,7 @@ module I = Array_ir
 module A = Audit_plan
 module E = Flagship_envelope
 module Arts = Cabol_backend.Backend_artifacts
+module Pluc_process = Cabol_backend.Pluc_process
 module Types = Cabol_kernel.Types
 module Ast = Cabol_common.Ast
 
@@ -478,256 +479,111 @@ let serializer_output_limit () =
        with Failure _ -> serializer_default_output_limit)
   | None -> serializer_default_output_limit
 
-let exception_message exception_value =
-  match exception_value with
-  | Sys_error message -> message
-  | Unix.Unix_error (error, function_name, argument) ->
-      Printf.sprintf "%s(%s, %s)" (Unix.error_message error) function_name argument
-  | _ -> Printexc.to_string exception_value
+(** Map a containment failure onto the pinned tooling message contract. *)
+let explain_contained ~what failure =
+  match Pluc_process.contained_failure_kind failure with
+  | Pluc_process.Program_missing | Pluc_process.Program_not_executable
+    when what = "flat serializer" ->
+      "flat serializer executable was not found"
+  | Pluc_process.Timed_out ->
+      Printf.sprintf "%s timed out after %.3g seconds" what
+        (serializer_timeout_seconds ())
+  | Pluc_process.Output_limit ->
+      Printf.sprintf "%s output exceeded %d bytes" what
+        (serializer_output_limit ())
+  (* M40: the generic-only message is gone — containment failures carry
+     the substrate's own cause text. *)
+  | _ ->
+      Printf.sprintf "%s could not be started: %s" what
+        (Pluc_process.contained_failure_message failure)
 
-let rec waitpid_nohang pid =
-  try Unix.waitpid [ Unix.WNOHANG ] pid with
-  | Unix.Unix_error (Unix.EINTR, _, _) -> waitpid_nohang pid
+let serializer_status_of_contained = function
+  | Pluc_process.Exited code -> Printf.sprintf "exited with status %d" code
+  | Pluc_process.Signaled signal -> Printf.sprintf "terminated by signal %d" signal
 
-let rec waitpid_blocking pid =
-  try Unix.waitpid [] pid with
-  | Unix.Unix_error (Unix.EINTR, _, _) -> waitpid_blocking pid
-
-let wait_for seconds =
-  if seconds > 0.0 then
-    try ignore (Unix.select [] [] [] seconds) with
-    | Unix.Unix_error (Unix.EINTR, _, _) -> ()
-
-let terminate_and_reap pid =
-  (try Unix.kill pid Sys.sigterm with Unix.Unix_error _ -> ());
-  let deadline = Unix.gettimeofday () +. 0.5 in
-  let rec reap () =
-    match waitpid_nohang pid with
-    | 0, _ when Unix.gettimeofday () < deadline ->
-        wait_for 0.01;
-        reap ()
-    | 0, _ ->
-        (try Unix.kill pid Sys.sigkill with Unix.Unix_error _ -> ());
-        (try snd (waitpid_blocking pid) with Unix.Unix_error _ -> Unix.WEXITED 0)
-    | _, status -> status
-    | exception Unix.Unix_error (Unix.ECHILD, _, _) -> Unix.WEXITED 0
-    | exception Unix.Unix_error _ -> Unix.WEXITED 0
-  in
-  reap ()
-
-type serializer_process = {
-  process_status : Unix.process_status;
-  output : bytes;
-  timed_out : bool;
-  output_limited : bool;
-}
-
-let close_fd fd = try Unix.close fd with Unix.Unix_error _ -> ()
-
-let read_process_output fd buffer limit =
-  let chunk = Bytes.create (min 65536 (max 1 limit)) in
-  try
-    let length = Unix.read fd chunk 0 (Bytes.length chunk) in
-    if length = 0 then `Eof
-    else if Buffer.length buffer > limit - length then `Limit
-    else begin
-      Buffer.add_string buffer (Bytes.sub_string chunk 0 length);
-      `Read
-    end
+let run_serializer_stage ~what ~path ~args =
+  match
+    Pluc_process.run_contained ~program:path
+      ~argv:(Array.of_list (path :: args))
+      ~environment:(Unix.environment ())
+      ~cwd:(Sys.getcwd ())
+      ~stdin:Pluc_process.Dev_null_stdin
+      ~wall_seconds:(serializer_timeout_seconds ())
+      ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+      ~output_bytes:(serializer_output_limit ())
   with
-  | Unix.Unix_error (Unix.EAGAIN, _, _) -> `Would_block
-  | Unix.Unix_error (Unix.EINTR, _, _) -> `Would_block
+  | Error failure -> Error (explain_contained ~what failure)
+  | Ok observation -> Ok observation
 
-let run_bounded_process ~path ~args ~timeout_seconds ~output_limit =
-  let read_fd = ref None in
-  let write_fd = ref None in
-  let error_fd = ref None in
-  let child = ref None in
-  let close_ref descriptor =
-    match !descriptor with
-    | None -> ()
-    | Some fd ->
-        close_fd fd;
-        descriptor := None
+(** First non-empty diagnostic line from a contained observation — pluc
+    reports parse errors on stderr and evaluation errors on stdout. *)
+let contained_cause observation =
+  let first_line text =
+    match
+      List.filter (fun line -> line <> "") (String.split_on_char '\n' text)
+    with
+    | line :: _ -> line
+    | [] -> ""
   in
-  let close_parent_fds () =
-    close_ref read_fd;
-    close_ref write_fd;
-    close_ref error_fd
-  in
-  try
-    let read_end, write_end = Unix.pipe () in
-    read_fd := Some read_end;
-    write_fd := Some write_end;
-    let errors = Unix.openfile Filename.null [ Unix.O_WRONLY ] 0o600 in
-    error_fd := Some errors;
-    Unix.set_nonblock read_end;
-    let argv = Array.of_list (path :: args) in
-    let pid = Unix.create_process path argv Unix.stdin write_end errors in
-    child := Some pid;
-    close_ref write_fd;
-    close_ref error_fd;
-    let buffer = Buffer.create 1024 in
-    let status = ref None in
-    let timed_out = ref false in
-    let output_limited = ref false in
-    let finished = ref false in
-    let read_open = ref true in
-    let close_read () =
-      if !read_open then begin
-        close_ref read_fd;
-        read_open := false
-      end
-    in
-    let deadline = Unix.gettimeofday () +. timeout_seconds in
-    while not !finished do
-      (match !status with
-       | None ->
-           (match waitpid_nohang pid with
-            | 0, _ -> ()
-            | _, value -> status := Some value)
-       | Some _ -> ());
-      if !status = None && Unix.gettimeofday () >= deadline then begin
-        ignore (terminate_and_reap pid);
-        status := Some (Unix.WSIGNALED Sys.sigterm);
-        timed_out := true;
-        finished := true
-      end else if !status <> None then begin
-        (* Drain bytes that are already available, but do not wait for a
-           descendant that accidentally inherited the pipe. *)
-        if not !read_open then finished := true
-        else
-          let ready, _, _ = Unix.select [ read_end ] [] [] 0.0 in
-          if ready = [] then finished := true
-          else
-            match read_process_output read_end buffer output_limit with
-            | `Eof -> close_read (); finished := true
-            | `Limit -> output_limited := true; finished := true
-            | `Read | `Would_block -> ()
-      end else begin
-        let remaining = max 0.0 (deadline -. Unix.gettimeofday ()) in
-        let wait_seconds = min 0.05 remaining in
-        if not !read_open then wait_for wait_seconds
-        else begin
-          let ready, _, _ = Unix.select [ read_end ] [] [] wait_seconds in
-          if ready <> [] then
-            match read_process_output read_end buffer output_limit with
-            | `Eof -> close_read ()
-            | `Limit ->
-                ignore (terminate_and_reap pid);
-                status := Some (Unix.WSIGNALED Sys.sigterm);
-                output_limited := true;
-                finished := true
-            | `Read | `Would_block -> ()
-        end
-      end
-    done;
-    (match !status with
-     | Some _ -> ()
-     | None -> status := Some (snd (waitpid_blocking pid)));
-    close_ref read_fd;
-    child := None;
-    Ok { process_status = Option.get !status; output = Buffer.to_bytes buffer;
-         timed_out = !timed_out; output_limited = !output_limited }
-  with
-  | Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) ->
-      close_parent_fds ();
-      (match !child with Some pid -> ignore (terminate_and_reap pid) | None -> ());
-      Error "flat serializer executable was not found"
-  | exception_value ->
-    close_parent_fds ();
-    (match !child with Some pid -> ignore (terminate_and_reap pid) | None -> ());
-    Error (exception_message exception_value)
-
-let write_serializer_input path text =
-  try
-    let channel = open_out_bin path in
-    Fun.protect
-      ~finally:(fun () -> close_out_noerr channel)
-      (fun () -> output_string channel text; Ok ())
-  with exception_value -> Error (exception_message exception_value)
-
-let write_flat_input path bytes =
-  try
-    let channel = open_out_bin path in
-    Fun.protect
-      ~finally:(fun () -> close_out_noerr channel)
-      (fun () -> output_bytes channel bytes; Ok ())
-  with exception_value -> Error (exception_message exception_value)
-
-let serializer_status = function
-  | Unix.WEXITED code -> Printf.sprintf "exited with status %d" code
-  | Unix.WSIGNALED signal -> Printf.sprintf "terminated by signal %d" signal
-  | Unix.WSTOPPED signal -> Printf.sprintf "stopped by signal %d" signal
+  match first_line (Bytes.to_string observation.Pluc_process.stderr) with
+  | "" -> first_line (Bytes.to_string observation.Pluc_process.stdout)
+  | line -> line
 
 let validate_flat ~path bytes =
-  try
-    let input_path = Filename.temp_file "karda_tooling_" ".flat" in
-    Fun.protect
-      ~finally:(fun () -> try Sys.remove input_path with _ -> ())
-      (fun () ->
-        match write_flat_input input_path bytes with
-        | Error _ -> Error "flat validator input could not be written"
+  let result =
+    Pluc_process.with_temp_files ~prefix:"karda_tooling_flat_"
+      (fun input _output ->
+        match Pluc_process.try_write_text input (Bytes.to_string bytes) with
+        | Error message -> Error message
         | Ok () ->
-            match
-              run_bounded_process ~path
-                ~args:[ "--input-format"; "flat"; "--parse-only"; input_path ]
-                ~timeout_seconds:(serializer_timeout_seconds ())
-                ~output_limit:(serializer_output_limit ())
-            with
-            | Error _ -> Error "flat validator could not be started"
-            | Ok observation when observation.timed_out ->
-                Error
-                  (Printf.sprintf "flat validator timed out after %.3g seconds"
-                     (serializer_timeout_seconds ()))
-            | Ok observation when observation.output_limited ->
-                Error
-                  (Printf.sprintf "flat validator output exceeded %d bytes"
-                     (serializer_output_limit ()))
-            | Ok observation
-              when observation.process_status <> Unix.WEXITED 0 ->
-                Error
-                  "pluc --output-format flat bytes failed pluc --input-format \
-                   flat --parse-only validation"
-            | Ok _ -> Ok ())
-  with _ -> Error "flat validator could not be started"
+            run_serializer_stage ~what:"flat validator" ~path
+              ~args:(Pluc_process.argv_parse_only_flat ~input))
+  in
+  match result with
+  | Ok observation -> (
+      match observation.Pluc_process.status with
+      | Pluc_process.Exited 0 -> Ok ()
+      | _ ->
+          (* M40: the failure reason carries pluc's own diagnostic instead
+             of the bare check name. *)
+          let base =
+            "pluc --output-format flat bytes failed pluc --input-format flat --parse-only validation"
+          in
+          (match contained_cause observation with
+           | "" -> Error base
+           | cause -> Error (base ^ ": " ^ cause)))
+  | Error message -> Error message
 
 let serialize_flat uplc_text =
-  try
-    let input_path = Filename.temp_file "karda_tooling_" ".uplc" in
-    Fun.protect
-      ~finally:(fun () -> try Sys.remove input_path with _ -> ())
-      (fun () ->
-        match write_serializer_input input_path uplc_text with
-        | Error _ -> Error "flat serializer input could not be written"
-        | Ok () ->
-            let path = serializer_path () in
-            (match
-               run_bounded_process ~path
-                 ~args:[ "--echo"; "--output-format"; "flat"; input_path ]
-                 ~timeout_seconds:(serializer_timeout_seconds ())
-                 ~output_limit:(serializer_output_limit ())
-             with
-             | Error "flat serializer executable was not found" ->
-                 Error "flat serializer executable was not found"
-             | Error _ -> Error "flat serializer could not be started"
-             | Ok observation when observation.timed_out ->
-                 Error (Printf.sprintf "flat serializer timed out after %.3g seconds"
-                          (serializer_timeout_seconds ()))
-             | Ok observation when observation.output_limited ->
-                 Error (Printf.sprintf "flat serializer output exceeded %d bytes"
-                          (serializer_output_limit ()))
-             | Ok observation when observation.process_status <> Unix.WEXITED 0 ->
-                 Error
-                   ("flat serializer " ^
-                    serializer_status observation.process_status)
-             | Ok observation when Bytes.length observation.output = 0 ->
-                 Error "flat serializer emitted empty output"
-             | Ok observation ->
-                 (match validate_flat ~path observation.output with
-                  | Error _ as error -> error
-                  | Ok () -> Ok observation.output)))
-  with _ -> Error "flat serializer could not be started"
+  let path = serializer_path () in
+  let open_with_temp bytes_input =
+    run_serializer_stage ~what:"flat serializer" ~path
+      ~args:(Pluc_process.argv_echo_flat ~input:bytes_input)
+  in
+  match
+    Pluc_process.with_temp_files ~prefix:"karda_tooling_ser_"
+      (fun input _output ->
+        match Pluc_process.try_write_text input uplc_text with
+        | Error message -> Error message
+        | Ok () -> open_with_temp input)
+  with
+  | Ok observation -> (
+      match observation.Pluc_process.status with
+      | Pluc_process.Exited 0 ->
+          let output = observation.Pluc_process.stdout in
+          if Bytes.length output = 0 then
+            Error "flat serializer emitted empty output"
+          else
+            (match validate_flat ~path output with
+             | Error _ as error -> error
+             | Ok () -> Ok output)
+      | process_status ->
+          (* M40: name the exit and, when the tool printed something, why. *)
+          let base = "flat serializer " ^ serializer_status_of_contained process_status in
+          (match contained_cause observation with
+           | "" -> Error base
+           | cause -> Error (base ^ ": " ^ cause)))
+  | Error message -> Error message
 
 let artifact_info artifact =
   let size = function Some text -> Available (String.length text)

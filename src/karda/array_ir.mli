@@ -37,6 +37,11 @@ val lower_output_mask : Typed.checked_program -> (plan, Typed.error) result
 (* Lower any checked program to Array IR: bindings become Lets in order and
    the single terminal require is the root. No canonical binding-name list. *)
 val lower_program : Typed.checked_program -> (plan, Typed.error) result
+(* M36: refuse, before any lowering, every parsed form this IR cannot lower
+   (Boolean reductions [&/, |/], [lookup]) with a precise named KARD-E2219
+   diagnostic at the form's own span. Run this before {!lower_program}; the
+   lowerer's own arms are only a late backstop. *)
+val audit_lowerable : Typed.checked_program -> (unit, Typed.error) result
 val operations : plan -> operation list
 val root : plan -> operation
 val operation_sequence : plan -> string list

@@ -477,9 +477,13 @@ let canonical_commands =
        "signer_maximum"; "beneficiary"; "custodian"; "minimum"; "deadline" ]) ]
 
 let test_parser_errors _ctx =
+  (* Pre-campaign drift reconciliation (GEN-9): `plan` without --flagship is
+     a valid general plan, so the old "missing required option --flagship"
+     case became the positive GEN-9 pin below. The remaining named refusals
+     keep their original strength; the general (flagship-less) plan path
+     diagnoses missing/multiple FILE exactly like the tooling runner. *)
   let cases =
     [ ([], "missing FILE");
-      ([ "a.karda" ], "missing required option --flagship");
       ([ "a.karda"; "b.karda" ], "multiple FILE");
       ([ "a.karda"; "--flagship"; "fc01"; "--flagship"; "fc01" ], "duplicate option --flagship");
       ([ "a.karda"; "--flagship"; "wat" ], "unknown flagship");
@@ -494,7 +498,22 @@ let test_parser_errors _ctx =
       let status, _stdout, stderr = run "plan" arguments in
       assert_equal ~printer:string_of_int ~msg:expected 1 status;
       assert_contains expected expected stderr)
-    cases
+    cases;
+  (* GEN-9 positive: flagship-less plan over a real source succeeds. *)
+  let source_path = write_source fc03_source "-gen9" in
+  let stdout_path = source_path ^ ".out" in
+  let command_line =
+    String.concat " "
+      [ quote karda_exe; quote "plan"; quote source_path; ">";
+        quote stdout_path; "2>/dev/null" ]
+  in
+  let status = Sys.command command_line in
+  let text = read_file stdout_path in
+  List.iter (fun path -> try Sys.remove path with _ -> ())
+    [ source_path; stdout_path ];
+  assert_equal ~printer:string_of_int ~msg:"flagship-less plan succeeds" 0
+    status;
+  assert_contains "flagship-less plan stamps a route" "route=" text
 
 let test_cross_flag_errors _ctx =
   let cases =

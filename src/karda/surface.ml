@@ -338,11 +338,6 @@ let raise_legacy ~(code : string) ~(span : Structured_refuse.span)
        (Structured_refuse.make ~code ~span ~message ~origin
           ~legacy_invalid_argument:legacy ()))
 
-let raise_parse (e : Syntax.parse_error) =
-  let legacy = Syntax.string_of_parse_error e in
-  raise_legacy ~code:"KARD-E2001" ~span:(sr_span e.span) ~message:e.message
-    ~origin:Diagnostic.Parser ~legacy
-
 let decode_hex (value : string) : bytes option =
   let n = String.length value in
   if n = 0 || n mod 2 <> 0 then None
@@ -2124,8 +2119,6 @@ let refuse_family_signer_count_args ~span ~authorized_spans ~authorized
          "signer count threshold %d exceeds number of authorized signers M=%d"
          threshold count)
 
-let () = ignore raise_parse
-
 (** Projections that exist only on {!Typed.minting_array_schema}, not on
     {!Typed.default_schema}. Mentions claim Array_live ownership so minting-
     schema diagnostics surface (including malformed uses). *)
@@ -2166,38 +2159,37 @@ let program_mentions_minting_array (program : Syntax.program) =
       | Syntax.Purpose _ | Syntax.Require_always_accept _ -> false)
     program
 
-(** The located route carries the result of its one Array semantic pass from
-    classification into compilation. *)
-let canonical_array_staged : Array_live_impl.staged_result option ref = ref None
-
-let array_route_staged ~path ~source (program : Syntax.program) =
-  canonical_array_staged := None;
-  if program_mentions_minting_array program then (
-    canonical_array_staged :=
-      Some
-        (Array_live_impl.lower_program_staged ~path ~source
-           ~guard_id:"karda-array-live" program);
-    `Array_live)
+(** M37: the located route carries the result of its one Array semantic pass
+    from classification into compilation as an explicit value — there is no
+    process-global staged carrier left to leak across compiles. *)
+let array_route_staged ~path ~source (program : Syntax.program) :
+    [ `Array_live_staged of Array_live_impl.staged_result | `Not_mine ] =
+  if program_mentions_minting_array program then
+    `Array_live_staged
+      (Array_live_impl.lower_program_staged ~path ~source
+         ~guard_id:"karda-array-live" program)
   else
     match Array_live_impl.classify_program_staged program with
     | Ok classified ->
-        canonical_array_staged :=
-          Some
-            (Ok
-               (Array_live_impl.plan_of_classify ~path ~source
-                  ~guard_id:"karda-array-live" classified));
-        `Array_live
+        `Array_live_staged
+          (Ok
+             (Array_live_impl.plan_of_classify ~path ~source
+                ~guard_id:"karda-array-live" classified))
     | Error _ -> `Not_mine
 
+type canonical_route_located =
+  [ canonical_route
+  | `Array_live_staged of Array_live_impl.staged_result ]
+
 let canonical_route_unguarded ?(path = "") ?(source = "")
-    (program : Syntax.program) : canonical_route =
+    (program : Syntax.program) : canonical_route_located =
   match Semantic_specialization.classify program with
   | Some Semantic_specialization.Fc01 -> `Fc01
   | Some Semantic_specialization.Fc03 -> `Fc03
   | Some Semantic_specialization.Fc05 -> `Fc05
   | None -> (
       match array_route_staged ~path ~source program with
-      | `Array_live -> `Array_live
+      | `Array_live_staged staged -> `Array_live_staged staged
       | `Not_mine -> (
           match Typed.check_program program with
           | Ok _ -> `Unsupported
@@ -2243,6 +2235,31 @@ type route_control = Auto | Expected of expected_route
     {!compile_owned_fc01} / FC03 / {!compile_owned_fc05} path. Only [Expected]
     suppresses vector fallback. Not part of the public {!compile_without_header}
     signature. *)
+(* M42: the three vector-leg MODE-conflict call sites share one span and
+   one message so a conflict reports identically at every public entry. *)
+let mode_conflict_span line =
+  { Syntax.start_pos = { line; column = 1 }; end_pos = { line; column = 1 } }
+
+let mode_conflict_message ~declared ~line ~requested =
+  Printf.sprintf
+    "the source declares MODE %s (line %d) but the caller requested mode %s; remove one of them"
+    (Backend_artifacts.string_of_residual_mode declared) line
+    (Backend_artifacts.string_of_residual_mode requested)
+
+let resolve_vector_mode ~refuse ?residual_mode
+    (declared : (Backend_artifacts.residual_mode * int) option) :
+    Backend_artifacts.residual_mode =
+  match (residual_mode, declared) with
+  | (None, None) -> Backend_artifacts.Residual
+  | (Some mode, None) -> mode
+  | (None, Some (mode, _)) -> mode
+  | (Some mode, Some (declared_mode, _)) when mode = declared_mode -> mode
+  | (Some mode, Some (declared_mode, line)) ->
+      refuse
+        { Typed.code = "KARD-E2470";
+          span = mode_conflict_span line;
+          message = mode_conflict_message ~declared:declared_mode ~line ~requested:mode }
+
 let compile_without_header_impl ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto)
@@ -2491,7 +2508,17 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                    ?claim_tag_literal_span:family.claim_tag_literal_span
                    ?cancel_tag_literal_span:family.cancel_tag_literal_span
                    claim cancel
-             | None -> assert false)
+             (* M37: the guard proves dispatch is [Some _]; if a future
+                recogniser change breaks that invariant, refuse with a typed
+                internal error at the program instead of crashing with
+                [assert false]. *)
+             | None ->
+                 raise_typed ~origin:Diagnostic.Lowering
+                   { Typed.code = "KARD-E2019";
+                     Typed.span = first_statement.Syntax.span;
+                     Typed.message =
+                       "internal: dispatch recognition matched without \
+                        CLAIM/CANCEL arms" })
          | Some { legs; _ } when legs.Family_policy.always ->
              (* FC00 / GEN-10: the enrolled unconditional policy. The
                 recogniser accepts [require_always_accept["..."]] as the whole
@@ -2640,22 +2667,35 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                            legs.Family_policy.authorized)
                       legs
                 | Some _ ->
+                    (* M43 hole, named: sha256' + datum deadline + N-of-M. *)
                     let legacy =
-                      "karda: a redeemer leg with a signer threshold is not yet lowered"
+                      "karda: a redeemer leg with a signer threshold is not yet lowered; \
+                       this program composes sha256' + a datum-projected deadline + an \
+                       N-of-M threshold, which has no lowering - lower sha256' with the \
+                       datum deadline and the all-authorized threshold, or lower the \
+                       threshold alone"
                     in
                     raise_legacy ~code:"KARD-E2216"
                       ~span:(selected_leg_span signer_threshold_span)
                       ~message:legacy ~origin:Diagnostic.Lowering ~legacy
                 | None ->
+                    (* M43 hole, named: exact redeemer message + datum deadline. *)
                     let legacy =
-                      "karda: a redeemer leg with a datum validity field is not yet lowered"
+                      "karda: a redeemer leg with a datum validity field is not yet lowered; \
+                       this program composes an exact redeemer message + a datum-projected \
+                       deadline, which has no lowering - pair the datum deadline with \
+                       sha256' instead, or state the message leg alone"
                     in
                     raise_legacy ~code:"KARD-E2216"
                       ~span:(selected_leg_span validity_span) ~message:legacy
                       ~origin:Diagnostic.Lowering ~legacy)
              else if legs.Family_policy.threshold <> authorized_len then
+               (* M43 hole, named: redeemer message/sha256' + N-of-M threshold. *)
                let legacy =
-                 "karda: a redeemer leg with a signer threshold is not yet lowered"
+                 "karda: a redeemer leg with a signer threshold is not yet lowered; \
+                  this program composes a redeemer message or sha256' leg with an N-of-M \
+                  threshold, which has no lowering - the threshold lowers alone (or with \
+                  a literal validity bound), without a redeemer leg beside it"
                in
                raise_legacy ~code:"KARD-E2216"
                  ~span:(selected_leg_span signer_threshold_span) ~message:legacy
@@ -2760,7 +2800,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
         (match
            if located_diagnostics then
              canonical_route_unguarded ~path ~source:src program
-           else canonical_route_raw program
+           else (canonical_route_raw program :> canonical_route_located)
          with
          | `Fc01 ->
              (match fc01_specialization with
@@ -2783,43 +2823,51 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                     ~inferred:Cabol_kernel.Script_context.Spending program;
                   compile_owned_fc05 ~first_statement:first_statement program specialization)
 
-         | `Array_live ->
+         | `Array_live_staged staged ->
           (* Generic Array-IR fusion: typed Input/Asset idioms via
              Residual_sc_fragment. Owns well-typed minting-array programs and
              malformed uses of minting-only projections; preserve located
-             Typed.error from Array_live. *)
+             Typed.error from Array_live. M37: the staged carrier arrives in
+             the route value itself, so the compile arm reads exactly the
+             classification that selected this route — no process-global to
+             go stale and no [assert false] on a missing carrier. *)
           refuse_declared_purpose_mismatch
             ~inferred:
               (if program_mentions_minting_array program then
                  Cabol_kernel.Script_context.Minting
                else Cabol_kernel.Script_context.Spending)
             program;
-          if located_diagnostics then
-            (match !canonical_array_staged with
-             | Some (Ok plan) -> (
-                 match Array_live_impl.compile ~output_file plan with
-                 | Error error -> raise_typed ~origin:Diagnostic.Lowering error
-                 | Ok compiled ->
-                     { artifacts = Some (Array_live_impl.artifact compiled);
-                       diagnostics = [] })
-             | Some (Error (error, `Parser)) ->
-                 raise_typed ~origin:Diagnostic.Parser error
-             | Some (Error (error, `Typing)) -> raise_typed error
-             | Some (Error (error, `Lowering)) ->
-                 raise_typed ~origin:Diagnostic.Lowering error
-             | None -> assert false)
-          else
-            (match
+          (match staged with
+           | Ok plan -> (
+               match Array_live_impl.compile ~output_file plan with
+               | Error error -> raise_typed ~origin:Diagnostic.Lowering error
+               | Ok compiled ->
+                   { artifacts = Some (Array_live_impl.artifact compiled);
+                     diagnostics = [] })
+           | Error (error, `Parser) -> raise_typed ~origin:Diagnostic.Parser error
+           | Error (error, `Typing) -> raise_typed error
+           | Error (error, `Lowering) ->
+               raise_typed ~origin:Diagnostic.Lowering error)
+         | `Array_live ->
+          (* Raw (non-located-diagnostics) route: lower here and erase the
+             error, same observable string as the located path. *)
+          refuse_declared_purpose_mismatch
+            ~inferred:
+              (if program_mentions_minting_array program then
+                 Cabol_kernel.Script_context.Minting
+               else Cabol_kernel.Script_context.Spending)
+            program;
+          (match
                Array_live_impl.lower_source ~path ~guard_id:"karda-array-live"
                  src
              with
-             | Ok plan -> (
-                 match Array_live_impl.compile ~output_file plan with
-                 | Error error -> refuse error
-                 | Ok compiled ->
-                     { artifacts = Some (Array_live_impl.artifact compiled);
-                       diagnostics = [] })
-             | Error error -> refuse error)
+           | Ok plan -> (
+               match Array_live_impl.compile ~output_file plan with
+               | Error error -> refuse error
+               | Ok compiled ->
+                   { artifacts = Some (Array_live_impl.artifact compiled);
+                     diagnostics = [] })
+           | Error error -> refuse error)
          | `Unsupported ->
           let error = route_miss ~first_statement in
           if located_diagnostics then
@@ -2878,28 +2926,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
            (match parse_vector_sc_legs src with
             | Ok legs ->
                 let residual_mode =
-                  match residual_mode, legs.mode with
-                  | None, None -> Backend_artifacts.Residual
-                  | Some mode, None -> mode
-                  | None, Some (mode, _) -> mode
-                  | Some mode, Some (declared, _) when mode = declared -> mode
-                  | Some mode, Some (declared, line) ->
-                      let span =
-                        { Syntax.start_pos = { line; column = 1 };
-                          end_pos = { line; column = 1 } }
-                      in
-                      let error : Typed.error =
-                        { code = "KARD-E2470";
-                          span;
-                          message =
-                            Printf.sprintf
-                              "the source declares MODE %s (line %d) but the caller \
-                               requested mode %s; remove one of them"
-                              (Backend_artifacts.string_of_residual_mode declared)
-                              line
-                              (Backend_artifacts.string_of_residual_mode mode) }
-                      in
-                      refuse error
+                  resolve_vector_mode ~refuse ?residual_mode legs.mode
                 in
                 compile_vector_sc_legs ~name ~residual_mode ~path legs
             | Error vec_err ->
@@ -2920,28 +2947,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
            (match parse_vector_sc_legs src with
       | Ok legs ->
           let residual_mode =
-            match residual_mode, legs.mode with
-            | None, None -> Backend_artifacts.Residual
-            | Some mode, None -> mode
-            | None, Some (mode, _) -> mode
-            | Some mode, Some (declared, _) when mode = declared -> mode
-            | Some mode, Some (declared, line) ->
-                let span =
-                  { Syntax.start_pos = { line; column = 1 };
-                    end_pos = { line; column = 1 } }
-                in
-                let error : Typed.error =
-                  { code = "KARD-E2470";
-                    span;
-                    message =
-                      Printf.sprintf
-                        "the source declares MODE %s (line %d) but the caller \
-                         requested mode %s; remove one of them"
-                        (Backend_artifacts.string_of_residual_mode declared)
-                        line
-                        (Backend_artifacts.string_of_residual_mode mode) }
-                in
-                refuse error
+            resolve_vector_mode ~refuse ?residual_mode legs.mode
           in
           compile_vector_sc_legs ~name ~residual_mode ~path legs
       | Error vec_err -> raise (Invalid_argument vec_err)))
@@ -3103,6 +3109,8 @@ let compile_without_header_located ?(name = "Karda-surface-residual")
             | None, Some (mode, _) -> mode
             | Some mode, Some (declared, _) when mode = declared -> mode
             | Some mode, Some (declared, line) ->
+                (* M42: the conflict span and message come from the shared
+                   helpers, as at the other two call sites. *)
                 let raw =
                   Option.value
                     (List.nth_opt (String.split_on_char '\n' src) (line - 1))
@@ -3110,16 +3118,9 @@ let compile_without_header_located ?(name = "Karda-surface-residual")
                 in
                 let native = token_span_on_raw ~lineno:line
                     ~raw:(strip_line_comment raw) ~token:"MODE" in
-                let legacy_span : Syntax.span =
-                  { start_pos = { line; column = 1 };
-                    end_pos = { line; column = 1 } }
-                in
+                let legacy_span = mode_conflict_span line in
                 let message =
-                  Printf.sprintf
-                    "the source declares MODE %s (line %d) but the caller \
-                     requested mode %s; remove one of them"
-                    (Backend_artifacts.string_of_residual_mode declared) line
-                    (Backend_artifacts.string_of_residual_mode mode)
+                  mode_conflict_message ~declared ~line ~requested:mode
                 in
                 raise_typed_with_legacy ~origin:Diagnostic.Lowering
                   ~native_span:native ~legacy_span
@@ -3171,9 +3172,9 @@ let empty_assert_hit (src : string) (hit : Migration.hit) : bool =
 
 (** Additive structured entry. It uses the private facades so no controlled
     error is projected through the legacy Invalid_argument API. *)
-let compile_located ?(name = "Karda-surface-residual")
+let compile_located_common ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
-    ?residual_mode (src : string) : Compile.compile_outcome =
+    ?residual_mode ?output_file (src : string) : Compile.compile_outcome =
   try
     (match Migration.detect src with
      | Some hit when empty_assert_hit src hit -> ()
@@ -3187,9 +3188,18 @@ let compile_located ?(name = "Karda-surface-residual")
     | Some located_split ->
         let public_split = narrowing_split_of_impl located_split.split in
         let outcome =
-          if Constr_case.owns public_split then
-            Constr_case.compile ~path public_split
-          else Narrowing_impl.compile_from_located ~path located_split
+          match output_file with
+          | Some output_file ->
+              if Constr_case.owns public_split then
+                Constr_case_impl.compile_for_output ~path ~output_file
+                  public_split
+              else
+                Narrowing_impl.compile_from_located ~path ~output_file
+                  located_split
+          | None ->
+              if Constr_case.owns public_split then
+                Constr_case.compile ~path public_split
+              else Narrowing_impl.compile_from_located ~path located_split
         in
         Narrowing_impl.enrich_be_e011 ~path
           ~plutus_span:located_split.plutus_span outcome
@@ -3199,45 +3209,24 @@ let compile_located ?(name = "Karda-surface-residual")
             Script_argument_impl.compile_from_structured ~path structured
         | None ->
             compile_without_header_located ~name ~path ?fc01_specialization
-              ?fc05_specialization ?residual_mode src)
+              ?fc05_specialization ?residual_mode ?output_file src)
   with Structured_refuse.Controlled error ->
     Structured_refuse.outcome ~path error
 
+let compile_located ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
+    ?residual_mode (src : string) : Compile.compile_outcome =
+  compile_located_common ~name ~path ?fc01_specialization ?fc05_specialization
+    ?residual_mode src
+
 (** Narrow additive public-profile entry: same structured diagnostics as
-    {!compile_located}, with owning Source Map [file] stamped to [output_file]. *)
+    {!compile_located}, with owning Source Map [file] stamped to [output_file].
+    M42: both entries are one shared body; only [output_file] differs. *)
 let compile_located_for_output ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode ~output_file (src : string) : Compile.compile_outcome =
-  try
-    (match Migration.detect src with
-     | Some hit when empty_assert_hit src hit -> ()
-     | Some hit ->
-         raise_legacy ~code:Migration.code
-           ~span:(sr_span (Migration.error hit).span)
-           ~message:(Migration.message hit) ~origin:Diagnostic.Parser
-           ~legacy:(Migration.located ~path hit)
-     | None -> ());
-    match Narrowing_impl.split_structured src with
-    | Some located_split ->
-        let public_split = narrowing_split_of_impl located_split.split in
-        let outcome =
-          if Constr_case.owns public_split then
-            Constr_case_impl.compile_for_output ~path ~output_file public_split
-          else
-            Narrowing_impl.compile_from_located ~path ~output_file
-              located_split
-        in
-        Narrowing_impl.enrich_be_e011 ~path
-          ~plutus_span:located_split.plutus_span outcome
-    | None -> (
-        match Script_argument_impl.split_structured src with
-        | Some structured ->
-            Script_argument_impl.compile_from_structured ~path structured
-        | None ->
-            compile_without_header_located ~name ~path ?fc01_specialization
-              ?fc05_specialization ?residual_mode ~output_file src)
-  with Structured_refuse.Controlled error ->
-    Structured_refuse.outcome ~path error
+  compile_located_common ~name ~path ?fc01_specialization ?fc05_specialization
+    ?residual_mode ~output_file src
 
 (** Thin additive flagship entry: threads [Expected expected_route] through
     {!compile_body} / {!compile_without_header_impl}. Raises [Invalid_argument]

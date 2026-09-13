@@ -894,10 +894,10 @@ let test_source_mutation_changes_public_artifact _ =
       assert_bool "semantic source mutation changes pretty UPLC"
         (read baseline.pretty <> read changed.pretty);
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "94e5e4e27c1001c096142070db3049f7"
+        ~printer:(fun s -> s) "48667f98b8a2a78e84df8a587b3fa228"
         (read baseline.fingerprint);
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "9ba2af46adf01bbb20cc83434e9ff0d6"
+        ~printer:(fun s -> s) "92e728fbc258bd70c37f2f9e4d0126d6"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =

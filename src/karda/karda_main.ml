@@ -690,7 +690,8 @@ let parse_and_compile ~(path : string)
     [-o]). The residual's accept/reject outcome is decided on-chain by the
     fold; the host only reads row lovelace amounts. A parse error prints a
     located message and exits non-zero. *)
-let cmd_compile (path : string) (out_opt : string option)
+let cmd_compile ?(requested_flagship : string option)
+    (path : string) (out_opt : string option)
     (map_output : string option)
     (fc01_specialization : Fc01_live.specialization option)
     (fc05_specialization : Fc05_live.specialization option)
@@ -721,6 +722,18 @@ let cmd_compile (path : string) (out_opt : string option)
     Surface.compile_auto ~path ?fc01_specialization ?fc05_specialization
       ?residual_mode src
   in
+  (* RT-K2: a requested flagship that the source does not own is never
+     silent. compile proceeds (GEN-8 contract: the overlay is probe-only),
+     but the acceptance prints a loud stderr warning naming the ignored
+     flag. *)
+  (match requested_flagship with
+   | Some flagship
+     when not (Karda_cli_honesty.classifies_as_flagship flagship src) ->
+       prerr_endline
+         (Printf.sprintf
+            "warning: --flagship %s is not honored: this source is not an %s program, so the overlay has no effect (KARD-E2400); compiling via the route that owns the source"
+            flagship (String.uppercase_ascii flagship))
+   | _ -> ());
   match
     (try Some (compile_for_cli ()) with
      | Invalid_argument msg ->
@@ -860,17 +873,31 @@ let cmd_eval (path : string) : int =
                3
            | route ->
                let ev = Karda_cli_honesty.evaluate_artifact route a in
-               Printf.printf "eval: fixture=%s (%s)\n"
-                 (Karda_cli_honesty.honesty_stamp route)
-                 (Eval_reference.string_of_outcome ev);
-               if Eval_reference.is_unit_success ev then 0
-               else if Eval_reference.is_unsupported ev then begin
-                 prerr_endline
-                   "karda eval: the reference evaluator does not cover this \
-                    residual (unsupported); exit 3";
-                 3
-               end
-               else 1)
+               (match ev with
+                | Eval_reference.Failure "error term" ->
+                    (* RT-K1: never a bare Failure("error term"). A residual
+                       that hit `error` under the teaching fixture means the
+                       fixture does not fit the program's business decision;
+                       refuse with the exit-3 machinery instead of printing
+                       the opaque constructor. *)
+                    prerr_endline
+                      "karda eval: the residual hit `error` under the \
+                       teaching fixture; the fixture does not establish this \
+                       program's business decision, so eval refuses (exit 3) \
+                       instead of reporting an opaque failure";
+                    3
+                | _ ->
+                    Printf.printf "eval: fixture=%s (%s)\n"
+                      (Karda_cli_honesty.honesty_stamp route)
+                      (Eval_reference.string_of_outcome ev);
+                    if Eval_reference.is_unit_success ev then 0
+                    else if Eval_reference.is_unsupported ev then begin
+                      prerr_endline
+                        "karda eval: the reference evaluator does not cover this \
+                         residual (unsupported); exit 3";
+                      3
+                    end
+                    else 1))
 
 (** [karda cost FILE] — compile, then measure ledger cost via
     [pluc --costs-stdout] using the same teaching fixture as [eval]. *)
@@ -922,11 +949,20 @@ let cmd_cost (path : string) : int =
 
 (** GEN-9: [plan] / [audit-normalize] without [--flagship] compile through
     [compile_auto] and print a short general plan. [--flagship] remains the
-    catalog overlay and still uses {!Karda_tooling}. *)
+    catalog overlay and still uses {!Karda_tooling}.
+
+    Pre-campaign drift repair: GEN-9 replaced the tooling runner's named
+    refusals with a bare usage line, breaking the pinned parser-error
+    contract (test_tooling_cli test_parser_errors). Both plan modes
+    diagnose identically again. *)
 let parse_general_tooling_file command args =
   match args with
+  | [] -> Error (Printf.sprintf "karda %s: missing FILE" command)
   | [ file ] when String.length file > 0 && file.[0] <> '-' -> Ok file
-  | _ -> Error (Printf.sprintf "Usage: karda %s FILE" command)
+  | _ ->
+      Error
+        (Printf.sprintf
+           "karda %s: multiple FILE arguments are not allowed" command)
 
 let cmd_general_plan command path =
   match read_file path with
@@ -1254,8 +1290,17 @@ let main () =
               fc01_specialization,
               fc05_specialization,
               residual_mode ) ->
-            cmd_compile path out_opt map_output fc01_specialization
-              fc05_specialization residual_mode ~family_diagnostic)
+            let rec find_flagship = function
+              | "--flagship" :: value :: _ -> Some value
+              | _ :: rest -> find_flagship rest
+              | [] -> None
+            in
+            let requested_flagship =
+              find_flagship (List.filter (fun t -> t <> "--family-diagnostic") rest)
+            in
+            cmd_compile ?requested_flagship path out_opt map_output
+              fc01_specialization fc05_specialization residual_mode
+              ~family_diagnostic)
   | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
       cmd_check path ~family_diagnostic:true
   | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false

@@ -2871,9 +2871,13 @@ let parse_pluc_cost (line : string) : pluc_cost =
         while !j < len && (line.[!j] = ' ' || line.[!j] = '\t') do incr j done;
         let start = !j in
         while !j < len && line.[!j] >= '0' && line.[!j] <= '9' do incr j done;
-        if !j > start then
-          Some (int_of_string (String.sub line start (!j - start)))
-        else None
+        (* L42: bounded parse. An implausible run of digits (>15) is not a
+           cost line — refuse to match it instead of tripping
+           [int_of_string] overflow ([Failure] on the host). *)
+        let digits = !j - start in
+        if digits = 0 then None
+        else if digits > 15 then None
+        else Some (int_of_string (String.sub line start digits))
       end
       else scan (i + 1)
     in
@@ -2881,50 +2885,105 @@ let parse_pluc_cost (line : string) : pluc_cost =
   in
   { cpu = find_int_after "cpu:"; mem = find_int_after "mem:" }
 
+(** First non-empty line of [text] — surfaces pluc's own diagnostic in
+    bounded-failure messages (M38). *)
+let first_nonempty_line (text : string) : string =
+  match
+    List.filter (fun line -> line <> "") (String.split_on_char '\n' text)
+  with
+  | line :: _ -> line
+  | [] -> ""
+
 (** Measure the ledger cost of [uplc_text] via [pluc --costs-stdout]. Writes
-    the UPLC to a temp file, runs [pluc], captures the trailing cost line,
-    and parses it into a [pluc_cost]. [apply], when given, is passed to pluc
-    via [--arg '<apply>'] to execute the program body (residuals are
+    the UPLC to a temp file, runs [pluc] through the contained bounded
+    runner, captures the trailing cost line, and parses it into a
+    [pluc_cost]. [apply], when given, is passed to pluc via [--arg] as its
+    own argv element — shell-free, so quotes in [apply] cannot break the
+    command (M38) — to execute the program body (residuals are
     [program (lam ctx body)] and need a dummy argument to run the walk).
-    Returns [Error] when [pluc] is missing, exits non-zero, or emits no cost
-    line — callers must guard with [pluc_on_path]. *)
+    A missing, failing, or hung [pluc] is bounded with a diagnostic naming
+    the tool phase and, where available, pluc's own first stderr line.
+    Callers must guard with [pluc_on_path]. *)
 let pluc_cost_of_uplc ?(apply : string option) (uplc_text : string) :
     (pluc_cost, string) result =
-  let tmp_in = Filename.temp_file "karda_cost_" ".uplc" in
-  let oc = open_out tmp_in in
-  output_string oc uplc_text;
-  close_out oc;
-  let tmp_out = Filename.temp_file "karda_cost_" ".out" in
-  let arg_flag =
-    match apply with
-    | None -> ""
-    | Some a -> Printf.sprintf " --arg '%s'" a
-  in
-  let cmd =
-    Printf.sprintf "pluc --costs-stdout%s %s > %s 2>/dev/null" arg_flag
-      (Filename.quote tmp_in) (Filename.quote tmp_out)
-  in
-  let rc = Sys.command cmd in
-  let cost_opt =
-    if Sys.file_exists tmp_out then (
-      let ic = open_in tmp_out in
-      let n = in_channel_length ic in
-      let s = really_input_string ic n in
-      close_in ic;
-      (* The cost line is the last non-empty line: "({cpu: N | mem: N})". *)
-      let lines = List.filter (fun l -> l <> "") (String.split_on_char '\n' s) in
-      match List.rev lines with last :: _ -> Some last | [] -> None)
-    else None
-  in
-  (try Sys.remove tmp_in with _ -> ());
-  (try Sys.remove tmp_out with _ -> ());
-  match (rc, cost_opt) with
-  | 0, Some line -> Ok (parse_pluc_cost line)
-  | 0, None -> Error "pluc ran but emitted no cost line"
-  | rc, _ ->
-      Error
-        (Printf.sprintf "pluc --costs-stdout failed (exit %d); ensure pluc on PATH"
-           rc)
+  let module Pluc = Cabol_backend.Pluc_process in
+  if String.length uplc_text > Pluc.max_input_bytes then
+    Error
+      (Printf.sprintf "pluc cost input exceeds %d-byte cap"
+         Pluc.max_input_bytes)
+  else
+    Pluc.with_temp_files ~prefix:"karda_cost_"
+      (fun input _output ->
+        match Pluc.try_write_text input uplc_text with
+        | Error _ as error -> error
+        | Ok () -> (
+            let argv =
+              match apply with
+              | None -> [| "pluc"; "--costs-stdout"; input |]
+              | Some a -> Array.of_list (Pluc.argv_costs_stdout ~arg:a ~input)
+            in
+            match
+              Pluc.run_contained ~program:"pluc" ~argv
+                ~environment:(Unix.environment ())
+                ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:120.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Exited 0 ->
+                    (* pluc echoes the program to stdout; the cost line
+                       "({cpu: N | mem: N})" lands on stdout when run without
+                       [--arg] and on stderr when the applied run executes —
+                       scan both, last match wins. *)
+                    let lines_of text =
+                      List.filter (fun line -> line <> "")
+                        (String.split_on_char '\n' text)
+                    in
+                    let contains needle line =
+                      let n = String.length needle in
+                      let limit = String.length line - n in
+                      let rec loop i =
+                        i <= limit
+                        && (String.sub line i n = needle || loop (i + 1))
+                      in
+                      n = 0 || loop 0
+                    in
+                    let cost_line =
+                      List.find_opt (contains "cpu:")
+                        (List.rev
+                           (lines_of (Bytes.to_string result.Pluc.stdout)
+                           @ lines_of (Bytes.to_string result.Pluc.stderr)))
+                    in
+                    (match cost_line with
+                     | Some line -> Ok (parse_pluc_cost line)
+                     | None -> Error "pluc ran but emitted no cost line")
+                | Pluc.Exited code ->
+                    (* pluc reports parse errors on stderr but evaluation
+                       diagnostics (e.g. type mismatch) on stdout — surface
+                       whichever carries the cause. *)
+                    let cause =
+                      match
+                        first_nonempty_line (Bytes.to_string result.Pluc.stderr)
+                      with
+                      | "" -> first_nonempty_line (Bytes.to_string result.Pluc.stdout)
+                      | line -> line
+                    in
+                    if cause = "" then
+                      Error
+                        (Printf.sprintf
+                           "pluc --costs-stdout failed (exit %d); ensure pluc on PATH"
+                           code)
+                    else
+                      Error
+                        (Printf.sprintf "pluc --costs-stdout failed (exit %d): %s"
+                           code cause)
+                | Pluc.Signaled signal ->
+                    Error
+                      (Printf.sprintf
+                         "pluc --costs-stdout was killed by signal %d" signal))))
 
 (** Measure the ledger cost of a bulk list-walk residual built from
     [amounts]/[threshold] (same builder as
