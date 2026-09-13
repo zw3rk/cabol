@@ -220,6 +220,12 @@
  (libraries cabol.uplc ounit2)
  (modules reg_M13_alpha_freshened_inline))
 
+; M14: sourcemap provenance (input_file fallback, loud unknown source).
+(test
+ (name reg_M14_sourcemap_provenance)
+ (libraries cabol_common cabol.uplc ounit2)
+ (modules reg_M14_sourcemap_provenance))
+
 ; M11: may-fail primop bindings must survive O3 (effects, not dead data).
 (test
  (name reg_M11_may_fail_effects)

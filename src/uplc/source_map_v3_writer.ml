@@ -105,9 +105,16 @@ let mappings_to_segments_with_names mappings name_index source_index =
       end else begin
         (* Regular mapping *)
         (* Look up source file index *)
-        let source_idx = 
-          try List.assoc m.source_loc.Cabol_common.Ast.filename source_index
-          with Not_found -> 0  (* Shouldn't happen *)
+        let source_idx =
+          match List.assoc_opt m.source_loc.Cabol_common.Ast.filename source_index with
+          | Some idx -> idx
+          | None ->
+              (* M14: [Not_found -> 0] silently attributed the mapping to
+                 the wrong source file. Fail loudly instead. *)
+              invalid_arg
+                (Printf.sprintf
+                   "source_map_v3_writer: mapping references unknown source %S"
+                   m.source_loc.Cabol_common.Ast.filename)
         in
         let source_idx_delta = source_idx - state.prev_source_idx in
         
@@ -140,94 +147,7 @@ let mappings_to_segments_with_names mappings name_index source_index =
   ) line_groups
 
 (** Convert mappings to VLQ segments with delta encoding *)
-let mappings_to_segments mappings =
-  (* Sort mappings by position *)
-  let sorted_mappings = List.sort (fun m1 m2 ->
-    let line_cmp = compare m1.generated_pos.line m2.generated_pos.line in
-    if line_cmp = 0 then
-      compare m1.generated_pos.column m2.generated_pos.column
-    else
-      line_cmp
-  ) mappings in
-  
-  (* Group by line *)
-  let rec group_by_line mappings current_line acc_lines acc_line =
-    match mappings with
-    | [] -> 
-        let lines =
-          if acc_line = [] then acc_lines else List.rev acc_line :: acc_lines
-        in
-        List.rev lines
-    | m :: rest ->
-        if m.generated_pos.line = current_line then
-          group_by_line rest current_line acc_lines (m :: acc_line)
-        else if m.generated_pos.line > current_line then
-          (* Fill empty lines with empty arrays *)
-          (* Need to account for the current line if it's empty *)
-          let gap = m.generated_pos.line - current_line in
-          let empty_lines = 
-            if acc_line = [] then
-              (* Current line is empty, need gap empty lines *)
-              List.init gap (fun _ -> [])
-            else
-              (* Current line has content, need gap-1 empty lines *)
-              List.init (gap - 1) (fun _ -> [])
-          in
-          let new_acc_lines = 
-            if acc_line = [] then 
-              List.rev_append empty_lines acc_lines
-            else 
-              List.rev_append empty_lines (List.rev acc_line :: acc_lines)
-          in
-          group_by_line (m :: rest) m.generated_pos.line new_acc_lines []
-        else
-          failwith "Mappings not properly sorted"
-  in
-  
-  let line_groups = 
-    if sorted_mappings = [] then [[]]
-    else group_by_line sorted_mappings 1 [] []
-  in
-  
-  (* State for delta encoding *)
-  let state : delta_state = {
-    prev_gen_col = 0;
-    prev_source_idx = 0;
-    prev_source_line = 0;
-    prev_source_col = 0;
-    prev_name_idx = 0;
-  } in
-  
-  (* Convert each line group to segments *)
-  List.map (fun line_mappings ->
-    (* Reset column for each new line *)
-    state.prev_gen_col <- 0;
-    
-    List.map (fun m ->
-      let gen_col_delta = m.generated_pos.column - state.prev_gen_col in
-      
-      (* For now, always use source index 0 (single source file) *)
-      let source_idx = 0 in
-      let source_idx_delta = source_idx - state.prev_source_idx in
-      
-      (* Source position - convert to 0-based *)
-      let source_line = m.source_loc.Cabol_common.Ast.line_start - 1 in
-      let source_col = m.source_loc.Cabol_common.Ast.col_start in
-      let source_line_delta = source_line - state.prev_source_line in
-      let source_col_delta = source_col - state.prev_source_col in
-      
-      (* Update state *)
-      state.prev_gen_col <- m.generated_pos.column;
-      state.prev_source_idx <- source_idx;
-      state.prev_source_line <- source_line;
-      state.prev_source_col <- source_col;
-      
-      (* Create segment: [genCol, sourceIdx, sourceLine, sourceCol] *)
-      [gen_col_delta; source_idx_delta; source_line_delta; source_col_delta]
-    ) line_mappings
-  ) line_groups
-
-let generate ~input_file:_ ~output_file ~mappings =
+let generate ~input_file ~output_file ~mappings =
   (* Collect unique source files, excluding dummy locations *)
   let sources = 
     let files = List.fold_left (fun acc m ->
@@ -239,6 +159,13 @@ let generate ~input_file:_ ~output_file ~mappings =
         if file = "" || List.mem file acc then acc else file :: acc
     ) [] mappings in
     List.sort String.compare files
+  in
+  (* M14: when no mapping carries a real filename (all dummy locs), the
+     map used to lose all provenance; fall back to the input file. *)
+  let sources =
+    match sources with
+    | [] when input_file <> "" -> [ input_file ]
+    | sources -> sources
   in
   
   (* Collect unique source names (not UPLC builtins) *)

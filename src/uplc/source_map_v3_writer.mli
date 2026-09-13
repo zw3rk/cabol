@@ -13,6 +13,3 @@ val generate :
   output_file:string -> 
   mappings:mapping list -> 
   string
-
-(** Convert position mappings to VLQ segments *)
-val mappings_to_segments : mapping list -> int list list list
