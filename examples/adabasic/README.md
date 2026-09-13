@@ -39,44 +39,48 @@ fails the build if any sample does not compile. It is wired into
 Only top-level `examples/adabasic/*.abas` files are product samples. The
 gate excludes `legacy/` and other nested directories.
 
-## Surface cheat-sheet
+## Surface cheat-sheet (canonical `CONTRACT … END CONTRACT`)
+
+The product surface is the canonical `CONTRACT … END CONTRACT` route
+(`Syntax_parser` + `Basic_check`). The skeleton below collects the shapes
+the product examples use (`src/adabasic/syntax_parser.ml` is the grammar's
+home):
 
 ```
-PROGRAM Name
-LET name = int|true|false|Name(args…)   ' W6-022 optional assign sugar → DIM (type inferred)
-DIM x AS INT = n | Name(args…)          ' int / call init
-DIM b AS BOOL = true|false
-DIM s AS <Enum> = tag                   ' tag must be a declared enum
-DIM m AS MAP OF STRING TO INT = { "k" = v, … }
-DIM o AS TX_OUTPUTS = [ n, n, … ]
-CONST name = n
-TYPE Name IS ENUM tag, tag, …
-REQUIRE x >|>=|=|<|<=|<> n
-REQUIRE MAP_SUM m >= N                  ' residual map-values walk
-REQUIRE TX_OUTPUT_SUM outs >= N         ' residual tx-outputs stand-in walk
-REQUIRE SC_OUTPUTS_SUM >= N             ' residual real-ScriptContext outputs walk
-FOR EACH RESIDUAL v IN m|outs >= N      ' alias of the two REQUIRE … SUM forms above
-FOR EACH RESIDUAL o IN SC.OUTPUTS >= N  ' alias of REQUIRE SC_OUTPUTS_SUM (real SC)
-FOR EACH o IN SC.OUTPUTS >= N           ' W6-021: dual-parse idiom (no RESIDUAL kw)
-NEXT o                                  '   …lowers to the same residual SC walk
-FOR EACH o IN SC.OUTPUTS                ' W6-021: deferred-threshold residual form
-NEXT o
-REQUIRE Total >= N                      '   (Total = the loop's running sum)
-IF x > n THEN ACCEPT                    ' concise body; END IF is mandatory
-END IF
-IF x > n THEN                           ' structured IF; END IF is mandatory
-  ACCEPT | REJECT [msg]
-ELSE
-  ACCEPT | REJECT [msg]
-END IF
-SELECT CASE s                           ' W6-023: EVALUATE sugar (Ada/COBOL CASE)
-  CASE "tag" | n | true                 '   maps to EVALUATE / WHEN / WHEN OTHER
-  ACCEPT | REJECT [msg] | IF …
-  CASE ELSE
-  ACCEPT | REJECT [msg] | IF …
-END SELECT
-ACCEPT | REJECT [msg]
+CONTRACT Name
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8    ' bounded list type
+VALIDATOR Claim SPENDING                        ' SPENDING | MINTING | CERTIFYING |
+                                                ' CERTIFYING | REWARDING | VOTING | PROPOSING
+PARAMETER TxSigners AS Signers                  ' typed validator parameters
+PARAMETER Beneficiary AS PaymentKeyHash
+DIM Paid AS Lovelace                            ' local accumulator
+FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8  ' bounded iteration
+  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
+    SUM Output.Lovelace INTO Paid
+  ELSE
+    REQUIRE TRUE
+  END IF                                        ' END IF is mandatory
+NEXT Output
+REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
+REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)
+REQUIRE Paid >= MinimumPaid
+ACCEPT                                          ' or REJECT [msg]
+END VALIDATOR
+END CONTRACT
 ```
 
-`'` starts a line comment (COBOL/BASIC style); `REM …` is also a comment.
-See the per-file headers and `src/adabasic/surface.ml` for the full grammar.
+`REQUIRE` carries the policy predicates (`SIGNER_PRESENT`,
+`VALIDITY_STARTS_AT_OR_AFTER`, `OUTPUT_PAID_TO`, `TX_OUTPUT_SUM`, …); the
+body owns the semantics. `IF` requires `END IF` — the historically optional
+form was retired together with the legacy surface. `'` starts a line comment
+(COBOL/BASIC style); `REM …` is also a comment.
+
+### Retired `PROGRAM` surface
+
+This cheat-sheet used to document the ABAS-0 `PROGRAM` line surface
+(`LET`/`DIM x AS INT`, `REQUIRE SUM [a, b, …] >= N`, MAP/TX_OUTPUTS
+stand-ins, optional `END IF`). That surface is retired (2026-08-27) and its
+sources are archived under `legacy/` (see `legacy/README.md` and
+`lode/language-family/SURFACE-RETIREMENT-POLICY.md`); the public
+`adabasic` CLI refuses it with an `ABAS-CLI-LEGACY-RETIRE` diagnostic.

@@ -1,8 +1,13 @@
-(** AdaBasic frontend package — prototype track (Gate 4 / ABAS work packages).
+(** AdaBasic frontend package (Cardano language-family programme, ABA lane).
 
-    Host BasicIR → [Cps_builder] under [No_fields] → [Compile.compile_from_cps].
-    Line-oriented [Surface] for teaching PROGRAM/DIM/REQUIRE/IF/ACCEPT.
-    Not product-complete (PasCard is the product FE). *)
+    Canonical [CONTRACT … END CONTRACT] surface → [Syntax_parser] +
+    [Basic_check] → typed BasicCore → [Cps_builder] →
+    [Compile.compile_from_cps] (UPLC + Source Map v3, all six Plutus V3
+    script purposes). The legacy [PROGRAM] surface is retired (2026-08-27):
+    it is refused with an [ABAS-CLI-LEGACY-RETIRE] migration diagnostic, and
+    its samples are archived under examples/adabasic/legacy/. Family
+    flagship ports (FC01/FC03/FC05) live under examples/adabasic/identity/
+    and compile through [adabasic_contract_cli]. *)
 
 (** Language id stamped into [Backend_input] / [Backend_config]. *)
 val language_id : string
