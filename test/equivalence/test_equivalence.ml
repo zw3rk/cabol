@@ -174,10 +174,16 @@ let build_txinfo ?(inputs = "List []") ?(outputs = "List []") ?(mint = "Map []")
  * ValidityRange = Constr 0 [LowerBound, UpperBound]
  * Bound = Constr 0 [BoundType, IsInclusive]
  * BoundType: Finite(n) = Constr 1 [I n], NegInf = Constr 0 [], PosInf = Constr 2 [] *)
+(* L55/NEW-CRITICAL follow-up: the interval Bound closure is constructor
+   Data in canonical V3 encoding — `Constr 1 []` = closed, `Constr 0 []` =
+   strict — never a bytestring. The legacy `B #01` shape here predated the
+   closure-honoring lowering (2026-08-21) and made every accept-corner
+   vesting scenario die in `UnConstrData` on the closure walk. See
+   scripts/test_pluc_integration.sh assert_canonical_interval_closures. *)
 let build_validity_range ~lower =
   let lower_bound = Printf.sprintf
-    "Constr 0 [Constr 1 [I %d], B #01]" lower in
-  let upper_bound = "Constr 0 [Constr 2 [], B #01]" in
+    "Constr 0 [Constr 1 [I %d], Constr 1 []]" lower in
+  let upper_bound = "Constr 0 [Constr 2 [], Constr 1 []]" in
   Printf.sprintf "Constr 0 [%s, %s]" lower_bound upper_bound
 
 (* Build a Spending ScriptContext Data value.

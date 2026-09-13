@@ -93,7 +93,7 @@ CTP_PROP_INFO="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CTP_ADMIN}], Constr
 CTP_SIG_A="List [B #${CTP_ADMIN}]"
 CTP_SIG_O="List [B #${CTP_OTHER}]"
 ctp_ti() {
-  echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
 }
 ctp_ctx() {
   echo "(con data (Constr 0 [${1}, Constr 0 [B #${CTP_ADMIN}], Constr 5 [I 0, ${2}]]))"
@@ -122,7 +122,7 @@ GOV_INPUT_WITHOUT="Constr 0 [$GOV_INPUT_REF, Constr 0 [$GOV_INPUT_ADDR, Map [(B 
 GOV_VOTER="Constr 2 [Constr 1 [B #${DREP_HASH}]]"
 GOV_RED="Constr 0 [B #${GOV_POLICY}, B #${GOV_NAME}]"
 gov_ti() {
-  echo "Constr 0 [List [$1], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  echo "Constr 0 [List [$1], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
 }
 gov_ctx() {
   echo "(con data (Constr 0 [${1}, ${2}, Constr 4 [$GOV_VOTER]]))"
@@ -173,7 +173,7 @@ payout() {
 treasury_ctx() {
   local prop_in="$1"
   local outputs="$2"
-  local txi="Constr 0 [List [${TR_INPUT}, ${prop_in}], List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local txi="Constr 0 [List [${TR_INPUT}, ${prop_in}], List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   echo "(con data (Constr 0 [${txi}, Constr 0 [B #00], Constr 1 [${TR_REF}, Constr 0 [${TR_DATUM}]]]))"
 }
 

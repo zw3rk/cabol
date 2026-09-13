@@ -17,7 +17,7 @@ trap 'rm -rf "$TMPDIR"' EXIT
 
 build_txinfo() {
   local sigs="${1:-List []}"
-  local vrange="${2:-Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]}"
+  local vrange="${2:-Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]}"
   local outputs="${3:-List []}"
   local mint="${4:-Map []}"
   echo "Constr 0 [List [], List [], $outputs, I 0, $mint, List [], Map [], $vrange, $sigs, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
@@ -43,12 +43,12 @@ case_ctx() {
     vesting)
       local beneficiary="B #aabbccdd"
       local datum="Constr 0 [$beneficiary, I 1000]"
-      local vrange="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+      local vrange="Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]]"
       build_spending_ctx "$datum" "$(build_txinfo "List [$beneficiary]" "$vrange")"
       ;;
     time_validation_test)
       local datum="Constr 0 [I 1000, I 500]"
-      local vrange="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 31536499], B #01]]"
+      local vrange="Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 31536499], Constr 1 []]]"
       build_spending_ctx "$datum" "$(build_txinfo "List []" "$vrange")"
       ;;
     count_signatures_in_test)
