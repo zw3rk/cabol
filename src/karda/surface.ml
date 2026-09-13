@@ -338,11 +338,6 @@ let raise_legacy ~(code : string) ~(span : Structured_refuse.span)
        (Structured_refuse.make ~code ~span ~message ~origin
           ~legacy_invalid_argument:legacy ()))
 
-let raise_parse (e : Syntax.parse_error) =
-  let legacy = Syntax.string_of_parse_error e in
-  raise_legacy ~code:"KARD-E2001" ~span:(sr_span e.span) ~message:e.message
-    ~origin:Diagnostic.Parser ~legacy
-
 let decode_hex (value : string) : bytes option =
   let n = String.length value in
   if n = 0 || n mod 2 <> 0 then None
@@ -2123,8 +2118,6 @@ let refuse_family_signer_count_args ~span ~authorized_spans ~authorized
       (Printf.sprintf
          "signer count threshold %d exceeds number of authorized signers M=%d"
          threshold count)
-
-let () = ignore raise_parse
 
 (** Projections that exist only on {!Typed.minting_array_schema}, not on
     {!Typed.default_schema}. Mentions claim Array_live ownership so minting-
