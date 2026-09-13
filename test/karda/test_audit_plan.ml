@@ -214,6 +214,14 @@ let assert_renderer_golden name report =
   let text_path = "audit_" ^ name ^ ".text.golden" in
   let json = A.to_compact_json report in
   let text = A.to_text report in
+  if Sys.getenv_opt "KARDA_REGEN_GOLDENS" = Some "1" then begin
+    let oc = open_out_bin ("test/karda/" ^ json_path) in
+    output_string oc json;
+    close_out oc;
+    let oc = open_out_bin ("test/karda/" ^ text_path) in
+    output_string oc text;
+    close_out oc
+  end;
   assert_equal ~msg:("JSON golden " ^ name) (read_golden json_path) json;
   assert_equal ~msg:("text golden " ^ name) (read_golden text_path) text
 
