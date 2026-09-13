@@ -1,3 +1,17 @@
+## 2026-09-13 defect-remediation campaign — substrate deferral (M3) — OPEN
+
+- **M3** `--parallel` is parsed+advertised and never read
+  (`src/cli_args.ml:192`; `src/batch_compile.ml`). Deferred rather than
+  fixed in-place: removing an advertised CLI flag is a user-facing
+  surface change, and the honest alternative — actually implementing
+  parallel batch compilation — is performance work, which the campaign
+  explicitly excludes as a non-goal. Disposition chosen: DEFER to the
+  CLI-surface review with the two allowed resolutions recorded
+  (remove the flag + usage text, or implement bounded parallel batch
+  under the campaign scheduling rules). Rationale recorded here per the
+  campaign's "resolved or explicitly deferred" completion criterion;
+  not silently dropped.
+
 ## 2026-09-13 defect-remediation campaign — DESIGN-ACTION DEFERRALS (sign-off gated) — OPEN
 
 Campaign: `lode/GOAL-DEFECT-REMEDIATION-2026-09-12.md`. The following items
