@@ -891,3 +891,12 @@ let () =
            "cardalog: CLOG-E-INTERNAL: bounded-auth manifest build failed: %s"
            message);
       exit 1
+  | Cabol_cardalog.Residual_sc_narrowing.Internal_invariant message ->
+      (* L48: the residual SC surfaces' internal invariant refutations carry
+         the refused payload here and render as a diagnostic instead of
+         crashing with [assert false]. *)
+      prerr_endline
+        (Printf.sprintf
+           "cardalog: CLOG-E-INTERNAL: internal invariant violated: %s"
+           message);
+      exit 1

@@ -2499,6 +2499,77 @@ let reg_L45_line_route_example_wired _ctxt =
       List.iter (fun p -> try Sys.remove p with Sys_error _ -> ()) [ out_a; out_b ])
 
 (* ------------------------------------------------------------------ *)
+(* L48 — internal invariant refutations report instead of crashing.      *)
+(*                                                                       *)
+(* The six guarded `assert false` refutations (residual_sc_surface x4,   *)
+(* residual_sc_narrowing x1, cardalog_main dispatch x1) now raise/carry   *)
+(* typed internal errors with the refused payload, rendered as           *)
+(* CLOG-E-INTERNAL diagnostics at the CLI boundary.                      *)
+
+(** L48 `+`: supported routes are unaffected — the bounded-auth check route
+    and the line-route compile both still work (no invariant fires on any
+    supported input). *)
+let test_l48_supported_routes_unaffected _ctxt =
+  let checked = run [ "check"; "examples/cardalog/bounded_auth.clog" ] in
+  assert_equal ~msg:"L48: check route unaffected" ~printer:string_of_int 0
+    checked.status;
+  let out = Filename.temp_file "l48_line_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let compiled =
+        run [ "compile"; "examples/cardalog/line_always_accept.clog"; "-o"; out ]
+      in
+      assert_equal ~msg:"L48: line-route compile unaffected"
+        ~printer:string_of_int 0 compiled.status)
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** L48 `−`: the impossible-now-refused path REPORTS — the unwraps raise the
+    typed internal error carrying the refused payload, not a bare assert. *)
+let test_l48_invariant_carries_payload _ctxt =
+  let probe unwrap =
+    try
+      unwrap ();
+      assert_failure "L48: the refused Error was silently accepted"
+    with exn ->
+      let text = Printexc.to_string exn in
+      assert_bool
+        "L48: typed internal invariant error (not an assert)"
+        (contains text "Internal_invariant");
+      assert_bool
+        "L48: the refused payload is carried"
+        (contains text "boom payload")
+  in
+  probe (fun () ->
+      ignore
+        (Cabol_cardalog.Residual_sc_narrowing.invariant_unwrap ~site:"probe:narrow"
+           (Error "boom payload")));
+  probe (fun () ->
+      ignore
+        (Cabol_cardalog.Residual_sc_surface.invariant_unwrap ~site:"probe:surface"
+           (Error "boom payload")))
+
+(** L48 R (reg_L48_internal_invariant_not_assert): the original defect was
+    `assert false` — an Assert_failure (or assertion) crash with no
+    payload. Regression: the typed error is the one raised at every former
+    refutation site, and its message carries the site label. *)
+let reg_L48_internal_invariant_not_assert _ctxt =
+  let probe site expected_site =
+    try
+      ignore (Cabol_cardalog.Residual_sc_narrowing.invariant_unwrap ~site (Error "x"));
+      assert_failure "reg_L48: invariant unwrap did not refuse"
+    with exn ->
+      let text = Printexc.to_string exn in
+      assert_bool
+        "reg_L48: not the old Assert_failure crash"
+        (not (contains text "Assert_failure") && not (contains text "assert_failure"));
+      assert_bool
+        "reg_L48: the site label names the former refutation point"
+        (contains text expected_site)
+  in
+  probe "probe:narrowing-variant-walk" "probe:narrowing-variant-walk";
+  probe "probe:surface-record-fields" "probe:surface-record-fields"
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -2594,6 +2665,13 @@ let suite =
       >:: test_l45_line_route_example_compiles;
     "L45 reg: line-route example wired into the lane suite"
       >:: reg_L45_line_route_example_wired;
+    (* L48 — internal invariants report instead of crashing *)
+    "L48 supported routes unaffected by the typed invariants"
+      >:: test_l48_supported_routes_unaffected;
+    "L48 refused payload carried by the typed internal error"
+      >:: test_l48_invariant_carries_payload;
+    "L48 reg: typed invariant error, never assert"
+      >:: reg_L48_internal_invariant_not_assert;
   ]
 
 let () = run_test_tt_main suite
