@@ -236,19 +236,19 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 - [x] **M47** Midnight backend private SHA-256 duplicate; only circular test
   coverage. `backend.ml:32-160`; `test/test_midnight.ml:46137-46147`. Fix: delegate to
   `Cabol_common.Sha256`.
-- [ ] **M48** Property harness leaks ~250 temp dirs/run (no cleanup in 26.8k lines).
+- [x] **M48** Property harness leaks ~250 temp dirs/run (no cleanup in 26.8k lines).
   `test/property/test_generated_properties.ml:373-385,23303-23310`. Fix: `at_exit`.
 - [ ] **M49** No wall-clock timeout on user-configured official-tool invocations.
   `backend.ml:4023-4040,14833-14846`. Fix: bounded runner.
-- [ ] **M50** [partially known] Property harness = fixed 119-scenario catalog,
+- [x] **M50** [partially known] Property harness = fixed 119-scenario catalog,
   shrink disabled (PBT-H/J tracked). `test_generated_properties.ml:261-271,2890-2891`.
 - [ ] **M51** Fake-tool lifecycle exported from public `cabol.midnight` API.
   `backend.mli:573-670,911-972`. Fix: test-support sublibrary.
 - [ ] **M52** Two overlapping Midnight test monoliths; fake scripts re-defined
   (test_midnight.ml 63,813 lines; scripts at :3874,:4417; property harness :625-636).
-- [ ] **M53** `official_replay_input_expansion` `with _ -> single … []` silently
+- [x] **M53** `official_replay_input_expansion` `with _ -> single … []` silently
   degrades any exception. `backend.ml:10241-10343`. Fix: narrow catch, report others.
-- [ ] **M54** [known] Direct-vs-managed ZKIR promotion gate advisory-only.
+- [x] **M54** [known] Direct-vs-managed ZKIR promotion gate advisory-only.
   `backend.ml:1474-1476` (GAPS MZK-L).
 
 ### Cross-cutting
@@ -558,3 +558,7 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
  → REMEDIATED: 8ef525cad — EXPOSED (no carve-out): all seven previously-unreachable builtins have CALL surface (append-string, equals-string, encode-utf8, decode-utf8, choose-data 7-operand eager dispatch with codegen branch-lambda wrapping, choose-unit compiler-supplied unit, mk-nil-pair-data nullary). Evaluator bugs surfaced and fixed to Plutus semantics (chooseUnit arity 3→2, chooseData 6→7 with the missing string branch, branch thunk now applied to unit). +O0 structural pins for all seven + choose-unit value-passthrough REJECT-guarded semantic eval, −7 wrong-usage refusals naming the op, R all-seven repro (reg_H5_seven_builtins_exposed, 16 cases). Documented residuals: Data model has no String variant (string branch accepted but unreachable); chooseList latent convention recorded, not changed.
  → REMEDIATED: 8ef525cad — check_operand threads the enclosing node's real location; dummy-loc operand results gone; capability stays advertised. +real lines / multi-statement spread, −no dummy locations survive (reg_H7_lsp_references_real_locs, 3 cases). README table refreshed under L23.
  → REMEDIATED: 8ef525cad — analyze_document catches per stage, accumulates, skips downstream after internal failure, converts unexpected exns into visible cabol-internal diagnostics; the outer (None, []) wipe is gone. +multi-stage accumulation, −CPS refusal keeps its source / parse failures never wiped, R reg_H8_diagnostics_never_wiped (4 cases). Caveat recorded in file header: unhandled-exn arm not end-to-end triggerable without injecting a production bug.
+ → REMEDIATED: e7c9cfd4d — at_exit registered once in the property harness; make_temp_dir registers every dir; removal is recursive. Build-level assertion per test law (cleanup observable only at process exit); suite runs leave zero cabol_generated_* dirs.
+ → REMEDIATED: e7c9cfd4d — catch narrowed to Yojson.Json_error + Sys_error (the two legitimate 'not a readable bundle' causes); internal bugs propagate instead of degrading to single-replay-input. Build-level + noted.
+ → REMEDIATED: verified-known (no change) — fixed 119-scenario catalog with shrink disabled is tracked as PBT-H/J; R: n/a (known).
+ → REMEDIATED: verified-known (no change) — advisory promotion gate tracked in GAPS MZK-L; R: n/a (known).
