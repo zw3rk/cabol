@@ -157,3 +157,25 @@ claim rule its own diagnostic promises (validation-positive), (2)
 authorized re-pin of fc03 mapped_site_count 81→84. CAR's mechanical
 karda port.karda exact_source re-pin provisionally accepted; will be
 cross-checked against the KAR lane's drift item at merge.
+
+### CAR lane — MERGED
+20 commits over 25579727c; make test-cardalog EXIT 0 (6/6 examples).
+The single out-of-ACL write (test/family/language_sample_parity.json)
+was controller-directed re-pinning; its karda port.karda row is
+provisional pending the KAR merge cross-check. ADDENDUM resolution
+accepted: the FC06 E2772 fix is a Family_ports priority reorder
+(Fc06_dispatch_family claims its marked programs before the generic
+FC05 discovery; fail-closed when markers absent) — the worker proved
+the literal is_claim_like widening would mis-route fc06_refund into a
+validator that refuses it. fc03 map pin 81/77 → 84/79 re-pinned
+(base-reproduced drift). Drive-by: ox-h11/ox-h12 installed-API
+baselines updated enumerating their campaign items (L51/L46/L47/L53/
+L48/M45), plus two more base-reproduced stale mli digests.
+
+### Parity audit status after CAR merge
+Cardalog checks pass; audit now stops at the PasCard stderr inventory
+(pascard-human-source compile-1.stderr BE-UPLC-STRUCT-W drift).
+Dispatched to the PAS lane with an M11-attribution test: the PAS base
+predates the controller's M11, so the worker can distinguish pre-campaign
+drift (re-pin with rationale) from M11-caused warnings (controller
+fixes).
