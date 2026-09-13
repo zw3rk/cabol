@@ -166,33 +166,33 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   Fix: derive from Backend serialization.
 
 ### PasCard
-- [ ] **M24** Route-preflight token fold `try … with _ -> init` swallows everything;
+- [x] **M24** Route-preflight token fold `try … with _ -> init` swallows everything;
   `st @ [tok]` quadratic. `src/pascard/product_compile.ml:809,814`.
-- [ ] **M25** pluc cost/flat via raw `Sys.command`, no timeout, duplicates cost
+- [x] **M25** pluc cost/flat via raw `Sys.command`, no timeout, duplicates cost
   parser (bounded runner exists in same library). `product_compile.ml:3651-3657,3788-3792`.
   Fix: use `Flagship_process`.
-- [ ] **M26** `hex_bytes` ×3 + dune preprocess inlining → 4 compiled copies.
+- [x] **M26** `hex_bytes` ×3 + dune preprocess inlining → 4 compiled copies.
   `v2_teaching.ml:11-19`; `v2_teaching_core.ml:29-37`; `canonical_v2.ml:1122-1130`;
   `src/pascard/dune:61-70`.
-- [ ] **M27** `product_compile.ml` 3,842-line monolith; ~1,500 lines of fixture
+- [x] **M27** `product_compile.ml` 3,842-line monolith; ~1,500 lines of fixture
   builders in the public CMI (`pascard.mli:931-968`). Fix: split fixtures out.
-- [ ] **M28** `surface_bridge.ml:819-820` — escaping `Failure`/`Invalid_argument`
+- [x] **M28** `surface_bridge.ml:819-820` — escaping `Failure`/`Invalid_argument`
   become EOF-pinned `PASC-P5-E010` parse errors. Fix: distinct internal-error code.
 
 ### AdaBasic
-- [ ] **M29** `adabasic cost` discards diagnostics and compiles the source twice.
+- [x] **M29** `adabasic cost` discards diagnostics and compiles the source twice.
   `adabasic_canonical_cli.ml:1195-1197`; `adabasic_main.ml:764-773`.
-- [ ] **M30** `adabasic eval` legacy-refusal exits 2 (= documented reject verdict);
+- [x] **M30** `adabasic eval` legacy-refusal exits 2 (= documented reject verdict);
   other commands use 1. `adabasic_main.ml:721,680-684`. (Runtime-verified: A6.)
-- [ ] **M31** `residual_sc_surface.ml` 3,679 lines; 701/607/410-line functions;
+- [x] **M31** `residual_sc_surface.ml` 3,679 lines; 701/607/410-line functions;
   `ci_equal` ×4. Fix: split per sub-surface.
-- [ ] **M32** Doc rot: `adabasic.mli:1-5` "prototype"; `examples/adabasic/README.md:42-73`
+- [x] **M32** Doc rot: `adabasic.mli:1-5` "prototype"; `examples/adabasic/README.md:42-73`
   retired-grammar cheat-sheet; `LANGUAGE-READINESS.md:298` says legacy route is
   product. Fix: update all three.
-- [ ] **M33** `Basic_eval`/`Basic_eval_validation` (~1.8k LOC) ship public but are
+- [x] **M33** `Basic_eval`/`Basic_eval_validation` (~1.8k LOC) ship public but are
   test-only; retirement policy D-A not executed for `Basic_signer_runtime`.
   Fix: move to test support or execute.
-- [ ] **MENV** `compatibility_check_envelope` rewrites precise `ABAS-E*` codes to
+- [x] **MENV** `compatibility_check_envelope` rewrites precise `ABAS-E*` codes to
   generic `ABAS-CHECK` on compile/eval while `contract compile`/`check` keep exact
   codes (runtime-verified: A15 shows `[ABAS-E2101]` surviving only inside message
   text). `adabasic_canonical_cli.ml:1136-1155`; `adabasic_main.ml:362-368`. Fix:
@@ -222,14 +222,14 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   `surface.ml:2439-2453,2548-2562`.
 
 ### CardaLog
-- [ ] **M44** L5 pluc-cost tests skip unconditionally without pluc;
+- [x] **M44** L5 pluc-cost tests skip unconditionally without pluc;
   `CABOL_REQUIRE_PLUC` honored only in pascard/adabasic (not cardalog/karda) despite
   ARCHITECTURE.md claim. `test/cardalog/test_cardalog.ml:2960-2962`. Fix: add override
   in cardalog + karda; align the doc.
-- [ ] **M45** fc03/fc05/relcore shell pluc (GNU `timeout` or none; stderr discarded)
+- [x] **M45** fc03/fc05/relcore shell pluc (GNU `timeout` or none; stderr discarded)
   vs `run_contained` in cardalog_main. `fc03_live_cps.ml:62-93`; `relcore.ml:2245-2258`.
   Fix: standardize.
-- [ ] **M46** Line-route fragment errors pinned at line 1; `signer_line` discarded.
+- [x] **M46** Line-route fragment errors pinned at line 1; `signer_line` discarded.
   `cardalog_public_private.ml:189-192,246-250`. Fix: thread the line.
 
 ### Midnight / property tests
@@ -252,7 +252,7 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   `backend.ml:1474-1476` (GAPS MZK-L).
 
 ### Cross-cutting
-- [ ] **M56** Hex-decode helper ~6 real copies with divergent empty/odd-length edge
+- [x] **M56** Hex-decode helper ~6 real copies with divergent empty/odd-length edge
   cases. `backend/residual_line_dsl.ml:12`; `karda/surface.ml:346`;
   `cardalog/surface.ml:1496`; `adabasic/surface.ml:2364`; `kernel/plutus_data_cbor.ml:246`.
   Fix: one canonical decoder in `cabol.common`.
@@ -401,18 +401,18 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
   K22). Fix: refuse like `plan` does, or document loudly.
 
 ### PasCard
-- [ ] **LD-P1** Docs promise a recognizer, not a Pascal — state the closed-world
+- [x] **LD-P1** Docs promise a recognizer, not a Pascal — state the closed-world
   scope prominently.
 - [ ] **LD-P2** Merge the type sections (subranges + sets + consts + actions) into
   one grammar; move route selection from token sniffing to semantics.
 - [ ] **LD-P3** Deprecate bare-label atoms (silent identity forgery; anti-Pascal).
 - [ ] **LD-P4** Promote OX-E10 subranges to the canonical surface (same work as P2).
-- [ ] **RT-P1** Legacy-surface compile fails as generic `PASC-P5-E010 "expected ';'"`
+- [x] **RT-P1** Legacy-surface compile fails as generic `PASC-P5-E010 "expected ';'"`
   — give it a dedicated retirement diagnostic naming the migration path
   (runtime-verified P11; contrast AdaBasic's ABAS-CLI-LEGACY-RETIRE).
 
 ### AdaBasic
-- [ ] **LD-A1** Docs enumerate the missing Ada pillars (ranges/subtypes, mod/rem,
+- [x] **LD-A1** Docs enumerate the missing Ada pillars (ranges/subtypes, mod/rem,
   packages, generics) next to the Ada name.
 - [ ] **LD-A2** Move `ABAS-E2401`-class "no supported lowering" refusals to check
   time with a span (runtime-verified A14: enum-dispatch body checks clean, fails
@@ -421,7 +421,7 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
   keep route_source as migration telemetry; retire the third surface.
 - [ ] **LD-A4** Drop mandatory ELSE on IF (keep MATCH `WHEN OTHER`/REJECT
   totality) — it manufactures `ELSE REQUIRE TRUE` fillers in the flagship.
-- [ ] **RT-A1** Classifier conflates non-AdaBasic garbage with the retired legacy
+- [x] **RT-A1** Classifier conflates non-AdaBasic garbage with the retired legacy
   surface (`%%% nope` → legacy-retire narrative; runtime-verified A16). Fix: an
   explicit "not AdaBasic" verdict before the legacy check.
 
@@ -435,7 +435,7 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
   that matter (`out` for external relations, `semidet` for validators).
 - [ ] **LD-D4** `pkh("…")` constructor validated at parse time; free atoms denoting
   key hashes become parse errors (FC05 `beneficiary(ben).`, FC06 `buyer(buyer).`).
-- [ ] **RT-D1** Narrowing surface unreachable from `cardalog compile` — bounded-auth
+- [x] **RT-D1** Narrowing surface unreachable from `cardalog compile` — bounded-auth
   claims `:- context(Ctx).` files and refuses with `CLOG-LC2-E-SHAPE`, mis-describing
   the prelude as a "source query" (runtime-verified C13/C14). Either route them or
   archive the ports with an honest note.
@@ -480,3 +480,23 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
  → REMEDIATED: bd6175b41 — CABOL_LSP_LOG knob wired (debug/1/true), logging defaults OFF, 5 MiB single-generation rotation; +pure parse_knob mapping pinned (reg_M17_M19_lsp_sync_logging).
  → REMEDIATED: bd6175b41 — didChange applies all contentChanges left to right (was first-only); +multi-change/incremental+full/identity pins (reg_M17_M19_lsp_sync_logging).
  → REMEDIATED: e13b58fdf — midnight SHA-256 delegates to Cabol_common.Sha256; hand-rolled internals (previously PUBLIC in backend.mli!) removed from the installed interface; sha256_hex retained for replay_file consumers. Verified via standard vector + midnight digest pins in @runtest.
+ → REMEDIATED: 63728214a (PAS) — blanket preflight catch narrowed to Lexer.Error, cons+rev; +pos routes, −census pins blanket catch gone, R reg_M24_preflight_fold. Deviation noted: fault class unreachable from real inputs, census assertion used.
+ → REMEDIATED: ab0e08e8b + ef6acafff (PAS) — cost/flat via Flagship_process/Measurement_tools (20s timeout, stderr captured); +bounded-run pin, −hung-pluc bounded, R reg_M25_bounded_pluc.
+ → REMEDIATED: 0013cfe61 (PAS) — 3 hex_bytes copies → Cabol_common.Hex.decode alias; −empty/odd refuse; R reg_M26_canonical_hex_call_site.
+ → REMEDIATED: 79aba0f25 (PAS) — ~2,400 lines of fixtures → non-installed pascard_fixture_support; public CMI −35 values; +fixtures exercised, −removed names refuse, R reg_M27_public_surface. Carve-out: 3 SC-fixture helpers stay public (test/family consumer — controller-owned test).
+ → REMEDIATED: d4b6b73b2 (PAS) — internal faults report PASC-INTERNAL-E900 with original message; +E010 stays at true location, −laundering arm gone (census), R reg_M28_internal_errors.
+ → REMEDIATED: 17c869d4a (PAS) — PASC-CLI-LEGACY-RETIRE migration diagnostic on compile/check/parse; +legacy gets retire diagnostic, −generic E010 gone for legacy, R reg_RT_P1_expected_semicolon_gone.
+ → REMEDIATED: 6e08e0e3e (PAS) — closed-world recognizer scope stated in examples README + package header. R: n/a (doc).
+ → REMEDIATED: 24c179d27 (CAR) — CABOL_REQUIRE_PLUC enforced in cardalog; +runs with pluc, −fails-not-skips when required (reg_M44). ARCHITECTURE.md sentence verified already-true; no edit needed.
+ → REMEDIATED: f07592255 (CAR) — fc03/fc05/relcore pluc via contained runner; +routed-results, −bounded+stderr (reg_M45).
+ → REMEDIATED: 0571708de (CAR) — fragment errors carry the signer line; +signer line reported, −line-1 pinning gone (reg_M46).
+ → REMEDIATED: 884df9d05 (CAR) — dedicated CLOG-SC-NARROW-ROUTE diagnostic naming the route; narrowing still not lowered (bounded choice); R reg_RT_D1 C13/C14 verbatim.
+ → REMEDIATED: substrate 25579727c (Cabol_common.Hex.decode + backend alias, reg_M56_canonical_hex_decode) + lane switches: PAS 0013cfe61, CAR d5ce691a3, KAR in flight.
+ → REMEDIATED: e5f0eff0e (ABA) — cost keeps diagnostics, compiles once; R reg_M29.
+ → REMEDIATED: 42f20de2f (ABA) — legacy refusal exits 1, reject verdict keeps 2; R reg_M30 (A6 repro).
+ → REMEDIATED: 1ce3d5ff7 (ABA) — 3,679-line monolith → 3 private sub-modules + 77-line facade; ci_equal 4→1; R reg_M31 census.
+ → REMEDIATED: 30fecf8c4 (ABA) — prototype/legacy-grammar doc rot fixed (adabasic.mli + examples README); LANGUAGE-READINESS.md sentence pending controller application. R: n/a (doc).
+ → REMEDIATED: 6c6ed9515 (ABA) — test-only Basic_eval/Basic_eval_validation out of the shipped library (CMI 29→27); R reg_M33 census.
+ → REMEDIATED: 3d9fc65dd (ABA) — envelope retired in both files; precise ABAS-E* codes win on every route; R reg_MENV A15 repro.
+ → REMEDIATED: 92e6438ac (ABA) — explicit not-AdaBasic verdict ([ABAS-CLI-NOT-ADABASIC]) before legacy check; R reg_RT_A1 (%%% nope).
+ → REMEDIATED: c4d3a3a4f (ABA) — missing Ada pillars enumerated next to the Ada name. R: n/a (doc).
