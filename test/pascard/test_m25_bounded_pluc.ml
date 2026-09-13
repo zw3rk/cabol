@@ -24,6 +24,7 @@
 open OUnit2
 
 module P = Cabol_pascard.Pascard
+module Pascard_fixtures = Pascard_fixtures
 
 let uplc = "(program 1.0.0 (con integer 1))"
 
@@ -95,7 +96,7 @@ let test_m25_pos_cost_and_flat_via_bounded_runner _ =
       (* Flat: the blueprint carries real (fake-pluc) compiledCode bytes and
          is not a stub. The compile + blueprint pipeline still works end to
          end through the bounded flat-encode path. *)
-      let outcome = P.compile_program (P.always_accept_ast ()) in
+      let outcome = P.compile_program (Pascard_fixtures.always_accept_ast ()) in
       (match outcome.Cabol_backend.Compile.artifacts with
       | None -> assert_failure "compile for blueprint failed"
       | Some _ ->
@@ -110,7 +111,7 @@ let test_m25_pos_cost_and_flat_via_bounded_runner _ =
   (* Availability gate kept honest: without pluc the blueprint stays a stub
      (no fake budget). *)
   with_pluc_absent (fun () ->
-      let outcome = P.compile_program (P.always_accept_ast ()) in
+      let outcome = P.compile_program (Pascard_fixtures.always_accept_ast ()) in
       match outcome.Cabol_backend.Compile.artifacts with
       | None -> assert_failure "compile (no pluc) failed"
       | Some _ ->

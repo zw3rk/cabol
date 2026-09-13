@@ -232,13 +232,13 @@ let test_smoke_program_is_named _ =
   assert_equal ~msg:"smoke param" [ "ctx" ] prog.params
 
 let test_always_accept_ast _ =
-  let out = Pascard.compile_program (Pascard.always_accept_ast ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
   assert_artifacts_ok ~label:"always_accept_ast" out
 
 let test_always_reject_ast _ =
   (* Reject → TError; compile_from_cps still produces UPLC with an error
      term (runtime failure), not a compile Error diagnostic. *)
-  let out = Pascard.compile_program (Pascard.always_reject_ast ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.always_reject_ast ()) in
   assert_artifacts_ok ~label:"always_reject_ast" out;
   match out.artifacts with
   | None -> assert_failure "always_reject_ast: unreachable None after ok assert"
@@ -248,11 +248,11 @@ let test_always_reject_ast _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_if_true_accept_ast _ =
-  let out = Pascard.compile_program (Pascard.if_true_accept_ast ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.if_true_accept_ast ()) in
   assert_artifacts_ok ~label:"if_true_accept_ast" out
 
 let test_compile_program_determinism _ =
-  let prog = Pascard.always_accept_ast () in
+  let prog = Pascard_fixtures.always_accept_ast () in
   let a = Pascard.compile_program prog in
   let b = Pascard.compile_program prog in
   assert_artifacts_ok ~label:"determinism A" a;
@@ -271,7 +271,7 @@ let test_raw_cps_shape_comparison_preserves_operations _ =
   let loc = Cabol_common.Ast.dummy_loc in
   assert_shape expected;
   assert_shape (TLocated (loc, expected));
-  (match Pascard.Lower.to_cps (Pascard.require_true_then_accept ()) with
+  (match Pascard.Lower.to_cps (Pascard_fixtures.require_true_then_accept ()) with
   | Error message -> assert_failure message
   | Ok cps ->
       (match cps.body with
@@ -288,7 +288,7 @@ let test_raw_cps_shape_comparison_preserves_operations _ =
   assert_bool "a located wrong boolean must fail the same shape comparison" refused
 
 let test_lower_accept_shape _ =
-  match Pascard.Lower.to_cps (Pascard.always_accept_ast ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
   | Error msg -> assert_failure ("lower accept: " ^ msg)
   | Ok cps ->
       assert_equal ~printer:(fun s -> s) "PasCard-accept" cps.name;
@@ -303,7 +303,7 @@ let test_lower_accept_shape _ =
 
 let test_lower_accept_without_ctx_param_stays_halt _ =
   match
-    Pascard.Lower.to_cps (Pascard.always_accept_ast ~params:[ "other" ] ())
+    Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ~params:[ "other" ] ())
   with
   | Error msg -> assert_failure ("lower accept no-ctx: " ^ msg)
   | Ok cps -> (
@@ -315,7 +315,7 @@ let test_lower_accept_without_ctx_param_stays_halt _ =
 
 let test_lower_reject_shape _ =
   match
-    Pascard.Lower.to_cps (Pascard.always_reject_ast ~message:"nope" ())
+    Pascard.Lower.to_cps (Pascard_fixtures.always_reject_ast ~message:"nope" ())
   with
   | Error msg -> assert_failure ("lower reject: " ^ msg)
   | Ok cps -> (
@@ -324,13 +324,13 @@ let test_lower_reject_shape _ =
       | _ -> assert_failure "lower reject: expected TError \"nope\"")
 
 let test_require_true_then_accept _ =
-  let out = Pascard.compile_program (Pascard.require_true_then_accept ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.require_true_then_accept ()) in
   assert_artifacts_ok ~label:"require_true_then_accept" out
 
 let test_require_false_rejects _ =
   let out =
     Pascard.compile_program
-      (Pascard.require_false_rejects ~message:"require-false" ())
+      (Pascard_fixtures.require_false_rejects ~message:"require-false" ())
   in
   assert_artifacts_ok ~label:"require_false_rejects" out;
   match out.artifacts with
@@ -340,13 +340,13 @@ let test_require_false_rejects _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_lovelace_leq_ok _ =
-  let out = Pascard.compile_program (Pascard.lovelace_leq_ok ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.lovelace_leq_ok ()) in
   assert_artifacts_ok ~label:"lovelace_leq_ok" out
 
 let test_lovelace_leq_fail _ =
   let out =
     Pascard.compile_program
-      (Pascard.lovelace_leq_fail ~message:"lovelace-insufficient" ())
+      (Pascard_fixtures.lovelace_leq_fail ~message:"lovelace-insufficient" ())
   in
   assert_artifacts_ok ~label:"lovelace_leq_fail" out;
   match out.artifacts with
@@ -356,7 +356,7 @@ let test_lovelace_leq_fail _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_lower_require_true_shape _ =
-  match Pascard.Lower.to_cps (Pascard.require_true_then_accept ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.require_true_then_accept ()) with
   | Error msg -> assert_failure ("lower require true: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -372,7 +372,7 @@ let test_lower_require_true_shape _ =
 let test_lower_require_false_shape _ =
   match
     Pascard.Lower.to_cps
-      (Pascard.require_false_rejects ~message:"require-false" ())
+      (Pascard_fixtures.require_false_rejects ~message:"require-false" ())
   with
   | Error msg -> assert_failure ("lower require false: " ^ msg)
   | Ok cps -> (
@@ -386,7 +386,7 @@ let test_lower_require_false_shape _ =
             "lower require false: expected TIf (false, THalt unit, TError)")
 
 let test_lower_lovelace_ok_shape _ =
-  match Pascard.Lower.to_cps (Pascard.lovelace_leq_ok ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.lovelace_leq_ok ()) with
   | Error msg -> assert_failure ("lower lovelace ok: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -398,7 +398,7 @@ let test_lower_lovelace_ok_shape _ =
 let test_lower_lovelace_fail_shape _ =
   match
     Pascard.Lower.to_cps
-      (Pascard.lovelace_leq_fail ~message:"lovelace-insufficient" ())
+      (Pascard_fixtures.lovelace_leq_fail ~message:"lovelace-insufficient" ())
   with
   | Error msg -> assert_failure ("lower lovelace fail: " ^ msg)
   | Ok cps -> (
@@ -444,7 +444,7 @@ let purpose_printer = function
       "Some " ^ Cabol_kernel.Script_context.purpose_to_string p
 
 let test_make_input_default_purpose_spending _ =
-  match Pascard.Lower.to_cps (Pascard.always_accept_ast ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
   | Error msg -> assert_failure ("lower always_accept: " ^ msg)
   | Ok cps ->
       let input = Pascard.make_input cps in
@@ -455,7 +455,7 @@ let test_make_input_default_purpose_spending _ =
         input.field_strategy
 
 let test_make_input_purpose_override _ =
-  match Pascard.Lower.to_cps (Pascard.always_accept_ast ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
   | Error msg -> assert_failure ("lower always_accept: " ^ msg)
   | Ok cps ->
       let none_input = Pascard.make_input ~purpose:None cps in
@@ -479,7 +479,7 @@ let test_default_spending_view_stub _ =
     (Cabol_kernel.Spending.equal view (Pascard.default_spending_view ()))
 
 let test_with_default_spending_view_on_program _ =
-  let prog = Pascard.always_accept_ast () in
+  let prog = Pascard_fixtures.always_accept_ast () in
   assert_bool "parse/fixture default spending_view is None"
     (Option.is_none (Pascard.program_spending_view prog));
   let stamped = Pascard.with_default_spending_view prog in
@@ -500,14 +500,14 @@ let test_with_default_spending_view_on_program _ =
 let test_compile_program_stamps_spending_via_make_input _ =
   (* compile_program uses make_input under the hood; assert the same
      default by reconstructing the input path used by the compile helper. *)
-  match Pascard.Lower.to_cps (Pascard.always_accept_ast ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
   | Error msg -> assert_failure ("lower: " ^ msg)
   | Ok cps ->
       let input = Pascard.make_input cps in
       assert_equal ~printer:purpose_printer
         (Some Cabol_kernel.Script_context.Spending) input.purpose;
       (* And the full compile still succeeds with that stamp path. *)
-      let out = Pascard.compile_program (Pascard.always_accept_ast ()) in
+      let out = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
       assert_artifacts_ok ~label:"compile with default Spending stamp" out
 
 let test_compile_program_purpose_override _ =
@@ -515,11 +515,11 @@ let test_compile_program_purpose_override _ =
   let out =
     Pascard.compile_program
       ~purpose:(Some Cabol_kernel.Script_context.Minting)
-      (Pascard.always_accept_ast ())
+      (Pascard_fixtures.always_accept_ast ())
   in
   assert_artifacts_ok ~label:"compile ~purpose:Minting" out;
   let out_none =
-    Pascard.compile_program ~purpose:None (Pascard.always_accept_ast ())
+    Pascard.compile_program ~purpose:None (Pascard_fixtures.always_accept_ast ())
   in
   assert_artifacts_ok ~label:"compile ~purpose:None" out_none
 
@@ -528,12 +528,12 @@ let test_compile_program_purpose_override _ =
 (* -------------------------------------------------------------------------- *)
 
 let test_require_eq_ok _ =
-  let out = Pascard.compile_program (Pascard.require_eq_ok ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.require_eq_ok ()) in
   assert_artifacts_ok ~label:"require_eq_ok" out
 
 let test_require_eq_fail _ =
   let out =
-    Pascard.compile_program (Pascard.require_eq_fail ~message:"ne" ())
+    Pascard.compile_program (Pascard_fixtures.require_eq_fail ~message:"ne" ())
   in
   assert_artifacts_ok ~label:"require_eq_fail" out;
   match out.artifacts with
@@ -543,11 +543,11 @@ let test_require_eq_fail _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_require_lt_ok _ =
-  let out = Pascard.compile_program (Pascard.require_lt_ok ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.require_lt_ok ()) in
   assert_artifacts_ok ~label:"require_lt_ok" out
 
 let test_lower_require_eq_ok_shape _ =
-  match Pascard.Lower.to_cps (Pascard.require_eq_ok ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.require_eq_ok ()) with
   | Error msg -> assert_failure ("lower require eq ok: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -562,7 +562,7 @@ let test_lower_require_eq_ok_shape _ =
 
 let test_lower_require_eq_fail_shape _ =
   match
-    Pascard.Lower.to_cps (Pascard.require_eq_fail ~message:"ne" ())
+    Pascard.Lower.to_cps (Pascard_fixtures.require_eq_fail ~message:"ne" ())
   with
   | Error msg -> assert_failure ("lower require eq fail: " ^ msg)
   | Ok cps -> (
@@ -575,7 +575,7 @@ let test_lower_require_eq_fail_shape _ =
             "lower require eq fail: expected TIf (false, THalt unit, TError ne)")
 
 let test_lower_require_lt_ok_shape _ =
-  match Pascard.Lower.to_cps (Pascard.require_lt_ok ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.require_lt_ok ()) with
   | Error msg -> assert_failure ("lower require lt ok: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -616,13 +616,13 @@ let test_lower_eq_unit_errors _ =
 (* -------------------------------------------------------------------------- *)
 
 let test_value_leq_ok _ =
-  let out = Pascard.compile_program (Pascard.value_leq_ok ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.value_leq_ok ()) in
   assert_artifacts_ok ~label:"value_leq_ok" out
 
 let test_value_leq_fail _ =
   let out =
     Pascard.compile_program
-      (Pascard.value_leq_fail ~message:"value-insufficient" ())
+      (Pascard_fixtures.value_leq_fail ~message:"value-insufficient" ())
   in
   assert_artifacts_ok ~label:"value_leq_fail" out;
   match out.artifacts with
@@ -632,7 +632,7 @@ let test_value_leq_fail _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_lower_value_leq_ok_shape _ =
-  match Pascard.Lower.to_cps (Pascard.value_leq_ok ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.value_leq_ok ()) with
   | Error msg -> assert_failure ("lower value leq ok: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -644,7 +644,7 @@ let test_lower_value_leq_ok_shape _ =
 let test_lower_value_leq_fail_shape _ =
   match
     Pascard.Lower.to_cps
-      (Pascard.value_leq_fail ~message:"value-insufficient" ())
+      (Pascard_fixtures.value_leq_fail ~message:"value-insufficient" ())
   with
   | Error msg -> assert_failure ("lower value leq fail: " ^ msg)
   | Ok cps -> (
@@ -659,11 +659,11 @@ let test_lower_value_leq_fail_shape _ =
 (* -------------------------------------------------------------------------- *)
 
 let test_param_ctx_mentioned_compile _ =
-  let out = Pascard.compile_program (Pascard.param_ctx_mentioned_ast ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.param_ctx_mentioned_ast ()) in
   assert_artifacts_ok ~label:"param_ctx_mentioned_ast" out
 
 let test_lower_param_ctx_shape _ =
-  match Pascard.Lower.to_cps (Pascard.param_ctx_mentioned_ast ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.param_ctx_mentioned_ast ()) with
   | Error msg -> assert_failure ("lower param_ctx: " ^ msg)
   | Ok cps -> (
       assert_equal ~msg:"params include ctx" [ "ctx" ] cps.params;
@@ -736,9 +736,9 @@ let test_lower_eq_var_int_residual_peq _ =
             "lower Eq(Var,Int): expected TIf (TLetCont/PEq, THalt, TError)")
 
 let test_require_eq_var_ok_compile _ =
-  let out = Pascard.compile_program (Pascard.require_eq_var_ok ~n:7 ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.require_eq_var_ok ~n:7 ()) in
   assert_artifacts_ok ~label:"require_eq_var_ok" out;
-  match Pascard.Lower.to_cps (Pascard.require_eq_var_ok ~n:7 ()) with
+  match Pascard.Lower.to_cps (Pascard_fixtures.require_eq_var_ok ~n:7 ()) with
   | Error msg -> assert_failure ("lower require_eq_var_ok: " ^ msg)
   | Ok cps -> (
       (* Let x = 7 in If (PEq x 7, Accept, Reject) *)
@@ -955,13 +955,13 @@ let test_parse_purpose_unknown _ =
 
 let test_effective_purpose_from_program _ =
   let prog =
-    Pascard.always_accept_ast
+    Pascard_fixtures.always_accept_ast
       ~purpose:(Some Cabol_kernel.Script_context.Minting) ()
   in
   assert_equal ~printer:purpose_printer
     (Some Cabol_kernel.Script_context.Minting)
     (Pascard.effective_purpose prog);
-  let none_prog = Pascard.always_accept_ast () in
+  let none_prog = Pascard_fixtures.always_accept_ast () in
   assert_equal ~printer:purpose_printer
     (Some Cabol_kernel.Script_context.Spending)
     (Pascard.effective_purpose none_prog);
@@ -1200,7 +1200,7 @@ let test_parse_redeemer_duplicate _ =
   | Ok _ -> assert_failure "expected Error for duplicate redeemer"
 
 let test_with_redeemer_helper _ =
-  let prog = Pascard.always_accept_ast () in
+  let prog = Pascard_fixtures.always_accept_ast () in
   assert_bool "fixture redeemer default None"
     (Option.is_none (Pascard.program_redeemer prog));
   let stamped = Pascard.with_redeemer Pascard.Ast.Opaque prog in
@@ -1221,7 +1221,7 @@ let test_fixture_redeemer_unit _ =
 
 (** C01 post-surface: redeemer Int tag injected → Require Eq residual PEq. *)
 let test_require_redeemer_tag_residual _ =
-  let p = Pascard.require_redeemer_tag_ast ~tag:7 () in
+  let p = Pascard_fixtures.require_redeemer_tag_ast ~tag:7 () in
   assert_equal ~printer:redeemer_printer (Some (Pascard.Ast.Int 7))
     (Pascard.program_redeemer p);
   (match Pascard.Lower.to_cps p with
@@ -1242,7 +1242,7 @@ let test_require_redeemer_tag_residual _ =
 (** C01 post-surface: filled spending_view → own_ref_index Let + Require. *)
 let test_require_own_ref_index_bridge _ =
   let p =
-    Pascard.require_own_ref_index_ast ~tx_id:"aabbcc" ~index:3 ()
+    Pascard_fixtures.require_own_ref_index_ast ~tx_id:"aabbcc" ~index:3 ()
   in
   (match Pascard.program_spending_view p with
   | None -> assert_failure "expected spending_view"
@@ -1275,14 +1275,14 @@ let eval_validator_of_program (p : Pascard.Ast.program) =
   | Some arts -> Eval_reference.evaluate_validator arts
 
 let test_eval_always_accept_unit _ =
-  let r = eval_validator_of_program (Pascard.always_accept_ast ()) in
+  let r = eval_validator_of_program (Pascard_fixtures.always_accept_ast ()) in
   assert_bool
     (Printf.sprintf "always_accept eval → unit; got %s"
        (Eval_reference.string_of_outcome r))
     (Eval_reference.is_unit_success r)
 
 let test_eval_always_reject_failure _ =
-  let r = eval_validator_of_program (Pascard.always_reject_ast ()) in
+  let r = eval_validator_of_program (Pascard_fixtures.always_reject_ast ()) in
   assert_bool
     (Printf.sprintf "always_reject eval → Failure; got %s"
        (Eval_reference.string_of_outcome r))
@@ -1290,7 +1290,7 @@ let test_eval_always_reject_failure _ =
 
 let test_eval_redeemer_peq_accept _ =
   (* Residual PEq path: inject redeemer_tag=7; Require Eq(Var, Int 7). *)
-  let p = Pascard.require_redeemer_tag_ast ~tag:7 () in
+  let p = Pascard_fixtures.require_redeemer_tag_ast ~tag:7 () in
   let r = eval_validator_of_program p in
   assert_bool
     (Printf.sprintf "redeemer PEq accept → unit; got %s"
@@ -1298,7 +1298,7 @@ let test_eval_redeemer_peq_accept _ =
     (Eval_reference.is_unit_success r)
 
 let test_eval_minting_c06_accept _ =
-  let p = Pascard.minting_policy_c06_ast () in
+  let p = Pascard_fixtures.minting_policy_c06_ast () in
   let r = eval_validator_of_program p in
   assert_bool
     (Printf.sprintf "minting C06 eval → unit; got %s"
@@ -1307,7 +1307,7 @@ let test_eval_minting_c06_accept _ =
 
 let test_multi_sig_c02_met_compile_eval _ =
   let p =
-    Pascard.multi_sig_threshold_c02_ast ~threshold:2 ~present:3 ()
+    Pascard_fixtures.multi_sig_threshold_c02_ast ~threshold:2 ~present:3 ()
   in
   (* Residual shape: Let n_signers + If (PLte …). *)
   (match Pascard.Lower.to_cps p with
@@ -1328,7 +1328,7 @@ let test_multi_sig_c02_met_compile_eval _ =
 
 let test_multi_sig_c02_short_eval_failure _ =
   let p =
-    Pascard.multi_sig_threshold_c02_ast ~threshold:3 ~present:1 ()
+    Pascard_fixtures.multi_sig_threshold_c02_ast ~threshold:3 ~present:1 ()
   in
   let r = eval_validator_of_program p in
   assert_bool
@@ -1337,7 +1337,7 @@ let test_multi_sig_c02_short_eval_failure _ =
     (Eval_reference.is_failure r)
 
 let test_schema_c03_lock_compile_eval _ =
-  let p = Pascard.schema_purpose_lock_c03_ast () in
+  let p = Pascard_fixtures.schema_purpose_lock_c03_ast () in
   assert_artifacts_ok ~label:"schema c03 compile" (Pascard.compile_program p);
   (match Pascard.Lower.to_cps p with
   | Error m -> assert_failure m
@@ -1381,7 +1381,7 @@ let test_w5_fixture_residual_warning_eval _ =
 let test_w5_fixture_residual_warning_data _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let p = Pascard.c01_from_sc_fixture fx in
-  let out, _ev = Pascard.eval_with_sc_fixture_data fx p in
+  let out, _ev = Pascard_fixtures.eval_with_sc_fixture_data fx p in
   assert_bool "fixture-residual warning present after eval_with_sc_fixture_data"
     (Pascard.has_fixture_residual_warning out.diagnostics);
   assert_artifacts_ok ~label:"W5 fixture-residual warning data" out
@@ -1413,7 +1413,7 @@ let test_w5_fixture_residual_warning_shape _ =
 (** W5-016: a plain [compile_program] (no with_sc_fixture) must NOT carry the
     fixture-residual warning — the warning is specific to the fixture path. *)
 let test_w5_no_fixture_residual_warning_plain_compile _ =
-  let p = Pascard.always_accept_ast () in
+  let p = Pascard_fixtures.always_accept_ast () in
   let out = Pascard.compile_program p in
   assert_bool "plain compile has no fixture-residual warning"
     (not (Pascard.has_fixture_residual_warning out.diagnostics))
@@ -1565,7 +1565,7 @@ let test_sc_fixture_datum_matches_host_codec _ =
             | _ -> assert_failure "deadline not int"))
 
 let test_schema_fingerprint_api _ =
-  let p = Pascard.schema_purpose_lock_c03_ast () in
+  let p = Pascard_fixtures.schema_purpose_lock_c03_ast () in
   (match Pascard.schema_fingerprint p with
   | None -> assert_failure "expected fingerprint on C03 program"
   | Some fp ->
@@ -1962,7 +1962,7 @@ let test_parse_if_eq_accept _ =
       | _ -> assert_failure "expected If (Eq …)")
 
 let test_pretty_program _ =
-  let p = Pascard.always_accept_ast () in
+  let p = Pascard_fixtures.always_accept_ast () in
   let s = Pascard.Pretty.of_program p in
   assert_bool "pretty non-empty" (String.length s > 10);
   assert_bool "pretty has program"
@@ -4638,9 +4638,9 @@ let test_eval_with_sc_fixture_data_accept _ =
         (Eval_reference.is_unit_success r);
       (* Helper mirrors the same path. *)
       let base =
-        Pascard.always_accept_ast ~name:"PasCard-data-arg" ()
+        Pascard_fixtures.always_accept_ast ~name:"PasCard-data-arg" ()
       in
-      let out2, ev2 = Pascard.eval_with_sc_fixture_data fx base in
+      let out2, ev2 = Pascard_fixtures.eval_with_sc_fixture_data fx base in
       assert_artifacts_ok ~label:"eval_with_sc_fixture_data" out2;
       assert_bool
         (Printf.sprintf "helper with_data unit; got %s"
@@ -4692,12 +4692,12 @@ let test_source_map_v3_c01_c06 _ =
               (label ^ ": source_map_v3 non-empty")
               (String.length sm > 0))
   in
-  check ~label:"C01 always_accept" (Pascard.always_accept_ast ());
+  check ~label:"C01 always_accept" (Pascard_fixtures.always_accept_ast ());
   check ~label:"C01 from sc fixture"
     (Pascard.c01_from_sc_fixture
        (Cabol_kernel.Sc_fixture.c01_accept_fixture ()));
   check ~label:"C06 minting_policy"
-    (Pascard.minting_policy_c06_ast ());
+    (Pascard_fixtures.minting_policy_c06_ast ());
   (* Surface files *)
   let c01_path = legacy_example "c01_variant_action.pascard" in
   (match Pascard_legacy_regression.Parse.of_file c01_path with
@@ -5588,7 +5588,7 @@ let test_non_spending_purpose_reaches_backend_input _ =
         (Pascard.compile_program p)
 
 let test_minting_policy_c06_ast_backend_input _ =
-  let p = Pascard.minting_policy_c06_ast () in
+  let p = Pascard_fixtures.minting_policy_c06_ast () in
   (* AST helper defaults to purpose Some Minting. *)
   assert_equal ~printer:purpose_printer
     (Some Cabol_kernel.Script_context.Minting)
@@ -5687,7 +5687,7 @@ let test_wirth_minting_scalar_example_file _ =
         (Eval_reference.is_unit_success result)
 
 let test_vesting_refund_ast_compile _ =
-  let p = Pascard.vesting_refund_ast () in
+  let p = Pascard_fixtures.vesting_refund_ast () in
   (* redeemer tag metadata present; body Eq(Lt) redeemer_tag 0 residual PEq. *)
   assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit)
     (Pascard.program_redeemer p);
@@ -5855,7 +5855,7 @@ let test_pc_id_04_wirth_compile_eval_parity _ =
 let test_pc_id_04_wirth_reject_safety _ =
   let base body =
     {
-      (Pascard.always_accept_ast ()) with
+      (Pascard_fixtures.always_accept_ast ()) with
       name = "RejectProgram";
       body;
     }
@@ -6058,7 +6058,7 @@ let test_pc_id_05_integer_overflow_diagnostics _ =
 let test_pc_id_05_min_int_formatter_diagnostic _ =
   let program =
     {
-      (Pascard.always_accept_ast ()) with
+      (Pascard_fixtures.always_accept_ast ()) with
       name = "PcId05MinInt";
       body =
         Pascard.Ast.Let
@@ -6148,7 +6148,7 @@ let test_pc_id_05_format_has_no_legacy_directives _ =
 
 let test_pc_id_05_formatter_fail_closed _ =
   let base body =
-    { (Pascard.always_accept_ast ()) with name = "PcId05Bad"; body }
+    { (Pascard_fixtures.always_accept_ast ()) with name = "PcId05Bad"; body }
   in
   let expect_error body =
     match Pascard.Pretty.wirth_program (base body) with
@@ -6219,7 +6219,7 @@ let test_pc_id_05_compile_eval_roundtrip _ =
 let test_pc_id_04_wirth_unsupported _ =
   let base body =
     {
-      (Pascard.always_accept_ast ()) with
+      (Pascard_fixtures.always_accept_ast ()) with
       name = "Unsupported";
       body;
     }
@@ -6251,7 +6251,7 @@ let test_pc_id_04_wirth_unsupported _ =
 let test_pc_id06_wirth_case_formatter_fail_closed _ =
   let base body =
     {
-      (Pascard.always_accept_ast ()) with
+      (Pascard_fixtures.always_accept_ast ()) with
       name = "CaseFormatterFailures";
       params = [ "claim" ];
       types = [ Pascard.Ast.Variant { name = "Act"; tags = [ "Claim" ] } ];
@@ -6371,7 +6371,7 @@ let test_pc_id06_wirth_case_formatter_fail_closed _ =
 let test_pc_id06_wirth_variant_ambiguity_fail_closed _ =
   let program types =
     {
-      (Pascard.always_accept_ast ()) with
+      (Pascard_fixtures.always_accept_ast ()) with
       name = "AmbiguousCase";
       params = [ "claim" ];
       types;
@@ -6579,7 +6579,7 @@ let test_cost_report_and_blueprint_stub _ =
     [{"unit":"text-chars-not-ledger"}] and never advertises a fake budget — so
     it must not carry a ["unit":"pluc-exunits"] lie without pluc. *)
 let test_cost_report_non_ledger_honesty _ =
-  let out = Pascard.compile_program (Pascard.always_accept_ast ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
   assert_artifacts_ok ~label:"cost honesty compile" out;
   let report = Pascard.cost_report_json out in
   if pluc_on_path () then (
@@ -7165,7 +7165,7 @@ let test_pc_id06_wirth_payload_case_preserves_arm _ =
 let test_pc_id06_wirth_scalar_direct_case_roundtrip _ =
   let p =
     {
-      (Pascard.always_accept_ast ()) with
+      (Pascard_fixtures.always_accept_ast ()) with
       name = "ScalarDirect";
       params = [ "x" ];
       body =
@@ -7213,7 +7213,7 @@ end;\nend.\n"
 let test_pc_id06_wirth_formatter_rejects_enum_when_arm _ =
   let program =
     {
-      (Pascard.always_accept_ast ()) with
+      (Pascard_fixtures.always_accept_ast ()) with
       name = "EnumWhenArm";
       params = [ "status" ];
       types = [ Pascard.Ast.Enum { name = "Status"; tags = [ "Ready" ] } ];
@@ -7606,7 +7606,7 @@ let test_pc_id06_function_semantic_negatives _ =
 let test_pc_id06_function_formatter_fail_closed _ =
   let base ?(functions = []) ?(types = []) body =
     {
-      (Pascard.always_accept_ast ()) with
+      (Pascard_fixtures.always_accept_ast ()) with
       name = "FormatterFailures";
       body;
       functions;
@@ -7918,9 +7918,9 @@ let test_sc_data_project_inject_with_data _ =
         (List.assoc "deadline_ms" binds);
       assert_equal ~printer:string_of_int 0
         (List.assoc "own_ref_index" binds));
-  let base = Pascard.c01_sc_data_only_ast () in
+  let base = Pascard_fixtures.c01_sc_data_only_ast () in
   (* Path A: SC Data_project inject + evaluate_validator_with_data. *)
-  let out_a, ev_a, inj_a = Pascard.eval_with_sc_data_project fx_ok base in
+  let out_a, ev_a, inj_a = Pascard_fixtures.eval_with_sc_data_project fx_ok base in
   (match inj_a with
   | Error e -> assert_failure ("with_sc_data_project: " ^ e)
   | Ok _ -> ());
@@ -7943,7 +7943,7 @@ let test_sc_data_project_inject_with_data _ =
         (Eval_reference.is_unit_success ev_data));
   (* Reject via Data_project: bad redeemer in SC blob. *)
   let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
-  let _out_r, ev_r, inj_r = Pascard.eval_with_sc_data_project fx_bad base in
+  let _out_r, ev_r, inj_r = Pascard_fixtures.eval_with_sc_data_project fx_bad base in
   (match inj_r with
   | Error e -> assert_failure ("reject inject: " ^ e)
   | Ok p ->
@@ -7955,7 +7955,7 @@ let test_sc_data_project_inject_with_data _ =
     (Eval_reference.is_failure ev_r);
   (* Deadline reject axis. *)
   let fx_dl = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
-  let _out_d, ev_d, _ = Pascard.eval_with_sc_data_project fx_dl base in
+  let _out_d, ev_d, _ = Pascard_fixtures.eval_with_sc_data_project fx_dl base in
   assert_bool
     (Printf.sprintf "sc-data-project deadline reject; got %s"
        (Eval_reference.string_of_outcome ev_d))
@@ -7967,7 +7967,7 @@ let test_sc_data_project_inject_with_data _ =
 
 let test_residual_use_sc_data_with_blob _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let out, ev = Pascard.eval_residual_use_sc_data fx in
+  let out, ev = Pascard_fixtures.eval_residual_use_sc_data fx in
   (match out.artifacts with
   | None -> assert_failure "use-sc-data compile"
   | Some _ -> ());
@@ -7982,7 +7982,7 @@ let test_residual_use_sc_data_with_blob _ =
     opposite outcomes — the anti-theater bar for field-dependent CEK. *)
 let test_residual_project_redeemer_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let out, ev = Pascard.eval_residual_project_redeemer fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_redeemer fx in
   (match out.artifacts with
   | None ->
       let diags =
@@ -7997,7 +7997,7 @@ let test_residual_project_redeemer_accept _ =
 
 let test_residual_project_redeemer_reject _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
-  let out, ev = Pascard.eval_residual_project_redeemer fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_redeemer fx in
   (match out.artifacts with
   | None -> assert_failure "project-redeemer reject compile"
   | Some _ -> ());
@@ -8014,7 +8014,7 @@ let test_residual_project_redeemer_reject _ =
     field-dependent CEK at greater depth than the redeemer residual. *)
 let test_residual_project_deadline_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let out, ev = Pascard.eval_residual_project_deadline fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_deadline fx in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8030,7 +8030,7 @@ let test_residual_project_deadline_accept _ =
 
 let test_residual_project_deadline_reject _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
-  let out, ev = Pascard.eval_residual_project_deadline fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_deadline fx in
   (match out.artifacts with
   | None -> assert_failure "project-deadline reject compile"
   | Some _ -> ());
@@ -8048,7 +8048,7 @@ let test_residual_project_deadline_reject _ =
     (9, 1000) → Failure; reject deadline (0, 400) → Failure. *)
 let test_residual_project_redeemer_and_deadline_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let out, ev = Pascard.eval_residual_project_redeemer_and_deadline fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_redeemer_and_deadline fx in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8066,7 +8066,7 @@ let test_residual_project_redeemer_and_deadline_accept _ =
 
 let test_residual_project_redeemer_and_deadline_reject_redeemer _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
-  let out, ev = Pascard.eval_residual_project_redeemer_and_deadline fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_redeemer_and_deadline fx in
   (match out.artifacts with
   | None ->
       assert_failure "project-redeemer-and-deadline reject redeemer compile"
@@ -8080,7 +8080,7 @@ let test_residual_project_redeemer_and_deadline_reject_redeemer _ =
 
 let test_residual_project_redeemer_and_deadline_reject_deadline _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
-  let out, ev = Pascard.eval_residual_project_redeemer_and_deadline fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_redeemer_and_deadline fx in
   (match out.artifacts with
   | None ->
       assert_failure "project-redeemer-and-deadline reject deadline compile"
@@ -8099,7 +8099,7 @@ let test_residual_project_redeemer_and_deadline_reject_deadline _ =
     lovelace (have=3) → Failure. *)
 let test_residual_project_lovelace_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let out, ev = Pascard.eval_residual_project_lovelace fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_lovelace fx in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8115,7 +8115,7 @@ let test_residual_project_lovelace_accept _ =
 
 let test_residual_project_lovelace_reject_lovelace _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
-  let out, ev = Pascard.eval_residual_project_lovelace fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_lovelace fx in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8142,7 +8142,7 @@ let test_residual_project_lovelace_reject_lovelace _ =
     distinguishing lovelace. *)
 let test_residual_project_output_lovelace_accept_compile_green _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let out, _ = Pascard.eval_residual_project_output_lovelace fx in
+  let out, _ = Pascard_fixtures.eval_residual_project_output_lovelace fx in
   match out.artifacts with
   | None ->
       let diags =
@@ -8153,7 +8153,7 @@ let test_residual_project_output_lovelace_accept_compile_green _ =
 
 let test_residual_project_output_lovelace_reject_compile_green _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
-  let out, _ = Pascard.eval_residual_project_output_lovelace fx in
+  let out, _ = Pascard_fixtures.eval_residual_project_output_lovelace fx in
   match out.artifacts with
   | None ->
       let diags =
@@ -8166,7 +8166,7 @@ let test_residual_project_output_lovelace_reject_compile_green _ =
     need=5) → unit success on the default chain-shaped Map Value (OX-E05). *)
 let test_residual_project_output_lovelace_accept_cek _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let out, ev = Pascard.eval_residual_project_output_lovelace fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_output_lovelace fx in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8184,7 +8184,7 @@ let test_residual_project_output_lovelace_accept_cek _ =
     (have=3 < need=5) → Failure. *)
 let test_residual_project_output_lovelace_reject_cek _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
-  let out, ev = Pascard.eval_residual_project_output_lovelace fx in
+  let out, ev = Pascard_fixtures.eval_residual_project_output_lovelace fx in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8360,7 +8360,7 @@ let test_c01_residual_sc_data_reject_lovelace _ =
     equality) — this is the honest two-integer-axis residual. *)
 let test_c06_residual_sc_data_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
-  let out, ev = Pascard.eval_c06_residual_sc_data fx in
+  let out, ev = Pascard_fixtures.eval_c06_residual_sc_data fx in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8376,7 +8376,7 @@ let test_c06_residual_sc_data_accept _ =
 
 let test_c06_residual_sc_data_reject_redeemer _ =
   let fx = Cabol_kernel.Sc_fixture.c06_mint_reject_redeemer_fixture () in
-  let out, ev = Pascard.eval_c06_residual_sc_data fx in
+  let out, ev = Pascard_fixtures.eval_c06_residual_sc_data fx in
   (match out.artifacts with
   | None -> assert_failure "c06_residual_sc_data reject redeemer compile"
   | Some _ -> ());
@@ -8388,7 +8388,7 @@ let test_c06_residual_sc_data_reject_redeemer _ =
 
 let test_c06_residual_sc_data_reject_lovelace _ =
   let fx = Cabol_kernel.Sc_fixture.c06_mint_reject_lovelace_fixture () in
-  let out, ev = Pascard.eval_c06_residual_sc_data fx in
+  let out, ev = Pascard_fixtures.eval_c06_residual_sc_data fx in
   (match out.artifacts with
   | None -> assert_failure "c06_residual_sc_data reject lovelace compile"
   | Some _ -> ());
@@ -8418,7 +8418,7 @@ let test_residual_project_constr_field_accept _ =
     Cabol_kernel.Sc_fixture.data_vesting_datum
       ~beneficiary ~deadline_ms:1_000
   in
-  let out, ev = Pascard.eval_residual_project_constr_field datum in
+  let out, ev = Pascard_fixtures.eval_residual_project_constr_field datum in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8439,7 +8439,7 @@ let test_residual_project_constr_field_reject _ =
     Cabol_kernel.Sc_fixture.data_vesting_datum
       ~beneficiary ~deadline_ms:400
   in
-  let out, ev = Pascard.eval_residual_project_constr_field datum in
+  let out, ev = Pascard_fixtures.eval_residual_project_constr_field datum in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8463,7 +8463,7 @@ let test_residual_project_constr_field_reject _ =
     [compiledCode hex length > 0] when it is present. Do not claim a real
     compiledCode without pluc. *)
 let test_blueprint_real_compiled_code_hex _ =
-  let p = Pascard.always_accept_ast () in
+  let p = Pascard_fixtures.always_accept_ast () in
   let out = Pascard.compile_program p in
   let has_pluc = pluc_on_path () in
   match Pascard.blueprint_stub_json ~title:"AlwaysAccept" out with
@@ -8516,7 +8516,7 @@ let test_blueprint_real_compiled_code_hex _ =
     produces a real [compiledCode]; the alias must agree with the stub-named
     entry on both the JSON body and the stub flag. *)
 let test_blueprint_json_alias _ =
-  let out = Pascard.compile_program (Pascard.always_accept_ast ()) in
+  let out = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
   assert_artifacts_ok ~label:"blueprint alias compile" out;
   let via_stub =
     match Pascard.blueprint_stub_json ~title:"Alias" out with
@@ -8602,7 +8602,7 @@ let test_list_fold_unblock_and_best_residual _ =
     CEK at the variant-payload rung. *)
 let test_residual_project_claim_amount_accept _ =
   let claim_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
-  let out, ev = Pascard.eval_residual_project_claim_amount claim_ok in
+  let out, ev = Pascard_fixtures.eval_residual_project_claim_amount claim_ok in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8618,7 +8618,7 @@ let test_residual_project_claim_amount_accept _ =
 
 let test_residual_project_claim_amount_reject _ =
   let claim_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
-  let out, ev = Pascard.eval_residual_project_claim_amount claim_bad in
+  let out, ev = Pascard_fixtures.eval_residual_project_claim_amount claim_bad in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8813,7 +8813,7 @@ let test_surface_claim_when_multipath_refund_reject _ =
     (anti-theater: the branch is selected on-chain from the tag). *)
 let test_residual_claim_refund_multipath_claim_accept _ =
   let claim = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
-  let out, ev = Pascard.eval_residual_claim_refund_multipath claim in
+  let out, ev = Pascard_fixtures.eval_residual_claim_refund_multipath claim in
   (match out.artifacts with
   | None ->
       let diags =
@@ -8831,7 +8831,7 @@ let test_residual_claim_refund_multipath_claim_accept _ =
     rejects. Proves the Claim branch's [PLte] runs on-chain. *)
 let test_residual_claim_refund_multipath_claim_reject _ =
   let claim = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
-  let out, ev = Pascard.eval_residual_claim_refund_multipath claim in
+  let out, ev = Pascard_fixtures.eval_residual_claim_refund_multipath claim in
   assert_artifacts_ok ~label:"multipath claim-reject compile" out;
   assert_bool
     (Printf.sprintf
@@ -8847,7 +8847,7 @@ let test_residual_claim_refund_multipath_claim_reject _ =
     is on-chain, not a host-folded constant. *)
 let test_residual_claim_refund_multipath_refund_reject _ =
   let refund = Pascard.Host_codec.constr_int_payload ~tag:1 [ 50 ] in
-  let out, ev = Pascard.eval_residual_claim_refund_multipath refund in
+  let out, ev = Pascard_fixtures.eval_residual_claim_refund_multipath refund in
   assert_artifacts_ok ~label:"multipath refund-reject compile" out;
   assert_bool
     (Printf.sprintf
@@ -8863,7 +8863,7 @@ let test_residual_claim_refund_multipath_refund_reject _ =
     [NullList] on a [List], not on [Data (List)] — see the helper doc). *)
 let test_residual_nulllist_termination_empty_accept _ =
   let empty = Cabol_uplc.Uplc_ast.List (Cabol_uplc.Uplc_ast.TyData, []) in
-  let out, ev = Pascard.eval_residual_nulllist_termination empty in
+  let out, ev = Pascard_fixtures.eval_residual_nulllist_termination empty in
   assert_artifacts_ok ~label:"nullList empty compile" out;
   assert_bool
     (Printf.sprintf
@@ -8881,7 +8881,7 @@ let test_residual_nulllist_termination_nonempty_reject _ =
     Cabol_uplc.Uplc_ast.List
       (Cabol_uplc.Uplc_ast.TyData, [ Cabol_uplc.Uplc_ast.Data (Cabol_uplc.Uplc_ast.I Z.one) ])
   in
-  let out, ev = Pascard.eval_residual_nulllist_termination nonempty in
+  let out, ev = Pascard_fixtures.eval_residual_nulllist_termination nonempty in
   assert_artifacts_ok ~label:"nullList nonempty compile" out;
   assert_bool
     (Printf.sprintf
@@ -9292,7 +9292,7 @@ let test_cli_compile_blueprint _ =
 
 (** PASC-5 W5: cost_report always (ok path + fail); blueprint on success. *)
 let test_artifacts_api_stubs_always _ =
-  let ok = Pascard.compile_program (Pascard.always_accept_ast ()) in
+  let ok = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
   assert_artifacts_ok ~label:"stubs ok compile" ok;
   let report = Pascard.cost_report_json ok in
   assert_bool "ok cost always" (contains_substr report "\"ok\":true");
@@ -10395,20 +10395,20 @@ let test_adv0821w2c_parse_error_priority _ =
 let test_adv0821w2c_host_value_leq_full_structure _ =
   (* Multi-asset FAIL (token need 5 > have 2 while lovelace 5 <= 10): the
      chain rejects; the host must reject too, not fail open. *)
-  (match Pascard.Host_eval.eval_program (Pascard.value_leq_fail ()) with
+  (match Pascard.Host_eval.eval_program (Pascard_fixtures.value_leq_fail ()) with
    | Ok (Pascard.Host_eval.Reject _) -> ()
    | Ok Pascard.Host_eval.Accept ->
        assert_failure "multi-asset value_leq_fail must reject on the host"
    | Error m -> assert_failure ("host value_leq_fail: " ^ m));
   (* Multi-asset OK: both halves satisfied. *)
-  (match Pascard.Host_eval.eval_program (Pascard.value_leq_ok ()) with
+  (match Pascard.Host_eval.eval_program (Pascard_fixtures.value_leq_ok ()) with
    | Ok Pascard.Host_eval.Accept -> ()
    | Ok (Pascard.Host_eval.Reject _) ->
        assert_failure "value_leq_ok must accept on the host"
    | Error m -> assert_failure ("host value_leq_ok: " ^ m));
   (* Lovelace-only failure unchanged. *)
   (match
-     Pascard.Host_eval.eval_program (Pascard.lovelace_leq_fail ~message:"m" ())
+     Pascard.Host_eval.eval_program (Pascard_fixtures.lovelace_leq_fail ~message:"m" ())
    with
   | Ok (Pascard.Host_eval.Reject _) -> ()
   | _ -> assert_failure "lovelace-only failure still rejects");
@@ -10433,7 +10433,7 @@ let test_adv0821w2c_host_value_leq_full_structure _ =
   (* The chain side is unchanged: the lower folds the same statement through
      [Value.leq] at lower time, so the reject artifact still compiles. *)
   assert_artifacts_ok ~label:"value_leq_fail still compiles (reject path)"
-    (Pascard.compile_program (Pascard.value_leq_fail ()))
+    (Pascard.compile_program (Pascard_fixtures.value_leq_fail ()))
 
 (** adv0821 S3 (dispatch honesty) + determinism pin: the general compiler
     route gets FIRST refusal. The legacy FC01 residual shape compiles

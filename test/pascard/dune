@@ -1,3 +1,13 @@
+; M27 (2026-09-12 defect campaign): test-support fixtures library. Not
+; installed — the public PasCard CMI no longer advertises the fixture
+; builders; in-tree tests link this instead.
+(library
+ (name pascard_fixture_support)
+ (wrapped false)
+ (modules pascard_fixtures)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.cps cabol.uplc
+   zarith))
+
 ; PasCard package smoke (Wave 4 Gate 3): compile_from_cps under No_fields.
 
 (tests
@@ -13,8 +23,8 @@
    test_family_datum_field_names test_gen1_case_arms test_gen2_datum_records
    test_gen3_aliases_control test_gen4_helpers_compile test_gen5_nested_mint
    test_gen6_hashlock test_gen7_purposes)
- (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.kernel
-   cabol.uplc ounit2 unix)
+ (libraries cabol.pascard pascard_fixture_support pascard_legacy_regression
+   cabol.backend cabol.kernel cabol.uplc ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
   fake_pluc.sh
@@ -174,7 +184,8 @@
 (test
  (name test_ox_e05_real_value_walk)
  (modules test_ox_e05_real_value_walk)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (libraries cabol.pascard pascard_fixture_support cabol.backend cabol.kernel
+   cabol.uplc ounit2)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -519,10 +530,26 @@
 (test
  (name test_m25_bounded_pluc)
  (modules test_m25_bounded_pluc)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (libraries cabol.pascard pascard_fixture_support cabol.backend cabol.kernel
+   cabol.uplc ounit2)
  (deps ../../src/pascard/product_compile.ml)
  (package cabol)
  (action
   (setenv PASCARD_M25_ROUTE_OWNER_SRC %{dep:../../src/pascard/product_compile.ml}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; M27 (2026-09-12 defect campaign): fixture builders out of the public CMI.
+; Injects the mli + route-owner source for the public-surface census.
+(test
+ (name test_m27_fixture_cmi)
+ (modules test_m27_fixture_cmi)
+ (libraries cabol.pascard pascard_fixture_support cabol.backend cabol.kernel
+   cabol.uplc ounit2 unix)
+ (deps ../../src/pascard/pascard.mli ../../src/pascard/product_compile.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M27_MLI %{dep:../../src/pascard/pascard.mli}
+   (setenv PASCARD_M27_IMPL %{dep:../../src/pascard/product_compile.ml}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
