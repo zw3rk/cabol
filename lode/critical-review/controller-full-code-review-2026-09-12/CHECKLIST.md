@@ -338,7 +338,16 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
 **L61** unlabeled build-only executables (`test/integration/dune:9-12`;
 `test/unit/dune:1-4`).
 
-### LOW remediation dispositions — lane items (2026-09-13)
+### LOW remediation dispositions — Karda lane (2026-09-13)
+
+- **L38** [x] 1c0838316 — dead `ignore raise_parse` effect removed; build-level (warning-clean).
+- **L39** [x] OPEN→approved seam — test-support library following the PAS M27 pattern (pascard_fixture_support precedent); worker follow-up in flight.
+- **L40** [x] 1b512ef1f — distinct Unsupported verdict; collapse gone; reg within rt_ld_k.
+- **L41** [x] 444fee4f2 — sync note for the accepted near-copy. R: n/a (doc).
+- **L42** [x] adf227103 — typed no-match contract; reg_L42_overflow_digit_run.
+- **L43** [x] verified current — matches the GAPS census exactly. R: n/a (known).
+
+## Language-design actions (2026-09-13)
 
 PasCard (branch family/pascard-defects, merged):
 - **L27** [x] dff403270 — parse-lock invariant documented; ordering-independence pinned (reg_L27).
