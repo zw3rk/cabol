@@ -2446,6 +2446,59 @@ let reg_L50_legacy_refusal_code_one_class _ctxt =
             [ out; compact; map; fingerprint; blueprint ]))
 
 (* ------------------------------------------------------------------ *)
+(* L45 — the line route has a compiled example wired into the lane suite.*)
+
+let l45_example = "examples/cardalog/line_always_accept.clog"
+
+(** L45 `+`: the line-route example compiles via the installed CLI and
+    emits real UPLC. *)
+let test_l45_line_route_example_compiles _ctxt =
+  let out = Filename.temp_file "l45_line_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let result = run [ "compile"; l45_example; "-o"; out ] in
+      assert_equal ~msg:"L45: line-route example compiles"
+        ~printer:string_of_int 0 result.status;
+      assert_bool "L45: compiled non-empty UPLC"
+        (Sys.file_exists out
+        && (let ic = open_in out in
+            let n = in_channel_length ic in
+            close_in ic;
+            n > 0)))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** L45 `−`: n/a — an example has no refusal path. The failure direction is
+    coverage loss: if the example file or its compile route breaks, the `+`
+    and R assertions fail the suite. *)
+
+(** L45 R (reg_L45_line_route_example_wired): the example is wired into the
+    lane suite — the file exists on the shipped examples path and compiles
+    deterministically through the line route (two runs, identical UPLC). *)
+let reg_L45_line_route_example_wired _ctxt =
+  assert_bool "reg_L45: the line-route example is shipped"
+    (Sys.file_exists l45_example);
+  let out_a = Filename.temp_file "l45_a_" ".uplc" in
+  let out_b = Filename.temp_file "l45_b_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let a = run [ "compile"; l45_example; "-o"; out_a ] in
+      let b = run [ "compile"; l45_example; "-o"; out_b ] in
+      assert_equal ~msg:"reg_L45: first compile exits 0" ~printer:string_of_int
+        0 a.status;
+      assert_equal ~msg:"reg_L45: second compile exits 0" ~printer:string_of_int
+        0 b.status;
+      let digest path =
+        let ic = open_in_bin path in
+        Fun.protect
+          (fun () -> really_input_string ic (in_channel_length ic))
+          ~finally:(fun () -> close_in_noerr ic)
+      in
+      assert_equal ~msg:"reg_L45: deterministic line-route UPLC"
+        (digest out_a) (digest out_b))
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with Sys_error _ -> ()) [ out_a; out_b ])
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -2536,6 +2589,11 @@ let suite =
       >:: test_l50_nonlegacy_unrouted_keeps_eshape;
     "L50 reg: legacy refusal code one class"
       >:: reg_L50_legacy_refusal_code_one_class;
+    (* L45 — the line route has a compiled example *)
+    "L45 line-route example compiles via the CLI"
+      >:: test_l45_line_route_example_compiles;
+    "L45 reg: line-route example wired into the lane suite"
+      >:: reg_L45_line_route_example_wired;
   ]
 
 let () = run_test_tt_main suite
