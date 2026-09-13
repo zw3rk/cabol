@@ -1,5 +1,9 @@
 # Full-Codebase Review — 2026-09-12
 
+> **Actionable checklist:** every finding below is tracked as a checkbox item in
+> [`CHECKLIST.md`](./CHECKLIST.md) (merged with the language-idiomaticity review's
+> design actions; mirrored into `lode/GAPS.md`).
+
 Controller-run review of the whole CABOL repository at `fa9ca8e22`
 (branch `integration/four-language-completion-20260908`), executed per the
 user's instruction: multi-subagent review pass → multi-subagent validation

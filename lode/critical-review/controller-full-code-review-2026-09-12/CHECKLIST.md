@@ -1,0 +1,430 @@
+# Defect & Action Checklist — 2026-09-12 full review
+
+Consolidated, actionable checklist merging every defect and design action from:
+
+1. **Implementation review** — `REPORT.md` in this directory (139 findings: 3 CRITICAL,
+   12 HIGH, 62 MEDIUM, 62 LOW; all validated and source-grounded; report IDs reused
+   verbatim below).
+2. **Language-idiomaticity review** —
+   `lode/critical-review/language-idiomaticity-review-2026-09-12/REPORT.html`
+   (runtime-verified surface defects + 20 adjudicated design actions, IDs prefixed
+   `RT-` / `LD-` / `FAM-` here).
+
+Conventions: `- [ ]` open, `- [x]` done. Each item names its anchor(s) and the fix
+direction. IDs are stable across the reports, this checklist, and the verification
+logs. When work starts, triage the affected items into `lode/GAPS.md` per repo
+convention and tick them here; record landings in the commit messages.
+
+Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
+7 runtime-verified surface defects (some overlap with the above; cross-referenced).
+
+---
+
+## P0 — fix first (build + criticals)
+
+- [ ] **H14** Dev-profile build broken at HEAD: warning 50 (ambiguous docstring) is an
+  error at `test/family/qualification_candidate_bundle.mli:13-14` and `:19`;
+  `nix develop -c dune build -j1` fails (reproduced). Fix: downgrade the two comments
+  to `(* … *)` or reposition; re-run devshell build.
+- [ ] **C1** Preprocessor swallows COPY/REPLACE expansion exceptions as
+  `* COPY expansion failed:` comment text (col 0 → lexer comment), so
+  `cabol preprocess` exits 0 and the dedicated `CopyFileNotFound`/`CircularCopy`
+  handlers are dead. Anchors: `src/preprocessor/preprocessor.ml:264-269,534-538`;
+  dead handlers `:568-580`, `src/parser/parse.ml:244-253`, `src/cabol.ml:402-414`.
+  Fix: raise a typed `Preprocessor_error` instead of embedding comment text.
+- [ ] **C2** CPS numeric REDEFINES emits a dangling free variable (`fresh_var
+  "mod_result"` called twice: binder ≠ use) → backend BE-CPS-WF hard-fails any
+  REDEFINES with offset 0 and length < 8. Anchor: `src/cps/transform_expr.ml:133-135`.
+  Fix: bind once, reuse (`let v = fresh_var "mod_result" in`).
+- [ ] **C3** UPLC optimizer constant-folds `divideInteger` with truncating `Z.div`
+  while the chain (correctly, per Plutus `div`) uses floor `Z.fdiv` → O≥1 compiles
+  disagree with O0 on negative/mixed-sign constant operands. Anchor:
+  `src/uplc/optimize.ml:417-419`. Fix: `Z.fdiv a b` + negative-operand fold pins
+  (`test/backend/test_constant_provenance.ml` covers only 6/2 and div-by-zero).
+
+## HIGH (12)
+
+- [ ] **H1** REDEFINES relative offset = base length, not 0 → full-width REDEFINES
+  extracts `n/10^8` (silently wrong digits). `src/cps/redefines_utils.ml:71-76,115`.
+  Fix: stamp redefining entries at the base field's offset.
+- [ ] **H2** `SET <88> TO TRUE` writes `VString`; condition reader matches only
+  `VInt`/`VByteString` → guaranteed runtime fault. `src/cps/transform.ml:2439-2441`
+  vs `src/cps/transform_expr.ml:1798-1806`. Fix: emit `VByteString`/`VInt` per reader.
+- [ ] **H3** Dynamic CALL dispatch compares a bytestring target via
+  `PEqualsByteString` against `VString` (UPLC `String`) → every dispatch faults;
+  GAP-M8 cannot work end-to-end. `src/cps/transform.ml:3547-3548`. Fix:
+  `VByteString` literal (finish the VByteString-everywhere purge).
+- [ ] **H4** `PERFORM UNTIL` mutation threading misses EVALUATE/SEARCH/SET/STRING/
+  INSPECT bodies (`| _ -> acc`) → updates lost per iteration, non-termination
+  possible. `src/cps/transform_perform.ml:189-210,416`. Fix: recurse through those
+  containers in `collect_body_mutations`.
+- [ ] **H5** Seven UPLC builtins unreachable from any CABOL surface (AppendString,
+  EqualsString, EncodeUtf8, DecodeUtf8, ChooseData, ChooseUnit, MkNilPairData) —
+  violates the "expose every builtin" rule. `src/uplc/uplc_ast.ml:112-148`;
+  `src/cps/cps_ast.ml:43-46`; `src/uplc/codegen_textual.ml:109-195`. Fix: add
+  primops/CALL names or document the carve-out.
+- [ ] **H6** The 114-file `test/golden/*.uplc` corpus is never recompiled+diffed in
+  any gate; `scripts/regression_test.sh` referenced only by USAGE.md; only the 7
+  sourcemap goldens are wired. Fix: Makefile/CI/dune diff gate over the corpus.
+- [ ] **H7** LSP `textDocument/references` returns dummy-loc junk (URI `""`, LSP
+  line −1) for most occurrences while the capability is advertised and README says
+  DONE. `src/lsp/lsp_utils.ml:91`; `src/lsp/lsp_protocol.ml:14`;
+  `src/lsp/cabol_lsp_server.ml:370`. Fix: stop advertising or thread real locations.
+- [ ] **H8** `analyze_document` outer `with _ -> (None, [])` wipes all diagnostics
+  (incl. earlier stages) on any internal exception; inner `type_diags … with _ -> []`
+  same class. `src/lsp/diagnostics.ml:183-187,221`. Fix: per-stage catch, keep
+  accumulated diagnostics, internal-error diagnostic on unexpected exn.
+- [ ] **H9** family_driver D1/D2/D3 OUnit suites have no `(test)` stanzas → never run
+  in `dune runtest`; manual Makefile targets only; absent from CI.
+  `test/family_driver/dune:16-37`; `Makefile:264-288`. Fix: `(test)` stanzas or CI.
+- [ ] **H10** CI never runs the `make test` census/parity/identity gates
+  (test-family-contract-coverage-audit, test-language-sample-parity-audit,
+  test-family-native-identity); `test-equivalence` and `bench-check` are
+  `continue-on-error: true`. `.github/workflows/ci.yml:22-52`; `Makefile:28-46`.
+- [ ] **H11** [known] Official .zkir serializer unimplemented, fail-closed — tracked
+  in GAPS MZK rows; listed for completeness, no action here.
+  `src/midnight/direct_zkir_emit.ml:12049-12051`; `src/midnight/backend.ml:239-242`.
+- [ ] **H12** Golden sourcemap fixture coverage is only 7 files (folded into H6
+  wiring work). `test/backend/dune:16-23`.
+
+## MEDIUM (63)
+
+### Core pipeline, validation, CLI
+- [ ] **M1** `type_checker.ml:76-80` — `if subordinates <> [] then Group else Group`
+  contradicts comment; PIC-less elementary items misclassified. Fix: `Alphanumeric`.
+- [ ] **M2** `validator.ml:60-113,490-492` — DATA001-008 never recurse into nested
+  05/10 entries. Fix: drive via `iter_data_entry`.
+- [ ] **M3** `--parallel` parsed+advertised, never read. `src/cli_args.ml:191-192`;
+  `src/batch_compile.ml:207-299`. Fix: remove or implement.
+- [ ] **M4** `type_checker.ml:6-8` header says warnings-only; `require_type_safe`
+  exits 1 on compile/run/blueprint/cps. Fix: correct the comment.
+- [ ] **M5** `validator.ml:130-184` — `validate_statement` catch-all skips STMT
+  checks inside EVALUATE/PERFORM-MAP/etc. Fix: recurse like `iter_statement`.
+- [ ] **M6** `Filename.chop_extension` crashes on extension-less input.
+  `src/cli_args.ml:313`; also `src/cabol.ml:332`. Fix: `chop_extension_or_identity`.
+- [ ] **M7** Lexer/checker module-global state; `type_checker.warnings` outside the
+  parse lock. `src/parser/lexer.mll:18-71,545-557`; `src/validation/type_checker.ml:153,255`.
+  Fix: per-parse context record.
+- [ ] **M8** ~41 grammar `failwith`s → uncoded diagnostics at lookahead positions.
+  `src/parser/parser.mly:22-23,360`; `src/parser/parse.ml:41-58,100,174-176`. Fix:
+  located typed errors.
+- [ ] **M9** Plain-string preprocessor pipeline duplicated alongside located pipeline
+  (5 function pairs, both live). `src/preprocessor/preprocessor.ml:90-283` vs
+  `427-552`. Fix: derive or delete.
+- [ ] **M10** `cabol.ml:156-238` vs `src/batch_compile.ml:5-71` — byte-identical CLI
+  helpers already diverging. Fix: shared `Cli_support`.
+- [ ] **M55** COPY REPLACING/SUPPRESSING clause parse failures silently degrade
+  (`with _ -> clause`; `Not_found -> (None,None)`). `preprocessor.ml:130-143,149-162,167`.
+  Fix: raise located error.
+- [ ] **M62** `eval_reference.ml:212-217` stale "ALL FOUR truncate" comment (code is
+  correct floor div/mod); `basic_eval.mli:81-82` says `Z.div`, code uses `Z.fdiv`.
+  Fix: rewrite both comments.
+
+### CPS / UPLC
+- [ ] **M11** O3 dead-binding drop treats only `TError` as effect; drops unused
+  fallible-primop RHS. `src/cps/optimize.ml:687-705`. Fix: may-fail primops are effects.
+- [ ] **M12** `test/sourcemaps/` stale orphan (self-references `test_sourcemaps/`,
+  UPLC 1.0.0). Fix: regenerate or delete.
+- [ ] **M13** UPLC optimize multi-use inlining duplicates lambda binder uniques →
+  latent post-opt `BE-UPLC-STRUCT` failure. `src/uplc/optimize.ml:280-310`. Fix:
+  alpha-freshen spliced copies.
+- [ ] **M14** `Source_map_v3_writer.generate` drops `input_file`; `Not_found -> 0`
+  misattributes sources; unused `mappings_to_segments` hardcodes idx 0.
+  `src/uplc/source_map_v3_writer.ml:108-110,209-210,230`. Fix: thread input_file; fail
+  on unknown source.
+- [ ] **M15** `span_final_complete.ml` re-implements `Uplc_pp`, hardcodes
+  `(program 1.1.0` (`:256-470,494`). Fix: derive from `Uplc_pp`/`prog.version`.
+- [ ] **M16** structural_validator dead machinery (Scott check always `[]`; issue
+  constructors never built; `IfThenElse` case unmatchable). `:166-188,258-273,299-306`.
+  Fix: delete or implement.
+
+### LSP & platform
+- [ ] **M17** LSP always-on debug logger; unbounded `~/.cabol-lsp.log`; advertised
+  `CABOL_LSP_LOG` knob read by no code. `src/lsp/lsp_logger.ml:2-36`;
+  `cabol_lsp_server.ml:674`; README:85-88. Fix: wire knob, default off, rotate.
+- [ ] **M18** ~300 lines dead LSP capability/protocol machinery; server never
+  consults client capabilities. `lsp_state.ml:40-88,120-153`; `lsp_protocol.ml:36-92`;
+  `cabol_lsp_server.ml:343,363-388,410`. Fix: delete or consult.
+- [ ] **M19** didChange applies only the first change; `\n`-only offsets (latent,
+  Full sync advertised). `src/lsp/document_manager.ml:6-46`. Fix: full change list or
+  reject incremental sync.
+- [ ] **M20** driver_d1/d2/d3_core triplicated infra, already drifting.
+  `driver_d1_core.ml:63-79`; `driver_d2_core.ml:163-256`; `driver_d3_core.ml:125-233`.
+  Fix: shared functor.
+- [ ] **M21** 235-line hover handler; subordinate-items renderer duplicated
+  (544-565 vs 627-648); full hover JSON logged per call. `cabol_lsp_server.ml:447-681`.
+- [ ] **M22** `Option.get`/`assert false` in otherwise-typed driver paths.
+  `driver_d1.ml:116-118`; `driver_d1_core.ml:547,884,1076-1078`; `driver_d3_core.ml:232-233,508-511`.
+  Fix: typed internal errors.
+- [ ] **M23** LSP compile_helper hand-mirrors ~670 lines of Midnight preview JSON
+  vocabulary. `src/lsp/compile_helper.ml:70-741`; `cabol_lsp_server.ml:1069-1204`.
+  Fix: derive from Backend serialization.
+
+### PasCard
+- [ ] **M24** Route-preflight token fold `try … with _ -> init` swallows everything;
+  `st @ [tok]` quadratic. `src/pascard/product_compile.ml:809,814`.
+- [ ] **M25** pluc cost/flat via raw `Sys.command`, no timeout, duplicates cost
+  parser (bounded runner exists in same library). `product_compile.ml:3651-3657,3788-3792`.
+  Fix: use `Flagship_process`.
+- [ ] **M26** `hex_bytes` ×3 + dune preprocess inlining → 4 compiled copies.
+  `v2_teaching.ml:11-19`; `v2_teaching_core.ml:29-37`; `canonical_v2.ml:1122-1130`;
+  `src/pascard/dune:61-70`.
+- [ ] **M27** `product_compile.ml` 3,842-line monolith; ~1,500 lines of fixture
+  builders in the public CMI (`pascard.mli:931-968`). Fix: split fixtures out.
+- [ ] **M28** `surface_bridge.ml:819-820` — escaping `Failure`/`Invalid_argument`
+  become EOF-pinned `PASC-P5-E010` parse errors. Fix: distinct internal-error code.
+
+### AdaBasic
+- [ ] **M29** `adabasic cost` discards diagnostics and compiles the source twice.
+  `adabasic_canonical_cli.ml:1195-1197`; `adabasic_main.ml:764-773`.
+- [ ] **M30** `adabasic eval` legacy-refusal exits 2 (= documented reject verdict);
+  other commands use 1. `adabasic_main.ml:721,680-684`. (Runtime-verified: A6.)
+- [ ] **M31** `residual_sc_surface.ml` 3,679 lines; 701/607/410-line functions;
+  `ci_equal` ×4. Fix: split per sub-surface.
+- [ ] **M32** Doc rot: `adabasic.mli:1-5` "prototype"; `examples/adabasic/README.md:42-73`
+  retired-grammar cheat-sheet; `LANGUAGE-READINESS.md:298` says legacy route is
+  product. Fix: update all three.
+- [ ] **M33** `Basic_eval`/`Basic_eval_validation` (~1.8k LOC) ship public but are
+  test-only; retirement policy D-A not executed for `Basic_signer_runtime`.
+  Fix: move to test support or execute.
+- [ ] **MENV** `compatibility_check_envelope` rewrites precise `ABAS-E*` codes to
+  generic `ABAS-CHECK` on compile/eval while `contract compile`/`check` keep exact
+  codes (runtime-verified: A15 shows `[ABAS-E2101]` surviving only inside message
+  text). `adabasic_canonical_cli.ml:1136-1155`; `adabasic_main.ml:362-368`. Fix:
+  retire the envelope or apply uniformly. [impl R6-F1, validator MEDIUM]
+
+### Karda
+- [ ] **M36** Parseable-but-unlowerable surface: Scan, Alignment, Generic_each,
+  All/Any reductions, FC03-plan lookup refused (`KARD-E2213` etc.); Sum/`&`/`|`/
+  sha256' do lower. `src/karda/typed.ml:363-372`; `src/karda/array_ir.ml:64-111`.
+  Fix: stop parsing unlowerable forms or mark in docs.
+- [ ] **M37** `canonical_array_staged` global ref + `assert false` read; second
+  global in `compile_stage_probe`. `src/karda/surface.ml:2012-2031,2624-2636`. Fix:
+  thread explicitly.
+- [ ] **M38** Karda cost pluc via raw `Sys.command`, no timeout, `--arg '%s'` quoting
+  hazard (latent). `src/karda/array_core.ml:2853-2928`. Fix: `Pluc_process.run_contained`.
+- [ ] **M39** Three process/pluc harnesses family-wide. `src/karda/karda_tooling.ml:541-641`.
+  Fix: standardize on `Pluc_process`.
+- [ ] **M40** karda_tooling collapses flat validator/serializer failure causes to one
+  generic message + blanket `with _`. `karda_tooling.ml:678,693,711-730`. Fix:
+  propagate cause.
+- [ ] **M41** Leg-recognition skeleton duplicated narrowing_impl/script_argument_impl
+  (family_policy related). `narrowing_impl.ml:1885-2147`; `script_argument_impl.ml:967-1114`.
+  Fix: shared parameterised recogniser.
+- [ ] **M42** Karda MODE-conflict block ×3 + `compile_located`/`_for_output` dup.
+  `surface.ml:2704-2773,2925-2952,3000-3066`. Fix: hoist helper.
+- [ ] **M43** [known] E2216 composition holes (datum-validity, threshold+validity).
+  `surface.ml:2439-2453,2548-2562`.
+
+### CardaLog
+- [ ] **M44** L5 pluc-cost tests skip unconditionally without pluc;
+  `CABOL_REQUIRE_PLUC` honored only in pascard/adabasic (not cardalog/karda) despite
+  ARCHITECTURE.md claim. `test/cardalog/test_cardalog.ml:2960-2962`. Fix: add override
+  in cardalog + karda; align the doc.
+- [ ] **M45** fc03/fc05/relcore shell pluc (GNU `timeout` or none; stderr discarded)
+  vs `run_contained` in cardalog_main. `fc03_live_cps.ml:62-93`; `relcore.ml:2245-2258`.
+  Fix: standardize.
+- [ ] **M46** Line-route fragment errors pinned at line 1; `signer_line` discarded.
+  `cardalog_public_private.ml:189-192,246-250`. Fix: thread the line.
+
+### Midnight / property tests
+- [ ] **M47** Midnight backend private SHA-256 duplicate; only circular test
+  coverage. `backend.ml:32-160`; `test/test_midnight.ml:46137-46147`. Fix: delegate to
+  `Cabol_common.Sha256`.
+- [ ] **M48** Property harness leaks ~250 temp dirs/run (no cleanup in 26.8k lines).
+  `test/property/test_generated_properties.ml:373-385,23303-23310`. Fix: `at_exit`.
+- [ ] **M49** No wall-clock timeout on user-configured official-tool invocations.
+  `backend.ml:4023-4040,14833-14846`. Fix: bounded runner.
+- [ ] **M50** [partially known] Property harness = fixed 119-scenario catalog,
+  shrink disabled (PBT-H/J tracked). `test_generated_properties.ml:261-271,2890-2891`.
+- [ ] **M51** Fake-tool lifecycle exported from public `cabol.midnight` API.
+  `backend.mli:573-670,911-972`. Fix: test-support sublibrary.
+- [ ] **M52** Two overlapping Midnight test monoliths; fake scripts re-defined
+  (test_midnight.ml 63,813 lines; scripts at :3874,:4417; property harness :625-636).
+- [ ] **M53** `official_replay_input_expansion` `with _ -> single … []` silently
+  degrades any exception. `backend.ml:10241-10343`. Fix: narrow catch, report others.
+- [ ] **M54** [known] Direct-vs-managed ZKIR promotion gate advisory-only.
+  `backend.ml:1474-1476` (GAPS MZK-L).
+
+### Cross-cutting
+- [ ] **M56** Hex-decode helper ~6 real copies with divergent empty/odd-length edge
+  cases. `backend/residual_line_dsl.ml:12`; `karda/surface.ml:346`;
+  `cardalog/surface.ml:1496`; `adabasic/surface.ml:2364`; `kernel/plutus_data_cbor.ml:246`.
+  Fix: one canonical decoder in `cabol.common`.
+- [ ] **M57** `.gitignore` misses `_build_final/`, `_build_iso*/`. Fix: `_build_*/`.
+- [ ] **M58** 13 stale tracked files under `SCRATCH/` despite ignore rule. Fix:
+  `git rm -r --cached SCRATCH/`.
+- [ ] **M59** 66 `assert false` in `src/` (transform_expr 20, blaster_spec_internal 14,
+  narrowing_impl 11, …). Fix: typed errors on failure-path sites.
+- [ ] **M60** `make test-unit` runs `test/unit` (no `(test)` stanza) — always green,
+  runs nothing. `Makefile:226-228`; `test/unit/dune:1-4`. Fix: retarget or wire.
+- [ ] **M61** `flagship_envelope.ml` pascard(533L)/karda(618L) drifting fork; smoke
+  fork karda/cardalog. Fix: parameterised shared module.
+
+## LOW (62)
+
+Pipeline/tools: **L1** dead parser helpers (`syntax_helper.ml:12-122,184-212`;
+`error_report.ml:79-103`) · **L2** `sourcemap_viz.ml:292-299,170,487` dead debug
+block/color map · **L3** `batch_compile.ml:224,238` Sys_error → "No .cabol files
+found" · **L4** `common/ast_printer.ml` all-stubs, no consumers · **L5** lexer
+`*`-comment col<20 rule should be surfaced in MULTIPLY error text · **L62**
+validator/type_checker `| _ -> ()` style (noted).
+
+CPS/UPLC: **L6** `transform_expr.ml:1886-1889` unreachable CondQualified arm ·
+**L7** 20 guarded `assert false` in FUNCTION dispatch (`:970-1273,1683,1691`) ·
+**L8** `optimize.ml:719,246` cont rewrite by name, non-fresh `tail_%d_k` (latent) ·
+**L9** `src/cps/test_cps.ml` manual smoke binary with cwd-relative path · **L10**
+dead `ctx.cont` (`transform_context.ml:63`); `build_enhanced_loc_map` unused
+(`add_locations_enhanced.ml:363-406`) · **L11** `bind_primop` ×6, `level_to_int` ×2 ·
+**L12** `redefines_utils.ml:15-30` pic_length `with _ -> 1`, max(nines,exes) ·
+**L13** `transform.ml:3531-3534` unknown static CALL → runtime `TError` · **L14**
+`optimize.ml` eprintf stats; PDiv fold lacks min_int/−1 guard (`:326,455-459,771-790`) ·
+**L15** `position_tracker.ml:22-101` dead runtime · **L16** [known] unread
+backend_config fields (38 sites set them) · **L17** [known] `Backend_input.purpose`
+pass-through · **L18** `family_diagnostic_emit.ml:17-21` no-op branch · **L19**
+`residual_list_rec.ml:49-51` mangled comment · **L20** `codegen_textual.ml:13-18`
+sanitize_name comment overpromises · **L21** per-span getenv debug lookups
+(`span_tree_enhanced.ml:207`).
+
+LSP/driver: **L22** `lsp_folding.ml:133-139` re-parses doc with AST in hand ·
+**L23** `lsp/README.md:13,15,20` capability table stale · **L24** `driver_d3.ml:177-180`
+stringly-typed dispositions · **L25** two parallel LSP symbol stores · **L26**
+kernel non-Spending purpose views `is_stub=true` (documented; not in GAPS).
+
+PasCard: **L27** ambient parser refs (lock+reset verified) · **L28** `host_eval.ml:59`
+`not`-on-int divergence (host-only) · **L29** `surface_ast.mli:1-5` header falsely
+claims unconsumed · **L30** client tests compile in `examples/pascard/` in place ·
+**L31** legacy LOVELACE_LEQ/REQUIRE_VALUE_LEQ unconditional-accept productions
+shipped (fenced) · **L32** 35 `skip_if` sites can go green instead of red ·
+**L33** [known] FC05 map-size pin churn (latest 45709).
+
+AdaBasic: **L34** `surface.ml:965-972` vacuous `String.index 'M'` guard · **L35**
+`adabasic_contract_cli.ml:1363,1382` `""` fallback for missing map; unreachable
+`invalid_arg` arms · **L36** `surface.ml:2483-2510` legacy double-parse (test-only
+now; stale claim at `adabasic_main.ml:672`) · **L37** `basic_types.ml:105-111`
+failwith on impossible fixture case.
+
+Karda: **L38** `let () = ignore raise_parse` (`surface.ml:341-344,1968`); unused test
+value pins · **L39** 546-line env-gated self-test compiled into `cabol.karda` ·
+**L40** `karda_cli_honesty.ml:170-203` classifier Error arms collapse to
+Teaching_vector · **L41** `smoke.ml` karda/cardalog near-copies · **L42**
+`array_core.ml:2861-2876` pluc cost via `int_of_string` (uncaught Failure on
+overflow) · **L43** [known] open family-qualification census tempers FC-port vectors.
+
+CardaLog: **L44** compile `--flagship` validated-then-ignored (documented GEN-8;
+warn when ignored) · **L45** line route has no compiled example · **L46** `cardalog.ml:5-10`
+facade aliases not exported · **L47** `cardalog_tooling.ml:1089` failwith + no
+top-level handler (`cardalog_main.ml:860`) · **L48** 6 guarded `Error _ -> assert
+false` refutation matches · **L49** `check --family-diagnostic FILE` order-sensitive,
+undocumented · **L50** legacy refusal code differs by entry (`CLOG-LC2-E-LEGACY` vs
+`-E-SHAPE`; `tooling.ml:1615-1624,1892-1895`) · **L51** 4 near-identical fc0X cps
+skeletons + plan preludes + 3 line-sniffers · **L52** `test_tooling_cli.ml:244`
+vacuous `>= 0` assertion · **L53** general-route plan prints only a stamp.
+
+Midnight/property/equivalence: **L54** `test_compiler_properties.ml:119-126`
+prop_totality discards the exception · **L55** `test_equivalence.ml:44-50` dual-Error
+counted as agreement (aiken pre-check claim was refuted — prerequisites DO verify) ·
+**L56** `string_list_json` ×14 + `unique_strings` ×7 across midnight modules ·
+**L57** property run loops exit on first failure (`:26353-26360`).
+
+Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
+`scripts/fix_validate_paragraphs.sh` · **L59** stale `make setup` target
+(`Makefile:12-15`) · **L60** AGENTS.md "24/24" dated blurb vs STATE.md 0/24 ·
+**L61** unlabeled build-only executables (`test/integration/dune:9-12`;
+`test/unit/dune:1-4`).
+
+## Language-design actions (adjudicated 2026-09-12)
+
+### Family-level
+- [ ] **FAM-1** Adopt a hard one-canonical-surface rule per language; promote the
+  auxiliary surfaces' good ideas into the canonical surface (Karda purpose-from-type
+  + constr-casing; AdaBasic ledger paths + thresholds; PasCard subranges; CardaLog
+  narrowing clause); keep route ownership only as migration telemetry.
+  [synthesis; LD-K2, LD-A3, LD-P2/P4, LD-D1]
+- [ ] **FAM-2** Shared identity-literal discipline: a validated `pkh("hex")`
+  constructor everywhere; free identifiers/atoms never denote key hashes. Closes
+  PasCard bare-identifier PKHs, CardaLog teaching atoms, and the teaching-atom
+  examples across Karda/AdaBasic. [LD-P3, LD-D4]
+
+### CABOL
+- [ ] **LD-C1** Column cliff: statement-anchored level/comment recognition + loud
+  diagnostic when the fixed-form reading fails (REFINE: naive removal creates a
+  grammar ambiguity). [runtime evidence: anti_column refusal is generic]
+- [ ] **LD-C2** Retire `SET id TO operand`; keep `SET id TO TRUE/FALSE` as the sole
+  88-level writer; make `docs/MOVE-vs-SET.md` match the grammar.
+- [ ] **LD-C3** Bind LINKAGE roles by recognized names with position fallback; the
+  fallback must diagnose, never silently bind.
+- [ ] **LD-C4** One canonical spelling per builtin; keep CALL/FUNCTION positional
+  forms; refuse alias spellings like `PLUTUS-UPLC-V3` is refused today.
+- [ ] **LD-C5** Make `EXIT PERFORM` a compile error until it actually exits (it
+  currently compiles as a documented no-op — runtime-verified).
+- [ ] **LD-C6** Spec-doc drift: `PROGRAM-ID` vs `CONTRACT-ID`, FILE SECTION/FD
+  (never built), fixed linkage names, three-lam 1.0.0 examples in
+  `docs/example_contracts.md`; the two spec docs contradict each other.
+- [ ] **LD-C7** `cabol preprocess` COPYBOOK resolution is cwd-relative
+  (runtime-verified V8); resolve against the contract's directory or explicit
+  `--copy-dirs`.
+
+### Karda
+- [ ] **LD-K1** Commit to real k semantics or rename the honest fragment; full
+  grammar + partial algebra + loud refusals is the worst contract for real k users.
+- [ ] **LD-K2** Canonical-array as the only forward surface; demote
+  narrowing/constr-case/script-argument/vector to migration-only; put the
+  "which surface when" table in the reference manual.
+- [ ] **LD-K3** Purpose-from-type is the endpoint; keep `purpose:` headers only as
+  migration cross-checks (refuse mismatch loudly), then retire.
+- [ ] **LD-K4** Eval: substitute the teaching fixture from the source's own literals
+  (printed) or refuse with the existing exit-3 machinery.
+- [ ] **RT-K1** `karda eval` faults with `Failure("error term")` (exit 1) on
+  canonical programs — fixture fidelity gap (runtime-verified K19/K20). feeds LD-K4.
+- [ ] **RT-K2** `--flagship` accepted-and-ignored by `karda compile` (runtime-verified
+  K22). Fix: refuse like `plan` does, or document loudly.
+
+### PasCard
+- [ ] **LD-P1** Docs promise a recognizer, not a Pascal — state the closed-world
+  scope prominently.
+- [ ] **LD-P2** Merge the type sections (subranges + sets + consts + actions) into
+  one grammar; move route selection from token sniffing to semantics.
+- [ ] **LD-P3** Deprecate bare-label atoms (silent identity forgery; anti-Pascal).
+- [ ] **LD-P4** Promote OX-E10 subranges to the canonical surface (same work as P2).
+- [ ] **RT-P1** Legacy-surface compile fails as generic `PASC-P5-E010 "expected ';'"`
+  — give it a dedicated retirement diagnostic naming the migration path
+  (runtime-verified P11; contrast AdaBasic's ABAS-CLI-LEGACY-RETIRE).
+
+### AdaBasic
+- [ ] **LD-A1** Docs enumerate the missing Ada pillars (ranges/subtypes, mod/rem,
+  packages, generics) next to the Ada name.
+- [ ] **LD-A2** Move `ABAS-E2401`-class "no supported lowering" refusals to check
+  time with a span (runtime-verified A14: enum-dispatch body checks clean, fails
+  lowering).
+- [ ] **LD-A3** Port narrowing's ideas (ledger paths, thresholds) into canonical;
+  keep route_source as migration telemetry; retire the third surface.
+- [ ] **LD-A4** Drop mandatory ELSE on IF (keep MATCH `WHEN OTHER`/REJECT
+  totality) — it manufactures `ELSE REQUIRE TRUE` fillers in the flagship.
+- [ ] **RT-A1** Classifier conflates non-AdaBasic garbage with the retired legacy
+  surface (`%%% nope` → legacy-retire narrative; runtime-verified A16). Fix: an
+  explicit "not AdaBasic" verdict before the legacy check.
+
+### CardaLog
+- [ ] **LD-D1** Brand honestly as bounded typed policy Horn now; make narrowing
+  promotion the explicit roadmap endpoint — contingent on **RT-D1**.
+- [ ] **LD-D2** One canonical-plan builder shared by plan and compile ("plan prints
+  exactly what compile will lower, plus evidence"); replace or omit the not-real
+  `bounds.signatories` plan field.
+- [ ] **LD-D3** Wire Mercury modes to the planner output visibly, or cut to the two
+  that matter (`out` for external relations, `semidet` for validators).
+- [ ] **LD-D4** `pkh("…")` constructor validated at parse time; free atoms denoting
+  key hashes become parse errors (FC05 `beneficiary(ben).`, FC06 `buyer(buyer).`).
+- [ ] **RT-D1** Narrowing surface unreachable from `cardalog compile` — bounded-auth
+  claims `:- context(Ctx).` files and refuses with `CLOG-LC2-E-SHAPE`, mis-describing
+  the prelude as a "source query" (runtime-verified C13/C14). Either route them or
+  archive the ports with an honest note.
+
+## Tracking
+
+- Triage items into `lode/GAPS.md` as work starts (repo convention: GAPS is the
+  living severity-ordered tracker; this file is the working checklist with stable IDs).
+- Suggested landing order: P0 → HIGH (H1-H4 semantics, then H6/H9/H10 gate wiring) →
+  diagnostics-laundering sweep (M28, M40, M46, M53, M55, MENV) → dead-code/dedup
+  (M12-M18, M20, M26, M56, M61, L-block) → doc rot (M32, M4, M62, L23, L29, L60,
+  LD-C6, LD-A1, LD-P1) → language-design actions per FAM-1/FAM-2.

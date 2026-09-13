@@ -1,3 +1,22 @@
+## 2026-09-12 full codebase + language-idiomaticity review — OPEN
+
+Two controller-run reviews landed: the implementation review
+(`lode/critical-review/controller-full-code-review-2026-09-12/REPORT.md`,
+139 validated + source-grounded findings: 3 CRITICAL, 12 HIGH, 62 MEDIUM,
+62 LOW) and the language-idiomaticity review
+(`lode/critical-review/language-idiomaticity-review-2026-09-12/REPORT.html`,
+runtime-verified with 92 CLI executions plus 20 adjudicated design actions).
+The consolidated working checklist — every item with anchors, fix direction,
+and a checkbox — is
+`lode/critical-review/controller-full-code-review-2026-09-12/CHECKLIST.md`.
+P0 items: dev-profile build broken at HEAD (warning 50 in
+`test/family/qualification_candidate_bundle.mli`), the preprocessor COPY
+exception swallow (exit 0 on failure), the CPS REDEFINES dangling free
+variable, and the UPLC optimizer folding `divideInteger` with `Z.div` instead
+of `Z.fdiv` (new, found by adjudication — DEBT-ABAS-SUB1 missed the
+optimizer). Items below dated 2026-09-12 or later should be triaged from that
+checklist rather than re-derived.
+
 ## 2026-08-30 family qualification correction — OPEN
 
 The post-L4 audit rejected the promotion reported at `70fb4c89`. The live
