@@ -162,31 +162,6 @@ let check_large_constants term =
   in
   check term
 
-(** Validate Scott-encoded booleans *)
-let validate_scott_booleans term =
-  let rec check term =
-    match term with
-    | TLocated (_, term) -> check term
-    (* Scott-encoded true: λt.λf.t *)
-    | Lambda (t, Lambda (_f, Var t')) when t = t' ->
-        []  (* Valid true *)
-    (* Scott-encoded false: λt.λf.f *)
-    | Lambda (t, Lambda (f, Var f')) when f = f' && t <> f ->
-        []  (* Valid false *)
-    (* Check inside delays - booleans might be delayed *)
-    | Delay (Lambda (t, Lambda (_f, Var t'))) when t = t' ->
-        []  (* Valid delayed true *)
-    | Delay (Lambda (t, Lambda (f, Var f'))) when f = f' && t <> f ->
-        []  (* Valid delayed false *)
-    (* Don't check other two-parameter lambdas - they might not be booleans *)
-    | Apply (f, x) -> check f @ check x
-    | Lambda (_, body) -> check body
-    | Delay t -> check t
-    | Force t -> check t
-    | _ -> []
-  in
-  check term
-
 (** Check for common Y combinator patterns *)
 let validate_recursion_patterns term =
   let rec check term =
@@ -259,7 +234,11 @@ let check_error_handling term =
   let rec has_error_path term = match term with
     | TLocated (_, term) -> has_error_path term
     | Error -> true
-    | Apply (Builtin IfThenElse, _) -> true  (* Conditional might lead to error *)
+    (* M16: polymorphic builtins are used FORCED in generated terms —
+       the old unforced [Apply (Builtin IfThenElse, _)] pattern could
+       never match. *)
+    | Apply (Force (Builtin IfThenElse), _) -> true
+    | Apply (Builtin IfThenElse, _) -> true
     | Apply (f, x) -> has_error_path f || has_error_path x
     | Lambda (_, body) -> has_error_path body
     | Delay t -> has_error_path t
@@ -283,7 +262,6 @@ let validate_structure term =
   let issues = issues @ find_redundant_force_delay term in
   let issues = issues @ check_nesting_depth term in
   let issues = issues @ check_large_constants term in
-  let issues = issues @ validate_scott_booleans term in
   let issues = issues @ validate_recursion_patterns term in
   let issues = issues @ count_builtin_applications term in
   let issues = issues @ find_unreachable_code term in

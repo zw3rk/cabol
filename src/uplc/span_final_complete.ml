@@ -491,7 +491,10 @@ let generate_complete ?(pretty=false) ?(use_locs=[]) ~loc_map ~synthetic_names
   let program_loc = find_loc ctx "_program" in
   let root_span = start_span ctx ~source_loc:program_loc Program in
   ctx.root_span <- Some root_span;
-  emit ctx "(program 1.1.0 ";
+  (* M15: derive the version from the single source of truth instead of
+     hardcoding "1.1.0" here. *)
+  let (maj, minr, pat) = Codegen_textual.plutus_v3_uplc_version in
+  emit ctx (Printf.sprintf "(program %d.%d.%d " maj minr pat);
   let _ = pp_term ctx term in
   emit ctx ")";
   end_span ctx root_span;

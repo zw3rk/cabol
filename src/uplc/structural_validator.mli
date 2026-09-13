@@ -29,7 +29,6 @@ val find_duplicate_binder_uniques : Uplc_ast.term -> structural_issue list
 val find_redundant_force_delay : Uplc_ast.term -> structural_issue list
 val check_nesting_depth : Uplc_ast.term -> structural_issue list
 val check_large_constants : Uplc_ast.term -> structural_issue list
-val validate_scott_booleans : Uplc_ast.term -> 'a list
 val validate_recursion_patterns : Uplc_ast.term -> structural_issue list
 val count_builtin_applications : Uplc_ast.term -> structural_issue list
 val find_unreachable_code : Uplc_ast.term -> structural_issue list
