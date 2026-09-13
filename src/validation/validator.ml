@@ -84,8 +84,14 @@ let validate_data_entry collector entry =
              ErrorCollector.add_warning collector entry.loc "DATA004"
                (Printf.sprintf "Unusual PICTURE clause: %s" pic)
        | None when desc.usage = Some Data -> ()
-       | None when desc.level <> Level01 && desc.redefines = None ->
-           (* Group items (no PIC) are ok at level 01 or with REDEFINES *)
+       | None
+         when desc.level <> Level01
+              && desc.redefines = None
+              && desc.subordinates = [] ->
+           (* M2: checked recursively since the recursion, so the guard
+              must exclude nested GROUP items (no PIC is legitimate when
+              subordinates exist); a nested PIC-less elementary is what
+              DATA005 means. *)
            ErrorCollector.add_warning collector entry.loc "DATA005"
              "Elementary item missing PICTURE clause"
        | _ -> ());
@@ -180,7 +186,40 @@ let rec validate_statement collector stmt =
            ErrorCollector.add_info collector stmt.loc "STMT003"
              "GOBACK RETURNING is used - ensure return value is needed"
        | None -> ())
-      
+
+  (* M5: statement checks must reach statements nested inside
+     EVALUATE / EVALUATE MATCHING / PERFORM VARYING MAP / SEARCH and
+     the ADD/SUBTRACT size-error handlers; the old catch-all skipped
+     them all. *)
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.iter
+        (fun (_value_cond, stmts) ->
+          List.iter (validate_statement collector) stmts)
+        when_clauses;
+      Option.iter (List.iter (validate_statement collector)) when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.iter
+        (fun arm -> List.iter (validate_statement collector) arm.arm_stmts)
+        arms;
+      Option.iter (List.iter (validate_statement collector)) when_other
+  | PerformStmt (PerformVaryingMap { body; _ }) ->
+      List.iter (validate_statement collector) body
+  | SearchStmt search -> (
+      match search with
+      | SearchBasic { when_clauses = wcs; at_end; _ } ->
+          List.iter
+            (fun (_cond, stmts) ->
+              List.iter (validate_statement collector) stmts)
+            wcs;
+          List.iter (validate_statement collector) at_end
+      | SearchAll { at_end; when_clause = _cond, stmts; _ } ->
+          List.iter (validate_statement collector) stmts;
+          List.iter (validate_statement collector) at_end)
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ } ->
+      Option.iter (List.iter (validate_statement collector)) on_size_error;
+      Option.iter (List.iter (validate_statement collector)) not_on_size_error
+
   | _ -> ()
 
 let rec iter_statement f stmt =
@@ -485,11 +524,10 @@ let validate_program program =
       (Printf.sprintf "Contract ID '%s' does not match END CONTRACT '%s'"
          id_div.contract_id program.end_contract_name);
   
-  (* Validate data division *)
+  (* Validate data division. M2: DATA001-008 must recurse into nested
+     05/10 subordinates, not just the level-01 entries. *)
   let data_div = program.data.node in
-  List.iter (validate_data_entry collector) data_div.working_storage;
-  List.iter (validate_data_entry collector) data_div.ledger_storage;
-  List.iter (validate_data_entry collector) data_div.witness_storage;
+  iter_data_division_entries data_div (validate_data_entry collector);
   validate_linkage collector program;
   
   (* Validate procedure division *)

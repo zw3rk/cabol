@@ -76,10 +76,12 @@ let classify_data_desc (desc : data_description) : field_type =
         match desc.picture with
         | Some pic -> classify_pic pic
         | None ->
-            (* No PIC and no special usage → group item if has subordinates,
-               otherwise default to alphanumeric *)
+            (* No PIC and no special usage → group item if it has
+               subordinates, otherwise an elementary item defaults to
+               alphanumeric (M1: both arms used to be [Group], so a
+               PIC-less elementary item was misclassified as a record). *)
             if desc.subordinates <> [] then Group
-            else Group
+            else Alphanumeric
 
 (* ── Symbol table construction ──────────────────────────────────────── *)
 
