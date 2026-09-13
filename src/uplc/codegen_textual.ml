@@ -10,8 +10,10 @@ open Uplc_ast
 let uplc_reserved =
   [ "I"; "B"; "con"; "lam"; "builtin"; "delay"; "force"; "error"; "program" ]
 
-(** Sanitize variable names for UPLC: replace hyphens with underscores,
-    avoid leading underscores, and rename UPLC reserved words. *)
+(** Sanitize variable names for UPLC: replace hyphens with underscores and
+    suffix the (lowercased) UPLC reserved words. It does NOT strip
+    non-identifier characters generally and does not enforce a leading
+    letter — the textual printer tolerates the result. *)
 let sanitize_name name =
   let name = String.map (function '-' -> '_' | c -> c) name in
   if List.mem name uplc_reserved then name ^ "_v"

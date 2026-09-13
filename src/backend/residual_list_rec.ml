@@ -46,8 +46,10 @@ let build_list_term (sp : Cps_builder.span) (items : int list)
                 [ Cps_builder.int sp n ] k_idata))
           (build k_tail (i + 1) rest)
   in
-  build k_list 0 items(* Recursive sum residual: Z combinator + nullList/head/tail walk.
-   Accept iff sum(items) ≥ threshold. Primops: PNullList, PHeadList,
+  build k_list 0 items
+
+(* Recursive sum residual: Z combinator + nullList/head/tail walk.
+   Accept iff sum(items) >= threshold. Primops: PNullList, PHeadList,
    PTailList, PUnIData, PAdd, PLte. *)
 let recursive_sum_program ?(name = "CABOL-residual-list-rec")
     ?(reject_message = default_reject) ~(threshold : int) ~(items : int list) ()

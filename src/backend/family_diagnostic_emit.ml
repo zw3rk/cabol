@@ -15,10 +15,9 @@ let stderr_line diags =
     diags
 
 let emit_failure ~empty_stdout diags =
-  if empty_stdout then (
-    flush stdout;
-    print_string "")
-  else ();
+  (* L18: the old [if empty_stdout then (flush stdout; print_string "")] arm
+     printed an empty string — a no-op kept only for symmetry; removed. *)
+  if empty_stdout then flush stdout;
   match stderr_line diags with
   | None -> false
   | Some line ->
