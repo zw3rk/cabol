@@ -91,7 +91,7 @@ let public_fc01_source =
 
 let public_fc01_path = "test/karda/public-fc01.karda"
 let public_fc01_guard_id = "karda-public-fc01"
-let _public_fc01_maximum = Z.of_int 8
+
 let public_fc01_specialization =
   { Fc01_live.beneficiary = Types.Pub_key_hash.of_string "fc01-target";
     minimum = Z.of_int 5;
@@ -118,8 +118,8 @@ let public_fc05_source =
 let public_fc05_path = "test/karda/public-fc05.karda"
 let public_fc05_output_guard_id = "karda-public-fc05-outputs"
 let public_fc05_signer_guard_id = "karda-public-fc05-signers"
-let _public_fc05_output_maximum = Z.of_int 8
-let _public_fc05_signer_maximum = Z.of_int 8
+
+
 let public_fc05_specialization =
   { Fc05_live.beneficiary = Types.Pub_key_hash.of_string "fc05-target";
     custodian = Types.Pub_key_hash.of_string "fc05-custodian";

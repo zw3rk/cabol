@@ -338,15 +338,9 @@ let raise_legacy ~(code : string) ~(span : Structured_refuse.span)
        (Structured_refuse.make ~code ~span ~message ~origin
           ~legacy_invalid_argument:legacy ()))
 
-let decode_hex (value : string) : bytes option =
-  let n = String.length value in
-  if n = 0 || n mod 2 <> 0 then None
-  else
-    try
-      Some
-        (Bytes.init (n / 2) (fun index ->
-             Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
-    with _ -> None
+(* M56: canonical decoder (empty/odd-length/non-hex all reject) — the
+   last family copy still owning its own implementation. *)
+let decode_hex (value : string) : bytes option = Cabol_common.Hex.decode value
 
 (** The vector scanner's "you are not one of mine" refusal. Named because
     [compile_auto] has to tell this apart from a real vector-leg failure: it
