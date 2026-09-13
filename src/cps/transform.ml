@@ -3621,7 +3621,12 @@ and transform_call_stmt ctx call =
   | CallLiteral name ->
       (match resolve_name name with
        | Some builder -> builder ctx call
-       | None -> TError (Printf.sprintf "Unknown function: %s" name))
+       | None ->
+           (* L13: unknown static CALL refused at compile time with a
+              typed, located error instead of a runtime TError artifact. *)
+           Error.raise
+             (InvalidCallUsage
+                (Printf.sprintf "Unknown function: %s" name)))
   | CallIdentifier id ->
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare
