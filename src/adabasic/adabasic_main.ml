@@ -265,12 +265,18 @@ let cmd_version () =
   print_endline version_string;
   0
 
+(* RT-A1: refuses both the retired legacy surface and sources that are not
+   AdaBasic at all; each with its own verdict, never conflated. *)
 let reject_legacy_program ~command ~filename source =
   match Adabasic_canonical_cli.route_source ~filename source with
   | Adabasic_canonical_cli.Legacy_program ->
       prerr_string (Adabasic_canonical_cli.legacy_retire_message ~command);
       true
-  | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing -> false
+  | Adabasic_canonical_cli.Not_adabasic ->
+      prerr_string (Adabasic_canonical_cli.not_adabasic_message ~command);
+      true
+  | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing ->
+      false
 
 let cmd_parse path =
   match read_file path with

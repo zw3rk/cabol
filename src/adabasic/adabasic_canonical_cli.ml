@@ -22,7 +22,19 @@ let legacy_retire_message ~command =
      examples/adabasic/legacy/\n"
     command
 
-type surface_route = Canonical | Narrowing | Legacy_program
+type surface_route = Canonical | Narrowing | Legacy_program | Not_adabasic
+
+(* RT-A1 (runtime-verified A16): lexically-broken garbage used to fall
+   through to the legacy-retire narrative, telling the user their
+   non-AdaBasic file is a retired legacy PROGRAM. An explicit not-AdaBasic
+   verdict is issued BEFORE any legacy check. *)
+let not_adabasic_message ~command =
+  "[ABAS-CLI-NOT-ADABASIC] adabasic " ^ command
+  ^ ": source is not AdaBasic (expected CONTRACT … END CONTRACT, model: "
+    ^ "examples/adabasic/identity/vesting_fc01.abas"
+    ^ ", or PLUTUS V3 WITH … END WITH); the legacy PROGRAM surface is "
+      ^ "retired
+"
 
 let line_is_noise line =
   let trimmed = String.trim line in
@@ -74,7 +86,9 @@ let route_source ~filename source =
   | Error lexical_error ->
       let physical_lines = String.split_on_char '\n' source in
       let rec probe line_number = function
-        | [] -> Legacy_program
+        (* RT-A1: nothing lexable anywhere — this is not AdaBasic at all,
+           not a legacy PROGRAM. *)
+        | [] -> Not_adabasic
         | line :: rest ->
             let probe_line =
               if line_number = lexical_error.span.start.line then
@@ -90,7 +104,9 @@ let route_source ~filename source =
                  (match first_token_route lines with
                   | Some route -> route
                   | None -> probe (line_number + 1) rest)
-             | Error _ -> Legacy_program)
+             (* RT-A1: even the prefix of the failing line is garbage —
+                not AdaBasic. *)
+             | Error _ -> Not_adabasic)
       in
       probe 1 physical_lines)
 
@@ -1112,9 +1128,38 @@ let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"
   && String.equal error.message "CONTRACT requires at least one VALIDATOR"
 
+(* RT-A1: not-AdaBasic sources get their own verdict outcome, never the
+   legacy-retire narrative. *)
+let not_adabasic_outcome ~filename source =
+  let line, column =
+    match Syntax.lex ~filename source with
+    | Error lexical_error -> (lexical_error.span.start.line, 1)
+    | Ok _ -> (1, 1)
+  in
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-CLI-NOT-ADABASIC"
+          ~message:
+            (Printf.sprintf
+               "%s:%d:%d: source is not AdaBasic (expected CONTRACT … END \
+                CONTRACT or PLUTUS V3 WITH … END WITH)"
+               filename line column)
+          ~primary:
+            (Runtime.builder_span
+               {
+                 start = { Syntax.filename; line; column };
+                 stop = { Syntax.filename; line; column };
+               })
+          ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic" ();
+      ];
+  }
+
 let compile_source_for_output ~output_file ~filename source =
   match route_source ~filename source with
   | Legacy_program -> legacy_program_outcome ~filename source
+  | Not_adabasic -> not_adabasic_outcome ~filename source
   | Narrowing -> (
       match RSS.try_compile ~output_file ~filename source with
       | Some out -> out
@@ -1167,6 +1212,7 @@ let eval_context_data (ctx : eval_context) =
 let eval_source ~filename source (ctx : eval_context) =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"eval")
+  | Not_adabasic -> Error (not_adabasic_message ~command:"eval")
   | Narrowing | Canonical -> (
       match compile_source ~filename source with
       | { artifacts = Some arts; diagnostics } when not (Cabol_backend.Diagnostic.has_error diagnostics) ->
@@ -1189,6 +1235,7 @@ type cost_result = {
 let cost_source ~filename source _ctx =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"cost", None)
+  | Not_adabasic -> Error (not_adabasic_message ~command:"cost", None)
   | Narrowing | Canonical -> (
       if not (Residual.pluc_on_path ()) then
         Error

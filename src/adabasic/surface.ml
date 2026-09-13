@@ -1663,6 +1663,8 @@ let parse_program (src : string) : (program, parse_error) result =
       err 1
         "narrowing sources use PLUTUS V3 WITH … END WITH and are not legacy \
          PROGRAM programs"
+  | Adabasic_canonical_cli.Not_adabasic ->
+      err 1 "source is not AdaBasic (RT-A1: never a legacy PROGRAM)"
   | Canonical -> (
       match Syntax_parser.parse ~filename:"<input>" src with
       | Ok contract ->
@@ -2484,6 +2486,17 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
             ~message:
               "narrowing source did not compile (expected PLUTUS V3 WITH … END \
                WITH)")
+  | Adabasic_canonical_cli.Not_adabasic ->
+      {
+        Compile.artifacts = None;
+        diagnostics =
+          [
+            Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
+              ~message:"source is not AdaBasic (RT-A1)"
+              ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic"
+              ();
+          ];
+      }
   | Adabasic_canonical_cli.Legacy_program -> (
       match Residual_sc_surface.try_compile src with
       | Some out -> out

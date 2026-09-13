@@ -6,11 +6,19 @@
 
 open Cabol_backend
 
-type surface_route = Canonical | Narrowing | Legacy_program
+type surface_route =
+  | Canonical
+  | Narrowing
+  | Legacy_program
+  | Not_adabasic
+(** RT-A1: lexically-broken garbage that is not AdaBasic at all gets its
+    own verdict instead of the legacy-retire narrative. *)
 
 val route_source : filename:string -> string -> surface_route
 
 val legacy_retire_message : command:string -> string
+
+val not_adabasic_message : command:string -> string
 
 val parse_summary : Syntax_ast.program -> string
 
