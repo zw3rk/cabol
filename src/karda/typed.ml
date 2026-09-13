@@ -361,15 +361,18 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                     "boolean reduction requires a Boolean array, got %s"
                     (string_of_type typ))))
   | Syntax.Generic_each (name, _) ->
+      (* M36: the form parses, but no route can lower it. Say so precisely
+         and name the enrolled replacements instead of a vague "not
+         supported" that reads like a temporary gap. *)
       error ~code:"KARD-E2213" expression
-        (Printf.sprintf "generic each function `%s` is not supported by the current Karda type layer"
+        (Printf.sprintf "generic each function `%s` is parsed but not lowerable on the canonical route; use the enrolled each forms int', credential', lovelace' or an explicit array literal"
            name.node)
   | Syntax.Scan _ ->
       error ~code:"KARD-E2213" expression
-        "sum scan is not supported by the current Karda type layer"
+        "scan `+\\` is parsed but not lowerable on the canonical route; use the sum reduction `+/` for a total, or name the per-row values explicitly"
   | Syntax.Alignment _ ->
       error ~code:"KARD-E2213" expression
-        "alignment is not supported by the current Karda type layer"
+        "align[...] is parsed but not lowerable on the canonical route; use a `where` mask or membership `in` to align arrays"
   | Syntax.Membership (literal, projection) ->
       (* GEN-2: any [datum.<ident>] used as a signatories needle is a
          PaymentKeyHash, unless the schema already assigned that path (so

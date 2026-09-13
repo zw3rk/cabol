@@ -110,6 +110,82 @@ let rec lower_expr (checked : Typed.checked_expr) =
   | Typed.Checked_lookup _ ->
       unsupported checked "lookup is not supported in the canonical FC03 plan"
 
+(* M36: the [lower_expr] arms above for Boolean reductions, [lookup], and
+   [sha256'] are a late backstop. Callers must run {!audit_lowerable} first
+   (wired into {!Array_live_impl.classify_program_staged}) so a parsed but
+   unlowerable form is refused with a precise, named KARD-E2219 diagnostic
+   before any lowering work starts — never as a late E2213 from the
+   lowerer. *)
+
+(** [not_lowerable checked what use] — the named M36 refusal. *)
+let not_lowerable checked what use =
+  Error
+    { Typed.code = "KARD-E2219";
+      Typed.span = checked.Typed.source.span;
+      Typed.message =
+        Printf.sprintf "%s is parsed but not lowerable on the canonical array route; %s"
+          what use }
+
+let rec audit_expr (checked : Typed.checked_expr) : (unit, Typed.error) result =
+  match checked.Typed.form with
+  | Typed.Checked_reduction (Syntax.All, _) ->
+      not_lowerable checked "boolean reduction `&/`"
+        "use a sum `+/` over `int'` with a comparison (all: total = row count)"
+  | Typed.Checked_reduction (Syntax.Any, _) ->
+      not_lowerable checked "boolean reduction `|/`"
+        "use a sum `+/` over `int'` with a comparison (any: total > 0)"
+  | Typed.Checked_lookup _ ->
+      not_lowerable checked "lookup[...]"
+        "use membership `in` or a `where` mask to select rows"
+  | Typed.Checked_int_each value
+  | Typed.Checked_credential_each value
+  | Typed.Checked_lovelace_of value
+  | Typed.Checked_sha256_of value
+  | Typed.Checked_reduction (_, value) -> audit_expr value
+  | Typed.Checked_array_literal values ->
+      let rec loop = function
+        | [] -> Ok ()
+        | value :: rest -> (
+            match audit_expr value with
+            | Error _ as error -> error
+            | Ok () -> loop rest)
+      in
+      loop values
+  | Typed.Checked_equality_each (left, right)
+  | Typed.Checked_equality (left, right)
+  | Typed.Checked_mask_where (left, right)
+  | Typed.Checked_membership (left, right)
+  | Typed.Checked_greater_equal (left, right)
+  | Typed.Checked_boolean_and (left, right)
+  | Typed.Checked_boolean_or (left, right) -> (
+      match audit_expr left with
+      | Error _ as error -> error
+      | Ok () -> audit_expr right)
+  | Typed.Checked_string_literal _
+  | Typed.Checked_integer_literal _
+  | Typed.Checked_name _
+  | Typed.Checked_projection -> Ok ()
+
+(** [audit_lowerable checked] refuses — before any lowering — every parsed
+    form this IR cannot lower, with a precise "not lowerable, use X"
+    diagnostic at the form's own span (M36). *)
+let audit_lowerable (checked : Typed.checked_program) :
+    (unit, Typed.error) result =
+  let rec loop = function
+    | [] -> Ok ()
+    | statement :: rest -> (
+        let audit_expr_result =
+          match statement with
+          | Typed.Checked_binding binding -> audit_expr binding.Typed.value
+          | Typed.Checked_require require -> audit_expr require.Typed.predicate
+          | Typed.Checked_require_always_accept _ -> Ok ()
+        in
+        match audit_expr_result with
+        | Error _ as error -> error
+        | Ok () -> loop rest)
+  in
+  loop checked
+
 let error code span message = Error { Typed.code; span; message }
 
 let binding_by_name name bindings =

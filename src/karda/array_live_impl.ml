@@ -669,12 +669,18 @@ let classify_program_staged ?(guard_id = "karda-array-live") ?maximum
       match T.check_program ~schema program with
       | Error error -> Error (error, `Typing)
       | Ok source_checked -> (
-          match I.lower_program source_checked with
-          | Error error -> Error (error, `Lowering)
-          | Ok array_plan -> (
-              match fuse_plan array_plan with
+          (* M36: refuse parsed-but-unlowerable forms with a precise named
+             diagnostic before the lowerer runs, so `&/`, `|/`, and `lookup`
+             never surface as a late KARD-E2213 from [Array_ir.lower]. *)
+          match I.audit_lowerable source_checked with
+          | Error error -> Error (error, `Typing)
+          | Ok () -> (
+              match I.lower_program source_checked with
               | Error error -> Error (error, `Lowering)
-              | Ok fused -> Ok { source_checked; array_plan; fused })))
+              | Ok array_plan -> (
+                  match fuse_plan array_plan with
+                  | Error error -> Error (error, `Lowering)
+                  | Ok fused -> Ok { source_checked; array_plan; fused }))))
 
 let plan_of_classify ~path ~source ~guard_id ?maximum (ok : classify_ok) : plan
     =
