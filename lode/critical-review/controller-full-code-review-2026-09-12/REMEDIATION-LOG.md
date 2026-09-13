@@ -133,3 +133,27 @@ KAR worker as PRE-CAMPAIGN-DRIFT in WO-KAR. Everything else green.
 - test-family-native-identity: green (0 failures).
 - test-language-sample-parity-audit: FAILS at base too (cardalog FC01
   exact_source drift) → assigned to CAR worker as PRE-CAMPAIGN-DRIFT.
+
+### Controller substrate batch 3 (continued, 2026-09-13)
+
+- M18 `ce2a816e4`: deleted the unconsulted capability plumbing (stored
+  client_capabilities + set_client_capabilities + client_supports) and
+  slimmed Lsp_protocol to its only live export (~300 lines of dead
+  capability factories, symbol-kind maps, response builders removed from
+  ml+mli). Behavior-neutral.
+- M17/M19 `bd6175b41`; M47 `e13b58fdf`; M15/M16 `6dc4c4437` (above).
+- M61 PLAN: flagship_envelope forks live in the PAS and KAR worker ACLs.
+  After both lanes merge, the controller lands a shared parameterised
+  module in cabol.common and each lane consumes it (one follow-up commit
+  per lane). Deferred until lanes merge to avoid rebase churn.
+
+### CAR lane — worker complete, follow-ups dispatched
+17 commits over 25579727c; all WO items done with +/−/R trios; lane
+suite green except 13 failures across 4 suites — controller re-verified
+the two representatives (fc03 mapped_site_count, FC06 dispatch E2772)
+at pristine base e57b844b4: PRE-CAMPAIGN. Two authorized addenda
+dispatched: (1) fix is_claim_like to admit the validity-comparison
+claim rule its own diagnostic promises (validation-positive), (2)
+authorized re-pin of fc03 mapped_site_count 81→84. CAR's mechanical
+karda port.karda exact_source re-pin provisionally accepted; will be
+cross-checked against the KAR lane's drift item at merge.
