@@ -15,6 +15,11 @@ direction. IDs are stable across the reports, this checklist, and the verificati
 logs. When work starts, triage the affected items into `lode/GAPS.md` per repo
 convention and tick them here; record landings in the commit messages.
 
+> **Execution campaign:** the /goal prompt and full program for fixing these items
+> (per-language worker subagents, separate validation/verification/regression
+> phases, and the mandatory `+`/`−`/`R` test law) is
+> [`lode/GOAL-DEFECT-REMEDIATION-2026-09-12.md`](../../GOAL-DEFECT-REMEDIATION-2026-09-12.md).
+
 Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
 7 runtime-verified surface defects (some overlap with the above; cross-referenced).
 
