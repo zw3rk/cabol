@@ -66,6 +66,13 @@ let usage () =
       "    --validator NAME selects a VALIDATOR from the source (case-insensitive);";
       "    it is a source identifier, not a closed Vesting|Claim|Cancel|Authorize enum.";
         "    --emit-flat additionally writes OUT.flat and OUT.double-cbor.hex.";
+      "  factory policy forms (PRE-CAMPAIGN-DRIFT 2: each accepted spelling";
+      "  is documented verbatim):";
+      "    adabasic compile-contract FILE.abas --validator Claim --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER -o OUT.uplc";
+      "    adabasic compile-contract FILE.abas --validator Cancel --custodian-hex HEX -o OUT.uplc";
+      "    adabasic compile-contract FILE.abas --validator Authorize --signer-a-hex HEX --signer-b-hex HEX --signer-c-hex HEX -o OUT.uplc";
+      "    adabasic compile-contract FILE.abas --validator Vesting --beneficiary-hex HEX --deadline INTEGER -o OUT.uplc";
+      "    adabasic contract compile FILE.abas --validator Claim [policy flags] -o OUT.uplc";
       "  factory policy flags per validator (PRE-CAMPAIGN-DRIFT 1: help must";
       "  enumerate the forms it accepts):";
       "    --validator Claim     --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER";
