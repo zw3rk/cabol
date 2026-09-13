@@ -101,3 +101,35 @@ fingerprint pin (94e5e4e2… vs actual 48667f98…) — plus the L4 gate cascade
 reproduces at the pristine base `e57b844b4` with zero campaign changes
 (controller re-run in the karda defects worktree). Re-pin assigned to the
 KAR worker as PRE-CAMPAIGN-DRIFT in WO-KAR. Everything else green.
+
+## Phase 3/7 progress (2026-09-13, later)
+
+### ABA lane — MERGED
+- Worker: 18 commits over 25579727c, lane suite fully green (65 test
+  blocks + examples gate). Controller merge review: 0 ACL violations,
+  0 attribution trailers, assertions strengthened (MENV precise codes
+  replace the ABAS-CHECK envelope pins; RT-A1 Not_adabasic verdict).
+- Merged into the controller branch (merge commit + follow-up
+  5f179119d adding the Not_adabasic arm to the family portfolio census —
+  substrate/lane coupling resolved controller-side).
+- PRE-CAMPAIGN-DRIFT addendum: three stale lane pins (a4g-fc03/fc05
+  help text, typed-immutable-const line pin) — verified to reproduce at
+  pristine base e57b844b4, NOT campaign-caused; worker reconciled the
+  help pins onto the GEN-9 honesty contract (accepted) and re-pinned
+  the line pin with a Source_map_v3_reader probe as evidence.
+
+### Controller substrate batch 3 (partial)
+- M12 `0ab6dd005`: stale test/sourcemaps orphan + dead
+  add_linkage_section.sh removed.
+- L1/L4 `dd427af0d`: dead syntax_helper functions + stub ast_printer
+  removed; error_report.get_error_help verified LIVE (test consumer).
+- L15 `71a78627d`: dead Position_tracker runtime removed; types kept.
+- L18/L19/L20 `2ba9add8f`: no-op branch, mangled comment, sanitize_name
+  comment honesty.
+- L2: verified STALE ANCHORS — the flagged debug/color code does not
+  exist in current cps_pp.ml (166 lines); tick will note n/a.
+
+### Family gate status after ABA merge
+- test-family-native-identity: green (0 failures).
+- test-language-sample-parity-audit: FAILS at base too (cardalog FC01
+  exact_source drift) → assigned to CAR worker as PRE-CAMPAIGN-DRIFT.
