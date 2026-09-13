@@ -1,4 +1,7 @@
-(** Track positions while generating UPLC code *)
+(** Position/mapping types shared by the sourcemap writer, the reader,
+    and the span emitters. The positional tracker runtime (L15: create/
+    advance/add_mapping/...) had no consumers and was removed — mappings
+    are built directly as [mapping list] values. *)
 
 open Cabol_common
 
@@ -14,27 +17,3 @@ type mapping = {
   source_loc: Ast.loc;
   name: string option;
 }
-
-(** Position tracker *)
-type t
-
-(** Create new position tracker *)
-val create : unit -> t
-
-(** Get current position *)
-val current_position : t -> position
-
-(** Advance position by string *)
-val advance : t -> string -> unit
-
-(** Add a mapping at current position *)
-val add_mapping : t -> ?name:string -> Ast.loc -> unit
-
-(** Add a mapping at specific position *)
-val add_mapping_at : t -> position -> ?name:string -> Ast.loc -> unit
-
-(** Add a termination mapping at current position *)
-val add_termination_mapping : t -> unit
-
-(** Get all mappings *)
-val get_mappings : t -> mapping list
