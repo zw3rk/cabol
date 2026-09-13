@@ -3589,138 +3589,98 @@ let eval_surface_recursive_sum
     pluc is absent or neither argument yields a cost line, returns [None] —
     callers then fall back to the honest non-ledger text-size unit.
 
-    pluc's cost line looks like [({cpu: 64100 | mem: 500})]. We parse the two
-    integers after the [cpu:] and [mem:] labels without depending on [Str].
-    Uses the same [Sys.command] + temp-file redirection idiom as
-    [pluc_flat_encode] (no [unix] library dependency). *)
+    M25: the invocation runs through the bounded [Flagship_process] runner
+    (wall-clock timeout, live output policing, captured stderr, terminate +
+    reap) instead of an unbounded [Sys.command] shell redirect that
+    discarded stderr, and the cost line is parsed by the shared strict
+    backend grammar ([Pluc_process.cost_line_of_output]) instead of a
+    PasCard-private copy. The OX-I03 contract is preserved: measured units
+    are accepted only on a clean, non-timed-out exit 0; a nonzero pluc that
+    still prints a cost line must not become [pluc-exunits]. *)
 let pluc_costs (uplc_text : string) : (int * int) option =
-  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then None
-  else
-    let tmp_in = Filename.temp_file "pascard_cost_" ".uplc" in
-    let tmp_out = Filename.temp_file "pascard_cost_" ".out" in
+  (* Same bounded budget as [Measurement_tools] (raised from 5.0 on
+     2026-08-17 for parallel-load flakiness). *)
+  let timeout_seconds = 20.0 in
+  let run_cost_attempt arg =
+    let input_path = ref None in
     let cleanup () =
-      (try Sys.remove tmp_in with _ -> ());
-      (try Sys.remove tmp_out with _ -> ())
+      Option.iter
+        (fun path -> try Sys.remove path with Sys_error _ -> ())
+        !input_path
     in
     Fun.protect ~finally:cleanup (fun () ->
-        let oc = open_out tmp_in in
-        output_string oc uplc_text;
-        close_out oc;
-        let parse_costs content =
-          let int_after_key ~key line =
-            match String.index_opt line (String.get key 0) with
-            | None -> None
-            | Some _ -> (
-              let rec find_from i =
-                if
-                  i + String.length key > String.length line
-                then None
-                else if String.sub line i (String.length key) = key then
-                  match line.[i + String.length key] with
-                  | ':' -> Some (i + String.length key + 1)
-                  | _ -> find_from (i + 1)
-                else find_from (i + 1)
+        try
+          input_path := Some (Filename.temp_file "pascard_cost_" ".uplc");
+          match !input_path with
+          | None -> None
+          | Some input_path -> (
+              Out_channel.with_open_bin input_path (fun channel ->
+                  Out_channel.output_string channel uplc_text);
+              let result =
+                Flagship_process.run ~timeout_seconds ~command:"pluc"
+                  (Array.of_list
+                     ("pluc"
+                     :: Pluc_process.argv_costs_stdout ~arg ~input:input_path))
               in
-              match find_from 0 with
-              | None -> None
-              | Some start ->
-                  let rec skip i =
-                    if i >= String.length line then None
-                    else
-                      match line.[i] with
-                      | ' ' | '\t' -> skip (i + 1)
-                      | _ -> (
-                        let j = ref i in
-                        while
-                          !j < String.length line
-                          && (let c = line.[!j] in c >= '0' && c <= '9')
-                        do
-                          incr j
-                        done;
-                        if !j > i then
-                          Some (int_of_string (String.sub line i (!j - i)))
-                        else None)
-                  in
-                  skip start)
-          in
-          let lines = String.split_on_char '\n' content in
-          let find key =
-            List.fold_left
-              (fun acc line ->
-                match acc with
-                | Some _ -> acc
-                | None -> int_after_key ~key line)
-              None lines
-          in
-          match (find "cpu", find "mem") with
-          | Some c, Some m -> Some (c, m)
-          | _ -> None
+              match result.status with
+              | Flagship_process.Process_exited 0
+                when not result.timed_out -> (
+                  match result.stdout with
+                  | Error _ -> None
+                  | Ok stdout -> (
+                      match
+                        Measurement_tools.parse_cost_line (Bytes.to_string stdout)
+                      with
+                      | Some cost -> Some cost
+                      | None -> None))
+              | _ -> None)
+        with Sys_error _ -> None)
+  in
+  match run_cost_attempt "(con unit ())" with
+  | Some _ as ok -> ok
+  | None ->
+      (* ScriptContext validators reject [unit]; apply a C01-shaped
+         ScriptContext Data constant so pluc still emits exunits. *)
+      let data =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:1000
+          ~output_addrs:[ ("ben", 40) ]
+          (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+      in
+      let printed =
+        Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
+      in
+      let replace_all ~needle ~replacement text =
+        let n = String.length needle in
+        let buf = Buffer.create (String.length text) in
+        let rec loop i =
+          if i >= String.length text then Buffer.contents buf
+          else if
+            i + n <= String.length text
+            && String.sub text i n = needle
+          then (
+            Buffer.add_string buf replacement;
+            loop (i + n))
+          else (
+            Buffer.add_char buf text.[i];
+            loop (i + 1))
         in
-        let try_arg arg =
-          let cmd =
-            Printf.sprintf
-              "pluc --costs-stdout --arg %s %s > %s 2>/dev/null"
-              (Filename.quote arg) (Filename.quote tmp_in)
-              (Filename.quote tmp_out)
-          in
-          let rc = Sys.command cmd in
-          (* Accept measured costs only on exit 0. A nonzero pluc that still
-             prints a cost line must not become [pluc-exunits]. *)
-          if rc <> 0 || not (Sys.file_exists tmp_out) then None
-          else
-            let ic = open_in tmp_out in
-            let content =
-              Fun.protect
-                ~finally:(fun () -> close_in_noerr ic)
-                (fun () -> In_channel.input_all ic)
-            in
-            parse_costs content
-        in
-        match try_arg "(con unit ())" with
-        | Some _ as ok -> ok
-        | None ->
-            (* ScriptContext validators reject [unit]; apply a C01-shaped
-               ScriptContext Data constant so pluc still emits exunits. *)
-            let data =
-              Cabol_kernel.Sc_fixture.to_script_context_data
-                ~signatories:[ "ben" ] ~validity_lower:1000
-                ~output_addrs:[ ("ben", 40) ]
-                (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
-            in
-            let printed =
-              Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
-            in
-            let replace_all ~needle ~replacement text =
-              let n = String.length needle in
-              let buf = Buffer.create (String.length text) in
-              let rec loop i =
-                if i >= String.length text then Buffer.contents buf
-                else if
-                  i + n <= String.length text
-                  && String.sub text i n = needle
-                then (
-                  Buffer.add_string buf replacement;
-                  loop (i + n))
-                else (
-                  Buffer.add_char buf text.[i];
-                  loop (i + 1))
-              in
-              loop 0
-            in
-            let arg =
-              List.fold_left
-                (fun text (lower, upper) ->
-                  replace_all ~needle:lower ~replacement:upper text)
-                printed
-                [
-                  ("(constr ", "(Constr ");
-                  ("(map ", "(Map ");
-                  ("(list ", "(List ");
-                  ("(i ", "(I ");
-                  ("(b ", "(B ");
-                ]
-            in
-            try_arg arg)
+        loop 0
+      in
+      let arg =
+        List.fold_left
+          (fun text (lower, upper) ->
+            replace_all ~needle:lower ~replacement:upper text)
+          printed
+          [
+            ("(constr ", "(Constr ");
+            ("(map ", "(Map ");
+            ("(list ", "(List ");
+            ("(i ", "(I ");
+            ("(b ", "(B ");
+          ]
+      in
+      run_cost_attempt arg
 
 (** PASC-5 cost report from a compile outcome.
 
@@ -3776,40 +3736,15 @@ let cost_report_json (out : Compile.compile_outcome) : string =
              (if has_err then "true" else "false"))
 
 (** Flat-encode UPLC text via [pluc] (same approach as [cabol.ml] blueprint).
-    Returns [Error] when pluc is missing or conversion fails. *)
+    Returns [Error] when pluc is missing or conversion fails.
+
+    M25: routed through the bounded [Measurement_tools] runner — the raw
+    [Sys.command] shell redirect (no timeout, discarded stderr, duplicated
+    temp-file plumbing) is gone; timeout, live output policing and stderr
+    capture come from the shared harness instead. Accept/refuse behavior is
+    unchanged: only a clean exit 0 with nonempty flat output is [Ok]. *)
 let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
-  let with_private_temp suffix action =
-    let path, channel = Filename.open_temp_file ~mode:[Open_binary] "pascard_bp_" suffix in
-    Fun.protect
-      ~finally:(fun () ->
-        close_out_noerr channel;
-        try Sys.remove path with Sys_error _ -> ())
-      (fun () ->
-        Unix.fchmod (Unix.descr_of_out_channel channel) 0o600;
-        action path channel)
-  in
-  try
-    with_private_temp ".uplc" (fun tmp_in input_channel ->
-      output_string input_channel uplc_text;
-      close_out input_channel;
-      with_private_temp ".flat" (fun tmp_out output_channel ->
-        close_out output_channel;
-        let cmd =
-          Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
-            (Filename.quote tmp_in) (Filename.quote tmp_out)
-        in
-        match Sys.command cmd with
-        | 0 ->
-            let bytes = In_channel.with_open_bin tmp_out (fun channel ->
-              Bytes.of_string (In_channel.input_all channel)) in
-            if Bytes.length bytes > 0 then Ok bytes
-            else Error "pluc flat encode produced empty output"
-        | rc -> Error (Printf.sprintf
-            "pluc --output-format flat failed (exit %d); ensure pluc on PATH" rc)))
-  with
-  | Sys_error message -> Error message
-  | Unix.Unix_error (error, operation, path) ->
-      Error (Printf.sprintf "%s(%s): %s" operation path (Unix.error_message error))
+  Measurement_tools.flat_encode uplc_text
 
 (** PASC-5 CIP-57-shaped blueprint with **real** double-CBOR [compiledCode]
     when [pluc] is available; otherwise reports failure (no silent empty

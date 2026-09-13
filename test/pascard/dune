@@ -511,3 +511,18 @@
   (setenv PASCARD_M24_ROUTE_OWNER_SRC %{dep:../../src/pascard/product_compile.ml}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; M25 (2026-09-12 defect campaign): pluc cost/flat through the bounded
+; runner. Injects the route-owner source for the no-raw-Sys.command census
+; and runs the +/−/R trio sequentially (the hung-pluc negative waits out
+; the bounded budget — that bound is the assertion).
+(test
+ (name test_m25_bounded_pluc)
+ (modules test_m25_bounded_pluc)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (deps ../../src/pascard/product_compile.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M25_ROUTE_OWNER_SRC %{dep:../../src/pascard/product_compile.ml}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
