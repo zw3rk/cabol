@@ -796,7 +796,14 @@ let nongoal_outcome (hit : Nongoal.hit) : Compile.compile_outcome =
   }
 
 (** Token-fold over comment-aware lexer tokens (strings/comments skipped by
-    the lexer). Used for route ownership — never scan raw source text. *)
+    the lexer). Used for route ownership — never scan raw source text.
+
+    M24: the only intended scan failure is [Lexer.Error], which terminates
+    the fold with the tokens seen so far. Any other exception propagates to
+    the caller — the blanket catch that used to reset the whole fold
+    (silently degrading route selection to the canonical family) is gone on
+    purpose. Tokens accumulate by cons + [List.rev], never by appending to
+    the accumulated tail. *)
 let fold_surface_tokens (src : string) ~(f : 'a -> Parser.token -> 'a)
     (init : 'a) : 'a =
   let lexbuf = Lexing.from_string src in
@@ -806,12 +813,14 @@ let fold_surface_tokens (src : string) ~(f : 'a -> Parser.token -> 'a)
     | Parser.EOF -> acc
     | tok -> loop (f acc tok)
   in
-  try loop init with _ -> init
+  loop init
 
 (** Script-argument / narrowing surface: real [plutus], [with…as…do], or
     [params … : ScriptContext] tokens — not comment/string text. *)
 let looks_like_script_argument_surface (src : string) : bool =
-  let state = fold_surface_tokens src ~f:(fun st tok -> st @ [ tok ]) [] in
+  let state =
+    List.rev (fold_surface_tokens src ~f:(fun st tok -> tok :: st) [])
+  in
   let rec has_plutus = function
     | [] -> false
     | Parser.PLUTUS :: Parser.IDENT v :: _

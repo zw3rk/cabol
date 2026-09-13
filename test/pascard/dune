@@ -497,3 +497,17 @@
  (name test_b05_source_occurrences)
  (modules test_b05_source_occurrences)
  (libraries cabol.pascard cabol.backend cabol.common cabol.uplc yojson ounit2))
+
+; M24 (2026-09-12 defect campaign): route-preflight token fold. Injects the
+; route-owner source for the no-blanket-catch census (the swallowing
+; [with _ -> init] must stay gone) and runs the +/−/R trio sequentially.
+(test
+ (name test_m24_preflight)
+ (modules test_m24_preflight)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (deps ../../src/pascard/product_compile.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M24_ROUTE_OWNER_SRC %{dep:../../src/pascard/product_compile.ml}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
