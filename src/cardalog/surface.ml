@@ -690,9 +690,7 @@ let typed_declaration_line (src : string) : int option =
     n = 0 || go 0
   in
   let looks_typed t =
-    String.length t >= 5
-    && (String.sub t 0 5 = "pred " || String.sub t 0 5 = "pred\t")
-    && contains_sub ~needle:" is " t
+    Syntax.looks_like_typed_declaration t && contains_sub ~needle:" is " t
   in
   let rec go n = function
     | [] -> None

@@ -8129,6 +8129,77 @@ let reg_L46_facade_aliases_live _ =
   assert_equal ~msg:"reg_L46: facade Nongoal agrees with the direct module"
     Nongoal.unbounded_recursion Cabol_cardalog.Cardalog.Nongoal.unbounded_recursion
 
+(* L51 — the four fc0X live lanes share one skeleton (Fc_live_common). *)
+
+(** L51 `+`: parity pins across the four lanes — every plan module formats
+    errors identically through the shared skeleton, every cps module stamps
+    the same language identity, and the shared source_loc applies the
+    one-based → zero-based column conversion. `−` n/a: a pure factoring has
+    no refusal path (noted explicitly per the test law). Each plan's
+    [error] is its interface's nominal record, so the parity pin compares
+    the rendered strings. *)
+let test_l51_fc0x_skeleton_parity _ =
+  let span =
+    { Syntax.start_pos = { filename = "t.clog"; line = 3; column = 7 };
+      end_pos = { filename = "t.clog"; line = 3; column = 9 } }
+  in
+  let shared =
+    Fc_live_common.format_error
+      { Fc_live_common.code = "CLOG-X"; span; message = "m" }
+  in
+  let formats =
+    [ Fc01_live_plan.format_error
+        { Fc01_live_plan.code = "CLOG-X"; span; message = "m" };
+      Fc03_live_plan.format_error
+        { Fc03_live_plan.code = "CLOG-X"; span; message = "m" };
+      Fc05_cancel_plan.format_error
+        { Fc05_cancel_plan.code = "CLOG-X"; span; message = "m" };
+      Fc05_claim_plan.format_error
+        { Fc05_claim_plan.code = "CLOG-X"; span; message = "m" } ]
+  in
+  List.iter
+    (fun fmt -> assert_equal ~msg:"L51: every lane formats identically" shared fmt)
+    formats;
+  assert_bool "L51: the shared formatter is the documented shape"
+    (String.length shared > 0 && String.sub shared 0 7 = "CLOG-X:");
+  (* language identity parity across the cps skeletons *)
+  List.iter
+    (fun (id, version) ->
+      assert_equal ~msg:"L51: language parity" "cardalog" id;
+      assert_equal ~msg:"L51: version parity" "0.0.0" version)
+    [ Fc01_live_cps.language_id, Fc01_live_cps.language_version;
+      Fc03_live_cps.language_id, Fc03_live_cps.language_version;
+      Fc05_cancel_cps.language_id, Fc05_cancel_cps.language_version;
+      Fc05_claim_cps.language_id, Fc05_claim_cps.language_version ];
+  (* the shared loc conversion is explicit about the column bases *)
+  let loc = Fc_live_common.source_loc span in
+  assert_equal ~msg:"L51: line kept one-based" 3 loc.line_start;
+  assert_equal ~msg:"L51: column converted zero-based" 6 loc.col_start
+
+(** L51 R (reg_L51_fc0x_skeleton_parity): if any lane regresses to a
+    divergent local copy of the skeleton, the format agreement between the
+    four plans and the shared module breaks — that divergence is the
+    original defect. *)
+let reg_L51_fc0x_skeleton_parity _ =
+  let span =
+    { Syntax.start_pos = { filename = "r.clog"; line = 1; column = 1 };
+      end_pos = { filename = "r.clog"; line = 1; column = 1 } }
+  in
+  let first =
+    Fc01_live_plan.format_error
+      { Fc01_live_plan.code = "C"; span; message = "x" }
+  in
+  List.iter
+    (fun other -> assert_equal ~msg:"reg_L51: skeleton divergence detected" first other)
+    [ Fc03_live_plan.format_error
+        { Fc03_live_plan.code = "C"; span; message = "x" };
+      Fc05_cancel_plan.format_error
+        { Fc05_cancel_plan.code = "C"; span; message = "x" };
+      Fc05_claim_plan.format_error
+        { Fc05_claim_plan.code = "C"; span; message = "x" };
+      Fc_live_common.format_error
+        { Fc_live_common.code = "C"; span; message = "x" } ]
+
 let suite =
   "cardalog"
   >::: [
@@ -8576,6 +8647,11 @@ let suite =
          >:: test_l46_facade_aliases_exported;
          "L46 reg: facade aliases agree with the direct modules"
          >:: reg_L46_facade_aliases_live;
+         (* L51 — the four fc0X lanes share one skeleton *)
+         "L51 fc0X skeleton parity across the four lanes"
+         >:: test_l51_fc0x_skeleton_parity;
+         "L51 reg: skeleton divergence would be detected"
+         >:: reg_L51_fc0x_skeleton_parity;
          (* Tier-12 W1 — L2 SC residual relations (field-dependent CEK) *)
          "L2 SC residual accept/reject via evaluate_validator_with_data"
          >:: test_l2_sc_residual_accept_reject;

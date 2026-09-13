@@ -1497,11 +1497,14 @@ let compile_flagship ~input_file flagship =
   | Ok compiled -> compile_artifact ~input_file compiled
 
 let legacy_line_surface (source : string) : bool =
-  let looks_typed line =
-    let t = String.lowercase_ascii (String.trim line) in
-    String.length t >= 5 && String.sub t 0 5 = "pred "
-  in
-  if String.split_on_char '\n' source |> List.exists looks_typed then false
+  (* L51: shared line-sniffer. Deliberate edge-case unification: this
+     sniffer previously missed a "pred<TAB>" declaration where the other
+     two accepted it; the shared predicate accepts both spellings
+     everywhere. *)
+  if
+    String.split_on_char '\n' source
+    |> List.exists Syntax.looks_like_typed_declaration
+  then false
   else
     let legacy_keyword line =
       let t = String.lowercase_ascii (String.trim line) in

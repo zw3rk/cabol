@@ -1,6 +1,8 @@
 (* C5 — the plan is the only authority admitted to the live residual. *)
 
-type error = { code : string; span : Syntax.span; message : string }
+(* L51: shared skeleton, repinned so the record stays structurally
+   identical for every consumer. *)
+type error = Fc_live_common.error = { code : string; span : Syntax.span; message : string }
 
 type bounds = {
   tx_signatory : Z.t;
@@ -82,13 +84,9 @@ let default_bounds =
 
 let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
 
-let error code span message = Error { code; span; message }
-
-let format_error error =
-  Printf.sprintf "%s: %s: %s" error.code
-    (Syntax.string_of_span error.span) error.message
-
-let string_of_error = format_error
+let error = Fc_live_common.error
+let format_error = Fc_live_common.format_error
+let string_of_error = Fc_live_common.string_of_error
 
 let anchor () =
   { Syntax.start_pos = { filename = canonical_filename; line = 1; column = 1 };

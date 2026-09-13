@@ -11,14 +11,10 @@ module BAC = Bounded_auth_cps
 module R = Cabol_backend.Residual_sc_pred
 module Dsl = Cabol_backend.Residual_line_dsl
 
+(* L51: shared line-sniffer (Syntax.looks_like_typed_declaration). *)
 let typed_shape src =
   let lines = String.split_on_char '\n' src in
-  let looks_typed line =
-    let t = String.lowercase_ascii (String.trim line) in
-    String.length t >= 5
-    && (String.sub t 0 5 = "pred " || String.sub t 0 5 = "pred\t")
-  in
-  List.exists looks_typed lines
+  List.exists Syntax.looks_like_typed_declaration lines
 
 let bounded_outcome compiled = BAC.compile_outcome compiled
 
