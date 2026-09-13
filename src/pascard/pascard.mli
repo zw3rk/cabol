@@ -1,5 +1,11 @@
 (** PasCard frontend package — product track (Wave 4 Gate 3 / C01).
 
+    {b Scope (LD-P1):} PasCard is a {e closed-world recognizer} for a small
+    Pascal-shaped Cardano contract surface — not a Pascal. Only the
+    documented v2 constructs are recognized; everything else is refused
+    with a located diagnostic (see [Nongoal] exclusions and the retirement
+    diagnostics). The recognizer will not grow toward general Pascal.
+
     Vertical path: line-oriented surface (optional) / host AST →
     [Lower.to_cps] ([Cps_builder], no [TSelect]) → [Compile.compile_from_cps]
     under [No_fields]. Also keeps the C00 [compile_smoke] fixture.

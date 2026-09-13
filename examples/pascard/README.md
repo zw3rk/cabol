@@ -1,5 +1,13 @@
 # PasCard examples (v2 product surface)
 
+> **Scope — recognizer, not a Pascal (LD-P1).** PasCard is a *closed-world
+> recognizer* for a small Pascal-shaped Cardano contract surface, not a
+> Pascal implementation. Only the exact v2 constructs shown in this
+> directory are recognized; anything else — including mainstream Pascal
+> features (bitwise integer operators, pointers, files, objects, general
+> recursion) — is deliberately refused with a located diagnostic. There is
+> no intent to grow toward general Pascal.
+
 Minimal **v2 Pascal** fixtures for the PasCard frontend (`cabol.pascard` /
 `src/pascard/`). These are the only files compiled by `make examples-pascard`.
 
