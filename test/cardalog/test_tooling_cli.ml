@@ -17,6 +17,10 @@ let project_root =
 
 let cardalog_exe = Filename.concat project_root "_build/default/src/cardalog/cardalog_main.exe"
 
+(* L45/L44/L47/L49/L53/RT-D1 hygiene: the CLI child's cwd is dune's test
+   cwd, so repo-relative argument paths must be rooted via [project_root]. *)
+let repo_path relative = Filename.concat project_root relative
+
 let bounded_auth_fixture =
   Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog"
 
@@ -2087,14 +2091,17 @@ let test_rtd1_supported_routes_unchanged _ctxt =
   let out = Filename.temp_file "rtd1_ok_" ".uplc" in
   Fun.protect
     (fun () ->
-      let bounded = run [ "compile"; "examples/cardalog/bounded_auth.clog"; "-o"; out ] in
+      let bounded =
+        run [ "compile"; repo_path "examples/cardalog/bounded_auth.clog"; "-o"; out ]
+      in
       assert_equal ~msg:"RT-D1: bounded-auth route unchanged" ~printer:string_of_int
         0 bounded.status;
       let fc03 =
         run
           [
             "compile";
-            "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog";
+            (repo_path
+               "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog");
             "-o"; out;
           ]
       in
@@ -2177,7 +2184,7 @@ let reg_RT_D1_narrowing_route_refusal _ctxt =
 (** L47 `+`: the normal route is unaffected — with the injection seam
     unset, check builds its manifest and exits 0. *)
 let test_l47_normal_route_unaffected _ctxt =
-  let result = run [ "check"; "examples/cardalog/bounded_auth.clog" ] in
+  let result = run [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ] in
   assert_equal ~msg:"L47: normal check exits 0" ~printer:string_of_int 0
     result.status;
   assert_bool "L47: normal check still emits the manifest"
@@ -2188,7 +2195,7 @@ let test_l47_normal_route_unaffected _ctxt =
 let test_l47_manifest_failure_is_diagnostic _ctxt =
   let result =
     run_with_env [ ("CABOL_CARDALOG_TEST_FAIL_MANIFEST", "1") ]
-      [ "check"; "examples/cardalog/bounded_auth.clog" ]
+      [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ]
   in
   assert_equal ~msg:"L47: injected failure exits 1" ~printer:string_of_int 1
     result.status;
@@ -2206,7 +2213,7 @@ let test_l47_manifest_failure_is_diagnostic _ctxt =
 let reg_L47_manifest_failure_not_unhandled _ctxt =
   let result =
     run_with_env [ ("CABOL_CARDALOG_TEST_FAIL_MANIFEST", "1") ]
-      [ "check"; "examples/cardalog/bounded_auth.clog" ]
+      [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ]
   in
   assert_bool "reg_L47: exit is the diagnostic exit, not a crash"
     (result.status = 1);
@@ -2228,7 +2235,7 @@ let l44_flagship_compile () =
   let out = Filename.temp_file "l44_flagship_" ".uplc" in
   let result =
     run
-      [ "compile"; "examples/cardalog/bounded_auth.clog"; "--flagship"; "fc01";
+      [ "compile"; repo_path "examples/cardalog/bounded_auth.clog"; "--flagship"; "fc01";
         "-o"; out ]
   in
   (result, out)
@@ -2288,7 +2295,7 @@ let reg_L44_flagship_ignore_is_loud _ctxt =
 let test_l49_check_family_diagnostic_first_position _ctxt =
   let result =
     run
-      [ "check"; "--family-diagnostic"; "examples/cardalog/bounded_auth.clog" ]
+      [ "check"; "--family-diagnostic"; repo_path "examples/cardalog/bounded_auth.clog" ]
   in
   assert_equal ~msg:"L49: documented order exits 0" ~printer:string_of_int 0
     result.status;
@@ -2301,7 +2308,7 @@ let test_l49_check_family_diagnostic_first_position _ctxt =
 let test_l49_check_family_diagnostic_any_position _ctxt =
   let after =
     run
-      [ "check"; "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
+      [ "check"; repo_path "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
   in
   assert_equal ~msg:"L49: flag after FILE exits 0" ~printer:string_of_int 0
     after.status;
@@ -2318,11 +2325,11 @@ let test_l49_check_family_diagnostic_any_position _ctxt =
 let reg_L49_check_family_diagnostic_order_insensitive _ctxt =
   let before =
     run
-      [ "check"; "--family-diagnostic"; "examples/cardalog/bounded_auth.clog" ]
+      [ "check"; "--family-diagnostic"; repo_path "examples/cardalog/bounded_auth.clog" ]
   in
   let after =
     run
-      [ "check"; "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
+      [ "check"; repo_path "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
   in
   assert_bool "reg_L49: both orders emit byte-identical manifests"
     (String.equal before.stdout after.stdout);
@@ -2450,13 +2457,15 @@ let reg_L50_legacy_refusal_code_one_class _ctxt =
 
 let l45_example = "examples/cardalog/line_always_accept.clog"
 
+let l45_example_path = lazy (repo_path l45_example)
+
 (** L45 `+`: the line-route example compiles via the installed CLI and
     emits real UPLC. *)
 let test_l45_line_route_example_compiles _ctxt =
   let out = Filename.temp_file "l45_line_" ".uplc" in
   Fun.protect
     (fun () ->
-      let result = run [ "compile"; l45_example; "-o"; out ] in
+      let result = run [ "compile"; (repo_path l45_example); "-o"; out ] in
       assert_equal ~msg:"L45: line-route example compiles"
         ~printer:string_of_int 0 result.status;
       assert_bool "L45: compiled non-empty UPLC"
@@ -2476,13 +2485,13 @@ let test_l45_line_route_example_compiles _ctxt =
     deterministically through the line route (two runs, identical UPLC). *)
 let reg_L45_line_route_example_wired _ctxt =
   assert_bool "reg_L45: the line-route example is shipped"
-    (Sys.file_exists l45_example);
+    (Sys.file_exists (Lazy.force l45_example_path));
   let out_a = Filename.temp_file "l45_a_" ".uplc" in
   let out_b = Filename.temp_file "l45_b_" ".uplc" in
   Fun.protect
     (fun () ->
-      let a = run [ "compile"; l45_example; "-o"; out_a ] in
-      let b = run [ "compile"; l45_example; "-o"; out_b ] in
+      let a = run [ "compile"; (Lazy.force l45_example_path); "-o"; out_a ] in
+      let b = run [ "compile"; (Lazy.force l45_example_path); "-o"; out_b ] in
       assert_equal ~msg:"reg_L45: first compile exits 0" ~printer:string_of_int
         0 a.status;
       assert_equal ~msg:"reg_L45: second compile exits 0" ~printer:string_of_int
@@ -2510,14 +2519,14 @@ let reg_L45_line_route_example_wired _ctxt =
     and the line-route compile both still work (no invariant fires on any
     supported input). *)
 let test_l48_supported_routes_unaffected _ctxt =
-  let checked = run [ "check"; "examples/cardalog/bounded_auth.clog" ] in
+  let checked = run [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ] in
   assert_equal ~msg:"L48: check route unaffected" ~printer:string_of_int 0
     checked.status;
   let out = Filename.temp_file "l48_line_" ".uplc" in
   Fun.protect
     (fun () ->
       let compiled =
-        run [ "compile"; "examples/cardalog/line_always_accept.clog"; "-o"; out ]
+        run [ "compile"; repo_path "examples/cardalog/line_always_accept.clog"; "-o"; out ]
       in
       assert_equal ~msg:"L48: line-route compile unaffected"
         ~printer:string_of_int 0 compiled.status)
@@ -2580,7 +2589,7 @@ let l53_fc03_port = "examples/family/contracts/FC03-multisig-threshold/cardalog/
     the artifact identity (stamp, residual mode, byte counts, build
     fingerprint) from the same canonical builder compile prints from. *)
 let test_l53_general_plan_prints_what_compile_lowers _ctxt =
-  let result = run [ "plan"; l53_fc03_port ] in
+  let result = run [ "plan"; (repo_path l53_fc03_port) ] in
   assert_equal ~msg:"L53: general plan exits 0" ~printer:string_of_int 0
     result.status;
   List.iter
@@ -2598,14 +2607,14 @@ let test_l53_general_plan_prints_what_compile_lowers _ctxt =
     bounded-route plan and the check manifest no longer present the
     constant enrolled cap beside the measured allow/deny bounds. *)
 let test_l53_signatories_field_omitted _ctxt =
-  let planned = run [ "plan"; "examples/cardalog/bounded_auth.clog" ] in
+  let planned = run [ "plan"; repo_path "examples/cardalog/bounded_auth.clog" ] in
   assert_equal ~msg:"L53: bounded plan exits 0" ~printer:string_of_int 0
     planned.status;
   assert_bool "L53: plan bounds omit the not-real signatories field"
     (not (contains planned.stdout "\"signatories\""));
   assert_bool "L53: the measured bounds are retained"
     (contains planned.stdout "\"allow\"" && contains planned.stdout "\"derived\"");
-  let checked = run [ "check"; "examples/cardalog/bounded_auth.clog" ] in
+  let checked = run [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ] in
   assert_equal ~msg:"L53: check exits 0" ~printer:string_of_int 0 checked.status;
   assert_bool "L53: manifest bounds omit the signatories field too"
     (not (contains checked.stdout "\"signatories\""))
@@ -2615,7 +2624,7 @@ let test_l53_signatories_field_omitted _ctxt =
     same stamp and the plan's uplc_bytes equals the byte length of the
     compiled output. *)
 let reg_L53_plan_compile_golden_pair _ctxt =
-  let planned = run [ "plan"; l53_fc03_port ] in
+  let planned = run [ "plan"; (repo_path l53_fc03_port) ] in
   assert_equal ~msg:"reg_L53: plan exits 0" ~printer:string_of_int 0
     planned.status;
   let extract prefix =
@@ -2636,7 +2645,7 @@ let reg_L53_plan_compile_golden_pair _ctxt =
   let out = Filename.temp_file "l53_golden_" ".uplc" in
   Fun.protect
     (fun () ->
-      let compiled = run [ "compile"; l53_fc03_port; "-o"; out ] in
+      let compiled = run [ "compile"; (repo_path l53_fc03_port); "-o"; out ] in
       assert_equal ~msg:"reg_L53: compile exits 0" ~printer:string_of_int 0
         compiled.status;
       let compile_stamp =
