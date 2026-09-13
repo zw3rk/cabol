@@ -338,6 +338,23 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
 **L61** unlabeled build-only executables (`test/integration/dune:9-12`;
 `test/unit/dune:1-4`).
 
+### Phase 4 VALIDATION verdicts (2026-09-13)
+
+- **CAR lane**: 19/19 VALID (independent auditor; live-source test
+  evidence for the E2772 addendum; no weakened assertions).
+- **ABA lane**: 17/17 VALID (exhaustive removed-assertion diff
+  accounted for; only skip is the honest M29 pluc gate).
+- **PAS lane**: ALL VALID (one tally nit fixed: L32 is 21 hardened /
+  14 justified).
+- **KAR lane**: PASS with repairs — all applied controller-side
+  (fafdc9b31): M56 hex switch executed, L38 dead pins removed.
+  M36: controller ACCEPTS 3-of-5 per-form reg coverage (scan,
+  boolean-reduction, lookup have reg_M36_* carriers; alignment and
+  generic-each are covered by the named negative tests in test_kar_m36
+  without the reg_ prefix) — recorded as accepted coverage, not a gap.
+  RT-K2 doc blemishes (stale header paragraph) noted, non-blocking.
+- **Substrate validator**: in flight.
+
 ### LOW remediation dispositions — controller substrate (2026-09-13, second pass)
 
 - **L3** [x] 639d07ecd — batch distinguishes a missing path (names it) from an existing path without .cabol files, and no longer dies on the uncaught Sys_error from Sys.is_directory. +both messages through the real CLI (reg_M6_L3_cli_edges).
