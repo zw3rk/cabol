@@ -67,10 +67,45 @@ let cardano_required_error =
 let midnight_required_error =
   "cabol.compileToMidnight requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1; use cabol.compileToUplc for CARDANO-UPLC-V3 documents."
 
+(* M23 seam: the LSP Midnight preview documents hand-build a degenerate
+   variant of the Backend's manifest vocabulary, and their byte shape is
+   pinned by test/lsp/test_compile_helper.ml (field names, status strings,
+   artifact paths). The Backend's own serializers (backend.ml
+   proof_file_discovery_json, artifact_staleness_summary_json,
+   official_direct_proof_artifacts_json) are private and
+   filesystem/output-dir coupled — they scan real artifacts — so the preview
+   cannot be derived from them without adding preview-mode serializers to the
+   backend API (a design decision on backend.mli, out of scope for a
+   mechanical pass).
+
+   Within that seam the hand-mirroring is kept to a minimum:
+   - the preview status/mode vocabulary is bound once below;
+   - artifact key/path pairs are derived from the Backend's published
+     navigation vocabulary (Cabol_midnight.Cli_summary.artifact_navigation)
+     wherever it carries the same value, so Backend-side renames propagate.
+   What remains hand-mirrored: the officialArtifacts entries that have no
+   navigation counterpart (contract.midnight-abi.json#proofPlan and
+   contract.direct-zkir-{plan,boundary,draft,wire-program,encoder-input,
+   official-emitter,official-emitter.map,raw-preview,raw-encoder,raw-text,
+   raw-artifact}.json), and the shape of the all-preview/no-filesystem blocks
+   themselves (proofFileDiscovery, artifactStalenessSummary,
+   officialDirectProofArtifacts, officialDirectProofRunnerMachine). *)
+
+(* LSP-preview lifecycle status vocabulary. Single copies so the strings
+   cannot drift apart within the preview documents. *)
+let lsp_preview_mode = "lsp-in-memory"
+let status_not_requested = "not-requested"
+let status_not_written = "not-written-lsp-preview"
+let status_not_scanned = "not-scanned-lsp-preview"
+let status_not_invoked = "not-invoked-lsp-preview"
+let status_not_run = "not-run-lsp-preview"
+let status_not_generated = "not-generated-lsp-preview"
+let status_not_evaluated = "not-evaluated-lsp-preview"
+
 let midnight_preview_toolchain_manifest =
   `Assoc
     [
-      ("status", `String "not-requested");
+      ("status", `String status_not_requested);
       ( "message",
         `String
           "Compact toolchain invocation is disabled for in-memory LSP Midnight preview." );
@@ -86,6 +121,19 @@ let json_or_null text =
 let json_field name = function
   | `Assoc fields -> Option.value (List.assoc_opt name fields) ~default:`Null
   | _ -> `Null
+
+(* M23: the Backend publishes its artifact key/path vocabulary once, in
+   Cli_summary.artifact_navigation; the preview derives from it instead of
+   carrying a second hand-maintained copy. *)
+let navigation_json name =
+  match json_field name Cabol_midnight.Cli_summary.artifact_navigation with
+  | `Null -> invalid_arg ("Cli_summary.artifact_navigation is missing " ^ name)
+  | value -> value
+
+let navigation_string name =
+  match navigation_json name with
+  | `String value -> value
+  | _ -> invalid_arg ("Cli_summary.artifact_navigation: " ^ name ^ " is not a string")
 
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
@@ -109,7 +157,7 @@ let midnight_preview_artifact_status_json path =
       ("nonEmpty", `Bool false);
       ("contentDigest", `Null);
       ("digestAlgorithm", `Null);
-      ("status", `String "not-written-lsp-preview");
+      ("status", `String status_not_written);
       ("filesystemArtifactsWritten", `Bool false);
       ("toolchainInvoked", `Bool false);
     ]
@@ -119,10 +167,10 @@ let midnight_preview_artifact_statuses_json =
     [
       ( "manifest",
         midnight_preview_artifact_status_json
-          "contract.midnight-artifacts.json" );
+          (navigation_string "manifest") );
       ( "proofArtifactIndex",
         midnight_preview_artifact_status_json
-          "contract.proof-artifacts.json" );
+          (navigation_string "proofArtifactIndex") );
       ( "midnightAbi",
         midnight_preview_artifact_status_json
           Cabol_midnight.Backend.midnight_abi_artifact_name );
@@ -131,12 +179,13 @@ let midnight_preview_artifact_statuses_json =
           Cabol_midnight.Backend.official_proof_runner_replay_artifact_name );
       ( "directZkirComparison",
         midnight_preview_artifact_status_json
-          "contract.direct-zkir-comparison.json" );
+          (navigation_string "directZkirComparison") );
       ( "diagnostics",
-        midnight_preview_artifact_status_json "diagnostics.json" );
+        midnight_preview_artifact_status_json
+          (navigation_string "diagnostics") );
       ( "officialDirectText",
         midnight_preview_artifact_status_json
-          "contract.direct-zkir-official-text.json" );
+          (navigation_string "officialDirectText") );
     ]
 
 let midnight_preview_proof_file_discovery_json ~backend_mode ~proof_circuits =
@@ -148,7 +197,7 @@ let midnight_preview_proof_file_discovery_json ~backend_mode ~proof_circuits =
   let preview_status =
     `Assoc
       [
-        ("status", `String "not-written-lsp-preview");
+        ("status", `String status_not_written);
         ("filesystemArtifactsWritten", `Bool false);
         ("toolchainInvoked", `Bool false);
       ]
@@ -219,11 +268,11 @@ let midnight_preview_proof_file_discovery_json ~backend_mode ~proof_circuits =
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ( "backendMode",
         `String (Cabol_midnight.Backend.backend_mode_name backend_mode) );
-      ("previewMode", `String "lsp-in-memory");
+      ("previewMode", `String lsp_preview_mode);
       ("filesystemArtifactsWritten", `Bool false);
       ("officialToolchainInvoked", `Bool false);
-      ("manifest", `String "contract.midnight-artifacts.json");
-      ("proofArtifactIndex", `String "contract.proof-artifacts.json");
+      ("manifest", `String (navigation_string "manifest"));
+      ("proofArtifactIndex", `String (navigation_string "proofArtifactIndex"));
       ("midnightAbi", `String Cabol_midnight.Backend.midnight_abi_artifact_name);
       ( "proofRunnerReplay",
         `String Cabol_midnight.Backend.official_proof_runner_replay_artifact_name
@@ -245,7 +294,7 @@ let midnight_preview_proof_file_discovery_json ~backend_mode ~proof_circuits =
           [
             ("artifactRoot", `String "direct-zkir/official/");
             ("statusPath", `String "officialDirectProofArtifacts");
-            ("lifecycleStatus", `String "not-written-lsp-preview");
+            ("lifecycleStatus", `String status_not_written);
             ( "circuits",
               `List (List.map official_circuit proof_circuits) );
           ] );
@@ -278,7 +327,7 @@ let midnight_preview_artifact_staleness_summary_json ~backend_mode
          ("family", `String family);
          ("staleDetectionStatus", `String stale_detection_status);
          ("digestBinding", `String digest_binding);
-         ("staleArtifactScanStatus", `String "not-scanned-lsp-preview");
+         ("staleArtifactScanStatus", `String status_not_scanned);
          ("filesystemScanPerformed", `Bool false);
          ("confirmedStaleArtifactCount", `Int 0);
          ("confirmedStaleArtifacts", `List []);
@@ -314,8 +363,8 @@ let midnight_preview_artifact_staleness_summary_json ~backend_mode
     not_scanned_family ~family:"compact-managed-artifacts"
       ~status_path:"proofArtifactStatus"
       ~artifact_roots:[ "zkir/"; "keys/" ]
-      ~toolchain_status:(Some "not-invoked-lsp-preview")
-      ~stale_detection_status:"not-scanned-lsp-preview"
+      ~toolchain_status:(Some status_not_invoked)
+      ~stale_detection_status:status_not_scanned
       ~digest_binding:"external-tool-owned-not-cabol-digest-bound" ()
   in
   let candidate =
@@ -338,14 +387,14 @@ let midnight_preview_artifact_staleness_summary_json ~backend_mode
           "direct-zkir/raw-artifact/";
           "direct-zkir/official-text/";
         ]
-      ~stale_detection_status:"not-scanned-lsp-preview"
+      ~stale_detection_status:status_not_scanned
       ~digest_binding:"cabol-rendered-expected-content-md5" ()
   in
   let official =
     not_scanned_family ~family:"official-direct-artifacts"
       ~status_path:"officialDirectProofArtifacts"
       ~artifact_root:"direct-zkir/official/"
-      ~stale_detection_status:"not-scanned-lsp-preview"
+      ~stale_detection_status:status_not_scanned
       ~digest_binding:"trusted-current-compile-official-artifact-list" ()
   in
   `Assoc
@@ -355,7 +404,7 @@ let midnight_preview_artifact_staleness_summary_json ~backend_mode
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ( "backendMode",
         `String (Cabol_midnight.Backend.backend_mode_name backend_mode) );
-      ("previewMode", `String "lsp-in-memory");
+      ("previewMode", `String lsp_preview_mode);
       ("filesystemScanPerformed", `Bool false);
       ("filesystemArtifactsWritten", `Bool false);
       ("officialToolchainInvoked", `Bool false);
@@ -383,17 +432,17 @@ let midnight_preview_official_direct_proof_artifacts_json ~backend_mode
   let tool_status =
     `Assoc
       [
-        ("status", `String "not-invoked-lsp-preview");
+        ("status", `String status_not_invoked);
         ("filesystemArtifactsWritten", `Bool false);
         ("toolchainInvoked", `Bool false);
-        ("versionProbeStatus", `String "not-run-lsp-preview");
+        ("versionProbeStatus", `String status_not_run);
       ]
   in
   let preview_artifact_status artifact_kind path =
     `Assoc
       [
         ("artifactKind", `String artifact_kind);
-        ("generationStatus", `String "not-generated-lsp-preview");
+        ("generationStatus", `String status_not_generated);
         ("trustedForCurrentCompile", `Bool false);
         ("stale", `Bool false);
         ("failurePhase", `Null);
@@ -445,15 +494,15 @@ let midnight_preview_official_direct_proof_artifacts_json ~backend_mode
         `String (Cabol_midnight.Backend.backend_mode_name backend_mode) );
       ( "requestedMode",
         `String (Cabol_midnight.Backend.backend_mode_name backend_mode) );
-      ("previewMode", `String "lsp-in-memory");
-      ("status", `String "not-written-lsp-preview");
+      ("previewMode", `String lsp_preview_mode);
+      ("status", `String status_not_written);
       ("failurePhase", `Null);
       ( "machineStatus",
         `Assoc
           [
             ("phase", `String "artifact-lifecycle");
-            ("code", `String "not-scanned-lsp-preview");
-            ("status", `String "not-scanned-lsp-preview");
+            ("code", `String status_not_scanned);
+            ("status", `String status_not_scanned);
             ("outcome", `String "preview-only-no-filesystem-scan");
           ] );
       ("machineDiagnostics", `List []);
@@ -472,30 +521,30 @@ let midnight_preview_official_direct_proof_artifacts_json ~backend_mode
       ("toolName", `Null);
       ("toolCommand", `Null);
       ("toolAvailable", `Bool false);
-      ("toolDiscoveryStatus", `String "not-run-lsp-preview");
-      ("toolContractStatus", `String "not-evaluated-lsp-preview");
+      ("toolDiscoveryStatus", `String status_not_run);
+      ("toolContractStatus", `String status_not_evaluated);
       ("toolVersionProbeArgument", `String "--version");
-      ("toolVersionProbeStatus", `String "not-run-lsp-preview");
-      ("toolInvocationStatus", `String "not-invoked-lsp-preview");
+      ("toolVersionProbeStatus", `String status_not_run);
+      ("toolInvocationStatus", `String status_not_invoked);
       ("toolVersion", `Null);
       ("officialProofToolContract", tool_status);
-      ("officialProofRunnerStatus", `String "not-run-lsp-preview");
+      ("officialProofRunnerStatus", `String status_not_run);
       ("officialProofRunnerReadyForReplay", `Bool false);
       ("officialProofRunnerSuccessTrusted", `Bool false);
       ("officialProofRunnerBlockers", `List []);
       ("externalProofToolLifecycleImplemented", `Bool true);
-      ("externalProofToolLifecycleStatus", `String "not-run-lsp-preview");
+      ("externalProofToolLifecycleStatus", `String status_not_run);
       ("externalProofToolInvoked", `Bool false);
       ("externalProofToolSucceeded", `Bool false);
       ( "externalProofToolArtifactValidationStatus",
-        `String "not-run-lsp-preview" );
+        `String status_not_run );
       ("generatedOfficialProofArtifacts", `List []);
       ("delegatedProofArtifactsTrusted", `Bool false);
       ("externalProofToolLifecycle", tool_status);
       ("staleArtifactCount", `Int 0);
       ("staleArtifacts", `List []);
       ("staleArtifactsPresent", `Bool false);
-      ("staleArtifactScanStatus", `String "not-scanned-lsp-preview");
+      ("staleArtifactScanStatus", `String status_not_scanned);
       ( "officialSerializerContractStatus",
         json_field "officialSerializerContractStatus" backend_readiness );
       ( "officialSerializerBlockers",
@@ -544,7 +593,7 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
         `String (Cabol_midnight.Backend.backend_mode_name backend_mode) );
       ("backendModePolicy", backend_mode_policy_json);
       ("backendReadiness", backend_readiness_json);
-      ("previewMode", `String "lsp-in-memory");
+      ("previewMode", `String lsp_preview_mode);
       ("filesystemArtifactsWritten", `Bool false);
       ("officialToolchainInvoked", `Bool false);
       ("officialZkir", `Bool false);
@@ -564,7 +613,7 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
       ( "officialArtifacts",
         `Assoc
           [
-            ("midnightAbi", `String "contract.midnight-abi.json");
+            ("midnightAbi", `String (navigation_string "midnightAbi"));
             ("proofPlan", `String "contract.midnight-abi.json#proofPlan");
             ("directZkirPlan", `String "contract.direct-zkir-plan.json");
             ( "directZkirBoundary",
@@ -579,25 +628,31 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
             ( "officialDirectEmitterMap",
               `String "contract.direct-zkir-official-emitter.map.json" );
             ( "officialDirectText",
-              `String "contract.direct-zkir-official-text.json" );
+              `String (navigation_string "officialDirectText") );
             ( "directZkirRawPreview",
               `String "contract.direct-zkir-raw-preview.json" );
             ("directZkirRawEncoder", `String "contract.direct-zkir-raw-encoder.json");
             ( "directZkirRawTextCandidate",
               `String "contract.direct-zkir-raw-text.json" );
             ("directZkirRawArtifact", `String "contract.direct-zkir-raw-artifact.json");
-            ("directZkirComparison", `String "contract.direct-zkir-comparison.json");
-            ("proofArtifactIndex", `String "contract.proof-artifacts.json");
+            ( "directZkirComparison",
+              `String (navigation_string "directZkirComparison") );
+            ( "proofArtifactIndex",
+              `String (navigation_string "proofArtifactIndex") );
             ( "officialProofRunnerReplay",
-              `String "contract.midnight-proof-runner-replay.json" );
-            ("diagnostics", `String "diagnostics.json");
-            ("manifest", `String "contract.midnight-artifacts.json");
+              `String (navigation_string "officialProofRunnerReplay") );
+            ("diagnostics", `String (navigation_string "diagnostics"));
+            ("manifest", `String (navigation_string "manifest"));
             ( "officialProofArtifactDirectory",
-              `String "direct-zkir/official/" );
-            ("rawPreviewDirectory", `String "direct-zkir/raw-preview/");
-            ("rawEncoderDirectory", `String "direct-zkir/raw-encoder/");
-            ("rawTextCandidateDirectory", `String "direct-zkir/raw-text/");
-            ("rawArtifactDirectory", `String "direct-zkir/raw-artifact/");
+              `String (navigation_string "officialProofArtifactDirectory") );
+            ( "rawPreviewDirectory",
+              `String (navigation_string "rawPreviewDirectory") );
+            ( "rawEncoderDirectory",
+              `String (navigation_string "rawEncoderDirectory") );
+            ( "rawTextCandidateDirectory",
+              `String (navigation_string "rawTextCandidateDirectory") );
+            ( "rawArtifactDirectory",
+              `String (navigation_string "rawArtifactDirectory") );
           ] );
       ( "previewSidecars",
         `Assoc
@@ -634,7 +689,7 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
       ( "officialProofArtifacts",
         `Assoc
           [
-            ("status", `String "not-written-lsp-preview");
+            ("status", `String status_not_written);
             ("filesystemArtifactsWritten", `Bool false);
             ("toolchainInvoked", `Bool false);
             ("artifactDirectory", `String "direct-zkir/official/");
@@ -653,31 +708,26 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
       ( "officialProofRunnerReplay",
         `Assoc
           [
-            ("status", `String "not-run-lsp-preview");
-            ("artifact", `String "contract.midnight-proof-runner-replay.json");
+            ("status", `String status_not_run);
+            ("artifact", `String (navigation_string "officialProofRunnerReplay"));
             ("toolchainInvoked", `Bool false);
             ( "artifactStatus",
               `Assoc
                 [
-                  ("status", `String "not-written-lsp-preview");
+                  ("status", `String status_not_written);
                   ("filesystemArtifactsWritten", `Bool false);
                   ("toolchainInvoked", `Bool false);
                 ] );
             ( "machineSummaryField",
-              `String "officialDirectProofRunnerMachine" );
+              `String (navigation_string "machineSummaryField") );
             ( "machineSummaryArtifacts",
-              string_list_json
-                [
-                  "contract.midnight-artifacts.json";
-                  "contract.proof-artifacts.json";
-                ] );
+              navigation_json "machineSummaryArtifacts" );
             ( "machineStatusPath",
-              `String "officialDirectProofRunnerMachine.machineStatus" );
+              `String (navigation_string "machineStatusPath") );
             ( "machineDiagnosticsPath",
-              `String "officialDirectProofRunnerMachine.machineDiagnostics" );
+              `String (navigation_string "machineDiagnosticsPath") );
             ( "machineDiagnosticCountPath",
-              `String
-                "officialDirectProofRunnerMachine.machineDiagnosticCount" );
+              `String (navigation_string "machineDiagnosticCountPath") );
           ] );
       ( "officialDirectProofRunnerMachine",
         `Assoc
@@ -686,11 +736,11 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
             ("version", `Int 1);
             ("target", `String "MIDNIGHT-ZKIR-V1");
             ("backendMode", `String "experimental-direct-handoff");
-            ("artifact", `String "contract.midnight-proof-runner-replay.json");
+            ("artifact", `String (navigation_string "officialProofRunnerReplay"));
             ( "artifactStatus",
               `Assoc
                 [
-                  ("status", `String "not-written-lsp-preview");
+                  ("status", `String status_not_written);
                   ("filesystemArtifactsWritten", `Bool false);
                   ("toolchainInvoked", `Bool false);
                 ] );
@@ -698,8 +748,8 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
               `Assoc
                 [
                   ("phase", `String "proof-runner");
-                  ("code", `String "not-run-lsp-preview");
-                  ("status", `String "not-run-lsp-preview");
+                  ("code", `String status_not_run);
+                  ("status", `String status_not_run);
                   ("outcome", `String "blocked-before-runner-invocation");
                   ("readyForReplay", `Bool false);
                   ("proofGenerationInvoked", `Bool false);
@@ -715,7 +765,7 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
       ( "diagnostics",
         `Assoc
           [
-            ("artifact", `String "diagnostics.json");
+            ("artifact", `String (navigation_string "diagnostics"));
             ( "machineDiagnosticCount",
               json_field "machineDiagnosticCount" diagnostics );
             ("machineDiagnostics", json_field "machineDiagnostics" diagnostics);
@@ -723,7 +773,7 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
       ( "comparisonDiagnostics",
         `Assoc
           [
-            ("artifact", `String "contract.direct-zkir-comparison.json");
+            ("artifact", `String (navigation_string "directZkirComparison"));
             ( "machineDiagnosticCount",
               json_field "machineDiagnosticCount" direct_zkir_comparison_json );
             ( "machineDiagnostics",
