@@ -502,7 +502,9 @@
  (name test_rb01_private_profile)
  (modules test_rb01_private_profile rb01_private_core)
  (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
- (libraries cabol.pascard cabol.backend cabol.cps cabol.kernel ounit2))
+ ; cabol.common: the sealed cores now call Cabol_common.Hex.decode (M26).
+ (libraries cabol.pascard cabol.backend cabol.cps cabol.common cabol.kernel
+   ounit2))
 
 (test
  (name test_b05_source_occurrences)
@@ -553,3 +555,20 @@
    (setenv PASCARD_M27_IMPL %{dep:../../src/pascard/product_compile.ml}
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
+
+; M26 (2026-09-12 defect campaign): one canonical hex decoder. Injects the
+; three former hex_bytes sites for the single-call-site census.
+(test
+ (name test_m26_hex)
+ (modules test_m26_hex)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc cabol.common
+   ounit2)
+ (deps ../../src/pascard/v2_teaching.ml ../../src/pascard/v2_teaching_core.ml
+   ../../src/pascard/canonical_v2.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M26_TEACHING_SRC %{dep:../../src/pascard/v2_teaching.ml}
+   (setenv PASCARD_M26_CORE_SRC %{dep:../../src/pascard/v2_teaching_core.ml}
+    (setenv PASCARD_M26_CANONICAL_SRC %{dep:../../src/pascard/canonical_v2.ml}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))

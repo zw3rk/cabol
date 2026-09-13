@@ -26,15 +26,12 @@ let unsupported_message =
   "unsupported teaching lowering: this checked require combination has no \
    correct residual lowerer"
 
-let hex_bytes hex =
-  let n = String.length hex in
-  if n mod 2 <> 0 then None
-  else
-    try
-      Some
-        (Bytes.init (n / 2) (fun i ->
-             Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
-    with _ -> None
+(* M26/M56: the canonical substrate decoder [Cabol_common.Hex.decode]
+   replaces this file's private copy (which the dune preprocess used to
+   compile twice more, inline into v2_teaching and canonical_v2). Contract
+   note: empty and odd-length input are rejected — an empty digest literal
+   is never a valid identity. *)
+let hex_bytes = Cabol_common.Hex.decode
 
 type leg =
   | Signer of string
