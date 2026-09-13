@@ -620,3 +620,28 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
   Blaster corpus; recorded per the sweep's stop rule). Full `dune build -j1 @runtest` exit 0.
   Test disposition per law: internal-invariant sites unreachable from user input — suite-green +
   build-level assertion; the sweep itself is the deliverable.
+
+---
+
+## Phase 6 REGRESSION COVERAGE AUDIT (2026-09-13) — 128/128 ticked IDs covered
+
+Nominal coverage **128/128 (100%)**: 68 IDs carry a named `reg_<ID>_*` test
+wired into a dune `(test)` stanza consumed by `dune runtest` / `make test` /
+CI (or a Makefile+CI script gate for the gate-type fixes); 60 carry explicit
+n/a/known/build-level dispositions recorded in their ticks (above).
+Post-audit validated coverage: **127/128** — the L13 spot-check invalidated
+the old pin and the repaired contract (typed `InvalidCallUsage` at compile
+time) is now its canary (see REMEDIATION-LOG Phase 6 entry).
+
+Revert spot-checks (scratch worktrees at 6948ac7c5, never pushed): C3, H2,
+H3, M19, M1 — **5/5 failed-as-expected** with the fix reverted and passed
+again on restore.
+
+Full per-ID table (ID | reg test / n-a note | gate | Phase 4 verdict):
+lode/critical-review/controller-full-code-review-2026-09-12/REMEDIATION-LOG.md
+§ Phase 6 (2026-09-13). Summary counts: P0 4/4 · HIGH 11/11 · MEDIUM 52/52 ·
+LOW 52/52 · LD/RT 9/9.
+
+Gate shorthand: G1 test/dune · G2 test/backend/dune · G3 test/pascard/dune ·
+G4 test/adabasic/dune · G5 test/karda/dune · G6 test/cardalog/dune ·
+G7 Makefile/CI · G8 test/family_driver/dune · G9 CI build step.
