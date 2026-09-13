@@ -47,7 +47,11 @@ let string_of_result = function
 
 let result_eq a b = match a, b with
   | Accept, Accept | Reject, Reject -> true
-  | Error _, Error _ -> true  (* both errored *)
+  (* L55: dual-Error used to count as automatic agreement on the
+     (refuted) theory that pre-checks would prevent both sides from
+     erroring. They do verify, so two errors mean the implementations
+     disagree unless the messages match. *)
+  | Error a, Error b -> String.equal a b
   | _ -> false
 
 (* ── Shell helpers ─────────────────────────────────────────────────── *)

@@ -123,7 +123,13 @@ let prop_totality =
     (fun path ->
       try
         let _ = compile_contract path in true
-      with _ -> false)
+      with e ->
+        (* L54: the exception used to vanish into [false]; name it so a
+           totality violation is diagnosable. *)
+        Printf.eprintf "totality violated by %s: %s\n" path
+          (Printexc.to_string e);
+        flush stderr;
+        false)
 
 (* ── Test runner. ──────────────────────────────────────────────────── *)
 
