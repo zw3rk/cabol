@@ -258,7 +258,13 @@ let test_canonical_route source flagship expected_predicate _context =
     assert_bool "expected predicate declaration is retained"
       (List.exists (fun declaration -> json_string "name" declaration = expected_predicate) declarations);
     let facts_rules = json_member "facts_and_rules" json in
-    assert_bool "facts are retained" (List.length (json_list "facts" facts_rules) >= 0);
+    (* L52 (defect campaign 2026-09-13): this was the vacuous
+       [>= 0] — always true even when every canonical fact was dropped.
+       The exact canonical fact counts are pinned per flagship (matching
+       test_representative_evidence: fc01 0 facts, fc03 3, fc05 2). *)
+    let expected_facts = match flagship with "fc01" -> 0 | "fc03" -> 3 | _ -> 2 in
+    assert_equal ~msg:"canonical facts are retained with the exact count"
+      expected_facts (List.length (json_list "facts" facts_rules));
     assert_bool "rules are retained" (List.length (json_list "rules" facts_rules) > 0);
     let planner = json_member "planner" json in
     assert_bool "planner predicates are retained" (List.length (json_list "predicates" planner) > 0);
