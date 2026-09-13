@@ -2871,9 +2871,13 @@ let parse_pluc_cost (line : string) : pluc_cost =
         while !j < len && (line.[!j] = ' ' || line.[!j] = '\t') do incr j done;
         let start = !j in
         while !j < len && line.[!j] >= '0' && line.[!j] <= '9' do incr j done;
-        if !j > start then
-          Some (int_of_string (String.sub line start (!j - start)))
-        else None
+        (* L42: bounded parse. An implausible run of digits (>15) is not a
+           cost line — refuse to match it instead of tripping
+           [int_of_string] overflow ([Failure] on the host). *)
+        let digits = !j - start in
+        if digits = 0 then None
+        else if digits > 15 then None
+        else Some (int_of_string (String.sub line start digits))
       end
       else scan (i + 1)
     in
