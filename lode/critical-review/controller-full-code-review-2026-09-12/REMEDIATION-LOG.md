@@ -239,3 +239,23 @@ src/midnight + test/test_midnight.ml in the shared tree). Queued after
 it: M59 (typed-error sweep of the 66 asserts), M61 (flagship_envelope
 substrate module + two lane swaps), L56/L57 (tracked with the M51/M52
 test-lib work). Then Phase 5 verification and Phase 6 regression audit.
+
+### Phase 5 — VERIFICATION COMPLETE (2026-09-13)
+
+`verify_rerun.py` (committed) re-executed every invocation recorded in
+the language-idiomaticity review's verification logs against the fixed
+tree: **91 invocations — 84 exact matches, 7 campaign-predicted deltas,
+0 unexplained.**
+
+Predicted deltas, each mapping to a landed checklist item:
+- A6 → M30 (eval legacy refusal exits 1)
+- A16 → RT-A1 (not-AdaBasic verdict)
+- C13/C14 → RT-D1 (narrowing-route refusal)
+- K19/K20 → RT-K1/LD-K4 (exit-3 fidelity refusals)
+- K16 → pre-campaign Constr-case hardening ce4ee1efb (E2015→E2511)
+
+Method notes: CLIs resolved from the local dune install; comparison is
+exit-code equality plus recorded-line presence with excerpt-truncation
+tolerance (the archived logs are curated excerpts, not full captures);
+devshell banner lines filtered. Full report:
+PHASE5-VERIFICATION-REPORT.txt. Phase 6 regression auditor dispatched.
