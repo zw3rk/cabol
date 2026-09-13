@@ -142,6 +142,7 @@
   cabol_common
   cabol_validation
   cabol.midnight
+  midnight_test_support
   ounit2
   str
   unix)

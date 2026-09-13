@@ -577,10 +577,10 @@ type official_fake_tool_output_state =
   | FakeEmpty
   | FakePresent of string
   | FakeStale of string
-val fake_output_state_name : official_fake_tool_output_state -> string
-val official_fake_output_state_for_path :
-  ('a * official_fake_tool_output_state) list ->
-  'a -> official_fake_tool_output_state
+(* M51: the fake lifecycle types stay only because the production official
+   tool config records below embed them and the compile-path fake lifecycle
+   JSON is pinned by tests. The constructors and classification/JSON
+   machinery live in the workspace-private [Midnight_test_support] library. *)
 type official_fake_tool_lifecycle = {
   version_exit_code : int;
   version_stdout : string;
@@ -655,21 +655,6 @@ type official_serializer_tool_config = {
   serializer_version_arg : string option;
   serializer_fake_lifecycle : official_fake_serializer_lifecycle option;
 }
-val make_official_fake_tool_lifecycle :
-  ?version_exit_code:int ->
-  ?version_stdout:string ->
-  ?compatible_version_prefix:string ->
-  ?invocation_exit_code:int ->
-  ?outputs:(string * official_fake_tool_output_state) list ->
-  unit -> official_fake_tool_lifecycle
-val make_official_fake_serializer_lifecycle :
-  ?version_exit_code:int ->
-  ?version_stdout:string ->
-  ?compatible_version_prefix:string ->
-  ?invocation_exit_code:int ->
-  ?validation_exit_code:int ->
-  ?outputs:(string * official_fake_tool_output_state) list ->
-  unit -> official_fake_serializer_lifecycle
 val make_official_proof_runner_pin :
   ?source_uri:string ->
   ?content_digest:string ->
@@ -910,14 +895,6 @@ val official_text_candidate_path : string -> string
 val official_text_candidate_map_path : string -> string
 val official_ir_source_candidate_path : string -> string
 val official_ir_source_candidate_map_path : string -> string
-val fake_serializer_artifact_status_json :
-  path:string ->
-  artifact_kind:string ->
-  official_fake_tool_output_state ->
-  string option *
-  [> `Assoc of
-       (string * [> `Bool of bool | `Int of int | `Null | `String of string ])
-       list ]
 type official_serializer_candidate_input_report = {
   candidate_inputs_ready : bool;
   candidate_input_status : string;
@@ -963,29 +940,6 @@ val official_serializer_candidate_input_report_json :
          | `String of String.t ])
        list ] ->
   official_serializer_candidate_input_report
-type official_fake_serializer_lifecycle_result = {
-  fake_serializer_status : string;
-  fake_serializer_version_probe_status : string;
-  fake_serializer_candidate_input_status : string;
-  fake_serializer_invocation_status : string;
-  fake_serializer_artifact_validation_status : string;
-  fake_serializer_validation_command_status : string;
-  fake_serializer_version : string option;
-  fake_serializer_failures : string list;
-  fake_serializer_json : Yojson.Safe.t;
-}
-val official_fake_serializer_lifecycle_json :
-  requested_official:bool ->
-  candidate_input_report:official_serializer_candidate_input_report ->
-  circuits:string list ->
-  official_fake_serializer_lifecycle ->
-  official_fake_serializer_lifecycle_result
-val official_fake_serializer_lifecycle_disabled_json :
-  [> `Assoc of
-       (string *
-        [> `Bool of bool | `Int of int | `List of 'a list | `String of string
-        ])
-       list ]
 val read_file_if_exists : string -> string
 val remove_file_if_exists : string -> unit
 val run_captured_shell_command : string -> captured_command_result
@@ -1112,34 +1066,6 @@ val official_direct_circuit_proof_artifacts_json :
          | `String of string ])
        list ]
 val official_delegated_artifact_specs : string -> (string * string) list
-val fake_artifact_status_json :
-  path:string ->
-  artifact_kind:string ->
-  official_fake_tool_output_state ->
-  string option *
-  [> `Assoc of
-       (string * [> `Bool of bool | `Int of int | `Null | `String of string ])
-       list ]
-type official_fake_tool_lifecycle_result = {
-  fake_status : string;
-  fake_version_probe_status : string;
-  fake_invocation_status : string;
-  fake_artifact_validation_status : string;
-  fake_tool_version : string option;
-  fake_failures : string list;
-  fake_json : Yojson.Safe.t;
-}
-val official_fake_tool_lifecycle_json :
-  requested_official:bool ->
-  official_serializer_ready:bool ->
-  circuits:string list ->
-  official_fake_tool_lifecycle -> official_fake_tool_lifecycle_result
-val official_fake_tool_lifecycle_disabled_json :
-  [> `Assoc of
-       (string *
-        [> `Bool of bool | `Int of int | `List of 'a list | `String of string
-        ])
-       list ]
 val official_proof_tool_default_compile_command : string
 val official_proof_tool_compile_command :
   template:string ->

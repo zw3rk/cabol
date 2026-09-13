@@ -3317,7 +3317,7 @@ let run_fake_official_tool_lifecycle_case label lifecycle needles =
 let test_midnight_official_direct_fake_proof_tool_lifecycle _ =
   let make_lifecycle ?version_exit_code ?version_stdout
       ?compatible_version_prefix ?invocation_exit_code ?outputs () =
-    Cabol_midnight.Backend.make_official_fake_tool_lifecycle
+    Midnight_test_support.make_official_fake_tool_lifecycle
       ?version_exit_code ?version_stdout ?compatible_version_prefix
       ?invocation_exit_code ?outputs ()
   in
@@ -21650,7 +21650,7 @@ let test_midnight_official_direct_fake_serializer_lifecycle _ =
   let make_lifecycle ?version_exit_code ?version_stdout
       ?compatible_version_prefix ?invocation_exit_code ?validation_exit_code
       ?outputs () =
-    Cabol_midnight.Backend.make_official_fake_serializer_lifecycle
+    Midnight_test_support.make_official_fake_serializer_lifecycle
       ?version_exit_code ?version_stdout ?compatible_version_prefix
       ?invocation_exit_code ?validation_exit_code ?outputs ()
   in

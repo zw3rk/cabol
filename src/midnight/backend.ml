@@ -1920,30 +1920,9 @@ type official_serializer_tool_config = {
   serializer_fake_lifecycle : official_fake_serializer_lifecycle option;
 }
 
-let make_official_fake_tool_lifecycle ?(version_exit_code = 0)
-    ?(version_stdout = "fake-midnight-proof-tool 1.0")
-    ?compatible_version_prefix ?(invocation_exit_code = 0) ?(outputs = []) () =
-  {
-    version_exit_code;
-    version_stdout;
-    compatible_version_prefix;
-    invocation_exit_code;
-    outputs;
-  }
-
-let make_official_fake_serializer_lifecycle
-    ?(version_exit_code = 0)
-    ?(version_stdout = "fake-midnight-zkir-serializer 1.0")
-    ?compatible_version_prefix ?(invocation_exit_code = 0)
-    ?(validation_exit_code = 0) ?(outputs = []) () =
-  {
-    serializer_version_exit_code = version_exit_code;
-    serializer_version_stdout = version_stdout;
-    serializer_compatible_version_prefix = compatible_version_prefix;
-    serializer_invocation_exit_code = invocation_exit_code;
-    serializer_validation_exit_code = validation_exit_code;
-    serializer_outputs = outputs;
-  }
+(* M51: the fake lifecycle constructors moved to the workspace-private
+   [Midnight_test_support] library; the installed interface no longer
+   advertises them. *)
 
 let make_official_proof_runner_pin ?source_uri ?content_digest
     ?source_repository_ref ?binary_tool_name ?version_probe_command

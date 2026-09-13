@@ -22,3 +22,14 @@
   input_adapter
   replay_file
   cli_summary))
+
+; M51/M52: fake-tool lifecycle constructors and shared fake official-tool
+; scripts/pins for the Midnight test suites. Workspace-private (no
+; public_name) and unwrapped like adabasic_test_support: the installed
+; cabol.midnight interface must not advertise the fake-tool machinery, and
+; production code must never link this library.
+(library
+ (name midnight_test_support)
+ (wrapped false)
+ (modules midnight_test_support)
+ (libraries cabol.midnight))
