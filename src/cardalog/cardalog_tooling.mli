@@ -38,6 +38,13 @@ type compile_failure = {
   message : string;
 }
 
+(** L47 (defect campaign 2026-09-13): the bounded-auth manifest builder used
+    to [failwith] on an internal manifest encoding error with no top-level
+    handler, crashing the CLI with an unhandled exception. It now raises
+    this typed error, which the CLI boundary converts into a diagnostic
+    (CLOG-E-INTERNAL) and a non-zero exit. *)
+exception Manifest_internal_error of string
+
 (** One immutable, retained preparation of a native bounded-auth source file. *)
 type prepared_bounded_auth
 
@@ -61,6 +68,24 @@ val compile_bounded_auth_structured :
 val compile_public_structured :
   input_file:string -> output_file:string ->
   (compile_artifact, compile_failure) result
+
+(** L53 / LD-D2 bounded first step: the ONE canonical general-route plan
+    builder. [plan] renders its full evidence; [compile] prints its stamp
+    from the same builder — the plan prints exactly what compile lowers,
+    inventing no new evidence. *)
+type general_plan = {
+  input_file : string;
+  stamp : string;
+  residual_mode : string;
+  uplc_bytes : int;
+  compact_bytes : int;
+  source_map_bytes : int;
+  build_fingerprint : string;
+}
+
+val general_plan_of_artifact : input_file:string -> compile_artifact -> general_plan
+val general_plan_stamp : general_plan -> string
+val general_plan_render : general_plan -> string
 
 (** Direct bounded-auth projections.  The evidence operations return compact,
     deterministic JSON; [format_bounded_auth] and [map_bounded_auth] return

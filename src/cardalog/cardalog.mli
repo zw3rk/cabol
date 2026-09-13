@@ -36,6 +36,31 @@ val compile_smoke :
     to [Surface] or the RelCore compilation paths. *)
 module Syntax : module type of Syntax
 
+(** L46 (defect campaign 2026-09-13): the facade's own header promises
+    "smoke vertical path + ground fact store + RelCore + Surface", but these
+    aliases were not exported by this interface — dead names inside the
+    module. They are now exported honestly so the documented facade is the
+    real one. *)
+
+(** Ground fact store (W7): pure string-typed facts for host-side
+    projections. *)
+module Facts : module type of Facts
+
+(** RelCore residual facts/compilation, including the L5 pluc cost
+    measurement helpers. *)
+module RelCore : module type of Relcore
+
+(** The residual SC reference model (facts + W8/W11 surface model). *)
+module Residual_sc : module type of Residual_sc
+
+(** The W8…W11 line-oriented policy/explain surface the [cardalog] CLI
+    drives (parse, cardano-policy legs, narrowing-header routing). *)
+module Surface : module type of Surface
+
+(** Non-goal registry: the refusal codes and messages for out-of-bounds
+    programs (unbounded recursion, dynamic database, …). *)
+module Nongoal : module type of Nongoal
+
 (** Additive typed Horn IR. [Checked.check_program] retains source-order
     safety; [Checked.check_declarative_program] is the normal source-pipeline
     checker before [Planner.plan]. *)

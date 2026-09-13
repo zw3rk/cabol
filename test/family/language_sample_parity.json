@@ -458,8 +458,8 @@
       "language_version": "0.0.0",
       "source_discovery": {
         "extension": ".clog",
-        "recursive_count": 16,
-        "public_top_level_count": 5,
+        "recursive_count": 17,
+        "public_top_level_count": 6,
         "make_target": "examples-cardalog",
         "human_sources": [
           "examples/cardalog/bounded_auth.clog",
@@ -474,13 +474,14 @@
           "examples/cardalog/legacy/vault_host_fold.clog",
           "examples/cardalog/legacy/vault_s3_cancel.clog",
           "examples/cardalog/legacy/vault_s3_residual_sc.clog",
+          "examples/cardalog/line_always_accept.clog",
           "examples/cardalog/shared_paid_to.clog",
           "examples/cardalog/shared_signer.clog",
           "examples/cardalog/shared_signer_count.clog",
           "examples/cardalog/shared_valid_from.clog"
         ],
         "supplemental_family_count": 15,
-        "total_language_source_count": 31,
+        "total_language_source_count": 32,
         "supplemental_family_sources": [
           "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
           "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
@@ -1949,8 +1950,8 @@
               "status": "present",
               "value": {
                 "path": "examples/family/contracts/FC01-vesting/cardalog/port.clog",
-                "bytes": 278,
-                "sha256": "97fdbf7251239aa4c03a355aef652205aab34c074abf7ee436847e54d3556ef5"
+                "bytes": 304,
+                "sha256": "dc6aa06d1ae247465d2391170ff646caef2aade5ca68fde91d776b2dbf3b3759"
               }
             },
             "pretty_uplc": {
@@ -2551,8 +2552,8 @@
               "status": "present",
               "value": {
                 "path": "examples/family/contracts/FC01-vesting/karda/port.karda",
-                "bytes": 275,
-                "sha256": "5b7bd3af9576c8a6df3cc72f445d26a49127fbaab65d98df102556f723d0e0ab"
+                "bytes": 218,
+                "sha256": "4eb26ee8d0667108a683ecd5dc90641f32cb8f6706dc23a98f787e6e4aaacbce"
               }
             },
             "pretty_uplc": {

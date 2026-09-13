@@ -58,6 +58,19 @@
 module L = Cabol_common.Ledger_v3
 module Arts = Cabol_backend.Backend_artifacts
 
+(** L48 (defect campaign 2026-09-13): internal invariant refutations in the
+    residual SC surfaces raise this typed error carrying the refused
+    payload instead of [assert false]; the CLI boundary renders it as a
+    CLOG-E-INTERNAL diagnostic. Shared with [Residual_sc_surface] (which
+    already depends on this module). *)
+exception Internal_invariant of string
+
+(** The surrounding guard has already refused every [Error]; if one appears
+    anyway, report it through [Internal_invariant] instead of crashing. *)
+let invariant_unwrap ~site = function
+  | Ok value -> value
+  | Error payload -> raise (Internal_invariant (site ^ ": " ^ payload))
+
 let ( let* ) = Result.bind
 
 (* ---------- text helpers, same spelling as the residual surface ---------- *)
@@ -475,7 +488,14 @@ let parse (lines : (int * string) list) : (program, string * int option) result 
                                 variant binds _ or a variable; %s is not one"
                                f.L.name variant.L.variant_name
                                (pat_spelling other)))
-                | _ -> assert false
+                | (leftover_fields, leftover_args) ->
+                    raise
+                      (Internal_invariant
+                         (Printf.sprintf
+                            "residual_sc_narrowing: variant %s field/argument                              walk mismatch (fields %d, arguments %d)"
+                            variant.L.variant_name
+                            (List.length leftover_fields)
+                            (List.length leftover_args)))
               in
               match walk variant.L.variant_fields args with
               | Error m ->

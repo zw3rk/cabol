@@ -11,14 +11,10 @@ module BAC = Bounded_auth_cps
 module R = Cabol_backend.Residual_sc_pred
 module Dsl = Cabol_backend.Residual_line_dsl
 
+(* L51: shared line-sniffer (Syntax.looks_like_typed_declaration). *)
 let typed_shape src =
   let lines = String.split_on_char '\n' src in
-  let looks_typed line =
-    let t = String.lowercase_ascii (String.trim line) in
-    String.length t >= 5
-    && (String.sub t 0 5 = "pred " || String.sub t 0 5 = "pred\t")
-  in
-  List.exists looks_typed lines
+  List.exists Syntax.looks_like_typed_declaration lines
 
 let bounded_outcome compiled = BAC.compile_outcome compiled
 
@@ -3709,8 +3705,22 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
           ~source checked;
         try_sha256_signer_exact ?output_file ?optimization ~filename ~source
           checked;
-        Fc05_dispatch_family.try_compile ~filename ~source checked;
+        (* ADDENDUM (defect campaign 2026-09-13): the FC06 dispatch family
+           port must claim its marked programs (heads selected_claim +
+           selected_refund) BEFORE the FC05 generic two-leg discovery. The
+           FC05 generic recognizer matched any 4-rule/2-selection-pair
+           program and then refused the restored FC06 dispatch source with
+           CLOG-E2772 "expected one take/claim rule with a paid or validity
+           comparison" — even though that dedicated FC06 port fully
+           validates and lowers exactly this shape. Widening the FC05
+           is_claim_like predicate instead is structurally impossible: the
+           claim-leg validator refuses tx_validity_strict_after as an
+           unexplained extra predicate and the FC05 port has no lowering for
+           sha256_eq / claim_preimage. The FC06 port fail-closes (it returns
+           None when its marker heads are absent), so every other program
+           still reaches the FC05 generic discovery unchanged. *)
         Fc06_dispatch_family.try_compile ~filename ~source checked;
+        Fc05_dispatch_family.try_compile ~filename ~source checked;
         try_fc05_claim_exact ?output_file ?optimization ~filename ~source checked;
         try_fc05_cancel_exact ?output_file ?optimization ~filename ~source checked;
         try_custodian_cancel_exact ?output_file ?optimization ~filename ~source checked;

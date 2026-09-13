@@ -17,6 +17,10 @@ let project_root =
 
 let cardalog_exe = Filename.concat project_root "_build/default/src/cardalog/cardalog_main.exe"
 
+(* L45/L44/L47/L49/L53/RT-D1 hygiene: the CLI child's cwd is dune's test
+   cwd, so repo-relative argument paths must be rooted via [project_root]. *)
+let repo_path relative = Filename.concat project_root relative
+
 let bounded_auth_fixture =
   Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog"
 
@@ -36,6 +40,23 @@ let run args =
   let argv = Array.of_list (cardalog_exe :: args) in
   let stdout_channel, stdin_channel, stderr_channel =
     Unix.open_process_args_full cardalog_exe argv (Unix.environment ())
+  in
+  close_out stdin_channel;
+  let stdout = read_all stdout_channel in
+  let stderr = read_all stderr_channel in
+  let status = status_code (Unix.close_process_full (stdout_channel, stdin_channel, stderr_channel)) in
+  { stdout; stderr; status }
+
+(* L47: same as [run] with extra NAME=VALUE environment entries for the CLI
+   child (needed to export CABOL_CARDALOG_TEST_FAIL_MANIFEST). *)
+let run_with_env extra args =
+  let env =
+    Array.append (Unix.environment ())
+      (Array.of_list (List.map (fun (name, value) -> name ^ "=" ^ value) extra))
+  in
+  let argv = Array.of_list (cardalog_exe :: args) in
+  let stdout_channel, stdin_channel, stderr_channel =
+    Unix.open_process_args_full cardalog_exe argv env
   in
   close_out stdin_channel;
   let stdout = read_all stdout_channel in
@@ -241,7 +262,13 @@ let test_canonical_route source flagship expected_predicate _context =
     assert_bool "expected predicate declaration is retained"
       (List.exists (fun declaration -> json_string "name" declaration = expected_predicate) declarations);
     let facts_rules = json_member "facts_and_rules" json in
-    assert_bool "facts are retained" (List.length (json_list "facts" facts_rules) >= 0);
+    (* L52 (defect campaign 2026-09-13): this was the vacuous
+       [>= 0] — always true even when every canonical fact was dropped.
+       The exact canonical fact counts are pinned per flagship (matching
+       test_representative_evidence: fc01 0 facts, fc03 3, fc05 2). *)
+    let expected_facts = match flagship with "fc01" -> 0 | "fc03" -> 3 | _ -> 2 in
+    assert_equal ~msg:"canonical facts are retained with the exact count"
+      expected_facts (List.length (json_list "facts" facts_rules));
     assert_bool "rules are retained" (List.length (json_list "rules" facts_rules) > 0);
     let planner = json_member "planner" json in
     assert_bool "planner predicates are retained" (List.length (json_list "predicates" planner) > 0);
@@ -380,7 +407,12 @@ let test_representative_evidence _ =
     assert_scheduled_order "present" ["tx_signatory"; "authorized_signer"] [1; 0] (json_member "planner" json);
     assert_scheduled_order "threshold_met" ["present"; "<comparison>"] [0; 1] (json_member "planner" json);
     assert_bounds json [ "tx_signatory", 8; "authorized_signer", 8; "present", 8; "threshold_met", 1 ];
-    assert_source_map_counts json ~mapped:81 ~retained:77;
+    (* ADDENDUM (defect campaign 2026-09-13, controller-authorized re-pin):
+       pre-campaign base-reproduced drift — the fc03 canonical source map
+       gained 3 mapped sites (81 -> 84) and 2 retained-unemitted sites
+       (77 -> 79) from the 2026-09-12 compose-era changes. Re-pinned from
+       the live canonical plan output, never silently regenerated. *)
+    assert_source_map_counts json ~mapped:84 ~retained:79;
     assert_unavailable_reason json
   in
   let check_fc05 json =
@@ -1779,6 +1811,945 @@ let test_bounded_failure_compatibility _ =
      | Ok _ -> assert_failure "missing file unexpectedly prepared"
      | Error error -> error)
 
+(* ------------------------------------------------------------------ *)
+(* M45 — pluc shell-outs standardized on Pluc_process.run_contained.    *)
+(*                                                                       *)
+(* The L5 cost route (Relcore.pluc_cost_of_uplc) and the C7/C6b flat     *)
+(* serialization routes (Relcore.pluc_flat_encode, used by fc03/fc05)    *)
+(* used to shell out with Sys.command: no wall-clock bound on the cost   *)
+(* route, GNU-[timeout]-only spelling (always None on machines without   *)
+(* coreutils), and stderr discarded to /dev/null. The routes now run     *)
+(* inside the shared contained runner with a wall clock and captured     *)
+(* stderr. [~program]/[~wall_seconds] seams let these tests exercise the *)
+(* routes against stub executables without touching PATH.                *)
+
+let m45_with_stub ?(mode = 0o755) body f =
+  let path = Filename.temp_file "m45_pluc_stub_" ".sh" in
+  Fun.protect
+    (fun () ->
+      let oc = open_out path in
+      output_string oc ("#!/bin/sh\n" ^ body);
+      close_out oc;
+      Unix.chmod path mode;
+      f path)
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+
+(** M45 `+`: through the contained runner the cost route parses a real
+    cost line and the flat route yields flat bytes — the same result shape
+    the old shell-outs promised (cost: Ok {cpu; mem}; flat: Some bytes),
+    without GNU timeout. Without pluc the routes keep their honest
+    unavailable results (cost Error, flat None). *)
+let test_m45_pluc_routes_results_via_contained_runner _ctxt =
+  m45_with_stub "echo \"({cpu: 16100 | mem: 200})\"\n" (fun stub ->
+      match
+        Cabol_cardalog.Relcore.pluc_cost_of_uplc ~program:stub
+          ~wall_seconds:10.0 "(program)"
+      with
+      | Error message ->
+          assert_failure ("M45: cost route stub should report costs: " ^ message)
+      | Ok cost ->
+          let option_int = function
+            | Some n -> "Some " ^ string_of_int n
+            | None -> "None"
+          in
+          assert_equal ~printer:option_int (Some 16100) cost.cpu;
+          assert_equal ~printer:option_int (Some 200) cost.mem);
+  m45_with_stub "printf 'FLATBYTES'\n" (fun stub ->
+      match Cabol_cardalog.Relcore.pluc_flat_encode ~program:stub ~wall_seconds:10.0 "x" with
+      | None -> assert_failure "M45: flat route stub should yield flat bytes"
+      | Some bytes ->
+          assert_equal ~printer:string_of_int 9 (Bytes.length bytes);
+          assert_equal "FLATBYTES" (Bytes.to_string bytes));
+  if not (Cabol_cardalog.Relcore.pluc_on_path ()) then begin
+    match Cabol_cardalog.Relcore.pluc_cost_of_uplc "(program)" with
+    | Ok _ -> assert_failure "M45: cost route succeeded without pluc"
+    | Error _ -> ()
+  end
+
+(** M45 `−`: a failing pluc is bounded and its captured stderr lands in
+    the diagnostic (the old route printed a bare exit code and threw stderr
+    away); a hung pluc is killed at the wall clock instead of hanging the
+    suite forever. *)
+let test_m45_failing_or_hung_pluc_bounded_with_stderr _ctxt =
+  m45_with_stub "echo 'stub stderr complaint' >&2\nexit 3\n" (fun stub ->
+      match
+        Cabol_cardalog.Relcore.pluc_cost_of_uplc ~program:stub
+          ~wall_seconds:10.0 "(program)"
+      with
+      | Ok _ -> assert_failure "M45: failing stub must not yield costs"
+      | Error message -> (
+          assert_bool
+            "M45: diagnostic carries the exit code"
+            (contains message "exit 3");
+          assert_bool
+            "M45: diagnostic carries the captured stderr"
+            (contains message "stub stderr complaint")));
+  let started = Unix.gettimeofday () in
+  m45_with_stub "sleep 60\n" (fun stub ->
+      match
+        Cabol_cardalog.Relcore.pluc_cost_of_uplc ~program:stub
+          ~wall_seconds:1.0 "(program)"
+      with
+      | Ok _ -> assert_failure "M45: hung stub must not yield costs"
+      | Error message ->
+          assert_bool
+            "M45: timeout diagnostic names the wall clock"
+            (contains message "wall-clock limit exceeded"
+            || contains message "signal"));
+  let elapsed = Unix.gettimeofday () -. started in
+  assert_bool
+    (Printf.sprintf "M45: hung pluc bounded (took %.1fs)" elapsed)
+    (elapsed < 30.0)
+
+(** M45 R (reg_M45_contained_pluc_runner): the original defect — the flat
+    serialization route spelled its wall clock as a GNU-[timeout] shell
+    prefix, so on any machine without coreutils' [timeout] (macOS) it
+    returned None EVEN WITH a working pluc, and a hung pluc on the cost
+    route hung the whole suite with no wall clock at all. Regression: the
+    route produces bytes for a working pluc without any [timeout] binary
+    in its spelling, and is wall-clock bounded. *)
+let reg_M45_contained_pluc_runner _ctxt =
+  m45_with_stub "printf 'FLAT'\n" (fun stub ->
+      match Cabol_cardalog.Relcore.pluc_flat_encode ~program:stub ~wall_seconds:10.0 "x" with
+      | Some bytes -> assert_equal "FLAT" (Bytes.to_string bytes)
+      | None ->
+          assert_failure
+            "reg_M45: flat route still unavailable where GNU timeout is absent");
+  let started = Unix.gettimeofday () in
+  m45_with_stub "sleep 60\n" (fun stub ->
+      let result =
+        Cabol_cardalog.Relcore.pluc_cost_of_uplc ~program:stub
+          ~wall_seconds:1.0 "(program)"
+      in
+      assert_bool "reg_M45: hung cost route returns an Error, not a hang"
+        (match result with Error _ -> true | Ok _ -> false));
+  let elapsed = Unix.gettimeofday () -. started in
+  assert_bool
+    (Printf.sprintf "reg_M45: bounded wall clock (took %.1fs)" elapsed)
+    (elapsed < 30.0)
+
+(* ------------------------------------------------------------------ *)
+(* M46 — line-route fragment errors report the signer's real line.      *)
+(*                                                                       *)
+(* compile_cardano_program_public used to re-pin every fragment-build    *)
+(* error at line 1 (failure ~line:1), discarding signer_line even though *)
+(* the branch had it in hand. The branch now tags each step's error with *)
+(* the offending line. Cardalog_public_private is private, so the tests  *)
+(* drive the exported public-profile route compile_public_structured.    *)
+
+(** The reg_M46 repro: a 56-character non-hex signer literal on line 3.
+    normalize_source_keyhash refuses it with CLOG-E2013 at line 3; before
+    M46 the diagnostic was pinned at 1:1. *)
+let m46_repro_source =
+  "% FC02 line-route repro (M46 signer-line threading)\n\
+   tx_redeemer_message(\"release\").\n\
+   tx_signed_by(\"ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\").\n"
+
+(** Drives the public-profile route on the repro and returns the refusal's
+    code, message, and 1-based line. *)
+let m46_repro_refusal path =
+  match
+    Cardalog_tooling.compile_public_structured ~input_file:path
+      ~output_file:"m46_repro.uplc"
+  with
+  | Error failure ->
+      Some
+        ( failure.Cardalog_tooling.code,
+          failure.Cardalog_tooling.message,
+          failure.Cardalog_tooling.span.Syntax.start_pos.Syntax.line )
+  | Ok _ -> None
+
+(** M46 `+`: the fragment error reports the signer's line (3), with the
+    CLOG-E2013 refusal carried in the message, and the installed CLI's
+    public-profile family diagnostic lands on line 3 end to end. *)
+let test_m46_fragment_error_reports_signer_line _ctxt =
+  with_file ".clog" m46_repro_source (fun path ->
+      match m46_repro_refusal path with
+      | Some (_, message, line) ->
+          assert_bool
+            "M46: the refusal names CLOG-E2013"
+            (contains message "CLOG-E2013");
+          assert_equal ~msg:"M46: fragment error on the signer's line"
+            ~printer:string_of_int 3 line
+      | other ->
+          assert_failure
+            ("M46: expected the bad keyhash to be refused, got "
+            ^ match other with Some _ -> "a location-less error" | None -> "no error"));
+  let out = Filename.temp_file "m46_out_" ".uplc" in
+  let compact = Filename.temp_file "m46_compact_" ".uplc" in
+  let map = Filename.temp_file "m46_map_" ".json" in
+  let fingerprint = Filename.temp_file "m46_fp_" "" in
+  let blueprint = Filename.temp_file "m46_bp_" ".json" in
+  Fun.protect
+    (fun () ->
+      with_file ".clog" m46_repro_source (fun path ->
+          let result =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool "M46: public profile compile refuses the bad keyhash"
+            (result.status <> 0);
+          assert_bool
+            "M46: CLI family diagnostic spans the signer's line 3"
+            (contains result.stderr "\"line_start\":3")))
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+        [ out; compact; map; fingerprint; blueprint ])
+
+(** M46 `−`: line-1 pinning is gone — the same repro, whose failing step is
+    on line 3, must not produce any line-1 span anywhere in the CLI family
+    diagnostic. *)
+let test_m46_error_not_pinned_to_line_one _ctxt =
+  let out = Filename.temp_file "m46_out_" ".uplc" in
+  let compact = Filename.temp_file "m46_compact_" ".uplc" in
+  let map = Filename.temp_file "m46_map_" ".json" in
+  let fingerprint = Filename.temp_file "m46_fp_" "" in
+  let blueprint = Filename.temp_file "m46_bp_" ".json" in
+  Fun.protect
+    (fun () ->
+      with_file ".clog" m46_repro_source (fun path ->
+          let result =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool
+            "M46: line-1 pinning is gone from the family diagnostic"
+            (not (contains result.stderr "\"line_start\":1"));
+          assert_bool
+            "M46: the diagnostic still fails the compile"
+            (result.status <> 0)))
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+        [ out; compact; map; fingerprint; blueprint ])
+
+(** M46 R (reg_M46_signer_line_in_fragment_errors): the exact repro, at the
+    library boundary: the fragment-build error must carry the signer's line
+    (3), never the historical line-1 pin. *)
+let reg_M46_signer_line_in_fragment_errors _ctxt =
+  with_file ".clog" m46_repro_source (fun path ->
+      match m46_repro_refusal path with
+      | Some (code, message, line) ->
+          assert_bool
+            "reg_M46: repro still refused as CLOG-E2013"
+            (contains message "CLOG-E2013");
+          assert_bool
+            (Printf.sprintf
+               "reg_M46: original line-1 pin reproduced (diagnostic at line %d)"
+               line)
+            (line <> 1);
+          assert_equal ~msg:"reg_M46: diagnostic lands on the signer's line 3"
+            ~printer:string_of_int 3 line;
+          assert_bool
+            "reg_M46: the wrapper keeps a surface-phase code"
+            (contains code "CLOG")
+      | other ->
+          assert_failure
+            ("reg_M46: repro no longer refused — coverage lost ("
+            ^ match other with Some _ -> "location-less" | None -> "no error"
+            ^ ")"))
+
+(* ------------------------------------------------------------------ *)
+(* RT-D1 — narrowing-surface programs get a dedicated, honest route      *)
+(* refusal instead of the mis-describing CLOG-LC2-E-SHAPE "source        *)
+(* queries" text (runtime-verified C13/C14).                             *)
+
+(** C13 repro text (archived runtime evidence,
+    lode/critical-review/language-idiomaticity-review-2026-09-12/,
+    verification/cardalog.log C13): the FC01 vesting narrowing port. *)
+let rtd1_c13_fc01_port =
+  "% FC01 port — m8 narrowing: spending just-datum, vesting_datum fields.\n\
+   :- plutus(v3).\n\
+   :- context(Ctx).\n\
+   \n\
+   script(Ctx, spending(_Ref, just(D))),\n\
+   datum(D, vesting_datum(Beneficiary, Deadline)),\n\
+   tx(Ctx, Tx),\n\
+   signatories(Tx, Signers), member(Beneficiary, Signers),\n\
+   validity_from(Tx, From), From >= Deadline.\n"
+
+(** C14 repro text (same archived evidence, C14): the FC07 gift narrowing
+    port. *)
+let rtd1_c14_fc07_port =
+  "% FC07 gift — m8 narrowing: one-field gift_datum, then member of signers.\n\
+   :- plutus(v3).\n\
+   :- context(Ctx).\n\
+   \n\
+   script(Ctx, spending(_Ref, just(D))),\n\
+   datum(D, gift_datum(Beneficiary)),\n\
+   tx(Ctx, Tx),\n\
+   signatories(Tx, Signers), member(Beneficiary, Signers).\n"
+
+(** RT-D1 `+`: the supported routes are unchanged — bounded-auth still
+    compiles, the FC03 general route still compiles and plans, and a
+    genuine typed bounded-auth source query keeps its honest E-SHAPE
+    refusal (only NARROWING files move to the dedicated diagnostic). *)
+let test_rtd1_supported_routes_unchanged _ctxt =
+  with_file ".clog" rtd1_c13_fc01_port (fun _ -> ());
+  let out = Filename.temp_file "rtd1_ok_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let bounded =
+        run [ "compile"; repo_path "examples/cardalog/bounded_auth.clog"; "-o"; out ]
+      in
+      assert_equal ~msg:"RT-D1: bounded-auth route unchanged" ~printer:string_of_int
+        0 bounded.status;
+      let fc03 =
+        run
+          [
+            "compile";
+            (repo_path
+               "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog");
+            "-o"; out;
+          ]
+      in
+      assert_equal ~msg:"RT-D1: FC03 general route unchanged"
+        ~printer:string_of_int 0 fc03.status;
+      (* A typed bounded-auth source query is NOT a narrowing program: it
+         keeps the honest typed-route E-SHAPE refusal. *)
+      let typed_query =
+        "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+         pred allow_member(payment_key_hash::in) is semidet.\n\
+         pred authorized_now(payment_key_hash::out) is semidet.\n\
+         allow_member(alice).\n\
+         authorized_now(Key) :- tx_signatory(Key), allow_member(Key).\n\
+         ?- authorized_now(Key).\n"
+      in
+      with_file ".clog" typed_query (fun path ->
+          let refused = run [ "compile"; path ] in
+          assert_bool "RT-D1: typed source query still refused"
+            (refused.status <> 0);
+          assert_bool "RT-D1: typed query keeps the typed-route code"
+            (contains refused.stderr "CLOG-LC2-E-SHAPE");
+          assert_bool
+            "RT-D1: typed query is not mis-routed to the narrowing refusal"
+            (not (contains refused.stderr "CLOG-SC-NARROW-ROUTE"))))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** RT-D1 `−`: a narrowing file gets the honest, specific refusal — the
+    dedicated CLOG-SC-NARROW-ROUTE code naming the route the file needs —
+    never the mis-describing E-SHAPE text. *)
+let test_rtd1_narrowing_gets_dedicated_refusal _ctxt =
+  with_file ".clog" rtd1_c13_fc01_port (fun path ->
+      let result = run [ "compile"; path ] in
+      assert_bool "RT-D1: narrowing file refuses" (result.status <> 0);
+      assert_bool
+        "RT-D1: refusal carries the dedicated code"
+        (contains result.stderr "CLOG-SC-NARROW-ROUTE");
+      assert_bool
+        "RT-D1: refusal names the public --source narrowing route"
+        (contains result.stderr "--source");
+      assert_bool
+        "RT-D1: the mis-describing E-SHAPE text is gone"
+        (not (contains result.stderr "CLOG-LC2-E-SHAPE"));
+      assert_bool
+        "RT-D1: the source-query mis-description is gone"
+        (not (contains result.stderr "source queries are outside")));
+  with_file ".clog" rtd1_c14_fc07_port (fun path ->
+      let result = run [ "plan"; path ] in
+      assert_bool "RT-D1: plan refuses the narrowing file" (result.status <> 0);
+      assert_bool
+        "RT-D1: plan carries the dedicated code"
+        (contains result.stderr "CLOG-SC-NARROW-ROUTE");
+      assert_bool
+        "RT-D1: plan never emits the mis-describing text"
+        (not (contains result.stderr "source queries are outside")))
+
+(** RT-D1 R (reg_RT_D1_narrowing_route_refusal): the original C13/C14
+    repros, verbatim: both archived narrowing ports must refuse with the
+    dedicated diagnostic and never reappear as CLOG-LC2-E-SHAPE "source
+    queries". *)
+let reg_RT_D1_narrowing_route_refusal _ctxt =
+  List.iter
+    (fun (label, source) ->
+      with_file ".clog" source (fun path ->
+          let result = run [ "compile"; path ] in
+          assert_bool (label ^ ": refuses") (result.status <> 0);
+          assert_bool
+            (label ^ ": dedicated code")
+            (contains result.stderr "CLOG-SC-NARROW-ROUTE");
+          assert_bool
+            (label ^ ": mis-describing E-SHAPE never reappears")
+            (not (contains result.stderr "CLOG-LC2-E-SHAPE"))))
+    [ ("reg_RT_D1 C13 FC01 port", rtd1_c13_fc01_port);
+      ("reg_RT_D1 C14 FC07 port", rtd1_c14_fc07_port) ]
+
+(* ------------------------------------------------------------------ *)
+(* L47 — the bounded-auth manifest builder's internal failure is typed   *)
+(* and rendered as a diagnostic at the CLI boundary, not an unhandled    *)
+(* exception.                                                            *)
+
+(** L47 `+`: the normal route is unaffected — with the injection seam
+    unset, check builds its manifest and exits 0. *)
+let test_l47_normal_route_unaffected _ctxt =
+  let result = run [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ] in
+  assert_equal ~msg:"L47: normal check exits 0" ~printer:string_of_int 0
+    result.status;
+  assert_bool "L47: normal check still emits the manifest"
+    (contains result.stdout "cardalog.lc1a.manifest.v1")
+
+(** L47 `−`: the manifest failure becomes a diagnostic with its own code
+    (CLOG-E-INTERNAL) and a non-zero exit — never an unhandled exception. *)
+let test_l47_manifest_failure_is_diagnostic _ctxt =
+  let result =
+    run_with_env [ ("CABOL_CARDALOG_TEST_FAIL_MANIFEST", "1") ]
+      [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ]
+  in
+  assert_equal ~msg:"L47: injected failure exits 1" ~printer:string_of_int 1
+    result.status;
+  assert_bool
+    "L47: diagnostic carries the CLOG-E-INTERNAL code"
+    (contains result.stderr "CLOG-E-INTERNAL");
+  assert_bool
+    "L47: diagnostic carries the failure message"
+    (contains result.stderr "injected manifest failure")
+
+(** L47 R (reg_L47_manifest_failure_not_unhandled): the original repro —
+    before the fix the failwith escaped [let () = exit (main ())] as an
+    unhandled Failure with an OCaml backtrace on stderr. Regression: no
+    unhandled-exception signature remains. *)
+let reg_L47_manifest_failure_not_unhandled _ctxt =
+  let result =
+    run_with_env [ ("CABOL_CARDALOG_TEST_FAIL_MANIFEST", "1") ]
+      [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ]
+  in
+  assert_bool "reg_L47: exit is the diagnostic exit, not a crash"
+    (result.status = 1);
+  assert_bool
+    "reg_L47: no unhandled Failure exception escapes"
+    (not (contains result.stderr "Fatal error: exception Failure"));
+  assert_bool
+    "reg_L47: no unhandled-exception backtrace is printed"
+    (not (contains result.stderr "Raised at") && not (contains result.stderr "Re-raised at"))
+
+(* ------------------------------------------------------------------ *)
+(* L44 — compile --flagship is validated then deliberately ignored       *)
+(* (GEN-8). The silence was the defect: the ignore is now announced      *)
+(* loudly on stderr, naming the flag.                                    *)
+
+(** Drives [cardalog compile FILE --flagship fc01 -o OUT] and returns the
+    run record plus the output path. *)
+let l44_flagship_compile () =
+  let out = Filename.temp_file "l44_flagship_" ".uplc" in
+  let result =
+    run
+      [ "compile"; repo_path "examples/cardalog/bounded_auth.clog"; "--flagship"; "fc01";
+        "-o"; out ]
+  in
+  (result, out)
+
+(** L44 `+`: despite the ignored flag, the compile still succeeds and
+    emits real UPLC through the general route. *)
+let test_l44_flagship_compile_still_succeeds _ctxt =
+  let result, out = l44_flagship_compile () in
+  Fun.protect
+    (fun () ->
+      assert_equal ~msg:"L44: flagship compile exits 0"
+        ~printer:string_of_int 0 result.status;
+      assert_bool "L44: flagship compile emits non-empty UPLC"
+        (Sys.file_exists out
+        && (let ic = open_in out in
+            let n = in_channel_length ic in
+            close_in ic;
+            n > 0)))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** L44 `−`: silence is the defect — the ignored --flagship must produce a
+    loud stderr warning naming the flag. *)
+let test_l44_flagship_compile_warns_when_ignored _ctxt =
+  let result, out = l44_flagship_compile () in
+  Fun.protect
+    (fun () ->
+      assert_bool
+        "L44: the ignore is announced as a warning"
+        (contains result.stderr "warning:");
+      assert_bool
+        "L44: the warning names the exact flag"
+        (contains result.stderr "--flagship fc01"))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** L44 R (reg_L44_flagship_ignore_is_loud): the original defect — the
+    validated flag vanished silently into the general route. Regression:
+    the warning names the flag AND the compile still lowers (exit 0). *)
+let reg_L44_flagship_ignore_is_loud _ctxt =
+  let result, out = l44_flagship_compile () in
+  Fun.protect
+    (fun () ->
+      assert_bool
+        "reg_L44: warning names --flagship fc01"
+        (contains result.stderr "--flagship fc01");
+      assert_bool
+        "reg_L44: warning states the general-route ownership (GEN-8)"
+        (contains result.stderr "GEN-8");
+      assert_equal ~msg:"reg_L44: compile still succeeds" ~printer:string_of_int
+        0 result.status)
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(* ------------------------------------------------------------------ *)
+(* L49 — check --family-diagnostic is order-insensitive and documented.  *)
+
+(** L49 `+`: the documented order (flag before FILE) keeps working and
+    emits the manifest. *)
+let test_l49_check_family_diagnostic_first_position _ctxt =
+  let result =
+    run
+      [ "check"; "--family-diagnostic"; repo_path "examples/cardalog/bounded_auth.clog" ]
+  in
+  assert_equal ~msg:"L49: documented order exits 0" ~printer:string_of_int 0
+    result.status;
+  assert_bool "L49: documented order emits the manifest"
+    (contains result.stdout "cardalog.lc1a.manifest.v1")
+
+(** L49 `−`: the wrong order used to die with "unknown option
+    \"--family-diagnostic\""; it now behaves identically, and a missing FILE
+    still gets a clear diagnostic. *)
+let test_l49_check_family_diagnostic_any_position _ctxt =
+  let after =
+    run
+      [ "check"; repo_path "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
+  in
+  assert_equal ~msg:"L49: flag after FILE exits 0" ~printer:string_of_int 0
+    after.status;
+  assert_bool "L49: flag after FILE emits the manifest"
+    (contains after.stdout "cardalog.lc1a.manifest.v1");
+  let missing = run [ "check"; "--family-diagnostic" ] in
+  assert_bool "L49: missing FILE still refused" (missing.status <> 0);
+  assert_bool "L49: missing FILE diagnostic is clear"
+    (contains missing.stderr "missing FILE")
+
+(** L49 R (reg_L49_check_family_diagnostic_order_insensitive): both orders
+    produce byte-identical manifests and the usage text documents the flag
+    position-insensitively. *)
+let reg_L49_check_family_diagnostic_order_insensitive _ctxt =
+  let before =
+    run
+      [ "check"; "--family-diagnostic"; repo_path "examples/cardalog/bounded_auth.clog" ]
+  in
+  let after =
+    run
+      [ "check"; repo_path "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
+  in
+  assert_bool "reg_L49: both orders emit byte-identical manifests"
+    (String.equal before.stdout after.stdout);
+  let help = run [ "help" ] in
+  assert_bool
+    "reg_L49: usage documents check FILE [--family-diagnostic]"
+    (contains help.stderr "cardalog check FILE [--family-diagnostic]")
+
+(* ------------------------------------------------------------------ *)
+(* L50 — one legacy-refusal code per semantic class across entries.      *)
+
+(** The reg_L50 legacy repro (retired plain sum-threshold line surface). *)
+let l50_legacy_source =
+  "% payment_threshold.clog — CardaLog plain sum-threshold example.\n\
+   PREDICATE payment.\n\
+   COLUMN 0.\n\
+   FACT payment(10).\n\
+   FACT payment(20).\n\
+   THRESHOLD 25.\n"
+
+(** L50 `+`: both entries emit CLOG-LC2-E-LEGACY for the same legacy
+    class — the default compile route and the public --source profile. *)
+let test_l50_legacy_code_unified_across_entries _ctxt =
+  with_file ".clog" l50_legacy_source (fun path ->
+      let default_route = run [ "compile"; path ] in
+      assert_bool "L50: default route refuses the legacy class"
+        (default_route.status <> 0);
+      assert_bool
+        "L50: default route uses CLOG-LC2-E-LEGACY"
+        (contains default_route.stderr "CLOG-LC2-E-LEGACY");
+      let out = Filename.temp_file "l50_out_" ".uplc" in
+      let compact = Filename.temp_file "l50_compact_" ".uplc" in
+      let map = Filename.temp_file "l50_map_" ".json" in
+      let fingerprint = Filename.temp_file "l50_fp_" "" in
+      let blueprint = Filename.temp_file "l50_bp_" ".json" in
+      Fun.protect
+        (fun () ->
+          let public_route =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool "L50: public profile refuses the legacy class"
+            (public_route.status <> 0);
+          assert_bool
+            "L50: public profile uses the SAME CLOG-LC2-E-LEGACY code"
+            (contains public_route.stderr "CLOG-LC2-E-LEGACY"))
+        ~finally:(fun () ->
+          List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+            [ out; compact; map; fingerprint; blueprint ]))
+
+(** L50 `−`: the E-SHAPE code keeps its own class — a non-legacy,
+    unrecognized source is still CLOG-LC2-E-SHAPE, never laundered into
+    the legacy narrative. *)
+let test_l50_nonlegacy_unrouted_keeps_eshape _ctxt =
+  let source = "% not legacy, not a public program\ntx_paid_to(\"ben\", 40).\n" in
+  with_file ".clog" source (fun path ->
+      let out = Filename.temp_file "l50_out_" ".uplc" in
+      let compact = Filename.temp_file "l50_compact_" ".uplc" in
+      let map = Filename.temp_file "l50_map_" ".json" in
+      let fingerprint = Filename.temp_file "l50_fp_" "" in
+      let blueprint = Filename.temp_file "l50_bp_" ".json" in
+      Fun.protect
+        (fun () ->
+          let public_route =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool "L50: unrouted non-legacy source still refuses"
+            (public_route.status <> 0);
+          assert_bool
+            "L50: keeps CLOG-LC2-E-SHAPE for its own class"
+            (contains public_route.stderr "CLOG-LC2-E-SHAPE");
+          assert_bool
+            "L50: no legacy laundering"
+            (not (contains public_route.stderr "CLOG-LC2-E-LEGACY")))
+        ~finally:(fun () ->
+          List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+            [ out; compact; map; fingerprint; blueprint ]))
+
+(** L50 R (reg_L50_legacy_refusal_code_one_class): the original divergence —
+    the same legacy file got CLOG-LC2-E-SHAPE on the public profile while
+    the default route said CLOG-LC2-E-LEGACY. Regression: the codes agree
+    on both entries for the exact repro. *)
+let reg_L50_legacy_refusal_code_one_class _ctxt =
+  with_file ".clog" l50_legacy_source (fun path ->
+      let default_route = run [ "compile"; path ] in
+      assert_bool
+        "reg_L50: default route legacy code"
+        (contains default_route.stderr "CLOG-LC2-E-LEGACY");
+      let out = Filename.temp_file "l50_out_" ".uplc" in
+      let compact = Filename.temp_file "l50_compact_" ".uplc" in
+      let map = Filename.temp_file "l50_map_" ".json" in
+      let fingerprint = Filename.temp_file "l50_fp_" "" in
+      let blueprint = Filename.temp_file "l50_bp_" ".json" in
+      Fun.protect
+        (fun () ->
+          let public_route =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool
+            "reg_L50: the E-SHAPE mis-classification is gone"
+            (not (contains public_route.stderr "\"CLOG-LC2-E-SHAPE\""));
+          assert_bool
+            "reg_L50: public route agrees on CLOG-LC2-E-LEGACY"
+            (contains public_route.stderr "CLOG-LC2-E-LEGACY"))
+        ~finally:(fun () ->
+          List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+            [ out; compact; map; fingerprint; blueprint ]))
+
+(* ------------------------------------------------------------------ *)
+(* L45 — the line route has a compiled example wired into the lane suite.*)
+
+let l45_example = "examples/cardalog/line_always_accept.clog"
+
+let l45_example_path = lazy (repo_path l45_example)
+
+(** L45 `+`: the line-route example compiles via the installed CLI and
+    emits real UPLC. *)
+let test_l45_line_route_example_compiles _ctxt =
+  let out = Filename.temp_file "l45_line_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let result = run [ "compile"; (repo_path l45_example); "-o"; out ] in
+      assert_equal ~msg:"L45: line-route example compiles"
+        ~printer:string_of_int 0 result.status;
+      assert_bool "L45: compiled non-empty UPLC"
+        (Sys.file_exists out
+        && (let ic = open_in out in
+            let n = in_channel_length ic in
+            close_in ic;
+            n > 0)))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** L45 `−`: n/a — an example has no refusal path. The failure direction is
+    coverage loss: if the example file or its compile route breaks, the `+`
+    and R assertions fail the suite. *)
+
+(** L45 R (reg_L45_line_route_example_wired): the example is wired into the
+    lane suite — the file exists on the shipped examples path and compiles
+    deterministically through the line route (two runs, identical UPLC). *)
+let reg_L45_line_route_example_wired _ctxt =
+  assert_bool "reg_L45: the line-route example is shipped"
+    (Sys.file_exists (Lazy.force l45_example_path));
+  let out_a = Filename.temp_file "l45_a_" ".uplc" in
+  let out_b = Filename.temp_file "l45_b_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let a = run [ "compile"; (Lazy.force l45_example_path); "-o"; out_a ] in
+      let b = run [ "compile"; (Lazy.force l45_example_path); "-o"; out_b ] in
+      assert_equal ~msg:"reg_L45: first compile exits 0" ~printer:string_of_int
+        0 a.status;
+      assert_equal ~msg:"reg_L45: second compile exits 0" ~printer:string_of_int
+        0 b.status;
+      let digest path =
+        let ic = open_in_bin path in
+        Fun.protect
+          (fun () -> really_input_string ic (in_channel_length ic))
+          ~finally:(fun () -> close_in_noerr ic)
+      in
+      assert_equal ~msg:"reg_L45: deterministic line-route UPLC"
+        (digest out_a) (digest out_b))
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with Sys_error _ -> ()) [ out_a; out_b ])
+
+(* ------------------------------------------------------------------ *)
+(* L48 — internal invariant refutations report instead of crashing.      *)
+(*                                                                       *)
+(* The six guarded `assert false` refutations (residual_sc_surface x4,   *)
+(* residual_sc_narrowing x1, cardalog_main dispatch x1) now raise/carry   *)
+(* typed internal errors with the refused payload, rendered as           *)
+(* CLOG-E-INTERNAL diagnostics at the CLI boundary.                      *)
+
+(** L48 `+`: supported routes are unaffected — the bounded-auth check route
+    and the line-route compile both still work (no invariant fires on any
+    supported input). *)
+let test_l48_supported_routes_unaffected _ctxt =
+  let checked = run [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ] in
+  assert_equal ~msg:"L48: check route unaffected" ~printer:string_of_int 0
+    checked.status;
+  let out = Filename.temp_file "l48_line_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let compiled =
+        run [ "compile"; repo_path "examples/cardalog/line_always_accept.clog"; "-o"; out ]
+      in
+      assert_equal ~msg:"L48: line-route compile unaffected"
+        ~printer:string_of_int 0 compiled.status)
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** L48 `−`: the impossible-now-refused path REPORTS — the unwraps raise the
+    typed internal error carrying the refused payload, not a bare assert. *)
+let test_l48_invariant_carries_payload _ctxt =
+  let probe unwrap =
+    try
+      unwrap ();
+      assert_failure "L48: the refused Error was silently accepted"
+    with exn ->
+      let text = Printexc.to_string exn in
+      assert_bool
+        "L48: typed internal invariant error (not an assert)"
+        (contains text "Internal_invariant");
+      assert_bool
+        "L48: the refused payload is carried"
+        (contains text "boom payload")
+  in
+  probe (fun () ->
+      ignore
+        (Cabol_cardalog.Residual_sc_narrowing.invariant_unwrap ~site:"probe:narrow"
+           (Error "boom payload")));
+  probe (fun () ->
+      ignore
+        (Cabol_cardalog.Residual_sc_surface.invariant_unwrap ~site:"probe:surface"
+           (Error "boom payload")))
+
+(** L48 R (reg_L48_internal_invariant_not_assert): the original defect was
+    `assert false` — an Assert_failure (or assertion) crash with no
+    payload. Regression: the typed error is the one raised at every former
+    refutation site, and its message carries the site label. *)
+let reg_L48_internal_invariant_not_assert _ctxt =
+  let probe site expected_site =
+    try
+      ignore (Cabol_cardalog.Residual_sc_narrowing.invariant_unwrap ~site (Error "x"));
+      assert_failure "reg_L48: invariant unwrap did not refuse"
+    with exn ->
+      let text = Printexc.to_string exn in
+      assert_bool
+        "reg_L48: not the old Assert_failure crash"
+        (not (contains text "Assert_failure") && not (contains text "assert_failure"));
+      assert_bool
+        "reg_L48: the site label names the former refutation point"
+        (contains text expected_site)
+  in
+  probe "probe:narrowing-variant-walk" "probe:narrowing-variant-walk";
+  probe "probe:surface-record-fields" "probe:surface-record-fields"
+
+(* ------------------------------------------------------------------ *)
+(* L53 / LD-D2 bounded step — plan and compile share ONE canonical plan   *)
+(* builder; the general-route plan prints what compile lowers, plus the   *)
+(* artifact evidence; the not-real bounds.signatories plan field is gone. *)
+
+let l53_fc03_port = "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog"
+
+(** L53 `+`: the general-route plan prints exactly what compile lowers —
+    the artifact identity (stamp, residual mode, byte counts, build
+    fingerprint) from the same canonical builder compile prints from. *)
+let test_l53_general_plan_prints_what_compile_lowers _ctxt =
+  let result = run [ "plan"; (repo_path l53_fc03_port) ] in
+  assert_equal ~msg:"L53: general plan exits 0" ~printer:string_of_int 0
+    result.status;
+  List.iter
+    (fun needle ->
+      assert_bool
+        ("L53: plan evidence carries " ^ needle)
+        (contains result.stdout needle))
+    [ "file="; "route=general"; "stamp="; "residual_mode=";
+      "uplc_bytes="; "compact_bytes="; "source_map_bytes=";
+      "build_fingerprint=" ];
+  assert_bool "L53: plan evidence is non-empty"
+    (contains result.stdout "uplc_bytes=0" |> not)
+
+(** L53 `−`: the not-real bounds.signatories plan field is omitted — the
+    bounded-route plan and the check manifest no longer present the
+    constant enrolled cap beside the measured allow/deny bounds. *)
+let test_l53_signatories_field_omitted _ctxt =
+  let planned = run [ "plan"; repo_path "examples/cardalog/bounded_auth.clog" ] in
+  assert_equal ~msg:"L53: bounded plan exits 0" ~printer:string_of_int 0
+    planned.status;
+  assert_bool "L53: plan bounds omit the not-real signatories field"
+    (not (contains planned.stdout "\"signatories\""));
+  assert_bool "L53: the measured bounds are retained"
+    (contains planned.stdout "\"allow\"" && contains planned.stdout "\"derived\"");
+  let checked = run [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ] in
+  assert_equal ~msg:"L53: check exits 0" ~printer:string_of_int 0 checked.status;
+  assert_bool "L53: manifest bounds omit the signatories field too"
+    (not (contains checked.stdout "\"signatories\""))
+
+(** L53 R (reg_L53_plan_compile_golden_pair): plan and compile agree — the
+    plan's stamped artifact identity matches what compile actually writes:
+    same stamp and the plan's uplc_bytes equals the byte length of the
+    compiled output. *)
+let reg_L53_plan_compile_golden_pair _ctxt =
+  let planned = run [ "plan"; (repo_path l53_fc03_port) ] in
+  assert_equal ~msg:"reg_L53: plan exits 0" ~printer:string_of_int 0
+    planned.status;
+  let extract prefix =
+    match
+      List.find_opt
+        (fun line -> String.length line >= String.length prefix
+                     && String.sub line 0 (String.length prefix) = prefix)
+        (String.split_on_char '\n' planned.stdout)
+    with
+    | Some line -> String.sub line (String.length prefix)
+                       (String.length line - String.length prefix)
+    | None -> assert_failure ("reg_L53: plan missing " ^ prefix)
+  in
+  let plan_stamp = extract "stamp=" in
+  let plan_bytes = int_of_string (extract "uplc_bytes=") in
+  let plan_fingerprint = extract "build_fingerprint=" in
+  assert_equal 32 (String.length plan_fingerprint);
+  let out = Filename.temp_file "l53_golden_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let compiled = run [ "compile"; (repo_path l53_fc03_port); "-o"; out ] in
+      assert_equal ~msg:"reg_L53: compile exits 0" ~printer:string_of_int 0
+        compiled.status;
+      let compile_stamp =
+        (String.concat "" (List.filter_map
+            (fun line ->
+              if String.length line >= 6 && String.sub line 0 6 = "stamp="
+              then Some (String.sub line 6 (String.length line - 9))
+              else None)
+            (String.split_on_char '\n' compiled.stdout)))
+      in
+      assert_equal ~msg:"reg_L53: plan and compile agree on the stamp"
+        plan_stamp compile_stamp;
+      let ic = open_in_bin out in
+      let n = in_channel_length ic in
+      close_in ic;
+      (* publish_compile_artifact newline-terminates the pretty text, so the
+         file is the plan's counted UPLC plus at most one trailing newline. *)
+      assert_bool
+        (Printf.sprintf
+           "reg_L53: plan uplc_bytes matches the lowered output (plan %d, file %d)"
+           plan_bytes n)
+        (n = plan_bytes || n = plan_bytes + 1))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(* ------------------------------------------------------------------ *)
+(* M56 lane switch — cardalog's local hex decoders (surface hex_bytes,    *)
+(* checked decode_payment_key_hash_literal) now delegate to the canonical *)
+(* Cabol_common.Hex.decode (empty input rejected, deliberate change).     *)
+
+let m56_hex_literal =
+  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+(** M56 `+`: a valid 56-hex payment_key_hash literal decodes and compiles
+    end to end through the switched decoder (the shipped shared_signer
+    example is exactly this shape). *)
+let test_m56_valid_keyhash_decodes _ctxt =
+  let out = Filename.temp_file "m56_ok_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let source =
+        Printf.sprintf
+          "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+           pred allow_member(payment_key_hash::in) is semidet.\n\
+           pred blocked_member(payment_key_hash::in) is semidet.\n\
+           pred authorized_now(payment_key_hash::out) is semidet.\n\
+           allow_member(\"%s\").\n\
+           authorized_now(Key) :- tx_signatory(Key), allow_member(Key),\
+             not blocked_member(Key).\n"
+          m56_hex_literal
+      in
+      with_file ".clog" source (fun path ->
+          let result = run [ "compile"; path; "-o"; out ] in
+          assert_equal ~msg:"M56: valid keyhash literal compiles"
+            ~printer:string_of_int 0 result.status;
+          assert_bool "M56: non-empty UPLC emitted"
+            (Sys.file_exists out
+            && (let ic = open_in out in
+                let n = in_channel_length ic in
+                close_in ic;
+                n > 0))))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** M56 `−`: a 56-character non-hex literal is refused with the pinned
+    keyhash message — the switched decoder's rejection keeps the exact
+    diagnostic. *)
+let test_m56_nonhex_keyhash_refused _ctxt =
+  let source =
+    "pred allow_member(payment_key_hash::in) is semidet.\n\
+     allow_member(\"ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\").\n"
+  in
+  with_file ".clog" source (fun path ->
+      let result = run [ "check"; path ] in
+      assert_bool "M56: non-hex keyhash refused" (result.status <> 0);
+      assert_bool
+        "M56: the pinned keyhash message is kept"
+        (contains result.stderr
+           "quoted payment_key_hash literal must be exactly 56 hexadecimal \
+            characters (28 bytes)"))
+
+(** M56 R (reg_M56_cardalog_hex_canonical_contract): the deliberate contract
+    change the lane switch imports — the canonical decoder rejects empty and
+    odd-length input where cardalog's old surface copy accepted the empty
+    string as a zero-byte digest — while keeping both hex cases valid. *)
+let reg_M56_cardalog_hex_canonical_contract _ctxt =
+  let decode = Cabol_common.Hex.decode in
+  assert_bool "reg_M56: empty input is rejected" (decode "" = None);
+  assert_bool "reg_M56: odd-length input is rejected" (decode "abc" = None);
+  assert_bool "reg_M56: non-hex digits are rejected" (decode "zz" = None);
+  let upper = decode "AABB" in
+  assert_bool "reg_M56: uppercase hex accepted" (upper <> None);
+  assert_equal ~msg:"reg_M56: uppercase decodes to the same bytes"
+    (Option.get (decode "aabb")) (Option.get upper);
+  let known = decode "00ff10" in
+  assert_bool "reg_M56: known bytes decode" (known <> None);
+  assert_equal ~msg:"reg_M56: byte values"
+    "\x00\xff\x10" (Bytes.to_string (Option.get known))
+
+(* ------------------------------------------------------------------ *)
+
 let suite =
   "cardalog C8 tooling CLI" >::: [
     "strict arguments" >:: test_strict_arguments;
@@ -1819,6 +2790,81 @@ let suite =
     "bounded deterministic and no writes" >:: test_bounded_determinism_and_no_writes;
     "bounded uncosted" >:: test_bounded_uncosted_accept_and_reject;
     "bounded failure compatibility" >:: test_bounded_failure_compatibility;
+    (* M45 — pluc routes through Pluc_process.run_contained *)
+    "M45 pluc routes keep results through the contained runner"
+      >:: test_m45_pluc_routes_results_via_contained_runner;
+    "M45 failing or hung pluc is bounded with stderr in the diagnostic"
+      >:: test_m45_failing_or_hung_pluc_bounded_with_stderr;
+    "M45 reg: contained pluc runner (GNU-timeout independence + wall clock)"
+      >:: reg_M45_contained_pluc_runner;
+    (* M46 — line-route fragment errors keep the signer's line *)
+    "M46 fragment error reports the signer's line"
+      >:: test_m46_fragment_error_reports_signer_line;
+    "M46 fragment error is not pinned at line 1"
+      >:: test_m46_error_not_pinned_to_line_one;
+    "M46 reg: signer line threaded into fragment errors"
+      >:: reg_M46_signer_line_in_fragment_errors;
+    (* RT-D1 — narrowing programs get the dedicated honest route refusal *)
+    "RT-D1 supported routes unchanged"
+      >:: test_rtd1_supported_routes_unchanged;
+    "RT-D1 narrowing file gets the dedicated refusal, never E-SHAPE"
+      >:: test_rtd1_narrowing_gets_dedicated_refusal;
+    "RT-D1 reg: C13/C14 narrowing repros refuse honestly"
+      >:: reg_RT_D1_narrowing_route_refusal;
+    (* L47 — typed manifest failure at the CLI boundary *)
+    "L47 normal manifest route unaffected"
+      >:: test_l47_normal_route_unaffected;
+    "L47 injected manifest failure becomes a diagnostic"
+      >:: test_l47_manifest_failure_is_diagnostic;
+    "L47 reg: manifest failure is never an unhandled exception"
+      >:: reg_L47_manifest_failure_not_unhandled;
+    (* L44 — the ignored --flagship warns loudly *)
+    "L44 flagship compile still succeeds via the general route"
+      >:: test_l44_flagship_compile_still_succeeds;
+    "L44 ignored --flagship warns on stderr"
+      >:: test_l44_flagship_compile_warns_when_ignored;
+    "L44 reg: the ignored flag is named loudly"
+      >:: reg_L44_flagship_ignore_is_loud;
+    (* L49 — check --family-diagnostic order-insensitive + documented *)
+    "L49 check --family-diagnostic documented order"
+      >:: test_l49_check_family_diagnostic_first_position;
+    "L49 check --family-diagnostic any position"
+      >:: test_l49_check_family_diagnostic_any_position;
+    "L49 reg: both orders identical and documented"
+      >:: reg_L49_check_family_diagnostic_order_insensitive;
+    (* L50 — one legacy-refusal code per semantic class *)
+    "L50 legacy code unified across entries"
+      >:: test_l50_legacy_code_unified_across_entries;
+    "L50 non-legacy unrouted source keeps E-SHAPE"
+      >:: test_l50_nonlegacy_unrouted_keeps_eshape;
+    "L50 reg: legacy refusal code one class"
+      >:: reg_L50_legacy_refusal_code_one_class;
+    (* L45 — the line route has a compiled example *)
+    "L45 line-route example compiles via the CLI"
+      >:: test_l45_line_route_example_compiles;
+    "L45 reg: line-route example wired into the lane suite"
+      >:: reg_L45_line_route_example_wired;
+    (* L48 — internal invariants report instead of crashing *)
+    "L48 supported routes unaffected by the typed invariants"
+      >:: test_l48_supported_routes_unaffected;
+    "L48 refused payload carried by the typed internal error"
+      >:: test_l48_invariant_carries_payload;
+    "L48 reg: typed invariant error, never assert"
+      >:: reg_L48_internal_invariant_not_assert;
+    (* L53 — plan/compile share one canonical plan builder *)
+    "L53 general plan prints what compile lowers"
+      >:: test_l53_general_plan_prints_what_compile_lowers;
+    "L53 not-real signatories plan field is omitted"
+      >:: test_l53_signatories_field_omitted;
+    "L53 reg: plan/compile golden pair agrees"
+      >:: reg_L53_plan_compile_golden_pair;
+    (* M56 lane switch — canonical hex decode *)
+    "M56 valid keyhash literal decodes and compiles"
+      >:: test_m56_valid_keyhash_decodes;
+    "M56 non-hex keyhash refused with the pinned message"
+      >:: test_m56_nonhex_keyhash_refused;
+    "M56 reg: canonical hex contract (empty rejected)"
+      >:: reg_M56_cardalog_hex_canonical_contract;
   ]
 
 let () = run_test_tt_main suite

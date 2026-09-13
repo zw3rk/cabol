@@ -3,6 +3,13 @@ module Backend = Cabol_backend
 module Fixture = Cabol_kernel.Sc_fixture
 module U = Cabol_uplc.Uplc_ast
 
+(** L47 (defect campaign 2026-09-13): [bounded_manifest] used to [failwith]
+    when the semantic checked program could not be round-tripped, and the
+    CLI had no top-level handler — an unhandled [Failure] crash. The
+    failure is now typed and converted to a CLOG-E-INTERNAL diagnostic at
+    the [cardalog_main] boundary. *)
+exception Manifest_internal_error of string
+
 let field name value = (name, value)
 let obj fields = `Assoc fields
 let list values = `List values
@@ -1043,6 +1050,42 @@ let residual_mode_value = function
   | None -> null
   | Some mode -> str (Backend.Backend_artifacts.string_of_residual_mode mode)
 
+(* L53 / LD-D2 bounded first step (defect campaign 2026-09-13): the ONE
+   canonical general-route plan builder. Plan and compile both derive their
+   printed evidence from the same compiled artifact: the plan prints
+   exactly what compile lowers — the artifact identity (stamp, residual
+   mode, byte counts, build fingerprint) — and invents no new evidence. *)
+type general_plan = {
+  input_file : string;
+  stamp : string;
+  residual_mode : string;
+  uplc_bytes : int;
+  compact_bytes : int;
+  source_map_bytes : int;
+  build_fingerprint : string;
+}
+
+let general_plan_of_artifact ~input_file (artifact : compile_artifact) :
+    general_plan =
+  { input_file;
+    stamp = Backend.Backend_artifacts.cli_stamp_of_option artifact.residual_mode;
+    residual_mode =
+      (match artifact.residual_mode with
+       | Some mode -> Backend.Backend_artifacts.string_of_residual_mode mode
+       | None -> "none");
+    uplc_bytes = String.length artifact.uplc_text;
+    compact_bytes = String.length artifact.compact_uplc;
+    source_map_bytes = String.length artifact.source_map;
+    build_fingerprint = artifact.build_fingerprint }
+
+let general_plan_stamp (plan : general_plan) : string = plan.stamp
+
+let general_plan_render (plan : general_plan) : string =
+  Printf.sprintf
+    "file=%s\nroute=general\nstamp=%s\nresidual_mode=%s\nuplc_bytes=%d\ncompact_bytes=%d\nsource_map_bytes=%d\nbuild_fingerprint=%s\n"
+    plan.input_file plan.stamp plan.residual_mode plan.uplc_bytes
+    plan.compact_bytes plan.source_map_bytes plan.build_fingerprint
+
 let predicate_stratum (plan : Bounded_auth_plan.candidate) name =
   match List.find_opt (fun (predicate : Planner.predicate_plan) -> predicate.name = name)
           plan.analysis.Cardano_relations.planner.predicates with
@@ -1068,9 +1111,12 @@ let bounded_plan_evidence (plan : Bounded_auth_plan.candidate) =
                               field "deny" (str plan.deny_declaration.name);
                               field "derived" (str plan.derived_declaration.name);
                               field "tx_signatory" (str plan.tx_signatory.name) ]);
+    (* L53/LD-D2: the "signatories" bound is omitted — unlike allow/deny it
+       is not derived from the program (it is the constant enrolled cap),
+       and presenting it beside the measured bounds invited a misreading.
+       The enrolled cap itself remains enforced in the fragment. *)
     field "bounds" (obj [ field "allow" (z plan.bounds.allow); field "deny" (z plan.bounds.deny);
-                          field "derived" (z plan.bounds.derived);
-                          field "signatories" (z plan.bounds.signatories) ]);
+                          field "derived" (z plan.bounds.derived) ]);
     field "eligible_keys" (list (List.map (fun key -> str (Bytes.to_string key)) plan.eligible_keys));
     field "scheduled_goals" scheduled_goals;
     field "naf" (obj [ field "predicate" (str plan.naf_goal.goal.atom.predicate);
@@ -1086,8 +1132,17 @@ let bounded_manifest ~input_file ~source ~(plan : Bounded_auth_plan.candidate) ~
   let checked_program =
     match json_value_of_string "semantic checked program" (semantic_checked_program plan.checked_program) with
     | Ok value -> value
-    | Error message -> failwith message
+    | Error message -> raise (Manifest_internal_error message)
   in
+  (* L47 test seam (precedent: CABOL_CARDALOG_TEST_FAIL_RENAME_AT): makes
+     the typed-error path observable end to end so the CLI boundary can be
+     proven to render it as a diagnostic, not an unhandled exception. *)
+  (match Sys.getenv_opt "CABOL_CARDALOG_TEST_FAIL_MANIFEST" with
+   | Some "1" ->
+       raise
+         (Manifest_internal_error
+            "injected manifest failure (CABOL_CARDALOG_TEST_FAIL_MANIFEST=1)")
+   | _ -> ());
   J.to_string (obj [
     field "schema" (str "cardalog.lc1a.manifest.v1");
     field "route" (str "bounded-auth");
@@ -1119,9 +1174,12 @@ let bounded_explanation (plan : Bounded_auth_plan.candidate) =
     field "relations" (obj [ field "allow" (str plan.allow_declaration.name);
                               field "deny" (str plan.deny_declaration.name);
                               field "derived" (str plan.derived_declaration.name) ]);
+    (* L53/LD-D2: the "signatories" bound is omitted — unlike allow/deny it
+       is not derived from the program (it is the constant enrolled cap),
+       and presenting it beside the measured bounds invited a misreading.
+       The enrolled cap itself remains enforced in the fragment. *)
     field "bounds" (obj [ field "allow" (z plan.bounds.allow); field "deny" (z plan.bounds.deny);
-                          field "derived" (z plan.bounds.derived);
-                          field "signatories" (z plan.bounds.signatories) ]);
+                          field "derived" (z plan.bounds.derived) ]);
     field "scheduled_goal_order" (list (List.map (fun (goal : Planner.scheduled_goal) ->
       str goal.goal.atom.predicate) plan.scheduled_goals));
     field "naf_completed" (bool true)
@@ -1133,6 +1191,43 @@ let compile_artifact_of_prepared prepared =
        source_map = artifact.source_map; build_fingerprint = artifact.build_fingerprint;
        residual_mode = Bounded_auth_cps.residual_mode prepared.compiled }
 
+(* RT-D1 (defect campaign 2026-09-13, runtime-verified C13/C14): bounded-auth
+   used to claim narrowing-surface programs — files whose [:- context(Ctx).]
+   prelude or [script(...)] goal selects the m8 narrowing route — and refuse
+   them as CLOG-LC2-E-SHAPE "bounded-auth selects its derived authorization
+   rule; source queries are outside this finite route", mis-describing the
+   narrowing prelude as a source query. Narrowing files now get a dedicated,
+   final refusal naming the route that owns them: the public [--source]
+   compile profile ([compile_public_structured] → [public_narrowing_compile]
+   → [Residual_sc_narrowing]). The default route still does not lower the
+   narrowing surface — no new evidence is built here. [Phase_parse] is the
+   established "terminal at this boundary" phase: neither the compile
+   fallthrough nor the plan general-route may attempt another lowerer. *)
+let narrowing_marker_line source =
+  let rec go n = function
+    | [] -> 1
+    | line :: rest ->
+        if Residual_sc_narrowing.is_marker line then n else go (n + 1) rest
+  in
+  go 1 (String.split_on_char '\n' source)
+
+let narrowing_route_failure ~input_file source =
+  let line = narrowing_marker_line source in
+  { phase = Phase_parse;
+    code = "CLOG-SC-NARROW-ROUTE";
+    span =
+      { Syntax.start_pos = { filename = input_file; line; column = 1 };
+        end_pos = { filename = input_file; line; column = 1 } };
+    message =
+      Printf.sprintf
+        "narrowing-surface program (its `:- context(...)` prelude or \
+         `script(...)` goal starts at line %d); the default cardalog routes \
+         (compile, check, plan, eval) do not lower the narrowing surface — \
+         use the public `--source` compile profile (cardalog compile --source \
+         FILE ... --family-diagnostic), which owns the Residual_sc_narrowing \
+         route, or the typed/family port for this contract"
+        line }
+
 let prepare_bounded_auth_structured ~input_file =
   match read_file input_file with
   | Error message ->
@@ -1143,6 +1238,8 @@ let prepare_bounded_auth_structured ~input_file =
           span = default_failure_span input_file;
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
+  | Ok source when Surface.has_narrowing_header source ->
+      Error (narrowing_route_failure ~input_file source)
   | Ok source -> (
       match Syntax.parse ~filename:input_file source with
       | Error parse_error ->
@@ -1442,11 +1539,14 @@ let compile_flagship ~input_file flagship =
   | Ok compiled -> compile_artifact ~input_file compiled
 
 let legacy_line_surface (source : string) : bool =
-  let looks_typed line =
-    let t = String.lowercase_ascii (String.trim line) in
-    String.length t >= 5 && String.sub t 0 5 = "pred "
-  in
-  if String.split_on_char '\n' source |> List.exists looks_typed then false
+  (* L51: shared line-sniffer. Deliberate edge-case unification: this
+     sniffer previously missed a "pred<TAB>" declaration where the other
+     two accepted it; the shared predicate accepts both spellings
+     everywhere. *)
+  if
+    String.split_on_char '\n' source
+    |> List.exists Syntax.looks_like_typed_declaration
+  then false
   else
     let legacy_keyword line =
       let t = String.lowercase_ascii (String.trim line) in
@@ -1890,9 +1990,22 @@ let public_line_compile ~input_file ~source ~output_file =
               ~filename:input_file ~source ~output_file program)
       with
       | None ->
-          Error
-            (public_failure ~input_file "CLOG-LC2-E-SHAPE"
-               "CardaLog source has no supported public compile route")
+          (* L50 (defect campaign 2026-09-13): a retired legacy
+             line-surface source used to be reported here as
+             CLOG-LC2-E-SHAPE "no supported public compile route", while
+             the default compile entry refuses the same class as
+             CLOG-LC2-E-LEGACY. One semantic class, one code: the legacy
+             detector decides. *)
+          if legacy_line_surface source then
+            Error
+              (public_failure ~input_file "CLOG-LC2-E-LEGACY"
+                 "legacy line-oriented surface is not reachable on the \
+                  default route (use cardalog compile with --flagship or a \
+                  typed/residual family port)")
+          else
+            Error
+              (public_failure ~input_file "CLOG-LC2-E-SHAPE"
+                 "CardaLog source has no supported public compile route")
       | Some outcome ->
           public_artifact_of_outcome ~input_file ~source ~output_file outcome)
 

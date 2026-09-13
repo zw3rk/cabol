@@ -2237,52 +2237,107 @@ let parse_pluc_cost (line : string) : pluc_cost =
 
 (** Measure the ledger cost of [uplc_text] via [pluc --costs-stdout].
 
-    Writes the UPLC to a temp file, runs [pluc --costs-stdout], captures the
-    trailing cost line, and parses it into a [pluc_cost]. The residual is a
+    Writes the UPLC to a temp file and runs pluc through the shared
+    substrate runner [Pluc_process.run_contained] (M45, defect campaign
+    2026-09-13: this route used to shell out with [Sys.command] — no wall
+    clock bound, stderr discarded to /dev/null). The residual is a
     [program (lam ctx body)], so pluc is given [--arg '(con unit ())'] — a
     dummy argument to run the walk (the host-built-list residual ignores
     [ctx]; the SC-residual below reads a Data blob but pluc supplies a unit
     arg, which still parses + reduces the constant builtins). Returns
-    [Error] when [pluc] is missing, exits non-zero, or emits no cost line —
-    callers must guard with [pluc_on_path]. Mirrors the Karda / AdaBasic
-    temp-file pattern (reimplemented under cardalog, not imported). *)
-let pluc_cost_of_uplc ?(apply : string option) (uplc_text : string) :
+    [Error] when [pluc] is missing, is killed, exceeds its 20s wall clock,
+    or emits no cost line — a failing run's captured stderr is quoted into
+    the diagnostic. Callers must guard with [pluc_on_path]. Mirrors the
+    Karda / AdaBasic semantics (reimplemented under cardalog, not
+    imported). *)
+let pluc_cost_of_uplc ?(apply : string option) ?(program : string = "pluc")
+    ?(wall_seconds : float = 20.0) (uplc_text : string) :
     (pluc_cost, string) result =
-  let tmp_in = Filename.temp_file "cardalog_cost_" ".uplc" in
-  let oc = open_out tmp_in in
-  output_string oc uplc_text;
-  close_out oc;
-  let tmp_out = Filename.temp_file "cardalog_cost_" ".out" in
-  let arg_flag =
-    match apply with
-    | None -> ""
-    | Some a -> Printf.sprintf " --arg '%s'" a
+  let module Pluc = Pluc_process in
+  let arg = Option.value apply ~default:"(con unit ())" in
+  let outcome =
+    Pluc.with_temp_files ~prefix:"cardalog_cost_"
+      (fun input _output ->
+        match Pluc.try_write_text input uplc_text with
+        | Error message -> Error message
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program
+                ~argv:(Array.of_list (program :: Pluc.argv_costs_stdout ~arg ~input))
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure ->
+                Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Exited 0 ->
+                    let text = Bytes.to_string result.Pluc.stdout in
+                    (match Pluc.cost_line_of_output text with
+                     | Some cost -> Ok cost
+                     | None -> Error "pluc ran but emitted no cost line")
+                | Pluc.Exited code ->
+                    let stderr = String.trim (Bytes.to_string result.Pluc.stderr) in
+                    Error
+                      (Printf.sprintf
+                         "pluc --costs-stdout failed (exit %d)%s; ensure pluc \
+                          on PATH"
+                         code
+                         (if stderr = "" then ""
+                          else Printf.sprintf "; stderr: %s" stderr))
+                | Pluc.Signaled signal ->
+                    let stderr = String.trim (Bytes.to_string result.Pluc.stderr) in
+                    Error
+                      (Printf.sprintf
+                         "pluc --costs-stdout was killed by signal %d%s; ensure \
+                          pluc on PATH"
+                         signal
+                         (if stderr = "" then ""
+                          else Printf.sprintf "; stderr: %s" stderr)))))
   in
-  let cmd =
-    Printf.sprintf "pluc --costs-stdout%s %s > %s 2>/dev/null" arg_flag
-      (Filename.quote tmp_in) (Filename.quote tmp_out)
-  in
-  let rc = Sys.command cmd in
-  let cost_opt =
-    if Sys.file_exists tmp_out then (
-      let ic = open_in tmp_out in
-      let n = in_channel_length ic in
-      let s = really_input_string ic n in
-      close_in ic;
-      (* The cost line is the last non-empty line: "({cpu: N | mem: N})". *)
-      let lines = List.filter (fun l -> l <> "") (String.split_on_char '\n' s) in
-      match List.rev lines with last :: _ -> Some last | [] -> None)
-    else None
-  in
-  (try Sys.remove tmp_in with _ -> ());
-  (try Sys.remove tmp_out with _ -> ());
-  match (rc, cost_opt) with
-  | 0, Some line -> Ok (parse_pluc_cost line)
-  | 0, None -> Error "pluc ran but emitted no cost line"
-  | rc, _ ->
-      Error
-        (Printf.sprintf "pluc --costs-stdout failed (exit %d); ensure pluc on PATH"
-           rc)
+  match outcome with
+  | Error message -> Error message
+  | Ok { Pluc.cpu; mem } -> Ok { cpu = Some cpu; mem = Some mem }
+
+(** Flat-encode [uplc_text] via [pluc --echo --output-format flat] through
+    the shared substrate runner [Pluc_process.run_contained] (M45: the fc03
+    C7 / fc05 C6b serialization routes used to shell out with
+    [timeout 30 pluc … 2>/dev/null] — GNU-[timeout]-only, no captured
+    stderr, and an unbounded run wherever [timeout] is absent). [None] when
+    pluc is missing, fails, is killed, or exceeds its 30s wall clock — the
+    Option contract the C7/C6b evidence suites pin. Callers must guard with
+    [pluc_on_path]. *)
+let pluc_flat_encode ?(prefix : string = "cardalog_flat_")
+    ?(program : string = "pluc") ?(wall_seconds : float = 30.0)
+    (uplc_text : string) : Bytes.t option =
+  let module Pluc = Pluc_process in
+  (* No [pluc_on_path] pre-guard: a missing pluc fails inside the contained
+     runner as [Program_missing] and maps to the same [None] the old PATH
+     guard produced. *)
+  let result =
+      Pluc.with_temp_files ~prefix (fun input _output ->
+          match Pluc.try_write_text input uplc_text with
+          | Error _ -> Ok None
+          | Ok () -> (
+              match
+                Pluc.run_contained ~program
+                  ~argv:(Array.of_list (program :: Pluc.argv_echo_flat ~input))
+                  ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                  ~stdin:Pluc.Dev_null_stdin ~wall_seconds
+                  ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                  ~output_bytes:Pluc.max_output_bytes
+              with
+              | Error _ -> Ok None
+              | Ok result -> (
+                  match result.Pluc.status with
+                  | Pluc.Exited 0 when Bytes.length result.Pluc.stdout > 0 ->
+                      Ok (Some result.Pluc.stdout)
+                  | _ -> Ok None))
+          )
+    in
+    match result with Ok flat -> flat | Error _ -> None
 
 (** Measure the ledger cost of a residual compile outcome's UPLC via [pluc].
 

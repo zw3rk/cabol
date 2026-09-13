@@ -30,7 +30,7 @@ let version_string =
 let usage () =
   prerr_endline
     "Usage:\n\
-    \  cardalog check FILE\n\
+    \  cardalog check FILE [--family-diagnostic]\n\
     \  cardalog format FILE\n\
     \  cardalog plan FILE\n\
     \  cardalog explain FILE\n\
@@ -43,7 +43,9 @@ let usage () =
     \  cardalog help\n\
     \n\
     \  --flagship fc01|fc03|fc05 is an optional catalog overlay on compile and plan\n\
-    \  (not required; ignored for lowering)"
+    \  (not required; ignored for lowering)\n\
+    \  --family-diagnostic switches the failure output to the machine-readable\n\
+    \  cabol.family.diagnostic/v1 JSON; it may appear before or after FILE"
 
 let default_uplc_path (src : string) : string =
   let base =
@@ -521,7 +523,11 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                    ^ message);
                   2)))
 
-let emit_compile_artifact ~uplc_path_opt ~source_map artifact =
+let emit_compile_artifact ~uplc_path_opt ~source_map ~input_file artifact =
+  (* L53/LD-D2: compile and plan share the one canonical plan builder. *)
+  let stamp_source =
+    Cardalog_tooling.general_plan_of_artifact ~input_file artifact
+  in
   let published =
     match uplc_path_opt with
     | None ->
@@ -538,9 +544,9 @@ let emit_compile_artifact ~uplc_path_opt ~source_map artifact =
         ("cardalog compile: cannot publish artifacts atomically: " ^ message);
       1
   | Ok () ->
-      Printf.printf "stamp=%s ok\n"
-        (Cabol_backend.Backend_artifacts.cli_stamp_of_option
-           artifact.Cardalog_tooling.residual_mode);
+      (* L53/LD-D2: the stamp comes from the same canonical plan builder the
+         plan command renders from. *)
+      Printf.printf "stamp=%s ok\n" (Cardalog_tooling.general_plan_stamp stamp_source);
       0
 
 let print_cli_text text =
@@ -564,14 +570,30 @@ let cmd_compile_native (path : string) (out_opt : string option)
         | None when source_map -> Some (default_uplc_path path)
         | None -> None
       in
-      emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map artifact
+      emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map
+        ~input_file:path artifact
+
+let flagship_name = function
+  | Cardalog_tooling.Fc01 -> "fc01"
+  | Cardalog_tooling.Fc03 -> "fc03"
+  | Cardalog_tooling.Fc05 -> "fc05"
 
 let cmd_compile_flagship (path : string) (out_opt : string option)
-    ~(source_map : bool) (_flagship : Cardalog_tooling.flagship)
+    ~(source_map : bool) (flagship : Cardalog_tooling.flagship)
     ~family_diagnostic : int =
   (* GEN-8: [--flagship] stays in argv as an optional overlay. It is not a
      second lowerer and must not pin compile to retained canonical bytes.
-     Lowering is the same general path as [cardalog compile FILE]. *)
+     Lowering is the same general path as [cardalog compile FILE].
+     L44 (defect campaign 2026-09-13): the flag is validated, then
+     deliberately ignored — say so loudly on stderr instead of swallowing
+     it silently. *)
+  prerr_endline
+    (Printf.sprintf
+       "cardalog compile: warning: --flagship %s is an optional catalog \
+        overlay; it is validated but does not select a lowerer — this \
+        compile lowers %s through the same general route as plain \
+        'cardalog compile FILE' (GEN-8)"
+       (flagship_name flagship) path);
   cmd_compile_native path out_opt ~source_map ~family_diagnostic
 
 let parse_public_compile_args args =
@@ -729,11 +751,14 @@ let cmd_plan args ~family_diagnostic =
                     ~family_diagnostic;
                   1
               | Ok artifact ->
-                  let stamp =
-                    Cabol_backend.Backend_artifacts.cli_stamp_of_option
-                      artifact.residual_mode
+                  (* L53/LD-D2: the general-route plan prints exactly what
+                     compile will lower — the artifact identity from the one
+                     canonical plan builder — not just a stamp. *)
+                  let general =
+                    Cardalog_tooling.general_plan_of_artifact
+                      ~input_file:path artifact
                   in
-                  Printf.printf "file=%s\nroute=general\nstamp=%s\n" path stamp;
+                  print_cli_text (Cardalog_tooling.general_plan_render general);
                   0)))
 
 let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =
@@ -783,10 +808,14 @@ let main () =
       cmd_version ()
   | _ :: "explain" :: rest ->
       cmd_bounded_auth "explain" ~allow_signers:false ~family_diagnostic:false rest
-  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
-      cmd_bounded_auth "check" ~allow_signers:false ~family_diagnostic:true [ path ]
+  (* L49 (defect campaign 2026-09-13): `check --family-diagnostic FILE` was
+     special-cased to an exact argument order — `check FILE
+     --family-diagnostic` died with "unknown option". The flag is now
+     recognized anywhere among check's arguments, like compile and plan. *)
   | _ :: "check" :: rest ->
-      cmd_bounded_auth "check" ~allow_signers:false ~family_diagnostic:false rest
+      let family_diagnostic = List.mem "--family-diagnostic" rest in
+      let rest = List.filter (fun token -> token <> "--family-diagnostic") rest in
+      cmd_bounded_auth "check" ~allow_signers:false ~family_diagnostic rest
   | _ :: "format" :: rest ->
       cmd_bounded_auth "format" ~allow_signers:false ~family_diagnostic:false rest
   | _ :: "eval" :: rest ->
@@ -857,4 +886,25 @@ let main () =
       usage ();
       1
 
-let () = exit (main ())
+(* L47 (defect campaign 2026-09-13): [let () = exit (main ())] had no
+   top-level handler, so a manifest build failure escaped as an unhandled
+   OCaml exception. The typed [Cardalog_tooling.Manifest_internal_error] is
+   now converted into a diagnostic with its own code and a non-zero exit;
+   any other exception still escapes unchanged. *)
+let () =
+  try exit (main ()) with
+  | Cardalog_tooling.Manifest_internal_error message ->
+      prerr_endline
+        (Printf.sprintf
+           "cardalog: CLOG-E-INTERNAL: bounded-auth manifest build failed: %s"
+           message);
+      exit 1
+  | Cabol_cardalog.Residual_sc_narrowing.Internal_invariant message ->
+      (* L48: the residual SC surfaces' internal invariant refutations carry
+         the refused payload here and render as a diagnostic instead of
+         crashing with [assert false]. *)
+      prerr_endline
+        (Printf.sprintf
+           "cardalog: CLOG-E-INTERNAL: internal invariant violated: %s"
+           message);
+      exit 1

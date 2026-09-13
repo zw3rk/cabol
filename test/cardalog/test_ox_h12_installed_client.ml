@@ -126,7 +126,7 @@ let remove_once ~lost_message ~needle text =
     each of the two exported outputs-sum entry points. The inferred base
     digest is the pre-H12 Relcore surface. *)
 let approved_relcore_max_outputs_label = "  ?max_outputs:int ->\n"
-let baseline_relcore_digest = "1b1b0815cdbabeccc9abd3c8ab1d0046"
+let baseline_relcore_digest = "63f391e4fbf5490cec91aaf0e018a581"
 
 let relcore_baseline_interface interface =
   let lost = "installed Relcore interface lost an approved ?max_outputs label" in

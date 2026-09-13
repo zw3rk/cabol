@@ -56,36 +56,11 @@ let plan compiled = compiled.plan
 let metrics compiled = compiled.metrics
 let artifacts compiled = compiled.artifacts
 let serialization compiled =
+  (* M45: the flat encode runs through the shared contained pluc runner in
+     Relcore (was: GNU-[timeout]-only Sys.command shell-out with stderr
+     discarded). Same Option contract: None when pluc is absent or fails. *)
   let flat =
-    if not (Relcore.pluc_on_path ()) then None
-    else
-      let input_path = Filename.temp_file "cardalog_c7_" ".uplc" in
-      let output_path = Filename.temp_file "cardalog_c7_" ".flat" in
-      let cleanup () =
-        (try Sys.remove input_path with Sys_error _ -> ());
-        (try Sys.remove output_path with Sys_error _ -> ())
-      in
-      try
-        let channel = open_out input_path in
-        output_string channel compiled.artifacts.uplc_text;
-        close_out channel;
-        let command =
-          Printf.sprintf "timeout 30 pluc --echo --output-format flat %s > %s 2>/dev/null"
-            (Filename.quote input_path) (Filename.quote output_path)
-        in
-        let result =
-          if Sys.command command = 0 then
-            try
-              let input = open_in_bin output_path in
-              let length = in_channel_length input in
-              let bytes = really_input_string input length in
-              close_in_noerr input;
-              if length = 0 then None else Some (Bytes.of_string bytes)
-            with Sys_error _ -> None
-          else None
-        in
-        cleanup (); result
-      with Sys_error _ -> cleanup (); None
+    Relcore.pluc_flat_encode ~prefix:"cardalog_c7_" compiled.artifacts.uplc_text
   in
   let double_cbor_bytes =
     match flat with
@@ -99,21 +74,20 @@ let metadata compiled = compiled.metadata
 let program_text compiled = compiled.program_text
 let source_map_locs compiled = Some compiled.source_map_locs
 
-let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
+let ( let* ) = Fc_live_common.result_bind
 
 let format_error = Plan.format_error
 let string_of_error = format_error
 
+(* L51 note: this one-line constructor stays local — it builds the Plan's
+   nominal [error] record behind the plan's translucent interface (the
+   shared Fc_live_common.error_scs cannot, across the .mli boundary). *)
 let error span code message = Error { Plan.code; span; message }
 
-let source_loc (span : Syntax.span) : Cabol_common.Ast.loc =
-  let column value = max 0 (value - 1) in
-  { filename = span.start_pos.filename; line_start = span.start_pos.line;
-    line_end = span.end_pos.line; col_start = column span.start_pos.column;
-    col_end = column span.end_pos.column }
+(* L51: shared skeleton *)
+let source_loc = Fc_live_common.source_loc
 
-let site stable_name span =
-  { Fragment.stable_name; loc = source_loc span }
+let site stable_name span : Fragment.site = Fc_live_common.site stable_name span
 
 let int_of_z span label value =
   let max_int_z = Z.of_int max_int in

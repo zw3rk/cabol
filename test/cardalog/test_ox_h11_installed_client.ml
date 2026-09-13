@@ -141,8 +141,8 @@ let relcore_baseline_interface text =
 let baseline_interfaces =
   [ ("bounded_auth_cps.mli", "64c5f2fc9a10c6d243e292539c4d6454");
     ("bounded_auth_plan.mli", "d9863f224156881010c892b8f16c81ee");
-    ("cardalog.mli", "a3eebb526f920e3e4620d066b0c6e6f1");
-    ("cardalog_tooling.mli", "8ffa23ca317c9008feab9d235c5f203b");
+    ("cardalog.mli", "a1a9dd061712de8815e15596cc03f2b1");
+    ("cardalog_tooling.mli", "68017ace7d92c2ecbb31223b3dc8b602");
     ("cardano_relations.mli", "35c5b91ecbd84373e85780a610bc69f5");
     ("checked.mli", "f1cd809dc174f38f7b40fca6ad84aa33");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
@@ -157,13 +157,14 @@ let baseline_interfaces =
     ("fc05_claim_cps.mli", "c0e326ef9907c98090f5713209d855db");
     ("fc05_claim_plan.mli", "01a7adb9aae8d49dbbb76d6a948b75dc");
     ("fc05_dispatch_cps.mli", "cfbf84cbb89da787f9a4ab81c0bf1928");
-    ("fc05_dispatch_family.mli", "611c5df6d86be968af72d2acbc1a5fb1");
+    ("fc05_dispatch_family.mli", "808fb25c7e788eb1af6fdf93d73e0da5");
     ("fc05_dispatch_plan.mli", "f1d5ecf7ac8c3591121fdfd2c68062fe");
     ("fc06_dispatch_family.mli", "8d1ddf7adcde1e665b34e0efab0615ad");
+    ("fc_live_common.mli", "642ca34aa8d1e47514c93f530ec45fab");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
     ("planner.mli", "ca06e9a6180c11819e63187f17e427ef");
     ("reference_executor.mli", "722c0ad7e9239f550cb55b37a40d8bb1");
-    ("syntax.mli", "5adf4cf77a83182861f9b38c7769250b") ]
+    ("syntax.mli", "7419dfa2c929057cea9f161b49af5226") ]
 
 let approved_tooling_addition =
   "(** Exact public compile route.  [output_file] is the generated-file identity\n\
@@ -197,6 +198,7 @@ let baseline_public_cmis =
     "cabol_cardalog__Fc05_dispatch_family.cmi";
     "cabol_cardalog__Fc05_dispatch_plan.cmi";
     "cabol_cardalog__Fc06_dispatch_family.cmi";
+    "cabol_cardalog__Fc_live_common.cmi";
     "cabol_cardalog__Nongoal.cmi";
     "cabol_cardalog__Planner.cmi";
     "cabol_cardalog__Planner_aggregate.cmi";
@@ -219,19 +221,19 @@ let baseline_public_cmis =
     makes the inferred CMI surface part of the compatibility contract and
     remains usable in a clean archive with no Git object database. *)
 let baseline_inferred_interfaces =
-  [ ("cabol_cardalog.ml", "8d548636bf168c3bada240186ccef905");
+  [ ("cabol_cardalog.ml", "85022f19e7ea828975e46bf43bcb736d");
     ("facts.ml", "a57173b91e6ca205e72b7b39204b4b54");
-    ("family_ports.ml", "f0d0a458dbb61618d77348f2b6beae66");
+    ("family_ports.ml", "604975de21bc300fe7c6d1d32a294a87");
     ("planner_aggregate.ml", "46b2840d93e56ce67cde933eb70437d8");
     ("planner_schedule.ml", "2e45338948a2cd0cb117622c6342b107");
     ("planner_types.ml", "499777f7697077d827534032d6146d06");
     ("reference_aggregate.ml", "8e1f99c508d652d2137c235d19eafaba");
     ("reference_runtime.ml", "34ce55c80fe9f92c482ceba67a56242d");
     ("reference_types.ml", "144e87834321ac3681ebc56ef4420e8e");
-    ("relcore.ml", "1b1b0815cdbabeccc9abd3c8ab1d0046");
+    ("relcore.ml", "63f391e4fbf5490cec91aaf0e018a581");
     ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
-    ("residual_sc_narrowing.ml", "b37d938cc41caf0ec241b9849ee12bdd");
-    ("residual_sc_surface.ml", "24f4fc9bd1f602a29cb837ab2cd25403");
+    ("residual_sc_narrowing.ml", "53b626daa1c6be3d44e27841c830a2d2");
+    ("residual_sc_surface.ml", "7124511eb2469af2d19607ce69faf367");
     ("smoke.ml", "2b745cfef82600f5058e43ae03cd7b6f");
     ("surface.ml", "eac066ee214c0af817f2b765c47d0f82") ]
 

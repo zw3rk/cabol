@@ -33,6 +33,11 @@ module R = Cabol_backend.Residual_sc_pred
 module Arts = Cabol_backend.Backend_artifacts
 module Dsl = Cabol_backend.Residual_line_dsl
 
+(** L48: the guards above each of these unwraps have already refused every
+    [Error]; an Error here is an internal inconsistency, reported through
+    the shared typed error instead of [assert false]. *)
+let invariant_unwrap ~site = Residual_sc_narrowing.invariant_unwrap ~site
+
 (* The CardaLog dialect's spelling of each leg class, for the shared purity
    messages, and the identity the shared compile routes stamp. 2026-08-21
    (adversarial review S4/S5/S6): the line-DSL core — hex decoding, the
@@ -475,7 +480,7 @@ let parse_signer_count_fact ~lineno line =
                   else
                     let authorized =
                       List.map
-                        (function Ok signer -> signer | Error _ -> assert false)
+                        (invariant_unwrap ~site:"tx_signer_count authorized signer CSV")
                         normalized
                     in
                     if authorized = [] then
@@ -709,7 +714,7 @@ let parse_record_surface lines =
                  | None ->
                      let fields =
                        List.map
-                         (function Ok f -> f | Error _ -> assert false)
+                         (invariant_unwrap ~site:"record surface field list")
                          parsed
                      in
                      let bound_fields =
@@ -785,7 +790,7 @@ let parse_record_surface lines =
                | None ->
                    let fields =
                      List.map
-                       (function Ok f -> f | Error _ -> assert false)
+                       (invariant_unwrap ~site:"record surface field list")
                        parsed
                    in
                    let bound_fields =
@@ -1376,7 +1381,7 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
              | None ->
                  let fields =
                    List.map
-                     (function Ok f -> f | Error _ -> assert false)
+                     (invariant_unwrap ~site:"record surface field list")
                      parsed
                  in
                  let labels = List.map (fun f -> f.field_label) fields in

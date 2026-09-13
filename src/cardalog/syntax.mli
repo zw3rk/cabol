@@ -109,6 +109,8 @@ type parse_error = {
   message : string;
 }
 
+val looks_like_typed_declaration : string -> bool
+
 val parse : ?filename:string -> string -> (program, parse_error) result
 val parse_string : ?filename:string -> string -> (program, parse_error) result
 val pretty : program -> string

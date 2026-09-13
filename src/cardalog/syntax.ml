@@ -411,6 +411,17 @@ let expect_word parser word description =
       fail tok.span
         (Printf.sprintf "expected %s `%s`, found %s" description word
            (token_name tok.kind))
+(* L51 (defect campaign 2026-09-13): the three line-sniffers —
+   [Surface.typed_declaration_line], [Family_ports.typed_shape], and
+   [Cardalog_tooling.legacy_line_surface] — each carried a near-identical
+   "does this line look like a typed `pred` declaration" predicate. This is
+   the one shared spelling: lowercased, trimmed, `pred ` or `pred<TAB>`
+   prefix. *)
+let looks_like_typed_declaration (line : string) : bool =
+  let t = String.lowercase_ascii (String.trim line) in
+  String.length t >= 5
+  && (String.sub t 0 5 = "pred " || String.sub t 0 5 = "pred\t")
+
 let expect_dot parser context =
   expect parser
     (function Dot -> true | _ -> false)

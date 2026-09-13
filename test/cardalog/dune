@@ -117,7 +117,8 @@
        (name test_tooling_cli)
        (libraries cabol.cardalog cabol.backend ounit2 unix yojson)
        (modules test_tooling_cli)
-       (deps ../../src/cardalog/cardalog_main.exe)
+       (deps ../../src/cardalog/cardalog_main.exe
+             (glob_files ../../examples/cardalog/*.clog))
        (package cabol))
 
 ; OX-H11 Prolog non-goals (cut / assert / call / unbounded recursion; = residual).

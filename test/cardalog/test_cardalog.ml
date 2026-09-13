@@ -2955,10 +2955,40 @@ let test_l5_string_of_pluc_cost _ =
   assert_equal ~printer:(fun s -> s) "?"
     (Relcore.string_of_pluc_cost { Relcore.cpu = None; Relcore.mem = None })
 
-(** Skip wrapper: pluc-dependent tests skip (not fail) when [pluc] is not on
-    PATH, mirroring the family [pluc_on_path] honesty convention. *)
-let l5_skip_if_no_pluc () =
-  if not (Relcore.pluc_on_path ()) then OUnit2.skip_if true "pluc not on PATH"
+(** What the pluc availability guard decides. M44 (defect campaign
+    2026-09-13): the guard used to skip unconditionally, so exporting
+    [CABOL_REQUIRE_PLUC=1] on a pluc-less machine silently lost the L5 cost
+    evidence even though ARCHITECTURE.md line 163 promises the override is
+    "enforceable" for all four family suites. Mirror test/pascard
+    [pluc_skip]: with [CABOL_REQUIRE_PLUC=1] a missing pluc is a FAILURE,
+    not a skip. Default stays availability-guarded. *)
+type pluc_guard_outcome = Guard_runs | Guard_skip of string | Guard_fail of string
+
+let l5_pluc_guard_outcome ~pluc_available ~require_pluc =
+  match (pluc_available, require_pluc) with
+  | true, _ -> Guard_runs
+  | false, true ->
+      Guard_fail
+        "CABOL_REQUIRE_PLUC=1 but pluc is not on PATH — L5 cost evidence must not self-disable"
+  | false, false -> Guard_skip "pluc not on PATH"
+
+let l5_pluc_required ?(getenv : string -> string option = Sys.getenv_opt) () =
+  match getenv "CABOL_REQUIRE_PLUC" with
+  | Some "1" -> true
+  | _ -> false
+
+(** Skip when pluc is absent — or FAIL when [CABOL_REQUIRE_PLUC=1] demands
+    the cost evidence unconditionally. Use for every guarded pluc skip.
+    [~getenv] is an injection seam for the M44 tests: it avoids mutating
+    the process environment under OUnit2's environment-drift check. *)
+let l5_skip_if_no_pluc ?(getenv : string -> string option = Sys.getenv_opt) () =
+  match
+    l5_pluc_guard_outcome ~pluc_available:(Relcore.pluc_on_path ())
+      ~require_pluc:(l5_pluc_required ~getenv ())
+  with
+  | Guard_runs -> ()
+  | Guard_skip reason -> OUnit2.skip_if true reason
+  | Guard_fail reason -> assert_failure reason
 
 (** Helper: assert a cost field is [Some n] with [n > 0].
 
@@ -3000,6 +3030,79 @@ let test_l5_pluc_cost_of_residual _ =
       let _ = l5_assert_some_cost ~label:"residual cpu" c.Relcore.cpu in
       let _ = l5_assert_some_cost ~label:"residual mem" c.Relcore.mem in
       ())
+
+(** M44 `+`: with pluc present the guarded cost tests RUN — under either
+    [CABOL_REQUIRE_PLUC] state, the guard never skips or fails a test when
+    the binary is actually available. On a machine that really has pluc the
+    wrapper itself must be a no-op. *)
+let test_l5_pluc_cost_runs_when_available _ =
+  assert_bool "guard runs with pluc present and REQUIRE unset"
+    (l5_pluc_guard_outcome ~pluc_available:true ~require_pluc:false
+     = Guard_runs);
+  assert_bool "guard runs with pluc present and REQUIRE=1"
+    (l5_pluc_guard_outcome ~pluc_available:true ~require_pluc:true
+     = Guard_runs);
+  if Relcore.pluc_on_path () then l5_skip_if_no_pluc ()
+
+(** M44 `−`: exporting [CABOL_REQUIRE_PLUC=1] on a pluc-less machine must
+    turn the guarded skip into a FAILURE naming the variable — the
+    availability guard alone (unset variable) still SKIPs. The environment
+    export is simulated through the [~getenv] seam: mutating the real
+    process environment would trip OUnit2's environment-drift check. *)
+let test_l5_pluc_cost_fails_not_skips_when_required _ =
+  (match l5_pluc_guard_outcome ~pluc_available:false ~require_pluc:false with
+   | Guard_skip _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "unset REQUIRE should skip, got %s"
+            (match other with Guard_runs -> "runs" | Guard_fail _ -> "fail"
+             | Guard_skip _ -> "skip")));
+  assert_bool "REQUIRE=1 is honored via Sys.getenv_opt"
+    (l5_pluc_required ~getenv:(fun _ -> Some "1") ());
+  (match
+     l5_pluc_guard_outcome ~pluc_available:(Relcore.pluc_on_path ())
+       ~require_pluc:true
+   with
+   | Guard_fail message ->
+       assert_bool
+         "the failure names CABOL_REQUIRE_PLUC"
+         (contains_substr message "CABOL_REQUIRE_PLUC=1")
+   | Guard_runs -> ()
+       (* pluc present: the demand is satisfiable, nothing to refuse. *)
+   | Guard_skip _ ->
+       assert_failure
+         "M44: REQUIRE=1 still skipped — cost evidence self-disabled")
+
+(** M44 R (reg_M44_pluc_require_enforced_cardalog): the original defect
+    repro — [CABOL_REQUIRE_PLUC=1] exported, no pluc on PATH, the real
+    wrapper called with the real default [getenv] (plus a fully simulated
+    export through the seam for machines that have pluc). Before the fix
+    the wrapper silently skipped; now the guard must raise the
+    [CABOL_REQUIRE_PLUC] failure (which fails the suite — never a silent
+    skip). OUnit2 does not re-export its exception constructors, so the
+    demanded failure is recognized by its message and any other exception
+    is re-raised unchanged. *)
+let reg_M44_pluc_require_enforced_cardalog _ =
+  let simulated_require_getenv (_ : string) : string option = Some "1" in
+  match
+    try
+      l5_skip_if_no_pluc ~getenv:simulated_require_getenv ();
+      `ran
+    with exn ->
+      let text = Printexc.to_string exn in
+      if contains_substr text "CABOL_REQUIRE_PLUC=1" then `refused
+      else if contains_substr text "pluc not on PATH" then `skipped
+      else raise exn
+  with
+  | `refused -> ()
+  | `ran ->
+      if Relcore.pluc_on_path () then ()
+      else
+        assert_failure
+          "reg_M44: wrapper let the L5 cost test run with CABOL_REQUIRE_PLUC=1 and no pluc"
+  | `skipped ->
+      assert_failure
+        "reg_M44: original defect reproduced — REQUIRE=1 with no pluc still skips silently"
 
 (** {1 Tier-12 W1 — L2 SC residual relations (field-dependent CEK)} *)
 
@@ -7996,6 +8099,107 @@ let test_syntax_legacy_surface_is_unchanged _ =
 
 
 
+(* M46-adjacent — L46: the CardaLog facade aliases (Facts, RelCore,
+   Residual_sc, Surface, Nongoal) are exported by cardalog.mli, matching
+   the facade's documented promise. *)
+
+(** L46 `+`: every newly exported facade alias is reachable and functional
+    from outside the library. A de-export would break this suite at compile
+    time, which is the detection the original dead-alias defect lacked. *)
+let test_l46_facade_aliases_exported _ =
+  ignore Cabol_cardalog.Cardalog.Facts.empty;
+  assert_bool "RelCore alias is live (pluc_on_path)"
+    (Cabol_cardalog.Cardalog.RelCore.pluc_on_path () = Relcore.pluc_on_path ());
+  assert_equal ~msg:"Residual_sc alias is live"
+    ~printer:(fun s -> s) "cardalog"
+    Cabol_cardalog.Cardalog.Residual_sc.language_id;
+  assert_bool "Surface alias is live (narrowing header routing)"
+    (Cabol_cardalog.Cardalog.Surface.has_narrowing_header ":- context(Ctx).\n");
+  assert_equal ~msg:"Nongoal alias is live" ~printer:(fun s -> s)
+    "CLOG-E2815" Cabol_cardalog.Cardalog.Nongoal.unbounded_recursion
+
+(** L46 R (reg_L46_facade_aliases_live): the exported aliases agree with
+    the underlying modules — the facade is the real API, not a stale
+    snapshot. *)
+let reg_L46_facade_aliases_live _ =
+  let src = ":- context(Ctx).\nscript(Ctx, spending(_Ref, just(D))).\n" in
+  assert_bool "reg_L46: facade Surface agrees with the direct module"
+    (Cabol_cardalog.Cardalog.Surface.has_narrowing_header src
+     = Cabol_cardalog.Surface.has_narrowing_header src);
+  assert_equal ~msg:"reg_L46: facade Nongoal agrees with the direct module"
+    Nongoal.unbounded_recursion Cabol_cardalog.Cardalog.Nongoal.unbounded_recursion
+
+(* L51 — the four fc0X live lanes share one skeleton (Fc_live_common). *)
+
+(** L51 `+`: parity pins across the four lanes — every plan module formats
+    errors identically through the shared skeleton, every cps module stamps
+    the same language identity, and the shared source_loc applies the
+    one-based → zero-based column conversion. `−` n/a: a pure factoring has
+    no refusal path (noted explicitly per the test law). Each plan's
+    [error] is its interface's nominal record, so the parity pin compares
+    the rendered strings. *)
+let test_l51_fc0x_skeleton_parity _ =
+  let span =
+    { Syntax.start_pos = { filename = "t.clog"; line = 3; column = 7 };
+      end_pos = { filename = "t.clog"; line = 3; column = 9 } }
+  in
+  let shared =
+    Fc_live_common.format_error
+      { Fc_live_common.code = "CLOG-X"; span; message = "m" }
+  in
+  let formats =
+    [ Fc01_live_plan.format_error
+        { Fc01_live_plan.code = "CLOG-X"; span; message = "m" };
+      Fc03_live_plan.format_error
+        { Fc03_live_plan.code = "CLOG-X"; span; message = "m" };
+      Fc05_cancel_plan.format_error
+        { Fc05_cancel_plan.code = "CLOG-X"; span; message = "m" };
+      Fc05_claim_plan.format_error
+        { Fc05_claim_plan.code = "CLOG-X"; span; message = "m" } ]
+  in
+  List.iter
+    (fun fmt -> assert_equal ~msg:"L51: every lane formats identically" shared fmt)
+    formats;
+  assert_bool "L51: the shared formatter is the documented shape"
+    (String.length shared > 0 && String.sub shared 0 7 = "CLOG-X:");
+  (* language identity parity across the cps skeletons *)
+  List.iter
+    (fun (id, version) ->
+      assert_equal ~msg:"L51: language parity" "cardalog" id;
+      assert_equal ~msg:"L51: version parity" "0.0.0" version)
+    [ Fc01_live_cps.language_id, Fc01_live_cps.language_version;
+      Fc03_live_cps.language_id, Fc03_live_cps.language_version;
+      Fc05_cancel_cps.language_id, Fc05_cancel_cps.language_version;
+      Fc05_claim_cps.language_id, Fc05_claim_cps.language_version ];
+  (* the shared loc conversion is explicit about the column bases *)
+  let loc = Fc_live_common.source_loc span in
+  assert_equal ~msg:"L51: line kept one-based" 3 loc.line_start;
+  assert_equal ~msg:"L51: column converted zero-based" 6 loc.col_start
+
+(** L51 R (reg_L51_fc0x_skeleton_parity): if any lane regresses to a
+    divergent local copy of the skeleton, the format agreement between the
+    four plans and the shared module breaks — that divergence is the
+    original defect. *)
+let reg_L51_fc0x_skeleton_parity _ =
+  let span =
+    { Syntax.start_pos = { filename = "r.clog"; line = 1; column = 1 };
+      end_pos = { filename = "r.clog"; line = 1; column = 1 } }
+  in
+  let first =
+    Fc01_live_plan.format_error
+      { Fc01_live_plan.code = "C"; span; message = "x" }
+  in
+  List.iter
+    (fun other -> assert_equal ~msg:"reg_L51: skeleton divergence detected" first other)
+    [ Fc03_live_plan.format_error
+        { Fc03_live_plan.code = "C"; span; message = "x" };
+      Fc05_cancel_plan.format_error
+        { Fc05_cancel_plan.code = "C"; span; message = "x" };
+      Fc05_claim_plan.format_error
+        { Fc05_claim_plan.code = "C"; span; message = "x" };
+      Fc_live_common.format_error
+        { Fc_live_common.code = "C"; span; message = "x" } ]
+
 let suite =
   "cardalog"
   >::: [
@@ -8431,6 +8635,23 @@ let suite =
          >:: test_l5_string_of_pluc_cost;
          "L5 pluc cost of residual conservation (skip if no pluc)"
          >:: test_l5_pluc_cost_of_residual;
+         (* M44 — CABOL_REQUIRE_PLUC honored in cardalog like pascard/adabasic *)
+         "M44 L5 pluc cost tests run when pluc is available"
+         >:: test_l5_pluc_cost_runs_when_available;
+         "M44 REQUIRE_PLUC=1 without pluc fails, never skips"
+         >:: test_l5_pluc_cost_fails_not_skips_when_required;
+         "M44 reg: REQUIRE_PLUC=1 enforced on pluc-less machine"
+         >:: reg_M44_pluc_require_enforced_cardalog;
+         (* L46 — the CardaLog facade aliases are exported *)
+         "L46 facade aliases are exported and live"
+         >:: test_l46_facade_aliases_exported;
+         "L46 reg: facade aliases agree with the direct modules"
+         >:: reg_L46_facade_aliases_live;
+         (* L51 — the four fc0X lanes share one skeleton *)
+         "L51 fc0X skeleton parity across the four lanes"
+         >:: test_l51_fc0x_skeleton_parity;
+         "L51 reg: skeleton divergence would be detected"
+         >:: reg_L51_fc0x_skeleton_parity;
          (* Tier-12 W1 — L2 SC residual relations (field-dependent CEK) *)
          "L2 SC residual accept/reject via evaluate_validator_with_data"
          >:: test_l2_sc_residual_accept_reject;

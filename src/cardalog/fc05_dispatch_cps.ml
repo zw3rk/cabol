@@ -223,36 +223,11 @@ let compile candidate =
 
 let compile_plan = compile
 
-let read_flat_file path =
-  try
-    let input = open_in_bin path in
-    let length = in_channel_length input in
-    let bytes = really_input_string input length in
-    close_in_noerr input;
-    if length = 0 then None else Some (Bytes.of_string bytes)
-  with Sys_error _ -> None
-
 let flat_encode text =
-  if not (Relcore.pluc_on_path ()) then None
-  else
-    let input_path = Filename.temp_file "cardalog_c6b_" ".uplc" in
-    let output_path = Filename.temp_file "cardalog_c6b_" ".flat" in
-    let cleanup () =
-      (try Sys.remove input_path with Sys_error _ -> ());
-      (try Sys.remove output_path with Sys_error _ -> ())
-    in
-    try
-      let output = open_out input_path in
-      output_string output text;
-      close_out output;
-      let command =
-        Printf.sprintf "timeout 30 pluc --echo --output-format flat %s > %s 2>/dev/null"
-          (Filename.quote input_path) (Filename.quote output_path)
-      in
-      let result = if Sys.command command = 0 then read_flat_file output_path else None in
-      cleanup ();
-      result
-    with Sys_error _ -> cleanup (); None
+  (* M45: the flat encode runs through the shared contained pluc runner in
+     Relcore (was: GNU-[timeout]-only Sys.command shell-out with stderr
+     discarded). Same Option contract: None when pluc is absent or fails. *)
+  Relcore.pluc_flat_encode ~prefix:"cardalog_c6b_" text
 
 let serialization compiled =
   let flat = flat_encode compiled.artifacts.uplc_text in

@@ -1,7 +1,9 @@
 (* C4i — canonical typed FC01 plan.  The only fixture preparation in this
    module is the Reference/Cardano analysis input; it never enters lowering. *)
 
-type error = {
+(* L51: shared skeleton, repinned so the record stays structurally
+   identical for every consumer. *)
+type error = Fc_live_common.error = {
   code : string;
   span : Syntax.span;
   message : string;
@@ -71,13 +73,9 @@ let default_span filename =
   { Syntax.start_pos = { filename; line = 1; column = 1 };
     end_pos = { filename; line = 1; column = 1 } }
 
-let error code span message = Error { code; span; message }
-
-let format_error error =
-  Printf.sprintf "%s: %s: %s" error.code
-    (Syntax.string_of_span error.span) error.message
-
-let string_of_error = format_error
+let error = Fc_live_common.error
+let format_error = Fc_live_common.format_error
+let string_of_error = Fc_live_common.string_of_error
 
 let convert_cardano_error (error : Cardano_relations.error) =
   { code = error.code; span = error.span; message = error.message }

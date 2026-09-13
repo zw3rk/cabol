@@ -49,21 +49,18 @@ let c4j_scope = "cardalog-c4j-fc05-cancel-live"
 let c4j_seed = "cardalog-c4j-fc05-cancel-live-v1"
 let output_file = "fc05_cancel_live.uplc"
 
-let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
+let ( let* ) = Fc_live_common.result_bind
 
 let format_error = Plan.format_error
 let string_of_error = format_error
 
+(* L51 note: this one-line constructor stays local — it builds the Plan's
+   nominal [error] record behind the plan's translucent interface (the
+   shared Fc_live_common.error_scs cannot, across the .mli boundary). *)
 let error span code message = Error { Plan.code; span; message }
 
-let source_loc (span : Syntax.span) : Cabol_common.Ast.loc =
-  let column value = max 0 (value - 1) in
-  { filename = span.start_pos.filename; line_start = span.start_pos.line;
-    line_end = span.end_pos.line; col_start = column span.start_pos.column;
-    col_end = column span.end_pos.column }
-
-let site stable_name span : Fragment.site =
-  { Fragment.stable_name = stable_name; loc = source_loc span }
+(* L51: shared skeleton *)
+let site stable_name span : Fragment.site = Fc_live_common.site stable_name span
 
 let fragment_failure span label fragment_error =
   error span "CLOG-E2749"
