@@ -206,13 +206,26 @@ let test_help_and_complete_flag_isolation _ =
   let status, stdout, stderr = run_command ["help"] in
   assert_equal 0 status;
   let help = stdout ^ stderr in
+  (* PRE-CAMPAIGN-DRIFT 1, re-pin with rationale: this pin used to demand
+     that help advertise the closed factory validators (--validator
+     Claim/Cancel/Authorize) — which GEN-9's honesty contract forbids:
+     --validator NAME is a source identifier, not a closed enum. Help must
+     instead document the complete accepted FLAG surface (every factory
+     policy flag) without naming any validator as an owner. *)
   List.iter
     (fun line -> assert_bool ("help missing " ^ line) (contains help line))
-    [ "--validator Claim"; "--beneficiary-hex HEX"; "--deadline INTEGER";
-      "--minimum INTEGER"; "--validator Cancel"; "--custodian-hex HEX";
-      "--validator Authorize"; "--signer-a-hex HEX"; "--signer-b-hex HEX";
-      "--signer-c-hex HEX"; "compile-contract writes OUT.uplc";
+    [ "--validator NAME"; "--beneficiary-hex HEX"; "--deadline INTEGER";
+      "--minimum INTEGER"; "--custodian-hex HEX"; "--signer-a-hex HEX";
+      "--signer-b-hex HEX"; "--signer-c-hex HEX";
+      "compile-contract writes OUT.uplc";
       "--emit-flat additionally writes OUT.flat" ];
+  List.iter
+    (fun owner ->
+      assert_bool
+        ("help must not advertise factory validator " ^ owner)
+        (not (contains help owner)))
+    [ "--validator Vesting"; "--validator Claim"; "--validator Cancel";
+      "--validator Authorize" ];
   let output = output_path ".uplc" in
   Fun.protect
     ~finally:(fun () -> cleanup_output output true)
