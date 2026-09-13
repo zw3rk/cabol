@@ -922,11 +922,20 @@ let cmd_cost (path : string) : int =
 
 (** GEN-9: [plan] / [audit-normalize] without [--flagship] compile through
     [compile_auto] and print a short general plan. [--flagship] remains the
-    catalog overlay and still uses {!Karda_tooling}. *)
+    catalog overlay and still uses {!Karda_tooling}.
+
+    Pre-campaign drift repair: GEN-9 replaced the tooling runner's named
+    refusals with a bare usage line, breaking the pinned parser-error
+    contract (test_tooling_cli test_parser_errors). Both plan modes
+    diagnose identically again. *)
 let parse_general_tooling_file command args =
   match args with
+  | [] -> Error (Printf.sprintf "karda %s: missing FILE" command)
   | [ file ] when String.length file > 0 && file.[0] <> '-' -> Ok file
-  | _ -> Error (Printf.sprintf "Usage: karda %s FILE" command)
+  | _ ->
+      Error
+        (Printf.sprintf
+           "karda %s: multiple FILE arguments are not allowed" command)
 
 let cmd_general_plan command path =
   match read_file path with
