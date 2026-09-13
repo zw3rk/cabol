@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "file": "test/golden/sourcemaps/tiny/tiny.uplc",
+  "file": "/tmp/nix-shell.bVuh7A/cabol-sourcemap-golden.InpAm8/tiny.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/tiny/tiny.cabol"],
   "names": ["PROGRAM", "ctx", "v3_ctx_pair", "v3_ctx_tag", "v3_shape_tag_equal_74", "ifThenElse", "v3_ctx_fields", "v3_shape_tail_63", "v3txInfo", "v3_shape_tail_64", "v3_shape_tail_65", "v3_scriptInfo", "v3_shape_is_null_66", "v3_txinfo_pair", "v3_txinfo_tag", "v3_shape_tag_equal_58", "v3_txinfo_fields", "v3_shape_tail_24", "v3_shape_tail_25", "v3_shape_tail_26", "v3_shape_tail_27", "v3_shape_tail_28", "v3_shape_tail_29", "v3_shape_tail_30", "v3_shape_tail_31", "v3_shape_tail_32", "v3_shape_tail_33", "v3_shape_tail_34", "v3_shape_tail_35", "v3_shape_tail_36", "v3_shape_tail_37", "v3_shape_tail_38", "v3_shape_tail_39", "v3_shape_is_null_40", "v3_si_pair", "v3_si_tag", "v3_shape_tag_equal_19", "v3_si_fields", "v3_shape_tail_11", "v3_shape_tail_12", "v3_maybeDatum", "v3_shape_is_null_13", "v3_md_pair", "v3_md_tag", "v3_shape_tag_equal_6", "v3_md_fields", "v3_shape_tail_1", "v3_shape_is_null_2", "nullList", "tailList", "sndPair", "equalsInteger", "0", "fstPair", "unConstrData", "headList", "1"],

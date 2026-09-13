@@ -13,6 +13,11 @@ NC='\033[0m' # No Color
 # Directories
 GOLDEN_DIR="test/golden/sourcemaps"
 RUN_DIR=$(mktemp -d "${TMPDIR:-/tmp}/cabol-sourcemap-golden.XXXXXX")
+# UPDATE=1 re-pins the *.golden files from a fresh compile instead of
+# comparing. Never run silently: every re-pin must land as a commit with a
+# recorded rationale (campaign law — never silently regenerate).
+UPDATE=${UPDATE:-0}
+UPDATED_TESTS=0
 trap 'rm -rf "$RUN_DIR"' EXIT
 TOTAL_TESTS=0
 PASSED_TESTS=0
@@ -63,8 +68,10 @@ compare_variant() {
     fi
 
     # shellcheck disable=SC2086
+    # C1 made COPY resolution fail closed, so fixtures exercising COPY
+    # need the copybook directory passed explicitly.
     if ! _build/default/src/cabol.exe compile "$cabol_file" \
-        -o "$uplc_file" --source-map $cli_flag 2>/dev/null; then
+        -I copybooks -o "$uplc_file" --source-map $cli_flag 2>/dev/null; then
         echo -e "${RED}✗ $tag:${NC} Compilation failed"
         FAILED_TESTS=$((FAILED_TESTS + 1))
         return
@@ -84,6 +91,13 @@ compare_variant() {
         if [[ "$SHOW_DIFF" == "1" ]]; then
             diff -u <(normalized_map "$golden_map") <(normalized_map "$map_file") | head -20
         fi
+    fi
+    if [[ "$UPDATE" == "1" ]]; then
+        cp "$uplc_file" "$golden_uplc"
+        cp "$map_file" "$golden_map"
+        echo -e "${YELLOW}↻ $tag${NC} re-pinned"
+        UPDATED_TESTS=$((UPDATED_TESTS + 1))
+        return
     fi
     if [[ $fail -eq 0 ]]; then
         echo -e "${GREEN}✓ $tag${NC}"
