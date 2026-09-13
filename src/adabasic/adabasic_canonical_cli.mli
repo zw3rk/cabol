@@ -58,5 +58,20 @@ val eval_source :
   eval_context ->
   (Eval_reference.t, string) result
 
+(** M29: a [cost] run's single kept compile outcome plus the measured cost. *)
+type cost_result = {
+  cost_outcome : Compile.compile_outcome;
+  cost_cpu : int option;
+  cost_mem : int option;
+}
+
 val cost_source :
-  filename:string -> string -> eval_context -> (int option * int option, string) result
+  filename:string -> string -> eval_context ->
+  (cost_result, string * Compile.compile_outcome option) result
+(** M29: measure ledger cost with a single compile whose outcome is kept.
+    [Ok r] reports the measured cost over [r.cost_outcome] — the exact
+    compile outcome the CLI then summarizes (mode label/stamp), never a
+    second compile. [Error (message, outcome)] carries the reason and, when
+    a compile ran, the failing outcome so its diagnostics reach the user
+    instead of being discarded. Messages are unprefixed; the CLI adds the
+    single ["adabasic cost: "] prefix. *)

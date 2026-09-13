@@ -1185,17 +1185,35 @@ let eval_source ~filename source (ctx : eval_context) =
           Ok (Eval_reference.evaluate_validator_with_data arts (eval_context_data ctx))
       | _ -> Error "adabasic eval: compile failed")
 
+(* M29: [cost] compiles the source exactly once and keeps the whole outcome.
+   The [Ok] result carries that outcome (so the CLI reports the mode
+   label/stamp from the same compile that was measured, not a second
+   compile), and the [Error] result carries the failing outcome when one
+   exists so a failing source surfaces its real diagnostics instead of
+   silence. Error messages here are unprefixed; the CLI adds one
+   "adabasic cost: " prefix exactly once. *)
+type cost_result = {
+  cost_outcome : Compile.compile_outcome;
+  cost_cpu : int option;
+  cost_mem : int option;
+}
+
 let cost_source ~filename source _ctx =
   match route_source ~filename source with
-  | Legacy_program -> Error (legacy_retire_message ~command:"cost")
+  | Legacy_program -> Error (legacy_retire_message ~command:"cost", None)
   | Narrowing | Canonical -> (
       if not (Residual.pluc_on_path ()) then
-        Error "adabasic cost: pluc not found on PATH (enter nix develop shell)"
+        Error
+          ( "pluc not found on PATH (enter nix develop shell)",
+            None )
       else
-        match compile_source ~filename source with
-        | out when Cabol_backend.Diagnostic.has_error out.diagnostics || out.artifacts = None ->
-            Error "adabasic cost: compile failed"
-        | out -> (
-            match Residual.pluc_cost_of_outcome out with
-            | Error message -> Error message
-            | Ok { cpu; mem } -> Ok (cpu, mem)))
+        let out = compile_source ~filename source in
+        if
+          Cabol_backend.Diagnostic.has_error out.diagnostics
+          || out.artifacts = None
+        then Error ("compile failed", Some out)
+        else
+          match Residual.pluc_cost_of_outcome out with
+          | Error message -> Error (message, Some out)
+          | Ok { cpu; mem } ->
+              Ok { cost_outcome = out; cost_cpu = cpu; cost_mem = mem })

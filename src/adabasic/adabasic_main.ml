@@ -753,7 +753,10 @@ let cmd_eval path ctx_args =
 
     Reports Cardano execution units (CPU steps + memory units) — the metric
     CABOL performance is measured in. Requires [pluc] on PATH (nix develop).
-    Exits 0 on a measured cost, 1 on compile error or missing [pluc]. *)
+    M29: the source is compiled exactly once and the failing compile's
+    diagnostics are surfaced (never discarded), with one
+    ["adabasic cost: "] prefix. Exits 0 on a measured cost, 1 on compile
+    error or missing [pluc]. *)
 let cmd_cost path =
   match read_file path with
   | Error msg ->
@@ -765,17 +768,34 @@ let cmd_cost path =
         Adabasic_canonical_cli.cost_source ~filename:path src
           { eval_signatories = []; eval_validity_lower = 0 }
       with
-      | Error msg ->
-          prerr_endline ("adabasic cost: " ^ msg);
+      | Error (message, outcome) ->
+          (match outcome with
+           | Some out -> print_diagnostics out.diagnostics
+           | None -> ());
+          prerr_endline ("adabasic cost: " ^ message);
           1
-      | Ok (cpu, mem) ->
-          let out = Adabasic_canonical_cli.compile_source ~filename:path src in
-          let arts = Option.get out.artifacts in
-          let cpu_s = match cpu with Some n -> string_of_int n | None -> "?" in
-          let mem_s = match mem with Some n -> string_of_int n | None -> "?" in
-          Printf.printf "cost: cpu=%s mem=%s (mode=%s stamp=%s)\n" cpu_s mem_s
-            (mode_label arts) (mode_stamp arts);
-          0)
+      | Ok cost -> (
+          let cpu_s =
+            match cost.Adabasic_canonical_cli.cost_cpu with
+            | Some n -> string_of_int n
+            | None -> "?"
+          in
+          let mem_s =
+            match cost.Adabasic_canonical_cli.cost_mem with
+            | Some n -> string_of_int n
+            | None -> "?"
+          in
+          (* [cost_source] only returns [Ok] for an outcome with artifacts. *)
+          match cost.Adabasic_canonical_cli.cost_outcome.artifacts with
+          | None ->
+              prerr_endline
+                "adabasic cost: no artifacts without error diagnostics \
+                 (internal)";
+              1
+          | Some arts ->
+              Printf.printf "cost: cpu=%s mem=%s (mode=%s stamp=%s)\n" cpu_s
+                mem_s (mode_label arts) (mode_stamp arts);
+              0))
 
 (** Parse [compile FILE [-o OUT] [--source-map] [--blueprint] [--mode=HOST|RESIDUAL]].
 

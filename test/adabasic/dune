@@ -714,3 +714,13 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (modules test_b05_operand_origins adabasic_cps_spans_test_private)
  (libraries cabol.adabasic cabol.backend cabol.cps ounit2)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+(test
+ (name test_m29_cost_diagnostics)
+ (modules test_m29_cost_diagnostics)
+ (libraries cabol.adabasic cabol.backend unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_M29_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
