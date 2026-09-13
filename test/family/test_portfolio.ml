@@ -1576,7 +1576,10 @@ let test_cells_accepted_by_the_language_grammar _ =
             match Cabol_adabasic.Adabasic_canonical_cli.check_source ~filename:"<input>" src with
             | Ok _ -> true
             | Error _ -> false)
-        | Legacy_program -> Result.is_ok (Cabol_adabasic.Surface.parse_program src))
+        | Legacy_program -> Result.is_ok (Cabol_adabasic.Surface.parse_program src)
+        (* RT-A1: the classifier gained an explicit not-AdaBasic verdict;
+           a non-AdaBasic source is by definition not grammar-accepted. *)
+        | Not_adabasic -> false)
     | "cardalog" ->
         (* Grammar census only — not semantic qualification.
            Surface.parse accepts the line-oriented teaching surface;
