@@ -2955,10 +2955,40 @@ let test_l5_string_of_pluc_cost _ =
   assert_equal ~printer:(fun s -> s) "?"
     (Relcore.string_of_pluc_cost { Relcore.cpu = None; Relcore.mem = None })
 
-(** Skip wrapper: pluc-dependent tests skip (not fail) when [pluc] is not on
-    PATH, mirroring the family [pluc_on_path] honesty convention. *)
-let l5_skip_if_no_pluc () =
-  if not (Relcore.pluc_on_path ()) then OUnit2.skip_if true "pluc not on PATH"
+(** What the pluc availability guard decides. M44 (defect campaign
+    2026-09-13): the guard used to skip unconditionally, so exporting
+    [CABOL_REQUIRE_PLUC=1] on a pluc-less machine silently lost the L5 cost
+    evidence even though ARCHITECTURE.md line 163 promises the override is
+    "enforceable" for all four family suites. Mirror test/pascard
+    [pluc_skip]: with [CABOL_REQUIRE_PLUC=1] a missing pluc is a FAILURE,
+    not a skip. Default stays availability-guarded. *)
+type pluc_guard_outcome = Guard_runs | Guard_skip of string | Guard_fail of string
+
+let l5_pluc_guard_outcome ~pluc_available ~require_pluc =
+  match (pluc_available, require_pluc) with
+  | true, _ -> Guard_runs
+  | false, true ->
+      Guard_fail
+        "CABOL_REQUIRE_PLUC=1 but pluc is not on PATH — L5 cost evidence must not self-disable"
+  | false, false -> Guard_skip "pluc not on PATH"
+
+let l5_pluc_required ?(getenv : string -> string option = Sys.getenv_opt) () =
+  match getenv "CABOL_REQUIRE_PLUC" with
+  | Some "1" -> true
+  | _ -> false
+
+(** Skip when pluc is absent — or FAIL when [CABOL_REQUIRE_PLUC=1] demands
+    the cost evidence unconditionally. Use for every guarded pluc skip.
+    [~getenv] is an injection seam for the M44 tests: it avoids mutating
+    the process environment under OUnit2's environment-drift check. *)
+let l5_skip_if_no_pluc ?(getenv : string -> string option = Sys.getenv_opt) () =
+  match
+    l5_pluc_guard_outcome ~pluc_available:(Relcore.pluc_on_path ())
+      ~require_pluc:(l5_pluc_required ~getenv ())
+  with
+  | Guard_runs -> ()
+  | Guard_skip reason -> OUnit2.skip_if true reason
+  | Guard_fail reason -> assert_failure reason
 
 (** Helper: assert a cost field is [Some n] with [n > 0].
 
@@ -3000,6 +3030,79 @@ let test_l5_pluc_cost_of_residual _ =
       let _ = l5_assert_some_cost ~label:"residual cpu" c.Relcore.cpu in
       let _ = l5_assert_some_cost ~label:"residual mem" c.Relcore.mem in
       ())
+
+(** M44 `+`: with pluc present the guarded cost tests RUN — under either
+    [CABOL_REQUIRE_PLUC] state, the guard never skips or fails a test when
+    the binary is actually available. On a machine that really has pluc the
+    wrapper itself must be a no-op. *)
+let test_l5_pluc_cost_runs_when_available _ =
+  assert_bool "guard runs with pluc present and REQUIRE unset"
+    (l5_pluc_guard_outcome ~pluc_available:true ~require_pluc:false
+     = Guard_runs);
+  assert_bool "guard runs with pluc present and REQUIRE=1"
+    (l5_pluc_guard_outcome ~pluc_available:true ~require_pluc:true
+     = Guard_runs);
+  if Relcore.pluc_on_path () then l5_skip_if_no_pluc ()
+
+(** M44 `−`: exporting [CABOL_REQUIRE_PLUC=1] on a pluc-less machine must
+    turn the guarded skip into a FAILURE naming the variable — the
+    availability guard alone (unset variable) still SKIPs. The environment
+    export is simulated through the [~getenv] seam: mutating the real
+    process environment would trip OUnit2's environment-drift check. *)
+let test_l5_pluc_cost_fails_not_skips_when_required _ =
+  (match l5_pluc_guard_outcome ~pluc_available:false ~require_pluc:false with
+   | Guard_skip _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "unset REQUIRE should skip, got %s"
+            (match other with Guard_runs -> "runs" | Guard_fail _ -> "fail"
+             | Guard_skip _ -> "skip")));
+  assert_bool "REQUIRE=1 is honored via Sys.getenv_opt"
+    (l5_pluc_required ~getenv:(fun _ -> Some "1") ());
+  (match
+     l5_pluc_guard_outcome ~pluc_available:(Relcore.pluc_on_path ())
+       ~require_pluc:true
+   with
+   | Guard_fail message ->
+       assert_bool
+         "the failure names CABOL_REQUIRE_PLUC"
+         (contains_substr message "CABOL_REQUIRE_PLUC=1")
+   | Guard_runs -> ()
+       (* pluc present: the demand is satisfiable, nothing to refuse. *)
+   | Guard_skip _ ->
+       assert_failure
+         "M44: REQUIRE=1 still skipped — cost evidence self-disabled")
+
+(** M44 R (reg_M44_pluc_require_enforced_cardalog): the original defect
+    repro — [CABOL_REQUIRE_PLUC=1] exported, no pluc on PATH, the real
+    wrapper called with the real default [getenv] (plus a fully simulated
+    export through the seam for machines that have pluc). Before the fix
+    the wrapper silently skipped; now the guard must raise the
+    [CABOL_REQUIRE_PLUC] failure (which fails the suite — never a silent
+    skip). OUnit2 does not re-export its exception constructors, so the
+    demanded failure is recognized by its message and any other exception
+    is re-raised unchanged. *)
+let reg_M44_pluc_require_enforced_cardalog _ =
+  let simulated_require_getenv (_ : string) : string option = Some "1" in
+  match
+    try
+      l5_skip_if_no_pluc ~getenv:simulated_require_getenv ();
+      `ran
+    with exn ->
+      let text = Printexc.to_string exn in
+      if contains_substr text "CABOL_REQUIRE_PLUC=1" then `refused
+      else if contains_substr text "pluc not on PATH" then `skipped
+      else raise exn
+  with
+  | `refused -> ()
+  | `ran ->
+      if Relcore.pluc_on_path () then ()
+      else
+        assert_failure
+          "reg_M44: wrapper let the L5 cost test run with CABOL_REQUIRE_PLUC=1 and no pluc"
+  | `skipped ->
+      assert_failure
+        "reg_M44: original defect reproduced — REQUIRE=1 with no pluc still skips silently"
 
 (** {1 Tier-12 W1 — L2 SC residual relations (field-dependent CEK)} *)
 
@@ -8431,6 +8534,13 @@ let suite =
          >:: test_l5_string_of_pluc_cost;
          "L5 pluc cost of residual conservation (skip if no pluc)"
          >:: test_l5_pluc_cost_of_residual;
+         (* M44 — CABOL_REQUIRE_PLUC honored in cardalog like pascard/adabasic *)
+         "M44 L5 pluc cost tests run when pluc is available"
+         >:: test_l5_pluc_cost_runs_when_available;
+         "M44 REQUIRE_PLUC=1 without pluc fails, never skips"
+         >:: test_l5_pluc_cost_fails_not_skips_when_required;
+         "M44 reg: REQUIRE_PLUC=1 enforced on pluc-less machine"
+         >:: reg_M44_pluc_require_enforced_cardalog;
          (* Tier-12 W1 — L2 SC residual relations (field-dependent CEK) *)
          "L2 SC residual accept/reject via evaluate_validator_with_data"
          >:: test_l2_sc_residual_accept_reject;
