@@ -964,12 +964,16 @@ let parse_residual_sum line :
     typed scalar [Dim]. *)
 let is_map_dim (line : string) : bool =
   let ul = String.uppercase_ascii line in
-  String.starts_with ~prefix:"DIM " ul
-  && (try
-        let _ = String.index ul 'M' in
-        let toks = tokens line in
-        (match toks with "DIM" :: _ :: "AS" :: ty :: _ -> String.uppercase_ascii ty = "MAP" | _ -> false)
-      with _ -> false)
+  (* L34: the old shape wrapped this in [try String.index ul 'M' with _ ->
+     false] — vacuous, because every "DIM "-prefixed line already contains
+     an 'M' in the prefix itself, so the guard never guarded anything. The
+     predicate now tests exactly what it claims: the DIM's type token is
+     MAP. *)
+  if String.starts_with ~prefix:"DIM " ul then
+    match tokens line with
+    | "DIM" :: _ :: "AS" :: ty :: _ -> String.uppercase_ascii ty = "MAP"
+    | _ -> false
+  else false
 
 (** Parse a map entry value body [{ "a" = 1, "b" = 5 }] into an
     [(string * int)] association list.

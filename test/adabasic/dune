@@ -769,3 +769,11 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
   (setenv ADABASIC_MENV_CLI %{dep:../../src/adabasic/adabasic_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+(test
+ (name test_l34_is_map_dim)
+ (modules test_l34_is_map_dim)
+ (libraries cabol.adabasic ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
