@@ -1370,8 +1370,13 @@ let includes_substring text part =
 let test_surface_array_single_pass_code_shape _ =
   let surface_src = read_project_file "src/karda/surface.ml" in
   let impl_src = read_project_file "src/karda/array_live_impl.ml" in
-  assert_bool "Surface carries staged Array result"
-    (includes_substring surface_src "canonical_array_staged");
+  (* M37: the staged carrier is threaded in the route value itself; the
+     process-global [canonical_array_staged] ref must stay gone. *)
+  assert_bool "Surface carries no process-global staged carrier"
+    (not (includes_substring surface_src "canonical_array_staged :"));
+  assert_bool "Surface carries staged Array result in the located route"
+    (includes_substring surface_src
+       "`Array_live_staged of Array_live_impl.staged_result");
   assert_bool "Surface routes via lower_program_staged / array_route_staged"
     (includes_substring surface_src "array_route_staged");
   assert_bool

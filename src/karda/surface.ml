@@ -2166,38 +2166,37 @@ let program_mentions_minting_array (program : Syntax.program) =
       | Syntax.Purpose _ | Syntax.Require_always_accept _ -> false)
     program
 
-(** The located route carries the result of its one Array semantic pass from
-    classification into compilation. *)
-let canonical_array_staged : Array_live_impl.staged_result option ref = ref None
-
-let array_route_staged ~path ~source (program : Syntax.program) =
-  canonical_array_staged := None;
-  if program_mentions_minting_array program then (
-    canonical_array_staged :=
-      Some
-        (Array_live_impl.lower_program_staged ~path ~source
-           ~guard_id:"karda-array-live" program);
-    `Array_live)
+(** M37: the located route carries the result of its one Array semantic pass
+    from classification into compilation as an explicit value — there is no
+    process-global staged carrier left to leak across compiles. *)
+let array_route_staged ~path ~source (program : Syntax.program) :
+    [ `Array_live_staged of Array_live_impl.staged_result | `Not_mine ] =
+  if program_mentions_minting_array program then
+    `Array_live_staged
+      (Array_live_impl.lower_program_staged ~path ~source
+         ~guard_id:"karda-array-live" program)
   else
     match Array_live_impl.classify_program_staged program with
     | Ok classified ->
-        canonical_array_staged :=
-          Some
-            (Ok
-               (Array_live_impl.plan_of_classify ~path ~source
-                  ~guard_id:"karda-array-live" classified));
-        `Array_live
+        `Array_live_staged
+          (Ok
+             (Array_live_impl.plan_of_classify ~path ~source
+                ~guard_id:"karda-array-live" classified))
     | Error _ -> `Not_mine
 
+type canonical_route_located =
+  [ canonical_route
+  | `Array_live_staged of Array_live_impl.staged_result ]
+
 let canonical_route_unguarded ?(path = "") ?(source = "")
-    (program : Syntax.program) : canonical_route =
+    (program : Syntax.program) : canonical_route_located =
   match Semantic_specialization.classify program with
   | Some Semantic_specialization.Fc01 -> `Fc01
   | Some Semantic_specialization.Fc03 -> `Fc03
   | Some Semantic_specialization.Fc05 -> `Fc05
   | None -> (
       match array_route_staged ~path ~source program with
-      | `Array_live -> `Array_live
+      | `Array_live_staged staged -> `Array_live_staged staged
       | `Not_mine -> (
           match Typed.check_program program with
           | Ok _ -> `Unsupported
@@ -2491,7 +2490,17 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                    ?claim_tag_literal_span:family.claim_tag_literal_span
                    ?cancel_tag_literal_span:family.cancel_tag_literal_span
                    claim cancel
-             | None -> assert false)
+             (* M37: the guard proves dispatch is [Some _]; if a future
+                recogniser change breaks that invariant, refuse with a typed
+                internal error at the program instead of crashing with
+                [assert false]. *)
+             | None ->
+                 raise_typed ~origin:Diagnostic.Lowering
+                   { Typed.code = "KARD-E2019";
+                     Typed.span = first_statement.Syntax.span;
+                     Typed.message =
+                       "internal: dispatch recognition matched without \
+                        CLAIM/CANCEL arms" })
          | Some { legs; _ } when legs.Family_policy.always ->
              (* FC00 / GEN-10: the enrolled unconditional policy. The
                 recogniser accepts [require_always_accept["..."]] as the whole
@@ -2760,7 +2769,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
         (match
            if located_diagnostics then
              canonical_route_unguarded ~path ~source:src program
-           else canonical_route_raw program
+           else (canonical_route_raw program :> canonical_route_located)
          with
          | `Fc01 ->
              (match fc01_specialization with
@@ -2783,43 +2792,51 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                     ~inferred:Cabol_kernel.Script_context.Spending program;
                   compile_owned_fc05 ~first_statement:first_statement program specialization)
 
-         | `Array_live ->
+         | `Array_live_staged staged ->
           (* Generic Array-IR fusion: typed Input/Asset idioms via
              Residual_sc_fragment. Owns well-typed minting-array programs and
              malformed uses of minting-only projections; preserve located
-             Typed.error from Array_live. *)
+             Typed.error from Array_live. M37: the staged carrier arrives in
+             the route value itself, so the compile arm reads exactly the
+             classification that selected this route — no process-global to
+             go stale and no [assert false] on a missing carrier. *)
           refuse_declared_purpose_mismatch
             ~inferred:
               (if program_mentions_minting_array program then
                  Cabol_kernel.Script_context.Minting
                else Cabol_kernel.Script_context.Spending)
             program;
-          if located_diagnostics then
-            (match !canonical_array_staged with
-             | Some (Ok plan) -> (
-                 match Array_live_impl.compile ~output_file plan with
-                 | Error error -> raise_typed ~origin:Diagnostic.Lowering error
-                 | Ok compiled ->
-                     { artifacts = Some (Array_live_impl.artifact compiled);
-                       diagnostics = [] })
-             | Some (Error (error, `Parser)) ->
-                 raise_typed ~origin:Diagnostic.Parser error
-             | Some (Error (error, `Typing)) -> raise_typed error
-             | Some (Error (error, `Lowering)) ->
-                 raise_typed ~origin:Diagnostic.Lowering error
-             | None -> assert false)
-          else
-            (match
+          (match staged with
+           | Ok plan -> (
+               match Array_live_impl.compile ~output_file plan with
+               | Error error -> raise_typed ~origin:Diagnostic.Lowering error
+               | Ok compiled ->
+                   { artifacts = Some (Array_live_impl.artifact compiled);
+                     diagnostics = [] })
+           | Error (error, `Parser) -> raise_typed ~origin:Diagnostic.Parser error
+           | Error (error, `Typing) -> raise_typed error
+           | Error (error, `Lowering) ->
+               raise_typed ~origin:Diagnostic.Lowering error)
+         | `Array_live ->
+          (* Raw (non-located-diagnostics) route: lower here and erase the
+             error, same observable string as the located path. *)
+          refuse_declared_purpose_mismatch
+            ~inferred:
+              (if program_mentions_minting_array program then
+                 Cabol_kernel.Script_context.Minting
+               else Cabol_kernel.Script_context.Spending)
+            program;
+          (match
                Array_live_impl.lower_source ~path ~guard_id:"karda-array-live"
                  src
              with
-             | Ok plan -> (
-                 match Array_live_impl.compile ~output_file plan with
-                 | Error error -> refuse error
-                 | Ok compiled ->
-                     { artifacts = Some (Array_live_impl.artifact compiled);
-                       diagnostics = [] })
-             | Error error -> refuse error)
+           | Ok plan -> (
+               match Array_live_impl.compile ~output_file plan with
+               | Error error -> refuse error
+               | Ok compiled ->
+                   { artifacts = Some (Array_live_impl.artifact compiled);
+                     diagnostics = [] })
+           | Error error -> refuse error)
          | `Unsupported ->
           let error = route_miss ~first_statement in
           if located_diagnostics then
