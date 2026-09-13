@@ -8099,6 +8099,36 @@ let test_syntax_legacy_surface_is_unchanged _ =
 
 
 
+(* M46-adjacent — L46: the CardaLog facade aliases (Facts, RelCore,
+   Residual_sc, Surface, Nongoal) are exported by cardalog.mli, matching
+   the facade's documented promise. *)
+
+(** L46 `+`: every newly exported facade alias is reachable and functional
+    from outside the library. A de-export would break this suite at compile
+    time, which is the detection the original dead-alias defect lacked. *)
+let test_l46_facade_aliases_exported _ =
+  ignore Cabol_cardalog.Cardalog.Facts.empty;
+  assert_bool "RelCore alias is live (pluc_on_path)"
+    (Cabol_cardalog.Cardalog.RelCore.pluc_on_path () = Relcore.pluc_on_path ());
+  assert_equal ~msg:"Residual_sc alias is live"
+    ~printer:(fun s -> s) "cardalog"
+    Cabol_cardalog.Cardalog.Residual_sc.language_id;
+  assert_bool "Surface alias is live (narrowing header routing)"
+    (Cabol_cardalog.Cardalog.Surface.has_narrowing_header ":- context(Ctx).\n");
+  assert_equal ~msg:"Nongoal alias is live" ~printer:(fun s -> s)
+    "CLOG-E2815" Cabol_cardalog.Cardalog.Nongoal.unbounded_recursion
+
+(** L46 R (reg_L46_facade_aliases_live): the exported aliases agree with
+    the underlying modules — the facade is the real API, not a stale
+    snapshot. *)
+let reg_L46_facade_aliases_live _ =
+  let src = ":- context(Ctx).\nscript(Ctx, spending(_Ref, just(D))).\n" in
+  assert_bool "reg_L46: facade Surface agrees with the direct module"
+    (Cabol_cardalog.Cardalog.Surface.has_narrowing_header src
+     = Cabol_cardalog.Surface.has_narrowing_header src);
+  assert_equal ~msg:"reg_L46: facade Nongoal agrees with the direct module"
+    Nongoal.unbounded_recursion Cabol_cardalog.Cardalog.Nongoal.unbounded_recursion
+
 let suite =
   "cardalog"
   >::: [
@@ -8541,6 +8571,11 @@ let suite =
          >:: test_l5_pluc_cost_fails_not_skips_when_required;
          "M44 reg: REQUIRE_PLUC=1 enforced on pluc-less machine"
          >:: reg_M44_pluc_require_enforced_cardalog;
+         (* L46 — the CardaLog facade aliases are exported *)
+         "L46 facade aliases are exported and live"
+         >:: test_l46_facade_aliases_exported;
+         "L46 reg: facade aliases agree with the direct modules"
+         >:: reg_L46_facade_aliases_live;
          (* Tier-12 W1 — L2 SC residual relations (field-dependent CEK) *)
          "L2 SC residual accept/reject via evaluate_validator_with_data"
          >:: test_l2_sc_residual_accept_reject;
