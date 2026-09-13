@@ -36,6 +36,11 @@
   fail on this and stay red, honestly, until fixed. The suite is
   CI-advisory (`continue-on-error`), so the red does not block the
   semantic gates but is visible on every run.
+- Update (2026-09-13, later): the vesting golden was recompiled with the
+  current compiler and the two property inputs STILL reject — the defect
+  is in the vesting contract's deadline/range lowering (current
+  compiler), not only a stale artifact.
+
 - Fix path (needs its own focused effort, controller scope): recompile
   `examples/*/vesting.cabol` with the current compiler, compare the
   oracle verdict per input, and either fix the contract source's
