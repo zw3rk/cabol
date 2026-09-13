@@ -179,34 +179,3 @@ let format_syntax_error filename pos _message source_line =
   end;
   
   Buffer.contents buffer
-
-(** Get expected tokens at current parser state *)
-let get_expected_tokens () =
-  (* This would ideally interface with Menhir's error recovery *)
-  ["IDENTIFICATION"; "DIVISION"; "CONTRACT-ID"; "DATA"; "PROCEDURE"]
-
-(** Create detailed error for undefined identifiers *)
-let format_undefined_error identifier defined_identifiers =
-  let buffer = Buffer.create 256 in
-  
-  Buffer.add_string buffer (Printf.sprintf "Undefined identifier: '%s'\n\n" identifier);
-  
-  (* Find similar identifiers *)
-  let similar = List.filter (fun id ->
-    let dist = levenshtein (String.uppercase_ascii identifier) (String.uppercase_ascii id) in
-    dist <= 2 && dist > 0
-  ) defined_identifiers in
-  
-  if similar <> [] then begin
-    Buffer.add_string buffer "Did you mean one of these?\n";
-    List.iter (fun id ->
-      Buffer.add_string buffer (Printf.sprintf "  - %s\n" id)
-    ) similar;
-  end else begin
-    Buffer.add_string buffer "No similar identifiers found.\n";
-    Buffer.add_string buffer "\nMake sure to declare the variable in the DATA DIVISION:\n";
-    Buffer.add_string buffer "  WORKING-STORAGE SECTION.\n";
-    Buffer.add_string buffer (Printf.sprintf "  01 %s PIC X(10).\n" identifier);
-  end;
-  
-  Buffer.contents buffer

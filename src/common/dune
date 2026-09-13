@@ -4,7 +4,6 @@
  (modules
   ast
   ast_pp
-  ast_printer
   hex
   optimization_level
   type_expansion
