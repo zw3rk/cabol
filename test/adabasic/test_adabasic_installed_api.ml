@@ -95,14 +95,14 @@ let compile ?(compiler = "ocamlopt") source output =
 
 let baseline_interfaces =
   [ ("adabasic.mli", "0331c720bef2b8a22aebdd5083963b18");
-    ("adabasic_canonical_cli.mli", "f8bdf70507abfe4ad7adbd27953e33d1");
+    ("adabasic_canonical_cli.mli", "dc3a0e65a22e9662900826ce92e0464a");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     ("basic_check.mli", "c22e3d67c820859c4d54d5fa46cc7430");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     ("basic_context_residual.mli", "2c47de9818607c3e1f7a3fde16595c6d");
     ("basic_core.mli", "5aa61a9f11ace1fef62a842bd1a435e8");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
-    ("basic_eval.mli", "9d4a4d5a0b01f3f06822e1b0c4c94c4f");
+    ("basic_eval.mli", "268bc3ae95f255f0741537663782d671");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     ("basic_fc03_residual.mli", "28910c190bd7ba41070446b400ab1182");
     ("basic_fc05_residual.mli", "b5d69f1f0461c597ff302627f9274a55");
