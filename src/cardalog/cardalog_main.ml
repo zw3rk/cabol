@@ -523,7 +523,11 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
                    ^ message);
                   2)))
 
-let emit_compile_artifact ~uplc_path_opt ~source_map artifact =
+let emit_compile_artifact ~uplc_path_opt ~source_map ~input_file artifact =
+  (* L53/LD-D2: compile and plan share the one canonical plan builder. *)
+  let stamp_source =
+    Cardalog_tooling.general_plan_of_artifact ~input_file artifact
+  in
   let published =
     match uplc_path_opt with
     | None ->
@@ -540,9 +544,9 @@ let emit_compile_artifact ~uplc_path_opt ~source_map artifact =
         ("cardalog compile: cannot publish artifacts atomically: " ^ message);
       1
   | Ok () ->
-      Printf.printf "stamp=%s ok\n"
-        (Cabol_backend.Backend_artifacts.cli_stamp_of_option
-           artifact.Cardalog_tooling.residual_mode);
+      (* L53/LD-D2: the stamp comes from the same canonical plan builder the
+         plan command renders from. *)
+      Printf.printf "stamp=%s ok\n" (Cardalog_tooling.general_plan_stamp stamp_source);
       0
 
 let print_cli_text text =
@@ -566,7 +570,8 @@ let cmd_compile_native (path : string) (out_opt : string option)
         | None when source_map -> Some (default_uplc_path path)
         | None -> None
       in
-      emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map artifact
+      emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map
+        ~input_file:path artifact
 
 let flagship_name = function
   | Cardalog_tooling.Fc01 -> "fc01"
@@ -746,11 +751,14 @@ let cmd_plan args ~family_diagnostic =
                     ~family_diagnostic;
                   1
               | Ok artifact ->
-                  let stamp =
-                    Cabol_backend.Backend_artifacts.cli_stamp_of_option
-                      artifact.residual_mode
+                  (* L53/LD-D2: the general-route plan prints exactly what
+                     compile will lower — the artifact identity from the one
+                     canonical plan builder — not just a stamp. *)
+                  let general =
+                    Cardalog_tooling.general_plan_of_artifact
+                      ~input_file:path artifact
                   in
-                  Printf.printf "file=%s\nroute=general\nstamp=%s\n" path stamp;
+                  print_cli_text (Cardalog_tooling.general_plan_render general);
                   0)))
 
 let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =

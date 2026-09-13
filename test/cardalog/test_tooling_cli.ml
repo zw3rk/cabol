@@ -2570,6 +2570,98 @@ let reg_L48_internal_invariant_not_assert _ctxt =
   probe "probe:surface-record-fields" "probe:surface-record-fields"
 
 (* ------------------------------------------------------------------ *)
+(* L53 / LD-D2 bounded step — plan and compile share ONE canonical plan   *)
+(* builder; the general-route plan prints what compile lowers, plus the   *)
+(* artifact evidence; the not-real bounds.signatories plan field is gone. *)
+
+let l53_fc03_port = "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog"
+
+(** L53 `+`: the general-route plan prints exactly what compile lowers —
+    the artifact identity (stamp, residual mode, byte counts, build
+    fingerprint) from the same canonical builder compile prints from. *)
+let test_l53_general_plan_prints_what_compile_lowers _ctxt =
+  let result = run [ "plan"; l53_fc03_port ] in
+  assert_equal ~msg:"L53: general plan exits 0" ~printer:string_of_int 0
+    result.status;
+  List.iter
+    (fun needle ->
+      assert_bool
+        ("L53: plan evidence carries " ^ needle)
+        (contains result.stdout needle))
+    [ "file="; "route=general"; "stamp="; "residual_mode=";
+      "uplc_bytes="; "compact_bytes="; "source_map_bytes=";
+      "build_fingerprint=" ];
+  assert_bool "L53: plan evidence is non-empty"
+    (contains result.stdout "uplc_bytes=0" |> not)
+
+(** L53 `−`: the not-real bounds.signatories plan field is omitted — the
+    bounded-route plan and the check manifest no longer present the
+    constant enrolled cap beside the measured allow/deny bounds. *)
+let test_l53_signatories_field_omitted _ctxt =
+  let planned = run [ "plan"; "examples/cardalog/bounded_auth.clog" ] in
+  assert_equal ~msg:"L53: bounded plan exits 0" ~printer:string_of_int 0
+    planned.status;
+  assert_bool "L53: plan bounds omit the not-real signatories field"
+    (not (contains planned.stdout "\"signatories\""));
+  assert_bool "L53: the measured bounds are retained"
+    (contains planned.stdout "\"allow\"" && contains planned.stdout "\"derived\"");
+  let checked = run [ "check"; "examples/cardalog/bounded_auth.clog" ] in
+  assert_equal ~msg:"L53: check exits 0" ~printer:string_of_int 0 checked.status;
+  assert_bool "L53: manifest bounds omit the signatories field too"
+    (not (contains checked.stdout "\"signatories\""))
+
+(** L53 R (reg_L53_plan_compile_golden_pair): plan and compile agree — the
+    plan's stamped artifact identity matches what compile actually writes:
+    same stamp and the plan's uplc_bytes equals the byte length of the
+    compiled output. *)
+let reg_L53_plan_compile_golden_pair _ctxt =
+  let planned = run [ "plan"; l53_fc03_port ] in
+  assert_equal ~msg:"reg_L53: plan exits 0" ~printer:string_of_int 0
+    planned.status;
+  let extract prefix =
+    match
+      List.find_opt
+        (fun line -> String.length line >= String.length prefix
+                     && String.sub line 0 (String.length prefix) = prefix)
+        (String.split_on_char '\n' planned.stdout)
+    with
+    | Some line -> String.sub line (String.length prefix)
+                       (String.length line - String.length prefix)
+    | None -> assert_failure ("reg_L53: plan missing " ^ prefix)
+  in
+  let plan_stamp = extract "stamp=" in
+  let plan_bytes = int_of_string (extract "uplc_bytes=") in
+  let plan_fingerprint = extract "build_fingerprint=" in
+  assert_equal 32 (String.length plan_fingerprint);
+  let out = Filename.temp_file "l53_golden_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let compiled = run [ "compile"; l53_fc03_port; "-o"; out ] in
+      assert_equal ~msg:"reg_L53: compile exits 0" ~printer:string_of_int 0
+        compiled.status;
+      let compile_stamp =
+        (String.concat "" (List.filter_map
+            (fun line ->
+              if String.length line >= 6 && String.sub line 0 6 = "stamp="
+              then Some (String.sub line 6 (String.length line - 9))
+              else None)
+            (String.split_on_char '\n' compiled.stdout)))
+      in
+      assert_equal ~msg:"reg_L53: plan and compile agree on the stamp"
+        plan_stamp compile_stamp;
+      let ic = open_in_bin out in
+      let n = in_channel_length ic in
+      close_in ic;
+      (* publish_compile_artifact newline-terminates the pretty text, so the
+         file is the plan's counted UPLC plus at most one trailing newline. *)
+      assert_bool
+        (Printf.sprintf
+           "reg_L53: plan uplc_bytes matches the lowered output (plan %d, file %d)"
+           plan_bytes n)
+        (n = plan_bytes || n = plan_bytes + 1))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -2672,6 +2764,13 @@ let suite =
       >:: test_l48_invariant_carries_payload;
     "L48 reg: typed invariant error, never assert"
       >:: reg_L48_internal_invariant_not_assert;
+    (* L53 — plan/compile share one canonical plan builder *)
+    "L53 general plan prints what compile lowers"
+      >:: test_l53_general_plan_prints_what_compile_lowers;
+    "L53 not-real signatories plan field is omitted"
+      >:: test_l53_signatories_field_omitted;
+    "L53 reg: plan/compile golden pair agrees"
+      >:: reg_L53_plan_compile_golden_pair;
   ]
 
 let () = run_test_tt_main suite

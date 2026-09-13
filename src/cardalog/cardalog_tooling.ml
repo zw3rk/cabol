@@ -1050,6 +1050,42 @@ let residual_mode_value = function
   | None -> null
   | Some mode -> str (Backend.Backend_artifacts.string_of_residual_mode mode)
 
+(* L53 / LD-D2 bounded first step (defect campaign 2026-09-13): the ONE
+   canonical general-route plan builder. Plan and compile both derive their
+   printed evidence from the same compiled artifact: the plan prints
+   exactly what compile lowers — the artifact identity (stamp, residual
+   mode, byte counts, build fingerprint) — and invents no new evidence. *)
+type general_plan = {
+  input_file : string;
+  stamp : string;
+  residual_mode : string;
+  uplc_bytes : int;
+  compact_bytes : int;
+  source_map_bytes : int;
+  build_fingerprint : string;
+}
+
+let general_plan_of_artifact ~input_file (artifact : compile_artifact) :
+    general_plan =
+  { input_file;
+    stamp = Backend.Backend_artifacts.cli_stamp_of_option artifact.residual_mode;
+    residual_mode =
+      (match artifact.residual_mode with
+       | Some mode -> Backend.Backend_artifacts.string_of_residual_mode mode
+       | None -> "none");
+    uplc_bytes = String.length artifact.uplc_text;
+    compact_bytes = String.length artifact.compact_uplc;
+    source_map_bytes = String.length artifact.source_map;
+    build_fingerprint = artifact.build_fingerprint }
+
+let general_plan_stamp (plan : general_plan) : string = plan.stamp
+
+let general_plan_render (plan : general_plan) : string =
+  Printf.sprintf
+    "file=%s\nroute=general\nstamp=%s\nresidual_mode=%s\nuplc_bytes=%d\ncompact_bytes=%d\nsource_map_bytes=%d\nbuild_fingerprint=%s\n"
+    plan.input_file plan.stamp plan.residual_mode plan.uplc_bytes
+    plan.compact_bytes plan.source_map_bytes plan.build_fingerprint
+
 let predicate_stratum (plan : Bounded_auth_plan.candidate) name =
   match List.find_opt (fun (predicate : Planner.predicate_plan) -> predicate.name = name)
           plan.analysis.Cardano_relations.planner.predicates with
@@ -1075,9 +1111,12 @@ let bounded_plan_evidence (plan : Bounded_auth_plan.candidate) =
                               field "deny" (str plan.deny_declaration.name);
                               field "derived" (str plan.derived_declaration.name);
                               field "tx_signatory" (str plan.tx_signatory.name) ]);
+    (* L53/LD-D2: the "signatories" bound is omitted — unlike allow/deny it
+       is not derived from the program (it is the constant enrolled cap),
+       and presenting it beside the measured bounds invited a misreading.
+       The enrolled cap itself remains enforced in the fragment. *)
     field "bounds" (obj [ field "allow" (z plan.bounds.allow); field "deny" (z plan.bounds.deny);
-                          field "derived" (z plan.bounds.derived);
-                          field "signatories" (z plan.bounds.signatories) ]);
+                          field "derived" (z plan.bounds.derived) ]);
     field "eligible_keys" (list (List.map (fun key -> str (Bytes.to_string key)) plan.eligible_keys));
     field "scheduled_goals" scheduled_goals;
     field "naf" (obj [ field "predicate" (str plan.naf_goal.goal.atom.predicate);
@@ -1135,9 +1174,12 @@ let bounded_explanation (plan : Bounded_auth_plan.candidate) =
     field "relations" (obj [ field "allow" (str plan.allow_declaration.name);
                               field "deny" (str plan.deny_declaration.name);
                               field "derived" (str plan.derived_declaration.name) ]);
+    (* L53/LD-D2: the "signatories" bound is omitted — unlike allow/deny it
+       is not derived from the program (it is the constant enrolled cap),
+       and presenting it beside the measured bounds invited a misreading.
+       The enrolled cap itself remains enforced in the fragment. *)
     field "bounds" (obj [ field "allow" (z plan.bounds.allow); field "deny" (z plan.bounds.deny);
-                          field "derived" (z plan.bounds.derived);
-                          field "signatories" (z plan.bounds.signatories) ]);
+                          field "derived" (z plan.bounds.derived) ]);
     field "scheduled_goal_order" (list (List.map (fun (goal : Planner.scheduled_goal) ->
       str goal.goal.atom.predicate) plan.scheduled_goals));
     field "naf_completed" (bool true)
