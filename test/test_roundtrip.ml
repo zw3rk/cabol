@@ -26,7 +26,10 @@ let test_roundtrip_file filepath _ctx =
   ignore basename;
   begin
     (* Parse the original file *)
-    let program = match Cabol_parser.Parse.parse_file ~copy_dirs:[] filepath with
+    (* M55/C1 interaction: contracts that COPY (copy_suppressing,
+       blockchain_types) need the copybooks/ directory; fail-closed
+       resolution now requires it to be passed explicitly. *)
+    let program = match Cabol_parser.Parse.parse_file ~copy_dirs:["copybooks"] filepath with
       | Ok p -> p
       | Error err ->
           assert_failure
@@ -41,7 +44,7 @@ let test_roundtrip_file filepath _ctx =
       let oc = open_out tmpfile in
       output_string oc pp_text;
       close_out oc;
-      match Cabol_parser.Parse.parse_file ~copy_dirs:[] tmpfile with
+      match Cabol_parser.Parse.parse_file ~copy_dirs:["copybooks"] tmpfile with
       | Ok _reparsed ->
           () (* Success — the pretty-printed output parses cleanly *)
       | Error err ->

@@ -153,12 +153,23 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; M55: malformed REPLACING/SUPPRESSING clauses refuse loudly.
+(test
+ (name reg_M55_replacing_clause)
+ (libraries cabol.preprocessor ounit2 str unix)
+ (modules reg_M55_replacing_clause))
+
 (test
  (name test_roundtrip)
  (libraries cabol_parser cabol_common ounit2)
  (modules test_roundtrip)
  (deps
-  (glob_files contracts/*.cabol)))
+  (glob_files contracts/*.cabol))
+ ; The copy_suppressing case resolves COPY against copybooks/ relative to
+ ; the workspace root; run from there (C1 fail-closed interaction).
+ (action
+  (chdir ../../../
+   (run %{test}))))
 
 (test
  (name test_sha256)
