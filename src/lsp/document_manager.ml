@@ -2,48 +2,51 @@
 
 open Lsp.Types
 
-(* Apply text document content changes *)
+(* Apply text document content changes.
+   M19: only the FIRST change was ever applied ([change :: _] with the
+   rest dropped) — a didChange carrying several changes silently lost
+   the others. Changes are now applied left to right, each relative to
+   the result of the previous one, per the LSP spec. The server
+   advertises Full sync, so a well-behaved client sends one full-content
+   change; incremental (ranged) shapes are still honored defensively. *)
+let apply_one_change (content : string) (change : TextDocumentContentChangeEvent.t) : string =
+  match change.range with
+  | None -> change.text  (* Full document update *)
+  | Some range ->
+      (* Incremental update - convert to line/character positions *)
+      let lines = String.split_on_char '\n' content in
+      let lines_array = Array.of_list lines in
+
+      (* Convert content to a mutable buffer for editing *)
+      let buffer = Buffer.create (String.length content) in
+
+      (* Calculate absolute position from range *)
+      let start_offset = ref 0 in
+      let end_offset = ref 0 in
+
+      Array.iteri (fun line_idx line ->
+        let line_len = String.length line + 1 in (* +1 for newline *)
+
+        if line_idx < range.start.line then
+          start_offset := !start_offset + line_len
+        else if line_idx = range.start.line then
+          start_offset := !start_offset + range.start.character;
+
+        if line_idx < range.end_.line then
+          end_offset := !end_offset + line_len
+        else if line_idx = range.end_.line then
+          end_offset := !end_offset + range.end_.character;
+      ) lines_array;
+
+      (* Apply the change *)
+      Buffer.add_substring buffer content 0 !start_offset;
+      Buffer.add_string buffer change.text;
+      Buffer.add_substring buffer content !end_offset (String.length content - !end_offset);
+
+      Buffer.contents buffer
+
 let apply_content_changes (content : string) (changes : TextDocumentContentChangeEvent.t list) : string =
-  (* For now, we only support full document updates *)
-  match changes with
-  | [] -> content
-  | change :: _ ->
-      (* Check if it's a full document update *)
-      match change.range with
-      | None -> change.text  (* Full document update *)
-      | Some range ->
-          (* Incremental update - convert to line/character positions *)
-          let lines = String.split_on_char '\n' content in
-          let lines_array = Array.of_list lines in
-          
-          (* Convert content to a mutable buffer for editing *)
-          let buffer = Buffer.create (String.length content) in
-          
-          (* Calculate absolute position from range *)
-          let start_offset = ref 0 in
-          let end_offset = ref 0 in
-          let _current_offset = ref 0 in
-          
-          Array.iteri (fun line_idx line ->
-            let line_len = String.length line + 1 in (* +1 for newline *)
-            
-            if line_idx < range.start.line then
-              start_offset := !start_offset + line_len
-            else if line_idx = range.start.line then
-              start_offset := !start_offset + range.start.character;
-            
-            if line_idx < range.end_.line then
-              end_offset := !end_offset + line_len
-            else if line_idx = range.end_.line then
-              end_offset := !end_offset + range.end_.character;
-          ) lines_array;
-          
-          (* Apply the change *)
-          Buffer.add_substring buffer content 0 !start_offset;
-          Buffer.add_string buffer change.text;
-          Buffer.add_substring buffer content !end_offset (String.length content - !end_offset);
-          
-          Buffer.contents buffer
+  List.fold_left apply_one_change content changes
 
 (* Analyze document and update state *)
 let analyze_and_update_state state uri content =

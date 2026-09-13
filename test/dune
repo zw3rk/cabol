@@ -220,6 +220,12 @@
  (libraries cabol.uplc ounit2)
  (modules reg_M13_alpha_freshened_inline))
 
+; M17/M19: LSP logging knob gating + didChange multi-change application.
+(test
+ (name reg_M17_M19_lsp_sync_logging)
+ (libraries cabol.lsp lsp ounit2 unix)
+ (modules reg_M17_M19_lsp_sync_logging))
+
 ; M14: sourcemap provenance (input_file fallback, loud unknown source).
 (test
  (name reg_M14_sourcemap_provenance)
