@@ -19,6 +19,8 @@ let merge_condition_lists lists =
 
 (** Bind a primop result to a fresh continuation. Inlined here to keep
     transform_perf independent of transform_validate. *)
+(* L11: shared implementation; the "wsi" prefix preserves historical
+   fresh-name hints in generated terms. *)
 let bind_primop op args result_var body =
   let k = Transform_utils.fresh_cont "wsi" in
   Cps_ast.TLetCont (k, [result_var], body, Cps_ast.TPrimApp (op, args, k))

@@ -44,3 +44,7 @@ val get_field_position_chain : field_info -> string -> field_path -> int list op
 val analyze_program : Cabol_common.Ast.program -> Cps_ast.program -> field_info
 (** Analyze a CABOL program and CPS term to get field information This combines
     field collection from the AST with usage analysis from CPS *)
+
+(** L11: single canonical level-to-number mapping (shared with
+    redefines_utils, which aliases it). *)
+val level_to_int : Cabol_common.Ast.level_number -> int

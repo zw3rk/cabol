@@ -24,9 +24,9 @@ let mk_value = Utils.mk_value
 
 (** Bind a primop result to a variable via a fresh continuation.
     Generates: letcont k(result_var) = body in primop(args) -> k *)
+(* L11: shared implementation; the prefix preserves this module's historical fresh-name hints. *)
 let bind_primop op args result_var body =
-  let k = fresh_cont "v3" in
-  TLetCont (k, [result_var], body, TPrimApp (op, args, k))
+  Transform_v3_helpers.bind_primop ~prefix:"v3" op args result_var body
 
 let same_ident a b =
   String.uppercase_ascii a = String.uppercase_ascii b

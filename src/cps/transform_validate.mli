@@ -7,6 +7,7 @@ val fresh_cont : string -> Cps_ast.cont
 val mk_var : Cps_ast.var -> Cps_ast.term
 val mk_value : Cps_ast.value -> Cps_ast.term
 val bind_primop :
+  ?prefix:string ->
   Cps_ast.primop ->
   Cps_ast.term list ->
   Cps_ast.var -> Cps_ast.term -> Cps_ast.term

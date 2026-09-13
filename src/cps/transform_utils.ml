@@ -282,8 +282,9 @@ end
 
     via a chain of [PHeadList] / [PTailList] / [PMkCons] primops. *)
 module ListUpdate = struct
-  (** Generic [bind_primop] inlined to avoid a dependency cycle with
-      Transform_validate, which is the canonical home of bind_primop. *)
+  (** L11: Generic [bind_primop] inlined to avoid a dependency cycle with
+      Transform_validate, which is the canonical home of bind_primop.
+      Deliberate copy (cycle-avoidance), bodies verified identical. *)
   let bind_primop op args result_var body =
     let k = fresh_cont "lu" in
     TLetCont (k, [result_var], body, TPrimApp (op, args, k))

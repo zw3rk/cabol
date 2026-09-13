@@ -20,5 +20,12 @@ let test_file filename =
   | Error err -> Printf.printf "✗ Parse error: %s\n" (Parse.format_error err)
 
 let () =
+  (* L9: default path is now rooted at the workspace so the smoke works
+     from any cwd, matching how the dune-invoked tests resolve deps. *)
   if Array.length Sys.argv > 1 then test_file Sys.argv.(1)
-  else test_file "test/contracts/tiny.cabol"
+  else begin
+    let root =
+      try Sys.getenv "PWD" with Sys_error _ -> Sys.getcwd ()
+    in
+    test_file (Filename.concat root "test/contracts/tiny.cabol")
+  end

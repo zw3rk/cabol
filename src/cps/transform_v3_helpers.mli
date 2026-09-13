@@ -4,6 +4,7 @@ module Utils = Transform_utils
 val fresh_var : string -> Cps_ast.var
 val fresh_cont : string -> Cps_ast.cont
 val bind_primop :
+  ?prefix:string ->
   Cps_ast.primop ->
   Cps_ast.term list ->
   Cps_ast.var -> Cps_ast.term -> Cps_ast.term

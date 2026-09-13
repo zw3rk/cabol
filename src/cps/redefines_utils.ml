@@ -27,15 +27,8 @@ let pic_length pic_str =
     max 1 (count_chars '9' pic_str + count_chars 'X' pic_str)
 
 (** Get numeric level from level_number type *)
-let level_to_int = function
-  | Level01 -> 1
-  | Level05 -> 5
-  | Level10 -> 10
-  | Level15 -> 15
-  | Level20 -> 20
-  | Level25 -> 25
-  | Level77 -> 77
-  | Level88 -> 88
+(* L11: single definition lives in Field_analysis; aliased here. *)
+let level_to_int = Field_analysis.level_to_int
 
 (** Build field information with calculated offsets *)
 let build_field_map entries =

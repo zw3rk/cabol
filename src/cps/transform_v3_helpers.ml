@@ -16,8 +16,10 @@ let fresh_var = Utils.fresh_var
 let fresh_cont = Utils.fresh_cont
 
 (** Bind a primop result to a variable via a fresh identity-cont. *)
-let bind_primop op args result_var body =
-  let k = fresh_cont "v3" in
+(* L11: the single implementation; the per-module copies alias this with
+   their historical fresh-name prefixes so generated names are unchanged. *)
+let bind_primop ?(prefix = "v3") op args result_var body =
+  let k = fresh_cont prefix in
   TLetCont (k, [result_var], body, TPrimApp (op, args, k))
 
 (** Validate a fixed-length Data constructor field list without walking an
