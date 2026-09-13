@@ -9,15 +9,9 @@ module Arts = Backend_artifacts
 (* Token helpers                                                               *)
 (* -------------------------------------------------------------------------- *)
 
-let decode_hex (value : string) : bytes option =
-  let n = String.length value in
-  if n = 0 || n mod 2 <> 0 then None
-  else
-    try
-      Some
-        (Bytes.init (n / 2) (fun index ->
-             Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
-    with _ -> None
+(* M56: canonical decoder lives in Cabol_common.Hex (empty and odd-length
+   input reject, matching this copy's old edge cases). *)
+let decode_hex (value : string) : bytes option = Cabol_common.Hex.decode value
 
 let strip_q_double s =
   let n = String.length s in

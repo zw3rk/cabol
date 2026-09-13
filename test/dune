@@ -208,6 +208,12 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; M56: the canonical hex decoder contract; FE lanes must not keep copies.
+(test
+ (name reg_M56_canonical_hex_decode)
+ (libraries cabol.common cabol.backend ounit2)
+ (modules reg_M56_canonical_hex_decode))
+
 ; H7: references must carry real locations, never the dummy loc.
 (test
  (name reg_H7_lsp_references_real_locs)
