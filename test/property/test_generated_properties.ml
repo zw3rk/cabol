@@ -370,6 +370,24 @@ let write_executable path content =
   write_text_file path content;
   Unix.chmod path 0o755
 
+(* M48: the harness used to leak ~250 temp dirs per run. Every directory
+   handed out here is registered and removed recursively at process exit
+   (registered once, lazily, on first registration). *)
+let temp_dir_registry : string list ref = ref []
+
+let rec remove_tree path =
+  (match Sys.readdir path with
+   | entries -> Array.iter (fun entry -> remove_tree (Filename.concat path entry)) entries
+   | exception _ -> ());
+  (try Unix.rmdir path with Unix.Unix_error _ ->
+     try Sys.remove path with Sys_error _ -> ())
+
+let () =
+  at_exit (fun () ->
+      List.iter
+        (fun dir -> try remove_tree dir with _ -> ())
+        (List.rev !temp_dir_registry))
+
 let make_temp_dir prefix =
   let base = Filename.get_temp_dir_name () in
   let rec loop attempts =
@@ -382,7 +400,9 @@ let make_temp_dir prefix =
       path
     with Unix.Unix_error (Unix.EEXIST, _, _) -> loop (attempts + 1)
   in
-  loop 0
+  let path = loop 0 in
+  temp_dir_registry := path :: !temp_dir_registry;
+  path
 
 let parse_source ~filename source =
   match Cabol_parser.Parse.parse_string ~filename source with
