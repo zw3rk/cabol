@@ -310,7 +310,11 @@ let parse_args () =
         (* Default output filename based on input *)
         match cmd with
         | "compile" ->
-            let base = Filename.chop_extension !input_file in
+            (* M6: chop_extension raises on extension-less inputs. *)
+            let base =
+              try Filename.chop_extension !input_file
+              with Invalid_argument _ -> !input_file
+            in
             File (base ^ ".uplc")
         | _ -> Stdout
   in

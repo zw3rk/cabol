@@ -208,6 +208,18 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; M6/L3: CLI edge behavior (extension-less default output, honest batch
+; messages) driven through the real executable.
+(test
+ (name reg_M6_L3_cli_edges)
+ (libraries ounit2 unix)
+ (modules reg_M6_L3_cli_edges)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; M56: the canonical hex decoder contract; FE lanes must not keep copies.
 (test
  (name reg_M56_canonical_hex_decode)

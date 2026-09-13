@@ -1,5 +1,6 @@
 # OCaml build artifacts
 _build/
+_build_*/
 *.cmi
 *.cmo
 *.cmx

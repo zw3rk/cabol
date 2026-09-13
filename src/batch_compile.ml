@@ -205,10 +205,13 @@ let compile_file_to (compile_opts : compile_options) file output_file =
 
 (** Run batch compilation *)
 let run_batch opts =
-  (* Find all files matching the pattern *)
-  let files = 
+  (* Find all files matching the pattern.
+     L3: a missing path used to crash with an uncaught Sys_error (from
+     [Sys.is_directory]) or collapse into "No .cabol files found",
+     blaming the pattern. The three cases are now distinct: missing
+     path, existing path without .cabol files, and files found. *)
+  let files =
     let pattern = opts.input_pattern in
-    (* Simple implementation - find all .cabol files in directory *)
     let rec find_files dir =
       try
         let entries = Sys.readdir dir in
@@ -223,21 +226,27 @@ let run_batch opts =
         ) [] entries
       with Sys_error _ -> []
     in
-    
-    if Sys.is_directory pattern then
-      find_files pattern
-    else if Filename.check_suffix pattern ".cabol" then
-      [pattern]
+    let glob = String.contains pattern '*' in
+    if (not glob) && not (Sys.file_exists pattern) then None
+    else if Sys.is_directory pattern then Some (find_files pattern)
+    else if Filename.check_suffix pattern ".cabol" then Some [ pattern ]
     else
       (* Find in directory *)
       let dir = if pattern = "*.cabol" then "." else Filename.dirname pattern in
-      find_files dir
+      Some (find_files dir)
   in
-  
-  if files = [] then begin
-    Printf.eprintf "No .cabol files found in pattern: %s\n" opts.input_pattern;
-    exit 1
-  end;
+
+  let files =
+    match files with
+    | None ->
+        Printf.eprintf "Input path does not exist: %s\n" opts.input_pattern;
+        exit 1
+    | Some [] ->
+        Printf.eprintf "No .cabol files found in pattern: %s\n"
+          opts.input_pattern;
+        exit 1
+    | Some files -> files
+    in
   
   Printf.eprintf "Found %d files to compile\n" (List.length files);
   

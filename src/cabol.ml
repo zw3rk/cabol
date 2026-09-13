@@ -329,7 +329,7 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
               match opts.output with
               | File f -> f ^ ".map"
               | Stdout ->
-                  let base = Filename.chop_extension opts.input_file in
+                  let base = chop_extension_or_identity opts.input_file in
                   base ^ ".uplc.map")
         in
         match artifacts.source_map_v3 with

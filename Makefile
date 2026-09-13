@@ -8,10 +8,9 @@ help: ## Show this help message
 	@echo ""
 	@echo "Usage: make <target>"
 
-setup: ## Initialize project dependencies and environment
-	@echo "Setting up CABOL development environment..."
-	@dune init project cabol || true
-	@echo "Environment setup complete. Run 'direnv allow' to load the Nix environment."
+setup: ## Show how to enter the devshell (dune init would scaffold a new project: L59)
+	@echo "This repository uses a Nix flake devshell, not 'dune init'."
+	@echo "Run 'direnv allow' (or 'nix develop') to load the OCaml toolchain."
 
 build: ## Build the CABOL compiler
 	@echo "Building CABOL compiler..."
@@ -226,9 +225,12 @@ compile-examples: ## Compile every contract under examples/ at -O 1 (CI gate)
 		exit 1; \
 	fi
 
-test-unit: ## Run unit tests only
-	@echo "Running unit tests..."
-	@dune test test/unit
+test-unit: ## Fast unit layer: parser+validation suites (M60: test/unit holds no tests)
+	@echo "Running unit tests (parser/validation suites)..."
+	@dune build -j1 _build/default/test/test_validation.exe _build/default/test/test_pic_parsing.exe _build/default/test/test_error_ranges.exe
+	@OUNIT_RUNNER=sequential _build/default/test/test_validation.exe
+	@OUNIT_RUNNER=sequential _build/default/test/test_pic_parsing.exe
+	@OUNIT_RUNNER=sequential _build/default/test/test_error_ranges.exe
 
 test-sha256: ## Run shared SHA-256 API tests
 	@dune exec test/test_sha256.exe
