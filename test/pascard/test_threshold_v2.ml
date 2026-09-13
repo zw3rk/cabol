@@ -1006,7 +1006,10 @@ let result_stderr result =
 let test_v2_cli_matrix _ =
   let executable = Filename.concat (v2_project_root ())
       "_build/default/src/pascard/pascard_main.exe" in
-  skip_if (not (Sys.file_exists executable)) "pascard_main.exe not built";
+  if not (Sys.file_exists executable) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let root = v2_project_root () in
   let fc03_path = Filename.concat root "examples/pascard/canonical_threshold_v2.pascard" in
   let fc01_path = Filename.concat root "examples/pascard/canonical_claim_v2.pascard" in

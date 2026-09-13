@@ -1121,14 +1121,20 @@ let pascard_exe =
     "_build/default/src/pascard/pascard_main.exe"
 
 let test_cli_version_smoke _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let status =
     Sys.command (Filename.quote pascard_exe ^ " version >/dev/null 2>&1")
   in
   assert_equal ~printer:string_of_int ~msg:"pascard version exit 0" 0 status
 
 let test_cli_compile_accept_fixture _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let path = canonical_claim_path in
   let status =
     Sys.command
@@ -4649,7 +4655,10 @@ let test_eval_with_sc_fixture_data_accept _ =
 
 (** PASC-5 CLI: compile -o writes .uplc; --source-map writes .uplc.map. *)
 let test_cli_compile_source_map _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let src = canonical_claim_path in
   let tmp =
     Filename.concat (Filename.get_temp_dir_name ())
@@ -5451,7 +5460,10 @@ let test_compile_file_accept _ =
   assert_artifacts_ok ~label:"compile_file accept" out
 
 let test_cli_check_accept_fixture _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let path = canonical_claim_path in
   let status =
     Sys.command
@@ -5462,7 +5474,10 @@ let test_cli_check_accept_fixture _ =
     status
 
 let test_cli_check_missing_file_fails _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let path = fixture_path "does_not_exist.pascard" in
   let status =
     Sys.command
@@ -5504,7 +5519,10 @@ let list_pascard_files dir =
     |> List.sort String.compare
 
 let test_cli_compile_all_examples _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let files = list_pascard_files examples_dir in
   assert_bool "examples/pascard has v2 product examples"
     (List.length files >= 3);
@@ -5522,7 +5540,10 @@ let test_cli_compile_all_examples _ =
     files
 
 let test_cli_rejects_retired_language_version_flag _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let path = legacy_example "always_accept.pascard" in
   let status =
     Sys.command
@@ -5533,7 +5554,10 @@ let test_cli_rejects_retired_language_version_flag _ =
     ~msg:"retired --language-version flag rejected" 1 status
 
 let test_cli_rejects_v1_line_surface _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let path = legacy_example "always_accept.pascard" in
   let out = Filename.temp_file "pascard-v1-reject-" ".uplc" in
   Fun.protect
@@ -5605,7 +5629,10 @@ let test_minting_policy_c06_example_file _ =
   (* examples/pascard/minting_policy_c06.pascard parses with purpose
      Minting and compiles green under No_fields. *)
   let path = legacy_example "minting_policy_c06.pascard" in
-  skip_if (not (Sys.file_exists path)) "minting_policy_c06.pascard missing";
+  if not (Sys.file_exists path) then
+    assert_failure
+      "minting_policy_c06.pascard missing — the dune glob injects this
+       example (L32: a missing injected source is a real failure, not a skip)";
   match Pascard_legacy_regression.Parse.of_file path with
   | Error msg -> assert_failure ("minting_policy_c06 parse: " ^ msg)
   | Ok p ->
@@ -5622,7 +5649,10 @@ let test_minting_policy_c06_example_file _ =
 
 let test_wirth_minting_scalar_example_file _ =
   let path = legacy_example "wirth_minting_scalar.pascard" in
-  skip_if (not (Sys.file_exists path)) "wirth_minting_scalar.pascard missing";
+  if not (Sys.file_exists path) then
+    assert_failure
+      "wirth_minting_scalar.pascard missing — the dune glob injects this
+       example (L32: a missing injected source is a real failure, not a skip)";
   match Pascard_legacy_regression.Parse.of_file path with
   | Error msg -> assert_failure ("wirth_minting_scalar parse: " ^ msg)
   | Ok p ->
@@ -5708,7 +5738,10 @@ let test_vesting_refund_ast_compile _ =
 
 let test_vesting_refund_example_file _ =
   let path = legacy_example "vesting_refund.pascard" in
-  skip_if (not (Sys.file_exists path)) "vesting_refund.pascard missing";
+  if not (Sys.file_exists path) then
+    assert_failure
+      "vesting_refund.pascard missing — the dune glob injects this example
+       (L32: a missing injected source is a real failure, not a skip)";
   match Pascard_legacy_regression.Parse.of_file path with
   | Error msg -> assert_failure ("vesting_refund parse: " ^ msg)
   | Ok p ->
@@ -7801,7 +7834,10 @@ let test_pc_id06_canonical_output_has_no_legacy_directives _ =
 
 (** PASC-5: CLI [compile --cost-report] prints cost_report_json on stdout. *)
 let test_cli_compile_cost_report _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let path = canonical_claim_path in
   let tmp =
     Filename.concat (Filename.get_temp_dir_name ())
@@ -9263,7 +9299,10 @@ let test_surface_recursive_keeps_unrolled_teaching_green _ =
 
 (** PASC-5 W5: CLI --blueprint emits stub JSON. *)
 let test_cli_compile_blueprint _ =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let path = canonical_claim_path in
   let tmp =
     Filename.concat (Filename.get_temp_dir_name ())
@@ -9338,7 +9377,10 @@ let test_audit_freeze_acceptance _ =
     "0.1.0-rc1" Pascard.language_version;
   assert_equal ~printer:(fun s -> s) "pascard" Pascard.language_id;
   (* version CLI echoes freeze stamp. *)
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let tmp =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "pascard-ver-%d.out" (Random.bits ()))

@@ -618,3 +618,30 @@
   (setenv PASCARD_L31_PARSER_MLY %{dep:../../src/pascard/parser.mly}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; L32 (2026-09-12 defect campaign): skip_if audit. Injects the converted
+; files for the no-silent-exe-skip census.
+(test
+ (name test_l32_skip_audit)
+ (modules test_l32_skip_audit)
+ (libraries ounit2)
+ (deps
+  ../../test/pascard/test_pascard.ml
+  ../../test/pascard/test_purpose_leg_truth.ml
+  ../../test/pascard/test_threshold_v2.ml
+  ../../test/pascard/test_authority_index_overflow.ml
+  ../../test/pascard/test_family_fc05_dispatch.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_L32_TEST_PASCARD_ML
+   %{dep:../../test/pascard/test_pascard.ml}
+   (setenv PASCARD_L32_TEST_PURPOSE_LEG_TRUTH_ML
+    %{dep:../../test/pascard/test_purpose_leg_truth.ml}
+    (setenv PASCARD_L32_TEST_THRESHOLD_V2_ML
+     %{dep:../../test/pascard/test_threshold_v2.ml}
+     (setenv PASCARD_L32_TEST_AUTHORITY_INDEX_OVERFLOW_ML
+      %{dep:../../test/pascard/test_authority_index_overflow.ml}
+      (setenv PASCARD_L32_TEST_FAMILY_FC05_DISPATCH_ML
+       %{dep:../../test/pascard/test_family_fc05_dispatch.ml}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test})))))))))
