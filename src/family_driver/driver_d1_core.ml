@@ -543,8 +543,17 @@ let validate_directory ~location path =
 
 let relative_of_components components = String.concat "/" components
 
+(* M22: structurally-guaranteed lookups raise a typed internal error with
+   context instead of [assert false]/[Option.get], so a bug in the
+   preceding validation is diagnosable rather than an opaque abort. *)
+exception Driver_internal_error of string
+
 let discover root =
-  let suffix = match root.root_kind with Discover suffix -> suffix | Input -> assert false in
+  let suffix =
+    match root.root_kind with
+    | Discover suffix -> suffix
+    | Input -> raise (Driver_internal_error "discover on an Input root")
+  in
   let rec walk relative physical =
     let root_text = root_id_text root.root_id in
     let* directory = protect "discovery-open-failed" root_text (fun () -> Unix.opendir physical) in
@@ -881,7 +890,10 @@ module Make (A : AUTHORITY) = struct
       | [] -> Ok accumulated
       | item :: rest ->
           (match find_root manifest item.discover_root_id with
-           | None -> assert false
+           | None ->
+               raise (Driver_internal_error
+                       (Printf.sprintf "case references unknown root %s"
+                          (root_id_text item.discover_root_id)))
            | Some root ->
                let physical = Filename.concat root.physical_path item.source_relative in
                let logical = root_id_text root.root_id ^ ":" ^ item.source_relative in
@@ -902,7 +914,10 @@ module Make (A : AUTHORITY) = struct
                input_files (snapshot :: accumulated) rest
            | Some _ -> error "file-binding-not-input-root"
                          (route_id_text binding.file_route_id) (root_id_text binding.input_root_id)
-           | None -> assert false)
+           | None ->
+               raise (Driver_internal_error
+                       (Printf.sprintf "binding references unknown root %s"
+                          (root_id_text binding.input_root_id))))
     in
     let* snapshots = input_files snapshots manifest.file_bindings in
     let snapshots = List.sort (fun left right -> String.compare left.logical right.logical) snapshots in
@@ -1073,9 +1088,28 @@ module Make (A : AUTHORITY) = struct
             (match A.lookup route.profile_id with
              | None -> error "unknown-accepted-profile" (route_id_text route.route_id) route.profile_text
              | Some authority ->
-                 let case = Option.get (find_case manifest route.route_case_id) in
-                 let root = Option.get (find_root manifest case.discover_root_id) in
-                 let suffix = match root.root_kind with Discover suffix -> suffix | Input -> assert false in
+                 let case =
+                   match find_case manifest route.route_case_id with
+                   | Some case -> case
+                   | None ->
+                       raise (Driver_internal_error
+                               (Printf.sprintf "route references unknown case %s"
+                                  (case_id_text route.route_case_id)))
+                 in
+                 let root =
+                   match find_root manifest case.discover_root_id with
+                   | Some root -> root
+                   | None ->
+                       raise (Driver_internal_error
+                               (Printf.sprintf "case references unknown root %s"
+                                  (root_id_text case.discover_root_id)))
+                 in
+                 let suffix =
+                   match root.root_kind with
+                   | Discover suffix -> suffix
+                   | Input ->
+                       raise (Driver_internal_error "accepted profile on an Input root")
+                 in
                  if not (is_sha256_hex (A.profile_digest authority)) then
                    error "invalid-profile-digest" (route_id_text route.route_id)
                      "accepted profile has a noncanonical SHA-256"

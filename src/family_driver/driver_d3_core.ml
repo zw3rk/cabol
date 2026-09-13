@@ -229,8 +229,15 @@ module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
   let sha256 bytes =
     Cabol_common.Sha256.hex_bytes bytes
 
+  (* M22: structurally-guaranteed values raise a typed internal error with
+     context instead of [assert false]/[Option.get]. *)
+  exception Driver_internal_error of string
+
   let nominal_sha256 bytes =
-    Cabol_family_evidence.Sha256_hex.of_string (sha256 bytes) |> Option.get
+    match Cabol_family_evidence.Sha256_hex.of_string (sha256 bytes) with
+    | Some hex -> hex
+    | None ->
+        raise (Driver_internal_error "nominal_sha256 produced a non-hex digest")
 
   let safe_leaf value =
     let length = String.length value in
@@ -483,7 +490,10 @@ module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
             "line_end", `Int c; "column_end", `Int d]
 
   let logical_evidence_path file =
-    Option.get (logical_evidence_path_option file)
+    match logical_evidence_path_option file with
+    | Some path -> path
+    | None ->
+        raise (Driver_internal_error "no logical evidence path for file")
 
   let metadata_json model routes files =
     let routes = List.sort (fun left right -> String.compare left.route_case right.route_case) routes
@@ -508,7 +518,10 @@ module Make (Evidence : EVIDENCE) (Driver : DRIVER) = struct
   let receipt_json metadata content_sha256 =
     match metadata with
     | `Assoc fields -> `Assoc (fields @ ["content_sha256", `String content_sha256])
-    | _ -> assert false
+    | other ->
+        raise (Driver_internal_error
+                (Printf.sprintf "receipt metadata is not a JSON object: %s"
+                   (Yojson.Safe.to_string other)))
 
   type source_identity = {
     dev : int;
