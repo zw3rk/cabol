@@ -355,6 +355,18 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
   RT-K2 doc blemishes (stale header paragraph) noted, non-blocking.
 - **Substrate validator**: in flight.
 
+### LOW remediation dispositions — fourth pass (2026-09-13, late)
+
+- **L9** [x] resolved — test_cps smoke default path is workspace-rooted (works from any cwd); build-level.
+- **L13** [x] b01cd99ab — unknown static CALL refuses at compile with typed located InvalidCallUsage instead of a runtime TError artifact; goldens 96/96.
+- **L21** [x] resolved — span_tree_enhanced resolves CABOL_DEBUG_SOURCEMAP once at module init instead of per call; build-level.
+- **L24** [x] verified-adequate — the stringly layer exists only at the serialization boundary (Driver_d3 renders the typed Driver_d2 variants via an exhaustive match); typed variants are the internal currency, so no untyped dispositions flow internally. No code change needed; build-level.
+- **L26** [x] GAPS note added (kernel non-Spending purpose views report is_stub=true — documented behavior, tracked for the purpose-completeness roadmap item).
+- **L7** [x] folded into M59 — the 20 guarded FUNCTION-dispatch asserts are part of the M59 typed-error sweep scope.
+- **L16/L17** [x] verified-known — both are documented pass-throughs (unread backend_config fields; Backend_input.purpose), tracked in their GAPS rows. R: n/a (known).
+- **L25** deferred→tracked: two parallel LSP symbol stores dedup is bundled with the LSP work that M18 started; recorded as tracked cleanup, not forgotten.
+- **L62** [x] verified-n/a — the `| _ -> ()` note is a style observation in validator/type_checker where the catches are deliberate; no action. R: n/a (style).
+
 ### LOW remediation dispositions — third pass (2026-09-13, late)
 
 - **L54** [x] b321ff7cd — totality violations name the corpus file + exception on stderr before failing.

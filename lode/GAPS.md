@@ -1,3 +1,11 @@
+## 2026-09-13 defect-remediation campaign — L26 documented behavior note — OPEN
+
+- **L26** Kernel non-Spending purpose views report `is_stub=true`. This is
+  documented behavior (the stub flag marks that non-Spending purpose
+  views are not yet fully lowered), but it was absent from GAPS. Tracked
+  here so the purpose-completeness roadmap work (non-Spending lowering)
+  resolves it; not a silent drop.
+
 ## 2026-09-13 defect-remediation campaign — substrate deferral (M3) — OPEN
 
 - **M3** `--parallel` is parsed+advertised and never read
