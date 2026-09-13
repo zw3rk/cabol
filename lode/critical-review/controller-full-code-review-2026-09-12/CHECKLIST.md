@@ -338,7 +338,36 @@ Repo/process: **L58** dead mutation scripts `scripts/fix_reserved_words.sh`,
 **L61** unlabeled build-only executables (`test/integration/dune:9-12`;
 `test/unit/dune:1-4`).
 
-### LOW remediation dispositions (controller Phase 7, 2026-09-13)
+### LOW remediation dispositions — lane items (2026-09-13)
+
+PasCard (branch family/pascard-defects, merged):
+- **L27** [x] dff403270 — parse-lock invariant documented; ordering-independence pinned (reg_L27).
+- **L28** [x] bd402bdb7 — host/chain folds verified already identical; documented + pinned (reg_L28).
+- **L29** [x] 4e4a43c62 — header names real consumers. R: n/a (doc).
+- **L30** [x] ba0ff208f+86c0ab8d6 — client probes compile temp-dir copies; clean-tree pin (reg_L30).
+- **L31** [x] 7a3c8fbfb — in-code fence invariant + product-route retire refusal; two-sided fence test (reg_L31). parser.mly is verbatim-copied into the sealed legacy lib, so productions are not deletable there.
+- **L32** [x] 2409d55df — 35 skips audited: 20 hardened, 15 justified (install/pluc gates with escape); reg_L32.
+- **L33** [x] no change — R: n/a (known, pinned at 45709).
+
+AdaBasic (branch family/adabasic-defects, merged):
+- **L34** [x] 62c19f2c1 — guard tests what it claims; reg_L34.
+- **L35** [x] 710532bb1 — honest map fallback, typed refusal; reg_L35.
+- **L36** [x] 677a6bf9e — legacy double-parse removed; R: n/a (dead code) + reg_L36.
+- **L37** [x] 5c287f678 — fixture table total by construction; reg_L37.
+
+CardaLog (branch family/cardalog-defects, merging after addenda):
+- **L44** [x] f7479fb66 — --flagship ignore is loud; reg_L44.
+- **L45** [x] 7f6b3ba8c — line-route example added + wired; reg_L45.
+- **L46** [x] 1fed6abdd — facade aliases exported; reg_L46.
+- **L47** [x] 439959bcb — typed Manifest_internal_error + CLOG-E-INTERNAL; reg_L47.
+- **L48** [x] 4b3973553 — typed Internal_invariant with payload; reg_L48.
+- **L49** [x] ba5aae520 — --family-diagnostic order-insensitive + documented; reg_L49.
+- **L50** [x] bb972aa34 — one legacy refusal code class; reg_L50.
+- **L51** [x] 7474561e9 — Fc_live_common shared skeleton; parity pins reg_L51.
+- **L52** [x] 9dae519e4 — exact counts replace vacuous >=0.
+- **L53** [x] ad39c673d — plan renders what compile lowers (LD-D2 bounded); fabricated bounds.signatories omitted; reg_L53.
+
+## Language-design actions (controller Phase 7, 2026-09-13)
 
 - **L1** [x] dd427af0d — dead syntax_helper functions removed; get_error_help verified LIVE (test consumer) and kept.
 - **L4** [x] dd427af0d — stub ast_printer removed; build-level assertion (no consumers).
