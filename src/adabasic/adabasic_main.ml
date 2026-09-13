@@ -681,6 +681,9 @@ let cmd_check path ~family_diagnostic =
     error — on Cardano an evaluation error {e is} a validation failure) /
     unsupported (exit 3). A compile failure is a compile failure: diagnostics
     on stderr, exit 1 — the same exit code [compile] uses, never a fabricated
+    verdict. M30: a legacy-[PROGRAM] refusal is likewise a refusal, not a
+    verdict — it prints the legacy-retire diagnostic and exits 1 like every
+    other command, leaving exit 2 reserved for the documented reject
     verdict. *)
 let cmd_eval path ctx_args =
   let rec parse_ctx acc = function
@@ -718,7 +721,8 @@ let cmd_eval path ctx_args =
   | Error msg ->
       prerr_endline msg;
       1
-  | Ok src when reject_legacy_program ~command:"eval" ~filename:path src -> 2
+  | Ok src when reject_legacy_program ~command:"eval" ~filename:path src ->
+      1 (* M30: was 2, which is the documented reject verdict. *)
   | Ok src -> (
       match parse_ctx Surface.default_eval_context ctx_args with
       | Error msg ->
