@@ -491,7 +491,11 @@ let explain_contained ~what failure =
   | Pluc_process.Output_limit ->
       Printf.sprintf "%s output exceeded %d bytes" what
         (serializer_output_limit ())
-  | _ -> Printf.sprintf "%s could not be started" what
+  (* M40: the generic-only message is gone — containment failures carry
+     the substrate's own cause text. *)
+  | _ ->
+      Printf.sprintf "%s could not be started: %s" what
+        (Pluc_process.contained_failure_message failure)
 
 let serializer_status_of_contained = function
   | Pluc_process.Exited code -> Printf.sprintf "exited with status %d" code
@@ -511,6 +515,20 @@ let run_serializer_stage ~what ~path ~args =
   | Error failure -> Error (explain_contained ~what failure)
   | Ok observation -> Ok observation
 
+(** First non-empty diagnostic line from a contained observation — pluc
+    reports parse errors on stderr and evaluation errors on stdout. *)
+let contained_cause observation =
+  let first_line text =
+    match
+      List.filter (fun line -> line <> "") (String.split_on_char '\n' text)
+    with
+    | line :: _ -> line
+    | [] -> ""
+  in
+  match first_line (Bytes.to_string observation.Pluc_process.stderr) with
+  | "" -> first_line (Bytes.to_string observation.Pluc_process.stdout)
+  | line -> line
+
 let validate_flat ~path bytes =
   let result =
     Pluc_process.with_temp_files ~prefix:"karda_tooling_flat_"
@@ -526,8 +544,14 @@ let validate_flat ~path bytes =
       match observation.Pluc_process.status with
       | Pluc_process.Exited 0 -> Ok ()
       | _ ->
-          Error
-            "pluc --output-format flat bytes failed pluc --input-format flat --parse-only validation")
+          (* M40: the failure reason carries pluc's own diagnostic instead
+             of the bare check name. *)
+          let base =
+            "pluc --output-format flat bytes failed pluc --input-format flat --parse-only validation"
+          in
+          (match contained_cause observation with
+           | "" -> Error base
+           | cause -> Error (base ^ ": " ^ cause)))
   | Error message -> Error message
 
 let serialize_flat uplc_text =
@@ -554,8 +578,11 @@ let serialize_flat uplc_text =
              | Error _ as error -> error
              | Ok () -> Ok output)
       | process_status ->
-          Error
-            ("flat serializer " ^ serializer_status_of_contained process_status))
+          (* M40: name the exit and, when the tool printed something, why. *)
+          let base = "flat serializer " ^ serializer_status_of_contained process_status in
+          (match contained_cause observation with
+           | "" -> Error base
+           | cause -> Error (base ^ ": " ^ cause)))
   | Error message -> Error message
 
 let artifact_info artifact =
