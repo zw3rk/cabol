@@ -549,7 +549,18 @@ let token_queue = Queue.create ()
 
 (** Reset module-level lexer state at the start of a new parse so
     state from a previous parse (PIC mode, queued tokens, the
-    [`-` / digit] previous-token tracker) doesn't leak across. *)
+    [`-` / digit] previous-token tracker, the theorem-body keyword
+    window) doesn't leak across.
+
+    M7 invariant: [from_string] / [from_channel] call this before any
+    token is produced, and every [Parse.parse_*] entry invokes those
+    under [Parse.parse_mutex], so sequential and concurrent parses are
+    isolated. Note the globals may legitimately remain set after an
+    ABORTED parse (e.g. [blaster_mode] stays true if the input stops
+    inside a theorem body) — isolation is provided by the reset at the
+    START of the next parse, not by cleanup at the end of a failed one.
+    Direct [Lexer] users outside [Parse] must call [reset_state] (via
+    [from_string]/[from_channel]) before lexing. *)
 let reset_state () =
   pic_mode := false;
   Queue.clear token_queue;

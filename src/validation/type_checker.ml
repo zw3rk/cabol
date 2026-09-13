@@ -147,46 +147,55 @@ let rec expr_type (tbl : sym_table) (expr : arithmetic_expr) : field_type option
 
 (* ── Type checking ──────────────────────────────────────────────────── *)
 
-(** Mutable list of warnings accumulated during type checking. *)
+(** One advisory diagnostic produced during type checking. *)
 type warning = {
   w_loc : loc;
   w_code : string;
   w_message : string;
 }
 
-let warnings : warning list ref = ref []
+(** M7: per-check context. Warnings used to accumulate in a
+    module-global ref that lived outside the parse lock, so two
+    concurrent [check_program] calls could interleave their diagnostics.
+    The accumulator is now owned by a single [check_program] call and
+    threaded explicitly through the walk. *)
+type check_context = {
+  warnings : warning list ref;
+}
 
-let add_warning loc code message =
-  warnings := { w_loc = loc; w_code = code; w_message = message } :: !warnings
+let add_warning (ctx : check_context) loc code message =
+  ctx.warnings :=
+    { w_loc = loc; w_code = code; w_message = message } :: !(ctx.warnings)
 
 (** Check that an operand is numeric. Emits a warning if not. *)
-let expect_numeric tbl loc (context : string) (op : operand) =
+let expect_numeric ctx tbl loc (context : string) (op : operand) =
   match operand_type tbl op with
   | Some Alphanumeric ->
-      add_warning loc "TYPE001"
+      add_warning ctx loc "TYPE001"
         (Printf.sprintf "%s: operand is alphanumeric, expected numeric" context)
   | Some RawData ->
-      add_warning loc "TYPE003"
+      add_warning ctx loc "TYPE003"
         (Printf.sprintf "%s: operand is raw Plutus Data, expected numeric" context)
   | Some Group ->
-      add_warning loc "TYPE002"
+      add_warning ctx loc "TYPE002"
         (Printf.sprintf "%s: operand is a group item, expected numeric" context)
   | _ -> ()
 
 (** Check that all operands in an arithmetic expression are numeric. *)
-let rec check_expr_numeric tbl loc (context : string) (expr : arithmetic_expr) =
+let rec check_expr_numeric ctx tbl loc (context : string) (expr : arithmetic_expr) =
   match expr with
-  | AEOperand op -> expect_numeric tbl loc context op
+  | AEOperand op -> expect_numeric ctx tbl loc context op
   | AEBinary (left, _op, right) ->
-      check_expr_numeric tbl loc context left.node;
-      check_expr_numeric tbl loc context right.node
+      check_expr_numeric ctx tbl loc context left.node;
+      check_expr_numeric ctx tbl loc context right.node
   | AELengthOf _ ->
       (* LENGTH OF always yields a non-negative integer at runtime,
          so it's trivially numeric for type-check purposes. *)
       ()
 
 (** Type-check a single statement. *)
-let rec check_statement (tbl : sym_table) (stmt : statement node) : unit =
+let rec check_statement (ctx : check_context) (tbl : sym_table)
+    (stmt : statement node) : unit =
   match stmt.node with
   | MoveStmt (src, dest)
   | MoveDisclosureStmt (src, dest) ->
@@ -194,81 +203,79 @@ let rec check_statement (tbl : sym_table) (stmt : statement node) : unit =
       let dest_ty = operand_type tbl dest in
       (match (src_ty, dest_ty) with
        | (Some Alphanumeric, Some Numeric) ->
-           add_warning stmt.loc "TYPE003"
+           add_warning ctx stmt.loc "TYPE003"
              "MOVE: alphanumeric source to numeric destination"
        | (Some Numeric, Some Alphanumeric) ->
-           add_warning stmt.loc "TYPE004"
+           add_warning ctx stmt.loc "TYPE004"
              "MOVE: numeric source to alphanumeric destination"
        | _ -> ())
 
   | AddStmt { source; dest; on_size_error; not_on_size_error; _ } ->
-      expect_numeric tbl stmt.loc "ADD" source.node;
-      expect_numeric tbl stmt.loc "ADD" dest;
-      check_optional_stmts tbl on_size_error;
-      check_optional_stmts tbl not_on_size_error
+      expect_numeric ctx tbl stmt.loc "ADD" source.node;
+      expect_numeric ctx tbl stmt.loc "ADD" dest;
+      check_optional_stmts ctx tbl on_size_error;
+      check_optional_stmts ctx tbl not_on_size_error
 
   | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
-      expect_numeric tbl stmt.loc "SUBTRACT" source.node;
-      expect_numeric tbl stmt.loc "SUBTRACT" dest;
-      check_optional_stmts tbl on_size_error;
-      check_optional_stmts tbl not_on_size_error
+      expect_numeric ctx tbl stmt.loc "SUBTRACT" source.node;
+      expect_numeric ctx tbl stmt.loc "SUBTRACT" dest;
+      check_optional_stmts ctx tbl on_size_error;
+      check_optional_stmts ctx tbl not_on_size_error
 
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       (* Type-check every COMPUTE target (multi-target #152). *)
       List.iter (fun id ->
         match lookup tbl id with
         | Some Alphanumeric ->
-            add_warning stmt.loc "TYPE005"
+            add_warning ctx stmt.loc "TYPE005"
               (Printf.sprintf
                  "COMPUTE: destination %s is alphanumeric, expected numeric"
                  id)
         | _ -> ()
       ) (dest :: extra_dests);
-      check_expr_numeric tbl stmt.loc "COMPUTE" expr.node;
-      check_optional_stmts tbl on_size_error;
-      check_optional_stmts tbl not_on_size_error
+      check_expr_numeric ctx tbl stmt.loc "COMPUTE" expr.node;
+      check_optional_stmts ctx tbl on_size_error;
+      check_optional_stmts ctx tbl not_on_size_error
 
   | SetStmt (SetIndex (id, _value)) ->
       (match lookup tbl id with
        | Some Alphanumeric ->
-           add_warning stmt.loc "TYPE006"
+           add_warning ctx stmt.loc "TYPE006"
              (Printf.sprintf "SET: index target '%s' is alphanumeric, expected numeric" id)
        | _ -> ())
 
   | IfStmt { then_stmts; else_stmts; _ } ->
-      List.iter (check_statement tbl) then_stmts;
-      Option.iter (List.iter (check_statement tbl)) else_stmts
+      List.iter (check_statement ctx tbl) then_stmts;
+      Option.iter (List.iter (check_statement ctx tbl)) else_stmts
 
   | EvaluateStmt { when_clauses; when_other; _ } ->
-      List.iter (fun (_, stmts) -> List.iter (check_statement tbl) stmts) when_clauses;
-      Option.iter (List.iter (check_statement tbl)) when_other
+      List.iter (fun (_, stmts) -> List.iter (check_statement ctx tbl) stmts) when_clauses;
+      Option.iter (List.iter (check_statement ctx tbl)) when_other
 
   | PerformStmt (PerformVarying { body; _ })
   | PerformStmt (PerformUntil { body; _ }) ->
-      List.iter (check_statement tbl) body
+      List.iter (check_statement ctx tbl) body
 
   | _ -> ()
 
 (** Check statements inside an optional list. *)
-and check_optional_stmts tbl = function
-  | Some stmts -> List.iter (check_statement tbl) stmts
+and check_optional_stmts ctx tbl = function
+  | Some stmts -> List.iter (check_statement ctx tbl) stmts
   | None -> ()
 
 (** Type-check an entire program. Returns a list of warnings. *)
 let check_program (program : program) : warning list =
-  warnings := [];
+  let ctx = { warnings = ref [] } in
   let tbl = build_sym_table program in
   (* Walk all paragraphs and their sentences *)
   List.iter (fun para ->
     List.iter (fun sentence ->
-      List.iter (check_statement tbl) sentence
+      List.iter (check_statement ctx tbl) sentence
     ) para.node.sentences
   ) program.procedure.node.paragraphs;
   List.iter (fun entry ->
     List.iter (fun sentence ->
-      List.iter (check_statement tbl) sentence
+      List.iter (check_statement ctx tbl) sentence
     ) entry.node.entry_sentences
   ) program.procedure.node.entry_points;
-  let result = List.rev !warnings in
-  warnings := [];
-  result
+  List.rev !(ctx.warnings)

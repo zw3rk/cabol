@@ -273,6 +273,13 @@
  (libraries cabol_parser cabol_common cabol_validation ounit2)
  (modules reg_M1_M2_validator))
 
+; M7: lexer/checker module-global state must not leak between parses —
+; interleaved sequential parses and concurrent Domains stay isolated.
+(test
+ (name reg_M7_parse_state_isolation)
+ (libraries cabol_parser cabol_common cabol_validation ounit2)
+ (modules reg_M7_parse_state_isolation))
+
 ; M6/L3: CLI edge behavior (extension-less default output, honest batch
 ; messages) driven through the real executable.
 (test

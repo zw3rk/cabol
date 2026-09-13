@@ -20,9 +20,23 @@ and parse_error = {
 exception ParseError of parse_error
 (** Exception for parse errors *)
 
-(** [Lexer] still keeps its picture/string/token state in module globals.
-    Serialize complete parses until that state is moved into a per-lexbuf
-    value. This makes the public parser safe for concurrent Domain callers. *)
+(** Lexer invariants (M7). The lexer keeps picture/string/token state
+    ([Lexer.pic_mode], [Lexer.token_queue], [Lexer.prev_emitted_token],
+    [Lexer.blaster_mode]) in module globals; a full per-lexbuf threading
+    would change the [Lexer.next_token : lexbuf -> token] contract used by
+    every [Parser.program] call site and is not done. The provably safe
+    bound, enforced here, is:
+
+    - every public parse entry takes [parse_mutex] for the whole parse;
+    - the first thing under the lock is [Lexer.from_string] /
+      [Lexer.from_channel], whose [reset_state] clears every global, so
+      state from a previous (even aborted) parse cannot leak into the
+      next one — sequential or concurrent.
+
+    Ambient remainder: direct [Lexer] users outside [Parse] (test
+    executables only) do not get this guarantee and must reset before
+    lexing. The checker half of M7 ([Type_checker.warnings]) was moved
+    into a per-call context record; nothing ambient is left there. *)
 let parse_mutex = Mutex.create ()
 
 let with_parse_lock f =
