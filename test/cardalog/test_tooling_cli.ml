@@ -2332,6 +2332,120 @@ let reg_L49_check_family_diagnostic_order_insensitive _ctxt =
     (contains help.stderr "cardalog check FILE [--family-diagnostic]")
 
 (* ------------------------------------------------------------------ *)
+(* L50 — one legacy-refusal code per semantic class across entries.      *)
+
+(** The reg_L50 legacy repro (retired plain sum-threshold line surface). *)
+let l50_legacy_source =
+  "% payment_threshold.clog — CardaLog plain sum-threshold example.\n\
+   PREDICATE payment.\n\
+   COLUMN 0.\n\
+   FACT payment(10).\n\
+   FACT payment(20).\n\
+   THRESHOLD 25.\n"
+
+(** L50 `+`: both entries emit CLOG-LC2-E-LEGACY for the same legacy
+    class — the default compile route and the public --source profile. *)
+let test_l50_legacy_code_unified_across_entries _ctxt =
+  with_file ".clog" l50_legacy_source (fun path ->
+      let default_route = run [ "compile"; path ] in
+      assert_bool "L50: default route refuses the legacy class"
+        (default_route.status <> 0);
+      assert_bool
+        "L50: default route uses CLOG-LC2-E-LEGACY"
+        (contains default_route.stderr "CLOG-LC2-E-LEGACY");
+      let out = Filename.temp_file "l50_out_" ".uplc" in
+      let compact = Filename.temp_file "l50_compact_" ".uplc" in
+      let map = Filename.temp_file "l50_map_" ".json" in
+      let fingerprint = Filename.temp_file "l50_fp_" "" in
+      let blueprint = Filename.temp_file "l50_bp_" ".json" in
+      Fun.protect
+        (fun () ->
+          let public_route =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool "L50: public profile refuses the legacy class"
+            (public_route.status <> 0);
+          assert_bool
+            "L50: public profile uses the SAME CLOG-LC2-E-LEGACY code"
+            (contains public_route.stderr "CLOG-LC2-E-LEGACY"))
+        ~finally:(fun () ->
+          List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+            [ out; compact; map; fingerprint; blueprint ]))
+
+(** L50 `−`: the E-SHAPE code keeps its own class — a non-legacy,
+    unrecognized source is still CLOG-LC2-E-SHAPE, never laundered into
+    the legacy narrative. *)
+let test_l50_nonlegacy_unrouted_keeps_eshape _ctxt =
+  let source = "% not legacy, not a public program\ntx_paid_to(\"ben\", 40).\n" in
+  with_file ".clog" source (fun path ->
+      let out = Filename.temp_file "l50_out_" ".uplc" in
+      let compact = Filename.temp_file "l50_compact_" ".uplc" in
+      let map = Filename.temp_file "l50_map_" ".json" in
+      let fingerprint = Filename.temp_file "l50_fp_" "" in
+      let blueprint = Filename.temp_file "l50_bp_" ".json" in
+      Fun.protect
+        (fun () ->
+          let public_route =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool "L50: unrouted non-legacy source still refuses"
+            (public_route.status <> 0);
+          assert_bool
+            "L50: keeps CLOG-LC2-E-SHAPE for its own class"
+            (contains public_route.stderr "CLOG-LC2-E-SHAPE");
+          assert_bool
+            "L50: no legacy laundering"
+            (not (contains public_route.stderr "CLOG-LC2-E-LEGACY")))
+        ~finally:(fun () ->
+          List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+            [ out; compact; map; fingerprint; blueprint ]))
+
+(** L50 R (reg_L50_legacy_refusal_code_one_class): the original divergence —
+    the same legacy file got CLOG-LC2-E-SHAPE on the public profile while
+    the default route said CLOG-LC2-E-LEGACY. Regression: the codes agree
+    on both entries for the exact repro. *)
+let reg_L50_legacy_refusal_code_one_class _ctxt =
+  with_file ".clog" l50_legacy_source (fun path ->
+      let default_route = run [ "compile"; path ] in
+      assert_bool
+        "reg_L50: default route legacy code"
+        (contains default_route.stderr "CLOG-LC2-E-LEGACY");
+      let out = Filename.temp_file "l50_out_" ".uplc" in
+      let compact = Filename.temp_file "l50_compact_" ".uplc" in
+      let map = Filename.temp_file "l50_map_" ".json" in
+      let fingerprint = Filename.temp_file "l50_fp_" "" in
+      let blueprint = Filename.temp_file "l50_bp_" ".json" in
+      Fun.protect
+        (fun () ->
+          let public_route =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool
+            "reg_L50: the E-SHAPE mis-classification is gone"
+            (not (contains public_route.stderr "\"CLOG-LC2-E-SHAPE\""));
+          assert_bool
+            "reg_L50: public route agrees on CLOG-LC2-E-LEGACY"
+            (contains public_route.stderr "CLOG-LC2-E-LEGACY"))
+        ~finally:(fun () ->
+          List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+            [ out; compact; map; fingerprint; blueprint ]))
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -2415,6 +2529,13 @@ let suite =
       >:: test_l49_check_family_diagnostic_any_position;
     "L49 reg: both orders identical and documented"
       >:: reg_L49_check_family_diagnostic_order_insensitive;
+    (* L50 — one legacy-refusal code per semantic class *)
+    "L50 legacy code unified across entries"
+      >:: test_l50_legacy_code_unified_across_entries;
+    "L50 non-legacy unrouted source keeps E-SHAPE"
+      >:: test_l50_nonlegacy_unrouted_keeps_eshape;
+    "L50 reg: legacy refusal code one class"
+      >:: reg_L50_legacy_refusal_code_one_class;
   ]
 
 let () = run_test_tt_main suite

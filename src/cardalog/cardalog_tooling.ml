@@ -1945,9 +1945,22 @@ let public_line_compile ~input_file ~source ~output_file =
               ~filename:input_file ~source ~output_file program)
       with
       | None ->
-          Error
-            (public_failure ~input_file "CLOG-LC2-E-SHAPE"
-               "CardaLog source has no supported public compile route")
+          (* L50 (defect campaign 2026-09-13): a retired legacy
+             line-surface source used to be reported here as
+             CLOG-LC2-E-SHAPE "no supported public compile route", while
+             the default compile entry refuses the same class as
+             CLOG-LC2-E-LEGACY. One semantic class, one code: the legacy
+             detector decides. *)
+          if legacy_line_surface source then
+            Error
+              (public_failure ~input_file "CLOG-LC2-E-LEGACY"
+                 "legacy line-oriented surface is not reachable on the \
+                  default route (use cardalog compile with --flagship or a \
+                  typed/residual family port)")
+          else
+            Error
+              (public_failure ~input_file "CLOG-LC2-E-SHAPE"
+                 "CardaLog source has no supported public compile route")
       | Some outcome ->
           public_artifact_of_outcome ~input_file ~source ~output_file outcome)
 
