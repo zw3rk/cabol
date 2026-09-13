@@ -22,15 +22,6 @@ val midnight_abi_version : string
 val midnight_abi_schema_version : int
 val midnight_abi_artifact_name : string
 val official_proof_runner_replay_artifact_name : string
-val sha256_k : int32 array
-val sha256_rotr : int32 -> int -> int32
-val sha256_ch : int32 -> int32 -> int32 -> int32
-val sha256_maj : int32 -> int32 -> int32 -> int32
-val sha256_big_sigma0 : int32 -> int32
-val sha256_big_sigma1 : int32 -> int32
-val sha256_small_sigma0 : int32 -> int32
-val sha256_small_sigma1 : int32 -> int32
-val sha256_hex : string -> string
 val official_proof_tool_env_var : string
 val official_proof_tool_version_arg_env_var : string
 val official_proof_tool_default_version_arg : string
@@ -166,6 +157,7 @@ val proof_field_byte_widths_for_bytes : int -> int list option
 val proof_field_byte_widths_for_compact_type : String.t -> int list option
 val proof_field_byte_widths_json :
   String.t -> [> `List of [> `Int of int ] list | `Null ]
+val sha256_hex : string -> string
 val semantic_value_digest_algorithm : string
 val semantic_value_digest : string -> string
 val vector_element_type : string -> string option
