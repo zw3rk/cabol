@@ -195,6 +195,31 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; H5: the seven previously-unreachable UPLC builtins keep their CALL
+; surface; this canary fails if any of them loses its route again.
+(test
+ (name reg_H5_seven_builtins_exposed)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_H5_seven_builtins_exposed)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; H7: references must carry real locations, never the dummy loc.
+(test
+ (name reg_H7_lsp_references_real_locs)
+ (libraries cabol_parser cabol_common cabol.lsp lsp ounit2)
+ (modules reg_H7_lsp_references_real_locs))
+
+; H8: analyze_document must never wipe accumulated diagnostics.
+(test
+ (name reg_H8_diagnostics_never_wiped)
+ (libraries cabol_parser cabol_common cabol.lsp lsp ounit2)
+ (modules reg_H8_diagnostics_never_wiped))
+
 ; OX-D03: unsafe core type mismatches must stop every UPLC-producing
 ; public boundary before it can publish an artifact.
 (test

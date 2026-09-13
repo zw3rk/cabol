@@ -121,7 +121,9 @@ let builtin_arity = function
   | Uplc_ast.AppendString | Uplc_ast.EqualsString -> 2
   | Uplc_ast.EncodeUtf8 | Uplc_ast.DecodeUtf8 -> 1
   (* Bool / Unit / Tracing *)
-  | Uplc_ast.IfThenElse | Uplc_ast.ChooseUnit -> 3
+  | Uplc_ast.IfThenElse -> 3
+  (* H5: chooseUnit :: unit -> a -> a — strict second argument. *)
+  | Uplc_ast.ChooseUnit -> 2
   | Uplc_ast.Trace -> 2
   (* Pairs *)
   | Uplc_ast.FstPair | Uplc_ast.SndPair -> 1
@@ -131,7 +133,10 @@ let builtin_arity = function
   | Uplc_ast.MkCons -> 2
   | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList -> 1
   (* Data *)
-  | Uplc_ast.ChooseData -> 6
+  (* H5: chooseData takes the scrutinee plus SIX branch thunks (constr,
+     map, list, int, bytestring, string) — 7 arguments total. The
+     builtin applies the selected thunk to unit itself. *)
+  | Uplc_ast.ChooseData -> 7
   | Uplc_ast.ConstrData -> 2
   | Uplc_ast.MapData | Uplc_ast.ListData | Uplc_ast.IData
   | Uplc_ast.BData | Uplc_ast.UnConstrData | Uplc_ast.UnMapData
@@ -811,7 +816,7 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | Some _ -> Error (Step_fail "decodeUtf8: invalid UTF-8")
       | _ -> Error (Step_fail "decodeUtf8: non-bytestring arg"))
   (* ---- Unit / tracing ---- *)
-  | Uplc_ast.ChooseUnit, [ u; a; _ ] -> (
+  | Uplc_ast.ChooseUnit, [ u; a ] -> (
       match u with
       | VConst Uplc_ast.Unit -> Ok a
       | _ -> Error (Step_fail "chooseUnit: non-unit arg"))
@@ -831,13 +836,19 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
              Uplc_ast.Data k, Uplc_ast.Data v)))
   | Uplc_ast.MkPairData, _ ->
       Error (Step_fail "mkPairData: expected two Data")
-  | Uplc_ast.ChooseData, [ d; c; m; l; i; by ] -> (
+  | Uplc_ast.ChooseData, [ d; c; m; l; i; by; _st ] -> (
+      (* The reducer yields the selected branch thunk; the Apply case
+         binds it to unit (Plutus applies the branch inside the
+         builtin). *)
       match d with
       | VConst (Uplc_ast.Data (Uplc_ast.Constr _)) -> Ok c
       | VConst (Uplc_ast.Data (Uplc_ast.Map _)) -> Ok m
       | VConst (Uplc_ast.Data (Uplc_ast.DataList _)) -> Ok l
       | VConst (Uplc_ast.Data (Uplc_ast.I _)) -> Ok i
       | VConst (Uplc_ast.Data (Uplc_ast.B _)) -> Ok by
+      (* NOTE: this backend's Data model has no String variant, so the
+         string branch is unreachable from a Data scrutinee today; it is
+         still accepted at arity 7 to match Plutus chooseData. *)
       | _ -> Error (Step_fail "chooseData: non-Data scrutinee"))
   | _ ->
       (* Unreachable for the builtins implemented above; arity support is
@@ -889,7 +900,21 @@ let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
                      reduced, so refuse it instead of reducing wrongly. *)
                   match unsupported_reason b with
                   | Some reason -> Error (Step_unsup reason)
-                  | None -> reduce_builtin b acc')
+                  | None -> (
+                      match b with
+                      | Uplc_ast.ChooseData -> (
+                          (* Plutus chooseData applies the selected
+                             branch thunk to unit itself; the reducer
+                             yields the branch closure, so bind the
+                             unit argument here. *)
+                          match reduce_builtin b acc' with
+                          | Error e -> Error e
+                          | Ok (VClosure (env', n, body)) ->
+                              eval steps
+                                (extend env' n (VConst Uplc_ast.Unit))
+                                body
+                          | Ok v -> Ok v)
+                      | _ -> reduce_builtin b acc'))
                 else Error (Step_fail "builtin: over-applied"))
         | Ok (VConst _) ->
             Error (Step_fail "applied non-function (constant)")

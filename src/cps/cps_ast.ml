@@ -43,6 +43,18 @@ type primop =
   (* String operations *)
   | PConcat
   | PLength
+  (* UPLC String-value operations (H5 exposure). CABOL text data lowers to
+     ByteString, so these are only reachable through their CALL surface;
+     they exist so every UPLC builtin has a CABOL route and String-typed
+     Data payloads can round-trip via decodeUtf8/encodeUtf8. *)
+  | PAppendString    (* String -> String -> String *)
+  | PEqualsString    (* String -> String -> Bool *)
+  | PEncodeUtf8      (* String -> ByteString *)
+  | PDecodeUtf8      (* ByteString -> String *)
+  (* Data dispatch / sequencing / list primitives (H5 exposure). *)
+  | PChooseData      (* Data -> a -> a -> a -> a -> a -> a -> a (6 branches) *)
+  | PChooseUnit      (* Unit -> a -> a *)
+  | PMkNilPairData   (* Unit -> List (Pair Data Data) *)
   (* List operations *)
   | PListContains
   | PListLength

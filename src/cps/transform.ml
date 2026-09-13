@@ -3430,6 +3430,76 @@ and get_current_time ctx call =
   | _ ->
       Error.raise (InvalidCallUsage "get-current-time takes no parameters")
 
+(** H5: [choose-data d on-constr on-map on-list on-int on-bytes on-string]
+    — eager six-way dispatch on the Data constructor. The Data operand is
+    lifted raw (never unwrapped); the six branch operands are plain values
+    evaluated eagerly like any CALL argument. Codegen wraps each branch in
+    a trivial lambda for the UPLC builtin. *)
+and choose_data_call ctx call =
+  match call.using_params, call.returning with
+  | [ data_op; b_constr; b_map; b_list; b_int; b_bs; b_str ], Some result ->
+      let data_term = Transform_expr.lift_operand_to_data ctx data_op in
+      let branch_terms =
+        List.map (Transform_expr.transform_operand ctx)
+          [ b_constr; b_map; b_list; b_int; b_bs; b_str ]
+      in
+      let rec bind_atoms raws acc body_fn =
+        match raws with
+        | [] -> body_fn (List.rev acc)
+        | raw :: rest -> (
+            match raw with
+            | TVar _ -> bind_atoms rest (raw :: acc) body_fn
+            | _ ->
+                let v = fresh_var "cd_arg" in
+                TLet (v, raw, bind_atoms rest (TVar v :: acc) body_fn))
+      in
+      bind_atoms (data_term :: branch_terms) [] (fun atoms ->
+          let k = fresh_cont "choose_data_cont" in
+          let r = fresh_var "choose_data_result" in
+          TLetCont (k, [ r ],
+            TLet (result, TVar r, mk_value VUnit),
+            TPrimApp (PChooseData, atoms, k)))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "choose-data requires (data, constr, map, list, int, bytestring, string) branches and a RETURNING variable")
+
+(** H5: [choose-unit x] — the UPLC sequencing builtin. The compiler
+    supplies the leading unit itself and returns [x] evaluated eagerly. *)
+and choose_unit_call ctx call =
+  match call.using_params, call.returning with
+  | [ x_op ], Some result ->
+      let x_term = Transform_expr.transform_operand ctx x_op in
+      let k = fresh_cont "choose_unit_cont" in
+      let r = fresh_var "choose_unit_result" in
+      (match x_term with
+       | TVar _ as atom ->
+           TLetCont (k, [ r ],
+             TLet (result, TVar r, mk_value VUnit),
+             TPrimApp (PChooseUnit, [ TValue VUnit; atom ], k))
+       | raw ->
+           let v = fresh_var "cu_arg" in
+           TLet (v, raw,
+             TLetCont (k, [ r ],
+               TLet (result, TVar r, mk_value VUnit),
+               TPrimApp (PChooseUnit, [ TValue VUnit; TVar v ], k))))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "choose-unit requires one operand and a RETURNING variable")
+
+(** H5: [mk-nil-pair-data] — the empty [(Data * Data)] list; the
+    compiler supplies the unit argument. *)
+and mk_nil_pair_data_call _ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      let k = fresh_cont "mk_nil_pair_cont" in
+      let r = fresh_var "mk_nil_pair_result" in
+      TLetCont (k, [ r ],
+        TLet (result, TVar r, mk_value VUnit),
+        TPrimApp (PMkNilPairData, [ TValue VUnit ], k))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "mk-nil-pair-data takes no parameters and requires a RETURNING variable")
+
 (** Transform CALL statement — map CALL targets to UPLC operations.
 
     CALL dispatch table — name → body-builder. Each entry describes
@@ -3531,6 +3601,17 @@ and transform_call_stmt ctx call =
     ("data-equals",              data_equals);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
+    (* H5 exposure of the seven UPLC builtins that had no CABOL route.
+       String-value builtins round-trip String Data payloads; choose-data
+       is the eager six-way Data dispatch; choose-unit / mk-nil-pair-data
+       are the compiler-supplies-unit sequence and empty-list builders. *)
+    ("append-string",     binary_primop PAppendString   "append-string");
+    ("equals-string",     binary_primop PEqualsString   "equals-string");
+    ("encode-utf8",       unary_primop  PEncodeUtf8     "encode-utf8");
+    ("decode-utf8",       unary_primop  PDecodeUtf8     "decode-utf8");
+    ("choose-data",       choose_data_call);
+    ("choose-unit",       choose_unit_call);
+    ("mk-nil-pair-data",  mk_nil_pair_data_call);
   ] in
   let resolve_name name =
     let lower = String.lowercase_ascii name in

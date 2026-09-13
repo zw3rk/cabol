@@ -43,6 +43,13 @@ type primop =
   (* String operations *)
   | PConcat
   | PLength
+  | PAppendString
+  | PEqualsString
+  | PEncodeUtf8
+  | PDecodeUtf8
+  | PChooseData
+  | PChooseUnit
+  | PMkNilPairData
   (* List operations *)
   | PListContains
   | PListLength

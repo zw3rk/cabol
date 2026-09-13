@@ -119,6 +119,14 @@ let convert_primop = function
   | PLte -> LessThanEqualsInteger
   | PConcat -> AppendByteString
   | PLength -> LengthOfByteString
+  (* H5 exposure of the UPLC String-value builtins. *)
+  | PAppendString -> AppendString
+  | PEqualsString -> EqualsString
+  | PEncodeUtf8 -> EncodeUtf8
+  | PDecodeUtf8 -> DecodeUtf8
+  | PChooseData -> ChooseData
+  | PChooseUnit -> ChooseUnit
+  | PMkNilPairData -> MkNilPairData
   | PListContains -> failwith "PListContains handled specially in generate_term"
   | PListLength -> failwith "PListLength handled specially in generate_term"
   | PListNth -> failwith "PListNth handled specially in generate_term"
@@ -337,6 +345,29 @@ let rec generate_term_with_origin origin env = function
             match List.map (generate_term_with_origin origin env) args with
             | [ list ] -> List_helpers.generate_list_length list
             | _ -> failwith "PListLength expects exactly 1 argument")
+        | PChooseData -> (
+            (* H5: chooseData takes the inspected Data plus six *branch
+               lambdas* (constr/map/list/int/bytestring/string). The CALL
+               surface is eager, so each compiled branch value is wrapped
+               in a trivial lambda; the builtin applies the selected one
+               to unit, recovering the value. *)
+            match List.map (generate_term_with_origin origin env) args with
+            | [ data_term; b_constr; b_map; b_list; b_int; b_bs; b_str ] ->
+                let branch t = Lambda (fresh_name "choose_data_case", t) in
+                let forced = force_builtin ChooseData in
+                List.fold_left (fun acc a -> Apply (acc, a)) forced
+                  [
+                    data_term;
+                    branch b_constr;
+                    branch b_map;
+                    branch b_list;
+                    branch b_int;
+                    branch b_bs;
+                    branch b_str;
+                  ]
+            | _ ->
+                failwith
+                  "PChooseData expects exactly 7 arguments (data + 6 branches)")
         | _ -> (
             let builtin = convert_primop op in
             let forced = force_builtin builtin in

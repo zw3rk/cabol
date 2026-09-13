@@ -170,52 +170,75 @@ let analyze_document ~filename content =
          on a partial AST. *)
       (None, parse_diags)
   | Some prog, [] ->
+      (* H8: per-stage catching. An unexpected exception in stage N used
+         to wipe every accumulated diagnostic (outer [with _ -> (None, [])]
+         and inner [type_diags ... with _ -> []]). Now each stage's
+         diagnostics are accumulated as they are produced, an unexpected
+         exception becomes a visible internal-error diagnostic naming the
+         stage, and downstream stages are skipped instead of allowed to
+         silently swallow earlier results. *)
+      let diags = ref [] in
+      let stage_failed = ref false in
+      let internal stage e =
+        document_diagnostic
+          ~severity:DiagnosticSeverity.Error
+          ~source:"cabol-internal"
+          (Printf.sprintf "Internal %s error: %s" stage (Printexc.to_string e))
+      in
       (try
           let basic = validate_semantics prog in
+          diags := basic;
           (* Semantic validation (same call cabol.ml makes). *)
-          let validator_diags =
-            match Cabol_validation.Validator.validate_program prog with
-            | Cabol_validation.Validator.Valid -> []
-            | Cabol_validation.Validator.Invalid errors ->
-                List.map diagnostic_of_validation_error errors
-          in
-          (* Unsafe type errors. *)
-          let type_diags =
-            try
-              List.map diagnostic_of_type_warning
-                (Cabol_validation.Type_checker.check_program prog)
-            with _ -> []
-          in
-          (* CPS transform: parity for "Unsupported pattern" errors
-             we raise from transform_validate (INSPECT TALLYING
-             guard etc.). No loc available, so attach to document
-             head. *)
-          let cps_diags =
-            if type_diags <> [] then []
-            else
-            try
-              let cps_prog = Cabol_cps.Transform.transform_program prog in
-              (* CPS well-formedness. *)
-              let check = Cabol_cps.Cps_validator.validate_program cps_prog in
-              List.map (fun err ->
-                document_diagnostic
-                  ~severity:DiagnosticSeverity.Error
-                  ~source:"cabol-cps"
-                  (Cabol_cps.Cps_validator.string_of_issue err)
-              ) check.errors
-            with
-            | Cabol_cps.Transform_error.Error err ->
-                [ document_diagnostic
-                    ~severity:DiagnosticSeverity.Error
-                    ~source:"cabol-cps"
-                    ("CPS transformation error: "
-                     ^ Cabol_cps.Transform_error.to_string err) ]
-            | e ->
-                [ document_diagnostic
-                    ~severity:DiagnosticSeverity.Error
-                    ~source:"cabol-cps"
-                    ("Unexpected CPS error: " ^ Printexc.to_string e) ]
-          in
-          (Some prog,
-           basic @ validator_diags @ type_diags @ cps_diags)
-      with _ -> (None, []))
+          (try
+             match Cabol_validation.Validator.validate_program prog with
+             | Cabol_validation.Validator.Valid -> ()
+             | Cabol_validation.Validator.Invalid errors ->
+                 diags :=
+                   !diags @ List.map diagnostic_of_validation_error errors
+           with e ->
+             stage_failed := true;
+             diags := !diags @ [ internal "validation" e ]);
+          if not !stage_failed then (
+            (* Unsafe type errors. *)
+            (try
+               diags :=
+                 !diags
+                 @ List.map diagnostic_of_type_warning
+                     (Cabol_validation.Type_checker.check_program prog)
+             with e ->
+               stage_failed := true;
+               diags := !diags @ [ internal "type-check" e ]);
+            if not !stage_failed then
+              (* CPS transform: parity for "Unsupported pattern" errors
+                 we raise from transform_validate (INSPECT TALLYING
+                 guard etc.). No loc available, so attach to document
+                 head. *)
+              try
+                let cps_prog = Cabol_cps.Transform.transform_program prog in
+                (* CPS well-formedness. *)
+                let check = Cabol_cps.Cps_validator.validate_program cps_prog in
+                diags :=
+                  !diags
+                  @ List.map
+                      (fun err ->
+                        document_diagnostic
+                          ~severity:DiagnosticSeverity.Error
+                          ~source:"cabol-cps"
+                          (Cabol_cps.Cps_validator.string_of_issue err))
+                      check.errors
+              with
+              | Cabol_cps.Transform_error.Error err ->
+                  diags :=
+                    !diags
+                    @ [ document_diagnostic
+                          ~severity:DiagnosticSeverity.Error
+                          ~source:"cabol-cps"
+                          ("CPS transformation error: "
+                          ^ Cabol_cps.Transform_error.to_string err) ]
+              | e ->
+                  diags := !diags @ [ internal "CPS" e ]);
+          (Some prog, !diags)
+        with e ->
+          (* Nothing may erase what earlier stages produced — not even a
+             crash in the orchestrator itself. *)
+          (None, !diags @ [ internal "analysis" e ]))

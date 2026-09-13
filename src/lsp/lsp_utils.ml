@@ -86,37 +86,40 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
       refs := loc :: !refs
   in
   
-  (* Check operand for references *)
-  let rec check_operand = function
-    | OpIdentifier id -> check_identifier id dummy_loc
+  (* Check operand for references. Operands carry no location of their
+     own in the AST, so the enclosing node's location is threaded in —
+     H7: [dummy_loc] produced junk results (URI "", line -1) for every
+     operand occurrence while the capability was advertised. *)
+  let rec check_operand loc = function
+    | OpIdentifier id -> check_identifier id loc
     | OpQualified (field, record) ->
-        check_identifier field dummy_loc;
-        check_identifier record dummy_loc
+        check_identifier field loc;
+        check_identifier record loc
     | OpQualifiedMulti (field, groups) ->
-        check_identifier field dummy_loc;
-        List.iter (fun g -> check_identifier g dummy_loc) groups
+        check_identifier field loc;
+        List.iter (fun g -> check_identifier g loc) groups
     | OpArrayAccess (arr, indices) ->
-        check_identifier arr dummy_loc;
-        List.iter check_operand indices
+        check_identifier arr loc;
+        List.iter (check_operand loc) indices
     | OpQualifiedArray (field, record, indices) ->
-        check_identifier field dummy_loc;
-        check_identifier record dummy_loc;
-        List.iter check_operand indices
+        check_identifier field loc;
+        check_identifier record loc;
+        List.iter (check_operand loc) indices
     | OpFunctionCall (func, args) ->
-        check_identifier func dummy_loc;
-        List.iter check_operand args
+        check_identifier func loc;
+        List.iter (check_operand loc) args
     | OpLiteral _ | OpInteger _ | OpBool _ -> ()
   in
   
   (* Check arithmetic expression - receives a node *)
   let rec check_arith_expr_node (expr_node : arithmetic_expr node) =
     match expr_node.node with
-    | AEOperand op -> check_operand op
+    | AEOperand op -> check_operand expr_node.loc op
     | AEBinary (left, _, right) ->
         check_arith_expr_node left;
         check_arith_expr_node right
     | AELengthOf id ->
-        check_identifier id dummy_loc
+        check_identifier id expr_node.loc
   in
   
   (* Check condition *)
@@ -137,9 +140,9 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         check_identifier item cond.loc
     | CondContainsOp (list, op) ->
         check_identifier list cond.loc;
-        check_operand op
+        check_operand cond.loc op
     | CondIn (op, arr) ->
-        check_operand op;
+        check_operand cond.loc op;
         check_identifier arr cond.loc
     | CondNot c -> check_condition c
     | CondAnd (c1, c2) | CondOr (c1, c2) ->
@@ -159,9 +162,9 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         check_identifier expr stmt.loc;
         List.iter (fun (value_cond, stmts) ->
           (match value_cond.node with
-           | ValueCond op -> check_operand op
+           | ValueCond op -> check_operand value_cond.loc op
            | Condition c -> check_condition c
-           | RangeCond (low, high) -> check_operand low; check_operand high);
+           | RangeCond (low, high) -> check_operand value_cond.loc low; check_operand value_cond.loc high);
           List.iter check_statement stmts
         ) when_clauses;
         Option.iter (List.iter check_statement) when_other
@@ -183,8 +186,8 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
             check_identifier to_para stmt.loc
         | PerformVarying { varying; from; by; until; body } ->
             check_identifier varying stmt.loc;
-            check_operand from.node;
-            check_operand by.node;
+            check_operand from.loc from.node;
+            check_operand by.loc by.node;
             check_condition until;
             List.iter check_statement body
         | PerformUntil { until; body } ->
@@ -201,16 +204,16 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         check_identifier dest stmt.loc
     | MoveStmt (src, dst)
     | MoveDisclosureStmt (src, dst) ->
-        check_operand src.node;
-        check_operand dst
+        check_operand src.loc src.node;
+        check_operand stmt.loc dst
     | AddStmt { source; dest; on_size_error; not_on_size_error; _ } ->
-        check_operand source.node;
-        check_operand dest;
+        check_operand source.loc source.node;
+        check_operand stmt.loc dest;
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error
     | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
-        check_operand source.node;
-        check_operand dest;
+        check_operand source.loc source.node;
+        check_operand stmt.loc dest;
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error
     | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
@@ -220,7 +223,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error
     | DisplayStmt op ->
-        check_operand op
+        check_operand stmt.loc op
     | AcceptStmt -> ()
     | ValidateStmt vtype ->
         (match vtype with
@@ -234,7 +237,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
              Option.iter
                (List.iter (fun id -> check_identifier id stmt.loc))
                threshold_present_flags;
-             check_operand threshold_at_least)
+             check_operand stmt.loc threshold_at_least)
     | AssertStmt atype ->
         let rec check_assert = function
          | AssertWithReason (atype, _) -> check_assert atype
@@ -247,24 +250,24 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
              check_identifier source stmt.loc;
              List.iter (fun r ->
                check_identifier r.replace_field stmt.loc;
-               check_operand r.replace_value)
+               check_operand stmt.loc r.replace_value)
                replacements
          | AssertOutputDatumConstr (_, _, ops) ->
-             List.iter check_operand ops
+             List.iter (check_operand stmt.loc) ops
          | AssertContinuingOutput (_, id, clauses) ->
              check_identifier id stmt.loc;
              List.iter (function
-               | ContinuingCount op -> check_operand op
-               | ContinuingDatumConstr (_, ops) -> List.iter check_operand ops
+               | ContinuingCount op -> check_operand stmt.loc op
+               | ContinuingDatumConstr (_, ops) -> List.iter (check_operand stmt.loc) ops
                | ContinuingDatumFrom (source, replacements) ->
                    check_identifier source stmt.loc;
                    List.iter
                      (fun r ->
                         check_identifier r.replace_field stmt.loc;
-                        check_operand r.replace_value)
+                        check_operand stmt.loc r.replace_value)
                      replacements
                | ContinuingValue (policy, name, expected) ->
-                   List.iter check_operand [policy; name; expected])
+                   List.iter (check_operand stmt.loc) [policy; name; expected])
                clauses
         in
         check_assert atype
@@ -276,22 +279,22 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
              check_identifier id stmt.loc)
     | InspectReplacingStmt { target; search; replacement; _ } ->
         check_identifier target stmt.loc;
-        check_operand search;
-        check_operand replacement
+        check_operand stmt.loc search;
+        check_operand stmt.loc replacement
     | RejectStmt _ -> ()
     | GobackStmt opt_op ->
-        Option.iter check_operand opt_op
+        Option.iter (check_operand stmt.loc) opt_op
     | StringStmt s ->
-        List.iter (fun (op, _) -> check_operand op) s.sources;
+        List.iter (fun (op, _) -> check_operand stmt.loc op) s.sources;
         check_identifier s.target stmt.loc
     | UnstringStmt u ->
-        check_operand u.source;
+        check_operand stmt.loc u.source;
         List.iter (fun id -> check_identifier id stmt.loc) u.targets
     | SetStmt s ->
         (match s with
          | SetIndex (id, op) ->
              check_identifier id stmt.loc;
-             check_operand op
+             check_operand stmt.loc op
          | SetCondition (id, _) ->
              check_identifier id stmt.loc)
     | SearchStmt s ->
@@ -307,7 +310,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         (match c.call_target with
          | CallIdentifier id -> check_identifier id stmt.loc
          | CallLiteral _ -> ());
-        List.iter check_operand c.using_params;
+        List.iter (check_operand stmt.loc) c.using_params;
         Option.iter (fun id -> check_identifier id stmt.loc) c.returning
     | RejectTransactionStmt _ | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> ()
   in
