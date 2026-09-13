@@ -179,3 +179,22 @@ Dispatched to the PAS lane with an M11-attribution test: the PAS base
 predates the controller's M11, so the worker can distinguish pre-campaign
 drift (re-pin with rationale) from M11-caused warnings (controller
 fixes).
+
+### KAR lane — MERGED
+20 commits over e57b844b4; 66/66 lane test executables green. Merge
+review clean (ACL, trailers, subjects). PRE-CAMPAIGN-DRIFT fingerprint
+re-pin landed as 7d2d8fff2 with the controller's base-reproduction as
+rationale. M36's new E2219, M37's typed KARD-E2019, M38-M40 contained
+runner + cause propagation, RT-K1/LD-K4 source-literal fixtures with
+exit-3 fidelity refusals, RT-K2 documented-loudly deviation (GEN-8 pins
+exit-0 for the K22 shape — accepted). Cross-checks: CAR's provisional
+karda port.karda parity pin VERIFIED correct against the live file
+(218 bytes / 4eb26ee8...); karda parity rows pass; the audit's only
+remaining failure is the PasCard stderr inventory (PAS follow-up
+running, with the M11-attribution test).
+L39: controller approved the test-support seam (karda_test_support,
+PAS M27 precedent); worker follow-up in flight.
+M32 controller half applied: LANGUAGE-READINESS.md AdaBasic row
+(b0d9e5abc).
+L5 `75fa80580`: early-'*' comment-cliff rule surfaced in parse
+suggestions (suggestions_for_line extracted for testability; reg_L5).
