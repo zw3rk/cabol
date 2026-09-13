@@ -2842,6 +2842,14 @@ simple_require:
       (* Multi-sig / treasury: need ≤ present (residual PLte when Vars). *)
       Require (Le (need, present), "threshold")
     }
+  (* L31 FENCE (2026-09-12 defect campaign): these two legacy productions
+     are reachable only from the retired line-oriented PROGRAM surface,
+     which the product route refuses up front with [PASC-CLI-LEGACY-RETIRE]
+     (Product_compile.looks_like_legacy_surface). They are accepted here —
+     and in the legacy_regression vendored copy of this file, which the
+     fence tests pin — so the sealed legacy host path keeps compiling its
+     fixtures. They must never become reachable on a current product route;
+     if you move them, re-pin the fence. *)
   | LOVELACE_LEQ need = INT have = INT
     {
       RequireLovelaceLeq

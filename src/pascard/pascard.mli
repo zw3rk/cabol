@@ -1,5 +1,11 @@
 (** PasCard frontend package — product track (Wave 4 Gate 3 / C01).
 
+    {b Scope (LD-P1):} PasCard is a {e closed-world recognizer} for a small
+    Pascal-shaped Cardano contract surface — not a Pascal. Only the
+    documented v2 constructs are recognized; everything else is refused
+    with a located diagnostic (see [Nongoal] exclusions and the retirement
+    diagnostics). The recognizer will not grow toward general Pascal.
+
     Vertical path: line-oriented surface (optional) / host AST →
     [Lower.to_cps] ([Cps_builder], no [TSelect]) → [Compile.compile_from_cps]
     under [No_fields]. Also keeps the C00 [compile_smoke] fixture.
@@ -610,23 +616,7 @@ val with_redeemer : Ast.redeemer_tag -> Ast.program -> Ast.program
 (** Read [prog.redeemer] (metadata accessor). *)
 val program_redeemer : Ast.program -> Ast.redeemer_tag option
 
-(** Redeemer [Int tag] + [Require (Eq (Var "redeemer_tag", Int tag))].
-    Residual [PEq] after metadata inject. *)
-val require_redeemer_tag_ast :
-  ?name:string ->
-  ?params:string list ->
-  tag:int ->
-  unit ->
-  Ast.program
 
-(** Filled spending view + [Require (Eq (Var "own_ref_index", Int index))]. *)
-val require_own_ref_index_ast :
-  ?name:string ->
-  ?params:string list ->
-  tx_id:string ->
-  index:int ->
-  unit ->
-  Ast.program
 
 (** Compile the C00 smoke program via [Compile.compile_from_cps].
 
@@ -637,118 +627,18 @@ val compile_smoke :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
-(** Host-AST fixture: always [Accept].
 
-    When [params] includes ["ctx"] (the default), lower rewrites bare
-    [Accept] to [Let ("_", Var "ctx", Accept)] so the param is mentioned
-    at CPS. *)
-val always_accept_ast :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
-(** Host-AST fixture: always [Reject message]. *)
-val always_reject_ast :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  ?message:string ->
-  unit ->
-  Ast.program
 
-(** Host-AST fixture: [If (Bool true, Accept, Reject _)]. *)
-val if_true_accept_ast :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
-(** [Seq (Require (Bool true, _), Accept)]. *)
-val require_true_then_accept :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
-(** [Seq (Require (Bool false, message), Accept)] — lowers to reject path. *)
-val require_false_rejects :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  ?message:string ->
-  unit ->
-  Ast.program
 
-(** Host lovelace check [need=5 ≤ have=10] then [Accept]. *)
-val lovelace_leq_ok :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
-(** Host lovelace check [need=10 ≤ have=5] fails → [Reject message]. *)
-val lovelace_leq_fail :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  ?message:string ->
-  unit ->
-  Ast.program
 
-(** [Seq (Require (Eq (Int 1, Int 1), "ne"), Accept)] — host-folds true. *)
-val require_eq_ok :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
-(** [Seq (Require (Eq (Int 1, Int 2), message), Accept)] — host-folds false. *)
-val require_eq_fail :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  ?message:string ->
-  unit ->
-  Ast.program
 
-(** [Seq (Require (Lt (Int 1, Int 2), "bad"), Accept)] — host-folds true. *)
-val require_lt_ok :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
-(** Multi-asset [RequireValueLeq] success (need ≤ have for lovelace + token). *)
-val value_leq_ok :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
-(** Multi-asset [RequireValueLeq] fail (token need > have). *)
-val value_leq_fail :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  ?message:string ->
-  unit ->
-  Ast.program
-
-(** C01 step 4: [Let ("x", Var "ctx", Accept)] with [params=["ctx"]]. *)
-val param_ctx_mentioned_ast :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
 (** Resolve purpose stamp: explicit [~purpose] wins; else
     [Some (Option.value prog.purpose ~default:Spending)]. *)
@@ -818,53 +708,10 @@ val compile_file :
   string ->
   Cabol_backend.Compile.compile_outcome
 
-(** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), _), Accept))] —
-    residual [Eq] → CPS [PEq] (not host-fold). *)
-val require_eq_var_ok :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  ?n:int ->
-  unit ->
-  Ast.program
 
-(** M3 vertical C01-shaped vesting/refund showcase: redeemer-tag residual
-    [PEq] + host-folded deadline ([Lt]) + host-folded lovelace sufficiency,
-    then [Accept]. [redeemer = Some Unit] so [Lower.inject_host_metadata]
-    emits the [Let redeemer_tag = 0] binding the body compares against.
-    Compiles green under [No_fields]. *)
-val vesting_refund_ast :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
-(** M3 vertical non-Spending purpose showcase (C06-shaped minting policy).
-    Same require-chain shape as [vesting_refund_ast] but stamped
-    [purpose = Some Minting] — exercises a non-Spending fixture that
-    still compiles green under [No_fields]. *)
-val minting_policy_c06_ast :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  unit ->
-  Ast.program
 
-(** C02 residual multi-sig: [Let n_signers] + [Require (Le threshold Var)]
-    → CPS [PLte]. Not ScriptContext signer-list decode. *)
-val multi_sig_threshold_c02_ast :
-  ?name:string ->
-  ?params:string list ->
-  ?purpose:Cabol_kernel.Script_context.purpose option ->
-  threshold:int ->
-  present:int ->
-  unit ->
-  Ast.program
 
-(** C03 schema fingerprint host-fold + residual purpose_tag [PEq]. *)
-val schema_purpose_lock_c03_ast :
-  ?name:string -> ?params:string list -> unit -> Ast.program
 
 (** The [Backend_input.t] that [compile_program] feeds to
     [Compile.compile_from_cps]: [Lower.to_cps] then [make_input] stamped
@@ -896,8 +743,6 @@ val has_fixture_residual_warning :
 val project_sc_data_int_bindings :
   Cabol_uplc.Uplc_ast.data -> ((string * int) list, string) result
 
-(** C01 residual using only SC-Data-projectable fields (redeemer+deadline). *)
-val c01_sc_data_only_ast : ?name:string -> unit -> Ast.program
 
 (** C01 vesting-shaped program bound to fixture scalar names. *)
 val c01_from_sc_fixture : Cabol_kernel.Sc_fixture.t -> Ast.program
@@ -911,51 +756,14 @@ val eval_with_sc_fixture :
   Ast.program ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** Compile fixture-injected program and BE-009-eval with Sc_fixture
-    ScriptContext [Data] blob ([evaluate_validator_with_data]). Emits the
-    stable [PASC-FIXTURE-RESIDUAL] Warning (W5-016). *)
-val eval_with_sc_fixture_data :
-  Cabol_kernel.Sc_fixture.t ->
-  Ast.program ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** SC Data_project inject + compile + [evaluate_validator_with_data].
-    Returns [(outcome, eval, inject_result)]. *)
-val eval_with_sc_data_project :
-  Cabol_kernel.Sc_fixture.t ->
-  Ast.program ->
-  Cabol_backend.Compile.compile_outcome
-  * Cabol_backend.Eval_reference.t
-  * (Ast.program, string) result
 
-val eval_residual_use_sc_data :
-  Cabol_kernel.Sc_fixture.t ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-val eval_residual_project_redeemer :
-  Cabol_kernel.Sc_fixture.t ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-val eval_residual_project_deadline :
-  Cabol_kernel.Sc_fixture.t ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-val eval_residual_project_redeemer_and_deadline :
-  Cabol_kernel.Sc_fixture.t ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-val eval_residual_project_lovelace :
-  Cabol_kernel.Sc_fixture.t ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-val compile_residual_project_output_lovelace :
-  ?config:Cabol_backend.Backend_config.t ->
-  unit ->
-  Cabol_backend.Compile.compile_outcome
 
-val eval_residual_project_output_lovelace :
-  Cabol_kernel.Sc_fixture.t ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** W9 / NR-SC-DATA-CEK: combined residual that projects **all three** axes —
     redeemer, vesting deadline, and lovelace_have (TxInfo fee field) — and
@@ -997,47 +805,14 @@ val eval_c01_residual_sc_data :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** W12 / NR-SC-DATA-CEK (product rung, C06 minting): surface C06 that
-    evaluates via the **residual mint-axes** path on a Minting-shaped
-    ScriptContext [Data] blob rather than the flat [Host_eval] scalar inject.
-    Compiles the same W12 mint-axes residual (stamped
-    [purpose = Minting]) and evaluates it against the fixture's SC [Data] blob
-    via {!Eval_reference.evaluate_validator_with_data}. The three-way accept /
-    reject-redeemer / reject-lovelace anti-theater bar holds. Currency-symbol
-    axis not decoded (BE-009 CEK lacks ByteString equality). *)
-val eval_c06_residual_sc_data :
-  Cabol_kernel.Sc_fixture.t ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-val eval_residual_project_constr_field :
-  Cabol_uplc.Uplc_ast.data ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** Apply the W13 Claim-amount residual to a variant-payload [Data] blob
-    ([claim] is the program's sole argument). *)
-val eval_residual_project_claim_amount :
-  Cabol_uplc.Uplc_ast.data ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** {1 W14 / PASC-2: multi-path residual on projected Constr tag} *)
 
-(** Apply the W14 Claim/Refund multipath residual to a variant [Data] blob
-    ([claim] is the program's sole argument). *)
-val eval_residual_claim_refund_multipath :
-  Cabol_uplc.Uplc_ast.data ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** {1 W14 / PASC-4: nullList termination residual} *)
 
-(** Apply the W14 nullList-termination residual to a raw list constant
-    ([xs] is applied directly as a [List] constant via [run_applied]).
-    BE-009 reduces [NullList] on a [List] constant but not [UnListData], so
-    the residual must receive a [List], not [Data (List)]. Pass e.g.
-    [List (TyData, [])] (empty → accept) or
-    [List (TyData, [Data (I 1)])] (non-empty → reject). *)
-val eval_residual_nulllist_termination :
-  Cabol_uplc.Uplc_ast.constant ->
-  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** {1 Tier-12 / DEF-007: product-hard public recursive sum path} *)
 

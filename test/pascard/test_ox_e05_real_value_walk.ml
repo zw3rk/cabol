@@ -50,7 +50,7 @@ let map_output_values (f : int -> U.data) (ctx : U.data) : U.data =
   | _ -> assert_failure "ox-e05: ScriptContext not Constr"
 
 let compile_retained_artifact () =
-  let out = Pascard.compile_residual_project_output_lovelace () in
+  let out = Pascard_fixtures.compile_residual_project_output_lovelace () in
   match out.artifacts with
   | None ->
       let diags =

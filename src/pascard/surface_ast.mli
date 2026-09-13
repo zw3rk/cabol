@@ -1,8 +1,12 @@
-(** Located, non-erased PasCard syntax for the P3 scalar foundation.
+(** Located, non-erased PasCard syntax for the current v2 surface.
 
-    This module is deliberately parallel to [Ast].  It is not consumed by
-    the existing parser, formatter, lowerer, or CLI route.  Source positions
-    use one-based lines and columns and half-open spans. *)
+    This module is deliberately parallel to the host [Ast]: it is the
+    syntax produced by the v2 bridge ([Surface_bridge]), typed by
+    [Surface_resolve] into [Pascore], and consumed by the canonical route
+    ([Canonical_v2]) and the detailed Menhir seam ([Parse_checked]).
+    L29 (2026-09-12 defect campaign): an earlier version of this header
+    falsely claimed the module was unconsumed. Source positions use
+    one-based lines and columns and half-open spans. *)
 
 type position = {
   offset : int;

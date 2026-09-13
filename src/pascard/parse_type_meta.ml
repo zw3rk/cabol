@@ -4,7 +4,16 @@
     [Parser.main], then [take]s immediately after success (or [reset]s on
     every error path) before releasing the lock. Callers outside that
     window must never [take]/[reset]/[snapshot] ambient state — they
-    receive an explicit [t] from the private detailed parse seam. *)
+    receive an explicit [t] from the private detailed parse seam.
+
+    L27 invariant (2026-09-12 defect campaign): the ambient [current] and
+    [current_record_for_fields] refs are genuinely required — they are
+    written from Menhir semantic actions, which cannot thread a table
+    parameter through the grammar. The lock is the parse lock itself: one
+    [reset] before [Parser.main], one [take]/[reset] after, on every path,
+    owned by [Parse_checked]. Two sequential parses therefore cannot leak
+    state into each other; the ordering-independence regression test
+    (reg_L27) pins this through the public compile route. *)
 
 type loc = {
   filename : string;

@@ -1119,15 +1119,8 @@ let try_family_fragment ~scope (program : P.v2_program) :
       | Error (`Refused diagnostic) -> Some (Family_located diagnostic)
       | Error (`Shape _) -> None)
 
-let hex_bytes hex =
-  let n = String.length hex in
-  if n mod 2 <> 0 then None
-  else
-    try
-      Some
-        (Bytes.init (n / 2) (fun i ->
-             Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
-    with _ -> None
+(* M26/M56: single canonical call site — see v2_teaching_core.ml. *)
+let hex_bytes = Cabol_common.Hex.decode
 
 let case_site ~tag ~role (span : S.span) =
   site

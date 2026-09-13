@@ -431,7 +431,10 @@ let test_family_sources_through_public_cli _ =
   let executable =
     Filename.concat project_root "_build/default/src/pascard/pascard_main.exe"
   in
-  skip_if (not (Sys.file_exists executable)) "pascard_main.exe not built";
+  if not (Sys.file_exists executable) then
+    assert_failure
+      "pascard_main.exe not built — the lane suite builds this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let sources =
     [ "FC05 claim stem", Filename.concat fc05_cell "claim.pascard";
       "FC05 cancel stem", Filename.concat fc05_cell "cancel.pascard";
@@ -444,7 +447,9 @@ let test_family_sources_through_public_cli _ =
     (fun () ->
        List.iter
          (fun (label, path) ->
-            skip_if (not (Sys.file_exists path)) (label ^ " absent");
+            if not (Sys.file_exists path) then
+              assert_failure
+                (label ^ " absent — the dune stanza injects this dependency (L32)");
             let outcome = Filename.temp_file "pascard-family-cli-" ".uplc" in
             outputs := outcome :: !outputs;
             let compile_result =

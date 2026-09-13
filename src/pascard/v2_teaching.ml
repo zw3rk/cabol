@@ -8,15 +8,9 @@
 module P = Pascore
 module R = Cabol_backend.Residual_sc_pred
 
-let hex_bytes hex =
-  let n = String.length hex in
-  if n mod 2 <> 0 then None
-  else
-    try
-      Some
-        (Bytes.init (n / 2) (fun i ->
-             Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
-    with _ -> None
+(* M26/M56: single canonical call site — see v2_teaching_core.ml. The
+   former private copy (and its inlined twins) is gone. *)
+let hex_bytes = Cabol_common.Hex.decode
 
 type leg =
   | Signer of string

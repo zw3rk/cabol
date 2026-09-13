@@ -659,7 +659,10 @@ let test_accept_not_followed_by_require _ =
   write_bin uplc sentinel_uplc;
   write_bin map sentinel_map;
   let cli = pascard_cli () in
-  skip_if (not (Sys.file_exists cli)) "pascard_main.exe not built";
+  if not (Sys.file_exists cli) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let cmd =
     Printf.sprintf "%s compile %s -o %s --source-map >/dev/null 2>&1"
       (Filename.quote cli) (Filename.quote src_path) (Filename.quote uplc)
@@ -748,7 +751,10 @@ let test_nested_case_arm_accept_not_terminal _ =
   write_bin uplc sentinel_uplc;
   write_bin map sentinel_map;
   let cli = pascard_cli () in
-  skip_if (not (Sys.file_exists cli)) "pascard_main.exe not built";
+  if not (Sys.file_exists cli) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let cmd =
     Printf.sprintf "%s compile %s -o %s --source-map >/dev/null 2>&1"
       (Filename.quote cli) (Filename.quote src_path) (Filename.quote uplc)
@@ -1500,7 +1506,10 @@ let test_cli_source_map_atomic_publish _ =
   let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
   let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
   let cli = pascard_cli () in
-  skip_if (not (Sys.file_exists cli)) "pascard_main.exe not built";
+  if not (Sys.file_exists cli) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   (* —— Success path: teaching --source-map writes UPLC+map together —— *)
   write_bin src_path teaching_map_source;
   write_bin uplc sentinel_uplc;

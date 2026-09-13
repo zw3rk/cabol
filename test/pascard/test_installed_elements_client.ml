@@ -72,9 +72,26 @@ let compile_and_run_install_client ~label ~source ~expect_stdout =
     (not (Sys.file_exists (Filename.concat install_pascard_lib "cabol_pascard.cmi")))
     "dune build @install has not produced lib/cabol/pascard";
   assert_bool (label ^ ": client source present") (Sys.file_exists source);
+  (* L30 (2026-09-12 defect campaign): compile a temp-dir COPY of the
+     client source. ocamlopt writes .cmi/.cmx/.o next to the compiled file,
+     which used to pollute the tracked examples/pascard/ source tree in
+     place. *)
+  let work_dir = Filename.temp_dir ("install_" ^ label ^ "_") "" in
+  let source_copy =
+    Filename.concat work_dir (Filename.basename source)
+  in
+  let ic = open_in_bin source in
+  let oc = open_out_bin source_copy in
+  (try really_input_string ic (in_channel_length ic) |> output_string oc
+   with End_of_file -> ());
+  close_in ic;
+  close_out oc;
   let out_exe = Filename.temp_file ("install_" ^ label ^ "_") ".exe" in
   Fun.protect
-    ~finally:(fun () -> try Sys.remove out_exe with _ -> ())
+    ~finally:(fun () ->
+      (try Sys.remove out_exe with _ -> ());
+      if Sys.file_exists work_dir then
+        ignore (Sys.command (Printf.sprintf "rm -rf %s" (Filename.quote work_dir))))
     (fun () ->
       let cmd =
         Printf.sprintf
@@ -82,7 +99,7 @@ let compile_and_run_install_client ~label ~source ~expect_stdout =
            -o %s %s"
           (Filename.quote install_root)
           (Filename.quote (findlib_path ()))
-          (Filename.quote out_exe) (Filename.quote source)
+          (Filename.quote out_exe) (Filename.quote source_copy)
       in
       let status, stdout, stderr = run_capture cmd in
       assert_equal
@@ -243,6 +260,28 @@ let test_private_cores_absent_from_install _ =
         (not (path_contains_ci manifest_text needle)))
     forbidden_install_needles
 
+(* L30 regression: compiling the tracked example clients must leave no
+   build artifacts in the tracked examples/pascard/ source tree. *)
+let test_reg_L30_examples_tree_stays_clean_after_build _ =
+  let examples_dir = Filename.concat project_root "examples/pascard" in
+  let suffix s =
+    let n = String.length s in
+    fun f ->
+      String.length f >= n
+      && String.sub f (String.length f - n) n = s
+  in
+  let artifacts =
+    if Sys.file_exists examples_dir then
+      Array.fold_left
+        (fun acc f ->
+          if suffix ".cmi" f || suffix ".cmx" f || suffix ".o" f then f :: acc
+          else acc)
+        [] (Sys.readdir examples_dir)
+    else []
+  in
+  assert_equal ~msg:"examples/pascard stays clean of ocamlopt artifacts"
+    ~printer:(String.concat "\n") [] (List.sort compare artifacts)
+
 let suite =
   "pascard-installed-elements-client"
   >::: [
@@ -256,6 +295,8 @@ let suite =
          >:: test_surface_bridge_public_client_links_against_install;
          "private cores absent from install tree and cabol.install"
          >:: test_private_cores_absent_from_install;
+         "reg_L30_examples_tree_stays_clean_after_build"
+         >:: test_reg_L30_examples_tree_stays_clean_after_build;
          "retired residual/Parse_rd/Smoke units are not public"
          >:: test_residual_sc_surface_cmi_matches_base;
        ]

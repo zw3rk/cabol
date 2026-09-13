@@ -125,8 +125,21 @@ let test_ox_e10_install_client _ =
         (not installed))
     retired_needles;
   let out_exe = Filename.temp_file "ox_e10_inst_" ".exe" in
+  (* L30: compile a temp-dir copy so ocamlopt's .cmi/.cmx/.o never land in
+     the tracked examples/pascard/ source tree. *)
+  let work_dir = Filename.temp_dir "ox_e10_inst_" "" in
+  let source_copy = Filename.concat work_dir (Filename.basename client_source) in
+  let ic = open_in_bin client_source in
+  let occ = open_out_bin source_copy in
+  (try really_input_string ic (in_channel_length ic) |> output_string occ
+   with End_of_file -> ());
+  close_in ic;
+  close_out occ;
   Fun.protect
-    ~finally:(fun () -> try Sys.remove out_exe with _ -> ())
+    ~finally:(fun () ->
+      (try Sys.remove out_exe with _ -> ());
+      if Sys.file_exists work_dir then
+        ignore (Sys.command (Printf.sprintf "rm -rf %s" (Filename.quote work_dir))))
     (fun () ->
       let cmd =
         Printf.sprintf
@@ -134,7 +147,7 @@ let test_ox_e10_install_client _ =
            -o %s %s"
           (Filename.quote install_root)
           (Filename.quote (findlib_path ()))
-          (Filename.quote out_exe) (Filename.quote client_source)
+          (Filename.quote out_exe) (Filename.quote source_copy)
       in
       let status, stdout, stderr = run_capture cmd in
       assert_equal

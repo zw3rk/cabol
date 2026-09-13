@@ -1,3 +1,13 @@
+; M27 (2026-09-12 defect campaign): test-support fixtures library. Not
+; installed — the public PasCard CMI no longer advertises the fixture
+; builders; in-tree tests link this instead.
+(library
+ (name pascard_fixture_support)
+ (wrapped false)
+ (modules pascard_fixtures)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.cps cabol.uplc
+   zarith))
+
 ; PasCard package smoke (Wave 4 Gate 3): compile_from_cps under No_fields.
 
 (tests
@@ -13,8 +23,8 @@
    test_family_datum_field_names test_gen1_case_arms test_gen2_datum_records
    test_gen3_aliases_control test_gen4_helpers_compile test_gen5_nested_mint
    test_gen6_hashlock test_gen7_purposes)
- (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.kernel
-   cabol.uplc ounit2 unix)
+ (libraries cabol.pascard pascard_fixture_support pascard_legacy_regression
+   cabol.backend cabol.kernel cabol.uplc ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
   fake_pluc.sh
@@ -174,7 +184,8 @@
 (test
  (name test_ox_e05_real_value_walk)
  (modules test_ox_e05_real_value_walk)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (libraries cabol.pascard pascard_fixture_support cabol.backend cabol.kernel
+   cabol.uplc ounit2)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -491,9 +502,156 @@
  (name test_rb01_private_profile)
  (modules test_rb01_private_profile rb01_private_core)
  (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
- (libraries cabol.pascard cabol.backend cabol.cps cabol.kernel ounit2))
+ ; cabol.common: the sealed cores now call Cabol_common.Hex.decode (M26).
+ (libraries cabol.pascard cabol.backend cabol.cps cabol.common cabol.kernel
+   ounit2))
 
 (test
  (name test_b05_source_occurrences)
  (modules test_b05_source_occurrences)
  (libraries cabol.pascard cabol.backend cabol.common cabol.uplc yojson ounit2))
+
+; M24 (2026-09-12 defect campaign): route-preflight token fold. Injects the
+; route-owner source for the no-blanket-catch census (the swallowing
+; [with _ -> init] must stay gone) and runs the +/−/R trio sequentially.
+(test
+ (name test_m24_preflight)
+ (modules test_m24_preflight)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (deps ../../src/pascard/product_compile.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M24_ROUTE_OWNER_SRC %{dep:../../src/pascard/product_compile.ml}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; M25 (2026-09-12 defect campaign): pluc cost/flat through the bounded
+; runner. Injects the route-owner source for the no-raw-Sys.command census
+; and runs the +/−/R trio sequentially (the hung-pluc negative waits out
+; the bounded budget — that bound is the assertion).
+(test
+ (name test_m25_bounded_pluc)
+ (modules test_m25_bounded_pluc)
+ (libraries cabol.pascard pascard_fixture_support cabol.backend cabol.kernel
+   cabol.uplc ounit2)
+ (deps ../../src/pascard/product_compile.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M25_ROUTE_OWNER_SRC %{dep:../../src/pascard/product_compile.ml}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; M27 (2026-09-12 defect campaign): fixture builders out of the public CMI.
+; Injects the mli + route-owner source for the public-surface census.
+(test
+ (name test_m27_fixture_cmi)
+ (modules test_m27_fixture_cmi)
+ (libraries cabol.pascard pascard_fixture_support cabol.backend cabol.kernel
+   cabol.uplc ounit2 unix)
+ (deps ../../src/pascard/pascard.mli ../../src/pascard/product_compile.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M27_MLI %{dep:../../src/pascard/pascard.mli}
+   (setenv PASCARD_M27_IMPL %{dep:../../src/pascard/product_compile.ml}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; M26 (2026-09-12 defect campaign): one canonical hex decoder. Injects the
+; three former hex_bytes sites for the single-call-site census.
+(test
+ (name test_m26_hex)
+ (modules test_m26_hex)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc cabol.common
+   ounit2)
+ (deps ../../src/pascard/v2_teaching.ml ../../src/pascard/v2_teaching_core.ml
+   ../../src/pascard/canonical_v2.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M26_TEACHING_SRC %{dep:../../src/pascard/v2_teaching.ml}
+   (setenv PASCARD_M26_CORE_SRC %{dep:../../src/pascard/v2_teaching_core.ml}
+    (setenv PASCARD_M26_CANONICAL_SRC %{dep:../../src/pascard/canonical_v2.ml}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+; M28 (2026-09-12 defect campaign): internal faults carry a distinct code.
+; Injects the bridge source for the no-laundering census.
+(test
+ (name test_m28_internal_errors)
+ (modules test_m28_internal_errors)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (deps ../../src/pascard/surface_bridge.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_M28_BRIDGE_SRC %{dep:../../src/pascard/surface_bridge.ml}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; L27 (2026-09-12 defect campaign): two sequential parses must not leak
+; ambient parse state; ordering independence pinned via fingerprints.
+(test
+ (name test_l27_parse_state_isolation)
+ (modules test_l27_parse_state_isolation)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; L28 (2026-09-12 defect campaign): host `not`-on-int pins the chain fold.
+(test
+ (name test_l28_host_not)
+ (modules test_l28_host_not)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; L31 (2026-09-12 defect campaign): legacy lovelace-leq fence. Injects
+; parser.mly for the in-code fence-invariant census.
+(test
+ (name test_l31_legacy_fence)
+ (modules test_l31_legacy_fence)
+ (libraries cabol.pascard pascard_fixture_support pascard_legacy_regression
+   cabol.backend cabol.kernel cabol.uplc ounit2)
+ (deps ../../src/pascard/parser.mly (glob_files fixtures/*.pascard))
+ (package cabol)
+ (action
+  (setenv PASCARD_L31_PARSER_MLY %{dep:../../src/pascard/parser.mly}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; L32 (2026-09-12 defect campaign): skip_if audit. Injects the converted
+; files for the no-silent-exe-skip census.
+(test
+ (name test_l32_skip_audit)
+ (modules test_l32_skip_audit)
+ (libraries ounit2)
+ (deps
+  ../../test/pascard/test_pascard.ml
+  ../../test/pascard/test_purpose_leg_truth.ml
+  ../../test/pascard/test_threshold_v2.ml
+  ../../test/pascard/test_authority_index_overflow.ml
+  ../../test/pascard/test_family_fc05_dispatch.ml)
+ (package cabol)
+ (action
+  (setenv PASCARD_L32_TEST_PASCARD_ML
+   %{dep:../../test/pascard/test_pascard.ml}
+   (setenv PASCARD_L32_TEST_PURPOSE_LEG_TRUTH_ML
+    %{dep:../../test/pascard/test_purpose_leg_truth.ml}
+    (setenv PASCARD_L32_TEST_THRESHOLD_V2_ML
+     %{dep:../../test/pascard/test_threshold_v2.ml}
+     (setenv PASCARD_L32_TEST_AUTHORITY_INDEX_OVERFLOW_ML
+      %{dep:../../test/pascard/test_authority_index_overflow.ml}
+      (setenv PASCARD_L32_TEST_FAMILY_FC05_DISPATCH_ML
+       %{dep:../../test/pascard/test_family_fc05_dispatch.ml}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test})))))))))
+
+; RT-P1 (2026-09-12 defect campaign): legacy-surface retirement
+; diagnostic; generic E010 gone for the legacy class.
+(test
+ (name test_rt_p1_legacy_retire)
+ (modules test_rt_p1_legacy_retire)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential (run %{test}))))

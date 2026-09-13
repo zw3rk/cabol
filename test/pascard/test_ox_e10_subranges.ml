@@ -1445,6 +1445,10 @@ accept
 |}
 
 let arb_canonical_code = "PASC-P5-E010"
+(* RT-P1: the retired line-DSL shape (no ";" after the program name) is
+   refused up front with the retirement diagnostic instead of the generic
+   canonical E010; the canonical-shaped probe below keeps E010. *)
+let arb_retired_code = "PASC-CLI-LEGACY-RETIRE"
 
 let test_v2_arb_scanner_earlier_keeps_canonical _ =
   with_temp_source ~prefix:"ox_e10_arb_early_" arb_scanner_earlier_source
@@ -1487,8 +1491,8 @@ let test_v2_arb_same_line_appends_canonical _ =
       assert_equal ~msg:"exactly one Error" ~printer:string_of_int 1
         (List.length errors);
       let first = List.hd errors in
-      assert_equal ~msg:"v2 owner keeps the product error" ~printer:(fun s -> s)
-        arb_canonical_code first.Diag.code;
+      assert_equal ~msg:"retired line-DSL keeps the product refusal" ~printer:(fun s -> s)
+        arb_retired_code first.Diag.code;
       assert_bool "residual scanner does not own the product error"
         (not (String.equal first.Diag.code "PC-RESIDUAL-SC"));
       (try Sys.remove uplc with _ -> ());

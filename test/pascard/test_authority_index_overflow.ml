@@ -131,7 +131,10 @@ let assert_no_overflow_compile ~label ~index =
      loop 0)
 
 let assert_cli_refusal ~label ~index =
-  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  if not (Sys.file_exists pascard_exe) then
+    assert_failure
+      "pascard_main.exe not built — the lane suite builds this dependency
+       (L32: a missing injected exe is a real failure, not a skip)";
   let dir = Filename.temp_file "auth_idx_" "" in
   Sys.remove dir;
   Unix.mkdir dir 0o700;

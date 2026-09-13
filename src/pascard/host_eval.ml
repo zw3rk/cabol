@@ -56,6 +56,12 @@ let rec fold_expr ~(funs : fun_decl list) (env : env) (e : expr) :
       match fold_expr ~funs env inner with
       | Error m -> Error m
       | Ok (Bool b) -> Ok (Bool (not b))
+      (* L28 (2026-09-12 defect campaign): integer `not` is logical
+         truthiness negation ([n = 0]), matching the chain's fold in
+         Lower/Lower-host path exactly — the chain folds [Not (Int n)] to
+         [Bool (n = 0)] and truthiness is [n <> 0]. Pascal's bitwise
+         complement on integers is outside the recognizer's closed world
+         and must not be introduced here. *)
       | Ok (Int n) -> Ok (Bool (n = 0))
       | Ok (Not e') -> fold_expr ~funs env e'
       | Ok (Cardano _) ->
