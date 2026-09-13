@@ -355,12 +355,11 @@ let decode_payment_key_hash_literal (value : string) : (string, string) result =
   if n <> 56 || not (String.for_all is_hex_digit value) then
     Error payment_key_hash_literal_error
   else
-    try
-      Ok
-        (Bytes.to_string
-           (Bytes.init 28 (fun i ->
-                Char.chr (int_of_string ("0x" ^ String.sub value (2 * i) 2)))))
-    with _ -> Error payment_key_hash_literal_error
+    (* M56: the canonical shared decoder; with the 56-hex pre-check above it
+       accepts exactly the same literals as the old int_of_string copy. *)
+    match Cabol_common.Hex.decode value with
+    | Some bytes -> Ok (Bytes.to_string bytes)
+    | None -> Error payment_key_hash_literal_error
 
 let check_term (variables : variables) (expected : typ)
     (source : Syntax.term Syntax.located) : (term * variables, error) result =

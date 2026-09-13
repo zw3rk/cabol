@@ -2662,6 +2662,79 @@ let reg_L53_plan_compile_golden_pair _ctxt =
     ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
 
 (* ------------------------------------------------------------------ *)
+(* M56 lane switch — cardalog's local hex decoders (surface hex_bytes,    *)
+(* checked decode_payment_key_hash_literal) now delegate to the canonical *)
+(* Cabol_common.Hex.decode (empty input rejected, deliberate change).     *)
+
+let m56_hex_literal =
+  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+(** M56 `+`: a valid 56-hex payment_key_hash literal decodes and compiles
+    end to end through the switched decoder (the shipped shared_signer
+    example is exactly this shape). *)
+let test_m56_valid_keyhash_decodes _ctxt =
+  let out = Filename.temp_file "m56_ok_" ".uplc" in
+  Fun.protect
+    (fun () ->
+      let source =
+        Printf.sprintf
+          "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+           pred allow_member(payment_key_hash::in) is semidet.\n\
+           pred blocked_member(payment_key_hash::in) is semidet.\n\
+           pred authorized_now(payment_key_hash::out) is semidet.\n\
+           allow_member(\"%s\").\n\
+           authorized_now(Key) :- tx_signatory(Key), allow_member(Key),\
+             not blocked_member(Key).\n"
+          m56_hex_literal
+      in
+      with_file ".clog" source (fun path ->
+          let result = run [ "compile"; path; "-o"; out ] in
+          assert_equal ~msg:"M56: valid keyhash literal compiles"
+            ~printer:string_of_int 0 result.status;
+          assert_bool "M56: non-empty UPLC emitted"
+            (Sys.file_exists out
+            && (let ic = open_in out in
+                let n = in_channel_length ic in
+                close_in ic;
+                n > 0))))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+
+(** M56 `−`: a 56-character non-hex literal is refused with the pinned
+    keyhash message — the switched decoder's rejection keeps the exact
+    diagnostic. *)
+let test_m56_nonhex_keyhash_refused _ctxt =
+  let source =
+    "pred allow_member(payment_key_hash::in) is semidet.\n\
+     allow_member(\"ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\").\n"
+  in
+  with_file ".clog" source (fun path ->
+      let result = run [ "check"; path ] in
+      assert_bool "M56: non-hex keyhash refused" (result.status <> 0);
+      assert_bool
+        "M56: the pinned keyhash message is kept"
+        (contains result.stderr
+           "quoted payment_key_hash literal must be exactly 56 hexadecimal \
+            characters (28 bytes)"))
+
+(** M56 R (reg_M56_cardalog_hex_canonical_contract): the deliberate contract
+    change the lane switch imports — the canonical decoder rejects empty and
+    odd-length input where cardalog's old surface copy accepted the empty
+    string as a zero-byte digest — while keeping both hex cases valid. *)
+let reg_M56_cardalog_hex_canonical_contract _ctxt =
+  let decode = Cabol_common.Hex.decode in
+  assert_bool "reg_M56: empty input is rejected" (decode "" = None);
+  assert_bool "reg_M56: odd-length input is rejected" (decode "abc" = None);
+  assert_bool "reg_M56: non-hex digits are rejected" (decode "zz" = None);
+  let upper = decode "AABB" in
+  assert_bool "reg_M56: uppercase hex accepted" (upper <> None);
+  assert_equal ~msg:"reg_M56: uppercase decodes to the same bytes"
+    (Option.get (decode "aabb")) (Option.get upper);
+  let known = decode "00ff10" in
+  assert_bool "reg_M56: known bytes decode" (known <> None);
+  assert_equal ~msg:"reg_M56: byte values"
+    "\x00\xff\x10" (Bytes.to_string (Option.get known))
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -2771,6 +2844,13 @@ let suite =
       >:: test_l53_signatories_field_omitted;
     "L53 reg: plan/compile golden pair agrees"
       >:: reg_L53_plan_compile_golden_pair;
+    (* M56 lane switch — canonical hex decode *)
+    "M56 valid keyhash literal decodes and compiles"
+      >:: test_m56_valid_keyhash_decodes;
+    "M56 non-hex keyhash refused with the pinned message"
+      >:: test_m56_nonhex_keyhash_refused;
+    "M56 reg: canonical hex contract (empty rejected)"
+      >:: reg_M56_cardalog_hex_canonical_contract;
   ]
 
 let () = run_test_tt_main suite

@@ -1491,16 +1491,11 @@ let compile_cardano_policy (legs : cardano_predicate list) :
     List.find_map (function Clog_authority (t, i) -> Some (t, i) | _ -> None) legs
   in
   let mints_one = List.exists (function Clog_mints_one -> true | _ -> false) legs in
-  let hex_bytes hex =
-    let n = String.length hex in
-    if n mod 2 <> 0 then None
-    else
-      try
-        Some
-          (Bytes.init (n / 2) (fun i ->
-               Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
-      with _ -> None
-  in
+  (* M56: the canonical shared decoder. Deliberate contract change from the
+     old local copy: empty input is rejected (it used to decode as Some "")
+     and underscore-bearing "hex" is no longer mis-decoded by
+     int_of_string. *)
+  let hex_bytes = Cabol_common.Hex.decode in
   if repeated then None
   else if not signers_ok then None
   else
