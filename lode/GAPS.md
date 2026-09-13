@@ -27,7 +27,10 @@
 - **Discovered** by the equivalence suite's verdict-level L55 comparison
   (previously masked by dual-Error agreement): for property-generated
   inputs where `deadline < range_start` (e.g. `{beneficiary=a2121399,
-  deadline=2893, range_start=8521, signers=[a2121399]}`), the golden
+  Reproduced inputs (exact): `{beneficiary=a2121399, deadline=2893,
+  range_start=8521, signers=[a2121399]}` and `{beneficiary=382f3ac3,
+  deadline=7567, range_start=8770, signers=[382f3ac3,b6643fbf,f94a87e9]}`.
+
   CABOL vesting artifact REJECTS a claim that the oracle model and the
   Aiken reference both ACCEPT. Reproduces at the pristine campaign base
   e57b844b4 (verified) — pre-campaign, not a campaign regression.
