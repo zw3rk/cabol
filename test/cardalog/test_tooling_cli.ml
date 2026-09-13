@@ -1897,6 +1897,134 @@ let reg_M45_contained_pluc_runner _ctxt =
     (elapsed < 30.0)
 
 (* ------------------------------------------------------------------ *)
+(* M46 — line-route fragment errors report the signer's real line.      *)
+(*                                                                       *)
+(* compile_cardano_program_public used to re-pin every fragment-build    *)
+(* error at line 1 (failure ~line:1), discarding signer_line even though *)
+(* the branch had it in hand. The branch now tags each step's error with *)
+(* the offending line. Cardalog_public_private is private, so the tests  *)
+(* drive the exported public-profile route compile_public_structured.    *)
+
+(** The reg_M46 repro: a 56-character non-hex signer literal on line 3.
+    normalize_source_keyhash refuses it with CLOG-E2013 at line 3; before
+    M46 the diagnostic was pinned at 1:1. *)
+let m46_repro_source =
+  "% FC02 line-route repro (M46 signer-line threading)\n\
+   tx_redeemer_message(\"release\").\n\
+   tx_signed_by(\"ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\").\n"
+
+(** Drives the public-profile route on the repro and returns the refusal's
+    code, message, and 1-based line. *)
+let m46_repro_refusal path =
+  match
+    Cardalog_tooling.compile_public_structured ~input_file:path
+      ~output_file:"m46_repro.uplc"
+  with
+  | Error failure ->
+      Some
+        ( failure.Cardalog_tooling.code,
+          failure.Cardalog_tooling.message,
+          failure.Cardalog_tooling.span.Syntax.start_pos.Syntax.line )
+  | Ok _ -> None
+
+(** M46 `+`: the fragment error reports the signer's line (3), with the
+    CLOG-E2013 refusal carried in the message, and the installed CLI's
+    public-profile family diagnostic lands on line 3 end to end. *)
+let test_m46_fragment_error_reports_signer_line _ctxt =
+  with_file ".clog" m46_repro_source (fun path ->
+      match m46_repro_refusal path with
+      | Some (_, message, line) ->
+          assert_bool
+            "M46: the refusal names CLOG-E2013"
+            (contains message "CLOG-E2013");
+          assert_equal ~msg:"M46: fragment error on the signer's line"
+            ~printer:string_of_int 3 line
+      | other ->
+          assert_failure
+            ("M46: expected the bad keyhash to be refused, got "
+            ^ match other with Some _ -> "a location-less error" | None -> "no error"));
+  let out = Filename.temp_file "m46_out_" ".uplc" in
+  let compact = Filename.temp_file "m46_compact_" ".uplc" in
+  let map = Filename.temp_file "m46_map_" ".json" in
+  let fingerprint = Filename.temp_file "m46_fp_" "" in
+  let blueprint = Filename.temp_file "m46_bp_" ".json" in
+  Fun.protect
+    (fun () ->
+      with_file ".clog" m46_repro_source (fun path ->
+          let result =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool "M46: public profile compile refuses the bad keyhash"
+            (result.status <> 0);
+          assert_bool
+            "M46: CLI family diagnostic spans the signer's line 3"
+            (contains result.stderr "\"line_start\":3")))
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+        [ out; compact; map; fingerprint; blueprint ])
+
+(** M46 `−`: line-1 pinning is gone — the same repro, whose failing step is
+    on line 3, must not produce any line-1 span anywhere in the CLI family
+    diagnostic. *)
+let test_m46_error_not_pinned_to_line_one _ctxt =
+  let out = Filename.temp_file "m46_out_" ".uplc" in
+  let compact = Filename.temp_file "m46_compact_" ".uplc" in
+  let map = Filename.temp_file "m46_map_" ".json" in
+  let fingerprint = Filename.temp_file "m46_fp_" "" in
+  let blueprint = Filename.temp_file "m46_bp_" ".json" in
+  Fun.protect
+    (fun () ->
+      with_file ".clog" m46_repro_source (fun path ->
+          let result =
+            run
+              [
+                "compile"; "--source"; path; "--out"; out; "--compact-out";
+                compact; "--map"; map; "--fingerprint"; fingerprint;
+                "--blueprint"; blueprint; "--family-diagnostic";
+              ]
+          in
+          assert_bool
+            "M46: line-1 pinning is gone from the family diagnostic"
+            (not (contains result.stderr "\"line_start\":1"));
+          assert_bool
+            "M46: the diagnostic still fails the compile"
+            (result.status <> 0)))
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
+        [ out; compact; map; fingerprint; blueprint ])
+
+(** M46 R (reg_M46_signer_line_in_fragment_errors): the exact repro, at the
+    library boundary: the fragment-build error must carry the signer's line
+    (3), never the historical line-1 pin. *)
+let reg_M46_signer_line_in_fragment_errors _ctxt =
+  with_file ".clog" m46_repro_source (fun path ->
+      match m46_repro_refusal path with
+      | Some (code, message, line) ->
+          assert_bool
+            "reg_M46: repro still refused as CLOG-E2013"
+            (contains message "CLOG-E2013");
+          assert_bool
+            (Printf.sprintf
+               "reg_M46: original line-1 pin reproduced (diagnostic at line %d)"
+               line)
+            (line <> 1);
+          assert_equal ~msg:"reg_M46: diagnostic lands on the signer's line 3"
+            ~printer:string_of_int 3 line;
+          assert_bool
+            "reg_M46: the wrapper keeps a surface-phase code"
+            (contains code "CLOG")
+      | other ->
+          assert_failure
+            ("reg_M46: repro no longer refused — coverage lost ("
+            ^ match other with Some _ -> "location-less" | None -> "no error"
+            ^ ")"))
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -1945,6 +2073,13 @@ let suite =
       >:: test_m45_failing_or_hung_pluc_bounded_with_stderr;
     "M45 reg: contained pluc runner (GNU-timeout independence + wall clock)"
       >:: reg_M45_contained_pluc_runner;
+    (* M46 — line-route fragment errors keep the signer's line *)
+    "M46 fragment error reports the signer's line"
+      >:: test_m46_fragment_error_reports_signer_line;
+    "M46 fragment error is not pinned at line 1"
+      >:: test_m46_error_not_pinned_to_line_one;
+    "M46 reg: signer line threaded into fragment errors"
+      >:: reg_M46_signer_line_in_fragment_errors;
   ]
 
 let () = run_test_tt_main suite

@@ -155,22 +155,34 @@ let compile_cardano_program_public ~filename ~source ~output_file
               ~primary ~origin:Cabol_backend.Diagnostic.Lowering
               ~language_id:"cardalog" () ] }
     in
+    (* M46 (defect campaign 2026-09-13): fragment-build errors used to be
+       re-pinned at line 1, discarding the signer/authority line the branch
+       had in hand. Each branch now tags its steps' errors with the line of
+       the failing step, so the diagnostic lands on the offending source
+       line. *)
+    let tag line result =
+      match result with
+      | Ok _ as ok -> ok
+      | Error e -> Error (e, line)
+    in
     let build =
       match cardano with
       | [ (Always_accept, line) ] ->
           Some
             (
           let ( let* ) = Result.bind in
-          let* scope = Fragment.scope "cardalog-public-fc00" in
+          let* scope = tag line (Fragment.scope "cardalog-public-fc00") in
           let* success =
-            Fragment.unit_success ~scope ~site:(site "fc00-accept" line)
+            tag line
+              (Fragment.unit_success ~scope ~site:(site "fc00-accept" line))
           in
           let* fragment =
-            Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
-              ~scope ~context_var:"ctx"
-              ~decoder_use_site:(site "fc00-script-context" line)
-              ~stable_projection_site:None
-              ~reject:"malformed ScriptContext" ~body:(fun _context -> Ok success)
+            tag line
+              (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+                 ~scope ~context_var:"ctx"
+                 ~decoder_use_site:(site "fc00-script-context" line)
+                 ~stable_projection_site:None
+                 ~reject:"malformed ScriptContext" ~body:(fun _context -> Ok success))
           in
           Ok
             ("CardaLog-public-FC00", Cabol_kernel.Script_context.Spending,
@@ -186,29 +198,35 @@ let compile_cardano_program_public ~filename ~source ~output_file
                 ~line:signer_line signer
             with
             | Ok key -> Ok key
-            | Error (msg, _) ->
+            | Error (msg, error_line) ->
+                (* M46: keep the DSL's line instead of dropping it. *)
                 Error
-                  { Fragment.code = "CLOG-E2013";
-                    message = msg }
+                  ({ Fragment.code = "CLOG-E2013"; message = msg }, error_line)
           in
-          let* scope = Fragment.scope "cardalog-public-fc02" in
+          let* scope =
+            tag message_line (Fragment.scope "cardalog-public-fc02")
+          in
           let* success =
-            Fragment.unit_success ~scope ~site:(site "fc02-accept" message_line)
+            tag message_line
+              (Fragment.unit_success ~scope
+                 ~site:(site "fc02-accept" message_line))
           in
           let* signed =
-            Enrolled.signer_present
-              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
-              ~pkh:(Bytes.of_string signer_bytes)
-              ~overflow_site:(site "fc02-signer" signer_line)
-              ~overflow_reject:"CardaLog signatories exceed enrolled bound"
-              ~site:(site "fc02-signer" signer_line)
-              ~reject:"FC02 requires the owner signer" ~success
+            tag signer_line
+              (Enrolled.signer_present
+                 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                 ~pkh:(Bytes.of_string signer_bytes)
+                 ~overflow_site:(site "fc02-signer" signer_line)
+                 ~overflow_reject:"CardaLog signatories exceed enrolled bound"
+                 ~site:(site "fc02-signer" signer_line)
+                 ~reject:"FC02 requires the owner signer" ~success)
           in
           let* fragment =
-            Fragment.redeemer_message_is ~scope ~context_var:"ctx"
-              ~message:(Bytes.of_string message)
-              ~site:(site "fc02-redeemer" message_line)
-              ~reject:"FC02 redeemer message does not match" ~success:signed
+            tag message_line
+              (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
+                 ~message:(Bytes.of_string message)
+                 ~site:(site "fc02-redeemer" message_line)
+                 ~reject:"FC02 redeemer message does not match" ~success:signed)
           in
           Ok
             ("CardaLog-public-FC02", Cabol_kernel.Script_context.Spending,
@@ -218,23 +236,28 @@ let compile_cardano_program_public ~filename ~source ~output_file
           Some
             (
           let ( let* ) = Result.bind in
-          let* scope = Fragment.scope "cardalog-public-fc04" in
+          let* scope =
+            tag mint_line (Fragment.scope "cardalog-public-fc04")
+          in
           let* success =
-            Fragment.unit_success ~scope ~site:(site "fc04-accept" mint_line)
+            tag mint_line
+              (Fragment.unit_success ~scope ~site:(site "fc04-accept" mint_line))
           in
           let* minted =
-            Enrolled.minting_exactly_one_token
-              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
-              ~site:(site "fc04-mint-one" mint_line)
-              ~reject:"FC04 must mint exactly one token" ~success
+            tag mint_line
+              (Enrolled.minting_exactly_one_token
+                 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                 ~site:(site "fc04-mint-one" mint_line)
+                 ~reject:"FC04 must mint exactly one token" ~success)
           in
           let* fragment =
-            Enrolled.minting_authority_input_spent
-              ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
-              ~tx_id:(Bytes.of_string tx_id) ~index
-              ~site:(site "fc04-authority" authority_line)
-              ~reject:"FC04 authority reference is not spent exactly once"
-              ~success:minted
+            tag authority_line
+              (Enrolled.minting_authority_input_spent
+                 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                 ~tx_id:(Bytes.of_string tx_id) ~index
+                 ~site:(site "fc04-authority" authority_line)
+                 ~reject:"FC04 authority reference is not spent exactly once"
+                 ~success:minted)
           in
           Ok
             ("CardaLog-public-FC04", Cabol_kernel.Script_context.Minting,
@@ -243,9 +266,9 @@ let compile_cardano_program_public ~filename ~source ~output_file
     in
     match build with
     | None -> None
-    | Some (Error error) ->
+    | Some (Error (error, error_line)) ->
         Some
-          (failure ~line:1
+          (failure ~line:error_line
              ("public CardaLog fragment failed: "
              ^ Fragment.error_code error ^ ": " ^ Fragment.error_message error))
     | Some (Ok (name, purpose, fragment, error_line)) -> (
