@@ -3426,63 +3426,18 @@ let test_midnight_official_direct_fake_proof_tool_lifecycle _ =
       {|"fake-official-proof-tool-stale-output:direct-zkir/official/commit.bzkir"|};
     ]
 
-let verified_official_serializer_pin () =
-  Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
-    ~pin_kind:"official-serializer-command-contract"
-    ~contract_name:"midnight-zkir-ir-json-v2"
-    ~contract_version:"midnight-zkir-2.1.0-ledger-8-b355195"
-    ~authority:"midnight-official"
-    ~source_uri:
-      "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
-    ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
-    ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
-    ~crate_name:"midnight-zkir" ~crate_version:"2.1.0"
-    ~ir_format:"serde-json-ir-source-v2-generic"
-    ~instruction_set_version:"ir-source-v2.1" ~binary_tool_name:"zkir"
-    ~validation_command:"zkir mock-compile <candidate>"
-    ~supported_cli_subcommands:
-      [ "mock-compile"; "mock-compile-many"; "compile"; "compile-many" ]
-    ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
-    ~generated_output_extensions:[ ".zkir"; ".zkir.map.json" ]
-    ~verified_official:true ()
+(* M52: the verified-official pin fixtures are shared with the generated-
+   property harness through the workspace-private test-support library.
+   Values are identical to the previous local definitions (the selected
+   contract accessors resolve to the same names/versions hard-coded before). *)
+let verified_official_serializer_pin =
+  Midnight_test_support.verified_official_serializer_pin
 
-let verified_official_proof_tool_pin () =
-  Cabol_midnight.Backend.make_official_proof_tool_pin
-    ~pin_kind:"official-proof-tool-command-contract"
-    ~contract_name:"midnight-zkir-proof-artifact-compile-v1"
-    ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
-    ~authority:"midnight-official"
-    ~source_uri:
-      "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
-    ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
-    ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
-    ~binary_tool_name:"zkir"
-    ~version_probe_command:"zkir --version"
-    ~compile_command:
-      "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
-    ~supported_cli_subcommands:[ "compile" ]
-    ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
-    ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
-    ~verified_official:true ()
+let verified_official_proof_tool_pin =
+  Midnight_test_support.verified_official_proof_tool_pin
 
-let verified_official_proof_runner_pin () =
-  Cabol_midnight.Backend.make_official_proof_runner_pin
-    ~pin_kind:"official-proof-runner-command-contract"
-    ~contract_name:"midnight-zkir-proof-runner-replay-v1"
-    ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
-    ~authority:"midnight-official"
-    ~source_uri:
-      "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
-    ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
-    ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
-    ~binary_tool_name:"midnight-proof-runner"
-    ~version_probe_command:"midnight-proof-runner --version"
-    ~prove_and_verify_command:
-      "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
-    ~supported_cli_subcommands:[ "prove-and-verify" ]
-    ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
-    ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
-    ~verified_official:true ()
+let verified_official_proof_runner_pin =
+  Midnight_test_support.verified_official_proof_runner_pin
 
 let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   let program = parse_pure_hash_commitment () in
@@ -3871,49 +3826,8 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
   in
   let zero_message_hex = repeated_hex "00" 64 in
   let zero_author_hex = repeated_hex "00" 32 in
-  let serializer_script =
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-zkir-serializer 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"mock-compile\" ] && [ -s \"$2\" ]; then\n\
-     \  printf 'validated %s\\n' \"$2\"\n\
-     \  exit 0\n\
-     fi\n\
-     printf 'unexpected serializer arguments: %s %s\\n' \"$1\" \"$2\" >&2\n\
-     exit 23\n"
-  in
-  let proof_tool_script =
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
-     \  bzkir=\"${2%.zkir}.bzkir\"\n\
-     \  official_dir=$(dirname \"$2\")\n\
-     \  root_dir=$(dirname \"$(dirname \"$official_dir\")\")\n\
-     \  circuit=$(basename \"$2\" .zkir)\n\
-     \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
-     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
-     \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
-     \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
-     \  raw_ref=\"$root_dir/direct-zkir/raw-artifact/$circuit.zkir.experimental\"\n\
-     \  if [ -s \"$raw_ref\" ]; then\n\
-     \    cp \"$raw_ref\" \"$root_dir/zkir/$circuit.zkir\"\n\
-     \  else\n\
-     \    printf 'fake-managed-zkir:%s\\n' \"$2\" > \"$root_dir/zkir/$circuit.zkir\"\n\
-     \  fi\n\
-     \  cp \"$bzkir\" \"$root_dir/zkir/$circuit.bzkir\"\n\
-     \  cp \"$3\" \"$root_dir/keys/$circuit.prover\"\n\
-     \  cp \"$4\" \"$root_dir/keys/$circuit.verifier\"\n\
-     \  printf 'generated %s %s %s\\n' \"$bzkir\" \"$3\" \"$4\"\n\
-     \  exit 0\n\
-     fi\n\
-     printf 'unexpected proof arguments: %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" >&2\n\
-     exit 31\n"
-  in
+  let serializer_script = Midnight_test_support.serializer_script in
+  let proof_tool_script = Midnight_test_support.proof_tool_script in
   let post_runner_script =
     Printf.sprintf
       "#!/bin/sh\n\
@@ -4414,19 +4328,7 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
 let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   let program = parse_pure_hash_commitment () in
   let pin = verified_official_serializer_pin () in
-  let serializer_script =
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-zkir-serializer 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"mock-compile\" ] && [ -s \"$2\" ]; then\n\
-     \  printf 'validated %s\\n' \"$2\"\n\
-     \  exit 0\n\
-     fi\n\
-     printf 'unexpected serializer arguments: %s %s\\n' \"$1\" \"$2\" >&2\n\
-     exit 23\n"
-  in
+  let serializer_script = Midnight_test_support.serializer_script in
   let success_proof_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\

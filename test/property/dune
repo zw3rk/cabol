@@ -22,5 +22,6 @@
 
 (test
  (name test_generated_properties)
- (libraries cabol.parser cabol.common cabol.midnight yojson unix)
+ (libraries cabol.parser cabol.common cabol.midnight midnight_test_support
+   yojson unix)
  (modules generated_model generated_renderer test_generated_properties))
