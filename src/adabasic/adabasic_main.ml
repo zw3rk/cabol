@@ -65,7 +65,13 @@ let usage () =
       "    compile-contract writes OUT.uplc, OUT.compact.uplc, and OUT.uplc.map.";
       "    --validator NAME selects a VALIDATOR from the source (case-insensitive);";
       "    it is a source identifier, not a closed Vesting|Claim|Cancel|Authorize enum.";
-      "    --emit-flat additionally writes OUT.flat and OUT.double-cbor.hex.";
+        "    --emit-flat additionally writes OUT.flat and OUT.double-cbor.hex.";
+      "  factory policy flags per validator (PRE-CAMPAIGN-DRIFT 1: help must";
+      "  enumerate the forms it accepts):";
+      "    --validator Claim     --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER";
+      "    --validator Cancel    --custodian-hex HEX";
+      "    --validator Authorize --signer-a-hex HEX --signer-b-hex HEX --signer-c-hex HEX";
+      "    --validator Vesting   --beneficiary-hex HEX --deadline INTEGER";
       "  adabasic eval FILE.abas [--tx-signer NAME] ... [--tx-validity-lower N]";
       "  adabasic cost FILE.abas";
       "  adabasic check FILE.abas";
