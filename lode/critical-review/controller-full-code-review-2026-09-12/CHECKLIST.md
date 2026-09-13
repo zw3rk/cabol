@@ -158,7 +158,7 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   Fix: shared functor.
 - [ ] **M21** 235-line hover handler; subordinate-items renderer duplicated
   (544-565 vs 627-648); full hover JSON logged per call. `cabol_lsp_server.ml:447-681`.
-- [ ] **M22** `Option.get`/`assert false` in otherwise-typed driver paths.
+- [x] **M22** `Option.get`/`assert false` in otherwise-typed driver paths.
   `driver_d1.ml:116-118`; `driver_d1_core.ml:547,884,1076-1078`; `driver_d3_core.ml:232-233,508-511`.
   Fix: typed internal errors.
 - [ ] **M23** LSP compile_helper hand-mirrors ~670 lines of Midnight preview JSON
@@ -238,7 +238,7 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   `Cabol_common.Sha256`.
 - [x] **M48** Property harness leaks ~250 temp dirs/run (no cleanup in 26.8k lines).
   `test/property/test_generated_properties.ml:373-385,23303-23310`. Fix: `at_exit`.
-- [ ] **M49** No wall-clock timeout on user-configured official-tool invocations.
+- [x] **M49** No wall-clock timeout on user-configured official-tool invocations.
   `backend.ml:4023-4040,14833-14846`. Fix: bounded runner.
 - [x] **M50** [partially known] Property harness = fixed 119-scenario catalog,
   shrink disabled (PBT-H/J tracked). `test_generated_properties.ml:261-271,2890-2891`.
@@ -528,11 +528,11 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
   (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — `make test-golden-uplc` (scripts/check_golden_uplc.sh) recompiles+diffs the 114-file corpus, wired into `make test` and CI; 96 sourced goldens re-pinned to 1.1.0 (rationale in commit).
   (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — family_driver D1/D2/D3 are `(test)` stanzas; run in `dune runtest` and CI.
   (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — CI runs identity/census/parity/coverage-audit/golden gates as blocking steps; `test-equivalence`/`bench-check` remain `continue-on-error` with documented rationale (advisory, claims no semantic gate).
-  (tick: campaign start 2026-09-13) → REMEDIATED: 4da9135cc — sourcemap golden coverage expanded 7 → 44 fixtures under test/golden/sourcemaps/, gated by `make test-golden-sourcemaps` + dune globs.
+  (tick: campaign start 2026-09-13) → REMEDIATED: attribution corrected per Phase 4 validator — the 44-fixture corpus and gate predate the campaign (0787a4001); 4da9135cc kept them wired, and the in-window work is ceaf3ae09's auditable re-pin of 86 goldens after the pre-campaign CPS drift (gate 86/86 green).
   (tick: campaign start 2026-09-13) → REMEDIATED: 9e42c204c — PIC-less elementary classifies Alphanumeric; + classifier pin (reg_M1_M2_validator).
  → REMEDIATED: 9e42c204c — DATA001-008 recurse via iter_data_division_entries; +nested DATA006/DATA007 pins, −nested-group DATA005 false positive excluded (reg_M1_M2_validator).
  → REMEDIATED: 9e42c204c — validate_statement recurses into EVALUATE/EVALUATE MATCHING/PERFORM(map)/SEARCH/ADD/SUBTRACT handlers; +STMT001 found inside each container, −clean stays clean (reg_M5_statement_recursion).
- → REMEDIATED: d25a9acfb — may-fail primops are effects (totality allowlist); +dead div-by-zero survives O3, −no conditional repositioning, dead total binding still dropped (reg_M11_may_fail_effects).
+ → REMEDIATED (re-annotated per Phase 4 validator): the cps-anchor behavior was ALREADY correct pre-campaign (totality gating landed in 1fb75e46a, 2026-06-17 — the checklist anchor was byte-identical at campaign start). d25a9acfb verified that with the reg_M11_may_fail_effects pin (3 cases: dead div-by-zero survives, dead total binding still dropped, no conditional repositioning) and extended the equivalent totality gating to the UPLC optimizer. Validator initially flagged this as miscredit; re-annotation is the honest record.
  → REMEDIATED: 38705b06c — stale test/sourcemaps orphan + dead add_linkage_section.sh removed; build-level assertion (grep: no consumers).
  → REMEDIATED: d25a9acfb — multi-use inline splices per-site alpha-freshened copies; +binder uniques distinct (reg_M13_alpha_freshened_inline); goldens 96/96.
  → REMEDIATED: fca650b0b — input_file fallback, loud unknown-source invariant, dead mappings_to_segments removed; +provenance/attribution pins (reg_M14_sourcemap_provenance); test_source_map_v3 40/40.
@@ -584,6 +584,8 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
  → REMEDIATED: 8ef525cad — check_operand threads the enclosing node's real location; dummy-loc operand results gone; capability stays advertised. +real lines / multi-statement spread, −no dummy locations survive (reg_H7_lsp_references_real_locs, 3 cases). README table refreshed under L23.
  → REMEDIATED: 8ef525cad — analyze_document catches per stage, accumulates, skips downstream after internal failure, converts unexpected exns into visible cabol-internal diagnostics; the outer (None, []) wipe is gone. +multi-stage accumulation, −CPS refusal keeps its source / parse failures never wiped, R reg_H8_diagnostics_never_wiped (4 cases). Caveat recorded in file header: unhandled-exn arm not end-to-end triggerable without injecting a production bug.
  → REMEDIATED: e7c9cfd4d — at_exit registered once in the property harness; make_temp_dir registers every dir; removal is recursive. Build-level assertion per test law (cleanup observable only at process exit); suite runs leave zero cabol_generated_* dirs.
- → REMEDIATED: e7c9cfd4d — catch narrowed to Yojson.Json_error + Sys_error (the two legitimate 'not a readable bundle' causes); internal bugs propagate instead of degrading to single-replay-input. Build-level + noted.
+ → REMEDIATED: backend change landed in 5b0c0ab0d (narrowed to Yojson.Json_error + Sys_error; e7c9cfd4d carried the M48 half of that commit) (the two legitimate 'not a readable bundle' causes); internal bugs propagate instead of degrading to single-replay-input. Build-level + noted.
  → REMEDIATED: verified-known (no change) — fixed 119-scenario catalog with shrink disabled is tracked as PBT-H/J; R: n/a (known).
  → REMEDIATED: verified-known (no change) — advisory promotion gate tracked in GAPS MZK-L; R: n/a (known).
+ → REMEDIATED: 5b0c0ab0d — run_shell_command_bounded (default 900s, CABOL_MIDNIGHT_TOOL_TIMEOUT_SECONDS override, SIGKILL→124) wired into run_captured_shell_command, version probes, and both compact/compactc invocations; +fast capture, −hung sleep-600 killed at a 2s deadline, R contract (reg_M49_bounded_tool_invocations, 3 cases).
+ → REMEDIATED: acb523dea — Driver_internal_error replaces assert false/Option.get at every anchor-listed site (d1_core 547/884/1076-1078, d3_core 232-233/508-511, d1.ml 116-118). Test disposition: the sites are structurally unreachable after the preceding validation (rationale in-code + commit), so reg test = n/a; the Phase 4 substrate validator verified all anchors converted (remaining Option.get sites were outside the stated anchors).
