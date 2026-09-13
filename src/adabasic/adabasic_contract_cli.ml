@@ -589,8 +589,19 @@ type compiled_request =
 
 let compile_request request source =
   match request.policy with
+  (* L35: unreachable through [prepare_request] (source-named validators
+     are prepared separately). The old arm escaped as an invalid_arg; it is
+     now the same typed error channel every other arm uses. *)
   | Source_validator _ | Pending_catalog _ ->
-      invalid_arg "source-named validators are prepared separately"
+      Error
+        { Syntax.code = "ABAS-E2101";
+          message = "source-named validators are prepared separately";
+          span =
+            { start =
+                { filename = request.contract_source; line = 1; column = 1 };
+              stop =
+                { filename = request.contract_source; line = 1; column = 1 } };
+        }
   | Claim_policy { beneficiary; deadline; minimum } ->
       Result.map (fun value -> Legacy_compiled value)
         (F.compile_claim_source ~filename:request.contract_source ~source
@@ -1350,24 +1361,26 @@ let write_source_request request (artifacts : Arts.t) =
   if request.emit_flat then
     Error "source-named compile-contract does not emit flat artifacts"
   else
-    let output = output_path request in
-    let stem = Filename.chop_suffix output ".uplc" in
-    let compact =
-      match artifacts.Arts.uplc_compact_text with
-      | Some text -> text
-      | None -> artifacts.Arts.uplc_text
-    in
-    let map =
-      match artifacts.Arts.source_map_v3 with
-      | Some text -> text
-      | None -> ""
-    in
-    install_contract_files
-      [ { Install.path = output;
-          contents = Bytes.of_string artifacts.Arts.uplc_text };
-        { Install.path = stem ^ ".compact.uplc";
-          contents = Bytes.of_string compact };
-        { Install.path = output ^ ".map"; contents = Bytes.of_string map } ]
+    match artifacts.Arts.source_map_v3 with
+    | None ->
+        (* L35: the old fallback installed an empty, lying [.map]. A compile
+           without a source map is a typed refusal — nothing is written. *)
+        Error "compiled artifact carries no source map; nothing written"
+    | Some map ->
+        let output = output_path request in
+        let stem = Filename.chop_suffix output ".uplc" in
+        let compact =
+          match artifacts.Arts.uplc_compact_text with
+          | Some text -> text
+          | None -> artifacts.Arts.uplc_text
+        in
+        install_contract_files
+          [ { Install.path = output;
+              contents = Bytes.of_string artifacts.Arts.uplc_text };
+            { Install.path = stem ^ ".compact.uplc";
+              contents = Bytes.of_string compact };
+            { Install.path = output ^ ".map";
+              contents = Bytes.of_string map } ]
 
 let summary_source request validator (artifacts : Arts.t) =
   let output = output_path request in
@@ -1376,17 +1389,19 @@ let summary_source request validator (artifacts : Arts.t) =
     | Some text -> text
     | None -> artifacts.Arts.uplc_text
   in
-  let map =
+  (* L35: a missing source map is reported as unavailable, never as a
+     lying "0 bytes". *)
+  let map_size =
     match artifacts.Arts.source_map_v3 with
-    | Some text -> text
-    | None -> ""
+    | Some text -> size_string text
+    | None -> "unavailable"
   in
   Printf.printf
     "validator=%s residual_stamp=%s pretty=%s compact=%s map=%s flat=not-requested double=not-requested build_fingerprint=%s policy_identity=source output=%s\n"
     validator
     (Arts.cli_stamp_of_option artifacts.Arts.residual_mode)
     (size_string artifacts.Arts.uplc_text) (size_string compact)
-    (size_string map) artifacts.Arts.build_fingerprint output
+    map_size artifacts.Arts.build_fingerprint output
 
 let run ?(operation = Compile) args =
   if operation = Format then run_format args
@@ -1432,5 +1447,10 @@ let run ?(operation = Compile) args =
                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
                          1
                      | Ok () -> summary_source request validator artifacts; 0)
+                (* L35: unreachable (format/explain use their dedicated
+                   routes before this match); a controlled refusal, not an
+                   escaping exception. *)
                 | (Format | Explain), _ ->
-                    invalid_arg "format and explain use their dedicated routes"))
+                    prerr_endline
+                      "format and explain use their dedicated routes";
+                    1))
