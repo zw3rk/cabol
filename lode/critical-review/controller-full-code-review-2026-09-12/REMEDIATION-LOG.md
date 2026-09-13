@@ -92,3 +92,12 @@ Baseline build result: **green** — `nix develop -c dune build -j1` exit 0
   fingerprint pin (94e5e4e2…) mismatched in that run. Cause isolation in
   progress: same gate re-run at the pristine campaign base in the karda
   defects worktree.
+
+### Baseline `@runtest --force` (clean, 2026-09-13)
+
+Result: one root failure — `karda-public-compile-profile:15` canonical FC01
+fingerprint pin (94e5e4e2… vs actual 48667f98…) — plus the L4 gate cascade
+(expected 0 got 1). ATTRIBUTED PRE-CAMPAIGN: the identical mismatch
+reproduces at the pristine base `e57b844b4` with zero campaign changes
+(controller re-run in the karda defects worktree). Re-pin assigned to the
+KAR worker as PRE-CAMPAIGN-DRIFT in WO-KAR. Everything else green.
