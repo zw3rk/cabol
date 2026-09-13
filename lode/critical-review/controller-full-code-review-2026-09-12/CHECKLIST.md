@@ -513,7 +513,7 @@ CardaLog (branch family/cardalog-defects, merging after addenda):
 ### CardaLog
 - [x→DEFERRED] **LD-D1** Brand honestly as bounded typed policy Horn now; make narrowing
   promotion the explicit roadmap endpoint — contingent on **RT-D1**.
-- [ ] **LD-D2** One canonical-plan builder shared by plan and compile ("plan prints
+- [x->PARTIAL-DEFERRED] **LD-D2** One canonical-plan builder shared by plan and compile ("plan prints
   exactly what compile will lower, plus evidence"); replace or omit the not-real
   `bounds.signatories` plan field.
 - [x→DEFERRED] **LD-D3** Wire Mercury modes to the planner output visibly, or cut to the two
@@ -671,3 +671,4 @@ G7 Makefile/CI · G8 test/family_driver/dune · G9 CI build step.
  → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
  → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
  → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
+ -> FIRST STEP LANDED (CAR lane ad39c673d: single canonical general_plan_of_artifact builder; fabricated bounds.signatories omitted, reg_L53 golden pair); FULL promotion (evidence-backed plan fields) deferred to GAPS with LD-D1.
