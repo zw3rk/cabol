@@ -243,8 +243,11 @@ let rec optimize_array_accesses term =
           let rec generate_access n lst =
             if n = 0 then TPrimApp (PHeadList, [ lst ], k)
             else
-              let k_tail = Printf.sprintf "tail_%d_k" n in
-              let tail_var = Printf.sprintf "tail_%d" n in
+              (* L8: the generated names were non-fresh, so two array
+                 accesses lowered in the same term collided on
+                 tail_<n>_k. Freshen per expansion. *)
+              let k_tail = Transform_utils.fresh_cont (Printf.sprintf "tail_%d_k" n) in
+              let tail_var = Transform_utils.fresh_var (Printf.sprintf "tail_%d" n) in
               TLetCont
                 ( k_tail,
                   [ tail_var ],
