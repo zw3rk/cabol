@@ -93,18 +93,9 @@ let find_closest_keyword word =
   | _ -> None
 
 (** Get context-specific error help *)
-let get_context_help lexbuf =
-  let pos = lexbuf.lex_curr_p in
-  let line_start = pos.pos_bol in
-  let current_pos = pos.pos_cnum in
-  let current_line = 
-    try
-      let len = current_pos - line_start in
-      Bytes.sub_string lexbuf.lex_buffer line_start len
-    with _ -> ""
-  in
-  
-  (* Check for common patterns *)
+(* Line-based suggestions for a failing parse (L5: extracted from
+   [get_context_help] so tests can pin the hints directly). *)
+let suggestions_for_line current_line =
   let suggestions = ref [] in
   
   (* OCCURS without TIMES *)
@@ -118,8 +109,34 @@ let get_context_help lexbuf =
   (* Wrong operator *)
   if String.contains current_line '<' || String.contains current_line '>' then
     suggestions := "Use IS LESS THAN or IS GREATER THAN instead of < or >" :: !suggestions;
-  
+
+  (* L5: a '*' before column 20 starts a COBOL-style comment line, so an
+     arithmetic '*' near the left margin silently eats the rest of the
+     line and the failure shows up later as something unrelated. Say so
+     when the failing line has an early '*'. *)
+  (try
+     let star = String.index current_line '*' in
+     if star < 20 then
+       suggestions :=
+         Printf.sprintf
+           "A '*' at column %d starts a comment line (the fixed-form rule: '*' before column 20 comments out the rest of the line). Indent the statement past column 20 or avoid a leading '*' if you meant multiplication"
+           (star + 1)
+         :: !suggestions
+   with Not_found -> ());
+
   !suggestions
+
+let get_context_help lexbuf =
+  let pos = lexbuf.lex_curr_p in
+  let line_start = pos.pos_bol in
+  let current_pos = pos.pos_cnum in
+  let current_line = 
+    try
+      let len = current_pos - line_start in
+      Bytes.sub_string lexbuf.lex_buffer line_start len
+    with _ -> ""
+  in
+  suggestions_for_line current_line
 
 (** Enhanced error message formatter *)
 let format_syntax_error filename pos _message source_line =

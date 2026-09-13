@@ -220,6 +220,12 @@
  (libraries cabol.uplc ounit2)
  (modules reg_M13_alpha_freshened_inline))
 
+; L5: the early-'*' comment-cliff rule is surfaced in parse suggestions.
+(test
+ (name reg_L5_comment_cliff_hint)
+ (libraries cabol_parser ounit2 str)
+ (modules reg_L5_comment_cliff_hint))
+
 ; M17/M19: LSP logging knob gating + didChange multi-change application.
 (test
  (name reg_M17_M19_lsp_sync_logging)
