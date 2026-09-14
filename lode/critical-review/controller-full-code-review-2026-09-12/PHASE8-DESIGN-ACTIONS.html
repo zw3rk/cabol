@@ -75,7 +75,7 @@
   certifying, rewarding, voting, and proposing contexts contain different role-specific
   data. Purpose is therefore required semantic information, but it needs no dedicated
   statement. It appears exactly once in the most natural boundary form for each language:
-  a checked ScriptInfo narrowing, a purpose-bearing CABOL type, an AdaBasic validator
+  a checked ScriptInfo narrowing, a constructor-bearing CABOL LINKAGE description, an AdaBasic validator
   header, a CardaLog validator directive, or a Karda schema field. The compiler resolves
   declared types and modules; it never derives purpose from identifier spelling.</p>
   <p><b>Plutus V3 wire fact:</b> purpose is the constructor of the third
@@ -126,7 +126,7 @@ Breaking grammar or behavior changes still need the required project sign-off.</
   <tr><td>FAM-2</td><td>all five</td><td>One typed identity rule, with native syntax in each language.</td><td class="revise">Replace old syntax</td></tr>
   <tr><td>LD-C1</td><td>CABOL</td><td>Explicit fixed/free mode and correct COBOL fixed columns.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-C2</td><td>CABOL</td><td>SET target class comes from its declaration; false values are explicit.</td><td class="approved">Approve revised</td></tr>
-  <tr><td>LD-C3</td><td>CABOL</td><td>Typed LINKAGE entries; raw ledger tags stay in reviewed copybooks.</td><td class="revise">Replace old design</td></tr>
+  <tr><td>LD-C3</td><td>CABOL</td><td>One checked LINKAGE record; raw ledger tags stay in reviewed copybooks.</td><td class="revise">Replace old design</td></tr>
   <tr><td>LD-C4</td><td>CABOL</td><td>One documented builtin spelling for each COBOL invocation form.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-C5</td><td>CABOL</td><td>EXIT PERFORM transfers immediately out of the innermost loop.</td><td class="approved">Fix semantics</td></tr>
   <tr><td>LD-C7</td><td>CABOL</td><td>COPY resolves from its containing source, then explicit copy paths.</td><td class="approved">Approve</td></tr>
@@ -162,7 +162,7 @@ Breaking grammar or behavior changes still need the required project sign-off.</
   A literal contains exactly 28 bytes. A name such as <code>ben</code> can refer to a
   declared value of that type; the compiler never hashes a label to invent an identity.</p>
   <table><thead><tr><th>Language</th><th>Native design</th><th>Rejected</th></tr></thead><tbody>
-    <tr><td>CABOL</td><td><code>05 BENEFICIARY PIC X(28).</code> with explicit typed LINKAGE binding</td><td>a data name treated as a key without its declaration</td></tr>
+    <tr><td>CABOL</td><td><code>05 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.</code> in the checked LINKAGE description</td><td>a data name treated as a key without its declaration</td></tr>
     <tr><td>PasCard</td><td><code>PaymentKeyHash('56 hexadecimal digits')</code></td><td>an undeclared Pascal identifier or plain string</td></tr>
     <tr><td>AdaBasic</td><td><code>BENEFICIARY AS PaymentKeyHash</code> and a native explicit constructor for constants</td><td>an undeclared BASIC name or plain string</td></tr>
     <tr><td>CardaLog</td><td><code>pkh('56 hexadecimal digits')</code> in a typed predicate position</td><td>a free atom used as a payment key hash</td></tr>
@@ -209,33 +209,14 @@ spelling of a type or variable.</p></div>
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
        DATA DIVISION.
-       WORKING-STORAGE SECTION.
-       COPY "plutus-v3-script-context-v1.cpy".
-       COPY "plutus-v3-spending-script-v1.cpy".
-       COPY "vesting-datum-v1.cpy".
        LINKAGE SECTION.
-       01 CONTEXT
-          TYPE PLUTUS-V3-SCRIPT-CONTEXT-V1
-          ON INVALID
-             REJECT BECAUSE "INVALID SCRIPT CONTEXT".
-       01 SPENDING-INFO
-          TYPE PLUTUS-V3-SPENDING-SCRIPT-V1
-          DERIVED FROM SCRIPT-INFO OF CONTEXT
-          ON INVALID
-             REJECT BECAUSE "SPENDING SCRIPT REQUIRED".
-       01 CLAIM-DATUM
-          TYPE VESTING-DATUM-V1
-          DERIVED FROM DATUM OF SPENDING-INFO
-          ON ABSENT
-             REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
-          ON INVALID
-             REJECT BECAUSE "INVALID VESTING DATUM".
-       PROCEDURE DIVISION USING CONTEXT.
+       COPY "fc01-vesting-spending-v1.cpy".
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        CLAIM.
-           VALIDATE SIGNATURE OF BENEFICIARY OF CLAIM-DATUM
-               USING TX-INFO OF CONTEXT
-           VALIDATE TIME-RANGE OF TX-INFO OF CONTEXT
-               IS AT OR AFTER DEADLINE OF CLAIM-DATUM
+           VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER DEADLINE OF VESTING-DATUM
            ACCEPT.
        END CONTRACT FAMILY-VESTING-CLAIM.</code></pre>
 
@@ -260,11 +241,13 @@ begin
   require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
   accept
 end.</code></pre>
-<p class="small">In PasCard, <code>value as Type</code> is a checked narrowing
+  <p class="small">In PasCard, <code>value as Type</code> is a checked narrowing
 expression. It produces the named type or rejects the current validator at that source
 expression. The ScriptInfo cast rejects a non-Spending constructor. The datum cast
 rejects Nothing and malformed vesting data with distinct diagnostics. Neither cast
-returns nil or leaves its assignment target uninitialized.</p>
+returns nil or leaves its assignment target uninitialized. The checker requires these
+entry narrowings to dominate every policy statement and successful exit. It never hoists
+a conditional cast or accepts a path that bypasses it.</p>
 
 <h3>AdaBasic</h3>
 <pre><code>CONTRACT FamilyVestingClaim
@@ -275,10 +258,8 @@ VALIDATOR Claim SPENDING
 CONTEXT Ctx AS Cardano.PlutusV3.SCRIPTCONTEXT
 REQUIRED DATUM ClaimDatum AS VestingDatumV1.VestingDatum
 
-WITH ClaimDatum
-  REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, .Beneficiary)
-  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.Validity, .Deadline)
-END WITH
+REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, ClaimDatum.Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.Validity, ClaimDatum.Deadline)
 ACCEPT
 END VALIDATOR
 END CONTRACT</code></pre>
@@ -289,15 +270,17 @@ END CONTRACT</code></pre>
 :- use_module(vesting_datum_v1).
 :- plutus(v3).
 :- validator(claim/1, spending).
-:- context(claim/1, plutus_v3).
-:- datum(claim/1, required, vesting_datum/2).
-:- traversal_bound(member/2, input_length(2)).
+:- argument(claim/1, 1, script_context, in).
+:- context(claim/1, cardano_plutus_v3:script_context/1).
+:- datum(claim/1, required,
+         vesting_datum_v1:vesting_datum/2).
+:- determinism(claim/1, semidet).
+:- traversal_bound(signer/2, signatories_of(1)).
 
 claim(Ctx) :-
     datum(Ctx, vesting_datum(Beneficiary, Deadline)),
     tx(Ctx, Tx),
-    signatories(Tx, Signers),
-    member(Beneficiary, Signers),
+    signer(Tx, Beneficiary),
     validity_from(Tx, From),
     From &gt;= Deadline.</code></pre>
 
@@ -308,25 +291,20 @@ claimSchema:
   (`purpose`abi`context`datum`presence`invalid`traversal)!
   (`spending;
    (enlist `rawCtx)!enlist `Data;
-   `PlutusV3;
-   `VestingDatumV1;
+   `PlutusV3.ScriptContext;
+   `VestingDatumV1.VestingDatum;
    `required;
    `reject;
    (enlist `signatories)!enlist `inputLength);
 claim:{[ctx]
-  datum:ctx[`datum];
-  beneficiary:datum[`beneficiary];
-  deadline:datum[`deadline];
   tx:ctx[`tx];
-  signers:tx[`signatories];
-  validity:tx[`validity];
-  from:validity[`from];
-  signed:beneficiary in signers;
-  unlocked:from&gt;=deadline;
-  require["vesting claim failed";signed&amp;unlocked]
+  d:ctx[`datum];
+  ok:(d[`beneficiary] in tx[`signatories])&amp;
+     (tx[`validity][`from]&gt;=d[`deadline]);
+  require["vesting claim failed";ok]
  };
 validator[`claim;claimSchema]</code></pre>
-<p class="small">The CABOL data-description clauses, PasCard checked cast expressions,
+<p class="small">The CABOL boundary copybook, PasCard checked cast expressions,
 AdaBasic <code>REQUIRED DATUM</code>, CardaLog directives, and Karda schema registration
 are proposed extensions. They keep boundary validation visible once without putting
 wire-decoder plumbing in each policy body. Each still requires its named Astra grammar
@@ -363,8 +341,9 @@ fixed or free source formats.</p>
   <pre><code>       01 WS-STATUS PIC X.
           88 IS-OK VALUE "Y"
              WHEN SET TO FALSE IS "N".
-       01 ITEMS OCCURS 10 TIMES INDEXED BY ITEM-INDEX.
-          05 ITEM-CODE PIC X(10).
+       01 ITEM-TABLE.
+          05 ITEMS OCCURS 10 TIMES INDEXED BY ITEM-INDEX.
+             10 ITEM-CODE PIC X(10).
 
        MOVE 42 TO WS-COUNT.
        SET ITEM-INDEX TO 3.
@@ -375,67 +354,72 @@ fixed or free source formats.</p>
   or an empty byte string.</p>
 </div>
 
-<h3 class="action" id="ld-c3"><span class="id">LD-C3</span>Typed LINKAGE boundary</h3>
+<h3 class="action" id="ld-c3"><span class="id">LD-C3</span>Checked LINKAGE boundary</h3>
 <div class="card">
-  <p>Move the raw Plutus constructor tags and field positions into reviewed, versioned
-  <code>TYPEDEF</code> copybooks. Keep the external value and its checked derived views in
-  <code>LINKAGE SECTION</code>. A resolved representation-bearing <code>TYPE</code> owns
-  exactly one structural decoder, so contracts do not repeat <code>DECODED BY</code>:</p>
+  <p>Move the raw Plutus constructor tags and field positions into one reviewed, versioned
+  boundary copybook. Expand that copybook inside <code>LINKAGE SECTION</code>, where a
+  COBOL programmer expects an <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=overview-linkage-section">external parameter description</a>. The contract has no
+  procedural decoder and no invented exception phrase:</p>
   <pre><code>       LINKAGE SECTION.
-       01 CONTEXT
-          TYPE PLUTUS-V3-SCRIPT-CONTEXT-V1
-          ON INVALID
-             REJECT BECAUSE "INVALID SCRIPT CONTEXT".
-       01 SPENDING-INFO
-          TYPE PLUTUS-V3-SPENDING-SCRIPT-V1
-          DERIVED FROM SCRIPT-INFO OF CONTEXT
-          ON INVALID
-             REJECT BECAUSE "SPENDING SCRIPT REQUIRED".
-       01 CLAIM-DATUM
-          TYPE VESTING-DATUM-V1
-          DERIVED FROM DATUM OF SPENDING-INFO
-          ON ABSENT
-             REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
-          ON INVALID
-             REJECT BECAUSE "INVALID VESTING DATUM".
-
-       PROCEDURE DIVISION USING CONTEXT.</code></pre>
-  <p>The imported ScriptContext type logically expands to the hierarchy suggested by a
-  normal COBOL record. The audited copybook, rather than each contract, contains its wire
-  annotations:</p>
-  <pre><code>       01 PLUTUS-V3-SCRIPT-CONTEXT-V1 TYPEDEF
-          REPRESENTATION IS PLUTUS-DATA
+       COPY "fc01-vesting-spending-v1.cpy".
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.</code></pre>
+  <p>The copybook expands to a normal COBOL record hierarchy. It composes smaller audited
+  copybooks where reuse helps, while keeping every constructor and field position explicit:</p>
+  <pre><code>       01 SCRIPT-CONTEXT
           CONSTRUCTOR-INDEX 0.
           02 TX-INFO
-             TYPE PLUTUS-V3-TX-INFO-V1
-             FIELD-INDEX 0.
+             FIELD-INDEX 0
+             CONSTRUCTOR-INDEX 0.
+             COPY "plutus-v3-tx-info-v1-fields.cpy".
           02 REDEEMER
-             TYPE PLUTUS-DATA
-             FIELD-INDEX 1.
-          02 SCRIPT-INFO
-             TYPE PLUTUS-V3-SCRIPT-INFO-V1
-             FIELD-INDEX 2.</code></pre>
-  <p>The spending type copybook similarly records constructor index 1, the output-reference
-  field at 0, and the Maybe datum field at 1. The vesting type records constructor index 0
-  and its two field positions. CABOL must accept ordinary COBOL levels 02 through 49 in
-  these descriptions; it must not force the artificial 05/10/15 sequence.</p>
-  <p><code>TYPE</code> and <code>TYPEDEF</code> follow COBOL data-description practice.
-  <code>REPRESENTATION</code>, <code>DERIVED FROM</code>, <code>ON ABSENT</code>, and
-  <code>ON INVALID</code> are proposed CABOL clauses. <code>SPENDING-INFO</code> and
-  <code>CLAIM-DATUM</code> are absent from <code>USING</code> because they are derived
-  views of the sole ledger argument; they do not add ABI arguments.</p>
-  <p>The resolved <code>PLUTUS-V3-SPENDING-SCRIPT-V1</code> type is the single
-  authoritative purpose declaration. The compiler does not extract purpose from its
-  identifier text. The type's representation metadata checks the runtime ScriptInfo
-  constructor. <code>SCRIPT-PURPOSE</code> cannot accompany this narrowing.</p>
+             FIELD-INDEX 1 USAGE DATA.
+          02 SPENDING-INFO
+             FIELD-INDEX 2
+             CONSTRUCTOR-INDEX 1.
+             03 SPENDING-REFERENCE
+                FIELD-INDEX 0
+                CONSTRUCTOR-INDEX 0.
+                COPY "plutus-v3-tx-out-ref-v1-fields.cpy".
+             03 DATUM-JUST
+                FIELD-INDEX 1
+                CONSTRUCTOR-INDEX 0.
+                04 VESTING-DATUM
+                   FIELD-INDEX 0
+                   CONSTRUCTOR-INDEX 0.
+                   05 BENEFICIARY
+                      FIELD-INDEX 0
+                      PIC X(28) USAGE PAYMENT-KEY-HASH.
+                   05 DEADLINE
+                      FIELD-INDEX 1 USAGE POSIX-TIME.</code></pre>
+  <p>The number of subordinate items states each required constructor arity. Every raw
+  leaf also states its representation. This shorter expansion shows the nesting. CABOL
+  must accept ordinary COBOL <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=entry-level-numbers">levels 02 through 49</a>; it must not force the
+  artificial 05/10/15 sequence.</p>
+  <p><code>USAGE PAYMENT-KEY-HASH</code> states the ledger role and checks the 28-byte
+  representation; <code>PIC X(28)</code> keeps its size visible. <code>USAGE POSIX-TIME</code>
+  represents the unbounded Plutus integer used by V3. A fixed <code>PIC S9(18) COMP-5</code>
+  would add a range restriction that FC01 does not require. These usages come from the
+  resolved CABOL registry, never from the names <code>BENEFICIARY</code> or
+  <code>DEADLINE</code>.</p>
+  <p><code>TYPE</code> and <code>TYPEDEF</code> are not the portable baseline here.
+  IBM Enterprise COBOL supports them as vendor extensions
+  (<a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=types-type-clause">TYPE</a>,
+  <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=types-typedef-clause">TYPEDEF</a>).
+  A generic data-description <code>ON INVALID</code> phrase does not exist in standard
+  COBOL. Standard failure phrases attach to specific operations, such as
+  <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=operations-coding-invalid-key-phrases">INVALID KEY</a>. CABOL must not borrow that spelling for entry decoding.</p>
+  <p>The constructor index on <code>SPENDING-INFO</code> is the one purpose declaration.
+  The constructor index on <code>DATUM-JUST</code> makes the datum required. The compiler
+  does not infer either fact from the copybook name or data names. A standard
+  <code>COPY ... REPLACING</code> may rename data items without changing the wire contract.
+  <code>SCRIPT-PURPOSE</code> cannot accompany this linkage description.</p>
   <p>A record name, field name, declaration order, destination type, or body expression
-  never selects a representation. A bare inline hierarchy without representation metadata
-  is therefore insufficient for a Plutus entry. Derived entries can refer only to earlier
-  entries and must form an acyclic graph. Untrusted representation-bearing entries require
-  <code>ON INVALID</code>. Deriving a required value from Maybe Data requires
-  <code>ON ABSENT</code>. A valid <code>Nothing</code> takes the absent path; a malformed
-  Maybe wrapper is an invalid ScriptInfo; a malformed Just payload is an invalid datum.
-  Diagnostics and source maps point to the responsible LINKAGE clause.</p>
+  never selects a representation. <code>PROCEDURE DIVISION USING</code> supplies one raw
+  ledger argument. Before the first paragraph, CABOL checks it against the expanded
+  LINKAGE description. Any constructor, arity, field, or leaf mismatch rejects the
+  validator atomically. No partly populated record reaches the body. The failing source-map
+  span points to the exact expanded clause and through it to the <code>COPY</code> site.
+  <code>cabol preprocess</code> and explain output must show this expansion and match plan.</p>
 </div>
 
 <h3 class="action" id="ld-c4"><span class="id">LD-C4</span>Canonical builtin registry</h3>
@@ -511,11 +495,13 @@ ordinary <code>:=</code> assignments keep the policy body flat and scannable.</p
     PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
 
 begin
-  require(Context.Tx.SignedBy(Custodian));
+  require(SignedBy(ctx.TxInfo, Custodian));
   accept
 end.</code></pre>
   <p>The constructor validates all 56 hexadecimal digits. An undeclared label and a
-  plain Pascal string are not identities. There is no label-hashing fallback.</p>
+  plain Pascal string are not identities. There is no label-hashing fallback. This
+  fragment uses the <code>params ctx: PlutusV3.ScriptContext</code> entry parameter
+  declared above.</p>
 </div>
 <h3 class="action" id="ld-p4"><span class="id">LD-P4</span>Canonical inclusive subranges</h3>
 <div class="card">
@@ -599,21 +585,25 @@ comments, and compound terms. On-chain typing and bounds use Prolog-shaped direc
   <pre><code>:- use_module(cardano_plutus_v3).
 :- use_module(vesting_datum_v1).
 :- validator(claim/1, spending).
-:- context(claim/1, plutus_v3).
-:- datum(claim/1, required, vesting_datum/2).
-:- traversal_bound(member/2, input_length(2)).
+:- argument(claim/1, 1, script_context, in).
+:- context(claim/1, cardano_plutus_v3:script_context/1).
+:- datum(claim/1, required,
+         vesting_datum_v1:vesting_datum/2).
+:- determinism(claim/1, semidet).
+:- traversal_bound(signer/2, signatories_of(1)).
 
 claim(Ctx) :-
     datum(Ctx, vesting_datum(Beneficiary, Deadline)),
     tx(Ctx, Tx),
-    signatories(Tx, Signers),
-    member(Beneficiary, Signers),
+    signer(Tx, Beneficiary),
     validity_from(Tx, From),
     From &gt;= Deadline.</code></pre>
-  <p>The entry, purpose, context, datum shape, and finite limits are source-visible. The
+  <p>The entry, purpose, one-argument ABI, context codec, datum shape, determinism, and
+  finite limits are source-visible. The
   planner reports their source spans and selected finite plan. It does not derive them
-  from predicate names, clause order, or fixture size. The member traversal uses
-  structural recursion over its second argument; it does not cap signer count.</p>
+  from predicate names, clause order, or fixture size. The semidet signer relation hides
+  list plumbing but not search: its declared traversal ends at the signatory collection
+  in argument 1. It does not cap signer count.</p>
 </div>
 
 <h3 class="action" id="ld-d3"><span class="id">LD-D3</span>Modes and determinism are separate</h3>
@@ -688,25 +678,21 @@ claimSchema:
   (`purpose`abi`context`datum`presence`invalid`traversal)!
   (`spending;
    (enlist `rawCtx)!enlist `Data;
-   `PlutusV3;
-   `VestingDatumV1;
+   `PlutusV3.ScriptContext;
+   `VestingDatumV1.VestingDatum;
    `required;
    `reject;
    (enlist `signatories)!enlist `inputLength);
 claim:{[ctx]
-  datum:ctx[`datum];
-  beneficiary:datum[`beneficiary];
-  deadline:datum[`deadline];
   tx:ctx[`tx];
-  signers:tx[`signatories];
-  validity:tx[`validity];
-  from:validity[`from];
-  signed:beneficiary in signers;
-  unlocked:from&gt;=deadline;
-  require["vesting claim failed";signed&amp;unlocked]
+  d:ctx[`datum];
+  ok:(d[`beneficiary] in tx[`signatories])&amp;
+     (tx[`validity][`from]&gt;=d[`deadline]);
+  require["vesting claim failed";ok]
  };
 validator[`claim;claimSchema]</code></pre>
-  <p>The structural signer traversal ends at the decoded input-list length; it does not
+  <p>The shorter body uses ordinary q-style bindings, projections, membership, and a
+  scalar Boolean expression. The structural signer traversal ends at the decoded input-list length; it does not
   impose a policy cap on signer count. The exact declaration and typed byte-vector
   grammar are Astra gates. Purpose does
   not come from a type. Datum and context do not appear as ambient variables. The named
@@ -733,8 +719,8 @@ validator[`claim;claimSchema]</code></pre>
 </div>
 
 <table><thead><tr><th>Lane</th><th>Isolated ACL</th><th>Ordered work</th><th>Astra gate</th></tr></thead><tbody>
-  <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>C1 → C2 → C3 → C4 → C5 → C7</td><td>fixed/free columns; typed LINKAGE boundary; SET false values; loop control</td></tr>
-  <tr><td>PasCard</td><td><code>src/pascard/</code>, <code>test/pascard/</code>, <code>examples/pascard/</code>, <code>examples/family/contracts/*/pascard/</code></td><td>P2 → P4 → P3 → examples</td><td>entry ABI, bounded-array form, PaymentKeyHash constructor</td></tr>
+  <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>C1 → C2 → C3 → C4 → C5 → C7</td><td>fixed/free columns; checked LINKAGE boundary; SET false values; loop control</td></tr>
+  <tr><td>PasCard</td><td><code>src/pascard/</code>, <code>test/pascard/</code>, <code>examples/pascard/</code>, <code>examples/family/contracts/*/pascard/</code></td><td>P2 → P4 → P3 → examples</td><td>entry ABI, narrowing dominance, bounded-array form, PaymentKeyHash constructor</td></tr>
   <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>A2 → A3 → A4 → examples</td><td>predicate inventory, constant identity form, terminal-flow proof</td></tr>
   <tr><td>CardaLog</td><td><code>src/cardalog/</code>, <code>test/cardalog/</code>, <code>examples/cardalog/</code>, <code>examples/family/contracts/*/cardalog/</code></td><td>D1 → D3 → D4 → examples</td><td>Prolog directive grammar, modes/determinism, bounded planner semantics</td></tr>
   <tr><td>Karda</td><td><code>src/karda/</code>, <code>test/karda/</code>, <code>examples/karda/</code>, <code>examples/family/contracts/*/karda/</code></td><td>K1 → K2 → K3 → examples</td><td>q/K boundary, entry schema, byte vector and comment syntax</td></tr>
@@ -807,9 +793,9 @@ question does not merge.</p>
 <table><thead><tr><th>Gate</th><th>Required proof</th></tr></thead><tbody>
   <tr><td>Native parse</td><td>Each canonical example parses only with its selected frontend.</td></tr>
   <tr><td>Foreign rejection</td><td>Representative Pascal, BASIC, Prolog, q/K, and COBOL constructs are rejected by every other frontend at the first foreign token.</td></tr>
-  <tr><td>Explicit ABI</td><td>Removing purpose, entry, required role, bound, identity type, or decoder declaration produces a located error.</td></tr>
-  <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Tests cover closed equality, closed earlier/later, open boundaries on both sides after the existing +1 normalization, malformed validity, and signer lists above teaching-example sizes.</td></tr>
-  <tr><td>Identity safety</td><td>Full 28-byte values pass; malformed, wrong-length, free, and wrong-type values fail.</td></tr>
+  <tr><td>Explicit ABI</td><td>Removing purpose, entry, required role, bound, identity type, or decoder declaration produces a located error. PasCard also rejects conditional, unreachable, conflicting, and post-accept entry narrowings.</td></tr>
+  <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Tests cover closed equality, closed earlier/later, values outside the signed 64-bit range, open boundaries on both sides after the existing +1 normalization, malformed validity, and signer lists above teaching-example sizes.</td></tr>
+  <tr><td>Identity safety</td><td>Full 28-byte values pass; malformed, wrong-length, free, and wrong-type values fail. Renaming a CABOL data item preserves its type, while removing <code>USAGE PAYMENT-KEY-HASH</code> fails checking.</td></tr>
   <tr><td>Determinism</td><td>The same source and toolchain yield byte-identical UPLC and source maps. Semantically equivalent or reordered source yields the same verdict and ABI; its source map must follow the new source positions.</td></tr>
   <tr><td>No route sniffing</td><td>Adding a token or declaration cannot silently select another parser or lowering route.</td></tr>
 </tbody></table>
@@ -819,12 +805,14 @@ question does not merge.</p>
 <p>Resolve these questions before Luna implementation. Each answer must include grammar,
 typed AST shape, diagnostics, and examples.</p>
 <ol>
-  <li><b>CABOL:</b> approve fixed/free source-format selection, named codec copybooks,
-      and the typed LINKAGE clauses. Confirm the exact-one purpose rule, derived-binding
-      rules, condition false values, and immediate nested EXIT PERFORM.</li>
+  <li><b>CABOL:</b> approve fixed/free source-format selection and the checked LINKAGE
+      copybook. Confirm the exact-one purpose rule, entry failure rule, ordinary 02–49
+      levels, <code>PAYMENT-KEY-HASH</code> and unbounded <code>POSIX-TIME</code> usages,
+      condition false values, and immediate nested EXIT PERFORM.</li>
   <li><b>PasCard:</b> approve the checked <code>as</code> expression grammar, terminal
-      cast-failure rule, exact ScriptContext parameter form, PaymentKeyHash constructor,
-      and counted bounded-array declaration without adding a policy DSL.</li>
+      cast-failure and dominance rules, exact ScriptContext parameter form,
+      PaymentKeyHash constructor, and counted bounded-array declaration without adding
+      a policy DSL.</li>
   <li><b>AdaBasic:</b> approve the ledger-predicate inventory, native constant-identity
       syntax, and terminal-flow rule after optional ELSE.</li>
   <li><b>CardaLog:</b> approve Prolog-shaped entry, purpose, argument, mode, determinism,
