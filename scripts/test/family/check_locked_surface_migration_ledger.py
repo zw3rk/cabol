@@ -118,6 +118,13 @@ EMBEDDED_DISPOSITIONS = {
     "historical-evidence",
     "approved-removal",
 }
+CORPUS_ROLES = {
+    "canonical-family",
+    "native-showcase",
+    "fixture-only",
+    "deprecated-or-duplicate",
+    "source-consumer",
+}
 SHARED_FAMILY_CONSUMERS = {
     Path("Makefile"),
     Path("test/family/cell_evidence.json"),
@@ -501,13 +508,13 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
             "historical-evidence",
             "approved-removal",
         }
-        unexplained = item.get("corpus_role") == "unexplained"
+        unexplained = item.get("corpus_role") not in CORPUS_ROLES
         if needs_review or unexplained:
             reasons: list[str] = []
             if needs_review:
                 reasons.append("has no accepted disposition")
             if unexplained:
-                reasons.append("top-level example role is unexplained")
+                reasons.append("corpus role is not one of the accepted roles")
             errors.append(f"{identifier}: {'; '.join(reasons)}")
         baseline_status = item.get("baseline_status")
         if baseline_status not in {"open", "measured"}:
@@ -543,7 +550,8 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                 errors.append(f"{identifier}: Stage 0 baseline is missing {field}")
         if not isinstance(item.get("required_features"), list):
             errors.append(f"{identifier}: required_features is not an exact list")
-        if item.get("behavior") in {
+        behavior = item.get("behavior")
+        if isinstance(behavior, str) and behavior in {
             _baseline_behavior("supported-positive"),
             _baseline_behavior("supported-negative"),
             _baseline_behavior("legacy-migration-input"),

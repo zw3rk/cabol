@@ -78,6 +78,32 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         self.assertIsNotNone(malformed)
         self.assertEqual(malformed.disposition, "supported-negative")
 
+    def test_audit_rejects_an_invented_corpus_role(self) -> None:
+        document = ledger.build_document(
+            {Path("examples/a.abas"): b"CONTRACT A"}, "base", "census"
+        )
+        self.complete_stage0_baseline(document["rows"][0])
+        document["rows"][0]["corpus_role"] = "generated-artifact"
+        self.assertTrue(
+            any(
+                "corpus role is not one of the accepted roles" in error
+                for error in ledger.audit_document(document)
+            )
+        )
+
+    def test_structured_positive_and_negative_behavior_is_accepted(self) -> None:
+        document = ledger.build_document(
+            {Path("examples/a.abas"): b"CONTRACT A"}, "base", "census"
+        )
+        row = document["rows"][0]
+        self.complete_stage0_baseline(row)
+        row["behavior"] = {
+            "positive": "accepts a valid signer",
+            "negative": "rejects a missing signer",
+            "evidence": ["pinned source assertion"],
+        }
+        self.assertEqual(ledger.audit_document(document), [])
+
     def test_historical_review_packages_and_generator_are_excluded(self) -> None:
         self.assertIsNone(
             ledger.classify_candidate(
