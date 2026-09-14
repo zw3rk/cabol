@@ -227,6 +227,31 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         merged = ledger.merge_evidence(expected, actual)
         self.assertEqual(merged["rows"][0]["embedded_inventory_status"], "open")
 
+    def test_regeneration_preserves_partial_embedded_reviews(self) -> None:
+        path = Path("docs/family.md")
+        data = b"program V;\nplutus v3;\nparams ctx\nbegin\nend."
+        expected = ledger.build_document({path: data}, "base", "census")
+        actual = ledger.build_document({path: data}, "base", "census")
+        actual["rows"][0]["embedded_inventory_reviews"] = {
+            "pascard": {
+                "status": "reviewed",
+                "finding": "one program",
+                "program_ids": ["v"],
+            }
+        }
+        actual["rows"][0]["embedded_programs"] = [
+            {"language": "pascard", "local_id": "v"}
+        ]
+        merged = ledger.merge_evidence(expected, actual)
+        self.assertEqual(
+            merged["rows"][0]["embedded_inventory_reviews"],
+            actual["rows"][0]["embedded_inventory_reviews"],
+        )
+        self.assertEqual(
+            merged["rows"][0]["embedded_programs"],
+            actual["rows"][0]["embedded_programs"],
+        )
+
     def test_validation_detects_rewritten_or_removed_baseline_rows(self) -> None:
         expected = ledger.build_document(
             {Path("examples/a.abas"): b"old"}, "base", "census"

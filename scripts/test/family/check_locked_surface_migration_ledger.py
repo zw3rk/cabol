@@ -796,7 +796,8 @@ def merge_evidence(
             continue
         require_new_embedded_review = (
             row.get("embedded_inventory_status") == "open"
-            and previous.get("embedded_inventory_status") != "reviewed"
+            and previous.get("embedded_inventory_status")
+            not in {"open", "reviewed"}
         )
         for field, value in previous.items():
             if field not in FROZEN_ROW_FIELDS:
