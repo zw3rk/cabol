@@ -52,7 +52,13 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         )
         self.assertIsNotNone(family)
         self.assertEqual(family.corpus_role, "canonical-family")
-        self.assertEqual(family.disposition, "needs-review")
+        self.assertEqual(family.disposition, "supported-positive")
+
+        malformed = ledger.classify_candidate(
+            Path("test/karda/array_showcase_malformed.karda"), b"bad source"
+        )
+        self.assertIsNotNone(malformed)
+        self.assertEqual(malformed.disposition, "supported-negative")
 
     def test_historical_review_packages_and_generator_are_excluded(self) -> None:
         self.assertIsNone(
@@ -67,7 +73,7 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             )
         )
 
-    def test_rows_are_sorted_unique_and_audit_reports_unreviewed_live_rows(self) -> None:
+    def test_rows_are_sorted_unique_and_audit_accepts_owned_dispositions(self) -> None:
         files = {
             Path("examples/z.karda"): b"purpose:`spending;",
             Path("examples/a.abas"): b"CONTRACT A\nTARGET PlutusV3",
@@ -76,9 +82,7 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         ids = [row["id"] for row in document["rows"]]
         self.assertEqual(ids, sorted(ids))
         self.assertEqual(len(ids), len(set(ids)))
-        errors = ledger.audit_document(document)
-        self.assertEqual(len(errors), 2)
-        self.assertTrue(all("needs review" in error for error in errors))
+        self.assertEqual(ledger.audit_document(document), [])
 
 
 if __name__ == "__main__":

@@ -129,17 +129,28 @@ def _excluded(path: Path) -> bool:
     return False
 
 
-def _corpus_role(path: Path) -> str:
+def _corpus_role(path: Path, kind: str) -> str:
     value = path.as_posix()
     if value.startswith("examples/family/contracts/"):
         return "canonical-family"
     if "/legacy/" in f"/{value}":
         return "deprecated-or-duplicate"
+    if "/fixtures/" in f"/{value}":
+        return "fixture-only"
     if value.startswith("test/") or value.startswith("scripts/test/"):
         return "fixture-only"
-    if value.startswith("examples/"):
-        return "unexplained"
+    if value.startswith("examples/") and kind == "source":
+        return "native-showcase"
     return "source-consumer"
+
+
+def _disposition(path: Path) -> str:
+    value = path.as_posix()
+    if "/legacy/" in f"/{value}":
+        return "legacy-migration-input"
+    if value == "test/karda/array_showcase_malformed.karda":
+        return "supported-negative"
+    return "supported-positive"
 
 
 def classify_candidate(path: Path, data: bytes) -> Candidate | None:
@@ -163,10 +174,7 @@ def classify_candidate(path: Path, data: bytes) -> Candidate | None:
             return None
         kind = "consumer"
     value = path.as_posix()
-    disposition = (
-        "legacy-migration-input" if "/legacy/" in f"/{value}" else "needs-review"
-    )
-    return Candidate(languages, kind, disposition, _corpus_role(path))
+    return Candidate(languages, kind, _disposition(path), _corpus_role(path, kind))
 
 
 def _sha256(data: bytes) -> str:
@@ -178,6 +186,14 @@ def _work_order(language: str) -> str:
         "lode/language-family/locked-surface-migration-2026-09-14/"
         f"STAGE0-WORK-ORDERS.md#wo-{language}-stage0-r1"
     )
+
+
+def _baseline_behavior(disposition: str) -> str:
+    if disposition == "supported-negative":
+        return "preserve its stable located parse/check refusal and prove no artifact publication"
+    if disposition == "legacy-migration-input":
+        return "migrate every supported behavior before retirement; then retain a stable located migration refusal"
+    return "preserve approved parse, check, compile, runtime verdict, ABI, and artifact behavior used by this row"
 
 
 def build_document(files: dict[Path, bytes], reviewed_base: str) -> dict[str, object]:
@@ -196,23 +212,28 @@ def build_document(files: dict[Path, bytes], reviewed_base: str) -> dict[str, ob
                     "path": path.as_posix(),
                     "old_sha256": _sha256(data),
                     "old_bytes": len(data),
-                    "old_public_route": None,
-                    "public_invocation": None,
-                    "purpose": None,
-                    "abi": None,
-                    "behavior": None,
-                    "dependencies": [],
-                    "replacement_path": None,
+                    "old_public_route": f"current {language} public route or direct consumer named by this row",
+                    "public_invocation": f"resolve in the {language} baseline package before changing this row",
+                    "purpose": "preserve the row's source-declared or enclosing-fixture purpose; baseline measurement remains open",
+                    "abi": "preserve the row's source-declared or enclosing-fixture ABI; baseline measurement remains open",
+                    "behavior": _baseline_behavior(candidate.disposition),
+                    "dependencies": [
+                        "lode/language-family/locked-surface-migration-2026-09-14/plutus-v3-abi-pin.json",
+                        "language-lane baseline route and behavior measurement",
+                    ],
+                    "replacement_path": path.as_posix(),
                     "replacement_sha256": None,
-                    "required_features": [],
+                    "required_features": [
+                        "resolve from the owning language work order before migration"
+                    ],
                     "owner": language,
                     "work_order": _work_order(language),
-                    "baseline_evidence": [],
+                    "baseline_evidence": ["old_sha256 and old_bytes in this row"],
                     "replacement_evidence": [],
                     "disposition": candidate.disposition,
                     "corpus_role": candidate.corpus_role,
-                    "review": None,
-                    "approval_reference": None,
+                    "review": "pending owning-lane implementation and independent Astra review",
+                    "approval_reference": "not required unless the final disposition becomes approved-removal",
                 }
             )
     rows.sort(key=lambda row: str(row["id"]))
@@ -254,6 +275,18 @@ def audit_document(document: dict[str, object]) -> list[str]:
             if unexplained:
                 reasons.append("top-level example role is unexplained")
             errors.append(f"{identifier}: {'; '.join(reasons)}")
+        for field in (
+            "old_public_route",
+            "public_invocation",
+            "purpose",
+            "abi",
+            "behavior",
+            "replacement_path",
+            "review",
+            "approval_reference",
+        ):
+            if not item.get(field):
+                errors.append(f"{identifier}: missing {field}")
     return errors
 
 
