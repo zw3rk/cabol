@@ -1,0 +1,16 @@
+/ Pure business logic receives checked TxInfo and VestingDatum values.
+imports:`PlutusV3`VestingDatumV1;
+claimLogic:{[tx;datum]
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
+  require["too early";tx[`validity;`from]>=datum`deadline];
+  1b
+ };
+
+/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  claimLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
