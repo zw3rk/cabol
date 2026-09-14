@@ -16,6 +16,24 @@ SPEC.loader.exec_module(ledger)
 
 
 class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
+    def complete_stage0_baseline(self, row: dict[str, object]) -> None:
+        row.update(
+            {
+                "old_public_route": "language check",
+                "public_invocation": "language check source",
+                "purpose": "SPENDING",
+                "abi": "Plutus V3 ScriptContext Data -> Unit",
+                "behavior": "the checked source accepts its documented positive vector",
+                "required_features": [],
+                "required_features_basis": "source review found no special feature",
+                "baseline_evidence": [
+                    {"kind": "source-review", "reference": "census blob"}
+                ],
+                "baseline_status": "measured",
+                "open_dependencies": [],
+            }
+        )
+
     def test_source_extensions_select_exact_language(self) -> None:
         cases = {
             "examples/x.cabol": ["cabol"],
@@ -129,6 +147,9 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         ids = [row["id"] for row in document["rows"]]
         self.assertEqual(ids, sorted(ids))
         self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(ledger.audit_document(document))
+        for row in document["rows"]:
+            self.complete_stage0_baseline(row)
         self.assertEqual(ledger.audit_document(document), [])
 
     def test_shared_consumer_has_one_controller_owned_row(self) -> None:
@@ -140,6 +161,43 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         self.assertEqual(row["id"], "shared:Makefile")
         self.assertEqual(row["owner"], "controller")
         self.assertEqual(len(row["affected_languages"]), 5)
+
+    def test_explicit_live_consumers_and_map_goldens_are_enrolled(self) -> None:
+        files = {
+            Path("README.md"): b"project guide",
+            Path("USAGE.md"): b"public commands",
+            Path("src/backend/compile.ml"): b"let compile = ()",
+            Path("src/common/ast_pp.mli"): b"val print : unit",
+            Path("scripts/test/family/test_common_findlib_link.sh"): b"#!/bin/sh",
+            Path("test/golden/sample.uplc.map.golden"): b"{}",
+        }
+        document = ledger.build_document(files, "base", "census")
+        self.assertEqual(
+            {row["id"] for row in document["rows"]},
+            {
+                "shared:README.md",
+                "shared:USAGE.md",
+                "shared:src/backend/compile.ml",
+                "cabol:src/common/ast_pp.mli",
+                "shared:scripts/test/family/test_common_findlib_link.sh",
+                "shared:test/golden/sample.uplc.map.golden",
+            },
+        )
+
+    def test_owned_host_with_source_markers_requires_inventory(self) -> None:
+        document = ledger.build_document(
+            {
+                Path("test/adabasic/test_gen2_datum_records.ml"): (
+                    b'let source = "CONTRACT C\\nTARGET PlutusV3\\n'
+                    b'SPENDING VALIDATOR Claim\\nEND VALIDATOR"'
+                )
+            },
+            "base",
+            "census",
+        )
+        self.assertEqual(
+            document["rows"][0]["embedded_inventory_status"], "open"
+        )
 
     def test_regeneration_preserves_measured_evidence(self) -> None:
         expected = ledger.build_document(
@@ -156,6 +214,18 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             merged["rows"][0]["public_invocation"],
             "adabasic check examples/a.abas",
         )
+
+    def test_regeneration_opens_newly_detected_owned_embedded_source(self) -> None:
+        path = Path("test/adabasic/host.ml")
+        data = b'let s = "CONTRACT A\\nTARGET PlutusV3\\nVALIDATOR V"'
+        expected = ledger.build_document({path: data}, "base", "census")
+        actual = ledger.build_document({path: b"let old = 1"}, "base", "census")
+        # Model the same frozen row from an older scanner that called the host
+        # not applicable. The source hash is irrelevant to merge_evidence.
+        actual["rows"][0]["id"] = expected["rows"][0]["id"]
+        actual["rows"][0]["embedded_inventory_status"] = "not-applicable"
+        merged = ledger.merge_evidence(expected, actual)
+        self.assertEqual(merged["rows"][0]["embedded_inventory_status"], "open")
 
     def test_validation_detects_rewritten_or_removed_baseline_rows(self) -> None:
         expected = ledger.build_document(
@@ -184,10 +254,13 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             "census",
         )
         errors = ledger.audit_document(document)
-        self.assertEqual(len(errors), 1)
-        self.assertIn("embedded source programs are not inventoried", errors[0])
+        self.assertEqual(
+            1,
+            sum("embedded source programs are not inventoried" in e for e in errors),
+        )
 
         row = document["rows"][0]
+        self.complete_stage0_baseline(row)
         row["embedded_inventory_reviews"] = {
             "pascard": {
                 "status": "reviewed",
@@ -221,6 +294,48 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             f"{row['id']}: malformed embedded program",
             ledger.audit_document(document),
         )
+
+    def test_final_audit_requires_disposition_specific_replacement_evidence(self) -> None:
+        document = ledger.build_document(
+            {Path("examples/a.abas"): b"CONTRACT A\nTARGET PlutusV3"},
+            "base",
+            "census",
+        )
+        row = document["rows"][0]
+        row.update(
+            {
+                "baseline_status": "measured",
+                "open_dependencies": [],
+                "old_public_route": "adabasic check",
+                "public_invocation": "adabasic check examples/a.abas",
+                "purpose": "SPENDING",
+                "abi": "Plutus V3 ScriptContext Data -> Unit",
+                "behavior": "the public checker accepts the documented validator",
+                "required_features": ["CONTRACT"],
+                "required_features_basis": "source declaration inventory",
+                "baseline_evidence": [{"kind": "command", "reference": "log"}],
+                "review": [{"kind": "astra", "reference": "review"}],
+            }
+        )
+        errors = ledger.audit_document(document, final=True)
+        self.assertTrue(any("replacement artifact evidence" in e for e in errors))
+        row["replacement_sha256"] = "1" * 64
+        row["replacement_evidence"] = [
+            {"kind": "artifact", "reference": "result.uplc"}
+        ]
+        self.assertEqual(ledger.audit_document(document, final=True), [])
+
+        row["disposition"] = "supported-negative"
+        row["replacement_sha256"] = None
+        row["replacement_evidence"] = [
+            {"kind": "diagnostic", "reference": "stderr.log"}
+        ]
+        errors = ledger.audit_document(document, final=True)
+        self.assertTrue(any("diagnostic/no-artifact" in e for e in errors))
+        row["replacement_evidence"].append(
+            {"kind": "no-artifact", "reference": "publication check"}
+        )
+        self.assertEqual(ledger.audit_document(document, final=True), [])
 
 
 if __name__ == "__main__":

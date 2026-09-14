@@ -104,6 +104,7 @@ SCAN_ROOTS = {
     "src",
     "test",
 }
+ROOT_CONSUMERS = {Path("README.md"), Path("USAGE.md")}
 ALL_LANGUAGES = ["adabasic", "cabol", "cardalog", "karda", "pascard"]
 EMBEDDED_COMPLETENESS = {
     "complete-source",
@@ -126,6 +127,8 @@ SHARED_FAMILY_CONSUMERS = {
     Path("test/family/l4_facts_overlay.json"),
     Path("test/family/language_sample_parity.json"),
     Path("test/family/locked_fc01/manifest.json"),
+    Path("scripts/test/family/test_common_findlib_link.sh"),
+    Path("src/backend/compile.ml"),
 }
 LANGUAGE_OWNED_ROOTS = {
     "pascard": ("src/pascard/", "test/pascard/", "examples/pascard/"),
@@ -156,6 +159,7 @@ CABOL_OWNED_FILES = {
     "src/common/ast.ml",
     "src/common/ast.mli",
     "src/common/ast_pp.ml",
+    "src/common/ast_pp.mli",
     "src/common/type_expansion.ml",
     "src/common/linkage_role.ml",
 }
@@ -238,10 +242,22 @@ def _disposition(path: Path) -> str:
     return "supported-positive"
 
 
+def _marker_count(language: str, data: bytes) -> int:
+    # Host-language literals commonly retain source newlines as ``\\n``.
+    # Detection opens a human inventory; it does not claim that replacement is
+    # the final extracted program bytes.
+    views = (data, data.replace(rb"\n", b"\n"))
+    return sum(
+        1
+        for pattern in LANGUAGE_PATTERNS[language]
+        if any(pattern.search(view) for view in views)
+    )
+
+
 def classify_candidate(path: Path, data: bytes) -> Candidate | None:
     if _excluded(path) or not path.parts:
         return None
-    if path == Path("Makefile"):
+    if path == Path("Makefile") or path in ROOT_CONSUMERS:
         return Candidate(ALL_LANGUAGES, "consumer", _disposition(path), "source-consumer")
     if path.parts[0] not in SCAN_ROOTS:
         return None
@@ -256,7 +272,11 @@ def classify_candidate(path: Path, data: bytes) -> Candidate | None:
         )
     if (
         (value.startswith("test/golden/") or value.startswith("examples/"))
-        and (value.endswith(".uplc") or value.endswith(".uplc.map"))
+        and (
+            value.endswith(".uplc")
+            or value.endswith(".uplc.map")
+            or value.endswith(".uplc.map.golden")
+        )
     ):
         return Candidate(["cabol"], "artifact", _disposition(path), "fixture-only")
     if value.startswith("test/kernel/fixtures/ox-d04-live-chain/") and suffix in {
@@ -280,8 +300,8 @@ def classify_candidate(path: Path, data: bytes) -> Candidate | None:
         if suffix not in TEXT_SUFFIXES or b"\x00" in data:
             return None
         languages = []
-        for language, patterns in LANGUAGE_PATTERNS.items():
-            marker_count = sum(1 for pattern in patterns if pattern.search(data))
+        for language in LANGUAGE_PATTERNS:
+            marker_count = _marker_count(language, data)
             if EXTENSION_REFERENCES[language].search(data) or marker_count >= 2:
                 languages.append(language)
         languages.sort()
@@ -314,20 +334,32 @@ def _baseline_behavior(disposition: str) -> str:
     return "preserve approved parse, check, compile, runtime verdict, ABI, and artifact behavior used by this row"
 
 
+def _evidence_kinds(value: object) -> set[str]:
+    if not isinstance(value, list):
+        return set()
+    return {
+        item["kind"]
+        for item in value
+        if isinstance(item, dict)
+        and isinstance(item.get("kind"), str)
+        and item["kind"]
+    }
+
+
 def _discovery_method(path: Path, candidate: Candidate, data: bytes) -> str:
     if candidate.kind == "source":
         return "source-extension"
     if candidate.kind == "artifact":
         return "explicit-artifact-inventory"
-    if path == Path("Makefile") or path in SHARED_FAMILY_CONSUMERS:
+    if path == Path("Makefile") or path in ROOT_CONSUMERS or path in SHARED_FAMILY_CONSUMERS:
         return "explicit-shared-consumer-inventory"
-    if _owned_language(path) is not None:
-        return "explicit-language-product-inventory"
     if any(
-        sum(1 for pattern in LANGUAGE_PATTERNS[language] if pattern.search(data)) >= 2
+        _marker_count(language, data) >= 2
         for language in candidate.languages
     ):
         return "token-candidate-requires-embedded-program-inventory"
+    if _owned_language(path) is not None:
+        return "explicit-language-product-inventory"
     return "explicit-source-reference-consumer"
 
 
@@ -352,6 +384,8 @@ def build_document(
         for language in row_languages:
             affected_languages = candidate.languages
             owner = "controller" if shared or candidate.kind == "artifact" else language
+            row_id = f"{language}:{path.as_posix()}"
+            blob_reference = f"git:{census_commit}:{path.as_posix()}"
             discovery_method = _discovery_method(path, candidate, data)
             embedded_status = (
                 "open"
@@ -361,7 +395,7 @@ def build_document(
             )
             rows.append(
                 {
-                    "id": f"{language}:{path.as_posix()}",
+                    "id": row_id,
                     "language": language,
                     "affected_languages": affected_languages,
                     "source_or_consumer": candidate.kind,
@@ -370,7 +404,7 @@ def build_document(
                     "old_sha256": _sha256(data),
                     "old_bytes": len(data),
                     "old_git_blob": _git_blob_oid(data),
-                    "old_blob_reference": f"git:{census_commit}:{path.as_posix()}",
+                    "old_blob_reference": blob_reference,
                     "old_public_route": None,
                     "public_invocation": None,
                     "purpose": None,
@@ -382,26 +416,25 @@ def build_document(
                     "replacement_path": path.as_posix(),
                     "replacement_sha256": None,
                     "required_features": [],
+                    "required_features_basis": None,
                     "owner": owner,
                     "work_order": _work_order(owner),
                     "baseline_status": "open",
                     "open_dependencies": [
                         {
                             "owner": owner,
-                            "work_package": "STAGE0-BASELINE-CENSUS-R2",
-                            "required_evidence": [
-                                "exact public route and invocation",
-                                "source or embedded-program purpose and ABI",
-                                "positive and negative baseline behavior",
-                                "required grammar and module features",
-                            ],
+                            "work_package": "STAGE0-BASELINE-CENSUS-R3",
+                            "row_id": row_id,
+                            "question": "Which exact public route, ABI, behavior, and feature set does this pinned source or consumer establish?",
+                            "required_evidence": "source-specific route and behavior review, plus a command result when the row is executable",
+                            "evidence_source": blob_reference,
                         }
                     ],
                     "embedded_inventory_status": embedded_status,
                     "embedded_inventory_reviews": {},
                     "embedded_programs": [],
                     "baseline_evidence": [
-                        {"kind": "git-blob", "reference": f"git:{census_commit}:{path.as_posix()}"}
+                        {"kind": "git-blob", "reference": blob_reference}
                     ],
                     "replacement_evidence": [],
                     "disposition": candidate.disposition,
@@ -482,12 +515,40 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                 errors.append(f"{identifier}: open baseline has no exact dependency")
             else:
                 for dependency in dependencies:
-                    if not isinstance(dependency, dict) or not all(
-                        dependency.get(field)
-                        for field in ("owner", "work_package", "required_evidence")
+                    if (
+                        not isinstance(dependency, dict)
+                        or dependency.get("row_id") != identifier
+                        or not all(
+                            isinstance(dependency.get(field), str)
+                            and dependency[field]
+                            for field in (
+                                "owner", "work_package", "question",
+                                "required_evidence", "evidence_source",
+                            )
+                        )
                     ):
                         errors.append(f"{identifier}: malformed open dependency")
                         break
+        for field in (
+            "old_public_route",
+            "public_invocation",
+            "purpose",
+            "abi",
+            "required_features_basis",
+        ):
+            if not item.get(field):
+                errors.append(f"{identifier}: Stage 0 baseline is missing {field}")
+        if not isinstance(item.get("required_features"), list):
+            errors.append(f"{identifier}: required_features is not an exact list")
+        if item.get("behavior") in {
+            _baseline_behavior("supported-positive"),
+            _baseline_behavior("supported-negative"),
+            _baseline_behavior("legacy-migration-input"),
+        }:
+            errors.append(f"{identifier}: baseline behavior is still generic")
+        baseline_kinds = _evidence_kinds(item.get("baseline_evidence"))
+        if not baseline_kinds.difference({"git-blob"}):
+            errors.append(f"{identifier}: baseline facts have no review evidence")
         embedded_status = item.get("embedded_inventory_status")
         if embedded_status == "open":
             reviews = item.get("embedded_inventory_reviews")
@@ -572,6 +633,44 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                         errors.append(
                             f"{identifier}: malformed embedded review for {language}"
                         )
+                if final:
+                    for program in programs:
+                        if not isinstance(program, dict):
+                            continue
+                        program_id = program.get("local_id", "<unknown>")
+                        program_disposition = program.get("disposition")
+                        evidence = _evidence_kinds(
+                            program.get("replacement_evidence")
+                        )
+                        if not program.get("review"):
+                            errors.append(
+                                f"{identifier}#{program_id}: embedded program has no review evidence"
+                            )
+                        if program_disposition == "supported-positive":
+                            if (
+                                re.fullmatch(
+                                    r"[0-9a-f]{64}",
+                                    str(program.get("replacement_sha256", "")),
+                                )
+                                is None
+                                or not evidence
+                            ):
+                                errors.append(
+                                    f"{identifier}#{program_id}: supported embedded program has no replacement artifact evidence"
+                                )
+                        elif program_disposition in {
+                            "supported-negative", "legacy-migration-input"
+                        } and not {"diagnostic", "no-artifact"}.issubset(evidence):
+                            errors.append(
+                                f"{identifier}#{program_id}: negative embedded program lacks diagnostic/no-artifact evidence"
+                            )
+                        elif program_disposition == "approved-removal" and (
+                            not program.get("approval_reference")
+                            or "removal" not in evidence
+                        ):
+                            errors.append(
+                                f"{identifier}#{program_id}: embedded removal lacks approval/evidence"
+                            )
         if final:
             if baseline_status != "measured":
                 errors.append(f"{identifier}: baseline is not measured")
@@ -588,8 +687,27 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
             ):
                 if not item.get(field):
                     errors.append(f"{identifier}: final ledger is missing {field}")
+            replacement_kinds = _evidence_kinds(item.get("replacement_evidence"))
+            if disposition == "supported-positive" and (
+                re.fullmatch(
+                    r"[0-9a-f]{64}", str(item.get("replacement_sha256", ""))
+                )
+                is None
+                or not replacement_kinds
+            ):
+                errors.append(
+                    f"{identifier}: supported row has no replacement artifact evidence"
+                )
+            if disposition in {
+                "supported-negative", "legacy-migration-input"
+            } and not {"diagnostic", "no-artifact"}.issubset(replacement_kinds):
+                errors.append(
+                    f"{identifier}: negative row lacks diagnostic/no-artifact evidence"
+                )
             if disposition == "approved-removal" and not item.get("approval_reference"):
                 errors.append(f"{identifier}: approved removal has no approval reference")
+            if disposition == "approved-removal" and "removal" not in replacement_kinds:
+                errors.append(f"{identifier}: approved removal has no removal evidence")
     return errors
 
 
@@ -597,6 +715,7 @@ def _tracked_files_at(repo: Path, revision: str) -> dict[Path, bytes]:
     result = subprocess.run(
         [
             "git", "ls-tree", "-rz", revision, "--", "Makefile",
+            *sorted(path.as_posix() for path in ROOT_CONSUMERS),
             *sorted(SCAN_ROOTS),
         ],
         cwd=repo,
@@ -672,8 +791,18 @@ def merge_evidence(
         previous = old_by_id.get(row["id"])
         if previous is None:
             continue
+        require_new_embedded_review = (
+            row.get("embedded_inventory_status") == "open"
+            and previous.get("embedded_inventory_status") != "reviewed"
+        )
         for field, value in previous.items():
             if field not in FROZEN_ROW_FIELDS:
+                if require_new_embedded_review and field in {
+                    "embedded_inventory_status",
+                    "embedded_inventory_reviews",
+                    "embedded_programs",
+                }:
+                    continue
                 row[field] = value
     return merged
 

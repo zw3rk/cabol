@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 import sys
@@ -43,7 +44,9 @@ def audit_document(document: dict[str, object]) -> list[str]:
     return errors
 
 
-def audit_repository(repo: Path, document: dict[str, object]) -> list[str]:
+def audit_repository(
+    repo: Path, document: dict[str, object], *, check_worktrees: bool = False
+) -> list[str]:
     errors = audit_document(document)
     writers = document.get("writers")
     if not isinstance(writers, dict):
@@ -61,7 +64,7 @@ def audit_repository(repo: Path, document: dict[str, object]) -> list[str]:
             errors.append(f"{writer}: missing or duplicate worktree")
         else:
             worktrees.add(worktree)
-            if not Path(worktree).is_dir():
+            if check_worktrees and not Path(worktree).is_dir():
                 errors.append(f"{writer}: worktree does not exist: {worktree}")
         if not isinstance(branch, str) or branch in branches:
             errors.append(f"{writer}: missing or duplicate branch")
@@ -78,14 +81,21 @@ def audit_repository(repo: Path, document: dict[str, object]) -> list[str]:
     return errors
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--preflight",
+        action="store_true",
+        help="also require this campaign's absolute worktree paths to exist",
+    )
+    args = parser.parse_args(argv)
     repo = Path.cwd()
     path = repo / ACL
     if not path.is_file():
         print(f"missing write ACL: {ACL}", file=sys.stderr)
         return 1
     document = json.loads(path.read_text(encoding="utf-8"))
-    errors = audit_repository(repo, document)
+    errors = audit_repository(repo, document, check_worktrees=args.preflight)
     if errors:
         for error in errors:
             print(error, file=sys.stderr)

@@ -35,6 +35,27 @@ class LockedSurfaceWriteAclTest(unittest.TestCase):
         }
         self.assertEqual(acl.audit_document(document), [])
 
+    def test_portable_audit_does_not_require_campaign_worktrees(self) -> None:
+        writers = {
+            writer: {
+                "branch": f"campaign/{writer}",
+                "worktree": f"/absent/on/another/host/{writer}",
+                "first_package_paths": [],
+                "new_paths": [],
+            }
+            for writer in acl.EXPECTED_WRITERS
+        }
+        document = {"writers": writers}
+        self.assertEqual(acl.audit_repository(Path.cwd(), document), [])
+        self.assertTrue(
+            any(
+                "worktree does not exist" in error
+                for error in acl.audit_repository(
+                    Path.cwd(), document, check_worktrees=True
+                )
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -32,22 +32,27 @@ foreign comment and declaration syntax, and unresolved or ambiguous imports.
 Renaming user bindings must not change meaning. Every artifact accepts one raw
 Data argument and returns actual UPLC Unit on success.
 
-## Stage 0 baseline census R2
+## Stage 0 baseline census R3
 
-`STAGE0-BASELINE-CENSUS-R2` owns every ledger field whose
+`STAGE0-BASELINE-CENSUS-R3` owns every ledger field whose
 `baseline_status` is `open`. The affected language lane reads language-owned
 rows. The controller reads `shared:` rows and writes the registry. For each
 row, the package records the exact current public route and invocation,
 purpose, ABI, positive and negative behavior, required syntax and module
-features, and command or source evidence. A row can remain open at the Stage 0
-gate only when its `open_dependencies` entry names its owner, this package, and
-the exact missing evidence. It cannot contain a generic placeholder.
+features, and command or source-review evidence. These facts must be present
+even when the row still needs a later measured command. A row can remain open
+at the Stage 0 gate only when its `open_dependencies` entry names the exact row,
+owner, bounded package, unresolved question, required evidence, and pinned
+evidence source. It cannot contain a generic placeholder.
 
 For a token-discovered consumer, the package identifies every embedded program
 with a stable local ID, exact line range and byte hash, or records that the hit
 is only prose or a path reference. Stage 0 cannot close while an
 `embedded_inventory_status` is `open`. This package is read-only for language
 lanes; the controller applies their reviewed structured reports to the ledger.
+Ownership does not exempt a host file from this review. Source literals,
+deterministically assembled source, and display copies inside language-owned
+tests, APIs, and documentation receive the same embedded-program records.
 
 ## Controller substrate order
 
@@ -84,6 +89,17 @@ Packages:
    failure, CABOL optional branching, checked-cast failure, and success as
    separate effects. Validate a full signer list before membership. Validate
    both complete interval bounds before projecting its effective lower bound.
+   Before these guards use `chooseData`, correct the raw UPLC primitive to its
+   Data-plus-five-branches contract and return the selected value unchanged.
+   Keep CABOL's characterized seven-source-argument form behind an explicit
+   CABOL-owned compatibility adapter. This package owns the necessary exact
+   edits in `src/backend/eval_reference.ml`,
+   `src/uplc/{codegen_textual.ml,validator.ml}`, their interfaces where needed,
+   `test/backend/test_backend.ml`, and focused new primitive tests. Recheck the
+   direct consumers in `src/cps/{cps_ast.ml,cps_ast.mli,cps_pp.ml,transform.ml}`,
+   `test/cardalog/retained_uplc.ml`, and
+   `test/reg_H5_seven_builtins_exposed.ml`. Freeze a disjoint exact manifest
+   before this second package starts.
 3. `SUBSTRATE-MODULES-R1`: define versioned product modules, nominal identities,
    codec layouts, checked views, search order, ambiguity/cycle errors, install
    layout, and explicit checked-IR evidence. Names remain ordinary resolved
@@ -122,9 +138,16 @@ Write ACL:
 
 The first package's exact write set is `src/parser/{lexer.mll,parser.mly,
 parse.ml,parse.mli,error_report.ml,hierarchy_builder.ml,syntax_helper.ml,dune}`,
-`src/common/{ast.ml,ast.mli,ast_pp.ml,ast_pp.mli}`, `test/dune`, and the new
-`test/reg_locked_cabol_fc01.ml`. Later packages receive a new immutable exact
-manifest before dispatch; this broad lane ACL is only their ownership ceiling.
+`src/common/{ast.ml,ast.mli,ast_pp.ml,ast_pp.mli}`,
+`src/cps/field_analysis.ml`, `src/lsp/{cabol_lsp_server.ml,lsp_inlay.ml,
+lsp_utils.ml}`, `src/test_set_debug.ml`,
+`src/validation/{type_checker.ml,validator.ml}`, `test/dune`,
+`test/lsp/test_linkage_symbols.ml`, `test/reg_M1_M2_validator.ml`, and the new
+`test/reg_locked_cabol_fc01.ml`. This is the exhaustive current set of direct
+`level_number` constructor consumers found at the frozen base. The package must
+run a fresh exhaustive-constructor search before commit. Later packages receive
+a new immutable exact manifest before dispatch; this broad lane ACL is only
+their ownership ceiling.
 
 Packages:
 
@@ -141,6 +164,21 @@ Packages:
    its normal CLI/LSP routes; retain artifact, source map, and raw-vector proof.
 5. `CABOL-CORPUS-R1+`: resolve every CABOL ledger row, migrate all supported
    sources and consumers, and retire bypass routes only after replacement proof.
+
+The first-package focused gate is:
+
+```sh
+timeout --kill-after=30s 1200 dune build -j 1 \
+  test/reg_locked_cabol_fc01.exe test/reg_M1_M2_validator.exe \
+  test/lsp/test_linkage_symbols.exe
+OUNIT_RUNNER=sequential timeout --kill-after=10s 300 \
+  dune exec -j 1 test/reg_locked_cabol_fc01.exe -- -runner sequential
+OUNIT_RUNNER=sequential timeout --kill-after=10s 300 \
+  dune exec -j 1 test/reg_M1_M2_validator.exe -- -runner sequential
+```
+
+The build-only legacy LSP executable is supplemented by the new locked OUnit
+suite; its hard-coded local smoke invocation is not qualification evidence.
 
 ## PasCard lane
 

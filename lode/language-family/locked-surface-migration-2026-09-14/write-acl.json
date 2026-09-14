@@ -34,6 +34,10 @@
         "src/common/ast.mli",
         "src/common/ast_pp.ml",
         "src/common/ast_pp.mli",
+        "src/cps/field_analysis.ml",
+        "src/lsp/cabol_lsp_server.ml",
+        "src/lsp/lsp_inlay.ml",
+        "src/lsp/lsp_utils.ml",
         "src/parser/dune",
         "src/parser/error_report.ml",
         "src/parser/hierarchy_builder.ml",
@@ -42,7 +46,12 @@
         "src/parser/parse.mli",
         "src/parser/parser.mly",
         "src/parser/syntax_helper.ml",
+        "src/test_set_debug.ml",
+        "src/validation/type_checker.ml",
+        "src/validation/validator.ml",
         "test/dune",
+        "test/lsp/test_linkage_symbols.ml",
+        "test/reg_M1_M2_validator.ml",
         "test/reg_locked_cabol_fc01.ml"
       ],
       "new_paths": [
