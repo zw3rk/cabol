@@ -22,7 +22,18 @@
   here so the purpose-completeness roadmap work (non-Spending lowering)
   resolves it; not a silent drop.
 
-## 2026-09-13 NEW CRITICAL — CABOL vesting golden wrongly rejects deadline < range_start — OPEN
+## 2026-09-13 NEW CRITICAL — CABOL vesting golden wrongly rejects deadline < range_start — RESOLVED (2026-09-14)
+
+- **RESOLVED (2026-09-14)**: root cause was NOT the vesting lowering —
+  the equivalence HARNESS encoded the interval Bound closure as a
+  bytestring (`B #01`) instead of canonical constructor Data
+  (`Constr 1 []`). The closure-honoring TIME-RANGE lowering (2026-08-21)
+  correctly forces the closure via UnConstrData, so accept-corner
+  scenarios died in the walk while reject corners masked it at verdict
+  level. Fixed by canonicalizing the closure encoding in the harness
+  (test/equivalence/test_equivalence.ml b88d96f0c) and the two dev
+  scripts with legacy shapes; equivalence suite 15/15 green, full
+  @runtest green.
 
 - **Discovered** by the equivalence suite's verdict-level L55 comparison
   (previously masked by dual-Error agreement): for property-generated
