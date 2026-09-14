@@ -775,6 +775,11 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             open_dependencies=None,
         )
         self.assertTrue(any("unknown open dependency" in error for error in errors))
+        document, row = self.reconciliation_row()
+        row["embedded_programs"] = None
+        self.assertTrue(
+            any("programs must be a list" in error for error in ledger.audit_document(document))
+        )
 
     def test_typed_product_cannot_produce_itself(self) -> None:
         occurrence = self.authority_occurrence()
@@ -850,6 +855,16 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         )
         self.assertTrue(any("result type" in error for error in errors))
         self.assertTrue(any("contains a cycle" in error for error in errors))
+
+    def test_source_manifest_does_not_validate_authority_producer_ids(self) -> None:
+        document, row = self.reconciliation_row()
+        row["reconciliation"]["typed_products"] = [{
+            "id": "product-1",
+            "type": "Checked.program",
+            "producer_occurrence_id": "sink:producer:1",
+        }]
+        errors = ledger.audit_document(document)
+        self.assertFalse(any("unknown producer occurrence" in error for error in errors))
 
     def test_malformed_occurrence_values_are_reported_without_crashing(self) -> None:
         occurrence = self.authority_occurrence()

@@ -494,17 +494,7 @@ def _audit_reconciliation(
         errors.append(f"{prefix} must be an object")
         return
     registry = reconciliation.get("sink_registry")
-    occurrence_items = occurrences if isinstance(occurrences, list) else []
-    known_occurrences = {
-        _authority_occurrence_id(item)
-        for item in occurrence_items
-        if isinstance(item, dict)
-        and _stable_string(_authority_occurrence_id(item))
-    }
-    _typed_product_registry(
-        reconciliation.get("typed_products"), errors, prefix,
-        known_occurrences if isinstance(occurrences, list) else None,
-    )
+    _typed_product_registry(reconciliation.get("typed_products"), errors, prefix)
     if (
         not isinstance(registry, dict)
         or not isinstance(registry.get("version"), str)
@@ -690,7 +680,9 @@ def _audit_reconciliation(
     for target in sorted(assembly_ids - referenced_assembly_ids):
         errors.append(f"{prefix} orphan assembly {target}")
 
-    if isinstance(programs, list):
+    if not isinstance(programs, list):
+        errors.append(f"{prefix} programs must be a list")
+    else:
         known_programs = {p.get("local_id") for p in programs if isinstance(p, dict) and isinstance(p.get("local_id"), str)}
         for program in programs:
             if not isinstance(program, dict):
