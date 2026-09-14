@@ -75,8 +75,8 @@
   certifying, rewarding, voting, and proposing contexts contain different role-specific
   data. Purpose is therefore required semantic information, but it needs no dedicated
   statement. It appears exactly once in the most natural boundary form for each language:
-  a checked ScriptInfo narrowing, a constructor-bearing CABOL LINKAGE description, an AdaBasic validator
-  header, a CardaLog validator directive, or a Karda schema field. The compiler resolves
+  a checked ScriptInfo narrowing, a constructor-bearing CABOL LINKAGE description, an AdaBasic purpose-first validator
+  header, a CardaLog clause-head pattern, or a Karda schema field. The compiler resolves
   declared types and modules; it never derives purpose from identifier spelling.</p>
   <p><b>Plutus V3 wire fact:</b> purpose is the constructor of the third
   <code>ScriptContext</code> field. It is not another field or an off-chain label.</p>
@@ -134,7 +134,7 @@ Breaking grammar or behavior changes still need the required project sign-off.</
   <tr><td>LD-P3</td><td>PasCard</td><td>PaymentKeyHash values use an explicit typed constructor.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-P4</td><td>PasCard</td><td>Inclusive Pascal subranges become canonical.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-A2</td><td>AdaBasic</td><td>Unsupported constructs fail during checking at their source span.</td><td class="approved">Approve</td></tr>
-  <tr><td>LD-A3</td><td>AdaBasic</td><td>Ledger operations become explicit BASIC expressions or predicates.</td><td class="revise">Replace old syntax</td></tr>
+  <tr><td>LD-A3</td><td>AdaBasic</td><td>The boundary uses English-like declarations; policy uses typed BASIC expressions.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-A4</td><td>AdaBasic</td><td>ELSE is optional; END IF stays mandatory.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-D1</td><td>CardaLog</td><td>Bounded typed policy Horn subset, written as Prolog.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-D3</td><td>CardaLog</td><td>Typed Prolog declarations keep modes and determinism separate.</td><td class="reject">Reject old wording</td></tr>
@@ -291,38 +291,80 @@ a conditional cast or accepts a path that bypasses it.</p>
 
 <h3>AdaBasic</h3>
 <pre><code>CONTRACT FamilyVestingClaim
-TARGET Cardano.PlutusV3
-IMPORT Cardano.PlutusV3
-IMPORT VestingDatumV1
-VALIDATOR Claim SPENDING
-CONTEXT Ctx AS Cardano.PlutusV3.SCRIPTCONTEXT
-REQUIRED DATUM ClaimDatum AS VestingDatumV1.VestingDatum
+TARGET PlutusV3
+USES VestingDatumV1
 
-REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, ClaimDatum.Beneficiary)
-REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.Validity, ClaimDatum.Deadline)
-ACCEPT
+SPENDING VALIDATOR Claim
+    CONTEXT Ctx
+    DATUM ClaimDatum AS VestingDatum REQUIRED
+
+    ' The beneficiary must sign, and the deadline must have passed.
+    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    REQUIRE Ctx.ValidityStart &gt;= ClaimDatum.Deadline
+
+    ACCEPT
 END VALIDATOR
 END CONTRACT</code></pre>
+<p class="small"><code>TARGET PlutusV3</code> selects the versioned ledger ABI and
+its standard context interface. <code>USES VestingDatumV1</code> resolves that module
+and makes its exported names available; a missing or ambiguous
+<code>VestingDatum</code> is a located error. <code>SPENDING VALIDATOR Claim</code>
+declares one entry and requires ScriptInfo constructor 1. <code>CONTEXT Ctx</code>
+binds the one raw ScriptContext argument. Its type comes from the stated target, never
+from the spelling <code>Ctx</code>. The datum declaration requires Spending's datum,
+checks it as <code>VestingDatum</code>, and rejects Nothing or malformed data before the
+first policy statement.</p>
+<p class="small"><code>Ctx.Signers</code> and <code>Ctx.ValidityStart</code> are declared
+members of the PlutusV3 context interface. They are not identifier conventions.
+<code>Signers</code> is TxInfo field 8 as a checked list of
+<code>PaymentKeyHash</code>; all elements are validated and <code>IN</code> is ordinary
+typed membership with no hidden maximum. <code>ValidityStart</code> returns the finite
+effective lower bound as arbitrary-precision <code>PosixTime</code>: closed
+<code>t</code> becomes <code>t</code>, and open <code>t</code> becomes
+<code>t + 1</code> millisecond. Evaluating it rejects an infinite or malformed lower
+bound. The full validity interval remains available as a separate context member.</p>
 
 <h3>CardaLog</h3>
-<pre><code>% A named Prolog rule holds exactly when the claim policy holds.
+<pre><code>:- module(family_vesting_claim, [claim/1]).
 :- use_module(cardano_plutus_v3).
 :- use_module(vesting_datum_v1).
-:- plutus(v3).
-:- validator(claim/1, spending).
-:- argument(claim/1, 1, script_context, in).
-:- context(claim/1, cardano_plutus_v3:script_context/1).
-:- datum(claim/1, required,
-         vesting_datum_v1:vesting_datum/2).
-:- determinism(claim/1, semidet).
-:- traversal_bound(signer/2, signatories_of(1)).
 
-claim(Ctx) :-
-    datum(Ctx, vesting_datum(Beneficiary, Deadline)),
-    tx(Ctx, Tx),
-    signer(Tx, Beneficiary),
-    validity_from(Tx, From),
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator.
+claim(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_datum(Beneficiary, Deadline)))
+    )
+) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_validity_start(TxInfo, From),
     From &gt;= Deadline.</code></pre>
+<p class="small"><code>module/2</code>, <code>use_module/1</code>, predicate indicators,
+directives, compound terms, underscore-prefixed ignored variables, a clause, conjunction,
+and the final period keep ordinary Prolog form. <code>export_validator/1</code> separately
+selects the UPLC entry and requires one input with semidet success: a solution accepts;
+no solution rejects. With this sole clause, a non-Spending purpose or Nothing fails the
+head match. A later matching clause could still succeed if the source added one.</p>
+<p class="small">The imported modules declare the checked boundary schemas and ledger
+relations. Prolog compound terms do not gain global wire meaning from their functor names.
+The checker interprets these constructors only in the exported entry position through
+the resolved schemas. <code>script_context/3</code> checks the three outer fields;
+<code>spending_script/2</code>, <code>just/1</code>, and
+<code>vesting_datum/2</code> expose purpose, presence, and datum shape in the head.
+<code>TxInfo</code> and <code>_TxOutRef</code> remain typed opaque values rather than
+claims that their complete nested wire shapes appear here.</p>
+<p class="small">The structural traversal bound covers every signatory in argument 1 and
+adds no signer cap. A literal bound such as <code>10</code> instead declares a real policy
+limit: exceeding it must fail closed and must never truncate the relation. FC01 does not
+have that limit. <code>tx_validity_start/2</code> produces a ground arbitrary-precision
+integer, using the same closed <code>t</code> and open <code>t + 1</code> rules as the other
+frontends. It fails for an infinite or malformed lower bound and supplies no sentinel.</p>
 
 <h3>Karda</h3>
 <pre><code>/ q-style metadata and function application
@@ -345,7 +387,7 @@ claim:{[ctx]
  };
 validator[`claim;claimSchema]</code></pre>
 <p class="small">The CABOL inline LINKAGE record, PasCard checked cast expressions,
-AdaBasic <code>REQUIRED DATUM</code>, CardaLog directives, and Karda schema registration
+AdaBasic <code>DATUM ... REQUIRED</code>, CardaLog entry-head patterns, and Karda schema registration
 are proposed extensions. They keep boundary validation visible once without putting
 wire-decoder plumbing in each policy body. Each still requires its named Astra grammar
 review before implementation.</p>
@@ -591,9 +633,10 @@ end.</code></pre>
 </div></section>
 
 <section id="adabasic"><h2>AdaBasic actions</h2>
-<p>AdaBasic stays BASIC-shaped. It uses CONTRACT, TARGET, TYPE, VALIDATOR, PARAMETER,
-REQUIRE, structured IF, SELECT CASE, ACCEPT, and REJECT. It does not use COBOL
-divisions, Pascal declarations, Prolog clauses, or q operators.</p>
+<p>AdaBasic stays BASIC-shaped. It uses CONTRACT, TARGET, USES, TYPE, VALIDATOR,
+CONTEXT, DATUM, REQUIRE, structured IF, SELECT CASE, ACCEPT, and REJECT. Apostrophe
+and REM introduce comments. COBOL <code>*&gt;</code> is a foreign token and fails at its
+source span.</p>
 <h3 class="action" id="ld-a2"><span class="id">LD-A2</span>Unsupported lowering fails during checking</h3>
 <div class="card">
   <p>If a parsed and typed construct has no supported lowering, the checker rejects it
@@ -605,32 +648,49 @@ SELECT CASE over ChoiceValue has no supported lowering for this body shape.
      |   ^</code></pre>
   <p>The message uses AdaBasic terms and explains the supported replacement.</p>
 </div>
-<h3 class="action" id="ld-a3"><span class="id">LD-A3</span>Explicit BASIC ledger predicates</h3>
+<h3 class="action" id="ld-a3"><span class="id">LD-A3</span>English-like boundary declarations and BASIC expressions</h3>
 <div class="card">
-  <pre><code>CONTRACT ThresholdClaim
-TARGET Cardano.PlutusV3
-IMPORT Cardano.PlutusV3
-IMPORT VestingDatumV1
-TYPE SignerList
-  Count AS Integer
-  Items(0 TO 7) AS PaymentKeyHash
-END TYPE
-CONST MinimumPaid AS Integer = 40
-VALIDATOR Claim SPENDING
-CONTEXT Ctx AS Cardano.PlutusV3.SCRIPTCONTEXT
-REQUIRED DATUM ClaimDatum AS VestingDatumV1.VestingDatum
-REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, ClaimDatum.Beneficiary)
-REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.Validity, ClaimDatum.Deadline)
-REQUIRE VALUE_PAID_TO_AT_LEAST(Ctx.Transaction.Outputs, ClaimDatum.Beneficiary, MinimumPaid)
-REQUIRE SIGNATORY_COUNT_AT_LEAST(Ctx.Transaction.Signers, 2)
-ACCEPT
+  <pre><code>CONTRACT FamilyVestingClaim
+TARGET PlutusV3
+USES VestingDatumV1
+
+SPENDING VALIDATOR Claim
+    CONTEXT Ctx
+    DATUM ClaimDatum AS VestingDatum REQUIRED
+
+    ' Policy is written as checked BASIC expressions.
+    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    REQUIRE Ctx.ValidityStart &gt;= ClaimDatum.Deadline
+
+    ACCEPT
 END VALIDATOR
 END CONTRACT</code></pre>
-  <p>Every predicate documents its operand types. Identity and collection bounds appear
-  in declarations. Names such as <code>Beneficiary</code> and <code>Outputs</code> do
-  not acquire Cardano meaning by spelling. <code>VALIDATOR Claim SPENDING</code> states
-  purpose once. <code>REQUIRED DATUM</code> declares the codec-backed boundary binding;
-  it does not create another ledger argument or insert a procedural decoder call.</p>
+  <table><thead><tr><th>Source declaration</th><th>Checked meaning</th></tr></thead><tbody>
+    <tr><td><code>TARGET PlutusV3</code></td><td>Select the versioned V3 ABI and standard context interface.</td></tr>
+    <tr><td><code>USES VestingDatumV1</code></td><td>Resolve one module and its exported types. Missing or ambiguous unqualified names fail checking.</td></tr>
+    <tr><td><code>SPENDING VALIDATOR Claim</code></td><td>Declare one named entry and require the Spending ScriptInfo constructor.</td></tr>
+    <tr><td><code>CONTEXT Ctx</code></td><td>Bind the one raw ledger argument with the target's ScriptContext type. Renaming <code>Ctx</code> changes no semantics.</td></tr>
+    <tr><td><code>DATUM ClaimDatum AS VestingDatum REQUIRED</code></td><td>Take Spending's datum, require its presence, and decode it with the named exported type before policy execution.</td></tr>
+  </tbody></table>
+  <p>These declarations replace repeated decoder calls with one visible checked
+  boundary. Nothing, a wrong purpose, a malformed datum, an unresolved type, or an
+  ambiguous type rejects at the responsible declaration span. No partly decoded value
+  reaches the body.</p>
+  <p><code>Ctx.Signers</code> is the target-declared projection of
+  <code>TxInfo.signatories</code>. Its type is <code>LIST OF PaymentKeyHash</code>.
+  Generated runtime checks validate the complete list before membership is evaluated,
+  including elements after a match.
+  <code>IN</code> is the ordinary typed membership operator and is not recognized only
+  for this statement shape.</p>
+  <p><code>Ctx.ValidityStart</code> is a checked <code>PosixTime</code> property of the
+  target interface. A finite closed lower bound <code>t</code> returns <code>t</code>; a
+  finite open lower bound returns <code>t + 1</code> millisecond. Infinite and malformed
+  lower bounds reject when the property is evaluated. It never reads wall-clock time,
+  supplies a default, or uses a sentinel integer. Code that handles unbounded ranges
+  uses the separately exposed full validity interval.</p>
+  <p><code>USES</code> is an AdaBasic module declaration. The grammar accepts one module
+  name per line and has no Pascal comma list or semicolon. AdaBasic comments start with
+  apostrophe or REM; the CABOL <code>*&gt;</code> marker is rejected.</p>
 </div>
 <h3 class="action" id="ld-a4"><span class="id">LD-A4</span>ELSE is optional</h3>
 <div class="card">
@@ -661,28 +721,47 @@ comments, and compound terms. On-chain typing and bounds use Prolog-shaped direc
   <p>Describe CardaLog as a bounded typed policy Horn subset of Prolog. Do not claim
   unrestricted Prolog or general SLD search. The allowed term forms, negation rule,
   arithmetic relations, search depth, row bounds, and aggregation bounds are published.</p>
-  <pre><code>:- use_module(cardano_plutus_v3).
+  <pre><code>:- module(family_vesting_claim, [claim/1]).
+:- use_module(cardano_plutus_v3).
 :- use_module(vesting_datum_v1).
-:- validator(claim/1, spending).
-:- argument(claim/1, 1, script_context, in).
-:- context(claim/1, cardano_plutus_v3:script_context/1).
-:- datum(claim/1, required,
-         vesting_datum_v1:vesting_datum/2).
-:- determinism(claim/1, semidet).
-:- traversal_bound(signer/2, signatories_of(1)).
 
-claim(Ctx) :-
-    datum(Ctx, vesting_datum(Beneficiary, Deadline)),
-    tx(Ctx, Tx),
-    signer(Tx, Beneficiary),
-    validity_from(Tx, From),
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Match a spending context containing the required vesting datum.
+claim(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(
+            _TxOutRef,
+            just(vesting_datum(Beneficiary, Deadline))
+        )
+    )
+) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_validity_start(TxInfo, From),
     From &gt;= Deadline.</code></pre>
-  <p>The entry, purpose, one-argument ABI, context codec, datum shape, determinism, and
-  finite limits are source-visible. The
-  planner reports their source spans and selected finite plan. It does not derive them
-  from predicate names, clause order, or fixture size. The semidet signer relation hides
-  list plumbing but not search: its declared traversal ends at the signatory collection
-  in argument 1. It does not cap signer count.</p>
+  <p><code>module/2</code> controls ordinary Prolog visibility.
+  <code>export_validator/1</code> separately selects the on-chain entry. It gives the
+  exported predicate one ground V3 context argument, requires semidet behavior, and maps
+  a solution to acceptance and no solution to rejection. It never derives a role from
+  the atom <code>claim</code>.</p>
+  <p>The sole clause head exposes the exact context path used by this policy. Imported
+  CardaLog schemas supply tags, arities, and field types: context tag 0 and arity 3,
+  Spending tag 1 and arity 2, Just tag 0 and arity 1, and vesting datum tag 0 and arity 2.
+  They also check the bound 16-field <code>TxInfo</code> and output reference. A head
+  mismatch is ordinary clause failure. Another clause may still succeed if the source
+  contains one.</p>
+  <p>The planner reports each bound's source span and selected finite plan. The structural
+  signer bound ends at the signatory collection in argument 1 and does not cap its
+  length. A numeric bound is a source-visible policy maximum, not an optimization hint.
+  Lists above it fail closed before relation evaluation.</p>
+  <p>In Prolog, <code>_Redeemer</code> and <code>_TxOutRef</code> are named variables whose
+  singleton warnings are suppressed. Repeating either name would share the variable.
+  Bare <code>_</code> creates an independent anonymous variable each time. None of these
+  forms bypasses validation of its enclosing schema.</p>
 </div>
 
 <h3 class="action" id="ld-d3"><span class="id">LD-D3</span>Modes and determinism are separate</h3>
@@ -690,20 +769,26 @@ claim(Ctx) :-
   <p>Use Prolog-shaped directives. Do not import Mercury declaration syntax.
   <code>in</code> and <code>out</code> describe argument instantiation. <code>det</code>,
   <code>semidet</code>, <code>multi</code>, and <code>nondet</code> describe result count.</p>
-  <pre><code>:- predicate(tx_signatory/2).
-:- argument(tx_signatory/2, 1, tx_info, in).
-:- argument(tx_signatory/2, 2, payment_key_hash, out).
-:- determinism(tx_signatory/2, nondet).
+  <pre><code>:- predicate(tx_signer_candidate/2).
+:- argument(tx_signer_candidate/2, 1, tx_info, in).
+:- argument(tx_signer_candidate/2, 2, payment_key_hash, out).
+:- determinism(tx_signer_candidate/2, nondet).
 
-:- predicate(signer/2).
-:- argument(signer/2, 1, tx_info, in).
-:- argument(signer/2, 2, payment_key_hash, in).
-:- determinism(signer/2, semidet).</code></pre>
+:- predicate(required_signer/2).
+:- argument(required_signer/2, 1, tx_info, in).
+:- argument(required_signer/2, 2, payment_key_hash, in).
+:- determinism(required_signer/2, semidet).</code></pre>
   <p>A signer test consumes a key, so it is <code>in</code> and <code>semidet</code>. A
   transaction signer enumerator consumes an explicit transaction and produces keys, so
   the key is <code>out</code> and finite
   <code>nondet</code>. The checker validates both declarations. It rejects unbound input,
   unsafe negation, false determinism, or an enumeration without an explicit bound.</p>
+  <p>Relations imported from <code>cardano_plutus_v3</code>, including
+  <code>tx_signer/2</code> and <code>tx_validity_start/2</code>, already carry checked
+  signatures, modes, and determinism in that module. A contract does not repeat them.
+  The <code>export_validator/1</code> contract likewise supplies the fixed entry mode and
+  semidet requirement for <code>claim/1</code>. These local directives remain available
+  for user-defined relations.</p>
 </div>
 
 <h3 class="action" id="ld-d4"><span class="id">LD-D4</span>Typed payment-key term</h3>
@@ -714,12 +799,12 @@ claim(Ctx) :-
 
 allow(Tx, Key) :-
     beneficiary(Key),
-    signer(Tx, Key).</code></pre>
+    tx_signer(Tx, Key).</code></pre>
   <p><code>pkh/1</code> validates exactly 56 hexadecimal characters and stores the decoded
   28-byte value. It does not hash, pad, truncate, or reinterpret text. Variables may
   carry that type through declared predicate arguments. Only source constants need the
   constructor. Ordinary Prolog atoms keep ordinary atom meaning.</p>
-  <p><code>allow(Tx, Key) :- Key = beneficiary, signer(Tx, Key).</code> is wrong: it unifies
+  <p><code>allow(Tx, Key) :- Key = beneficiary, tx_signer(Tx, Key).</code> is wrong: it unifies
   <code>Key</code> with the atom <code>beneficiary</code>. It does not call
   <code>beneficiary/1</code>.</p>
 </div></section>
@@ -800,8 +885,8 @@ validator[`claim;claimSchema]</code></pre>
 <table><thead><tr><th>Lane</th><th>Isolated ACL</th><th>Ordered work</th><th>Astra gate</th></tr></thead><tbody>
   <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>C1 → C2 → C3 → C4 → C5 → C7</td><td>fixed/free columns; inline TAG and positional LINKAGE rules; SET false values; loop control</td></tr>
   <tr><td>PasCard</td><td><code>src/pascard/</code>, <code>test/pascard/</code>, <code>examples/pascard/</code>, <code>examples/family/contracts/*/pascard/</code></td><td>P2 → P4 → P3 → examples</td><td>entry ABI, narrowing dominance, bounded-array form, PaymentKeyHash constructor</td></tr>
-  <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>A2 → A3 → A4 → examples</td><td>predicate inventory, constant identity form, terminal-flow proof</td></tr>
-  <tr><td>CardaLog</td><td><code>src/cardalog/</code>, <code>test/cardalog/</code>, <code>examples/cardalog/</code>, <code>examples/family/contracts/*/cardalog/</code></td><td>D1 → D3 → D4 → examples</td><td>Prolog directive grammar, modes/determinism, bounded planner semantics</td></tr>
+  <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>A2 → A3 boundary declarations → A3 expressions → A4 → examples</td><td>TARGET and USES resolution; purpose-first entry; context and datum roles; context-property failure semantics; constant identity form; terminal-flow proof</td></tr>
+  <tr><td>CardaLog</td><td><code>src/cardalog/</code>, <code>test/cardalog/</code>, <code>examples/cardalog/</code>, <code>examples/family/contracts/*/cardalog/</code></td><td>D1 modules and entry-head schemas → D3 → D4 → examples</td><td>Prolog module and predicate-indicator grammar; schema-scoped constructor patterns; validator success contract; modes/determinism; structural and numeric bounds</td></tr>
   <tr><td>Karda</td><td><code>src/karda/</code>, <code>test/karda/</code>, <code>examples/karda/</code>, <code>examples/family/contracts/*/karda/</code></td><td>K1 → K2 → K3 → examples</td><td>q/K boundary, entry schema, byte vector and comment syntax</td></tr>
 </tbody></table>
 
@@ -871,9 +956,11 @@ question does not merge.</p>
 <h3>Required cross-language conformance matrix</h3>
 <table><thead><tr><th>Gate</th><th>Required proof</th></tr></thead><tbody>
   <tr><td>Native parse</td><td>Each canonical example parses only with its selected frontend.</td></tr>
-  <tr><td>Foreign rejection</td><td>Representative Pascal, BASIC, Prolog, q/K, and COBOL constructs are rejected by every other frontend at the first foreign token.</td></tr>
-  <tr><td>Explicit ABI</td><td>Removing purpose, entry, required role, bound, identity type, or decoder declaration produces a located error. PasCard rejects conditional, unreachable, conflicting, and post-accept entry narrowings. CABOL rejects access to an OPTIONAL payload unless <code>IS NOT OMITTED</code> dominates it.</td></tr>
-  <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Tests cover closed equality, closed earlier/later, values outside the signed 64-bit range, open boundaries on both sides after the existing +1 normalization, malformed validity, and signer lists above teaching-example sizes.</td></tr>
+  <tr><td>Foreign rejection</td><td>Representative Pascal, BASIC, Prolog, q/K, and COBOL constructs are rejected by every other frontend at the first foreign token. AdaBasic accepts apostrophe and REM comments and rejects CABOL <code>*&gt;</code>.</td></tr>
+  <tr><td>Explicit ABI</td><td>Removing purpose, entry, required role, bound, identity type, or decoder declaration produces a located error. PasCard rejects conditional, unreachable, conflicting, and post-accept entry narrowings. CABOL rejects access to an OPTIONAL payload unless <code>IS NOT OMITTED</code> dominates it. AdaBasic gives <code>CONTEXT</code> its type only from the explicit TARGET and gives <code>DATUM</code> its source only from the explicit SPENDING entry.</td></tr>
+  <tr><td>AdaBasic boundary</td><td>Tests cover missing and unknown targets, missing and ambiguous USES exports, renamed context and datum binders, wrong purpose, absent and malformed datum, wrong membership operand types, a malformed signer after a matching signer, empty and long signer lists, and unknown context members. The checker handles each expression compositionally rather than matching the FC01 statement text.</td></tr>
+  <tr><td>CardaLog boundary</td><td>Tests cover every nested constructor's correct and wrong tag and arity; Spending versus another purpose; Just versus Nothing; malformed datum, TxInfo, and ignored output reference; missing and conflicting schema imports; wrong exported arity; undeclared functors; named underscore sharing versus bare anonymous variables; alternative clauses; and a comparison before its variables are ground. A separate numeric-bound test covers lists of length ten and eleven with a matching signer first and last.</td></tr>
+  <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Tests cover closed equality, closed earlier/later, values outside the signed 64-bit range, open boundaries on both sides after the existing +1 normalization, infinite and malformed validity, and signer lists above teaching-example sizes.</td></tr>
   <tr><td>Identity safety</td><td>Full 28-byte values pass; malformed, wrong-length, free, and wrong-type values fail. Renaming a CABOL data item preserves its type, while removing <code>USAGE PAYMENT-KEY-HASH</code> fails checking.</td></tr>
   <tr><td>CABOL wire shape</td><td>Direct-byte TxId passes and an invented nested TxId constructor fails. Tests cover all sixteen TxInfo positions, wrong tags, missing and extra fields, reordered named items, repeated FILLER positions, FC01 rejection of an omitted datum, malformed Maybe and Just payloads, guarded and unguarded OPTIONAL access, empty and long dynamic lists, invalid list elements, and one-based bounds checks.</td></tr>
   <tr><td>Determinism</td><td>The same source and toolchain yield byte-identical UPLC and source maps. Semantics-preserving reordering of independent declarations yields the same verdict and ABI; its source map follows the new positions. Reordering positional CABOL LINKAGE children changes the wire mapping and is not semantics-preserving.</td></tr>
@@ -898,10 +985,19 @@ typed AST shape, diagnostics, and examples.</p>
       cast-failure and dominance rules, exact ScriptContext parameter form,
       PaymentKeyHash constructor, and counted bounded-array declaration without adding
       a policy DSL.</li>
-  <li><b>AdaBasic:</b> approve the ledger-predicate inventory, native constant-identity
-      syntax, and terminal-flow rule after optional ELSE.</li>
-  <li><b>CardaLog:</b> approve Prolog-shaped entry, purpose, argument, mode, determinism,
-      and planner-bound directives. Confirm that no Mercury declaration grammar remains.</li>
+  <li><b>AdaBasic:</b> approve <code>TARGET PlutusV3</code> and one-module
+      <code>USES</code> resolution, the purpose-first validator header, target-typed
+      <code>CONTEXT</code>, required named <code>DATUM</code>, typed <code>IN</code>, and
+      the exact <code>Signers</code> and <code>ValidityStart</code> property contracts.
+      Confirm apostrophe and REM comments, CABOL-marker rejection, native constant
+      identity syntax, and the terminal-flow rule after optional ELSE.</li>
+  <li><b>CardaLog:</b> approve <code>module/2</code>, <code>use_module/1</code>, predicate
+      indicators, <code>export_validator/1</code>, schema-scoped compound-term patterns,
+      underscore variables, ordinary alternative-clause failure, ground arithmetic, and
+      structural versus numeric traversal bounds. Specify the module schema interface
+      without giving global meaning to a functor's spelling. Confirm that imported
+      relation contracts need no local repetition and that no Mercury declaration
+      grammar remains.</li>
   <li><b>Karda:</b> define the exact q/K subset, including comments, separators, entry
       schema, typed 28-byte vectors, projections, missing-key behavior, bounds, and reductions.
       Confirm that purpose remains explicit.</li>
