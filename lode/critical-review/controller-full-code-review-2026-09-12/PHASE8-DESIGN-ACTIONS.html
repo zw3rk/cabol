@@ -143,7 +143,7 @@ with migration notes, spec/doc updates, and retirement diagnostics — never
 silently.</p>
 <table>
   <tr><th>Action</th><th>Language</th><th>One-line change</th><th>Breaking?</th><th>Sign-off</th></tr>
-  <tr><td>FAM-1</td><td>all four</td><td>one canonical surface; auxiliaries → migration telemetry</td><td>yes</td><td></td></tr>
+  <tr><td>FAM-1</td><td>all four</td><td>one canonical surface; auxiliaries removed outright</td><td>yes</td><td></td></tr>
   <tr><td>FAM-2</td><td>all four</td><td>validated <code>pkh("hex")</code> everywhere; atoms never denote keys</td><td>yes</td><td></td></tr>
   <tr><td>LD-C1</td><td>CABOL</td><td>statement-anchored level/comment + loud cliff diagnostic</td><td>behavioral</td><td></td></tr>
   <tr><td>LD-C2</td><td>CABOL</td><td><code>SET id TO operand</code> retired; 88-writer keeps TRUE/FALSE</td><td>yes</td><td></td></tr>
@@ -200,11 +200,13 @@ validity_from(Tx, From), From &gt;= Deadline.</code></pre>
 <span class="c">%   subranges          → first-class declarations (LD-P4)</span>
 <span class="c">% route telemetry records: route=canonical, migrated_from=narrowing-v2</span></code></pre>
 
-<p class="impact"><b>Impact:</b> breaking for every auxiliary-surface source.
-Migration: the route telemetry (already recorded per compiled artifact) plus a
-<code>migrate</code> command that rewrites auxiliary-surface sources to canonical.
-The reference manual gains the "which surface when" table so the answer is never
-token-sniffing.</p>
+<p class="impact"><b>Impact (revised per user direction 2026-09-14):</b> breaking
+for every auxiliary-surface source — and since <b>nothing of any language has
+been released yet, there is no migration window</b>. The auxiliary surfaces are
+removed outright; sources on them are rewritten to canonical. Route telemetry
+survives only as provenance (which surface last compiled an artifact), not as a
+migration map. The reference manual still gains the "which surface when" table —
+as the record of what was removed.</p>
 </div>
 
 <h4>FAM-1 as accepted — the FC01 vesting claim end to end</h4>
@@ -216,25 +218,22 @@ today; only the source surface and the telemetry stamp change.</p>
 <pre><code><span class="c">% FC01 vesting claim — the only forward surface.
 % purpose: spending — derived from the datum/leg types (LD-K3 phase 2)</span>
 
-<span class="k">datum</span> <span class="k">record</span>
-  beneficiary : payment_key_hash
-  deadline    : integer
+<span class="k">entry</span> [datum : VestingDatum; ctx : ScriptContext]
+  <span class="c">* the runtime-provided arguments are EXPLICIT parameters — nothing
+  * ambient, nothing implicit. `datum` arrives as raw Data and is cast
+  * to the typed record; the cast is checked at the boundary and lowers
+  * to a no-op when the shape already matches.</span>
+  <span class="k">cast</span> vd : VestingDatum = datum
 
-<span class="c">% `datum record` DECLARES the datum's type once — the compiler derives
-% both the encoder (the deposit tx that locks the funds) and the
-% decoder (the projections in the legs), and checks the incoming datum
-% at the boundary (constructor index, arity, field types). No runtime
-% cast is needed inside the legs.</span>
-<span class="c">% `tx` is ambient: bound by the runtime from the script context.</span>
-<span class="c">% accessor glyph (backtick vs dot) is a sign-off decision — see note.</span>
+  <span class="k">signed</span>   : vd.beneficiary in ctx.tx.signatories
+  <span class="k">unlocked</span> : ctx.tx.validity.from &gt;= vd.deadline
+  <span class="k">ok</span>       : signed &amp;&amp; unlocked
 
-signed:   datum.beneficiary in tx.signatories
-unlocked: tx.validity.from &gt;= datum.deadline
-ok:       signed &amp;&amp; unlocked
-
-require[<span class="s">"vesting claim failed"</span>] ok
-
-<span class="c">% artifact telemetry: route=canonical</span></code></pre>
+  <span class="k">require</span>[<span class="s">"vesting claim failed"</span>] ok</code></pre>
+<p><i>`vd : VestingDatum = datum` is the cast the reviewer asked for: explicit in
+the source for the human reader; the lowering emits the boundary check and, when
+the shape matches, nothing else — a semantic no-op that costs nothing at
+runtime.</i></p>
 <p><i>Absorbed from narrowing</i>: the named datum-record binding (replacing the
 positional <code>datum`beneficiary</code> projection) and the bounds branding;
 <i>absorbed from constr-casing</i>: field access in the same case as the datum
@@ -260,7 +259,7 @@ FAM-1 adds the typed datum header and retires the purpose comment.</p>
   <span class="k">accept</span>;
 <span class="k">end</span>.
 
-<span class="c">{ artifact telemetry: route=canonical, absorbed=[subranges, sets] }</span></code></pre>
+<span class="c">{ provenance: route=canonical, absorbed=[subranges, sets] }</span></code></pre>
 <p><b>What the two promoted types do:</b> <code>ClaimWindow</code> range-constrains
 the datum's deadline field to 0..1000000 — the type carries the bound the
 contract previously had to re-check by hand. <code>Authorizers</code> is the
@@ -297,10 +296,11 @@ claim(Ctx) :-
 
 <span class="c">{ artifact telemetry: route=canonical, brand=bounded-policy-horn }</span></code></pre>
 
-<p><b>What disappears</b>: the <code>--migrate-from</code> route flags, the
-auxiliary entry points, route selection by token sniffing, the
-<code>purpose:</code> header, and the third AdaBasic surface.
-<b>What is recorded</b>: one telemetry line per artifact. <b>What does not
+<p><b>What disappears</b>: the auxiliary entry points, route selection by token
+sniffing, the <code>purpose:</code> header, and the third AdaBasic surface.
+<b>What is recorded</b>: one provenance line per artifact (which surface last
+compiled it) — no migration window, no flags: nothing has been released, so
+sources on retired surfaces are rewritten, not migrated. <b>What does not
 change</b>: the compiled verdicts.</p>
 </div>
 
@@ -625,11 +625,11 @@ named k that refuses most of k.</p>
 
 <h3 class="action" id="ld-k2"><span class="id">LD-K2</span>Canonical-array as the only forward surface</h3>
 <div class="card">
-<p><b>Change:</b> the canonical-array surface becomes the only forward surface.
-The narrowing, constr-case, script-argument, and vector surfaces move to
-migration-only (they still compile, but only with an explicit migration flag and
-a recorded telemetry stamp). The "which surface when" table enters the reference
-manual.</p>
+<p><b>Change (revised per user direction 2026-09-14 — nothing has been released,
+so there is no migration window):</b> the canonical-array surface becomes the only
+surface. The narrowing, constr-case, script-argument, and vector surfaces are
+removed outright — no flags, no grace period. Their syntax is preserved in the
+repository history and in the migration notes that document the rewrite.</p>
 
 <span class="lbl today">Today — four live surfaces</span>
 <pre><code><span class="c">% canonical-array (forward):</span>
@@ -642,27 +642,23 @@ signatories(Tx, Signers), member(Beneficiary, Signers)
 <span class="c">% script-argument / vector surfaces (also forward):</span>
 <span class="c">%   ...each with its own route selection and telemetry</span></code></pre>
 
-<span class="lbl prop">Proposed — one forward, rest migration-only</span>
-<pre><code><span class="c">% forward:</span>
-$ karda compile claim.karda
+<span class="lbl prop">Proposed — one surface, the rest deleted</span>
+<pre><code>$ karda compile claim.karda
+   <span class="c">* the only accepted surface</span>
 
-<span class="c">% migration-only (explicit flag + telemetry stamp):</span>
-$ karda compile --migrate-from=narrowing port.clog-narrowing
-   <span class="c">* [KARD-MIGRATION] route=narrowing stamped in artifact telemetry;
-     this surface retires after the migration window</span></code></pre>
-<p>The reference manual gains the surface-status table:</p>
-<table class="mini">
-  <tr><th>surface</th><th>status</th></tr>
-  <tr><td>canonical-array</td><td>forward — the only accepted surface</td></tr>
-  <tr><td>narrowing</td><td>migration-only (<code>--migrate-from</code>)</td></tr>
-  <tr><td>constr-case</td><td>migration-only (<code>--migrate-from</code>)</td></tr>
-  <tr><td>script-argument</td><td>migration-only (<code>--migrate-from</code>)</td></tr>
-  <tr><td>vector</td><td>migration-only (<code>--migrate-from</code>)</td></tr>
-</table>
+$ karda compile port-narrowing.clog
+<span class="c">% ~~ error: [KARD-SURFACE-RETIRED] the narrowing surface was removed;
+%            see docs/migrations/narrowing-to-canonical.md for the
+%            rewrite of each construct</span></code></pre>
+<p>The reference manual keeps the surface-status table, with every auxiliary
+row simply reading <b>removed</b> — the honest record of the consolidation, not
+a transition state.</p>
 
-<p class="impact"><b>Impact:</b> breaking for auxiliary-surface sources (unless
-compiled with the migration flag). The route telemetry recorded per artifact is
-the migration map.</p>
+<p class="impact"><b>Impact:</b> breaking for auxiliary-surface sources. Each
+removed surface gets a migration note (per-construct rewrite table); sources on
+them are rewritten. No flags, no windows, no telemetry-based migration map —
+nothing has shipped, so there is nothing to migrate <i>to</i> compatibility
+for.</p>
 </div>
 
 <h3 class="action" id="ld-k3"><span class="id">LD-K3</span>Purpose-from-type is the endpoint</h3>
@@ -930,28 +926,27 @@ validity_from(Tx, From), From &gt;= Deadline.
 % about its bounds until lowering refuses</span></code></pre>
 
 <span class="lbl prop">Proposed — branded honestly at the surface</span>
-<pre><code><span class="c">% the source declares its bounds as first-class syntax (not a comment):</span>
-:- plutus(v3).
-:- bounded_policy_horn(
-     depth(2),                          <span class="c">% max quantifier nesting</span>
-     enrolled([signer/1, valid_from/2,
-               datum_field/2, member/2])
-   ).
+<pre><code><span class="c">% canonical k/q: the validator receives its arguments EXPLICITLY —
+% (datum; ctx) bound by the runtime from the spending script info.
+% `datum` arrives as generic Data and is cast to the typed record;
+% the cast is checked at the boundary and lowers to a no-op when the
+% shape already matches.</span>
+claim: {[datum; ctx]
+  vd: vesting_datum $ datum;                     <span class="c">% cast: Data -&gt; typed record</span>
+  signed:   vd.beneficiary in ctx.tx.signatories;
+  timely:   ctx.tx.validity.from &gt;= vd.deadline;
+  $[signed &amp; timely; ::; ' <span class="s">`vesting-claim-failed</span>]
+  }
 
-script(Ctx, spending(_Ref, just(D))),
-datum(D, vesting_datum(Beneficiary, Deadline)),
-signatories(Tx, Signers), member(Beneficiary, Signers),
-validity_from(Tx, From), From &gt;= Deadline.
-
-<span class="c">% and the CLI brands every artifact:</span>
-$ cardalog compile policy.clog
-   <span class="c">* [CLOG-SC-BOUNDED-HORN] compiled as bounded typed policy Horn
-     (bounds: quantifier-depth=2, enrolled=4); full Horn semantics is
-     on the roadmap — see docs/CARDALOG-BOUNDS.md</span></code></pre>
-<p><b>What stays out of bounds (refused at parse time, with a span):</b></p>
-<pre><code>deny(X) :- not paid(X).              <span class="c">% ~~ negation outside enrolled set</span>
-unbounded_recurse(X) :- unbounded_recurse(Y), next(Y, X).
-                                     <span class="c">% ~~ exceeds depth(2)</span></code></pre>
+<span class="c">% fragment bounds are DERIVED and reported by the planner — not
+% declared in the source (the earlier bounded_policy_horn/2 directive
+% was hard to read and duplicated what the analyzer computes):</span>
+$ cardalog plan policy.clog
+   <span class="c">* fragment: bounded Horn — depth 2, predicates 4
+     (signer/1, valid_from/2, datum_field/2, member/2)</span></code></pre>
+<p><b>Out of bounds (refused at parse time, with a span):</b> negation outside
+the enrolled predicate set, unbounded recursion past the reported depth — the
+planner names the offending clause either way.</p>
 
 <p class="impact"><b>Impact:</b> product branding + docs + the CLI stamp; no
 source breaks. The RT-D1 route diagnostic (landed) is the prerequisite and is
@@ -974,18 +969,18 @@ validity_from(Tx, From), From &gt;= Deadline.
 % mode shaped the lowering — the modes are write-only documentation</span></code></pre>
 
 <span class="lbl dec">Option A — wire visibly</span>
-<pre><code><span class="c">% modes declared in the source, first-class:</span>
-:- pred signer(key).
-:- mode signer(in) is semidet.
+<pre><code><span class="c">% modes declared on the explicit parameters, first-class:</span>
+:- pred signer(key).                       <span class="c">% the key is a caller argument</span>
+:- mode signer(in) is semidet.             <span class="c">% test: succeeds or fails</span>
 :- pred valid_from(tx, integer).
-:- mode valid_from(in, out) is det.
+:- mode valid_from(in, out) is det.        <span class="c">% projection: exactly one value</span>
 
 <span class="c">% and the planner prints how each mode shaped the lowering:</span>
 $ cardalog plan policy.clog
-   <span class="c">* plan: authorized_now(Beneficiary)
-     modes:  signer(in)            :: semidet   [ground on entry]
-             valid_from(in, out)   :: det       [projected from Tx]
-     bounds: quantifier-depth=2, enrolled=4</span></code></pre>
+   <span class="c">* plan: claim(datum; ctx)
+     args:   datum :: in (cast to vesting_datum), ctx :: in
+     modes:  signer(in)            :: semidet   [test]
+             valid_from(in, out)   :: det       [projection]</span></code></pre>
 
 <span class="lbl dec">Option B — cut to the two that matter</span>
 <pre><code><span class="c">% the mode system shrinks to:</span>
