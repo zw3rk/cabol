@@ -106,9 +106,14 @@ recorded here with its rationale and lands later as its own user-approved
 work order with migration notes, spec/doc updates, and retirement
 diagnostics.
 
+- **USER DIRECTION (2026-09-14): no migration window.** Nothing of any of
+  the languages has been released, so retired surfaces are removed
+  outright — no `--migrate-from` flags, no grace periods. Applies to every
+  surface-retirement row below (FAM-1, LD-K2, LD-A3, LD-P2/P4) and to the
+  PHASE8-DESIGN-ACTIONS.html examples.
 - **FAM-1** — adopt a hard canonical-surface rule per language (promote
   narrowing ideas/constr-case/ledger paths/thresholds/subranges/narrowing
-  clause to canonical; keep routes as migration telemetry). Rationale:
+  clause to canonical; keep routes as provenance only). Rationale:
   family-wide surface consolidation; supersedes several per-language LD
   rows; breaking.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
