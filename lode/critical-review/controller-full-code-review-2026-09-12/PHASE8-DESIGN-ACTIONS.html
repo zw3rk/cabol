@@ -104,7 +104,7 @@ Breaking grammar or behavior changes still need the required project sign-off.</
   <tr><td>FAM-2</td><td>all five</td><td>One typed identity rule, with native syntax in each language.</td><td class="revise">Replace old syntax</td></tr>
   <tr><td>LD-C1</td><td>CABOL</td><td>Explicit fixed/free mode and correct COBOL fixed columns.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-C2</td><td>CABOL</td><td>SET target class comes from its declaration; false values are explicit.</td><td class="approved">Approve revised</td></tr>
-  <tr><td>LD-C3</td><td>CABOL</td><td>Explicit LINKAGE constructor indices; no name or position inference.</td><td class="revise">Replace old design</td></tr>
+  <tr><td>LD-C3</td><td>CABOL</td><td>Named codec destructuring; raw ledger tags stay in reviewed copybooks.</td><td class="revise">Replace old design</td></tr>
   <tr><td>LD-C4</td><td>CABOL</td><td>One documented builtin spelling for each COBOL invocation form.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-C5</td><td>CABOL</td><td>EXIT PERFORM transfers immediately out of the innermost loop.</td><td class="approved">Fix semantics</td></tr>
   <tr><td>LD-C7</td><td>CABOL</td><td>COPY resolves from its containing source, then explicit copy paths.</td><td class="approved">Approve</td></tr>
@@ -160,8 +160,13 @@ ScriptContext. The standard V3 codec checks Spending constructor tag 1. Its fiel
 Maybe Datum; Just constructor tag 0 field 0 contains the datum. The FC01 datum codec
 accepts only constructor tag 0 with field 0 as a 28-byte PaymentKeyHash and field 1 as
 an integer PosixTime. Missing, extra, wrong-tag, and wrong-type shapes reject. Each
-source below imports the ledger codec and declares this datum codec in its own language.
-A decoder name alone never creates a schema.</p></div>
+source below imports or declares the ledger and datum codecs in its own language.
+A decoder name alone never creates a schema. <code>SpendingContext</code> is the checked
+output view exported by the versioned ledger codec. It contains the transaction,
+redeemer, spending reference, and <code>Maybe Datum</code>. This view adds no ledger
+argument and does not select the script purpose. The CABOL <code>SCRIPT-PURPOSE</code>,
+PasCard <code>purpose</code>, and AdaBasic <code>VALIDATOR</code> header remain the
+authoritative purpose declarations.</p></div>
 
 <h3>CABOL</h3>
 <pre><code>       IDENTIFICATION DIVISION.
@@ -171,73 +176,100 @@ A decoder name alone never creates a schema.</p></div>
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY "plutus-v3-spending-context.cpy".
+       COPY "vesting-datum-v1.cpy".
        LINKAGE SECTION.
-       01 SCRIPT-CONTEXT CONSTRUCTOR-INDEX 0.
-          05 SCRIPT-TRANSACTION FIELD-INDEX 0.
-          05 REDEEMER           FIELD-INDEX 1.
-          05 SCRIPT-INFO        FIELD-INDEX 2.
-             10 SPENDING-INFO CONSTRUCTOR-INDEX 1.
-                15 SPENDING-UTXO FIELD-INDEX 0.
-                15 DATUM-MAYBE   FIELD-INDEX 1.
-                   20 DATUM-JUST CONSTRUCTOR-INDEX 0.
-                      25 VESTING-DATA FIELD-INDEX 0
-                         CONSTRUCTOR-INDEX 0.
-                         30 BENEFICIARY FIELD-INDEX 0 PIC X(28).
-                         30 DEADLINE FIELD-INDEX 1 PIC S9(18) COMP-5.
-       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       COPY "plutus-v3-raw-context.cpy".
+       PROCEDURE DIVISION USING RAW-CONTEXT.
        CLAIM.
-           VALIDATE SIGNATURE OF BENEFICIARY.
-           VALIDATE TIME-RANGE IS AT OR AFTER DEADLINE.
+           DECODE RAW-CONTEXT
+               USING PLUTUS-V3-SPENDING-CODEC
+               INTO CONTEXT
+               ON EXCEPTION
+                   REJECT "INVALID SPENDING CONTEXT"
+           END-DECODE
+
+           IF NOT DATUM-JUST OF CONTEXT
+               REJECT "SPENDING DATUM IS REQUIRED"
+           END-IF
+
+           DECODE DATUM-VALUE OF CONTEXT
+               USING VESTING-DATUM-V1-CODEC
+               INTO CLAIM-DATUM
+               ON EXCEPTION
+                   REJECT "INVALID VESTING DATUM"
+           END-DECODE
+
+           VALIDATE SIGNATURE OF BENEFICIARY OF CLAIM-DATUM
+               USING TRANSACTION OF CONTEXT
+           VALIDATE TIME-RANGE OF TRANSACTION OF CONTEXT
+               IS AT OR AFTER DEADLINE OF CLAIM-DATUM
            ACCEPT.
        END CONTRACT FAMILY-VESTING-CLAIM.</code></pre>
 
 <h3>PasCard</h3>
 <pre><code>program FamilyVestingClaim;
-uses PlutusV3;
+uses PlutusV3, VestingDatumV1;
 plutus v3;
 purpose spending;
 params RawContext: Data;
-type
-  VestingDatum = record
-    beneficiary: PaymentKeyHash;
-    deadline: PosixTime;
-  end;
 var
-  Context: ScriptContext;
+  Context: SpendingContext;
   ClaimDatum: VestingDatum;
-  VestingDatumCodec: DataCodec;
 begin
-  VestingDatumCodec := RecordCodec(0);
-  AddField(VestingDatumCodec, 0, 'beneficiary', PaymentKeyHashCodec);
-  AddField(VestingDatumCodec, 1, 'deadline', PosixTimeCodec);
-  Context := DecodeScriptContext(RawContext, Spending);
-  ClaimDatum := Decode(SpendingDatum(Context), VestingDatumCodec);
-  require(Context.Tx.SignedBy(ClaimDatum.beneficiary));
-  require(Context.Validity.StartsAtOrAfter(ClaimDatum.deadline));
-  accept
+  if not TryDecodeSpendingContext(RawContext, Context) then
+    reject;
+
+  case Context.Datum.Kind of
+    Nothing:
+      reject;
+    Just:
+      begin
+        if not TryDecodeVestingDatum(Context.Datum.Value, ClaimDatum) then
+          reject;
+
+        with ClaimDatum do
+        begin
+          require(SignedBy(Context.Tx, beneficiary));
+          require(StartsAtOrAfter(Context.Tx.Validity, deadline));
+          accept
+        end
+      end;
+    else
+      reject
+  end
 end.</code></pre>
 
 <h3>AdaBasic</h3>
 <pre><code>CONTRACT FamilyVestingClaim
 TARGET Cardano.PlutusV3
 IMPORT Cardano.PlutusV3
-TYPE VestingDatum
-  BENEFICIARY AS PaymentKeyHash
-  DEADLINE AS PosixTime
-END TYPE
+IMPORT VestingDatumV1
 VALIDATOR Claim SPENDING
 PARAMETER RawContext AS Data
-DIM Ctx AS ScriptContext
+DIM Ctx AS SpendingContext
 DIM ClaimDatum AS VestingDatum
-DIM VestingDatumCodec AS DataCodec
-LET VestingDatumCodec = RECORD_CODEC(0)
-CALL ADD_FIELD(VestingDatumCodec, 0, "BENEFICIARY", PAYMENT_KEY_HASH_CODEC)
-CALL ADD_FIELD(VestingDatumCodec, 1, "DEADLINE", POSIX_TIME_CODEC)
-LET Ctx = DECODE_SCRIPT_CONTEXT(RawContext, SPENDING)
-LET ClaimDatum = DECODE(SPENDING_DATUM(Ctx), VestingDatumCodec)
-REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, ClaimDatum.Beneficiary)
-REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.ValidityLower, ClaimDatum.Deadline)
-ACCEPT
+DIM DecodeStatus AS Integer
+
+CALL DECODE_SPENDING_CONTEXT(RawContext, Ctx, DecodeStatus)
+IF DecodeStatus &lt;&gt; DECODE_OK THEN REJECT
+
+SELECT CASE Ctx.Datum.Kind
+  CASE DATUM_NOTHING
+    REJECT
+  CASE DATUM_JUST
+    CALL DECODE_VESTING_DATUM(Ctx.Datum.Value, ClaimDatum, DecodeStatus)
+    IF DecodeStatus &lt;&gt; DECODE_OK THEN REJECT
+
+    WITH ClaimDatum
+      REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, .Beneficiary)
+      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.Validity, .Deadline)
+      ACCEPT
+    END WITH
+  CASE ELSE
+    REJECT
+END SELECT
 END VALIDATOR
 END CONTRACT</code></pre>
 
@@ -284,10 +316,10 @@ claim: {[rawCtx]
   unlocked:from&gt;=deadline;
   require["vesting claim failed";signed&amp;unlocked]
  }</code></pre>
-<p class="small">CABOL CONSTRUCTOR-INDEX, the PasCard and AdaBasic codec APIs,
-the CardaLog directives, and the Karda entry/schema values are proposed extensions.
-They use each host language's syntax, but still require the named Astra grammar reviews
-before implementation. They are shown here because every ABI choice must be visible.</p>
+<p class="small">CABOL DECODE, the imported codec APIs, the CardaLog directives,
+and the Karda entry/schema values are proposed extensions. They use each host language's
+syntax, but still require the named Astra grammar reviews before implementation. They
+are shown here because every ABI choice and failure path must be visible.</p>
 </section>
 
 <section id="cabol"><h2>CABOL actions</h2>
@@ -332,15 +364,29 @@ fixed or free source formats.</p>
   or an empty byte string.</p>
 </div>
 
-<h3 class="action" id="ld-c3"><span class="id">LD-C3</span>Explicit LINKAGE constructor binding</h3>
+<h3 class="action" id="ld-c3"><span class="id">LD-C3</span>Named-codec context destructuring</h3>
 <div class="card">
-  <p>Each Plutus constructor field has an explicit zero-based <code>FIELD-INDEX</code>.
-  <code>CONSTRUCTOR-INDEX</code> asserts the tag of the current Data node; it does not
-  select a field or insert another wire node merely because the COBOL source uses a
-  group level. Names are labels for humans. Names, prefixes, declaration order, and list position do
-  not bind a ledger role. Missing, duplicate, or out-of-range indices are located check
-  errors. Reordering declarations while preserving indices must preserve runtime behavior
-  and ABI; source maps must follow the reordered source.</p>
+  <p>Move the raw Plutus constructor tags and field positions into reviewed, versioned
+  codec copybooks. The contract binds one raw LINKAGE argument, then uses a COBOL-shaped
+  structured statement:</p>
+  <pre><code>           DECODE RAW-CONTEXT
+               USING PLUTUS-V3-SPENDING-CODEC
+               INTO CONTEXT
+               ON EXCEPTION
+                   REJECT "INVALID SPENDING CONTEXT"
+           END-DECODE</code></pre>
+  <p><code>USING</code> names an imported or declared codec with a checked output type.
+  A record name, field name, declaration position, or destination type never selects a
+  codec. Malformed input leaves the destination unavailable.</p>
+  <p>The ledger codec checks the V3 root and Spending constructor but preserves the
+  optional datum. The contract must test <code>DATUM-JUST OF CONTEXT</code> before reading
+  <code>DATUM-VALUE</code>, then decode that value with the separately named contract
+  codec. <code>DATUM-NOTHING</code> is a valid decoded absence; it is not converted into
+  an empty record.</p>
+  <p><code>ON EXCEPTION</code> is mandatory for untrusted Data. Diagnostics distinguish
+  an unknown codec, codec/output mismatch, wrong tag, wrong arity, wrong field type,
+  unguarded optional-datum access, and malformed runtime data. Any eliminated runtime
+  check requires a dominating proof recorded by the checker.</p>
 </div>
 
 <h3 class="action" id="ld-c4"><span class="id">LD-C4</span>Canonical builtin registry</h3>
@@ -441,30 +487,34 @@ SELECT CASE over ChoiceValue has no supported lowering for this body shape.
 <div class="card">
   <pre><code>CONTRACT ThresholdClaim
 TARGET Cardano.PlutusV3
+IMPORT Cardano.PlutusV3
+IMPORT VestingDatumV1
 TYPE SignerList
   Count AS Integer
   Items(0 TO 7) AS PaymentKeyHash
 END TYPE
-TYPE VestingDatum
-  BENEFICIARY AS PaymentKeyHash
-  DEADLINE AS PosixTime
-END TYPE
 CONST MinimumPaid AS Integer = 40
 VALIDATOR Claim SPENDING
 PARAMETER RawContext AS Data
-DIM Ctx AS ScriptContext
+DIM Ctx AS SpendingContext
 DIM ClaimDatum AS VestingDatum
-DIM VestingDatumCodec AS DataCodec
-LET VestingDatumCodec = RECORD_CODEC(0)
-CALL ADD_FIELD(VestingDatumCodec, 0, "BENEFICIARY", PAYMENT_KEY_HASH_CODEC)
-CALL ADD_FIELD(VestingDatumCodec, 1, "DEADLINE", POSIX_TIME_CODEC)
-LET Ctx = DECODE_SCRIPT_CONTEXT(RawContext, SPENDING)
-LET ClaimDatum = DECODE(SPENDING_DATUM(Ctx), VestingDatumCodec)
-REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, ClaimDatum.Beneficiary)
-REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.ValidityLower, ClaimDatum.Deadline)
-REQUIRE VALUE_PAID_TO_AT_LEAST(Ctx.Transaction.Outputs, ClaimDatum.Beneficiary, MinimumPaid)
-REQUIRE SIGNATORY_COUNT_AT_LEAST(Ctx.Transaction.Signers, 2)
-ACCEPT
+DIM DecodeStatus AS Integer
+CALL DECODE_SPENDING_CONTEXT(RawContext, Ctx, DecodeStatus)
+IF DecodeStatus &lt;&gt; DECODE_OK THEN REJECT
+SELECT CASE Ctx.Datum.Kind
+  CASE DATUM_NOTHING
+    REJECT
+  CASE DATUM_JUST
+    CALL DECODE_VESTING_DATUM(Ctx.Datum.Value, ClaimDatum, DecodeStatus)
+    IF DecodeStatus &lt;&gt; DECODE_OK THEN REJECT
+    REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, ClaimDatum.Beneficiary)
+    REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.Validity, ClaimDatum.Deadline)
+    REQUIRE VALUE_PAID_TO_AT_LEAST(Ctx.Transaction.Outputs, ClaimDatum.Beneficiary, MinimumPaid)
+    REQUIRE SIGNATORY_COUNT_AT_LEAST(Ctx.Transaction.Signers, 2)
+    ACCEPT
+  CASE ELSE
+    REJECT
+END SELECT
 END VALIDATOR
 END CONTRACT</code></pre>
   <p>Every predicate documents its operand types. Identity and collection bounds appear
@@ -628,7 +678,7 @@ claim:{[rawCtx]
 </div>
 
 <table><thead><tr><th>Lane</th><th>Isolated ACL</th><th>Ordered work</th><th>Astra gate</th></tr></thead><tbody>
-  <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>C1 → C2 → C3 → C4 → C5 → C7</td><td>fixed/free columns; LINKAGE indices; SET false values; loop control</td></tr>
+  <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>C1 → C2 → C3 → C4 → C5 → C7</td><td>fixed/free columns; named codecs and DECODE; SET false values; loop control</td></tr>
   <tr><td>PasCard</td><td><code>src/pascard/</code>, <code>test/pascard/</code>, <code>examples/pascard/</code>, <code>examples/family/contracts/*/pascard/</code></td><td>P2 → P4 → P3 → examples</td><td>entry ABI, bounded-array form, PaymentKeyHash constructor</td></tr>
   <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>A2 → A3 → A4 → examples</td><td>predicate inventory, constant identity form, terminal-flow proof</td></tr>
   <tr><td>CardaLog</td><td><code>src/cardalog/</code>, <code>test/cardalog/</code>, <code>examples/cardalog/</code>, <code>examples/family/contracts/*/cardalog/</code></td><td>D1 → D3 → D4 → examples</td><td>Prolog directive grammar, modes/determinism, bounded planner semantics</td></tr>
@@ -714,8 +764,9 @@ question does not merge.</p>
 <p>Resolve these questions before Luna implementation. Each answer must include grammar,
 typed AST shape, diagnostics, and examples.</p>
 <ol>
-  <li><b>CABOL:</b> approve fixed/free source-format selection and explicit LINKAGE
-      constructor indices. Confirm condition false values and immediate nested EXIT PERFORM.</li>
+  <li><b>CABOL:</b> approve fixed/free source-format selection, named codec copybooks,
+      and the structured DECODE statement. Confirm condition false values and immediate
+      nested EXIT PERFORM.</li>
   <li><b>PasCard:</b> approve the exact ScriptContext/datum parameter form,
       PaymentKeyHash constructor, and counted bounded-array declaration without adding a policy DSL.</li>
   <li><b>AdaBasic:</b> approve the ledger-predicate inventory, native constant-identity
