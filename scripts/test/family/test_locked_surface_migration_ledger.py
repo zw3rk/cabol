@@ -635,6 +635,81 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         row["reconciliation"]["assemblies"] = []
         self.assertEqual(ledger.audit_document(document), [])
 
+    def test_occurrence_mapping_aliases_are_lists_and_must_agree(self) -> None:
+        row = {"reconciliation": {"occurrence_ids": ["one"]},
+               "consumer_reconciliation": {"sink_occurrences": ["two"]}}
+        errors: list[str] = []
+        self.assertEqual(ledger._occurrence_mapping("row", row, errors), ["one"])
+        self.assertTrue(any("conflict" in error for error in errors))
+        errors.clear()
+        row["reconciliation"]["sink_occurrences"] = None
+        ledger._occurrence_mapping("row", row, errors)
+        self.assertTrue(any("must be a list" in error for error in errors))
+
+    def test_authority_expected_ids_must_exist_in_selected_row(self) -> None:
+        occurrence = self.authority_occurrence()
+        errors: list[str] = []
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+            programs=[], assemblies=[], typed_products=[],
+        )
+        self.assertTrue(any("unknown program id" in error for error in errors))
+        occurrence["expected"] = {"kind": "assembly", "assembly_id": "a1"}
+        errors.clear()
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+            programs=[], assemblies=[], typed_products=[],
+        )
+        self.assertTrue(any("unknown assembly id" in error for error in errors))
+
+    def test_typed_products_require_unique_exact_provenance(self) -> None:
+        errors: list[str] = []
+        products = ledger._typed_product_registry(
+            [{"id": "p", "type": "Checked.program", "producer_occurrence_id": "o"},
+             {"id": "p", "type": "Other", "producer_occurrence_id": "o2"},
+             {"id": "q", "type": "", "producer_occurrence_id": "o", "direct_construction_evidence": "x"}],
+            errors, "row: reconciliation",
+        )
+        self.assertIn("p", products)
+        self.assertTrue(any("duplicate" in error for error in errors))
+        self.assertTrue(any("exact type" in error for error in errors))
+        self.assertTrue(any("one producer" in error for error in errors))
+
+    def test_open_occurrence_is_bounded_in_stage0_and_rejected_finally(self) -> None:
+        occurrence = self.authority_occurrence()
+        occurrence["expected"] = {"kind": "open", "dependency_id": "dep-1"}
+        errors: list[str] = []
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+            open_dependencies=[{"id": "dep-1"}],
+        )
+        self.assertEqual(errors, [])
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+            open_dependencies=[{"id": "dep-1"}], final=True,
+        )
+        self.assertTrue(any("not complete" in error for error in errors))
+
+    def test_malformed_occurrence_values_are_reported_without_crashing(self) -> None:
+        occurrence = self.authority_occurrence()
+        occurrence["occurrence_id"] = []
+        occurrence["expected"]["kind"] = []
+        occurrence["source_argument"]["span"] = []
+        errors: list[str] = []
+        ledger._validate_authority_occurrence(occurrence, errors, {})
+        self.assertTrue(errors)
+        document = {"rows": [{"id": {}}]}
+        self.assertTrue(ledger.audit_document(document))
+
+    def test_consumer_reconciliation_is_audited(self) -> None:
+        document, row = self.reconciliation_row()
+        row["consumer_reconciliation"] = row.pop("reconciliation")
+        self.assertEqual(ledger.audit_document(document), [])
+
 
 if __name__ == "__main__":
     unittest.main()

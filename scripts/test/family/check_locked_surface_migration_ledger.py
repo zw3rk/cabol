@@ -370,9 +370,86 @@ def _evidence_kinds(value: object) -> set[str]:
     }
 
 
+def _stable_string(value: object) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
+def _occurrence_mapping(
+    row_id: str, row: dict[str, object], errors: list[str]
+) -> list[object] | None:
+    """Return one explicit occurrence mapping, checking all supported aliases."""
+    mappings: list[tuple[str, list[object]]] = []
+    for alias in ("reconciliation", "consumer_reconciliation"):
+        if alias not in row:
+            continue
+        value = row.get(alias)
+        if not isinstance(value, dict):
+            errors.append(f"{row_id}: {alias} must be an object")
+            continue
+        fields: list[tuple[str, list[object]]] = []
+        for field in ("occurrence_ids", "sink_occurrences"):
+            if field not in value:
+                continue
+            mapped = value.get(field)
+            if not isinstance(mapped, list):
+                errors.append(f"{row_id}: {alias}.{field} must be a list")
+                continue
+            fields.append((field, mapped))
+        if len(fields) == 2 and fields[0][1] != fields[1][1]:
+            errors.append(f"{row_id}: {alias} occurrence mappings conflict")
+        if fields:
+            mappings.append((alias, fields[0][1]))
+    if "reconciliation" in row and "consumer_reconciliation" in row:
+        if row.get("reconciliation") != row.get("consumer_reconciliation"):
+            errors.append(f"{row_id}: reconciliation and consumer_reconciliation conflict")
+    if len(mappings) == 2 and mappings[0][1] != mappings[1][1]:
+        errors.append("{}: reconciliation and consumer_reconciliation conflict".format(row_id))
+    return mappings[0][1] if mappings else None
+
+
+def _dependency_ids(row: dict[str, object]) -> set[str]:
+    dependencies = row.get("open_dependencies")
+    if not isinstance(dependencies, list):
+        return set()
+    result: set[str] = set()
+    for dependency in dependencies:
+        if not isinstance(dependency, dict):
+            continue
+        # row_id is the stable identity of the existing Stage 0 dependency.
+        value = dependency.get("id", dependency.get("dependency_id", dependency.get("row_id")))
+        if _stable_string(value):
+            result.add(value)
+    return result
+
+
+def _mapped_occurrence_id(value: object, errors: list[str], row_id: str) -> object:
+    if not isinstance(value, dict):
+        return value
+    if "id" in value and "occurrence_id" in value and value.get("id") != value.get("occurrence_id"):
+        errors.append(f"{row_id}: occurrence mapping id aliases conflict")
+    return value.get("occurrence_id", value.get("id"))
+
+
+def _resolution_alias(
+    occurrence: dict[str, object], errors: list[str]
+) -> dict[str, object] | None:
+    aliases = [(key, occurrence[key]) for key in ("expected", "expected_resolution") if key in occurrence]
+    if not aliases:
+        errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has no expected resolution")
+        return None
+    if any(not isinstance(value, dict) for _, value in aliases):
+        errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid expected resolution")
+        return None
+    if len(aliases) == 2 and aliases[0][1] != aliases[1][1]:
+        errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} expected resolution aliases conflict")
+    return aliases[0][1]  # type: ignore[return-value]
+
+
 def _audit_reconciliation(
     row_id: str, reconciliation: object, programs: object, errors: list[str],
     occurrences: object = None,
+    open_dependencies: object = None,
+    final: bool = False,
 ) -> None:
     """Audit the generic host/consumer reconciliation schema.
 
@@ -387,6 +464,17 @@ def _audit_reconciliation(
         errors.append(f"{prefix} must be an object")
         return
     registry = reconciliation.get("sink_registry")
+    occurrence_items = occurrences if isinstance(occurrences, list) else []
+    known_occurrences = {
+        _authority_occurrence_id(item)
+        for item in occurrence_items
+        if isinstance(item, dict)
+        and _stable_string(_authority_occurrence_id(item))
+    }
+    _typed_product_registry(
+        reconciliation.get("typed_products"), errors, prefix,
+        known_occurrences if isinstance(occurrences, list) else None,
+    )
     if (
         not isinstance(registry, dict)
         or not isinstance(registry.get("version"), str)
@@ -418,40 +506,49 @@ def _audit_reconciliation(
             continue
         consumer_id = consumer.get("id")
         resolution = consumer.get("resolution")
-        if not isinstance(consumer_id, str) or not consumer_id or consumer_id in consumer_ids:
+        if not _stable_string(consumer_id) or consumer_id in consumer_ids:
             errors.append(f"{prefix} has a duplicate or missing consumer id")
         else:
             consumer_ids.add(consumer_id)
-        if not isinstance(resolution, dict) or resolution.get("kind") not in RECONCILIATION_RESOLUTIONS:
+        if not isinstance(resolution, dict) or not _stable_string(resolution.get("kind")) or resolution.get("kind") not in RECONCILIATION_RESOLUTIONS:
             errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has no valid resolution")
         else:
             kind = resolution["kind"]
             target = resolution.get("id")
-            if kind in {"program", "assembly"} and (not isinstance(target, str) or not target):
+            if kind in {"program", "assembly"} and not _stable_string(target):
                 errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has no {kind} id")
-            if kind == "program" and isinstance(target, str) and isinstance(consumer_id, str):
+            if kind == "program" and _stable_string(target) and _stable_string(consumer_id):
                 consumers_by_program.setdefault(target, set()).add(consumer_id)
                 if target.lower().startswith(("label", "path", "diagnostic")):
                     errors.append(f"{prefix} consumer {consumer_id} uses a non-program label")
                 if not isinstance(consumer.get("source_evidence"), str) or not consumer["source_evidence"] or not isinstance(consumer.get("compatibility"), str) or not consumer["compatibility"]:
                     errors.append(f"{prefix} consumer {consumer_id} program lacks source evidence/compatibility")
-            if kind == "assembly" and isinstance(target, str):
+            if kind == "assembly" and _stable_string(target):
                 referenced_assembly_ids.add(target)
                 program_id = resolution.get("program_id")
-                if isinstance(program_id, str) and isinstance(consumer_id, str):
+                if _stable_string(program_id) and _stable_string(consumer_id):
                     consumers_by_program.setdefault(program_id, set()).add(consumer_id)
             if kind == "open":
-                errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} open resolution is not complete")
+                dependency_id = resolution.get("dependency_id")
+                if not _stable_string(dependency_id):
+                    errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} open resolution has no dependency id")
+                elif final:
+                    errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} open resolution is not complete")
+                elif dependency_id not in _dependency_ids({"open_dependencies": open_dependencies}):
+                    errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} names an unknown open dependency")
             if kind == "external" and not (
-                isinstance(consumer.get("reason"), str)
-                or isinstance(consumer.get("contract"), str)
+                _stable_string(consumer.get("reason"))
+                or _stable_string(consumer.get("contract"))
             ):
                 errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} needs a reason")
         classifications = consumer.get("classifications")
         if (
             not isinstance(classifications, list)
             or not classifications
-            or any(value not in RECONCILIATION_CLASSIFICATIONS for value in classifications)
+            or any(
+                not _stable_string(value) or value not in RECONCILIATION_CLASSIFICATIONS
+                for value in classifications
+            )
         ):
             errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has invalid classifications")
         if (
@@ -462,12 +559,12 @@ def _audit_reconciliation(
         ):
             errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} lacks source evidence/compatibility")
         outcome = consumer.get("outcome")
-        if not isinstance(outcome, dict) or outcome.get("status") not in RECONCILIATION_OUTCOME_STATUSES:
+        if not isinstance(outcome, dict) or not _stable_string(outcome.get("status")) or outcome.get("status") not in RECONCILIATION_OUTCOME_STATUSES:
             errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has unknown or omitted outcome")
-        if isinstance(outcome, dict) and outcome.get("status") in RECONCILIATION_NEGATIVE_STATUSES:
+        if isinstance(outcome, dict) and _stable_string(outcome.get("status")) and outcome.get("status") in RECONCILIATION_NEGATIVE_STATUSES:
             if not isinstance(outcome.get("phase"), str) or not outcome["phase"] or not isinstance(outcome.get("assertion"), str) or not outcome["assertion"]:
                 errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} negative outcome lacks phase/assertion")
-            if outcome.get("phase") not in RECONCILIATION_PHASES:
+            if not _stable_string(outcome.get("phase")) or outcome.get("phase") not in RECONCILIATION_PHASES:
                 errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has invalid outcome phase")
         if isinstance(outcome, dict) and outcome.get("status") == "runtime-negative" and consumer.get("disposition", resolution.get("disposition") if isinstance(resolution, dict) else None) != "supported-positive":
             errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} runtime-negative must be supported-positive")
@@ -481,12 +578,14 @@ def _audit_reconciliation(
             errors.append(f"{prefix} has a malformed assembly")
             continue
         assembly_id = assembly.get("id")
-        if not isinstance(assembly_id, str) or not assembly_id or assembly_id in assembly_ids:
+        if not _stable_string(assembly_id) or assembly_id in assembly_ids:
             errors.append(f"{prefix} has a duplicate or missing assembly id")
         else:
             assembly_ids.add(assembly_id)
-        if not isinstance(assembly.get("recipe"), list) or not assembly["recipe"] or not all(isinstance(value, dict) for value in assembly["recipe"]):
+        recipe = assembly.get("recipe")
+        if not isinstance(recipe, list) or not recipe or not all(isinstance(value, dict) for value in recipe):
             errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} has no reproducible recipe")
+            recipe = []
         components = assembly.get("components")
         component_ids: list[str] = []
         if not isinstance(components, list) or not components:
@@ -503,7 +602,11 @@ def _audit_reconciliation(
                 component_ids.append(component_id)
             if not isinstance(component.get("sha256"), str) or re.fullmatch(r"[0-9a-f]{64}", component["sha256"]) is None or isinstance(component.get("bytes"), bool) or not isinstance(component.get("bytes"), int) or component["bytes"] <= 0 or not isinstance(component.get("data"), str):
                 errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} component {component_id or '<unknown>'} lacks hash/bytes")
-        component_map = {component.get("id"): component for component in components if isinstance(component, dict)}
+        component_map = {
+            component.get("id"): component
+            for component in components
+            if isinstance(component, dict) and _stable_string(component.get("id"))
+        }
         used: list[str] = []
         output = b""
         try:
@@ -511,8 +614,12 @@ def _audit_reconciliation(
                 raw = base64.b64decode(component["data"], validate=True)
                 if _sha256(raw) != component.get("sha256") or len(raw) != component.get("bytes"):
                     raise ValueError("component bytes do not match")
-            for operation in assembly.get("recipe", []):
+            for operation in recipe:
+                if not isinstance(operation, dict):
+                    raise ValueError("malformed operation")
                 op = operation.get("op")
+                if not _stable_string(op):
+                    raise ValueError("unknown operation")
                 if op in {"literal", "file"}:
                     component_id = operation["component"]
                     used.append(component_id)
@@ -559,6 +666,9 @@ def _audit_reconciliation(
             if not isinstance(program, dict):
                 continue
             local_id = program.get("local_id")
+            if not _stable_string(local_id):
+                errors.append(f"{prefix} program {local_id or '<unknown>'} has invalid local id")
+                continue
             links = program.get("consumer_ids")
             if (
                 not isinstance(links, list)
@@ -567,7 +677,7 @@ def _audit_reconciliation(
             ):
                 errors.append(f"{prefix} program {local_id or '<unknown>'} has invalid consumer links")
                 continue
-            if any(value not in consumer_ids for value in links):
+            if any(not _stable_string(value) or value not in consumer_ids for value in links):
                 errors.append(f"{prefix} program {local_id or '<unknown>'} links a stale consumer id")
             if not links:
                 errors.append(f"{prefix} orphan program {local_id or '<unknown>'}")
@@ -576,7 +686,11 @@ def _audit_reconciliation(
         for target in consumers_by_program:
             if target not in known_programs:
                 errors.append(f"{prefix} consumer links stale program id {target}")
-        program_map = {p.get("local_id"): p for p in programs if isinstance(p, dict)}
+        program_map = {
+            p.get("local_id"): p
+            for p in programs
+            if isinstance(p, dict) and _stable_string(p.get("local_id"))
+        }
         for consumer in consumer_rows:
             if not isinstance(consumer, dict) or not isinstance(consumer.get("resolution"), dict):
                 continue
@@ -589,14 +703,15 @@ def _audit_reconciliation(
                 elif assembly is not None and (program_map[program_id].get("sha256") != assembly.get("result_sha256") or program_map[program_id].get("bytes") != assembly.get("result_bytes")):
                     errors.append(f"{prefix} assembly consumer {consumer.get('id', '<unknown>')} program bytes do not match assembly")
             program_id = resolution.get("program_id", resolution.get("id"))
-            program = program_map.get(program_id)
+            program = program_map.get(program_id) if _stable_string(program_id) else None
             outcome = consumer.get("outcome")
             if isinstance(program, dict) and isinstance(outcome, dict) and outcome.get("status") == "source-negative":
                 evidence = _evidence_kinds(program.get("replacement_evidence"))
                 if not {"diagnostic", "no-artifact"}.issubset(evidence):
                     errors.append(f"{prefix} source-negative program {program_id} lacks diagnostic/no-artifact evidence")
             elif resolution.get("kind") == "program":
-                program = program_map.get(resolution.get("id"))
+                resolution_id = resolution.get("id")
+                program = program_map.get(resolution_id) if _stable_string(resolution_id) else None
                 if program is None or program.get("sha256") != consumer.get("sha256") or program.get("bytes") != consumer.get("bytes"):
                     errors.append(f"{prefix} direct program consumer {consumer.get('id', '<unknown>')} bytes do not match program")
 
@@ -635,10 +750,16 @@ def _audit_reconciliation_manifest(document: dict[str, object], errors: list[str
             }
             if occurrences != [expected_occurrence]:
                 errors.append(f"{row_id}: reconciliation occurrences do not match pinned source")
-            _audit_reconciliation(row_id, row.get("reconciliation"), row.get("embedded_programs", []), errors, occurrences)
+            reconciliation = row.get("reconciliation")
+            if not isinstance(reconciliation, dict):
+                reconciliation = row.get("consumer_reconciliation")
+            _audit_reconciliation(
+                row_id, reconciliation, row.get("embedded_programs", []), errors,
+                occurrences, row.get("open_dependencies"), False,
+            )
     for row_id in seen:
         row = rows.get(row_id)
-        if row is not None and "reconciliation" not in row:
+        if row is not None and "reconciliation" not in row and "consumer_reconciliation" not in row:
             errors.append(f"{row_id}: reconciliation is required by occurrence manifest")
 
 
@@ -670,18 +791,91 @@ def _authority_sink_map(authority: dict[str, object]) -> dict[str, str]:
         sink_id = sink.get("sink_id")
         resolved = sink.get("resolved_callee")
         if isinstance(sink_id, str) and sink_id and isinstance(resolved, str) and resolved:
-            result[sink_id] = resolved
+            result.setdefault(sink_id, resolved)
     return result
 
 
+def _typed_product_registry(
+    registry: object, errors: list[str], prefix: str,
+    producer_occurrences: object = None,
+) -> dict[str, dict[str, object]]:
+    products: dict[str, dict[str, object]] = {}
+    if registry is None:
+        return products
+    if not isinstance(registry, list):
+        errors.append(f"{prefix} typed_products must be a list")
+        return products
+    for product in registry:
+        if not isinstance(product, dict):
+            errors.append(f"{prefix} has a malformed typed product")
+            continue
+        product_id = product.get("id")
+        product_type = product.get("type")
+        if not _stable_string(product_id) or product_id in products:
+            errors.append(f"{prefix} has a duplicate or missing typed product id")
+            continue
+        if not _stable_string(product_type):
+            errors.append(f"{prefix} typed product {product_id} has no exact type")
+        producer = product.get("producer_occurrence_id")
+        direct = product.get("direct_construction_evidence")
+        has_producer = _stable_string(producer)
+        has_direct = (
+            _stable_string(direct)
+            or isinstance(direct, dict)
+            and bool(direct)
+        )
+        if has_producer == has_direct:
+            errors.append(
+                f"{prefix} typed product {product_id} needs one producer occurrence or direct-construction evidence"
+            )
+        if has_producer and isinstance(producer_occurrences, set) and producer not in producer_occurrences:
+            errors.append(
+                f"{prefix} typed product {product_id} names unknown producer occurrence {producer}"
+            )
+        products[product_id] = product
+    return products
+
+
+def _resolution_ids(expected: dict[str, object], singular: str, plural: str) -> list[str] | None:
+    values: list[tuple[str, object]] = []
+    if singular in expected:
+        values.append((singular, expected.get(singular)))
+    if plural in expected:
+        values.append((plural, expected.get(plural)))
+    normalized: list[list[str]] = []
+    for field, value in values:
+        if field == singular:
+            if not _stable_string(value):
+                return None
+            normalized.append([value])
+        elif (
+            not isinstance(value, list)
+            or not value
+            or not all(_stable_string(item) for item in value)
+            or len(value) != len(set(value))
+        ):
+            return None
+        else:
+            normalized.append(value)
+    if not normalized or any(item != normalized[0] for item in normalized[1:]):
+        return None
+    return normalized[0]
+
+
 def _validate_authority_occurrence(
-    occurrence: object, errors: list[str], sink_map: dict[str, str] | None = None
+    occurrence: object, errors: list[str], sink_map: dict[str, str] | None = None,
+    programs: object = None, assemblies: object = None,
+    typed_products: object = None, open_dependencies: object = None,
+    final: bool = False,
 ) -> None:
     if not isinstance(occurrence, dict):
         errors.append("CardaLog occurrence authority has a malformed occurrence")
         return
-    required = ("row_id", "host", "resolved_sink", "wrapper_chain", "source_argument", "expected")
-    if not isinstance(_authority_occurrence_id(occurrence), str) or not _authority_occurrence_id(occurrence):
+    required = ("row_id", "host", "resolved_sink", "wrapper_chain", "source_argument")
+    occurrence_id = _authority_occurrence_id(occurrence)
+    if "id" in occurrence and "occurrence_id" in occurrence and occurrence.get("id") != occurrence.get("occurrence_id"):
+        errors.append("CardaLog occurrence authority occurrence id aliases conflict")
+    if not _stable_string(occurrence_id):
         errors.append("CardaLog occurrence authority has an occurrence without a stable id")
     if not all(field in occurrence for field in required):
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} lacks required mapping fields")
@@ -700,11 +894,12 @@ def _validate_authority_occurrence(
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid host mapping")
     for span_name in ("host", "expression_span"):
         span = occurrence.get(span_name)
-        if not isinstance(span, dict) or not isinstance(span.get("byte_start"), int) or not isinstance(span.get("byte_end"), int) or span["byte_start"] < 0 or span["byte_end"] <= span["byte_start"]:
+        if not isinstance(span, dict) or isinstance(span.get("byte_start"), bool) or isinstance(span.get("byte_end"), bool) or not isinstance(span.get("byte_start"), int) or not isinstance(span.get("byte_end"), int) or span["byte_start"] < 0 or span["byte_end"] <= span["byte_start"]:
             errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid {span_name}")
     expression_span = occurrence.get("expression_span")
     if isinstance(host, dict) and isinstance(expression_span, dict):
-        host_start, host_end = host.get("byte_start"), host.get("byte_end")
+        host_start = host.get("byte_start") if isinstance(host, dict) else None
+        host_end = host.get("byte_end") if isinstance(host, dict) else None
         expression_start = expression_span.get("byte_start")
         expression_end = expression_span.get("byte_end")
         if (
@@ -719,14 +914,19 @@ def _validate_authority_occurrence(
     argument = occurrence["source_argument"]
     if not isinstance(argument, (bool, dict)):
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid source argument")
-    elif isinstance(argument, dict) and not isinstance(argument.get("kind", argument.get("index", argument.get("label"))), (str, int)):
+    elif isinstance(argument, dict) and (
+        not isinstance(argument.get("kind", argument.get("index", argument.get("label"))), (str, int))
+        or isinstance(argument.get("kind", argument.get("index", argument.get("label"))), bool)
+    ):
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid argument kind/index/label")
-    if isinstance(argument, dict) and isinstance(argument.get("span"), dict) and isinstance(host, dict):
-        argument_span = argument["span"]
-        host_start, host_end = host.get("byte_start"), host.get("byte_end")
-        argument_start, argument_end = argument_span.get("byte_start"), argument_span.get("byte_end")
+    if isinstance(argument, dict) and "span" in argument:
+        argument_span = argument.get("span")
+        host_start = host.get("byte_start") if isinstance(host, dict) else None
+        host_end = host.get("byte_end") if isinstance(host, dict) else None
+        argument_start = argument_span.get("byte_start") if isinstance(argument_span, dict) else None
+        argument_end = argument_span.get("byte_end") if isinstance(argument_span, dict) else None
         if (
-            not all(isinstance(value, int) for value in (argument_start, argument_end))
+            not all(isinstance(value, int) and not isinstance(value, bool) for value in (argument_start, argument_end))
             or argument_start < 0
             or argument_end <= argument_start
             or (
@@ -748,34 +948,56 @@ def _validate_authority_occurrence(
             errors.append(
                 f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} resolved sink differs from the registry"
             )
-    expected = occurrence["expected"]
-    if not isinstance(expected, dict) or expected.get("kind") not in {"program", "assembly", "external", "non-source"}:
+    expected = _resolution_alias(occurrence, errors)
+    if expected is None or not _stable_string(expected.get("kind")) or expected.get("kind") not in {"program", "assembly", "external", "non-source", "open"}:
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid expected resolution")
     elif expected["kind"] == "program" and (
-        not isinstance(expected.get("program_ids"), list)
-        or not expected["program_ids"]
-        or not all(isinstance(value, str) and value for value in expected["program_ids"])
+        _resolution_ids(expected, "program_id", "program_ids") is None
     ):
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} program resolution has no program ids")
-    elif expected["kind"] == "assembly" and not (
-        isinstance(expected.get("assembly_id"), str) and expected["assembly_id"]
-        or isinstance(expected.get("assembly_ids"), list)
-        and expected["assembly_ids"]
-        and all(isinstance(value, str) and value for value in expected["assembly_ids"])
-    ):
+    elif expected["kind"] == "assembly" and _resolution_ids(expected, "assembly_id", "assembly_ids") is None:
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} assembly resolution has no assembly id")
     elif expected["kind"] == "external" and not (
         isinstance(expected.get("contract"), str) and expected["contract"]
         or isinstance(expected.get("reason"), str) and expected["reason"]
     ):
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} external resolution has no contract or reason")
-    elif expected["kind"] == "non-source" and not (
-        isinstance(expected.get("product_id"), str) and expected["product_id"]
-        or isinstance(expected.get("product_ids"), list)
-        and expected["product_ids"]
-        and all(isinstance(value, str) and value for value in expected["product_ids"])
-    ):
+    elif expected["kind"] == "non-source" and _resolution_ids(expected, "product_id", "product_ids") is None:
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} non-source resolution has no product id")
+    elif expected["kind"] == "open":
+        dependency_id = expected.get("dependency_id")
+        if not _stable_string(dependency_id):
+            errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} open resolution has no dependency id")
+        elif final:
+            errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} open resolution is not complete")
+        elif dependency_id not in _dependency_ids({"open_dependencies": open_dependencies}):
+            errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} names an unknown open dependency")
+
+    if expected is not None and _stable_string(expected.get("kind")):
+        kind = expected["kind"]
+        if kind == "program" and programs is not None:
+            program_items = programs if isinstance(programs, list) else []
+            known = {item.get("local_id") for item in program_items if isinstance(item, dict) and _stable_string(item.get("local_id"))}
+            for target in _resolution_ids(expected, "program_id", "program_ids") or []:
+                if target not in known:
+                    errors.append(f"CardaLog occurrence authority occurrence {occurrence_id} names unknown program id {target}")
+        if kind == "assembly" and assemblies is not None:
+            assembly_items = assemblies if isinstance(assemblies, list) else []
+            known = {item.get("id") for item in assembly_items if isinstance(item, dict) and _stable_string(item.get("id"))}
+            for target in _resolution_ids(expected, "assembly_id", "assembly_ids") or []:
+                if target not in known:
+                    errors.append(f"CardaLog occurrence authority occurrence {occurrence_id} names unknown assembly id {target}")
+        if kind == "non-source" and typed_products is not None:
+            known_products = (
+                typed_products
+                if isinstance(typed_products, dict)
+                else _typed_product_registry(typed_products, errors, "CardaLog occurrence authority")
+                if isinstance(typed_products, list)
+                else {}
+            )
+            for target in _resolution_ids(expected, "product_id", "product_ids") or []:
+                if target not in known_products:
+                    errors.append(f"CardaLog occurrence authority occurrence {occurrence_id} names unknown product id {target}")
 
 
 def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, list[str]]:
@@ -814,15 +1036,41 @@ def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, li
         errors.append("CardaLog occurrence authority has no occurrences")
     else:
         ids = [_authority_occurrence_id(item) if isinstance(item, dict) else None for item in occurrences]
-        if any(not isinstance(identifier, str) or not identifier for identifier in ids):
+        valid_ids = [identifier for identifier in ids if _stable_string(identifier)]
+        if len(valid_ids) != len(ids):
             errors.append("CardaLog occurrence authority has an invalid occurrence id")
-        if len(ids) != len(set(ids)):
+        if len(valid_ids) != len(set(valid_ids)):
             errors.append("CardaLog occurrence authority has duplicate occurrence ids")
-        sink_map = _authority_sink_map(authority)
-        if not sink_map:
+        registry = authority.get("sink_registry")
+        sinks = registry.get("sinks") if isinstance(registry, dict) else None
+        if not isinstance(sinks, list) or not sinks:
             errors.append("CardaLog occurrence authority has no valid sink registry entries")
+        else:
+            seen_sinks: dict[str, str] = {}
+            for sink in sinks:
+                sink_id = sink.get("sink_id") if isinstance(sink, dict) else None
+                resolved = sink.get("resolved_callee") if isinstance(sink, dict) else None
+                if not _stable_string(sink_id) or not _stable_string(resolved):
+                    errors.append("CardaLog occurrence authority has a malformed sink registry entry")
+                    continue
+                if sink_id in seen_sinks:
+                    errors.append(f"CardaLog occurrence authority has duplicate sink id {sink_id}")
+                else:
+                    seen_sinks[sink_id] = resolved
+        sink_map = _authority_sink_map(authority)
+        authority_products = (
+            _typed_product_registry(
+                authority.get("typed_products"), errors,
+                "CardaLog occurrence authority", set(valid_ids),
+            )
+            if "typed_products" in authority
+            else None
+        )
         for occurrence in occurrences:
-            _validate_authority_occurrence(occurrence, errors, sink_map)
+            _validate_authority_occurrence(
+                occurrence, errors, sink_map,
+                typed_products=authority_products,
+            )
     return authority, errors
 
 
@@ -979,15 +1227,16 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
         if identifier in seen:
             errors.append(f"duplicate row id: {identifier}")
         seen.add(identifier)
+        _occurrence_mapping(identifier, item, errors)
         disposition = item.get("disposition")
-        needs_review = disposition not in {
+        needs_review = not _stable_string(disposition) or disposition not in {
             "supported-positive",
             "supported-negative",
             "legacy-migration-input",
             "historical-evidence",
             "approved-removal",
         }
-        unexplained = item.get("corpus_role") not in CORPUS_ROLES
+        unexplained = not _stable_string(item.get("corpus_role")) or item.get("corpus_role") not in CORPUS_ROLES
         if needs_review or unexplained:
             reasons: list[str] = []
             if needs_review:
@@ -996,7 +1245,7 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                 reasons.append("corpus role is not one of the accepted roles")
             errors.append(f"{identifier}: {'; '.join(reasons)}")
         baseline_status = item.get("baseline_status")
-        if baseline_status not in {"open", "measured"}:
+        if not _stable_string(baseline_status) or baseline_status not in {"open", "measured"}:
             errors.append(f"{identifier}: invalid baseline_status")
         if baseline_status == "open":
             dependencies = item.get("open_dependencies")
@@ -1043,13 +1292,14 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
         if embedded_status == "open":
             reviews = item.get("embedded_inventory_reviews")
             reviewed_languages = set(reviews) if isinstance(reviews, dict) else set()
-            affected = set(item.get("affected_languages", []))
+            affected_values = item.get("affected_languages", [])
+            affected = set(affected_values) if isinstance(affected_values, list) and all(_stable_string(value) for value in affected_values) else set()
             missing = sorted(affected - reviewed_languages)
             errors.append(
                 f"{identifier}: embedded source programs are not inventoried"
                 + (f" for {','.join(missing)}" if missing else "")
             )
-        elif embedded_status not in {"not-applicable", "reviewed"}:
+        elif not _stable_string(embedded_status) or embedded_status not in {"not-applicable", "reviewed"}:
             errors.append(f"{identifier}: invalid embedded_inventory_status")
         if embedded_status == "reviewed":
             programs = item.get("embedded_programs")
@@ -1057,7 +1307,8 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
             if not isinstance(programs, list) or not isinstance(reviews, dict):
                 errors.append(f"{identifier}: malformed embedded inventory")
             else:
-                affected = set(item.get("affected_languages", []))
+                affected_values = item.get("affected_languages", [])
+                affected = set(affected_values) if isinstance(affected_values, list) and all(_stable_string(value) for value in affected_values) else set()
                 if set(reviews) != affected:
                     errors.append(
                         f"{identifier}: embedded reviews do not match affected languages"
@@ -1078,6 +1329,9 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                         break
                     language = program["language"]
                     local_id = program["local_id"]
+                    if not _stable_string(language) or not _stable_string(local_id):
+                        errors.append(f"{identifier}: invalid embedded program evidence")
+                        continue
                     identity = (language, local_id)
                     line_start = program.get("host_line_start")
                     line_end = program.get("host_line_end")
@@ -1094,7 +1348,9 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                         or not isinstance(line_end, int)
                         or line_start <= 0
                         or line_end < line_start
+                        or not _stable_string(program["completeness"])
                         or program["completeness"] not in EMBEDDED_COMPLETENESS
+                        or not _stable_string(program["disposition"])
                         or program["disposition"] not in EMBEDDED_DISPOSITIONS
                         or not all(
                             isinstance(feature, str) and feature
@@ -1112,9 +1368,10 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                         or not isinstance(review.get("finding"), str)
                         or not review["finding"]
                         or not isinstance(review.get("program_ids"), list)
+                        or not all(_stable_string(local_id) for local_id in review["program_ids"])
                         or len(review["program_ids"]) != len(set(review["program_ids"]))
                         or not all(
-                            isinstance(local_id, str) and local_id
+                            _stable_string(local_id)
                             for local_id in review["program_ids"]
                         )
                         or set(review["program_ids"])
@@ -1148,7 +1405,7 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                                 errors.append(
                                     f"{identifier}#{program_id}: supported embedded program has no replacement artifact evidence"
                                 )
-                        elif program_disposition in {
+                        elif _stable_string(program_disposition) and program_disposition in {
                             "supported-negative", "legacy-migration-input"
                         } and not {"diagnostic", "no-artifact"}.issubset(evidence):
                             errors.append(
@@ -1161,12 +1418,17 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                             errors.append(
                                 f"{identifier}#{program_id}: embedded removal lacks approval/evidence"
                             )
-        if "reconciliation" in item and identifier not in manifest_ids:
+        if ("reconciliation" in item or "consumer_reconciliation" in item) and identifier not in manifest_ids:
+            reconciliation = item.get("reconciliation")
+            if not isinstance(reconciliation, dict):
+                reconciliation = item.get("consumer_reconciliation")
             _audit_reconciliation(
                 identifier,
-                item.get("reconciliation"),
+                reconciliation,
                 item.get("embedded_programs", []),
                 errors,
+                open_dependencies=item.get("open_dependencies"),
+                final=final,
             )
         if final:
             if baseline_status != "measured":
@@ -1325,14 +1587,18 @@ def validate_document(
     actual_rows = actual.get("rows")
     if not isinstance(expected_rows, list) or not isinstance(actual_rows, list):
         return [*errors, "migration ledger rows must be lists"]
-    actual_by_id = {
-        row.get("id"): row
-        for row in actual_rows
-        if isinstance(row, dict) and isinstance(row.get("id"), str)
-    }
+    actual_by_id: dict[str, dict[str, object]] = {}
+    for row in actual_rows:
+        if isinstance(row, dict) and _stable_string(row.get("id")):
+            actual_by_id[row["id"]] = row  # type: ignore[index]
     if len(actual_by_id) != len(actual_rows):
         errors.append("migration ledger has duplicate or invalid ids")
-    expected_ids = {row["id"] for row in expected_rows}
+    expected_ids = {
+        row["id"] for row in expected_rows
+        if isinstance(row, dict) and _stable_string(row.get("id"))
+    }
+    if len(expected_ids) != len(expected_rows):
+        errors.append("expected migration ledger has duplicate or invalid ids")
     if set(actual_by_id) != expected_ids:
         errors.append("migration ledger census id set drifted")
         return errors
@@ -1340,58 +1606,88 @@ def validate_document(
     errors.extend(authority_errors)
     if authority is not None:
         authority_occurrences = authority.get("occurrences", [])
+        if not isinstance(authority_occurrences, list):
+            authority_occurrences = []
         authority_by_row: dict[str, list[dict[str, object]]] = {}
         linked_by_row: dict[str, list[object]] = {}
+        authority_ids = {
+            _authority_occurrence_id(value)
+            for value in authority_occurrences
+            if isinstance(value, dict)
+            and _stable_string(_authority_occurrence_id(value))
+        }
+        typed_products_by_row: dict[str, dict[str, dict[str, object]]] = {}
         for actual_row_id, actual_row in actual_by_id.items():
+            linked = _occurrence_mapping(actual_row_id, actual_row, errors)
+            if linked is not None:
+                linked_by_row[actual_row_id] = linked
             reconciliation = actual_row.get("reconciliation")
             if not isinstance(reconciliation, dict):
                 reconciliation = actual_row.get("consumer_reconciliation")
-            linked = (
-                reconciliation.get("occurrence_ids", reconciliation.get("sink_occurrences"))
-                if isinstance(reconciliation, dict)
-                else None
-            )
-            if isinstance(linked, list) and linked:
-                linked_by_row[actual_row_id] = linked
+            if isinstance(reconciliation, dict):
+                typed_products_by_row[actual_row_id] = _typed_product_registry(
+                    reconciliation.get("typed_products"), errors,
+                    f"{actual_row_id}: reconciliation", authority_ids,
+                )
         for occurrence in authority_occurrences:
             if not isinstance(occurrence, dict):
                 continue
-            occurrence_id = occurrence.get("id", occurrence.get("occurrence_id"))
+            occurrence_id = _authority_occurrence_id(occurrence)
             row_id = occurrence.get("row_id")
-            if isinstance(row_id, str):
+            if _stable_string(row_id) and _stable_string(occurrence_id):
                 authority_by_row.setdefault(row_id, []).append(occurrence)
-            row = actual_by_id.get(row_id)
-            reconciliation = row.get("reconciliation") if isinstance(row, dict) else None
-            if not isinstance(reconciliation, dict) and isinstance(row, dict):
-                reconciliation = row.get("consumer_reconciliation")
-            ids = None
-            if isinstance(reconciliation, dict):
-                ids = reconciliation.get("occurrence_ids", reconciliation.get("sink_occurrences"))
+            row = actual_by_id.get(row_id) if _stable_string(row_id) else None
+            ids = _occurrence_mapping(row_id, row, errors) if _stable_string(row_id) and row is not None else None
             linked_ids = [
-                value.get("occurrence_id", value.get("id"))
-                if isinstance(value, dict) else value
+                _mapped_occurrence_id(value, errors, str(row_id))
                 for value in ids
             ] if isinstance(ids, list) else None
-            if linked_ids is None or linked_ids.count(occurrence_id) != 1:
+            if not _stable_string(occurrence_id) or linked_ids is None or linked_ids.count(occurrence_id) != 1:
                 errors.append(f"{occurrence.get('row_id')}: authority occurrence {occurrence_id} is unlinked")
+            if row is not None:
+                reconciliation = row.get("reconciliation")
+                if not isinstance(reconciliation, dict):
+                    reconciliation = row.get("consumer_reconciliation")
+                products = typed_products_by_row.get(row_id, {})
+                assemblies = reconciliation.get("assemblies", []) if isinstance(reconciliation, dict) else []
+                _validate_authority_occurrence(
+                    occurrence, errors,
+                    programs=row.get("embedded_programs", []),
+                    assemblies=assemblies if isinstance(reconciliation, dict) else [],
+                    typed_products=products,
+                    open_dependencies=row.get("open_dependencies"),
+                    final=False,
+                )
         for row_id in sorted(set(authority_by_row) | set(linked_by_row)):
             expected_occurrences = authority_by_row.get(row_id, [])
             linked = linked_by_row.get(row_id, [])
-            linked_ids = [value.get("occurrence_id", value.get("id")) if isinstance(value, dict) else value for value in linked] if isinstance(linked, list) else []
-            expected_ids = [_authority_occurrence_id(value) for value in expected_occurrences]
-            if not all(isinstance(value, str) and value for value in linked_ids):
+            linked_ids = [_mapped_occurrence_id(value, errors, row_id) for value in linked] if isinstance(linked, list) else []
+            expected_ids_for_row = [_authority_occurrence_id(value) for value in expected_occurrences]
+            if not all(_stable_string(value) for value in linked_ids):
                 errors.append(f"{row_id}: occurrence link set has invalid ids")
-            elif sorted(linked_ids) != sorted(expected_ids):
+            elif not all(_stable_string(value) for value in expected_ids_for_row):
+                errors.append(f"{row_id}: authority occurrence set has invalid ids")
+            elif sorted(linked_ids) != sorted(expected_ids_for_row):
                 errors.append(f"{row_id}: occurrence link set differs from authority")
             for linked in linked or []:
                 if not isinstance(linked, dict):
                     errors.append(f"{row_id}: occurrence links must retain exact authority records")
                     continue
-                wanted = next((value for value in expected_occurrences if _authority_occurrence_id(value) == linked.get("occurrence_id", linked.get("id"))), None)
+                linked_id = _mapped_occurrence_id(linked, errors, row_id)
+                wanted = next((value for value in expected_occurrences if _authority_occurrence_id(value) == linked_id), None)
                 if wanted is None:
                     errors.append(f"{row_id}: occurrence mapping is absent from authority")
                 elif linked != wanted:
                     errors.append(f"{row_id}: occurrence mapping differs from authority")
+    for row_id, row in actual_by_id.items():
+        reconciliation = row.get("reconciliation")
+        if not isinstance(reconciliation, dict):
+            reconciliation = row.get("consumer_reconciliation")
+        if isinstance(reconciliation, dict):
+            _audit_reconciliation(
+                row_id, reconciliation, row.get("embedded_programs", []), errors,
+                open_dependencies=row.get("open_dependencies"),
+            )
     for wanted in expected_rows:
         got = actual_by_id[wanted["id"]]
         for field in FROZEN_ROW_FIELDS:
