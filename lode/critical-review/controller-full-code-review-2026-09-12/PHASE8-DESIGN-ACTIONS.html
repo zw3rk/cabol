@@ -59,7 +59,7 @@
   Each source language keeps its own grammar and conventions. Contract purpose,
   entry ABI, roles, types, bounds, decoding, and identities stay visible in source.</p>
   <div class="meta">Revised: 2026-09-14 · Replaces the mixed-language sketches dated 2026-09-13 ·
-    Status: <span class="tag status">REVISED FOR SIGN-OFF</span></div>
+    Status: <span class="tag status">FC01 SURFACES LOCKED FOR IMPLEMENTATION</span></div>
 </div></header>
 <main class="wrap">
 
@@ -68,13 +68,16 @@
 <div class="card rule">
   <p><b>No implicit magic.</b> A human reader must be able to identify the contract entry,
   script purpose, runtime arguments, datum and redeemer types, ledger roles, identity
-  values, collection bounds, codec binding, and failure path from the source. The compiler
-  must not infer them from a name, declaration order, token pattern, file name, or
-  selected lowering route.</p>
+  types and literal bytes where literals occur, traversal policy, codec binding, and
+  failure path from the source and its named module interfaces. The compiler must not
+  infer these facts from an identifier, incidental declaration order, token pattern,
+  filename, or selected lowering route. Grammar-defined positional field order remains
+  meaningful.</p>
   <p><b>Purpose means the accepted Plutus ScriptInfo case.</b> Spending, minting,
   certifying, rewarding, voting, and proposing contexts contain different role-specific
   data. Purpose is therefore required semantic information, but it needs no dedicated
-  statement. It appears exactly once in the most natural boundary form for each language:
+  statement. Each entry has one consistent source-derived purpose contract in the most
+  natural boundary form for its language:
   a checked ScriptInfo narrowing, a constructor-bearing CABOL LINKAGE description, an AdaBasic purpose-first validator
   header, a CardaLog clause-head pattern, or a Karda validator combinator. The compiler resolves
   declared types and modules; it never derives purpose from identifier spelling.</p>
@@ -96,6 +99,11 @@ Nothing    = Constr 1 []</code></pre>
   <p><b>No cross-language leakage.</b> Shared semantics do not create shared source syntax.
   Parsing and diagnostics stay inside each language. Sharing starts only after checking,
   at a typed semantic IR with explicit ABI and source spans.</p>
+  <p><b>Lock scope.</b> The five FC01 source blocks below are the normative acceptance
+  fixtures. Their public spellings, declaration order where grammatical, module names,
+  function and predicate signatures, and boundary behavior are locked. Later action
+  sections explain these fixtures or show clearly labelled supplemental forms; they do
+  not redefine the canonical programs.</p>
 </div>
 <div class="language-grid" aria-label="Language identities">
   <div><b>CABOL</b><br>COBOL divisions, data descriptions, paragraphs, and statements.</div>
@@ -104,9 +112,10 @@ Nothing    = Constr 1 []</code></pre>
   <div><b>CardaLog</b><br>Prolog terms, facts, clauses, directives, and bounded relational evaluation.</div>
   <div><b>Karda</b><br>A small q/K-inspired array language with q-style application, binding, dictionary lookup, and reduction.</div>
 </div>
-<p>Canonical examples use only their language's comments, strings, calls, declarations,
-and control flow. Foreign syntax is a parser error. A negative conformance corpus proves
-this rule in both directions.</p>
+<p>The five canonical fixtures use only their language's comments, strings, calls,
+declarations, and control flow. A distinguishing unsupported construct from another
+frontend produces a located parser or checker error. Languages may still share ordinary
+tokens such as parentheses, comparison operators, and identifiers.</p>
 </section>
 
 <section><h2>Contents</h2><nav class="toc">
@@ -114,19 +123,22 @@ this rule in both directions.</p>
   <a href="#fc01">One policy in five languages</a><a href="#cabol">CABOL actions</a>
   <a href="#pascard">PasCard actions</a><a href="#adabasic">AdaBasic actions</a>
   <a href="#cardalog">CardaLog actions</a><a href="#karda">Karda actions</a>
-  <a href="#plan">Five-lane implementation plan</a><a href="#astra">Astra escalation gates</a>
+  <a href="#plan">Five-lane implementation plan</a><a href="#astra">Implementation invariants</a>
   <a href="#done">Definition of done</a>
 </nav></section>
 
 <section id="ledger"><h2>Design ledger</h2>
-<p>The recommendation column records this review. It is not implementation approval.
-Breaking grammar or behavior changes still need the required project sign-off.</p>
+<p>The review column records the resolved disposition of each earlier proposal. The five
+FC01 fixtures and their boundary contracts are locked for implementation. Supplemental
+language features that do not occur in those fixtures remain explicit gates where noted.
+The user's 2026-09-14 lock is the required sign-off for these breaking FC01 surface
+replacements; it does not approve unrelated language changes.</p>
 <table><thead><tr><th>Action</th><th>Language</th><th>Corrected design</th><th>Review</th></tr></thead><tbody>
   <tr><td>FAM-1</td><td>all five</td><td>One parser and one forward surface per language; no token-based routing.</td><td class="approved">Approve revised</td></tr>
   <tr><td>FAM-2</td><td>all five</td><td>One typed identity rule, with native syntax in each language.</td><td class="revise">Replace old syntax</td></tr>
   <tr><td>LD-C1</td><td>CABOL</td><td>Explicit fixed/free mode and correct COBOL fixed columns.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-C2</td><td>CABOL</td><td>SET target class comes from its declaration; false values are explicit.</td><td class="approved">Approve revised</td></tr>
-  <tr><td>LD-C3</td><td>CABOL</td><td>One inline, tagged LINKAGE record with ordered positional fields.</td><td class="revise">Replace old design</td></tr>
+  <tr><td>LD-C3</td><td>CABOL</td><td>One inline, tagged LINKAGE record with ordered positional fields.</td><td class="approved">Locked replacement</td></tr>
   <tr><td>LD-C4</td><td>CABOL</td><td>One documented builtin spelling for each COBOL invocation form.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-C5</td><td>CABOL</td><td>EXIT PERFORM transfers immediately out of the innermost loop.</td><td class="approved">Fix semantics</td></tr>
   <tr><td>LD-C7</td><td>CABOL</td><td>COPY resolves from its containing source, then explicit copy paths.</td><td class="approved">Approve</td></tr>
@@ -137,9 +149,10 @@ Breaking grammar or behavior changes still need the required project sign-off.</
   <tr><td>LD-A3</td><td>AdaBasic</td><td>The boundary uses English-like declarations; policy uses typed BASIC expressions.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-A4</td><td>AdaBasic</td><td>ELSE is optional; END IF stays mandatory.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-D1</td><td>CardaLog</td><td>Bounded typed policy Horn subset, written as Prolog.</td><td class="approved">Approve revised</td></tr>
-  <tr><td>LD-D3</td><td>CardaLog</td><td>Typed Prolog declarations keep modes and determinism separate.</td><td class="reject">Reject old wording</td></tr>
+  <tr><td>LD-D2</td><td>CardaLog</td><td>Plan and compile consume one checked canonical plan with real evidence.</td><td class="revise">Complete deferred work</td></tr>
+  <tr><td>LD-D3</td><td>CardaLog</td><td>Typed Prolog declarations keep modes and determinism separate.</td><td class="revise">Complete supplemental design</td></tr>
   <tr><td>LD-D4</td><td>CardaLog</td><td>Typed pkh/1 term; ordinary Prolog atoms remain atoms.</td><td class="approved">Approve revised</td></tr>
-  <tr><td>LD-K1</td><td>Karda</td><td>Document an honest bounded q/K-inspired subset.</td><td class="reject">Reject invented DSL</td></tr>
+  <tr><td>LD-K1</td><td>Karda</td><td>Document an honest bounded q/K-inspired subset.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-K2</td><td>Karda</td><td>Canonical array grammar is the only product parser.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-K3</td><td>Karda</td><td>Pure policy logic composes with an explicit typed validator combinator.</td><td class="approved">Approve revised</td></tr>
 </tbody></table></section>
@@ -155,9 +168,15 @@ Breaking grammar or behavior changes still need the required project sign-off.</
   They never select another parser or lowering implementation.</p>
   <p>Because the family is unreleased, retired sources are rewritten directly. There is
   no silent compatibility mode and no legacy flag that changes contract meaning.</p>
+  <p>Before a route is retired, its supported semantics, fixtures, examples, CLI behavior,
+  verdicts, and ABI are inventoried. Each supported case receives a locked-surface
+  migration or an expressly approved removal. Migration readers may recognize old syntax
+  only to issue guidance; they never produce an artifact.</p>
 </div>
 <h3 class="action" id="fam-2"><span class="id">FAM-2</span>Shared identity type, native literal syntax</h3>
 <div class="card">
+  <p class="note">This table covers supplemental source constants. FC01 reads its
+  beneficiary from the decoded datum and embeds no identity literal.</p>
   <p>A value used as a payment key hash has static type <code>PaymentKeyHash</code>.
   A literal contains exactly 28 bytes. A name such as <code>ben</code> can refer to a
   declared value of that type; the compiler never hashes a label to invent an identity.</p>
@@ -169,7 +188,8 @@ Breaking grammar or behavior changes still need the required project sign-off.</
   <tr><td>Karda</td><td>a reviewed q-style 28-byte vector literal with explicit <code>PlutusV3.PubKeyHash</code> type</td><td>a symbol or character vector used as a key</td></tr>
   </tbody></table>
   <p class="note">Semantic validation is shared. Spelling is not. The exact AdaBasic
-  and Karda constant spellings are Astra design gates before parser work begins.</p>
+  and Karda constant-literal spellings remain open decisions outside the locked FC01
+  fixtures.</p>
 </div></section>
 
 <section id="fc01"><h2>One policy in five languages</h2>
@@ -178,31 +198,49 @@ transaction validity lower bound is at least the datum deadline. Every example s
 that same predicate. None adds a signer count, payment amount, authorizer set, or
 deadline range.</p>
 <div class="card decision"><p><b>FC01 typed boundary:</b> Plutus V3 supplies one raw
-ScriptContext. Each source declares, in its own language, one versioned context codec,
-one script purpose, one datum codec, and whether the datum is required. The compiler
-elaborates that declaration into the mechanical runtime checks before the first policy
-statement. It never selects a codec or purpose from a variable name or from operations
-in the body.</p>
-<p>The V3 spending codec checks Spending constructor tag 1. Its field 1 is Maybe Datum;
-Just constructor tag 0 field 0 contains the datum. The FC01 datum codec accepts only
-constructor tag 0 with field 0 as a 28-byte PaymentKeyHash and field 1 as an integer
-PosixTime. Missing, extra, wrong-tag, and wrong-type shapes reject. <code>REQUIRED</code>
-rejects <code>Nothing</code> at the boundary; <code>OPTIONAL</code> preserves the Maybe and
-requires an explicit branch in the body. The generated checks still run on-chain. Only
-their repetitive source spelling disappears.</p>
-<p>Purpose appears exactly once. A checked narrowing to <code>SpendingScript</code> or a
-purpose-specific type is itself that declaration; a separate purpose line must then be
-absent. A language whose validator header states <code>SPENDING</code> uses a
-purpose-neutral context name. The runtime check against the Spending ScriptInfo
-constructor is never omitted.</p>
-<p>For nominally typed boundaries, the resolved type's module interface exports exactly
-one canonical versioned representation. A purpose-specific ScriptInfo variant type also
-exports its purpose; a purpose-neutral context receives purpose from an explicit
-narrowing or validator header. Missing, ambiguous, duplicate, or conflicting exports are
-static errors. This association comes from the resolved module interface, never from the
-spelling of a type or variable.</p></div>
+Data argument containing ScriptContext. Each locked source exposes the same boundary
+contract through native constructs. CABOL uses its LINKAGE description and explicit
+optional branch. PasCard uses ordered checked casts. AdaBasic uses TARGET, validator,
+CONTEXT, and required DATUM declarations. CardaLog uses a schema-checked clause head and
+ordinary clause failure. Karda composes pure logic with imported library code and an
+explicit entry registration.</p>
+<table><thead><tr><th>Language</th><th>Locked boundary owner</th><th>Native failure</th></tr></thead><tbody>
+  <tr><td>CABOL</td><td>Inline LINKAGE, <code>OPTIONAL</code>, and the body branch</td><td><code>IS OMITTED</code> selects the explicit REJECT branch</td></tr>
+  <tr><td>PasCard</td><td><code>params</code> plus two ordered checked <code>as</code> expressions</td><td>The failing cast rejects at its expression</td></tr>
+  <tr><td>AdaBasic</td><td>TARGET, purpose-first VALIDATOR, CONTEXT, and required DATUM</td><td>The responsible declaration rejects before policy execution</td></tr>
+  <tr><td>CardaLog</td><td>Imported schemas plus the exported clause head</td><td>Head mismatch is ordinary clause failure</td></tr>
+  <tr><td>Karda</td><td>Compiled library combinator plus explicit export registration</td><td>Checked library operations reject; true policy result becomes Unit</td></tr>
+</tbody></table>
+<p>Each frontend checks its own declarations and expressions, then emits typed operations
+with explicit control flow, failure behavior, and source origins. Shared lowering
+preserves their order and branch structure. It does not insert another validator wrapper,
+hoist a check across a branch, or turn CardaLog clause failure into a terminal exception.
+Terminal rejection, logical failure, optional-value branching, and successful UPLC Unit
+remain distinct effects in the checked representation.</p>
+<p><b>Common FC01 validation profile:</b> all five artifacts check ScriptContext tag 0
+and arity 3, TxInfo tag 0 and arity 16, and SpendingScript tag 1 and arity 2. They check
+the complete ignored TxOutRef as tag 0 with a direct byte-string TxId and integer index.
+They accept any Data as the unused redeemer. Within TxInfo they decode validity field 7
+and signatories field 8 deeply; the other fourteen positions remain opaque Data, matching
+CABOL <code>FILLER USAGE DATA</code>. A future policy that reads another field must add
+that field's checked view explicitly.</p>
+<p>The Spending datum envelope accepts exactly Just tag 0 with one field for FC01;
+Nothing tag 1 with no fields follows each language's declared failure path. VestingDatum
+accepts only tag 0 with a 28-byte payment-key hash at field 0 and an arbitrary-precision
+integer POSIX time at field 1. Missing, extra, wrong-tag, and wrong-type shapes reject.
+Every signatory element is checked before membership is evaluated, including elements
+after a match. Signer traversal uses the decoded list length and has no hidden cap.</p>
+<p>The validity view preserves the full V3 interval and exposes its effective finite lower
+bound under each language's locked spelling. A closed lower bound <code>t</code> yields
+<code>t</code>; an open lower bound yields <code>t + 1</code> millisecond. Infinite or
+malformed lower bounds reject when that checked view is evaluated. The compiler uses
+arbitrary-precision ledger integers and never reads wall-clock time or inserts a sentinel.</p>
+<p>Resolved module interfaces bind nominal types, constructors, checked views, functions,
+and predicates to versioned representations. Missing, ambiguous, duplicate, or
+conflicting exports are static errors. The compiler never attaches ledger meaning to a
+type, function, predicate, or variable because of its spelling.</p></div>
 
-<h3>CABOL</h3>
+<h3 id="fc01-cabol">CABOL <span class="tag">LOCKED</span></h3>
 <pre><code>       IDENTIFICATION DIVISION.
        CONTRACT-ID. FAMILY-VESTING-CLAIM.
        ENVIRONMENT DIVISION.
@@ -260,7 +298,7 @@ spelling of a type or variable.</p></div>
            END-IF.
        END CONTRACT FAMILY-VESTING-CLAIM.</code></pre>
 
-<h3>PasCard</h3>
+<h3 id="fc01-pascard">PasCard <span class="tag">LOCKED</span></h3>
 <pre><code>program FamilyVestingClaim;
 uses PlutusV3, VestingDatumV1;
 plutus v3;
@@ -289,7 +327,7 @@ returns nil or leaves its assignment target uninitialized. The checker requires 
 entry narrowings to dominate every policy statement and successful exit. It never hoists
 a conditional cast or accepts a path that bypasses it.</p>
 
-<h3>AdaBasic</h3>
+<h3 id="fc01-adabasic">AdaBasic <span class="tag">LOCKED</span></h3>
 <pre><code>CONTRACT FamilyVestingClaim
 TARGET PlutusV3
 USES VestingDatumV1
@@ -324,7 +362,7 @@ effective lower bound as arbitrary-precision <code>PosixTime</code>: closed
 <code>t + 1</code> millisecond. Evaluating it rejects an infinite or malformed lower
 bound. The full validity interval remains available as a separate context member.</p>
 
-<h3>CardaLog</h3>
+<h3 id="fc01-cardalog">CardaLog <span class="tag">LOCKED</span></h3>
 <pre><code>:- module(family_vesting_claim, [claim/1]).
 :- use_module(cardano_plutus_v3).
 :- use_module(vesting_datum_v1).
@@ -366,7 +404,7 @@ have that limit. <code>tx_validity_start/2</code> produces a ground arbitrary-pr
 integer, using the same closed <code>t</code> and open <code>t + 1</code> rules as the other
 frontends. It fails for an infinite or malformed lower bound and supplies no sentinel.</p>
 
-<h3>Karda</h3>
+<h3 id="fc01-karda">Karda <span class="tag">LOCKED</span></h3>
 <pre><code>/ Pure business logic receives checked TxInfo and VestingDatum values.
 imports:`PlutusV3`VestingDatumV1;
 claimLogic:{[tx;datum]
@@ -401,10 +439,10 @@ published type. It takes a statically resolved datum type and a function of type
 from the spelling <code>compiledValidator</code>, and there is no contract-wide schema
 dictionary.</p>
 <p class="small">The CABOL inline LINKAGE record, PasCard checked cast expressions,
-AdaBasic <code>DATUM ... REQUIRED</code>, CardaLog entry-head patterns, and Karda typed combinator
-are proposed extensions. They keep boundary validation visible once without putting
-wire-decoder plumbing in each policy body. Each still requires its named Astra grammar
-review before implementation.</p>
+AdaBasic <code>DATUM ... REQUIRED</code>, CardaLog entry-head pattern, and Karda typed
+combinator are locked boundary forms. Implement them as these fixtures specify. Preserve
+their native failure behavior, diagnostics, and source origins without putting procedural
+decoder plumbing into each policy body.</p>
 </section>
 
 <section id="cabol"><h2>CABOL actions</h2>
@@ -452,6 +490,8 @@ fixed or free source formats.</p>
 
 <h3 class="action" id="ld-c3"><span class="id">LD-C3</span>Inline tagged LINKAGE boundary</h3>
 <div class="card">
+  <p>The <a href="#fc01-cabol">locked CABOL fixture</a> is normative. This expanded
+  LINKAGE extract repeats its positional boundary for detailed review.</p>
   <p>Put the complete projection in <code>LINKAGE SECTION</code>, where a COBOL programmer
   expects an <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=overview-linkage-section">external parameter description</a>. Use <code>TAG</code> for a Plutus
   Data constructor alternative, not for its CBOR serialization tag. Direct subordinate items consume successive fields in source
@@ -521,8 +561,8 @@ fixed or free source formats.</p>
   length, and adds no policy cap. <code>VALIDATE SIGNATURE</code> tests whether
   the full beneficiary key hash is in that signatory list. It does not perform a new
   cryptographic signature operation. <code>IS AT OR AFTER</code> requires the validity
-  interval to start at or after the deadline and handles finite, infinite, open, and
-  closed bounds according to the documented V3 interval rules.</p>
+  interval to start at or after the deadline. Under FC01, finite open and closed bounds
+  use the shared effective-lower-bound rule; infinite or malformed lower bounds reject.</p>
   <p><code>OCCURS DYNAMIC</code> is the CABOL spelling for a self-delimiting ledger list.
   Subscripts remain one-based. A fixed <code>OCCURS n TIMES</code> requires exactly
   <code>n</code> elements; neither form pads or truncates. <code>OPTIONAL</code> and
@@ -603,6 +643,9 @@ narrowing expression. It returns the named type or rejects the validator at that
 expression. The <code>SpendingScript</code> cast states purpose once. The datum cast
 requires Just and rejects Nothing or malformed application data. Named variables and
 ordinary <code>:=</code> assignments keep the policy body flat and scannable.</p>
+<p class="note">The <a href="#fc01-pascard">locked PasCard fixture</a> is normative.
+The type-section, constant, and subrange fragments below are supplemental forms for their
+named actions.</p>
 <h3 class="action" id="ld-p2"><span class="id">LD-P2</span>One Pascal type section</h3>
 <div class="card">
   <pre><code>type
@@ -664,21 +707,8 @@ SELECT CASE over ChoiceValue has no supported lowering for this body shape.
 </div>
 <h3 class="action" id="ld-a3"><span class="id">LD-A3</span>English-like boundary declarations and BASIC expressions</h3>
 <div class="card">
-  <pre><code>CONTRACT FamilyVestingClaim
-TARGET PlutusV3
-USES VestingDatumV1
-
-SPENDING VALIDATOR Claim
-    CONTEXT Ctx
-    DATUM ClaimDatum AS VestingDatum REQUIRED
-
-    ' Policy is written as checked BASIC expressions.
-    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
-    REQUIRE Ctx.ValidityStart &gt;= ClaimDatum.Deadline
-
-    ACCEPT
-END VALIDATOR
-END CONTRACT</code></pre>
+  <p>The <a href="#fc01-adabasic">locked AdaBasic fixture</a> is the normative spelling
+  for this action. The following table defines its checked meaning.</p>
   <table><thead><tr><th>Source declaration</th><th>Checked meaning</th></tr></thead><tbody>
     <tr><td><code>TARGET PlutusV3</code></td><td>Select the versioned V3 ABI and standard context interface.</td></tr>
     <tr><td><code>USES VestingDatumV1</code></td><td>Resolve one module and its exported types. Missing or ambiguous unqualified names fail checking.</td></tr>
@@ -688,7 +718,7 @@ END CONTRACT</code></pre>
   </tbody></table>
   <p>These declarations replace repeated decoder calls with one visible checked
   boundary. Nothing, a wrong purpose, a malformed datum, an unresolved type, or an
-  ambiguous type rejects at the responsible declaration span. No partly decoded value
+  ambiguous type rejects at the responsible declaration span. No partly decoded datum
   reaches the body.</p>
   <p><code>Ctx.Signers</code> is the target-declared projection of
   <code>TxInfo.signatories</code>. Its type is <code>LIST OF PaymentKeyHash</code>.
@@ -708,6 +738,7 @@ END CONTRACT</code></pre>
 </div>
 <h3 class="action" id="ld-a4"><span class="id">LD-A4</span>ELSE is optional</h3>
 <div class="card">
+  <p class="note">This is a supplemental control-flow example. It is not part of FC01.</p>
   <pre><code>IF PAID_AMOUNT &gt;= MINIMUM_PAID THEN
   ACCEPT
 END IF
@@ -735,28 +766,8 @@ comments, and compound terms. On-chain typing and bounds use Prolog-shaped direc
   <p>Describe CardaLog as a bounded typed policy Horn subset of Prolog. Do not claim
   unrestricted Prolog or general SLD search. The allowed term forms, negation rule,
   arithmetic relations, search depth, row bounds, and aggregation bounds are published.</p>
-  <pre><code>:- module(family_vesting_claim, [claim/1]).
-:- use_module(cardano_plutus_v3).
-:- use_module(vesting_datum_v1).
-
-:- plutus(v3).
-:- export_validator(claim/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
-
-% Match a spending context containing the required vesting datum.
-claim(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(
-            _TxOutRef,
-            just(vesting_datum(Beneficiary, Deadline))
-        )
-    )
-) :-
-    tx_signer(TxInfo, Beneficiary),
-    tx_validity_start(TxInfo, From),
-    From &gt;= Deadline.</code></pre>
+  <p>The <a href="#fc01-cardalog">locked CardaLog fixture</a> is the normative entry,
+  module, purpose, datum, and traversal spelling for this action.</p>
   <p><code>module/2</code> controls ordinary Prolog visibility.
   <code>export_validator/1</code> separately selects the on-chain entry. It gives the
   exported predicate one ground V3 context argument, requires semidet behavior, and maps
@@ -765,9 +776,11 @@ claim(
   <p>The sole clause head exposes the exact context path used by this policy. Imported
   CardaLog schemas supply tags, arities, and field types: context tag 0 and arity 3,
   Spending tag 1 and arity 2, Just tag 0 and arity 1, and vesting datum tag 0 and arity 2.
-  They also check the bound 16-field <code>TxInfo</code> and output reference. A head
-  mismatch is ordinary clause failure. Another clause may still succeed if the source
-  contains one.</p>
+  They also check the bound <code>TxInfo</code> tag and 16-field arity and check the
+  ignored output reference completely. The imported relations decode only the TxInfo
+  fields they use; other fields remain opaque Data under the FC01 profile. A head mismatch
+  is ordinary clause failure. Another clause may still succeed if the source contains
+  one.</p>
   <p>The planner reports each bound's source span and selected finite plan. The structural
   signer bound ends at the signatory collection in argument 1 and does not cap its
   length. A numeric bound is a source-visible policy maximum, not an optimization hint.
@@ -778,8 +791,25 @@ claim(
   forms bypasses validation of its enclosing schema.</p>
 </div>
 
+<h3 class="action" id="ld-d2"><span class="id">LD-D2</span>Plan and compile share one checked plan</h3>
+<div class="card">
+  <p>Module resolution, exported entry selection, clause-head schema checks, modes,
+  determinism, traversal bounds, and the finite relation schedule produce one canonical
+  checked plan. Both <code>cardalog plan</code> and <code>cardalog compile</code> consume
+  that value. Plan output prints exactly the evidence that compilation will lower,
+  together with its source spans.</p>
+  <p>The plan never fabricates a field such as <code>bounds.signatories</code>. It reports
+  a structural <code>signatories_of(1)</code> bound only when that declaration resolves to
+  the imported <code>tx_signer/2</code> relation. Unknown, duplicate, unused, or
+  contradictory bounds are located errors. This completes the remaining deferred part
+  of LD-D2.</p>
+</div>
+
 <h3 class="action" id="ld-d3"><span class="id">LD-D3</span>Modes and determinism are separate</h3>
 <div class="card">
+  <p class="note">These are supplemental declarations for user-defined relations. The
+  locked FC01 entry receives its fixed contract from <code>export_validator/1</code>, and
+  imported relations receive theirs from the named module.</p>
   <p>Use Prolog-shaped directives. Do not import Mercury declaration syntax.
   <code>in</code> and <code>out</code> describe argument instantiation. <code>det</code>,
   <code>semidet</code>, <code>multi</code>, and <code>nondet</code> describe result count.</p>
@@ -807,6 +837,8 @@ claim(
 
 <h3 class="action" id="ld-d4"><span class="id">LD-D4</span>Typed payment-key term</h3>
 <div class="card">
+  <p class="note">This is a supplemental source-constant example. FC01 reads its key from
+  <code>vesting_datum/2</code>.</p>
   <pre><code>beneficiary(
   pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')
 ).
@@ -835,6 +867,8 @@ and K-like reductions. It does not claim to implement general k algebra.</p>
   or K. Publish the exact supported array operations, application rules, projections,
   reductions, types, bounds, defaults, and failure behavior. Unsupported general k
   operations receive located refusals.</p>
+  <p class="note">This reduction fragment is supplemental. The locked FC01 fixture uses
+  only the q operations shown in its policy.</p>
   <pre><code>amounts:outputs[`lovelace];
 total:+/amounts;
 allPositive:&amp;/0&lt;amounts;</code></pre>
@@ -850,20 +884,9 @@ allPositive:&amp;/0&lt;amounts;</code></pre>
 
 <h3 class="action" id="ld-k3"><span class="id">LD-K3</span>Typed validator composition stays explicit</h3>
 <div class="card">
-  <pre><code>/ FamilyVestingClaim.q
-imports:`PlutusV3`VestingDatumV1;
-claimLogic:{[tx;datum]
-  require["unauthorized";(datum`beneficiary) in tx`signatories];
-  require["too early";tx[`validity;`from]&gt;=datum`deadline];
-  1b
- };
-
-compiledValidator:PlutusV3.spendingValidator[
-  VestingDatumV1.VestingDatum;
-  claimLogic
- ];
-
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
+  <p>The <a href="#fc01-karda">locked Karda fixture</a> is the normative policy,
+  composition, and entry-registration spelling. The library and datum-module definitions
+  below are part of its public implementation contract.</p>
   <p><code>claimLogic</code> has no raw boundary operations. The checker derives its
   concrete type from this application, then verifies
   <code>[TxInfo; VestingDatum] -&gt; Bool</code>. The imported combinator states Spending
@@ -900,7 +923,8 @@ spendingValidator:{[datumType;userFunc]
   <a href="https://code.kx.com/q/ref/application/">q projection</a>: it fixes the type and policy function
   and leaves <code>rawCtx</code> open. This avoids lexical capture, which ordinary q
   lambdas do not provide. <code>cast[ScriptContext;rawCtx]</code> checks context tag 0,
-  its three fields, and the complete typed TxInfo. <code>cast[SpendingScript;...]</code>
+  its three fields, and TxInfo tag 0 with arity 16. Its declared checked views decode
+  selected TxInfo fields when used. <code>cast[SpendingScript;...]</code>
   checks tag 1, exact arity 2, and the ignored output reference. The wrapper then requires
   Just tag 0 with exactly one field and casts that payload with the supplied datum type.
   <code>cast</code> is a checked Data decode, not q's coercing <code>$</code> operator.</p>
@@ -939,6 +963,11 @@ VestingDatum:PlutusV3.constrType[
   Unknown keys fail checking; there is no fallback to a global name. Membership traverses
   the complete decoded signatory list with its runtime length and no numeric cap. Every
   element is validated before the membership result is used.</p>
+  <p>Checked views are declared generically by the resolved type interface. A view can
+  retain raw Data and compute a typed value when indexed, which is how
+  <code>validity.from</code> can reject an infinite bound without making the whole
+  <code>validity</code> record eager. Lowering follows resolved view evidence. It never
+  recognizes the text of <code>tx[`validity;`from]</code> as a compiler trigger.</p>
   <p><code>tx[`validity;`from]</code> is a documented checked view, not raw V3 field 7.
   It returns the effective finite lower bound: closed <code>t</code> becomes
   <code>t</code>, open <code>t</code> becomes <code>t + 1</code> millisecond, and an
@@ -956,23 +985,29 @@ VestingDatum:PlutusV3.constrType[
   <p><b>Dispatch model:</b> use five logical Luna lanes in isolated task worktrees, one
   per language. The current four-slot topology permits the controller plus three workers,
   so dispatch the five lanes in two overlapping waves. Each lane owns its frontend,
-  paired tests, and examples. Astra resolves grammar and semantic questions and reviews
-  each lane before controller integration. The controller owns shared IR/backend changes,
-  work orders, integration, and status records.</p>
-  <p><b>Shared substrate seam:</b> the controller adds one typed-boundary elaborator over
-  the existing decoded-context, spending-datum, and decoded-field backend scopes. Each
-  frontend supplies a fully checked boundary graph in its own syntax. The elaborator
-  emits the context tag check, Maybe handling, codec calls, bindings, rejection paths,
-  and source-map anchors once. It cannot infer a missing purpose, codec, role, presence
-  policy, or failure rule.</p>
+  paired tests, library sources where applicable, and examples. Astra reviews hard
+  semantic questions and each lane diff before controller integration. A lane implements
+  the locked fixture; it cannot redesign its spelling. The controller owns shared
+  IR/backend changes, work orders, integration, and status records.</p>
+  <p><b>Shared substrate seam:</b> the controller defines typed operations for constructor
+  checks, codecs, module evidence, checked views, complete list validation, purpose
+  constraints, and result conversion. Each frontend emits those operations with its own
+  explicit control flow, failure effect, and source origins. Shared lowering preserves
+  order and branching. It does not create a universal preamble, recognize a library name,
+  infer a role, or add a second validator wrapper.</p>
+  <p>The existing decoded-context helpers are only a starting point. They do not yet
+  provide the full element validation, generic type evidence, branch-sensitive failure,
+  module resolution, Karda function specialization, or CardaLog clause-failure lowering
+  required here. These are named prerequisite deliverables below.</p>
 </div>
 
 <table><thead><tr><th>Lane</th><th>Isolated ACL</th><th>Ordered work</th><th>Astra gate</th></tr></thead><tbody>
-  <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>C1 → C2 → C3 → C4 → C5 → C7</td><td>fixed/free columns; inline TAG and positional LINKAGE rules; SET false values; loop control</td></tr>
-  <tr><td>PasCard</td><td><code>src/pascard/</code>, <code>test/pascard/</code>, <code>examples/pascard/</code>, <code>examples/family/contracts/*/pascard/</code></td><td>P2 → P4 → P3 → examples</td><td>entry ABI, narrowing dominance, bounded-array form, PaymentKeyHash constructor</td></tr>
-  <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>A2 → A3 boundary declarations → A3 expressions → A4 → examples</td><td>TARGET and USES resolution; purpose-first entry; context and datum roles; context-property failure semantics; constant identity form; terminal-flow proof</td></tr>
-  <tr><td>CardaLog</td><td><code>src/cardalog/</code>, <code>test/cardalog/</code>, <code>examples/cardalog/</code>, <code>examples/family/contracts/*/cardalog/</code></td><td>D1 modules and entry-head schemas → D3 → D4 → examples</td><td>Prolog module and predicate-indicator grammar; schema-scoped constructor patterns; validator success contract; modes/determinism; structural and numeric bounds</td></tr>
-  <tr><td>Karda</td><td><code>src/karda/</code>, <code>test/karda/</code>, <code>examples/karda/</code>, <code>examples/family/contracts/*/karda/</code></td><td>K1 q expressions → K2 one parser → K3 modules and types → K3 combinator and entry → examples</td><td>q comments, symbol-key indexing, lambda projection, module resolution, tagged type construction, higher-order specialization, Boolean-to-Unit entry, byte vectors</td></tr>
+  <tr><td>Controller substrate</td><td>Shared kernel, backend, typed-boundary interfaces, ABI descriptors, artifact and source-map gates</td><td>pin V3 representation → typed effects and codecs → checked views and list validation → module evidence → source origins → executable substrate gates</td><td>selective FC01 validation profile; no hoisting or name recognition; one raw argument and Unit success</td></tr>
+  <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>source formats → inline TAG/positional LINKAGE → OPTIONAL/OMITTED and OCCURS DYNAMIC → statements and COPY → locked fixture and migrations</td><td>fixed/free columns; exact arity and FILLER; optional dominance; complete dynamic-list validation; branch preservation</td></tr>
+  <tr><td>PasCard</td><td><code>src/pascard/</code>, <code>test/pascard/</code>, <code>examples/pascard/</code>, <code>examples/family/contracts/*/pascard/</code></td><td>module resolution and <code>params</code> → checked <code>as</code> casts and dominance → types/subranges/identity → locked fixture and migrations</td><td>one raw entry argument; cast order and terminal failure; both casts dominate policy calls and success; no policy DSL</td></tr>
+  <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>TARGET/USES → purpose-first entry, CONTEXT, required DATUM → typed members and expressions → control flow/diagnostics → locked fixture and migrations</td><td>module resolution; declaration roles; complete signer validation; checked validity view; BASIC comments; no statement-text matching</td></tr>
+  <tr><td>CardaLog</td><td><code>src/cardalog/</code>, <code>test/cardalog/</code>, <code>examples/cardalog/</code>, <code>examples/family/contracts/*/cardalog/</code></td><td>module/directive AST → schema-scoped head patterns → imported relations and bounds → LD-D2 canonical plan → modes/identities → locked fixture and migrations</td><td>Prolog tokens and clause failure; exact exported ABI; structural/numeric bounds; plan equals compile evidence</td></tr>
+  <tr><td>Karda</td><td><code>src/karda/</code>, <code>test/karda/</code>, <code>examples/karda/</code>, <code>examples/family/contracts/*/karda/</code></td><td>q grammar/AST and one parser → modules, nominal types, and checked views → lambdas, application, and projection → compiled library adapter and explicit export → specialization/lowering → locked fixture and migrations</td><td>q syntax; no lexical capture; generic type evidence and views; no privileged library names; Boolean-to-Unit entry</td></tr>
 </tbody></table>
 
 <h3>Worktree manifests</h3>
@@ -991,22 +1026,41 @@ to an exact file manifest before dispatch. New test filenames are part of that m
 A lane must stop and request a controller-owned dependency when a required edit falls
 outside its manifest.</p>
 
-<h3>Phase 0 — freeze the language contracts</h3>
+<h3>Phase 0 — record the locked contracts</h3>
 <ol>
-  <li>Astra resolves the open grammar points below.</li>
-  <li>The controller records the approved grammar, AST, checked-IR, diagnostic, and
-      migration rules in five bounded work orders.</li>
+  <li>Store each FC01 block byte-for-byte as a golden source fixture. Formatter output
+      has its own golden and never rewrites the source fixture in place.</li>
+  <li>Pin the exact Plutus V3 representation revision used to generate module and codec
+      interfaces. Mutable documentation links remain explanatory references.</li>
+  <li>The controller records the locked grammar, AST, checked-IR, diagnostic, and
+      migration rules in five bounded work orders plus one substrate work order.</li>
   <li>Each work order names one task worktree, one branch, a write ACL, base commit,
       positive tests, negative tests, and integration gate.</li>
-  <li>The shared semantic IR is frozen before frontend edits. It contains an explicit
-      typed-boundary graph with purpose, ABI, role, type, codec, presence, failure, bound,
-      and source-span fields. A frontend cannot omit them and ask the backend to guess.</li>
+  <li>Census every retired public route, fixture, example, and CLI behavior. Port supported
+      semantics to the locked surface or record an expressly approved removal. Do not
+      turn a working case into a refusal only to simplify routing.</li>
 </ol>
 
-<h3>Phase 1 — five logical Luna lanes in two waves</h3>
+<h3>Phase 1 — build and freeze shared prerequisites</h3>
+<ol>
+  <li>Define checked constructor and positional-field operations with exact tag, arity,
+      scalar, bytes, list, and source-origin evidence.</li>
+  <li>Represent terminal rejection, CardaLog logical failure, CABOL optional branching,
+      and Unit success as distinct checked effects.</li>
+  <li>Add complete list-element validation that does not stop after an early membership
+      match and imposes no numeric cap unless source declares one.</li>
+  <li>Define versioned module/type evidence and generic checked record views. A view may
+      compute on access without compiler recognition of a field-path spelling.</li>
+  <li>Define specialization for resolved higher-order values and projections. Aliases and
+      two independent instantiations must behave compositionally.</li>
+  <li>Land the smallest executable positive and negative substrate tests before a frontend
+      depends on each interface.</li>
+</ol>
+
+<h3>Phase 2 — five logical Luna lanes in two waves</h3>
 <p>Each Luna lane follows red → green → refactor inside its own worktree:</p>
 <ol>
-  <li>Add failing parser/checker tests for the approved native form and representative
+  <li>Add failing parser/checker tests for the locked native form and representative
       foreign-language forms.</li>
   <li>Change the parser and typed AST. Preserve exact source spans.</li>
   <li>Add checker rules that construct the explicit shared semantic IR.</li>
@@ -1018,13 +1072,13 @@ outside its manifest.</p>
       light implementation or read-only work. Report the exact command and result.</li>
 </ol>
 
-<h3>Phase 2 — Astra review per lane</h3>
+<h3>Phase 3 — Astra review per lane</h3>
 <p>Astra reviews each diff in a cleared context. It checks language fidelity, semantic
 equivalence, explicitness, diagnostics, foreign-syntax rejection, and test strength.
-The Luna lane fixes findings in the same worktree. A lane with an unresolved language
-question does not merge.</p>
+The Luna lane fixes findings in the same worktree. A lane that violates a locked
+invariant or has an unresolved internal contract does not merge.</p>
 
-<h3>Phase 3 — controlled integration</h3>
+<h3>Phase 4 — controlled integration</h3>
 <ol>
   <li>The controller verifies the lane commit and ACL, then integrates one reviewed lane
       at a time.</li>
@@ -1040,26 +1094,33 @@ question does not merge.</p>
 
 <h3>Required cross-language conformance matrix</h3>
 <table><thead><tr><th>Gate</th><th>Required proof</th></tr></thead><tbody>
-  <tr><td>Native parse</td><td>Each canonical example parses only with its selected frontend.</td></tr>
-  <tr><td>Foreign rejection</td><td>Representative Pascal, BASIC, Prolog, q/K, and COBOL constructs are rejected by every other frontend at the first foreign token. AdaBasic accepts apostrophe and REM comments and rejects CABOL <code>*&gt;</code>.</td></tr>
-  <tr><td>Explicit ABI</td><td>Removing purpose, entry, required role, bound, identity type, or decoder declaration produces a located error. PasCard rejects conditional, unreachable, conflicting, and post-accept entry narrowings. CABOL rejects access to an OPTIONAL payload unless <code>IS NOT OMITTED</code> dominates it. AdaBasic gives <code>CONTEXT</code> its type only from the explicit TARGET and gives <code>DATUM</code> its source only from the explicit SPENDING entry.</td></tr>
-  <tr><td>AdaBasic boundary</td><td>Tests cover missing and unknown targets, missing and ambiguous USES exports, renamed context and datum binders, wrong purpose, absent and malformed datum, wrong membership operand types, a malformed signer after a matching signer, empty and long signer lists, and unknown context members. The checker handles each expression compositionally rather than matching the FC01 statement text.</td></tr>
-  <tr><td>CardaLog boundary</td><td>Tests cover every nested constructor's correct and wrong tag and arity; Spending versus another purpose; Just versus Nothing; malformed datum, TxInfo, and ignored output reference; missing and conflicting schema imports; wrong exported arity; undeclared functors; named underscore sharing versus bare anonymous variables; alternative clauses; and a comparison before its variables are ground. A separate numeric-bound test covers lists of length ten and eleven with a matching signer first and last.</td></tr>
-  <tr><td>Karda boundary</td><td>Tests cover missing, duplicate, and unresolved modules and exports; explicit entry selection; renamed bindings; two independently specialized validators; missing and wrong context, Spending, Maybe, and datum tags or arities; malformed ignored output references; duplicate or reordered datum fields; wrong field types; unknown record keys without global fallback; missing and extra combinator arguments; and non-Boolean or vector policy results. A constant <code>0b</code> policy rejects, while <code>1b</code> returns actual UPLC Unit. A malformed signer after an earlier matching signer rejects. Projection fixes its arguments independently and source maps retain policy, type-layout, adapter, and entry-registration origins after specialization.</td></tr>
-  <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Tests cover closed equality, closed earlier/later, values outside the signed 64-bit range, open boundaries on both sides after the existing +1 normalization, infinite and malformed validity, and signer lists above teaching-example sizes.</td></tr>
-  <tr><td>Identity safety</td><td>Full 28-byte values pass; malformed, wrong-length, free, and wrong-type values fail. Renaming a CABOL data item preserves its type, while removing <code>USAGE PAYMENT-KEY-HASH</code> fails checking.</td></tr>
-  <tr><td>CABOL wire shape</td><td>Direct-byte TxId passes and an invented nested TxId constructor fails. Tests cover all sixteen TxInfo positions, wrong tags, missing and extra fields, reordered named items, repeated FILLER positions, FC01 rejection of an omitted datum, malformed Maybe and Just payloads, guarded and unguarded OPTIONAL access, empty and long dynamic lists, invalid list elements, and one-based bounds checks.</td></tr>
-  <tr><td>Determinism</td><td>The same source and toolchain yield byte-identical UPLC and source maps. Semantics-preserving reordering of independent declarations yields the same verdict and ABI; its source map follows the new positions. Reordering positional CABOL LINKAGE children changes the wire mapping and is not semantics-preserving.</td></tr>
-  <tr><td>No route sniffing</td><td>Adding a token or declaration cannot silently select another parser or lowering route.</td></tr>
+  <tr><td>Canonical source fidelity</td><td>Each locked FC01 block is stored byte-for-byte as a golden fixture. It parses only through its selected public frontend, elaborates to its declared boundary and one-argument ABI, and retains declaration and expression source origins. Action-section prose cannot change its grammar.</td></tr>
+  <tr><td>Foreign rejection</td><td>Representative distinguishing Pascal, BASIC, Prolog, q/K, and COBOL constructs are rejected by every other frontend at a useful source span. Shared punctuation and operators remain valid where native. AdaBasic accepts apostrophe and REM comments and rejects CABOL <code>*&gt;</code>; Karda applies q slash-comment rules and does not treat percent as a comment.</td></tr>
+  <tr><td>Explicit ABI</td><td>Removing or conflicting with the locked entry, purpose contract, raw argument, datum type/presence rule, module evidence, traversal rule, or export produces a located error. No identifier spelling replaces missing evidence. PasCard casts dominate both policy calls and successful <code>end.</code>; CABOL optional access remains branch-checked; CardaLog preserves ordinary clause failure; Karda requires explicit export registration.</td></tr>
+  <tr><td>Common FC01 wire boundary</td><td>All artifacts enforce the shared selective profile: context tag 0/arity 3; TxInfo tag 0/arity 16; deep field 7 and 8 checks; opaque unused TxInfo fields; raw redeemer; Spending tag 1/arity 2; complete direct-byte TxOutRef; exact Just/Nothing envelope; and VestingDatum tag 0/arity 2 with a 28-byte key and arbitrary-precision deadline. Paired malformed-Data vectors produce the same verdict through all five artifacts.</td></tr>
+  <tr><td>PasCard boundary</td><td>The exact <code>uses</code>, <code>plutus v3</code>, <code>params</code>, two checked <code>as</code> assignments, <code>require</code> calls, <code>accept</code>, and final <code>end.</code> compile as one Pascal entry. Tests reject conditional, unreachable, conflicting, and post-success narrowings and prove distinct wrong-purpose, Nothing, and malformed-datum failures.</td></tr>
+  <tr><td>AdaBasic boundary</td><td>The exact locked TARGET, USES, purpose-first validator, CONTEXT, <code>DATUM ... REQUIRED</code>, apostrophe comment, expressions, ACCEPT, and terminators form one golden. Tests cover missing and unknown targets, missing and ambiguous exports, renamed binders, wrong purpose, absent or malformed datum, wrong membership types, malformed signer suffixes, empty and long lists, and unknown context members. The checker handles expressions compositionally rather than matching FC01 text.</td></tr>
+  <tr><td>CardaLog boundary</td><td>The exact locked module, imports, predicate indicators, directives, and <code>claim/1</code> head compile through Prolog grammar. Tests cover every nested constructor's tag and arity; other purposes; Nothing; malformed datum, selected TxInfo fields, and ignored output reference; missing or conflicting schema imports; wrong exported arity; undeclared functors; underscore-variable sharing; alternative clauses; and arithmetic before variables are ground. Entry selection remains independent of the atom <code>claim</code>.</td></tr>
+  <tr><td>CardaLog plan evidence</td><td><code>cardalog plan</code> and compile consume the same checked plan. Reported module, entry, schema, mode, determinism, bound, and schedule evidence matches lowering exactly. Structural bounds impose no numeric cap; a separate bound-10 test covers lengths ten and eleven with a matching signer first and last.</td></tr>
+  <tr><td>Karda module and adapter</td><td>Compile the actual PlutusV3 adapter and VestingDatumV1 module sources. Tests cover module/export resolution, explicit entry selection, tagged positional type construction, context/Spending/Maybe/datum tags and arities, complete ignored output reference, checked-view access, missing and extra arguments, no schema dictionary, and no privileged recognition of <code>spendingValidator</code> or an FC01-shaped body.</td></tr>
+  <tr><td>Karda composition</td><td>Renamed aliases and two independently specialized projections preserve meaning. Unknown record keys never fall back to globals. Non-Boolean and vector policy results fail checking; <code>0b</code> rejects; <code>1b</code> returns actual UPLC Unit. A malformed signer after an earlier match rejects. Source maps retain policy, type-layout, library, projection, and entry-registration origins after specialization.</td></tr>
+  <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Each frontend reaches that shared interval rule through its locked native spelling; it does not acquire another frontend's property name. Tests cover closed equality, closed earlier/later, values outside signed 64-bit range, open boundaries on both sides after +1 normalization, infinite and malformed validity, and signer lists above teaching-example sizes.</td></tr>
+  <tr><td>Identity safety</td><td>Full 28-byte values pass; malformed, wrong-length, free, and wrong-type values fail under every native type. Renaming a binding preserves its type. Removing CABOL <code>USAGE PAYMENT-KEY-HASH</code>, changing a module field type, or substituting a string, atom, or symbol fails checking.</td></tr>
+  <tr><td>CABOL wire shape</td><td>The exact locked LINKAGE source and generated positional plan are goldens. Direct-byte TxId passes and an invented nested constructor fails. Tests cover all sixteen TxInfo positions, wrong tags, missing and extra fields, reordered named items, repeated FILLER positions, omitted datum rejection, malformed Maybe and Just payloads, guarded and unguarded OPTIONAL access, empty and long dynamic lists, invalid list elements, and one-based bounds checks.</td></tr>
+  <tr><td>Artifact ABI</td><td>Each public compiler emits an artifact that consumes exactly one raw V3 Data argument. Successful execution returns actual UPLC Unit. Purpose, presence, tag, arity, byte length, malformed-list suffix, interval, bound, and control-flow cases run against the emitted artifact rather than only an interpreter or planner.</td></tr>
+  <tr><td>Migration completeness</td><td>Every supported retired route, fixture, example, and CLI behavior has a verdict-and-ABI-equivalent locked-surface replacement or an expressly recorded approved removal. Recognized retired syntax receives a located migration diagnostic and never compiles through a hidden route.</td></tr>
+  <tr><td>Determinism</td><td>The same locked source and pinned toolchain yield byte-identical UPLC and source maps. Semantics-preserving renaming or reordering of independent declarations yields the same verdict and ABI; source maps follow the new positions. Explicit positional datum or CABOL LINKAGE reordering changes the wire mapping and is not semantics-preserving.</td></tr>
+  <tr><td>No route sniffing</td><td>Adding a token or declaration cannot silently select another parser, boundary profile, library specialization, or lowering route.</td></tr>
 </tbody></table>
 </section>
 
-<section id="astra"><h2>Astra escalation gates</h2>
-<p>Resolve these questions before Luna implementation. Each answer must include grammar,
-typed AST shape, diagnostics, and examples.</p>
+<section id="astra"><h2>Implementation invariants and open decisions</h2>
+<p>The five FC01 spellings do not need renewed design approval. Astra review verifies
+that each implementation preserves these locked invariants and that any internal design
+decision includes a typed AST or interface shape, diagnostics, and executable examples.</p>
 <ol>
-  <li><b>CABOL:</b> approve fixed/free source-format selection and the inline tagged
-      LINKAGE record. Confirm <code>TAG</code> meaning, positional children, exact arity,
+  <li><b>CABOL:</b> preserve fixed/free source-format selection and the inline tagged
+      LINKAGE record. Implement <code>TAG</code> meaning, positional children, exact arity,
       one-position <code>FILLER</code>, the ban on mixing positional and indexed fields,
       the exact-one purpose and entry failure rules, ordinary 02–49 levels,
       <code>BYTE-STRING</code>, <code>INTEGER</code>, <code>PAYMENT-KEY-HASH</code>,
@@ -1067,46 +1128,74 @@ typed AST shape, diagnostics, and examples.</p>
       <code>OCCURS DYNAMIC</code> list rules, nested <code>OPTIONAL</code> and
       <code>IS OMITTED</code> flow narrowing, condition false values, and immediate
       nested EXIT PERFORM.</li>
-  <li><b>PasCard:</b> approve the checked <code>as</code> expression grammar, terminal
+  <li><b>PasCard:</b> preserve the checked <code>as</code> expression grammar, terminal
       cast-failure and dominance rules, exact ScriptContext parameter form,
       PaymentKeyHash constructor, and counted bounded-array declaration without adding
       a policy DSL.</li>
-  <li><b>AdaBasic:</b> approve <code>TARGET PlutusV3</code> and one-module
+  <li><b>AdaBasic:</b> preserve <code>TARGET PlutusV3</code> and one-module
       <code>USES</code> resolution, the purpose-first validator header, target-typed
       <code>CONTEXT</code>, required named <code>DATUM</code>, typed <code>IN</code>, and
       the exact <code>Signers</code> and <code>ValidityStart</code> property contracts.
-      Confirm apostrophe and REM comments, CABOL-marker rejection, native constant
-      identity syntax, and the terminal-flow rule after optional ELSE.</li>
-  <li><b>CardaLog:</b> approve <code>module/2</code>, <code>use_module/1</code>, predicate
+      Verify apostrophe and REM comments, CABOL-marker rejection, identity type
+      discipline, and the terminal-flow rule after optional ELSE. The literal spelling
+      remains open below.</li>
+  <li><b>CardaLog:</b> preserve <code>module/2</code>, <code>use_module/1</code>, predicate
       indicators, <code>export_validator/1</code>, schema-scoped compound-term patterns,
       underscore variables, ordinary alternative-clause failure, ground arithmetic, and
       structural versus numeric traversal bounds. Specify the module schema interface
-      without giving global meaning to a functor's spelling. Confirm that imported
-      relation contracts need no local repetition and that no Mercury declaration
+      without giving global meaning to a functor's spelling. Verify that imported
+      relation contracts need no local repetition and verify that no Mercury declaration
       grammar remains.</li>
-  <li><b>Karda:</b> approve q slash comments, symbol-key record indexing, lambdas,
+  <li><b>Karda:</b> preserve q slash comments, symbol-key record indexing, lambdas,
       application, Boolean atoms, semicolon sequencing, and projection without lexical
       capture. Freeze <code>module</code>, top-level <code>imports:</code>, namespace
       resolution, <code>constrType</code>, <code>cast</code>,
-      <code>spendingValidator</code>, and <code>exportValidator</code> contracts. Confirm
+      <code>spendingValidator</code>, and <code>exportValidator</code> contracts. Verify
       exact constructor validation, typed 28-byte values, complete-list traversal,
       finite validity-start semantics, Boolean-to-Unit conversion, source-map origins,
       and explicit entry selection without a schema dictionary or name inference.</li>
-  <li><b>Family:</b> verify that shared checked IR starts after parsing and no frontend
-      token enters another frontend.</li>
-</ol></section>
+  <li><b>Family:</b> shared checked IR starts after native parsing and checking. Preserve
+      source order, optional branches, logical failure, terminal rejection, and Unit
+      success. No frontend token, field-path spelling, library name, or predicate name
+      enters shared lowering as a semantic trigger.</li>
+</ol>
+<h3>Open decisions outside the locked fixtures</h3>
+<ul>
+  <li>Freeze AdaBasic and Karda source-literal constructors for 28-byte identities. FC01
+      does not contain such a literal.</li>
+  <li>Define CABOL's general nested <code>OPTIONAL</code> payload spelling beyond the one
+      locked VestingDatum shape.</li>
+  <li>Choose the internal serialized form for versioned module/type evidence and checked
+      views. This cannot alter the locked source syntax or validation profile.</li>
+  <li>Pin the exact Plutus V3 representation revision and record generated tag, arity,
+      field-position, and primitive-type evidence.</li>
+  <li>Complete the retired-route census and obtain explicit approval for any supported
+      behavior that will be removed rather than migrated.</li>
+</ul></section>
 
 <section id="done"><h2>Definition of done</h2><ul>
-  <li>Every canonical contract reads naturally to a programmer accustomed to its source language.</li>
-  <li>No example contains comments, calls, declarations, control flow, or operators borrowed from another family language.</li>
-  <li>Purpose, entry ABI, arguments, roles, identities, bounds, decoders, and failure behavior are explicit and checked.</li>
-  <li>All 20 actions have an approved disposition and a bounded work order.</li>
+  <li>Every locked FC01 fixture compiles byte-for-byte through its public frontend and
+      reads naturally to a programmer accustomed to that source language.</li>
+  <li>No canonical or supplemental example contains comments, calls, declarations,
+      control flow, or operators borrowed from another family language.</li>
+  <li>Purpose, entry ABI, arguments, roles, identities, traversal, codecs, checked views,
+      and failure behavior are explicit in source or a named public module interface.</li>
+  <li>All 21 listed actions have a resolved disposition. Every active or deferred action
+      links to a bounded work order and, when complete, its review and executable evidence.</li>
   <li>Each Luna lane has independent tests and an Astra review.</li>
   <li>Positive, negative, and foreign-syntax tests pass for all five frontends.</li>
-  <li>FC01 has the same acceptance predicate and runtime verdicts in all five languages.</li>
+  <li>The actual CardaLog schema modules, Karda PlutusV3 adapter, and reusable datum module
+      sources compile as products rather than test-only host fixtures.</li>
+  <li>Every artifact consumes one raw V3 argument, enforces the common FC01 validation
+      profile, has the same acceptance predicate and malformed-Data verdicts, and returns
+      actual UPLC Unit on success.</li>
+  <li>Renaming or aliasing ordinary bindings cannot change meaning. Library functions,
+      predicates, checked views, and casts compose beyond the exact FC01 source shape.</li>
   <li>The same source and toolchain produce deterministic UPLC and source maps. A source
-      rewrite preserves the intended verdict and ABI while producing source maps for the
-      rewritten positions.</li>
+      rewrite preserves the intended verdict and ABI while source maps retain declaration,
+      library, projection, clause, branch, and policy origins at the rewritten positions.</li>
+  <li>Every supported retired case has a tested migration or an expressly approved and
+      recorded removal. No public compile path performs token-based route selection.</li>
   <li>Project status documents match verified implementation state.</li>
 </ul></section>
 
