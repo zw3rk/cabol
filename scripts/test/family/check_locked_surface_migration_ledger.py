@@ -14,6 +14,9 @@ import sys
 from typing import NamedTuple
 
 
+_UNAVAILABLE = object()
+
+
 LEDGER = Path(
     "lode/language-family/locked-surface-migration-2026-09-14/"
     "migration-ledger.json"
@@ -430,6 +433,33 @@ def _mapped_occurrence_id(value: object, errors: list[str], row_id: str) -> obje
     return value.get("occurrence_id", value.get("id"))
 
 
+def _audit_occurrence_resolutions(
+    row_id: str, occurrences: object, open_dependencies: object,
+    errors: list[str], *, final: bool,
+) -> None:
+    if occurrences is None:
+        return
+    if not isinstance(occurrences, list):
+        return
+    dependency_ids = _dependency_ids({"open_dependencies": open_dependencies})
+    for occurrence in occurrences:
+        if not isinstance(occurrence, dict):
+            continue
+        expected = _resolution_alias(occurrence, errors)
+        if not isinstance(expected, dict) or expected.get("kind") != "open-dependency":
+            continue
+        dependency_id = expected.get("dependency_id")
+        occurrence_id = _authority_occurrence_id(occurrence)
+        if not _stable_string(dependency_id) or dependency_id not in dependency_ids:
+            errors.append(
+                f"{row_id}: authority occurrence {occurrence_id} names an unknown open dependency"
+            )
+        elif final:
+            errors.append(
+                f"{row_id}: authority occurrence {occurrence_id} open resolution is not complete"
+            )
+
+
 def _resolution_alias(
     occurrence: dict[str, object], errors: list[str]
 ) -> dict[str, object] | None:
@@ -725,9 +755,12 @@ def _audit_reconciliation_manifest(
     if not isinstance(manifest, list):
         errors.append("reconciliation occurrence manifest must be a list")
         return
+    document_rows = document.get("rows")
+    if not isinstance(document_rows, list):
+        return
     rows = {
         row.get("id"): row
-        for row in document.get("rows", [])
+        for row in document_rows
         if isinstance(row, dict) and isinstance(row.get("id"), str)
     }
     seen: set[str] = set()
@@ -838,6 +871,68 @@ def _typed_product_registry(
     return products
 
 
+def _validate_typed_product_provenance(
+    products: dict[str, dict[str, object]], occurrences: list[object],
+    authority: dict[str, object], errors: list[str], prefix: str,
+) -> None:
+    occurrence_by_id = {
+        _authority_occurrence_id(item): item
+        for item in occurrences
+        if isinstance(item, dict) and _stable_string(_authority_occurrence_id(item))
+    }
+    registry = authority.get("sink_registry")
+    sinks = registry.get("sinks") if isinstance(registry, dict) else None
+    result_types: dict[str, str] = {}
+    if isinstance(sinks, list):
+        for sink in sinks:
+            if (
+                isinstance(sink, dict)
+                and _stable_string(sink.get("sink_id"))
+                and _stable_string(sink.get("result_type"))
+            ):
+                result_types[sink["sink_id"]] = sink["result_type"]
+    graph: dict[str, set[str]] = {product_id: set() for product_id in products}
+    for product_id, product in products.items():
+        producer_id = product.get("producer_occurrence_id")
+        if not _stable_string(producer_id):
+            continue
+        producer = occurrence_by_id.get(producer_id)
+        if not isinstance(producer, dict):
+            continue
+        sink_id = producer.get("sink_id")
+        if not _stable_string(sink_id) or result_types.get(sink_id) != product.get("type"):
+            errors.append(
+                f"{prefix} typed product {product_id} type does not match its producer sink result type"
+            )
+        expected = producer.get("expected")
+        if expected is None:
+            expected = producer.get("expected_resolution")
+        if isinstance(expected, dict) and expected.get("kind") == "non-source-product":
+            for dependency in _resolution_ids(
+                expected, "product_id", "product_ids"
+            ) or []:
+                if dependency in products:
+                    graph[product_id].add(dependency)
+
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(product_id: str) -> None:
+        if product_id in visiting:
+            errors.append(f"{prefix} typed product provenance contains a cycle")
+            return
+        if product_id in visited:
+            return
+        visiting.add(product_id)
+        for dependency in graph[product_id]:
+            visit(dependency)
+        visiting.remove(product_id)
+        visited.add(product_id)
+
+    for product_id in graph:
+        visit(product_id)
+
+
 def _resolution_ids(expected: dict[str, object], singular: str, plural: str) -> list[str] | None:
     values: list[tuple[str, object]] = []
     if singular in expected:
@@ -866,8 +961,9 @@ def _resolution_ids(expected: dict[str, object], singular: str, plural: str) -> 
 
 def _validate_authority_occurrence(
     occurrence: object, errors: list[str], sink_map: dict[str, str] | None = None,
-    programs: object = None, assemblies: object = None,
-    typed_products: object = None, open_dependencies: object = None,
+    programs: object = _UNAVAILABLE, assemblies: object = _UNAVAILABLE,
+    typed_products: object = _UNAVAILABLE,
+    open_dependencies: object = _UNAVAILABLE,
     final: bool = False,
 ) -> None:
     if not isinstance(occurrence, dict):
@@ -974,24 +1070,28 @@ def _validate_authority_occurrence(
             errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} open resolution has no dependency id")
         elif final:
             errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} open resolution is not complete")
-        elif open_dependencies is not None and dependency_id not in _dependency_ids({"open_dependencies": open_dependencies}):
+        elif open_dependencies is not _UNAVAILABLE and dependency_id not in _dependency_ids({"open_dependencies": open_dependencies}):
             errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} names an unknown open dependency")
 
     if expected is not None and _stable_string(expected.get("kind")):
         kind = expected["kind"]
-        if kind == "program" and programs is not None:
+        if kind == "program" and programs is not _UNAVAILABLE:
+            if not isinstance(programs, list):
+                errors.append(f"CardaLog occurrence authority occurrence {occurrence_id} has no valid program registry")
             program_items = programs if isinstance(programs, list) else []
             known = {item.get("local_id") for item in program_items if isinstance(item, dict) and _stable_string(item.get("local_id"))}
             for target in _resolution_ids(expected, "program_id", "program_ids") or []:
                 if target not in known:
                     errors.append(f"CardaLog occurrence authority occurrence {occurrence_id} names unknown program id {target}")
-        if kind == "assembly" and assemblies is not None:
+        if kind == "assembly" and assemblies is not _UNAVAILABLE:
+            if not isinstance(assemblies, list):
+                errors.append(f"CardaLog occurrence authority occurrence {occurrence_id} has no valid assembly registry")
             assembly_items = assemblies if isinstance(assemblies, list) else []
             known = {item.get("id") for item in assembly_items if isinstance(item, dict) and _stable_string(item.get("id"))}
             for target in _resolution_ids(expected, "assembly_id", "assembly_ids") or []:
                 if target not in known:
                     errors.append(f"CardaLog occurrence authority occurrence {occurrence_id} names unknown assembly id {target}")
-        if kind == "non-source-product" and typed_products is not None:
+        if kind == "non-source-product" and typed_products is not _UNAVAILABLE:
             known_products = (
                 typed_products
                 if isinstance(typed_products, dict)
@@ -1073,6 +1173,10 @@ def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, li
             )
             if "typed_products" in authority
             else {}
+        )
+        _validate_typed_product_provenance(
+            authority_products, occurrences, authority, errors,
+            "CardaLog occurrence authority",
         )
         for occurrence in occurrences:
             _validate_authority_occurrence(
@@ -1214,6 +1318,9 @@ FROZEN_ROW_FIELDS = {
 
 def audit_document(document: dict[str, object], *, final: bool = False) -> list[str]:
     errors: list[str] = []
+    rows = document.get("rows")
+    if not isinstance(rows, list):
+        return ["ledger rows must be a list"]
     _audit_reconciliation_manifest(document, errors, final=final)
     manifest = document.get("reconciliation_manifest")
     manifest_entries = manifest if isinstance(manifest, list) else []
@@ -1222,9 +1329,6 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
         for entry in manifest_entries
         if isinstance(entry, dict) and isinstance(entry.get("row_id"), str)
     }
-    rows = document.get("rows")
-    if not isinstance(rows, list):
-        return ["ledger rows must be a list"]
     seen: set[str] = set()
     for index, item in enumerate(rows):
         if not isinstance(item, dict):
@@ -1237,7 +1341,11 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
         if identifier in seen:
             errors.append(f"duplicate row id: {identifier}")
         seen.add(identifier)
-        _occurrence_mapping(identifier, item, errors)
+        occurrence_mapping = _occurrence_mapping(identifier, item, errors)
+        _audit_occurrence_resolutions(
+            identifier, occurrence_mapping, item.get("open_dependencies"),
+            errors, final=final,
+        )
         disposition = item.get("disposition")
         needs_review = not _stable_string(disposition) or disposition not in {
             "supported-positive",

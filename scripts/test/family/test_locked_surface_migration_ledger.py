@@ -719,6 +719,27 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         errors = ledger.audit_document(document, final=True)
         self.assertTrue(any("not complete" in error for error in errors))
 
+    def test_authority_open_mapping_is_rejected_at_final_closure(self) -> None:
+        document, row = self.reconciliation_row()
+        occurrence = self.authority_occurrence()
+        occurrence["row_id"] = row["id"]
+        occurrence["host"]["path"] = row["path"]
+        occurrence["expected"] = {
+            "kind": "open-dependency", "dependency_id": "dep-1",
+        }
+        row["reconciliation"]["occurrence_ids"] = [occurrence]
+        row["open_dependencies"] = [{
+            "id": "dep-1",
+            "row_id": row["id"],
+            "owner": "cardalog",
+            "work_package": "cardalog-stage0",
+            "question": "Which caller supplies these exact source bytes?",
+            "required_evidence": "Pin the caller and its exact bytes.",
+            "evidence_source": "pinned consumer expression",
+        }]
+        errors = ledger.audit_document(document, final=True)
+        self.assertTrue(any("authority occurrence" in error and "not complete" in error for error in errors))
+
     def test_measured_row_rejects_unbounded_open_dependency(self) -> None:
         document, row = self.reconciliation_row()
         row["open_dependencies"] = [{"id": "dep-1"}]
@@ -730,6 +751,30 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         document, _row = self.reconciliation_row()
         document["reconciliation_manifest"] = None
         self.assertIsInstance(ledger.audit_document(document), list)
+        self.assertEqual(
+            ledger.audit_document({"rows": None, "reconciliation_manifest": []}),
+            ["ledger rows must be a list"],
+        )
+
+    def test_present_null_target_registries_do_not_bypass_validation(self) -> None:
+        occurrence = self.authority_occurrence()
+        errors: list[str] = []
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+            programs=None,
+        )
+        self.assertTrue(any("program registry" in error for error in errors))
+        occurrence["expected"] = {
+            "kind": "open-dependency", "dependency_id": "dep-1",
+        }
+        errors.clear()
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+            open_dependencies=None,
+        )
+        self.assertTrue(any("unknown open dependency" in error for error in errors))
 
     def test_typed_product_cannot_produce_itself(self) -> None:
         occurrence = self.authority_occurrence()
@@ -779,6 +824,32 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         ):
             errors = ledger.validate_document(expected, actual)
         self.assertTrue(any("differs from authority" in error for error in errors))
+
+    def test_typed_product_producer_type_and_graph_are_checked(self) -> None:
+        occurrences = [
+            {
+                "occurrence_id": "o1", "sink_id": "parse-a",
+                "expected": {"kind": "non-source-product", "product_id": "b"},
+            },
+            {
+                "occurrence_id": "o2", "sink_id": "parse-b",
+                "expected": {"kind": "non-source-product", "product_id": "a"},
+            },
+        ]
+        products = {
+            "a": {"id": "a", "type": "Wrong", "producer_occurrence_id": "o1"},
+            "b": {"id": "b", "type": "TypeB", "producer_occurrence_id": "o2"},
+        }
+        authority = {"sink_registry": {"sinks": [
+            {"sink_id": "parse-a", "result_type": "TypeA"},
+            {"sink_id": "parse-b", "result_type": "TypeB"},
+        ]}}
+        errors: list[str] = []
+        ledger._validate_typed_product_provenance(
+            products, occurrences, authority, errors, "authority",
+        )
+        self.assertTrue(any("result type" in error for error in errors))
+        self.assertTrue(any("contains a cycle" in error for error in errors))
 
     def test_malformed_occurrence_values_are_reported_without_crashing(self) -> None:
         occurrence = self.authority_occurrence()
