@@ -1,0 +1,109 @@
+# Stage 0 work orders: locked five-language surface migration
+
+Authority: `../GOAL-FIVE-LANGUAGE-LOCKED-SURFACE-MIGRATION-2026-09-14.goal`
+and `../../critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html`.
+
+Base for all six orders: `15f01615b962c0fb53c20926a8921881294911db`.
+These are bounded discovery orders. Language workers must not edit files or run
+heavy builds. Their reports freeze the exact implementation ACLs and dependency
+edges for the first implementation packages.
+
+Each language report must provide:
+
+1. the dependency-closed implementation file manifest;
+2. the paired test, fixture, example, golden, installed-client, documentation,
+   and editor-consumer manifest;
+3. every current public parser, checker, planner, compiler, and fallback route;
+4. the smallest red parser/checker tests for the exact locked FC01 block;
+5. module, nominal type, codec, checked-view, and shared-substrate dependencies;
+6. current supported-positive, supported-negative, legacy, and historical
+   sources that require a migration-ledger row;
+7. work packages ordered so a reviewable parser-to-artifact vertical lands
+   without a hidden compatibility route; and
+8. likely heavy gates, with exact smaller focused commands available first.
+
+The worker must identify facts from source and tests. It must not redesign the
+locked syntax, infer behavior from names, or propose that a working positive
+become only a retirement diagnostic.
+
+## WO-CABOL-STAGE0-R1
+
+- Worker: direct `gpt-5.6-luna` CABOL lane.
+- Worktree: `/Users/angerman/Projects/zw3rk/cabol-cabol-locked-surface-20260914`.
+- Branch: `family/cabol-locked-surface-20260914`.
+- Read scope: CABOL parser/common AST/validation/CPS/preprocessor/CLI/batch/LSP,
+  CABOL tests and examples, copybooks, golden sources/maps, and affected
+  Midnight or Blaster AST consumers.
+- Required focus: LD-C1, LD-C2, LD-C3, LD-C4, LD-C5, LD-C7; ordinary levels
+  02-49; TAG; positional FILLER; OPTIONAL/OMITTED dominance; OCCURS DYNAMIC;
+  purpose conflict; direct TxId; arbitrary-precision time; fixed/free columns;
+  COPY lookup; builtin forms; SET target types; immediate EXIT PERFORM.
+- Write ACL for this order: none.
+
+## WO-PASCARD-STAGE0-R1
+
+- Worker: direct `gpt-5.6-luna` PasCard lane.
+- Worktree: `/Users/angerman/Projects/zw3rk/cabol-pascard-locked-surface-20260914`.
+- Branch: `family/pascard-locked-surface-20260914`.
+- Read scope: `src/pascard/**`, `test/pascard/**`, `examples/pascard/**`, every
+  family PasCard source, installed clients, family routes, evidence, and docs.
+- Required focus: LD-P2, LD-P3, LD-P4; `uses`; `plutus v3`; typed `params`;
+  module-qualified types; checked `as`; ordered terminal failure and dominance;
+  normal Pascal declarations/calls; one public compile route.
+- Write ACL for this order: none.
+
+## WO-ADABASIC-STAGE0-R1
+
+- Worker: direct `gpt-5.6-luna` AdaBasic lane.
+- Worktree: `/Users/angerman/Projects/zw3rk/cabol-adabasic-locked-surface-20260914`.
+- Branch: `family/adabasic-locked-surface-20260914`.
+- Read scope: `src/adabasic/**`, `test/adabasic/**`, `examples/adabasic/**`, every
+  family AdaBasic source, installed clients, family routes, evidence, and docs.
+- Required focus: LD-A2, LD-A3, LD-A4; `TARGET PlutusV3`; `USES`; purpose-first
+  validator; bare CONTEXT; required DATUM; target-declared members; typed IN and
+  comparison; apostrophe/REM comments; checker-time refusal; optional ELSE.
+- Write ACL for this order: none.
+
+## WO-CARDALOG-STAGE0-R1
+
+- Worker: direct `gpt-5.6-luna` CardaLog lane.
+- Worktree: `/Users/angerman/Projects/zw3rk/cabol-cardalog-locked-surface-20260914`.
+- Branch: `family/cardalog-locked-surface-20260914`.
+- Read scope: `src/cardalog/**`, `test/cardalog/**`, `examples/cardalog/**`, every
+  family CardaLog source, installed clients, family routes, evidence, and docs.
+- Required focus: LD-D1, LD-D2, LD-D3, LD-D4; Prolog modules/imports/directives;
+  schema-scoped nested head patterns; alternative-clause failure; ground
+  arithmetic; structural traversal bounds; one checked plan used by plan and
+  compile; retirement of line-oriented product parsing.
+- Write ACL for this order: none.
+
+## WO-KARDA-STAGE0-R1
+
+- Worker: direct `gpt-5.6-luna` Karda lane.
+- Worktree: `/Users/angerman/Projects/zw3rk/cabol-karda-locked-surface-20260914`.
+- Branch: `family/karda-locked-surface-20260914`.
+- Read scope: `src/karda/**`, `test/karda/**`, `examples/karda/**`, every family
+  Karda source, installed clients, family routes, evidence, and docs.
+- Required focus: LD-K1, LD-K2, LD-K3; q slash comments; symbols and nested
+  dictionary indexing; lambdas/application/projection; modules and nominal
+  positional types; generic cast and checked views; compiled spending adapter;
+  explicit export; specialization without lexical capture; Boolean-to-Unit;
+  removal of plan-shaped product routing and percent comments.
+- Write ACL for this order: none.
+
+## WO-CONTROLLER-STAGE0-R1
+
+- Owner: controller in `/Users/angerman/Projects/zw3rk/cabol`.
+- Branch: `integration/four-language-completion-20260908`.
+- Write ACL: Makefile; controller-owned scripts and `test/family/**`; shared
+  kernel/backend interfaces and tests; this campaign directory; existing status
+  registries when backed by accepted evidence.
+- Deliverables: preflight record; exact locked-source extraction and drift gate;
+  dependency and source-consumer migration-ledger generator plus completeness
+  self-tests; Plutus V3 representation pin; shared-substrate dependency map;
+  final implementation work orders based on all five language reports.
+- Heavy builds: none in Stage 0. Use bounded Python/unit/HTML checks and
+  `git diff --check` only.
+
+Stage 0 closes only after an Astra review accepts the frozen denominator,
+worktree/ACL layout, exact fixture drift gate, and dependency ordering.
