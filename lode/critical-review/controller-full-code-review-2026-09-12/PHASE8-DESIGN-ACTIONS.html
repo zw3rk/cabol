@@ -123,7 +123,8 @@ tokens such as parentheses, comparison operators, and identifiers.</p>
   <a href="#fc01">One policy in five languages</a><a href="#cabol">CABOL actions</a>
   <a href="#pascard">PasCard actions</a><a href="#adabasic">AdaBasic actions</a>
   <a href="#cardalog">CardaLog actions</a><a href="#karda">Karda actions</a>
-  <a href="#plan">Five-lane implementation plan</a><a href="#astra">Implementation invariants</a>
+  <a href="#plan">Five-lane implementation plan</a><a href="#coverage">Product and corpus coverage</a>
+  <a href="#astra">Implementation invariants</a>
   <a href="#done">Definition of done</a>
 </nav></section>
 
@@ -985,10 +986,11 @@ VestingDatum:PlutusV3.constrType[
   <p><b>Dispatch model:</b> use five logical Luna lanes in isolated task worktrees, one
   per language. The current four-slot topology permits the controller plus three workers,
   so dispatch the five lanes in two overlapping waves. Each lane owns its frontend,
-  paired tests, library sources where applicable, and examples. Astra reviews hard
-  semantic questions and each lane diff before controller integration. A lane implements
-  the locked fixture; it cannot redesign its spelling. The controller owns shared
-  IR/backend changes, work orders, integration, and status records.</p>
+  paired tests, native library sources, public product routes, and assigned live corpus.
+  Here, a frontend is the complete source-to-checked-IR path, not only its parser. Astra
+  reviews hard semantic questions and each lane diff before controller integration. A
+  lane implements the locked fixture; it cannot redesign its spelling. The controller
+  owns shared IR/backend changes, work orders, integration, and status records.</p>
   <p><b>Shared substrate seam:</b> the controller defines typed operations for constructor
   checks, codecs, module evidence, checked views, complete list validation, purpose
   constraints, and result conversion. Each frontend emits those operations with its own
@@ -1001,6 +1003,46 @@ VestingDatum:PlutusV3.constrType[
   required here. These are named prerequisite deliverables below.</p>
 </div>
 
+<h3 id="coverage">Product and corpus coverage</h3>
+<p>A language surface is complete only when all layers below agree. Every work order
+lists the owned files, required changes, tests, and evidence for each row. A row may say
+"not affected" only with a checked reason.</p>
+<table><thead><tr><th>Layer</th><th>Required coverage</th></tr></thead><tbody>
+  <tr><td>Source handling</td><td>Lexer, comments, literals, source format, preprocessing, COPY or import resolution, and original source locations.</td></tr>
+  <tr><td>Native syntax</td><td>Parser, untyped AST, grammar diagnostics, formatter or pretty printer, and AST or explain output.</td></tr>
+  <tr><td>Resolution</td><td>Scopes, qualification, modules, exports, aliases, nominal type identity, dependency cycles, and missing, ambiguous, duplicate, or conflicting names.</td></tr>
+  <tr><td>Checking</td><td>Types, exact data representations, bounds, control-flow dominance, effects, and admission to supported lowering.</td></tr>
+  <tr><td>Semantic representation</td><td>Checked AST or IR, module and codec evidence, explicit entry and purpose, and source-origin propagation.</td></tr>
+  <tr><td>Execution</td><td>Native lowering, shared CPS and backend operations, optimization preservation, evaluator agreement, and execution of emitted artifacts.</td></tr>
+  <tr><td>Product libraries</td><td>Ledger interfaces, datum modules, CardaLog schemas, the Karda adapter, build and install rules, and module search paths.</td></tr>
+  <tr><td>Public product</td><td>CLI and API parse, check, format, plan, explain, compile, and run paths; installed clients; diagnostics; and atomic artifact publication.</td></tr>
+  <tr><td>Corpus and tools</td><td>Live examples, embedded source strings, copybooks, fixtures, goldens, generated inventories, family drivers, documentation, and editor or LSP consumers.</td></tr>
+</tbody></table>
+
+<div class="card">
+  <p><b>The migration unit is every supported source, not one file extension.</b> The
+  census includes <code>examples/{pascard,adabasic,cardalog,karda}/</code>, all language
+  variants below <code>examples/family/contracts/*/</code>, the full CABOL example and
+  copybook corpus, <code>test/</code> fixtures and embedded source strings, public CLI and
+  installed-API clients, family evidence JSON, source-map and artifact goldens, user
+  documentation, and editor examples.</p>
+  <p>The base-commit audit already shows the scale of the change. The CABOL example and
+  test corpus contains hundreds of sources that use <code>SCRIPT-PURPOSE</code> and none
+  yet uses the locked <code>TAG</code> form. Current PasCard and AdaBasic product examples
+  use their older entry and boundary spellings. No current CardaLog fixture uses the
+  complete locked module and nested-head form. Current Karda examples use the older
+  plan-shaped route and percent comments. The migration ledger, rather than this summary,
+  records the exact file set and disposition at the reviewed base commit.</p>
+  <p>Canonical inputs are re-authored in their own language and retain their approved
+  behavior. Files under a documented <code>legacy/</code> fence remain old-source migration
+  inputs unless the ledger promotes them. Archived reviews, receipts, and historical
+  evidence remain byte-for-byte historical. They are not live examples to mass-rewrite.</p>
+  <p>Until a row has replacement evidence, existing README, SPEC, STATUS, audit, and
+  readiness claims about that source are historical. A previously generated UPLC file or
+  source map does not prove that the current public compiler accepts the replacement
+  source.</p>
+</div>
+
 <table><thead><tr><th>Lane</th><th>Isolated ACL</th><th>Ordered work</th><th>Astra gate</th></tr></thead><tbody>
   <tr><td>Controller substrate</td><td>Shared kernel, backend, typed-boundary interfaces, ABI descriptors, artifact and source-map gates</td><td>pin V3 representation → typed effects and codecs → checked views and list validation → module evidence → source origins → executable substrate gates</td><td>selective FC01 validation profile; no hoisting or name recognition; one raw argument and Unit success</td></tr>
   <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>source formats → inline TAG/positional LINKAGE → OPTIONAL/OMITTED and OCCURS DYNAMIC → statements and COPY → locked fixture and migrations</td><td>fixed/free columns; exact arity and FILLER; optional dominance; complete dynamic-list validation; branch preservation</td></tr>
@@ -1011,20 +1053,20 @@ VestingDatum:PlutusV3.constrType[
 </tbody></table>
 
 <h3>Worktree manifests</h3>
-<p>The CABOL lane may touch only <code>src/parser/lexer.mll</code>,
-<code>src/parser/parser.mly</code>, <code>src/common/ast.ml</code>,
-<code>src/common/linkage_role.ml</code>, <code>src/common/linkage_role.mli</code>,
-<code>src/cps/transform.ml</code>, <code>src/cps/transform_expr.ml</code>,
-<code>src/cps/transform_perform.ml</code>, <code>src/cps/transform_validate.ml</code>,
-<code>src/cps/field_resolver.ml</code>,
-<code>src/cps/field_analysis.ml</code>, <code>src/preprocessor/preprocessor.ml</code>,
-<code>src/preprocessor/preprocessor.mli</code>, <code>src/cli_args.ml</code>,
-<code>src/cabol.ml</code>, and the exact CABOL test, example, and documentation files
-named in its work order. Shared kernel and backend files remain controller-owned.</p>
+<p>The CABOL lane starts with an audited dependency closure. It includes the lexer and
+parser interfaces and implementation, parse and hierarchy builders, AST interfaces,
+printers and traversals, type expansion, linkage roles, validation and type checking,
+all affected CPS transforms and interfaces, preprocessing, CLI arguments and interfaces,
+batch compilation, CABOL public entry points, Dune manifests, and the assigned CABOL
+tests, examples, copybooks, goldens, and documentation. The work order must account for
+every exhaustive consumer of changed AST forms, including LSP code. Shared AST changes
+also require build and regression audits of Midnight and Blaster consumers; this work
+does not redesign those targets. Shared kernel and backend files remain controller-owned.</p>
 <p>For each frontend lane, the work order expands the directory patterns in the table
-to an exact file manifest before dispatch. New test filenames are part of that manifest.
-A lane must stop and request a controller-owned dependency when a required edit falls
-outside its manifest.</p>
+to an exact dependency-closed file manifest before dispatch. New test, module, fixture,
+golden, generator, and documentation filenames are part of that manifest. A lane must
+stop and request a controller-owned dependency when a required edit falls outside its
+manifest.</p>
 
 <h3>Phase 0 — record the locked contracts</h3>
 <ol>
@@ -1036,10 +1078,22 @@ outside its manifest.</p>
       migration rules in five bounded work orders plus one substrate work order.</li>
   <li>Each work order names one task worktree, one branch, a write ACL, base commit,
       positive tests, negative tests, and integration gate.</li>
-  <li>Census every retired public route, fixture, example, and CLI behavior. Port supported
-      semantics to the locked surface or record an expressly approved removal. Do not
-      turn a working case into a refusal only to simplify routing.</li>
+  <li>Create a retained, machine-readable migration ledger before replacing any public
+      route. Each row records the old source bytes and hash, source consumer, selected
+      route and public invocation, purpose and ABI, positive and negative behavior,
+      replacement source and dependencies, required grammar features, owner, work order,
+      baseline evidence, replacement evidence, and disposition.</li>
+  <li>Census every live example, embedded source, copybook, fixture, generated evidence
+      source, public CLI or API route, and documentation claim. Port supported semantics
+      to the replacement surface or record an expressly approved removal. Preserve the
+      separate FC01 refund path and other non-claim policies; the locked claim fixture
+      does not replace them. Unsupported cases retain their intended diagnostics.</li>
 </ol>
+<p>FC01 is the first acceptance milestone. It does not define the complete replacement
+grammar. The census determines every additional construct needed by supported FC00–FC07
+and standalone programs. Those constructs receive bounded design and implementation work
+orders before their old public route is removed. An unresolved supplemental decision
+blocks only migrations that depend on it.</p>
 
 <h3>Phase 1 — build and freeze shared prerequisites</h3>
 <ol>
@@ -1051,13 +1105,23 @@ outside its manifest.</p>
       match and imposes no numeric cap unless source declares one.</li>
   <li>Define versioned module/type evidence and generic checked record views. A view may
       compute on access without compiler recognition of a field-path spelling.</li>
-  <li>Define specialization for resolved higher-order values and projections. Aliases and
-      two independent instantiations must behave compositionally.</li>
+  <li>Define the checked-IR contract for resolved functions, application, projection, and
+      specialization evidence. Karda owns native function checking and specialization.
+      CardaLog owns clause resolution, mode and determinism checking, and scheduling.
+      Shared lowering consumes checked evidence and preserves its effects.</li>
+  <li>Freeze the contracts and language-lane owners for every locked import:
+      <code>PlutusV3</code>, <code>VestingDatumV1</code>,
+      <code>cardano_plutus_v3</code>, and <code>vesting_datum_v1</code>. Pin module search
+      order, qualified and unqualified lookup, duplicates, cycles, exported nominal
+      identities, codec layouts, checked views, build ownership, and install paths.</li>
+  <li>Audit arbitrary-precision ledger integers end to end. Decode, checked IR, lowering,
+      evaluation, optimization, and serialization must not narrow POSIX time through a
+      host-sized integer.</li>
   <li>Land the smallest executable positive and negative substrate tests before a frontend
       depends on each interface.</li>
 </ol>
 
-<h3>Phase 2 — five logical Luna lanes in two waves</h3>
+<h3>Phase 2 — five FC01 vertical slices in two Luna waves</h3>
 <p>Each Luna lane follows red → green → refactor inside its own worktree:</p>
 <ol>
   <li>Add failing parser/checker tests for the locked native form and representative
@@ -1066,7 +1130,12 @@ outside its manifest.</p>
   <li>Add checker rules that construct the explicit shared semantic IR.</li>
   <li>Connect shared lowering only after the checked IR is valid. Backend fallback does
       not repair missing frontend information.</li>
-  <li>Update formatter, explain output, examples, and retirement diagnostics.</li>
+  <li>Implement the lane-owned product modules and complete public parse, check, format,
+      plan, explain, compile, and run behavior needed by the locked slice. Cover installed
+      API clients, product module loading, diagnostics, atomic artifact publication, and
+      source origins. Migrate the FC01 claim fixture, its embedded-source tests, expected
+      diagnostics, and current documentation claims. Preserve semantic assertions. Change
+      syntax or expected presentation only with a recorded reason.</li>
   <li>Ask the controller to schedule the smallest lane test target with a small job limit.
       Heavy builds and full gates stay serialized even while three Luna workers perform
       light implementation or read-only work. Report the exact command and result.</li>
@@ -1078,7 +1147,7 @@ equivalence, explicitness, diagnostics, foreign-syntax rejection, and test stren
 The Luna lane fixes findings in the same worktree. A lane that violates a locked
 invariant or has an unresolved internal contract does not merge.</p>
 
-<h3>Phase 4 — controlled integration</h3>
+<h3>Phase 4 — integrate the five FC01 vertical slices</h3>
 <ol>
   <li>The controller verifies the lane commit and ACL, then integrates one reviewed lane
       at a time.</li>
@@ -1086,8 +1155,42 @@ invariant or has an unresolved internal contract does not merge.</p>
       determinism and source-map checks.</li>
   <li>Heavy Dune, Lean, and full-lane gates are serialized with explicit small job limits.
       Read-only review and light implementation can remain parallel.</li>
-  <li>After all five lanes integrate, run the cross-language conformance matrix and the
-      full project verification target.</li>
+  <li>After all five lanes integrate, run the locked FC01 portion of the cross-language
+      conformance matrix. This milestone does not authorize route removal.</li>
+</ol>
+
+<h3>Phase 5 — migrate the complete supported corpus</h3>
+<ol>
+  <li>Create small follow-on work orders for the supplemental constructs found by the
+      migration ledger. Keep the same language ownership and Astra review rules.</li>
+  <li>Re-author each supported program in its native replacement surface. Cover claim,
+      refund, cancel, minting, other purposes, values, hashes, bounds, collections, and
+      control flow according to that program's approved contract.</li>
+  <li>Run every replacement through all affected public commands and an installed compiler
+      outside the repository working directory. Verify module lookup and transitive
+      module identities there.</li>
+  <li>Regenerate checked-in format, diagnostic, plan, explain, UPLC, CBOR, audit, and
+      source-map goldens only through their owning public compiler or generator. Never
+      hand-edit generated output to make a gate pass.</li>
+  <li>Refresh generated source inventories, family sample parity, contract coverage, cell
+      evidence, documentation, and site material through their owning generators.</li>
+</ol>
+
+<h3>Phase 6 — retire routes and run final integration</h3>
+<ol>
+  <li>Before deleting an old executable route, give every supported positive behavior a
+      passing replacement or an expressly approved removal. Retained negative and legacy
+      migration inputs need passing diagnostic-only evidence and cannot publish artifacts.
+      Historical evidence remains preserved and does not count as a live replacement.</li>
+  <li>Prove that all public commands use the selected language's one native parser and
+      checker. Test retirement readers through CLI and API entry points and prove that
+      they cannot publish an artifact.</li>
+  <li>Run parser and checker tests, family semantic vectors, installed-product tests,
+      artifact execution, deterministic rebuilds, source-map checks, corpus gates, and
+      the full project verification target. Heavy gates remain serialized.</li>
+  <li>Do not alter existing qualification authorities implicitly. A new five-language
+      FC01 gate has its own owner and does not relax or rewrite an older exact route
+      census.</li>
   <li>Update <code>lode/GAPS.md</code>, language readiness, and work-order status only
       from verified results.</li>
 </ol>
@@ -1097,18 +1200,23 @@ invariant or has an unresolved internal contract does not merge.</p>
   <tr><td>Canonical source fidelity</td><td>Each locked FC01 block is stored byte-for-byte as a golden fixture. It parses only through its selected public frontend, elaborates to its declared boundary and one-argument ABI, and retains declaration and expression source origins. Action-section prose cannot change its grammar.</td></tr>
   <tr><td>Foreign rejection</td><td>Representative distinguishing Pascal, BASIC, Prolog, q/K, and COBOL constructs are rejected by every other frontend at a useful source span. Shared punctuation and operators remain valid where native. AdaBasic accepts apostrophe and REM comments and rejects CABOL <code>*&gt;</code>; Karda applies q slash-comment rules and does not treat percent as a comment.</td></tr>
   <tr><td>Explicit ABI</td><td>Removing or conflicting with the locked entry, purpose contract, raw argument, datum type/presence rule, module evidence, traversal rule, or export produces a located error. No identifier spelling replaces missing evidence. PasCard casts dominate both policy calls and successful <code>end.</code>; CABOL optional access remains branch-checked; CardaLog preserves ordinary clause failure; Karda requires explicit export registration.</td></tr>
-  <tr><td>Common FC01 wire boundary</td><td>All artifacts enforce the shared selective profile: context tag 0/arity 3; TxInfo tag 0/arity 16; deep field 7 and 8 checks; opaque unused TxInfo fields; raw redeemer; Spending tag 1/arity 2; complete direct-byte TxOutRef; exact Just/Nothing envelope; and VestingDatum tag 0/arity 2 with a 28-byte key and arbitrary-precision deadline. Paired malformed-Data vectors produce the same verdict through all five artifacts.</td></tr>
+  <tr><td>Common FC01 wire boundary</td><td>All five artifacts enforce the shared selective profile: context tag 0/arity 3; TxInfo tag 0/arity 16; deep field 7 and 8 checks; opaque unused TxInfo fields; raw redeemer; Spending tag 1/arity 2; complete TxOutRef with a direct 32-byte TxId and integer index; exact Just/Nothing envelope; and VestingDatum tag 0/arity 2 with a 28-byte key and arbitrary-precision deadline. Paired malformed-Data vectors produce the same verdict through all five artifacts.</td></tr>
   <tr><td>PasCard boundary</td><td>The exact <code>uses</code>, <code>plutus v3</code>, <code>params</code>, two checked <code>as</code> assignments, <code>require</code> calls, <code>accept</code>, and final <code>end.</code> compile as one Pascal entry. Tests reject conditional, unreachable, conflicting, and post-success narrowings and prove distinct wrong-purpose, Nothing, and malformed-datum failures.</td></tr>
   <tr><td>AdaBasic boundary</td><td>The exact locked TARGET, USES, purpose-first validator, CONTEXT, <code>DATUM ... REQUIRED</code>, apostrophe comment, expressions, ACCEPT, and terminators form one golden. Tests cover missing and unknown targets, missing and ambiguous exports, renamed binders, wrong purpose, absent or malformed datum, wrong membership types, malformed signer suffixes, empty and long lists, and unknown context members. The checker handles expressions compositionally rather than matching FC01 text.</td></tr>
   <tr><td>CardaLog boundary</td><td>The exact locked module, imports, predicate indicators, directives, and <code>claim/1</code> head compile through Prolog grammar. Tests cover every nested constructor's tag and arity; other purposes; Nothing; malformed datum, selected TxInfo fields, and ignored output reference; missing or conflicting schema imports; wrong exported arity; undeclared functors; underscore-variable sharing; alternative clauses; and arithmetic before variables are ground. Entry selection remains independent of the atom <code>claim</code>.</td></tr>
   <tr><td>CardaLog plan evidence</td><td><code>cardalog plan</code> and compile consume the same checked plan. Reported module, entry, schema, mode, determinism, bound, and schedule evidence matches lowering exactly. Structural bounds impose no numeric cap; a separate bound-10 test covers lengths ten and eleven with a matching signer first and last.</td></tr>
   <tr><td>Karda module and adapter</td><td>Compile the actual PlutusV3 adapter and VestingDatumV1 module sources. Tests cover module/export resolution, explicit entry selection, tagged positional type construction, context/Spending/Maybe/datum tags and arities, complete ignored output reference, checked-view access, missing and extra arguments, no schema dictionary, and no privileged recognition of <code>spendingValidator</code> or an FC01-shaped body.</td></tr>
   <tr><td>Karda composition</td><td>Renamed aliases and two independently specialized projections preserve meaning. Unknown record keys never fall back to globals. Non-Boolean and vector policy results fail checking; <code>0b</code> rejects; <code>1b</code> returns actual UPLC Unit. A malformed signer after an earlier match rejects. Source maps retain policy, type-layout, library, projection, and entry-registration origins after specialization.</td></tr>
-  <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Each frontend reaches that shared interval rule through its locked native spelling; it does not acquire another frontend's property name. Tests cover closed equality, closed earlier/later, values outside signed 64-bit range, open boundaries on both sides after +1 normalization, infinite and malformed validity, and signer lists above teaching-example sizes.</td></tr>
+  <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Each frontend reaches that shared interval rule through its locked native spelling; it does not acquire another frontend's property name. Tests cover closed equality, closed earlier/later, values outside signed 64-bit range, open boundaries on both sides after +1 normalization, forbidden infinite lower bounds, valid infinite upper bounds, malformed lower and upper interval structure, and signer lists above teaching-example sizes.</td></tr>
   <tr><td>Identity safety</td><td>Full 28-byte values pass; malformed, wrong-length, free, and wrong-type values fail under every native type. Renaming a binding preserves its type. Removing CABOL <code>USAGE PAYMENT-KEY-HASH</code>, changing a module field type, or substituting a string, atom, or symbol fails checking.</td></tr>
-  <tr><td>CABOL wire shape</td><td>The exact locked LINKAGE source and generated positional plan are goldens. Direct-byte TxId passes and an invented nested constructor fails. Tests cover all sixteen TxInfo positions, wrong tags, missing and extra fields, reordered named items, repeated FILLER positions, omitted datum rejection, malformed Maybe and Just payloads, guarded and unguarded OPTIONAL access, empty and long dynamic lists, invalid list elements, and one-based bounds checks.</td></tr>
-  <tr><td>Artifact ABI</td><td>Each public compiler emits an artifact that consumes exactly one raw V3 Data argument. Successful execution returns actual UPLC Unit. Purpose, presence, tag, arity, byte length, malformed-list suffix, interval, bound, and control-flow cases run against the emitted artifact rather than only an interpreter or planner.</td></tr>
-  <tr><td>Migration completeness</td><td>Every supported retired route, fixture, example, and CLI behavior has a verdict-and-ABI-equivalent locked-surface replacement or an expressly recorded approved removal. Recognized retired syntax receives a located migration diagnostic and never compiles through a hidden route.</td></tr>
+  <tr><td>CABOL parser migration</td><td>The lexer, parser, AST, validation, type expansion, CPS consumers, CLI, batch, and LSP paths accept the locked levels 02–04, TAG, usages, OPTIONAL, OMITTED, and OCCURS DYNAMIC consistently. Conflicting <code>SCRIPT-PURPOSE</code> declarations on the locked tagged linkage, positional/FIELD-INDEX mixing, and a fixed-width substitution for FC01's unbounded deadline receive located diagnostics. Other supported source forms follow their migration-ledger disposition and cannot select a hidden route.</td></tr>
+  <tr><td>CABOL wire shape</td><td>The exact locked LINKAGE source and generated positional plan are goldens. A direct 32-byte TxId passes and an invented nested constructor or wrong byte length fails. Tests cover all sixteen TxInfo positions, wrong tags, missing and extra fields, reordered named items, repeated FILLER positions, omitted datum rejection, malformed Maybe and Just payloads, guarded and unguarded OPTIONAL access, empty and long dynamic lists, invalid list elements, and one-based bounds checks.</td></tr>
+  <tr><td>CardaLog public route</td><td>The product route is <code>Syntax.parse</code> → <code>Checked.check_program</code> → one checked canonical plan → compile. Plan and compile consume that same value. The line-oriented FACT, THRESHOLD, RULE, FORBID, and residual-sc scanner is migration-only or internal and cannot emit a product artifact.</td></tr>
+  <tr><td>Installed module resolution</td><td>Each imported ledger, datum, schema, or adapter module resolves through the language's documented product search rules from a clean installed compiler outside the repository working directory. Tests cover qualified and unqualified names, transitive identities, duplicates, cycles, missing modules, ambiguous exports, and deterministic resolution. Test-only host registration cannot satisfy a product import.</td></tr>
+  <tr><td>Artifact ABI</td><td>Each locked FC01 program emits an artifact that consumes exactly one raw V3 Data argument and returns actual UPLC Unit on success. Purpose, presence, tag, arity, TxId and key byte lengths, malformed-list suffix, interval, bound, and control-flow cases run against retained emitted artifacts rather than only an interpreter or planner.</td></tr>
+  <tr><td>Corpus closure</td><td>Every live example, family variant, embedded source, copybook, fixture, installed client, generated inventory, documentation example, and editor consumer appears in the migration ledger. A replacement passes its native parse, check, public-command, semantic, and artifact gates. A working positive case cannot become only a retirement-error test.</td></tr>
+  <tr><td>Golden provenance</td><td>Source fixtures preserve reviewed bytes. Format, diagnostic, plan, explain, audit, UPLC, CBOR, and source-map goldens record their owning generator, exact command, toolchain and module identities, source hashes, artifact hashes, and verdicts. Failed compilation or publication creates no partial bundle, preserves prior published files, and cannot report a prior bundle as the result of the failed attempt.</td></tr>
+  <tr><td>Migration completeness</td><td>Every supported retired route and behavior has a verdict-and-ABI-equivalent replacement or an expressly recorded approved removal. Recognized retired syntax receives a located migration diagnostic and never compiles or publishes through a hidden route. Historical review evidence and receipts remain unchanged.</td></tr>
   <tr><td>Determinism</td><td>The same locked source and pinned toolchain yield byte-identical UPLC and source maps. Semantics-preserving renaming or reordering of independent declarations yields the same verdict and ABI; source maps follow the new positions. Explicit positional datum or CABOL LINKAGE reordering changes the wire mapping and is not semantics-preserving.</td></tr>
   <tr><td>No route sniffing</td><td>Adding a token or declaration cannot silently select another parser, boundary profile, library specialization, or lowering route.</td></tr>
 </tbody></table>
@@ -1186,9 +1294,18 @@ decision includes a typed AST or interface shape, diagnostics, and executable ex
   <li>Positive, negative, and foreign-syntax tests pass for all five frontends.</li>
   <li>The actual CardaLog schema modules, Karda PlutusV3 adapter, and reusable datum module
       sources compile as products rather than test-only host fixtures.</li>
-  <li>Every artifact consumes one raw V3 argument, enforces the common FC01 validation
-      profile, has the same acceptance predicate and malformed-Data verdicts, and returns
-      actual UPLC Unit on success.</li>
+  <li>Every locked FC01 artifact consumes one raw V3 argument, enforces the common FC01
+      validation profile, has the same acceptance predicate and malformed-Data verdicts,
+      and returns actual UPLC Unit on success. Every migrated non-FC01 program preserves
+      its own approved purpose, ABI, policy, and malformed-input behavior.</li>
+  <li>The migration ledger covers the complete supported corpus and every source-consuming
+      product route. Each supported positive behavior has passing replacement evidence or
+      an expressly approved removal. Retained negative and legacy inputs have passing
+      diagnostic-only evidence and cannot publish artifacts. Historical evidence retains
+      its declared status and is not counted as a live replacement.</li>
+  <li>All generated goldens and inventories come from their named compiler or generator;
+      their retained source, module, toolchain, command, artifact, and verdict evidence is
+      sufficient to reproduce the result.</li>
   <li>Renaming or aliasing ordinary bindings cannot change meaning. Library functions,
       predicates, checked views, and casts compose beyond the exact FC01 source shape.</li>
   <li>The same source and toolchain produce deterministic UPLC and source maps. A source
