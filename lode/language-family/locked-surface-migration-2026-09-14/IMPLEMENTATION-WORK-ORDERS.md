@@ -32,6 +32,23 @@ foreign comment and declaration syntax, and unresolved or ambiguous imports.
 Renaming user bindings must not change meaning. Every artifact accepts one raw
 Data argument and returns actual UPLC Unit on success.
 
+## Stage 0 baseline census R2
+
+`STAGE0-BASELINE-CENSUS-R2` owns every ledger field whose
+`baseline_status` is `open`. The affected language lane reads language-owned
+rows. The controller reads `shared:` rows and writes the registry. For each
+row, the package records the exact current public route and invocation,
+purpose, ABI, positive and negative behavior, required syntax and module
+features, and command or source evidence. A row can remain open at the Stage 0
+gate only when its `open_dependencies` entry names its owner, this package, and
+the exact missing evidence. It cannot contain a generic placeholder.
+
+For a token-discovered consumer, the package identifies every embedded program
+with a stable local ID, exact line range and byte hash, or records that the hit
+is only prose or a path reference. Stage 0 cannot close while an
+`embedded_inventory_status` is `open`. This package is read-only for language
+lanes; the controller applies their reviewed structured reports to the ledger.
+
 ## Controller substrate order
 
 Worktree: `/Users/angerman/Projects/zw3rk/cabol`.
@@ -135,9 +152,8 @@ Write ACL:
 
 - `src/pascard/**`, `test/pascard/**`, and `examples/pascard/**`;
 - `examples/family/contracts/*/pascard/**`;
-- `docs/family-site/pascard.html` and PasCard sections of existing language
-  manuals are controller dependencies; generated site files are not writable
-  by this lane.
+- PasCard site and manual changes are controller dependencies. Generated site
+  files are not writable by this lane.
 
 The first package's exact write set is `src/pascard/{lexer.mll,parser.mly,
 ast.ml,ast.mli,surface_ast.ml,surface_ast.mli,parse_checked.ml,

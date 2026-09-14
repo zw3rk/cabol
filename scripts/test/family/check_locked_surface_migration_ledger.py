@@ -105,6 +105,18 @@ SCAN_ROOTS = {
     "test",
 }
 ALL_LANGUAGES = ["adabasic", "cabol", "cardalog", "karda", "pascard"]
+EMBEDDED_COMPLETENESS = {
+    "complete-source",
+    "illustrative-fragment",
+    "fragment/reference",
+}
+EMBEDDED_DISPOSITIONS = {
+    "supported-positive",
+    "supported-negative",
+    "legacy-migration-input",
+    "historical-evidence",
+    "approved-removal",
+}
 SHARED_FAMILY_CONSUMERS = {
     Path("Makefile"),
     Path("test/family/cell_evidence.json"),
@@ -386,6 +398,7 @@ def build_document(
                         }
                     ],
                     "embedded_inventory_status": embedded_status,
+                    "embedded_inventory_reviews": {},
                     "embedded_programs": [],
                     "baseline_evidence": [
                         {"kind": "git-blob", "reference": f"git:{census_commit}:{path.as_posix()}"}
@@ -475,8 +488,90 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                     ):
                         errors.append(f"{identifier}: malformed open dependency")
                         break
-        if item.get("embedded_inventory_status") == "open":
-            errors.append(f"{identifier}: embedded source programs are not inventoried")
+        embedded_status = item.get("embedded_inventory_status")
+        if embedded_status == "open":
+            reviews = item.get("embedded_inventory_reviews")
+            reviewed_languages = set(reviews) if isinstance(reviews, dict) else set()
+            affected = set(item.get("affected_languages", []))
+            missing = sorted(affected - reviewed_languages)
+            errors.append(
+                f"{identifier}: embedded source programs are not inventoried"
+                + (f" for {','.join(missing)}" if missing else "")
+            )
+        elif embedded_status not in {"not-applicable", "reviewed"}:
+            errors.append(f"{identifier}: invalid embedded_inventory_status")
+        if embedded_status == "reviewed":
+            programs = item.get("embedded_programs")
+            reviews = item.get("embedded_inventory_reviews")
+            if not isinstance(programs, list) or not isinstance(reviews, dict):
+                errors.append(f"{identifier}: malformed embedded inventory")
+            else:
+                affected = set(item.get("affected_languages", []))
+                if set(reviews) != affected:
+                    errors.append(
+                        f"{identifier}: embedded reviews do not match affected languages"
+                    )
+                program_ids: set[tuple[str, str]] = set()
+                programs_by_language = {language: set() for language in affected}
+                for program in programs:
+                    scalar_fields = (
+                        "local_id", "language", "sha256", "bytes",
+                        "completeness", "disposition",
+                    )
+                    if (
+                        not isinstance(program, dict)
+                        or not all(program.get(field) for field in scalar_fields)
+                        or not isinstance(program.get("required_features"), list)
+                    ):
+                        errors.append(f"{identifier}: malformed embedded program")
+                        break
+                    language = program["language"]
+                    local_id = program["local_id"]
+                    identity = (language, local_id)
+                    line_start = program.get("host_line_start")
+                    line_end = program.get("host_line_end")
+                    if (
+                        language not in affected
+                        or identity in program_ids
+                        or re.fullmatch(r"[0-9a-f]{64}", program["sha256"]) is None
+                        or isinstance(program["bytes"], bool)
+                        or not isinstance(program["bytes"], int)
+                        or program["bytes"] <= 0
+                        or isinstance(line_start, bool)
+                        or not isinstance(line_start, int)
+                        or isinstance(line_end, bool)
+                        or not isinstance(line_end, int)
+                        or line_start <= 0
+                        or line_end < line_start
+                        or program["completeness"] not in EMBEDDED_COMPLETENESS
+                        or program["disposition"] not in EMBEDDED_DISPOSITIONS
+                        or not all(
+                            isinstance(feature, str) and feature
+                            for feature in program["required_features"]
+                        )
+                    ):
+                        errors.append(f"{identifier}: invalid embedded program evidence")
+                        break
+                    program_ids.add(identity)
+                    programs_by_language[language].add(local_id)
+                for language, review in reviews.items():
+                    if (
+                        not isinstance(review, dict)
+                        or review.get("status") != "reviewed"
+                        or not isinstance(review.get("finding"), str)
+                        or not review["finding"]
+                        or not isinstance(review.get("program_ids"), list)
+                        or len(review["program_ids"]) != len(set(review["program_ids"]))
+                        or not all(
+                            isinstance(local_id, str) and local_id
+                            for local_id in review["program_ids"]
+                        )
+                        or set(review["program_ids"])
+                        != programs_by_language.get(language, set())
+                    ):
+                        errors.append(
+                            f"{identifier}: malformed embedded review for {language}"
+                        )
         if final:
             if baseline_status != "measured":
                 errors.append(f"{identifier}: baseline is not measured")

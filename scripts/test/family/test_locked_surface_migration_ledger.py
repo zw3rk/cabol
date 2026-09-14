@@ -187,6 +187,41 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("embedded source programs are not inventoried", errors[0])
 
+        row = document["rows"][0]
+        row["embedded_inventory_reviews"] = {
+            "pascard": {
+                "status": "reviewed",
+                "finding": "one program",
+                "program_ids": ["program-1"],
+            }
+        }
+        row["embedded_inventory_status"] = "reviewed"
+        row["embedded_programs"] = [
+            {
+                "local_id": "program-1",
+                "language": "pascard",
+                "sha256": "0" * 64,
+                "bytes": 10,
+                "host_line_start": 1,
+                "host_line_end": 5,
+                "completeness": "complete-source",
+                "disposition": "supported-positive",
+                "required_features": ["program"],
+            }
+        ]
+        self.assertEqual(ledger.audit_document(document), [])
+
+        # An exact inventory can prove that a fragment exercises no language
+        # feature.  Keep the empty set distinct from a missing or malformed
+        # required_features field.
+        row["embedded_programs"][0]["required_features"] = []
+        self.assertEqual(ledger.audit_document(document), [])
+        del row["embedded_programs"][0]["required_features"]
+        self.assertIn(
+            f"{row['id']}: malformed embedded program",
+            ledger.audit_document(document),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
