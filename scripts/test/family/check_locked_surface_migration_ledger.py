@@ -646,6 +646,47 @@ def _authority_digest(data: bytes) -> str:
     return _sha256(data)
 
 
+def _canonical_registry_digest(authority: dict[str, object]) -> str:
+    payload = {
+        "sink_registry": authority.get("sink_registry"),
+        "occurrences": authority.get("occurrences"),
+    }
+    return _sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode())
+
+
+def _authority_occurrence_id(occurrence: dict[str, object]) -> object:
+    return occurrence.get("id", occurrence.get("occurrence_id"))
+
+
+def _validate_authority_occurrence(occurrence: object, errors: list[str]) -> None:
+    if not isinstance(occurrence, dict):
+        errors.append("CardaLog occurrence authority has a malformed occurrence")
+        return
+    required = ("row_id", "host", "resolved_sink", "wrapper_chain", "source_argument", "expected")
+    if not isinstance(_authority_occurrence_id(occurrence), str) or not _authority_occurrence_id(occurrence):
+        errors.append("CardaLog occurrence authority has an occurrence without a stable id")
+    if not all(field in occurrence for field in required):
+        errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} lacks required mapping fields")
+        return
+    host = occurrence["host"]
+    if not isinstance(host, dict) or host.get("path") != occurrence.get("path", host.get("path")):
+        errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid host mapping")
+    for span_name in ("host", "expression_span"):
+        span = occurrence.get(span_name)
+        if not isinstance(span, dict) or not isinstance(span.get("byte_start"), int) or not isinstance(span.get("byte_end"), int) or span["byte_start"] < 0 or span["byte_end"] <= span["byte_start"]:
+            errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid {span_name}")
+    if not isinstance(occurrence.get("wrapper_chain"), list) or not occurrence["wrapper_chain"] or not all(isinstance(value, str) and value for value in occurrence["wrapper_chain"]):
+        errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid wrapper chain")
+    argument = occurrence["source_argument"]
+    if not isinstance(argument, (bool, dict)):
+        errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid source argument")
+    elif isinstance(argument, dict) and not isinstance(argument.get("kind", argument.get("index", argument.get("label"))), (str, int)):
+        errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid argument kind/index/label")
+    expected = occurrence["expected"]
+    if not isinstance(expected, dict) or expected.get("kind") not in {"program", "assembly", "external", "non-source"}:
+        errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid expected resolution")
+
+
 def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, list[str]]:
     path = repo / OCCURRENCE_AUTHORITY
     if not path.is_file():
@@ -664,6 +705,8 @@ def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, li
         errors.append("CardaLog occurrence authority census commit drifted")
     if authority.get("source_report_sha256") != OCCURRENCE_SOURCE_REPORT_SHA256:
         errors.append("CardaLog occurrence authority source report drifted")
+    if authority.get("registry_sha256") != _canonical_registry_digest(authority):
+        errors.append("CardaLog occurrence authority registry hash drifted or was omitted")
     host = authority.get("host")
     if isinstance(host, dict) and isinstance(host.get("path"), str):
         try:
@@ -678,6 +721,14 @@ def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, li
     occurrences = authority.get("occurrences")
     if not isinstance(occurrences, list) or not occurrences:
         errors.append("CardaLog occurrence authority has no occurrences")
+    else:
+        ids = [_authority_occurrence_id(item) if isinstance(item, dict) else None for item in occurrences]
+        if any(not isinstance(identifier, str) or not identifier for identifier in ids):
+            errors.append("CardaLog occurrence authority has an invalid occurrence id")
+        if len(ids) != len(set(ids)):
+            errors.append("CardaLog occurrence authority has duplicate occurrence ids")
+        for occurrence in occurrences:
+            _validate_authority_occurrence(occurrence, errors)
     return authority, errors
 
 
@@ -1164,7 +1215,7 @@ def merge_evidence(
 
 
 def validate_document(
-    expected: dict[str, object], actual: dict[str, object]
+    expected: dict[str, object], actual: dict[str, object], *, repo: Path | None = None
 ) -> list[str]:
     errors: list[str] = []
     for field in (
@@ -1191,22 +1242,49 @@ def validate_document(
     if set(actual_by_id) != expected_ids:
         errors.append("migration ledger census id set drifted")
         return errors
-    authority, authority_errors = _load_occurrence_authority(Path.cwd())
+    authority, authority_errors = _load_occurrence_authority(repo or Path.cwd())
     errors.extend(authority_errors)
     if authority is not None:
-        for occurrence in authority.get("occurrences", []):
+        authority_occurrences = authority.get("occurrences", [])
+        authority_by_row: dict[str, list[dict[str, object]]] = {}
+        for occurrence in authority_occurrences:
             if not isinstance(occurrence, dict):
                 continue
             occurrence_id = occurrence.get("id", occurrence.get("occurrence_id"))
-            row = actual_by_id.get(occurrence.get("row_id"))
+            row_id = occurrence.get("row_id")
+            if isinstance(row_id, str):
+                authority_by_row.setdefault(row_id, []).append(occurrence)
+            row = actual_by_id.get(row_id)
             reconciliation = row.get("reconciliation") if isinstance(row, dict) else None
             if not isinstance(reconciliation, dict) and isinstance(row, dict):
                 reconciliation = row.get("consumer_reconciliation")
             ids = None
             if isinstance(reconciliation, dict):
                 ids = reconciliation.get("occurrence_ids", reconciliation.get("sink_occurrences"))
-            if not isinstance(ids, list) or occurrence_id not in ids:
+            linked_ids = [
+                value.get("occurrence_id", value.get("id"))
+                if isinstance(value, dict) else value
+                for value in ids
+            ] if isinstance(ids, list) else None
+            if linked_ids is None or linked_ids.count(occurrence_id) != 1:
                 errors.append(f"{occurrence.get('row_id')}: authority occurrence {occurrence_id} is unlinked")
+        for row_id, expected_occurrences in authority_by_row.items():
+            row = actual_by_id.get(row_id)
+            reconciliation = row.get("reconciliation") if isinstance(row, dict) else None
+            if not isinstance(reconciliation, dict) and isinstance(row, dict):
+                reconciliation = row.get("consumer_reconciliation")
+            linked = reconciliation.get("occurrence_ids", reconciliation.get("sink_occurrences")) if isinstance(reconciliation, dict) else None
+            linked_ids = [value.get("occurrence_id", value.get("id")) if isinstance(value, dict) else value for value in linked] if isinstance(linked, list) else []
+            expected_ids = [_authority_occurrence_id(value) for value in expected_occurrences]
+            if sorted(linked_ids) != sorted(expected_ids):
+                errors.append(f"{row_id}: occurrence link set differs from authority")
+            for linked in linked or []:
+                if not isinstance(linked, dict):
+                    errors.append(f"{row_id}: occurrence links must retain exact authority records")
+                    continue
+                wanted = next((value for value in expected_occurrences if _authority_occurrence_id(value) == linked.get("occurrence_id", linked.get("id"))), None)
+                if wanted is not None and linked != wanted:
+                    errors.append(f"{row_id}: occurrence mapping differs from authority")
     for wanted in expected_rows:
         got = actual_by_id[wanted["id"]]
         for field in FROZEN_ROW_FIELDS:
@@ -1250,7 +1328,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"missing migration ledger: {LEDGER}", file=sys.stderr)
         return 1
     actual = json.loads(ledger_path.read_text(encoding="utf-8"))
-    validation_errors = validate_document(document, actual)
+    validation_errors = validate_document(document, actual, repo=repo)
     if validation_errors:
         for error in validation_errors[:100]:
             print(error, file=sys.stderr)

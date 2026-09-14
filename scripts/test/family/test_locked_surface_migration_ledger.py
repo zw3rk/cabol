@@ -3,6 +3,9 @@ from __future__ import annotations
 import importlib.util
 import hashlib
 import json
+import os
+import tempfile
+from unittest import mock
 from pathlib import Path
 import unittest
 
@@ -455,6 +458,36 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         document, row = self.reconciliation_row()
         row["reconciliation"]["consumers"] = []
         self.assertTrue(any("consumers must be a list" in e for e in ledger.audit_document(document)))
+
+    def test_authority_loader_uses_repo_and_checks_canonical_registry(self) -> None:
+        occurrence = {
+            "occurrence_id": "sink:test:1",
+            "row_id": "cardalog:test.ml",
+            "host": {"path": "test.ml", "byte_start": 0, "byte_end": 4},
+            "resolved_sink": "Cabol_cardalog.Syntax.parse",
+            "wrapper_chain": ["Syntax.parse"],
+            "source_argument": {"kind": "expression", "span": {"byte_start": 0, "byte_end": 4}},
+            "expression_span": {"byte_start": 0, "byte_end": 4},
+            "expected": {"kind": "program", "program_ids": ["p1"]},
+        }
+        authority = {
+            "schema": "cabol.cardalog-consumer-occurrences.v1",
+            "census_commit": ledger.OCCURRENCE_CENSUS_COMMIT,
+            "source_report_sha256": ledger.OCCURRENCE_SOURCE_REPORT_SHA256,
+            "sink_registry": {"sinks": [{"sink_id": "syntax.parse"}]},
+            "occurrences": [occurrence],
+        }
+        authority["registry_sha256"] = ledger._canonical_registry_digest(authority)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "authority.json"
+            path.write_text(json.dumps(authority), encoding="utf-8")
+            with mock.patch.object(ledger, "OCCURRENCE_AUTHORITY", Path("authority.json")), \
+                 mock.patch.object(ledger, "OCCURRENCE_AUTHORITY_SHA256", hashlib.sha256(path.read_bytes()).hexdigest()):
+                with mock.patch.dict(os.environ, {}, clear=False):
+                    with mock.patch("pathlib.Path.cwd", return_value=Path("/definitely/elsewhere")):
+                        loaded, errors = ledger._load_occurrence_authority(Path(root))
+            self.assertIsNotNone(loaded)
+            self.assertEqual(errors, [])
 
     def test_reconciliation_rejects_dropped_template_invocation(self) -> None:
         document, row = self.reconciliation_row()
