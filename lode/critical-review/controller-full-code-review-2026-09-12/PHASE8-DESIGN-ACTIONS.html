@@ -370,8 +370,8 @@ frontends. It fails for an infinite or malformed lower bound and supplies no sen
 <pre><code>/ Pure business logic receives checked TxInfo and VestingDatum values.
 imports:`PlutusV3`VestingDatumV1;
 claimLogic:{[tx;datum]
-  require["unauthorized";datum[`beneficiary] in tx[`signatories]];
-  require["too early";tx[`validity][`from]&gt;=datum[`deadline]];
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
+  require["too early";tx[`validity;`from]&gt;=datum`deadline];
   1b
  };
 
@@ -385,7 +385,11 @@ compiledValidator:PlutusV3.spendingValidator[
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
 <p class="small">The policy uses q lambdas, bracket application, symbol-key dictionary
 indexing, membership, comparison, semicolon sequencing, and the Boolean atom
-<code>1b</code>. It uses <code>datum[`beneficiary]</code>, not
+<code>1b</code>. A single key can omit brackets, as in
+<code>datum`beneficiary</code>. A nested path uses explicit index-at-depth syntax,
+<code>tx[`validity;`from]</code>. The form <code>tx`validity`from</code> selects the two
+top-level keys in the symbol vector <code>`validity`from</code>; it is not a nested
+lookup. The policy does not use
 <code>datum.beneficiary</code>: in q, a dotted name denotes a
 <a href="https://code.kx.com/q/basics/namespaces/">namespace path</a> rather than a
 field on a local value. Slash comments follow q rules; a trailing comment slash must
@@ -849,8 +853,8 @@ allPositive:&amp;/0&lt;amounts;</code></pre>
   <pre><code>/ FamilyVestingClaim.q
 imports:`PlutusV3`VestingDatumV1;
 claimLogic:{[tx;datum]
-  require["unauthorized";datum[`beneficiary] in tx[`signatories]];
-  require["too early";tx[`validity][`from]&gt;=datum[`deadline]];
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
+  require["too early";tx[`validity;`from]&gt;=datum`deadline];
   1b
  };
 
@@ -881,11 +885,11 @@ unwrapJust:{[maybeData;expectedType]
 
 spendingValidatorApply:{[datumType;userFunc;rawCtx]
   ctx:cast[ScriptContext;rawCtx];
-  scriptInfo:ctx[`scriptInfo];
+  scriptInfo:ctx`scriptInfo;
   require["Not a spending script";1=constrTag scriptInfo];
   spending:cast[SpendingScript;scriptInfo];
-  typedDatum:unwrapJust[spending[`maybeDatum];datumType];
-  result:userFunc[ctx[`tx];typedDatum];
+  typedDatum:unwrapJust[spending`maybeDatum;datumType];
+  result:userFunc[ctx`tx;typedDatum];
   require["validator returned false";result]
  };
 
@@ -928,12 +932,14 @@ VestingDatum:PlutusV3.constrType[
   fixed grammar and types. All policy expressions remain q-shaped. Imported symbols are
   resolved statically; a backtick symbol does not load a module or become a type by
   itself. Ordinary dictionaries remain ordinary dictionaries.</p>
-  <p>Typed record values use q symbol-key indexing. The compiler does not reinterpret
+  <p>Typed record values use q symbol-key indexing. Brackets can be omitted for one key;
+  parentheses disambiguate a bracketless lookup on the left of an infix operator. A
+  semicolon-separated bracket path performs indexing at depth. The compiler does not reinterpret
   <code>datum.beneficiary</code> as a field access because q reads it as a compound name.
   Unknown keys fail checking; there is no fallback to a global name. Membership traverses
   the complete decoded signatory list with its runtime length and no numeric cap. Every
   element is validated before the membership result is used.</p>
-  <p><code>tx[`validity][`from]</code> is a documented checked view, not raw V3 field 7.
+  <p><code>tx[`validity;`from]</code> is a documented checked view, not raw V3 field 7.
   It returns the effective finite lower bound: closed <code>t</code> becomes
   <code>t</code>, open <code>t</code> becomes <code>t + 1</code> millisecond, and an
   infinite or malformed bound rejects when accessed. The complete interval remains
