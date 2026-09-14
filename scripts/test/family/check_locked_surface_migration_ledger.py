@@ -389,8 +389,11 @@ def build_document(
             discovery_method = _discovery_method(path, candidate, data)
             embedded_status = (
                 "open"
-                if discovery_method
-                == "token-candidate-requires-embedded-program-inventory"
+                if candidate.kind == "consumer"
+                and any(
+                    _marker_count(affected, data) >= 2
+                    for affected in affected_languages
+                )
                 else "not-applicable"
             )
             rows.append(
