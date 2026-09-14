@@ -88,28 +88,11 @@ let parse_suppressing suppressing_text =
   in
   find_all_matches [] 0
 
-(** Apply replacements to content *)
-let apply_replacements replacements content =
-  List.fold_left (fun text (pattern, replacement) ->
-    (* Just replace the pattern directly *)
-    let pattern_re = Str.regexp (Str.quote pattern) in
-    Str.global_replace pattern_re replacement text
-  ) content replacements
-
-(** Apply suppressions by removing lines containing the suppressed text *)
-let apply_suppressing suppressions content =
-  let lines = String.split_on_char '\n' content in
-  let filtered_lines = List.filter (fun line ->
-    not (List.exists (fun pattern ->
-      (* Check if the line contains the pattern with == delimiters *)
-      let pattern_with_delims = "==" ^ pattern ^ "==" in
-      try
-        let _ = Str.search_forward (Str.regexp (Str.quote pattern_with_delims)) line 0 in
-        true
-      with Not_found -> false
-    ) suppressions)
-  ) lines in
-  String.concat "\n" filtered_lines
+(** M9: the plain-string transformations ([apply_replacements],
+    [apply_suppressing], [process_replace_directives], [expand_copy],
+    [preprocess_content_uncached]) used to duplicate the located pipeline
+    function-by-function. They are now derived from the located pipeline
+    at the bottom of this file; the located pipeline is authoritative. *)
 
 (** Extract COPY statements from content *)
 let extract_copy_stmts content =
@@ -202,127 +185,6 @@ let extract_replace_pairs text =
   in
   find_all [] 0
 
-(** Process REPLACE directives in content *)
-let rec process_replace_directives content =
-  (* Find all REPLACE directives and REPLACE OFF directives *)
-  let rec process_sections acc current_replacements pos =
-    (* First check for REPLACE OFF *)
-    let off_match = 
-      try 
-        let _ = Str.search_forward replace_off_re content pos in
-        Some (Str.match_beginning (), Str.match_end ())
-      with Not_found -> None 
-    in
-    (* Then check for REPLACE directive *)
-    let replace_match = 
-      try 
-        let _ = Str.search_forward replace_directive_re content pos in
-        Some (Str.match_beginning (), Str.match_end (), Str.matched_group 2 content)
-      with Not_found -> None 
-    in
-    
-    match off_match, replace_match with
-    | None, None ->
-        (* No more directives, process remaining content *)
-        let remaining = String.sub content pos (String.length content - pos) in
-        let processed = apply_replacements current_replacements remaining in
-        acc ^ processed
-    | Some (off_start, off_end), None ->
-        (* REPLACE OFF comes first *)
-        let section = String.sub content pos (off_start - pos) in
-        let processed = apply_replacements current_replacements section in
-        (* Don't include the REPLACE OFF directive in output *)
-        process_sections (acc ^ processed) [] off_end
-    | Some (off_start, off_end), Some (rep_start, _, _) when off_start < rep_start ->
-        (* REPLACE OFF comes first *)
-        let section = String.sub content pos (off_start - pos) in
-        let processed = apply_replacements current_replacements section in
-        process_sections (acc ^ processed) [] off_end
-    | None, Some (rep_start, rep_end, replace_text) ->
-        (* REPLACE directive comes first *)
-        let section = String.sub content pos (rep_start - pos) in
-        let processed = apply_replacements current_replacements section in
-        let new_replacements = extract_replace_pairs replace_text in
-        (* Don't include the REPLACE directive in output *)
-        process_sections (acc ^ processed) new_replacements rep_end
-    | Some (off_start, _), Some (rep_start, rep_end, replace_text) when rep_start <= off_start ->
-        (* REPLACE directive comes first *)
-        let section = String.sub content pos (rep_start - pos) in
-        let processed = apply_replacements current_replacements section in
-        let new_replacements = extract_replace_pairs replace_text in
-        process_sections (acc ^ processed) new_replacements rep_end
-    | _ -> failwith "Unexpected pattern matching case"
-  in
-  process_sections "" [] 0
-
-(** Preprocess content by expanding all COPY statements and processing REPLACE directives *)
-and preprocess_content ~copy_dirs ~seen content =
-  (* Check cache first *)
-  match Preprocessor_cache.get_processed cache content seen with
-  | Some result -> result
-  | None ->
-      (* Not in cache, process normally *)
-      let result = preprocess_content_uncached ~copy_dirs ~seen content in
-      Preprocessor_cache.store_processed cache content seen result;
-      result
-
-and preprocess_content_uncached ~copy_dirs ~seen content =
-  (* First process REPLACE directives *)
-  let content = process_replace_directives content in
-  
-  (* Then expand COPY statements *)
-  let copy_stmts = extract_copy_stmts content in
-  
-  (* Process from end to beginning to maintain positions *)
-  List.fold_right (fun (stmt, start_pos, end_pos, _) acc ->
-    let prefix = String.sub acc 0 start_pos in
-    let suffix = String.sub acc end_pos (String.length acc - end_pos) in
-    let expanded = expand_copy ~copy_dirs ~seen stmt
-    in
-    (* Ensure proper line breaks: if the prefix doesn't end with a newline
-       and the expanded content doesn't start with one, add one *)
-    let needs_newline_before = 
-      String.length prefix > 0 && 
-      prefix.[String.length prefix - 1] <> '\n' &&
-      String.length expanded > 0 && 
-      expanded.[0] <> '\n' 
-    in
-    let expanded = if needs_newline_before then "\n" ^ expanded else expanded in
-    prefix ^ expanded ^ suffix
-  ) copy_stmts content
-
-(** Actual implementation of expand_copy *)
-and expand_copy ~copy_dirs ~seen stmt =
-  let filepath = find_copybook ~copy_dirs stmt.filename in
-  
-  (* Check for circular dependencies *)
-  if List.mem filepath seen then
-    raise (CircularCopy (filepath :: seen));
-  
-  (* Read copybook content *)
-  let content = read_file filepath in
-  
-  (* Apply replacements if any *)
-  let content = match stmt.replacing with
-    | Some replacements -> apply_replacements replacements content
-    | None -> content
-  in
-  
-  (* Apply suppressions if any *)
-  let content = match stmt.suppressing with
-    | Some suppressions -> apply_suppressing suppressions content
-    | None -> content
-  in
-  
-  (* Recursively expand any COPY statements in the copybook *)
-  preprocess_content ~copy_dirs ~seen:(filepath :: seen) content
-
-(** Main preprocessing functions *)
-let preprocess_string ~copy_dirs content =
-  preprocess_content ~copy_dirs ~seen:[] content
-
-let preprocess_file ~copy_dirs ~filename ~content =
-  preprocess_content ~copy_dirs ~seen:[filename] content
 
 (** A byte-boundary origin table for preprocessed text.  Each table has
     [String.length text + 1] entries.  A transformed boundary can join two
@@ -564,6 +426,64 @@ and expand_copy_located ~copy_dirs ~seen stmt =
     | None -> located
   in
   preprocess_located_content ~copy_dirs ~seen:(filepath :: seen) located
+
+(* ── M9: the plain-string pipeline is DERIVED from the located one ────
+
+   The located pipeline above is authoritative: it performs exactly the
+   REPLACE / COPY / REPLACING / SUPPRESSING transformations while
+   threading a byte-boundary origin table. The historical plain-string
+   entry points run the located pipeline and drop the origins, so there
+   is exactly one implementation of each transformation.
+
+   Behavioral notes against the deleted plain implementation:
+   - [apply_replacements] with an EMPTY pattern used to insert the
+     replacement at every character boundary (the plain regex path);
+     the located pipeline — now the only implementation — skips empty
+     patterns. Empty patterns are meaningless and M55 already rejects
+     REPLACING clauses that parse to zero usable pairs.
+   - The located pipeline inserts replacement text literally, while the
+     old [Str.global_replace] path interpreted [\1]-style backreference
+     templates in the replacement. [Str.quote]ed literal patterns never
+     have groups, so those templates were already broken.
+   - Nested copybook expansions are no longer memoized in
+     [processed_cache]; the top-level result still is (below), and
+     copybook reads stay cached. Output text is unchanged. *)
+
+let plain_origin_text = source_text ~filename:"<preprocessor-string>"
+
+let apply_replacements replacements content =
+  (apply_replacements_located replacements (plain_origin_text content)).text
+
+let apply_suppressing suppressions content =
+  (apply_suppressing_located suppressions (plain_origin_text content)).text
+
+let process_replace_directives content =
+  (process_replace_directives_located (plain_origin_text content)).text
+
+let expand_copy ~copy_dirs ~seen stmt =
+  (expand_copy_located ~copy_dirs ~seen stmt).text
+
+let preprocess_content_uncached ~copy_dirs ~seen content =
+  (preprocess_located_content ~copy_dirs ~seen (plain_origin_text content)).text
+
+(** Preprocess content by expanding all COPY statements and processing
+    REPLACE directives *)
+let preprocess_content ~copy_dirs ~seen content =
+  (* Check cache first *)
+  match Preprocessor_cache.get_processed cache content seen with
+  | Some result -> result
+  | None ->
+      (* Not in cache, process normally *)
+      let result = preprocess_content_uncached ~copy_dirs ~seen content in
+      Preprocessor_cache.store_processed cache content seen result;
+      result
+
+(** Main preprocessing functions *)
+let preprocess_string ~copy_dirs content =
+  preprocess_content ~copy_dirs ~seen:[] content
+
+let preprocess_file ~copy_dirs ~filename ~content =
+  preprocess_content ~copy_dirs ~seen:[filename] content
 
 let preprocess_file_with_origins ~copy_dirs ~filename ~content =
   preprocess_located_content ~copy_dirs ~seen:[ filename ]
