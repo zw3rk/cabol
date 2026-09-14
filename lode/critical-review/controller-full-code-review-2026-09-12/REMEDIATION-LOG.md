@@ -398,3 +398,24 @@ Second full gate pass on the settled tree (@runtest --force -j1):
 M7-M10 substrate batch and the vesting lowering fix are the remaining
 implementation items; both are GAPS-recorded with reproduction and fix
 direction.
+
+### FINAL GATE PASS — ALL GREEN (2026-09-14)
+
+Settled tree after M7-M10 (b6e0b4200/76ceb999c/fa5bb55b3/b8b2ee569),
+M59 (c2303a46e), M61 (2a52e488c), the canonical closure fix
+(b88d96f0c), and the Roundtrip/PC-03 repairs:
+
+- `nix develop -c dune build -j1`: green.
+- `dune build @runtest --force -j1`: **RUNTEST_EXIT=0 — FULLY GREEN**,
+  including the equivalence suite (the 2 vesting accept-corner cases
+  now pass with the canonical interval closure encoding; the earlier
+  verdict-level disagreement was the harness's non-canonical `B #01`
+  closure dying in the closure-honoring walk).
+- `make test-golden-uplc`: 96/96. `make test-golden-sourcemaps`: 86/86.
+- `make test-family-native-identity`: 0 failures.
+  `make test-language-sample-parity-audit`: 0 errors.
+  `make test-family-contract-coverage-audit`: green.
+
+**Checklist: every item ticked** — resolved with +/−/R tests or explicit
+dispositions (known/n-a/build-level/GAPS-deferred). The 20 Phase 8
+design actions are GAPS-deferred pending user sign-off per GOAL §8.
