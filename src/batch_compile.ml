@@ -1,74 +1,27 @@
-(** Batch compilation support for CABOL *)
+(** Batch compilation support for CABOL
+
+    M10: CLI helpers shared with [cabol.ml] live in [Cli_support]. *)
 
 open Cli_args
 
-let chop_extension_or_identity path =
-  try Filename.chop_extension path with Invalid_argument _ -> path
-
 let midnight_output_dir output_file =
-  chop_extension_or_identity output_file ^ ".midnight"
-
-let print_validation_errors file errors =
-  let has_errors = ref false in
-  List.iter
-    (fun (err : Cabol_validation.Validator.validation_error) ->
-      let severity =
-        match err.severity with
-        | Cabol_validation.Validator.Error ->
-            has_errors := true;
-            "error"
-        | Cabol_validation.Validator.Warning -> "warning"
-        | Cabol_validation.Validator.Info -> "info"
-      in
-      Printf.eprintf "%s:%d:%d: %s: [%s] %s\n" file err.location.line_start
-        err.location.col_start severity err.code err.message)
-    errors;
-  !has_errors
-
-let print_type_errors issues =
-  List.iter
-    (fun (w : Cabol_validation.Type_checker.warning) ->
-      Printf.eprintf "%s:%d:%d: error: [%s] %s\n" w.w_loc.filename
-        w.w_loc.line_start w.w_loc.col_start w.w_code w.w_message)
-    issues
+  Cli_support.chop_extension_or_identity output_file ^ ".midnight"
 
 let require_type_safe program =
   match Cabol_validation.Type_checker.check_program program with
   | [] -> Ok ()
   | issues ->
-      print_type_errors issues;
+      Cli_support.print_type_errors issues;
       Error "type checking failed"
-
-let print_midnight_diagnostic (diag : Cabol_midnight.Midnight_ir.diagnostic) =
-  let severity = Cabol_midnight.Midnight_ir.severity_to_string diag.severity in
-  let loc = diag.loc in
-  if loc.line_start > 0 then
-    Printf.eprintf "%s:%d:%d: %s: [%s] %s\n" loc.filename loc.line_start
-      loc.col_start severity diag.code diag.message
-  else
-    Printf.eprintf "%s: [%s] %s\n" severity diag.code diag.message
-
-let load_midnight_official_serializer_pin = function
-  | None -> Ok None
-  | Some path ->
-      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_from_file path
-      |> Result.map Option.some
 
 let validate_for_batch file program =
   match Cabol_validation.Validator.validate_program program with
   | Cabol_validation.Validator.Valid ->
       require_type_safe program
   | Cabol_validation.Validator.Invalid errors ->
-      if print_validation_errors file errors then Error "validation failed"
+      if Cli_support.print_validation_errors file errors
+      then Error "validation failed"
       else require_type_safe program
-
-let build_source_map_locs ~program
-    ~synthetic_loc_map:(_ : (string * Cabol_common.Ast.loc) list) ~output_file :
-    Cabol_backend.Backend_input.source_map_locs =
-  let decl_locs, _ =
-    Cabol_cps.Add_locations_enhanced.build_split_loc_map program
-  in
-  { loc_map = decl_locs; use_locs = []; use_site_names = []; output_file }
 
 let compile_cardano_file (opts : compile_options) file output_file program =
   let cps_prog, synthetic_loc_map =
@@ -83,7 +36,8 @@ let compile_cardano_file (opts : compile_options) file output_file program =
   in
   let source_map_locs =
     if opts.source_map then
-      Some (build_source_map_locs ~program ~synthetic_loc_map ~output_file)
+      Some
+        (Cli_support.build_source_map_locs ~program ~synthetic_loc_map ~output_file)
     else None
   in
   let input : Cabol_backend.Backend_input.t =
@@ -154,7 +108,7 @@ let compile_midnight_file (opts : compile_options) output_file program =
       "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map is Cardano UPLC-only; Midnight artifacts carry source spans in contract.midnight-ir.json.\n";
   let result =
     match
-      load_midnight_official_serializer_pin
+      Cli_support.load_midnight_official_serializer_pin
         opts.midnight_official_serializer_pin
     with
     | Error msg ->
@@ -168,7 +122,7 @@ let compile_midnight_file (opts : compile_options) output_file program =
           ?managed_reference_root:opts.midnight_managed_reference_root
           ~output_dir program
   in
-  List.iter print_midnight_diagnostic result.diagnostics;
+  List.iter Cli_support.print_midnight_diagnostic result.diagnostics;
   if opts.verbose then Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
   if opts.midnight_summary_json then
     Printf.printf "%s\n%!" (Cabol_midnight.Cli_summary.to_string result);

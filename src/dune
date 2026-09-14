@@ -27,7 +27,7 @@
 (executable
  (public_name cabol)
  (name cabol)
- (modules cabol cli_args batch_compile)
+ (modules cabol cli_args cli_support batch_compile)
  (libraries
   cabol.parser
   cabol.common

@@ -1,11 +1,9 @@
-(** Main entry point for the CABOL compiler *)
+(** Main entry point for the CABOL compiler
+
+    M10: CLI helpers shared with [batch_compile.ml] live in [Cli_support]. *)
 
 open Cabol_parser
 open Cli_args
-
-let print_type_error (issue : Cabol_validation.Type_checker.warning) =
-  Printf.eprintf "%s:%d:%d: error: [%s] %s\n" issue.w_loc.filename
-    issue.w_loc.line_start issue.w_loc.col_start issue.w_code issue.w_message
 
 (** Stop every CLI route before CPS or artifact production when the core type
     checker finds one of the unsafe scalar-category mismatches. *)
@@ -13,7 +11,7 @@ let require_type_safe program =
   match Cabol_validation.Type_checker.check_program program with
   | [] -> ()
   | issues ->
-      List.iter print_type_error issues;
+      Cli_support.print_type_errors issues;
       exit 1
 
 let parse_command filename copy_dirs =
@@ -153,33 +151,15 @@ let maybe_generate_blaster opts program uplc_text =
              exit 1)
       end
 
-let chop_extension_or_identity path =
-  try Filename.chop_extension path with Invalid_argument _ -> path
-
 let midnight_output_dir (opts : Cli_args.compile_options) =
   match opts.output with
   | Stdout ->
       Error
         "MIDNIGHT-ZKIR-V1 compile writes multiple artifacts; use -o DIR or omit --stdout."
   | File f ->
-      let input_base = chop_extension_or_identity opts.input_file in
+      let input_base = Cli_support.chop_extension_or_identity opts.input_file in
       let default_uplc = input_base ^ ".uplc" in
       Ok (if f = default_uplc then input_base ^ ".midnight" else f)
-
-let print_midnight_diagnostic (diag : Cabol_midnight.Midnight_ir.diagnostic) =
-  let severity = Cabol_midnight.Midnight_ir.severity_to_string diag.severity in
-  let loc = diag.loc in
-  if loc.line_start > 0 then
-    Printf.eprintf "%s:%d:%d: %s: [%s] %s\n" loc.filename loc.line_start
-      loc.col_start severity diag.code diag.message
-  else
-    Printf.eprintf "%s: [%s] %s\n" severity diag.code diag.message
-
-let load_midnight_official_serializer_pin = function
-  | None -> Ok None
-  | Some path ->
-      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_from_file path
-      |> Result.map Option.some
 
 let compile_midnight_command (opts : Cli_args.compile_options) program =
   (match opts.blaster_dir with
@@ -195,7 +175,7 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
   | Ok output_dir ->
       let official_serializer_pin =
         match
-          load_midnight_official_serializer_pin
+          Cli_support.load_midnight_official_serializer_pin
             opts.midnight_official_serializer_pin
         with
         | Ok pin -> pin
@@ -209,7 +189,7 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
           ?managed_reference_root:opts.midnight_managed_reference_root
           ~output_dir program
       in
-      List.iter print_midnight_diagnostic result.diagnostics;
+      List.iter Cli_support.print_midnight_diagnostic result.diagnostics;
       Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
       if opts.midnight_summary_json then
         Printf.printf "%s\n%!" (Cabol_midnight.Cli_summary.to_string result);
@@ -221,21 +201,6 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
 let reset_direct_uplc_counters () =
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ()
-
-(** Supply explicit source declarations. The backend derives binding facts
-    after optimization and carries occurrence locations on UPLC nodes. *)
-let build_source_map_locs ~program
-    ~synthetic_loc_map:(_ : (string * Cabol_common.Ast.loc) list) ~output_file :
-    Cabol_backend.Backend_input.source_map_locs =
-  let decl_locs, _ =
-    Cabol_cps.Add_locations_enhanced.build_split_loc_map program
-  in
-  {
-    loc_map = decl_locs;
-    use_locs = [];
-    use_site_names = [];
-    output_file;
-  }
 
 let print_backend_diagnostics ~verbose
     (diags : Cabol_backend.Diagnostic.t list) =
@@ -295,7 +260,7 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
   let source_map_locs =
     if opts.source_map then
       Some
-        (build_source_map_locs ~program ~synthetic_loc_map
+        (Cli_support.build_source_map_locs ~program ~synthetic_loc_map
            ~output_file:output_file_for_map)
     else None
   in
@@ -329,7 +294,7 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
               match opts.output with
               | File f -> f ^ ".map"
               | Stdout ->
-                  let base = chop_extension_or_identity opts.input_file in
+                  let base = Cli_support.chop_extension_or_identity opts.input_file in
                   base ^ ".uplc.map")
         in
         match artifacts.source_map_v3 with
