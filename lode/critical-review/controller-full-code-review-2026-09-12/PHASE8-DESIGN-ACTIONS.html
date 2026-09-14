@@ -76,7 +76,7 @@
   data. Purpose is therefore required semantic information, but it needs no dedicated
   statement. It appears exactly once in the most natural boundary form for each language:
   a checked ScriptInfo narrowing, a constructor-bearing CABOL LINKAGE description, an AdaBasic purpose-first validator
-  header, a CardaLog clause-head pattern, or a Karda schema field. The compiler resolves
+  header, a CardaLog clause-head pattern, or a Karda validator combinator. The compiler resolves
   declared types and modules; it never derives purpose from identifier spelling.</p>
   <p><b>Plutus V3 wire fact:</b> purpose is the constructor of the third
   <code>ScriptContext</code> field. It is not another field or an off-chain label.</p>
@@ -141,7 +141,7 @@ Breaking grammar or behavior changes still need the required project sign-off.</
   <tr><td>LD-D4</td><td>CardaLog</td><td>Typed pkh/1 term; ordinary Prolog atoms remain atoms.</td><td class="approved">Approve revised</td></tr>
   <tr><td>LD-K1</td><td>Karda</td><td>Document an honest bounded q/K-inspired subset.</td><td class="reject">Reject invented DSL</td></tr>
   <tr><td>LD-K2</td><td>Karda</td><td>Canonical array grammar is the only product parser.</td><td class="approved">Approve revised</td></tr>
-  <tr><td>LD-K3</td><td>Karda</td><td>Purpose and entry ABI remain explicit.</td><td class="reject">Reject inference</td></tr>
+  <tr><td>LD-K3</td><td>Karda</td><td>Pure policy logic composes with an explicit typed validator combinator.</td><td class="approved">Approve revised</td></tr>
 </tbody></table></section>
 
 <section id="family"><h2>Family-level actions</h2>
@@ -166,7 +166,7 @@ Breaking grammar or behavior changes still need the required project sign-off.</
     <tr><td>PasCard</td><td><code>PaymentKeyHash('56 hexadecimal digits')</code></td><td>an undeclared Pascal identifier or plain string</td></tr>
     <tr><td>AdaBasic</td><td><code>BENEFICIARY AS PaymentKeyHash</code> and a native explicit constructor for constants</td><td>an undeclared BASIC name or plain string</td></tr>
     <tr><td>CardaLog</td><td><code>pkh('56 hexadecimal digits')</code> in a typed predicate position</td><td>a free atom used as a payment key hash</td></tr>
-  <tr><td>Karda</td><td>a reviewed q-style 28-byte vector literal with explicit <code>PaymentKeyHash</code> type</td><td>a symbol or character vector used as a key</td></tr>
+  <tr><td>Karda</td><td>a reviewed q-style 28-byte vector literal with explicit <code>PlutusV3.PubKeyHash</code> type</td><td>a symbol or character vector used as a key</td></tr>
   </tbody></table>
   <p class="note">Semantic validation is shared. Spelling is not. The exact AdaBasic
   and Karda constant spellings are Astra design gates before parser work begins.</p>
@@ -367,27 +367,37 @@ integer, using the same closed <code>t</code> and open <code>t + 1</code> rules 
 frontends. It fails for an infinite or malformed lower bound and supplies no sentinel.</p>
 
 <h3>Karda</h3>
-<pre><code>/ q-style metadata and function application
+<pre><code>/ Pure business logic receives checked TxInfo and VestingDatum values.
 imports:`PlutusV3`VestingDatumV1;
-claimSchema:
-  (`purpose`abi`context`datum`presence`invalid`traversal)!
-  (`spending;
-   (enlist `rawCtx)!enlist `Data;
-   `PlutusV3.ScriptContext;
-   `VestingDatumV1.VestingDatum;
-   `required;
-   `reject;
-   (enlist `signatories)!enlist `inputLength);
-claim:{[ctx]
-  tx:ctx[`tx];
-  d:ctx[`datum];
-  ok:(d[`beneficiary] in tx[`signatories])&amp;
-     (tx[`validity][`from]&gt;=d[`deadline]);
-  require["vesting claim failed";ok]
+claimLogic:{[tx;datum]
+  require["unauthorized";datum[`beneficiary] in tx[`signatories]];
+  require["too early";tx[`validity][`from]&gt;=datum[`deadline]];
+  1b
  };
-validator[`claim;claimSchema]</code></pre>
+
+/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  claimLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
+<p class="small">The policy uses q lambdas, bracket application, symbol-key dictionary
+indexing, membership, comparison, semicolon sequencing, and the Boolean atom
+<code>1b</code>. It uses <code>datum[`beneficiary]</code>, not
+<code>datum.beneficiary</code>: in q, a dotted name denotes a
+<a href="https://code.kx.com/q/basics/namespaces/">namespace path</a> rather than a
+field on a local value. Slash comments follow q rules; a trailing comment slash must
+have whitespace on its left.</p>
+<p class="small"><code>spendingValidator</code> is an ordinary imported function with a
+published type. It takes a statically resolved datum type and a function of type
+<code>[TxInfo; T] -&gt; Bool</code>, then returns a function of one raw Data argument.
+<code>exportValidator</code> selects that value as the UPLC entry. No entry is selected
+from the spelling <code>compiledValidator</code>, and there is no contract-wide schema
+dictionary.</p>
 <p class="small">The CABOL inline LINKAGE record, PasCard checked cast expressions,
-AdaBasic <code>DATUM ... REQUIRED</code>, CardaLog entry-head patterns, and Karda schema registration
+AdaBasic <code>DATUM ... REQUIRED</code>, CardaLog entry-head patterns, and Karda typed combinator
 are proposed extensions. They keep boundary validation visible once without putting
 wire-decoder plumbing in each policy body. Each still requires its named Astra grammar
 review before implementation.</p>
@@ -834,36 +844,105 @@ allPositive:&amp;/0&lt;amounts;</code></pre>
   It does not compile through a hidden parser.</p>
 </div>
 
-<h3 class="action" id="ld-k3"><span class="id">LD-K3</span>Static entry schema stays explicit</h3>
+<h3 class="action" id="ld-k3"><span class="id">LD-K3</span>Typed validator composition stays explicit</h3>
 <div class="card">
-  <pre><code>/ One static q dictionary declares the boundary; the function gets checked data.
+  <pre><code>/ FamilyVestingClaim.q
 imports:`PlutusV3`VestingDatumV1;
-claimSchema:
-  (`purpose`abi`context`datum`presence`invalid`traversal)!
-  (`spending;
-   (enlist `rawCtx)!enlist `Data;
-   `PlutusV3.ScriptContext;
-   `VestingDatumV1.VestingDatum;
-   `required;
-   `reject;
-   (enlist `signatories)!enlist `inputLength);
-claim:{[ctx]
-  tx:ctx[`tx];
-  d:ctx[`datum];
-  ok:(d[`beneficiary] in tx[`signatories])&amp;
-     (tx[`validity][`from]&gt;=d[`deadline]);
-  require["vesting claim failed";ok]
+claimLogic:{[tx;datum]
+  require["unauthorized";datum[`beneficiary] in tx[`signatories]];
+  require["too early";tx[`validity][`from]&gt;=datum[`deadline]];
+  1b
  };
-validator[`claim;claimSchema]</code></pre>
-  <p>The shorter body uses ordinary q-style bindings, projections, membership, and a
-  scalar Boolean expression. The structural signer traversal ends at the decoded input-list length; it does not
-  impose a policy cap on signer count. The exact declaration and typed byte-vector
-  grammar are Astra gates. Purpose does
-  not come from a type. Datum and context do not appear as ambient variables. The named
-  registered schema checks raw Data and reports shape failure before calling the
-  function. It has runtime cost unless a dominating checked decode proves it redundant.</p>
-  <p>Canonical comments follow the selected q/K convention. The current percent-sign
-  comment extension is retired because <code>%</code> is an operator in q/K.</p>
+
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  claimLogic
+ ];
+
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
+  <p><code>claimLogic</code> has no raw boundary operations. The checker derives its
+  concrete type from this application, then verifies
+  <code>[TxInfo; VestingDatum] -&gt; Bool</code>. The imported combinator states Spending
+  purpose at the call site and owns context decoding, required-datum handling, and final
+  Boolean-to-Unit conversion. <code>exportValidator</code> explicitly selects exactly one
+  compiled entry. Renaming either binding changes no semantics when the registration is
+  updated.</p>
+
+  <h4>PlutusV3 standard-library adapter</h4>
+  <pre><code>/ Inside PlutusV3.q
+module PlutusV3;
+
+unwrapJust:{[maybeData;expectedType]
+  require["Expected Just";0=constrTag maybeData];
+  fields:constrFields maybeData;
+  require["Expected exactly one Just field";1=count fields];
+  cast[expectedType;first fields]
+ };
+
+spendingValidatorApply:{[datumType;userFunc;rawCtx]
+  ctx:cast[ScriptContext;rawCtx];
+  scriptInfo:ctx[`scriptInfo];
+  require["Not a spending script";1=constrTag scriptInfo];
+  spending:cast[SpendingScript;scriptInfo];
+  typedDatum:unwrapJust[spending[`maybeDatum];datumType];
+  result:userFunc[ctx[`tx];typedDatum];
+  require["validator returned false";result]
+ };
+
+spendingValidator:{[datumType;userFunc]
+  spendingValidatorApply[datumType;userFunc;]
+ };</code></pre>
+  <p>The final empty argument makes a
+  <a href="https://code.kx.com/q/ref/application/">q projection</a>: it fixes the type and policy function
+  and leaves <code>rawCtx</code> open. This avoids lexical capture, which ordinary q
+  lambdas do not provide. <code>cast[ScriptContext;rawCtx]</code> checks context tag 0,
+  its three fields, and the complete typed TxInfo. <code>cast[SpendingScript;...]</code>
+  checks tag 1, exact arity 2, and the ignored output reference. The wrapper then requires
+  Just tag 0 with exactly one field and casts that payload with the supplied datum type.
+  <code>cast</code> is a checked Data decode, not q's coercing <code>$</code> operator.</p>
+  <p><code>require</code> accepts one scalar Boolean, aborts on false, preserves statement
+  order, and returns ledger Unit on true. A Boolean vector needs an explicit reduction.
+  The adapter statically rejects a policy function with a non-Boolean result. Thus
+  <code>0b</code> rejects and <code>1b</code> becomes the required V3 Unit success.</p>
+
+  <h4>Vesting datum module</h4>
+  <pre><code>/ VestingDatumV1.q
+module VestingDatumV1;
+imports:`PlutusV3;
+
+VestingDatum:PlutusV3.constrType[
+  0;
+  `beneficiary`deadline!(
+    PlutusV3.PubKeyHash;
+    PlutusV3.POSIXTime
+   )
+ ];</code></pre>
+  <p><code>constrType</code> creates a nominal checked Data type. Constructor tag 0 and
+  field order are explicit. The field dictionary must have unique keys and the same
+  number of type values. <code>PubKeyHash</code> is the PlutusV3 name for the family's
+  exact 28-byte payment-key hash type; <code>POSIXTime</code> is an arbitrary-precision
+  integer. Capitalization alone never creates a type.</p>
+  <p><code>module</code>, top-level <code>imports:</code>,
+  <code>constrType</code>, checked <code>cast</code>, and
+  <code>exportValidator</code> are deliberate Karda module and ledger extensions with
+  fixed grammar and types. All policy expressions remain q-shaped. Imported symbols are
+  resolved statically; a backtick symbol does not load a module or become a type by
+  itself. Ordinary dictionaries remain ordinary dictionaries.</p>
+  <p>Typed record values use q symbol-key indexing. The compiler does not reinterpret
+  <code>datum.beneficiary</code> as a field access because q reads it as a compound name.
+  Unknown keys fail checking; there is no fallback to a global name. Membership traverses
+  the complete decoded signatory list with its runtime length and no numeric cap. Every
+  element is validated before the membership result is used.</p>
+  <p><code>tx[`validity][`from]</code> is a documented checked view, not raw V3 field 7.
+  It returns the effective finite lower bound: closed <code>t</code> becomes
+  <code>t</code>, open <code>t</code> becomes <code>t + 1</code> millisecond, and an
+  infinite or malformed bound rejects when accessed. The complete interval remains
+  available through <code>tx[`validity]</code>. Canonical comments follow
+  <a href="https://code.kx.com/q/basics/syntax/#comments">q slash-comment rules</a>.
+  Retire percent-sign comments and the separate double-slash comment rule. A slash starts
+  a comment at the beginning of a line or after whitespace, so <code>// text</code>
+  remains valid there. An attached slash, as in <code>+/amounts</code>, remains an
+  iterator.</p>
 </div></section>
 
 <section id="plan"><h2>Five-lane implementation plan</h2>
@@ -887,7 +966,7 @@ validator[`claim;claimSchema]</code></pre>
   <tr><td>PasCard</td><td><code>src/pascard/</code>, <code>test/pascard/</code>, <code>examples/pascard/</code>, <code>examples/family/contracts/*/pascard/</code></td><td>P2 → P4 → P3 → examples</td><td>entry ABI, narrowing dominance, bounded-array form, PaymentKeyHash constructor</td></tr>
   <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>A2 → A3 boundary declarations → A3 expressions → A4 → examples</td><td>TARGET and USES resolution; purpose-first entry; context and datum roles; context-property failure semantics; constant identity form; terminal-flow proof</td></tr>
   <tr><td>CardaLog</td><td><code>src/cardalog/</code>, <code>test/cardalog/</code>, <code>examples/cardalog/</code>, <code>examples/family/contracts/*/cardalog/</code></td><td>D1 modules and entry-head schemas → D3 → D4 → examples</td><td>Prolog module and predicate-indicator grammar; schema-scoped constructor patterns; validator success contract; modes/determinism; structural and numeric bounds</td></tr>
-  <tr><td>Karda</td><td><code>src/karda/</code>, <code>test/karda/</code>, <code>examples/karda/</code>, <code>examples/family/contracts/*/karda/</code></td><td>K1 → K2 → K3 → examples</td><td>q/K boundary, entry schema, byte vector and comment syntax</td></tr>
+  <tr><td>Karda</td><td><code>src/karda/</code>, <code>test/karda/</code>, <code>examples/karda/</code>, <code>examples/family/contracts/*/karda/</code></td><td>K1 q expressions → K2 one parser → K3 modules and types → K3 combinator and entry → examples</td><td>q comments, symbol-key indexing, lambda projection, module resolution, tagged type construction, higher-order specialization, Boolean-to-Unit entry, byte vectors</td></tr>
 </tbody></table>
 
 <h3>Worktree manifests</h3>
@@ -960,6 +1039,7 @@ question does not merge.</p>
   <tr><td>Explicit ABI</td><td>Removing purpose, entry, required role, bound, identity type, or decoder declaration produces a located error. PasCard rejects conditional, unreachable, conflicting, and post-accept entry narrowings. CABOL rejects access to an OPTIONAL payload unless <code>IS NOT OMITTED</code> dominates it. AdaBasic gives <code>CONTEXT</code> its type only from the explicit TARGET and gives <code>DATUM</code> its source only from the explicit SPENDING entry.</td></tr>
   <tr><td>AdaBasic boundary</td><td>Tests cover missing and unknown targets, missing and ambiguous USES exports, renamed context and datum binders, wrong purpose, absent and malformed datum, wrong membership operand types, a malformed signer after a matching signer, empty and long signer lists, and unknown context members. The checker handles each expression compositionally rather than matching the FC01 statement text.</td></tr>
   <tr><td>CardaLog boundary</td><td>Tests cover every nested constructor's correct and wrong tag and arity; Spending versus another purpose; Just versus Nothing; malformed datum, TxInfo, and ignored output reference; missing and conflicting schema imports; wrong exported arity; undeclared functors; named underscore sharing versus bare anonymous variables; alternative clauses; and a comparison before its variables are ground. A separate numeric-bound test covers lists of length ten and eleven with a matching signer first and last.</td></tr>
+  <tr><td>Karda boundary</td><td>Tests cover missing, duplicate, and unresolved modules and exports; explicit entry selection; renamed bindings; two independently specialized validators; missing and wrong context, Spending, Maybe, and datum tags or arities; malformed ignored output references; duplicate or reordered datum fields; wrong field types; unknown record keys without global fallback; missing and extra combinator arguments; and non-Boolean or vector policy results. A constant <code>0b</code> policy rejects, while <code>1b</code> returns actual UPLC Unit. A malformed signer after an earlier matching signer rejects. Projection fixes its arguments independently and source maps retain policy, type-layout, adapter, and entry-registration origins after specialization.</td></tr>
   <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Tests cover closed equality, closed earlier/later, values outside the signed 64-bit range, open boundaries on both sides after the existing +1 normalization, infinite and malformed validity, and signer lists above teaching-example sizes.</td></tr>
   <tr><td>Identity safety</td><td>Full 28-byte values pass; malformed, wrong-length, free, and wrong-type values fail. Renaming a CABOL data item preserves its type, while removing <code>USAGE PAYMENT-KEY-HASH</code> fails checking.</td></tr>
   <tr><td>CABOL wire shape</td><td>Direct-byte TxId passes and an invented nested TxId constructor fails. Tests cover all sixteen TxInfo positions, wrong tags, missing and extra fields, reordered named items, repeated FILLER positions, FC01 rejection of an omitted datum, malformed Maybe and Just payloads, guarded and unguarded OPTIONAL access, empty and long dynamic lists, invalid list elements, and one-based bounds checks.</td></tr>
@@ -998,9 +1078,14 @@ typed AST shape, diagnostics, and examples.</p>
       without giving global meaning to a functor's spelling. Confirm that imported
       relation contracts need no local repetition and that no Mercury declaration
       grammar remains.</li>
-  <li><b>Karda:</b> define the exact q/K subset, including comments, separators, entry
-      schema, typed 28-byte vectors, projections, missing-key behavior, bounds, and reductions.
-      Confirm that purpose remains explicit.</li>
+  <li><b>Karda:</b> approve q slash comments, symbol-key record indexing, lambdas,
+      application, Boolean atoms, semicolon sequencing, and projection without lexical
+      capture. Freeze <code>module</code>, top-level <code>imports:</code>, namespace
+      resolution, <code>constrType</code>, <code>cast</code>,
+      <code>spendingValidator</code>, and <code>exportValidator</code> contracts. Confirm
+      exact constructor validation, typed 28-byte values, complete-list traversal,
+      finite validity-start semantics, Boolean-to-Unit conversion, source-map origins,
+      and explicit entry selection without a schema dictionary or name inference.</li>
   <li><b>Family:</b> verify that shared checked IR starts after parsing and no frontend
       token enters another frontend.</li>
 </ol></section>
