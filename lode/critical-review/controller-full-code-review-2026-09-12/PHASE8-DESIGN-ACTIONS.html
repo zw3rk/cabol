@@ -222,7 +222,9 @@ spelling of a type or variable.</p></div>
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
              03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORIES    USAGE PAYMENT-KEY-HASH-LIST.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -239,20 +241,23 @@ spelling of a type or variable.</p></div>
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
 
-      * Just = Constr 0 [VestingDatum]
-             03 DATUM-JUST     USAGE DATA TAG 0.
-                04 VESTING-DATUM USAGE DATA TAG 0.
-                   05 BENEFICIARY
-                      PIC X(28) USAGE PAYMENT-KEY-HASH.
-                   05 DEADLINE USAGE POSIX-TIME.
+      * OPTIONAL = Nothing | Just VestingDatum
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 BENEFICIARY
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 DEADLINE    USAGE POSIX-TIME.
 
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        CLAIM.
-           VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
-               USING TX-INFO OF SCRIPT-CONTEXT
-           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-               IS AT OR AFTER DEADLINE OF VESTING-DATUM
-           ACCEPT.
+           IF VESTING-DATUM IS NOT OMITTED
+               VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                   IS AT OR AFTER DEADLINE OF VESTING-DATUM
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
        END CONTRACT FAMILY-VESTING-CLAIM.</code></pre>
 
 <h3>PasCard</h3>
@@ -407,7 +412,9 @@ fixed or free source formats.</p>
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
              03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORIES    USAGE PAYMENT-KEY-HASH-LIST.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -424,12 +431,11 @@ fixed or free source formats.</p>
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
 
-      * Just = Constr 0 [VestingDatum]
-             03 DATUM-JUST     USAGE DATA TAG 0.
-                04 VESTING-DATUM USAGE DATA TAG 0.
-                   05 BENEFICIARY
-                      PIC X(28) USAGE PAYMENT-KEY-HASH.
-                   05 DEADLINE USAGE POSIX-TIME.</code></pre>
+      * OPTIONAL = Nothing | Just VestingDatum
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 BENEFICIARY
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 DEADLINE    USAGE POSIX-TIME.</code></pre>
   <p>Plutus V3 <a href="https://plutus.cardano.intersectmbo.org/haddock/master/plutus-ledger-api/src/PlutusLedgerApi.V3.Contexts.html"><code>TxInfo</code> has sixteen fields</a>. All sixteen positions appear above, including
   the seven fields after signatories. A repeated <code>FILLER USAGE DATA</code> checks only
   that one position contains some Plutus Data. It does not recursively validate the
@@ -437,8 +443,9 @@ fixed or free source formats.</p>
   arity. Missing and extra fields reject.</p>
   <p>V3 <a href="https://plutus.cardano.intersectmbo.org/haddock/master/plutus-ledger-api/src/PlutusLedgerApi.V3.Tx.html"><code>TxId</code></a> is the byte string in <code>TxOutRef</code>; it is not another
   constructor. <code>TAG 0</code> therefore belongs on <code>SPENDING-REF</code>, while
-  <code>TX-ID</code> is a 32-byte leaf. The <code>DATUM-JUST TAG 0</code> wrapper and the
-  independent <code>VESTING-DATUM TAG 0</code> constructor must both remain visible.</p>
+  <code>TX-ID</code> is a 32-byte leaf. On <code>VESTING-DATUM</code>, the
+  <code>OPTIONAL</code> clause supplies the outer Maybe representation while
+  <code>TAG 0</code> independently states the constructor of the present datum.</p>
   <p>CABOL must accept ordinary COBOL
   <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=entry-level-numbers">levels 02 through 49</a>. Levels state nesting. They do not encode field numbers.
   Within one tagged group, a contract uses either ordered children or explicit
@@ -450,12 +457,22 @@ fixed or free source formats.</p>
   resolved CABOL registry, never from the names <code>BENEFICIARY</code> or
   <code>DEADLINE</code>.</p>
   <p><code>USAGE POSIX-TIME-RANGE</code> names the complete V3 interval representation.
-  <code>USAGE PAYMENT-KEY-HASH-LIST</code> checks every element and traverses only the
-  decoded list length; it adds no policy cap. <code>VALIDATE SIGNATURE</code> tests whether
+  On a LINKAGE item, <code>OCCURS DYNAMIC</code> consumes one parent field,
+  requires a Plutus list, and applies the item's picture and usage to every element. The
+  encoded list supplies its own length, so CABOL does not invent or assign a hidden
+  <code>DEPENDING ON</code> counter. It accepts zero elements, checks every present
+  element, traverses only the decoded
+  length, and adds no policy cap. <code>VALIDATE SIGNATURE</code> tests whether
   the full beneficiary key hash is in that signatory list. It does not perform a new
   cryptographic signature operation. <code>IS AT OR AFTER</code> requires the validity
   interval to start at or after the deadline and handles finite, infinite, open, and
   closed bounds according to the documented V3 interval rules.</p>
+  <p><code>OCCURS DYNAMIC</code> is the CABOL spelling for a self-delimiting ledger list.
+  Subscripts remain one-based. A fixed <code>OCCURS n TIMES</code> requires exactly
+  <code>n</code> elements; neither form pads or truncates. <code>OPTIONAL</code> and
+  <code>OCCURS</code> cannot appear on the same entry because their wrapper order would
+  be ambiguous. The Astra grammar gate must define an explicit nested spelling for
+  Maybe(List a) and List(Maybe a) before either composition is implemented.</p>
   <p><code>TYPE</code> and <code>TYPEDEF</code> are not the portable baseline here.
   IBM Enterprise COBOL supports them as vendor extensions
   (<a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=types-type-clause">TYPE</a>,
@@ -464,15 +481,18 @@ fixed or free source formats.</p>
   COBOL. Standard failure phrases attach to specific operations, such as
   <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=operations-coding-invalid-key-phrases">INVALID KEY</a>. CABOL must not borrow that spelling for entry decoding.</p>
   <p><code>TAG 1</code> on <code>SPENDING-INFO</code> is the one purpose declaration.
-  <code>TAG 0</code> on <code>DATUM-JUST</code> makes the datum required. The compiler
-  does not infer either fact from data names. Renaming an item does not change the wire contract.
+  <code>OPTIONAL</code> on <code>VESTING-DATUM</code> accepts exactly
+  <code>Nothing = Constr 1 []</code> or <code>Just = Constr 0 [payload]</code>. The
+  payload must then match <code>VESTING-DATUM TAG 0</code>. The compiler does not infer
+  any of these facts from data names. Renaming an item does not change the wire contract.
   <code>SCRIPT-PURPOSE</code> cannot accompany this linkage description.</p>
-  <p>Do not use <code>USAGE OPTIONAL</code> or <code>IS OMITTED</code> for FC01. In IBM
-  COBOL, the <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=expressions-omitted-argument-condition">OMITTED condition</a> tests an optional procedure argument, not a nested
-  sum value. FC01 requires a datum, so a strict <code>DATUM-JUST TAG 0</code> boundary is
-  shorter and rejects <code>Nothing</code>. A future optional-datum extension must expose
-  both Maybe tags with explicit condition names, require an absent branch, and permit
-  payload access only where the present condition dominates.</p>
+  <p><code>OPTIONAL</code> is an independent CABOL data clause; it does not replace
+  <code>USAGE</code> or <code>TAG</code>. CABOL extends the familiar IBM
+  <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=expressions-omitted-argument-condition">OMITTED condition</a> from optional procedure arguments to an OPTIONAL
+  LINKAGE item. <code>IS OMITTED</code> is true only for a valid <code>Nothing</code>.
+  Malformed Maybe data rejects before the procedure. Payload fields are available only
+  on paths dominated by <code>IS NOT OMITTED</code>. FC01's ELSE branch rejects absence;
+  another policy may handle or accept absence explicitly.</p>
   <p>A record name, field name, declaration order, destination type, or body expression
   never selects a tag or semantic usage. <code>PROCEDURE DIVISION USING</code> supplies one raw
   ledger argument. Before the first paragraph, CABOL checks it against the declared
@@ -852,10 +872,10 @@ question does not merge.</p>
 <table><thead><tr><th>Gate</th><th>Required proof</th></tr></thead><tbody>
   <tr><td>Native parse</td><td>Each canonical example parses only with its selected frontend.</td></tr>
   <tr><td>Foreign rejection</td><td>Representative Pascal, BASIC, Prolog, q/K, and COBOL constructs are rejected by every other frontend at the first foreign token.</td></tr>
-  <tr><td>Explicit ABI</td><td>Removing purpose, entry, required role, bound, identity type, or decoder declaration produces a located error. PasCard also rejects conditional, unreachable, conflicting, and post-accept entry narrowings.</td></tr>
+  <tr><td>Explicit ABI</td><td>Removing purpose, entry, required role, bound, identity type, or decoder declaration produces a located error. PasCard rejects conditional, unreachable, conflicting, and post-accept entry narrowings. CABOL rejects access to an OPTIONAL payload unless <code>IS NOT OMITTED</code> dominates it.</td></tr>
   <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Tests cover closed equality, closed earlier/later, values outside the signed 64-bit range, open boundaries on both sides after the existing +1 normalization, malformed validity, and signer lists above teaching-example sizes.</td></tr>
   <tr><td>Identity safety</td><td>Full 28-byte values pass; malformed, wrong-length, free, and wrong-type values fail. Renaming a CABOL data item preserves its type, while removing <code>USAGE PAYMENT-KEY-HASH</code> fails checking.</td></tr>
-  <tr><td>CABOL wire shape</td><td>Direct-byte TxId passes and an invented nested TxId constructor fails. Tests cover all sixteen TxInfo positions, wrong tags, missing and extra fields, reordered named items, repeated FILLER positions, required-datum Nothing, and malformed Just payloads.</td></tr>
+  <tr><td>CABOL wire shape</td><td>Direct-byte TxId passes and an invented nested TxId constructor fails. Tests cover all sixteen TxInfo positions, wrong tags, missing and extra fields, reordered named items, repeated FILLER positions, FC01 rejection of an omitted datum, malformed Maybe and Just payloads, guarded and unguarded OPTIONAL access, empty and long dynamic lists, invalid list elements, and one-based bounds checks.</td></tr>
   <tr><td>Determinism</td><td>The same source and toolchain yield byte-identical UPLC and source maps. Semantics-preserving reordering of independent declarations yields the same verdict and ABI; its source map follows the new positions. Reordering positional CABOL LINKAGE children changes the wire mapping and is not semantics-preserving.</td></tr>
   <tr><td>No route sniffing</td><td>Adding a token or declaration cannot silently select another parser or lowering route.</td></tr>
 </tbody></table>
@@ -870,9 +890,10 @@ typed AST shape, diagnostics, and examples.</p>
       one-position <code>FILLER</code>, the ban on mixing positional and indexed fields,
       the exact-one purpose and entry failure rules, ordinary 02–49 levels,
       <code>BYTE-STRING</code>, <code>INTEGER</code>, <code>PAYMENT-KEY-HASH</code>,
-      <code>PAYMENT-KEY-HASH-LIST</code>, <code>POSIX-TIME</code>, and
-      <code>POSIX-TIME-RANGE</code> usages, optional-datum condition names, condition
-      false values, and immediate nested EXIT PERFORM.</li>
+      <code>POSIX-TIME</code>, and <code>POSIX-TIME-RANGE</code> usages,
+      <code>OCCURS DYNAMIC</code> list rules, nested <code>OPTIONAL</code> and
+      <code>IS OMITTED</code> flow narrowing, condition false values, and immediate
+      nested EXIT PERFORM.</li>
   <li><b>PasCard:</b> approve the checked <code>as</code> expression grammar, terminal
       cast-failure and dominance rules, exact ScriptContext parameter form,
       PaymentKeyHash constructor, and counted bounded-array declaration without adding
