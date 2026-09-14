@@ -168,7 +168,7 @@
  ; The copy_suppressing case resolves COPY against copybooks/ relative to
  ; the workspace root; run from there (C1 fail-closed interaction).
  (action
-  (chdir ../../../
+  (chdir %{workspace_root}
    (run %{test}))))
 
 (test

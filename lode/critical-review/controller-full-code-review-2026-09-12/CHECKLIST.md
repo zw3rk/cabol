@@ -107,16 +107,16 @@ Counts: 4 P0 · 12 HIGH · 63 MEDIUM · 62 LOW · 22 language-design actions ·
   checks inside EVALUATE/PERFORM-MAP/etc. Fix: recurse like `iter_statement`.
 - [x] **M6** `Filename.chop_extension` crashes on extension-less input.
   `src/cli_args.ml:313`; also `src/cabol.ml:332`. Fix: `chop_extension_or_identity`.
-- [ ] **M7** Lexer/checker module-global state; `type_checker.warnings` outside the
+- [x] **M7** Lexer/checker module-global state; `type_checker.warnings` outside the
   parse lock. `src/parser/lexer.mll:18-71,545-557`; `src/validation/type_checker.ml:153,255`.
   Fix: per-parse context record.
-- [ ] **M8** ~41 grammar `failwith`s → uncoded diagnostics at lookahead positions.
+- [x] **M8** ~41 grammar `failwith`s → uncoded diagnostics at lookahead positions.
   `src/parser/parser.mly:22-23,360`; `src/parser/parse.ml:41-58,100,174-176`. Fix:
   located typed errors.
-- [ ] **M9** Plain-string preprocessor pipeline duplicated alongside located pipeline
+- [x] **M9** Plain-string preprocessor pipeline duplicated alongside located pipeline
   (5 function pairs, both live). `src/preprocessor/preprocessor.ml:90-283` vs
   `427-552`. Fix: derive or delete.
-- [ ] **M10** `cabol.ml:156-238` vs `src/batch_compile.ml:5-71` — byte-identical CLI
+- [x] **M10** `cabol.ml:156-238` vs `src/batch_compile.ml:5-71` — byte-identical CLI
   helpers already diverging. Fix: shared `Cli_support`.
 - [x] **M55** COPY REPLACING/SUPPRESSING clause parse failures silently degrade
   (`with _ -> clause`; `Not_found -> (None,None)`). `preprocessor.ml:130-143,149-162,167`.
@@ -673,3 +673,7 @@ G7 Makefile/CI · G8 test/family_driver/dune · G9 CI build step.
  → DEFERRED to GAPS (design action, breaking change, user sign-off required per GOAL §8; recorded in lode/GAPS.md 2026-09-13 section).
  -> FIRST STEP LANDED (CAR lane ad39c673d: single canonical general_plan_of_artifact builder; fabricated bounds.signatories omitted, reg_L53 golden pair); FULL promotion (evidence-backed plan fields) deferred to GAPS with LD-D1.
  -> REMEDIATED: 22289e586 - a COPY whose REPLACING/SUPPRESSING clause parses to zero pairs now raises the typed InvalidReplacingClause naming the COPY instead of silently expanding with no replacements. +valid clause applies, -malformed clause raises InvalidReplacingClause, R repro (test/reg_M55_replacing_clause.ml, wired in test/dune).
+ -> REMEDIATED: b6e0b4200 - type_checker.warnings became a per-call check_context (public signature unchanged, callers untouched); lexer state bounds documented in-code (Parse.parse_* holds the parse mutex and Lexer.from_* resets all globals). reg_M7_parse_state_isolation 4/4 (+interleaved parses, -concurrent Domains observe isolated results, R repro).
+ -> REMEDIATED: 76ceb999c - all 41 grammar failwiths now raise located Semantic_error with stable codes (PARSE-001..037; the 4 pre-coded diagnostics keep theirs); parse_* map positions through physical origins. reg_M8_located_semantic_errors 7/7 (+valid forms parse, -located line+column+code vs the old raw lookahead position, R human messages preserved). Parser conflict baseline unchanged.
+ -> REMEDIATED: fa5bb55b3 - the five duplicated plain-string preprocessor bodies deleted; one-liners over the authoritative located pipeline. n/a tests per law (pure dedup); gates test_replacing_fix 6/6, reg_M55 2/2, reg_C1 4/4, test_error_ranges 3/3.
+ -> REMEDIATED: b8b2ee569 - shared Cli_support substrate module; cabol.ml + batch_compile.ml consume it; deliberately divergent wrappers stay local over shared cores. n/a tests (pure extraction); reg_M6_L3_cli_edges 3/3, test_batch_cli 4/4.
