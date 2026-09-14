@@ -90,9 +90,18 @@ showing the currently accepted surface or behavior, a <b>Proposed</b> example sh
 the surface after sign-off, and the <b>impact</b> (who breaks, what migrates).
 Code samples use real syntax from the repository — contract fragments come from
 <code>examples/</code> and <code>test/contracts/</code>; lowering sketches paraphrase
-the actual emitters in <code>src/cps/</code>. Where a proposal has more than one
-viable resolution, the options are labeled <span class="lbl dec">Option A/B</span> and
-the decision required is stated explicitly.</p>
+the actual emitters in <code>src/cps/</code>. <b>Status of the examples:</b>
+<span class="lbl today">Today</span> blocks quote behavior that exists at current
+HEAD (runtime-verified where the review recorded it).
+<span class="lbl prop">Proposed</span> blocks are <b>design sketches</b> — they
+illustrate the surface proposed for sign-off; exact spellings are negotiable,
+and none of this syntax is implemented until an action is approved and lands as
+a work order. Where a sketch introduces a brand-new declaration (e.g. LD-D1's
+<code>bounded_policy_horn/2</code> directive, LD-D3's <code>:- pred/mode</code>
+declarations), it is drawn from the surface the item's review discussion
+already referenced. Where a proposal has more than one viable resolution, the
+options are labeled <span class="lbl dec">Option A/B</span> and the decision
+required is stated explicitly.</p>
 
 <p>The twenty actions group by language:</p>
 <nav class="toc">
@@ -337,6 +346,24 @@ whatever happens to be in the matching slot must diagnose instead.</p>
        <span class="c">* role bound BY NAME: SCR-RANGE-START is recognized as the</span>
        <span class="c">* validity-range start role; the declaration is checked</span>
 
+<span class="c">% the recognized-role table is the binding authority:</span>
+<span class="c">%   ┌──────────────────────┬───────────────────────────────┐
+%    │ role name            │ expected declaration shape    │
+%    ├──────────────────────┼───────────────────────────────┤
+%    │ signatories          │ x OCCURS n · PIC X(56)        │
+%    │ validity-range-start │ PIC S9(18) COMP-5             │
+%    │ beneficiary-pkh      │ PIC X(56)                     │
+%    │ deadline-timestamp   │ PIC S9(18) COMP-5             │
+%    └──────────────────────┴───────────────────────────────┘</span>
+
+<span class="c">% reordered declarations bind by NAME — position is irrelevant:</span>
+       01 SCRIPT-CONTEXT.
+          05 VESTING-TRANSACTION.
+             10 SCR-VALID-RANGE.
+                15 SCR-RANGE-START  PIC S9(18) COMP-5.   <span class="c">* first — still binds</span>
+             10 SCR-SIGNATORIES OCCURS 10 TIMES.
+                15 SCR-SIGNATORY-PKH PIC X(56).
+
 <span class="c">% when name binding fails, the fallback must diagnose:</span>
 error: [LINKAGE-ROLE-FALLBACK] DEADLINE-TIMESTAMP did not match a
        recognized role by name; fell back to positional binding —
@@ -395,11 +422,31 @@ compile error — the honest state — until a real exit lowering lands.</p>
 % exit — the loop runs to completion exactly as if EXIT PERFORM were
 % absent. runtime-verified: the phrase never appears in the UPLC.</span></code></pre>
 
-<span class="lbl prop">Proposed — compile error</span>
+<span class="lbl prop">Proposed phase 1 — compile error</span>
 <pre><code>           EXIT PERFORM
 <span class="c">% ~~ error: [CPS-EXIT-PERFORM-UNIMPLEMENTED] EXIT PERFORM does not
 %            lower to an exit today; restructure the loop condition or
 %            use GO TO/next-statement semantics (docs/LOOPS.md)</span></code></pre>
+<span class="lbl prop">Proposed phase 2 — a real exit lowering, then the statement returns</span>
+<p>Once the exit semantics are signed off, <code>EXIT PERFORM</code> lowers to a
+loop break: the loop body gains a break continuation and the exit lowers to
+<code>continue-after-loop(unit)</code> —</p>
+<pre><code><span class="c">% source after phase 2:</span>
+           PERFORM UNTIL WS-DONE
+               IF WS-ABORT
+                   EXIT PERFORM        <span class="c">* now lowers to break(k_loop)</span>
+               END-IF
+               ADD 1 TO WS-STEPS
+           END-PERFORM.
+
+<span class="c">% lowered sketch (CPS):</span>
+       TLetCont(k_loop, [],               <span class="c">* break target: skip the rest</span>
+         TIf(test_abort,
+           TContApp(k_break, [unit]),     <span class="c">* EXIT PERFORM → break</span>
+           body_then_loop))
+       TLetCont(k_break, [], after_loop)  <span class="c">* exit lands after the loop</span></code></pre>
+<p>The phase 1 error is what makes phase 2 safe: no source can depend on the
+no-op when the real exit arrives.</p>
 
 <p class="impact"><b>Impact:</b> behavioral. Every source containing
 <code>EXIT PERFORM</code> stops compiling — the honest state, since the
@@ -450,10 +497,20 @@ whose algebra is only partially lowered — full-grammar surface + partial algeb
 picks one of two products:</p>
 
 <span class="lbl dec">Option A — commit to real k</span>
-<pre><code><span class="c">% k-mode: the surface keeps the k grammar and the missing algebra is
-% implemented (join/meet on the lattice, the witness algebra, and the
-% purpose-from-type projection) — a multi-release effort.</span>
-karda compile policy.k          <span class="c">% full k semantics; no refusals</span></code></pre>
+<pre><code><span class="c">% what full k would look like — constructs that today refuse
+% (E2213/E2219-class) would lower:</span>
+policy Escrow
+  witness  depositor : key
+  witness  recipient : key
+  invariant sig : depositor ∈ signatories       <span class="c">* join over sigs</span>
+  invariant slot ≥ deadline                     <span class="c">* meet over the time order</span>
+  case redeemer of
+    claim  → require slot ≥ deadline ∧ signed(recipient)
+    refund → require slot &lt; deadline ∧ signed(depositor)
+  <span class="c">% no refusals: the algebra (join/meet/witness) completes the
+  % fragments that today emit E2213/E2219</span></code></pre>
+<pre><code>$ karda compile policy.k      <span class="c">% multi-release: lattice algebra, witness
+                              % composition, purpose-from-type projection</span></code></pre>
 
 <span class="lbl dec">Option B — rename the honest fragment</span>
 <pre><code><span class="c">% the current partial surface is renamed to what it is — a bounded
@@ -707,6 +764,13 @@ ledger_path Context.Tx.Outputs → datum(beneficiary)
 <pre><code>      * ported as first-class checks:
            VALIDATE VALUE-PAID-TO-AT-LEAST beneficiary 40
            VALIDATE LEDGER-PATH Context.Tx.Outputs → datum(beneficiary)
+
+      * the full narrowing predicate set, canonicalized:
+           VALIDATE SIGNATORY-COUNT-AT-LEAST 2
+           VALIDATE DEADLINE-VALIDITY-RANGE
+           VALIDATE OUTPUT-AT-ADDRESS beneficiary
+      * each lowers through the same shared backend fragment the
+        narrowing surface used — no semantic drift between routes
       * telemetry records route=canonical (narrowing retired)</code></pre>
 
 <p class="impact"><b>Impact:</b> breaking for narrowing-surface sources; the
@@ -769,16 +833,28 @@ validity_from(Tx, From), From &gt;= Deadline.
 % about its bounds until lowering refuses</span></code></pre>
 
 <span class="lbl prop">Proposed — branded honestly at the surface</span>
-<pre><code><span class="c">% the file header the compiler emits/requires:</span>
-<span class="c">% {- cardalog: bounded typed policy Horn (bdc-bounds);
-%    not full Horn: stratified, bounded quantifier depth, no
-%    negation-as-failure outside enrolled predicates -}</span>
+<pre><code><span class="c">% the source declares its bounds as first-class syntax (not a comment):</span>
+:- plutus(v3).
+:- bounded_policy_horn(
+     depth(2),                          <span class="c">% max quantifier nesting</span>
+     enrolled([signer/1, valid_from/2,
+               datum_field/2, member/2])
+   ).
+
+script(Ctx, spending(_Ref, just(D))),
+datum(D, vesting_datum(Beneficiary, Deadline)),
+signatories(Tx, Signers), member(Beneficiary, Signers),
+validity_from(Tx, From), From &gt;= Deadline.
 
 <span class="c">% and the CLI brands every artifact:</span>
 $ cardalog compile policy.clog
    <span class="c">* [CLOG-SC-BOUNDED-HORN] compiled as bounded typed policy Horn
      (bounds: quantifier-depth=2, enrolled=4); full Horn semantics is
      on the roadmap — see docs/CARDALOG-BOUNDS.md</span></code></pre>
+<p><b>What stays out of bounds (refused at parse time, with a span):</b></p>
+<pre><code>deny(X) :- not paid(X).              <span class="c">% ~~ negation outside enrolled set</span>
+unbounded_recurse(X) :- unbounded_recurse(Y), next(Y, X).
+                                     <span class="c">% ~~ exceeds depth(2)</span></code></pre>
 
 <p class="impact"><b>Impact:</b> product branding + docs + the CLI stamp; no
 source breaks. The RT-D1 route diagnostic (landed) is the prerequisite and is
@@ -801,10 +877,17 @@ validity_from(Tx, From), From &gt;= Deadline.
 % mode shaped the lowering — the modes are write-only documentation</span></code></pre>
 
 <span class="lbl dec">Option A — wire visibly</span>
-<pre><code>$ cardalog plan policy.clog
+<pre><code><span class="c">% modes declared in the source, first-class:</span>
+:- pred signer(key).
+:- mode signer(in) is semidet.
+:- pred valid_from(tx, integer).
+:- mode valid_from(in, out) is det.
+
+<span class="c">% and the planner prints how each mode shaped the lowering:</span>
+$ cardalog plan policy.clog
    <span class="c">* plan: authorized_now(Beneficiary)
-     modes:  member(in, in) :: semidet   [ground on entry]
-             validity_from(in, out) :: det      [projected from Tx]
+     modes:  signer(in)            :: semidet   [ground on entry]
+             valid_from(in, out)   :: det       [projected from Tx]
      bounds: quantifier-depth=2, enrolled=4</span></code></pre>
 
 <span class="lbl dec">Option B — cut to the two that matter</span>
