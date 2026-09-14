@@ -205,6 +205,83 @@ The reference manual gains the "which surface when" table so the answer is never
 token-sniffing.</p>
 </div>
 
+<h4>FAM-1 as accepted — the FC01 vesting claim end to end</h4>
+<p>The same claim, post-sign-off, in each language's single canonical surface.
+Compiler semantics are unchanged — every surface produces the same verdict as
+today; only the source surface and the telemetry stamp change.</p>
+
+<p><b>Karda — canonical array + purpose-from-type + named datum binding:</b></p>
+<pre><code><span class="c">% FC01 vesting claim — the only forward surface.
+% purpose: spending — derived from the datum/leg types (LD-K3 phase 2)</span>
+
+<span class="k">datum</span> <span class="k">record</span>
+  beneficiary : payment_key_hash
+  deadline    : integer
+
+signed:   datum.beneficiary in tx.signatories
+unlocked: tx.validity.from &gt;= datum.deadline
+ok:       signed &amp;&amp; unlocked
+
+require[<span class="s">"vesting claim failed"</span>] ok
+
+<span class="c">% artifact telemetry: route=canonical</span></code></pre>
+<p><i>Absorbed from narrowing</i>: the named datum-record binding (replacing the
+positional <code>datum`beneficiary</code> projection) and the bounds branding;
+<i>absorbed from constr-casing</i>: field access in the same case as the datum
+constructor. Today's file (<code>claim.karda</code>) is already almost this —
+FAM-1 adds the typed datum header and retires the purpose comment.</p>
+
+<p><b>PasCard — one type section with subranges and sets:</b></p>
+<pre><code><span class="k">program</span> VestingClaim;
+<span class="k">params</span> Context;
+
+<span class="k">type</span>
+  VestingDatum = <span class="k">record</span>
+    Beneficiary: PaymentKeyHash;
+    Deadline: Integer;
+  <span class="k">end</span>;
+  ClaimWindow = <span class="k">subrange</span> 0 <span class="k">..</span> 1000000;   <span class="c">{ LD-P4: promoted }</span>
+  Authorizers = <span class="k">set of</span> PaymentKeyHash <span class="k">max 3</span>;
+
+<span class="k">begin</span>
+  <span class="k">require</span> Context.Tx.SignedBy(VestingDatum.Beneficiary);
+  <span class="k">require</span> Context.Validity.StartsAtOrAfter(VestingDatum.Deadline);
+  <span class="k">require</span> Context.Tx.Signatories.Within(Authorizers);
+  <span class="k">accept</span>;
+<span class="k">end</span>.
+
+<span class="c">{ artifact telemetry: route=canonical, absorbed=[subranges, sets] }</span></code></pre>
+
+<p><b>AdaBasic — thresholds and ledger paths as first-class checks:</b></p>
+<pre><code>       PROCEDURE DIVISION.
+      * LD-A3: narrowing predicates promoted to canonical checks
+           VALIDATE SIGNATORY-COUNT-AT-LEAST 2
+           VALIDATE VALUE-PAID-TO-AT-LEAST BENEFICIARY 40
+           VALIDATE LEDGER-PATH CONTEXT.TX.OUTPUTS
+                TO DATUM.BENEFICIARY
+           VALIDATE TIME-RANGE STARTS-AT-OR-AFTER DEADLINE
+           ACCEPT</code></pre>
+
+<p><b>CardaLog — bounded typed policy Horn as the surface, modes visible:</b></p>
+<pre><code>:- plutus(v3).
+:- bounded_policy_horn(depth(2), enrolled([signer/1, valid_from/2])).
+:- mode signer(in) is semidet.               <span class="c">{ LD-D3 Option A }</span>
+:- mode valid_from(in, out) is det.
+
+claim(Ctx) :-
+    datum(D, vesting_datum(Beneficiary, Deadline)),
+    signer(Beneficiary),
+    validity_from(Tx, From), From &gt;= Deadline.
+
+<span class="c">{ artifact telemetry: route=canonical, brand=bounded-policy-horn }</span></code></pre>
+
+<p><b>What disappears</b>: the <code>--migrate-from</code> route flags, the
+auxiliary entry points, route selection by token sniffing, the
+<code>purpose:</code> header, and the third AdaBasic surface.
+<b>What is recorded</b>: one telemetry line per artifact. <b>What does not
+change</b>: the compiled verdicts.</p>
+</div>
+
 <h3 class="action" id="fam-2"><span class="id">FAM-2</span>Shared identity-literal discipline
 <span class="tag">synthesis of LD-P3 · LD-D4</span></h3>
 <div class="card">
