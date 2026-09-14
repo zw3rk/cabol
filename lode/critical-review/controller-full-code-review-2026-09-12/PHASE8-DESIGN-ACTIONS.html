@@ -244,17 +244,27 @@ spelling of a type or variable.</p></div>
 uses PlutusV3, VestingDatumV1;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatumV1.VestingDatum;
+
 begin
-  with ctx.ScriptInfo as PlutusV3.SpendingScript do
-  begin
-    with Datum as VestingDatumV1.VestingDatum do
-    begin
-      require(SignedBy(ctx.TxInfo, beneficiary));
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
-      accept
-    end
-  end
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept
 end.</code></pre>
+<p class="small">In PasCard, <code>value as Type</code> is a checked narrowing
+expression. It produces the named type or rejects the current validator at that source
+expression. The ScriptInfo cast rejects a non-Spending constructor. The datum cast
+rejects Nothing and malformed vesting data with distinct diagnostics. Neither cast
+returns nil or leaves its assignment target uninitialized.</p>
 
 <h3>AdaBasic</h3>
 <pre><code>CONTRACT FamilyVestingClaim
@@ -316,7 +326,7 @@ claim:{[ctx]
   require["vesting claim failed";signed&amp;unlocked]
  };
 validator[`claim;claimSchema]</code></pre>
-<p class="small">The CABOL data-description clauses, PasCard checked narrowings,
+<p class="small">The CABOL data-description clauses, PasCard checked cast expressions,
 AdaBasic <code>REQUIRED DATUM</code>, CardaLog directives, and Karda schema registration
 are proposed extensions. They keep boundary validation visible once without putting
 wire-decoder plumbing in each policy body. Each still requires its named Astra grammar
@@ -469,11 +479,11 @@ fixed or free source formats.</p>
 subranges, sets, typed constants, begin/end blocks, calls, and semicolons keep their
 Pascal roles. <code>params ctx: PlutusV3.ScriptContext</code> declares the ledger input;
 <code>var ctx</code> would declare uninitialized local storage and must not acquire entry
-meaning from its name. <code>with value as Variant do</code> is PasCard's checked Object
-Pascal-style narrowing: <code>as</code> checks the constructor or nominal codec, and
-<code>with</code> opens the checked value. A mismatch rejects. The outer
-<code>SpendingScript</code> narrowing states purpose once; the inner datum narrowing
-requires Just and rejects Nothing or malformed application data.</p>
+meaning from its name. <code>value as Type</code> is PasCard's checked Object Pascal-style
+narrowing expression. It returns the named type or rejects the validator at that source
+expression. The <code>SpendingScript</code> cast states purpose once. The datum cast
+requires Just and rejects Nothing or malformed application data. Named variables and
+ordinary <code>:=</code> assignments keep the policy body flat and scannable.</p>
 <h3 class="action" id="ld-p2"><span class="id">LD-P2</span>One Pascal type section</h3>
 <div class="card">
   <pre><code>type
@@ -490,7 +500,9 @@ requires Just and rejects Nothing or malformed application data.</p>
   <p>Record, variant, enum, subrange, and array declarations use this section. A
   declaration changes a type environment only. It does not select another parser or
   route. Pascal sets remain limited to ordinal element types. A bounded collection of
-  key hashes uses an explicit count and bounded array.</p>
+  key hashes uses an explicit count and bounded array. Runtime narrowed values use a
+  <code>var</code> declaration and <code>:=</code> assignment. <code>const</code> remains a
+  compile-time declaration and cannot bind a ScriptContext projection.</p>
 </div>
 <h3 class="action" id="ld-p3"><span class="id">LD-P3</span>Typed identities</h3>
 <div class="card">
@@ -810,8 +822,9 @@ typed AST shape, diagnostics, and examples.</p>
   <li><b>CABOL:</b> approve fixed/free source-format selection, named codec copybooks,
       and the typed LINKAGE clauses. Confirm the exact-one purpose rule, derived-binding
       rules, condition false values, and immediate nested EXIT PERFORM.</li>
-  <li><b>PasCard:</b> approve the exact ScriptContext/datum parameter form,
-      PaymentKeyHash constructor, and counted bounded-array declaration without adding a policy DSL.</li>
+  <li><b>PasCard:</b> approve the checked <code>as</code> expression grammar, terminal
+      cast-failure rule, exact ScriptContext parameter form, PaymentKeyHash constructor,
+      and counted bounded-array declaration without adding a policy DSL.</li>
   <li><b>AdaBasic:</b> approve the ledger-predicate inventory, native constant-identity
       syntax, and terminal-flow rule after optional ELSE.</li>
   <li><b>CardaLog:</b> approve Prolog-shaped entry, purpose, argument, mode, determinism,
