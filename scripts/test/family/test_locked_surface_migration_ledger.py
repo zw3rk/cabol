@@ -464,6 +464,7 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             "occurrence_id": "sink:test:1",
             "row_id": "cardalog:test.ml",
             "host": {"path": "test.ml", "byte_start": 0, "byte_end": 4},
+            "sink_id": "syntax.parse",
             "resolved_sink": "Cabol_cardalog.Syntax.parse",
             "wrapper_chain": ["Syntax.parse"],
             "source_argument": {"kind": "expression", "span": {"byte_start": 0, "byte_end": 4}},
@@ -474,7 +475,10 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             "schema": "cabol.cardalog-consumer-occurrences.v1",
             "census_commit": ledger.OCCURRENCE_CENSUS_COMMIT,
             "source_report_sha256": ledger.OCCURRENCE_SOURCE_REPORT_SHA256,
-            "sink_registry": {"sinks": [{"sink_id": "syntax.parse"}]},
+            "sink_registry": {"sinks": [{
+                "sink_id": "syntax.parse",
+                "resolved_callee": "Cabol_cardalog.Syntax.parse",
+            }]},
             "occurrences": [occurrence],
         }
         authority["registry_sha256"] = ledger._canonical_registry_digest(authority)
@@ -488,6 +492,105 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
                         loaded, errors = ledger._load_occurrence_authority(Path(root))
             self.assertIsNotNone(loaded)
             self.assertEqual(errors, [])
+
+    def authority_occurrence(self) -> dict[str, object]:
+        return {
+            "occurrence_id": "sink:test:1",
+            "row_id": "cardalog:test.ml",
+            "host": {"path": "test.ml", "byte_start": 10, "byte_end": 30},
+            "sink_id": "syntax.parse",
+            "resolved_sink": "Cabol_cardalog.Syntax.parse",
+            "wrapper_chain": ["Syntax.parse"],
+            "source_argument": {
+                "kind": "expression",
+                "span": {"byte_start": 20, "byte_end": 28},
+            },
+            "expression_span": {"byte_start": 12, "byte_end": 18},
+            "expected": {"kind": "program", "program_ids": ["p1"]},
+        }
+
+    def test_authority_rejects_row_host_path_mismatch(self) -> None:
+        occurrence = self.authority_occurrence()
+        occurrence["row_id"] = "cardalog:other.ml"
+        errors: list[str] = []
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+        )
+        self.assertTrue(any("invalid host mapping" in error for error in errors))
+
+    def test_authority_rejects_expression_outside_host(self) -> None:
+        occurrence = self.authority_occurrence()
+        occurrence["expression_span"] = {"byte_start": 5, "byte_end": 18}
+        errors: list[str] = []
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+        )
+        self.assertTrue(any("outside its host" in error for error in errors))
+
+    def test_authority_rejects_unknown_sink(self) -> None:
+        occurrence = self.authority_occurrence()
+        occurrence["sink_id"] = "invented.parse"
+        errors: list[str] = []
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+        )
+        self.assertTrue(any("unknown sink" in error for error in errors))
+
+    def test_authority_rejects_program_without_program_ids(self) -> None:
+        occurrence = self.authority_occurrence()
+        occurrence["expected"] = {"kind": "program"}
+        errors: list[str] = []
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+        )
+        self.assertTrue(any("no program ids" in error for error in errors))
+
+    def test_authority_rejects_incomplete_nonprogram_resolutions(self) -> None:
+        expected_errors = {
+            "assembly": "no assembly id",
+            "external": "no contract or reason",
+            "non-source": "no product id",
+        }
+        for kind, message in expected_errors.items():
+            with self.subTest(kind=kind):
+                occurrence = self.authority_occurrence()
+                occurrence["expected"] = {"kind": kind}
+                errors: list[str] = []
+                ledger._validate_authority_occurrence(
+                    occurrence, errors,
+                    {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+                )
+                self.assertTrue(any(message in error for error in errors))
+
+    def test_validate_document_rejects_occurrence_on_unowned_row(self) -> None:
+        expected = ledger.build_document(
+            {
+                Path("examples/a.clog"): b"a.",
+                Path("examples/b.clog"): b"b.",
+            },
+            "base", "census",
+        )
+        actual = json.loads(json.dumps(expected))
+        first, second = actual["rows"]
+        occurrence = self.authority_occurrence()
+        occurrence["row_id"] = first["id"]
+        occurrence["host"]["path"] = first["path"]
+        first["consumer_reconciliation"] = {"occurrence_ids": [occurrence]}
+        invented = json.loads(json.dumps(occurrence))
+        invented["occurrence_id"] = "sink:invented:1"
+        invented["row_id"] = second["id"]
+        invented["host"]["path"] = second["path"]
+        second["consumer_reconciliation"] = {"occurrence_ids": [invented]}
+        with mock.patch.object(
+            ledger, "_load_occurrence_authority",
+            return_value=({"occurrences": [occurrence]}, []),
+        ):
+            errors = ledger.validate_document(expected, actual)
+        self.assertTrue(any("absent from authority" in error for error in errors))
 
     def test_reconciliation_rejects_dropped_template_invocation(self) -> None:
         document, row = self.reconciliation_row()
