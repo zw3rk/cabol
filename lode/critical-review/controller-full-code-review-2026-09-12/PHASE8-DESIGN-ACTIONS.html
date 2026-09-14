@@ -3,1053 +3,753 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phase 8 Design Actions — Deferred Language Changes Awaiting Sign-Off</title>
+<title>Phase 8 Language Design Actions and Implementation Plan</title>
 <style>
-  :root {
-    --ink: #1a1d23; --paper: #fafbfc; --card: #ffffff; --line: #dde3ea;
-    --accent: #0b5cad; --accent-soft: #e8f1fa;
-    --ok: #1d7a3e; --ok-soft: #e8f5ec;
-    --warn: #9a5b00; --warn-soft: #fdf3e3;
-    --bad: #a02020; --bad-soft: #fbeaea;
-    --code-bg: #f2f4f7; --kw: #7c3030; --str: #2f6b2f; --cmt: #6a7382;
-  }
-  * { box-sizing: border-box; }
-  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-         color: var(--ink); background: var(--paper); margin: 0;
-         line-height: 1.55; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-  header.hero { background: var(--ink); color: #fff; padding: 2.5rem 1.25rem 2rem; }
-  header.hero .wrap { padding-bottom: 0; }
-  header.hero h1 { margin: 0 0 .4rem; font-size: 1.7rem; }
-  header.hero p.sub { margin: 0; color: #c9d4e0; max-width: 46rem; }
-  .meta { color: #9fb0c2; font-size: .85rem; margin-top: .8rem; }
-  h2 { font-size: 1.25rem; margin: 2.4rem 0 .6rem; border-bottom: 2px solid var(--line);
-       padding-bottom: .3rem; }
-  h3.action { font-size: 1.05rem; margin: 1.8rem 0 .5rem; padding: .55rem .8rem;
-       background: var(--accent-soft); border-left: 4px solid var(--accent); }
-  h3.action .id { font-family: Consolas, monospace; color: var(--accent);
-       margin-right: .6rem; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
-          padding: 1rem 1.2rem; margin: .8rem 0 1.6rem; }
-  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .9rem; }
-  th, td { border: 1px solid var(--line); padding: .45rem .6rem; text-align: left;
-           vertical-align: top; }
-  th { background: var(--accent-soft); }
-  tr:nth-child(even) td { background: #f7f9fb; }
-  code, pre { font-family: Consolas, "SF Mono", Menlo, monospace; font-size: .86rem; }
-  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px;
-        padding: .7rem .9rem; overflow-x: auto; margin: .5rem 0; line-height: 1.45; }
-  code { background: var(--code-bg); padding: .05rem .3rem; border-radius: 3px; }
-  pre code { background: none; padding: 0; }
-  .k { color: var(--kw); font-weight: 600; }
-  .s { color: var(--str); }
-  .c { color: var(--cmt); font-style: italic; }
-  .lbl { display: inline-block; font-size: .72rem; font-weight: 700;
-         text-transform: uppercase; letter-spacing: .06em; padding: .1rem .5rem;
-         border-radius: 4px; margin: .5rem 0 .2rem; }
-  .lbl.today { background: var(--bad-soft); color: var(--bad); }
-  .lbl.prop  { background: var(--ok-soft); color: var(--ok); }
-  .lbl.dec   { background: var(--warn-soft); color: var(--warn); }
-  table.mini { font-size: .85rem; max-width: 34rem; }
-  table.mini th { text-align: left; }
-  .note { border-left: 3px solid var(--warn); background: var(--warn-soft);
-          padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin: .6rem 0;
-          font-size: .9rem; }
-  .impact { font-size: .9rem; color: #445; }
-  .impact b { color: var(--ink); }
-  nav.toc { columns: 2; font-size: .92rem; margin: 1rem 0; }
-  nav.toc a { color: var(--accent); text-decoration: none; display: block;
-              padding: .12rem 0; }
-  nav.toc a:hover { text-decoration: underline; }
-  .tag { display: inline-block; font-size: .74rem; padding: .08rem .5rem;
-         border-radius: 10px; background: #edf0f4; color: #445; margin-left: .4rem; }
-  .pill-defer { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
-  footer { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem;
-           color: #667; font-size: .85rem; }
+  :root { --ink:#17202a; --paper:#f7f9fb; --card:#fff; --line:#d7dfe8;
+    --accent:#075b9b; --accent-soft:#e8f2fa; --ok:#176b38; --ok-soft:#e7f5eb;
+    --warn:#895300; --warn-soft:#fff2db; --bad:#9d2424; --bad-soft:#fdeaea;
+    --muted:#536273; --code-bg:#f0f3f6; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; color:var(--ink); background:var(--paper);
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif; line-height:1.55; }
+  .wrap { max-width:1080px; margin:0 auto; padding:2rem 1.25rem 4rem; }
+  header.hero { color:#fff; background:#17202a; }
+  header.hero .wrap { padding-top:2.4rem; padding-bottom:2rem; }
+  header.hero h1 { margin:0 0 .45rem; font-size:clamp(1.65rem,4vw,2.25rem); }
+  header.hero p { max-width:54rem; margin:0; color:#cfdae5; }
+  .meta { margin-top:.9rem; color:#aebdcb; font-size:.87rem; }
+  h2 { margin:2.7rem 0 .8rem; padding-bottom:.35rem; border-bottom:2px solid var(--line); font-size:1.35rem; }
+  h3 { margin:1.8rem 0 .55rem; font-size:1.08rem; }
+  h3.action { padding:.58rem .8rem; background:var(--accent-soft); border-left:4px solid var(--accent); }
+  h3.action .id { margin-right:.55rem; color:var(--accent); font-family:Consolas,monospace; }
+  .card { margin:.75rem 0 1.45rem; padding:1rem 1.15rem; background:var(--card);
+    border:1px solid var(--line); border-radius:8px; }
+  .rule { border-left:4px solid var(--bad); background:var(--bad-soft); }
+  .decision { border-left:4px solid var(--ok); background:var(--ok-soft); }
+  .note { margin:.75rem 0; padding:.65rem .9rem; border-left:3px solid var(--warn);
+    border-radius:0 6px 6px 0; background:var(--warn-soft); }
+  nav.toc { columns:2 18rem; margin:1rem 0; }
+  nav.toc a { display:block; padding:.12rem 0; color:var(--accent); text-decoration:none; break-inside:avoid; }
+  nav.toc a:hover { text-decoration:underline; }
+  table { width:100%; margin:1rem 0; border-collapse:collapse; font-size:.9rem; }
+  th,td { padding:.5rem .62rem; text-align:left; vertical-align:top; border:1px solid var(--line); }
+  th { background:var(--accent-soft); } tr:nth-child(even) td { background:#f7f9fb; }
+  code,pre { font-family:Consolas,"SF Mono",Menlo,monospace; font-size:.87rem; }
+  code { padding:.05rem .28rem; border-radius:3px; background:var(--code-bg); }
+  pre { margin:.55rem 0 1rem; padding:.75rem .9rem; overflow-x:auto; border:1px solid var(--line);
+    border-radius:6px; background:var(--code-bg); line-height:1.45; white-space:pre; }
+  pre code { padding:0; background:none; } ol li,ul li { margin:.28rem 0; }
+  .tag { display:inline-block; margin-left:.35rem; padding:.09rem .52rem; border-radius:12px;
+    background:#e9edf1; color:#405064; font-size:.76rem; }
+  .status { background:var(--warn-soft); color:var(--warn); font-weight:700; }
+  .approved { color:var(--ok); font-weight:700; } .revise { color:var(--warn); font-weight:700; }
+  .reject { color:var(--bad); font-weight:700; } .small { color:var(--muted); font-size:.9rem; }
+  .language-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:.7rem; margin:1rem 0; }
+  .language-grid div { padding:.7rem; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  footer { margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.86rem; }
+  @media (max-width:680px) { table { display:block; overflow-x:auto; } }
+  @media print { body{background:#fff}.wrap{max-width:none;padding:1rem}.card,pre,table{break-inside:avoid}a{color:inherit;text-decoration:none} }
 </style>
 </head>
 <body>
+<header class="hero"><div class="wrap">
+  <h1>Phase 8 Language Design Actions and Implementation Plan</h1>
+  <p>A corrected design for CABOL, PasCard, AdaBasic, CardaLog, and Karda.
+  Each source language keeps its own grammar and conventions. Contract purpose,
+  entry ABI, roles, types, bounds, decoding, and identities stay visible in source.</p>
+  <div class="meta">Revised: 2026-09-14 · Replaces the mixed-language sketches dated 2026-09-13 ·
+    Status: <span class="tag status">REVISED FOR SIGN-OFF</span></div>
+</div></header>
+<main class="wrap">
 
-<header class="hero">
-  <div class="wrap">
-    <h1>Phase 8 Design Actions</h1>
-    <p class="sub">The 20 deferred language-design changes from the 2026-09-12
-    defect-remediation campaign. Each one changes an accepted language surface or a
-    behavioral contract, so each requires explicit sign-off per GOAL §8 before any
-    code lands. This page catalogs every action with before/after language examples.</p>
-    <div class="meta">Campaign: lode/GOAL-DEFECT-REMEDIATION-2026-09-12.md ·
-    Checklist: CHECKLIST.md (all rows ticked or GAPS-deferred) ·
-    Deferral record: lode/GAPS.md (2026-09-13 sections) ·
-    Status: <span class="tag pill-defer">AWAITING SIGN-OFF</span></div>
-  </div>
-</header>
-
-<div class="wrap">
-
-<h2>How to read this page</h2>
-<p>Every action follows the same shape: <b>what changes</b>, a <b>Today</b> example
-showing the currently accepted surface or behavior, a <b>Proposed</b> example showing
-the surface after sign-off, and the <b>impact</b> (who breaks, what migrates).
-Code samples use real syntax from the repository — contract fragments come from
-<code>examples/</code> and <code>test/contracts/</code>; lowering sketches paraphrase
-the actual emitters in <code>src/cps/</code>. <b>Status of the examples:</b>
-<span class="lbl today">Today</span> blocks quote behavior that exists at current
-HEAD (runtime-verified where the review recorded it).
-<span class="lbl prop">Proposed</span> blocks are <b>design sketches</b> — they
-illustrate the surface proposed for sign-off; exact spellings are negotiable,
-and none of this syntax is implemented until an action is approved and lands as
-a work order. Where a sketch introduces a brand-new declaration (e.g. LD-D1's
-<code>bounded_policy_horn/2</code> directive, LD-D3's <code>:- pred/mode</code>
-declarations), it is drawn from the surface the item's review discussion
-already referenced. Where a proposal has more than one viable resolution, the
-options are labeled <span class="lbl dec">Option A/B</span> and the decision
-required is stated explicitly.</p>
-
-<p>The twenty actions group by language:</p>
-<nav class="toc">
-  <div><b>Family-level</b></div>
-  <a href="#fam-1">FAM-1 · One canonical surface per language</a>
-  <a href="#fam-2">FAM-2 · Shared identity-literal discipline</a>
-  <div><b>CABOL (root language)</b></div>
-  <a href="#ld-c1">LD-C1 · Fixed-form column cliff</a>
-  <a href="#ld-c2">LD-C2 · Retire <code>SET id TO operand</code></a>
-  <a href="#ld-c3">LD-C3 · LINKAGE role binding by name</a>
-  <a href="#ld-c4">LD-C4 · One canonical builtin spelling</a>
-  <a href="#ld-c5">LD-C5 · <code>EXIT PERFORM</code> becomes an error</a>
-  <a href="#ld-c7">LD-C7 · COPYBOOK resolution relative to the contract</a>
-  <div><b>Karda</b></div>
-  <a href="#ld-k1">LD-K1 · Commit to real-k semantics or rename</a>
-  <a href="#ld-k2">LD-K2 · Canonical-array as the only forward surface</a>
-  <a href="#ld-k3">LD-K3 · Purpose-from-type endpoint</a>
-  <div><b>PasCard</b></div>
-  <a href="#ld-p2">LD-P2 · Merge the type sections</a>
-  <a href="#ld-p3">LD-P3 · Deprecate bare-label atoms</a>
-  <a href="#ld-p4">LD-P4 · Subranges promoted to canonical</a>
-  <div><b>AdaBasic</b></div>
-  <a href="#ld-a2">LD-A2 · Lowering refusals move to check time</a>
-  <a href="#ld-a3">LD-A3 · Port narrowing ideas into canonical</a>
-  <a href="#ld-a4">LD-A4 · Drop mandatory ELSE on IF</a>
-  <div><b>CardaLog</b></div>
-  <a href="#ld-d1">LD-D1 · Brand the narrowing surface honestly</a>
-  <a href="#ld-d3">LD-D3 · Mercury modes: wire or cut</a>
-  <a href="#ld-d4">LD-D4 · <code>pkh("…")</code> constructor</a>
-</nav>
-
-<h2>Sign-off ledger</h2>
-<p>Sign-off is per action, not all-or-nothing. Mark each row
-<span class="lbl dec">Approved</span> or <span class="lbl dec">Rejected</span> in
-this file plus lode/GAPS.md; an approved action then lands as its own work order
-with migration notes, spec/doc updates, and retirement diagnostics — never
-silently.</p>
-<table>
-  <tr><th>Action</th><th>Language</th><th>One-line change</th><th>Breaking?</th><th>Sign-off</th></tr>
-  <tr><td>FAM-1</td><td>all four</td><td>one canonical surface; auxiliaries removed outright</td><td>yes</td><td></td></tr>
-  <tr><td>FAM-2</td><td>all four</td><td>validated <code>pkh("hex")</code> everywhere; atoms never denote keys</td><td>yes</td><td></td></tr>
-  <tr><td>LD-C1</td><td>CABOL</td><td>statement-anchored level/comment + loud cliff diagnostic</td><td>behavioral</td><td></td></tr>
-  <tr><td>LD-C2</td><td>CABOL</td><td><code>SET id TO operand</code> retired; 88-writer keeps TRUE/FALSE</td><td>yes</td><td></td></tr>
-  <tr><td>LD-C3</td><td>CABOL</td><td>LINKAGE roles bound by name; fallback must diagnose</td><td>behavioral</td><td></td></tr>
-  <tr><td>LD-C4</td><td>CABOL</td><td>one canonical builtin spelling; aliases refused</td><td>behavioral</td><td></td></tr>
-  <tr><td>LD-C5</td><td>CABOL</td><td><code>EXIT PERFORM</code> = compile error until it exits</td><td>behavioral</td><td></td></tr>
-  <tr><td>LD-C7</td><td>CABOL</td><td>COPYBOOK resolves against the contract dir / <code>--copy-dirs</code></td><td>behavioral</td><td></td></tr>
-  <tr><td>LD-K1</td><td>Karda</td><td>real-k semantics committed, or the honest fragment renamed</td><td>product</td><td></td></tr>
-  <tr><td>LD-K2</td><td>Karda</td><td>canonical-array is the only forward surface</td><td>yes</td><td></td></tr>
-  <tr><td>LD-K3</td><td>Karda</td><td>purpose-from-type endpoint; <code>purpose:</code> header becomes a cross-check, then retires</td><td>yes</td><td></td></tr>
-  <tr><td>LD-P2</td><td>PasCard</td><td>type sections merged; route selection by semantics</td><td>yes</td><td></td></tr>
-  <tr><td>LD-P3</td><td>PasCard</td><td>bare-label atoms deprecated (FAM-2 prerequisite)</td><td>yes</td><td></td></tr>
-  <tr><td>LD-P4</td><td>PasCard</td><td>OX-E10 subranges promoted to the canonical surface</td><td>yes</td><td></td></tr>
-  <tr><td>LD-A2</td><td>AdaBasic</td><td>"no supported lowering" refusals move to check time with a span</td><td>behavioral</td><td></td></tr>
-  <tr><td>LD-A3</td><td>AdaBasic</td><td>narrowing ideas ported into canonical; third surface retired</td><td>yes</td><td></td></tr>
-  <tr><td>LD-A4</td><td>AdaBasic</td><td>mandatory ELSE on IF dropped; MATCH/REJECT keep totality</td><td>yes</td><td></td></tr>
-  <tr><td>LD-D1</td><td>CardaLog</td><td>brand as bounded typed policy Horn; promotion = roadmap end</td><td>product</td><td></td></tr>
-  <tr><td>LD-D3</td><td>CardaLog</td><td>Mercury modes wired visibly, or cut to out + semidet</td><td>behavioral</td><td></td></tr>
-  <tr><td>LD-D4</td><td>CardaLog</td><td><code>pkh("…")</code> validated at parse; free atoms become errors</td><td>yes</td><td></td></tr>
-</table>
-
-<!-- ================================================================ -->
-<h2>Family-level actions</h2>
-
-<h3 class="action" id="fam-1"><span class="id">FAM-1</span>One canonical surface per language
-<span class="tag">synthesis of LD-K2 · LD-A3 · LD-P2/P4 · LD-D1</span></h3>
-<div class="card">
-<p><b>Change:</b> each language keeps exactly one forward surface. Good ideas that
-live in auxiliary surfaces (Karda purpose-from-type and constr-casing; AdaBasic
-ledger paths and thresholds; PasCard subranges; CardaLog narrowing clauses) are
-promoted into that canonical surface. Route ownership survives only as migration
-telemetry — <i>which</i> route compiled a source is recorded, never <i>required</i>.</p>
-
-<span class="lbl today">Today — the same domain logic, four different dialects</span>
-<p>Karda's canonical array surface:</p>
-<pre><code><span class="c">% FC01 vesting — canonical Karda array syntax</span>
-signed:   datum`beneficiary in tx`signatories
-unlocked: tx`validity`from >= datum`deadline
-ok:       signed &amp; unlocked
-require[<span class="s">"vesting claim failed"</span>] ok</code></pre>
-<p>…while the same claim in the narrowing surface reads:</p>
-<pre><code>datum(D, vesting_datum(Beneficiary, Deadline)),
-tx(Ctx, Tx),
-signatories(Tx, Signers), member(Beneficiary, Signers),
-validity_from(Tx, From), From &gt;= Deadline.</code></pre>
-<p>And PasCard again:</p>
-<pre><code><span class="k">require</span> Context.Tx.SignedBy(Datum.beneficiary);
-<span class="k">require</span> Context.Validity.StartsAtOrAfter(Datum.deadline);</code></pre>
-
-<span class="lbl prop">Proposed — one surface, dialects retired</span>
-<pre><code><span class="c">% the canonical surface absorbs the auxiliary features:</span>
-<span class="c">%   narrowing clauses  → policy blocks (FAM-2 identities)</span>
-<span class="c">%   purpose headers    → type-derived (LD-K3)</span>
-<span class="c">%   subranges          → first-class declarations (LD-P4)</span>
-<span class="c">% route telemetry records: route=canonical, migrated_from=narrowing-v2</span></code></pre>
-
-<p class="impact"><b>Impact (revised per user direction 2026-09-14):</b> breaking
-for every auxiliary-surface source — and since <b>nothing of any language has
-been released yet, there is no migration window</b>. The auxiliary surfaces are
-removed outright; sources on them are rewritten to canonical. Route telemetry
-survives only as provenance (which surface last compiled an artifact), not as a
-migration map. The reference manual still gains the "which surface when" table —
-as the record of what was removed.</p>
+<section id="rules">
+<h2>Language contract</h2>
+<div class="card rule">
+  <p><b>No implicit magic.</b> A human reader must be able to identify the contract entry,
+  script purpose, runtime arguments, datum and redeemer types, ledger roles, identity
+  values, collection bounds, decoder, and failure path from the source. The compiler
+  must not infer them from a name, declaration order, token pattern, file name, or
+  selected lowering route.</p>
+  <p><b>No cross-language leakage.</b> Shared semantics do not create shared source syntax.
+  Parsing and diagnostics stay inside each language. Sharing starts only after checking,
+  at a typed semantic IR with explicit ABI and source spans.</p>
 </div>
+<div class="language-grid" aria-label="Language identities">
+  <div><b>CABOL</b><br>COBOL divisions, data descriptions, paragraphs, and statements.</div>
+  <div><b>PasCard</b><br>Pascal declarations, records, subranges, blocks, and calls.</div>
+  <div><b>AdaBasic</b><br>BASIC declarations, structured IF, SELECT CASE, and explicit predicates.</div>
+  <div><b>CardaLog</b><br>Prolog terms, facts, clauses, directives, and bounded relational evaluation.</div>
+  <div><b>Karda</b><br>A small q/K-inspired array language with q-style application, binding, dictionary lookup, and reduction.</div>
+</div>
+<p>Canonical examples use only their language's comments, strings, calls, declarations,
+and control flow. Foreign syntax is a parser error. A negative conformance corpus proves
+this rule in both directions.</p>
+</section>
 
-<h4>FAM-1 as accepted — the FC01 vesting claim end to end</h4>
-<p>The same claim, post-sign-off, in each language's single canonical surface.
-Compiler semantics are unchanged — every surface produces the same verdict as
-today; only the source surface and the telemetry stamp change.</p>
+<section><h2>Contents</h2><nav class="toc">
+  <a href="#ledger">Design ledger</a><a href="#family">Family-level actions</a>
+  <a href="#fc01">One policy in five languages</a><a href="#cabol">CABOL actions</a>
+  <a href="#pascard">PasCard actions</a><a href="#adabasic">AdaBasic actions</a>
+  <a href="#cardalog">CardaLog actions</a><a href="#karda">Karda actions</a>
+  <a href="#plan">Five-lane implementation plan</a><a href="#astra">Astra escalation gates</a>
+  <a href="#done">Definition of done</a>
+</nav></section>
 
-<p><b>Karda — canonical array + purpose-from-type + named datum binding:</b></p>
-<pre><code><span class="c">% FC01 vesting claim — the only forward surface.
-% purpose: spending — derived from the datum/leg types (LD-K3 phase 2)</span>
+<section id="ledger"><h2>Design ledger</h2>
+<p>The recommendation column records this review. It is not implementation approval.
+Breaking grammar or behavior changes still need the required project sign-off.</p>
+<table><thead><tr><th>Action</th><th>Language</th><th>Corrected design</th><th>Review</th></tr></thead><tbody>
+  <tr><td>FAM-1</td><td>all five</td><td>One parser and one forward surface per language; no token-based routing.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>FAM-2</td><td>all five</td><td>One typed identity rule, with native syntax in each language.</td><td class="revise">Replace old syntax</td></tr>
+  <tr><td>LD-C1</td><td>CABOL</td><td>Explicit fixed/free mode and correct COBOL fixed columns.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-C2</td><td>CABOL</td><td>SET target class comes from its declaration; false values are explicit.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-C3</td><td>CABOL</td><td>Explicit LINKAGE constructor indices; no name or position inference.</td><td class="revise">Replace old design</td></tr>
+  <tr><td>LD-C4</td><td>CABOL</td><td>One documented builtin spelling for each COBOL invocation form.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-C5</td><td>CABOL</td><td>EXIT PERFORM transfers immediately out of the innermost loop.</td><td class="approved">Fix semantics</td></tr>
+  <tr><td>LD-C7</td><td>CABOL</td><td>COPY resolves from its containing source, then explicit copy paths.</td><td class="approved">Approve</td></tr>
+  <tr><td>LD-P2</td><td>PasCard</td><td>One Pascal type section; declarations never select a route.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-P3</td><td>PasCard</td><td>PaymentKeyHash values use an explicit typed constructor.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-P4</td><td>PasCard</td><td>Inclusive Pascal subranges become canonical.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-A2</td><td>AdaBasic</td><td>Unsupported constructs fail during checking at their source span.</td><td class="approved">Approve</td></tr>
+  <tr><td>LD-A3</td><td>AdaBasic</td><td>Ledger operations become explicit BASIC expressions or predicates.</td><td class="revise">Replace old syntax</td></tr>
+  <tr><td>LD-A4</td><td>AdaBasic</td><td>ELSE is optional; END IF stays mandatory.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-D1</td><td>CardaLog</td><td>Bounded typed policy Horn subset, written as Prolog.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-D3</td><td>CardaLog</td><td>Typed Prolog declarations keep modes and determinism separate.</td><td class="reject">Reject old wording</td></tr>
+  <tr><td>LD-D4</td><td>CardaLog</td><td>Typed pkh/1 term; ordinary Prolog atoms remain atoms.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-K1</td><td>Karda</td><td>Document an honest bounded q/K-inspired subset.</td><td class="reject">Reject invented DSL</td></tr>
+  <tr><td>LD-K2</td><td>Karda</td><td>Canonical array grammar is the only product parser.</td><td class="approved">Approve revised</td></tr>
+  <tr><td>LD-K3</td><td>Karda</td><td>Purpose and entry ABI remain explicit.</td><td class="reject">Reject inference</td></tr>
+</tbody></table></section>
 
-<span class="k">entry</span> [datum : VestingDatum; ctx : ScriptContext]
-  <span class="c">* the runtime-provided arguments are EXPLICIT parameters — nothing
-  * ambient, nothing implicit. `datum` arrives as raw Data and is cast
-  * to the typed record; the cast is checked at the boundary and lowers
-  * to a no-op when the shape already matches.</span>
-  <span class="k">cast</span> vd : VestingDatum = datum
+<section id="family"><h2>Family-level actions</h2>
+<h3 class="action" id="fam-1"><span class="id">FAM-1</span>One forward surface per language</h3>
+<div class="card">
+  <p>Each language has one public parser and one checked route. Auxiliary parsers may
+  remain only as migration readers that always issue a located retirement diagnostic.
+  They must not compile product artifacts.</p>
+  <p>The caller selects the language. The compiler does not select a route by scanning
+  tokens. Declarations affect meaning only through documented grammar and typing rules.
+  They never select another parser or lowering implementation.</p>
+  <p>Because the family is unreleased, retired sources are rewritten directly. There is
+  no silent compatibility mode and no legacy flag that changes contract meaning.</p>
+</div>
+<h3 class="action" id="fam-2"><span class="id">FAM-2</span>Shared identity type, native literal syntax</h3>
+<div class="card">
+  <p>A value used as a payment key hash has static type <code>PaymentKeyHash</code>.
+  A literal contains exactly 28 bytes. A name such as <code>ben</code> can refer to a
+  declared value of that type; the compiler never hashes a label to invent an identity.</p>
+  <table><thead><tr><th>Language</th><th>Native design</th><th>Rejected</th></tr></thead><tbody>
+    <tr><td>CABOL</td><td><code>05 BENEFICIARY PIC X(28).</code> with explicit typed LINKAGE binding</td><td>a data name treated as a key without its declaration</td></tr>
+    <tr><td>PasCard</td><td><code>PaymentKeyHash('56 hexadecimal digits')</code></td><td>an undeclared Pascal identifier or plain string</td></tr>
+    <tr><td>AdaBasic</td><td><code>BENEFICIARY AS PaymentKeyHash</code> and a native explicit constructor for constants</td><td>an undeclared BASIC name or plain string</td></tr>
+    <tr><td>CardaLog</td><td><code>pkh('56 hexadecimal digits')</code> in a typed predicate position</td><td>a free atom used as a payment key hash</td></tr>
+  <tr><td>Karda</td><td>a reviewed q-style 28-byte vector literal with explicit <code>PaymentKeyHash</code> type</td><td>a symbol or character vector used as a key</td></tr>
+  </tbody></table>
+  <p class="note">Semantic validation is shared. Spelling is not. The exact AdaBasic
+  and Karda constant spellings are Astra design gates before parser work begins.</p>
+</div></section>
 
-  <span class="k">signed</span>   : vd.beneficiary in ctx.tx.signatories
-  <span class="k">unlocked</span> : ctx.tx.validity.from &gt;= vd.deadline
-  <span class="k">ok</span>       : signed &amp;&amp; unlocked
+<section id="fc01"><h2>One policy in five languages</h2>
+<p>FC01 claim accepts exactly when the spending datum's beneficiary signed and the
+transaction validity lower bound is at least the datum deadline. Every example states
+that same predicate. None adds a signer count, payment amount, authorizer set, or
+deadline range.</p>
+<div class="card decision"><p><b>FC01 codec contract:</b> Plutus V3 supplies one raw
+ScriptContext. The standard V3 codec checks Spending constructor tag 1. Its field 1 is
+Maybe Datum; Just constructor tag 0 field 0 contains the datum. The FC01 datum codec
+accepts only constructor tag 0 with field 0 as a 28-byte PaymentKeyHash and field 1 as
+an integer PosixTime. Missing, extra, wrong-tag, and wrong-type shapes reject. Each
+source below imports the ledger codec and declares this datum codec in its own language.
+A decoder name alone never creates a schema.</p></div>
 
-  <span class="k">require</span>[<span class="s">"vesting claim failed"</span>] ok</code></pre>
-<p><i>`vd : VestingDatum = datum` is the cast the reviewer asked for: explicit in
-the source for the human reader; the lowering emits the boundary check and, when
-the shape matches, nothing else — a semantic no-op that costs nothing at
-runtime.</i></p>
-<p><i>Absorbed from narrowing</i>: the named datum-record binding (replacing the
-positional <code>datum`beneficiary</code> projection) and the bounds branding;
-<i>absorbed from constr-casing</i>: field access in the same case as the datum
-constructor. Today's file (<code>claim.karda</code>) is already almost this —
-FAM-1 adds the typed datum header and retires the purpose comment.</p>
+<h3>CABOL</h3>
+<pre><code>       IDENTIFICATION DIVISION.
+       CONTRACT-ID. FAMILY-VESTING-CLAIM.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT CONSTRUCTOR-INDEX 0.
+          05 SCRIPT-TRANSACTION FIELD-INDEX 0.
+          05 REDEEMER           FIELD-INDEX 1.
+          05 SCRIPT-INFO        FIELD-INDEX 2.
+             10 SPENDING-INFO CONSTRUCTOR-INDEX 1.
+                15 SPENDING-UTXO FIELD-INDEX 0.
+                15 DATUM-MAYBE   FIELD-INDEX 1.
+                   20 DATUM-JUST CONSTRUCTOR-INDEX 0.
+                      25 VESTING-DATA FIELD-INDEX 0
+                         CONSTRUCTOR-INDEX 0.
+                         30 BENEFICIARY FIELD-INDEX 0 PIC X(28).
+                         30 DEADLINE FIELD-INDEX 1 PIC S9(18) COMP-5.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       CLAIM.
+           VALIDATE SIGNATURE OF BENEFICIARY.
+           VALIDATE TIME-RANGE IS AT OR AFTER DEADLINE.
+           ACCEPT.
+       END CONTRACT FAMILY-VESTING-CLAIM.</code></pre>
 
-<p><b>PasCard — one type section with subranges and sets:</b></p>
-<pre><code><span class="k">program</span> VestingClaim;
-<span class="k">params</span> Context;
+<h3>PasCard</h3>
+<pre><code>program FamilyVestingClaim;
+uses PlutusV3;
+plutus v3;
+purpose spending;
+params RawContext: Data;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+var
+  Context: ScriptContext;
+  ClaimDatum: VestingDatum;
+  VestingDatumCodec: DataCodec;
+begin
+  VestingDatumCodec := RecordCodec(0);
+  AddField(VestingDatumCodec, 0, 'beneficiary', PaymentKeyHashCodec);
+  AddField(VestingDatumCodec, 1, 'deadline', PosixTimeCodec);
+  Context := DecodeScriptContext(RawContext, Spending);
+  ClaimDatum := Decode(SpendingDatum(Context), VestingDatumCodec);
+  require(Context.Tx.SignedBy(ClaimDatum.beneficiary));
+  require(Context.Validity.StartsAtOrAfter(ClaimDatum.deadline));
+  accept
+end.</code></pre>
 
-<span class="k">type</span>
-  VestingDatum = <span class="k">record</span>
-    Beneficiary: PaymentKeyHash;
-    Deadline: ClaimWindow;   <span class="c">{ the field is RANGE-CONSTRAINED by its type }</span>
-  <span class="k">end</span>;
-  ClaimWindow = <span class="k">subrange</span> 0 <span class="k">..</span> 1000000;   <span class="c">{ LD-P4: promoted }</span>
-  Authorizers = <span class="k">set of</span> PaymentKeyHash <span class="k">max 3</span>;
+<h3>AdaBasic</h3>
+<pre><code>CONTRACT FamilyVestingClaim
+TARGET Cardano.PlutusV3
+IMPORT Cardano.PlutusV3
+TYPE VestingDatum
+  BENEFICIARY AS PaymentKeyHash
+  DEADLINE AS PosixTime
+END TYPE
+VALIDATOR Claim SPENDING
+PARAMETER RawContext AS Data
+DIM Ctx AS ScriptContext
+DIM ClaimDatum AS VestingDatum
+DIM VestingDatumCodec AS DataCodec
+LET VestingDatumCodec = RECORD_CODEC(0)
+CALL ADD_FIELD(VestingDatumCodec, 0, "BENEFICIARY", PAYMENT_KEY_HASH_CODEC)
+CALL ADD_FIELD(VestingDatumCodec, 1, "DEADLINE", POSIX_TIME_CODEC)
+LET Ctx = DECODE_SCRIPT_CONTEXT(RawContext, SPENDING)
+LET ClaimDatum = DECODE(SPENDING_DATUM(Ctx), VestingDatumCodec)
+REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, ClaimDatum.Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.ValidityLower, ClaimDatum.Deadline)
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
 
-<span class="k">begin</span>
-  <span class="k">require</span> Context.Tx.SignedBy(VestingDatum.Beneficiary);
-  <span class="k">require</span> Context.Validity.StartsAtOrAfter(VestingDatum.Deadline);
-  <span class="k">require</span> Context.Tx.Signatories.Within(Authorizers);
-  <span class="k">accept</span>;
-<span class="k">end</span>.
-
-<span class="c">{ provenance: route=canonical, absorbed=[subranges, sets] }</span></code></pre>
-<p><b>What the two promoted types do:</b> <code>ClaimWindow</code> range-constrains
-the datum's deadline field to 0..1000000 — the type carries the bound the
-contract previously had to re-check by hand. <code>Authorizers</code> is the
-FC03-style authorized-signer set: <code>Signatories.Within(Authorizers)</code>
-requires every tx signatory to be a member (max 3 keys, matching the census
-bound), replacing a hand-rolled member-and-count pair.</p>
-
-<p><b>AdaBasic — thresholds and ledger paths as first-class checks:</b></p>
-<pre><code>       PROCEDURE DIVISION.
-      * LD-A3 sketch: the check verbs below are the PROPOSED canonical
-      * vocabulary (ported from the narrowing surface's predicate set).
-      * The names are the CONTRACT'S OWN data names (Beneficiary,
-      * Outputs, Deadline) — not fixed keywords. The exact verb
-      * spellings are the design work LD-A3 signs off on: the survey
-      * must first enumerate every narrowing predicate, then map each
-      * to a canonical check.
-           VALIDATE SIGNATORY-COUNT-AT-LEAST 2
-           VALIDATE VALUE-PAID-TO-AT-LEAST Beneficiary 40
-           VALIDATE LEDGER-PATH Context.Tx.Outputs
-                TO Datum.Beneficiary
-           VALIDATE TIME-RANGE STARTS-AT-OR-AFTER Deadline
-           ACCEPT</code></pre>
-
-<p><b>CardaLog — bounded typed policy Horn as the surface, modes visible:</b></p>
-<pre><code>:- plutus(v3).
-:- bounded_policy_horn(depth(2), enrolled([signer/1, valid_from/2])).
-:- mode signer(in) is semidet.               <span class="c">{ LD-D3 Option A }</span>
-:- mode valid_from(in, out) is det.
+<h3>CardaLog</h3>
+<pre><code>% A named Prolog rule holds exactly when the claim policy holds.
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- validator(claim/1).
+:- purpose(claim/1, spending).
+:- argument(claim/1, 1, script_context, in).
+:- constructor(vesting_datum/2, 0).
+:- field(vesting_datum/2, 1, beneficiary, payment_key_hash, data_bytes).
+:- field(vesting_datum/2, 2, deadline, posix_time, data_integer).
+:- traversal_bound(member/2, input_length(2)).
 
 claim(Ctx) :-
-    datum(D, vesting_datum(Beneficiary, Deadline)),
-    signer(Beneficiary),
-    validity_from(Tx, From), From &gt;= Deadline.
+    script(Ctx, spending(_Ref, just(Datum))),
+    datum(Datum, vesting_datum(Beneficiary, Deadline)),
+    tx(Ctx, Tx),
+    signatories(Tx, Signers),
+    member(Beneficiary, Signers),
+    validity_from(Tx, From),
+    From &gt;= Deadline.</code></pre>
 
-<span class="c">{ artifact telemetry: route=canonical, brand=bounded-policy-horn }</span></code></pre>
+<h3>Karda</h3>
+<pre><code>/ q-style comments and application; proposed entry schema needs Astra review
+imports:`PlutusV3;
+purpose:`spending;
+entry:`claim;
+abi:(enlist `rawCtx)!enlist `Data;
+traversal:(enlist `signatories)!enlist `inputLength;
+datumCodec:(`constructor`fields`types`indices)!(0;`beneficiary`deadline;`PaymentKeyHash`PosixTime;0 1);
+claim: {[rawCtx]
+  ctx:decode[`PlutusV3ScriptContext;rawCtx];
+  rawDatum:spendingDatum[ctx];
+  datum:decode[datumCodec;rawDatum];
+  beneficiary:datum[`beneficiary];
+  deadline:datum[`deadline];
+  tx:ctx[`tx];
+  signers:tx[`signatories];
+  validity:tx[`validity];
+  from:validity[`from];
+  signed:beneficiary in signers;
+  unlocked:from&gt;=deadline;
+  require["vesting claim failed";signed&amp;unlocked]
+ }</code></pre>
+<p class="small">CABOL CONSTRUCTOR-INDEX, the PasCard and AdaBasic codec APIs,
+the CardaLog directives, and the Karda entry/schema values are proposed extensions.
+They use each host language's syntax, but still require the named Astra grammar reviews
+before implementation. They are shown here because every ABI choice must be visible.</p>
+</section>
 
-<p><b>What disappears</b>: the auxiliary entry points, route selection by token
-sniffing, the <code>purpose:</code> header, and the third AdaBasic surface.
-<b>What is recorded</b>: one provenance line per artifact (which surface last
-compiled it) — no migration window, no flags: nothing has been released, so
-sources on retired surfaces are rewritten, not migrated. <b>What does not
-change</b>: the compiled verdicts.</p>
+<section id="cabol"><h2>CABOL actions</h2>
+<p>CABOL stays COBOL-shaped. Its compiler may lower to the family IR, but its source
+uses COBOL divisions, level numbers, data descriptions, statements, paragraphs, and
+fixed or free source formats.</p>
+
+<h3 class="action" id="ld-c1"><span class="id">LD-C1</span>Explicit source format and correct fixed columns</h3>
+<div class="card">
+  <p>Replace the current “star before column 20” heuristic. In fixed form, columns 1–6
+  are the sequence area, column 7 is the indicator area, columns 8–11 are Area A, and
+  columns 12–72 are Area B. A fixed-form comment has <code>*</code> in column 7.
+  Multiplication in Area B remains multiplication. The CLI selects fixed or free
+  explicitly; indentation never changes the mode.</p>
+  <pre><code>123456789012345678901234567890
+      * This is a fixed-form comment.
+       PROCEDURE DIVISION.
+       MAIN.
+           COMPUTE WS-TOTAL = WS-A * WS-B.
+           GOBACK.</code></pre>
+  <p>A format error reports the selected mode, line, column, and required area. If free
+  form is not implemented in this work order, requesting it fails clearly.</p>
 </div>
 
-<h3 class="action" id="fam-2"><span class="id">FAM-2</span>Shared identity-literal discipline
-<span class="tag">synthesis of LD-P3 · LD-D4</span></h3>
+<h3 class="action" id="ld-c2"><span class="id">LD-C2</span>SET target classes are explicit</h3>
 <div class="card">
-<p><b>Change:</b> a key hash is <i>always</i> a validated
-<code>pkh("hex")</code> literal and <i>never</i> a bare identifier or free atom.
-Today a bare label silently forges an identity — it compiles, and only the
-resulting policy hash tells you it pointed at nothing.</p>
+  <p>Keep COBOL's specialized <code>SET</code>. An <code>INDEXED BY</code> item accepts
+  an integer. An 88-level condition name accepts TRUE or FALSE. Ordinary data uses
+  MOVE or COMPUTE. Target classification comes from the declaration.</p>
+  <pre><code>       01 WS-STATUS PIC X.
+          88 IS-OK VALUE "Y"
+             WHEN SET TO FALSE IS "N".
+       01 ITEMS OCCURS 10 TIMES INDEXED BY ITEM-INDEX.
+          05 ITEM-CODE PIC X(10).
 
-<span class="lbl today">Today — silent identity forgery</span>
-<pre><code><span class="c">% CardaLog (FC05/FC06 style): bare atoms denote key hashes</span>
-beneficiary(ben).          <span class="c">% "ben" is not a key — accepted anyway</span>
-allow(X) :- signer(X).
-
-<span class="c">% PasCard: bare label as a PKH</span>
-<span class="k">require</span> Context.Tx.SignedBy(ben);   <span class="c">% compiles; hashes to nothing real</span></code></pre>
-
-<span class="lbl prop">Proposed — validated identity literals</span>
-<pre><code>beneficiary(pkh(<span class="s">"a2121399..."</span>)).   <span class="c">% parse-time validated: 28-byte hex</span>
-allow(X) :- signer(X), X = beneficiary.
-
-<span class="c">% PasCard equivalent:</span>
-<span class="k">require</span> Context.Tx.SignedBy(pkh(<span class="s">"a2121399..."</span>));</code></pre>
-
-<pre><code><span class="c">% after sign-off, the old forms are parse errors:</span>
-beneficiary(ben).
-<span class="c">% ~~ error: [PARSE-IDENT] free atom "ben" cannot denote a key hash;</span>
-<span class="c">%            use pkh("hex") — see docs/IDENTITY-LITERALS.md</span></code></pre>
-
-<p class="impact"><b>Impact:</b> breaks every teaching example that uses
-<code>alice</code>/<code>ben</code>-style atoms for keys (the shared examples and
-the Karda/AdaBasic teaching-atom sets). Migration: the examples move to
-<code>pkh("…")</code>; a <code>--legacy-atoms</code> escape hatch could keep the
-teaching corpus compiling with a loud migration diagnostic, if sign-off wants it.</p>
+       MOVE 42 TO WS-COUNT.
+       SET ITEM-INDEX TO 3.
+       SET IS-OK TO TRUE.
+       SET IS-OK TO FALSE.</code></pre>
+  <p><code>SET WS-COUNT TO 42</code> is rejected. FALSE is accepted only when the
+  condition declaration supplies its false value. The compiler never synthesizes zero
+  or an empty byte string.</p>
 </div>
 
-<!-- ================================================================ -->
-<h2>CABOL actions (root language)</h2>
-
-<h3 class="action" id="ld-c1"><span class="id">LD-C1</span>Fixed-form column cliff — loud diagnostic</h3>
+<h3 class="action" id="ld-c3"><span class="id">LD-C3</span>Explicit LINKAGE constructor binding</h3>
 <div class="card">
-<p><b>Change:</b> the lexer treats a <code>*</code> before column 20 as a comment
-(the COBOL fixed-form rule). Any statement text that lands before column 20 is
-therefore silently swallowed. This action re-anchors level/comment recognition to
-the statement and adds a loud diagnostic when the fixed-form reading fails.</p>
-
-<span class="lbl today">Today — the column cliff eats the line</span>
-<pre><code>      IDENTIFICATION DIVISION.
-      PROCEDURE DIVISION.
-      MAIN.
-          DISPLAY <span class="s">"start"</span>
-  * 2 COMPUTE-X = TOTAL * 2        <span class="c">* ← col 2: this line is a COMMENT</span>
-          DISPLAY <span class="s">"end"</span>            <span class="c">* ← runs, and the compute never existed</span></code></pre>
-<p>The parser sees two DISPLAYs with nothing between them; the missing-arithmetic
-failure shows up downstream as an unrelated syntax error. The L5 remediation
-(75fa80580) added the explanation <i>when</i> a parse error occurs — this action
-makes the cliff itself loud at the source.</p>
-
-<span class="lbl prop">Proposed — statement-anchored, loud at the cliff</span>
-<pre><code>error: [PARSE-COLUMN-CLIFF] line 4 col 2: '*' before column 20 starts a
-       fixed-form comment; this statement is being skipped. Indent past
-       column 20, or switch the file to free-form with
-       '&gt;&gt; SOURCE FORMAT FREE'.
-  * 2 COMPUTE-X = TOTAL * 2
-  ^</code></pre>
-
-<p class="note"><b>REFINE caveat (from the review):</b> naive removal of the
-column rule creates a grammar ambiguity with level numbers (01–49, 66, 77, 88 are
-only level markers when they START before column 20). The action therefore
-re-anchors recognition to the statement start, not blind removal — the
-implementation needs the ambiguity resolved deliberately.</p>
-<p class="impact"><b>Impact:</b> behavioral. Sources that (accidentally) rely on
-the cliff to comment out statements change behavior — but the campaign's L5/L13
-work already treats that silence as a defect. Migration: none; the diagnostic is
-the migration.</p>
+  <p>Each Plutus constructor field has an explicit zero-based <code>FIELD-INDEX</code>.
+  <code>CONSTRUCTOR-INDEX</code> asserts the tag of the current Data node; it does not
+  select a field or insert another wire node merely because the COBOL source uses a
+  group level. Names are labels for humans. Names, prefixes, declaration order, and list position do
+  not bind a ledger role. Missing, duplicate, or out-of-range indices are located check
+  errors. Reordering declarations while preserving indices must preserve runtime behavior
+  and ABI; source maps must follow the reordered source.</p>
 </div>
 
-<h3 class="action" id="ld-c2"><span class="id">LD-C2</span>Retire <code>SET id TO operand</code></h3>
+<h3 class="action" id="ld-c4"><span class="id">LD-C4</span>Canonical builtin registry</h3>
 <div class="card">
-<p><b>Change:</b> <code>SET</code> keeps exactly one writer form — the 88-level
-condition writer <code>SET id TO TRUE</code> / <code>SET id TO FALSE</code>.
-The general assignment form <code>SET id TO operand</code> is retired;
-<code>MOVE</code>/<code>COMPUTE</code> are the assignment statements. The docs
-(<code>docs/MOVE-vs-SET.md</code>) must match the grammar after sign-off.</p>
-
-<span class="lbl today">Today — two SETs, one meaning</span>
-<pre><code>      * the 88-level writer (condition-name form):
-           SET IS-CLAIMABLE TO TRUE
-
-      * the general assignment (operand form):
-           SET WS-COUNT TO 42              <span class="c">* compiles</span>
-           SET WS-NAME TO WS-SOURCE        <span class="c">* compiles</span>
-
-      * ...but the 88-level form is also operand-shaped, so the grammar
-      * accepts ambiguity the docs have to explain away</code></pre>
-
-<span class="lbl prop">Proposed — 88-writer only</span>
-<pre><code>      * condition flip stays:
-           SET IS-CLAIMABLE TO TRUE
-
-      * assignments move to their proper verbs:
-           MOVE 42 TO WS-COUNT
-           MOVE WS-SOURCE TO WS-NAME
-           COMPUTE WS-TOTAL = WS-A + WS-B
-
-      * after sign-off, the operand form is a parse error:
-           SET WS-COUNT TO 42
-<span class="c">% ~~ error: [PARSE-SET-OPERAND] SET writes 88-level conditions with
-%            TRUE/FALSE; use MOVE or COMPUTE for assignment</span></code></pre>
-
-<p class="impact"><b>Impact:</b> breaking. Every <code>SET id TO operand</code>
-migrates to <code>MOVE</code>/<code>COMPUTE</code> — a mechanical rewrite the
-migrator can do. <code>docs/MOVE-vs-SET.md</code> currently documents both forms;
-it must be rewritten to match the retirement.</p>
+  <p>Publish one spelling for each builtin in each COBOL invocation form. Recommended
+  SHA-256 forms are:</p>
+  <pre><code>       MOVE FUNCTION SHA-256(WS-MESSAGE) TO WS-DIGEST.
+       CALL "sha256" USING WS-MESSAGE RETURNING WS-DIGEST.</code></pre>
+  <p>FUNCTION identifiers follow COBOL identifier case rules. CALL strings are exact
+  values. Parser, checker, lowering, and manual consume one registry; they do not
+  normalize hyphens, underscores, or abbreviations into hidden aliases.</p>
 </div>
 
-<h3 class="action" id="ld-c3"><span class="id">LD-C3</span>LINKAGE role binding by recognized name</h3>
+<h3 class="action" id="ld-c5"><span class="id">LD-C5</span>EXIT PERFORM exits immediately</h3>
 <div class="card">
-<p><b>Change:</b> LINKAGE roles (script context, datum fields, signatories) bind
-by their recognized structure names. The positional fallback that silently binds
-whatever happens to be in the matching slot must diagnose instead.</p>
-
-<span class="lbl today">Today — silent positional fallback</span>
-<pre><code>       LINKAGE SECTION.
-       01 SCRIPT-CONTEXT.
-          05 VESTING-TRANSACTION.
-             10 SCR-SIGNATORIES OCCURS 10 TIMES.
-       <span class="c">* role resolved by position; a reordered declaration silently</span>
-       <span class="c">* binds SCR-RANGE-START where the deadline was expected</span>
-           VALIDATE TIME-RANGE IS AFTER DEADLINE-TIMESTAMP.</code></pre>
-
-<span class="lbl prop">Proposed — name binding, loud fallback</span>
-<pre><code>       LINKAGE SECTION.
-       01 SCRIPT-CONTEXT.
-          05 VESTING-TRANSACTION.
-             10 SCR-SIGNATORIES OCCURS 10 TIMES.
-                15 SCR-SIGNATORY-PKH PIC X(56).
-             10 SCR-VALID-RANGE.
-                15 SCR-RANGE-START  PIC S9(18) COMP-5.
-       <span class="c">* role bound BY NAME: SCR-RANGE-START is recognized as the</span>
-       <span class="c">* validity-range start role; the declaration is checked</span>
-
-<span class="c">% the recognized-role table is the binding authority:</span>
-<table class="mini">
-  <tr><th>role name</th><th>expected declaration shape</th></tr>
-  <tr><td>signatories</td><td>x OCCURS n · PIC X(56)</td></tr>
-  <tr><td>validity-range-start</td><td>PIC S9(18) COMP-5</td></tr>
-  <tr><td>beneficiary-pkh</td><td>PIC X(56)</td></tr>
-  <tr><td>deadline-timestamp</td><td>PIC S9(18) COMP-5</td></tr>
-</table>
-
-<span class="c">% reordered declarations bind by NAME — position is irrelevant:</span>
-       01 SCRIPT-CONTEXT.
-          05 VESTING-TRANSACTION.
-             10 SCR-VALID-RANGE.
-                15 SCR-RANGE-START  PIC S9(18) COMP-5.   <span class="c">* first — still binds</span>
-             10 SCR-SIGNATORIES OCCURS 10 TIMES.
-                15 SCR-SIGNATORY-PKH PIC X(56).
-
-<span class="c">% when name binding fails, the fallback must diagnose:</span>
-error: [LINKAGE-ROLE-FALLBACK] DEADLINE-TIMESTAMP did not match a
-       recognized role by name; fell back to positional binding —
-       verify field order or rename to a recognized role
-       (recognized: BENEFICIARY-PKH, DEADLINE-TIMESTAMP, SCR-RANGE-START)</code></pre>
-
-<p class="impact"><b>Impact:</b> behavioral. Reordered LINKAGE declarations
-currently compile and bind by slot; after sign-off they either bind by name or
-emit the fallback diagnostic. No valid by-name source changes behavior.</p>
-</div>
-
-<h3 class="action" id="ld-c4"><span class="id">LD-C4</span>One canonical builtin spelling</h3>
-<div class="card">
-<p><b>Change:</b> each builtin has exactly one canonical spelling. Aliases are
-refused at parse time. CALL/FUNCTION positional forms stay (those are the verbs,
-not spellings). Today <code>PLUTUS-UPLC-V3</code>-style alias spellings are
-already refused for COMPILER-TARGET; this extends the same discipline to
-builtins.</p>
-
-<span class="lbl today">Today — aliases accumulate silently</span>
-<pre><code>      * three spellings, one builtin — all accepted:
-           CALL <span class="s">"sha256"</span>
-           CALL <span class="s">"SHA-256"</span>
-           CALL <span class="s">"sha2_256"</span>
-      * ...and the FUNCTION surface adds more:
-           FUNCTION <span class="s">"SHA2-256"</span>(WS-MSG)</code></pre>
-
-<span class="lbl prop">Proposed — canonical + refused aliases</span>
-<pre><code>           CALL <span class="s">"sha256"</span>                        <span class="c">* canonical — accepted</span>
-           CALL <span class="s">"SHA-256"</span>
-<span class="c">% ~~ error: [PARSE-BUILTIN-SPELLING] "SHA-256" is not the canonical
-%            spelling; use CALL "sha256" (docs/BUILTINS.md)</span></code></pre>
-
-<p class="impact"><b>Impact:</b> behavioral. Sources using alias spellings must
-move to the canonical name (mechanical). The canonical spellings registry is
-already implicit in the dispatch table (<code>src/cps/transform.ml</code>);
-sign-off promotes it to a documented, enforced standard.</p>
-</div>
-
-<h3 class="action" id="ld-c5"><span class="id">LD-C5</span><code>EXIT PERFORM</code> becomes a compile error</h3>
-<div class="card">
-<p><b>Change:</b> <code>EXIT PERFORM</code> compiles today as a
-<i>documented no-op</i> — the docs say so, and runtime verification confirms it
-(the phrase never appears in the lowered artifact). Until the lowering actually
-implements the exit, the statement is a lie that compiles. This action makes it a
-compile error — the honest state — until a real exit lowering lands.</p>
-
-<span class="lbl today">Today — a documented no-op</span>
-<pre><code>           PERFORM UNTIL WS-DONE
+  <p><code>EXIT PERFORM</code> transfers directly to the statement after the innermost
+  enclosing <code>END-PERFORM</code>. Statements later in the same iteration do not run.
+  Outside a PERFORM it is a located error.</p>
+  <pre><code>           PERFORM UNTIL WS-DONE
                IF WS-ABORT
-                   EXIT PERFORM          <span class="c">* compiles; does NOT exit</span>
+                   EXIT PERFORM
                END-IF
                ADD 1 TO WS-STEPS
            END-PERFORM.</code></pre>
-<pre><code><span class="c">% the lowered artifact contains neither a conditional branch nor an
-% exit — the loop runs to completion exactly as if EXIT PERFORM were
-% absent. runtime-verified: the phrase never appears in the UPLC.</span></code></pre>
-
-<span class="lbl prop">Proposed phase 1 — compile error</span>
-<pre><code>           EXIT PERFORM
-<span class="c">% ~~ error: [CPS-EXIT-PERFORM-UNIMPLEMENTED] EXIT PERFORM does not
-%            lower to an exit today; restructure the loop condition or
-%            use GO TO/next-statement semantics (docs/LOOPS.md)</span></code></pre>
-<span class="lbl prop">Proposed phase 2 — a real exit lowering, then the statement returns</span>
-<p>Once the exit semantics are signed off, <code>EXIT PERFORM</code> lowers to a
-loop break: the loop body gains a break continuation and the exit lowers to
-<code>continue-after-loop(unit)</code> —</p>
-<pre><code><span class="c">% source after phase 2:</span>
-           PERFORM UNTIL WS-DONE
-               IF WS-ABORT
-                   EXIT PERFORM        <span class="c">* now lowers to break(k_loop)</span>
-               END-IF
-               ADD 1 TO WS-STEPS
-           END-PERFORM.
-
-<span class="c">% lowered sketch (CPS):</span>
-       TLetCont(k_loop, [],               <span class="c">* break target: skip the rest</span>
-         TIf(test_abort,
-           TContApp(k_break, [unit]),     <span class="c">* EXIT PERFORM → break</span>
-           body_then_loop))
-       TLetCont(k_break, [], after_loop)  <span class="c">* exit lands after the loop</span></code></pre>
-<p>The phase 1 error is what makes phase 2 safe: no source can depend on the
-no-op when the real exit arrives.</p>
-
-<p class="impact"><b>Impact:</b> behavioral. Every source containing
-<code>EXIT PERFORM</code> stops compiling — the honest state, since the
-statement never did anything. Migration: restructure loops to express the exit
-in the UNTIL condition.</p>
+  <p>Lowering represents the transfer as structured control. A flag checked only at the
+  next iteration boundary is insufficient.</p>
 </div>
 
-<h3 class="action" id="ld-c7"><span class="id">LD-C7</span>COPYBOOK resolution relative to the contract</h3>
+<h3 class="action" id="ld-c7"><span class="id">LD-C7</span>Deterministic COPY resolution</h3>
 <div class="card">
-<p><b>Change:</b> <code>cabol preprocess</code> resolves COPY targets against the
-contract's own directory first, then explicit <code>--copy-dirs</code> — never
-the process working directory. Runtime-verified (V8): resolution is cwd-relative
-today, so the same contract compiles from one directory and fails from another.</p>
+  <p>A COPY first searches the directory of the file that contains that COPY. Nested
+  copybooks resolve relative to themselves. Explicit <code>-I</code> and
+  <code>--copy-path</code> directories follow in command-line order. The process working
+  directory is not an implicit search path.</p>
+  <p>A missing COPY diagnostic lists the name and complete ordered search path. Missing
+  and circular COPY failures publish no partial output.</p>
+</div></section>
 
-<span class="lbl today">Today — depends on where you stand</span>
-<pre><code><span class="c">% layout:  contracts/payment.cabol  →  COPY payment_types.
-%          contracts/payment_types.cpy</span>
-
-$ cd ~/project &amp;&amp; cabol compile contracts/payment.cabol
-   <span class="c">* Copybook not found: payment_types     ← cwd is ~/project</span>
-
-$ cd ~/project/contracts &amp;&amp; cabol compile payment.cabol
-   <span class="c">* compiles                              ← cwd happens to match</span></code></pre>
-
-<span class="lbl prop">Proposed — resolve against the contract</span>
-<pre><code>$ cd ~ &amp;&amp; cabol compile ~/project/contracts/payment.cabol
-   <span class="c">* resolution order: (1) the contract's directory,
-     (2) explicit --copy-dirs, (3) error — never the process cwd</span>
-
-$ cabol compile contracts/payment.cabol --copy-dirs shared-copybooks
-   <span class="c">* explicit dirs second</span></code></pre>
-
-<p class="impact"><b>Impact:</b> behavioral. Build scripts that rely on running
-from the directory containing the copybooks keep working; scripts that relied on
-the cwd accident must pass <code>--copy-dirs</code>. The Roundtrip/family suites
-already pass <code>copy_dirs</code> explicitly, so the test corpus is
-compatible.</p>
-</div>
-
-<!-- ================================================================ -->
-<h2>Karda actions</h2>
-
-<h3 class="action" id="ld-k1"><span class="id">LD-K1</span>Commit to real-k semantics, or rename the honest fragment</h3>
+<section id="pascard"><h2>PasCard actions</h2>
+<p>PasCard stays Pascal-shaped. Types live in a Pascal type section. Records,
+subranges, sets, typed constants, begin/end blocks, calls, and semicolons keep their
+Pascal roles.</p>
+<h3 class="action" id="ld-p2"><span class="id">LD-P2</span>One Pascal type section</h3>
 <div class="card">
-<p><b>Change:</b> Karda ships a k-style interface whose grammar is complete but
-whose algebra is only partially lowered — full-grammar surface + partial algebra
-+ loud refusals is the worst contract for a user who actually wants k. Sign-off
-picks one of two products:</p>
-
-<span class="lbl dec">Option A — commit to real k</span>
-<pre><code><span class="c">% what full k would look like — constructs that today refuse
-% (E2213/E2219-class) would lower:</span>
-policy Escrow
-  witness  depositor : key
-  witness  recipient : key
-  invariant sig : depositor ∈ signatories       <span class="c">* join over sigs</span>
-  invariant slot ≥ deadline                     <span class="c">* meet over the time order</span>
-  case redeemer of
-    claim  → require slot ≥ deadline ∧ signed(recipient)
-    refund → require slot &lt; deadline ∧ signed(depositor)
-  <span class="c">% no refusals: the algebra (join/meet/witness) completes the
-  % fragments that today emit E2213/E2219</span></code></pre>
-<pre><code>$ karda compile policy.k      <span class="c">% multi-release: lattice algebra, witness
-                              % composition, purpose-from-type projection</span></code></pre>
-
-<span class="lbl dec">Option B — rename the honest fragment</span>
-<pre><code><span class="c">% the current partial surface is renamed to what it is — a bounded
-% policy fragment — and the k name is reserved:</span>
-karda compile policy.k
-<span class="c">% ~~ error: [KARD-K-RESERVED] the .k surface expects full k semantics;
-%            use karda compile --policy (bounded fragment) or write
-%            canonical-array syntax</span></code></pre>
-
-<p class="impact"><b>Impact:</b> product-shaping. Option A is a roadmap; Option B
-is a rename + docs + diagnostics. Either resolves the worst contract: a surface
-named k that refuses most of k.</p>
-</div>
-
-<h3 class="action" id="ld-k2"><span class="id">LD-K2</span>Canonical-array as the only forward surface</h3>
-<div class="card">
-<p><b>Change (revised per user direction 2026-09-14 — nothing has been released,
-so there is no migration window):</b> the canonical-array surface becomes the only
-surface. The narrowing, constr-case, script-argument, and vector surfaces are
-removed outright — no flags, no grace period. Their syntax is preserved in the
-repository history and in the migration notes that document the rewrite.</p>
-
-<span class="lbl today">Today — four live surfaces</span>
-<pre><code><span class="c">% canonical-array (forward):</span>
-signed:   datum`beneficiary in tx`signatories
-
-<span class="c">% narrowing surface (also forward):</span>
-datum(D, vesting_datum(Beneficiary, Deadline)),
-signatories(Tx, Signers), member(Beneficiary, Signers)
-
-<span class="c">% script-argument / vector surfaces (also forward):</span>
-<span class="c">%   ...each with its own route selection and telemetry</span></code></pre>
-
-<span class="lbl prop">Proposed — one surface, the rest deleted</span>
-<pre><code>$ karda compile claim.karda
-   <span class="c">* the only accepted surface</span>
-
-$ karda compile port-narrowing.clog
-<span class="c">% ~~ error: [KARD-SURFACE-RETIRED] the narrowing surface was removed;
-%            see docs/migrations/narrowing-to-canonical.md for the
-%            rewrite of each construct</span></code></pre>
-<p>The reference manual keeps the surface-status table, with every auxiliary
-row simply reading <b>removed</b> — the honest record of the consolidation, not
-a transition state.</p>
-
-<p class="impact"><b>Impact:</b> breaking for auxiliary-surface sources. Each
-removed surface gets a migration note (per-construct rewrite table); sources on
-them are rewritten. No flags, no windows, no telemetry-based migration map —
-nothing has shipped, so there is nothing to migrate <i>to</i> compatibility
-for.</p>
-</div>
-
-<h3 class="action" id="ld-k3"><span class="id">LD-K3</span>Purpose-from-type is the endpoint</h3>
-<div class="card">
-<p><b>Change:</b> the purpose of a Karda script is derived from its declared
-types (the type-directed route already exists). The explicit
-<code>purpose:</code> header survives one release as a cross-check — a mismatch
-between the header and the derived purpose is a loud error — and then retires.</p>
-
-<span class="lbl today">Today — header and types can disagree silently</span>
-<pre><code><span class="c">% purpose header claims spending:</span>
-<span class="c">% purpose: spending</span>
-<span class="k">type</span> MyPolicy = ...
-<span class="c">% ...but the declared operations lower to a minting policy — the
-% header is stale and nothing complains</span></code></pre>
-
-<span class="lbl prop">Proposed — cross-check, then retire</span>
-<pre><code><span class="c">% phase 1 (cross-check):</span>
-<span class="c">% purpose: spending</span>
-<span class="c">% ~~ error: [KARD-PURPOSE-MISMATCH] purpose header says 'spending' but
-%            the declared types derive 'minting'; fix the header</span>
-
-<span class="c">% phase 2 (endpoint — the header is gone):</span>
-<span class="k">type</span> MyPolicy = ...
-<span class="c">% purpose is derived from the types; nothing to disagree with</span></code></pre>
-
-<p class="impact"><b>Impact:</b> phase 1 is behavioral (new error for stale
-headers); phase 2 removes the header from the grammar (breaking).
-Contingent on LD-K2's canonical-surface decision, since the header only exists
-on the non-canonical surfaces' route selection.</p>
-</div>
-
-<!-- ================================================================ -->
-<h2>PasCard actions</h2>
-
-<h3 class="action" id="ld-p2"><span class="id">LD-P2</span>Merge the type sections into one grammar</h3>
-<div class="card">
-<p><b>Change:</b> PasCard's type declarations are split across grammar sections
-(subranges, sets, consts, actions) and route selection currently sniffs tokens to
-pick the section. This action merges them into one type grammar and moves route
-selection from token sniffing to semantics (the parsed type declarations decide
-the route).</p>
-
-<span class="lbl today">Today — sections split, route sniffed</span>
-<pre><code><span class="k">program</span> Vesting;
-<span class="k">params</span> Context;
-<span class="k">type</span> VestingDatum <span class="k">record</span>
-  beneficiary: PaymentKeyHash;
-  deadline: Integer;
-<span class="k">end</span>;
-<span class="c">% sets live in their own section:</span>
-<span class="k">type</span> Authorized <span class="k">set of</span> PaymentKeyHash <span class="k">max 3</span>;
-<span class="c">% subranges live in yet another (OX-E10) section:</span>
-<span class="c">%   ...and the route is chosen by sniffing which section fired first</span></code></pre>
-
-<span class="lbl prop">Proposed — one type grammar, semantic routing</span>
-<pre><code><span class="k">program</span> Vesting;
-<span class="k">params</span> Context;
-<span class="k">type</span>
-  VestingDatum  <span class="k">record</span>
+  <pre><code>type
+  VestingDatum = record
     beneficiary: PaymentKeyHash;
-    deadline: Integer;
-  <span class="k">end</span>;
-  Authorized    <span class="k">set of</span> PaymentKeyHash <span class="k">max 3</span>;
-  ClaimWindow   <span class="k">subrange</span> 0 <span class="k">..</span> 100000;
-<span class="k">begin</span>
-  <span class="c">% route chosen by what the declarations MEAN (sets/subranges present
-  % → typed route), not by which section token appeared</span>
-<span class="k">end</span>.</code></pre>
+    deadline: PosixTime;
+  end;
+  AttemptCount = 0 .. 100;
+  AuthorizerIndex = 0 .. 2;
+  Authorizers = record
+    count: 0 .. 3;
+    items: array[AuthorizerIndex] of PaymentKeyHash;
+  end;</code></pre>
+  <p>Record, variant, enum, subrange, and array declarations use this section. A
+  declaration changes a type environment only. It does not select another parser or
+  route. Pascal sets remain limited to ordinal element types. A bounded collection of
+  key hashes uses an explicit count and bounded array.</p>
+</div>
+<h3 class="action" id="ld-p3"><span class="id">LD-P3</span>Typed identities</h3>
+<div class="card">
+  <pre><code>const
+  Custodian: PaymentKeyHash =
+    PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
 
-<p class="impact"><b>Impact:</b> breaking at the grammar level (section syntax
-merges). Contingent on LD-P4 (subrange promotion) — same work; sign-off should
-decide both together. Route telemetry (already recorded per artifact) covers
-migration.</p>
+begin
+  require(Context.Tx.SignedBy(Custodian));
+  accept
+end.</code></pre>
+  <p>The constructor validates all 56 hexadecimal digits. An undeclared label and a
+  plain Pascal string are not identities. There is no label-hashing fallback.</p>
+</div>
+<h3 class="action" id="ld-p4"><span class="id">LD-P4</span>Canonical inclusive subranges</h3>
+<div class="card">
+  <pre><code>type
+  AttemptCount = 0 .. 100;</code></pre>
+  <p>Bounds are inclusive. Construction and decoding reject values below 0 or above
+  100. A subrange is a Pascal type rule; it does not imply a ledger role or purpose.</p>
+</div></section>
+
+<section id="adabasic"><h2>AdaBasic actions</h2>
+<p>AdaBasic stays BASIC-shaped. It uses CONTRACT, TARGET, TYPE, VALIDATOR, PARAMETER,
+REQUIRE, structured IF, SELECT CASE, ACCEPT, and REJECT. It does not use COBOL
+divisions, Pascal declarations, Prolog clauses, or q operators.</p>
+<h3 class="action" id="ld-a2"><span class="id">LD-A2</span>Unsupported lowering fails during checking</h3>
+<div class="card">
+  <p>If a parsed and typed construct has no supported lowering, the checker rejects it
+  at its source span. Lowering keeps a defensive invariant for internal callers, but it
+  is not the first user-facing refusal.</p>
+  <pre><code>error: [ABAS-E2401] line 11 col 3:
+SELECT CASE over ChoiceValue has no supported lowering for this body shape.
+  11 |   SELECT CASE ChoiceValue
+     |   ^</code></pre>
+  <p>The message uses AdaBasic terms and explains the supported replacement.</p>
+</div>
+<h3 class="action" id="ld-a3"><span class="id">LD-A3</span>Explicit BASIC ledger predicates</h3>
+<div class="card">
+  <pre><code>CONTRACT ThresholdClaim
+TARGET Cardano.PlutusV3
+TYPE SignerList
+  Count AS Integer
+  Items(0 TO 7) AS PaymentKeyHash
+END TYPE
+TYPE VestingDatum
+  BENEFICIARY AS PaymentKeyHash
+  DEADLINE AS PosixTime
+END TYPE
+CONST MinimumPaid AS Integer = 40
+VALIDATOR Claim SPENDING
+PARAMETER RawContext AS Data
+DIM Ctx AS ScriptContext
+DIM ClaimDatum AS VestingDatum
+DIM VestingDatumCodec AS DataCodec
+LET VestingDatumCodec = RECORD_CODEC(0)
+CALL ADD_FIELD(VestingDatumCodec, 0, "BENEFICIARY", PAYMENT_KEY_HASH_CODEC)
+CALL ADD_FIELD(VestingDatumCodec, 1, "DEADLINE", POSIX_TIME_CODEC)
+LET Ctx = DECODE_SCRIPT_CONTEXT(RawContext, SPENDING)
+LET ClaimDatum = DECODE(SPENDING_DATUM(Ctx), VestingDatumCodec)
+REQUIRE SIGNER_PRESENT(Ctx.Transaction.Signers, ClaimDatum.Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Transaction.ValidityLower, ClaimDatum.Deadline)
+REQUIRE VALUE_PAID_TO_AT_LEAST(Ctx.Transaction.Outputs, ClaimDatum.Beneficiary, MinimumPaid)
+REQUIRE SIGNATORY_COUNT_AT_LEAST(Ctx.Transaction.Signers, 2)
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+  <p>Every predicate documents its operand types. Identity and collection bounds appear
+  in declarations. Names such as <code>Beneficiary</code> and <code>Outputs</code> do
+  not acquire Cardano meaning by spelling.</p>
+</div>
+<h3 class="action" id="ld-a4"><span class="id">LD-A4</span>ELSE is optional</h3>
+<div class="card">
+  <pre><code>IF PAID_AMOUNT &gt;= MINIMUM_PAID THEN
+  ACCEPT
+END IF
+
+SELECT CASE REDEEMER
+  CASE Claim
+    ACCEPT
+  CASE Refund
+    REJECT "refund is unavailable"
+  CASE ELSE
+    REJECT "unsupported redeemer"
+END SELECT</code></pre>
+  <p><code>END IF</code> remains mandatory. Omitting ELSE means execution continues
+  after END IF. SELECT CASE keeps an explicit CASE ELSE when totality requires it. The
+  compiler never manufactures a branch.</p>
+</div></section>
+
+<section id="cardalog"><h2>CardaLog actions</h2>
+<p>CardaLog keeps Prolog clause syntax: lowercase predicates and atoms, uppercase
+variables, comma conjunction, <code>:-</code> rules and directives, periods, percent
+comments, and compound terms. On-chain typing and bounds use Prolog-shaped directives.</p>
+
+<h3 class="action" id="ld-d1"><span class="id">LD-D1</span>Bounded typed policy Horn</h3>
+<div class="card">
+  <p>Describe CardaLog as a bounded typed policy Horn subset of Prolog. Do not claim
+  unrestricted Prolog or general SLD search. The allowed term forms, negation rule,
+  arithmetic relations, search depth, row bounds, and aggregation bounds are published.</p>
+  <pre><code>:- validator(claim/1).
+:- purpose(claim/1, spending).
+:- argument(claim/1, 1, script_context, in).
+:- traversal_bound(member/2, input_length(2)).
+
+claim(Ctx) :-
+    script(Ctx, spending(_Ref, just(Datum))),
+    datum(Datum, vesting_datum(Beneficiary, Deadline)),
+    tx(Ctx, Tx),
+    signatories(Tx, Signers),
+    member(Beneficiary, Signers),
+    validity_from(Tx, From),
+    From &gt;= Deadline.</code></pre>
+  <p>The entry, purpose, context, datum shape, and finite limits are source-visible. The
+  planner reports their source spans and selected finite plan. It does not derive them
+  from predicate names, clause order, or fixture size. The member traversal uses
+  structural recursion over its second argument; it does not cap signer count.</p>
 </div>
 
-<h3 class="action" id="ld-p3"><span class="id">LD-P3</span>Deprecate bare-label atoms</h3>
+<h3 class="action" id="ld-d3"><span class="id">LD-D3</span>Modes and determinism are separate</h3>
 <div class="card">
-<p><b>Change:</b> bare labels used where a key hash is meant are deprecated —
-they are silent identity forgery (a bare atom compiles and hashes to an
-unintended identity). This is the PasCard leg of FAM-2.</p>
+  <p>Use Prolog-shaped directives. Do not import Mercury declaration syntax.
+  <code>in</code> and <code>out</code> describe argument instantiation. <code>det</code>,
+  <code>semidet</code>, <code>multi</code>, and <code>nondet</code> describe result count.</p>
+  <pre><code>:- predicate(tx_signatory/2).
+:- argument(tx_signatory/2, 1, tx_info, in).
+:- argument(tx_signatory/2, 2, payment_key_hash, out).
+:- determinism(tx_signatory/2, nondet).
 
-<span class="lbl today">Today — bare label compiles</span>
-<pre><code><span class="k">require</span> Context.Tx.SignedBy(beneficiary);
-<span class="c">% "beneficiary" is a label; if it was never bound to a real PKH the
-% script still compiles and hashes to an unintended identity —
-% anti-Pascal: no check, no diagnostic, wrong money destination</span></code></pre>
-
-<span class="lbl prop">Proposed — deprecated with a loud migration path</span>
-<pre><code><span class="k">require</span> Context.Tx.SignedBy(beneficiary);
-<span class="c">% ~~ warning: [PASC-ATOM-DEPRECATED] bare label 'beneficiary' in an
-%            identity position forges an identity; bind it or use
-%            pkh("hex") — this becomes an error after the migration
-%            window</span>
-
-<span class="c">% migration target:</span>
-<span class="k">const</span> BeneficiaryPKH = pkh(<span class="s">"a2121399..."</span>);
-<span class="k">require</span> Context.Tx.SignedBy(BeneficiaryPKH);</code></pre>
-
-<p class="impact"><b>Impact:</b> breaking after the warning window. The shared
-examples migrate first; the deprecation warning makes the migration surface
-mechanical. Prerequisite for FAM-2's shared discipline.</p>
+:- predicate(signer/2).
+:- argument(signer/2, 1, tx_info, in).
+:- argument(signer/2, 2, payment_key_hash, in).
+:- determinism(signer/2, semidet).</code></pre>
+  <p>A signer test consumes a key, so it is <code>in</code> and <code>semidet</code>. A
+  transaction signer enumerator consumes an explicit transaction and produces keys, so
+  the key is <code>out</code> and finite
+  <code>nondet</code>. The checker validates both declarations. It rejects unbound input,
+  unsafe negation, false determinism, or an enumeration without an explicit bound.</p>
 </div>
 
-<h3 class="action" id="ld-p4"><span class="id">LD-P4</span>Subranges promoted to the canonical surface</h3>
+<h3 class="action" id="ld-d4"><span class="id">LD-D4</span>Typed payment-key term</h3>
 <div class="card">
-<p><b>Change:</b> OX-E10 subranges (currently an explicitly-selected auxiliary
-surface) become part of the canonical PasCard surface — same work as LD-P2, and
-sign-off should decide P2+P4 together.</p>
+  <pre><code>beneficiary(
+  pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')
+).
 
-<span class="lbl today">Today — subranges behind an explicit route</span>
-<pre><code><span class="c">% canonical surface — no subranges:</span>
-<span class="k">program</span> SharedClaim;
-<span class="k">params</span> Context;
-<span class="k">type</span> Claim <span class="k">record</span>
-  attempts: Integer;      <span class="c">% unconstrained — the contract must check</span>
-<span class="k">end</span>;
-<span class="k">begin</span>
-  <span class="k">require</span> Claim.attempts &gt;= 0;
-  <span class="k">require</span> Claim.attempts &lt;= 100;
-<span class="k">end</span>.
+allow(Tx, Key) :-
+    beneficiary(Key),
+    signer(Tx, Key).</code></pre>
+  <p><code>pkh/1</code> validates exactly 56 hexadecimal characters and stores the decoded
+  28-byte value. It does not hash, pad, truncate, or reinterpret text. Variables may
+  carry that type through declared predicate arguments. Only source constants need the
+  constructor. Ordinary Prolog atoms keep ordinary atom meaning.</p>
+  <p><code>allow(Tx, Key) :- Key = beneficiary, signer(Tx, Key).</code> is wrong: it unifies
+  <code>Key</code> with the atom <code>beneficiary</code>. It does not call
+  <code>beneficiary/1</code>.</p>
+</div></section>
 
-<span class="c">% OX-E10 route (explicitly selected) — subranges exist:</span>
-<span class="k">type</span> AttemptCount = <span class="k">subrange</span> 0 <span class="k">..</span> 100;</code></pre>
+<section id="karda"><h2>Karda actions</h2>
+<p>Karda is a bounded Cardano language inspired by q and K. Its canonical array surface
+uses immutable q-style bindings, bracket application, symbol-key dictionary lookup, membership,
+and K-like reductions. It does not claim to implement general k algebra.</p>
 
-<span class="lbl prop">Proposed — subranges in the canonical type grammar</span>
-<pre><code><span class="k">program</span> SharedClaim;
-<span class="k">params</span> Context;
-<span class="k">type</span> Claim <span class="k">record</span>
-  attempts: <span class="k">subrange</span> 0 <span class="k">..</span> 100;   <span class="c">% range enforced by the type —
-                                  % no manual require pair</span>
-<span class="k">end</span>;
-<span class="k">begin</span>
-  <span class="k">require</span> Context.Tx.ValuePaidToAtLeast(benef, 40);
-<span class="k">end</span>.</code></pre>
-
-<p class="impact"><b>Impact:</b> breaking at the route-selection level: sources
-that chose OX-E10 explicitly now get subranges from the canonical surface. The
-canonical surface gains the range checks (a strict capability increase); the
-OX-E10 route retires into migration telemetry.</p>
+<h3 class="action" id="ld-k1"><span class="id">LD-K1</span>Honest q/K subset</h3>
+<div class="card">
+  <p>Remove the invented <code>policy</code>, <code>witness</code>,
+  <code>invariant</code>, arrow, and Unicode set syntax from the design. These are not q
+  or K. Publish the exact supported array operations, application rules, projections,
+  reductions, types, bounds, defaults, and failure behavior. Unsupported general k
+  operations receive located refusals.</p>
+  <pre><code>amounts:outputs[`lovelace];
+total:+/amounts;
+allPositive:&amp;/0&lt;amounts;</code></pre>
 </div>
 
-<!-- ================================================================ -->
-<h2>AdaBasic actions</h2>
-
-<h3 class="action" id="ld-a2"><span class="id">LD-A2</span>"No supported lowering" refusals move to check time</h3>
+<h3 class="action" id="ld-k2"><span class="id">LD-K2</span>Canonical array parser only</h3>
 <div class="card">
-<p><b>Change:</b> <code>ABAS-E2401</code>-class refusals ("no supported
-lowering") fire during lowering today — after check time reported the body
-clean (runtime-verified A14: enum-dispatch body checks clean, fails lowering).
-The refusal moves to check time with a span, so the user learns the construct is
-unsupported where they wrote it.</p>
-
-<span class="lbl today">Today — clean check, failing lowering</span>
-<pre><code>      * enum dispatch body:
-           CASE Choice IS
-              WHEN Red =&gt; ACCEPT
-              WHEN Green =&gt; ACCEPT
-           END-CASE
-      * check time:  "ok: ... 0 errors"       ← body verified clean
-      * lowering:    fails with no span and no construct context</code></pre>
-
-<span class="lbl prop">Proposed — check-time refusal with a span</span>
-<pre><code>error: [ABAS-E2401] line 12 col 6: CASE dispatch over an enum with a
-       body this shape has no supported lowering; the check stage cannot
-       guarantee this body lowers. See docs/ADA-LOWERED-SHAPES.md
-  12 |     CASE Choice IS
-     |     ^</code></pre>
-
-<p class="impact"><b>Impact:</b> behavioral: the refusal moves from lowering to
-check time and gains a span. Sources that previously "checked clean then failed"
-now fail at check — strictly earlier and more precise, but a contract change for
-tooling that only watched the compile exit.</p>
+  <p>Remove automatic dispatch to narrowing, vector, script-argument, and constructor-case
+  routes. The public compile entry parses canonical array syntax. A recognized retired
+  shape gets a located <code>KARD-SURFACE-RETIRED</code> diagnostic and rewrite guidance.
+  It does not compile through a hidden parser.</p>
 </div>
 
-<h3 class="action" id="ld-a3"><span class="id">LD-A3</span>Port narrowing ideas into canonical; retire the third surface</h3>
+<h3 class="action" id="ld-k3"><span class="id">LD-K3</span>Purpose, entry ABI, and decoder stay explicit</h3>
 <div class="card">
-<p><b>Change:</b> the narrowing surface's good ideas — ledger-path projections
-and threshold predicates — are ported into the canonical AdaBasic surface as
-first-class checks. <code>route_source</code> telemetry stays. The narrowing
-surface itself retires.</p>
+  <pre><code>/ V3 supplies one raw ScriptContext; every decode is named in source.
+imports:`PlutusV3;
+purpose:`spending;
+entry:`claim;
+abi:(enlist `rawCtx)!enlist `Data;
+traversal:(enlist `signatories)!enlist `inputLength;
+datumCodec:(`constructor`fields`types`indices)!(0;`beneficiary`deadline;`PaymentKeyHash`PosixTime;0 1);
 
-<span class="lbl today">Today — good ideas locked in the third surface</span>
-<pre><code><span class="c">% narrowing surface (thresholds + ledger paths as primitives):</span>
-threshold ValuePaidToAtLeast(ben, 40)
-ledger_path Context.Tx.Outputs → datum(beneficiary)
+claim:{[rawCtx]
+  ctx:decode[`PlutusV3ScriptContext;rawCtx];
+  rawDatum:spendingDatum[ctx];
+  datum:decode[datumCodec;rawDatum];
+  beneficiary:datum[`beneficiary];
+  deadline:datum[`deadline];
+  tx:ctx[`tx];
+  signers:tx[`signatories];
+  validity:tx[`validity];
+  from:validity[`from];
+  signed:beneficiary in signers;
+  unlocked:from&gt;=deadline;
+  require["vesting claim failed";signed&amp;unlocked]
+ };</code></pre>
+  <p>The structural signer traversal ends at the decoded input-list length; it does not
+  impose a policy cap on signer count. The exact declaration and typed byte-vector
+  grammar are Astra gates. Purpose does
+  not come from a type. Datum and context do not appear as ambient variables. The named
+  decoder checks raw Data and reports shape failure. It has runtime cost unless a
+  dominating checked decode proves it redundant.</p>
+  <p>Canonical comments follow the selected q/K convention. The current percent-sign
+  comment extension is retired because <code>%</code> is an operator in q/K.</p>
+</div></section>
 
-<span class="c">% canonical surface (same idea, spelled longhand):</span>
-      * hand-rolled threshold logic
-           COMPUTE WS-PAID = Context.Tx.ValuePaidTo(benef)
-           IF WS-PAID &gt;= 40
-              ACCEPT
-           END-IF</code></pre>
-
-<span class="lbl prop">Proposed — canonical primitives</span>
-<pre><code>      * ported as first-class checks:
-           VALIDATE VALUE-PAID-TO-AT-LEAST beneficiary 40
-           VALIDATE LEDGER-PATH Context.Tx.Outputs → datum(beneficiary)
-
-      * the full narrowing predicate set, canonicalized:
-           VALIDATE SIGNATORY-COUNT-AT-LEAST 2
-           VALIDATE DEADLINE-VALIDITY-RANGE
-           VALIDATE OUTPUT-AT-ADDRESS beneficiary
-      * each lowers through the same shared backend fragment the
-        narrowing surface used — no semantic drift between routes
-      * telemetry records route=canonical (narrowing retired)</code></pre>
-
-<p class="impact"><b>Impact:</b> breaking for narrowing-surface sources; the
-canonical checks are strictly more readable and the telemetry preserves the
-provenance record. Depends on the canonical check vocabulary absorbing every
-narrowing predicate (the port must be surveyed first).</p>
+<section id="plan"><h2>Five-lane implementation plan</h2>
+<div class="card decision">
+  <p><b>Dispatch model:</b> use five logical Luna lanes in isolated task worktrees, one
+  per language. The current four-slot topology permits the controller plus three workers,
+  so dispatch the five lanes in two overlapping waves. Each lane owns its frontend,
+  paired tests, and examples. Astra resolves grammar and semantic questions and reviews
+  each lane before controller integration. The controller owns shared IR/backend changes,
+  work orders, integration, and status records.</p>
 </div>
 
-<h3 class="action" id="ld-a4"><span class="id">LD-A4</span>Drop mandatory ELSE on IF</h3>
-<div class="card">
-<p><b>Change:</b> IF requires an ELSE today, which manufactures
-<code>ELSE REQUIRE TRUE</code> fillers in the flagship (verified in the canonical
-FC sources). DROP ELSE; totality is preserved by MATCH <code>WHEN OTHER</code> /
-<code>REJECT</code> where it matters.</p>
+<table><thead><tr><th>Lane</th><th>Isolated ACL</th><th>Ordered work</th><th>Astra gate</th></tr></thead><tbody>
+  <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>C1 → C2 → C3 → C4 → C5 → C7</td><td>fixed/free columns; LINKAGE indices; SET false values; loop control</td></tr>
+  <tr><td>PasCard</td><td><code>src/pascard/</code>, <code>test/pascard/</code>, <code>examples/pascard/</code>, <code>examples/family/contracts/*/pascard/</code></td><td>P2 → P4 → P3 → examples</td><td>entry ABI, bounded-array form, PaymentKeyHash constructor</td></tr>
+  <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>A2 → A3 → A4 → examples</td><td>predicate inventory, constant identity form, terminal-flow proof</td></tr>
+  <tr><td>CardaLog</td><td><code>src/cardalog/</code>, <code>test/cardalog/</code>, <code>examples/cardalog/</code>, <code>examples/family/contracts/*/cardalog/</code></td><td>D1 → D3 → D4 → examples</td><td>Prolog directive grammar, modes/determinism, bounded planner semantics</td></tr>
+  <tr><td>Karda</td><td><code>src/karda/</code>, <code>test/karda/</code>, <code>examples/karda/</code>, <code>examples/family/contracts/*/karda/</code></td><td>K1 → K2 → K3 → examples</td><td>q/K boundary, entry schema, byte vector and comment syntax</td></tr>
+</tbody></table>
 
-<span class="lbl today">Today — mandatory ELSE, filler arms</span>
-<pre><code>           IF WS-PAID &gt;= THRESHOLD
-               ACCEPT
-           ELSE
-               REQUIRE TRUE          <span class="c">* filler: exists only to satisfy ELSE</span>
-           END-IF.</code></pre>
+<h3>Worktree manifests</h3>
+<p>The CABOL lane may touch only <code>src/parser/lexer.mll</code>,
+<code>src/parser/parser.mly</code>, <code>src/common/ast.ml</code>,
+<code>src/common/linkage_role.ml</code>, <code>src/common/linkage_role.mli</code>,
+<code>src/cps/transform.ml</code>, <code>src/cps/transform_expr.ml</code>,
+<code>src/cps/transform_perform.ml</code>, <code>src/cps/transform_validate.ml</code>,
+<code>src/cps/field_resolver.ml</code>,
+<code>src/cps/field_analysis.ml</code>, <code>src/preprocessor/preprocessor.ml</code>,
+<code>src/preprocessor/preprocessor.mli</code>, <code>src/cli_args.ml</code>,
+<code>src/cabol.ml</code>, and the exact CABOL test, example, and documentation files
+named in its work order. Shared kernel and backend files remain controller-owned.</p>
+<p>For each frontend lane, the work order expands the directory patterns in the table
+to an exact file manifest before dispatch. New test filenames are part of that manifest.
+A lane must stop and request a controller-owned dependency when a required edit falls
+outside its manifest.</p>
 
-<span class="lbl prop">Proposed — IF without ELSE</span>
-<pre><code>           IF WS-PAID &gt;= THRESHOLD
-               ACCEPT
-           END-IF.
-      * totality for validators stays expressible where it MATTERS:
-           EVALUATE WS-STATE
-              WHEN Claimable =&gt; ACCEPT
-              WHEN OTHER      =&gt; REJECT <span class="s">"not claimable"</span>
-           END-EVALUATE</code></pre>
-
-<p class="impact"><b>Impact:</b> breaking at the grammar level for AdaBasic
-(optional ELSE). The flagship sources lose their filler arms; the totality
-contract moves to the constructs designed for it (MATCH WHEN OTHER / REJECT).
-Note the interplay: ADA's own E2401-style lowering refusals (LD-A2) move to
-check time in the same wave, so a dropped-ELSE body that fails lowering is still
-diagnosed precisely.</p>
-</div>
-
-<!-- ================================================================ -->
-<h2>CardaLog actions</h2>
-
-<h3 class="action" id="ld-d1"><span class="id">LD-D1</span>Brand the narrowing surface honestly</h3>
-<div class="card">
-<p><b>Change:</b> CardaLog's narrowing surface is branded as what it is —
-bounded typed policy Horn — and narrowing promotion becomes the explicit roadmap
-endpoint, contingent on the RT-D1 routing fix (landed: the dedicated
-CLOG-SC-NARROW-ROUTE diagnostic already routes narrowing sources honestly).</p>
-
-<span class="lbl today">Today — unbranded, partial, easy to over-reach</span>
-<pre><code><span class="c">% a policy Horn program (parses; lowerable only within bounds):</span>
-:- plutus(v3).
-:- context(Ctx).
-script(Ctx, spending(_Ref, just(D))),
-datum(D, vesting_datum(Beneficiary, Deadline)),
-signatories(Tx, Signers), member(Beneficiary, Signers),
-validity_from(Tx, From), From &gt;= Deadline.
-<span class="c">% users assume full Horn/Prolog semantics — the surface is silent
-% about its bounds until lowering refuses</span></code></pre>
-
-<span class="lbl prop">Proposed — branded honestly at the surface</span>
-<pre><code><span class="c">% canonical k/q: the validator receives its arguments EXPLICITLY —
-% (datum; ctx) bound by the runtime from the spending script info.
-% `datum` arrives as generic Data and is cast to the typed record;
-% the cast is checked at the boundary and lowers to a no-op when the
-% shape already matches.</span>
-claim: {[datum; ctx]
-  vd: vesting_datum $ datum;                     <span class="c">% cast: Data -&gt; typed record</span>
-  signed:   vd.beneficiary in ctx.tx.signatories;
-  timely:   ctx.tx.validity.from &gt;= vd.deadline;
-  $[signed &amp; timely; ::; ' <span class="s">`vesting-claim-failed</span>]
-  }
-
-<span class="c">% fragment bounds are DERIVED and reported by the planner — not
-% declared in the source (the earlier bounded_policy_horn/2 directive
-% was hard to read and duplicated what the analyzer computes):</span>
-$ cardalog plan policy.clog
-   <span class="c">* fragment: bounded Horn — depth 2, predicates 4
-     (signer/1, valid_from/2, datum_field/2, member/2)</span></code></pre>
-<p><b>Out of bounds (refused at parse time, with a span):</b> negation outside
-the enrolled predicate set, unbounded recursion past the reported depth — the
-planner names the offending clause either way.</p>
-
-<p class="impact"><b>Impact:</b> product branding + docs + the CLI stamp; no
-source breaks. The RT-D1 route diagnostic (landed) is the prerequisite and is
-already merged.</p>
-</div>
-
-<h3 class="action" id="ld-d3"><span class="id">LD-D3</span>Mercury modes: wire visibly, or cut to two</h3>
-<div class="card">
-<p><b>Change:</b> narrowing predicates carry Mercury-style modes today, but the
-planner output doesn't show how modes constrained the lowering. Sign-off picks:
-wire the modes into the planner output visibly, or cut the mode system to the
-two that matter (<code>out</code> for external relations,
-<code>semidet</code> for validators).</p>
-
-<span class="lbl today">Today — modes exist, invisible</span>
-<pre><code>:- pred member(Beneficiary, Signers).
-:- mode member(in, in) is semidet.
-validity_from(Tx, From), From &gt;= Deadline.
-<span class="c">% the compiled artifact and planner output say nothing about how the
-% mode shaped the lowering — the modes are write-only documentation</span></code></pre>
-
-<span class="lbl dec">Option A — wire visibly</span>
-<pre><code><span class="c">% modes declared on the explicit parameters, first-class:</span>
-:- pred signer(key).                       <span class="c">% the key is a caller argument</span>
-:- mode signer(in) is semidet.             <span class="c">% test: succeeds or fails</span>
-:- pred valid_from(tx, integer).
-:- mode valid_from(in, out) is det.        <span class="c">% projection: exactly one value</span>
-
-<span class="c">% and the planner prints how each mode shaped the lowering:</span>
-$ cardalog plan policy.clog
-   <span class="c">* plan: claim(datum; ctx)
-     args:   datum :: in (cast to vesting_datum), ctx :: in
-     modes:  signer(in)            :: semidet   [test]
-             valid_from(in, out)   :: det       [projection]</span></code></pre>
-
-<span class="lbl dec">Option B — cut to the two that matter</span>
-<pre><code><span class="c">% the mode system shrinks to:</span>
-:- pred signer(out) is semidet.        <span class="c">% validators: semidet</span>
-:- pred relation(out) is det.          <span class="c">% external relations: out/det
-% everything else is an error — the mode grammar shrinks accordingly</span></code></pre>
-
-<p class="impact"><b>Impact:</b> Option A is additive (planner output); Option B
-is a grammar cut (breaking for sources using other modes). Either resolves the
-"write-only documentation" state.</p>
-</div>
-
-<h3 class="action" id="ld-d4"><span class="id">LD-D4</span><code>pkh("…")</code> constructor; free atoms become parse errors</h3>
-<div class="card">
-<p><b>Change:</b> key-hash positions take a validated
-<code>pkh("hex")</code> constructor at parse time; free atoms denoting key
-hashes become parse errors. This is the CardaLog leg of FAM-2 and directly
-unblocks the FC05/FC06 teaching examples.</p>
-
-<span class="lbl today">Today — free atoms parse silently</span>
-<pre><code>beneficiary(ben).        <span class="c">% FC05: "ben" is a free atom = a key hash</span>
-buyer(buyer).            <span class="c">% FC06: same — accepted, hashes to nothing</span>
-allow(X) :- signer(X), member(beneficiary, Signers).</code></pre>
-
-<span class="lbl prop">Proposed — parse-time validated constructor</span>
-<pre><code>beneficiary(pkh(<span class="s">"a2121399c0ffee..."</span>)).   <span class="c">% 28-byte hex, validated</span>
-buyer(pkh(<span class="s">"382f3ac3face..."</span>)).
-
-<span class="c">% after sign-off, free atoms in key positions are parse errors:</span>
-beneficiary(ben).
-<span class="c">% ~~ error: [CLOG-PARSE-ATOM-KEY] free atom "ben" cannot denote a key
-%            hash; use pkh("hex") — 28 bytes hex — at line 1 col 12</span></code></pre>
-
-<p class="impact"><b>Impact:</b> breaking for every teaching example using bare
-atoms (FC05 <code>beneficiary(ben).</code>, FC06 <code>buyer(buyer).</code>).
-Migration: the examples move to <code>pkh("…")</code> and the validation is a
-parse-time check (28-byte hex), so the identity is real before lowering ever
-runs. Prerequisite survey: the enrollment census (which atoms are enrolled as
-keys) must be re-derived after migration.</p>
-</div>
-
-<h2>Decision workflow</h2>
-<div class="card">
-<ol style="margin:.4rem 0 .4rem 1.2rem; padding:0;">
-  <li><b>Review</b> this page plus the GAPS deferral record (same IDs).</li>
-  <li><b>Mark</b> each action in the Sign-off ledger above: Approved / Rejected /
-      Needs-revision (with notes).</li>
-  <li>Approved actions are dispatched one work order each, in dependency order:
-      FAM-2 before LD-P3/LD-D4 (shared identity discipline first);
-      LD-P2+LD-P4 together (same work);
-      LD-K2 before LD-K3 (surface decision before header retirement);
-      the CABOL behavioral set (LD-C1–C5, C7) is independent of the lane sets.</li>
-  <li>Each lands with migration notes, spec/doc updates, retirement diagnostics,
-      and the +/−/R test law — never silently.</li>
+<h3>Phase 0 — freeze the language contracts</h3>
+<ol>
+  <li>Astra resolves the open grammar points below.</li>
+  <li>The controller records the approved grammar, AST, checked-IR, diagnostic, and
+      migration rules in five bounded work orders.</li>
+  <li>Each work order names one task worktree, one branch, a write ACL, base commit,
+      positive tests, negative tests, and integration gate.</li>
+  <li>The shared semantic IR is frozen before frontend edits. It contains explicit
+      purpose, ABI, role, type, bound, decode, and source-span fields. A frontend cannot
+      omit them and ask the backend to guess.</li>
 </ol>
-<p style="margin:.4rem 0 0;">Rejected actions stay in GAPS as
-<b>rejected-by-sign-off</b> with the date, so the decision is auditable and the
-surface contract is stable.</p>
-</div>
 
-<footer>
-  Generated by the 2026-09-12 defect-remediation campaign (controller) from
-  CHECKLIST.md rows marked [x→DEFERRED] and lode/GAPS.md deferral sections.
-  Language examples are illustrative and grounded in repository sources
-  (examples/family/contracts/, examples/pascard/, test/contracts/,
-  test/karda/narrowing_impl.ml). Sign-off ledger updates: edit this file and
-  lode/GAPS.md in the same commit.
-</footer>
+<h3>Phase 1 — five logical Luna lanes in two waves</h3>
+<p>Each Luna lane follows red → green → refactor inside its own worktree:</p>
+<ol>
+  <li>Add failing parser/checker tests for the approved native form and representative
+      foreign-language forms.</li>
+  <li>Change the parser and typed AST. Preserve exact source spans.</li>
+  <li>Add checker rules that construct the explicit shared semantic IR.</li>
+  <li>Connect shared lowering only after the checked IR is valid. Backend fallback does
+      not repair missing frontend information.</li>
+  <li>Update formatter, explain output, examples, and retirement diagnostics.</li>
+  <li>Ask the controller to schedule the smallest lane test target with a small job limit.
+      Heavy builds and full gates stay serialized even while three Luna workers perform
+      light implementation or read-only work. Report the exact command and result.</li>
+</ol>
 
-</div>
+<h3>Phase 2 — Astra review per lane</h3>
+<p>Astra reviews each diff in a cleared context. It checks language fidelity, semantic
+equivalence, explicitness, diagnostics, foreign-syntax rejection, and test strength.
+The Luna lane fixes findings in the same worktree. A lane with an unresolved language
+question does not merge.</p>
+
+<h3>Phase 3 — controlled integration</h3>
+<ol>
+  <li>The controller verifies the lane commit and ACL, then integrates one reviewed lane
+      at a time.</li>
+  <li>Run parser/checker unit tests first, family semantic vectors next, then artifact
+      determinism and source-map checks.</li>
+  <li>Heavy Dune, Lean, and full-lane gates are serialized with explicit small job limits.
+      Read-only review and light implementation can remain parallel.</li>
+  <li>After all five lanes integrate, run the cross-language conformance matrix and the
+      full project verification target.</li>
+  <li>Update <code>lode/GAPS.md</code>, language readiness, and work-order status only
+      from verified results.</li>
+</ol>
+
+<h3>Required cross-language conformance matrix</h3>
+<table><thead><tr><th>Gate</th><th>Required proof</th></tr></thead><tbody>
+  <tr><td>Native parse</td><td>Each canonical example parses only with its selected frontend.</td></tr>
+  <tr><td>Foreign rejection</td><td>Representative Pascal, BASIC, Prolog, q/K, and COBOL constructs are rejected by every other frontend at the first foreign token.</td></tr>
+  <tr><td>Explicit ABI</td><td>Removing purpose, entry, required role, bound, identity type, or decoder declaration produces a located error.</td></tr>
+  <tr><td>FC01 parity</td><td>All five claim programs accept a good signer when the effective lower bound equals or exceeds the deadline. Tests cover closed equality, closed earlier/later, open boundaries on both sides after the existing +1 normalization, malformed validity, and signer lists above teaching-example sizes.</td></tr>
+  <tr><td>Identity safety</td><td>Full 28-byte values pass; malformed, wrong-length, free, and wrong-type values fail.</td></tr>
+  <tr><td>Determinism</td><td>The same source and toolchain yield byte-identical UPLC and source maps. Semantically equivalent or reordered source yields the same verdict and ABI; its source map must follow the new source positions.</td></tr>
+  <tr><td>No route sniffing</td><td>Adding a token or declaration cannot silently select another parser or lowering route.</td></tr>
+</tbody></table>
+</section>
+
+<section id="astra"><h2>Astra escalation gates</h2>
+<p>Resolve these questions before Luna implementation. Each answer must include grammar,
+typed AST shape, diagnostics, and examples.</p>
+<ol>
+  <li><b>CABOL:</b> approve fixed/free source-format selection and explicit LINKAGE
+      constructor indices. Confirm condition false values and immediate nested EXIT PERFORM.</li>
+  <li><b>PasCard:</b> approve the exact ScriptContext/datum parameter form,
+      PaymentKeyHash constructor, and counted bounded-array declaration without adding a policy DSL.</li>
+  <li><b>AdaBasic:</b> approve the ledger-predicate inventory, native constant-identity
+      syntax, and terminal-flow rule after optional ELSE.</li>
+  <li><b>CardaLog:</b> approve Prolog-shaped entry, purpose, argument, mode, determinism,
+      and planner-bound directives. Confirm that no Mercury declaration grammar remains.</li>
+  <li><b>Karda:</b> define the exact q/K subset, including comments, separators, entry
+      schema, typed 28-byte vectors, projections, missing-key behavior, bounds, and reductions.
+      Confirm that purpose remains explicit.</li>
+  <li><b>Family:</b> verify that shared checked IR starts after parsing and no frontend
+      token enters another frontend.</li>
+</ol></section>
+
+<section id="done"><h2>Definition of done</h2><ul>
+  <li>Every canonical contract reads naturally to a programmer accustomed to its source language.</li>
+  <li>No example contains comments, calls, declarations, control flow, or operators borrowed from another family language.</li>
+  <li>Purpose, entry ABI, arguments, roles, identities, bounds, decoders, and failure behavior are explicit and checked.</li>
+  <li>All 20 actions have an approved disposition and a bounded work order.</li>
+  <li>Each Luna lane has independent tests and an Astra review.</li>
+  <li>Positive, negative, and foreign-syntax tests pass for all five frontends.</li>
+  <li>FC01 has the same acceptance predicate and runtime verdicts in all five languages.</li>
+  <li>The same source and toolchain produce deterministic UPLC and source maps. A source
+      rewrite preserves the intended verdict and ABI while producing source maps for the
+      rewritten positions.</li>
+  <li>Project status documents match verified implementation state.</li>
+</ul></section>
+
+<footer><p>Primary repository anchors: <code>examples/family/contracts/FC01-vesting/SPEC.md</code>,
+<code>src/common/linkage_role.ml</code>, <code>src/parser/lexer.mll</code>,
+<code>src/pascard/parser.mly</code>, <code>src/adabasic/syntax_parser.ml</code>,
+<code>src/cardalog/syntax.ml</code>, <code>src/cardalog/planner_schedule.ml</code>, and
+<code>src/karda/syntax.ml</code>. Language references used in review: IBM Enterprise COBOL
+Language Reference, Microsoft Visual Basic statement reference, SWI-Prolog reference,
+and KX q syntax reference.</p></footer>
+</main>
 </body>
 </html>
