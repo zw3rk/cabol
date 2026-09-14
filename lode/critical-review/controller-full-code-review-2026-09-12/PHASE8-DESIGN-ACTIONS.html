@@ -50,6 +50,8 @@
   .lbl.today { background: var(--bad-soft); color: var(--bad); }
   .lbl.prop  { background: var(--ok-soft); color: var(--ok); }
   .lbl.dec   { background: var(--warn-soft); color: var(--warn); }
+  table.mini { font-size: .85rem; max-width: 34rem; }
+  table.mini th { text-align: left; }
   .note { border-left: 3px solid var(--warn); background: var(--warn-soft);
           padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin: .6rem 0;
           font-size: .9rem; }
@@ -444,14 +446,13 @@ whatever happens to be in the matching slot must diagnose instead.</p>
        <span class="c">* validity-range start role; the declaration is checked</span>
 
 <span class="c">% the recognized-role table is the binding authority:</span>
-<span class="c">%   ┌──────────────────────┬───────────────────────────────┐
-%    │ role name            │ expected declaration shape    │
-%    ├──────────────────────┼───────────────────────────────┤
-%    │ signatories          │ x OCCURS n · PIC X(56)        │
-%    │ validity-range-start │ PIC S9(18) COMP-5             │
-%    │ beneficiary-pkh      │ PIC X(56)                     │
-%    │ deadline-timestamp   │ PIC S9(18) COMP-5             │
-%    └──────────────────────┴───────────────────────────────┘</span>
+<table class="mini">
+  <tr><th>role name</th><th>expected declaration shape</th></tr>
+  <tr><td>signatories</td><td>x OCCURS n · PIC X(56)</td></tr>
+  <tr><td>validity-range-start</td><td>PIC S9(18) COMP-5</td></tr>
+  <tr><td>beneficiary-pkh</td><td>PIC X(56)</td></tr>
+  <tr><td>deadline-timestamp</td><td>PIC S9(18) COMP-5</td></tr>
+</table>
 
 <span class="c">% reordered declarations bind by NAME — position is irrelevant:</span>
        01 SCRIPT-CONTEXT.
@@ -649,16 +650,15 @@ $ karda compile claim.karda
 $ karda compile --migrate-from=narrowing port.clog-narrowing
    <span class="c">* [KARD-MIGRATION] route=narrowing stamped in artifact telemetry;
      this surface retires after the migration window</span></code></pre>
-<pre><code><span class="c">% the reference manual gains the table:</span>
-<span class="c">%   ┌─────────────────┬──────────────────────────────────────┐
-%    │ surface         │ status                               │
-%    ├─────────────────┼──────────────────────────────────────┤
-%    │ canonical-array │ forward — the only accepted surface  │
-%    │ narrowing       │ migration-only (--migrate-from)      │
-%    │ constr-case     │ migration-only (--migrate-from)      │
-%    │ script-argument │ migration-only (--migrate-from)      │
-%    │ vector          │ migration-only (--migrate-from)      │
-%    └─────────────────┴──────────────────────────────────────┘</span></code></pre>
+<p>The reference manual gains the surface-status table:</p>
+<table class="mini">
+  <tr><th>surface</th><th>status</th></tr>
+  <tr><td>canonical-array</td><td>forward — the only accepted surface</td></tr>
+  <tr><td>narrowing</td><td>migration-only (<code>--migrate-from</code>)</td></tr>
+  <tr><td>constr-case</td><td>migration-only (<code>--migrate-from</code>)</td></tr>
+  <tr><td>script-argument</td><td>migration-only (<code>--migrate-from</code>)</td></tr>
+  <tr><td>vector</td><td>migration-only (<code>--migrate-from</code>)</td></tr>
+</table>
 
 <p class="impact"><b>Impact:</b> breaking for auxiliary-surface sources (unless
 compiled with the migration flag). The route telemetry recorded per artifact is
