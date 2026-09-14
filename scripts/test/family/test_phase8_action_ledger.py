@@ -45,9 +45,47 @@ class Phase8ActionLedgerTest(unittest.TestCase):
         self.assertEqual(row["implementation_commits"], [])
         self.assertEqual(row["tests"], [])
         self.assertEqual(row["astra_reviews"], [])
-        self.assertEqual(action_ledger.audit_document(document), [
-            "FAM-1: action remains active and has no implementation evidence"
-        ])
+        self.assertIn(
+            "FAM-1: action remains active and has no implementation evidence",
+            action_ledger.audit_document(document),
+        )
+
+    def test_regeneration_preserves_curated_evidence(self) -> None:
+        expected = {
+            "schema": "x",
+            "actions": [
+                {
+                    "id": "FAM-1",
+                    "corrected_design": "One route.",
+                    "tests": [],
+                    "implementation_commits": [],
+                    "astra_reviews": [],
+                    "integration_evidence": [],
+                    "status": "active",
+                    "notes": [],
+                }
+            ],
+        }
+        actual = {
+            "schema": "x",
+            "actions": [
+                {
+                    **expected["actions"][0],
+                    "tests": ["make test-route"],
+                    "status": "resolved",
+                }
+            ],
+        }
+        merged = action_ledger.merge_evidence(expected, actual)
+        self.assertEqual(merged["actions"][0]["tests"], ["make test-route"])
+        self.assertEqual(merged["actions"][0]["status"], "resolved")
+        self.assertEqual(action_ledger.validate_document(expected, merged), [])
+
+    def test_audit_rejects_missing_action_set(self) -> None:
+        self.assertIn(
+            "action ledger id set does not match the 21 Phase 8 actions",
+            action_ledger.audit_document({"actions": []}),
+        )
 
 
 if __name__ == "__main__":

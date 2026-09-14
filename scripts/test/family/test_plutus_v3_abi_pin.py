@@ -38,6 +38,19 @@ class PlutusV3AbiPinTest(unittest.TestCase):
             ["ScriptContext.constr_tag: pinned 0, implementation 1"],
         )
 
+    def test_interval_variants_freeze_tags_arities_and_closure_meaning(self) -> None:
+        document = abi_pin.build_document(b"layout", b"evidence")
+        interval = document["fc01_boundary"]["validity"]
+        self.assertEqual(interval["extended"], {
+            "negative_infinity": "Constr 0 []",
+            "finite": "Constr 1 [Integer]",
+            "positive_infinity": "Constr 2 []",
+        })
+        self.assertEqual(interval["closure"], {
+            "open": "False = Constr 0 []",
+            "closed": "True = Constr 1 []",
+        })
+
 
 if __name__ == "__main__":
     unittest.main()

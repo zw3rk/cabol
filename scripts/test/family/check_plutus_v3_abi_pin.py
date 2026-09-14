@@ -168,6 +168,20 @@ def build_document(layout_bytes: bytes, evidence_bytes: bytes) -> dict[str, obje
             "signatories": "Plutus list; validate every element as a 28-byte PaymentKeyHash before membership",
             "validity": {
                 "shape": "Interval = Constr 0 [LowerBound, UpperBound]; Bound = Constr 0 [Extended, Bool]",
+                "exact_arities": {
+                    "Interval": 2,
+                    "LowerBound": 2,
+                    "UpperBound": 2,
+                },
+                "extended": {
+                    "negative_infinity": "Constr 0 []",
+                    "finite": "Constr 1 [Integer]",
+                    "positive_infinity": "Constr 2 []",
+                },
+                "closure": {
+                    "open": "False = Constr 0 []",
+                    "closed": "True = Constr 1 []",
+                },
                 "validation": "validate both bounds, every constructor tag and exact arity, and both Closure values before projection",
                 "finite_closed_lower": "t",
                 "finite_open_lower": "t + 1 millisecond using arbitrary-precision arithmetic",

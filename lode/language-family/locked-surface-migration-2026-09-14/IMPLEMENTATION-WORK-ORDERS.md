@@ -40,15 +40,22 @@ Write ACL:
 
 - `Makefile`;
 - `src/common/plutus_v3.{ml,mli}` and `src/common/ledger_v3.{ml,mli}`;
-- new common boundary interfaces named in the reviewed package;
+- `src/kernel/typed_boundary.{ml,mli}` and
+  `src/backend/checked_boundary.{ml,mli}`;
 - `src/kernel/**`, `src/backend/**`, and their tests;
-- `test/family/**` and `scripts/test/family/**`;
+- `src/kernel/dune`, `src/backend/dune`, `test/kernel/dune`, and
+  `test/backend/dune`;
+- `test/kernel/test_locked_fc01_boundary.ml`,
+  `test/backend/test_checked_boundary.ml`, `test/family/*`,
+  `test/family/shared/**`, `test/family/locked_fc01/**`, and
+  `scripts/test/family/**`; `test/family/cabol/**` is excluded;
 - this campaign directory and existing live family status registries;
-- shared FC `SPEC.md`, `STATUS.md`, evidence, and generated site files after
+- shared FC `SPEC.md`, `STATUS.md`, evidence, and all `docs/family-site/**`
+  generated files after
   owning-language replacements have integrated.
 
-The controller must not edit `src/{pascard,adabasic,cardalog,karda}/**` or the
-CABOL frontend paths assigned below.
+The controller must not edit `src/{pascard,adabasic,cardalog,karda}/**`,
+`test/family/cabol/**`, or the CABOL frontend paths assigned below.
 
 Packages:
 
@@ -84,15 +91,23 @@ Write ACL:
 
 - `src/parser/**`, `src/preprocessor/**`, `src/validation/**`;
 - `src/common/ast.{ml,mli}`, `src/common/ast_pp.ml`,
-  `src/common/type_expansion.ml`, `src/common/linkage_role.ml`;
+  `src/common/ast_pp.mli`, `src/common/type_expansion.{ml,mli}`, and
+  `src/common/linkage_role.{ml,mli}`;
 - CABOL transforms under `src/cps/**`; shared checked-IR shape changes remain a
   controller dependency;
 - `src/cabol.ml`, `src/batch_compile.ml`, `src/cli_args.ml`,
-  `src/cli_support.ml`, and CABOL `src/lsp/**` consumers;
+  `src/cli_args.mli`, `src/cli_support.{ml,mli}`, and CABOL `src/lsp/**`
+  consumers;
 - `test/*.ml`, `test/cps/**`, `test/lsp/**`, `test/contracts/**/*.cabol`,
   `test/golden/**`, and `test/family/cabol/**`;
 - `examples/**/*.cabol`, `copybooks/**`, and CABOL-specific manuals under
   `docs/CABOL*`, `docs/COPY_AND_TYPES.md`, and `docs/example_contracts.md`.
+
+The first package's exact write set is `src/parser/{lexer.mll,parser.mly,
+parse.ml,parse.mli,error_report.ml,hierarchy_builder.ml,syntax_helper.ml,dune}`,
+`src/common/{ast.ml,ast.mli,ast_pp.ml,ast_pp.mli}`, `test/dune`, and the new
+`test/reg_locked_cabol_fc01.ml`. Later packages receive a new immutable exact
+manifest before dispatch; this broad lane ACL is only their ownership ceiling.
 
 Packages:
 
@@ -121,7 +136,13 @@ Write ACL:
 - `src/pascard/**`, `test/pascard/**`, and `examples/pascard/**`;
 - `examples/family/contracts/*/pascard/**`;
 - `docs/family-site/pascard.html` and PasCard sections of existing language
-  manuals assigned by an exact follow-up ledger row.
+  manuals are controller dependencies; generated site files are not writable
+  by this lane.
+
+The first package's exact write set is `src/pascard/{lexer.mll,parser.mly,
+ast.ml,ast.mli,surface_ast.ml,surface_ast.mli,parse_checked.ml,
+parse_checked.mli,parse_diag.ml,parse_diag.mli,pretty.ml,dune}`,
+`test/pascard/dune`, and the new `test/pascard/test_locked_fc01.ml`.
 
 Packages:
 
@@ -132,11 +153,12 @@ Packages:
    constructors, canonical inclusive subranges, nominal module identity, and
    installed module lookup.
 3. `PASCARD-FC01-R1`: one checked public route from exact source to retained
-   artifact, source map, raw vectors, and Unit; remove declaration-based route
-   selection from the candidate.
+   artifact, source map, raw vectors, and Unit. Keep every old route producing
+   until its complete corpus replacement is accepted.
 4. `PASCARD-CORPUS-R1+`: resolve all PasCard ledger rows, migrate supported
-   family/native programs, and convert old routes to diagnostic-only readers
-   after every positive behavior has replacement evidence.
+   family/native programs and consumers.
+5. `PASCARD-ROUTES-R1`: after corpus proof and a fresh pre-retirement Astra
+   review, convert old routes to diagnostic-only readers.
 
 ## AdaBasic lane
 
@@ -148,8 +170,13 @@ Write ACL:
 
 - `src/adabasic/**`, `test/adabasic/**`, and `examples/adabasic/**`;
 - `examples/family/contracts/*/adabasic/**`;
-- `docs/family-site/adabasic.html` and AdaBasic sections of existing language
-  manuals assigned by an exact follow-up ledger row.
+- AdaBasic site/manual changes are controller dependencies.
+
+The first package's exact write set is `src/adabasic/{syntax.ml,syntax.mli,
+syntax_ast.ml,syntax_ast.mli,syntax_parser.ml,syntax_parser.mli,
+syntax_expression_parser.ml,syntax_expression_parser.mli,syntax_format.ml,
+syntax_format.mli,dune}`, `test/adabasic/dune`, and the new
+`test/adabasic/test_a4h_fc01_locked_surface.ml`.
 
 Packages:
 
@@ -163,8 +190,9 @@ Packages:
 3. `ADABASIC-FC01-R1`: lower the exact checked program through one normal public
    route to retained artifact, source map, raw vectors, and Unit.
 4. `ADABASIC-CORPUS-R1+`: resolve all AdaBasic ledger rows, migrate the 32 live
-   sources and consumers, unify public commands, and retire compile-producing
-   narrowing, legacy, and factory shortcuts only after replacement proof.
+   sources and consumers and unify public commands.
+5. `ADABASIC-ROUTES-R1`: after corpus proof and a fresh pre-retirement Astra
+   review, retire compile-producing narrowing, legacy, and factory shortcuts.
 
 ## CardaLog lane
 
@@ -176,8 +204,11 @@ Write ACL:
 
 - `src/cardalog/**`, `test/cardalog/**`, and `examples/cardalog/**`;
 - `examples/family/contracts/*/cardalog/**`;
-- `docs/family-site/cardalog.html` and CardaLog sections of existing language
-  manuals assigned by an exact follow-up ledger row.
+- CardaLog site/manual changes are controller dependencies.
+
+The first package's exact write set is `src/cardalog/{syntax.ml,syntax.mli,
+checked.ml,checked.mli,dune}`, `test/cardalog/dune`, and the new
+`test/cardalog/test_locked_fc01.ml`.
 
 Packages:
 
@@ -194,7 +225,9 @@ Packages:
    retain artifact/map/vectors, and prove a later clause can succeed after an
    earlier head mismatch.
 5. `CARDALOG-CORPUS-R1+`: resolve all CardaLog ledger rows, migrate 15 family
-   sources and native examples, then retire line/narrowing/fallback compilers.
+   sources, native examples, and consumers.
+6. `CARDALOG-ROUTES-R1`: after corpus proof and a fresh pre-retirement Astra
+   review, retire line, narrowing, and fallback compilers.
 
 ## Karda lane
 
@@ -206,8 +239,11 @@ Write ACL:
 
 - `src/karda/**`, `test/karda/**`, and `examples/karda/**`;
 - `examples/family/contracts/*/karda/**`;
-- `docs/family-site/karda.html` and Karda sections of existing language manuals
-  assigned by an exact follow-up ledger row.
+- Karda site/manual changes are controller dependencies.
+
+The first package's exact write set is `src/karda/{syntax.ml,syntax.mli,
+typed.ml,typed.mli,dune}`, `test/karda/dune`, and the new
+`test/karda/test_locked_fc01.ml`.
 
 Packages:
 
@@ -220,12 +256,13 @@ Packages:
 3. `KARDA-FC01-R1`: implement the explicit typed spending combinator and export
    registration; keep policy logic boundary-free; convert Bool to Unit in the
    adapter; prove renamed bindings do not affect semantics.
-4. `KARDA-ROUTES-R1`: make the array parser the only product parser and turn
-   narrowing, vector, script-argument, constructor-case, family-policy, and
-   name-based specializers into located non-producing migration refusals.
-5. `KARDA-CORPUS-R1+`: resolve every Karda ledger row, migrate all live family
+4. `KARDA-CORPUS-R1+`: resolve every Karda ledger row, migrate all live family
    and native programs, clients, evidence, and docs after required q/K features
    have explicit reviewed designs.
+5. `KARDA-ROUTES-R1`: after corpus proof and a fresh pre-retirement Astra
+   review, make the array parser the only product parser and turn narrowing,
+   vector, script-argument, constructor-case, family-policy, and name-based
+   specializers into located non-producing migration refusals.
 
 ## Integration and review order
 

@@ -94,9 +94,19 @@ TEXT_SUFFIXES = {
     ".yaml",
     ".yml",
 }
-SCAN_ROOTS = {"copybooks", "docs", "examples", "lode", "scripts", "src", "test"}
+SCAN_ROOTS = {
+    "copybooks",
+    "docs",
+    "editors",
+    "examples",
+    "lode",
+    "scripts",
+    "src",
+    "test",
+}
 ALL_LANGUAGES = ["adabasic", "cabol", "cardalog", "karda", "pascard"]
 SHARED_FAMILY_CONSUMERS = {
+    Path("Makefile"),
     Path("test/family/cell_evidence.json"),
     Path("test/family/cell_review.json"),
     Path("test/family/family_contract_coverage.json"),
@@ -104,6 +114,38 @@ SHARED_FAMILY_CONSUMERS = {
     Path("test/family/l4_facts_overlay.json"),
     Path("test/family/language_sample_parity.json"),
     Path("test/family/locked_fc01/manifest.json"),
+}
+LANGUAGE_OWNED_ROOTS = {
+    "pascard": ("src/pascard/", "test/pascard/", "examples/pascard/"),
+    "adabasic": ("src/adabasic/", "test/adabasic/", "examples/adabasic/"),
+    "cardalog": ("src/cardalog/", "test/cardalog/", "examples/cardalog/"),
+    "karda": ("src/karda/", "test/karda/", "examples/karda/"),
+    "cabol": (
+        "src/parser/",
+        "src/preprocessor/",
+        "src/validation/",
+        "src/cps/",
+        "src/lsp/",
+        "editors/vscode/",
+        "test/contracts/",
+        "test/cps/",
+        "test/fixtures/",
+        "test/integration/",
+        "test/lsp/",
+        "test/property/",
+        "test/unit/",
+    ),
+}
+CABOL_OWNED_FILES = {
+    "src/cabol.ml",
+    "src/batch_compile.ml",
+    "src/cli_args.ml",
+    "src/cli_support.ml",
+    "src/common/ast.ml",
+    "src/common/ast.mli",
+    "src/common/ast_pp.ml",
+    "src/common/type_expansion.ml",
+    "src/common/linkage_role.ml",
 }
 LIVE_LODE_PATHS = {
     Path("lode/ARCHITECTURE.md"),
@@ -124,6 +166,27 @@ class Candidate(NamedTuple):
     kind: str
     disposition: str
     corpus_role: str
+
+
+def _owned_language(path: Path) -> str | None:
+    value = path.as_posix()
+    if value in CABOL_OWNED_FILES:
+        return "cabol"
+    for language, roots in LANGUAGE_OWNED_ROOTS.items():
+        if any(value.startswith(root) for root in roots):
+            return language
+    family_match = re.match(
+        r"^examples/family/contracts/[^/]+/(pascard|adabasic|cardalog|karda)/",
+        value,
+    )
+    if family_match:
+        return family_match.group(1)
+    page_match = re.fullmatch(
+        r"docs/family-site/(pascard|adabasic|cardalog|karda)\.html", value
+    )
+    if page_match:
+        return page_match.group(1)
+    return None
 
 
 def _excluded(path: Path) -> bool:
@@ -164,7 +227,11 @@ def _disposition(path: Path) -> str:
 
 
 def classify_candidate(path: Path, data: bytes) -> Candidate | None:
-    if _excluded(path) or not path.parts or path.parts[0] not in SCAN_ROOTS:
+    if _excluded(path) or not path.parts:
+        return None
+    if path == Path("Makefile"):
+        return Candidate(ALL_LANGUAGES, "consumer", _disposition(path), "source-consumer")
+    if path.parts[0] not in SCAN_ROOTS:
         return None
     suffix = path.suffix.lower()
     value = path.as_posix()
@@ -190,6 +257,14 @@ def classify_candidate(path: Path, data: bytes) -> Candidate | None:
         languages = [source_language]
         kind = "source"
     else:
+        owned_language = _owned_language(path)
+        if owned_language is not None:
+            return Candidate(
+                [owned_language],
+                "consumer",
+                _disposition(path),
+                _corpus_role(path, "consumer"),
+            )
         if suffix not in TEXT_SUFFIXES or b"\x00" in data:
             return None
         languages = []
@@ -208,10 +283,14 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _work_order(language: str) -> str:
+def _work_order(owner: str) -> str:
+    if owner == "controller":
+        anchor = "wo-controller-stage0-r1"
+    else:
+        anchor = f"wo-{owner}-stage0-r1"
     return (
         "lode/language-family/locked-surface-migration-2026-09-14/"
-        f"STAGE0-WORK-ORDERS.md#wo-{language}-stage0-r1"
+        f"STAGE0-WORK-ORDERS.md#{anchor}"
     )
 
 
@@ -223,44 +302,100 @@ def _baseline_behavior(disposition: str) -> str:
     return "preserve approved parse, check, compile, runtime verdict, ABI, and artifact behavior used by this row"
 
 
-def build_document(files: dict[Path, bytes], reviewed_base: str) -> dict[str, object]:
+def _discovery_method(path: Path, candidate: Candidate, data: bytes) -> str:
+    if candidate.kind == "source":
+        return "source-extension"
+    if candidate.kind == "artifact":
+        return "explicit-artifact-inventory"
+    if path == Path("Makefile") or path in SHARED_FAMILY_CONSUMERS:
+        return "explicit-shared-consumer-inventory"
+    if _owned_language(path) is not None:
+        return "explicit-language-product-inventory"
+    if any(
+        sum(1 for pattern in LANGUAGE_PATTERNS[language] if pattern.search(data)) >= 2
+        for language in candidate.languages
+    ):
+        return "token-candidate-requires-embedded-program-inventory"
+    return "explicit-source-reference-consumer"
+
+
+def _git_blob_oid(data: bytes) -> str:
+    header = f"blob {len(data)}\0".encode("ascii")
+    return hashlib.sha1(header + data).hexdigest()
+
+
+def build_document(
+    files: dict[Path, bytes], reviewed_base: str, census_commit: str | None = None
+) -> dict[str, object]:
+    census_commit = census_commit or reviewed_base
     rows: list[dict[str, object]] = []
     for path in sorted(files, key=lambda item: item.as_posix()):
         data = files[path]
         candidate = classify_candidate(path, data)
         if candidate is None:
             continue
-        for language in candidate.languages:
+        owned_language = _owned_language(path)
+        shared = candidate.kind != "source" and owned_language is None
+        row_languages = ["shared"] if shared else candidate.languages
+        for language in row_languages:
+            affected_languages = candidate.languages
+            owner = "controller" if shared or candidate.kind == "artifact" else language
+            discovery_method = _discovery_method(path, candidate, data)
+            embedded_status = (
+                "open"
+                if discovery_method
+                == "token-candidate-requires-embedded-program-inventory"
+                else "not-applicable"
+            )
             rows.append(
                 {
                     "id": f"{language}:{path.as_posix()}",
                     "language": language,
+                    "affected_languages": affected_languages,
                     "source_or_consumer": candidate.kind,
+                    "discovery_method": discovery_method,
                     "path": path.as_posix(),
                     "old_sha256": _sha256(data),
                     "old_bytes": len(data),
-                    "old_public_route": f"current {language} public route or direct consumer named by this row",
-                    "public_invocation": f"resolve in the {language} baseline package before changing this row",
-                    "purpose": "preserve the row's source-declared or enclosing-fixture purpose; baseline measurement remains open",
-                    "abi": "preserve the row's source-declared or enclosing-fixture ABI; baseline measurement remains open",
+                    "old_git_blob": _git_blob_oid(data),
+                    "old_blob_reference": f"git:{census_commit}:{path.as_posix()}",
+                    "old_public_route": None,
+                    "public_invocation": None,
+                    "purpose": None,
+                    "abi": None,
                     "behavior": _baseline_behavior(candidate.disposition),
                     "dependencies": [
                         "lode/language-family/locked-surface-migration-2026-09-14/plutus-v3-abi-pin.json",
-                        "language-lane baseline route and behavior measurement",
                     ],
                     "replacement_path": path.as_posix(),
                     "replacement_sha256": None,
-                    "required_features": [
-                        "resolve from the owning language work order before migration"
+                    "required_features": [],
+                    "owner": owner,
+                    "work_order": _work_order(owner),
+                    "baseline_status": "open",
+                    "open_dependencies": [
+                        {
+                            "owner": owner,
+                            "work_package": "STAGE0-BASELINE-CENSUS-R2",
+                            "required_evidence": [
+                                "exact public route and invocation",
+                                "source or embedded-program purpose and ABI",
+                                "positive and negative baseline behavior",
+                                "required grammar and module features",
+                            ],
+                        }
                     ],
-                    "owner": language,
-                    "work_order": _work_order(language),
-                    "baseline_evidence": ["old_sha256 and old_bytes in this row"],
+                    "embedded_inventory_status": embedded_status,
+                    "embedded_programs": [],
+                    "baseline_evidence": [
+                        {"kind": "git-blob", "reference": f"git:{census_commit}:{path.as_posix()}"}
+                    ],
                     "replacement_evidence": [],
                     "disposition": candidate.disposition,
+                    "disposition_basis": discovery_method,
                     "corpus_role": candidate.corpus_role,
-                    "review": "pending owning-lane implementation and independent Astra review",
-                    "approval_reference": "not required unless the final disposition becomes approved-removal",
+                    "review": [],
+                    "approval_reference": None,
                 }
             )
     rows.sort(key=lambda row: str(row["id"]))
@@ -270,13 +405,29 @@ def build_document(files: dict[Path, bytes], reviewed_base: str) -> dict[str, ob
     return {
         "schema": "cabol.locked-surface-migration-ledger.v1",
         "reviewed_base": reviewed_base,
+        "census_commit": census_commit,
         "scope": "supported in-repository five-language sources and consumers",
         "external_240_row_corpus_in_scope": False,
         "rows": rows,
     }
 
 
-def audit_document(document: dict[str, object]) -> list[str]:
+FROZEN_ROW_FIELDS = {
+    "id",
+    "language",
+    "affected_languages",
+    "source_or_consumer",
+    "discovery_method",
+    "path",
+    "old_sha256",
+    "old_bytes",
+    "old_git_blob",
+    "old_blob_reference",
+    "owner",
+}
+
+
+def audit_document(document: dict[str, object], *, final: bool = False) -> list[str]:
     errors: list[str] = []
     rows = document.get("rows")
     if not isinstance(rows, list):
@@ -293,43 +444,99 @@ def audit_document(document: dict[str, object]) -> list[str]:
         if identifier in seen:
             errors.append(f"duplicate row id: {identifier}")
         seen.add(identifier)
-        needs_review = item.get("disposition") == "needs-review"
+        disposition = item.get("disposition")
+        needs_review = disposition not in {
+            "supported-positive",
+            "supported-negative",
+            "legacy-migration-input",
+            "historical-evidence",
+            "approved-removal",
+        }
         unexplained = item.get("corpus_role") == "unexplained"
         if needs_review or unexplained:
             reasons: list[str] = []
             if needs_review:
-                reasons.append("needs review and a final disposition")
+                reasons.append("has no accepted disposition")
             if unexplained:
                 reasons.append("top-level example role is unexplained")
             errors.append(f"{identifier}: {'; '.join(reasons)}")
-        for field in (
-            "old_public_route",
-            "public_invocation",
-            "purpose",
-            "abi",
-            "behavior",
-            "replacement_path",
-            "review",
-            "approval_reference",
-        ):
-            if not item.get(field):
-                errors.append(f"{identifier}: missing {field}")
+        baseline_status = item.get("baseline_status")
+        if baseline_status not in {"open", "measured"}:
+            errors.append(f"{identifier}: invalid baseline_status")
+        if baseline_status == "open":
+            dependencies = item.get("open_dependencies")
+            if not isinstance(dependencies, list) or not dependencies:
+                errors.append(f"{identifier}: open baseline has no exact dependency")
+            else:
+                for dependency in dependencies:
+                    if not isinstance(dependency, dict) or not all(
+                        dependency.get(field)
+                        for field in ("owner", "work_package", "required_evidence")
+                    ):
+                        errors.append(f"{identifier}: malformed open dependency")
+                        break
+        if item.get("embedded_inventory_status") == "open":
+            errors.append(f"{identifier}: embedded source programs are not inventoried")
+        if final:
+            if baseline_status != "measured":
+                errors.append(f"{identifier}: baseline is not measured")
+            for field in (
+                "old_public_route",
+                "public_invocation",
+                "purpose",
+                "abi",
+                "behavior",
+                "replacement_path",
+                "required_features",
+                "baseline_evidence",
+                "review",
+            ):
+                if not item.get(field):
+                    errors.append(f"{identifier}: final ledger is missing {field}")
+            if disposition == "approved-removal" and not item.get("approval_reference"):
+                errors.append(f"{identifier}: approved removal has no approval reference")
     return errors
 
 
-def _tracked_files(repo: Path) -> dict[Path, bytes]:
+def _tracked_files_at(repo: Path, revision: str) -> dict[Path, bytes]:
     result = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=repo, check=True, capture_output=True
+        [
+            "git", "ls-tree", "-rz", revision, "--", "Makefile",
+            *sorted(SCAN_ROOTS),
+        ],
+        cwd=repo,
+        check=True,
+        capture_output=True,
     )
-    files: dict[Path, bytes] = {}
+    entries: list[tuple[Path, str]] = []
     for raw in result.stdout.split(b"\0"):
         if not raw:
             continue
-        path = Path(raw.decode("utf-8", errors="strict"))
-        try:
-            files[path] = (repo / path).read_bytes()
-        except FileNotFoundError:
+        metadata, raw_path = raw.split(b"\t", 1)
+        _mode, object_type, object_id = metadata.decode("ascii").split()
+        if object_type != "blob":
             continue
+        entries.append((Path(raw_path.decode("utf-8", errors="strict")), object_id))
+    if not entries:
+        return {}
+    batch = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        cwd=repo,
+        check=True,
+        input="".join(f"{object_id}\n" for _, object_id in entries).encode("ascii"),
+        capture_output=True,
+    ).stdout
+    files: dict[Path, bytes] = {}
+    offset = 0
+    for path, object_id in entries:
+        end = batch.index(b"\n", offset)
+        header = batch[offset:end].decode("ascii").split()
+        if len(header) != 3 or header[0] != object_id or header[1] != "blob":
+            raise ValueError(f"unexpected git cat-file header for {path}")
+        size = int(header[2])
+        start = end + 1
+        files[path] = batch[start : start + size]
+        offset = start + size + 1
     return files
 
 
@@ -338,12 +545,75 @@ def _reviewed_base(repo: Path) -> str:
     return str(preflight["controller"]["head"])
 
 
+def _census_commit(repo: Path) -> str:
+    preflight = json.loads((repo / PREFLIGHT).read_text(encoding="utf-8"))
+    return str(preflight["migration_census_commit"])
+
+
 def _encoded(document: dict[str, object]) -> bytes:
     return (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
 def expected_document(repo: Path) -> dict[str, object]:
-    return build_document(_tracked_files(repo), _reviewed_base(repo))
+    census_commit = _census_commit(repo)
+    return build_document(
+        _tracked_files_at(repo, census_commit),
+        _reviewed_base(repo),
+        census_commit,
+    )
+
+
+def merge_evidence(
+    expected: dict[str, object], actual: dict[str, object]
+) -> dict[str, object]:
+    merged = json.loads(json.dumps(expected))
+    old_rows = actual.get("rows", [])
+    old_by_id = {
+        row.get("id"): row
+        for row in old_rows
+        if isinstance(row, dict) and isinstance(row.get("id"), str)
+    }
+    for row in merged["rows"]:
+        previous = old_by_id.get(row["id"])
+        if previous is None:
+            continue
+        for field, value in previous.items():
+            if field not in FROZEN_ROW_FIELDS:
+                row[field] = value
+    return merged
+
+
+def validate_document(
+    expected: dict[str, object], actual: dict[str, object]
+) -> list[str]:
+    errors: list[str] = []
+    for field in (
+        "schema", "reviewed_base", "census_commit", "scope",
+        "external_240_row_corpus_in_scope",
+    ):
+        if actual.get(field) != expected.get(field):
+            errors.append(f"migration ledger frozen field drifted: {field}")
+    expected_rows = expected.get("rows")
+    actual_rows = actual.get("rows")
+    if not isinstance(expected_rows, list) or not isinstance(actual_rows, list):
+        return [*errors, "migration ledger rows must be lists"]
+    actual_by_id = {
+        row.get("id"): row
+        for row in actual_rows
+        if isinstance(row, dict) and isinstance(row.get("id"), str)
+    }
+    if len(actual_by_id) != len(actual_rows):
+        errors.append("migration ledger has duplicate or invalid ids")
+    expected_ids = {row["id"] for row in expected_rows}
+    if set(actual_by_id) != expected_ids:
+        errors.append("migration ledger census id set drifted")
+        return errors
+    for wanted in expected_rows:
+        got = actual_by_id[wanted["id"]]
+        for field in FROZEN_ROW_FIELDS:
+            if got.get(field) != wanted.get(field):
+                errors.append(f"{wanted['id']}: frozen field drifted: {field}")
+    return errors
 
 
 def summary(document: dict[str, object]) -> str:
@@ -363,26 +633,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--audit", action="store_true")
+    parser.add_argument("--stage0-audit", action="store_true")
     args = parser.parse_args(argv)
     repo = args.repo.resolve()
     document = expected_document(repo)
     ledger_path = repo / LEDGER
     if args.write:
         ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        if ledger_path.is_file():
+            document = merge_evidence(
+                document, json.loads(ledger_path.read_text(encoding="utf-8"))
+            )
         ledger_path.write_bytes(_encoded(document))
         print(summary(document))
         return 0
     if not ledger_path.is_file():
         print(f"missing migration ledger: {LEDGER}", file=sys.stderr)
         return 1
-    actual = ledger_path.read_bytes()
-    expected = _encoded(document)
-    if actual != expected:
-        print(f"migration ledger differs from tracked source inventory: {LEDGER}", file=sys.stderr)
+    actual = json.loads(ledger_path.read_text(encoding="utf-8"))
+    validation_errors = validate_document(document, actual)
+    if validation_errors:
+        for error in validation_errors[:100]:
+            print(error, file=sys.stderr)
         return 1
-    print(summary(document))
-    if args.audit:
-        errors = audit_document(document)
+    print(summary(actual))
+    if args.audit or args.stage0_audit:
+        errors = audit_document(actual, final=args.audit)
         if errors:
             for error in errors[:100]:
                 print(error, file=sys.stderr)

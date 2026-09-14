@@ -24,6 +24,45 @@ LEDGER = Path(
     "phase8-action-ledger.json"
 )
 ACTION_ID = re.compile(r"^(?:FAM-[12]|LD-(?:C[1-57]|P[234]|A[234]|D[1-4]|K[1-3]))$")
+EVIDENCE_FIELDS = {
+    "tests",
+    "implementation_commits",
+    "astra_reviews",
+    "integration_evidence",
+    "status",
+    "notes",
+}
+EXPECTED_IDS = [
+    "FAM-1", "FAM-2",
+    "LD-C1", "LD-C2", "LD-C3", "LD-C4", "LD-C5", "LD-C7",
+    "LD-P2", "LD-P3", "LD-P4",
+    "LD-A2", "LD-A3", "LD-A4",
+    "LD-D1", "LD-D2", "LD-D3", "LD-D4",
+    "LD-K1", "LD-K2", "LD-K3",
+]
+WORK_PACKAGES = {
+    "FAM-1": "five route-retirement packages",
+    "FAM-2": "SUBSTRATE-MODULES-R1 plus five language type packages",
+    "LD-C1": "CABOL-SURFACE-R1",
+    "LD-C2": "CABOL-TYPING-R1",
+    "LD-C3": "CABOL-SURFACE-R1 and CABOL-TYPING-R1",
+    "LD-C4": "CABOL-CONTROL-R1",
+    "LD-C5": "CABOL-CONTROL-R1",
+    "LD-C7": "CABOL-CONTROL-R1",
+    "LD-P2": "PASCARD-TYPES-R1",
+    "LD-P3": "PASCARD-TYPES-R1",
+    "LD-P4": "PASCARD-TYPES-R1",
+    "LD-A2": "ADABASIC-CHECKED-R1",
+    "LD-A3": "ADABASIC-SURFACE-R1 and ADABASIC-CHECKED-R1",
+    "LD-A4": "ADABASIC-CHECKED-R1",
+    "LD-D1": "CARDALOG-SURFACE-R1 and CARDALOG-CHECKED-R1",
+    "LD-D2": "CARDALOG-PLAN-R1",
+    "LD-D3": "CARDALOG-CHECKED-R1",
+    "LD-D4": "CARDALOG-CHECKED-R1",
+    "LD-K1": "KARDA-SURFACE-R1",
+    "LD-K2": "KARDA-ROUTES-R1",
+    "LD-K3": "KARDA-FC01-R1",
+}
 
 
 def _text(parts: list[str]) -> str:
@@ -127,9 +166,7 @@ def _owner(identifier: str) -> str:
 
 
 def _work_package(identifier: str) -> str:
-    if identifier.startswith("FAM-"):
-        return "shared-route-and-identity"
-    return f"{_owner(identifier)}-{identifier.lower()}"
+    return WORK_PACKAGES[identifier]
 
 
 def build_document(html: bytes, reviewed_base: str) -> dict[str, object]:
@@ -181,8 +218,80 @@ def audit_document(document: dict[str, object]) -> list[str]:
         for field in ("tests", "implementation_commits", "astra_reviews", "integration_evidence"):
             if not item.get(field):
                 errors.append(f"{identifier}: resolved action has no {field}")
+        commits = item.get("implementation_commits")
+        if isinstance(commits, list) and any(
+            not isinstance(commit, str)
+            or re.fullmatch(r"[0-9a-f]{40}", commit) is None
+            for commit in commits
+        ):
+            errors.append(
+                f"{identifier}: implementation_commits must contain full commit ids"
+            )
+        for field in ("tests", "astra_reviews", "integration_evidence"):
+            evidence = item.get(field)
+            if isinstance(evidence, list) and any(
+                not isinstance(entry, dict) for entry in evidence
+            ):
+                errors.append(f"{identifier}: {field} entries must be evidence objects")
+    if set(ids) != set(EXPECTED_IDS) or len(ids) != len(EXPECTED_IDS):
+        errors.append("action ledger id set does not match the 21 Phase 8 actions")
     if len(ids) != len(set(ids)):
         errors.append("action ledger has duplicate ids")
+    return errors
+
+
+def merge_evidence(
+    expected: dict[str, object], actual: dict[str, object]
+) -> dict[str, object]:
+    merged = json.loads(json.dumps(expected))
+    old_actions = actual.get("actions", [])
+    old_by_id = {
+        item.get("id"): item
+        for item in old_actions
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    }
+    for item in merged["actions"]:
+        previous = old_by_id.get(item["id"])
+        if previous is None:
+            continue
+        for field in EVIDENCE_FIELDS:
+            if field in previous:
+                item[field] = previous[field]
+    return merged
+
+
+def validate_document(
+    expected: dict[str, object], actual: dict[str, object]
+) -> list[str]:
+    errors: list[str] = []
+    for field in ("schema", "authority", "authority_sha256", "reviewed_base"):
+        if field in expected and actual.get(field) != expected.get(field):
+            errors.append(f"action ledger frozen field drifted: {field}")
+    expected_actions = expected.get("actions")
+    actual_actions = actual.get("actions")
+    if not isinstance(expected_actions, list) or not isinstance(actual_actions, list):
+        return [*errors, "action ledger actions must be lists"]
+    actual_by_id = {
+        item.get("id"): item
+        for item in actual_actions
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    }
+    if len(actual_by_id) != len(actual_actions):
+        errors.append("action ledger has duplicate or invalid ids")
+    expected_ids = [item["id"] for item in expected_actions]
+    if set(actual_by_id) != set(expected_ids):
+        errors.append("action ledger action-id set drifted")
+        return errors
+    for wanted in expected_actions:
+        got = actual_by_id[wanted["id"]]
+        for field, value in wanted.items():
+            if field in EVIDENCE_FIELDS:
+                continue
+            if got.get(field) != value:
+                errors.append(f"{wanted['id']}: frozen field drifted: {field}")
+        for field in EVIDENCE_FIELDS:
+            if field not in got:
+                errors.append(f"{wanted['id']}: missing evidence field: {field}")
     return errors
 
 
@@ -207,18 +316,25 @@ def main(argv: list[str] | None = None) -> int:
     target = repo / LEDGER
     if args.write:
         target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_file():
+            document = merge_evidence(
+                document, json.loads(target.read_text(encoding="utf-8"))
+            )
         target.write_bytes(_encoded(document))
         print(f"Phase 8 action ledger rows={len(document['actions'])}")
         return 0
     if not target.is_file():
         print(f"missing Phase 8 action ledger: {LEDGER}", file=sys.stderr)
         return 1
-    if target.read_bytes() != _encoded(document):
-        print("Phase 8 action ledger drifted; regenerate it", file=sys.stderr)
+    actual = json.loads(target.read_text(encoding="utf-8"))
+    validation_errors = validate_document(document, actual)
+    if validation_errors:
+        for error in validation_errors:
+            print(error, file=sys.stderr)
         return 1
     print(f"Phase 8 action ledger matches authority: rows={len(document['actions'])}")
     if args.audit:
-        errors = audit_document(json.loads(target.read_text(encoding="utf-8")))
+        errors = audit_document(actual)
         if errors:
             for error in errors[:100]:
                 print(error, file=sys.stderr)

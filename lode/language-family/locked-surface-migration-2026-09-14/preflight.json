@@ -1,6 +1,7 @@
 {
   "schema": "cabol.locked-surface-migration.preflight.v1",
   "recorded_at": "2026-09-14T20:47:54+09:00",
+  "migration_census_commit": "e6827f7ef3aca40b685f08f7de10c36af280540e",
   "controller": {
     "root": "/Users/angerman/Projects/zw3rk/cabol",
     "branch": "integration/four-language-completion-20260908",

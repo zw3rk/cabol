@@ -89,6 +89,30 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         )
         self.assertIsNotNone(evidence)
         self.assertEqual(len(evidence.languages), 5)
+
+        installed_api = ledger.classify_candidate(
+            Path("test/pascard/installed_api_baseline/example.mli"),
+            b"val compile : string -> unit",
+        )
+        self.assertIsNotNone(installed_api)
+        self.assertEqual(installed_api.languages, ["pascard"])
+        self.assertEqual(installed_api.kind, "consumer")
+
+        parser = ledger.classify_candidate(
+            Path("src/parser/error_report.ml"), b"let format error = error"
+        )
+        self.assertIsNotNone(parser)
+        self.assertEqual(parser.languages, ["cabol"])
+
+        makefile = ledger.classify_candidate(Path("Makefile"), b"test-frontends:")
+        self.assertIsNotNone(makefile)
+        self.assertEqual(len(makefile.languages), 5)
+
+        editor = ledger.classify_candidate(
+            Path("editors/vscode/language-configuration.json"), b"{}"
+        )
+        self.assertIsNotNone(editor)
+        self.assertEqual(editor.languages, ["cabol"])
         self.assertIsNone(
             ledger.classify_candidate(
                 Path("scripts/test/family/check_locked_surface_migration_ledger.py"),
@@ -106,6 +130,62 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         self.assertEqual(ids, sorted(ids))
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(ledger.audit_document(document), [])
+
+    def test_shared_consumer_has_one_controller_owned_row(self) -> None:
+        document = ledger.build_document(
+            {Path("Makefile"): b"test-frontends:"}, "base", "census"
+        )
+        self.assertEqual(len(document["rows"]), 1)
+        row = document["rows"][0]
+        self.assertEqual(row["id"], "shared:Makefile")
+        self.assertEqual(row["owner"], "controller")
+        self.assertEqual(len(row["affected_languages"]), 5)
+
+    def test_regeneration_preserves_measured_evidence(self) -> None:
+        expected = ledger.build_document(
+            {Path("examples/a.abas"): b"CONTRACT A"}, "base", "census"
+        )
+        actual = ledger.build_document(
+            {Path("examples/a.abas"): b"CONTRACT A"}, "base", "census"
+        )
+        actual["rows"][0]["baseline_status"] = "measured"
+        actual["rows"][0]["public_invocation"] = "adabasic check examples/a.abas"
+        merged = ledger.merge_evidence(expected, actual)
+        self.assertEqual(merged["rows"][0]["baseline_status"], "measured")
+        self.assertEqual(
+            merged["rows"][0]["public_invocation"],
+            "adabasic check examples/a.abas",
+        )
+
+    def test_validation_detects_rewritten_or_removed_baseline_rows(self) -> None:
+        expected = ledger.build_document(
+            {Path("examples/a.abas"): b"old"}, "base", "census"
+        )
+        rewritten = ledger.build_document(
+            {Path("examples/a.abas"): b"new"}, "base", "census"
+        )
+        self.assertTrue(
+            any("old_sha256" in error for error in ledger.validate_document(expected, rewritten))
+        )
+        removed = ledger.build_document({}, "base", "census")
+        self.assertIn(
+            "migration ledger census id set drifted",
+            ledger.validate_document(expected, removed),
+        )
+
+    def test_stage0_audit_rejects_unidentified_embedded_programs(self) -> None:
+        document = ledger.build_document(
+            {
+                Path("docs/source.md"): (
+                    b"program V;\nplutus v3;\nparams ctx\nbegin\nend."
+                )
+            },
+            "base",
+            "census",
+        )
+        errors = ledger.audit_document(document)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("embedded source programs are not inventoried", errors[0])
 
 
 if __name__ == "__main__":
