@@ -218,6 +218,14 @@ today; only the source surface and the telemetry stamp change.</p>
   beneficiary : payment_key_hash
   deadline    : integer
 
+<span class="c">% `datum record` DECLARES the datum's type once — the compiler derives
+% both the encoder (the deposit tx that locks the funds) and the
+% decoder (the projections in the legs), and checks the incoming datum
+% at the boundary (constructor index, arity, field types). No runtime
+% cast is needed inside the legs.</span>
+<span class="c">% `tx` is ambient: bound by the runtime from the script context.</span>
+<span class="c">% accessor glyph (backtick vs dot) is a sign-off decision — see note.</span>
+
 signed:   datum.beneficiary in tx.signatories
 unlocked: tx.validity.from &gt;= datum.deadline
 ok:       signed &amp;&amp; unlocked
@@ -238,7 +246,7 @@ FAM-1 adds the typed datum header and retires the purpose comment.</p>
 <span class="k">type</span>
   VestingDatum = <span class="k">record</span>
     Beneficiary: PaymentKeyHash;
-    Deadline: Integer;
+    Deadline: ClaimWindow;   <span class="c">{ the field is RANGE-CONSTRAINED by its type }</span>
   <span class="k">end</span>;
   ClaimWindow = <span class="k">subrange</span> 0 <span class="k">..</span> 1000000;   <span class="c">{ LD-P4: promoted }</span>
   Authorizers = <span class="k">set of</span> PaymentKeyHash <span class="k">max 3</span>;
@@ -251,15 +259,27 @@ FAM-1 adds the typed datum header and retires the purpose comment.</p>
 <span class="k">end</span>.
 
 <span class="c">{ artifact telemetry: route=canonical, absorbed=[subranges, sets] }</span></code></pre>
+<p><b>What the two promoted types do:</b> <code>ClaimWindow</code> range-constrains
+the datum's deadline field to 0..1000000 — the type carries the bound the
+contract previously had to re-check by hand. <code>Authorizers</code> is the
+FC03-style authorized-signer set: <code>Signatories.Within(Authorizers)</code>
+requires every tx signatory to be a member (max 3 keys, matching the census
+bound), replacing a hand-rolled member-and-count pair.</p>
 
 <p><b>AdaBasic — thresholds and ledger paths as first-class checks:</b></p>
 <pre><code>       PROCEDURE DIVISION.
-      * LD-A3: narrowing predicates promoted to canonical checks
+      * LD-A3 sketch: the check verbs below are the PROPOSED canonical
+      * vocabulary (ported from the narrowing surface's predicate set).
+      * The names are the CONTRACT'S OWN data names (Beneficiary,
+      * Outputs, Deadline) — not fixed keywords. The exact verb
+      * spellings are the design work LD-A3 signs off on: the survey
+      * must first enumerate every narrowing predicate, then map each
+      * to a canonical check.
            VALIDATE SIGNATORY-COUNT-AT-LEAST 2
-           VALIDATE VALUE-PAID-TO-AT-LEAST BENEFICIARY 40
-           VALIDATE LEDGER-PATH CONTEXT.TX.OUTPUTS
-                TO DATUM.BENEFICIARY
-           VALIDATE TIME-RANGE STARTS-AT-OR-AFTER DEADLINE
+           VALIDATE VALUE-PAID-TO-AT-LEAST Beneficiary 40
+           VALIDATE LEDGER-PATH Context.Tx.Outputs
+                TO Datum.Beneficiary
+           VALIDATE TIME-RANGE STARTS-AT-OR-AFTER Deadline
            ACCEPT</code></pre>
 
 <p><b>CardaLog — bounded typed policy Horn as the surface, modes visible:</b></p>
