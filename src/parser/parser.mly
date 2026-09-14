@@ -18,9 +18,42 @@ let opt_value = function
   | Some v -> v
   | None -> []
 
-let expect_keyword expected actual =
+(** M8: grammar-action failures are located typed errors. Actions used to
+    call [failwith]; [Parse] could then only surface the raw message at
+    the raw lookahead position with no diagnostic code. [Semantic_error]
+    carries a stable code plus the [Lexing] span of the offending
+    production, and the [Parse] entry points map it to a located
+    [parse_error] carrying that code.
+
+    Code registry (stable; do not renumber; one code per failwith site):
+    - PARSE-001  expected-keyword mismatch ([expect_keyword])
+    - PARSE-002  bad SELECT ... ASSIGN TO literal kind
+    - PARSE-003  non-01 level number on an 01 record entry
+    - PARSE-004  OCTET-ECTOR storage shorthand
+    - PARSE-005  unknown USAGE (blockchain) type
+    - PARSE-006  unknown FIELD-INDEX name
+    - PARSE-007  unknown Blaster theorem parameter usage
+    - PARSE-008 .. PARSE-029  unknown IO/container keyword in a Blaster
+      at-script-hash / at-address predicate (grammar order)
+    - PARSE-030  integer comparison desugar met an equality operator
+    - PARSE-031 .. PARSE-035  unknown CURRENT-* context in a Blaster
+      current-state predicate (grammar order)
+    - PARSE-036 / PARSE-037  unknown CURRENT-VOTER role
+    Diagnostics that already carried an established CABOL-* code keep it:
+    CABOL-TARGET-MISSING, CABOL-TARGET-UNSUPPORTED, CABOL-TARGET-UNKNOWN,
+    CABOL-DISCLOSURE-DIRECTION.
+
+    The exception itself lives in [Syntax_helper] (menhir generates an
+    abstract [parser.mli], so a header exception would be invisible to
+    [Parse]). *)
+
+let raise_semantic code startpos endpos message =
+  raise (Syntax_helper.Semantic_error (code, message, startpos, endpos))
+
+let expect_keyword ~startpos ~endpos expected actual =
   if String.uppercase_ascii actual <> expected then
-    failwith (Printf.sprintf "Expected %s, got %s" expected actual)
+    raise_semantic "PARSE-001" startpos endpos
+      (Printf.sprintf "Expected %s, got %s" expected actual)
 %}
 
 (* Parser conflicts documentation (audited 2026-06-18):
@@ -189,7 +222,7 @@ configuration_section:
     { (target, match special with Some b -> b | None -> false) }
   | CONFIGURATION SECTION DOT
     _special = option(special_names_paragraph)
-    { failwith
+    { raise_semantic "CABOL-TARGET-MISSING" $startpos $endpos
         "CONFIGURATION SECTION requires COMPILER-TARGET. Expected COMPILER-TARGET. CARDANO-UPLC-V3. or COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
     }
 
@@ -199,10 +232,10 @@ compiler_target_paragraph:
       | "CARDANO-UPLC-V3" -> CardanoUplcV3
       | "MIDNIGHT-ZKIR-V1" -> MidnightZkirV1
       | "PLUTUS-UPLC-V3" ->
-          failwith
+          raise_semantic "CABOL-TARGET-UNSUPPORTED" $startpos $endpos
             "Unknown COMPILER-TARGET PLUTUS-UPLC-V3. PLUTUS-UPLC-V3 is not an alias; use CARDANO-UPLC-V3 for the Cardano UPLC backend or MIDNIGHT-ZKIR-V1 for Midnight."
       | other ->
-          failwith (Printf.sprintf
+          raise_semantic "CABOL-TARGET-UNKNOWN" $startpos $endpos (Printf.sprintf
             "Unknown COMPILER-TARGET %s. Expected CARDANO-UPLC-V3 or MIDNIGHT-ZKIR-V1"
             other)
     }
@@ -252,7 +285,7 @@ select_script_statement:
   | SELECT id = IDENTIFIER ASSIGN TO address = IDENTIFIER AT
       kind = select_address_kind hash = STRING_LITERAL DOT
     {
-      expect_keyword "ADDRESS" address;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address;
       SelectAddress (id, kind, hash)
     }
 
@@ -265,7 +298,7 @@ select_literal_kind:
       | "DATUM-HASH" -> `Bytes SelectDatumHash
       | "DATUM" -> `Data
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-002" $startpos $endpos (Printf.sprintf
             "Expected POLICY-ID, ASSET-NAME, DATUM-HASH, DATUM, or ADDRESS AT ... after SELECT ... ASSIGN TO, got %s"
             kind)
     }
@@ -357,7 +390,7 @@ linkage_record:
           col_end = $endpos.Lexing.pos_cnum - $endpos.Lexing.pos_bol;
         } in
         (name, loc, entries)
-      else failwith "Expected 01 level" }
+      else raise_semantic "PARSE-003" $startpos $endpos "Expected 01 level" }
 
 record_name:
   | id = IDENTIFIER { id }
@@ -441,7 +474,7 @@ zk_storage_clause:
     { let usage = match usage with Some u -> u | None -> OctetVector in
       ("X(" ^ string_of_int n ^ ")", usage) }
   | OCTET_VECTOR_TYPO bad_octet_vector_tail
-    { failwith
+    { raise_semantic "PARSE-004" $startpos $endpos
         "Unknown storage shorthand OCTET-ECTOR. Did you mean OCTET-VECTOR LENGTH N? OCTET-ECTOR is not an alias."
     }
   | ZK_FIELD_ELEMENT usage = option(zk_storage_usage_clause)
@@ -541,7 +574,7 @@ usage_type:
       | "BPS" -> Blockchain Bps
       | "STAKE-CREDENTIAL" -> Blockchain StakeCredential
       | "REWARD-ADDRESS" -> Blockchain RewardAddress
-      | _ -> failwith (Printf.sprintf "Unknown usage type: %s" id)
+      | _ -> raise_semantic "PARSE-005" $startpos $endpos (Printf.sprintf "Unknown usage type: %s" id)
     }
 
 occurs_clause:
@@ -573,7 +606,7 @@ field_index_clause:
       match Cabol_common.Plutus_v3.txinfo_field_of_name
               (String.uppercase_ascii name) with
       | Some idx -> idx
-      | None -> failwith (Printf.sprintf
+      | None -> raise_semantic "PARSE-006" $startpos $endpos (Printf.sprintf
           "Unknown FIELD-INDEX name: %s" name)
     }
 
@@ -644,7 +677,7 @@ blaster_parameter_kind:
       | "UTXO-REFERENCE" | "TX-OUT-REF" ->
           BlasterParameterTxOutRef
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-007" $startpos $endpos (Printf.sprintf
             "Unknown Blaster theorem parameter usage: %s" id)
     }
 
@@ -671,28 +704,28 @@ blaster_predicate:
   | TRANSACTION signed_kw BY signer = blaster_field_operand
     { BlasterTransactionSignedBy signer }
   | TRANSACTION fee_kw = IDENTIFIER IS expected = blaster_int_expr
-    { expect_keyword "FEE" fee_kw;
+    { expect_keyword ~startpos:$startpos ~endpos:$endpos "FEE" fee_kw;
       BlasterTransactionFeeIs expected }
   | TRANSACTION fee_kw = IDENTIFIER
     op = blaster_integer_comparison expected = blaster_int_expr
-    { expect_keyword "FEE" fee_kw;
+    { expect_keyword ~startpos:$startpos ~endpos:$endpos "FEE" fee_kw;
       BlasterTransactionFeeCompare (op, expected) }
   | validity_range = IDENTIFIER start_kw IS AFTER deadline = blaster_int_expr
-    { expect_keyword "VALIDITY-RANGE" validity_range;
+    { expect_keyword ~startpos:$startpos ~endpos:$endpos "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeStartAfter deadline }
   | validity_range = IDENTIFIER start_kw IS BEFORE deadline = blaster_int_expr
-    { expect_keyword "VALIDITY-RANGE" validity_range;
+    { expect_keyword ~startpos:$startpos ~endpos:$endpos "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeStartBefore deadline }
   | validity_range = IDENTIFIER end_kw IS AFTER deadline = blaster_int_expr
-    { expect_keyword "VALIDITY-RANGE" validity_range;
+    { expect_keyword ~startpos:$startpos ~endpos:$endpos "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeEndAfter deadline }
   | validity_range = IDENTIFIER end_kw IS BEFORE deadline = blaster_int_expr
-    { expect_keyword "VALIDITY-RANGE" validity_range;
+    { expect_keyword ~startpos:$startpos ~endpos:$endpos "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeEndBefore deadline }
   | container = IDENTIFIER contain_kw ASSET policy = operand
     asset_name = operand TOTAL_QUANTITY expected = blaster_int_expr
     {
-      expect_keyword "MINT" container;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "MINT" container;
       match policy with
       | OpIdentifier id
         when String.uppercase_ascii id = "CURRENT-POLICY-ID" ->
@@ -712,22 +745,22 @@ blaster_predicate:
            | "REFERENCE-INPUTS" ->
                BlasterReferenceInputsContainCount (contained, expected)
            | _ ->
-               failwith (Printf.sprintf
+               raise_semantic "PARSE-008" $startpos $endpos (Printf.sprintf
                  "Expected INPUTS or REFERENCE-INPUTS before CONTAIN, got %s"
                  container))
       | `MintAssetCount expected ->
-          expect_keyword "MINT" container;
+          expect_keyword ~startpos:$startpos ~endpos:$endpos "MINT" container;
           (match contained with
            | OpIdentifier id
              when String.uppercase_ascii id = "CURRENT-POLICY-ID" ->
                BlasterMintCurrentPolicyAssetCount expected
            | _ -> BlasterMintPolicyAssetCount (contained, expected))
       | `MintTotalQuantity expected ->
-          expect_keyword "MINT" container;
+          expect_keyword ~startpos:$startpos ~endpos:$endpos "MINT" container;
           (match contained with
-           | OpIdentifier id -> expect_keyword "CURRENT-POLICY-ID" id
+           | OpIdentifier id -> expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-POLICY-ID" id
            | _ ->
-               failwith
+               raise_semantic "PARSE-009" $startpos $endpos
                  "Expected CURRENT-POLICY-ID after MINT CONTAINS");
           BlasterMintCurrentPolicyTotalQuantity expected
     }
@@ -741,22 +774,22 @@ blaster_predicate:
             (script_hash, expected)
       | "OUTPUTS" -> BlasterOutputsAtScriptHashCount (script_hash, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-010" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
   | input_kw = IDENTIFIER n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     {
-      expect_keyword "INPUT" input_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "INPUT" input_kw;
       BlasterInputAtScriptHashDatumFieldEquals
         (n, script_hash, idx, expected)
     }
   | input_kw = IDENTIFIER n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
     WITH_KW lovelace_kw = IDENTIFIER TOTAL_QUANTITY expected = blaster_int_expr
     {
-      expect_keyword "INPUT" input_kw;
-      expect_keyword "LOVELACE" lovelace_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "INPUT" input_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "LOVELACE" lovelace_kw;
       BlasterInputAtScriptHashLovelaceTotalQuantity
         (n, script_hash, expected)
     }
@@ -764,13 +797,13 @@ blaster_predicate:
     contain_kw ASSET policy_id = operand asset_name = operand
     TOTAL_QUANTITY expected = blaster_int_expr
     {
-      expect_keyword "INPUT" input_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "INPUT" input_kw;
       BlasterInputAtScriptHashAssetTotalQuantity
         (n, script_hash, policy_id, asset_name, expected)
     }
   | input_kw = IDENTIFIER n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
     {
-      expect_keyword "INPUT" input_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "INPUT" input_kw;
       BlasterInputAtScriptHash (n, script_hash)
     }
   | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
@@ -780,7 +813,7 @@ blaster_predicate:
   | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
     WITH_KW lovelace_kw = IDENTIFIER TOTAL_QUANTITY expected = blaster_int_expr
     {
-      expect_keyword "LOVELACE" lovelace_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "LOVELACE" lovelace_kw;
       BlasterOutputAtScriptHashLovelaceTotalQuantity
         (n, script_hash, expected)
     }
@@ -794,21 +827,21 @@ blaster_predicate:
   | OUTPUT n = INTEGER_LITERAL AT address_kw = IDENTIFIER address = operand
     WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
     {
-      expect_keyword "ADDRESS" address_kw;
-      expect_keyword "LOVELACE" lovelace_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "LOVELACE" lovelace_kw;
       BlasterOutputAtAddressLovelaceAtLeast (n, address, minimum)
     }
   | OUTPUT n = INTEGER_LITERAL AT address_kw = IDENTIFIER address = operand
     contain_kw ASSET policy_id = operand asset_name = operand
     TOTAL_QUANTITY expected = blaster_int_expr
     {
-      expect_keyword "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
       BlasterOutputAtAddressAssetTotalQuantity
         (n, address, policy_id, asset_name, expected)
     }
   | OUTPUT n = INTEGER_LITERAL AT address_kw = IDENTIFIER address = operand
     {
-      expect_keyword "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
       BlasterOutputAtAddress (n, address)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
@@ -826,7 +859,7 @@ blaster_predicate:
           BlasterOutputsAtScriptHashDatumFieldEqualsCount
             (script_hash, idx, expected, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-011" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
@@ -846,7 +879,7 @@ blaster_predicate:
           BlasterOutputsAtScriptHashDatumFieldCompareCount
             (script_hash, idx, op, expected, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-012" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
@@ -865,7 +898,7 @@ blaster_predicate:
           BlasterOutputsAtScriptHashDatumFieldConstrTagCount
             (script_hash, idx, expected, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-013" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
@@ -874,7 +907,7 @@ blaster_predicate:
     replacements = option(datum_replacement_clause)
     count = blaster_count_operand
     {
-      expect_keyword "DATUM" datum_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "DATUM" datum_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtScriptHashDatumFromCount
@@ -886,7 +919,7 @@ blaster_predicate:
           BlasterOutputsAtScriptHashDatumFromCount
             (script_hash, source, opt_value replacements, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-014" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
@@ -894,7 +927,7 @@ blaster_predicate:
     WITH_KW datum_hash_kw = IDENTIFIER expected = operand
     count = blaster_count_operand
     {
-      expect_keyword "DATUM-HASH" datum_hash_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "DATUM-HASH" datum_hash_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtScriptHashDatumHashCount
@@ -906,7 +939,7 @@ blaster_predicate:
           BlasterOutputsAtScriptHashDatumHashCount
             (script_hash, expected, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-015" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH ... WITH DATUM-HASH, got %s"
             io)
     }
@@ -925,7 +958,7 @@ blaster_predicate:
           BlasterOutputsAtScriptHashAssetCount
             (script_hash, policy_id, asset_name, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-016" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
@@ -944,7 +977,7 @@ blaster_predicate:
           BlasterOutputsAtScriptHashAssetTotalQuantity
             (script_hash, policy_id, asset_name, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-017" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
@@ -952,7 +985,7 @@ blaster_predicate:
     WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
     count = blaster_count_operand
     {
-      expect_keyword "LOVELACE" lovelace_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "LOVELACE" lovelace_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtScriptHashLovelaceAtLeastCount
@@ -964,14 +997,14 @@ blaster_predicate:
           BlasterOutputsAtScriptHashLovelaceAtLeastCount
             (script_hash, minimum, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-018" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW lovelace_kw = IDENTIFIER TOTAL_QUANTITY expected = blaster_int_expr
     {
-      expect_keyword "LOVELACE" lovelace_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "LOVELACE" lovelace_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtScriptHashLovelaceTotalQuantity
@@ -983,21 +1016,21 @@ blaster_predicate:
           BlasterOutputsAtScriptHashLovelaceTotalQuantity
             (script_hash, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-019" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     expected = blaster_count_expr
     {
-      expect_keyword "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
       match String.uppercase_ascii io with
       | "INPUTS" -> BlasterInputsAtAddressCount (address, expected)
       | "REFERENCE-INPUTS" ->
           BlasterReferenceInputsAtAddressCount (address, expected)
       | "OUTPUTS" -> BlasterOutputsAtAddressCount (address, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-020" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
             io)
     }
@@ -1005,8 +1038,8 @@ blaster_predicate:
     WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
     count = blaster_count_operand
     {
-      expect_keyword "ADDRESS" address_kw;
-      expect_keyword "LOVELACE" lovelace_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "LOVELACE" lovelace_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtAddressLovelaceAtLeastCount
@@ -1018,7 +1051,7 @@ blaster_predicate:
           BlasterOutputsAtAddressLovelaceAtLeastCount
             (address, minimum, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-021" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
             io)
     }
@@ -1026,8 +1059,8 @@ blaster_predicate:
     WITH_KW datum_hash_kw = IDENTIFIER expected = operand
     count = blaster_count_operand
     {
-      expect_keyword "ADDRESS" address_kw;
-      expect_keyword "DATUM-HASH" datum_hash_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "DATUM-HASH" datum_hash_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtAddressDatumHashCount
@@ -1039,7 +1072,7 @@ blaster_predicate:
           BlasterOutputsAtAddressDatumHashCount
             (address, expected, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-022" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-HASH, got %s"
             io)
     }
@@ -1048,8 +1081,8 @@ blaster_predicate:
     replacements = option(datum_replacement_clause)
     count = blaster_count_operand
     {
-      expect_keyword "ADDRESS" address_kw;
-      expect_keyword "DATUM" datum_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "DATUM" datum_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtAddressDatumFromCount
@@ -1061,15 +1094,15 @@ blaster_predicate:
           BlasterOutputsAtAddressDatumFromCount
             (address, source, opt_value replacements, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-023" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM FROM, got %s"
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW lovelace_kw = IDENTIFIER TOTAL_QUANTITY expected = blaster_int_expr
     {
-      expect_keyword "ADDRESS" address_kw;
-      expect_keyword "LOVELACE" lovelace_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "LOVELACE" lovelace_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtAddressLovelaceTotalQuantity
@@ -1081,7 +1114,7 @@ blaster_predicate:
           BlasterOutputsAtAddressLovelaceTotalQuantity
             (address, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-024" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
             io)
     }
@@ -1089,7 +1122,7 @@ blaster_predicate:
     contain_kw ASSET policy_id = operand asset_name = operand
     expected = blaster_count_expr
     {
-      expect_keyword "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtAddressAssetCount
@@ -1101,7 +1134,7 @@ blaster_predicate:
           BlasterOutputsAtAddressAssetCount
             (address, policy_id, asset_name, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-025" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
             io)
     }
@@ -1109,7 +1142,7 @@ blaster_predicate:
     contain_kw ASSET policy_id = operand asset_name = operand
     TOTAL_QUANTITY expected = blaster_int_expr
     {
-      expect_keyword "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtAddressAssetTotalQuantity
@@ -1121,7 +1154,7 @@ blaster_predicate:
           BlasterOutputsAtAddressAssetTotalQuantity
             (address, policy_id, asset_name, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-026" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
             io)
     }
@@ -1129,7 +1162,7 @@ blaster_predicate:
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     count = blaster_count_operand
     {
-      expect_keyword "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtAddressDatumFieldEqualsCount
@@ -1141,7 +1174,7 @@ blaster_predicate:
           BlasterOutputsAtAddressDatumFieldEqualsCount
             (address, idx, expected, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-027" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-FIELD, got %s"
             io)
     }
@@ -1150,7 +1183,7 @@ blaster_predicate:
     op = blaster_integer_comparison expected = blaster_int_expr
     count = blaster_count_operand
     {
-      expect_keyword "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtAddressDatumFieldCompareCount
@@ -1162,7 +1195,7 @@ blaster_predicate:
           BlasterOutputsAtAddressDatumFieldCompareCount
             (address, idx, op, expected, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-028" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-FIELD, got %s"
             io)
     }
@@ -1170,7 +1203,7 @@ blaster_predicate:
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     count = blaster_count_operand
     {
-      expect_keyword "ADDRESS" address_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ADDRESS" address_kw;
       match String.uppercase_ascii io with
       | "INPUTS" ->
           BlasterInputsAtAddressDatumFieldConstrTagCount
@@ -1182,7 +1215,7 @@ blaster_predicate:
           BlasterOutputsAtAddressDatumFieldConstrTagCount
             (address, idx, expected, count)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-029" $startpos $endpos (Printf.sprintf
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-FIELD, got %s"
             io)
     }
@@ -1207,14 +1240,14 @@ blaster_predicate:
             | NotGreaterThan -> "LE-INTEGER", OpIdentifier current, expected
             | NotLessThan    -> "LE-INTEGER", expected, OpIdentifier current
             | Equal | NotEqual ->
-                failwith "integer comparison desugar: unexpected equality op"
+                raise_semantic "PARSE-030" $startpos $endpos "integer comparison desugar: unexpected equality op"
           in
           BlasterFunctionBoolIs (OpFunctionCall (fn, [l; r]), true)
     }
   | current = IDENTIFIER IS input_kw = IDENTIFIER n = INTEGER_LITERAL
     {
-      expect_keyword "CURRENT-SPENDING-UTXO" current;
-      expect_keyword "INPUT" input_kw;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-SPENDING-UTXO" current;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "INPUT" input_kw;
       BlasterCurrentSpendingUtxoIsInput n
     }
   | current = IDENTIFIER IS expected = operand
@@ -1232,18 +1265,18 @@ blaster_predicate:
       | "CURRENT-CERT-INDEX" -> BlasterCurrentCertIndexIs expected
       | "CURRENT-PROPOSAL-INDEX" -> BlasterCurrentProposalIndexIs expected
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-031" $startpos $endpos (Printf.sprintf
             "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-POLICY-ID, CURRENT-SPENDING-UTXO, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-PROPOSAL-ACTION, CURRENT-STAKE-CRED, CURRENT-VOTER, CURRENT-CERT-INDEX, or CURRENT-PROPOSAL-INDEX, got %s"
             current)
     }
   | current = IDENTIFIER SCRIPT_HASH IS expected = operand
     {
-      expect_keyword "CURRENT-STAKE-CRED" current;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-STAKE-CRED" current;
       BlasterCurrentStakeCredentialScriptHashIs expected
     }
   | current = IDENTIFIER KEY_HASH IS expected = operand
     {
-      expect_keyword "CURRENT-STAKE-CRED" current;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-STAKE-CRED" current;
       BlasterCurrentStakeCredentialKeyHashIs expected
     }
   | current = IDENTIFIER CONSTR_TAG IS expected = operand
@@ -1257,7 +1290,7 @@ blaster_predicate:
           BlasterCurrentStakeCredentialConstrTagIs expected
       | "CURRENT-VOTER" -> BlasterCurrentVoterConstrTagIs expected
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-032" $startpos $endpos (Printf.sprintf
             "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before CONSTR-TAG, got %s"
             current)
     }
@@ -1277,7 +1310,7 @@ blaster_predicate:
       | "CURRENT-VOTER" ->
           BlasterCurrentVoterDataFieldEquals (idx, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-033" $startpos $endpos (Printf.sprintf
             "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
             current)
     }
@@ -1298,7 +1331,7 @@ blaster_predicate:
       | "CURRENT-VOTER" ->
           BlasterCurrentVoterDataFieldCompare (idx, op, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-034" $startpos $endpos (Printf.sprintf
             "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
             current)
     }
@@ -1318,55 +1351,55 @@ blaster_predicate:
       | "CURRENT-VOTER" ->
           BlasterCurrentVoterDataFieldConstrTagIs (idx, expected)
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-035" $startpos $endpos (Printf.sprintf
             "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
             current)
     }
   | current = IDENTIFIER action = IDENTIFIER CONSTR_TAG IS expected = operand
     {
-      expect_keyword "CURRENT-PROPOSAL" current;
-      expect_keyword "ACTION" action;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-PROPOSAL" current;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ACTION" action;
       BlasterCurrentProposalActionConstrTagIs expected
     }
   | current = IDENTIFIER action = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     {
-      expect_keyword "CURRENT-PROPOSAL" current;
-      expect_keyword "ACTION" action;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-PROPOSAL" current;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ACTION" action;
       BlasterCurrentProposalActionDataFieldEquals (idx, expected)
     }
   | current = IDENTIFIER action = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL
     op = blaster_integer_comparison expected = blaster_int_expr
     {
-      expect_keyword "CURRENT-PROPOSAL" current;
-      expect_keyword "ACTION" action;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-PROPOSAL" current;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ACTION" action;
       BlasterCurrentProposalActionDataFieldCompare (idx, op, expected)
     }
   | current = IDENTIFIER action = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     {
-      expect_keyword "CURRENT-PROPOSAL" current;
-      expect_keyword "ACTION" action;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-PROPOSAL" current;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "ACTION" action;
       BlasterCurrentProposalActionDataFieldConstrTagIs (idx, expected)
     }
   | current = IDENTIFIER role = IDENTIFIER SCRIPT_HASH IS expected = operand
     {
-      expect_keyword "CURRENT-VOTER" current;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-VOTER" current;
       match String.uppercase_ascii role with
       | "COMMITTEE" -> BlasterCurrentVoterCommitteeScriptHashIs expected
       | "DREP" -> BlasterCurrentVoterDRepScriptHashIs expected
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-036" $startpos $endpos (Printf.sprintf
             "Expected COMMITTEE or DREP after CURRENT-VOTER, got %s"
             role)
     }
   | current = IDENTIFIER role = IDENTIFIER KEY_HASH IS expected = operand
     {
-      expect_keyword "CURRENT-VOTER" current;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "CURRENT-VOTER" current;
       match String.uppercase_ascii role with
       | "COMMITTEE" -> BlasterCurrentVoterCommitteeKeyHashIs expected
       | "DREP" -> BlasterCurrentVoterDRepKeyHashIs expected
       | "STAKE-POOL" -> BlasterCurrentVoterStakePoolKeyHashIs expected
       | _ ->
-          failwith (Printf.sprintf
+          raise_semantic "PARSE-037" $startpos $endpos (Printf.sprintf
             "Expected COMMITTEE, DREP, or STAKE-POOL after CURRENT-VOTER, got %s"
             role)
     }
@@ -1460,13 +1493,13 @@ blaster_metric_count_expr:
     { BlasterCountAtLeast expected }
 
 valid_kw:
-  | id = IDENTIFIER { expect_keyword "VALID" id }
+  | id = IDENTIFIER { expect_keyword ~startpos:$startpos ~endpos:$endpos "VALID" id }
 
 ledger_kw:
-  | id = IDENTIFIER { expect_keyword "LEDGER" id }
+  | id = IDENTIFIER { expect_keyword ~startpos:$startpos ~endpos:$endpos "LEDGER" id }
 
 context_kw:
-  | id = IDENTIFIER { expect_keyword "CONTEXT" id }
+  | id = IDENTIFIER { expect_keyword ~startpos:$startpos ~endpos:$endpos "CONTEXT" id }
 
 script_kw:
   | SCRIPT { () }
@@ -1478,10 +1511,10 @@ then_kw:
   | THEN { () }
 
 signed_kw:
-  | id = IDENTIFIER { expect_keyword "SIGNED" id }
+  | id = IDENTIFIER { expect_keyword ~startpos:$startpos ~endpos:$endpos "SIGNED" id }
 
 start_kw:
-  | id = IDENTIFIER { expect_keyword "START" id }
+  | id = IDENTIFIER { expect_keyword ~startpos:$startpos ~endpos:$endpos "START" id }
 
 end_kw:
   | END { () }
@@ -1489,7 +1522,7 @@ end_kw:
 contain_kw:
   | CONTAINS { () }
   | CONTAINING { () }
-  | id = IDENTIFIER { expect_keyword "CONTAIN" id }
+  | id = IDENTIFIER { expect_keyword ~startpos:$startpos ~endpos:$endpos "CONTAIN" id }
 
 /* PROCEDURE DIVISION */
 procedure_division:
@@ -1708,7 +1741,7 @@ move_statement:
     { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
               $startpos $endpos }
   | DISCLOSE _dest = operand FROM _src = operand
-    { failwith
+    { raise_semantic "CABOL-DISCLOSURE-DIRECTION" $startpos $endpos
         "DISCLOSE target FROM source is invalid. Use DISCLOSE source TO target or MOVE source TO target WITH DISCLOSURE." }
   | MOVE src = operand TO dest = operand
     { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest))
@@ -1839,7 +1872,7 @@ validate_statement:
     { mk_node (ValidateStmt (ValidateTimeBefore id)) $startpos $endpos }
   | VALIDATE validity_range = IDENTIFIER end_kw IS AFTER id = IDENTIFIER
     {
-      expect_keyword "VALIDITY-RANGE" validity_range;
+      expect_keyword ~startpos:$startpos ~endpos:$endpos "VALIDITY-RANGE" validity_range;
       mk_node (ValidateStmt (ValidateRangeEndAfter id)) $startpos $endpos
     }
 

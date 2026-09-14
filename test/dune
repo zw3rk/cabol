@@ -280,6 +280,13 @@
  (libraries cabol_parser cabol_common cabol_validation ounit2)
  (modules reg_M7_parse_state_isolation))
 
+; M8: grammar-action failwiths must report located, coded diagnostics
+; (Parser.Semantic_error), not raw messages at the lookahead position.
+(test
+ (name reg_M8_located_semantic_errors)
+ (libraries cabol_parser cabol_common ounit2 str)
+ (modules reg_M8_located_semantic_errors))
+
 ; M6/L3: CLI edge behavior (extension-less default output, honest batch
 ; messages) driven through the real executable.
 (test

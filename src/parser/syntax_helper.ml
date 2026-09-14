@@ -2,6 +2,18 @@
 
 open Lexing
 
+(** M8: located semantic error raised by parser.mly grammar actions
+    instead of raw [failwith]. The payload is
+    [Semantic_error (code, message, startpos, endpos)] — a stable
+    diagnostic code (see the code registry in parser.mly) plus the
+    [Lexing] span of the offending production. [Parse] maps it to a
+    located [parse_error] carrying the code.
+
+    This lives in [Syntax_helper] rather than the generated [Parser]
+    because menhir generates an abstract [parser.mli] that would hide a
+    header-declared exception from [Parse]. *)
+exception Semantic_error of string * string * Lexing.position * Lexing.position
+
 type error_context = {
   expected: string list;
   got: string option;

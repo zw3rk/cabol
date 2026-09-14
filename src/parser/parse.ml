@@ -111,6 +111,11 @@ let parse_string ?(filename = "<string>") source =
         Error
           (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
              enhanced_msg)
+    | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
+        (* M8: a grammar-action failure is reported at the offending
+           production's start position with its stable diagnostic code,
+           not at the raw lookahead position with no code. *)
+        Error (make_error ~diagnostic_code:code filename startpos message)
     | Failure msg -> Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
     | e ->
         let pos = lexbuf.Lexing.lex_curr_p in
@@ -185,6 +190,15 @@ let parse_preprocessed preprocessed =
         Error
           (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR"
              position.pos_fname position enhanced_message)
+    | Syntax_helper.Semantic_error (code, message, raw_start, _raw_end) ->
+        (* M8: map the production's transformed-text position back to the
+           physical origin before reporting. *)
+        let position =
+          physical_position Preprocessor.start_origin_at raw_start
+        in
+        Error
+          (make_error ~diagnostic_code:code position.pos_fname position
+             message)
     | Failure message ->
         let position = lexbuf.Lexing.lex_curr_p in
         Error (make_error position.pos_fname position message)
@@ -226,6 +240,11 @@ let parse_file_raw filename =
             Error
               (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
                  enhanced_msg)
+        | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
+            (* M8: located, coded grammar-action failure. *)
+            Error
+              (make_error ~diagnostic_code:code filename startpos
+                 message)
         | Failure msg ->
             Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
         | e ->
