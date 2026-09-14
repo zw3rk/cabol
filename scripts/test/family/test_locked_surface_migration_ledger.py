@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import importlib.util
+import hashlib
+import json
 from pathlib import Path
 import unittest
 
@@ -375,7 +377,6 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             {"kind": "artifact", "reference": "result.uplc"}
         ]
         self.assertEqual(ledger.audit_document(document, final=True), [])
-
         row["disposition"] = "supported-negative"
         row["replacement_sha256"] = None
         row["replacement_evidence"] = [
@@ -387,6 +388,116 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             {"kind": "no-artifact", "reference": "publication check"}
         )
         self.assertEqual(ledger.audit_document(document, final=True), [])
+
+    def reconciliation_row(self) -> tuple[dict[str, object], dict[str, object]]:
+        document = ledger.build_document(
+            {Path("README.md"): b"consumer"}, "base", "census"
+        )
+        row = document["rows"][0]
+        self.complete_stage0_baseline(row)
+        row["reconciliation"] = {
+            "sink_registry": {"version": "r1", "sha256": "a" * 64},
+            "consumers": [
+                {
+                    "id": "literal-sink",
+                    "resolution": {"kind": "assembly", "id": "assembly-1", "program_id": "program-1"},
+                    "classifications": ["component", "path"],
+                    "outcome": {"status": "positive"},
+                    "source_evidence": "pinned-host:1",
+                    "compatibility": "PlutusV3",
+                }
+            ],
+            "assemblies": [
+                {
+                    "id": "assembly-1",
+                    "recipe": [{"op": "concat", "components": ["literal", "concat", "replace"], "separator": ""}],
+                    "components": [
+                        {"id": "literal", "kind": "literal", "data": "YQ==", "sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb", "bytes": 1},
+                        {"id": "concat", "kind": "literal", "data": "Yg==", "sha256": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d", "bytes": 1},
+                        {"id": "replace", "kind": "literal", "data": "Yw==", "sha256": "2e7d2c03a9507ae265ecf5b5356885a53393a2029d241394997265a1a25aefc6", "bytes": 1},
+                    ],
+                    "result_sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                    "result_bytes": 3,
+                }
+            ],
+        }
+        row["embedded_programs"] = [{
+            "local_id": "program-1", "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "bytes": 3,
+            "consumer_ids": ["literal-sink"],
+        }]
+        occurrences = [{
+            "id": row["id"], "path": row["path"],
+            "sha256": row["old_sha256"], "bytes": row["old_bytes"],
+        }]
+        registry_bytes = json.dumps(
+            {"version": "r1", "occurrences": occurrences},
+            sort_keys=True, separators=(",", ":"),
+        ).encode()
+        row["reconciliation"]["sink_registry"]["sha256"] = hashlib.sha256(registry_bytes).hexdigest()
+        document["reconciliation_manifest"] = [{
+            "row_id": row["id"], "occurrences": occurrences,
+        }]
+        return document, row
+
+    def test_reconciliation_rejects_omitted_sink_registry(self) -> None:
+        document, row = self.reconciliation_row()
+        del row["reconciliation"]["sink_registry"]
+        self.assertTrue(any("sink registry" in e for e in ledger.audit_document(document)))
+
+    def test_reconciliation_authority_reference_is_required(self) -> None:
+        document, row = self.reconciliation_row()
+        expected = {"occurrence_authority_path": "authority.json",
+                    "occurrence_authority_sha256": "a" * 64,
+                    "rows": document["rows"]}
+        self.assertTrue(any("authority" in e for e in ledger.validate_document(expected, document)))
+
+    def test_reconciliation_rejects_empty_consumers(self) -> None:
+        document, row = self.reconciliation_row()
+        row["reconciliation"]["consumers"] = []
+        self.assertTrue(any("consumers must be a list" in e for e in ledger.audit_document(document)))
+
+    def test_reconciliation_rejects_dropped_template_invocation(self) -> None:
+        document, row = self.reconciliation_row()
+        row["reconciliation"]["assemblies"][0]["recipe"][0]["components"] = ["literal", "replace"]
+        self.assertTrue(any("consume components" in e for e in ledger.audit_document(document)))
+
+    def test_reconciliation_rejects_reordered_replacement(self) -> None:
+        document, row = self.reconciliation_row()
+        row["reconciliation"]["assemblies"][0]["recipe"][0]["components"] = ["literal", "replace", "concat"]
+        self.assertTrue(any("declared order" in e for e in ledger.audit_document(document)))
+
+    def test_reconciliation_rejects_label_as_program(self) -> None:
+        document, row = self.reconciliation_row()
+        row["reconciliation"]["consumers"][0]["resolution"] = {
+            "kind": "program", "id": "label-only"
+        }
+        row["embedded_programs"] = []
+        self.assertTrue(any("stale program id" in e for e in ledger.audit_document(document)))
+
+    def test_reconciliation_accepts_literal_concat_replace_and_closed_assembly(self) -> None:
+        document, _row = self.reconciliation_row()
+        self.assertEqual(ledger.audit_document(document), [])
+
+    def test_reconciliation_accepts_closed_program_consumer_link(self) -> None:
+        document, row = self.reconciliation_row()
+        row["reconciliation"]["consumers"][0] = {
+            "id": "program-sink",
+            "resolution": {"kind": "program", "id": "program-1"},
+            "classifications": ["API"],
+            "outcome": {"status": "positive"},
+            "source_evidence": "pinned-host:1",
+            "compatibility": "PlutusV3",
+            "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "bytes": 3,
+        }
+        row["embedded_programs"] = [{
+            "local_id": "program-1",
+            "consumer_ids": ["program-sink"],
+            "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "bytes": 3,
+        }]
+        row["reconciliation"]["assemblies"] = []
+        self.assertEqual(ledger.audit_document(document), [])
 
 
 if __name__ == "__main__":

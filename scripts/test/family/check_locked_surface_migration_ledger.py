@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -17,6 +18,13 @@ LEDGER = Path(
     "lode/language-family/locked-surface-migration-2026-09-14/"
     "migration-ledger.json"
 )
+OCCURRENCE_AUTHORITY = Path(
+    "lode/language-family/locked-surface-migration-2026-09-14/"
+    "cardalog-consumer-occurrences.json"
+)
+OCCURRENCE_AUTHORITY_SHA256 = "1f4a74ca12a5c1d8a62bf087df372aa8180fbf8a5108711938c1b85c96baf796"
+OCCURRENCE_CENSUS_COMMIT = "e6827f7ef3aca40b685f08f7de10c36af280540e"
+OCCURRENCE_SOURCE_REPORT_SHA256 = "454725f90f8b40108bd29efad806ab40c3241dfaf8b43e7e231957ff8ed77b19"
 PREFLIGHT = Path(
     "lode/language-family/locked-surface-migration-2026-09-14/preflight.json"
 )
@@ -125,6 +133,15 @@ CORPUS_ROLES = {
     "deprecated-or-duplicate",
     "source-consumer",
 }
+RECONCILIATION_RESOLUTIONS = {"program", "assembly", "external", "open"}
+RECONCILIATION_CLASSIFICATIONS = {"component", "diagnostic", "output", "path", "API"}
+RECONCILIATION_NEGATIVE_STATUSES = {
+    "negative", "source-negative", "diagnostic-negative", "runtime-negative",
+}
+RECONCILIATION_OUTCOME_STATUSES = {
+    "positive", "source-negative", "diagnostic-negative", "runtime-negative",
+}
+RECONCILIATION_PHASES = {"source", "check", "compile", "assembly", "runtime", "publish"}
 SHARED_FAMILY_CONSUMERS = {
     Path("Makefile"),
     Path("test/family/cell_evidence.json"),
@@ -353,6 +370,317 @@ def _evidence_kinds(value: object) -> set[str]:
     }
 
 
+def _audit_reconciliation(
+    row_id: str, reconciliation: object, programs: object, errors: list[str],
+    occurrences: object = None,
+) -> None:
+    """Audit the generic host/consumer reconciliation schema.
+
+    A reconciliation is deliberately opt-in.  Its sink registry fingerprints
+    the producer, consumers resolve to one of four explicit destinations, and
+    assemblies name every recipe component in order.  Embedded program links
+    are bidirectional so stale IDs and dropped consumers cannot disappear in
+    a successful audit.
+    """
+    prefix = f"{row_id}: reconciliation"
+    if not isinstance(reconciliation, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    registry = reconciliation.get("sink_registry")
+    if (
+        not isinstance(registry, dict)
+        or not isinstance(registry.get("version"), str)
+        or not registry["version"]
+        or not isinstance(registry.get("sha256"), str)
+        or re.fullmatch(r"[0-9a-f]{64}", registry["sha256"]) is None
+    ):
+        errors.append(f"{prefix} has no sink registry version/hash")
+    if isinstance(registry, dict) and isinstance(occurrences, list):
+        canonical = json.dumps(
+            {"version": registry.get("version"), "occurrences": occurrences},
+            sort_keys=True, separators=(",", ":"),
+        ).encode("utf-8")
+        expected_hash = _sha256(canonical)
+        if registry.get("sha256") != expected_hash:
+            errors.append(f"{prefix} sink registry hash does not match canonical occurrences")
+
+    consumer_rows = reconciliation.get("consumers")
+    if not isinstance(consumer_rows, list) or not consumer_rows:
+        errors.append(f"{prefix} consumers must be a list")
+        consumer_rows = []
+    consumer_ids: set[str] = set()
+    consumers_by_program: dict[str, set[str]] = {}
+    referenced_assembly_ids: set[str] = set()
+    assembly_ids: set[str] = set()
+    for consumer in consumer_rows:
+        if not isinstance(consumer, dict):
+            errors.append(f"{prefix} has a malformed consumer")
+            continue
+        consumer_id = consumer.get("id")
+        resolution = consumer.get("resolution")
+        if not isinstance(consumer_id, str) or not consumer_id or consumer_id in consumer_ids:
+            errors.append(f"{prefix} has a duplicate or missing consumer id")
+        else:
+            consumer_ids.add(consumer_id)
+        if not isinstance(resolution, dict) or resolution.get("kind") not in RECONCILIATION_RESOLUTIONS:
+            errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has no valid resolution")
+        else:
+            kind = resolution["kind"]
+            target = resolution.get("id")
+            if kind in {"program", "assembly"} and (not isinstance(target, str) or not target):
+                errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has no {kind} id")
+            if kind == "program" and isinstance(target, str) and isinstance(consumer_id, str):
+                consumers_by_program.setdefault(target, set()).add(consumer_id)
+                if target.lower().startswith(("label", "path", "diagnostic")):
+                    errors.append(f"{prefix} consumer {consumer_id} uses a non-program label")
+                if not isinstance(consumer.get("source_evidence"), str) or not consumer["source_evidence"] or not isinstance(consumer.get("compatibility"), str) or not consumer["compatibility"]:
+                    errors.append(f"{prefix} consumer {consumer_id} program lacks source evidence/compatibility")
+            if kind == "assembly" and isinstance(target, str):
+                referenced_assembly_ids.add(target)
+                program_id = resolution.get("program_id")
+                if isinstance(program_id, str) and isinstance(consumer_id, str):
+                    consumers_by_program.setdefault(program_id, set()).add(consumer_id)
+            if kind == "open":
+                errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} open resolution is not complete")
+            if kind == "external" and not (
+                isinstance(consumer.get("reason"), str)
+                or isinstance(consumer.get("contract"), str)
+            ):
+                errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} needs a reason")
+        classifications = consumer.get("classifications")
+        if (
+            not isinstance(classifications, list)
+            or not classifications
+            or any(value not in RECONCILIATION_CLASSIFICATIONS for value in classifications)
+        ):
+            errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has invalid classifications")
+        if (
+            not isinstance(consumer.get("source_evidence"), str)
+            or not consumer["source_evidence"]
+            or not isinstance(consumer.get("compatibility"), str)
+            or not consumer["compatibility"]
+        ):
+            errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} lacks source evidence/compatibility")
+        outcome = consumer.get("outcome")
+        if not isinstance(outcome, dict) or outcome.get("status") not in RECONCILIATION_OUTCOME_STATUSES:
+            errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has unknown or omitted outcome")
+        if isinstance(outcome, dict) and outcome.get("status") in RECONCILIATION_NEGATIVE_STATUSES:
+            if not isinstance(outcome.get("phase"), str) or not outcome["phase"] or not isinstance(outcome.get("assertion"), str) or not outcome["assertion"]:
+                errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} negative outcome lacks phase/assertion")
+            if outcome.get("phase") not in RECONCILIATION_PHASES:
+                errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has invalid outcome phase")
+        if isinstance(outcome, dict) and outcome.get("status") == "runtime-negative" and consumer.get("disposition", resolution.get("disposition") if isinstance(resolution, dict) else None) != "supported-positive":
+            errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} runtime-negative must be supported-positive")
+
+    assembly_rows = reconciliation.get("assemblies")
+    if not isinstance(assembly_rows, list):
+        errors.append(f"{prefix} assemblies must be a list")
+        assembly_rows = []
+    for assembly in assembly_rows:
+        if not isinstance(assembly, dict):
+            errors.append(f"{prefix} has a malformed assembly")
+            continue
+        assembly_id = assembly.get("id")
+        if not isinstance(assembly_id, str) or not assembly_id or assembly_id in assembly_ids:
+            errors.append(f"{prefix} has a duplicate or missing assembly id")
+        else:
+            assembly_ids.add(assembly_id)
+        if not isinstance(assembly.get("recipe"), list) or not assembly["recipe"] or not all(isinstance(value, dict) for value in assembly["recipe"]):
+            errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} has no reproducible recipe")
+        components = assembly.get("components")
+        component_ids: list[str] = []
+        if not isinstance(components, list) or not components:
+            errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} has no components")
+            components = []
+        for component in components:
+            if not isinstance(component, dict):
+                errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} has a malformed component")
+                continue
+            component_id = component.get("id")
+            if not isinstance(component_id, str) or not component_id or component_id in component_ids:
+                errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} has duplicate or missing component id")
+            else:
+                component_ids.append(component_id)
+            if not isinstance(component.get("sha256"), str) or re.fullmatch(r"[0-9a-f]{64}", component["sha256"]) is None or isinstance(component.get("bytes"), bool) or not isinstance(component.get("bytes"), int) or component["bytes"] <= 0 or not isinstance(component.get("data"), str):
+                errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} component {component_id or '<unknown>'} lacks hash/bytes")
+        component_map = {component.get("id"): component for component in components if isinstance(component, dict)}
+        used: list[str] = []
+        output = b""
+        try:
+            for component in components:
+                raw = base64.b64decode(component["data"], validate=True)
+                if _sha256(raw) != component.get("sha256") or len(raw) != component.get("bytes"):
+                    raise ValueError("component bytes do not match")
+            for operation in assembly.get("recipe", []):
+                op = operation.get("op")
+                if op in {"literal", "file"}:
+                    component_id = operation["component"]
+                    used.append(component_id)
+                    raw = base64.b64decode(component_map[component_id]["data"], validate=True)
+                    if op == "file" and component_map[component_id].get("kind") != "file":
+                        raise ValueError("file component required")
+                    output = raw
+                elif op == "concat":
+                    ids = operation["components"]
+                    used.extend(ids)
+                    separator = base64.b64decode(operation.get("separator", ""), validate=True)
+                    output = separator.join(base64.b64decode(component_map[i]["data"], validate=True) for i in ids)
+                elif op == "sprintf":
+                    fmt = operation["format"]
+                    args = [base64.b64decode(component_map[i]["data"], validate=True).decode("utf-8") for i in operation["args"]]
+                    used.extend(operation["args"])
+                    output = (fmt % tuple(args)).encode("utf-8")
+                elif op == "replace_once":
+                    component_id = operation["component"]
+                    used.append(component_id)
+                    raw = base64.b64decode(component_map[component_id]["data"], validate=True)
+                    needle = base64.b64decode(operation["needle"], validate=True)
+                    replacement = base64.b64decode(operation["replacement"], validate=True)
+                    output = raw.replace(needle, replacement, 1)
+                else:
+                    raise ValueError("unknown operation")
+            if used != component_ids:
+                errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} recipe does not consume components in declared order")
+            if _sha256(output) != assembly.get("result_sha256") or len(output) != assembly.get("result_bytes"):
+                errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} replay result hash/bytes mismatch")
+        except (KeyError, TypeError, ValueError, UnicodeError, base64.binascii.Error) as error:
+            errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} has an unreplayable recipe: {error}")
+        if not isinstance(assembly.get("result_sha256"), str) or re.fullmatch(r"[0-9a-f]{64}", assembly["result_sha256"]) is None or isinstance(assembly.get("result_bytes"), bool) or not isinstance(assembly.get("result_bytes"), int) or assembly["result_bytes"] <= 0:
+            errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} lacks reproducible result hash/bytes")
+
+    for target in sorted(referenced_assembly_ids - assembly_ids):
+        errors.append(f"{prefix} consumer links stale assembly id {target}")
+    for target in sorted(assembly_ids - referenced_assembly_ids):
+        errors.append(f"{prefix} orphan assembly {target}")
+
+    if isinstance(programs, list):
+        known_programs = {p.get("local_id") for p in programs if isinstance(p, dict) and isinstance(p.get("local_id"), str)}
+        for program in programs:
+            if not isinstance(program, dict):
+                continue
+            local_id = program.get("local_id")
+            links = program.get("consumer_ids")
+            if (
+                not isinstance(links, list)
+                or len(links) != len({value for value in links if isinstance(value, str)})
+                or not all(isinstance(value, str) and value for value in links)
+            ):
+                errors.append(f"{prefix} program {local_id or '<unknown>'} has invalid consumer links")
+                continue
+            if any(value not in consumer_ids for value in links):
+                errors.append(f"{prefix} program {local_id or '<unknown>'} links a stale consumer id")
+            if not links:
+                errors.append(f"{prefix} orphan program {local_id or '<unknown>'}")
+            if consumers_by_program.get(local_id, set()) != set(links):
+                errors.append(f"{prefix} program {local_id or '<unknown>'} consumer linkage is not closed")
+        for target in consumers_by_program:
+            if target not in known_programs:
+                errors.append(f"{prefix} consumer links stale program id {target}")
+        program_map = {p.get("local_id"): p for p in programs if isinstance(p, dict)}
+        for consumer in consumer_rows:
+            if not isinstance(consumer, dict) or not isinstance(consumer.get("resolution"), dict):
+                continue
+            resolution = consumer["resolution"]
+            if resolution.get("kind") == "assembly":
+                assembly = next((a for a in assembly_rows if isinstance(a, dict) and a.get("id") == resolution.get("id")), None)
+                program_id = resolution.get("program_id")
+                if not isinstance(program_id, str) or program_id not in program_map:
+                    errors.append(f"{prefix} assembly consumer {consumer.get('id', '<unknown>')} has no resulting program")
+                elif assembly is not None and (program_map[program_id].get("sha256") != assembly.get("result_sha256") or program_map[program_id].get("bytes") != assembly.get("result_bytes")):
+                    errors.append(f"{prefix} assembly consumer {consumer.get('id', '<unknown>')} program bytes do not match assembly")
+            program_id = resolution.get("program_id", resolution.get("id"))
+            program = program_map.get(program_id)
+            outcome = consumer.get("outcome")
+            if isinstance(program, dict) and isinstance(outcome, dict) and outcome.get("status") == "source-negative":
+                evidence = _evidence_kinds(program.get("replacement_evidence"))
+                if not {"diagnostic", "no-artifact"}.issubset(evidence):
+                    errors.append(f"{prefix} source-negative program {program_id} lacks diagnostic/no-artifact evidence")
+            elif resolution.get("kind") == "program":
+                program = program_map.get(resolution.get("id"))
+                if program is None or program.get("sha256") != consumer.get("sha256") or program.get("bytes") != consumer.get("bytes"):
+                    errors.append(f"{prefix} direct program consumer {consumer.get('id', '<unknown>')} bytes do not match program")
+
+
+def _audit_reconciliation_manifest(document: dict[str, object], errors: list[str]) -> None:
+    manifest = document.get("reconciliation_manifest")
+    if manifest is None:
+        return
+    if not isinstance(manifest, list):
+        errors.append("reconciliation occurrence manifest must be a list")
+        return
+    rows = {
+        row.get("id"): row
+        for row in document.get("rows", [])
+        if isinstance(row, dict) and isinstance(row.get("id"), str)
+    }
+    seen: set[str] = set()
+    for entry in manifest:
+        if not isinstance(entry, dict) or not isinstance(entry.get("row_id"), str):
+            errors.append("reconciliation occurrence manifest has malformed row")
+            continue
+        row_id = entry["row_id"]
+        if row_id in seen:
+            errors.append(f"reconciliation occurrence manifest duplicates {row_id}")
+        seen.add(row_id)
+        row = rows.get(row_id)
+        occurrences = entry.get("occurrences")
+        if row is None:
+            errors.append(f"reconciliation occurrence manifest has stale row {row_id}")
+        if not isinstance(occurrences, list) or not occurrences:
+            errors.append(f"{row_id}: reconciliation occurrence manifest is empty")
+        elif row is not None:
+            expected_occurrence = {
+                "id": row_id, "path": row.get("path"),
+                "sha256": row.get("old_sha256"), "bytes": row.get("old_bytes"),
+            }
+            if occurrences != [expected_occurrence]:
+                errors.append(f"{row_id}: reconciliation occurrences do not match pinned source")
+            _audit_reconciliation(row_id, row.get("reconciliation"), row.get("embedded_programs", []), errors, occurrences)
+    for row_id in seen:
+        row = rows.get(row_id)
+        if row is not None and "reconciliation" not in row:
+            errors.append(f"{row_id}: reconciliation is required by occurrence manifest")
+
+
+def _authority_digest(data: bytes) -> str:
+    return _sha256(data)
+
+
+def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, list[str]]:
+    path = repo / OCCURRENCE_AUTHORITY
+    if not path.is_file():
+        return None, [f"missing CardaLog occurrence authority: {OCCURRENCE_AUTHORITY}"]
+    raw = path.read_bytes()
+    errors: list[str] = []
+    if _authority_digest(raw) != OCCURRENCE_AUTHORITY_SHA256:
+        errors.append("CardaLog occurrence authority hash drifted")
+    try:
+        authority = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None, [*errors, "CardaLog occurrence authority is not valid JSON"]
+    if not isinstance(authority, dict):
+        return None, [*errors, "CardaLog occurrence authority must be an object"]
+    if authority.get("census_commit") != OCCURRENCE_CENSUS_COMMIT:
+        errors.append("CardaLog occurrence authority census commit drifted")
+    if authority.get("source_report_sha256") != OCCURRENCE_SOURCE_REPORT_SHA256:
+        errors.append("CardaLog occurrence authority source report drifted")
+    host = authority.get("host")
+    if isinstance(host, dict) and isinstance(host.get("path"), str):
+        try:
+            pinned = subprocess.run(
+                ["git", "show", f"{OCCURRENCE_CENSUS_COMMIT}:{host['path']}"],
+                cwd=repo, check=True, capture_output=True,
+            ).stdout
+            if _sha256(pinned) != host.get("sha256") or len(pinned) != host.get("bytes"):
+                errors.append("CardaLog occurrence authority pinned host hash/bytes drifted")
+        except subprocess.CalledProcessError:
+            errors.append("CardaLog occurrence authority pinned host is missing")
+    occurrences = authority.get("occurrences")
+    if not isinstance(occurrences, list) or not occurrences:
+        errors.append("CardaLog occurrence authority has no occurrences")
+    return authority, errors
+
+
 def _discovery_method(path: Path, candidate: Candidate, data: bytes) -> str:
     if candidate.kind == "source":
         return "source-extension"
@@ -485,6 +813,12 @@ FROZEN_ROW_FIELDS = {
 
 def audit_document(document: dict[str, object], *, final: bool = False) -> list[str]:
     errors: list[str] = []
+    _audit_reconciliation_manifest(document, errors)
+    manifest_ids = {
+        entry.get("row_id")
+        for entry in document.get("reconciliation_manifest", [])
+        if isinstance(entry, dict) and isinstance(entry.get("row_id"), str)
+    }
     rows = document.get("rows")
     if not isinstance(rows, list):
         return ["ledger rows must be a list"]
@@ -682,6 +1016,13 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                             errors.append(
                                 f"{identifier}#{program_id}: embedded removal lacks approval/evidence"
                             )
+        if "reconciliation" in item and identifier not in manifest_ids:
+            _audit_reconciliation(
+                identifier,
+                item.get("reconciliation"),
+                item.get("embedded_programs", []),
+                errors,
+            )
         if final:
             if baseline_status != "measured":
                 errors.append(f"{identifier}: baseline is not measured")
@@ -781,11 +1122,14 @@ def _encoded(document: dict[str, object]) -> bytes:
 
 def expected_document(repo: Path) -> dict[str, object]:
     census_commit = _census_commit(repo)
-    return build_document(
+    document = build_document(
         _tracked_files_at(repo, census_commit),
         _reviewed_base(repo),
         census_commit,
     )
+    document["occurrence_authority_path"] = OCCURRENCE_AUTHORITY.as_posix()
+    document["occurrence_authority_sha256"] = OCCURRENCE_AUTHORITY_SHA256
+    return document
 
 
 def merge_evidence(
@@ -829,6 +1173,9 @@ def validate_document(
     ):
         if actual.get(field) != expected.get(field):
             errors.append(f"migration ledger frozen field drifted: {field}")
+    for field in ("occurrence_authority_path", "occurrence_authority_sha256"):
+        if actual.get(field) != expected.get(field):
+            errors.append(f"CardaLog occurrence authority {field} drifted or was omitted")
     expected_rows = expected.get("rows")
     actual_rows = actual.get("rows")
     if not isinstance(expected_rows, list) or not isinstance(actual_rows, list):
@@ -844,6 +1191,22 @@ def validate_document(
     if set(actual_by_id) != expected_ids:
         errors.append("migration ledger census id set drifted")
         return errors
+    authority, authority_errors = _load_occurrence_authority(Path.cwd())
+    errors.extend(authority_errors)
+    if authority is not None:
+        for occurrence in authority.get("occurrences", []):
+            if not isinstance(occurrence, dict):
+                continue
+            occurrence_id = occurrence.get("id", occurrence.get("occurrence_id"))
+            row = actual_by_id.get(occurrence.get("row_id"))
+            reconciliation = row.get("reconciliation") if isinstance(row, dict) else None
+            if not isinstance(reconciliation, dict) and isinstance(row, dict):
+                reconciliation = row.get("consumer_reconciliation")
+            ids = None
+            if isinstance(reconciliation, dict):
+                ids = reconciliation.get("occurrence_ids", reconciliation.get("sink_occurrences"))
+            if not isinstance(ids, list) or occurrence_id not in ids:
+                errors.append(f"{occurrence.get('row_id')}: authority occurrence {occurrence_id} is unlinked")
     for wanted in expected_rows:
         got = actual_by_id[wanted["id"]]
         for field in FROZEN_ROW_FIELDS:
