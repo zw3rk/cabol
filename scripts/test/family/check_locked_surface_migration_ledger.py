@@ -716,7 +716,9 @@ def _audit_reconciliation(
                     errors.append(f"{prefix} direct program consumer {consumer.get('id', '<unknown>')} bytes do not match program")
 
 
-def _audit_reconciliation_manifest(document: dict[str, object], errors: list[str]) -> None:
+def _audit_reconciliation_manifest(
+    document: dict[str, object], errors: list[str], *, final: bool = False
+) -> None:
     manifest = document.get("reconciliation_manifest")
     if manifest is None:
         return
@@ -755,7 +757,7 @@ def _audit_reconciliation_manifest(document: dict[str, object], errors: list[str
                 reconciliation = row.get("consumer_reconciliation")
             _audit_reconciliation(
                 row_id, reconciliation, row.get("embedded_programs", []), errors,
-                occurrences, row.get("open_dependencies"), False,
+                occurrences, row.get("open_dependencies"), final,
             )
     for row_id in seen:
         row = rows.get(row_id)
@@ -949,7 +951,9 @@ def _validate_authority_occurrence(
                 f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} resolved sink differs from the registry"
             )
     expected = _resolution_alias(occurrence, errors)
-    if expected is None or not _stable_string(expected.get("kind")) or expected.get("kind") not in {"program", "assembly", "external", "non-source", "open"}:
+    if expected is None or not _stable_string(expected.get("kind")) or expected.get("kind") not in {
+        "program", "assembly", "external", "non-source-product", "open-dependency"
+    }:
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} has invalid expected resolution")
     elif expected["kind"] == "program" and (
         _resolution_ids(expected, "program_id", "program_ids") is None
@@ -962,15 +966,15 @@ def _validate_authority_occurrence(
         or isinstance(expected.get("reason"), str) and expected["reason"]
     ):
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} external resolution has no contract or reason")
-    elif expected["kind"] == "non-source" and _resolution_ids(expected, "product_id", "product_ids") is None:
+    elif expected["kind"] == "non-source-product" and _resolution_ids(expected, "product_id", "product_ids") is None:
         errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} non-source resolution has no product id")
-    elif expected["kind"] == "open":
+    elif expected["kind"] == "open-dependency":
         dependency_id = expected.get("dependency_id")
         if not _stable_string(dependency_id):
             errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} open resolution has no dependency id")
         elif final:
             errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} open resolution is not complete")
-        elif dependency_id not in _dependency_ids({"open_dependencies": open_dependencies}):
+        elif open_dependencies is not None and dependency_id not in _dependency_ids({"open_dependencies": open_dependencies}):
             errors.append(f"CardaLog occurrence authority occurrence {_authority_occurrence_id(occurrence)} names an unknown open dependency")
 
     if expected is not None and _stable_string(expected.get("kind")):
@@ -987,7 +991,7 @@ def _validate_authority_occurrence(
             for target in _resolution_ids(expected, "assembly_id", "assembly_ids") or []:
                 if target not in known:
                     errors.append(f"CardaLog occurrence authority occurrence {occurrence_id} names unknown assembly id {target}")
-        if kind == "non-source" and typed_products is not None:
+        if kind == "non-source-product" and typed_products is not None:
             known_products = (
                 typed_products
                 if isinstance(typed_products, dict)
@@ -998,6 +1002,10 @@ def _validate_authority_occurrence(
             for target in _resolution_ids(expected, "product_id", "product_ids") or []:
                 if target not in known_products:
                     errors.append(f"CardaLog occurrence authority occurrence {occurrence_id} names unknown product id {target}")
+                elif known_products[target].get("producer_occurrence_id") == occurrence_id:
+                    errors.append(
+                        f"CardaLog occurrence authority occurrence {occurrence_id} cannot consume a product it produces"
+                    )
 
 
 def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, list[str]]:
@@ -1064,7 +1072,7 @@ def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, li
                 "CardaLog occurrence authority", set(valid_ids),
             )
             if "typed_products" in authority
-            else None
+            else {}
         )
         for occurrence in occurrences:
             _validate_authority_occurrence(
@@ -1206,10 +1214,12 @@ FROZEN_ROW_FIELDS = {
 
 def audit_document(document: dict[str, object], *, final: bool = False) -> list[str]:
     errors: list[str] = []
-    _audit_reconciliation_manifest(document, errors)
+    _audit_reconciliation_manifest(document, errors, final=final)
+    manifest = document.get("reconciliation_manifest")
+    manifest_entries = manifest if isinstance(manifest, list) else []
     manifest_ids = {
         entry.get("row_id")
-        for entry in document.get("reconciliation_manifest", [])
+        for entry in manifest_entries
         if isinstance(entry, dict) and isinstance(entry.get("row_id"), str)
     }
     rows = document.get("rows")
@@ -1247,26 +1257,34 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
         baseline_status = item.get("baseline_status")
         if not _stable_string(baseline_status) or baseline_status not in {"open", "measured"}:
             errors.append(f"{identifier}: invalid baseline_status")
-        if baseline_status == "open":
-            dependencies = item.get("open_dependencies")
-            if not isinstance(dependencies, list) or not dependencies:
-                errors.append(f"{identifier}: open baseline has no exact dependency")
-            else:
-                for dependency in dependencies:
-                    if (
-                        not isinstance(dependency, dict)
-                        or dependency.get("row_id") != identifier
-                        or not all(
-                            isinstance(dependency.get(field), str)
-                            and dependency[field]
-                            for field in (
-                                "owner", "work_package", "question",
-                                "required_evidence", "evidence_source",
-                            )
+        dependencies = item.get("open_dependencies")
+        if baseline_status == "open" and (
+            not isinstance(dependencies, list) or not dependencies
+        ):
+            errors.append(f"{identifier}: open baseline has no exact dependency")
+        if isinstance(dependencies, list) and dependencies:
+            for dependency in dependencies:
+                dependency_id = (
+                    dependency.get("id", dependency.get("dependency_id", dependency.get("row_id")))
+                    if isinstance(dependency, dict)
+                    else None
+                )
+                if (
+                    not isinstance(dependency, dict)
+                    or not _stable_string(dependency_id)
+                    or dependency.get("row_id") != identifier
+                    or not all(
+                        _stable_string(dependency.get(field))
+                        for field in (
+                            "owner", "work_package", "question",
+                            "required_evidence", "evidence_source",
                         )
-                    ):
-                        errors.append(f"{identifier}: malformed open dependency")
-                        break
+                    )
+                ):
+                    errors.append(f"{identifier}: malformed open dependency")
+                    break
+        elif dependencies is not None and not isinstance(dependencies, list):
+            errors.append(f"{identifier}: open_dependencies must be a list")
         for field in (
             "old_public_route",
             "public_invocation",
@@ -1616,6 +1634,10 @@ def validate_document(
             if isinstance(value, dict)
             and _stable_string(_authority_occurrence_id(value))
         }
+        authority_products = _typed_product_registry(
+            authority.get("typed_products", []), errors,
+            "CardaLog occurrence authority", authority_ids,
+        )
         typed_products_by_row: dict[str, dict[str, dict[str, object]]] = {}
         for actual_row_id, actual_row in actual_by_id.items():
             linked = _occurrence_mapping(actual_row_id, actual_row, errors)
@@ -1658,6 +1680,24 @@ def validate_document(
                     open_dependencies=row.get("open_dependencies"),
                     final=False,
                 )
+                expected = _resolution_alias(occurrence, errors)
+                if (
+                    isinstance(expected, dict)
+                    and expected.get("kind") == "non-source-product"
+                ):
+                    for product_id in _resolution_ids(
+                        expected, "product_id", "product_ids"
+                    ) or []:
+                        authority_product = authority_products.get(product_id)
+                        row_product = products.get(product_id)
+                        if authority_product is None:
+                            errors.append(
+                                f"{row_id}: authority has no typed product {product_id}"
+                            )
+                        elif row_product != authority_product:
+                            errors.append(
+                                f"{row_id}: typed product {product_id} differs from authority"
+                            )
         for row_id in sorted(set(authority_by_row) | set(linked_by_row)):
             expected_occurrences = authority_by_row.get(row_id, [])
             linked = linked_by_row.get(row_id, [])

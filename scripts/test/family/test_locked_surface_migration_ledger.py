@@ -553,7 +553,7 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         expected_errors = {
             "assembly": "no assembly id",
             "external": "no contract or reason",
-            "non-source": "no product id",
+            "non-source-product": "no product id",
         }
         for kind, message in expected_errors.items():
             with self.subTest(kind=kind):
@@ -679,7 +679,13 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
 
     def test_open_occurrence_is_bounded_in_stage0_and_rejected_finally(self) -> None:
         occurrence = self.authority_occurrence()
-        occurrence["expected"] = {"kind": "open", "dependency_id": "dep-1"}
+        occurrence["expected"] = {"kind": "open-dependency", "dependency_id": "dep-1"}
+        structural_errors: list[str] = []
+        ledger._validate_authority_occurrence(
+            occurrence, structural_errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+        )
+        self.assertEqual(structural_errors, [])
         errors: list[str] = []
         ledger._validate_authority_occurrence(
             occurrence, errors,
@@ -693,6 +699,86 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             open_dependencies=[{"id": "dep-1"}], final=True,
         )
         self.assertTrue(any("not complete" in error for error in errors))
+
+    def test_manifest_open_consumer_is_rejected_at_final_closure(self) -> None:
+        document, row = self.reconciliation_row()
+        row["reconciliation"]["consumers"][0]["resolution"] = {
+            "kind": "open", "dependency_id": "dep-1",
+        }
+        row["reconciliation"]["assemblies"] = []
+        row["embedded_programs"] = []
+        row["open_dependencies"] = [{
+            "id": "dep-1",
+            "row_id": row["id"],
+            "owner": "cardalog",
+            "work_package": "cardalog-stage0",
+            "question": "Which caller supplies these exact source bytes?",
+            "required_evidence": "Pin the caller and its exact bytes.",
+            "evidence_source": "pinned consumer expression",
+        }]
+        errors = ledger.audit_document(document, final=True)
+        self.assertTrue(any("not complete" in error for error in errors))
+
+    def test_measured_row_rejects_unbounded_open_dependency(self) -> None:
+        document, row = self.reconciliation_row()
+        row["open_dependencies"] = [{"id": "dep-1"}]
+        self.assertTrue(
+            any("malformed open dependency" in error for error in ledger.audit_document(document))
+        )
+
+    def test_null_reconciliation_manifest_never_crashes(self) -> None:
+        document, _row = self.reconciliation_row()
+        document["reconciliation_manifest"] = None
+        self.assertIsInstance(ledger.audit_document(document), list)
+
+    def test_typed_product_cannot_produce_itself(self) -> None:
+        occurrence = self.authority_occurrence()
+        occurrence["expected"] = {
+            "kind": "non-source-product", "product_id": "product-1",
+        }
+        products = [{
+            "id": "product-1",
+            "type": "Checked.program",
+            "producer_occurrence_id": occurrence["occurrence_id"],
+        }]
+        errors: list[str] = []
+        ledger._validate_authority_occurrence(
+            occurrence, errors,
+            {"syntax.parse": "Cabol_cardalog.Syntax.parse"},
+            typed_products=products,
+        )
+        self.assertTrue(any("cannot consume a product it produces" in error for error in errors))
+
+    def test_row_typed_product_must_equal_authority_product(self) -> None:
+        expected, _expected_row = self.reconciliation_row()
+        actual = json.loads(json.dumps(expected))
+        row = actual["rows"][0]
+        occurrence = self.authority_occurrence()
+        occurrence["row_id"] = row["id"]
+        occurrence["host"]["path"] = row["path"]
+        occurrence["expected"] = {
+            "kind": "non-source-product", "product_id": "product-1",
+        }
+        authority_product = {
+            "id": "product-1",
+            "type": "Checked.program",
+            "direct_construction_evidence": "pinned-host:1",
+        }
+        row["reconciliation"]["occurrence_ids"] = [occurrence]
+        row["reconciliation"]["typed_products"] = [{
+            **authority_product,
+            "type": "Other.type",
+            "direct_construction_evidence": "different-host:99",
+        }]
+        authority = {
+            "occurrences": [occurrence],
+            "typed_products": [authority_product],
+        }
+        with mock.patch.object(
+            ledger, "_load_occurrence_authority", return_value=(authority, []),
+        ):
+            errors = ledger.validate_document(expected, actual)
+        self.assertTrue(any("differs from authority" in error for error in errors))
 
     def test_malformed_occurrence_values_are_reported_without_crashing(self) -> None:
         occurrence = self.authority_occurrence()
