@@ -75,9 +75,24 @@
   certifying, rewarding, voting, and proposing contexts contain different role-specific
   data. Purpose is therefore required semantic information, but it needs no dedicated
   statement. It appears exactly once in the most natural boundary form for each language:
-  a purpose-bearing CABOL or PasCard context type, an AdaBasic validator header, a
-  CardaLog validator directive, or a Karda schema field. The compiler resolves declared
-  types and modules; it never derives purpose from identifier spelling.</p>
+  a checked ScriptInfo narrowing, a purpose-bearing CABOL type, an AdaBasic validator
+  header, a CardaLog validator directive, or a Karda schema field. The compiler resolves
+  declared types and modules; it never derives purpose from identifier spelling.</p>
+  <p><b>Plutus V3 wire fact:</b> purpose is the constructor of the third
+  <code>ScriptContext</code> field. It is not another field or an off-chain label.</p>
+  <pre><code>ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+
+MintingScript    = Constr 0 [CurrencySymbol]
+SpendingScript   = Constr 1 [TxOutRef, Maybe Datum]
+RewardingScript  = Constr 2 [Credential]
+CertifyingScript = Constr 3 [CertificateIndex, TxCert]
+VotingScript     = Constr 4 [Voter]
+ProposingScript  = Constr 5 [ProposalIndex, ProposalProcedure]
+
+Just value = Constr 0 [value]
+Nothing    = Constr 1 []</code></pre>
+  <p class="small">Authoritative definitions: <a href="https://plutus.cardano.intersectmbo.org/haddock/latest/plutus-ledger-api/PlutusLedgerApi-V3.html">PlutusLedgerApi.V3</a>
+  and its indexed <a href="https://plutus.cardano.intersectmbo.org/haddock/master/plutus-ledger-api/src/PlutusLedgerApi.V3.Contexts.html">ScriptContext and ScriptInfo representations</a>.</p>
   <p><b>No cross-language leakage.</b> Shared semantics do not create shared source syntax.
   Parsing and diagnostics stay inside each language. Sharing starts only after checking,
   at a typed semantic IR with explicit ABI and source spans.</p>
@@ -175,15 +190,17 @@ PosixTime. Missing, extra, wrong-tag, and wrong-type shapes reject. <code>REQUIR
 rejects <code>Nothing</code> at the boundary; <code>OPTIONAL</code> preserves the Maybe and
 requires an explicit branch in the body. The generated checks still run on-chain. Only
 their repetitive source spelling disappears.</p>
-<p>Purpose appears exactly once. A purpose-specific entry type or codec is itself that
-declaration; a separate purpose line must then be absent. A language whose validator
-header states <code>SPENDING</code> uses a purpose-neutral context name. The runtime check
-against the Spending ScriptInfo constructor is never omitted.</p>
+<p>Purpose appears exactly once. A checked narrowing to <code>SpendingScript</code> or a
+purpose-specific type is itself that declaration; a separate purpose line must then be
+absent. A language whose validator header states <code>SPENDING</code> uses a
+purpose-neutral context name. The runtime check against the Spending ScriptInfo
+constructor is never omitted.</p>
 <p>For nominally typed boundaries, the resolved type's module interface exports exactly
-one canonical versioned codec. A purpose-specific context type also exports its purpose;
-a purpose-neutral context type receives purpose from the validator header. Missing,
-ambiguous, duplicate, or conflicting codec exports are static errors. This association
-comes from the resolved module interface, never from the spelling of a type or variable.</p></div>
+one canonical versioned representation. A purpose-specific ScriptInfo variant type also
+exports its purpose; a purpose-neutral context receives purpose from an explicit
+narrowing or validator header. Missing, ambiguous, duplicate, or conflicting exports are
+static errors. This association comes from the resolved module interface, never from the
+spelling of a type or variable.</p></div>
 
 <h3>CABOL</h3>
 <pre><code>       IDENTIFICATION DIVISION.
@@ -193,18 +210,22 @@ comes from the resolved module interface, never from the spelling of a type or v
        COMPILER-TARGET. CARDANO-UPLC-V3.
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       COPY "plutus-v3-spending-context-v1.cpy".
+       COPY "plutus-v3-script-context-v1.cpy".
+       COPY "plutus-v3-spending-script-v1.cpy".
        COPY "vesting-datum-v1.cpy".
        LINKAGE SECTION.
        01 CONTEXT
-          TYPE PLUTUS-V3-SPENDING-CONTEXT-V1
-          DECODED BY PLUTUS-V3-SPENDING-CODEC-V1
+          TYPE PLUTUS-V3-SCRIPT-CONTEXT-V1
           ON INVALID
-             REJECT BECAUSE "INVALID SPENDING CONTEXT".
+             REJECT BECAUSE "INVALID SCRIPT CONTEXT".
+       01 SPENDING-INFO
+          TYPE PLUTUS-V3-SPENDING-SCRIPT-V1
+          DERIVED FROM SCRIPT-INFO OF CONTEXT
+          ON INVALID
+             REJECT BECAUSE "SPENDING SCRIPT REQUIRED".
        01 CLAIM-DATUM
           TYPE VESTING-DATUM-V1
-          DERIVED FROM DATUM OF CONTEXT
-          DECODED BY VESTING-DATUM-CODEC-V1
+          DERIVED FROM DATUM OF SPENDING-INFO
           ON ABSENT
              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
           ON INVALID
@@ -212,8 +233,8 @@ comes from the resolved module interface, never from the spelling of a type or v
        PROCEDURE DIVISION USING CONTEXT.
        CLAIM.
            VALIDATE SIGNATURE OF BENEFICIARY OF CLAIM-DATUM
-               USING TRANSACTION OF CONTEXT
-           VALIDATE TIME-RANGE OF TRANSACTION OF CONTEXT
+               USING TX-INFO OF CONTEXT
+           VALIDATE TIME-RANGE OF TX-INFO OF CONTEXT
                IS AT OR AFTER DEADLINE OF CLAIM-DATUM
            ACCEPT.
        END CONTRACT FAMILY-VESTING-CLAIM.</code></pre>
@@ -222,15 +243,17 @@ comes from the resolved module interface, never from the spelling of a type or v
 <pre><code>program FamilyVestingClaim;
 uses PlutusV3, VestingDatumV1;
 plutus v3;
-context Context: PlutusV3.SpendingContext;
-datum ClaimDatum: VestingDatumV1.VestingDatum required;
+params ctx: PlutusV3.ScriptContext;
 begin
-  with ClaimDatum do
+  with ctx.ScriptInfo as PlutusV3.SpendingScript do
   begin
-    require(SignedBy(Context.Tx, beneficiary));
-    require(StartsAtOrAfter(Context.Tx.Validity, deadline))
-  end;
-  accept
+    with Datum as VestingDatumV1.VestingDatum do
+    begin
+      require(SignedBy(ctx.TxInfo, beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
+      accept
+    end
+  end
 end.</code></pre>
 
 <h3>AdaBasic</h3>
@@ -293,7 +316,7 @@ claim:{[ctx]
   require["vesting claim failed";signed&amp;unlocked]
  };
 validator[`claim;claimSchema]</code></pre>
-<p class="small">The CABOL data-description clauses, PasCard input declarations,
+<p class="small">The CABOL data-description clauses, PasCard checked narrowings,
 AdaBasic <code>REQUIRED DATUM</code>, CardaLog directives, and Karda schema registration
 are proposed extensions. They keep boundary validation visible once without putting
 wire-decoder plumbing in each policy body. Each still requires its named Astra grammar
@@ -345,41 +368,64 @@ fixed or free source formats.</p>
 <h3 class="action" id="ld-c3"><span class="id">LD-C3</span>Typed LINKAGE boundary</h3>
 <div class="card">
   <p>Move the raw Plutus constructor tags and field positions into reviewed, versioned
-  codec copybooks. Keep external values in <code>LINKAGE SECTION</code>. Put their types,
-  codecs, derivation paths, and failure rules in data-description clauses instead of
-  repeating executable decoder statements in every paragraph:</p>
+  <code>TYPEDEF</code> copybooks. Keep the external value and its checked derived views in
+  <code>LINKAGE SECTION</code>. A resolved representation-bearing <code>TYPE</code> owns
+  exactly one structural decoder, so contracts do not repeat <code>DECODED BY</code>:</p>
   <pre><code>       LINKAGE SECTION.
        01 CONTEXT
-          TYPE PLUTUS-V3-SPENDING-CONTEXT-V1
-          DECODED BY PLUTUS-V3-SPENDING-CODEC-V1
+          TYPE PLUTUS-V3-SCRIPT-CONTEXT-V1
           ON INVALID
-             REJECT BECAUSE "INVALID SPENDING CONTEXT".
+             REJECT BECAUSE "INVALID SCRIPT CONTEXT".
+       01 SPENDING-INFO
+          TYPE PLUTUS-V3-SPENDING-SCRIPT-V1
+          DERIVED FROM SCRIPT-INFO OF CONTEXT
+          ON INVALID
+             REJECT BECAUSE "SPENDING SCRIPT REQUIRED".
        01 CLAIM-DATUM
           TYPE VESTING-DATUM-V1
-          DERIVED FROM DATUM OF CONTEXT
-          DECODED BY VESTING-DATUM-CODEC-V1
+          DERIVED FROM DATUM OF SPENDING-INFO
           ON ABSENT
              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
           ON INVALID
              REJECT BECAUSE "INVALID VESTING DATUM".
 
        PROCEDURE DIVISION USING CONTEXT.</code></pre>
-  <p><code>TYPE</code> follows COBOL data-description practice. <code>DECODED BY</code>,
-  <code>DERIVED FROM</code>, <code>ON ABSENT</code>, and <code>ON INVALID</code> are
-  proposed CABOL clauses. <code>CLAIM-DATUM</code> is absent from <code>USING</code>
-  because it is derived from the sole ledger argument; it does not add an ABI argument.</p>
-  <p>The resolved context type carries the single authoritative Spending purpose. The
-  compiler does not extract purpose from the identifier text. Its codec must return that
-  exact type and must check the runtime ScriptInfo constructor. A generic purpose-free
-  entry codec is an error. <code>SCRIPT-PURPOSE</code> cannot accompany this purpose-bearing
-  entry declaration.</p>
+  <p>The imported ScriptContext type logically expands to the hierarchy suggested by a
+  normal COBOL record. The audited copybook, rather than each contract, contains its wire
+  annotations:</p>
+  <pre><code>       01 PLUTUS-V3-SCRIPT-CONTEXT-V1 TYPEDEF
+          REPRESENTATION IS PLUTUS-DATA
+          CONSTRUCTOR-INDEX 0.
+          02 TX-INFO
+             TYPE PLUTUS-V3-TX-INFO-V1
+             FIELD-INDEX 0.
+          02 REDEEMER
+             TYPE PLUTUS-DATA
+             FIELD-INDEX 1.
+          02 SCRIPT-INFO
+             TYPE PLUTUS-V3-SCRIPT-INFO-V1
+             FIELD-INDEX 2.</code></pre>
+  <p>The spending type copybook similarly records constructor index 1, the output-reference
+  field at 0, and the Maybe datum field at 1. The vesting type records constructor index 0
+  and its two field positions. CABOL must accept ordinary COBOL levels 02 through 49 in
+  these descriptions; it must not force the artificial 05/10/15 sequence.</p>
+  <p><code>TYPE</code> and <code>TYPEDEF</code> follow COBOL data-description practice.
+  <code>REPRESENTATION</code>, <code>DERIVED FROM</code>, <code>ON ABSENT</code>, and
+  <code>ON INVALID</code> are proposed CABOL clauses. <code>SPENDING-INFO</code> and
+  <code>CLAIM-DATUM</code> are absent from <code>USING</code> because they are derived
+  views of the sole ledger argument; they do not add ABI arguments.</p>
+  <p>The resolved <code>PLUTUS-V3-SPENDING-SCRIPT-V1</code> type is the single
+  authoritative purpose declaration. The compiler does not extract purpose from its
+  identifier text. The type's representation metadata checks the runtime ScriptInfo
+  constructor. <code>SCRIPT-PURPOSE</code> cannot accompany this narrowing.</p>
   <p>A record name, field name, declaration order, destination type, or body expression
-  never selects a codec. Derived entries can refer only to earlier entries and must form
-  an acyclic graph. A partial codec requires <code>ON INVALID</code>. Deriving a required
-  value from Maybe Data requires <code>ON ABSENT</code>. A valid <code>Nothing</code> takes
-  the absent path; a malformed Maybe wrapper is an invalid context; a malformed Just
-  payload is an invalid datum. Diagnostics and source maps point to the responsible
-  LINKAGE clause.</p>
+  never selects a representation. A bare inline hierarchy without representation metadata
+  is therefore insufficient for a Plutus entry. Derived entries can refer only to earlier
+  entries and must form an acyclic graph. Untrusted representation-bearing entries require
+  <code>ON INVALID</code>. Deriving a required value from Maybe Data requires
+  <code>ON ABSENT</code>. A valid <code>Nothing</code> takes the absent path; a malformed
+  Maybe wrapper is an invalid ScriptInfo; a malformed Just payload is an invalid datum.
+  Diagnostics and source maps point to the responsible LINKAGE clause.</p>
 </div>
 
 <h3 class="action" id="ld-c4"><span class="id">LD-C4</span>Canonical builtin registry</h3>
@@ -421,10 +467,13 @@ fixed or free source formats.</p>
 <section id="pascard"><h2>PasCard actions</h2>
 <p>PasCard stays Pascal-shaped. Types live in a Pascal type section. Records,
 subranges, sets, typed constants, begin/end blocks, calls, and semicolons keep their
-Pascal roles. Proposed <code>context</code> and <code>datum</code> declaration sections
-describe the validator boundary before <code>begin</code>. A purpose-specific context
-type supplies purpose exactly once. <code>required</code> rejects absent or malformed
-input before the body. Ordinary Pascal <code>with</code> only opens record fields.</p>
+Pascal roles. <code>params ctx: PlutusV3.ScriptContext</code> declares the ledger input;
+<code>var ctx</code> would declare uninitialized local storage and must not acquire entry
+meaning from its name. <code>with value as Variant do</code> is PasCard's checked Object
+Pascal-style narrowing: <code>as</code> checks the constructor or nominal codec, and
+<code>with</code> opens the checked value. A mismatch rejects. The outer
+<code>SpendingScript</code> narrowing states purpose once; the inner datum narrowing
+requires Just and rejects Nothing or malformed application data.</p>
 <h3 class="action" id="ld-p2"><span class="id">LD-P2</span>One Pascal type section</h3>
 <div class="card">
   <pre><code>type
