@@ -66,6 +66,29 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
                 Path("lode/critical-review/old/review.md"), b"program V; plutus v3"
             )
         )
+
+    def test_generated_artifacts_and_shared_family_evidence_are_owned(self) -> None:
+        artifact = ledger.classify_candidate(
+            Path("test/golden/vesting.uplc"), b"(program 1.1.0 ... )"
+        )
+        self.assertIsNotNone(artifact)
+        self.assertEqual(artifact.languages, ["cabol"])
+        self.assertEqual(artifact.kind, "artifact")
+
+        vector = ledger.classify_candidate(
+            Path("test/kernel/fixtures/ox-d04-live-chain/a.cborhex"), b"d87980"
+        )
+        self.assertIsNotNone(vector)
+        self.assertEqual(
+            vector.languages,
+            ["adabasic", "cabol", "cardalog", "karda", "pascard"],
+        )
+
+        evidence = ledger.classify_candidate(
+            Path("test/family/frozen_semantic_cases.json"), b"{}"
+        )
+        self.assertIsNotNone(evidence)
+        self.assertEqual(len(evidence.languages), 5)
         self.assertIsNone(
             ledger.classify_candidate(
                 Path("scripts/test/family/check_locked_surface_migration_ledger.py"),

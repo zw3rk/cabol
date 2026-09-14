@@ -95,6 +95,16 @@ TEXT_SUFFIXES = {
     ".yml",
 }
 SCAN_ROOTS = {"copybooks", "docs", "examples", "lode", "scripts", "src", "test"}
+ALL_LANGUAGES = ["adabasic", "cabol", "cardalog", "karda", "pascard"]
+SHARED_FAMILY_CONSUMERS = {
+    Path("test/family/cell_evidence.json"),
+    Path("test/family/cell_review.json"),
+    Path("test/family/family_contract_coverage.json"),
+    Path("test/family/frozen_semantic_cases.json"),
+    Path("test/family/l4_facts_overlay.json"),
+    Path("test/family/language_sample_parity.json"),
+    Path("test/family/locked_fc01/manifest.json"),
+}
 LIVE_LODE_PATHS = {
     Path("lode/ARCHITECTURE.md"),
     Path("lode/DEBT.md"),
@@ -157,6 +167,24 @@ def classify_candidate(path: Path, data: bytes) -> Candidate | None:
     if _excluded(path) or not path.parts or path.parts[0] not in SCAN_ROOTS:
         return None
     suffix = path.suffix.lower()
+    value = path.as_posix()
+    if path in SHARED_FAMILY_CONSUMERS:
+        return Candidate(
+            ALL_LANGUAGES,
+            "consumer",
+            _disposition(path),
+            _corpus_role(path, "consumer"),
+        )
+    if (
+        (value.startswith("test/golden/") or value.startswith("examples/"))
+        and (value.endswith(".uplc") or value.endswith(".uplc.map"))
+    ):
+        return Candidate(["cabol"], "artifact", _disposition(path), "fixture-only")
+    if value.startswith("test/kernel/fixtures/ox-d04-live-chain/") and suffix in {
+        ".cbor",
+        ".cborhex",
+    }:
+        return Candidate(ALL_LANGUAGES, "artifact", _disposition(path), "fixture-only")
     source_language = SOURCE_EXTENSIONS.get(suffix)
     if source_language is not None:
         languages = [source_language]
@@ -173,7 +201,6 @@ def classify_candidate(path: Path, data: bytes) -> Candidate | None:
         if not languages:
             return None
         kind = "consumer"
-    value = path.as_posix()
     return Candidate(languages, kind, _disposition(path), _corpus_role(path, kind))
 
 
