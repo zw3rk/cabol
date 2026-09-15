@@ -124,7 +124,14 @@ let check ~source ~report =
   let* _ = Result_ext.map_list (fun (syntax : Wire.syntax_node) ->
     let* () = check_ref ~source ~host by_path syntax.Wire.node in
     Result_ext.map_list (fun (_edge, child) -> if List.exists (fun (s:Wire.syntax_node) -> Identity.node_id ~host:s.Wire.node.Wire.host s.Wire.node.Wire.path ~constructor:s.Wire.node.Wire.constructor s.Wire.node.Wire.span = child) host.Wire.nodes then Ok () else Error "orphan child id") syntax.Wire.children) host.Wire.nodes in
-  let* _ = Result_ext.map_list (fun (occ : Wire.pattern_occurrence) -> if List.exists (fun (s:Wire.syntax_node) -> path_key s.Wire.node = path_key occ.Wire.node) host.Wire.nodes then Ok () else Error "orphan occurrence node") host.Wire.occurrences in
+  let occurrence_ids = Hashtbl.create (List.length host.Wire.occurrences) in
+  let* _ = Result_ext.map_list (fun (occ : Wire.pattern_occurrence) ->
+    if Hashtbl.mem occurrence_ids occ.Wire.id then Error "duplicate occurrence id"
+    else begin
+      Hashtbl.add occurrence_ids occ.Wire.id ();
+      check_ref ~source ~host by_path occ.Wire.node
+    end)
+    host.Wire.occurrences in
   let declaration_ids = Hashtbl.create (List.length host.Wire.declarations) in
   let check_refs refs =
     let* _ = Result_ext.map_list (fun n -> check_ref ~source ~host by_path n) refs in
@@ -145,6 +152,35 @@ let check ~source ~report =
       | Some n -> check_ref ~source ~host by_path n
     end)
     host.Wire.declarations in
+  let obligation_ids = Hashtbl.create (List.length host.Wire.obligations) in
+  let* _ = Result_ext.map_list (fun (o : Wire.obligation) ->
+    if Hashtbl.mem obligation_ids o.Wire.id then Error "duplicate obligation id"
+    else begin
+      Hashtbl.add obligation_ids o.Wire.id ();
+      check_ref ~source ~host by_path o.Wire.node
+    end)
+    host.Wire.obligations in
+  let* _ = Result_ext.map_list (fun (occ : Wire.pattern_occurrence) ->
+    if Hashtbl.mem declaration_ids occ.Wire.logical_binding then Ok ()
+    else Error "orphan logical binding")
+    host.Wire.occurrences in
+  let check_resolution = function
+    | Wire.Needs_context {context_obligation} ->
+        if Hashtbl.mem obligation_ids context_obligation then Ok ()
+        else Error "orphan context obligation"
+    | Wire.Needs_value {expression;references} ->
+        let* () = check_ref ~source ~host by_path expression in
+        let rec check_references = function
+          | [] -> Ok ()
+          | reference :: rest ->
+              if not (Hashtbl.mem declaration_ids reference)
+              then Error "orphan resolution reference"
+              else check_references rest
+        in
+        check_references references
+    | Wire.Analysis_blocker {occurrence;_} ->
+        check_ref ~source ~host by_path occurrence
+  in
   let app_ids = Hashtbl.create (List.length host.Wire.applications) in
   let* _ =
     Result_ext.map_list
@@ -155,10 +191,19 @@ let check ~source ~report =
           Hashtbl.add app_ids app_key ();
           let* () = check_ref ~source ~host by_path a.Wire.node in
           let* () = check_ref ~source ~host by_path a.Wire.callee in
-          Result_ext.map_list
+          let* arguments =
+            Result_ext.map_list
             (fun (arg : Wire.argument) ->
               check_ref ~source ~host by_path arg.Wire.expression)
             a.Wire.arguments
+          in
+          let positions = List.map (fun (arg : Wire.argument) -> arg.Wire.position)
+              a.Wire.arguments in
+          if positions <> List.init (List.length positions) (fun i -> i)
+          then Error "non-contiguous argument positions"
+          else
+            let* () = check_resolution a.Wire.callee_resolution in
+            Ok arguments
         end)
       host.Wire.applications
   in
