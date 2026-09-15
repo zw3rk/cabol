@@ -43,6 +43,16 @@ equality of every copy; a dropped or conflicting copy is rejected. Compiler
 identity associations use `Ident.same` inside one CMT and preserve source
 origins, without freezing compiler stamps.
 
+`stage2_compiler_environments.json` separately records the full ordered compiler
+environment for the existential annotation, unpacked module use and effect
+continuation use. Its source associations use exact Parsetree addresses.
+`CompilerCopy` retains the second existential type entry; `CompilerGenerated`
+retains unpack's value `M` and the effect type `%eff`. These entries are not
+source declarations or extra source BindGroup events. Controls reject a dropped
+copy, reordered entries, a changed origin and the generated value relabelled as
+the source module binding. This compiler-witness coverage does not add to the
+59 certificate decision count.
+
 Two frozen fixture proposals required compiler-proved corrections. OCaml 5.3.0
 rejects two module declarations with the same name in one structure. The
 original proposals are retained in `syntax/invalid_duplicate_open_modules.ml`
