@@ -8,7 +8,7 @@ import subprocess
 
 from identities import canonical
 from source_oracle import CapturedFile, CommandObservation
-from stage2_controls import validate_reviewed_scope, validate_import_references
+from stage2_controls import validate_reviewed_scope, validate_import_references, validate_absence_control
 
 
 @dataclass(frozen=True)
@@ -20,12 +20,22 @@ class SourceObservation:
 
 
 @dataclass(frozen=True)
+class SourceAbsenceObservation:
+    decision_id: str
+    parsed: bytes
+    stdout: bytes
+    stderr: bytes
+    returncode: int
+
+
+@dataclass(frozen=True)
 class SourceObservations:
     authority_ref: str
     scratch: Path
     fixtures: tuple[SourceObservation, ...]
     imports: tuple[tuple[str, bytes], ...]
     installed_sources: tuple[tuple[str, bytes], ...]
+    absences: tuple[SourceAbsenceObservation, ...]
     commands: tuple[CommandObservation, ...]
     files: tuple[CapturedFile, ...]
 
@@ -56,7 +66,7 @@ def prepare_source_controls(authority, scratch):
     log = scratch / "commands"
     log.mkdir()
 
-    def run(argv, cwd):
+    def run(argv, cwd, expected_status=0):
         result = subprocess.run([str(arg) for arg in argv], cwd=cwd, env=environment,
                                 capture_output=True, timeout=10)
         observed = CommandObservation(tuple(map(str, argv)), str(cwd), result.stdout, result.stderr, result.returncode)
@@ -65,7 +75,7 @@ def prepare_source_controls(authority, scratch):
         (log / f"{index:03d}.stdout").write_bytes(result.stdout)
         (log / f"{index:03d}.stderr").write_bytes(result.stderr)
         (log / f"{index:03d}.json").write_bytes(canonical({"argv": observed.argv, "cwd": observed.cwd, "returncode": observed.returncode}))
-        if result.returncode:
+        if result.returncode != expected_status:
             raise ValueError("SOURCE_CONTROL_FAILED: " + repr(observed))
         return result.stdout
 
@@ -84,26 +94,50 @@ def prepare_source_controls(authority, scratch):
     run([ocamlc, "-w", "-a", "-I", "+compiler-libs", "ocamlcommon.cma", "stage2_probe.ml", "-o", probe], scratch)
     imported = tuple((item.name, run([probe, "imports", item.cmi.path], scratch)) for item in authority.imports)
     installed_sources = tuple((item.name, run([probe, "parse", item.mli.path], scratch)) for item in authority.imports)
-    fixture_observations = []
-    controls = [("import_control", {"source": "import_references", "witness": "import_decisions"}), *config["fixtures"].items()]
-    for key, fixture in controls:
-        source = authority.source(fixture["source"])
+    def observe(key, source_key):
+        source = authority.source(source_key)
         directory = scratch / key
-        directory.mkdir()
+        directory.mkdir(parents=True)
         name = Path(source.repo_path).name
         (directory / name).write_bytes(source.data)
         parsed = run([probe, "parse", name], directory)
         run([ocamlc, "-w", "-a", "-bin-annot", "-c", name], directory)
         typed = run([probe, "typed", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
         compilation = run([probe, "compilation", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
+        return SourceObservation(key, parsed, typed, compilation)
+
+    def decoded(observation):
+        return {"parse": json.loads(observation.parsed), "typed": json.loads(observation.typed), "compilation": json.loads(observation.compilation)}
+
+    fixture_observations = []
+    controls = [("import_control", {"source": "import_references", "witness": "import_decisions"}), *config["fixtures"].items()]
+    for key, fixture in controls:
+        observation = observe(key, fixture["source"])
         facts = json.loads(authority.source(fixture["witness"]).data)
-        observation = {"parse": json.loads(parsed), "typed": json.loads(typed), "compilation": json.loads(compilation)}
         if key == "import_control":
-            validate_import_references(observation, {name: json.loads(raw) for name, raw in imported}, facts)
+            validate_import_references(decoded(observation), {name: json.loads(raw) for name, raw in imported}, facts)
         else:
-            validate_reviewed_scope(facts, observation)
-        fixture_observations.append(SourceObservation(key, parsed, typed, compilation))
+            validate_reviewed_scope(facts, decoded(observation))
+        fixture_observations.append(observation)
+    absences = []
+    absence_facts = json.loads(authority.source("absence_decisions").data)
+    for index, spec in enumerate(absence_facts["controls"]):
+        source = authority.source(Path(spec["negative"]["file"]).stem)
+        directory = scratch / "absences" / str(index)
+        directory.mkdir(parents=True)
+        name = Path(source.repo_path).name
+        (directory / name).write_bytes(source.data)
+        parsed = run([probe, "parse", name], directory)
+        run([ocamlc, "-w", "-a", "-color", "never", "-error-style", "short", "-c", name], directory, expected_status=2)
+        refusal = commands[-1]
+        if list(directory.glob("*.cmt")) or list(directory.glob("*.cmti")):
+            raise ValueError("ABSENCE_HAS_TYPED_ARTIFACT")
+        positive = observe(f"absence_positive/{index}", Path(spec["positive"]["file"]).stem)
+        validate_absence_control(spec, {"parse": json.loads(parsed), "typed": None,
+            "returncode": refusal.returncode, "stdout": refusal.stdout.decode(), "stderr": refusal.stderr.decode()}, decoded(positive))
+        absences.append(SourceAbsenceObservation(spec["decision_id"], parsed, refusal.stdout, refusal.stderr, refusal.returncode))
+        fixture_observations.append(positive)
     if not authority.unchanged():
         raise ValueError("AUTHORITY_CHANGED")
     files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())
-    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, installed_sources, tuple(commands), files)
+    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, installed_sources, tuple(absences), tuple(commands), files)
