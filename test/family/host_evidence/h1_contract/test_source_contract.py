@@ -1,31 +1,71 @@
-import json, subprocess, tempfile, unittest
-from pathlib import Path
-ROOT=Path(__file__).resolve().parents[4]
-PRODUCER=ROOT/'_build/default/scripts/host_evidence/host_evidence_main.exe'
-FIX=Path(__file__).parent/'syntax'
-from source_oracle import load_authority, prepare_controls, check_source
+"""Only the registered Stage 1 direct-use decision, not the source matrix."""
+import json
+import unittest
+
+from checker_contract import Accepted, Rejected
+from mutations import assert_one_fact_change, mutate_fact, relink
+from schema import strict_contract
+from source_oracle import check_source
+from test_support import session
+
+
 class SourceContract(unittest.TestCase):
-    def test_new_fixtures_pass_pinned_compiler_control(self):
-        ocamlc=subprocess.run(['which','ocamlc'],capture_output=True,text=True,check=True).stdout.strip()
-        for source in sorted(FIX.glob('*.ml')):
-            result=subprocess.run([ocamlc,'-stop-after','typing',str(source)],capture_output=True,text=True,timeout=10)
-            self.assertEqual(result.returncode,0,result.stderr)
-    def test_application_vectors_are_source_addressed(self):
-        relative='test/family/host_evidence/h1_contract/syntax/application_cases.ml'
-        with tempfile.TemporaryDirectory() as directory:
-            report=Path(directory)/'report.json'
-            subprocess.run([str(PRODUCER),'generate',str(ROOT),str(report),relative],check=True)
-            host=json.loads(report.read_text())['hosts'][0]
-            vectors={(a['node']['path'].__str__(),tuple((x['position'],x['label']) for x in a['arguments'])) for a in host['applications']}
-            self.assertIn(((0,''),(1,'')),{v for _,v in vectors})
-            self.assertIn(((0,'~right'),(1,'~left'),(2,'')),{v for _,v in vectors})
-            self.assertIn(((0,'?flag'),(1,'')),{v for _,v in vectors})
-            self.assertIn(((0,'~flag'),(1,'')),{v for _,v in vectors})
-    def test_source_oracle_uses_pinned_authority_and_rejects_wrong_fact(self):
-        authority=load_authority(ROOT, "pin", Path(__file__).parent/'fixtures.json')
-        observations=prepare_controls(authority, Path(tempfile.mkdtemp()))
-        good=check_source(authority, observations, {"source":"direct","sha256":observations["direct"]["sha256"]}, "direct")
-        self.assertEqual(good.selected_subject, "direct")
-        bad=check_source(authority, observations, {"source":"first","sha256":"0"*64}, "direct")
-        self.assertEqual((bad.phase,bad.code), ("semantic","SOURCE_FACT_MISMATCH"))
-if __name__=='__main__': unittest.main()
+    @classmethod
+    def setUpClass(cls):
+        cls.s = session()
+        cls.subject = cls.s.authority.config()["subjects"][0]
+
+    def check(self, certificate):
+        return check_source(self.s.authority, self.s.observations, certificate, self.subject["subject_id"])
+
+    def test_direct_reference_positive_and_one_fact_negative(self):
+        subject, fact = self.subject["subject_id"], self.subject["fact_id"]
+        self.assertEqual(self.check(self.s.positive), Accepted(subject, (fact,)))
+        mutant = mutate_fact(self.s.positive, "S1-SOURCE-WRONG-TARGET")
+        assert_one_fact_change(self.s.positive, mutant, "S1-SOURCE-WRONG-TARGET")
+        self.assertEqual(self.check(mutant), Rejected("semantic", "WRONG_REFERENCE_TARGET", subject, fact))
+
+    def test_observation_is_real_use_and_compiler_target(self):
+        typed = json.loads(self.s.observations.typed)
+        self.assertEqual(typed, {"name": "direct", "target": "direct", "token": [44, 50, False], "declaration": [4, 10, False]})
+        self.assertNotEqual(typed["token"], typed["declaration"])
+        self.assertTrue(any("compiler_probe" in command.argv[0] and "typed" in command.argv for command in self.s.observations.commands))
+        self.assertFalse(any("host_evidence_main" in arg for command in self.s.observations.commands for arg in command.argv))
+
+    def test_unselected_declaration_is_authenticated(self):
+        wire = self.s.positive.wire()
+        row = next(row for row in wire["declarations"] if row["name"] == "other")
+        row["name"] = "forged"
+        row["origin"]["names"][0]["decoded_name"] = "forged"
+        forged = strict_contract(relink(wire))
+        result = self.check(forged)
+        self.assertEqual((result.phase, result.code), ("semantic", "SOURCE_FACT_MISMATCH"))
+
+    def test_coherent_in_bounds_unselected_node_span_is_authenticated(self):
+        wire = self.s.positive.wire()
+        wire["nodes"][5]["span"]["start_byte"] = 26
+        forged = strict_contract(relink(wire))
+        self.assertEqual(self.check(forged).code, "SOURCE_FACT_MISMATCH")
+
+    def test_required_nonselected_declaration_cannot_be_deleted(self):
+        wire = self.s.positive.wire()
+        other = next(row for row in wire["declarations"] if row["name"] == "other")
+        wire["declarations"].remove(other)
+        next(row for row in wire["binding_groups"] if row["id"] == other["binding_group"])["declarations"] = []
+        forged = strict_contract(relink(wire))
+        self.assertEqual(self.check(forged).code, "SOURCE_FACT_MISMATCH")
+
+    def test_one_fact_guard_rejects_an_extra_semantic_change(self):
+        mutant = mutate_fact(self.s.positive, "S1-SOURCE-WRONG-TARGET")
+        wire = mutant.wire()
+        wire["references"][0]["result"]["proof"] = []
+        with self.assertRaises(AssertionError):
+            assert_one_fact_change(self.s.positive, strict_contract(wire), "S1-SOURCE-WRONG-TARGET")
+
+    def test_unknown_selection_is_a_separate_rejection(self):
+        self.assertEqual(check_source(self.s.authority, self.s.observations, self.s.positive, "0" * 64),
+                         Rejected("selection", "UNREGISTERED_FIXTURE", "0" * 64, "0" * 64))
+
+
+if __name__ == "__main__":
+    unittest.main()

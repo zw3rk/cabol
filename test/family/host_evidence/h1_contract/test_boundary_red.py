@@ -26,10 +26,14 @@ class BoundaryRegressions(unittest.TestCase):
             strict_contract(candidate)
 
     def test_accepted_subject_is_part_of_the_protocol(self):
-        # This old-shaped case reaches the unchecked 9b acceptance branch.
-        cases = [{"positive": True, "candidate": {}, "selection": "direct"}]
-        with self.assertRaises((AssertionError, TypeError, ValueError)):
-            run_checker_contract(lambda *_: Accepted("wrong"), None, None, cases)
+        from checker_contract import Case
+        from test_support import source_only_certificate
+        certificate = source_only_certificate()
+        selection = certificate.table("references")[0]["id"]
+        case = Case("positive", selection, certificate, Accepted(selection, ("fact",)))
+        with self.assertRaises(AssertionError):
+            run_checker_contract(lambda *_: Accepted("wrong", ("fact",)), None, None, [case])
+
 
 
 if __name__ == "__main__":

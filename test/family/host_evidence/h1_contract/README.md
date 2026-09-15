@@ -1,0 +1,65 @@
+# H1 Stage 1 contract boundary
+
+This directory currently implements **Stage 1 only** of the two frozen Astra
+reviews dated 2026-09-15. It does not complete H1 or implement H2/H3. The manifest
+registers two decisions, two positives and two semantic negatives. Collision B
+is an observed alternate owner for the collision A subject, not a third decision.
+Source/Dune controls must pass afresh before a contract run can succeed.
+
+The fixture authority is Git commit `8e60889f010594c2d4bfd19ad3d0b0fae6e0f7ef`,
+which follows the clean worktree base `9b62e014758005b16a6bd4fc1dc8c59af9ac1e54`.
+It adds the direct-use fixture, independent compiler-libs probe, isolated Dune
+project/workspace, and three red boundary regressions. The manifest pins its
+exact tree, every selected source/support mode and blob, byte length and digest,
+and the current Nix OCaml 5.3.0/Dune 3.18.2 executables. Source anchors and reviewed
+decisions are held outside the candidate. Ordinary runs never update them.
+
+`prepare_controls` runs before the candidate builder. It materializes only the
+explicit source mapping, compiles the independent probe, checks its Parsetree
+and CMT observations against all three binding anchors, builds the two named
+collision library archives with Dune `-j1`, reads Dune rules/printenv, and observes
+CMI unit names and actual bytes. Every process has a 10-second compiler or
+60-second Dune limit. Source/control/output snapshots are checked again during
+semantic verification. The source oracle never imports the product walker.
+
+The test-only schema has explicit active record types and recomputed IDs.
+`StandaloneSource` is the Stage 1 compiler context; `DuneUnit` links the observed
+unit. The Stage 1 `Compiled` artifact variant authenticates the observed source,
+stanza and output. Full compiler-action/flag/derivation/import/export proofs,
+reference-result alternatives and the remaining H1 matrix belong to later
+stages. Their tables must be empty; no generic payload or completeness flag can
+stand in for their implementation. These Stage 1 variants are not a proposal to
+silently extend the current product schema.
+
+The direct-use mutation selects the real `other` declaration while retaining
+its use node and environment. The Dune mutation redirects the A unit to the real
+B stanza and recomputes the unit ID, context foreign key and context ID. The
+selected subjects remain the reference ID and A physical-source ID. Normalized
+semantic inventories allow only the registered fact and its dependent relinks.
+
+The harness passes only authority, observations, candidate path and subject ID
+to each adapter. It checks duplicate JSON keys, typed structure and selection
+before invocation. Both success obligations and rejection phase/code/subject/fact
+must match exactly. Candidate bytes must remain unchanged. Reused paths,
+unrelated filenames and reversed order expose transport classifiers. The
+manifest separates 18 registered schema cases, 3 transport plans and 16 adapters
+from the 2 semantic decisions. Additional robustness tests are not counted as
+registered semantic-pair coverage.
+
+Run lightweight checks without a build lease:
+
+```sh
+python3 -B test/family/host_evidence/h1_contract/run.py --lightweight
+```
+
+After the controller grants the serialized build/test lease, run:
+
+```sh
+timeout --kill-after=10s 180 python3 -B test/family/host_evidence/h1_contract/run.py --contracts
+```
+
+The driver has an internal 180-second aggregate timeout and no expected failures.
+It refuses product-gap modes because Stage 2 product projection/classification
+has not been implemented. The inherited `product_adapter.py` placeholder is not
+called or counted. The earlier R3/R4 contracts remain unchanged pending the
+Stage 4 coverage map; their replacement is not part of this Stage 1 change.

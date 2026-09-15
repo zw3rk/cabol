@@ -1,23 +1,50 @@
-import copy, sys, unittest
+"""Stage 1 manifest and authority checks. No claim about later H1 stages."""
+import json
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parent))
-from schema import strict_contract
-from stage1 import load_authority, make_honest_certificate, check_stage1
+import tempfile
+import unittest
 
-class Stage1Red(unittest.TestCase):
-    def test_generic_data_record_is_not_a_stage1_certificate(self):
-        value={"schema":"host-evidence-h1-contract-v1","authority_ref":"a"*64,"toolchain_ref":"b"*64,
-               **{name:[] for name in __import__('schema').TABLES}}
-        value["physical_sources"]=[{"id":"c"*64,"kind":"physical","data":{"repo_path":"fixture.ml"}}]
-        with self.assertRaises(ValueError): strict_contract(value)
+from checker_contract import Accepted
+from identities import canonical
+from source_oracle import HERE, ROOT, PIN, load_authority
+from test_schema import SCHEMA_NEGATIVES
 
-    def test_source_positive_and_one_fact_negative(self):
-        authority=load_authority(); positive=make_honest_certificate(authority)
-        strict_contract(positive)
-        self.assertEqual(check_stage1(authority, positive).selected_subject, "direct")
-        negative=copy.deepcopy(positive); negative["physical_sources"][0]["sha256"]="0"*64
-        strict_contract(negative)
-        result=check_stage1(authority, negative)
-        self.assertEqual((result.phase,result.code,result.selected_subject), ("semantic","SOURCE_FACT_MISMATCH","direct"))
 
-if __name__ == '__main__': unittest.main()
+class Stage1Authority(unittest.TestCase):
+    def test_exact_git_pin_tree_mode_blob_length_and_bytes(self):
+        authority = load_authority(ROOT, PIN, HERE / "fixtures.json")
+        self.assertEqual(authority.commit, PIN)
+        self.assertEqual(len(authority.sources), 8)
+        for source in authority.sources:
+            self.assertEqual((ROOT / source.repo_path).read_bytes(), source.data)
+            self.assertEqual(source.git_mode, "100644")
+
+    def test_each_pinned_identity_component_is_enforced(self):
+        manifest = json.loads((HERE / "fixtures.json").read_bytes())
+        attacks = [("commit", "0" * 40), ("tree", "0" * 40), ("git_mode", "100755"),
+                   ("git_oid", "0" * 40), ("sha256", "0" * 64), ("bytes", 0)]
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "manifest.json"
+            for field, value in attacks:
+                candidate = json.loads(canonical(manifest))
+                target = candidate["pin"] if field in ("commit", "tree") else candidate["sources"]["direct"]["identity"]
+                target[field] = value
+                path.write_bytes(canonical(candidate))
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    load_authority(ROOT, PIN, path)
+
+    def test_stage1_manifest_counts_are_separate_and_explicit(self):
+        manifest = json.loads((HERE / "fixtures.json").read_bytes())
+        self.assertEqual(manifest["stage"], 1)
+        self.assertIs(manifest["complete_h1"], False)
+        self.assertEqual(len(manifest["subjects"]), 2)
+        self.assertEqual(len(manifest["mutations"]), 2)
+        self.assertEqual(manifest["counts"], {"registered_decisions": 2, "positives": 2,
+            "semantic_negatives": 2, "schema_negative_cases": len(SCHEMA_NEGATIVES),
+            "transport_plans": 3, "adapters": 16, "classified_product_gaps": 0})
+        self.assertEqual({row["decision_id"] for row in manifest["subjects"]},
+                         {row["decision_id"] for row in manifest["mutations"]})
+
+
+if __name__ == "__main__":
+    unittest.main()
