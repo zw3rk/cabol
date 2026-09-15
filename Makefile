@@ -3,8 +3,9 @@
 host-evidence-build: ## Build the standalone host-evidence tool (Milestone B)
 	@timeout --kill-after=10s 180 dune build -j1 scripts/host_evidence/host_evidence_main.exe
 
-test-host-evidence-syntax: ## Run the Milestone A red syntax contract
-	@timeout --kill-after=10s 60 python3 -B test/family/host_evidence/test_host_evidence.py
+test-host-evidence-syntax: host-evidence-build ## Run the Milestone A and B source-record contracts
+	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence.py
+	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence_b.py
 
 test-host-evidence-scope: ## Run the host-evidence scope contract (implemented in Milestone C)
 	@echo "host-evidence scope contract is intentionally unavailable before Milestone C" >&2; exit 2
@@ -12,8 +13,8 @@ test-host-evidence-scope: ## Run the host-evidence scope contract (implemented i
 test-host-evidence-dune: ## Run the host-evidence Dune contract (implemented in Milestone D)
 	@echo "host-evidence Dune contract is intentionally unavailable before Milestone D" >&2; exit 2
 
-test-host-evidence-checker: ## Run the independent host-evidence checker (implemented in Milestone B)
-	@echo "host-evidence checker is intentionally unavailable before Milestone B" >&2; exit 2
+test-host-evidence-checker: host-evidence-build ## Run the independent host-evidence checker
+	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence_b.py -k independent_checker
 
 test-host-evidence-mutations: ## Run mutation checks (implemented in Milestone E)
 	@echo "host-evidence mutations are intentionally unavailable before Milestone E" >&2; exit 2
