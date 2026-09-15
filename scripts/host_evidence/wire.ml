@@ -57,7 +57,7 @@ let edge_of_json j = let* xs=obj j in let* ()=strict ["kind";"name";"index"] xs 
 let path_of_json j = let* xs=list j in let rec loop acc=function []->Ok(List.rev acc)|x::tl->let* e=edge_of_json x in loop(e::acc)tl in loop [] xs
 let span_of_json j = let* xs=obj j in let* ()=strict ["start_byte";"end_byte";"ghost"] xs in let* a=int_field "start_byte" j in let* b=int_field "end_byte" j in let* g=bool_field "ghost" j in if a<0||b<a then failf "invalid span" else Ok{start_byte=a;end_byte=b;ghost=g}
 let source_of_json j = let* xs=obj j in let* ()=strict ["repo_path";"git_mode";"git_oid";"sha256";"bytes"] xs in let* p=string_field "repo_path" j in let* m=string_field "git_mode" j in let* o=string_field "git_oid" j in let* h=string_field "sha256" j in let* b=int_field "bytes" j in if b<0 then failf "negative bytes" else Ok{repo_path=p;git_mode=m;git_oid=o;sha256=h;bytes=b}
-let required name xs = match List.assoc_opt name xs with Some x -> Ok x | None -> failf "missing field %s" name
+let get name xs = Option.value ~default:`Null (List.assoc_opt name xs)
 let digest_field name j =
   let* s = string_field name j in
   if String.length s = 64 && String.for_all (function '0'..'9'|'a'..'f'|'A'..'F' -> true | _ -> false) s
@@ -65,19 +65,19 @@ let digest_field name j =
 let digest_value name = function
   | `String s when String.length s = 64 && String.for_all (function '0'..'9'|'a'..'f'|'A'..'F' -> true | _ -> false) s -> Ok s
   | _ -> failf "%s must be a SHA-256 digest" name
-let node_of_json j = let* xs=obj j in let* ()=strict ["host";"path";"constructor";"span"] xs in let* h=digest_field "host" j in let* p=path_of_json (Option.get(List.assoc_opt "path" xs)) in let* c=string_field "constructor" j in let* s=span_of_json(Option.get(List.assoc_opt "span" xs)) in Ok{host=h;path=p;constructor=c;span=s}
+let node_of_json j = let* xs=obj j in let* ()=strict ["host";"path";"constructor";"span"] xs in let* h=digest_field "host" j in let* p=path_of_json (get "path" xs) in let* c=string_field "constructor" j in let* s=span_of_json(get "span" xs) in Ok{host=h;path=p;constructor=c;span=s}
 let syntax_of_json j =
   let* xs=obj j in let* ()=strict ["node";"children"] xs in
-  let* node=node_of_json (Option.get (List.assoc_opt "node" xs)) in
-  let* children=list (Option.get (List.assoc_opt "children" xs)) in
+  let* node=node_of_json (get "node" xs) in
+  let* children=list (get "children" xs) in
   let* children=Result_ext.map_list (fun c ->
     let* ys=obj c in let* ()=strict ["edge";"child"] ys in
-    let* edge=edge_of_json (Option.get (List.assoc_opt "edge" ys)) in
+    let* edge=edge_of_json (get "edge" ys) in
     let* child=digest_field "child" c in Ok (edge,child)) children in
   Ok {node;children}
 let occurrence_of_json j =
   let* xs=obj j in let* ()=strict ["id";"node";"name";"namespace";"role";"logical_binding"] xs in
-  let* id=digest_field "id" j in let* node=node_of_json (Option.get(List.assoc_opt "node" xs)) in
+  let* id=digest_field "id" j in let* node=node_of_json (get "node" xs) in
   let* name=string_field "name" j in let* ns=string_field "namespace" j in
   let* role=string_field "role" j in let* binding=digest_field "logical_binding" j in
   try Ok {id;node;name;namespace=namespace_of_string ns;role;logical_binding=binding} with Invalid_argument e -> failf "%s" e
@@ -87,46 +87,46 @@ let decl_origin_of_json j =
   match kind with
   | "source" ->
       let* ()=strict ["kind";"owner_node";"name_occurrences"] xs in
-      let* owner=node_of_json (Option.get(List.assoc_opt "owner_node" xs)) in
-      let* names=list (Option.get(List.assoc_opt "name_occurrences" xs)) in
+      let* owner=node_of_json (get "owner_node" xs) in
+      let* names=list (get "name_occurrences" xs) in
       let* names=Result_ext.map_list node_of_json names in Ok (Source {owner_node=owner;name_occurrences=names})
   | "imported_signature" ->
       let* ()=strict ["kind";"package";"signature_digest";"signature_path"] xs in
       let* package=digest_field "package" j in let* signature_digest=digest_field "signature_digest" j in
-      let* signature_path=path_of_json (Option.get(List.assoc_opt "signature_path" xs)) in
+      let* signature_path=path_of_json (get "signature_path" xs) in
       Ok (Imported_signature {package;signature_digest;signature_path})
   | _ -> failf "invalid declaration origin"
 let declaration_of_json j =
   let* xs=obj j in let* ()=strict ["id";"namespace";"name";"origin";"binding_group";"declared_type"] xs in
   let* id=digest_field "id" j in let* ns=string_field "namespace" j in
-  let* name=string_field "name" j in let* origin=decl_origin_of_json (Option.get(List.assoc_opt "origin" xs)) in
+  let* name=string_field "name" j in let* origin=decl_origin_of_json (get "origin" xs) in
   let* binding_group=digest_field "binding_group" j in
-  let* declared_type=match Option.get(List.assoc_opt "declared_type" xs) with `Null -> Ok None | x -> let* n=node_of_json x in Ok (Some n) in
+  let* declared_type=match get "declared_type" xs with `Null -> Ok None | x -> let* n=node_of_json x in Ok (Some n) in
   try Ok {id;namespace=namespace_of_string ns;name;origin;binding_group;declared_type} with Invalid_argument e -> failf "%s" e
 let resolution_of_json j =
   let* xs=obj j in let* kind=string_field "kind" j in
   match kind with
   | "needs_value" ->
-      let* ()=strict ["kind";"expression";"references"] xs in let* expression=node_of_json(Option.get(List.assoc_opt "expression" xs)) in
-      let* refs=list(Option.get(List.assoc_opt "references" xs)) in let* refs=Result_ext.map_list (digest_value "reference") refs in Ok(Needs_value {expression;references=refs})
+      let* ()=strict ["kind";"expression";"references"] xs in let* expression=node_of_json(get "expression" xs) in
+      let* refs=list(get "references" xs) in let* refs=Result_ext.map_list (digest_value "reference") refs in Ok(Needs_value {expression;references=refs})
   | "needs_context" -> let* ()=strict ["kind";"context_obligation"] xs in let* id=digest_field "context_obligation" j in Ok(Needs_context {context_obligation=id})
-  | "analysis_blocker" -> let* ()=strict ["kind";"occurrence";"feature"] xs in let* occurrence=node_of_json(Option.get(List.assoc_opt "occurrence" xs)) in let* feature=string_field "feature" j in Ok(Analysis_blocker {occurrence;feature})
+  | "analysis_blocker" -> let* ()=strict ["kind";"occurrence";"feature"] xs in let* occurrence=node_of_json(get "occurrence" xs) in let* feature=string_field "feature" j in Ok(Analysis_blocker {occurrence;feature})
   | _ -> failf "invalid resolution"
 let application_of_json j =
   let* xs=obj j in let* ()=strict ["node";"callee";"arguments";"environment";"callee_resolution"] xs in
-  let* node=node_of_json(Option.get(List.assoc_opt "node" xs)) in let* callee=node_of_json(Option.get(List.assoc_opt "callee" xs)) in
-  let* args=list(Option.get(List.assoc_opt "arguments" xs)) in
-  let* arguments=Result_ext.map_list (fun arg -> let* ys=obj arg in let* ()=strict ["position";"label";"expression"] ys in let* position=int_field "position" arg in if position<0 then failf "negative argument position" else let* label=string_field "label" arg in let* expression=node_of_json(Option.get(List.assoc_opt "expression" ys)) in Ok {position;label;expression}) args in
-  let* environment=digest_field "environment" j in let* callee_resolution=resolution_of_json(Option.get(List.assoc_opt "callee_resolution" xs)) in Ok {node;callee;arguments;environment;callee_resolution}
-let obligation_of_json j = let* xs=obj j in let* ()=strict ["id";"node";"kind";"detail"] xs in let* id=digest_field "id" j in let* node=node_of_json(Option.get(List.assoc_opt "node" xs)) in let* kind=string_field "kind" j in let* detail=string_field "detail" j in Ok {id;node;kind;detail}
+  let* node=node_of_json(get "node" xs) in let* callee=node_of_json(get "callee" xs) in
+  let* args=list(get "arguments" xs) in
+  let* arguments=Result_ext.map_list (fun arg -> let* ys=obj arg in let* ()=strict ["position";"label";"expression"] ys in let* position=int_field "position" arg in if position<0 then failf "negative argument position" else let* label=string_field "label" arg in let* expression=node_of_json(get "expression" ys) in Ok {position;label;expression}) args in
+  let* environment=digest_field "environment" j in let* callee_resolution=resolution_of_json(get "callee_resolution" xs) in Ok {node;callee;arguments;environment;callee_resolution}
+let obligation_of_json j = let* xs=obj j in let* ()=strict ["id";"node";"kind";"detail"] xs in let* id=digest_field "id" j in let* node=node_of_json(get "node" xs) in let* kind=string_field "kind" j in let* detail=string_field "detail" j in Ok {id;node;kind;detail}
 let host_of_json j =
   let* xs=obj j in let* ()=strict ["schema";"source";"host_id";"nodes";"pattern_occurrences";"declarations";"applications";"obligations"] xs in
-  let* schema=string_field "schema" j in let* source=source_of_json(Option.get(List.assoc_opt "source" xs)) in let* host_id=digest_field "host_id" j in
-  let* node_jsons=list (Option.get(List.assoc_opt "nodes" xs)) in
-  let* occurrence_jsons=list (Option.get(List.assoc_opt "pattern_occurrences" xs)) in
-  let* declaration_jsons=list (Option.get(List.assoc_opt "declarations" xs)) in
-  let* application_jsons=list (Option.get(List.assoc_opt "applications" xs)) in
-  let* obligation_jsons=list (Option.get(List.assoc_opt "obligations" xs)) in
+  let* schema=string_field "schema" j in let* source=source_of_json(get "source" xs) in let* host_id=digest_field "host_id" j in
+  let* node_jsons=list (get "nodes" xs) in
+  let* occurrence_jsons=list (get "pattern_occurrences" xs) in
+  let* declaration_jsons=list (get "declarations" xs) in
+  let* application_jsons=list (get "applications" xs) in
+  let* obligation_jsons=list (get "obligations" xs) in
   let* nodes=Result_ext.map_list syntax_of_json node_jsons in
   let* occurrences=Result_ext.map_list occurrence_of_json occurrence_jsons in
   let* declarations=Result_ext.map_list declaration_of_json declaration_jsons in
