@@ -62,6 +62,57 @@ class Stage1Authority(unittest.TestCase):
             {"name": "other", "declaration": [19, 24, False]},
         ])
 
+    def test_aggregate_supervisor_stops_later_tests_after_timeout(self):
+        import sys
+        from run import supervise
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sentinel = root / "later-test-ran"
+            normal = [sys.executable, "-c", "from pathlib import Path; Path('positive').write_text('ok')"]
+            self.assertEqual(supervise(normal, 5, cwd=root), 0)
+            self.assertTrue((root / "positive").exists())
+            worker = root / "swallowing_worker.py"
+            worker.write_text("""import signal, time, unittest
+from pathlib import Path
+class SwallowsTimeout(unittest.TestCase):
+    def test_a_wait(self):
+        signal.signal(signal.SIGTERM, lambda *_: None)
+        signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
+        signal.alarm(1)
+        time.sleep(10)
+    def test_z_sentinel(self):
+        Path('later-test-ran').write_text('ran')
+unittest.main()
+""")
+            self.assertEqual(supervise([sys.executable, str(worker)], 0.2, cwd=root, grace_seconds=0.1), 124)
+            self.assertFalse(sentinel.exists())
+
+    def test_control_evidence_is_retained_once_without_updating_expectations(self):
+        from source_oracle import CapturedFile, CommandObservation, Observations, retain_controls
+        authority = load_authority(ROOT, PIN, HERE / "fixtures.json")
+        before = {file.path: file.data for file in authority.trusted_files}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            scratch = root / "controls"
+            scratch.mkdir()
+            artifact = scratch / "unit.cmi"
+            artifact.write_bytes(b"schema-only-output")
+            command = CommandObservation(("test-double", "argument"), str(scratch), b"raw stdout", b"raw stderr", 0)
+            observations = Observations(authority.authority_ref, scratch, b"[]", b"{}", b"[]",
+                                        (command,), (CapturedFile.capture(artifact),))
+            destination = root / "controller-selected-evidence"
+            retain_controls(authority, observations, destination)
+            self.assertEqual((destination / "files/unit.cmi").read_bytes(), artifact.read_bytes())
+            self.assertEqual((destination / "commands/000.stdout").read_bytes(), b"raw stdout")
+            self.assertEqual((destination / "commands/000.stderr").read_bytes(), b"raw stderr")
+            receipt = json.loads((destination / "receipt.json").read_bytes())
+            self.assertEqual(receipt["commands"][0]["argv"], ["test-double", "argument"])
+            self.assertEqual(receipt["commands"][0]["returncode"], 0)
+            with self.assertRaises(FileExistsError):
+                retain_controls(authority, observations, destination)
+            for path, raw in before.items():
+                self.assertEqual(path.read_bytes(), raw)
+
     def test_stage1_manifest_counts_are_separate_and_explicit(self):
         manifest = json.loads((HERE / "stage1_manifest.json").read_bytes())
         self.assertEqual(manifest["stage"], 1)

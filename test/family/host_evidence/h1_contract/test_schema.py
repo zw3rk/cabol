@@ -27,14 +27,16 @@ def malformed(wire, name):
     elif name == "bad_git_oid": wire["physical_sources"][0]["git_oid"] = "z" * 40
     elif name == "invalid_enum": wire["hosts"][0]["kind"] = "unknown"
     elif name == "invalid_variant": wire["references"][0]["result"]["kind"] = "Complete"
-    elif name == "reversed_span": wire["nodes"][0]["span"]["end_byte"] = -1
-    elif name == "out_of_bounds_span": wire["nodes"][0]["span"]["end_byte"] = 999
+    elif name == "reversed_span":
+        wire["nodes"][0]["span"].update(start_byte=2, end_byte=1)
+    elif name == "out_of_bounds_span":
+        wire["nodes"][0]["span"]["end_byte"] = 999
     elif name == "dangling_fk": wire["hosts"][0]["source_id"] = "0" * 64
     elif name == "wrong_category_fk": wire["hosts"][0]["source_id"] = wire["nodes"][0]["id"]
     elif name == "duplicate_id": wire["nodes"].append(copy.deepcopy(wire["nodes"][0]))
     elif name == "wrong_recomputed_id": wire["physical_sources"][0]["sha256"] = "0" * 64
     else: raise ValueError(name)
-    return canonical(wire)
+    return canonical(relink(wire) if name in ("reversed_span", "out_of_bounds_span") else wire)
 
 
 def ownership_schema_shape():
@@ -84,6 +86,17 @@ class SchemaContract(unittest.TestCase):
                 else:
                     raw = malformed(self.positive.wire(), name)
                 strict_contract(load_contract_json(raw))
+
+    def test_span_attacks_reach_only_the_intended_structural_diagnostic(self):
+        for name, code in (("reversed_span", "INVALID_SPAN"),
+                           ("out_of_bounds_span", "SPAN_OUT_OF_BOUNDS")):
+            wire = load_contract_json(malformed(self.positive.wire(), name))
+            for row in wire["nodes"]:
+                self.assertEqual(row["id"], record_identity("nodes", row))
+                self.assertGreaterEqual(row["span"]["start_byte"], 0)
+                self.assertGreaterEqual(row["span"]["end_byte"], 0)
+            with self.subTest(case=name), self.assertRaisesRegex(ValueError, "^" + code + "$" ):
+                strict_contract(wire)
 
     def test_later_stage_tables_have_no_generic_payload_escape(self):
         wire = self.positive.wire()
