@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "137e677d932b7a303a1ca8dcc3ce3e28a548be2b",
-    "tree": "6d9fdaa33a148661479f8440d6a0325f5bc8dc7d"
+    "commit": "216869729d3707a24bc10c0c8e819b097a2c1b5e",
+    "tree": "d9e40a94a4e1d044a4aed06e10d5a1febd4500a8"
   },
   "sources": {
     "scope": {
@@ -17,17 +17,17 @@
     "scope_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_scope_decisions.json",
       "git_mode": "100644",
-      "git_oid": "804fd169f3d7adea8f0b58ae85bb0002bcce061b",
-      "sha256": "61c3357110b61e71a4c263c2608cb767a63955de84d4558594baa8ca2d49e078",
-      "bytes": 13693,
+      "git_oid": "454c9a9c80bae9a2d892a6b3a1ff86ca6ef65139",
+      "sha256": "971fb2dbedc9ede44fed4aa50172f79c8673cd09e778a5f4ddc9201f78fc0ba3",
+      "bytes": 14232,
       "role": "witness"
     },
     "probe": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_probe.ml",
       "git_mode": "100644",
-      "git_oid": "7afe696bc926b22aa6ccaa422907866e7f89097a",
-      "sha256": "6abe4e41c798a8a3dc72cfb3ac3f97f13f3722f3ca5d7e39e09c78ff2e362113",
-      "bytes": 40429,
+      "git_oid": "04d0b6e1e397bed7e172b1cfb12443f504ef0b88",
+      "sha256": "e118f9b09bdb43834cfeeb183230c129b458f853cbf7f3031fdfa865544efae8",
+      "bytes": 40497,
       "role": "probe"
     },
     "defaults": {
@@ -42,9 +42,9 @@
       "repo_path": "test/family/host_evidence/h1_contract/stage2_defaults_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "75c762b99037a174804e5d6af3eee1e7d8e4ef81",
-      "sha256": "4064e420be9b14f66cb588d881c1fca2f7d6386a6455cf5eeb0934744cb80718",
-      "bytes": 4224
+      "git_oid": "46f515bff2fe82a6798132bf962004719a878277",
+      "sha256": "58fa65ed0b63bb4a188ed254c16ba1ad40f51e5cae0b30c6d04a79bafd79e6c1",
+      "bytes": 4424
     },
     "letop": {
       "repo_path": "test/family/host_evidence/h1_contract/syntax/letop_groups.ml",
@@ -58,9 +58,25 @@
       "repo_path": "test/family/host_evidence/h1_contract/stage2_letop_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "3ab5eb5fd5ba978b83b0d3a0d6017a706212e65d",
-      "sha256": "122b2029c6baebad6bf7c978aeb4ff525eb16286c1b0362d4c39fd7988adde5e",
-      "bytes": 4626
+      "git_oid": "cc6c2f6a2f765083f1bc542f6852935b67c237a1",
+      "sha256": "7d0984fe82d4ad035de8cf9c0e6f6c1252182d75fab7526e815e50f4120c0129",
+      "bytes": 4920
+    },
+    "cases": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/case_groups.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "946fe636227ad2cfdc76fd63c0c99256d3070dc1",
+      "sha256": "b1182923ce5243d0a1fec627d17088047e01a3a8bbf79f058de8a7f8573b527b",
+      "bytes": 254
+    },
+    "case_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_case_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "cc433a24e7df0e8316aa82b0dd6c95594dca537d",
+      "sha256": "c744a9263e9142e617048f31717a84c67e63783f5b4d2a5f0923900baf5590b1",
+      "bytes": 8010
     }
   },
   "imports": {
@@ -210,6 +226,11 @@
     "letop": {
       "source": "letop",
       "witness": "letop_decisions",
+      "mode": "typed"
+    },
+    "cases": {
+      "source": "cases",
+      "witness": "case_decisions",
       "mode": "typed"
     }
   }
