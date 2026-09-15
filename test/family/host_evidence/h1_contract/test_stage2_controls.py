@@ -75,5 +75,32 @@ class PatternCompilerControls(unittest.TestCase):
                           if a["path"].startswith("structure/4/")], [])
 
 
+class ModuleCompilerControls(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory(prefix="h1-stage2-modules-")
+        cls.addClassCleanup(cls.temporary.cleanup)
+        cls.scratch = Path(cls.temporary.name)
+        cls.probe = compile_probe(cls.scratch)
+
+    def test_alias_capture_and_rebinding_have_distinct_typed_targets(self):
+        observed = observe_source(self.probe, HERE / "syntax/open_order.ml", self.scratch)
+        captured = selected_typed_use(observed, "structure/15/binding/0/rhs", "Pexp_ident", "Captured.x", "Texp_ident")
+        rebound = selected_typed_use(observed, "structure/16/binding/0/rhs", "Pexp_ident", "Early.x", "Texp_ident")
+        self.assertNotEqual(captured["declaration"], rebound["declaration"])
+        self.assertEqual(captured["declaration"]["span"], [36, 37, False])
+
+    def test_module_and_module_type_uses_have_independent_descriptors(self):
+        observed = observe_source(self.probe, HERE / "syntax/module_views.ml", self.scratch)
+        module = selected_typed_use(observed, "structure/3/module/body/expression", "Pmod_ident", "Base", "Tmod_ident")
+        module_type = selected_typed_use(observed, "structure/3/module/body/type", "Pmty_ident", "Visible", "Tmty_ident", field="module_type")
+        self.assertNotEqual(module["declaration"], module_type["declaration"])
+
+    def test_interface_has_real_signature_addresses_and_cmti_observations(self):
+        observed = observe_source(self.probe, HERE / "syntax/signature_views.mli", self.scratch)
+        self.assertIn("Psig_recmodule", {n["constructor"] for n in observed["parse"]["nodes"]})
+        selected_typed_use(observed, "signature/8/module/type", "Pmty_ident", "Opened", "Tmty_ident", field="module_type")
+
+
 if __name__ == "__main__":
     unittest.main()
