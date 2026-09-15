@@ -102,6 +102,8 @@ def check_dune(authority, observations, cert, selection):
         output = artifacts[unit["output_artifact"]]
         physical = next(source for source in authority.sources if source.repo_path == item["source"])
         captured = observations.output(item["output"])
+        if unit["compilation_group"] != {"kind": "Library", "name": item["library_name"]}:
+            return Rejected("semantic", "SOURCE_FACT_MISMATCH", selection, fact)
         if unit["source_unit_name"] != item["source_unit_name"] or unit["compiled_unit_name"] != item["compiled_unit_name"] or unit["library_name"] != item["library_name"] or unit["wrapped"] != sf["wrapped"]:
             return Rejected("semantic", "SOURCE_FACT_MISMATCH", selection, fact)
         if {"logical_root": output["logical_root"], "relative_path": output["relative_path"],

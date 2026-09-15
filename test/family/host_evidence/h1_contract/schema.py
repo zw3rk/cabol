@@ -168,7 +168,7 @@ def specs(ref):
         "build_contexts": dict(workspace_inputs=sequence(ref("support_inputs"), True),
                                context_name=enum("default"), profile=enum("dev"), toolchain_id=digest),
         "units": dict(build_context_id=ref("build_contexts"), owning_stanza=ref("stanzas"),
-                      compilation_group=enum("library"), source_unit_name=string, compiled_unit_name=string,
+                      compilation_group=variant(Library={"name": string}), source_unit_name=string, compiled_unit_name=string,
                       implementation_artifact=ref("artifacts"), output_artifact=ref("artifacts"),
                       interface=variant(NoInterface={}), library_name=string,
                       public_library_name=variant(NoPublicName={}), wrapped=boolean,

@@ -33,7 +33,9 @@ silently extend the current product schema.
 
 The direct-use mutation selects the real `other` declaration while retaining
 its use node and environment. The Dune mutation redirects the A unit to the real
-B stanza and recomputes the unit ID, context foreign key and context ID. The
+B stanza and recomputes the unit ID, context foreign key and context ID. Each
+unit retains its independently observed `Library {name}` compilation group, so
+redirecting ownership does not collapse A into B's existing identity. The
 selected subjects remain the reference ID and A physical-source ID. Normalized
 semantic inventories allow only the registered fact and its dependent relinks.
 
@@ -45,6 +47,10 @@ unrelated filenames and reversed order expose transport classifiers. The
 manifest separates 18 registered schema cases, 3 transport plans and 16 adapters
 from the 2 semantic decisions. Additional robustness tests are not counted as
 registered semantic-pair coverage.
+
+A lightweight schema-only observation double also checks that the ownership
+mutation retains two distinct units and contexts. That double is never sent to
+a semantic oracle and is not compiled-observation evidence.
 
 Run lightweight checks without a build lease:
 

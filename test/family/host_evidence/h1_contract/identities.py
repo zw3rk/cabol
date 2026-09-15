@@ -1,7 +1,9 @@
 """Stage 1 identity recipes. Identity never substitutes for source authentication.
 
 Nodes omit child backreferences, groups omit their member declarations, and
-references omit the decision. Units use the design's ownership key. All omitted
+references omit the decision. Units use the design's ownership key, including
+the observed library compilation group (not the generic label "library"). This
+keeps distinct library groups distinct even under a wrong-owner attack. All omitted
 fields still have exact structural and independent semantic checks.
 """
 import hashlib

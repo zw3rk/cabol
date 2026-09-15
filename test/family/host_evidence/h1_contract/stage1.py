@@ -100,7 +100,8 @@ def make_honest_certificate(authority, observations, reviewed_witnesses):
         output = record("artifacts", logical_root="build", relative_path=item["dune_output"],
                         bytes=len(captured.data), sha256=sha(captured.data), mode=captured.mode,
                         origin={"kind": "Compiled", "stanza_id": stanza["id"], "source_id": physical.wire()["id"]})
-        unit = record("units", build_context_id=build["id"], owning_stanza=stanza["id"], compilation_group="library",
+        unit = record("units", build_context_id=build["id"], owning_stanza=stanza["id"],
+                      compilation_group={"kind": "Library", "name": item["library_name"]},
                       source_unit_name=item["source_unit_name"], compiled_unit_name=item["compiled_unit_name"],
                       implementation_artifact=source_artifact["id"], output_artifact=output["id"],
                       interface={"kind": "NoInterface"}, library_name=item["library_name"],
