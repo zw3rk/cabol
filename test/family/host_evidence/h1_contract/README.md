@@ -89,3 +89,28 @@ It refuses product-gap modes because Stage 2 product projection/classification
 has not been implemented. The inherited `product_adapter.py` placeholder is not
 called or counted. The earlier R3/R4 contracts remain unchanged pending the
 Stage 4 coverage map; their replacement is not part of this Stage 1 change.
+
+## Raw controls and contract qualification
+
+The frozen H1 design §2 requires authority and control preparation before a
+candidate is supplied. Its §6 observation procedure separates those controls
+from certificate construction and semantic checking; §10 and the follow-up
+audit §9 require the later gates and independent review before acceptance.
+Design §10 also directs the fixture runner to record logs in an external
+directory without changing expectations. Retaining the independent raw controls before unittest is consistent with that
+boundary. It does not qualify a candidate.
+
+The receipt therefore says `evidence_kind: raw-controls` and
+`qualification: not-evaluated`, alongside `complete_h1: false`. It contains no
+contract verdict or acceptance field. It is never rewritten into a qualification
+receipt after tests. Failed contract runs may preserve their raw observations
+for diagnosis, but only the separately reported gate result and independent
+review can establish acceptance. The preserved d86 control bundle is historical
+raw evidence; its later tamper-test failure remains a failed qualification.
+
+The output-tamper test records the temporary file's exact permission mode, adds
+owner-write permission, writes and checks the changed bytes, requires the exact
+semantic `OBSERVATION_CHANGED` rejection/subject/fact, and restores both bytes
+and permissions. A write error is a test error; it cannot count as a semantic
+rejection. Lightweight controls exercise this path with a 0444 file and an
+injected write failure without invoking a compiler or Dune.

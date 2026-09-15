@@ -1,5 +1,6 @@
 """The real collision A ownership pair, with B as an observed alternate owner."""
 import json
+import stat
 import unittest
 
 from checker_contract import Accepted, Rejected
@@ -48,8 +49,14 @@ class DuneContract(unittest.TestCase):
 
     def test_later_output_tampering_is_not_a_candidate_fact(self):
         output = self.s.observations.output(json.loads(self.s.observations.dune)[0]["output"])
-        output.path.write_bytes(output.data + b"tamper")
+        original_mode = stat.S_IMODE(output.path.stat().st_mode)
+        tampered = output.data + b"tamper"
         try:
+            # Dune outputs can be 0444. Only this isolated control artifact is
+            # made owner-writable; restore its exact permissions after the probe.
+            output.path.chmod(original_mode | stat.S_IWUSR)
+            output.path.write_bytes(tampered)
+            self.assertEqual(output.path.read_bytes(), tampered)
             # The candidate coherently adopts the forged output digest and IDs;
             # the separately captured pre-candidate bytes still expose the edit.
             wire = self.s.positive.wire()
@@ -60,7 +67,13 @@ class DuneContract(unittest.TestCase):
             result = check_dune(self.s.authority, self.s.observations, forged, self.subject["subject_id"])
             self.assertEqual(result, Rejected("semantic", "OBSERVATION_CHANGED", self.subject["subject_id"], self.subject["fact_id"]))
         finally:
-            output.path.write_bytes(output.data)
+            try:
+                if output.path.read_bytes() != output.data:
+                    output.path.write_bytes(output.data)
+            finally:
+                output.path.chmod(original_mode)
+        self.assertEqual(output.path.read_bytes(), output.data)
+        self.assertEqual(stat.S_IMODE(output.path.stat().st_mode), original_mode)
 
     def test_source_root_tampering_is_detected_despite_coherent_candidate(self):
         from dataclasses import replace

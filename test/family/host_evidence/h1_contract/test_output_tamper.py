@@ -1,5 +1,4 @@
 """Exercise the real tamper test with a read-only temporary output, without Dune."""
-import json
 from pathlib import Path
 import stat
 import tempfile

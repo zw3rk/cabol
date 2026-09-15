@@ -313,6 +313,7 @@ def retain_controls(authority, observations, destination):
         bundle[name] = EvidenceFile(captured.data)
         authority_inputs.append({"path": name, "bytes": len(captured.data), "sha256": sha(captured.data)})
     receipt = {"schema": "host-evidence-h1-stage1-controls-v1", "stage": 1, "complete_h1": False,
+               "evidence_kind": "raw-controls", "qualification": "not-evaluated",
                "authority_ref": authority.authority_ref, "toolchain_ref": authority.toolchain_ref,
                "commit": authority.commit, "tree": authority.tree, "repo": str(authority.repo),
                "scratch": str(observations.scratch), "commands": commands, "files": files,

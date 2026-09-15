@@ -10,7 +10,7 @@ import sys
 import unittest
 
 HERE = Path(__file__).resolve().parent
-LIGHTWEIGHT = ("test_boundary_red", "test_schema", "test_stage1", "test_evidence_retention")
+LIGHTWEIGHT = ("test_boundary_red", "test_schema", "test_stage1", "test_evidence_retention", "test_output_tamper")
 STAGE1 = (*LIGHTWEIGHT, "test_source_contract", "test_dune_contract", "test_checker_contract")
 
 
