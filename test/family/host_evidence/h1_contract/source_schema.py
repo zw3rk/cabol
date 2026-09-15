@@ -60,7 +60,22 @@ def source_specs(existing, ref, namespaces):
         else:
             variant(NoSourceGroup={})(value)
 
-    descriptor = fields(namespace=enum(*namespaces), name=string, source_name=path, span=span)
+    def minus_one(value):
+        if type(value) is not int or value != -1:
+            raise ValueError("UNLOCATED_COMPILER_POSITION_REQUIRED")
+
+    def true(value):
+        if value is not True:
+            raise ValueError("UNLOCATED_COMPILER_GHOST_REQUIRED")
+
+    descriptor = fields(namespace=enum(*namespaces), name=string,
+        location=variant(CompilerReported={"source_name": string, "span": span},
+            CompilerUnlocated={"source_name": enum("_none_"),
+                               "span": fields(start_byte=minus_one, end_byte=minus_one, ghost=true)}),
+        installed_source=variant(NotAssociated={},
+            SourceAnchor={"path": edges, "constructor": enum("value_description", "module_declaration", "module_type_declaration",
+                             "type_declaration", "extension_constructor", "class_description", "class_type_declaration"),
+                          "span": span, "name_span": span}))
     file_identity = fields(path=string, sha256=digest, bytes=integer, mode=enum("100644", "100755"))
     node = ref("nodes")
     existing["nodes"]["constructor"] = enum(*CONSTRUCTORS)

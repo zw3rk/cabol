@@ -251,7 +251,10 @@ def strict_contract(value):
                 bounded(name["span"], source_for_node(name["owner"])["bytes"])
         else:
             imported = tables["imports"][declaration["origin"]["import_id"]]
-            bounded(declaration["origin"]["descriptor"]["span"], imported["source_interface"]["bytes"])
+            anchor = declaration["origin"]["descriptor"]["installed_source"]
+            if anchor["kind"] == "SourceAnchor":
+                bounded(anchor["span"], imported["source_interface"]["bytes"])
+                bounded(anchor["name_span"], imported["source_interface"]["bytes"])
     for reference in value["references"]:
         bounded(reference["token_span"], source_for_node(reference["occurrence"])["bytes"])
     for stanza in value["stanzas"]:

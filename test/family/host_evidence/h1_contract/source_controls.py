@@ -24,6 +24,7 @@ class SourceObservations:
     scratch: Path
     fixtures: tuple[SourceObservation, ...]
     imports: tuple[tuple[str, bytes], ...]
+    installed_sources: tuple[tuple[str, bytes], ...]
     commands: tuple[CommandObservation, ...]
     files: tuple[CapturedFile, ...]
 
@@ -81,6 +82,7 @@ def prepare_source_controls(authority, scratch):
     probe = scratch / "stage2_probe"
     run([ocamlc, "-w", "-a", "-I", "+compiler-libs", "ocamlcommon.cma", "stage2_probe.ml", "-o", probe], scratch)
     imported = tuple((item.name, run([probe, "imports", item.cmi.path], scratch)) for item in authority.imports)
+    installed_sources = tuple((item.name, run([probe, "parse", item.mli.path], scratch)) for item in authority.imports)
     fixture_observations = []
     for key, fixture in config["fixtures"].items():
         source = authority.source(fixture["source"])
@@ -97,4 +99,4 @@ def prepare_source_controls(authority, scratch):
     if not authority.unchanged():
         raise ValueError("AUTHORITY_CHANGED")
     files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())
-    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, tuple(commands), files)
+    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, installed_sources, tuple(commands), files)

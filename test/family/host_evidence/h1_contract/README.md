@@ -3,7 +3,22 @@
 Stage 2 source controls are in progress in `stage2_probe.ml`,
 `stage2_controls.py`, and `test_stage2_controls.py`. They are explicitly run
 compiler controls, not yet a frozen Stage 2 authority or certificate tranche.
+The scope package now has a separately pinned authority, fresh compiler controls,
+strict certificates and paired target/environment/proof mutations. This is a
+partial Stage 2 package; the remaining source decisions are not qualified.
 The accepted Stage 1 entry points and pins below remain unchanged.
+
+CMI declaration locations are preserved exactly as reported by compiler-libs.
+They are authenticated by the exact compiled-interface path, bytes and digest.
+The installed interface is independently pinned and parsed in a separate
+observation namespace. These files are not assumed to reproduce build-time
+source offsets: the pinned Stdlib CMI reports `raise` at 1602–1639, while parsing
+the installed `stdlib.mli` locates its declaration at 1585–1622 and name at
+1594–1599. CMI built-in exceptions retain the explicit `_none_`, `[-1,-1,true]`
+unlocated origin. Even a real installed-source anchor cannot be attached to a
+CMI descriptor without an independently proved association. The paired control
+accepts the explicit unlocated descriptor and rejects that fabricated link
+after schema validation and complete dependent-ID relinking.
 
 Two frozen fixture proposals required compiler-proved corrections. OCaml 5.3.0
 rejects two module declarations with the same name in one structure. The
