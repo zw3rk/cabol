@@ -52,9 +52,12 @@ class R2Red(unittest.TestCase):
   def m(v):v['hosts'].append(copy.deepcopy(v['hosts'][0]))
   self.assert_both(m)
  def test_bad_declared_type_reference(self):
-  def m(v):
-   for d in v['hosts'][0]['declarations']:
-    if d.get('declared_type') is not None:d['declared_type']['constructor']='forged';return
+ def m(v):
+   declarations=v['hosts'][0]['declarations']
+   if declarations:
+    declared=copy.deepcopy(v['hosts'][0]['nodes'][0]['node'])
+    declared['constructor']='forged'
+    declarations[0]['declared_type']=declared
   self.assert_both(m)
 
 if __name__ == '__main__': unittest.main()
