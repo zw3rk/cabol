@@ -11,6 +11,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
+import sys
+sys.path.insert(0, str(ROOT / "scripts/host_evidence"))
+from contract import SourceRef, host_identity, strict_bundle
 PRODUCER = ROOT / "_build/default/scripts/host_evidence/host_evidence_main.exe"
 SOURCE = "test/family/host_evidence/syntax/applications_and_metadata.ml"
 
@@ -29,14 +32,7 @@ class R9Contracts(unittest.TestCase):
                 capability_reference(host, SOURCE, "direct")
 
     def test_complete_dune_certificate_is_schema_valid(self):
-        certificate = {"schema": "host-evidence-dune-v1", "source": SOURCE,
-                       "unit": "unit", "stanza": "library", "support_input": "input",
-                       "wrapper": True, "private_module": False, "interface_exports": ["x"],
-                       "copy": {"source": SOURCE, "output": "copied.ml"},
-                       "generated": {"input": SOURCE, "recipe": "copy", "output": "generated.ml"},
-                       "flags": ["-w", "-27"],
-                       "installed_command": {"argv": ["ocamlc", "-c", "client.ml"],
-                                              "input": "client.ml", "output": "client.cmo"}}
+        certificate = dune_certificate()
         strict_certificate(certificate)
 
     def test_dune_one_fact_negatives_are_schema_valid_and_rejected(self):
@@ -49,6 +45,33 @@ class R9Contracts(unittest.TestCase):
             strict_certificate(negative)
             with self.assertRaises(AssertionError):
                 assert_same_certificate(negative, positive)
+
+    def test_source_derived_reference_facts_cover_scope_and_namespaces(self):
+        controls = (("applications_and_metadata.ml", "direct", "value"),
+                    ("bindings_and_scopes.ml", "first", "value"),
+                    ("bindings_and_scopes.ml", "loop", "value"),
+                    ("modules_and_signatures.ml", "Base", "module"),
+                    ("modules_and_signatures.ml", "Alias", "module"))
+        for fixture, name, namespace in controls:
+            with tempfile.TemporaryDirectory() as directory:
+                report = Path(directory) / "report.json"
+                relative = f"test/family/host_evidence/syntax/{fixture}"
+                subprocess.run([str(PRODUCER), "generate", str(ROOT), str(report), relative], check=True)
+                host = json.loads(report.read_text())["hosts"][0]
+                strict_bundle({"schema": "host-evidence-bundle-v1", "hosts": [host]})
+                capability_reference(host, relative, name, namespace)
+
+    def test_certificate_rejects_unknown_null_and_wrong_types(self):
+        positive = dune_certificate()
+        for mutation in (lambda x: x.update(extra=True),
+                          lambda x: x.update(unit=None),
+                          lambda x: x.update(flags="-w"),
+                          lambda x: x["copy"].update(output=None),
+                          lambda x: x["installed_command"].update(argv=True)):
+            candidate = copy.deepcopy(positive)
+            mutation(candidate)
+            with self.assertRaises(ValueError):
+                strict_certificate(candidate)
 
     def test_checker_meta_contract_rejects_accept_all_and_accepts_rejector(self):
         positive = dune_certificate()
@@ -63,7 +86,8 @@ class R9Contracts(unittest.TestCase):
         run_checker_meta(positive, negatives, lambda value: value == positive)
 
 
-REQUIRED = {"schema", "source", "unit", "stanza", "support_input", "wrapper",
+REQUIRED = {"schema", "source", "source_identity", "unit", "unit_identity", "stanza",
+            "stanza_identity", "support_input", "support_identity", "wrapper",
             "private_module", "interface_exports", "copy", "generated", "flags",
             "installed_command"}
 
@@ -73,9 +97,13 @@ def strict_certificate(value: object) -> None:
         raise ValueError("invalid certificate fields")
     if value["schema"] != "host-evidence-dune-v1":
         raise ValueError("invalid certificate schema")
-    for field in ("source", "unit", "stanza", "support_input"):
+    for field in ("source", "unit", "stanza", "support_input", "source_identity",
+                  "unit_identity", "stanza_identity", "support_identity"):
         if not isinstance(value[field], str) or not value[field]:
             raise ValueError(f"{field}: non-empty string required")
+    for field in ("source_identity", "unit_identity", "stanza_identity", "support_identity"):
+        if len(value[field]) != 64 or any(c not in "0123456789abcdef" for c in value[field]):
+            raise ValueError(f"{field}: SHA-256 digest required")
     if type(value["wrapper"]) is not bool or type(value["private_module"]) is not bool:
         raise ValueError("boolean provenance required")
     if (not isinstance(value["interface_exports"], list)
@@ -105,8 +133,11 @@ def strict_certificate(value: object) -> None:
 def dune_certificate() -> dict:
     source = SOURCE
     return {"schema": "host-evidence-dune-v1", "source": source,
-            "unit": "host_evidence_fixture", "stanza": "library",
-            "support_input": source, "wrapper": True, "private_module": False,
+            "source_identity": hashlib.sha256(source.encode()).hexdigest(),
+            "unit": "host_evidence_fixture", "unit_identity": hashlib.sha256(b"host_evidence_fixture").hexdigest(),
+            "stanza": "library", "stanza_identity": hashlib.sha256(b"library").hexdigest(),
+            "support_input": source, "support_identity": hashlib.sha256(source.encode()).hexdigest(),
+            "wrapper": True, "private_module": False,
             "interface_exports": ["visible"], "copy": {"source": source, "output": "copied.ml"},
             "generated": {"input": source, "recipe": "copy input to output", "output": "generated.ml"},
             "flags": ["-w", "-27"],
@@ -123,8 +154,14 @@ def run_checker_meta(positive: dict, negatives: list[dict], checker) -> None:
     assert all(not checker(value) for value in negatives)
 
 
-def capability_reference(host: dict, relative: str, name: str) -> None:
+def capability_reference(host: dict, relative: str, name: str, namespace: str = "value") -> None:
     source = (ROOT / relative).read_bytes()
+    source_ref = host["source"]
+    assert source_ref["bytes"] == len(source)
+    assert source_ref["sha256"] == hashlib.sha256(source).hexdigest()
+    assert host["host_id"] == host_identity(SourceRef(
+        source_ref["repo_path"], source_ref["git_mode"], source_ref["git_oid"],
+        source_ref["sha256"], source_ref["bytes"]))
     declarations = [d for d in host["declarations"] if d["name"] == name]
     assert declarations
     declaration = declarations[0]
@@ -134,7 +171,7 @@ def capability_reference(host: dict, relative: str, name: str) -> None:
         span = occurrence["span"]
         assert source[span["start_byte"]:span["end_byte"]].decode() == name
         assert occurrence["constructor"] == "identifier"
-    assert declaration["namespace"] == "value"
+    assert declaration["namespace"] == namespace
 
 
 if __name__ == "__main__":
