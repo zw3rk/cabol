@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "05751a69c2fc547694260bd135323ac073798bd3",
-    "tree": "ec81c900f4f01b0989d7e3d6afccce121e3422db"
+    "commit": "cfe8c6356555a8af4aeebaa05436b00ec1d69ddb",
+    "tree": "764c1a2b69b61c4f4c3ee91f5931d5814addce60"
   },
   "sources": {
     "scope": {
@@ -25,9 +25,9 @@
     "probe": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_probe.ml",
       "git_mode": "100644",
-      "git_oid": "7f63a4aba5f7069cb2753ace352554c5edbb73bf",
-      "sha256": "c702896da08b8eaeb05296c52a2dd39443549c8c7864f6415ea76405b9f5b879",
-      "bytes": 37277,
+      "git_oid": "7afe696bc926b22aa6ccaa422907866e7f89097a",
+      "sha256": "6abe4e41c798a8a3dc72cfb3ac3f97f13f3722f3ca5d7e39e09c78ff2e362113",
+      "bytes": 40429,
       "role": "probe"
     },
     "defaults": {
