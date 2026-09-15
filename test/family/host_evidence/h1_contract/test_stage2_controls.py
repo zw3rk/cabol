@@ -46,6 +46,17 @@ class ScopeCompilerControls(unittest.TestCase):
         facts = json.loads((HERE / "stage2_scope_decisions.json").read_bytes())
         validate_reviewed_scope(facts, self.observed)
 
+    def test_wrong_reviewed_target_or_environment_is_a_control_contradiction(self):
+        from stage2_controls import validate_reviewed_scope
+        for part in ("target", "environment"):
+            facts = json.loads((HERE / "stage2_scope_decisions.json").read_bytes())
+            if part == "target":
+                facts["references"][1][3] = "outer_x"
+            else:
+                facts["environments"]["within"] = ["outer_x", "before"]
+            with self.subTest(part=part), self.assertRaisesRegex(ValueError, "REVIEWED_REFERENCE_TARGET|REVIEWED_ENVIRONMENT"):
+                validate_reviewed_scope(facts, self.observed)
+
 
 class PatternCompilerControls(unittest.TestCase):
     @classmethod

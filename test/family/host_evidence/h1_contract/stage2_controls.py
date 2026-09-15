@@ -69,3 +69,29 @@ def selected_typed_use(observed, path, constructor, name, typed_constructor, *, 
     return exactly_one([row for row in observed["typed"]
                         if row["constructor"] == typed_constructor and row["span"] == node["span"]
                         and row["token"] == occurrence["span"] and row["name"] == name], "TYPED_ASSOCIATION")
+
+
+def validate_reviewed_scope(facts, observed):
+    """Check manually reviewed use/target/environment anchors against controls.
+
+    This validates trusted witness proposals before any candidate exists. It
+    neither emits expected answers nor constructs a candidate certificate.
+    """
+    declarations = {row[0]: dict(zip(facts["declaration_columns"], row, strict=True))
+                    for row in facts["declarations"]}
+    source_name = Path(facts["source"]).name
+    names = [{"owner": d["owner"], "field": "name", "namespace": "value", "role": "binding",
+              "name": d["name"], "span": d["name_span"]} for d in declarations.values()]
+    actual = [row for row in observed["parse"]["names"] if row["role"] == "binding"]
+    if names != actual:
+        raise ValueError("REVIEWED_DECLARATION_INVENTORY")
+    for row in facts["references"]:
+        decision, owner, token, target, environment = row
+        declaration = declarations[target]
+        use = selected_typed_use(observed, owner, "Pexp_ident", declaration["name"], "Texp_ident")
+        if use["token"] != token or use["declaration"] != {"source": source_name, "span": declaration["descriptor_span"]}:
+            raise ValueError("REVIEWED_REFERENCE_TARGET: " + decision)
+        bindings = [{"kind": "value", "name": declarations[key]["name"], "source": source_name,
+                     "span": declarations[key]["descriptor_span"]} for key in facts["environments"][environment]]
+        if use["environment"] != [{"kind": "open", "path": "Stdlib"}, *bindings]:
+            raise ValueError("REVIEWED_ENVIRONMENT: " + decision)
