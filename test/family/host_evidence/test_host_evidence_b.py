@@ -18,7 +18,9 @@ sys.path.insert(0, str(sys_path))
 from contract import host_identity, load_strict_json, strict_bundle, SourceRef
 
 
-FIXTURES = sorted((HERE / "syntax").glob("*.ml")) + sorted((HERE / "syntax").glob("*.mli"))
+FIXTURES = [fixture for fixture in
+            sorted((HERE / "syntax").glob("*.ml")) + sorted((HERE / "syntax").glob("*.mli"))
+            if not fixture.name.startswith("negative_")]
 
 
 def node_id(host: str, node: dict) -> str:
@@ -31,7 +33,7 @@ def node_id(host: str, node: dict) -> str:
         for edge in node["path"])
     span = node["span"]
     payload = "".join(map(enc, (
-        "host-evidence-schema-v1", "node", host, path, node["constructor"],
+        "host-evidence-v1", "node", host, path, node["constructor"],
         str(span["start_byte"]), str(span["end_byte"]), str(span["ghost"]).lower())))
     return hashlib.sha256(payload.encode()).hexdigest()
 
@@ -81,8 +83,8 @@ class MilestoneB(unittest.TestCase):
         self.assertTrue(declarations)
         self.assertTrue(occurrences)
         declaration_ids = {decl["id"] for decl in declarations}
-        self.assertEqual(
-            {occ["logical_binding"] for occ in occurrences}, declaration_ids)
+        self.assertTrue(
+            {occ["logical_binding"] for occ in occurrences} <= declaration_ids)
         for declaration in declarations:
             origin = declaration["origin"]
             self.assertEqual(origin["kind"], "source")

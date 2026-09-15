@@ -84,7 +84,7 @@ and collect (path:Wire.node_path) (p:pattern) =
   | Ppat_any|Ppat_var _|Ppat_constant _|Ppat_interval _|Ppat_type _|Ppat_unpack _->[]
   | Ppat_alias(p,_)->collect (here@[Wire.Field "pattern"]) p
   | Ppat_tuple ps|Ppat_array ps->concat_mapi(fun i p->collect(here@[Wire.Element("element",i)])p)ps
-  | Ppat_construct(_,x)->(match x with None->[]|Some(vars,p)->List.map(fun l->{path=here;name=l.txt;namespace=Type;role="existential";span=l.loc})vars @ collect(here@[Wire.Field "argument"])p)
+  | Ppat_construct(_,x)->(match x with None->[]|Some(vars,p)->List.mapi(fun i l->{path=here@[Wire.Element("existential",i)];name=l.txt;namespace=Type;role="existential";span=l.loc})vars @ collect(here@[Wire.Field "argument"])p)
   | Ppat_variant(_,x)->(match x with None->[]|Some p->collect(here@[Wire.Field "argument"])p)
   | Ppat_record(fs,_)->concat_mapi(fun i (_,p)->collect(here@[Wire.Element("field",i)])p)fs
   | Ppat_or(a,b)->collect(here@[Wire.Field "left"])a@collect(here@[Wire.Field "right"])b

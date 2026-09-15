@@ -195,7 +195,10 @@ def strict_bundle(value: Any) -> dict[str, Any]:
             origin = strict_object(declaration["origin"], frozenset({"kind", "owner_node", "name_occurrences", "package", "signature_digest", "signature_path"}), f"$.hosts[{i}].declarations[{j}].origin")
             if origin.get("kind") == "source":
                 node(origin["owner_node"], f"$.hosts[{i}].declarations[{j}].origin.owner_node")
-                for k, n in enumerate(table(origin["name_occurrences"], f"$.hosts[{i}].declarations[{j}].origin.name_occurrences", frozenset())):
+                names = origin["name_occurrences"]
+                if not isinstance(names, list):
+                    raise ValueError(f"$.hosts[{i}].declarations[{j}].origin.name_occurrences: list required")
+                for k, n in enumerate(names):
                     node(n, f"$.hosts[{i}].declarations[{j}].origin.name_occurrences[{k}]")
             elif origin.get("kind") != "imported_signature":
                 raise ValueError(f"$.hosts[{i}].declarations[{j}].origin.kind: invalid value")

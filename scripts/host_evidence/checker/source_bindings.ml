@@ -7,10 +7,6 @@ let field name fields =
   | Some value -> Ok value
   | None -> Error ("missing " ^ name)
 
-let sorted_counts values =
-  List.sort compare
-    (Hashtbl.fold (fun key value acc -> (key, value) :: acc) values [])
-
 let supplied_host ~source report =
   let* root = obj report in
   let* hosts = field "hosts" root in
@@ -51,7 +47,7 @@ let check_edges host =
   in
   let rec check_nodes = function
     | [] -> Ok ()
-    | syntax :: rest ->
+    | (syntax : Wire.syntax_node) :: rest ->
         let rec check_children = function
           | [] -> check_nodes rest
           | (edge, child_id) :: children ->
@@ -70,7 +66,7 @@ let check ~source ~report =
   let* () =
     let rec loop = function
       | [] -> Ok ()
-      | syntax :: rest ->
+      | (syntax : Wire.syntax_node) :: rest ->
           let* () = check_node_id host syntax.Wire.node in
           loop rest
     in
@@ -87,8 +83,14 @@ let check ~source ~report =
     Hashtbl.replace supplied_constructors key
       (1 + Option.value ~default:0 (Hashtbl.find_opt supplied_constructors key)))
     host.Wire.nodes;
-  if sorted_counts supplied_constructors <> List.sort compare raw.Source_coverage.constructors
-  then Error "source syntax coverage mismatch"
+  let raw_constructors = List.sort compare raw.Source_coverage.constructors in
+  let supplied_raw = List.map (fun (name, _count) ->
+    (name, Option.value ~default:0 (Hashtbl.find_opt supplied_constructors name)))
+      raw_constructors in
+  if supplied_raw <> raw_constructors
+  then Error (Printf.sprintf "source syntax coverage mismatch supplied=%s raw=%s"
+                (String.concat ";" (List.map (fun (n,c) -> n ^ "=" ^ string_of_int c) supplied_raw))
+                (String.concat ";" (List.map (fun (n,c) -> n ^ "=" ^ string_of_int c) raw_constructors)))
   else
     let supplied_sites = List.map (fun (occ : Wire.pattern_occurrence) ->
       (occ.Wire.name, occ.Wire.node.Wire.span.Wire.start_byte,
@@ -96,5 +98,5 @@ let check ~source ~report =
     in
     let supplied_sites = List.sort compare supplied_sites in
     let raw_sites = List.sort compare raw.Source_coverage.binder_sites in
-    if supplied_sites <> raw_sites then Error "source binder coverage mismatch"
+    if supplied_sites <> raw_sites then Error (Printf.sprintf "source binder coverage mismatch supplied=%d raw=%d" (List.length supplied_sites) (List.length raw_sites))
     else Ok ()

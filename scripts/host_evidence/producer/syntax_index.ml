@@ -4,7 +4,10 @@ module W = Wire
 type result = { nodes:W.syntax_node list; occurrences:W.pattern_occurrence list; declarations:W.declaration list; applications:W.application list; obligations:W.obligation list }
 type acc = { src:W.source_ref; host:string; mutable ns:W.syntax_node list; mutable occ:W.pattern_occurrence list; mutable ds:W.declaration list; mutable apps:W.application list; mutable obs:W.obligation list; mutable patterns:(W.node_ref * Parsetree.pattern) list; by_path:(string,W.node_ref) Hashtbl.t }
 let empty src = {src;host=Identity.host_id src;ns=[];occ=[];ds=[];apps=[];obs=[];patterns=[];by_path=Hashtbl.create 257}
-let span (loc:Location.t) = {W.start_byte=loc.Location.loc_start.Lexing.pos_cnum;end_byte=loc.Location.loc_end.Lexing.pos_cnum;ghost=loc.Location.loc_ghost}
+let span (loc:Location.t) =
+  let start_byte = max 0 loc.Location.loc_start.Lexing.pos_cnum in
+  let end_byte = max start_byte loc.Location.loc_end.Lexing.pos_cnum in
+  {W.start_byte;end_byte;ghost=loc.Location.loc_ghost}
 let path_key p = W.path_to_string p
 let add_node a path constructor loc = let s=span loc in let n={W.host=a.host;path;constructor;span=s} in let k=path_key path in if Hashtbl.mem a.by_path k then failwith("duplicate AST path "^k) else Hashtbl.add a.by_path k n; a.ns <- {W.node=n;children=[]}::a.ns;n
 let add_synthetic a path kind loc = add_node a path kind loc
@@ -75,7 +78,7 @@ and case a p c = let n=add_node a p "case" c.pc_lhs.ppat_loc in pattern a(p@[W.F
 and binding_op a p x = let n=add_node a p "binding_operator" x.pbop_loc in ignore(add_synthetic a(p@[W.Field "name"]) "identifier" x.pbop_op.loc);pattern a(p@[W.Field "pattern"])x.pbop_pat;expr a(p@[W.Field "rhs"])x.pbop_exp;ignore n
 and value_constraint a p = function None->()|Some(Pvc_constraint x)->List.iteri(fun i l->ignore(add_synthetic a(p@[W.Element("univariable",i)]) "type_variable" l.loc))x.locally_abstract_univars;core_type a(p@[W.Field "type"])x.typ|Some(Pvc_coercion x)->Option.iter(core_type a(p@[W.Field "ground"]))x.ground;core_type a(p@[W.Field "coercion"])x.coercion
 and type_constraint a p = function None->()|Some(Pconstraint t)->core_type a p t|Some(Pcoerce(x,y))->Option.iter(core_type a(p@[W.Field "from"]))x;core_type a(p@[W.Field "to"])y
-and module_expr a p x = let n=add_node a p "module_expr" x.pmod_loc in attrs a p x.pmod_attributes;(match x.pmod_desc with Pmod_ident _|Pmod_extension _->(match x.pmod_desc with Pmod_extension(_,q)->payload a(p@[W.Field "extension_payload"])q|_->())|Pmod_structure s->List.iteri(fun i x->structure_item a(p@[W.Element("structure",i)])x)s|Pmod_functor(_,m)->module_expr a(p@[W.Field "body"])m|Pmod_apply(x,y)->module_expr a(p@[W.Field "functor"])x;module_expr a(p@[W.Field "argument"])y|Pmod_apply_unit m->module_expr a(p@[W.Field "functor"])m|Pmod_constraint(m,t)->module_expr a(p@[W.Field "module"])m;module_type a(p@[W.Field "constraint"])t|Pmod_unpack e->expr a(p@[W.Field "expression"])e);ignore n
+and module_expr a p x = let n=add_node a p "module_expr" x.pmod_loc in attrs a p x.pmod_attributes;(match x.pmod_desc with Pmod_ident _|Pmod_extension _->(match x.pmod_desc with Pmod_extension(_,q)->payload a(p@[W.Field "extension_payload"])q|_->())|Pmod_structure s->List.iteri(fun i x->structure_item a(p@[W.Element("structure",i)])x)s|Pmod_functor(fp,m)->functor_param a(p@[W.Field "parameter"])fp;module_expr a(p@[W.Field "body"])m|Pmod_apply(x,y)->module_expr a(p@[W.Field "functor"])x;module_expr a(p@[W.Field "argument"])y|Pmod_apply_unit m->module_expr a(p@[W.Field "functor"])m|Pmod_constraint(m,t)->module_expr a(p@[W.Field "module"])m;module_type a(p@[W.Field "constraint"])t|Pmod_unpack e->expr a(p@[W.Field "expression"])e);ignore n
 and module_type a p x = let n=add_node a p "module_type" x.pmty_loc in attrs a p x.pmty_attributes;(match x.pmty_desc with Pmty_ident _|Pmty_alias _|Pmty_extension _->(match x.pmty_desc with Pmty_extension(_,q)->payload a(p@[W.Field "extension_payload"])q|_->())|Pmty_signature s->List.iteri(fun i x->signature_item a(p@[W.Element("signature",i)])x)s|Pmty_functor(fp,m)->functor_param a(p@[W.Field "parameter"])fp;module_type a(p@[W.Field "body"])m|Pmty_with(m,cs)->module_type a(p@[W.Field "module"])m;List.iteri(fun i c->with_constraint a(p@[W.Element("constraint",i)])c)cs|Pmty_typeof m->module_expr a(p@[W.Field "module"])m);ignore n
 and functor_param a p = function Unit->ignore(add_synthetic a p "functor_unit" Location.none)|Named(_,m)->module_type a p m
 and with_constraint a p = function Pwith_type(_,t)|Pwith_typesubst(_,t)->type_decl a(p@[W.Field "type"])t|Pwith_modtype(_,m)|Pwith_modtypesubst(_,m)->module_type a(p@[W.Field "module_type"])m|Pwith_module _|Pwith_modsubst _->()
@@ -84,7 +87,7 @@ and constructor_decl a p c = let n=add_node a p "constructor_declaration" c.pcd_
 and label_decl a p l = let n=add_node a p "label_declaration" l.pld_loc in core_type a(p@[W.Field "type"])l.pld_type;ignore n
 and type_decl a p t = let n=add_node a p "type_declaration" t.ptype_loc in List.iteri(fun i (x,_)->core_type a(p@[W.Element("parameter",i)])x)t.ptype_params;List.iteri(fun i (x,y,_)->core_type a(p@[W.Element("constraint",i);W.Field "left"])x;core_type a(p@[W.Element("constraint",i);W.Field "right"])y)t.ptype_cstrs;(match t.ptype_kind with Ptype_abstract|Ptype_open->()|Ptype_variant cs->List.iteri(fun i c->constructor_decl a(p@[W.Element("constructor",i)])c)cs|Ptype_record ls->List.iteri(fun i l->label_decl a(p@[W.Element("label",i)])l)ls);Option.iter(core_type a(p@[W.Field "manifest"]))t.ptype_manifest;ignore n
 and extension_constructor a p c = let n=add_node a p "extension_constructor" c.pext_loc in (match c.pext_kind with Pext_decl(xs,args,r)->List.iteri(fun i x->ignore(add_synthetic a(p@[W.Element("existential",i)]) "type_variable" x.loc))xs;constructor_args a(p@[W.Field "arguments"])args;Option.iter(core_type a(p@[W.Field "result"]))r|Pext_rebind _->());ignore n
-and typext a p x = let n=add_node a p "type_extension" x.ptyext_loc in List.iteri(fun i c->extension_constructor a(p@[W.Element("constructor",i)])c)x.ptyext_constructors;ignore n
+and typext a p x = let n=add_node a p "type_extension" x.ptyext_loc in List.iteri(fun i (t,_)->core_type a(p@[W.Element("parameter",i)])t)x.ptyext_params;List.iteri(fun i c->extension_constructor a(p@[W.Element("constructor",i)])c)x.ptyext_constructors;ignore n
 and type_exception a p x = let n=add_node a p "type_exception" x.ptyexn_loc in extension_constructor a(p@[W.Field "constructor"])x.ptyexn_constructor;ignore n
 and value_desc a p x = let n=add_node a p "value_description" x.pval_loc in core_type a(p@[W.Field "type"])x.pval_type;ignore n
 and module_binding a p x = let n=add_node a p "module_binding" x.pmb_loc in (match x.pmb_name.txt with None->()|Some _->ignore(add_synthetic a(p@[W.Field "name"]) "identifier" x.pmb_name.loc));module_expr a(p@[W.Field "expression"])x.pmb_expr;ignore n
@@ -97,8 +100,20 @@ and class_decl a p x = let n=add_node a p "class_declaration" x.pci_loc in class
 and class_type_decl a p x = let n=add_node a p "class_type_declaration" x.pci_loc in class_type a(p@[W.Field "expression"])x.pci_expr;ignore n
 and structure_item a p x = let n=add_node a p "structure_item" x.pstr_loc in (match x.pstr_desc with Pstr_eval(e,_)->expr a(p@[W.Field "expression"])e|Pstr_value(_,bs)->List.iteri(fun i b->ignore(add_node a(p@[W.Element("binding",i)]) "value_binding" b.pvb_loc);pattern a(p@[W.Element("binding",i);W.Field "pattern"])b.pvb_pat;value_constraint a(p@[W.Element("binding",i);W.Field "constraint"])b.pvb_constraint;expr a(p@[W.Element("binding",i);W.Field "rhs"])b.pvb_expr)bs|Pstr_primitive v->value_desc a(p@[W.Field "value"])v|Pstr_type(_,ts)->List.iteri(fun i t->type_decl a(p@[W.Element("type",i)])t)ts|Pstr_typext x->typext a(p@[W.Field "type_extension"])x|Pstr_exception x->type_exception a(p@[W.Field "exception"])x|Pstr_module m->module_binding a(p@[W.Field "module"])m|Pstr_recmodule ms->List.iteri(fun i m->module_binding a(p@[W.Element("module",i)])m)ms|Pstr_modtype m->module_type_decl a(p@[W.Field "module_type"])m|Pstr_open o->module_expr a(p@[W.Field "open"])o.popen_expr|Pstr_class cs->List.iteri(fun i c->class_decl a(p@[W.Element("class",i)])c)cs|Pstr_class_type cs->List.iteri(fun i c->class_type_decl a(p@[W.Element("class_type",i)])c)cs|Pstr_include i->module_expr a(p@[W.Field "include"])i.pincl_mod|Pstr_attribute x->payload a(p@[W.Field "attribute_payload"])x.attr_payload|Pstr_extension(_,q)->List.iteri(fun i x->let an=add_node a(p@[W.Element("attribute",i)]) "attribute" x.attr_loc in payload a(an.W.path@[W.Field "payload"])x.attr_payload)q);ignore n
 and signature_item a p x = let n=add_node a p "signature_item" x.psig_loc in (match x.psig_desc with Psig_value v->value_desc a(p@[W.Field "value"])v|Psig_type(_,ts)|Psig_typesubst ts->List.iteri(fun i t->type_decl a(p@[W.Element("type",i)])t)ts|Psig_typext x->typext a(p@[W.Field "type_extension"])x|Psig_exception x->type_exception a(p@[W.Field "exception"])x|Psig_module m->ignore(add_synthetic a(p@[W.Field "name"]) "identifier" m.pmd_name.loc);module_type a(p@[W.Field "module_type"])m.pmd_type|Psig_modsubst x->ignore(add_synthetic a(p@[W.Field "name"]) "identifier" x.pms_name.loc)|Psig_recmodule ms->List.iteri(fun i m->module_type a(p@[W.Element("module",i)])m.pmd_type)ms|Psig_modtype m->module_type_decl a(p@[W.Field "module_type"])m|Psig_modtypesubst m->module_type_decl a(p@[W.Field "module_type"])m|Psig_open _|Psig_include _->()|Psig_class cs->List.iteri(fun i c->class_type a(p@[W.Element("class",i)])c.pci_expr)cs|Psig_class_type cs->List.iteri(fun i c->class_type_decl a(p@[W.Element("class_type",i)])c)cs|Psig_attribute x->payload a(p@[W.Field "attribute_payload"])x.attr_payload|Psig_extension(_,q)->List.iteri(fun i x->let an=add_node a(p@[W.Element("attribute",i)]) "attribute" x.attr_loc in payload a(an.W.path@[W.Field "payload"])x.attr_payload)q);ignore n
-let add_direct a owner role ns name loc = let occ=add_synthetic a(owner.W.path@[W.Field "name"]) "identifier" loc in let bg=Identity.binding_group(W.path_to_string owner.path^":"^role) in let id=Identity.declaration_id ~host:a.host ns ~owner ~role ~name_occurrences:[occ] in a.ds <- {W.id;namespace=ns;name;origin=Source{owner_node=owner;name_occurrences=[occ]};binding_group=bg;declared_type=None}::a.ds
-let add_pattern_decls a owner p = let bs=Pattern_bindings.collect owner.W.path p in let groups=Hashtbl.create 9 in List.iter(fun (b:Pattern_bindings.binder)->let k=W.namespace_to_string b.namespace^":"^b.name in let xs=match Hashtbl.find_opt groups k with None->[]|Some xs->xs in Hashtbl.replace groups k (b::xs))bs;Hashtbl.iter(fun _ bs->let b=(List.hd bs : Pattern_bindings.binder) in let nodes=List.filter_map(fun (x:Pattern_bindings.binder)->Hashtbl.find_opt a.by_path(W.path_to_string x.path))bs in let bg=Identity.binding_group(W.path_to_string owner.path) in let id=Identity.declaration_id ~host:a.host b.namespace ~owner ~role:b.role ~name_occurrences:nodes in let d={W.id;namespace=b.namespace;name=b.name;origin=Source{owner_node=owner;name_occurrences=nodes};binding_group=bg;declared_type=None} in a.ds<-d::a.ds;List.iter(fun (b:Pattern_bindings.binder)->match Hashtbl.find_opt a.by_path(W.path_to_string b.path) with None->()|Some n->a.occ <- {W.id=Identity.occurrence_id ~host:a.host n ~name:b.name ~role:b.role;node=n;name=b.name;namespace=b.namespace;role=b.role;logical_binding=id}::a.occ)bs)groups
+let add_direct a owner role ns name loc =
+  let path = owner.W.path @ [W.Field "name"] in
+  let occ = match Hashtbl.find_opt a.by_path (W.path_to_string path) with
+    | Some existing -> existing
+    | None -> add_synthetic a path "identifier" loc in
+  let bg=Identity.binding_group(W.path_to_string owner.path^":"^role) in
+  let id=Identity.declaration_id ~host:a.host ns ~owner ~role ~name_occurrences:[occ] in
+  a.ds <- {W.id;namespace=ns;name;origin=Source{owner_node=owner;name_occurrences=[occ]};binding_group=bg;declared_type=None}::a.ds
+let binder_name_node a (b:Pattern_bindings.binder) =
+  let path = b.path @ [W.Field "name"] in
+  match Hashtbl.find_opt a.by_path (W.path_to_string path) with
+  | Some node -> node
+  | None -> add_synthetic a path "identifier" b.span
+let add_pattern_decls a owner p = let bs=Pattern_bindings.collect owner.W.path p in let groups=Hashtbl.create 9 in List.iter(fun (b:Pattern_bindings.binder)->let k=W.namespace_to_string b.namespace^":"^b.name in let xs=match Hashtbl.find_opt groups k with None->[]|Some xs->xs in Hashtbl.replace groups k (b::xs))bs;Hashtbl.iter(fun _ bs->let b=(List.hd bs : Pattern_bindings.binder) in let nodes=List.map binder_name_node bs in let bg=Identity.binding_group(W.path_to_string owner.path) in let id=Identity.declaration_id ~host:a.host b.namespace ~owner ~role:b.role ~name_occurrences:nodes in let d={W.id;namespace=b.namespace;name=b.name;origin=Source{owner_node=owner;name_occurrences=nodes};binding_group=bg;declared_type=None} in a.ds<-d::a.ds;List.iter(fun (b:Pattern_bindings.binder)->let n=binder_name_node a b in a.occ <- {W.id=Identity.occurrence_id ~host:a.host n ~name:b.name ~role:b.role;node=n;name=b.name;namespace=b.namespace;role=b.role;logical_binding=id}::a.occ)bs)groups
 let declare_type_members a p i t =
   match t.ptype_kind with
   | Ptype_abstract | Ptype_open -> ()
@@ -106,14 +121,18 @@ let declare_type_members a p i t =
       List.iteri
         (fun j c ->
           let path = p @ [W.Element ("type", i); W.Element ("constructor", j)] in
-          let owner = Hashtbl.find a.by_path (W.path_to_string path) in
+          let owner = match Hashtbl.find_opt a.by_path (W.path_to_string path) with
+            | Some node -> node
+            | None -> failwith ("missing type owner " ^ W.path_to_string path) in
           add_direct a owner "constructor" Constructor c.pcd_name.txt c.pcd_name.loc)
         constructors
   | Ptype_record labels ->
       List.iteri
         (fun j l ->
           let path = p @ [W.Element ("type", i); W.Element ("label", j)] in
-          let owner = Hashtbl.find a.by_path (W.path_to_string path) in
+          let owner = match Hashtbl.find_opt a.by_path (W.path_to_string path) with
+            | Some node -> node
+            | None -> failwith ("missing type owner " ^ W.path_to_string path) in
           add_direct a owner "label" Record_label l.pld_name.txt l.pld_name.loc)
         labels
 
@@ -127,7 +146,9 @@ let rec declare_structure a p x =
       List.iteri
         (fun i t ->
           let path = p @ [W.Element ("type", i)] in
-          let owner = Hashtbl.find a.by_path (W.path_to_string path) in
+          let owner = match Hashtbl.find_opt a.by_path (W.path_to_string path) with
+            | Some node -> node
+            | None -> failwith ("missing structure type owner " ^ W.path_to_string path) in
           add_direct a owner "type" Type t.ptype_name.txt t.ptype_name.loc;
           declare_type_members a p i t)
         types
@@ -136,7 +157,7 @@ let rec declare_structure a p x =
       (match m.pmb_name.txt with
        | None -> ()
        | Some name -> add_direct a owner "module" Module name m.pmb_name.loc);
-      declare_module_expr a (p @ [W.Field "module"]) m.pmb_expr
+      declare_module_expr a (p @ [W.Field "module"; W.Field "expression"]) m.pmb_expr
   | Pstr_recmodule modules ->
       List.iteri
         (fun i m ->
@@ -192,7 +213,10 @@ and declare_module_type a p x =
 and declare_signature a p x =
   match x.psig_desc with
   | Psig_value v ->
-      let owner = Hashtbl.find a.by_path (W.path_to_string (p @ [W.Field "value"])) in
+      let path = p @ [W.Field "value"] in
+      let owner = match Hashtbl.find_opt a.by_path (W.path_to_string path) with
+        | Some node -> node
+        | None -> failwith ("missing declaration owner " ^ W.path_to_string path) in
       add_direct a owner "value" Value v.pval_name.txt v.pval_name.loc
   | Psig_type (_, types) | Psig_typesubst types ->
       List.iteri
@@ -221,11 +245,11 @@ and declare_signature a p x =
   | Psig_modtype m ->
       let owner = Hashtbl.find a.by_path (W.path_to_string (p @ [W.Field "module_type"])) in
       add_direct a owner "module_type" Module_type m.pmtd_name.txt m.pmtd_name.loc;
-      Option.iter (declare_module_type a (p @ [W.Field "module_type"])) m.pmtd_type
+      Option.iter (declare_module_type a (p @ [W.Field "module_type"; W.Field "module_type"])) m.pmtd_type
   | Psig_modtypesubst m ->
       let owner = Hashtbl.find a.by_path (W.path_to_string (p @ [W.Field "module_type"])) in
       add_direct a owner "module_type" Module_type m.pmtd_name.txt m.pmtd_name.loc;
-      Option.iter (declare_module_type a (p @ [W.Field "module_type"])) m.pmtd_type
+      Option.iter (declare_module_type a (p @ [W.Field "module_type"; W.Field "module_type"])) m.pmtd_type
   | Psig_typext _ | Psig_exception _ | Psig_modsubst _ | Psig_open _
   | Psig_include _ | Psig_class _ | Psig_class_type _ | Psig_attribute _
   | Psig_extension _ -> ()

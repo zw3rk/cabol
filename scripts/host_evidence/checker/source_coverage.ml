@@ -9,7 +9,10 @@ let type_name = function Ptyp_any->"Ptyp_any"|Ptyp_var _->"Ptyp_var"|Ptyp_arrow 
 let parse_and_count ~path =
   let ic=open_in_bin path in let n=in_channel_length ic in let text=really_input_string ic n in close_in ic; let lex=Lexing.from_string text in Location.init lex path;
   let cs=Hashtbl.create 97 and bs=Hashtbl.create 31 and sites=ref [] in
-  let bind l name = bump bs name; sites := (name, l.loc_start.Lexing.pos_cnum, l.loc_end.Lexing.pos_cnum) :: !sites in
+  let bind (l : _ Location.loc) name =
+    bump bs name;
+    sites := (name, l.loc.Location.loc_start.Lexing.pos_cnum,
+              l.loc.Location.loc_end.Lexing.pos_cnum) :: !sites in
   let base : Ast_iterator.iterator = Ast_iterator.default_iterator in
   let it={base with
     expr=(fun self x->bump cs (expr_name x.pexp_desc);base.expr self x);

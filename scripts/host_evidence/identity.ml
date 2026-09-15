@@ -1,6 +1,6 @@
 let sha256 s = Digestif.SHA256.(to_hex (digest_string s))
 let enc s = string_of_int (String.length s)^":"^s
-let hash domain parts = sha256 (enc "host-evidence-schema-v1"^enc domain^String.concat "" (List.map enc parts))
+let hash domain parts = sha256 (enc "host-evidence-v1"^enc domain^String.concat "" (List.map enc parts))
 let host_id (s:Wire.source_ref) = hash "host" [s.repo_path;s.git_mode;s.git_oid;s.sha256;string_of_int s.bytes]
 let node_id ~host path ~constructor (span:Wire.span) = hash "node" [host;Wire.path_to_string path;constructor;string_of_int span.Wire.start_byte;string_of_int span.Wire.end_byte;string_of_bool span.Wire.ghost]
 let binding_group owner = hash "binding-group" [owner]
