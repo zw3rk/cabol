@@ -3706,7 +3706,8 @@
         }
       ],
       "group": "structure/0",
-      "role": "type"
+      "role": "type",
+      "annotation": null
     },
     {
       "key": "d1",
@@ -3726,7 +3727,8 @@
         }
       ],
       "group": "structure/0",
-      "role": "constructor"
+      "role": "constructor",
+      "annotation": null
     },
     {
       "key": "d2",
@@ -3746,7 +3748,8 @@
         }
       ],
       "group": "structure/1",
-      "role": "type"
+      "role": "type",
+      "annotation": null
     },
     {
       "key": "d3",
@@ -3766,7 +3769,8 @@
         }
       ],
       "group": "structure/2",
-      "role": "type"
+      "role": "type",
+      "annotation": null
     },
     {
       "key": "d4",
@@ -3786,7 +3790,16 @@
         }
       ],
       "group": "structure/2",
-      "role": "record_label"
+      "role": "record_label",
+      "annotation": {
+        "owner": "structure/2/type/0/field/0/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          123,
+          126,
+          false
+        ]
+      }
     },
     {
       "key": "d5",
@@ -3806,7 +3819,16 @@
         }
       ],
       "group": "structure/2",
-      "role": "record_label"
+      "role": "record_label",
+      "annotation": {
+        "owner": "structure/2/type/0/field/1/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          136,
+          142,
+          false
+        ]
+      }
     },
     {
       "key": "d6",
@@ -3826,7 +3848,8 @@
         }
       ],
       "group": "structure/3/module_type",
-      "role": "module_type"
+      "role": "module_type",
+      "annotation": null
     },
     {
       "key": "d7",
@@ -3846,7 +3869,16 @@
         }
       ],
       "group": "structure/3/module_type/type/signature/0/value",
-      "role": "signature"
+      "role": "signature",
+      "annotation": {
+        "owner": "structure/3/module_type/type/signature/0/value/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          182,
+          185,
+          false
+        ]
+      }
     },
     {
       "key": "d8",
@@ -3866,7 +3898,8 @@
         }
       ],
       "group": "structure/4",
-      "role": "type"
+      "role": "type",
+      "annotation": null
     },
     {
       "key": "d9",
@@ -3886,7 +3919,8 @@
         }
       ],
       "group": "structure/5",
-      "role": "constructor"
+      "role": "constructor",
+      "annotation": null
     },
     {
       "key": "d10",
@@ -3906,7 +3940,8 @@
         }
       ],
       "group": "structure/6/constructor/0",
-      "role": "constructor"
+      "role": "constructor",
+      "annotation": null
     },
     {
       "key": "d11",
@@ -3926,7 +3961,8 @@
         }
       ],
       "group": "structure/7",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d12",
@@ -3946,7 +3982,8 @@
         }
       ],
       "group": "structure/7/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d13",
@@ -3966,7 +4003,8 @@
         }
       ],
       "group": "structure/7/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d14",
@@ -3986,7 +4024,16 @@
         }
       ],
       "group": "structure/7/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": {
+        "owner": "structure/7/binding/0/rhs/body/case/0/pattern/element/0/argument/element/1/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          353,
+          356,
+          false
+        ]
+      }
     },
     {
       "key": "d15",
@@ -4006,7 +4053,8 @@
         }
       ],
       "group": "structure/7/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d16",
@@ -4026,7 +4074,8 @@
         }
       ],
       "group": "structure/7/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d17",
@@ -4046,7 +4095,8 @@
         }
       ],
       "group": "structure/7/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d18",
@@ -4066,7 +4116,8 @@
         }
       ],
       "group": "structure/7/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d19",
@@ -4086,7 +4137,8 @@
         }
       ],
       "group": "structure/8",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d20",
@@ -4106,7 +4158,8 @@
         }
       ],
       "group": "structure/8/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d21",
@@ -4126,7 +4179,8 @@
         }
       ],
       "group": "structure/8/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d22",
@@ -4146,7 +4200,8 @@
         }
       ],
       "group": "structure/8/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d23",
@@ -4166,7 +4221,8 @@
         }
       ],
       "group": "structure/8/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d24",
@@ -4186,7 +4242,8 @@
         }
       ],
       "group": "structure/9",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d25",
@@ -4206,7 +4263,8 @@
         }
       ],
       "group": "structure/9/binding/0/rhs/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d26",
@@ -4226,7 +4284,8 @@
         }
       ],
       "group": "structure/9/binding/0/rhs/case/1",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d27",
@@ -4246,7 +4305,8 @@
         }
       ],
       "group": "structure/10",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d28",
@@ -4278,7 +4338,8 @@
         }
       ],
       "group": "structure/10/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d29",
@@ -4298,7 +4359,8 @@
         }
       ],
       "group": "structure/11",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d30",
@@ -4318,7 +4380,8 @@
         }
       ],
       "group": "structure/11/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d31",
@@ -4338,7 +4401,8 @@
         }
       ],
       "group": "structure/11/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d32",
@@ -4358,7 +4422,8 @@
         }
       ],
       "group": "structure/11/binding/0/rhs/body/case/1",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d33",
@@ -4378,7 +4443,8 @@
         }
       ],
       "group": "structure/12",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d34",
@@ -4398,7 +4464,8 @@
         }
       ],
       "group": "structure/12/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d35",
@@ -4418,7 +4485,8 @@
         }
       ],
       "group": "structure/12/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d36",
@@ -4438,7 +4506,8 @@
         }
       ],
       "group": "structure/13",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d37",
@@ -4458,7 +4527,16 @@
         }
       ],
       "group": "structure/13/binding/0/rhs/parameter/0",
-      "role": "module"
+      "role": "module",
+      "annotation": {
+        "owner": "structure/13/binding/0/rhs/parameter/0/pattern/type",
+        "constructor": "Ptyp_package",
+        "span": [
+          826,
+          832,
+          false
+        ]
+      }
     },
     {
       "key": "d38",
@@ -4478,7 +4556,8 @@
         }
       ],
       "group": "structure/14",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d39",
@@ -4498,7 +4577,8 @@
         }
       ],
       "group": "structure/14/binding/0/rhs/body/argument/0/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d40",
@@ -4518,7 +4598,8 @@
         }
       ],
       "group": "structure/15",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d41",
@@ -4538,7 +4619,8 @@
         }
       ],
       "group": "structure/15/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d42",
@@ -4558,7 +4640,8 @@
         }
       ],
       "group": "structure/15/binding/0/rhs/parameter/1",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d43",
@@ -4578,7 +4661,8 @@
         }
       ],
       "group": "structure/16",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d44",
@@ -4598,7 +4682,8 @@
         }
       ],
       "group": "structure/16/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": null
     },
     {
       "key": "d45",
@@ -4618,7 +4703,8 @@
         }
       ],
       "group": "structure/16/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d46",
@@ -4638,7 +4724,8 @@
         }
       ],
       "group": "structure/17",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d47",
@@ -4658,7 +4745,8 @@
         }
       ],
       "group": "structure/17/binding/0/rhs",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d48",
@@ -4678,7 +4766,8 @@
         }
       ],
       "group": "structure/18",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     }
   ],
   "groups": [

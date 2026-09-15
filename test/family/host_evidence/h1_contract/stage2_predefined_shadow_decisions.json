@@ -544,7 +544,8 @@
         }
       ],
       "group": "structure/0",
-      "role": "type"
+      "role": "type",
+      "annotation": null
     },
     {
       "key": "d1",
@@ -564,7 +565,8 @@
         }
       ],
       "group": "structure/1",
-      "role": "type"
+      "role": "type",
+      "annotation": null
     },
     {
       "key": "d2",
@@ -584,7 +586,8 @@
         }
       ],
       "group": "structure/1",
-      "role": "constructor"
+      "role": "constructor",
+      "annotation": null
     },
     {
       "key": "d3",
@@ -604,7 +607,8 @@
         }
       ],
       "group": "structure/1",
-      "role": "constructor"
+      "role": "constructor",
+      "annotation": null
     },
     {
       "key": "d4",
@@ -624,7 +628,8 @@
         }
       ],
       "group": "structure/2",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d5",
@@ -644,7 +649,8 @@
         }
       ],
       "group": "structure/2/binding/0/rhs/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     },
     {
       "key": "d6",
@@ -664,7 +670,8 @@
         }
       ],
       "group": "structure/3",
-      "role": "let"
+      "role": "let",
+      "annotation": null
     },
     {
       "key": "d7",
@@ -684,7 +691,16 @@
         }
       ],
       "group": "structure/3/binding/0/rhs/parameter/0",
-      "role": "parameter"
+      "role": "parameter",
+      "annotation": {
+        "owner": "structure/3/binding/0/rhs/parameter/0/pattern/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          122,
+          127,
+          false
+        ]
+      }
     },
     {
       "key": "d8",
@@ -704,7 +720,8 @@
         }
       ],
       "group": "structure/3/binding/0/rhs/body/case/0",
-      "role": "case"
+      "role": "case",
+      "annotation": null
     }
   ],
   "groups": [
