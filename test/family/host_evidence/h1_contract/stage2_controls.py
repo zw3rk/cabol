@@ -85,6 +85,18 @@ def validate_reviewed_scope(facts, observed):
     actual = [row for row in observed["parse"]["names"] if row["role"] == "binding"]
     if names != actual:
         raise ValueError("REVIEWED_DECLARATION_INVENTORY")
+    if len(facts["groups"]) != len(observed["parse"]["groups"]):
+        raise ValueError("REVIEWED_GROUP_INVENTORY")
+    for owner, recursive, members, _scope in facts["groups"]:
+        group = exactly_one([g for g in observed["parse"]["groups"] if g["owner"] == owner], "REVIEWED_GROUP_SELECTOR")
+        actual = [n["owner"] for n in names if any(n["owner"] == p or n["owner"].startswith(p + "/") for p in group["patterns"])]
+        if group["recursive"] != recursive or actual != [declarations[key]["owner"] for key in members]:
+            raise ValueError("REVIEWED_GROUP_MEMBERS: " + owner)
+    for key, kind, introducer, parent, entry, child_role, exit in facts["scopes"]:
+        for address in (introducer, entry, exit):
+            exactly_one([node for node in observed["parse"]["nodes"] if node["path"] == address], "REVIEWED_SCOPE_SELECTOR")
+        if key != "root" and entry != introducer + "/" + child_role:
+            raise ValueError("REVIEWED_SCOPE_REGION: " + key)
     for row in facts["references"]:
         decision, owner, token, target, environment = row
         declaration = declarations[target]

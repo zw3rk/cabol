@@ -57,7 +57,7 @@ let parse file =
   let tree = Fun.protect ~finally:(fun () -> close_in channel) (fun () ->
     if Filename.check_suffix file ".mli" then `Signature (Parse.interface lexbuf)
     else `Structure (Parse.implementation lexbuf)) in
-  let nodes = ref [] and names = ref [] and applications = ref [] and coverage = ref [] in
+  let nodes = ref [] and names = ref [] and applications = ref [] and coverage = ref [] and groups = ref [] in
   let cover kind loc metadata = obj ["constructor",str kind; "span",span loc; "metadata",string_of_bool metadata] in
   let add path kind loc metadata =
     nodes := obj ["path",str path; "constructor",str kind; "span",span loc; "metadata",string_of_bool metadata] :: !nodes;
@@ -72,6 +72,12 @@ let parse file =
   let bind p f ns l = name p f ns "binding" l.txt l.loc in
   let list p f visit xs = List.iteri (fun i x -> visit (element p f i) x) xs in
   let opt p f visit = Option.iter (visit (field p f)) in
+  let group p meta recursive patterns named =
+    groups := obj ["owner",str p; "metadata",string_of_bool meta; "recursive",string_of_bool recursive;
+      "patterns",arr (List.map str patterns);
+      "names",arr (List.map (fun (p,f) -> obj ["owner",str p; "field",str f]) named)] :: !groups
+  in
+  let binding_patterns p bs = List.mapi (fun i _ -> element p "binding" i ^ "/pattern") bs in
   let rec attrs p xs = list p "attribute" (fun p a ->
     add p "attribute" a.attr_loc true;
     name p "name" "metadata" "attribute" a.attr_name.txt a.attr_name.loc;
@@ -109,13 +115,15 @@ let parse file =
     match e.pexp_desc with
     | Pexp_ident n -> use p "identifier" "value" n
     | Pexp_constant _ | Pexp_unreachable -> ()
-    | Pexp_let (_,bs,b) -> list p "binding" (fun p -> binding p meta) bs; ex "body" b
+    | Pexp_let (flag,bs,b) -> group p meta (flag=Recursive) (binding_patterns p bs) [];
+        list p "binding" (fun p -> binding p meta) bs; ex "body" b
     | Pexp_function (ps,c,b) ->
         list p "parameter" (fun p q ->
           add p "function_param" q.pparam_loc meta;
           match q.pparam_desc with
-          | Pparam_val (_,d,q) -> opt p "default" (fun p -> expr p meta) d; pat (field p "pattern") meta q
-          | Pparam_newtype n -> bind p "name" "type" n) ps;
+          | Pparam_val (_,d,q) -> group p meta false [field p "pattern"] [];
+              opt p "default" (fun p -> expr p meta) d; pat (field p "pattern") meta q
+          | Pparam_newtype n -> group p meta false [] [p,"name"]; bind p "name" "type" n) ps;
         Option.iter (function Pconstraint t -> typ (field p "constraint") meta t
           | Pcoerce (a,b) -> opt p "coercion_from" (fun p -> typ p meta) a; typ (field p "coercion_to") meta b) c;
         (match b with Pfunction_body b -> ex "body" b
@@ -136,7 +144,8 @@ let parse file =
     | Pexp_ifthenelse (c,a,b) -> ex "condition" c; ex "then" a; opt p "else" (fun p -> expr p meta) b
     | Pexp_sequence (a,b) -> ex "first" a; ex "second" b
     | Pexp_while (a,b) -> ex "condition" a; ex "body" b
-    | Pexp_for (q,a,b,_,body) -> pa "pattern" q; ex "lower" a; ex "upper" b; ex "body" body
+    | Pexp_for (q,a,b,_,body) -> group p meta false [field p "pattern"] [];
+        pa "pattern" q; ex "lower" a; ex "upper" b; ex "body" body
     | Pexp_constraint (x,t) -> ex "expression" x; typ (field p "type") meta t
     | Pexp_coerce (x,a,b) -> ex "expression" x; opt p "from" (fun p -> typ p meta) a; typ (field p "to") meta b
     | Pexp_send (x,n) -> ex "receiver" x; name p "method" "method" "use" n.txt n.loc
@@ -145,20 +154,23 @@ let parse file =
     | Pexp_override xs -> list p "field" (fun p (n,x) -> name p "variable" "instance_variable" "use" n.txt n.loc; expr (field p "value") meta x) xs
     | Pexp_assert x | Pexp_lazy x -> ex "expression" x
     | Pexp_poly (x,t) -> ex "expression" x; opt p "type" (fun p -> typ p meta) t
-    | Pexp_newtype (n,x) -> bind p "name" "type" n; ex "body" x
+    | Pexp_newtype (n,x) -> group p meta false [] [p,"name"]; bind p "name" "type" n; ex "body" x
     | Pexp_letop {let_; ands; body} ->
+        group p meta false (List.mapi (fun i _ -> element p "operator" i ^ "/pattern") (let_::ands)) [];
         list p "operator" (fun p b -> add p "binding_op" b.pbop_loc meta;
           name p "operator" "value" "use" b.pbop_op.txt b.pbop_op.loc;
           pat (field p "pattern") meta b.pbop_pat; expr (field p "rhs") meta b.pbop_exp) (let_::ands);
         ex "body" body
     | Pexp_extension e -> extension p e
-    | Pexp_letmodule (n,m,b) -> Option.iter (fun txt -> bind p "name" "module" {n with txt}) n.txt;
+    | Pexp_letmodule (n,m,b) -> group p meta false [] [p,"name"];
+        Option.iter (fun txt -> bind p "name" "module" {n with txt}) n.txt;
         mod_expr (field p "module") meta m; ex "body" b
     | Pexp_letexception (d,b) -> extension_decl (field p "exception") meta d; ex "body" b
     | Pexp_pack m -> mod_expr (field p "module") meta m
     | Pexp_open (o,b) -> open_decl (field p "open") meta o; ex "body" b
     | Pexp_object s -> class_structure p meta s
   and case p meta c =
+    group p meta false [field p "pattern"] [];
     add p "case" {c.pc_lhs.ppat_loc with loc_end=c.pc_rhs.pexp_loc.loc_end} meta;
     pat (field p "pattern") meta c.pc_lhs;
     opt p "guard" (fun p -> expr p meta) c.pc_guard; expr (field p "rhs") meta c.pc_rhs
@@ -253,6 +265,7 @@ let parse file =
   and functor_param p meta loc = function
     | Unit -> add p "functor_unit" loc meta
     | Named (n,t) -> add p "functor_named" {n.loc with loc_end=t.pmty_loc.loc_end} meta;
+        group p meta false [] [p,"name"];
         Option.iter (fun txt -> bind p "name" "module" {n with txt}) n.txt;
         mod_type (field p "type") meta t
   and with_constraint p meta c =
@@ -298,15 +311,18 @@ let parse file =
     match c.pcl_desc with
     | Pcl_constr (n,ts) -> use p "class" "class" n; list p "argument" (fun p -> typ p meta) ts
     | Pcl_structure s -> class_structure p meta s
-    | Pcl_fun (_,d,q,b) -> opt p "default" (fun p -> expr p meta) d; pat (field p "pattern") meta q;
+    | Pcl_fun (_,d,q,b) -> group p meta false [field p "pattern"] [];
+        opt p "default" (fun p -> expr p meta) d; pat (field p "pattern") meta q;
         class_expr (field p "body") meta b
     | Pcl_apply (f,args) -> class_expr (field p "callee") meta f;
         list p "argument" (fun p (_,e) -> expr p meta e) args
-    | Pcl_let (_,bs,b) -> list p "binding" (fun p -> binding p meta) bs; class_expr (field p "body") meta b
+    | Pcl_let (flag,bs,b) -> group p meta (flag=Recursive) (binding_patterns p bs) [];
+        list p "binding" (fun p -> binding p meta) bs; class_expr (field p "body") meta b
     | Pcl_constraint (c,t) -> class_expr (field p "expression") meta c; class_type (field p "type") meta t
     | Pcl_open (o,c) -> open_desc (field p "open") meta o; class_expr (field p "body") meta c
     | Pcl_extension e -> extension p e
   and class_structure p meta s =
+    group p meta false [field p "self"] [];
     pat (field p "self") meta s.pcstr_self;
     list p "field" (fun p f ->
       let kind = match f.pcf_desc with
@@ -383,7 +399,9 @@ let parse file =
     | Psig_class ds | Psig_class_type ds -> list p "class" (fun p -> class_type_decl p meta) ds) xs
   and structure p meta xs = list p "structure" (fun p i ->
     match i.pstr_desc with
-    | Pstr_value (_,bs) -> add p "Pstr_value" i.pstr_loc meta; list p "binding" (fun p -> binding p meta) bs
+    | Pstr_value (flag,bs) -> add p "Pstr_value" i.pstr_loc meta;
+        group p meta (flag=Recursive) (binding_patterns p bs) [];
+        list p "binding" (fun p -> binding p meta) bs
     | Pstr_eval (e,ats) -> add p "Pstr_eval" i.pstr_loc meta; expr (field p "expression") meta e; attrs p ats
     | Pstr_attribute a -> add p "Pstr_attribute" i.pstr_loc meta; attrs p [a]
     | Pstr_type (_,ds) -> add p "Pstr_type" i.pstr_loc meta; list p "type" (fun p -> type_decl p meta) ds
@@ -414,7 +432,7 @@ let parse file =
     attribute = (fun self a -> let old = !metadata in metadata := true; base.attribute self a; metadata := old);
     extension = (fun self e -> let old = !metadata in metadata := true; base.extension self e; metadata := old)} in
   (match tree with `Structure xs -> iterator.structure iterator xs | `Signature xs -> iterator.signature iterator xs);
-  print_endline (obj ["nodes",arr (List.rev !nodes); "names",arr (List.rev !names);
+  print_endline (obj ["nodes",arr (List.rev !nodes); "names",arr (List.rev !names); "groups",arr (List.rev !groups);
     "applications",arr (List.rev !applications); "addressed_coverage",arr (List.sort compare !coverage);
     "iterator_coverage",arr (List.sort compare !iterator_rows)])
 
