@@ -22,11 +22,13 @@ def append_pattern_tables(wire, add, nodes, context, facts):
     declarations = {}
     for d in facts["declarations"]:
         n = d["names"][0]
+        declared_type = {"kind": "Unannotated"} if d["annotation"] is None else {
+            "kind": "Annotation", "node": nodes[d["annotation"]["owner"]]}
         declarations[d["key"]] = add("declarations", namespace=n["namespace"], name=n["name"],
             origin={"kind": "source", "owner": nodes[d["owner"]], "names": [
                 {"owner": nodes[n["owner"]], "field_path": source_edges(n["field"]), "span": location(n["span"]),
                  "decoded_name": n["name"]} for n in d["names"]]},
-            binding_group=groups[d["group"]], role=d["role"], declared_type={"kind": "Unannotated"})
+            binding_group=groups[d["group"]], role=d["role"], declared_type=declared_type)
     for g in facts["groups"]:
         group_rows[groups[g["owner"]]]["declarations"] = [declarations[key] for key in g["members"]]
     scopes = {}

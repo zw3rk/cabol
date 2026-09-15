@@ -20,6 +20,10 @@ def validate_pattern_facts(facts, observed, imports):
     require(facts["raw_names"] == parsed["names"] and facts["raw_groups"] == parsed["groups"], "PATTERN_SOURCE_INVENTORY")
     nodes = {row["path"]: row for row in parsed["nodes"]}
     declarations = {row["key"]: row for row in facts["declarations"]}
+    from pattern_annotations import source_annotations, declaration_annotation
+    annotations = source_annotations(parsed)
+    for declaration in declarations.values():
+        require(declaration["annotation"] == declaration_annotation(declaration, annotations), "PATTERN_ANNOTATION_ASSOCIATION")
     groups = {row["owner"]: row for row in facts["groups"]}
     source = Path(facts["source"]).name
     names = [name for row in declarations.values() for name in row["names"]]

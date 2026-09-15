@@ -27,8 +27,13 @@ def validate_pattern_tables(wire, facts, nodes, context):
         row = by_owner[d["owner"]]
         declarations[d["key"]] = row
         n = d["names"][0]
-        check(row["name"] == n["name"] and row["namespace"] == n["namespace"] and row["role"] == d["role"] and
-              row["declared_type"] == {"kind": "Unannotated"}, "PATTERN_DECLARATION_IDENTITY")
+        check(row["name"] == n["name"] and row["namespace"] == n["namespace"] and row["role"] == d["role"], "PATTERN_DECLARATION_IDENTITY")
+        annotation = row["declared_type"]
+        if d["annotation"] is None:
+            check(annotation == {"kind": "Unannotated"}, "PATTERN_DECLARATION_ANNOTATION")
+        else:
+            check(annotation["kind"] == "Annotation" and paths[annotation["node"]] == d["annotation"]["owner"],
+                  "PATTERN_DECLARATION_ANNOTATION")
         check(row["binding_group"] == groups[d["group"]]["id"], "PATTERN_LOGICAL_ASSOCIATION")
         actual = [(paths[n["owner"]], address(n["field_path"]), span_array(n["span"]), n["decoded_name"]) for n in row["origin"]["names"]]
         expected = [(n["owner"], n["field"], n["span"], n["name"]) for n in d["names"]]

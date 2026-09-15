@@ -35,6 +35,7 @@ class PatternInventory(unittest.TestCase):
         self.assertEqual(commands[0].stdout, self.observations.pattern_inventory)
         self.assertEqual(commands[0].argv[0], pins["ocamlrun"]["path"])
         self.assertTrue(self.observations.unchanged())
+        self.assertFalse(replace(self.observations, pattern_inventory=b"[]").unchanged())
 
     def test_schema_and_enrollment_omission_and_same_size_substitution_are_rejected(self):
         from pattern_inventory import compiler_constructors, validate_constructor_inventory

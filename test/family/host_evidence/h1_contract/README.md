@@ -97,6 +97,24 @@ selected lookup, and required catalogue entry. Tests never regenerate witnesses.
 Fixture maintenance may write an external proposal for inspection; the pinned
 facts change only through a reviewed source commit and authority repin.
 
+Declaration witnesses also freeze actual source annotation associations. The
+current five successful pattern/shadow fixtures contain 14 such associations:
+direct pattern constraints, value-binding constraints, signature values, and
+record fields. `Annotation` points to the exact source type node; the oracle
+checks its address, constructor and span against fresh parsing independently
+of the builder. Constraints apply only to binders denoting the entire pattern
+value. A tuple's whole annotation never becomes a component binder's type.
+Nearest explicit constraints take precedence; multiple distinct annotations
+for one logical binding are outside these finite fixtures and are refused.
+
+Preparation parses the pinned `parsetree.mli` with compiler-libs and selects
+its actual `pattern_desc` declaration. It compares that variant's constructor
+names exactly with both the schema and all enrolled pattern/blocker sources.
+The full raw interface parse and command are retained. Omission and same-size
+substitution controls exercise both comparisons; removing the only extension
+fixture also fails preparation. The expected compiler set comes from this
+parse, without a copied constructor list or cardinality oracle.
+
 The imported CMI inventory now includes constructors nested inside type
 variants. The existing `List.(head :: _)` selects `Stdlib__List` UID item 2,
 with parent UID item 0 and reported `list.mli` span 1965–1987. Its terminal
@@ -132,6 +150,7 @@ Run only these bounded compiler/source checks for this package:
 timeout 45 python3 -B -m unittest -v test_predefined_controls test_pattern_identity_controls test_pattern_contract test_pattern_mutations
 timeout 45 python3 -B -m unittest -v test_source_observations test_source_semantics test_source_packages test_stage2_authority test_source_schema test_compilation_inputs
 timeout 45 python3 -B -m unittest -v test_stage2_controls test_compiler_environments
+timeout 45 python3 -B -m unittest -v test_pattern_annotations test_pattern_inventory
 ```
 
 `stage2_compiler_environments.json` separately records the full ordered compiler

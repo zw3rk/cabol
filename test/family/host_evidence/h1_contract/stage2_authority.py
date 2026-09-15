@@ -8,7 +8,7 @@ from identities import identity
 from schema import digest, enum, exact, fields, integer, load_contract_json, path as relative_path, string
 from source_oracle import CapturedFile, PhysicalSource, git, sha
 
-PIN = "87e665d5ee281cd8e5e9e2e8a84d2336ea2f7792"
+PIN = "bf20dd20b073d9ef5a8c20936786b8f1b096e849"
 
 
 @dataclass(frozen=True)

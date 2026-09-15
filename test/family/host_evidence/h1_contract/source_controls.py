@@ -3,7 +3,6 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 
 from identities import canonical
@@ -40,6 +39,7 @@ class SourceObservations:
     support_units: tuple[tuple[str, bytes], ...]
     installed_sources: tuple[tuple[str, bytes], ...]
     predefined: bytes
+    pattern_inventory: bytes
     absences: tuple[SourceAbsenceObservation, ...]
     pattern_refusals: tuple[SourceAbsenceObservation, ...]
     compiler_environments: tuple[tuple[str, bytes], ...]
@@ -61,7 +61,9 @@ class SourceObservations:
 
     def unchanged(self):
         catalogues = [c.stdout for c in self.commands if c.argv[-1:] == ("predefined",)]
-        return catalogues == [self.predefined] and all(file.unchanged() for file in self.files)
+        inventories = [c.stdout for c in self.commands if len(c.argv) >= 2 and
+                       c.argv[-2] == "parse" and Path(c.argv[-1]).name == "parsetree.mli"]
+        return catalogues == [self.predefined] and inventories == [self.pattern_inventory] and all(file.unchanged() for file in self.files)
 
 
 def prepare_source_controls(authority, scratch):
@@ -96,12 +98,6 @@ def prepare_source_controls(authority, scratch):
     ocamlc = Path(config["toolchain"]["ocamlc"]["path"])
     if run([ocamlc, "-version"], scratch) != b"5.3.0\n":
         raise ValueError("OCAML_VERSION_MISMATCH")
-    headers = Path(config["toolchain"]["parsetree"]["path"]).read_text()
-    pattern_desc = headers.split("and pattern_desc =", 1)[1].split("(** {2 Value expressions}", 1)[0]
-    actual_constructors = set(re.findall(r"^\s*\| (Ppat_\w+)\b", pattern_desc, re.M))
-    from source_schema import CONSTRUCTORS
-    if actual_constructors != {constructor for constructor in CONSTRUCTORS if constructor.startswith("Ppat_")}:
-        raise ValueError("PINNED_PATTERN_CONSTRUCTOR_SET_CHANGED")
     probe_source = authority.source("probe")
     (scratch / "stage2_probe.ml").write_bytes(probe_source.data)
     probe = scratch / "stage2_probe"
@@ -110,6 +106,7 @@ def prepare_source_controls(authority, scratch):
     run([ocamlc, "-w", "-a", "-I", library.parent, library, "stage2_probe.ml", "-o", probe], scratch)
     def probe_run(args, cwd):
         return run([runtime, probe, *args], cwd)
+    pattern_inventory = probe_run(["parse", config["toolchain"]["parsetree"]["path"]], scratch)
     predefined = probe_run(["predefined"], scratch)
     from predefined import catalogue_facts
     if catalogue_facts(predefined) != json.loads(authority.source("predefined_catalogue").data):
@@ -139,6 +136,7 @@ def prepare_source_controls(authority, scratch):
 
     fixture_observations = []
     pattern_blockers = []
+    enrolled_patterns = set()
     controls = [("import_control", {"source": "import_references", "witness": "import_decisions"}), *config["fixtures"].items()]
     for key, fixture in controls:
         facts = json.loads(authority.source(fixture["witness"]).data)
@@ -160,6 +158,7 @@ def prepare_source_controls(authority, scratch):
             if (json.loads(parsed) != facts["parse"] or refusal.stdout or refusal.stderr.decode() != facts["stderr"]
                 or list(directory.glob("*.cmt")) or list(directory.glob("*.cmo"))):
                 raise ValueError("PATTERN_EXTENSION_BLOCKER")
+            enrolled_patterns.update(n["constructor"] for n in json.loads(parsed)["nodes"] if n["constructor"].startswith("Ppat_"))
             pattern_blockers.append((key, parsed, refusal.stdout, refusal.stderr, refusal.returncode))
             continue
         observation = observe(key, fixture["source"])
@@ -168,9 +167,15 @@ def prepare_source_controls(authority, scratch):
         elif fixture.get("mode") in ("patterns", "identity_patterns"):
             from pattern_controls import validate_pattern_facts
             validate_pattern_facts(facts, decoded(observation), {name: json.loads(raw) for name, raw in imported})
+            if fixture["mode"] == "patterns":
+                enrolled_patterns.update(n["constructor"] for n in json.loads(observation.parsed)["nodes"] if n["constructor"].startswith("Ppat_"))
         else:
             validate_reviewed_scope(facts, decoded(observation))
         fixture_observations.append(observation)
+    from pattern_inventory import validate_constructor_inventory
+    from source_schema import CONSTRUCTORS
+    validate_constructor_inventory(json.loads(pattern_inventory),
+        {name for name in CONSTRUCTORS if name.startswith("Ppat_")}, enrolled_patterns)
     for key, flags in (("predefined_controls", ()), ("predefined_no_stdlib", ("-nopervasives", "-nostdlib"))):
         observation = observe(key, key, flags)
         if flags and [row["unit_name"] for row in json.loads(observation.compilation)["imports"]] != ["Predefined_no_stdlib"]:
@@ -223,5 +228,5 @@ def prepare_source_controls(authority, scratch):
     if not authority.unchanged():
         raise ValueError("AUTHORITY_CHANGED")
     files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())
-    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, support_units, installed_sources, predefined,
+    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, support_units, installed_sources, predefined, pattern_inventory,
                               tuple(absences), pattern_refusals, tuple(compiler_environments), tuple(pattern_blockers), tuple(commands), files)

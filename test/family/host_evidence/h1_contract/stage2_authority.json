@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "87e665d5ee281cd8e5e9e2e8a84d2336ea2f7792",
-    "tree": "56ff3444ab980c758b6c66bdf1acbe6f5302d0ef"
+    "commit": "bf20dd20b073d9ef5a8c20936786b8f1b096e849",
+    "tree": "5a217c18cd2193c88093bae146cbcc768d2e22e1"
   },
   "sources": {
     "scope": {
@@ -338,33 +338,33 @@
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_matrix_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "e80ec33e1b061a8efa909965b594e7fd7201a50c",
-      "sha256": "e5ee0d627df0f55bc9c6cca01ccfad7c542e266218214d424afed6b3ccd75c32",
-      "bytes": 433916
+      "git_oid": "6720f882df3381f49a49136b44b156b17d85eec3",
+      "sha256": "185d2b1cbc295ad37b212f4902cf56a9c58bca146b82fc525980db9d0608a86c",
+      "bytes": 436124
     },
     "pattern_additions_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_additions_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "1d2c51178edbf2260f559e5b3a654ac9cd5da066",
-      "sha256": "0173b6e1bcce5008cc1dfa1792d07a2fe5d5e1a058af6491215e951fddd66277",
-      "bytes": 123787
+      "git_oid": "8b1e11bced46b0b28413cebe83135c801a60bdb5",
+      "sha256": "e00d1b953188e0c73ca929ef054d657da39b09c71b754ab87a8939ac3509e38e",
+      "bytes": 124672
     },
     "pattern_unpack_use_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_unpack_use_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "1de7bde01bf43e40fbeda7794fbba3e68bd86466",
-      "sha256": "7123dc471191c4f7dbe8ea653ce4fdd3d9d31d41691ae5c5591a1dfb0dc501eb",
-      "bytes": 49389
+      "git_oid": "f965420726a24fa199946f79d68750c71a6732e1",
+      "sha256": "0dbe7dec571965dd8195afe354808d57134f296b6b3df224d00ff07de526c4b5",
+      "bytes": 50194
     },
     "pattern_scope_leaks_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_scope_leaks_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "c02c386de5d5091f277339cea28c5cddb36337b9",
-      "sha256": "b5d677b75963e94eb044d56d90955c84022bec8e1895737beb2d04f547d8cc04",
-      "bytes": 115411
+      "git_oid": "5d75be7189a23739f7372b19dee7c25900e0779e",
+      "sha256": "0735202bb9fc0f2d9780ddd749c191dcf3da32c26946a66f42f40b1ed7292c1c",
+      "bytes": 116472
     },
     "pattern_blocker_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_blocker_decisions.json",
@@ -386,9 +386,9 @@
       "repo_path": "test/family/host_evidence/h1_contract/stage2_predefined_shadow_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "13efac5a3f681d944b38a33390892ee43e2fd705",
-      "sha256": "2b658412b09e96182628c5c5b75acc8a2b814bc5ff32adebf807355638e3119f",
-      "bytes": 46091
+      "git_oid": "9c538072999673d90f97b2ca6fc026cdeddacf73",
+      "sha256": "2d4d93cfa6523779cfbd8c89cb082163cf40c4fd7c30581c43fafbd749573e19",
+      "bytes": 46513
     },
     "negative_patterns": {
       "repo_path": "test/family/host_evidence/syntax/negative_patterns.ml",
