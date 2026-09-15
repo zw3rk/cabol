@@ -37,6 +37,18 @@ def public_accepts(value: dict) -> bool:
         return result.returncode == 0
 
 
+def observations(value: dict) -> tuple[bool, bool]:
+    """Run both validators before asserting either H3 expectation."""
+    try:
+        strict_bundle(value)
+    except ValueError:
+        python_rejects = True
+    else:
+        python_rejects = False
+    public_rejects = not public_accepts(value)
+    return python_rejects, public_rejects
+
+
 class H3Future(unittest.TestCase):
     @unittest.expectedFailure
     def test_labelled_argument_deletion_remains_future(self):
@@ -48,18 +60,18 @@ class H3Future(unittest.TestCase):
                                      if not x["label"].startswith("~")]
         for position, argument in enumerate(application["arguments"]):
             argument["position"] = position
-        with self.assertRaises(ValueError):
-            strict_bundle(value)
-        self.assertFalse(public_accepts(value))
+        python_rejects, public_rejects = observations(value)
+        self.assertTrue(python_rejects)
+        self.assertTrue(public_rejects)
 
     @unittest.expectedFailure
     def test_existing_application_node_substitution_remains_future(self):
         value = generated()
         application = value["hosts"][0]["applications"][0]
         application["node"] = copy.deepcopy(application["callee"])
-        with self.assertRaises(ValueError):
-            strict_bundle(value)
-        self.assertFalse(public_accepts(value))
+        python_rejects, public_rejects = observations(value)
+        self.assertTrue(python_rejects)
+        self.assertTrue(public_rejects)
 
     @unittest.expectedFailure
     def test_obligation_deletion_with_relabelled_resolution_remains_future(self):
@@ -72,17 +84,17 @@ class H3Future(unittest.TestCase):
                 "expression": copy.deepcopy(application["callee"]),
                 "references": [],
             }
-        with self.assertRaises(ValueError):
-            strict_bundle(value)
-        self.assertFalse(public_accepts(value))
+        python_rejects, public_rejects = observations(value)
+        self.assertTrue(python_rejects)
+        self.assertTrue(public_rejects)
 
     @unittest.expectedFailure
     def test_application_deletion_remains_future_for_python_contract(self):
         value = generated()
         value["hosts"][0]["applications"] = []
-        with self.assertRaises(ValueError):
-            strict_bundle(value)
-        self.assertFalse(public_accepts(value))
+        python_rejects, public_rejects = observations(value)
+        self.assertTrue(python_rejects)
+        self.assertTrue(public_rejects)
 
 
 if __name__ == "__main__":

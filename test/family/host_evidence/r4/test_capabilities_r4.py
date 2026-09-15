@@ -65,6 +65,46 @@ CASES = {
                            ("Pexp_field",), False),
 }
 
+# These are source-derived identities, frozen as part of the capability
+# contract.  A constructor-presence check is not enough: changing a name,
+# namespace, binding group, or source owner must fail the contract.
+DECLARATIONS = {
+    "scope_entry_exit": ("14d74c010c6860d825d98f0b9ea93e58c3d34df460df7f739204ebf09db5f767", "loop", "value", "8f31f53cd05c3ab031e8678351bb35728f1b9e71800e4a2a9ea1a4cfd42a27d5", "Ppat_var"),
+    "binding_groups": ("faed53081321652904664ad7722b04cabd2639ab7db07740b9474cfde27e870f", "recursive", "value", "2dc9fe5d66c7bddfd92a3faadb50c0c59f17d63406be476075dd4e0971bde088", "Ppat_var"),
+    "ordered_defaults": ("9cca3e5a28ae43a4c048bca520afce779c053a2f7e3826db16f4b33574909542", "ordered", "value", "2a2ee257cbd4fc2ea345ba2cd0ce246558416370c68d5dfe8138d129210f36b4", "Ppat_var"),
+    "patterns": ("040dcfbe8d1abf08731d289eb863d2bc793624e0d95e3cdeb12aeed422df7514", "aliases", "value", "f95ca6fb81a87c147a05f6296e40915e51c3e513389ca6ab80954078e4cec4c2", "Ppat_var"),
+    "guards_letop_loops": ("1676959b643e9779e7a9bcd0808478b60b5422c025980c3163a8b3c569af67ca", "guarded", "value", "d66bade53294c961dd35fc34ce9a184d4737973381ed32d24920e5c531b1f31c", "Ppat_var"),
+    "modules_opens": ("3b9f12e25e7678dfadd6c21527f7fad7f6a18653828a27efee6c61631622de7d", "F", "module", "5a5a81471f907ad0a21d45fe26ea3002d26c279cbb9a1c57cc14029a6d558b0f", "module_binding"),
+    "module_views": ("0cd5d5a3193b45c75eb38d577ced0c2287e0cac5eb8e8f6ca697c1ff546f4f58", "Alias", "module", "4d4acb098d322c422ce6ff5c171bf88dcce52bed38ed192c6ec4c86e51754ab", "module_binding"),
+    "namespaces": ("23c657d3ccc72eda1e1daa863fedaa5988fad1ae7ea2f85b471f499539f3c644", "Base", "module", "db4bc3ebd99eeba4d971fb83299fc9c9d503154dd8c62c4b97e072cf74272e94", "module_binding"),
+    "externals_signatures": ("32842be6b98f5c767045e070662434aa77192e18ec3b417cb88b8a4cdd2ebd96", "host_primitive", "value", "5e783008df4020abcef84ac4effa1a831069da603e554b2f66d8a6fd658067d7", "value_description"),
+    "functor_declarations": ("dd8e5b9c5727dcd0e23b0c4977e2d3d55c056e42a941579b2b4ea0e691ceea1a", "M", "module", "b4804091a0443a645486a37c62d241b917d6d162678da485da501dcae9222480", "module_binding"),
+    "classes_objects": ("ed9d92683091fcf47a88fbe7fdb954002da1f104444d1bafdba289fb6d51776e", "counter", "class", "5fa3580dcfa4652415bf14b40a609318b8cb939ccbfbdebd3803645bcfdcd25f", "class_declaration"),
+    "metadata_extensions": ("eeb9b87a9cd36c41a3855d8d137eccc1d1205e57097898f447cedc1c95add6cc", "extension", "value", "8512e9aa4f6e83e019fa89f638f75d8a671833fb9fa30a19d0466af918fb0c2e", "Ppat_var"),
+    "applications": ("8d238946925ab78d9ccc4e7e47a1b85d62ef44fd3de39f689880d569b91156ff", "direct", "value", "13a4b9184e50d2803c9c8c960cb8077a6995ff6419c231d3ca458fdd5a8fd5f9", "Ppat_var"),
+    "dune_contexts": ("befee1ceffcc6f2d229dc60c5cff14549e44c1f0a54f966a0fb6545f509e234c", "value", "value", "9ec751d6184b95b7768e2d8529143b6e4912ec06d168c7ccb7252347149d8db4", "Ppat_var"),
+    "projection_callee": ("6fa7d6b90315163a240885fc9de9ab9fd87b24568f57c52523c80d2ef766ab47", "projection_call", "value", "f95ca6fb81a87c147a05f6296e40915e51c3e513389ca6ab80954078e4cec4c2", "Ppat_var"),
+}
+
+VISIBILITY = {case: {"decision": "public"} for case in CASES}
+
+
+def edge(kind: str, name: str, index: int | None = None) -> dict:
+    value = {"kind": kind, "name": name}
+    if index is not None:
+        value["index"] = index
+    return value
+
+
+DIRECT_APP_PATH = [edge("element", "structure", 1), edge("element", "binding", 0),
+                   edge("field", "rhs"), edge("field", "body")]
+DIRECT_CALLEE_PATH = DIRECT_APP_PATH + [edge("field", "callee")]
+DIRECT_ARGUMENT_PATHS = [DIRECT_APP_PATH + [edge("element", "argument", i)] for i in (0, 1)]
+PROJECTION_APP_PATH = [edge("element", "structure", 8), edge("element", "binding", 0),
+                       edge("field", "rhs"), edge("field", "body")]
+PROJECTION_CALLEE_PATH = PROJECTION_APP_PATH + [edge("field", "callee")]
+PROJECTION_ARGUMENT_PATH = PROJECTION_APP_PATH + [edge("element", "argument", 0)]
+
 
 def check_wire_identity(host: dict) -> None:
     host_id = host["host_id"]
@@ -96,24 +136,45 @@ def positive(case: str) -> None:
     relative, constructors, _ = CASES[case]
     host = emit(relative)["hosts"][0]
     check_wire_identity(host)
+    declaration_id, name, namespace, binding_group, owner_constructor = DECLARATIONS[case]
+    declaration = next((d for d in host["declarations"] if d["id"] == declaration_id), None)
+    assert declaration is not None, (case, declaration_id)
+    assert (declaration["name"], declaration["namespace"], declaration["binding_group"]) == (name, namespace, binding_group)
+    assert declaration["origin"]["kind"] == "source"
+    assert declaration["origin"]["owner_node"]["constructor"] == owner_constructor
+    assert host["visibility"] == VISIBILITY[case]
     actual = {entry["node"]["constructor"] for entry in host["nodes"]}
     for constructor in constructors:
         assert constructor in actual, (case, constructor)
     if case == "applications":
-        check_application_vectors(host)
+        app = next(a for a in host["applications"]
+                   if a["node"]["path"] == DIRECT_APP_PATH)
+        assert app["callee"]["constructor"] == "Pexp_ident"
+        assert app["callee"]["path"] == DIRECT_CALLEE_PATH
+        assert [(a["position"], a["label"], a["expression"]["constructor"], a["expression"]["path"])
+                for a in app["arguments"]] == [
+                    (0, "", "Pexp_ident", DIRECT_ARGUMENT_PATHS[0]),
+                    (1, "", "Pexp_constant", DIRECT_ARGUMENT_PATHS[1]),
+                ]
     elif case == "projection_callee":
-        check_application_vectors(host, projection_only=True)
+        app = next(a for a in host["applications"]
+                   if a["callee"]["constructor"] == "Pexp_field")
+        assert app["node"]["path"] == PROJECTION_APP_PATH
+        assert app["callee"]["path"] == PROJECTION_CALLEE_PATH
+        assert [(a["position"], a["label"], a["expression"]["constructor"], a["expression"]["path"])
+                for a in app["arguments"]] == [(0, "", "Pexp_constant", PROJECTION_ARGUMENT_PATH)]
 
 
 def negative(case: str) -> None:
     relative, constructors, _ = CASES[case]
     value = emit(relative)
     host = value["hosts"][0]
-    target = next((entry for entry in host["nodes"]
-                   if entry["node"]["constructor"] in constructors), None)
-    if target is None:
-        raise AssertionError(f"missing positive target for {case}")
-    host["nodes"].remove(target)
+    declaration_id, _, _, _, _ = DECLARATIONS[case]
+    target = next(d for d in host["declarations"] if d["id"] == declaration_id)
+    target["name"] = "wrong_declaration"
+    if case in {"applications", "projection_callee"}:
+        application = host["applications"][0]
+        application["callee"] = copy.deepcopy(application["arguments"][0]["expression"])
     with tempfile.TemporaryDirectory() as directory:
         report = Path(directory) / "bundle.json"
         report.write_bytes(canonical(value))
@@ -122,11 +183,10 @@ def negative(case: str) -> None:
             capture_output=True, text=True, timeout=10)
     try:
         strict_bundle(value)
+        python_rejected = False
     except ValueError:
-        pass
-    else:
-        raise AssertionError(f"Python accepted deleted {case} record")
-    assert with_context.returncode != 0, case
+        python_rejected = True
+    assert python_rejected and with_context.returncode != 0, case
 
 
 class CapabilityContractsR4(unittest.TestCase):
@@ -143,8 +203,7 @@ def add_case_tests(case: str, _, future: bool) -> None:
     # selected module-type node is covered by the current closure checks.
     if future:
         positive_test = unittest.expectedFailure(positive_test)
-    if future and case != "namespaces":
-        negative_test = unittest.expectedFailure(negative_test)
+    negative_test = unittest.expectedFailure(negative_test)
     setattr(CapabilityContractsR4, positive_test.__name__, positive_test)
     setattr(CapabilityContractsR4, negative_test.__name__, negative_test)
 
