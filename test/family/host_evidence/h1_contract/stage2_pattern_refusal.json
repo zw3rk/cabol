@@ -1,0 +1,4 @@
+{
+  "source": "test/family/host_evidence/syntax/negative_patterns.ml",
+  "stderr": "File \"negative_patterns.ml\", line 1, characters 8-19:\nError: Variable \"x\" must occur on both sides of this \"|\" pattern\n"
+}

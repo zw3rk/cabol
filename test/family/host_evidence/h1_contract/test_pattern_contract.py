@@ -41,6 +41,10 @@ class PatternCertificateControls(unittest.TestCase):
                          PATTERN_FIXTURES)
         with tempfile.TemporaryDirectory(prefix="h1-pattern-certificate-") as tmp:
             observations = prepare_source_controls(authority, Path(tmp))
+            self.assertEqual(len(observations.pattern_refusals), 1)
+            refusal = observations.pattern_refusals[0]
+            self.assertEqual(refusal.returncode, 2)
+            self.assertIn(b'Variable "x" must occur on both sides of this "|" pattern', refusal.stderr)
             for key in sorted(PATTERN_FIXTURES):
                 with self.subTest(fixture=key):
                     certificate = make_source_certificate(authority, observations, key)
