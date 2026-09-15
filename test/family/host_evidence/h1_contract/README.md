@@ -28,6 +28,26 @@ Fresh CMT import digests must equal each pinned CMI's self interface digest.
 That compiler interface digest is retained separately from the full-file
 SHA-256. A schema-valid mutant that conflates the two module names is rejected.
 
+The transitive compiled support units are pinned separately: CamlinternalFormatBasics,
+Stdlib__Either, Stdlib__Int32, Stdlib__Obj, Stdlib__Printexc, Stdlib__Seq and
+Stdlib__Uchar. Each installed CMI and interface source has its own path, bytes,
+mode and SHA-256. Fresh compiler-libs observations retain every CMI dependency
+and authenticate its non-null interface digest through the pinned unit closure.
+Null alias digests remain explicitly unloaded; they do not prove an imported
+interface. Support units add no source declarations, imported views or source
+decision counts, and their installed source locations are not associated with
+CMI descriptor locations.
+
+Every successful fixture retains its emitted CMI observation beside its CMT.
+The CMT's self entry must match that CMI. All external entries must match pinned
+unit digests, the complete loaded import set must match the emitted CMI, and
+loaded dependencies must be closed. The focused controls reject omitted or
+misidentified support units, changed source/CMI pins, changed interface digests,
+duplicate or null CMT entries and coherent dependency omission. Run them with
+`python3 -B -m unittest -v test_compilation_inputs test_stage2_authority test_source_observations`
+from this directory under an outer wall-clock bound. This is finite compiler
+control coverage, not H1 completion or product qualification.
+
 The OCaml 5.3 `value_binding.pvb_constraint` field is observed independently of
 the pattern. For example, the existential `a` annotation at bytes 282–283 in
 `pattern_additions.ml` has the source path

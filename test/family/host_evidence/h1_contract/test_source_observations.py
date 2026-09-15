@@ -4,6 +4,9 @@ from dataclasses import replace
 import json
 import tempfile
 import unittest
+from unittest import mock
+
+import source_controls
 
 from source_controls import prepare_source_controls
 from source_oracle import HERE, ROOT
@@ -45,6 +48,24 @@ class SourceObservationControls(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="h1-missing-support-") as tmp:
             with self.assertRaisesRegex(ValueError, "^UNPINNED_COMPILER_IMPORT: .*Stdlib__Seq$"):
                 prepare_source_controls(incomplete, tmp)
+
+    def test_preparation_rejects_corrupted_cmt_support_evidence(self):
+        run = source_controls.subprocess.run
+
+        def corrupt_observation(argv, **kwargs):
+            result = run(argv, **kwargs)
+            if len(argv) == 3 and argv[1:] == ["compilation", "import_references.cmt"]:
+                observed = json.loads(result.stdout)
+                next(row for row in observed["imports"] if row["unit_name"] == "CamlinternalFormatBasics")["interface_digest"] = "0" * 32
+                result.stdout = json.dumps(observed).encode()
+            return result
+
+        # The real compiler and probe run. Only one returned observation is
+        # corrupted; the independently emitted CMI and installed pins stay exact.
+        with tempfile.TemporaryDirectory(prefix="h1-corrupt-cmt-") as tmp:
+            with mock.patch.object(source_controls.subprocess, "run", side_effect=corrupt_observation):
+                with self.assertRaisesRegex(ValueError, "^COMPILATION_IMPORT_DIGEST: CamlinternalFormatBasics$"):
+                    prepare_source_controls(self.authority, tmp)
 
     def test_later_output_change_is_detected_and_empty_scratch_is_required(self):
         output = self.scratch / "scope/scope_cases.cmt"

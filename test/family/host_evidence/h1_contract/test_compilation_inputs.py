@@ -78,6 +78,18 @@ class CompilationInputControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "^COMPILATION_SELF_DIGEST$"):
             validate_compilation_imports(wrong, self.interface, units)
 
+    def test_support_labels_and_cmi_dependency_digests_remain_exact(self):
+        support = self.supports()
+        from compilation_inputs import compiled_unit_index
+        wrong = copy.deepcopy(support)
+        wrong["Stdlib__Seq"] = copy.deepcopy(wrong["Stdlib__Either"])
+        with self.assertRaisesRegex(ValueError, "^SUPPORT_UNIT_IDENTITY: Stdlib__Seq$"):
+            compiled_unit_index(self.imported, wrong)
+        wrong = copy.deepcopy(support)
+        next(row for row in wrong["Stdlib__Seq"]["imports"] if row["unit_name"] == "Stdlib__Either")["interface_digest"] = "0" * 32
+        with self.assertRaisesRegex(ValueError, "^CMI_IMPORT_DIGEST: Stdlib__Seq -> Stdlib__Either$"):
+            compiled_unit_index(self.imported, wrong)
+
     def test_missing_duplicate_null_and_undeclared_imports_are_refused(self):
         support = self.supports()
         from compilation_inputs import compiled_unit_index, validate_compilation_imports
