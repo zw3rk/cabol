@@ -135,17 +135,17 @@ def strict_bundle(value: Any) -> dict[str, Any]:
     def digest_field(name: str, item: dict[str, Any]) -> str:
         value = item.get(name)
         if (not isinstance(value, str) or len(value) != 64
-                or any(c not in "0123456789abcdefABCDEF" for c in value)):
+                or any(c not in "0123456789abcdef" for c in value)):
             raise ValueError(f"{name} must be a SHA-256 digest")
         return value
 
     def is_digest(value: Any) -> bool:
         return (isinstance(value, str) and len(value) == 64
-                and all(c in "0123456789abcdefABCDEF" for c in value))
+                and all(c in "0123456789abcdef" for c in value))
 
     def digest_value(name: str, value: Any) -> str:
         if (not isinstance(value, str) or len(value) != 64
-                or any(c not in "0123456789abcdefABCDEF" for c in value)):
+                or any(c not in "0123456789abcdef" for c in value)):
             raise ValueError(f"{name} must be a SHA-256 digest")
         return value
 
@@ -164,7 +164,7 @@ def strict_bundle(value: Any) -> dict[str, Any]:
         if item["kind"] == "element":
             if (set(item) != {"kind", "name", "index"}
                     or not isinstance(item["name"], str)
-                    or not isinstance(item["index"], int)
+                    or type(item["index"]) is not int
                     or item["index"] < 0):
                 raise ValueError(f"{where}: invalid element edge")
             return ("element", item["name"], item["index"])
@@ -175,7 +175,7 @@ def strict_bundle(value: Any) -> dict[str, Any]:
         required(item, frozenset({"host", "path", "constructor", "span"}), where)
         if (not isinstance(item["host"], str)
                 or len(item["host"]) != 64
-                or any(c not in "0123456789abcdefABCDEF" for c in item["host"])):
+                or any(c not in "0123456789abcdef" for c in item["host"])):
             raise ValueError(f"{where}.host: full SHA-256 required")
         if not isinstance(item["path"], list):
             raise ValueError(f"{where}.path: list required")
@@ -186,8 +186,8 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                              f"{where}.span")
         required(span, frozenset({"start_byte", "end_byte", "ghost"}),
                  f"{where}.span")
-        if (not isinstance(span["start_byte"], int)
-                or not isinstance(span["end_byte"], int)
+        if (type(span["start_byte"]) is not int
+                or type(span["end_byte"]) is not int
                 or span["start_byte"] < 0
                 or span["end_byte"] < span["start_byte"]
                 or not isinstance(span["ghost"], bool)):
@@ -219,9 +219,7 @@ def strict_bundle(value: Any) -> dict[str, Any]:
         if item["schema"] != SCHEMA:
             raise ValueError(f"{where}.schema: unsupported schema")
         hid = item["host_id"]
-        if (not isinstance(hid, str) or len(hid) != 64
-                or any(c not in "0123456789abcdefABCDEF" for c in hid)
-                or hid in host_ids):
+        if (not is_digest(hid) or hid in host_ids):
             raise ValueError(f"{where}.host_id: duplicate or invalid id")
         host_ids.add(hid)
         source = strict_object(item["source"], frozenset({"repo_path", "git_mode",
@@ -230,13 +228,13 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                                     "sha256", "bytes"}), f"{where}.source")
         if (not all(isinstance(source[k], str) for k in
                     ("repo_path", "git_mode", "git_oid", "sha256"))
-                or not isinstance(source["bytes"], int)
+                or type(source["bytes"]) is not int
                 or source["bytes"] < 0
                 or source["git_mode"] not in {"100644", "100755"}
                 or len(source["git_oid"]) != 40
-                or any(c not in "0123456789abcdefABCDEF" for c in source["git_oid"])
+                or any(c not in "0123456789abcdef" for c in source["git_oid"])
                 or len(source["sha256"]) != 64
-                or any(c not in "0123456789abcdefABCDEF" for c in source["sha256"])):
+                or any(c not in "0123456789abcdef" for c in source["sha256"])):
             raise ValueError(f"{where}.source: invalid trusted source")
         nodes = table(item["nodes"], f"{where}.nodes", frozenset({"node", "children"}))
         node_by_key: dict[str, tuple[dict[str, Any], NodeRef]] = {}
@@ -310,8 +308,11 @@ def strict_bundle(value: Any) -> dict[str, Any]:
             occurrence_ids.add(oid)
             if not isinstance(occurrence["name"], str) or not isinstance(occurrence["role"], str):
                 raise ValueError(f"{where}.pattern_occurrences[{j}]: invalid text")
-            if occurrence["namespace"] not in namespaces:
+            if (not isinstance(occurrence["namespace"], str)
+                    or occurrence["namespace"] not in namespaces):
                 raise ValueError(f"{where}.pattern_occurrences[{j}].namespace: invalid value")
+            if not is_digest(occurrence["logical_binding"]):
+                raise ValueError(f"{where}.pattern_occurrences[{j}].logical_binding: full ID required")
             occurrence_nodes.append((occurrence, checked_ref(occurrence["node"],
                                          f"{where}.pattern_occurrences[{j}].node")))
 
@@ -329,7 +330,8 @@ def strict_bundle(value: Any) -> dict[str, Any]:
             if not is_digest(did) or did in declaration_ids:
                 raise ValueError(f"{where}.declarations[{j}].id: duplicate or invalid id")
             declaration_ids.add(did)
-            if declaration["namespace"] not in namespaces:
+            if (not isinstance(declaration["namespace"], str)
+                    or declaration["namespace"] not in namespaces):
                 raise ValueError(f"{where}.declarations[{j}].namespace: invalid value")
             if not isinstance(declaration["name"], str) or not declaration["name"]:
                 raise ValueError(f"{where}.declarations[{j}].name: non-empty string required")
@@ -468,7 +470,8 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                 raise ValueError(f"{where}.obligations[{j}].id: duplicate or invalid id")
             obligation_ids.add(oid)
             checked_ref(obligation["node"], f"{where}.obligations[{j}].node")
-            if obligation["kind"] not in {"lexical-resolution"}:
+            if (not isinstance(obligation["kind"], str)
+                    or obligation["kind"] not in {"lexical-resolution"}):
                 raise ValueError(f"{where}.obligations[{j}].kind: invalid value")
             if not isinstance(obligation["detail"], str):
                 raise ValueError(f"{where}.obligations[{j}].detail: string required")
