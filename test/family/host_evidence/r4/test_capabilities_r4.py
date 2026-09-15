@@ -138,8 +138,12 @@ def add_case_tests(case: str, _, future: bool) -> None:
     positive_test.__name__ = f"test_positive_{case}"
     negative_test = lambda self: negative(case)
     negative_test.__name__ = f"test_negative_{case}"
+    # The namespace positive remains a future producer contract, but its
+    # deletion check is already a valid strict-rejection contract: the
+    # selected module-type node is covered by the current closure checks.
     if future:
         positive_test = unittest.expectedFailure(positive_test)
+    if future and case != "namespaces":
         negative_test = unittest.expectedFailure(negative_test)
     setattr(CapabilityContractsR4, positive_test.__name__, positive_test)
     setattr(CapabilityContractsR4, negative_test.__name__, negative_test)
