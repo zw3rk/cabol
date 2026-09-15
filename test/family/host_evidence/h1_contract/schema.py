@@ -249,7 +249,7 @@ def strict_contract(value):
         if declaration["origin"]["kind"] == "source":
             for name in declaration["origin"]["names"]:
                 bounded(name["span"], source_for_node(name["owner"])["bytes"])
-        else:
+        elif declaration["origin"]["kind"] == "imported_signature":
             imported = tables["imports"][declaration["origin"]["import_id"]]
             anchor = declaration["origin"]["descriptor"]["installed_source"]
             if anchor["kind"] == "SourceAnchor":

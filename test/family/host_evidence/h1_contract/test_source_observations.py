@@ -54,7 +54,7 @@ class SourceObservationControls(unittest.TestCase):
 
         def corrupt_observation(argv, **kwargs):
             result = run(argv, **kwargs)
-            if len(argv) == 3 and argv[1:] == ["compilation", "import_references.cmt"]:
+            if argv[-2:] == ["compilation", "import_references.cmt"]:
                 observed = json.loads(result.stdout)
                 next(row for row in observed["imports"] if row["unit_name"] == "CamlinternalFormatBasics")["interface_digest"] = "0" * 32
                 result.stdout = json.dumps(observed).encode()

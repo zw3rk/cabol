@@ -126,6 +126,8 @@ def check_source_certificate(authority, observations, certificate, selection):
                     and declaration["declared_type"]["import_id"] == key[0]
                     and address(declaration["declared_type"]["signature_path"]) == key[1])
             d = declaration["origin"]["descriptor"]
+            from compiler_identity import stable_identity
+            require(d["compiler_identity"] == stable_identity(descriptor["identity"]))
             require(d["namespace"] == descriptor["namespace"] and d["name"] == descriptor["name"])
             require(d["installed_source"] == {"kind": "NotAssociated"})
             if descriptor["origin"] == {"source": "_none_", "span": [-1, -1, True]}:
@@ -145,6 +147,12 @@ def check_source_certificate(authority, observations, certificate, selection):
             members = [exposures[d["id"]]["id"] for (owner, path), d in imported_by_path.items()
                        if owner == imported_id and len(path.split("/")) == 2]
             require(set(view["namespace_members"]) == set(members))
+
+        from predefined import validate_declarations
+        try:
+            validate_declarations(authority, observations.predefined, wire["declarations"])
+        except ValueError as error:
+            return reject(str(error))
 
         source_declarations = keyed([d for d in wire["declarations"] if d["origin"]["kind"] == "source"],
                                     lambda d: paths[d["origin"]["owner"]])

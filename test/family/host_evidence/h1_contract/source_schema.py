@@ -48,6 +48,9 @@ def longident(value):
 
 def source_specs(existing, ref, namespaces):
     """Extend only source records; all edges remain category-checked."""
+    from predefined import schema_variants
+    predefined_origin, predefined_type, predefined_proof = schema_variants(ref)
+
     def target(ident):
         try:
             ref("declarations")(ident)
@@ -68,7 +71,8 @@ def source_specs(existing, ref, namespaces):
         if value is not True:
             raise ValueError("UNLOCATED_COMPILER_GHOST_REQUIRED")
 
-    descriptor = fields(namespace=enum(*namespaces), name=string,
+    from compiler_identity import identity_schema
+    descriptor = fields(compiler_identity=identity_schema, namespace=enum(*namespaces), name=string,
         location=variant(CompilerReported={"source_name": string, "span": span},
             CompilerUnlocated={"source_name": enum("_none_"),
                                "span": fields(start_byte=minus_one, end_byte=minus_one, ghost=true)}),
@@ -82,14 +86,16 @@ def source_specs(existing, ref, namespaces):
     existing["declarations"].update(
         origin=variant(source={"owner": node, "names": sequence(fields(owner=node, field_path=edges,
                                                                         span=span, decoded_name=string), True)},
-                       imported_signature={"import_id": ref("imports"), "signature_path": edges, "descriptor": descriptor}),
+                       imported_signature={"import_id": ref("imports"), "signature_path": edges, "descriptor": descriptor},
+                       compiler_predefined=predefined_origin),
         binding_group=group,
         role=enum("let", "parameter", "case", "loop", "letop", "module", "module_type", "signature",
                   "type", "constructor", "record_label", "class", "class_type", "instance_variable", "method",
                   "self", "inheritance_alias", "existential", "imported"),
         declared_type=variant(Int={}, Unannotated={}, Annotation={"node": node},
                               Primitive={"type_node": node, "primitives": sequence(string)},
-                              ImportedDescriptor={"import_id": ref("imports"), "signature_path": edges}))
+                              ImportedDescriptor={"import_id": ref("imports"), "signature_path": edges},
+                              CompilerPredefinedDescriptor=predefined_type))
     existing["scopes"]["kind"] = enum("compilation_unit", "let", "function", "case", "loop", "module",
                                               "signature", "class", "functor", "parameter_default", "pattern")
     existing["events"]["action"] = variant(
@@ -105,7 +111,8 @@ def source_specs(existing, ref, namespaces):
             FollowInclude={"exposure_id": ref("exposures"), "target": target},
             RestrictSignature={"exposure_id": ref("exposures"), "signature_declaration": ref("declarations")},
             FunctorExport={"exposure_id": ref("exposures"), "application_node": node},
-            CompilationImport={"context_id": ref("contexts"), "import_id": ref("imports"), "descriptor_path": edges}))},
+            CompilationImport={"context_id": ref("contexts"), "import_id": ref("imports"), "descriptor_path": edges},
+            CompilerPredefined=predefined_proof))},
         Absent={"searched_environment": ref("environments"),
                 "searched_view": variant(Lexical={}, View={"view_id": ref("views")}),
                 "namespace": enum(*namespaces), "missing_component": string, "closed_evidence": sequence(node, True)},

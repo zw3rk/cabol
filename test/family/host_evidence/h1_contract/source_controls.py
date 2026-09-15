@@ -38,6 +38,7 @@ class SourceObservations:
     imports: tuple[tuple[str, bytes], ...]
     support_units: tuple[tuple[str, bytes], ...]
     installed_sources: tuple[tuple[str, bytes], ...]
+    predefined: bytes
     absences: tuple[SourceAbsenceObservation, ...]
     compiler_environments: tuple[tuple[str, bytes], ...]
     commands: tuple[CommandObservation, ...]
@@ -96,23 +97,30 @@ def prepare_source_controls(authority, scratch):
     probe_source = authority.source("probe")
     (scratch / "stage2_probe.ml").write_bytes(probe_source.data)
     probe = scratch / "stage2_probe"
-    run([ocamlc, "-w", "-a", "-I", "+compiler-libs", "ocamlcommon.cma", "stage2_probe.ml", "-o", probe], scratch)
-    imported = tuple((item.name, run([probe, "imports", item.cmi.path], scratch)) for item in authority.imports)
-    support_units = tuple((item.name, run([probe, "imports", item.cmi.path], scratch)) for item in authority.support_units)
+    library = Path(config["toolchain"]["compiler_library"]["path"])
+    runtime = Path(config["toolchain"]["ocamlrun"]["path"])
+    run([ocamlc, "-w", "-a", "-I", library.parent, library, "stage2_probe.ml", "-o", probe], scratch)
+    def probe_run(args, cwd):
+        return run([runtime, probe, *args], cwd)
+    predefined = probe_run(["predefined"], scratch)
+    from predefined import catalogue_facts
+    catalogue_facts(predefined)
+    imported = tuple((item.name, probe_run(["imports", item.cmi.path], scratch)) for item in authority.imports)
+    support_units = tuple((item.name, probe_run(["imports", item.cmi.path], scratch)) for item in authority.support_units)
     units = compiled_unit_index({name: json.loads(raw) for name, raw in imported},
                                 {name: json.loads(raw) for name, raw in support_units})
-    installed_sources = tuple((item.name, run([probe, "parse", item.mli.path], scratch)) for item in authority.imports)
+    installed_sources = tuple((item.name, probe_run(["parse", item.mli.path], scratch)) for item in authority.imports)
     def observe(key, source_key):
         source = authority.source(source_key)
         directory = scratch / key
         directory.mkdir(parents=True)
         name = Path(source.repo_path).name
         (directory / name).write_bytes(source.data)
-        parsed = run([probe, "parse", name], directory)
+        parsed = probe_run(["parse", name], directory)
         run([ocamlc, "-w", "-a", "-bin-annot", "-c", name], directory)
-        typed = run([probe, "typed", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
-        compilation = run([probe, "compilation", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
-        emitted_interface = run([probe, "imports", str(Path(name).with_suffix(".cmi"))], directory)
+        typed = probe_run(["typed", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
+        compilation = probe_run(["compilation", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
+        emitted_interface = probe_run(["imports", str(Path(name).with_suffix(".cmi"))], directory)
         validate_compilation_imports(json.loads(compilation), json.loads(emitted_interface), units)
         return SourceObservation(key, parsed, typed, compilation, emitted_interface)
 
@@ -137,7 +145,7 @@ def prepare_source_controls(authority, scratch):
         directory.mkdir(parents=True)
         name = Path(source.repo_path).name
         (directory / name).write_bytes(source.data)
-        parsed = run([probe, "parse", name], directory)
+        parsed = probe_run(["parse", name], directory)
         run([ocamlc, "-w", "-a", "-color", "never", "-error-style", "short", "-c", name], directory, expected_status=2)
         refusal = commands[-1]
         if list(directory.glob("*.cmt")) or list(directory.glob("*.cmti")):
@@ -161,5 +169,5 @@ def prepare_source_controls(authority, scratch):
     if not authority.unchanged():
         raise ValueError("AUTHORITY_CHANGED")
     files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())
-    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, support_units, installed_sources,
+    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, support_units, installed_sources, predefined,
                               tuple(absences), tuple(compiler_environments), tuple(commands), files)

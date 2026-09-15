@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from identities import SCHEMA, record
+from compiler_identity import stable_identity
 from schema import TABLES, strict_contract
 from source_oracle import sha
 from stage2_authority import file_pin
@@ -70,7 +71,7 @@ def make_source_certificate(authority, observations, fixture_key):
             path = source_edges(descriptor["path"])
             declaration = add("declarations", namespace=descriptor["namespace"], name=descriptor["name"],
                 origin={"kind": "imported_signature", "import_id": import_id, "signature_path": path,
-                        "descriptor": {"namespace": descriptor["namespace"], "name": descriptor["name"], "location": actual_location,
+                        "descriptor": {"compiler_identity": stable_identity(descriptor["identity"]), "namespace": descriptor["namespace"], "name": descriptor["name"], "location": actual_location,
                                        "installed_source": {"kind": "NotAssociated"}}},
                 binding_group={"kind": "NoSourceGroup"}, role="imported",
                 declared_type={"kind": "ImportedDescriptor", "import_id": import_id, "signature_path": path})
@@ -79,6 +80,10 @@ def make_source_certificate(authority, observations, fixture_key):
                 members.append(exposure)
         imported_views[imported.name] = add("views", owner={"kind": "ImportedDescriptor", "import_id": import_id,
                                                           "signature_path": []}, namespace_members=members)
+
+    from predefined import catalogue_facts, declaration_fields
+    for fact in catalogue_facts(observations.predefined):
+        add("declarations", **declaration_fields(authority, observations.predefined, fact))
 
     groups = {owner: add("binding_groups", owner=nodes[owner], recursive=recursive, declarations=[])
               for owner, recursive, _, _ in facts["groups"]}

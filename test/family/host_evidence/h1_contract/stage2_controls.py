@@ -25,7 +25,8 @@ def compile_probe(scratch):
     source = scratch / "stage2_probe.ml"
     source.write_bytes((HERE / source.name).read_bytes())
     executable = scratch / "stage2_probe"
-    command([OCAMLC, "-w", "-a", "-I", "+compiler-libs", "ocamlcommon.cma", source.name,
+    command([OCAMLC, "-w", "-a", "-I", OCAMLC.parent.parent / "lib/ocaml/compiler-libs",
+             OCAMLC.parent.parent / "lib/ocaml/compiler-libs/ocamlcommon.cma", source.name,
              "-o", executable.name], scratch)
     return executable
 

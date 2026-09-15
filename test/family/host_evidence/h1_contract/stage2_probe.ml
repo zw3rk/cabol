@@ -490,6 +490,65 @@ let environment source env =
     | Env.Env_value_unbound (s,_,_) | Env.Env_module_unbound (s,_,_) -> walk s
   in arr (walk (Env.summary env))
 
+let uid = function
+  | Shape.Uid.Predef name -> obj ["kind",str "Predef"; "name",str name]
+  | Shape.Uid.Item {comp_unit; id; from} -> obj ["kind",str "Item"; "unit",str comp_unit;
+      "index",string_of_int id; "from",str (match from with Unit_info.Intf -> "interface" | Unit_info.Impl -> "implementation")]
+  | Shape.Uid.Compilation_unit name -> obj ["kind",str "CompilationUnit"; "name",str name]
+  | Shape.Uid.Internal -> obj ["kind",str "Internal"]
+
+let compiler_ident id = obj ["name",str (Ident.name id); "is_predef",string_of_bool (Ident.is_predef id);
+  "unique_name_observation",str (Ident.unique_name id); "persistent",string_of_bool (Ident.persistent id)]
+let rec compiler_path = function
+  | Path.Pident id -> obj ["kind",str "Pident"; "ident",compiler_ident id]
+  | Path.Pdot (p,name) -> obj ["kind",str "Pdot"; "prefix",compiler_path p; "name",str name]
+  | Path.Papply (p,q) -> obj ["kind",str "Papply"; "functor",compiler_path p; "argument",compiler_path q]
+  | p -> obj ["kind",str "Pextra_ty"; "observation",str (Path.name p)]
+let descriptor_key namespace name = obj ["namespace",str namespace; "name",str name]
+let predef_types, predef_exceptions = Predef.build_initial_env
+  (fun id d (ts,xs) -> (ts @ [id,d],xs)) (fun id d (ts,xs) -> (ts,xs @ [id,d])) ([],[])
+let predef_constructors = List.concat_map (fun (id,d) ->
+  Datarepr.constructors_of_type ~current_unit:None (Path.Pident id) d) predef_types
+let predefined_key namespace observed_uid =
+  let candidates = if namespace="type" then List.map (fun (id,d) -> id,d.Types.type_uid) predef_types
+    else List.map (fun (id,d) -> id,d.Types.cstr_uid) predef_constructors @
+         List.map (fun (id,d) -> id,d.Types.ext_uid) predef_exceptions in
+  match List.filter (fun (id,u) -> Ident.is_predef id && Shape.Uid.equal u observed_uid &&
+    match u with Shape.Uid.Predef _ -> true | _ -> false) candidates with
+  | [id,_] -> descriptor_key namespace (Ident.name id)
+  | [] -> "null"
+  | _ -> failwith "PREDEFINED_IDENTITY_AMBIGUOUS"
+let type_shape d = obj ["kind",str "Type"; "arity",string_of_int d.Types.type_arity;
+  "form",str (match d.type_kind with Types.Type_abstract _ -> "Abstract" | Types.Type_variant _ -> "Variant"
+    | Types.Type_record _ -> "Record" | Types.Type_open -> "Open")]
+let constructor_shape d =
+  let parent = match Types.get_desc d.Types.cstr_res with
+    | Types.Tconstr (p,_,_) -> p | _ -> failwith "CONSTRUCTOR_PARENT_REQUIRED" in
+  let tag = match d.cstr_tag with
+    | Types.Cstr_constant n -> obj ["kind",str "Constant"; "index",string_of_int n]
+    | Types.Cstr_block n -> obj ["kind",str "Block"; "index",string_of_int n]
+    | Types.Cstr_unboxed -> obj ["kind",str "Unboxed"]
+    | Types.Cstr_extension (p,c) -> obj ["kind",str "Extension"; "path",compiler_path p; "constant",string_of_bool c] in
+  obj ["kind",str (match d.cstr_tag with Types.Cstr_extension _ -> "Exception" | _ -> "Constructor");
+    "parent_path",compiler_path parent; "arity",string_of_int d.cstr_arity; "tag",tag;
+    "constants",string_of_int d.cstr_consts; "nonconstants",string_of_int d.cstr_nonconsts;
+    "generalized",string_of_bool d.cstr_generalized; "private",string_of_bool (d.cstr_private=Private)]
+let type_identity p d =
+  let key = match p with Path.Pident id when Ident.is_predef id -> predefined_key "type" d.Types.type_uid | _ -> "null" in
+  obj ["uid",uid d.Types.type_uid; "path",compiler_path p; "predefined_key",key; "descriptor",type_shape d]
+let constructor_identity d = obj ["uid",uid d.Types.cstr_uid;
+  "predefined_key",predefined_key "constructor" d.cstr_uid; "descriptor",constructor_shape d]
+let predefined () =
+  let entry namespace id u location descriptor =
+    if not (Ident.is_predef id) || (match u with Shape.Uid.Predef _ -> false | _ -> true) then failwith "PREDEFINED_IDENTITY_REQUIRED";
+    obj ["key",descriptor_key namespace (Ident.name id); "ident",compiler_ident id; "uid",uid u;
+         "location",located location; "descriptor",descriptor] in
+  let types = List.map (fun (id,d) -> entry "type" id d.Types.type_uid d.type_loc (type_shape d)) predef_types in
+  let constructors = List.map (fun (id,d) -> entry "constructor" id d.Types.cstr_uid d.cstr_loc (constructor_shape d)) predef_constructors in
+  let exceptions = List.map (fun (id,d) -> let c=Datarepr.extension_descr ~current_unit:None (Path.Pident id) d in
+    entry "constructor" id d.Types.ext_uid d.ext_loc (constructor_shape c)) predef_exceptions in
+  print_endline (arr (types @ constructors @ exceptions))
+
 let typed file =
   Compmisc.init_path ();
   let tree = (Cmt_format.read_cmt file).cmt_annots in
@@ -532,21 +591,21 @@ let typed file =
         if space=namespace && Ident.same id other then Some row else None) (List.rev !bindings))
     | Path.Pdot _ | Path.Papply _ | Path.Pextra_ty _ -> "[]" in
   let rows = ref [] in
-  let emit namespace constructor loc name path declaration env binding_occurrences =
+  let emit ?(identity="null") namespace constructor loc name path declaration env binding_occurrences =
     rows := obj ["constructor",str constructor; "span",span loc; "name",str (lid name.txt);
       "token",span name.loc; "path",path; "declaration",located declaration;
-      "namespace",str namespace;
+      "namespace",str namespace; "identity",identity;
       "binding_occurrences",binding_occurrences;
       "environment",environment name.loc.Location.loc_start.Lexing.pos_fname env] :: !rows
   in
-  let observe ?(namespace="value") constructor loc name path declaration env =
-    emit namespace constructor loc name (str (Path.name path)) declaration env (occurrences namespace path) in
-  let descriptor namespace constructor loc name declaration env =
-    emit namespace constructor loc name "null" declaration env "[]" in
+  let observe ?(namespace="value") ?(identity="null") constructor loc name path declaration env =
+    emit ~identity namespace constructor loc name (str (Path.name path)) declaration env (occurrences namespace path) in
+  let descriptor ?(identity="null") namespace constructor loc name declaration env =
+    emit ~identity namespace constructor loc name "null" declaration env "[]" in
   let restored env = Envaux.env_of_only_summary env in
   let observe_pattern : type k. Tast_iterator.iterator -> k Typedtree.general_pattern -> unit = fun self p ->
     (match p.Typedtree.pat_desc with
-     | Typedtree.Tpat_construct (n,d,_,_) -> descriptor "constructor" "Tpat_construct" p.pat_loc n d.Types.cstr_loc p.pat_env
+     | Typedtree.Tpat_construct (n,d,_,_) -> descriptor ~identity:(constructor_identity d) "constructor" "Tpat_construct" p.pat_loc n d.Types.cstr_loc p.pat_env
      | Typedtree.Tpat_record (fields,_) -> List.iter (fun (n,d,_) ->
          descriptor "record_label" "Tpat_record" p.pat_loc n d.Types.lbl_loc p.pat_env) fields
      | _ -> ());
@@ -567,7 +626,7 @@ let typed file =
      | Typedtree.Texp_instvar (_,p,n) -> observe ~namespace:"instance_variable" "Texp_instvar" e.exp_loc
          {n with txt=Longident.Lident n.txt} p (Env.find_value p (restored e.exp_env)).Types.val_loc e.exp_env
      | Typedtree.Texp_new (p,n,d) -> observe ~namespace:"class" "Texp_new" e.exp_loc n p d.Types.cty_loc e.exp_env
-     | Typedtree.Texp_construct (n,d,_) -> descriptor "constructor" "Texp_construct" e.exp_loc n d.Types.cstr_loc e.exp_env
+     | Typedtree.Texp_construct (n,d,_) -> descriptor ~identity:(constructor_identity d) "constructor" "Texp_construct" e.exp_loc n d.Types.cstr_loc e.exp_env
      | Typedtree.Texp_field (_,n,d) -> descriptor "record_label" "Texp_field" e.exp_loc n d.Types.lbl_loc e.exp_env
      | Typedtree.Texp_setfield (_,n,d,_) -> descriptor "record_label" "Texp_setfield" e.exp_loc n d.Types.lbl_loc e.exp_env
      | Typedtree.Texp_record {fields;_} -> Array.iter (function
@@ -589,7 +648,7 @@ let typed file =
        | _ -> ()); base.module_type self m);
     typ = (fun self t ->
       (match t.Typedtree.ctyp_desc with
-       | Typedtree.Ttyp_constr (p,n,_) -> observe ~namespace:"type" "Ttyp_constr" t.ctyp_loc n p
+       | Typedtree.Ttyp_constr (p,n,_) -> observe ~namespace:"type" ~identity:(type_identity p (Env.find_type p (restored t.ctyp_env))) "Ttyp_constr" t.ctyp_loc n p
            (Env.find_type p (restored t.ctyp_env)).Types.type_loc t.ctyp_env
        | Typedtree.Ttyp_package k -> observe ~namespace:"module_type" "Ttyp_package" t.ctyp_loc k.pack_txt k.pack_path
            (Env.find_modtype k.pack_path (restored t.ctyp_env)).Types.mtd_loc t.ctyp_env
@@ -604,8 +663,8 @@ let interface_imports entries = arr (List.map (fun (name,digest) ->
 let imports file =
   let cmi = Cmi_format.read_cmi file in
   let rows = ref [] in
-  let add p namespace id loc shape = rows := obj ["path",str p; "namespace",str namespace;
-    "name",str (Ident.name id); "origin",located loc; "shape",shape] :: !rows in
+  let add ?(identity="null") p namespace id loc shape = rows := obj ["path",str p; "namespace",str namespace;
+    "name",str (Ident.name id); "origin",located loc; "shape",shape; "identity",identity] :: !rows in
   let rec signature p xs = List.iteri (fun i item ->
     let p = element p "signature" i in
     match item with
@@ -614,7 +673,11 @@ let imports file =
           obj ["kind",str "Primitive"; "bytecode",str q.Primitive.prim_name; "native",str q.prim_native_name]
           | _ -> obj ["kind",str "Regular"] in
         add p "value" id d.val_loc primitive
-    | Types.Sig_type (id,d,_,_) -> add p "type" id d.Types.type_loc (obj ["kind",str "Type"])
+    | Types.Sig_type (id,d,_,_) ->
+        add ~identity:(type_identity (Path.Pident id) d) p "type" id d.Types.type_loc (obj ["kind",str "Type"]);
+        List.iteri (fun index (id,c) -> add ~identity:(constructor_identity c)
+          (element p "constructor" index) "constructor" id c.Types.cstr_loc (obj ["kind",str "Constructor"]))
+          (Datarepr.constructors_of_type ~current_unit:None (Path.Pident id) d)
     | Types.Sig_typext (id,d,_,_) -> add p "constructor" id d.Types.ext_loc (obj ["kind",str "ExtensionConstructor"])
     | Types.Sig_module (id,_,d,_,_) -> add p "module" id d.Types.md_loc (shape d.md_type); module_type p d.md_type
     | Types.Sig_modtype (id,d,_) -> add p "module_type" id d.Types.mtd_loc
@@ -647,6 +710,7 @@ let compilation file =
   print_endline (obj ["unit_name",str cmt.cmt_modname; "imports",interface_imports cmt.cmt_imports])
 
 let () = match Array.to_list Sys.argv with
+  | [_; "predefined"] -> predefined ()
   | [_; "parse"; file] -> parse file
   | [_; "typed"; file] -> typed file
   | [_; "imports"; file] -> imports file
