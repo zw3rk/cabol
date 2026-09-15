@@ -167,7 +167,6 @@ class MilestoneA(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0,
                                 "checker accepted a report with applications deleted")
 
-    @unittest.expectedFailure
     def test_nested_schema_rejects_forgery_and_accepts_named_key_order(self) -> None:
         host = self.emit(HERE / "syntax" / "applications_and_metadata.ml")
 
