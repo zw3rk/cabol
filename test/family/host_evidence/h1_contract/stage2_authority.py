@@ -19,6 +19,14 @@ class ImportPin:
 
 
 @dataclass(frozen=True)
+class SupportUnitPin:
+    """A compiled dependency, not a source-facing module import or export."""
+    name: str
+    mli: CapturedFile
+    cmi: CapturedFile
+
+
+@dataclass(frozen=True)
 class SourceAuthority:
     repo: Path
     commit: str
@@ -26,6 +34,7 @@ class SourceAuthority:
     manifest: bytes
     sources: tuple[tuple[str, PhysicalSource], ...]
     imports: tuple[ImportPin, ...]
+    support_units: tuple[SupportUnitPin, ...]
     files: tuple[CapturedFile, ...]
     authority_ref: str
     toolchain_ref: str
@@ -48,7 +57,7 @@ def load_source_authority(repo, pin, manifest_path):
     repo, manifest_path = Path(repo).resolve(), Path(manifest_path).resolve()
     raw = manifest_path.read_bytes()
     config = load_contract_json(raw)
-    exact(config, ("stage", "complete_h1", "pin", "sources", "imports", "toolchain", "fixtures"))
+    exact(config, ("stage", "complete_h1", "pin", "sources", "imports", "support_units", "toolchain", "fixtures"))
     if config["stage"] != 2 or config["complete_h1"] is not False:
         raise ValueError("AUTHORITY_STAGE")
     digest(pin, 40)
@@ -93,6 +102,11 @@ def load_source_authority(repo, pin, manifest_path):
     for name, entry in config["imports"].items():
         exact(entry, ("mli", "cmi"))
         imports.append(ImportPin(name, captured(entry["mli"]), captured(entry["cmi"])))
+    support_units = []
+    for name, entry in config["support_units"].items():
+        string(name)
+        exact(entry, ("mli", "cmi"))
+        support_units.append(SupportUnitPin(name, captured(entry["mli"]), captured(entry["cmi"])))
     exact(config["toolchain"], ("version", "ocamlc", "ocamlrun", "parsetree", "typedtree", "compiler_library"))
     if config["toolchain"]["version"] != "5.3.0":
         raise ValueError("AUTHORITY_OCAML_VERSION")
@@ -105,4 +119,5 @@ def load_source_authority(repo, pin, manifest_path):
     toolchain_ref = identity("source-toolchain", config["toolchain"])
     authority_ref = identity("source-authority", {"commit": commit, "tree": tree,
         "manifest_sha256": sha(raw), "toolchain": toolchain_ref})
-    return SourceAuthority(repo, commit, tree, raw, tuple(sources), tuple(imports), tuple(files), authority_ref, toolchain_ref)
+    return SourceAuthority(repo, commit, tree, raw, tuple(sources), tuple(imports), tuple(support_units),
+                           tuple(files), authority_ref, toolchain_ref)

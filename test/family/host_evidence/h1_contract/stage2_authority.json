@@ -441,5 +441,105 @@
       "witness": "case_decisions",
       "mode": "typed"
     }
+  },
+  "support_units": {
+    "CamlinternalFormatBasics": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/camlinternalFormatBasics.mli",
+        "sha256": "7e4e42593b1778350d81905499c3536045af4c0f1a723daee9467c3b0b6a7db3",
+        "bytes": 14014,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/camlinternalFormatBasics.cmi",
+        "sha256": "8b053dec6bba1689dfea926eb80b279b44561f7d1d1f9fcc1dc3ba236ccd4993",
+        "bytes": 23446,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Either": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/either.mli",
+        "sha256": "4c3a710b7d4bf8f81f798b440b2f58143601ab5c8a4271cd810c395ed9388a4d",
+        "bytes": 4803,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Either.cmi",
+        "sha256": "3caa0b7068cd1e5ce0186591a55f582a1ab558c0aba0c95f8902573d955a878c",
+        "bytes": 2817,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Int32": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/int32.mli",
+        "sha256": "73c9c236696e579e83160cd300a49faa47ca79776d75ae2872ebcb5af3b92d70",
+        "bytes": 9032,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Int32.cmi",
+        "sha256": "21ad5a0c2437b333cfa9955b9b86c035539ba5cc04d14a7208a2d38d88094a29",
+        "bytes": 5656,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Obj": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/obj.mli",
+        "sha256": "76ce3eafe743107bee62331ba6c60e844089e55eef23f5dce2b584a8ed20d4e3",
+        "bytes": 4597,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Obj.cmi",
+        "sha256": "d99a9f871eda4a2efad6ae2261c1b527508dcaea2df482a689c52aeb44c976ea",
+        "bytes": 6673,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Printexc": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/printexc.mli",
+        "sha256": "8b955885530b1ceb2d6eef5ed6ed3e8efc3399d1cd4fb73e560907accf8a157c",
+        "bytes": 14802,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Printexc.cmi",
+        "sha256": "c3758bbe4d1c0ca01086b6f59e162c9fddfd4ad52a7bb908b194d12002b90d4d",
+        "bytes": 5375,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Seq": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/seq.mli",
+        "sha256": "e15fec54db98f9a758cb146a1f6ca30feda2e8a638d625bce11fb455f07957fa",
+        "bytes": 28021,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Seq.cmi",
+        "sha256": "3b20b0eb31f1916772ee0438aa1a5ff138ad532788cf97427a11d2c8414d47d0",
+        "bytes": 10181,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Uchar": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/uchar.mli",
+        "sha256": "372a3b2d8e2c4d992a9147c4b4e05125667dca6d70152768a55038b746a45ee4",
+        "bytes": 5189,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Uchar.cmi",
+        "sha256": "a3f5d3228d2b229bad48fe66753851ee6d9ab885847c166c158674a43e2dd856",
+        "bytes": 2799,
+        "mode": "100644"
+      }
+    }
   }
 }

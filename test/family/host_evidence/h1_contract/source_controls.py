@@ -9,6 +9,7 @@ import subprocess
 from identities import canonical
 from source_oracle import CapturedFile, CommandObservation
 from stage2_controls import validate_reviewed_scope, validate_import_references, validate_absence_control
+from compilation_inputs import compiled_unit_index, validate_compilation_imports
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,7 @@ class SourceObservation:
     parsed: bytes
     typed: bytes
     compilation: bytes
+    emitted_interface: bytes
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,7 @@ class SourceObservations:
     scratch: Path
     fixtures: tuple[SourceObservation, ...]
     imports: tuple[tuple[str, bytes], ...]
+    support_units: tuple[tuple[str, bytes], ...]
     installed_sources: tuple[tuple[str, bytes], ...]
     absences: tuple[SourceAbsenceObservation, ...]
     compiler_environments: tuple[tuple[str, bytes], ...]
@@ -45,7 +48,8 @@ class SourceObservations:
         if len(rows) != 1:
             raise ValueError("UNREGISTERED_SOURCE_CONTROL")
         row = rows[0]
-        return {"parse": json.loads(row.parsed), "typed": json.loads(row.typed), "compilation": json.loads(row.compilation)}
+        return {"parse": json.loads(row.parsed), "typed": json.loads(row.typed),
+                "compilation": json.loads(row.compilation), "emitted_interface": json.loads(row.emitted_interface)}
 
     def unchanged(self):
         return all(file.unchanged() for file in self.files)
@@ -94,6 +98,9 @@ def prepare_source_controls(authority, scratch):
     probe = scratch / "stage2_probe"
     run([ocamlc, "-w", "-a", "-I", "+compiler-libs", "ocamlcommon.cma", "stage2_probe.ml", "-o", probe], scratch)
     imported = tuple((item.name, run([probe, "imports", item.cmi.path], scratch)) for item in authority.imports)
+    support_units = tuple((item.name, run([probe, "imports", item.cmi.path], scratch)) for item in authority.support_units)
+    units = compiled_unit_index({name: json.loads(raw) for name, raw in imported},
+                                {name: json.loads(raw) for name, raw in support_units})
     installed_sources = tuple((item.name, run([probe, "parse", item.mli.path], scratch)) for item in authority.imports)
     def observe(key, source_key):
         source = authority.source(source_key)
@@ -105,7 +112,9 @@ def prepare_source_controls(authority, scratch):
         run([ocamlc, "-w", "-a", "-bin-annot", "-c", name], directory)
         typed = run([probe, "typed", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
         compilation = run([probe, "compilation", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
-        return SourceObservation(key, parsed, typed, compilation)
+        emitted_interface = run([probe, "imports", str(Path(name).with_suffix(".cmi"))], directory)
+        validate_compilation_imports(json.loads(compilation), json.loads(emitted_interface), units)
+        return SourceObservation(key, parsed, typed, compilation, emitted_interface)
 
     def decoded(observation):
         return {"parse": json.loads(observation.parsed), "typed": json.loads(observation.typed), "compilation": json.loads(observation.compilation)}
@@ -152,5 +161,5 @@ def prepare_source_controls(authority, scratch):
     if not authority.unchanged():
         raise ValueError("AUTHORITY_CHANGED")
     files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())
-    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, installed_sources,
+    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, support_units, installed_sources,
                               tuple(absences), tuple(compiler_environments), tuple(commands), files)

@@ -28,6 +28,18 @@ class SourceAuthorityControls(unittest.TestCase):
                 with self.subTest(component=component), self.assertRaisesRegex(ValueError, "AUTHORITY_"):
                     load_source_authority(ROOT, PIN, path)
 
+    def test_every_support_interface_and_source_pin_is_authenticated(self):
+        original = json.loads((HERE / "stage2_authority.json").read_bytes())
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "authority.json"
+            for name in original["support_units"]:
+                for kind in ("mli", "cmi"):
+                    value = json.loads(json.dumps(original))
+                    value["support_units"][name][kind]["sha256"] = "0" * 64
+                    path.write_text(json.dumps(value))
+                    with self.subTest(unit=name, kind=kind), self.assertRaisesRegex(ValueError, "^AUTHORITY_INSTALLED_INPUT$"):
+                        load_source_authority(ROOT, PIN, path)
+
 
 if __name__ == "__main__":
     unittest.main()

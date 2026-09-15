@@ -585,6 +585,10 @@ let typed file =
   walk iterator;
   print_endline (arr (List.rev !rows))
 
+let interface_imports entries = arr (List.map (fun (name,digest) ->
+  obj ["unit_name",str name; "interface_digest",(match digest with
+    | None -> "null" | Some d -> str (Digest.to_hex d))]) entries)
+
 let imports file =
   let cmi = Cmi_format.read_cmi file in
   let rows = ref [] in
@@ -623,12 +627,12 @@ let imports file =
   signature "" cmi.cmi_sign;
   let self_digest = match List.assoc cmi.cmi_name cmi.cmi_crcs with
     | Some digest -> Digest.to_hex digest | None -> failwith "CMI_SELF_DIGEST_REQUIRED" in
-  print_endline (obj ["unit_name",str cmi.cmi_name; "interface_digest",str self_digest; "descriptors",arr (List.rev !rows)])
+  print_endline (obj ["unit_name",str cmi.cmi_name; "interface_digest",str self_digest;
+    "imports",interface_imports cmi.cmi_crcs; "descriptors",arr (List.rev !rows)])
 
 let compilation file =
   let cmt = Cmt_format.read_cmt file in
-  print_endline (obj ["unit_name",str cmt.cmt_modname; "imports",arr (List.map (fun (name,digest) ->
-    obj ["unit_name",str name; "interface_digest",(match digest with None -> "null" | Some d -> str (Digest.to_hex d))]) cmt.cmt_imports)])
+  print_endline (obj ["unit_name",str cmt.cmt_modname; "imports",interface_imports cmt.cmt_imports])
 
 let () = match Array.to_list Sys.argv with
   | [_; "parse"; file] -> parse file
