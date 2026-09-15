@@ -26,6 +26,15 @@ class DuneContract(unittest.TestCase):
         self.assertNotEqual(mutant.table("contexts")[1]["id"], self.s.positive.table("contexts")[1]["id"])
         self.assertEqual(check(mutant), Rejected("semantic", "WRONG_UNIT_OWNER", subject, fact))
 
+    def test_unit_cannot_use_its_compiled_output_as_its_implementation(self):
+        subject, fact = self.subject["subject_id"], self.subject["fact_id"]
+        self.assertEqual(check_dune(self.s.authority, self.s.observations, self.s.positive, subject), Accepted(subject, (fact,)))
+        wire = self.s.positive.wire()
+        wire["units"][0]["implementation_artifact"] = wire["units"][0]["output_artifact"]
+        forged = strict_contract(relink(wire))
+        self.assertEqual(check_dune(self.s.authority, self.s.observations, forged, subject),
+                         Rejected("semantic", "SOURCE_FACT_MISMATCH", subject, fact))
+
     def test_dune_bytes_and_actual_compiled_units_are_observed(self):
         self.assertEqual(self.s.authority.source("dune_a").data, b"(library (name collision_a) (modules a))\n")
         observed = json.loads(self.s.observations.dune)

@@ -27,11 +27,15 @@ def check_common_inventory(authority, observations, cert):
         return False
     if len(wire["stanzas"]) != 2 or len(wire["artifacts"]) != 4:
         return False
-    for source in (authority.source("collision_a"), authority.source("collision_b")):
+    for library_name in ("collision_a", "collision_b"):
+        source = authority.source(library_name)
         artifacts = [row for row in wire["artifacts"] if row["origin"] == {"kind": "Physical", "source_id": source.wire()["id"]}]
         if len(artifacts) != 1:
             return False
         artifact = artifacts[0]
+        units = [unit for unit in wire["units"] if unit["library_name"] == library_name]
+        if len(units) != 1 or units[0]["implementation_artifact"] != artifact["id"]:
+            return False
         if (artifact["logical_root"], artifact["relative_path"], artifact["bytes"], artifact["sha256"], artifact["mode"]) != (
                 "source", source.mount, len(source.data), source.wire()["sha256"], source.git_mode):
             return False
