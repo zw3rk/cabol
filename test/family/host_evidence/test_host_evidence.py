@@ -77,7 +77,10 @@ class MilestoneA(unittest.TestCase):
         base = {"schema": "host-evidence-bundle-v1", "hosts": []}
         with self.assertRaisesRegex(ValueError, "unknown field"):
             strict_bundle({**base, "invented": True})
-        host = {"schema": "host-evidence-v1", "source": {}, "host_id": "x",
+        host = {"schema": "host-evidence-v1",
+                "source": {"repo_path": "x.ml", "git_mode": "100644",
+                            "git_oid": "c" * 40, "sha256": "b" * 64, "bytes": 0},
+                "host_id": "a" * 64,
                 "nodes": [], "pattern_occurrences": [], "declarations": [],
                 "applications": [], "obligations": []}
         with self.assertRaisesRegex(ValueError, "duplicate"):
@@ -85,7 +88,7 @@ class MilestoneA(unittest.TestCase):
         nested = {"schema": "host-evidence-bundle-v1", "hosts": [{
             **host, "host_id": "a" * 64,
             "source": {"repo_path": "x.ml", "git_mode": "100644",
-                       "git_oid": "oid", "sha256": "b" * 64, "bytes": 0},
+                       "git_oid": "c" * 40, "sha256": "b" * 64, "bytes": 0},
             "nodes": [{"node": {"host": "a" * 64, "path": [],
                                   "constructor": "implementation",
                                   "span": {"start_byte": 0, "end_byte": 0,
