@@ -1,10 +1,9 @@
 import copy, hashlib, sys, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path.insert(0, str(Path(__file__).parents[1] / "r9"))
 from schema import strict_contract
 from mutations import mutate_fact, assert_one_fact_change
-from test_r9_contracts import dune_certificate
+from dune_oracle import dune_certificate
 
 def envelope():
     return {"schema":"host-evidence-h1-contract-v1", "authority_ref":"a"*64, "toolchain_ref":"b"*64,
