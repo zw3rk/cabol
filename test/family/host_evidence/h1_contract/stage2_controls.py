@@ -61,15 +61,30 @@ def exactly_one(rows, diagnostic):
     return rows[0]
 
 
-def selected_typed_use(observed, path, constructor, name, typed_constructor, *, field="identifier"):
+def validate_parse_inventory(parsed):
+    if parsed["addressed_coverage"] != parsed["iterator_coverage"]:
+        raise ValueError("INDEPENDENT_AST_COVERAGE")
+
+
+def selected_typed_use(observed, path, constructor, name, typed_constructor, *, field="identifier", multiplicity=1):
     node = exactly_one([row for row in observed["parse"]["nodes"]
                         if row["path"] == path and row["constructor"] == constructor], "SOURCE_SELECTOR")
     occurrence = exactly_one([row for row in observed["parse"]["names"]
                               if row["owner"] == path and row["field"] == field
                               and row["name"] == name and row["role"] == "use"], "SOURCE_SELECTOR")
-    return exactly_one([row for row in observed["typed"]
-                        if row["constructor"] == typed_constructor and row["span"] == node["span"]
-                        and row["token"] == occurrence["span"] and row["name"] == name], "TYPED_ASSOCIATION")
+    matches = [row for row in observed["typed"]
+               if row["constructor"] == typed_constructor and row["span"] == node["span"]
+               and row["token"] == occurrence["span"] and row["name"] == name]
+    if type(multiplicity) is not int or multiplicity < 1 or len(matches) != multiplicity:
+        raise ValueError("TYPED_ASSOCIATION: " + str(len(matches)))
+    # Some source annotations occur in multiple compiler representations. The
+    # raw witness retains every copy. An explicitly reviewed count and complete
+    # equality are both required before returning their common observation.
+    representations = {json.dumps(row, sort_keys=True, separators=(",", ":")) for row in matches}
+    if len(representations) != 1:
+        raise ValueError("TYPED_COPIES_DISAGREE")
+    common, = representations
+    return json.loads(common)
 
 
 def validate_reviewed_scope(facts, observed):
@@ -78,6 +93,7 @@ def validate_reviewed_scope(facts, observed):
     This validates trusted witness proposals before any candidate exists. It
     neither emits expected answers nor constructs a candidate certificate.
     """
+    validate_parse_inventory(observed["parse"])
     declarations = {row[0]: dict(zip(facts["declaration_columns"], row, strict=True))
                     for row in facts["declarations"]}
     source_name = Path(facts["source"]).name
@@ -117,6 +133,7 @@ def validate_import_references(observed, imported, facts):
     The finite address registry is manually reviewed. Names never select a
     source occurrence or substitute for the registered CMI signature path.
     """
+    validate_parse_inventory(observed["parse"])
     if set(imported) != {row[1] for row in facts["imports"]}:
         raise ValueError("IMPORT_CONTROL_INVENTORY")
     earlier = [{"kind": "open", "path": "Stdlib"}]
@@ -149,6 +166,7 @@ def validate_absence_control(spec, negative, positive):
     if negative["returncode"] != 2 or negative["stdout"] != "" or negative["stderr"] != spec["diagnostic"] or negative["typed"] is not None:
         raise ValueError("PRECISE_ABSENCE_DIAGNOSTIC")
     for side, observed in (("negative", negative), ("positive", positive)):
+        validate_parse_inventory(observed["parse"])
         anchor = spec[side]
         exactly_one([node for node in observed["parse"]["nodes"] if node["path"] == anchor["owner"]
                      and node["constructor"] == anchor["constructor"]], "ABSENCE_SOURCE_ANCHOR")

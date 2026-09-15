@@ -28,6 +28,21 @@ Fresh CMT import digests must equal each pinned CMI's self interface digest.
 That compiler interface digest is retained separately from the full-file
 SHA-256. A schema-valid mutant that conflates the two module names is rejected.
 
+The OCaml 5.3 `value_binding.pvb_constraint` field is observed independently of
+the pattern. For example, the existential `a` annotation at bytes 282–283 in
+`pattern_additions.ml` has the source path
+`structure/5/binding/0/rhs/body/binding/0/constraint/type`. The rejected
+`pattern/type` proposal is retained in red history. Both `Pvc_constraint` and
+the ground/target children of `Pvc_coercion` are traversed. The independent
+Ast_iterator coverage includes core types as well as patterns and expressions,
+so dropping a constraint subtree fails that control.
+
+Some annotations have repeated compiler representations. All raw observations
+are retained. A selector requires the reviewed multiplicity and complete
+equality of every copy; a dropped or conflicting copy is rejected. Compiler
+identity associations use `Ident.same` inside one CMT and preserve source
+origins, without freezing compiler stamps.
+
 Two frozen fixture proposals required compiler-proved corrections. OCaml 5.3.0
 rejects two module declarations with the same name in one structure. The
 original proposals are retained in `syntax/invalid_duplicate_open_modules.ml`

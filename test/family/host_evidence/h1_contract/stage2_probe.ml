@@ -50,6 +50,13 @@ let expr_kind e = match e.pexp_desc with
   | Pexp_pack _ -> "Pexp_pack" | Pexp_open _ -> "Pexp_open" | Pexp_letop _ -> "Pexp_letop"
   | Pexp_extension _ -> "Pexp_extension" | Pexp_unreachable -> "Pexp_unreachable"
 
+let type_kind t = match t.ptyp_desc with
+  | Ptyp_any -> "Ptyp_any" | Ptyp_var _ -> "Ptyp_var" | Ptyp_arrow _ -> "Ptyp_arrow"
+  | Ptyp_tuple _ -> "Ptyp_tuple" | Ptyp_constr _ -> "Ptyp_constr" | Ptyp_object _ -> "Ptyp_object"
+  | Ptyp_class _ -> "Ptyp_class" | Ptyp_alias _ -> "Ptyp_alias" | Ptyp_variant _ -> "Ptyp_variant"
+  | Ptyp_poly _ -> "Ptyp_poly" | Ptyp_package _ -> "Ptyp_package" | Ptyp_extension _ -> "Ptyp_extension"
+  | Ptyp_open _ -> "Ptyp_open"
+
 let parse file =
   let channel = open_in_bin file in
   let lexbuf = Lexing.from_channel channel in
@@ -64,7 +71,7 @@ let parse file =
     if Hashtbl.mem node_paths path then failwith ("DUPLICATE_NODE_ADDRESS: " ^ path);
     Hashtbl.add node_paths path ();
     nodes := obj ["path",str path; "constructor",str kind; "span",span loc; "metadata",string_of_bool metadata] :: !nodes;
-    if String.starts_with ~prefix:"Pexp_" kind || String.starts_with ~prefix:"Ppat_" kind then
+    if String.starts_with ~prefix:"Pexp_" kind || String.starts_with ~prefix:"Ppat_" kind || String.starts_with ~prefix:"Ptyp_" kind then
       coverage := cover kind loc metadata :: !coverage
   in
   let name p f namespace role text loc =
@@ -178,15 +185,19 @@ let parse file =
     opt p "guard" (fun p -> expr p meta) c.pc_guard; expr (field p "rhs") meta c.pc_rhs
   and binding p meta b =
     add p "value_binding" b.pvb_loc meta; attrs p b.pvb_attributes;
-    pat (field p "pattern") meta b.pvb_pat; expr (field p "rhs") meta b.pvb_expr
+    pat (field p "pattern") meta b.pvb_pat;
+    Option.iter (function
+      | Pvc_constraint {locally_abstract_univars; typ=t} ->
+          if locally_abstract_univars <> [] then
+            group p meta false [] (List.mapi (fun i _ -> p, "constraint/univar/" ^ string_of_int i ^ "/name") locally_abstract_univars);
+          list (field p "constraint") "univar" (fun p n -> bind p "name" "type" n) locally_abstract_univars;
+          typ (field p "constraint/type") meta t
+      | Pvc_coercion {ground; coercion} ->
+          opt (field p "constraint") "ground" (fun p -> typ p meta) ground;
+          typ (field p "constraint/coercion") meta coercion) b.pvb_constraint;
+    expr (field p "rhs") meta b.pvb_expr
   and typ p meta t =
-    let kind = match t.ptyp_desc with
-      | Ptyp_any -> "Ptyp_any" | Ptyp_var _ -> "Ptyp_var" | Ptyp_arrow _ -> "Ptyp_arrow"
-      | Ptyp_tuple _ -> "Ptyp_tuple" | Ptyp_constr _ -> "Ptyp_constr" | Ptyp_object _ -> "Ptyp_object"
-      | Ptyp_class _ -> "Ptyp_class" | Ptyp_alias _ -> "Ptyp_alias" | Ptyp_variant _ -> "Ptyp_variant"
-      | Ptyp_poly _ -> "Ptyp_poly" | Ptyp_package _ -> "Ptyp_package" | Ptyp_extension _ -> "Ptyp_extension"
-      | Ptyp_open _ -> "Ptyp_open"
-    in
+    let kind = type_kind t in
     add p kind t.ptyp_loc meta; attrs p t.ptyp_attributes;
     match t.ptyp_desc with
     | Ptyp_any | Ptyp_var _ -> ()
@@ -433,6 +444,7 @@ let parse file =
   let iterator = {base with
     expr = (fun self e -> iterator_rows := cover (expr_kind e) e.pexp_loc !metadata :: !iterator_rows; base.expr self e);
     pat = (fun self p -> iterator_rows := cover (pat_kind p) p.ppat_loc !metadata :: !iterator_rows; base.pat self p);
+    typ = (fun self t -> iterator_rows := cover (type_kind t) t.ptyp_loc !metadata :: !iterator_rows; base.typ self t);
     attribute = (fun self a -> let old = !metadata in metadata := true; base.attribute self a; metadata := old);
     extension = (fun self e -> let old = !metadata in metadata := true; base.extension self e; metadata := old)} in
   (match tree with `Structure xs -> iterator.structure iterator xs | `Signature xs -> iterator.signature iterator xs);
@@ -496,6 +508,8 @@ let typed file =
          let unpack = List.exists (function Typedtree.Tpat_unpack,_,_ -> true | _ -> false) p.pat_extra in
          binding (if unpack then "module" else "value") id n
      | Typedtree.Tpat_alias (_,id,n,_) -> binding "value" id n
+     | Typedtree.Tpat_construct (_,_,_,Some (ids,_)) -> List.iter (fun n ->
+         binding "type" n.txt {n with txt=Ident.name n.txt}) ids
      | _ -> ()); base.pat self p in
   walk {base with pat=collect_pattern; expr=(fun self e ->
     (match e.Typedtree.exp_desc with
