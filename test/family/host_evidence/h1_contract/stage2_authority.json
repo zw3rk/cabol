@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "7ceabf15df81c42b24c4a7dc55e5ce20f98ac830",
-    "tree": "ff2e5a59c83660dff4bf3c91ee081a6c4faa4112"
+    "commit": "05751a69c2fc547694260bd135323ac073798bd3",
+    "tree": "ec81c900f4f01b0989d7e3d6afccce121e3422db"
   },
   "sources": {
     "scope": {
@@ -29,6 +29,22 @@
       "sha256": "c702896da08b8eaeb05296c52a2dd39443549c8c7864f6415ea76405b9f5b879",
       "bytes": 37277,
       "role": "probe"
+    },
+    "defaults": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/ordered_defaults.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "a324c2371b385b08058f9c58fb3d21b1a5809030",
+      "sha256": "4ae0e52576ec885736485fed98a14cdf2247da026eccf2ba660e8d6a08ca4911",
+      "bytes": 148
+    },
+    "defaults_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_defaults_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "0229be079d6222caa15017af9e94239362d59632",
+      "sha256": "813b0b71d9fdf0e5118483a32d2d8589c3ba41ac0753ff1e19c6a35fc8c356b0",
+      "bytes": 3867
     }
   },
   "imports": {
@@ -168,6 +184,11 @@
     "scope": {
       "source": "scope",
       "witness": "scope_decisions",
+      "mode": "typed"
+    },
+    "defaults": {
+      "source": "defaults",
+      "witness": "defaults_decisions",
       "mode": "typed"
     }
   }
