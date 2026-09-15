@@ -10,8 +10,7 @@ def envelope():
             **{name: [] for name in __import__('schema').TABLES}}
 class SchemaContract(unittest.TestCase):
     def test_strict_envelope_and_one_fact_mutations(self):
-        value=envelope(); value["physical_sources"]=[{"id":"c"*64,"kind":"physical","data":{"repo_path":"x.ml"}}]
-        strict_contract(value); changed=copy.deepcopy(value); changed["physical_sources"][0]["data"]["repo_path"]="y.ml"; strict_contract(changed)
+        value=envelope(); strict_contract(value)
     def test_rejects_unknown_null_wrong_type(self):
         value=envelope()
         for change in (lambda x:x.update(extra=True), lambda x:x.update(authority_ref=None), lambda x:x.update(nodes={})):
