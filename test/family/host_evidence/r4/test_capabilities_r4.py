@@ -234,6 +234,7 @@ def positive(case: str, check_decision: bool = True) -> None:
     derived_id = declaration_identity(
         host["host_id"], namespace, owner, role, occurrences)
     assert declaration_id == derived_id, (case, declaration_id, derived_id)
+    assert_reference_decision(host, case)
     assert declaration["origin"]["owner_node"]["host"] == host["host_id"]
     assert_node_reference(host, declaration["origin"]["owner_node"])
     for occurrence in declaration["origin"]["name_occurrences"]:
@@ -297,6 +298,14 @@ def assert_capability_decision(host: dict, case: str) -> None:
     assert actual == expected, (case, actual, expected)
 
 
+def assert_reference_decision(host: dict, case: str) -> None:
+    did, name, namespace, _, _ = DECLARATIONS[case]
+    declaration = next(d for d in host["declarations"] if d["id"] == did)
+    assert declaration["name"] == name
+    assert declaration["namespace"] == namespace
+    assert declaration["origin"]["owner_node"]["host"] == host["host_id"]
+
+
 def negative(case: str) -> None:
     relative, constructors, _ = CASES[case]
     value = emit(relative)
@@ -307,9 +316,8 @@ def negative(case: str) -> None:
     # Pair the declaration mutation with the exact future visibility oracle.
     # The report remains valid H1 schema while the local decision oracle must
     # reject the changed selected fact.
-    expected_name = DECLARATIONS[case][1]
     try:
-        assert target["name"] == expected_name
+        assert_reference_decision(host, case)
         decision_rejected = False
     except AssertionError:
         decision_rejected = True
