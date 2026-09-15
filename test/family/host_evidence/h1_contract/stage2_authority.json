@@ -1,0 +1,168 @@
+{
+  "stage": 2,
+  "complete_h1": false,
+  "pin": {
+    "commit": "fabe2a249c49fa5af0208fe3d592e482786aef32",
+    "tree": "f4b7a5f4a8e26218d301a494c9867e2189cb3c66"
+  },
+  "sources": {
+    "scope": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/scope_cases.ml",
+      "git_mode": "100644",
+      "git_oid": "c3ba38dac34f55de51b5af635434925242200b0e",
+      "sha256": "48807b8e54e7cdef7bcd8c571066ce81c6f8b2e6997d77b6a434d184da23e873",
+      "bytes": 461,
+      "role": "source"
+    },
+    "scope_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_scope_decisions.json",
+      "git_mode": "100644",
+      "git_oid": "56bcb72c6371550978f8df680c6b01babe2d63f4",
+      "sha256": "1ad5ed6953add1358f93ce74e5f4dacf5e4c05c3c998b435caaeb79112ca828b",
+      "bytes": 12703,
+      "role": "witness"
+    },
+    "probe": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_probe.ml",
+      "git_mode": "100644",
+      "git_oid": "f83cd946459e51f18bbbbe57ab27a22fbe389bb1",
+      "sha256": "88f5191a3126cf081e7b4a3676ea213f1b4a75c2914d7a9c042e45c459fc05d9",
+      "bytes": 36481,
+      "role": "probe"
+    }
+  },
+  "imports": {
+    "Stdlib": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib.mli",
+        "sha256": "fe7f39e646a1c661b8bb561d972f98ab153475450215e7ef347da651e4f48840",
+        "bytes": 55265,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib.cmi",
+        "sha256": "2573f3320c96b1c56fd6f1f0635e518a6d3c5b64bb1f14b788eba0a790d02784",
+        "bytes": 37997,
+        "mode": "100644"
+      }
+    },
+    "Map": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/map.mli",
+        "sha256": "84e328ec4d0441f3d42cf28e3d0ad98c50cd85a4243d6668a8b0f8e56af50cc3",
+        "bytes": 15184,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Map.cmi",
+        "sha256": "431595041be37ba96caaf6960c870f3c4f03a0cfdf850beb128eb602e6763a7c",
+        "bytes": 14083,
+        "mode": "100644"
+      }
+    },
+    "Set": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/set.mli",
+        "sha256": "df21618343cef60d9d1c3853aa24770c0fcbccfb993fc7de1518d1fae632e1dc",
+        "bytes": 12099,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Set.cmi",
+        "sha256": "bf47c4aa3515f6ca4ff9989894a1763d8223e667e50e19cacf469e077c4e8c2e",
+        "bytes": 10825,
+        "mode": "100644"
+      }
+    },
+    "String": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/string.mli",
+        "sha256": "a98dd0b675ba221e9380fc1700eb4646a0f3111de99d54a38d441170a1e0dc88",
+        "bytes": 17405,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__String.cmi",
+        "sha256": "f37663eb690814a65bf38ab645247176a575f586ae94a2899172f02a5d378b04",
+        "bytes": 10050,
+        "mode": "100644"
+      }
+    },
+    "Int": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/int.mli",
+        "sha256": "79213c47e72ff62b600da02d45698975d67baee4720eb8febce7f13508c12192",
+        "bytes": 6176,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Int.cmi",
+        "sha256": "7dbf89c4c031a59f9237cba68c01756fa3cd038bf462d6bd6f4a294d75af6e65",
+        "bytes": 3698,
+        "mode": "100644"
+      }
+    },
+    "Effect": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/effect.mli",
+        "sha256": "9d832882a1f344698bcaef53e5727b370a5b859cab666ad915b950734c6fe6d7",
+        "bytes": 5791,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Effect.cmi",
+        "sha256": "651a43c99399a53801529979e88ee0823a103c8be6b42a572eba59920f2baab0",
+        "bytes": 4096,
+        "mode": "100644"
+      }
+    },
+    "List": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/list.mli",
+        "sha256": "c7f15edf8bafb77a1d2d02e98ee669a1b4ed075aca54fee3641e0b06aad56b24",
+        "bytes": 18017,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__List.cmi",
+        "sha256": "fdb911033b989bf97baed43931fd4dfb186ae898250f6b18ab27ce52ba129be9",
+        "bytes": 12062,
+        "mode": "100644"
+      }
+    }
+  },
+  "toolchain": {
+    "version": "5.3.0",
+    "ocamlc": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlc.opt",
+      "sha256": "408bd95ba711df05007179fef9e303fc09ea9eb05708501d88b97d6250af3035",
+      "bytes": 10970224,
+      "mode": "100755"
+    },
+    "parsetree": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/compiler-libs/parsetree.mli",
+      "sha256": "588608e68c4e1828463ef90f312231ceedf98b3703cedf41598ac766841d8133",
+      "bytes": 42021,
+      "mode": "100644"
+    },
+    "typedtree": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/compiler-libs/typedtree.mli",
+      "sha256": "064a6146c5ac908ad6f335784634f394fd21ff0601029a42f2a1fc3ad5b30458",
+      "bytes": 29316,
+      "mode": "100644"
+    },
+    "compiler_library": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/compiler-libs/ocamlcommon.cma",
+      "sha256": "57f79f16ab4ed378d5ef571730ed11c7b8fbf53d7f40641da81acba0032ece53",
+      "bytes": 20205029,
+      "mode": "100644"
+    }
+  },
+  "fixtures": {
+    "scope": {
+      "source": "scope",
+      "witness": "scope_decisions",
+      "mode": "typed"
+    }
+  }
+}
