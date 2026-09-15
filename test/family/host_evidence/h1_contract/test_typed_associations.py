@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+import copy
 
 from source_oracle import HERE
 from stage2_controls import compile_probe, observe_source, selected_typed_use
@@ -51,6 +52,30 @@ class TypedAssociations(unittest.TestCase):
         imported["Map"]["unit_name"] = "Map"
         with self.assertRaisesRegex(ValueError, "COMPILED_IMPORT_NAME"):
             validate_import_references(observed, imported, facts)
+
+    def test_existential_annotation_requires_every_reviewed_compiler_copy(self):
+        observed = observe_source(self.probe, HERE / "syntax/pattern_additions.ml", self.scratch)
+        arguments = ("structure/5/binding/0/rhs/body/binding/0/pattern/type", "Ptyp_constr", "a", "Ttyp_constr")
+        use = selected_typed_use(observed, *arguments, field="type", multiplicity=2)
+        self.assertEqual(use["declaration"], {"source": "pattern_additions.ml", "span": [256,257,False]})
+        self.assertEqual(sum(row == {"kind":"type","name":"a","source":"pattern_additions.ml","span":[256,257,False]}
+                             for row in use["environment"]), 2)
+        indexes = [i for i, row in enumerate(observed["typed"]) if row["constructor"] == "Ttyp_constr" and row["token"] == [282,283,False]]
+        self.assertEqual(len(indexes), 2)
+        dropped = copy.deepcopy(observed)
+        dropped["typed"].pop(indexes[-1])
+        with self.assertRaisesRegex(ValueError, "TYPED_ASSOCIATION"):
+            selected_typed_use(dropped, *arguments, field="type", multiplicity=2)
+        changed_second = copy.deepcopy(observed)
+        changed_second["typed"][indexes[-1]]["declaration"]["span"] = [0,36,False]
+        with self.assertRaisesRegex(ValueError, "TYPED_COPIES_DISAGREE"):
+            selected_typed_use(changed_second, *arguments, field="type", multiplicity=2)
+
+    def test_existential_binding_is_associated_by_type_identity(self):
+        observed = observe_source(self.probe, HERE / "syntax/pattern_additions.ml", self.scratch)
+        use = selected_typed_use(observed, "structure/5/binding/0/rhs/parameter/0/pattern/argument/type", "Ptyp_constr", "a", "Ttyp_constr", field="type")
+        self.assertEqual(use["binding_occurrences"], [
+            {"namespace":"type","name":"a","source":"pattern_additions.ml","span":[256,257,False]}])
 
 
 if __name__ == "__main__":
