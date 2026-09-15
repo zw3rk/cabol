@@ -55,6 +55,13 @@ class Stage1Authority(unittest.TestCase):
         with self.assertRaises(ValueError):
             Rejected("authority", "CODE", "subject", "fact")
 
+    def test_typed_witness_registers_the_actual_selected_environment(self):
+        facts = json.loads((HERE / "source_facts.json").read_bytes())
+        self.assertEqual(facts["typed"].get("environment"), [
+            {"name": "direct", "declaration": [4, 10, False]},
+            {"name": "other", "declaration": [19, 24, False]},
+        ])
+
     def test_stage1_manifest_counts_are_separate_and_explicit(self):
         manifest = json.loads((HERE / "stage1_manifest.json").read_bytes())
         self.assertEqual(manifest["stage"], 1)
