@@ -12,11 +12,16 @@ def dune_certificate():
             "generated":{"input":SOURCE,"recipe":"copy input to output","output":"generated.ml"},
             "flags":["-w","-27"],
             "installed_command":{"argv":["ocamlc","-c","client.ml"],"input":"client.ml","output":"client.cmo"}}
+from checker_contract import Accepted, Rejected
 def check_dune(authority, observations, cert, selection):
-    if cert["source"] != selection["source"]: raise AssertionError("WRONG_UNIT_OWNER")
+    if selection not in authority["fixtures"]["dune"]:
+        return Rejected("selection", "UNREGISTERED_FIXTURE", selection, selection)
+    expected = authority["fixtures"]["dune"][selection]
+    if cert.get("source") != expected["source"]:
+        return Rejected("semantic", "WRONG_UNIT_OWNER", selection, expected["fact_id"])
     for field, code in (("wrapper", "WRONG_WRAPPER_VIEW"), ("private_module", "WRONG_PRIVATE_VISIBILITY"),
                         ("interface_exports", "WRONG_INTERFACE_EXPORT"), ("copy", "WRONG_COPY_ORIGIN"),
                         ("generated", "WRONG_GENERATED_RECIPE"), ("flags", "WRONG_EFFECTIVE_FLAGS"),
                         ("installed_command", "WRONG_COMMAND_ARGV")):
-        if cert[field] != selection[field]: raise AssertionError(code)
-    return True
+        if cert.get(field) != expected.get(field): return Rejected("semantic", code, selection, expected["fact_id"])
+    return Accepted(selection, ())
