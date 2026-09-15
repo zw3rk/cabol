@@ -50,6 +50,23 @@ class CompilerEnvironments(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "COMPILER_ENVIRONMENT_ORIGIN"):
             validate_compiler_environments(wrong, observed)
 
+    def test_same_source_repeat_requires_an_explicit_copy_origin(self):
+        from compiler_environments import validate_compiler_environments
+        facts, observed = self.prepared("existential")
+        result = validate_compiler_environments(facts, observed)["local_annotation"]
+        self.assertEqual([entry["kind"] for entry in result[6:8]], ["Source", "CompilerCopy"])
+        self.assertEqual(result[7]["source_entry"], 6)
+        self.assertEqual(result[6]["observation"], result[7]["observation"])
+        for alias in (False, True):
+            wrong = copy.deepcopy(facts)
+            binding = "existential_a"
+            if alias:
+                binding = "same_occurrence_different_key"
+                wrong["bindings"][binding] = copy.deepcopy(wrong["bindings"]["existential_a"])
+            wrong["environments"]["local_annotation"][7] = {"kind": "Source", "binding": binding}
+            with self.subTest(alias=alias), self.assertRaisesRegex(ValueError, "^COMPILER_COPY_REQUIRED$"):
+                validate_compiler_environments(wrong, observed)
+
 
 if __name__ == "__main__":
     unittest.main()
