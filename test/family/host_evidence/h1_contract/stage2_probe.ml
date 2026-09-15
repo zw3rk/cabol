@@ -54,7 +54,9 @@ let parse file =
   let channel = open_in_bin file in
   let lexbuf = Lexing.from_channel channel in
   Location.init lexbuf file;
-  let tree = Fun.protect ~finally:(fun () -> close_in channel) (fun () -> Parse.implementation lexbuf) in
+  let tree = Fun.protect ~finally:(fun () -> close_in channel) (fun () ->
+    if Filename.check_suffix file ".mli" then `Signature (Parse.interface lexbuf)
+    else `Structure (Parse.implementation lexbuf)) in
   let nodes = ref [] and names = ref [] and applications = ref [] and coverage = ref [] in
   let cover kind loc metadata = obj ["constructor",str kind; "span",span loc; "metadata",string_of_bool metadata] in
   let add path kind loc metadata =
@@ -78,7 +80,7 @@ let parse file =
     | PStr xs -> structure p true xs
     | PTyp t -> typ (field p "type") true t
     | PPat (q,e) -> pat (field p "pattern") true q; opt p "guard" (fun p -> expr p true) e
-    | PSig _ -> failwith "UNREGISTERED_FORM: metadata signature"
+    | PSig xs -> signature p true xs
   and extension p (n,v) = name p "extension" "metadata" "extension" n.txt n.loc; payload (field p "payload") v
   and pat p meta q =
     add p (pat_kind q) q.ppat_loc meta;
@@ -150,8 +152,12 @@ let parse file =
           pat (field p "pattern") meta b.pbop_pat; expr (field p "rhs") meta b.pbop_exp) (let_::ands);
         ex "body" body
     | Pexp_extension e -> extension p e
-    | Pexp_letmodule _ | Pexp_letexception _ | Pexp_object _ | Pexp_pack _ | Pexp_open _ ->
-        failwith ("UNREGISTERED_FORM: " ^ expr_kind e)
+    | Pexp_letmodule (n,m,b) -> Option.iter (fun txt -> bind p "name" "module" {n with txt}) n.txt;
+        mod_expr (field p "module") meta m; ex "body" b
+    | Pexp_letexception (d,b) -> extension_decl (field p "exception") meta d; ex "body" b
+    | Pexp_pack m -> mod_expr (field p "module") meta m
+    | Pexp_open (o,b) -> open_decl (field p "open") meta o; ex "body" b
+    | Pexp_object s -> class_structure p meta s
   and case p meta c =
     add p "case" {c.pc_lhs.ppat_loc with loc_end=c.pc_rhs.pexp_loc.loc_end} meta;
     pat (field p "pattern") meta c.pc_lhs;
@@ -209,6 +215,172 @@ let parse file =
     match e.pext_kind with
     | Pext_decl (_,args,result) -> arguments p meta args; opt p "result" (fun p -> typ p meta) result
     | Pext_rebind n -> use p "constructor" "constructor" n
+  and mod_expr p meta m =
+    attrs p m.pmod_attributes;
+    let kind = match m.pmod_desc with
+      | Pmod_ident _ -> "Pmod_ident" | Pmod_structure _ -> "Pmod_structure"
+      | Pmod_functor _ -> "Pmod_functor" | Pmod_apply _ -> "Pmod_apply"
+      | Pmod_apply_unit _ -> "Pmod_apply_unit" | Pmod_constraint _ -> "Pmod_constraint"
+      | Pmod_unpack _ -> "Pmod_unpack" | Pmod_extension _ -> "Pmod_extension" in
+    add p kind m.pmod_loc meta;
+    match m.pmod_desc with
+    | Pmod_ident n -> use p "identifier" "module" n
+    | Pmod_structure xs -> structure p meta xs
+    | Pmod_functor (parameter,b) -> functor_param (field p "parameter") meta m.pmod_loc parameter;
+        mod_expr (field p "body") meta b
+    | Pmod_apply (f,a) -> mod_expr (field p "functor") meta f; mod_expr (field p "argument") meta a
+    | Pmod_apply_unit f -> mod_expr (field p "functor") meta f
+    | Pmod_constraint (m,t) -> mod_expr (field p "expression") meta m; mod_type (field p "type") meta t
+    | Pmod_unpack e -> expr (field p "expression") meta e
+    | Pmod_extension e -> extension p e
+  and mod_type p meta m =
+    attrs p m.pmty_attributes;
+    let kind = match m.pmty_desc with
+      | Pmty_ident _ -> "Pmty_ident" | Pmty_signature _ -> "Pmty_signature"
+      | Pmty_functor _ -> "Pmty_functor" | Pmty_with _ -> "Pmty_with"
+      | Pmty_typeof _ -> "Pmty_typeof" | Pmty_extension _ -> "Pmty_extension" | Pmty_alias _ -> "Pmty_alias" in
+    add p kind m.pmty_loc meta;
+    match m.pmty_desc with
+    | Pmty_ident n -> use p "module_type" "module_type" n
+    | Pmty_alias n -> use p "module" "module" n
+    | Pmty_signature xs -> signature p meta xs
+    | Pmty_functor (parameter,b) -> functor_param (field p "parameter") meta m.pmty_loc parameter;
+        mod_type (field p "body") meta b
+    | Pmty_with (t,cs) -> mod_type (field p "type") meta t;
+        list p "constraint" (fun p -> with_constraint p meta) cs
+    | Pmty_typeof m -> mod_expr (field p "module") meta m
+    | Pmty_extension e -> extension p e
+  and functor_param p meta loc = function
+    | Unit -> add p "functor_unit" loc meta
+    | Named (n,t) -> add p "functor_named" {n.loc with loc_end=t.pmty_loc.loc_end} meta;
+        Option.iter (fun txt -> bind p "name" "module" {n with txt}) n.txt;
+        mod_type (field p "type") meta t
+  and with_constraint p meta c =
+    match c with
+    | Pwith_type (n,d) | Pwith_typesubst (n,d) ->
+        add p (match c with Pwith_type _ -> "Pwith_type" | _ -> "Pwith_typesubst")
+          {n.loc with loc_end=d.ptype_loc.loc_end} meta;
+        use p "type" "type" n; type_decl (field p "declaration") meta d
+    | Pwith_module (a,b) | Pwith_modsubst (a,b) ->
+        add p (match c with Pwith_module _ -> "Pwith_module" | _ -> "Pwith_modsubst")
+          {a.loc with loc_end=b.loc.loc_end} meta;
+        use p "formal" "module" a; use p "actual" "module" b
+    | Pwith_modtype (n,t) | Pwith_modtypesubst (n,t) ->
+        add p (match c with Pwith_modtype _ -> "Pwith_modtype" | _ -> "Pwith_modtypesubst")
+          {n.loc with loc_end=t.pmty_loc.loc_end} meta;
+        use p "module_type" "module_type" n; mod_type (field p "type") meta t
+  and mod_binding p meta b =
+    add p "module_binding" b.pmb_loc meta;
+    Option.iter (fun txt -> bind p "name" "module" {b.pmb_name with txt}) b.pmb_name.txt;
+    mod_expr (field p "body") meta b.pmb_expr; attrs p b.pmb_attributes
+  and mod_declaration p meta d =
+    add p "module_declaration" d.pmd_loc meta;
+    Option.iter (fun txt -> bind p "name" "module" {d.pmd_name with txt}) d.pmd_name.txt;
+    mod_type (field p "type") meta d.pmd_type; attrs p d.pmd_attributes
+  and modtype_decl p meta d =
+    add p "module_type_declaration" d.pmtd_loc meta; bind p "name" "module_type" d.pmtd_name;
+    opt p "type" (fun p -> mod_type p meta) d.pmtd_type; attrs p d.pmtd_attributes
+  and open_decl p meta o =
+    add p "open_declaration" o.popen_loc meta; attrs p o.popen_attributes;
+    mod_expr (field p "module") meta o.popen_expr
+  and open_desc p meta o =
+    add p "open_description" o.popen_loc meta; attrs p o.popen_attributes;
+    use p "module" "module" o.popen_expr
+  and value_desc p meta d =
+    add p "value_description" d.pval_loc meta; bind p "name" "value" d.pval_name;
+    typ (field p "type") meta d.pval_type; attrs p d.pval_attributes
+  and class_expr p meta c =
+    let kind = match c.pcl_desc with
+      | Pcl_constr _ -> "Pcl_constr" | Pcl_structure _ -> "Pcl_structure" | Pcl_fun _ -> "Pcl_fun"
+      | Pcl_apply _ -> "Pcl_apply" | Pcl_let _ -> "Pcl_let" | Pcl_constraint _ -> "Pcl_constraint"
+      | Pcl_extension _ -> "Pcl_extension" | Pcl_open _ -> "Pcl_open" in
+    add p kind c.pcl_loc meta; attrs p c.pcl_attributes;
+    match c.pcl_desc with
+    | Pcl_constr (n,ts) -> use p "class" "class" n; list p "argument" (fun p -> typ p meta) ts
+    | Pcl_structure s -> class_structure p meta s
+    | Pcl_fun (_,d,q,b) -> opt p "default" (fun p -> expr p meta) d; pat (field p "pattern") meta q;
+        class_expr (field p "body") meta b
+    | Pcl_apply (f,args) -> class_expr (field p "callee") meta f;
+        list p "argument" (fun p (_,e) -> expr p meta e) args
+    | Pcl_let (_,bs,b) -> list p "binding" (fun p -> binding p meta) bs; class_expr (field p "body") meta b
+    | Pcl_constraint (c,t) -> class_expr (field p "expression") meta c; class_type (field p "type") meta t
+    | Pcl_open (o,c) -> open_desc (field p "open") meta o; class_expr (field p "body") meta c
+    | Pcl_extension e -> extension p e
+  and class_structure p meta s =
+    pat (field p "self") meta s.pcstr_self;
+    list p "field" (fun p f ->
+      let kind = match f.pcf_desc with
+        | Pcf_inherit _ -> "Pcf_inherit" | Pcf_val _ -> "Pcf_val" | Pcf_method _ -> "Pcf_method"
+        | Pcf_constraint _ -> "Pcf_constraint" | Pcf_initializer _ -> "Pcf_initializer"
+        | Pcf_attribute _ -> "Pcf_attribute" | Pcf_extension _ -> "Pcf_extension" in
+      add p kind f.pcf_loc meta; attrs p f.pcf_attributes;
+      match f.pcf_desc with
+      | Pcf_inherit (_,c,n) -> class_expr (field p "class") meta c; Option.iter (bind p "alias" "value") n
+      | Pcf_val (n,_,k) -> bind p "name" "instance_variable" n; class_field_kind p meta k
+      | Pcf_method (n,_,k) -> bind p "name" "method" n; class_field_kind p meta k
+      | Pcf_constraint (a,b) -> typ (field p "left") meta a; typ (field p "right") meta b
+      | Pcf_initializer e -> expr (field p "expression") meta e
+      | Pcf_attribute a -> attrs p [a]
+      | Pcf_extension e -> extension p e) s.pcstr_fields
+  and class_field_kind p meta = function
+    | Cfk_virtual t -> typ (field p "type") meta t
+    | Cfk_concrete (_,e) -> expr (field p "value") meta e
+  and class_type p meta c =
+    let kind = match c.pcty_desc with Pcty_constr _ -> "Pcty_constr" | Pcty_signature _ -> "Pcty_signature"
+      | Pcty_arrow _ -> "Pcty_arrow" | Pcty_extension _ -> "Pcty_extension" | Pcty_open _ -> "Pcty_open" in
+    add p kind c.pcty_loc meta; attrs p c.pcty_attributes;
+    match c.pcty_desc with
+    | Pcty_constr (n,ts) -> use p "class_type" "class_type" n; list p "argument" (fun p -> typ p meta) ts
+    | Pcty_arrow (_,t,c) -> typ (field p "argument") meta t; class_type (field p "body") meta c
+    | Pcty_open (o,c) -> open_desc (field p "open") meta o; class_type (field p "body") meta c
+    | Pcty_extension e -> extension p e
+    | Pcty_signature s -> typ (field p "self") meta s.pcsig_self;
+        list p "field" (fun p f -> attrs p f.pctf_attributes;
+          let kind = match f.pctf_desc with Pctf_inherit _ -> "Pctf_inherit" | Pctf_val _ -> "Pctf_val"
+            | Pctf_method _ -> "Pctf_method" | Pctf_constraint _ -> "Pctf_constraint" | Pctf_attribute _ -> "Pctf_attribute"
+            | Pctf_extension _ -> "Pctf_extension" in
+          add p kind f.pctf_loc meta;
+          match f.pctf_desc with
+          | Pctf_inherit c -> class_type (field p "inherit") meta c
+          | Pctf_val (n,_,_,t) -> bind p "name" "instance_variable" n; typ (field p "type") meta t
+          | Pctf_method (n,_,_,t) -> bind p "name" "method" n; typ (field p "type") meta t
+          | Pctf_constraint (a,b) -> typ (field p "left") meta a; typ (field p "right") meta b
+          | Pctf_attribute a -> attrs p [a]
+          | Pctf_extension e -> extension p e) s.pcsig_fields
+  and class_decl p meta d =
+    add p "class_declaration" d.pci_loc meta; bind p "name" "class" d.pci_name;
+    list p "parameter" (fun p (t,_) -> typ p meta t) d.pci_params;
+    class_expr (field p "body") meta d.pci_expr; attrs p d.pci_attributes
+  and class_type_decl p meta d =
+    add p "class_type_declaration" d.pci_loc meta; bind p "name" "class_type" d.pci_name;
+    list p "parameter" (fun p (t,_) -> typ p meta t) d.pci_params;
+    class_type (field p "type") meta d.pci_expr; attrs p d.pci_attributes
+  and signature p meta xs = list p "signature" (fun p i ->
+    let kind = match i.psig_desc with
+      | Psig_value _ -> "Psig_value" | Psig_type _ -> "Psig_type" | Psig_typesubst _ -> "Psig_typesubst"
+      | Psig_typext _ -> "Psig_typext" | Psig_exception _ -> "Psig_exception" | Psig_module _ -> "Psig_module"
+      | Psig_modsubst _ -> "Psig_modsubst" | Psig_recmodule _ -> "Psig_recmodule" | Psig_modtype _ -> "Psig_modtype"
+      | Psig_modtypesubst _ -> "Psig_modtypesubst" | Psig_open _ -> "Psig_open" | Psig_include _ -> "Psig_include"
+      | Psig_class _ -> "Psig_class" | Psig_class_type _ -> "Psig_class_type" | Psig_attribute _ -> "Psig_attribute"
+      | Psig_extension _ -> "Psig_extension" in
+    add p kind i.psig_loc meta;
+    match i.psig_desc with
+    | Psig_value d -> value_desc (field p "value") meta d
+    | Psig_type (_,ds) | Psig_typesubst ds -> list p "type" (fun p -> type_decl p meta) ds
+    | Psig_module d -> mod_declaration (field p "module") meta d
+    | Psig_recmodule ds -> list p "module" (fun p -> mod_declaration p meta) ds
+    | Psig_modtype d | Psig_modtypesubst d -> modtype_decl (field p "module_type") meta d
+    | Psig_modsubst d -> bind p "name" "module" d.pms_name; use p "manifest" "module" d.pms_manifest; attrs p d.pms_attributes
+    | Psig_open o -> open_desc (field p "open") meta o
+    | Psig_include i -> add (field p "include") "include_description" i.pincl_loc meta;
+        mod_type (field p "include/type") meta i.pincl_mod; attrs p i.pincl_attributes
+    | Psig_attribute a -> attrs p [a]
+    | Psig_extension (e,ats) -> extension p e; attrs p ats
+    | Psig_exception e -> extension_decl (field p "exception") meta e.ptyexn_constructor; attrs p e.ptyexn_attributes
+    | Psig_typext e -> use p "type" "type" e.ptyext_path;
+        list p "constructor" (fun p -> extension_decl p meta) e.ptyext_constructors;
+        list p "parameter" (fun p (t,_) -> typ p meta t) e.ptyext_params; attrs p e.ptyext_attributes
+    | Psig_class ds | Psig_class_type ds -> list p "class" (fun p -> class_type_decl p meta) ds) xs
   and structure p meta xs = list p "structure" (fun p i ->
     match i.pstr_desc with
     | Pstr_value (_,bs) -> add p "Pstr_value" i.pstr_loc meta; list p "binding" (fun p -> binding p meta) bs
@@ -219,9 +391,19 @@ let parse file =
     | Pstr_typext e -> add p "Pstr_typext" i.pstr_loc meta; use p "type" "type" e.ptyext_path;
         list p "constructor" (fun p -> extension_decl p meta) e.ptyext_constructors;
         list p "parameter" (fun p (t,_) -> typ p meta t) e.ptyext_params; attrs p e.ptyext_attributes
-    | _ -> failwith "UNREGISTERED_FORM: structure item") xs
+    | Pstr_module b -> add p "Pstr_module" i.pstr_loc meta; mod_binding (field p "module") meta b
+    | Pstr_recmodule bs -> add p "Pstr_recmodule" i.pstr_loc meta; list p "module" (fun p -> mod_binding p meta) bs
+    | Pstr_modtype d -> add p "Pstr_modtype" i.pstr_loc meta; modtype_decl (field p "module_type") meta d
+    | Pstr_open o -> add p "Pstr_open" i.pstr_loc meta; open_decl (field p "open") meta o
+    | Pstr_include i -> add p "Pstr_include" i.pincl_loc meta;
+        add (field p "include") "include_declaration" i.pincl_loc meta;
+        mod_expr (field p "include/module") meta i.pincl_mod; attrs p i.pincl_attributes
+    | Pstr_primitive d -> add p "Pstr_primitive" i.pstr_loc meta; value_desc (field p "value") meta d
+    | Pstr_extension (e,ats) -> add p "Pstr_extension" i.pstr_loc meta; extension p e; attrs p ats
+    | Pstr_class ds -> add p "Pstr_class" i.pstr_loc meta; list p "class" (fun p -> class_decl p meta) ds
+    | Pstr_class_type ds -> add p "Pstr_class_type" i.pstr_loc meta; list p "class_type" (fun p -> class_type_decl p meta) ds) xs
   in
-  structure "" false tree;
+  (match tree with `Structure xs -> structure "" false xs | `Signature xs -> signature "" false xs);
   (* Separate stock iterator, including metadata, checks coverage multiplicity.
      This intentionally does not reuse the addressed traversal. *)
   let iterator_rows = ref [] and metadata = ref false in
@@ -231,7 +413,7 @@ let parse file =
     pat = (fun self p -> iterator_rows := cover (pat_kind p) p.ppat_loc !metadata :: !iterator_rows; base.pat self p);
     attribute = (fun self a -> let old = !metadata in metadata := true; base.attribute self a; metadata := old);
     extension = (fun self e -> let old = !metadata in metadata := true; base.extension self e; metadata := old)} in
-  iterator.structure iterator tree;
+  (match tree with `Structure xs -> iterator.structure iterator xs | `Signature xs -> iterator.signature iterator xs);
   print_endline (obj ["nodes",arr (List.rev !nodes); "names",arr (List.rev !names);
     "applications",arr (List.rev !applications); "addressed_coverage",arr (List.sort compare !coverage);
     "iterator_coverage",arr (List.sort compare !iterator_rows)])
@@ -261,13 +443,16 @@ let environment source env =
   in arr (walk (Env.summary env))
 
 let typed file =
+  Compmisc.init_path ();
   let rows = ref [] in
-  let observe constructor loc name path declaration env =
+  let observe ?(namespace="value") constructor loc name path declaration env =
     rows := obj ["constructor",str constructor; "span",span loc; "name",str (lid name.txt);
       "token",span name.loc; "path",str (Path.name path); "declaration",located declaration;
+      "namespace",str namespace;
       "environment",environment name.loc.Location.loc_start.Lexing.pos_fname env] :: !rows
   in
   let base = Tast_iterator.default_iterator in
+  let restored env = Envaux.env_of_only_summary env in
   let iterator = {base with expr = (fun self e ->
     (match e.Typedtree.exp_desc with
      | Typedtree.Texp_ident (p,n,d) -> observe "Texp_ident" e.exp_loc n p d.Types.val_loc e.exp_env
@@ -275,7 +460,29 @@ let typed file =
          let n = b.Typedtree.bop_op_name in
          observe "binding_op" b.bop_loc {n with txt=Longident.Lident n.txt}
            b.bop_op_path b.bop_op_val.Types.val_loc e.exp_env) (let_::ands)
-     | _ -> ()); base.expr self e)} in
+     | Typedtree.Texp_instvar (_,p,n) -> observe ~namespace:"instance_variable" "Texp_instvar" e.exp_loc
+         {n with txt=Longident.Lident n.txt} p (Env.find_value p (restored e.exp_env)).Types.val_loc e.exp_env
+     | Typedtree.Texp_new (p,n,d) -> observe ~namespace:"class" "Texp_new" e.exp_loc n p d.Types.cty_loc e.exp_env
+     | _ -> ()); base.expr self e);
+    module_expr = (fun self m ->
+      (match m.Typedtree.mod_desc with
+       | Typedtree.Tmod_ident (p,n) -> observe ~namespace:"module" "Tmod_ident" m.mod_loc n p
+           (Env.find_module p (restored m.mod_env)).Types.md_loc m.mod_env
+       | _ -> ()); base.module_expr self m);
+    module_type = (fun self m ->
+      (match m.Typedtree.mty_desc with
+       | Typedtree.Tmty_ident (p,n) -> observe ~namespace:"module_type" "Tmty_ident" m.mty_loc n p
+           (Env.find_modtype p (restored m.mty_env)).Types.mtd_loc m.mty_env
+       | Typedtree.Tmty_alias (p,n) -> observe ~namespace:"module" "Tmty_alias" m.mty_loc n p
+           (Env.find_module p (restored m.mty_env)).Types.md_loc m.mty_env
+       | _ -> ()); base.module_type self m);
+    typ = (fun self t ->
+      (match t.Typedtree.ctyp_desc with
+       | Typedtree.Ttyp_constr (p,n,_) -> observe ~namespace:"type" "Ttyp_constr" t.ctyp_loc n p
+           (Env.find_type p (restored t.ctyp_env)).Types.type_loc t.ctyp_env
+       | Typedtree.Ttyp_package k -> observe ~namespace:"module_type" "Ttyp_package" t.ctyp_loc k.pack_txt k.pack_path
+           (Env.find_modtype k.pack_path (restored t.ctyp_env)).Types.mtd_loc t.ctyp_env
+       | _ -> ()); base.typ self t)} in
   (match (Cmt_format.read_cmt file).cmt_annots with
    | Cmt_format.Implementation tree -> iterator.structure iterator tree
    | Cmt_format.Interface tree -> iterator.signature iterator tree

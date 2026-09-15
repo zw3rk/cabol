@@ -36,8 +36,22 @@ def observe_source(probe, source, scratch):
     materialized.write_bytes(Path(source).read_bytes())
     parsed = json.loads(command([probe, "parse", materialized.name], directory))
     command([OCAMLC, "-w", "-a", "-bin-annot", "-c", materialized.name], directory)
-    typed = json.loads(command([probe, "typed", materialized.with_suffix(".cmt").name], directory))
+    annotation = ".cmti" if materialized.suffix == ".mli" else ".cmt"
+    typed = json.loads(command([probe, "typed", materialized.with_suffix(annotation).name], directory))
     return {"parse": parsed, "typed": typed}
+
+
+def observe_absence(probe, source, scratch):
+    directory = Path(tempfile.mkdtemp(prefix=Path(source).stem + "-", dir=scratch))
+    materialized = directory / Path(source).name
+    materialized.write_bytes(Path(source).read_bytes())
+    parsed = json.loads(command([probe, "parse", materialized.name], directory))
+    argv = [str(OCAMLC), "-w", "-a", "-color", "never", "-error-style", "short", "-c", materialized.name]
+    result = subprocess.run(argv, cwd=directory, capture_output=True, timeout=10)
+    if result.returncode != 2:
+        raise ValueError("PRECISE_TYPING_REFUSAL_REQUIRED: " + str(result.returncode))
+    return {"parse": parsed, "typed": None, "argv": argv, "returncode": result.returncode,
+            "stdout": result.stdout.decode(), "stderr": result.stderr.decode()}
 
 
 def exactly_one(rows, diagnostic):

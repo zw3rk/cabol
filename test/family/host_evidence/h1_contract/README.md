@@ -1,5 +1,41 @@
 # H1 Stage 1 contract boundary
 
+Stage 2 source controls are in progress in `stage2_probe.ml`,
+`stage2_controls.py`, and `test_stage2_controls.py`. They are explicitly run
+compiler controls, not yet a frozen Stage 2 authority or certificate tranche.
+The accepted Stage 1 entry points and pins below remain unchanged.
+
+Two frozen fixture proposals required compiler-proved corrections. OCaml 5.3.0
+rejects two module declarations with the same name in one structure. The
+original proposals are retained in `syntax/invalid_duplicate_open_modules.ml`
+and `syntax/invalid_duplicate_restricted_modules.ml`. Their exact diagnostics
+are `Multiple definition of the module name "Early"` (line 15, bytes 0–35)
+and `Multiple definition of the module name "Restricted"` (line 4, bytes 0–34),
+followed by `Names must be unique in a given structure or signature.`
+The valid `open_order.ml` places the second Early in the nested Rebinding
+structure; its Captured.x still selects the first Early.x while Early.x selects
+the nested declaration. `module_views.ml` similarly nests the restricted view
+under Current; the hidden-member negative uses a local Restricted with the
+older Restricted still in the outer scope. None falls through to that outer
+view. These corrections preserve the intended shadowing and capture questions.
+
+The compiler also contradicts design §5.4's later-instance-variable positive.
+The original form is retained as `syntax/absent_later_instance_variable.ml`.
+The controller authorized correcting the source contract on 2026-09-15.
+With `ocamlc -w -a -color never -error-style short -c` the exact diagnostic is:
+
+```text
+File "absent_later_instance_variable.ml", line 9, characters 17-22:
+Error: Unbound value "later"
+```
+
+The valid sibling `class_scopes.ml` declares the instance variable before its
+methods. The separate `absent_field_self.ml` control rejects self at bytes
+42–46 with `The self variable "self" cannot be accessed from the definition of
+an instance variable`; `present_initializer_self.ml` permits self in the
+initializer clause. Tests assert exact diagnostics and use no typed annotation
+for failed compilation. Normal tests do not alter source expectations.
+
 This directory currently implements **Stage 1 only** of the two frozen Astra
 reviews dated 2026-09-15. It does not complete H1 or implement H2/H3. The harness-only `stage1_manifest.json`
 registers two decisions, two positives and two semantic negatives. Collision B

@@ -1,9 +1,12 @@
 module Base = struct type t = int let visible = 1 let hidden = 2 end
 module type Visible = sig val visible : int end
 module Restricted = struct let hidden = 3 end
-module Restricted : Visible = Base
+module Current = struct
+  module Restricted : Visible = Base
+  let visible = Restricted.visible
+end
 module Include = struct include Base end
-let visible = Restricted.visible
+let visible = Current.visible
 let included = Include.visible
 let local = let module M = struct let value = 4 end in M.value
 let t = 5

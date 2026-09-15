@@ -12,7 +12,9 @@ let fallback_use = fallback
 let local_open = let open Early in x
 let after_local_open = x
 module Captured = Early
-module Early = struct let x = 4 end
-let captured = Captured.x
-let rebound = Early.x
+module Rebinding = struct
+  module Early = struct let x = 4 end
+  let captured = Captured.x
+  let rebound = Early.x
+end
 let nested = let module M = struct let x = 5 end in M.x

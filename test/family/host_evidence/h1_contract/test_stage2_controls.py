@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from stage2_controls import compile_probe, observe_source, selected_typed_use
+from stage2_controls import compile_probe, observe_source, observe_absence, selected_typed_use
 
 HERE = Path(__file__).resolve().parent
 
@@ -85,21 +85,30 @@ class ModuleCompilerControls(unittest.TestCase):
 
     def test_alias_capture_and_rebinding_have_distinct_typed_targets(self):
         observed = observe_source(self.probe, HERE / "syntax/open_order.ml", self.scratch)
-        captured = selected_typed_use(observed, "structure/15/binding/0/rhs", "Pexp_ident", "Captured.x", "Texp_ident")
-        rebound = selected_typed_use(observed, "structure/16/binding/0/rhs", "Pexp_ident", "Early.x", "Texp_ident")
+        captured = selected_typed_use(observed, "structure/14/module/body/structure/1/binding/0/rhs", "Pexp_ident", "Captured.x", "Texp_ident")
+        rebound = selected_typed_use(observed, "structure/14/module/body/structure/2/binding/0/rhs", "Pexp_ident", "Early.x", "Texp_ident")
         self.assertNotEqual(captured["declaration"], rebound["declaration"])
         self.assertEqual(captured["declaration"]["span"], [36, 37, False])
 
     def test_module_and_module_type_uses_have_independent_descriptors(self):
         observed = observe_source(self.probe, HERE / "syntax/module_views.ml", self.scratch)
-        module = selected_typed_use(observed, "structure/3/module/body/expression", "Pmod_ident", "Base", "Tmod_ident")
-        module_type = selected_typed_use(observed, "structure/3/module/body/type", "Pmty_ident", "Visible", "Tmty_ident", field="module_type")
+        module = selected_typed_use(observed, "structure/3/module/body/structure/0/module/body/expression", "Pmod_ident", "Base", "Tmod_ident")
+        module_type = selected_typed_use(observed, "structure/3/module/body/structure/0/module/body/type", "Pmty_ident", "Visible", "Tmty_ident", field="module_type")
         self.assertNotEqual(module["declaration"], module_type["declaration"])
 
     def test_interface_has_real_signature_addresses_and_cmti_observations(self):
         observed = observe_source(self.probe, HERE / "syntax/signature_views.mli", self.scratch)
         self.assertIn("Psig_recmodule", {n["constructor"] for n in observed["parse"]["nodes"]})
         selected_typed_use(observed, "signature/8/module/type", "Pmty_ident", "Opened", "Tmty_ident", field="module_type")
+
+    def test_original_duplicate_module_proposals_have_precise_compiler_refusals(self):
+        for source, line, end, name in (("invalid_duplicate_open_modules.ml", 15, 35, "Early"),
+                                        ("invalid_duplicate_restricted_modules.ml", 4, 34, "Restricted")):
+            with self.subTest(source=source):
+                observed = observe_absence(self.probe, HERE / "syntax" / source, self.scratch)
+                self.assertEqual(observed["stderr"], f'File "{source}", line {line}, characters 0-{end}:\n'
+                    f'Error: Multiple definition of the module name "{name}".\n'
+                    '       Names must be unique in a given structure or signature.\n')
 
 
 class ClassCompilerControls(unittest.TestCase):
@@ -110,16 +119,26 @@ class ClassCompilerControls(unittest.TestCase):
         cls.scratch = Path(cls.temporary.name)
         cls.probe = compile_probe(cls.scratch)
 
-    def test_methods_can_use_later_instance_variables(self):
+    def test_methods_use_previously_declared_instance_variables(self):
         observed = observe_source(self.probe, HERE / "syntax/class_scopes.ml", self.scratch)
-        use = selected_typed_use(observed, "structure/2/class/0/body/body/body/body/field/2/value/expression",
+        use = selected_typed_use(observed, "structure/2/class/0/body/body/body/body/field/3/value/expression",
                                  "Pexp_ident", "later", "Texp_instvar")
         self.assertEqual(use["namespace"], "instance_variable")
 
+    def test_later_instance_variable_is_absent_in_the_pinned_compiler(self):
+        observed = observe_absence(self.probe, HERE / "syntax/absent_later_instance_variable.ml", self.scratch)
+        self.assertIsNone(observed["typed"])
+        self.assertEqual(observed["stderr"], 'File "absent_later_instance_variable.ml", line 9, characters 17-22:\nError: Unbound value "later"\n')
+
     def test_initializer_self_is_a_valid_use(self):
         observed = observe_source(self.probe, HERE / "syntax/present_initializer_self.ml", self.scratch)
-        selected_typed_use(observed, "structure/0/class/0/body/body/field/1/expression/argument/0",
+        selected_typed_use(observed, "structure/0/class/0/body/field/1/expression/argument/0",
                            "Pexp_ident", "self", "Texp_ident")
+
+    def test_field_value_initialization_cannot_use_self(self):
+        observed = observe_absence(self.probe, HERE / "syntax/absent_field_self.ml", self.scratch)
+        self.assertEqual(observed["stderr"], 'File "absent_field_self.ml", line 1, characters 42-46:\n'
+                         'Error: The self variable "self"\n       cannot be accessed from the definition of an instance variable\n')
 
 
 if __name__ == "__main__":

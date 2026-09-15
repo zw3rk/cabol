@@ -6,11 +6,11 @@ class counter initial =
   object (self)
     inherit base as parent
     val first = start + offset
+    val mutable later = initial
     method get = later
     method set x = later <- x
     method inherited_use = parent#inherited
     method self_use = self#get
-    val mutable later = initial
     initializer ignore self
   end
 class type counter_type = object method get : int end
