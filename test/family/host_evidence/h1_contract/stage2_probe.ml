@@ -165,6 +165,7 @@ let parse file =
       | Ptyp_tuple _ -> "Ptyp_tuple" | Ptyp_constr _ -> "Ptyp_constr" | Ptyp_object _ -> "Ptyp_object"
       | Ptyp_class _ -> "Ptyp_class" | Ptyp_alias _ -> "Ptyp_alias" | Ptyp_variant _ -> "Ptyp_variant"
       | Ptyp_poly _ -> "Ptyp_poly" | Ptyp_package _ -> "Ptyp_package" | Ptyp_extension _ -> "Ptyp_extension"
+      | Ptyp_open _ -> "Ptyp_open"
     in
     add p kind t.ptyp_loc meta; attrs p t.ptyp_attributes;
     match t.ptyp_desc with
@@ -177,12 +178,47 @@ let parse file =
     | Ptyp_package (n,ts) -> use p "module_type" "module_type" n;
         list p "constraint" (fun p (n,t) -> use p "type" "type" n; typ (field p "type") meta t) ts
     | Ptyp_extension e -> extension p e
-    | Ptyp_object _ | Ptyp_variant _ -> failwith ("UNREGISTERED_FORM: " ^ kind)
+    | Ptyp_open (n,t) -> use p "module" "module" n; typ (field p "type") meta t
+    | Ptyp_object (fs,_) -> list p "field" (fun p f -> attrs p f.pof_attributes;
+        match f.pof_desc with Otag (n,t) -> name p "method" "method" "binding" n.txt n.loc; typ (field p "type") meta t
+          | Oinherit t -> typ (field p "inherit") meta t) fs
+    | Ptyp_variant (fs,_,_) -> list p "row" (fun p f -> attrs p f.prf_attributes;
+        match f.prf_desc with Rtag (_,_,ts) -> list p "argument" (fun p -> typ p meta) ts
+          | Rinherit t -> typ (field p "inherit") meta t) fs
+  and type_decl p meta d =
+    add p "type_declaration" d.ptype_loc meta; bind p "name" "type" d.ptype_name;
+    attrs p d.ptype_attributes;
+    list p "parameter" (fun p (t,_) -> typ p meta t) d.ptype_params;
+    opt p "manifest" (fun p -> typ p meta) d.ptype_manifest;
+    list p "constraint" (fun p (a,b,_) -> typ (field p "left") meta a; typ (field p "right") meta b) d.ptype_cstrs;
+    (match d.ptype_kind with Ptype_abstract | Ptype_open -> ()
+     | Ptype_variant cs -> list p "constructor" (fun p c ->
+         add p "constructor_declaration" c.pcd_loc meta; bind p "name" "constructor" c.pcd_name;
+         attrs p c.pcd_attributes; arguments p meta c.pcd_args;
+         opt p "result" (fun p -> typ p meta) c.pcd_res) cs
+     | Ptype_record fs -> list p "field" (fun p -> label_decl p meta) fs)
+  and arguments p meta = function
+    | Pcstr_tuple ts -> list p "argument" (fun p -> typ p meta) ts
+    | Pcstr_record fs -> list p "field" (fun p -> label_decl p meta) fs
+  and label_decl p meta l =
+    add p "label_declaration" l.pld_loc meta; bind p "name" "record_label" l.pld_name;
+    typ (field p "type") meta l.pld_type; attrs p l.pld_attributes
+  and extension_decl p meta e =
+    add p "extension_constructor" e.pext_loc meta; bind p "name" "constructor" e.pext_name;
+    attrs p e.pext_attributes;
+    match e.pext_kind with
+    | Pext_decl (_,args,result) -> arguments p meta args; opt p "result" (fun p -> typ p meta) result
+    | Pext_rebind n -> use p "constructor" "constructor" n
   and structure p meta xs = list p "structure" (fun p i ->
     match i.pstr_desc with
     | Pstr_value (_,bs) -> add p "Pstr_value" i.pstr_loc meta; list p "binding" (fun p -> binding p meta) bs
     | Pstr_eval (e,ats) -> add p "Pstr_eval" i.pstr_loc meta; expr (field p "expression") meta e; attrs p ats
     | Pstr_attribute a -> add p "Pstr_attribute" i.pstr_loc meta; attrs p [a]
+    | Pstr_type (_,ds) -> add p "Pstr_type" i.pstr_loc meta; list p "type" (fun p -> type_decl p meta) ds
+    | Pstr_exception e -> add p "Pstr_exception" i.pstr_loc meta; extension_decl (field p "exception") meta e.ptyexn_constructor; attrs p e.ptyexn_attributes
+    | Pstr_typext e -> add p "Pstr_typext" i.pstr_loc meta; use p "type" "type" e.ptyext_path;
+        list p "constructor" (fun p -> extension_decl p meta) e.ptyext_constructors;
+        list p "parameter" (fun p (t,_) -> typ p meta t) e.ptyext_params; attrs p e.ptyext_attributes
     | _ -> failwith "UNREGISTERED_FORM: structure item") xs
   in
   structure "" false tree;
@@ -235,6 +271,10 @@ let typed file =
   let iterator = {base with expr = (fun self e ->
     (match e.Typedtree.exp_desc with
      | Typedtree.Texp_ident (p,n,d) -> observe "Texp_ident" e.exp_loc n p d.Types.val_loc e.exp_env
+     | Typedtree.Texp_letop {let_; ands; _} -> List.iter (fun b ->
+         let n = b.Typedtree.bop_op_name in
+         observe "binding_op" b.bop_loc {n with txt=Longident.Lident n.txt}
+           b.bop_op_path b.bop_op_val.Types.val_loc e.exp_env) (let_::ands)
      | _ -> ()); base.expr self e)} in
   (match (Cmt_format.read_cmt file).cmt_annots with
    | Cmt_format.Implementation tree -> iterator.structure iterator tree

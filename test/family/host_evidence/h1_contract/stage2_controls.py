@@ -7,6 +7,7 @@ this development control is not a qualifying contract oracle.
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 OCAMLC = Path("/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlc")
@@ -30,8 +31,7 @@ def compile_probe(scratch):
 
 
 def observe_source(probe, source, scratch):
-    directory = Path(scratch) / Path(source).stem
-    directory.mkdir()
+    directory = Path(tempfile.mkdtemp(prefix=Path(source).stem + "-", dir=scratch))
     materialized = directory / Path(source).name
     materialized.write_bytes(Path(source).read_bytes())
     parsed = json.loads(command([probe, "parse", materialized.name], directory))
