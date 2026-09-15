@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "53ac66821051dd04e8f9e12f5593da1043e6037a",
-    "tree": "4e4aef44e785e65620d3d4ed98c9b4620c0e7980"
+    "commit": "22c3fa1da416be049406e7caa2fdb868f2a92686",
+    "tree": "83d581d8cd8cde5a6ff41024317d41c35ee60592"
   },
   "sources": {
     "scope": {
@@ -261,6 +261,30 @@
       "git_oid": "c6adca6e773ff8a9e3c1165ce4bfa45ee81de4f7",
       "sha256": "5df2edfcf7e1bc26ee2ee3ab51a7eb81c649253dca27e27bc2024d3fa060330c",
       "bytes": 73
+    },
+    "compiler_environments": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_compiler_environments.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "5e61841912a543e6fdbde4d1adb08272f63b3027",
+      "sha256": "c8439f0f063f7070aede645ff13e0b482dd23176e9234963a75f96f199c72818",
+      "bytes": 7427
+    },
+    "pattern_additions": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/pattern_additions.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "b8512c11cbea5a5e109fd8d9ac4f654c154b18e0",
+      "sha256": "161a51cd39f6707f60b0d141a30015b68b1aaf78f6fb2c3cf86be8f8b22ae85f",
+      "bytes": 410
+    },
+    "pattern_matrix": {
+      "repo_path": "test/family/host_evidence/syntax/pattern_matrix.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "a8532729f5998c1ed962ac45d948e36dd6d04f0f",
+      "sha256": "a38028f35be7484e506185b41cc5321dc540ddc55c6c3fd7e17c269ca3a7ac4e",
+      "bytes": 1137
     }
   },
   "imports": {

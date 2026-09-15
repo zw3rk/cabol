@@ -36,6 +36,7 @@ class SourceObservations:
     imports: tuple[tuple[str, bytes], ...]
     installed_sources: tuple[tuple[str, bytes], ...]
     absences: tuple[SourceAbsenceObservation, ...]
+    compiler_environments: tuple[tuple[str, bytes], ...]
     commands: tuple[CommandObservation, ...]
     files: tuple[CapturedFile, ...]
 
@@ -137,7 +138,19 @@ def prepare_source_controls(authority, scratch):
             "returncode": refusal.returncode, "stdout": refusal.stdout.decode(), "stderr": refusal.stderr.decode()}, decoded(positive))
         absences.append(SourceAbsenceObservation(spec["decision_id"], parsed, refusal.stdout, refusal.stderr, refusal.returncode))
         fixture_observations.append(positive)
+    from compiler_environments import validate_compiler_environments
+    compiler_environments = []
+    compiler_facts = json.loads(authority.source("compiler_environments").data)
+    for key, facts in compiler_facts.items():
+        source_key = {"existential": "pattern_additions", "patterns": "pattern_matrix"}[key]
+        if authority.source(source_key).repo_path != facts["source"]:
+            raise ValueError("COMPILER_ENVIRONMENT_SOURCE")
+        observation = observe("compiler_environment/" + key, source_key)
+        witness = validate_compiler_environments(facts, decoded(observation))
+        compiler_environments.append((key, canonical(witness)))
+        fixture_observations.append(observation)
     if not authority.unchanged():
         raise ValueError("AUTHORITY_CHANGED")
     files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())
-    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, installed_sources, tuple(absences), tuple(commands), files)
+    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, installed_sources,
+                              tuple(absences), tuple(compiler_environments), tuple(commands), files)
