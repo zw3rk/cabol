@@ -1,0 +1,3 @@
+(copy_files# ../installed_client.ml)
+(rule (targets generated.ml) (deps generated_input.ml)
+ (action (copy %{deps} %{targets})))

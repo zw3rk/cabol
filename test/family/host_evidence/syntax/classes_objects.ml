@@ -1,0 +1,8 @@
+class counter initial = object (self)
+  val mutable value = initial
+  method get = value
+  method set x = value <- x
+  initializer ignore self
+end
+class type counter_type = object method get : int end
+let make = new counter 0
