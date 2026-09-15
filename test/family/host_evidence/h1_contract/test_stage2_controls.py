@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import json
 
-from stage2_controls import compile_probe, observe_source, observe_absence, selected_typed_use
+from stage2_controls import compile_probe, observe_source, observe_absence, selected_typed_use, command, OCAMLC
 
 HERE = Path(__file__).resolve().parent
 
@@ -156,6 +156,24 @@ class ClassCompilerControls(unittest.TestCase):
         observed = observe_absence(self.probe, HERE / "syntax/absent_field_self.ml", self.scratch)
         self.assertEqual(observed["stderr"], 'File "absent_field_self.ml", line 1, characters 42-46:\n'
                          'Error: The self variable "self"\n       cannot be accessed from the definition of an instance variable\n')
+
+
+class ImportCompilerControls(unittest.TestCase):
+    def test_actual_cmi_signature_descriptors_have_source_origins(self):
+        with tempfile.TemporaryDirectory(prefix="h1-stage2-imports-") as temporary:
+            root = Path(temporary)
+            probe = compile_probe(root)
+            library = OCAMLC.parent.parent / "lib/ocaml"
+            for unit, cmi in (("Stdlib", "stdlib.cmi"), ("Stdlib__Map", "stdlib__Map.cmi"),
+                              ("Stdlib__Set", "stdlib__Set.cmi"), ("Stdlib__String", "stdlib__String.cmi"),
+                              ("Stdlib__Int", "stdlib__Int.cmi"), ("Stdlib__Effect", "stdlib__Effect.cmi")):
+                with self.subTest(unit=unit):
+                    observed = json.loads(command([probe, "imports", library / cmi], root))
+                    self.assertEqual(observed["unit_name"], unit)
+                    self.assertTrue(observed["descriptors"])
+                    self.assertEqual(len({r["path"] for r in observed["descriptors"]}), len(observed["descriptors"]))
+                    self.assertTrue(any(r["namespace"] == "value" and r["origin"]["source"].endswith(".mli")
+                                        for r in observed["descriptors"]))
 
 
 if __name__ == "__main__":
