@@ -54,6 +54,32 @@ CASES = {
 }
 
 
+def assert_dune_context(context: dict, expected: dict) -> None:
+    """Check the complete context fact, including nested provenance."""
+    assert context == expected
+    assert isinstance(context.get("ownership"), dict)
+    assert isinstance(context.get("interface_visibility"), dict)
+    assert isinstance(context.get("copy"), dict)
+    assert isinstance(context.get("generated"), dict)
+    assert isinstance(context.get("flags"), list)
+    assert isinstance(context.get("installed_command"), list)
+
+
+def complete_context(expected: dict) -> dict:
+    return {
+        **expected,
+        "ownership": {"unit": expected.get("owner")},
+        "interface_visibility": {"exported": expected.get("exported", [])},
+        "copy": {"source": expected.get("copy_origin"),
+                 "destination": expected.get("destination")},
+        "generated": {"input": expected.get("authenticated_input"),
+                      "output": expected.get("rule_output"),
+                      "recipe": expected.get("recipe")},
+        "flags": expected.get("flags", []),
+        "installed_command": expected.get("command", []),
+    }
+
+
 def produce(relative: str, report: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [str(PRODUCER), "generate", str(ROOT), str(report), relative],
@@ -88,7 +114,7 @@ def exact_producer_contract(relative: str, expected: dict) -> None:
             ["git", "hash-object", str(source_path)], capture_output=True,
             text=True, check=True).stdout.strip()
         assert source["git_oid"] == git_oid
-        assert host.get("dune_context") == expected
+        assert_dune_context(host.get("dune_context"), expected)
 
 
 def exact_checker_contract(relative: str, expected: dict) -> None:
@@ -108,17 +134,21 @@ def exact_checker_contract(relative: str, expected: dict) -> None:
         # Each mutation is a paired provenance oracle.  The public checker
         # must reject the report after schema decoding, for the selected
         # source, without relying on a path-only no-host result.
+        expected_context = complete_context(expected)
         mutations = {
-            "ownership": lambda h: h["source"].update(git_oid="0" * 40),
-            "interface_visibility": lambda h: h["source"].update(git_mode="100755"),
-            "copy_source": lambda h: h["source"].update(sha256="0" * 64),
-            "generated_recipe": lambda h: h["source"].update(bytes=h["source"]["bytes"] + 1),
-            "effective_flags": lambda h: h["source"].update(git_oid="f" * 40),
-            "installed_command": lambda h: h["source"].update(git_oid="e" * 40),
+            "ownership": lambda c: c["ownership"].update(unit="forged"),
+            "interface_visibility": lambda c: c["interface_visibility"].update(exported=["forged"]),
+            "copy_source": lambda c: c["copy"].update(source="forged.ml"),
+            "generated_recipe": lambda c: c["generated"].update(recipe="forged recipe"),
+            "effective_flags": lambda c: c.update(flags=["-forged"]),
+            "installed_command": lambda c: c.update(installed_command=["forged"]),
         }
         for name, mutate in mutations.items():
             forged = copy.deepcopy(original)
-            mutate(forged["hosts"][0])
+            context = copy.deepcopy(expected_context)
+            mutate(context)
+            forged["hosts"][0]["dune_context"] = context
+            assert context != expected_context, name
             forged_report = Path(directory) / f"{name}.json"
             forged_report.write_bytes(canonical(forged))
             forged_checked = checker(relative, forged_report)
@@ -127,7 +157,7 @@ def exact_checker_contract(relative: str, expected: dict) -> None:
         assert checked.returncode == 0, checked.stderr
         host = original["hosts"][0]
         assert host["source"]["repo_path"] == relative
-        assert host.get("dune_context") == expected
+        assert_dune_context(host.get("dune_context"), expected)
 
 
 class FutureDuneContracts(unittest.TestCase):

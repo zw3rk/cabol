@@ -85,7 +85,7 @@ DECLARATIONS = {
     "metadata_extensions": ("eeb9b87a9cd36c41a3855d8d137eccc1d1205e57097898f447cedc1c95add6cc", "extension", "value", "8512e9aa4f6e83e019fa89f638f75d8a671833fb9fa30a19d0466af918fb0c2e", "Ppat_var"),
     "applications": ("8d238946925ab78d9ccc4e7e47a1b85d62ef44fd3de39f689880d569b91156ff", "direct", "value", "13a4b9184e50d2803c9c8c960cb8077a6995ff6419c231d3ca458fdd5a8fd5f9", "Ppat_var"),
     "dune_contexts": ("befee1ceffcc6f2d229dc60c5cff14549e44c1f0a54f966a0fb6545f509e234c", "value", "value", "9ec751d6184b95b7768e2d8529143b6e4912ec06d168c7ccb7252347149d8db4", "Ppat_var"),
-    "optional_application": ("3a09afb05b6d22ab383456aece65f8723a45cc176029de9f6bac406cca60b208", "optional_call", "value", "13a4b9184e50d2803c9c8c960cb8077a6995ff6419c231d3ca458fdd5a8fd5f9", "Ppat_var"),
+    "optional_application": ("1a693b30ec56c8f6256f5ee5a3f5cc830a17c521c805de8d03770c48347248f4", "optional_call", "value", "13a4b9184e50d2803c9c8c960cb8077a6995ff6419c231d3ca458fdd5a8fd5f9", "Ppat_var"),
     "projection_callee": ("6fa7d6b90315163a240885fc9de9ab9fd87b24568f57c52523c80d2ef766ab47", "projection_call", "value", "f95ca6fb81a87c147a05f6296e40915e51c3e513389ca6ab80954078e4cec4c2", "Ppat_var"),
 }
 
@@ -112,7 +112,12 @@ DECLARATION_ROLES = {
     "projection_callee": "variable",
 }
 
-VISIBILITY = {case: {"decision": "public"} for case in CASES}
+VISIBILITY = {
+    case: {"decision": "public", "reference": DECLARATIONS[case][0],
+           "namespace": DECLARATIONS[case][2],
+           "scope": "compilation_unit", "alias": None}
+    for case in CASES
+}
 # Visibility is part of the exact replacement contract but is not emitted by
 # the current H1 producer.  Keep each positive contract independently red
 # until that producer field exists.
@@ -267,6 +272,11 @@ def negative(case: str) -> None:
     declaration_id, _, _, _, _ = DECLARATIONS[case]
     target = next(d for d in host["declarations"] if d["id"] == declaration_id)
     target["name"] = "wrong_declaration"
+    # Pair the declaration mutation with the exact future visibility oracle.
+    # The current H1 wire has no visibility field, so this remains a red
+    # producer contract while still exercising the same selected fact.
+    value["hosts"][0]["visibility"] = copy.deepcopy(VISIBILITY[case])
+    value["hosts"][0]["visibility"]["reference"] = "0" * 64
     if case in {"applications", "projection_callee", "optional_application"}:
         app_path = {"applications": DIRECT_APP_PATH,
                     "projection_callee": PROJECTION_APP_PATH,
@@ -302,7 +312,6 @@ def add_case_tests(case: str, _, future: bool) -> None:
     # selected module-type node is covered by the current closure checks.
     if future or EXACT_VISIBILITY_PENDING:
         positive_test = unittest.expectedFailure(positive_test)
-    negative_test = unittest.expectedFailure(negative_test)
     setattr(CapabilityContractsR4, positive_test.__name__, positive_test)
     setattr(CapabilityContractsR4, negative_test.__name__, negative_test)
 
