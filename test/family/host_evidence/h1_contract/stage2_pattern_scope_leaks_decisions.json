@@ -2928,7 +2928,7 @@
           "arity": 0,
           "constants": -1,
           "generalized": true,
-          "kind": "Exception",
+          "kind": "ExtensionConstructor",
           "nonconstants": -1,
           "parent_path": {
             "kind": "Pdot",

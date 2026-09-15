@@ -40,4 +40,4 @@ def identity_schema(value):
     variant(Unobserved={}, Type={"uid": uid, "path": path, "predefined_key": key,
         "descriptor": variant(Type={"arity": integer, "form": enum("Abstract", "Variant", "Record", "Open")})},
         Constructor={"uid": uid, "parent_uid": uid, "predefined_key": key,
-                     "descriptor": variant(Constructor=constructor, Exception={**constructor, "constants": open_count, "nonconstants": open_count})})(value)
+                     "descriptor": variant(Constructor=constructor, ExtensionConstructor={**constructor, "constants": open_count, "nonconstants": open_count})})(value)

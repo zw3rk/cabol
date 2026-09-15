@@ -523,14 +523,14 @@ let type_shape d = obj ["kind",str "Type"; "arity",string_of_int d.Types.type_ar
     | Types.Type_record _ -> "Record" | Types.Type_open -> "Open")]
 let constructor_parent d = match Types.get_desc d.Types.cstr_res with
   | Types.Tconstr (p,_,_) -> p | _ -> failwith "CONSTRUCTOR_PARENT_REQUIRED"
-let constructor_shape d =
+let constructor_shape ?(extension_kind="ExtensionConstructor") d =
   let parent = constructor_parent d in
   let tag = match d.cstr_tag with
     | Types.Cstr_constant n -> obj ["kind",str "Constant"; "index",string_of_int n]
     | Types.Cstr_block n -> obj ["kind",str "Block"; "index",string_of_int n]
     | Types.Cstr_unboxed -> obj ["kind",str "Unboxed"]
     | Types.Cstr_extension (p,c) -> obj ["kind",str "Extension"; "path",compiler_path p; "constant",string_of_bool c] in
-  obj ["kind",str (match d.cstr_tag with Types.Cstr_extension _ -> "Exception" | _ -> "Constructor");
+  obj ["kind",str (match d.cstr_tag with Types.Cstr_extension _ -> extension_kind | _ -> "Constructor");
     "parent_path",compiler_path parent; "arity",string_of_int d.cstr_arity; "tag",tag;
     "constants",string_of_int d.cstr_consts; "nonconstants",string_of_int d.cstr_nonconsts;
     "generalized",string_of_bool d.cstr_generalized; "private",string_of_bool (d.cstr_private=Private)]
@@ -561,7 +561,7 @@ let predefined () =
   let types = List.map (fun (id,d) -> entry "type" id d.Types.type_uid d.type_loc (type_shape d)) predef_types in
   let constructors = List.map (fun (id,d) -> entry "constructor" id d.Types.cstr_uid d.cstr_loc (constructor_shape d)) predef_constructors in
   let exceptions = List.map (fun (id,d) -> let c=Datarepr.extension_descr ~current_unit:None (Path.Pident id) d in
-    entry "constructor" id d.Types.ext_uid d.ext_loc (constructor_shape c)) predef_exceptions in
+    entry "constructor" id d.Types.ext_uid d.ext_loc (constructor_shape ~extension_kind:"Exception" c)) predef_exceptions in
   print_endline (arr (types @ constructors @ exceptions))
 
 let typed ?(only_bindings=false) file =
