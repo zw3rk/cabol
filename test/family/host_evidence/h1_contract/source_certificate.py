@@ -76,7 +76,7 @@ def make_source_certificate(authority, observations, fixture_key):
                 binding_group={"kind": "NoSourceGroup"}, role="imported",
                 declared_type={"kind": "ImportedDescriptor", "import_id": import_id, "signature_path": path})
             exposure = add("exposures", kind="Direct", declaration=declaration)
-            if len(path) == 1:
+            if len(path) == 1 or (len(path) == 2 and path[-1]["name"] == "constructor"):
                 members.append(exposure)
         imported_views[imported.name] = add("views", owner={"kind": "ImportedDescriptor", "import_id": import_id,
                                                           "signature_path": []}, namespace_members=members)

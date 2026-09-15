@@ -145,7 +145,8 @@ def check_source_certificate(authority, observations, certificate, selection):
         for imported_id, view in views.items():
             require(view["owner"]["kind"] == "ImportedDescriptor" and view["owner"]["signature_path"] == [])
             members = [exposures[d["id"]]["id"] for (owner, path), d in imported_by_path.items()
-                       if owner == imported_id and len(path.split("/")) == 2]
+                       if owner == imported_id and (len(path.split("/")) == 2 or
+                          (len(path.split("/")) == 4 and path.split("/")[-2] == "constructor"))]
             require(set(view["namespace_members"]) == set(members))
 
         from predefined import validate_declarations

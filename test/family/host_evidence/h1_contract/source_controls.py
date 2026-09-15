@@ -104,20 +104,21 @@ def prepare_source_controls(authority, scratch):
         return run([runtime, probe, *args], cwd)
     predefined = probe_run(["predefined"], scratch)
     from predefined import catalogue_facts
-    catalogue_facts(predefined)
+    if catalogue_facts(predefined) != json.loads(authority.source("predefined_catalogue").data):
+        raise ValueError("PREDEFINED_CATALOGUE_FACTS")
     imported = tuple((item.name, probe_run(["imports", item.cmi.path], scratch)) for item in authority.imports)
     support_units = tuple((item.name, probe_run(["imports", item.cmi.path], scratch)) for item in authority.support_units)
     units = compiled_unit_index({name: json.loads(raw) for name, raw in imported},
                                 {name: json.loads(raw) for name, raw in support_units})
     installed_sources = tuple((item.name, probe_run(["parse", item.mli.path], scratch)) for item in authority.imports)
-    def observe(key, source_key):
+    def observe(key, source_key, flags=()):
         source = authority.source(source_key)
         directory = scratch / key
         directory.mkdir(parents=True)
         name = Path(source.repo_path).name
         (directory / name).write_bytes(source.data)
         parsed = probe_run(["parse", name], directory)
-        run([ocamlc, "-w", "-a", "-bin-annot", "-c", name], directory)
+        run([ocamlc, "-w", "-a", *flags, "-bin-annot", "-c", name], directory)
         typed = probe_run(["typed", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
         compilation = probe_run(["compilation", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
         emitted_interface = probe_run(["imports", str(Path(name).with_suffix(".cmi"))], directory)
@@ -136,6 +137,11 @@ def prepare_source_controls(authority, scratch):
             validate_import_references(decoded(observation), {name: json.loads(raw) for name, raw in imported}, facts)
         else:
             validate_reviewed_scope(facts, decoded(observation))
+        fixture_observations.append(observation)
+    for key, flags in (("predefined_controls", ()), ("predefined_no_stdlib", ("-nopervasives", "-nostdlib"))):
+        observation = observe(key, key, flags)
+        if flags and [row["unit_name"] for row in json.loads(observation.compilation)["imports"]] != ["Predefined_no_stdlib"]:
+            raise ValueError("PREDEFINED_UNEXPECTED_IMPORT")
         fixture_observations.append(observation)
     absences = []
     absence_facts = json.loads(authority.source("absence_decisions").data)
