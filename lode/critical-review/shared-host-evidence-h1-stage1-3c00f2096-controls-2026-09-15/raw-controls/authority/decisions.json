@@ -1,0 +1,56 @@
+{
+  "stage": 1,
+  "decisions": [
+    {
+      "id": "S1-SOURCE-DIRECT-BOUND",
+      "source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+      "use_path": [
+        {
+          "kind": "Element",
+          "name": "structure",
+          "index": 2
+        },
+        {
+          "kind": "Element",
+          "name": "binding",
+          "index": 0
+        },
+        {
+          "kind": "Field",
+          "name": "rhs"
+        }
+      ],
+      "namespace": "value",
+      "target_path": [
+        {
+          "kind": "Element",
+          "name": "structure",
+          "index": 0
+        },
+        {
+          "kind": "Element",
+          "name": "binding",
+          "index": 0
+        },
+        {
+          "kind": "Field",
+          "name": "pattern"
+        }
+      ],
+      "environment_group_ordinals": [
+        0,
+        1
+      ],
+      "lookup_group_ordinal": 0
+    },
+    {
+      "id": "S1-DUNE-COLLISION-A-OWNER",
+      "physical_source": "test/family/host_evidence/dune/dir_collision_a/a.ml",
+      "dune_source": "test/family/host_evidence/dune/dir_collision_a/dune",
+      "stanza_path": [
+        0
+      ],
+      "compiled_name": "Collision_a__A"
+    }
+  ]
+}
