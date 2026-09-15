@@ -14,7 +14,7 @@ CAPABILITY_CONTRACTS={
  'classes':('classes_objects.ml',{'Pexp_object','class_expr','class_type'}),
  'modules':('modules_and_signatures.ml',{'module_expr','module_type'}),
  'patterns':('pattern_matrix.ml',{'Ppat_tuple','Ppat_record','Ppat_construct','Ppat_alias','Ppat_or'}),
- 'interfaces':('nested_interface.mli',{'Psig_module','Psig_value'}),
+ 'interfaces':('nested_interface.mli',{'signature_item','value_description','module_type'}),
 }
 class CapabilityContracts(unittest.TestCase):
  def emit(self,name):

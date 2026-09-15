@@ -166,6 +166,10 @@ let check ~source ~report =
       (Sys.getenv_opt "HOST_EVIDENCE_SOURCE_ROOT" |> Option.value ~default:".")
       source.Wire.repo_path in
   let raw = Source_coverage.parse_and_count ~path:root in
+  if List.length host.Wire.applications <> raw.Source_coverage.applications
+  then Error (Printf.sprintf "source application coverage mismatch supplied=%d raw=%d"
+                (List.length host.Wire.applications) raw.Source_coverage.applications)
+  else
   let supplied_constructors = Hashtbl.create 97 in
   List.iter (fun (syntax : Wire.syntax_node) ->
     let key = syntax.Wire.node.Wire.constructor in
