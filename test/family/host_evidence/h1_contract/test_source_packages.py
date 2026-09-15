@@ -49,5 +49,36 @@ class OrderedDefaultsControls(unittest.TestCase):
                 Rejected("semantic", "WRONG_REFERENCE_TARGET", selection, decision_fact_id(selection, "defaults.second")))
 
 
+class LetopControls(unittest.TestCase):
+    def test_actual_operator_fields_and_simultaneous_rhs_environments(self):
+        with tempfile.TemporaryDirectory(prefix="h1-stage2-letop-package-") as tmp:
+            observed = observe_source(compile_probe(tmp), HERE / "syntax/letop_groups.ml", tmp)
+            facts = json.loads((HERE / "stage2_letop_decisions.json").read_bytes())
+            validate_reviewed_scope(facts, observed)
+            self.assertEqual(len(facts["references"]), 10)
+            self.assertEqual([r[6] for r in facts["references"] if r[5] == "binding_op"], ["operator", "operator"])
+            facts["references"][5][3] = "inner_x"
+            with self.assertRaisesRegex(ValueError, "REVIEWED_REFERENCE_TARGET: letop.rhs_x"):
+                validate_reviewed_scope(facts, observed)
+
+    def test_rhs_cannot_select_the_new_simultaneous_group(self):
+        from source_controls import prepare_source_controls
+        from source_certificate import make_source_certificate
+        from source_semantics import check_source_certificate, decision_fact_id
+        from source_mutations import mutate_source_fact, assert_source_one_fact
+        authority = load_source_authority(ROOT, PIN, HERE / "stage2_authority.json")
+        with tempfile.TemporaryDirectory(prefix="h1-stage2-letop-pinned-") as tmp:
+            observations = prepare_source_controls(authority, tmp)
+            positive = make_source_certificate(authority, observations, "letop")
+            selection = authority.source("letop").wire()["id"]
+            decisions = json.loads(authority.source("letop_decisions").data)["references"]
+            expected = tuple(sorted(decision_fact_id(selection, row[0]) for row in decisions))
+            self.assertEqual(check_source_certificate(authority, observations, positive, selection), Accepted(selection, expected))
+            negative = mutate_source_fact(positive, "S2-LETOP-PREMATURE-BINDING")
+            assert_source_one_fact(positive, negative, "S2-LETOP-PREMATURE-BINDING")
+            self.assertEqual(check_source_certificate(authority, observations, negative, selection),
+                Rejected("semantic", "WRONG_REFERENCE_TARGET", selection, decision_fact_id(selection, "letop.rhs_x")))
+
+
 if __name__ == "__main__":
     unittest.main()
