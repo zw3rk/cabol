@@ -295,7 +295,6 @@ CAPABILITY_FIXTURES = {
 
 FUTURE_CD_RECORDS = {
     "scope_entry_exit": ("scope.Enter", "scope.Exit"),
-    "dune_contexts": ("dune_context", "wrapper_context", "private_context"),
 }
 
 
