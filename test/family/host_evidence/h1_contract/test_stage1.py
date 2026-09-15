@@ -108,6 +108,10 @@ unittest.main()
             receipt = json.loads((destination / "receipt.json").read_bytes())
             self.assertEqual(receipt["commands"][0]["argv"], ["test-double", "argument"])
             self.assertEqual(receipt["commands"][0]["returncode"], 0)
+            self.assertEqual(receipt.get("evidence_kind"), "raw-controls")
+            self.assertEqual(receipt.get("qualification"), "not-evaluated")
+            self.assertNotIn("accepted", receipt)
+            self.assertNotIn("contract_verdict", receipt)
             with self.assertRaises(FileExistsError):
                 retain_controls(authority, observations, destination)
             for path, raw in before.items():
