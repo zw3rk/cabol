@@ -1,0 +1,1 @@
+(library (name collision_b) (wrapped false) (modules a))

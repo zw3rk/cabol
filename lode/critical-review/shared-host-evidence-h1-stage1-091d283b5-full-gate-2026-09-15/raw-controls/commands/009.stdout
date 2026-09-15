@@ -1,0 +1,7 @@
+File /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/h1-stage1-controls-wi_h4mdc/project/_build/default/dir_collision_a/.collision_a.objs/byte/collision_a__A.cmi
+Unit name: Collision_a__A
+Interfaces imported:
+	31b89870050645418e0167b18d1a18ca	Collision_a__A
+	b7726274865ffd07290ef11351fb84fe	Stdlib
+	f7bf191c5e980fe350110f577daa3178	Collision_a
+	863a7f5288599b181f046f0f55277b0f	CamlinternalFormatBasics

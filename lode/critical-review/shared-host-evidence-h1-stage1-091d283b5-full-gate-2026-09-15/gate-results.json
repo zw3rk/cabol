@@ -1,0 +1,69 @@
+{
+  "build_lease": "held by controller; commands ran sequentially",
+  "candidate": "091d283b548eb2c42a6a796276246c7f6a7cbc6d",
+  "commands": [
+    {
+      "command": "timeout --kill-after=10s 190 python3 -B test/family/host_evidence/h1_contract/run.py --contracts --evidence-dir /Users/angerman/Projects/zw3rk/cabol/lode/critical-review/shared-host-evidence-h1-stage1-091d283b5-full-gate-2026-09-15/raw-controls",
+      "exit_status": 0,
+      "name": "contracts",
+      "stderr": {
+        "bytes": 7814,
+        "path": "logs/contracts.stderr",
+        "sha256": "a7de5a60f97b318e51026710e7160ee035a9de6f7275ecea362dd18bbd3b5c40"
+      },
+      "stdout": {
+        "bytes": 285,
+        "path": "logs/contracts.stdout",
+        "sha256": "cf4873bfbcc4095f9b1bc6bafb30a6cfe7d7733b62f9c6ac709e864e0a72773b"
+      }
+    },
+    {
+      "command": "timeout --kill-after=10s 180 make -j1 host-evidence-build",
+      "exit_status": 0,
+      "name": "host-evidence-build",
+      "stderr": {
+        "bytes": 0,
+        "path": "logs/host-evidence-build.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "logs/host-evidence-build.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "command": "timeout --kill-after=10s 300 make -j1 test-host-evidence-syntax",
+      "exit_status": 0,
+      "name": "test-host-evidence-syntax",
+      "stderr": {
+        "bytes": 236,
+        "path": "logs/test-host-evidence-syntax.stderr",
+        "sha256": "dc781f50ae7874a0f7458fc50e7a1886f96b845d691c172ae4d691aa6ed37b95"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "logs/test-host-evidence-syntax.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "command": "timeout --kill-after=10s 240 make -j1 test-host-evidence-checker",
+      "exit_status": 0,
+      "name": "test-host-evidence-checker",
+      "stderr": {
+        "bytes": 98,
+        "path": "logs/test-host-evidence-checker.stderr",
+        "sha256": "a8b04071692682d07ba44c07226319e0a3e691a80ce9d83bfa73b13e61b28eb1"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "logs/test-host-evidence-checker.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  ],
+  "complete_h1": false,
+  "schema": "host-evidence-h1-stage1-gate-results-v1",
+  "success": true
+}
