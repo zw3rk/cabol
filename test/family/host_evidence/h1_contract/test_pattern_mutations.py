@@ -127,6 +127,7 @@ class PatternMutations(unittest.TestCase):
                             ("parent",{"namespace":"type","name":"list","uid":{"kind":"Predef","name":"list"}})):
             self.attack("pattern_additions",lambda w,f=field,v=value:self.declaration(w,"Some","compiler_predefined")["origin"]["descriptor"].update({f:v}),"PREDEFINED_DESCRIPTOR_IDENTITY")
         self.attack("pattern_additions",lambda w:self.declaration(w,"Some","compiler_predefined").update(namespace="type"),"PREDEFINED_DECLARATION_INVENTORY")
+        self.attack("pattern_additions",lambda w:self.declaration(w,"Some","compiler_predefined").update(binding_group=w["binding_groups"][0]["id"]),"PREDEFINED_DECLARATION_ORIGIN")
         self.attack("pattern_additions",lambda w:w["declarations"].remove(self.declaration(w,"floatarray","compiler_predefined")),"PREDEFINED_DECLARATION_INVENTORY")
         def extra(w):
             d=deepcopy(self.declaration(w,"floatarray","compiler_predefined"));d["id"]="f"*64;d["name"]="invented";d["origin"]["key"]["name"]="invented";d["origin"]["uid"]["name"]="invented";d["declared_type"]["key"]["name"]="invented";w["declarations"].append(d)
@@ -168,6 +169,49 @@ class PatternMutations(unittest.TestCase):
         self.assertEqual(catalogue.stdout,self.observations.predefined)
         forged=replace(self.observations,predefined=self.observations.predefined+b" ")
         self.assertFalse(forged.unchanged())
+        wire=self.certificates["pattern_matrix"].wire()
+        predefined={d["id"] for d in wire["declarations"] if d["origin"]["kind"]=="compiler_predefined"}
+        self.assertFalse(predefined & {d for g in wire["binding_groups"] for d in g["declarations"]})
+        self.assertFalse(predefined & {e["declaration"] for e in wire["exposures"]})
+
+    def test_name_only_resolution_and_compiler_partition_corruption_are_refused(self):
+        from pattern_controls import validate_pattern_facts
+        imports={name:json.loads(raw) for name,raw in self.observations.imports}
+        facts=self.facts("predefined_shadow")
+        observed=self.observations.fixture("predefined_shadow")
+        validate_pattern_facts(facts,observed,imports)
+        selected=next(r for r in observed["typed"] if r["constructor"]=="Tpat_construct" and r["name"]=="Some" and r["identity"]["uid"]["kind"]=="Predef")
+        local=next(r for r in observed["typed"] if r["constructor"]=="Tpat_construct" and r["name"]=="Some" and r["identity"]["uid"]["kind"]=="Item")
+        selected["identity"]=deepcopy(local["identity"])
+        with self.assertRaisesRegex(ValueError,"^PATTERN_TYPED_ASSOCIATION$"):
+            validate_pattern_facts(facts,observed,imports)
+        facts=self.facts("pattern_additions")
+        observed=self.observations.fixture("pattern_additions")
+        validate_pattern_facts(facts,observed,imports)
+        next(group for group in observed["bindings"] if len(group)==2 and group[0]["name"]=="n").pop()
+        with self.assertRaisesRegex(ValueError,"^PATTERN_COMPILER_BINDING_PARTITION$"):
+            validate_pattern_facts(facts,observed,imports)
+
+    def test_changed_catalogue_output_is_retained_and_refused_during_preparation(self):
+        from unittest import mock
+        import source_controls
+        run=source_controls.subprocess.run
+        def corrupt(argv,**kwargs):
+            result=run(argv,**kwargs)
+            if argv[-1:]==["predefined"]:
+                rows=json.loads(result.stdout)
+                next(r for r in rows if r["key"]=={"namespace":"constructor","name":"Some"})["descriptor"]["arity"]=7
+                result.stdout=json.dumps(rows).encode()
+            return result
+        with tempfile.TemporaryDirectory(prefix="h1-corrupt-catalogue-") as tmp:
+            with mock.patch.object(source_controls.subprocess,"run",side_effect=corrupt):
+                with self.assertRaisesRegex(ValueError,"^PREDEFINED_CATALOGUE_FACTS$"):
+                    prepare_source_controls(self.authority,tmp)
+            logs=Path(tmp)/"commands"
+            records=[(p,json.loads(p.read_bytes())) for p in logs.glob("*.json")]
+            record,= [(p,r) for p,r in records if r["argv"][-1:]==["predefined"]]
+            raw=record[0].with_suffix(".stdout").read_bytes()
+            self.assertEqual(next(r for r in json.loads(raw) if r["key"]=={"namespace":"constructor","name":"Some"})["descriptor"]["arity"],7)
 
 
 if __name__ == "__main__":unittest.main()

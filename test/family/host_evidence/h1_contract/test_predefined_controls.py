@@ -62,6 +62,12 @@ class PredefinedControls(unittest.TestCase):
             if row["namespace"] in ("type", "constructor"):
                 self.assertEqual(row["identity"]["uid"]["kind"], "Predef")
 
+    def test_effect_extensions_are_not_labelled_exception_types(self):
+        observed = observe_source(self.probe, HERE.parent / "syntax/pattern_matrix.ml", self.scratch)
+        effect, = [r for r in observed["typed"] if r["constructor"] == "Tpat_construct" and r["name"] == "Read"]
+        self.assertEqual(effect["identity"]["descriptor"]["kind"], "ExtensionConstructor")
+        self.assertIsNone(effect["identity"]["predefined_key"])
+
 
 if __name__ == "__main__":
     unittest.main()
