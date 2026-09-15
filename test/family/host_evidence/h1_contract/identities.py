@@ -27,6 +27,12 @@ RECIPES = {
     "build_contexts": ("workspace_inputs", "context_name", "profile", "toolchain_id"),
     "units": ("build_context_id", "owning_stanza", "compilation_group", "source_unit_name"),
     "artifacts": ("logical_root", "relative_path", "bytes", "sha256", "mode", "origin"),
+    "imports": ("unit_name", "source_interface", "compiled_interface", "toolchain_id", "descriptor_digest"),
+    "views": ("owner",),  # Membership is separately authenticated, avoiding cycles.
+    "exposures": ("kind",),  # Exact fields for each source variant are below.
+    "applications": ("occurrence",),
+    "obligations": ("occurrence", "kind", "reason"),
+    "export_queries": ("view", "namespace", "name"),
 }
 
 
@@ -45,6 +51,12 @@ def record_identity(table, row):
     if table == "contexts":
         fields = {"StandaloneSource": ("kind", "host", "toolchain_id"),
                   "DuneUnit": ("kind", "unit_id")}[row["kind"]]
+    elif table == "exposures":
+        fields = {"Direct": ("kind", "declaration"),
+                  "Alias": ("kind", "alias_declaration", "captured_target"),
+                  "Included": ("kind", "include_node", "target"),
+                  "Constrained": ("kind", "constraint_node", "signature_declaration", "implementation"),
+                  "Functor": ("kind", "application_node", "result_signature_declaration", "substitution")}[row["kind"]]
     return identity(table, {key: row[key] for key in fields})
 
 

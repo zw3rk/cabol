@@ -127,13 +127,20 @@ def span(value):
         raise ValueError("INVALID_SPAN")
 
 
-edge = variant(Field={"name": enum("pattern", "rhs", "name", "identifier")},
-               Element={"name": enum("structure", "binding"), "index": integer})
+edge = variant(Field={"name": enum("pattern", "rhs", "name", "identifier", "alias", "body", "default",
+    "guard", "callee", "receiver", "value", "expression", "type", "module", "module_type", "class",
+    "class_type", "self", "manifest", "parameter", "payload", "extension", "constructor", "argument",
+    "left", "right", "effect", "continuation", "condition", "then", "else", "first", "second", "lower", "upper",
+    "base", "from", "to", "constraint", "coercion_from", "coercion_to", "domain", "range", "result", "functor",
+    "formal", "actual", "open", "include", "inherit", "method", "variable", "label", "operator", "exception", "scrutinee")},
+               Element={"name": enum("structure", "binding", "parameter", "case", "element", "argument", "field",
+    "constructor", "type", "signature", "class", "class_type", "module", "operator", "existential", "constraint",
+    "attribute", "row"), "index": integer})
 edges = sequence(edge)
 
 
 def specs(ref):
-    return {
+    result = {
         "physical_sources": dict(repo_path=path, git_mode=enum("100644", "100755"),
                                  git_oid=lambda v: digest(v, 40), sha256=digest, bytes=integer),
         "hosts": dict(source_id=ref("physical_sources"), kind=enum("implementation", "interface")),
@@ -178,6 +185,8 @@ def specs(ref):
                           origin=variant(Physical={"source_id": ref("physical_sources")},
                                          Compiled={"stanza_id": ref("stanzas"), "source_id": ref("physical_sources")})),
     }
+    from source_schema import source_specs
+    return source_specs(result, ref, NAMESPACES)
 
 
 def strict_contract(value):
@@ -214,6 +223,9 @@ def strict_contract(value):
             if table == "contexts":
                 variant(StandaloneSource={"id": digest, "host": ref("hosts"), "toolchain_id": digest},
                         DuneUnit={"id": digest, "unit_id": ref("units")})(row)
+            elif table == "exposures":
+                from source_schema import exposure_spec
+                exposure_spec(ref)(row)
             else:
                 fields(id=digest, **validators[table])(row)
             if record_identity(table, row) != row["id"]:
@@ -234,8 +246,12 @@ def strict_contract(value):
             if target["host"] != node["host"] or target["path"] != node["path"] + child["edge_path"]:
                 raise ValueError("CHILD_ADDRESS_MISMATCH")
     for declaration in value["declarations"]:
-        for name in declaration["origin"]["names"]:
-            bounded(name["span"], source_for_node(name["owner"])["bytes"])
+        if declaration["origin"]["kind"] == "source":
+            for name in declaration["origin"]["names"]:
+                bounded(name["span"], source_for_node(name["owner"])["bytes"])
+        else:
+            imported = tables["imports"][declaration["origin"]["import_id"]]
+            bounded(declaration["origin"]["descriptor"]["span"], imported["source_interface"]["bytes"])
     for reference in value["references"]:
         bounded(reference["token_span"], source_for_node(reference["occurrence"])["bytes"])
     for stanza in value["stanzas"]:
