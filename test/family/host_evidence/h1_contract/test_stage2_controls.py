@@ -102,5 +102,25 @@ class ModuleCompilerControls(unittest.TestCase):
         selected_typed_use(observed, "signature/8/module/type", "Pmty_ident", "Opened", "Tmty_ident", field="module_type")
 
 
+class ClassCompilerControls(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory(prefix="h1-stage2-class-")
+        cls.addClassCleanup(cls.temporary.cleanup)
+        cls.scratch = Path(cls.temporary.name)
+        cls.probe = compile_probe(cls.scratch)
+
+    def test_methods_can_use_later_instance_variables(self):
+        observed = observe_source(self.probe, HERE / "syntax/class_scopes.ml", self.scratch)
+        use = selected_typed_use(observed, "structure/2/class/0/body/body/body/body/field/2/value/expression",
+                                 "Pexp_ident", "later", "Texp_instvar")
+        self.assertEqual(use["namespace"], "instance_variable")
+
+    def test_initializer_self_is_a_valid_use(self):
+        observed = observe_source(self.probe, HERE / "syntax/present_initializer_self.ml", self.scratch)
+        selected_typed_use(observed, "structure/0/class/0/body/body/field/1/expression/argument/0",
+                           "Pexp_ident", "self", "Texp_ident")
+
+
 if __name__ == "__main__":
     unittest.main()
