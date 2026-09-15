@@ -150,7 +150,6 @@ class MilestoneA(unittest.TestCase):
         self.assertEqual([(arg["position"], arg["label"])
                           for arg in projections[0]["arguments"]], [(0, "")])
 
-    @unittest.expectedFailure
     def test_negative_record_mutations_are_rejected_by_the_checker(self) -> None:
         fixture = HERE / "syntax" / "applications_and_metadata.ml"
         with tempfile.TemporaryDirectory() as directory:
