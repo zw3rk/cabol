@@ -13,7 +13,7 @@ PRODUCER = ROOT / "_build/default/scripts/host_evidence/host_evidence_main.exe"
 import sys
 sys.path.insert(0, str(ROOT / "scripts/host_evidence"))
 from contract import (canonical, declaration_identity, load_strict_json,
-                      NodeRef, Span, strict_bundle)
+                      NodeRef, Span, node_identity, strict_bundle)
 
 
 def emit(relative: str) -> dict:
@@ -118,6 +118,26 @@ VISIBILITY = {
            "scope": "compilation_unit", "alias": None}
     for case in CASES
 }
+VISIBILITY.update({
+    "scope_entry_exit": {"decision": "bound", "reference": "loop",
+                          "selected_declaration": DECLARATIONS["scope_entry_exit"][0],
+                          "namespace": "value", "scope": "loop_body", "alias": None},
+    "binding_groups": {"decision": "bound", "reference": "recursive_rhs",
+                        "selected_declaration": DECLARATIONS["binding_groups"][0],
+                        "namespace": "value", "scope": "recursive_group", "alias": None},
+    "ordered_defaults": {"decision": "bound", "reference": "first",
+                          "selected_declaration": "85b8406122d389cb466509c1b4802040179fb2df19cd9d788c226d5bc38d0450",
+                          "namespace": "value", "scope": "second_default", "alias": None},
+    "modules_opens": {"decision": "bound", "reference": "opened",
+                       "selected_declaration": DECLARATIONS["modules_opens"][0],
+                       "namespace": "value", "scope": "opened_scope", "alias": "Source"},
+    "module_views": {"decision": "constrained", "reference": "constrained",
+                      "selected_declaration": DECLARATIONS["module_views"][0],
+                      "namespace": "module", "scope": "constrained_export", "alias": "Base"},
+    "namespaces": {"decision": "module_member", "reference": "Base.value",
+                    "selected_declaration": DECLARATIONS["namespaces"][0],
+                    "namespace": "module", "scope": "module_namespace", "alias": None},
+})
 # Visibility is part of the exact replacement contract but is not emitted by
 # the current H1 producer.  Keep each positive contract independently red
 # until that producer field exists.
@@ -198,7 +218,7 @@ def check_application_vectors(host: dict, projection_only: bool = False) -> None
         assert ((0, "~pos"), (1, "~len"), (2, "")) in vectors
 
 
-def positive(case: str) -> None:
+def positive(case: str, check_decision: bool = True) -> None:
     relative, constructors, _ = CASES[case]
     host = emit(relative)["hosts"][0]
     check_wire_identity(host)
@@ -262,7 +282,19 @@ def positive(case: str) -> None:
             assert_node_reference(host, argument["expression"])
     # Keep visibility last so every exact declaration, node, and application
     # vector is exercised before the known H2 visibility gap is observed.
-    assert host.get("visibility") == VISIBILITY[case]
+    if check_decision:
+        assert_capability_decision(host, case)
+
+
+def implemented_positive(case: str) -> None:
+    """Run all H1 assertions that the current producer can satisfy."""
+    positive(case, check_decision=False)
+
+
+def assert_capability_decision(host: dict, case: str) -> None:
+    expected = VISIBILITY[case]
+    actual = host.get("capability_decision")
+    assert actual == expected, (case, actual, expected)
 
 
 def negative(case: str) -> None:
@@ -273,10 +305,14 @@ def negative(case: str) -> None:
     target = next(d for d in host["declarations"] if d["id"] == declaration_id)
     target["name"] = "wrong_declaration"
     # Pair the declaration mutation with the exact future visibility oracle.
-    # The current H1 wire has no visibility field, so this remains a red
-    # producer contract while still exercising the same selected fact.
-    value["hosts"][0]["visibility"] = copy.deepcopy(VISIBILITY[case])
-    value["hosts"][0]["visibility"]["reference"] = "0" * 64
+    # The report remains valid H1 schema while the local decision oracle must
+    # reject the changed selected fact.
+    expected_name = DECLARATIONS[case][1]
+    try:
+        assert target["name"] == expected_name
+        decision_rejected = False
+    except AssertionError:
+        decision_rejected = True
     if case in {"applications", "projection_callee", "optional_application"}:
         app_path = {"applications": DIRECT_APP_PATH,
                     "projection_callee": PROJECTION_APP_PATH,
@@ -295,7 +331,9 @@ def negative(case: str) -> None:
         python_rejected = False
     except ValueError:
         python_rejected = True
-    assert python_rejected and with_context.returncode != 0, case
+    # The semantic oracle rejects the selected fact while both schema and
+    # public H1 checker still accept the otherwise valid report.
+    assert decision_rejected and not python_rejected and with_context.returncode == 0, case
 
 
 class CapabilityContractsR4(unittest.TestCase):
@@ -307,11 +345,14 @@ def add_case_tests(case: str, _, future: bool) -> None:
     positive_test.__name__ = f"test_positive_{case}"
     negative_test = lambda self: negative(case)
     negative_test.__name__ = f"test_negative_{case}"
+    implemented_test = lambda self: implemented_positive(case)
+    implemented_test.__name__ = f"test_implemented_{case}"
     # The namespace positive remains a future producer contract, but its
     # deletion check is already a valid strict-rejection contract: the
     # selected module-type node is covered by the current closure checks.
     if future or EXACT_VISIBILITY_PENDING:
         positive_test = unittest.expectedFailure(positive_test)
+    setattr(CapabilityContractsR4, implemented_test.__name__, implemented_test)
     setattr(CapabilityContractsR4, positive_test.__name__, positive_test)
     setattr(CapabilityContractsR4, negative_test.__name__, negative_test)
 

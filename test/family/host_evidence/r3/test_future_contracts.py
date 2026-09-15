@@ -56,27 +56,50 @@ CASES = {
 
 def assert_dune_context(context: dict, expected: dict) -> None:
     """Check the complete context fact, including nested provenance."""
-    assert context == expected
+    assert context == complete_context(expected)
+    required = {"owner", "wrapper", "exported", "hidden", "copy_origin",
+                "destination", "generated", "authenticated_input",
+                "rule_output", "recipe", "flags", "command", "target",
+                "ownership", "interface_visibility", "copy",
+                "installed_command"}
+    assert required <= set(context)
     assert isinstance(context.get("ownership"), dict)
     assert isinstance(context.get("interface_visibility"), dict)
     assert isinstance(context.get("copy"), dict)
     assert isinstance(context.get("generated"), dict)
     assert isinstance(context.get("flags"), list)
-    assert isinstance(context.get("installed_command"), list)
+    assert isinstance(context.get("installed_command"), dict)
+    assert isinstance(context["installed_command"].get("argv"), list)
 
 
 def complete_context(expected: dict) -> dict:
     return {
         **expected,
-        "ownership": {"unit": expected.get("owner")},
-        "interface_visibility": {"exported": expected.get("exported", [])},
+        "owner": expected.get("owner"),
+        "wrapper": expected.get("wrapper", False),
+        "exported": expected.get("exported", []),
+        "hidden": expected.get("hidden", []),
+        "copy_origin": expected.get("copy_origin"),
+        "destination": expected.get("destination"),
+        "generated": expected.get("generated", False),
+        "authenticated_input": expected.get("authenticated_input"),
+        "rule_output": expected.get("rule_output"),
+        "recipe": expected.get("recipe"),
+        "flags": expected.get("flags", []),
+        "command": expected.get("command", []),
+        "target": expected.get("target"),
+        "ownership": {"unit": expected.get("owner"),
+                       "wrapper": expected.get("wrapper", False)},
+        "interface_visibility": {"exported": expected.get("exported", []),
+                                 "hidden": expected.get("hidden", [])},
         "copy": {"source": expected.get("copy_origin"),
                  "destination": expected.get("destination")},
         "generated": {"input": expected.get("authenticated_input"),
                       "output": expected.get("rule_output"),
                       "recipe": expected.get("recipe")},
         "flags": expected.get("flags", []),
-        "installed_command": expected.get("command", []),
+        "installed_command": {"argv": expected.get("command", []),
+                               "input": expected.get("installed_client")},
     }
 
 
@@ -135,6 +158,7 @@ def exact_checker_contract(relative: str, expected: dict) -> None:
         # must reject the report after schema decoding, for the selected
         # source, without relying on a path-only no-host result.
         expected_context = complete_context(expected)
+        assert_dune_context(expected_context, expected)
         mutations = {
             "ownership": lambda c: c["ownership"].update(unit="forged"),
             "interface_visibility": lambda c: c["interface_visibility"].update(exported=["forged"]),
@@ -161,7 +185,20 @@ def exact_checker_contract(relative: str, expected: dict) -> None:
 
 
 class FutureDuneContracts(unittest.TestCase):
-    pass
+    def test_complete_certificates_are_nonblanket_and_mutation_sensitive(self):
+        for name, (_, expected) in CASES.items():
+            certificate = complete_context(expected)
+            assert_dune_context(certificate, expected)
+            self.assertNotEqual(certificate["ownership"], {})
+            for field in ("ownership", "interface_visibility", "copy",
+                          "generated", "flags", "installed_command"):
+                mutated = copy.deepcopy(certificate)
+                if isinstance(mutated[field], dict):
+                    mutated[field]["forged"] = True
+                else:
+                    mutated[field] = ["forged"]
+                with self.assertRaises(AssertionError):
+                    assert_dune_context(mutated, expected)
 
 
 def add_contract(name: str, relative: str, expected: dict) -> None:
