@@ -1,5 +1,6 @@
 """Explicit compiler-only source observation preparation controls."""
 from pathlib import Path
+import json
 import tempfile
 import unittest
 
@@ -40,6 +41,18 @@ class SourceObservationControls(unittest.TestCase):
         self.assertTrue(self.observations.unchanged())
         with self.assertRaisesRegex(ValueError, "FRESH_SCRATCH_REQUIRED"):
             prepare_source_controls(self.authority, self.scratch)
+
+    def test_installed_interface_parse_is_separate_from_cmi_locations(self):
+        parsed = json.loads(dict(self.observations.installed_sources)["Stdlib"])
+        installed = [row for row in parsed["nodes"] if row["path"] == "signature/2/value"]
+        self.assertEqual(len(installed), 1)
+        self.assertEqual(installed[0]["constructor"], "value_description")
+        self.assertEqual(installed[0]["span"], [1585, 1622, False])
+        imported = json.loads(dict(self.observations.imports)["Stdlib"])
+        descriptors = [row for row in imported["descriptors"] if row["path"] == "signature/0"]
+        self.assertEqual(len(descriptors), 1)
+        self.assertEqual(descriptors[0]["origin"], {"source": "stdlib.mli", "span": [1602, 1639, False]})
+        self.assertNotEqual(installed[0]["span"], descriptors[0]["origin"]["span"])
 
 
 if __name__ == "__main__":

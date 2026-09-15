@@ -44,6 +44,37 @@ class SourceSemanticControls(unittest.TestCase):
                 self.assertEqual(check_source_certificate(self.authority, self.observations, mutant, self.selection),
                     Rejected("semantic", code, self.selection, decision_fact_id(self.selection, "scope.within")))
 
+    def test_exact_unlocated_cmi_origin_is_accepted(self):
+        wire = self.positive.wire()
+        stdlib = [row for row in wire["imports"] if row["unit_name"] == "Stdlib"]
+        self.assertEqual(len(stdlib), 1)
+        declarations = [row for row in wire["declarations"] if row["origin"]["kind"] == "imported_signature"
+                        and row["origin"]["import_id"] == stdlib[0]["id"]
+                        and row["origin"]["signature_path"] == [{"kind": "Element", "name": "signature", "index": 4}]]
+        self.assertEqual(len(declarations), 1)
+        self.assertEqual(declarations[0]["origin"]["descriptor"], {
+            "namespace": "constructor", "name": "Exit",
+            "location": {"kind": "CompilerUnlocated", "source_name": "_none_",
+                         "span": {"start_byte": -1, "end_byte": -1, "ghost": True}},
+            "installed_source": {"kind": "NotAssociated"}})
+        self.test_honest_complete_scope_inventory_is_accepted()
+
+    def test_unproved_installed_source_association_is_semantically_rejected(self):
+        from source_mutations import mutate_source_fact, assert_source_one_fact
+        mutant = mutate_source_fact(self.positive, "S2-IMPORT-FABRICATED-SOURCE-ANCHOR")
+        assert_source_one_fact(self.positive, mutant, "S2-IMPORT-FABRICATED-SOURCE-ANCHOR")
+        self.assertEqual(check_source_certificate(self.authority, self.observations, mutant, self.selection),
+            Rejected("semantic", "SOURCE_FACT_MISMATCH", self.selection, decision_fact_id(self.selection, "source_inventory")))
+
+    def test_table_permutations_preserve_the_exact_verdict(self):
+        from schema import strict_contract
+        wire = self.positive.wire()
+        for rows in wire.values():
+            if type(rows) is list:
+                rows.reverse()
+        self.assertEqual(check_source_certificate(self.authority, self.observations, strict_contract(wire), self.selection),
+                         check_source_certificate(self.authority, self.observations, self.positive, self.selection))
+
 
 if __name__ == "__main__":
     unittest.main()
