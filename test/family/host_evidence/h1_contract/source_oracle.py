@@ -273,3 +273,51 @@ def check_source(authority, observations, cert, selection):
     if not check_common_inventory(authority, observations, cert):
         return Rejected("semantic", "SOURCE_FACT_MISMATCH", selection, fact)
     return Accepted(selection, (fact,))
+
+
+def retain_controls(authority, observations, destination):
+    """Write a new controller-selected evidence directory, never expectations.
+
+    Keep exact command streams and all captured source/build/control bytes.
+    Scratch paths remain in the receipt as provenance, while stored file paths
+    are relative to the retained evidence root. Existing evidence is immutable.
+    """
+    destination = Path(destination).resolve()
+    scratch = observations.scratch.resolve()
+    if destination == scratch or scratch in destination.parents:
+        raise ValueError("EVIDENCE_MUST_OUTLIVE_SCRATCH")
+    error = integrity_error(authority, observations)
+    if error:
+        raise ValueError(error)
+    destination.mkdir(parents=True, exist_ok=False)
+    (destination / "commands").mkdir()
+    commands = []
+    for index, command in enumerate(observations.commands):
+        stdout = f"commands/{index:03d}.stdout"
+        stderr = f"commands/{index:03d}.stderr"
+        (destination / stdout).write_bytes(command.stdout)
+        (destination / stderr).write_bytes(command.stderr)
+        commands.append({"argv": command.argv, "cwd": command.cwd, "returncode": command.returncode,
+                         "stdout": stdout, "stdout_sha256": sha(command.stdout),
+                         "stderr": stderr, "stderr_sha256": sha(command.stderr)})
+    files = []
+    for captured in observations.files:
+        relative = captured.path.relative_to(scratch)
+        target = destination / "files" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(captured.data)
+        target.chmod(0o755 if captured.mode == "100755" else 0o644)
+        files.append({"path": str(relative), "bytes": len(captured.data),
+                      "sha256": sha(captured.data), "mode": captured.mode})
+    for name, raw in (("parsetree.json", observations.parsed), ("typedtree.json", observations.typed),
+                      ("dune-observations.json", observations.dune)):
+        (destination / name).write_bytes(raw)
+    trusted = destination / "authority"
+    trusted.mkdir()
+    for captured in authority.trusted_files:
+        (trusted / captured.path.name).write_bytes(captured.data)
+    receipt = {"schema": "host-evidence-h1-stage1-controls-v1", "stage": 1, "complete_h1": False,
+               "authority_ref": authority.authority_ref, "toolchain_ref": authority.toolchain_ref,
+               "commit": authority.commit, "tree": authority.tree, "repo": str(authority.repo),
+               "scratch": str(observations.scratch), "commands": commands, "files": files}
+    (destination / "receipt.json").write_bytes(canonical(receipt) + b"\n")

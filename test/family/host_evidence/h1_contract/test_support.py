@@ -7,6 +7,7 @@ import atexit
 from dataclasses import dataclass
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 import tempfile
 
@@ -14,7 +15,7 @@ from checker_contract import Accepted, Case, Rejected
 from identities import SCHEMA
 from mutations import MUTATIONS, mutate_fact
 from schema import TABLES, strict_contract
-from source_oracle import HERE, ROOT, PIN, load_authority, prepare_controls
+from source_oracle import HERE, ROOT, PIN, load_authority, prepare_controls, retain_controls
 from stage1 import make_honest_certificate, make_source_records
 
 
@@ -40,7 +41,11 @@ def session():
     temporary = tempfile.TemporaryDirectory(prefix="h1-stage1-controls-")
     atexit.register(temporary.cleanup)
     authority = load_authority(ROOT, PIN, HERE / "fixtures.json")
+    evidence = os.environ.get("H1_STAGE1_EVIDENCE_DIR")
+    if not evidence:
+        raise ValueError("CONTROLLER_EVIDENCE_DESTINATION_REQUIRED")
     observations = prepare_controls(authority, Path(temporary.name))
+    retain_controls(authority, observations, Path(evidence))
     positive = make_honest_certificate(authority, observations, json.loads(authority.trusted_files[2].data))
     cases = []
     for subject, mutation in zip(authority.config()["subjects"], MUTATIONS):

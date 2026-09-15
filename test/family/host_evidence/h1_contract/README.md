@@ -67,10 +67,19 @@ python3 -B test/family/host_evidence/h1_contract/run.py --lightweight
 After the controller grants the serialized build/test lease, run:
 
 ```sh
-timeout --kill-after=10s 180 python3 -B test/family/host_evidence/h1_contract/run.py --contracts
+timeout --kill-after=10s 190 python3 -B test/family/host_evidence/h1_contract/run.py --contracts --evidence-dir /controller/selected/new-directory
 ```
 
-The driver has an internal 180-second aggregate timeout and no expected failures.
+The driver supervises a separate worker process group with a 180-second
+aggregate timeout. It terminates that group and returns 124 on timeout; unittest
+cannot swallow the supervisor's deadline and continue to later tests. A sentinel
+regression covers this boundary. There are no expected failures.
+
+`--contracts` requires a controller-selected new evidence directory. Before any
+candidate is constructed, the runner retains command arguments/status, exact
+stdout/stderr, Parsetree/Typedtree/Dune observations, authority inputs, and all
+captured control/output bytes there. Existing evidence directories are refused.
+Ordinary runs never rewrite expectations.
 It refuses product-gap modes because Stage 2 product projection/classification
 has not been implemented. The inherited `product_adapter.py` placeholder is not
 called or counted. The earlier R3/R4 contracts remain unchanged pending the
