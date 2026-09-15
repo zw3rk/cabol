@@ -41,5 +41,39 @@ class ScopeCompilerControls(unittest.TestCase):
         self.assertEqual(self.observed["parse"]["addressed_coverage"], self.observed["parse"]["iterator_coverage"])
 
 
+class PatternCompilerControls(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory(prefix="h1-stage2-pattern-")
+        cls.addClassCleanup(cls.temporary.cleanup)
+        cls.scratch = Path(cls.temporary.name)
+        cls.probe = compile_probe(cls.scratch)
+
+    def test_or_arms_are_distinct_names_of_the_same_typed_binding(self):
+        observed = observe_source(self.probe, HERE / "syntax/pattern_additions.ml", self.scratch)
+        use = selected_typed_use(observed, "structure/7/binding/0/rhs/case/0/rhs",
+                                 "Pexp_ident", "n", "Texp_ident")
+        names = [r for r in observed["parse"]["names"] if r["owner"].startswith(
+            "structure/7/binding/0/rhs/case/0/pattern/") and r["role"] == "binding"]
+        self.assertEqual([r["name"] for r in names], ["n", "n"])
+        self.assertNotEqual(names[0]["span"], names[1]["span"])
+        self.assertEqual(use["declaration"]["span"], names[0]["span"])
+
+    def test_wildcard_and_constant_patterns_introduce_no_names(self):
+        observed = observe_source(self.probe, HERE / "syntax/pattern_additions.ml", self.scratch)
+        names = [r for r in observed["parse"]["names"] if r["owner"].startswith(
+            "structure/6/binding/0/rhs/case/") and r["role"] == "binding"]
+        self.assertEqual(names, [])
+
+    def test_letop_operator_occurrences_have_typed_controls_without_fake_applications(self):
+        observed = observe_source(self.probe, HERE / "syntax/letop_groups.ml", self.scratch)
+        for index, name in ((0, "let*"), (1, "and*")):
+            use = selected_typed_use(observed, f"structure/4/binding/0/rhs/operator/{index}",
+                                     "binding_op", name, "binding_op", field="operator")
+            self.assertEqual(use["path"], name)
+        self.assertEqual([a for a in observed["parse"]["applications"]
+                          if a["path"].startswith("structure/4/")], [])
+
+
 if __name__ == "__main__":
     unittest.main()
