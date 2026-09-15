@@ -1,4 +1,4 @@
-class counter initial = object (self)
+class counter (initial : int) = object (self)
   val mutable value = initial
   method get = value
   method set x = value <- x

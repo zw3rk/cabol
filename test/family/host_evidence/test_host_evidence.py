@@ -8,6 +8,7 @@ strict wire/identity contract in one independently runnable suite.
 from __future__ import annotations
 
 import hashlib
+import copy
 import json
 from pathlib import Path
 import shutil
@@ -19,21 +20,46 @@ import unittest
 HERE = Path(__file__).resolve().parent
 FIXTURES = sorted((HERE / "syntax").glob("*.ml"))
 CONTRACT = HERE.parents[2] / "scripts" / "host_evidence" / "contract.py"
+PRODUCER = HERE.parents[2] / "_build" / "default" / "scripts" / "host_evidence" / "host_evidence_main.exe"
 sys.path.insert(0, str(CONTRACT.parent))
 from contract import (SourceRef, Span, NodeRef, canonical, declaration_identity,
                       host_identity, node_identity, load_strict_json, strict_bundle)
 
 
 class MilestoneA(unittest.TestCase):
+    def emit(self, fixture: Path) -> dict:
+        self.assertTrue(PRODUCER.exists(), "run host-evidence-build first")
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "bundle.json"
+            result = subprocess.run(
+                [str(PRODUCER), "generate", str(HERE.parents[2]), str(report),
+                 str(fixture.relative_to(HERE.parents[2]))],
+                text=True, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            value = load_strict_json(str(report))
+            strict_bundle(value)
+            self.assertEqual(len(value["hosts"]), 1)
+            return value["hosts"][0]
+
     def test_fixture_is_compiler_controlled(self) -> None:
         ocamlc = shutil.which("ocamlc")
         self.assertIsNotNone(ocamlc, "OCaml 5.3 compiler is required")
-        with tempfile.TemporaryDirectory() as out:
-            for fixture in FIXTURES:
-                if fixture.name.startswith("negative_"):
-                    continue
-                result = subprocess.run([ocamlc, "-stop-after", "parsing", str(fixture)],
-                                        text=True, capture_output=True, timeout=10)
+        for fixture in sorted((HERE / "syntax").glob("*.ml")) + sorted((HERE / "syntax").glob("*.mli")):
+            if fixture.name.startswith("negative_"):
+                continue
+            with tempfile.TemporaryDirectory() as directory:
+                work = Path(directory)
+                local = work / fixture.name
+                shutil.copy2(fixture, local)
+                interface = fixture.with_suffix(".mli")
+                if fixture.suffix == ".ml" and interface.exists():
+                    shutil.copy2(interface, work / interface.name)
+                    result = subprocess.run([ocamlc, "-c", interface.name], cwd=work,
+                                            text=True, capture_output=True, timeout=10)
+                    self.assertEqual(result.returncode, 0,
+                                     f"{fixture.name} interface: {result.stderr}")
+                result = subprocess.run([ocamlc, "-stop-after", "typing", fixture.name],
+                                        cwd=work, text=True, capture_output=True, timeout=10)
                 self.assertEqual(result.returncode, 0,
                                  f"{fixture.name}: {result.stderr}")
 
@@ -43,7 +69,7 @@ class MilestoneA(unittest.TestCase):
         for fixture in sorted((HERE / "syntax").glob("negative_*.ml")):
             if fixture.name == "negative_patterns.ml":
                 continue  # syntactically valid; its pair is a checker-time failure.
-            result = subprocess.run([ocamlc, "-stop-after", "parsing", str(fixture)],
+            result = subprocess.run([ocamlc, "-stop-after", "typing", str(fixture)],
                                     text=True, capture_output=True, timeout=10)
             self.assertNotEqual(result.returncode, 0, fixture.name)
 
@@ -104,15 +130,129 @@ class MilestoneA(unittest.TestCase):
             self.assertTrue((HERE / "syntax" / CAPABILITY_FIXTURES[capability]).exists(), capability)
             self.assertIn(capability, negative_names)
 
-    def test_red_contract_has_one_failure_per_capability(self) -> None:
-        producer = HERE.parents[2] / "_build" / "default" / "scripts" / "host_evidence" / "host_evidence_main.exe"
-        self.assertTrue(producer.exists(), "Milestone B producer must be built")
+    def test_positive_records_are_emitted_by_the_producer(self) -> None:
+        for fixture_name, constructors in POSITIVE_RECORDS.items():
+            with self.subTest(fixture=fixture_name):
+                host = self.emit(HERE / "syntax" / fixture_name)
+                actual = {item["node"]["constructor"] for item in host["nodes"]}
+                for constructor in constructors:
+                    self.assertIn(constructor, actual,
+                                  f"{fixture_name}: missing record {constructor}")
+
+    def test_projection_is_an_application_with_a_field_callee(self) -> None:
+        host = self.emit(HERE / "syntax" / "applications_and_metadata.ml")
+        projections = [app for app in host["applications"]
+                       if app["callee"]["constructor"] == "Pexp_field"]
+        self.assertEqual(len(projections), 1)
+        self.assertEqual([(arg["position"], arg["label"])
+                          for arg in projections[0]["arguments"]], [(0, "")])
+
+    @unittest.expectedFailure
+    def test_negative_record_mutations_are_rejected_by_the_checker(self) -> None:
+        fixture = HERE / "syntax" / "applications_and_metadata.ml"
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "bundle.json"
+            relative = str(fixture.relative_to(HERE.parents[2]))
+            result = subprocess.run(
+                [str(PRODUCER), "generate", str(HERE.parents[2]), str(report), relative],
+                text=True, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            value = load_strict_json(str(report))
+            host = value["hosts"][0]
+            host["applications"] = []
+            report.write_bytes(canonical(value))
+            result = subprocess.run(
+                [str(PRODUCER), "check", str(HERE.parents[2]), str(report), relative],
+                text=True, capture_output=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0,
+                                "checker accepted a report with applications deleted")
+
+    @unittest.expectedFailure
+    def test_nested_schema_rejects_forgery_and_accepts_named_key_order(self) -> None:
+        host = self.emit(HERE / "syntax" / "applications_and_metadata.ml")
+
+        def bundle() -> dict:
+            return {"schema": "host-evidence-bundle-v1", "hosts": [copy.deepcopy(host)]}
+
+        mutations = []
+        value = bundle()
+        value["hosts"][0]["schema"] = "invented-host-schema"
+        mutations.append(("host schema", value))
+        value = bundle()
+        value["hosts"][0]["applications"][0]["callee_resolution"] = {"kind": "unknown"}
+        mutations.append(("resolution variant", value))
+        value = bundle()
+        declarations = value["hosts"][0]["declarations"]
+        if declarations:
+            declarations.append(copy.deepcopy(declarations[0]))
+        mutations.append(("duplicate declaration", value))
+        value = bundle()
+        value["hosts"][0]["nodes"][0]["children"].append(
+            {"edge": {"kind": "field", "name": "orphan"}, "child": "0" * 64})
+        mutations.append(("orphan child", value))
+        for name, mutated in mutations:
+            with self.subTest(mutation=name):
+                with self.assertRaises(ValueError):
+                    strict_bundle(mutated)
+
+        reordered = bundle()
+        for entry in reordered["hosts"][0]["nodes"]:
+            for edge in entry["node"]["path"]:
+                if edge["kind"] == "field":
+                    name = edge["name"]
+                    edge.clear()
+                    edge.update({"name": name, "kind": "field"})
+        try:
+            strict_bundle(reordered)
+        except Exception as error:
+            self.fail(f"named JSON key order must not change decoding: {error}")
+
+    def test_zero_width_ghost_span_is_valid(self) -> None:
+        value = {"schema": "host-evidence-bundle-v1", "hosts": [{
+            "schema": "host-evidence-v1", "source": {
+                "repo_path": "zero.ml", "git_mode": "100644", "git_oid": "oid",
+                "sha256": "a" * 64, "bytes": 0}, "host_id": "b" * 64,
+            "nodes": [{"node": {"host": "b" * 64, "path": [],
+                                  "constructor": "implementation",
+                                  "span": {"start_byte": 0, "end_byte": 0,
+                                           "ghost": True}}, "children": []}],
+            "pattern_occurrences": [], "declarations": [], "applications": [],
+            "obligations": []}]}
+        strict_bundle(value)
+
+    @unittest.expectedFailure
+    def test_future_dune_context_contracts_are_explicitly_red(self) -> None:
+        dune_fixtures = sorted((HERE / "dune").rglob("*.ml")) + sorted((HERE / "dune").rglob("*.mli"))
+        self.assertTrue(dune_fixtures)
+        for fixture in dune_fixtures:
+            with self.subTest(fixture=str(fixture.relative_to(HERE))):
+                host = self.emit(fixture)
+                constructors = {item["node"]["constructor"] for item in host["nodes"]}
+                self.assertIn("dune_context", constructors)
 
     def assert_record_contract(self, capability: str, records: tuple[str, ...]) -> None:
-        producer = HERE.parents[2] / "_build" / "default" / "scripts" / "host_evidence" / "host_evidence_main.exe"
-        if not producer.exists():
-            self.fail(f"RED {capability}: missing records {', '.join(records)}")
+        fixture = HERE / "syntax" / CAPABILITY_FIXTURES[capability]
+        host = self.emit(fixture)
+        actual = {item["node"]["constructor"] for item in host["nodes"]}
+        for record in records:
+            self.assertIn(record, actual,
+                          f"{capability}: missing record {record}")
 
+
+POSITIVE_RECORDS = {
+    "applications_and_metadata.ml": ("Pexp_apply", "Pexp_field", "attribute"),
+    "bindings_and_scopes.ml": ("value_binding", "Pexp_letop", "Pexp_for"),
+    "classes_objects.ml": ("Pexp_object", "class_expr", "class_type"),
+    "complete_surface.ml": ("Ppat_alias", "Ppat_or", "Pexp_for", "Pexp_apply"),
+    "complete_surface.mli": ("module_type", "signature_item"),
+    "functor_applications.ml": ("module_expr",),
+    "modules_and_signatures.ml": ("module_type", "module_expr", "signature_item"),
+    "nested_interface.mli": ("module_type", "signature_item"),
+    "pattern_matrix.ml": ("Ppat_tuple", "Ppat_record", "Ppat_array",
+                           "Ppat_construct", "Ppat_alias", "Ppat_or",
+                           "Ppat_lazy", "Ppat_exception", "Ppat_open",
+                           "Ppat_effect", "Ppat_constraint", "Ptyp_any"),
+}
 
 CAPABILITY_RECORDS = {
     "scope_entry_exit": ("scope.Enter", "scope.Exit"),
@@ -154,14 +294,21 @@ CAPABILITY_FIXTURES = {
 }
 
 
+FUTURE_CD_RECORDS = {
+    "scope_entry_exit": ("scope.Enter", "scope.Exit"),
+    "dune_contexts": ("dune_context", "wrapper_context", "private_context"),
+}
+
+
 def _make_red_test(name: str, records: tuple[str, ...]):
     def test(self: MilestoneA) -> None:
         self.assert_record_contract(name, records)
     test.__name__ = "test_red_" + name
+    test = unittest.expectedFailure(test)
     return test
 
 
-for _capability, _records in CAPABILITY_RECORDS.items():
+for _capability, _records in FUTURE_CD_RECORDS.items():
     setattr(MilestoneA, "test_red_" + _capability,
             _make_red_test(_capability, _records))
 

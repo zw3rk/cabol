@@ -1,35 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-kernel test-ox-d04-live-chain test-ox-d04-installed-api test-ox-d04-extractor-package test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-generator-identity test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-prep-cek-legacy-list-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-workspace-lock test-blaster-manifest-validator test-blaster-prep-cek-patch test-blaster-residual-eq-lemmas test-blaster-bank09-congruence-probe probe-blaster-bank09-congruence test-blaster-product-optimize test-blaster-product-integrity-structural test-blaster-axiom-allowlist test-blaster-residual-bridges test-blaster-product-path-demo test-blaster-resmoke-baseline test-blaster-print-axioms blaster-status test-blaster-status test-blaster-universal-lift-rebuild test-blaster-universal-lift-rebuild-nix lake-timeout test-run-lake-timeout test-blaster-pin-fidelity test-blaster-direct-matrix-nix audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples test-example-sourcemaps update-example-sourcemaps generate-locked-fc01-sources test-locked-fc01-sources generate-locked-surface-migration-ledger test-locked-surface-migration-ledger audit-locked-surface-migration-stage0 audit-locked-surface-migration-ledger generate-phase8-action-ledger test-phase8-action-ledger audit-phase8-action-ledger generate-plutus-v3-abi-pin test-plutus-v3-abi-pin test-locked-surface-write-acl host-evidence-build test-host-evidence-syntax test-host-evidence-scope test-host-evidence-dune test-host-evidence-checker test-host-evidence-mutations host-evidence-generate host-evidence-verify test-host-evidence-reproducibility host-evidence-seal
-
-host-evidence-build: ## Build the standalone host-evidence tool (Milestone B)
-	@timeout --kill-after=10s 180 dune build -j1 scripts/host_evidence/host_evidence_main.exe
-
-test-host-evidence-syntax: host-evidence-build ## Run the Milestone A and B source-record contracts
-	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence.py
-	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence_b.py
-
-test-host-evidence-scope: ## Run the host-evidence scope contract (implemented in Milestone C)
-	@echo "host-evidence scope contract is intentionally unavailable before Milestone C" >&2; exit 2
-
-test-host-evidence-dune: ## Run the host-evidence Dune contract (implemented in Milestone D)
-	@echo "host-evidence Dune contract is intentionally unavailable before Milestone D" >&2; exit 2
-
-test-host-evidence-checker: host-evidence-build ## Run the independent host-evidence checker
-	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence_b.py -k independent_checker
-
-test-host-evidence-mutations: ## Run mutation checks (implemented in Milestone E)
-	@echo "host-evidence mutations are intentionally unavailable before Milestone E" >&2; exit 2
-
-host-evidence-generate: ## Generate a host-evidence certificate (implemented in Milestone F)
-	@echo "host-evidence generation is intentionally unavailable before Milestone F" >&2; exit 2
-
-host-evidence-verify: ## Verify a host-evidence certificate (implemented in Milestone E)
-	@echo "host-evidence verification is intentionally unavailable before Milestone E" >&2; exit 2
-
-test-host-evidence-reproducibility: ## Test sealed host-evidence reproduction (implemented in Milestone F)
-	@echo "host-evidence reproducibility is intentionally unavailable before Milestone F" >&2; exit 2
-
-host-evidence-seal: ## Seal host-evidence hashes (implemented in Milestone F)
-	@echo "host-evidence sealing is intentionally unavailable before Milestone F" >&2; exit 2
+.PHONY: help build test clean repl doc fmt lint setup test-kernel test-ox-d04-live-chain test-ox-d04-installed-api test-ox-d04-extractor-package test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-generator-identity test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-prep-cek-legacy-list-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-workspace-lock test-blaster-manifest-validator test-blaster-prep-cek-patch test-blaster-residual-eq-lemmas test-blaster-bank09-congruence-probe probe-blaster-bank09-congruence test-blaster-product-optimize test-blaster-product-integrity-structural test-blaster-axiom-allowlist test-blaster-residual-bridges test-blaster-product-path-demo test-blaster-resmoke-baseline test-blaster-print-axioms blaster-status test-blaster-status test-blaster-universal-lift-rebuild test-blaster-universal-lift-rebuild-nix lake-timeout test-run-lake-timeout test-blaster-pin-fidelity test-blaster-direct-matrix-nix audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples test-example-sourcemaps update-example-sourcemaps update-golden-sourcemap-candidates audit-golden-sourcemap-candidates generate-locked-fc01-sources test-locked-fc01-sources generate-locked-surface-migration-ledger test-locked-surface-migration-ledger audit-locked-surface-migration-stage0 audit-locked-surface-migration-ledger generate-phase8-action-ledger test-phase8-action-ledger audit-phase8-action-ledger generate-plutus-v3-abi-pin test-plutus-v3-abi-pin test-locked-surface-write-acl
 
 # Default target
 help: ## Show this help message
@@ -1073,3 +1042,34 @@ test-live-d123-observation: ## Verify evaluator process evidence retention witho
 # Both retained routes execute serial/serial, serial/eight and eight/eight pairs.
 test-live-d123-composition-focused: ## Verify retained Karda FC00 and CardaLog FC04 R5
 	@$(MAKE) test-live-d123-composition D123_TEST_ARGS='-only-test "live-d123-composition:12:r4 identity karda fc00" -only-test "live-d123-composition:13:r4 identity cardalog fc04"'
+
+host-evidence-build: ## Build the standalone host-evidence tool (Milestone B)
+	@timeout --kill-after=10s 180 dune build -j1 scripts/host_evidence/host_evidence_main.exe
+
+test-host-evidence-syntax: host-evidence-build ## Run the Milestone A and B source-record contracts
+	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence.py
+	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence_b.py
+
+test-host-evidence-scope: ## Run the host-evidence scope contract (implemented in Milestone C)
+	@echo "host-evidence scope contract is intentionally unavailable before Milestone C" >&2; exit 2
+
+test-host-evidence-dune: ## Run the host-evidence Dune contract (implemented in Milestone D)
+	@echo "host-evidence Dune contract is intentionally unavailable before Milestone D" >&2; exit 2
+
+test-host-evidence-checker: host-evidence-build ## Run the independent host-evidence checker
+	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence_b.py -k independent_checker
+
+test-host-evidence-mutations: ## Run mutation checks (implemented in Milestone E)
+	@echo "host-evidence mutations are intentionally unavailable before Milestone E" >&2; exit 2
+
+host-evidence-generate: ## Generate a host-evidence certificate (implemented in Milestone F)
+	@echo "host-evidence generation is intentionally unavailable before Milestone F" >&2; exit 2
+
+host-evidence-verify: ## Verify a host-evidence certificate (implemented in Milestone E)
+	@echo "host-evidence verification is intentionally unavailable before Milestone E" >&2; exit 2
+
+test-host-evidence-reproducibility: ## Test sealed host-evidence reproduction (implemented in Milestone F)
+	@echo "host-evidence reproducibility is intentionally unavailable before Milestone F" >&2; exit 2
+
+host-evidence-seal: ## Seal host-evidence hashes (implemented in Milestone F)
+	@echo "host-evidence sealing is intentionally unavailable before Milestone F" >&2; exit 2

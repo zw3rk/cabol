@@ -1,5 +1,6 @@
+let ( let* ) value f = f value
 let nonrecursive a =
-  let x = a and y = x in y
+  let x = a and y = a in y
 let recursive a =
   let rec even n = if n = 0 then true else odd (n - 1)
   and odd n = if n = 0 then false else even (n - 1) in
