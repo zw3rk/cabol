@@ -1,18 +1,18 @@
 {
   "source": "syntax/letop_groups.ml",
-  "declaration_columns": ["key", "owner", "name", "name_span", "descriptor_span"],
+  "declaration_columns": ["key", "owner", "name", "name_span", "descriptor_span", "namespace", "name_field", "role"],
   "declarations": [
-    ["let_operator","structure/0/binding/0/pattern","let*",[4,12,false],[4,12,false]],
-    ["let_value","structure/0/binding/0/rhs/parameter/0/pattern","value",[13,18,false],[13,18,false]],
-    ["let_callback","structure/0/binding/0/rhs/parameter/1/pattern","f",[19,20,false],[19,20,false]],
-    ["and_operator","structure/1/binding/0/pattern","and*",[35,43,false],[35,43,false]],
-    ["and_left","structure/1/binding/0/rhs/parameter/0/pattern","left",[44,48,false],[44,48,false]],
-    ["and_right","structure/1/binding/0/rhs/parameter/1/pattern","right",[49,54,false],[49,54,false]],
-    ["outer_x","structure/2/binding/0/pattern","x",[73,74,false],[73,74,false]],
-    ["outer_y","structure/3/binding/0/pattern","y",[84,85,false],[84,85,false]],
-    ["combined","structure/4/binding/0/pattern","combined",[95,103,false],[95,103,false]],
-    ["inner_x","structure/4/binding/0/rhs/operator/0/pattern","x",[111,112,false],[111,112,false]],
-    ["inner_y","structure/4/binding/0/rhs/operator/1/pattern","y",[122,123,false],[122,123,false]]
+    ["let_operator","structure/0/binding/0/pattern","let*",[4,12,false],[4,12,false],"value","name","let"],
+    ["let_value","structure/0/binding/0/rhs/parameter/0/pattern","value",[13,18,false],[13,18,false],"value","name","parameter"],
+    ["let_callback","structure/0/binding/0/rhs/parameter/1/pattern","f",[19,20,false],[19,20,false],"value","name","parameter"],
+    ["and_operator","structure/1/binding/0/pattern","and*",[35,43,false],[35,43,false],"value","name","let"],
+    ["and_left","structure/1/binding/0/rhs/parameter/0/pattern","left",[44,48,false],[44,48,false],"value","name","parameter"],
+    ["and_right","structure/1/binding/0/rhs/parameter/1/pattern","right",[49,54,false],[49,54,false],"value","name","parameter"],
+    ["outer_x","structure/2/binding/0/pattern","x",[73,74,false],[73,74,false],"value","name","let"],
+    ["outer_y","structure/3/binding/0/pattern","y",[84,85,false],[84,85,false],"value","name","let"],
+    ["combined","structure/4/binding/0/pattern","combined",[95,103,false],[95,103,false],"value","name","let"],
+    ["inner_x","structure/4/binding/0/rhs/operator/0/pattern","x",[111,112,false],[111,112,false],"value","name","letop"],
+    ["inner_y","structure/4/binding/0/rhs/operator/1/pattern","y",[122,123,false],[122,123,false],"value","name","letop"]
   ],
   "group_columns": ["owner", "recursive", "members", "scope"],
   "groups": [

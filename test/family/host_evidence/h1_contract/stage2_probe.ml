@@ -407,7 +407,9 @@ let parse file =
     | Pstr_eval (e,ats) -> add p "Pstr_eval" i.pstr_loc meta; expr (field p "expression") meta e; attrs p ats
     | Pstr_attribute a -> add p "Pstr_attribute" i.pstr_loc meta; attrs p [a]
     | Pstr_type (_,ds) -> add p "Pstr_type" i.pstr_loc meta; list p "type" (fun p -> type_decl p meta) ds
-    | Pstr_exception e -> add p "Pstr_exception" i.pstr_loc meta; extension_decl (field p "exception") meta e.ptyexn_constructor; attrs p e.ptyexn_attributes
+    | Pstr_exception e -> add p "Pstr_exception" i.pstr_loc meta;
+        group p meta false [] [field p "exception","name"];
+        extension_decl (field p "exception") meta e.ptyexn_constructor; attrs p e.ptyexn_attributes
     | Pstr_typext e -> add p "Pstr_typext" i.pstr_loc meta; use p "type" "type" e.ptyext_path;
         list p "constructor" (fun p -> extension_decl p meta) e.ptyext_constructors;
         list p "parameter" (fun p (t,_) -> typ p meta t) e.ptyext_params; attrs p e.ptyext_attributes

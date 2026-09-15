@@ -151,16 +151,14 @@ def check_source_certificate(authority, observations, certificate, selection):
         require(set(groups) == {row[0] for row in facts["groups"]})
         declarations = {}
         membership = {key: owner for owner, _, members, _ in facts["groups"] for key in members}
-        for key, owner, name, token, _descriptor in facts["declarations"]:
+        for key, owner, name, token, _descriptor, namespace, name_field, role in facts["declarations"]:
             d = source_declarations[owner]
             declarations[key] = d
-            require(d["namespace"] == "value" and d["name"] == name and d["binding_group"] == groups[membership[key]]["id"])
+            require(d["namespace"] == namespace and d["name"] == name and d["binding_group"] == groups[membership[key]]["id"])
             require(len(d["origin"]["names"]) == 1)
             occurrence = d["origin"]["names"][0]
-            require(occurrence["owner"] == nodes[owner]["id"] and address(occurrence["field_path"]) == "name"
+            require(occurrence["owner"] == nodes[owner]["id"] and address(occurrence["field_path"]) == name_field
                     and occurrence["decoded_name"] == name and span_array(occurrence["span"]) == token)
-            constructor = parsed_nodes[membership[key]]["constructor"]
-            role = "parameter" if constructor == "function_param" else "case" if constructor == "case" else "loop" if constructor == "Pexp_for" else "letop" if constructor == "Pexp_letop" else "let"
             require(d["role"] == role and d["declared_type"] == {"kind": "Unannotated"})
         for owner, recursive, members, _scope in facts["groups"]:
             require(groups[owner]["recursive"] == recursive
@@ -197,7 +195,7 @@ def check_source_certificate(authority, observations, certificate, selection):
             reference = references.get((owner, field))
             if reference is None:
                 return reject("WRONG_REFERENCE_OCCURRENCE", fact_id)
-            if reference["namespace"] != "value" or reference["longident"] != {"kind": "Lident", "name": declarations[target]["name"]}:
+            if reference["namespace"] != declarations[target]["namespace"] or reference["longident"] != {"kind": "Lident", "name": declarations[target]["name"]}:
                 return reject("WRONG_REFERENCE_TARGET", fact_id)
             if span_array(reference["token_span"]) != token:
                 return reject("WRONG_REFERENCE_OCCURRENCE", fact_id)

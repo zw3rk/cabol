@@ -1,14 +1,14 @@
 {
   "source": "syntax/ordered_defaults.ml",
-  "declaration_columns": ["key", "owner", "name", "name_span", "descriptor_span"],
+  "declaration_columns": ["key", "owner", "name", "name_span", "descriptor_span", "namespace", "name_field", "role"],
   "declarations": [
-    ["outer_first","structure/0/binding/0/pattern","first",[4,9,false],[4,9,false]],
-    ["outer_second","structure/1/binding/0/pattern","second",[19,25,false],[19,25,false]],
-    ["ordered","structure/2/binding/0/pattern","ordered",[35,42,false],[35,42,false]],
-    ["parameter_first","structure/2/binding/0/rhs/parameter/0/pattern","first",[45,50,false],[45,50,false]],
-    ["parameter_second","structure/2/binding/0/rhs/parameter/1/pattern","second",[62,68,false],[62,68,false]],
-    ["parameter_third","structure/2/binding/0/rhs/parameter/2/pattern","third",[80,85,false],[80,85,false]],
-    ["after","structure/3/binding/0/pattern","after",[126,131,false],[126,131,false]]
+    ["outer_first","structure/0/binding/0/pattern","first",[4,9,false],[4,9,false],"value","name","let"],
+    ["outer_second","structure/1/binding/0/pattern","second",[19,25,false],[19,25,false],"value","name","let"],
+    ["ordered","structure/2/binding/0/pattern","ordered",[35,42,false],[35,42,false],"value","name","let"],
+    ["parameter_first","structure/2/binding/0/rhs/parameter/0/pattern","first",[45,50,false],[45,50,false],"value","name","parameter"],
+    ["parameter_second","structure/2/binding/0/rhs/parameter/1/pattern","second",[62,68,false],[62,68,false],"value","name","parameter"],
+    ["parameter_third","structure/2/binding/0/rhs/parameter/2/pattern","third",[80,85,false],[80,85,false],"value","name","parameter"],
+    ["after","structure/3/binding/0/pattern","after",[126,131,false],[126,131,false],"value","name","let"]
   ],
   "group_columns": ["owner", "recursive", "members", "scope"],
   "groups": [

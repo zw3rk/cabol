@@ -84,13 +84,11 @@ def make_source_certificate(authority, observations, fixture_key):
     member_group = {member: owner for owner, _, members, _ in facts["groups"] for member in members}
     group_rows = {row["id"]: row for row in wire["binding_groups"]}
     declarations = {}
-    for key, owner, name, name_span, _descriptor in facts["declarations"]:
+    for key, owner, name, name_span, _descriptor, namespace, name_field, role in facts["declarations"]:
         group = groups[member_group[key]]
-        group_constructor = node_rows[nodes[member_group[key]]]["constructor"]
-        role = {"function_param": "parameter", "case": "case", "Pexp_for": "loop", "Pexp_letop": "letop"}.get(group_constructor, "let")
-        declaration = add("declarations", namespace="value", name=name,
+        declaration = add("declarations", namespace=namespace, name=name,
             origin={"kind": "source", "owner": nodes[owner], "names": [{"owner": nodes[owner],
-                    "field_path": source_edges("name"), "span": location(name_span), "decoded_name": name}]},
+                    "field_path": source_edges(name_field), "span": location(name_span), "decoded_name": name}]},
             binding_group=group, role=role, declared_type={"kind": "Unannotated"})
         declarations[key] = declaration
         group_rows[group]["declarations"].append(declaration)
@@ -116,9 +114,10 @@ def make_source_certificate(authority, observations, fixture_key):
         environments[key] = add("environments", context_id=context, scope_id=scopes[facts["environment_scopes"][key]],
                                 ordered_delta_ids=deltas)
     names = {row[0]: row[2] for row in facts["declarations"]}
+    namespaces = {row[0]: row[5] for row in facts["declarations"]}
     for _decision, owner, token, target, env, _constructor, field, _typed in facts["references"]:
         add("references", occurrence=nodes[owner], occurrence_field=source_edges(field), token_span=location(token),
-            longident={"kind": "Lident", "name": names[target]}, namespace="value",
+            longident={"kind": "Lident", "name": names[target]}, namespace=namespaces[target],
             lexical_scope=scopes[facts["environment_scopes"][env]], environment=environments[env],
             result={"kind": "Bound", "target": declarations[target], "proof": [{"kind": "LexicalBinding",
                 "event_id": events[member_group[target]], "declaration_id": declarations[target]}]})

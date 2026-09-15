@@ -80,7 +80,7 @@ def validate_reviewed_scope(facts, observed):
     declarations = {row[0]: dict(zip(facts["declaration_columns"], row, strict=True))
                     for row in facts["declarations"]}
     source_name = Path(facts["source"]).name
-    names = [{"owner": d["owner"], "field": "name", "namespace": "value", "role": "binding",
+    names = [{"owner": d["owner"], "field": d["name_field"], "namespace": d["namespace"], "role": "binding",
               "name": d["name"], "span": d["name_span"]} for d in declarations.values()]
     actual = [row for row in observed["parse"]["names"] if row["role"] == "binding"]
     if names != actual:
@@ -89,7 +89,8 @@ def validate_reviewed_scope(facts, observed):
         raise ValueError("REVIEWED_GROUP_INVENTORY")
     for owner, recursive, members, _scope in facts["groups"]:
         group = exactly_one([g for g in observed["parse"]["groups"] if g["owner"] == owner], "REVIEWED_GROUP_SELECTOR")
-        actual = [n["owner"] for n in names if any(n["owner"] == p or n["owner"].startswith(p + "/") for p in group["patterns"])]
+        actual = [n["owner"] for n in names if any(n["owner"] == p or n["owner"].startswith(p + "/") for p in group["patterns"])
+                  or {"owner": n["owner"], "field": n["field"]} in group["names"]]
         if group["recursive"] != recursive or actual != [declarations[key]["owner"] for key in members]:
             raise ValueError("REVIEWED_GROUP_MEMBERS: " + owner)
     for key, kind, introducer, parent, entry, child_role, exit in facts["scopes"]:
@@ -101,9 +102,9 @@ def validate_reviewed_scope(facts, observed):
         decision, owner, token, target, environment, constructor, field, typed_constructor = row
         declaration = declarations[target]
         use = selected_typed_use(observed, owner, constructor, declaration["name"], typed_constructor, field=field)
-        if use["token"] != token or use["declaration"] != {"source": source_name, "span": declaration["descriptor_span"]}:
+        if use["namespace"] != declaration["namespace"] or use["token"] != token or use["declaration"] != {"source": source_name, "span": declaration["descriptor_span"]}:
             raise ValueError("REVIEWED_REFERENCE_TARGET: " + decision)
-        bindings = [{"kind": "value", "name": declarations[key]["name"], "source": source_name,
+        bindings = [{"kind": declarations[key]["namespace"], "name": declarations[key]["name"], "source": source_name,
                      "span": declarations[key]["descriptor_span"]} for key in facts["environments"][environment]]
         if use["environment"] != [{"kind": "open", "path": "Stdlib"}, *bindings]:
             raise ValueError("REVIEWED_ENVIRONMENT: " + decision)

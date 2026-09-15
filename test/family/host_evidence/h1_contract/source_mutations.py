@@ -11,6 +11,7 @@ SCOPE_MUTATIONS = {
     "S2-IMPORT-FABRICATED-SOURCE-ANCHOR": ("declarations", ("origin", "descriptor", "installed_source")),
     "S2-DEFAULTS-SHADOWED-OUTER": ("references", ("result", "target")),
     "S2-LETOP-PREMATURE-BINDING": ("references", ("result", "target")),
+    "S2-CASE-SIBLING-BINDING": ("references", ("result", "target")),
 }
 
 
@@ -29,6 +30,8 @@ def selected_reference(wire, mutation):
     path = "structure/2/binding/0/rhs/parameter/1/default" if mutation == "S2-DEFAULTS-SHADOWED-OUTER" else "structure/2/binding/0/rhs/body"
     if mutation == "S2-LETOP-PREMATURE-BINDING":
         path = "structure/4/binding/0/rhs/operator/0/rhs"
+    elif mutation == "S2-CASE-SIBLING-BINDING":
+        path = "structure/2/binding/0/rhs/body/case/1/rhs"
     node = node_at(wire, path)
     return only([row for row in wire["references"] if row["occurrence"] == node["id"]])
 
@@ -45,8 +48,10 @@ def mutate_source_fact(certificate, mutation):
         raise ValueError("UNREGISTERED_SOURCE_MUTATION")
     wire = certificate.wire()
     reference = selected_reference(wire, mutation)
-    if mutation in ("S2-SCOPE-SHADOWED-OUTER", "S2-DEFAULTS-SHADOWED-OUTER", "S2-LETOP-PREMATURE-BINDING"):
+    if mutation in ("S2-SCOPE-SHADOWED-OUTER", "S2-DEFAULTS-SHADOWED-OUTER", "S2-LETOP-PREMATURE-BINDING", "S2-CASE-SIBLING-BINDING"):
         target_path = "structure/4/binding/0/rhs/operator/0/pattern" if mutation == "S2-LETOP-PREMATURE-BINDING" else "structure/0/binding/0/pattern"
+        if mutation == "S2-CASE-SIBLING-BINDING":
+            target_path = "structure/2/binding/0/rhs/body/case/0/pattern"
         owner = node_at(wire, target_path)["id"]
         alternate = only([d for d in wire["declarations"] if d["origin"]["kind"] == "source" and d["origin"]["owner"] == owner])
         reference["result"]["target"] = alternate["id"]
