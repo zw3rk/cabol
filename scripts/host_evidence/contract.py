@@ -125,95 +125,309 @@ def strict_bundle(value: Any) -> dict[str, Any]:
     root = strict_object(value, frozenset({"schema", "hosts"}), "$")
     if root.get("schema") != "host-evidence-bundle-v1":
         raise ValueError("$.schema: unsupported schema")
-    if not isinstance(root["hosts"], list):
+    if not isinstance(root.get("hosts"), list):
         raise ValueError("$.hosts: list required")
-    seen: set[str] = set()
-    def node(value: Any, where: str) -> None:
+
+    namespaces = frozenset({"value", "module", "module_type", "type",
+                             "constructor", "record_label", "class",
+                             "class_type", "instance_variable", "method"})
+
+    def digest_field(name: str, item: dict[str, Any]) -> str:
+        value = item.get(name)
+        if (not isinstance(value, str) or len(value) != 64
+                or any(c not in "0123456789abcdefABCDEF" for c in value)):
+            raise ValueError(f"{name} must be a SHA-256 digest")
+        return value
+
+    def digest_value(name: str, value: Any) -> str:
+        if (not isinstance(value, str) or len(value) != 64
+                or any(c not in "0123456789abcdefABCDEF" for c in value)):
+            raise ValueError(f"{name} must be a SHA-256 digest")
+        return value
+
+    def required(item: dict[str, Any], names: frozenset[str], where: str) -> None:
+        missing = sorted(names - set(item))
+        if missing:
+            raise ValueError(f"{where}: missing field {missing[0]}")
+
+    def edge(value: Any, where: str) -> Edge:
+        item = strict_object(value, frozenset({"kind", "name", "index"}), where)
+        required(item, frozenset({"kind", "name"}), where)
+        if item["kind"] == "field":
+            if set(item) != {"kind", "name"} or not isinstance(item["name"], str):
+                raise ValueError(f"{where}: invalid field edge")
+            return ("field", item["name"])
+        if item["kind"] == "element":
+            if (set(item) != {"kind", "name", "index"}
+                    or not isinstance(item["name"], str)
+                    or not isinstance(item["index"], int)
+                    or item["index"] < 0):
+                raise ValueError(f"{where}: invalid element edge")
+            return ("element", item["name"], item["index"])
+        raise ValueError(f"{where}.kind: invalid value")
+
+    def node(value: Any, where: str) -> tuple[dict[str, Any], NodeRef]:
         item = strict_object(value, frozenset({"host", "path", "constructor", "span"}), where)
-        if not isinstance(item["host"], str) or len(item["host"]) != 64:
+        required(item, frozenset({"host", "path", "constructor", "span"}), where)
+        if (not isinstance(item["host"], str)
+                or len(item["host"]) != 64
+                or any(c not in "0123456789abcdefABCDEF" for c in item["host"])):
             raise ValueError(f"{where}.host: full SHA-256 required")
         if not isinstance(item["path"], list):
             raise ValueError(f"{where}.path: list required")
-        for j, edge in enumerate(item["path"]):
-            edge = strict_object(edge, frozenset({"kind", "name", "index"}),
-                                 f"{where}.path[{j}]")
-            if edge.get("kind") == "field":
-                if set(edge) != {"kind", "name"} or not isinstance(edge["name"], str):
-                    raise ValueError(f"{where}.path[{j}]: invalid field edge")
-            elif edge.get("kind") == "element":
-                if set(edge) != {"kind", "name", "index"} or not isinstance(edge["name"], str) or not isinstance(edge["index"], int) or edge["index"] < 0:
-                    raise ValueError(f"{where}.path[{j}]: invalid element edge")
-            else:
-                raise ValueError(f"{where}.path[{j}].kind: invalid value")
-        span = strict_object(item["span"], frozenset({"start_byte", "end_byte", "ghost"}),
+        edges = tuple(edge(x, f"{where}.path[{i}]")
+                      for i, x in enumerate(item["path"]))
+        span = strict_object(item["span"],
+                             frozenset({"start_byte", "end_byte", "ghost"}),
                              f"{where}.span")
-        if not isinstance(span.get("start_byte"), int) or not isinstance(span.get("end_byte"), int) or span["start_byte"] < 0 or span["end_byte"] < span["start_byte"] or not isinstance(span.get("ghost"), bool):
+        required(span, frozenset({"start_byte", "end_byte", "ghost"}),
+                 f"{where}.span")
+        if (not isinstance(span["start_byte"], int)
+                or not isinstance(span["end_byte"], int)
+                or span["start_byte"] < 0
+                or span["end_byte"] < span["start_byte"]
+                or not isinstance(span["ghost"], bool)):
             raise ValueError(f"{where}.span: invalid span")
-        if not isinstance(item.get("constructor"), str) or not item["constructor"]:
+        if not isinstance(item["constructor"], str) or not item["constructor"]:
             raise ValueError(f"{where}.constructor: non-empty string required")
+        ref = NodeRef(item["host"], edges, item["constructor"],
+                      Span(span["start_byte"], span["end_byte"], span["ghost"]))
+        return item, ref
 
-    def table(value: Any, where: str, fields: frozenset[str]) -> list[Any]:
+    def table(value: Any, where: str, fields: frozenset[str]) -> list[dict[str, Any]]:
         if not isinstance(value, list):
             raise ValueError(f"{where}: list required")
+        result = []
         for i, item in enumerate(value):
-            strict_object(item, fields, f"{where}[{i}]")
-        return value
+            result.append(strict_object(item, fields, f"{where}[{i}]"))
+        return result
 
+    host_ids: set[str] = set()
     for i, host in enumerate(root["hosts"]):
+        where = f"$.hosts[{i}]"
         item = strict_object(host, frozenset({"schema", "source", "host_id",
                                                "nodes", "pattern_occurrences",
                                                "declarations", "applications",
-                                               "obligations"}), f"$.hosts[{i}]")
-        hid = item.get("host_id")
-        if not isinstance(hid, str) or len(hid) != 64 or hid in seen:
-            raise ValueError(f"$.hosts[{i}].host_id: duplicate or invalid id")
-        seen.add(hid)
-        source = strict_object(item["source"], frozenset({"repo_path", "git_mode", "git_oid", "sha256", "bytes"}), f"$.hosts[{i}].source")
-        if not all(isinstance(source.get(k), str) for k in ("repo_path", "git_mode", "git_oid", "sha256")) or not isinstance(source.get("bytes"), int) or source["bytes"] < 0 or len(source["sha256"]) != 64:
-            raise ValueError(f"$.hosts[{i}].source: invalid trusted source")
-        nodes = table(item["nodes"], f"$.hosts[{i}].nodes", frozenset({"node", "children"}))
-        node_ids: set[str] = set()
+                                               "obligations"}), where)
+        required(item, frozenset({"schema", "source", "host_id", "nodes",
+                                  "pattern_occurrences", "declarations",
+                                  "applications", "obligations"}), where)
+        if item["schema"] != SCHEMA:
+            raise ValueError(f"{where}.schema: unsupported schema")
+        hid = item["host_id"]
+        if (not isinstance(hid, str) or len(hid) != 64
+                or any(c not in "0123456789abcdefABCDEF" for c in hid)
+                or hid in host_ids):
+            raise ValueError(f"{where}.host_id: duplicate or invalid id")
+        host_ids.add(hid)
+        source = strict_object(item["source"], frozenset({"repo_path", "git_mode",
+            "git_oid", "sha256", "bytes"}), f"{where}.source")
+        required(source, frozenset({"repo_path", "git_mode", "git_oid",
+                                    "sha256", "bytes"}), f"{where}.source")
+        if (not all(isinstance(source[k], str) for k in
+                    ("repo_path", "git_mode", "git_oid", "sha256"))
+                or not isinstance(source["bytes"], int)
+                or source["bytes"] < 0
+                or len(source["sha256"]) != 64
+                or any(c not in "0123456789abcdefABCDEF" for c in source["sha256"])):
+            raise ValueError(f"{where}.source: invalid trusted source")
+        nodes = table(item["nodes"], f"{where}.nodes", frozenset({"node", "children"}))
+        node_by_key: dict[str, tuple[dict[str, Any], NodeRef]] = {}
+        node_digest: dict[str, str] = {}
         for j, entry in enumerate(nodes):
-            node(entry["node"], f"$.hosts[{i}].nodes[{j}].node")
-            key = entry["node"]["host"] + ":" + path_key(tuple(tuple(x.values()) for x in entry["node"]["path"]))
-            if key in node_ids:
-                raise ValueError(f"$.hosts[{i}].nodes[{j}]: duplicate node")
-            node_ids.add(key)
-            for k, child in enumerate(table(entry["children"], f"$.hosts[{i}].nodes[{j}].children", frozenset({"edge", "child"}))):
-                edge = strict_object(child["edge"], frozenset({"kind", "name", "index"}), f"$.hosts[{i}].nodes[{j}].children[{k}].edge")
-                if edge.get("kind") not in ("field", "element"):
-                    raise ValueError(f"$.hosts[{i}].nodes[{j}].children[{k}].edge: invalid kind")
-                if not isinstance(child["child"], str) or len(child["child"]) != 64:
-                    raise ValueError(f"$.hosts[{i}].nodes[{j}].children[{k}].child: full ID required")
-        for j, occurrence in enumerate(table(item["pattern_occurrences"], f"$.hosts[{i}].pattern_occurrences", frozenset({"id", "node", "name", "namespace", "role", "logical_binding"}))):
-            if not isinstance(occurrence["id"], str) or len(occurrence["id"]) != 64 or not isinstance(occurrence["name"], str) or not isinstance(occurrence["namespace"], str) or not isinstance(occurrence["role"], str) or not isinstance(occurrence["logical_binding"], str):
-                raise ValueError(f"$.hosts[{i}].pattern_occurrences[{j}]: invalid occurrence")
-            node(occurrence["node"], f"$.hosts[{i}].pattern_occurrences[{j}].node")
-        for j, declaration in enumerate(table(item["declarations"], f"$.hosts[{i}].declarations", frozenset({"id", "namespace", "name", "origin", "binding_group", "declared_type"}))):
-            if not isinstance(declaration["id"], str) or len(declaration["id"]) != 64 or not isinstance(declaration["binding_group"], str) or len(declaration["binding_group"]) != 64:
-                raise ValueError(f"$.hosts[{i}].declarations[{j}]: invalid identity")
-            origin = strict_object(declaration["origin"], frozenset({"kind", "owner_node", "name_occurrences", "package", "signature_digest", "signature_path"}), f"$.hosts[{i}].declarations[{j}].origin")
-            if origin.get("kind") == "source":
-                node(origin["owner_node"], f"$.hosts[{i}].declarations[{j}].origin.owner_node")
+            node_item, ref = node(entry["node"], f"{where}.nodes[{j}].node")
+            if ref.host != hid:
+                raise ValueError(f"{where}.nodes[{j}].node.host: host mismatch")
+            if ref.span.end_byte > source["bytes"]:
+                raise ValueError(f"{where}.nodes[{j}].node.span: outside source")
+            key = ref.key
+            if key in node_by_key:
+                raise ValueError(f"{where}.nodes[{j}]: duplicate node")
+            node_by_key[key] = (node_item, ref)
+            node_digest[key] = node_identity(hid, ref)
+        for j, entry in enumerate(nodes):
+            _, parent = node_by_key[NodeRef(entry["node"]["host"],
+                tuple(edge(x, f"{where}.nodes[{j}].node.path")
+                      for x in entry["node"]["path"]),
+                entry["node"]["constructor"],
+                Span(entry["node"]["span"]["start_byte"],
+                     entry["node"]["span"]["end_byte"],
+                     entry["node"]["span"]["ghost"])).key]
+            children = table(entry["children"], f"{where}.nodes[{j}].children",
+                             frozenset({"edge", "child"}))
+            for k, child in enumerate(children):
+                child_edge = edge(child["edge"],
+                                   f"{where}.nodes[{j}].children[{k}].edge")
+                child_id = child["child"]
+                if (not isinstance(child_id, str) or len(child_id) != 64
+                        or any(c not in "0123456789abcdefABCDEF" for c in child_id)):
+                    raise ValueError(f"{where}.nodes[{j}].children[{k}].child: full ID required")
+                child_key = NodeRef(hid, parent.path + (child_edge,), "",
+                                    Span(0, 0, False)).key
+                if child_key not in node_by_key:
+                    raise ValueError(f"{where}.nodes[{j}].children[{k}]: orphan child")
+                if child_id != node_digest[child_key]:
+                    raise ValueError(f"{where}.nodes[{j}].children[{k}]: child identity mismatch")
+
+        occurrence_ids: set[str] = set()
+        occurrences = table(item["pattern_occurrences"], f"{where}.pattern_occurrences",
+                            frozenset({"id", "node", "name", "namespace", "role", "logical_binding"}))
+        occurrence_nodes: list[tuple[dict[str, Any], NodeRef]] = []
+        for j, occurrence in enumerate(occurrences):
+            oid = occurrence["id"]
+            if (not isinstance(oid, str) or len(oid) != 64
+                    or oid in occurrence_ids):
+                raise ValueError(f"{where}.pattern_occurrences[{j}].id: duplicate or invalid id")
+            occurrence_ids.add(oid)
+            if not isinstance(occurrence["name"], str) or not isinstance(occurrence["role"], str):
+                raise ValueError(f"{where}.pattern_occurrences[{j}]: invalid text")
+            if occurrence["namespace"] not in namespaces:
+                raise ValueError(f"{where}.pattern_occurrences[{j}].namespace: invalid value")
+            occurrence_nodes.append(node(occurrence["node"],
+                                         f"{where}.pattern_occurrences[{j}].node"))
+
+        declaration_ids: set[str] = set()
+        declarations = table(item["declarations"], f"{where}.declarations",
+                             frozenset({"id", "namespace", "name", "origin",
+                                        "binding_group", "declared_type"}))
+        declaration_nodes: list[tuple[dict[str, Any], NodeRef, list[NodeRef]]] = []
+        for j, declaration in enumerate(declarations):
+            did = declaration["id"]
+            if not isinstance(did, str) or len(did) != 64 or did in declaration_ids:
+                raise ValueError(f"{where}.declarations[{j}].id: duplicate or invalid id")
+            declaration_ids.add(did)
+            if declaration["namespace"] not in namespaces:
+                raise ValueError(f"{where}.declarations[{j}].namespace: invalid value")
+            if not isinstance(declaration["name"], str) or not declaration["name"]:
+                raise ValueError(f"{where}.declarations[{j}].name: non-empty string required")
+            if (not isinstance(declaration["binding_group"], str)
+                    or len(declaration["binding_group"]) != 64):
+                raise ValueError(f"{where}.declarations[{j}].binding_group: full ID required")
+            origin = strict_object(declaration["origin"], frozenset({"kind", "owner_node",
+                "name_occurrences", "package", "signature_digest", "signature_path"}),
+                f"{where}.declarations[{j}].origin")
+            kind = origin.get("kind")
+            if kind == "source":
+                required(origin, frozenset({"kind", "owner_node", "name_occurrences"}),
+                         f"{where}.declarations[{j}].origin")
+                _, owner = node(origin["owner_node"],
+                    f"{where}.declarations[{j}].origin.owner_node")
                 names = origin["name_occurrences"]
-                if not isinstance(names, list):
-                    raise ValueError(f"$.hosts[{i}].declarations[{j}].origin.name_occurrences: list required")
-                for k, n in enumerate(names):
-                    node(n, f"$.hosts[{i}].declarations[{j}].origin.name_occurrences[{k}]")
-            elif origin.get("kind") != "imported_signature":
-                raise ValueError(f"$.hosts[{i}].declarations[{j}].origin.kind: invalid value")
-            if declaration["declared_type"] is not None:
-                node(declaration["declared_type"], f"$.hosts[{i}].declarations[{j}].declared_type")
-        for j, application in enumerate(table(item["applications"], f"$.hosts[{i}].applications", frozenset({"node", "callee", "arguments", "environment", "callee_resolution"}))):
-            node(application["node"], f"$.hosts[{i}].applications[{j}].node")
-            node(application["callee"], f"$.hosts[{i}].applications[{j}].callee")
-            for k, argument in enumerate(table(application["arguments"], f"$.hosts[{i}].applications[{j}].arguments", frozenset({"position", "label", "expression"}))):
-                if not isinstance(argument["position"], int) or not isinstance(argument["label"], str):
-                    raise ValueError(f"$.hosts[{i}].applications[{j}].arguments[{k}]: invalid argument")
-                node(argument["expression"], f"$.hosts[{i}].applications[{j}].arguments[{k}].expression")
-            strict_object(application["callee_resolution"], frozenset({"kind", "expression", "references", "context_obligation", "occurrence", "feature"}), f"$.hosts[{i}].applications[{j}].callee_resolution")
-        for j, obligation in enumerate(table(item["obligations"], f"$.hosts[{i}].obligations", frozenset({"id", "node", "kind", "detail"}))):
-            node(obligation["node"], f"$.hosts[{i}].obligations[{j}].node")
-            if not isinstance(obligation["id"], str) or len(obligation["id"]) != 64:
-                raise ValueError(f"$.hosts[{i}].obligations[{j}].id: full ID required")
+                if not isinstance(names, list) or not names:
+                    raise ValueError(f"{where}.declarations[{j}].origin.name_occurrences: non-empty list required")
+                name_refs = [node(n, f"{where}.declarations[{j}].origin.name_occurrences[{k}]")[1]
+                             for k, n in enumerate(names)]
+            elif kind == "imported_signature":
+                required(origin, frozenset({"kind", "package", "signature_digest",
+                                            "signature_path"}),
+                         f"{where}.declarations[{j}].origin")
+                if not isinstance(origin["package"], str):
+                    raise ValueError(f"{where}.declarations[{j}].origin.package: string required")
+                digest_field("signature_digest", {"signature_digest": origin["signature_digest"]})
+                path_of = origin["signature_path"]
+                if not isinstance(path_of, list):
+                    raise ValueError(f"{where}.declarations[{j}].origin.signature_path: list required")
+                for k, edge_value in enumerate(path_of):
+                    edge(edge_value, f"{where}.declarations[{j}].origin.signature_path[{k}]")
+                owner = None
+                name_refs = []
+            else:
+                raise ValueError(f"{where}.declarations[{j}].origin.kind: invalid value")
+            declared = declaration["declared_type"]
+            if declared is not None:
+                node(declared, f"{where}.declarations[{j}].declared_type")
+            declaration_nodes.append((declaration, owner, name_refs))
+
+        for j, occurrence in enumerate(occurrences):
+            if occurrence["logical_binding"] not in declaration_ids:
+                raise ValueError(f"{where}.pattern_occurrences[{j}].logical_binding: orphan reference")
+            if occurrence_nodes[j][1].key not in node_by_key:
+                raise ValueError(f"{where}.pattern_occurrences[{j}].node: orphan reference")
+        for j, (_, owner, names) in enumerate(declaration_nodes):
+            if owner is not None and owner.key not in node_by_key:
+                raise ValueError(f"{where}.declarations[{j}].origin.owner_node: orphan reference")
+            for name in names:
+                if name.key not in node_by_key:
+                    raise ValueError(f"{where}.declarations[{j}].origin.name_occurrences: orphan reference")
+
+        applications = table(item["applications"], f"{where}.applications",
+                             frozenset({"node", "callee", "arguments", "environment",
+                                        "callee_resolution"}))
+        application_nodes: set[str] = set()
+        for j, application in enumerate(applications):
+            _, app_node = node(application["node"], f"{where}.applications[{j}].node")
+            if app_node.key in application_nodes:
+                raise ValueError(f"{where}.applications[{j}].node: duplicate reference")
+            application_nodes.add(app_node.key)
+            for label, key in (("callee", "callee"),):
+                _, ref = node(application[key], f"{where}.applications[{j}].{label}")
+                if ref.key not in node_by_key:
+                    raise ValueError(f"{where}.applications[{j}].{label}: orphan reference")
+            args = table(application["arguments"], f"{where}.applications[{j}].arguments",
+                         frozenset({"position", "label", "expression"}))
+            positions = []
+            for k, argument in enumerate(args):
+                if (not isinstance(argument["position"], int)
+                        or argument["position"] < 0
+                        or not isinstance(argument["label"], str)):
+                    raise ValueError(f"{where}.applications[{j}].arguments[{k}]: invalid argument")
+                positions.append(argument["position"])
+                _, ref = node(argument["expression"],
+                               f"{where}.applications[{j}].arguments[{k}].expression")
+                if ref.key not in node_by_key:
+                    raise ValueError(f"{where}.applications[{j}].arguments[{k}].expression: orphan reference")
+            if positions != list(range(len(positions))):
+                raise ValueError(f"{where}.applications[{j}].arguments: non-contiguous positions")
+            resolution = strict_object(application["callee_resolution"],
+                frozenset({"kind", "expression", "references", "context_obligation",
+                           "occurrence", "feature"}),
+                f"{where}.applications[{j}].callee_resolution")
+            kind = resolution.get("kind")
+            if kind == "needs_context":
+                required(resolution, frozenset({"kind", "context_obligation"}),
+                         f"{where}.applications[{j}].callee_resolution")
+                digest_field("context_obligation", resolution)
+            elif kind == "needs_value":
+                required(resolution, frozenset({"kind", "expression", "references"}),
+                         f"{where}.applications[{j}].callee_resolution")
+                _, ref = node(resolution["expression"],
+                              f"{where}.applications[{j}].callee_resolution.expression")
+                if ref.key not in node_by_key:
+                    raise ValueError(f"{where}.applications[{j}].callee_resolution.expression: orphan reference")
+                refs = resolution["references"]
+                if not isinstance(refs, list):
+                    raise ValueError(f"{where}.applications[{j}].callee_resolution.references: list required")
+                for reference in refs:
+                    digest_value("reference", reference)
+            elif kind == "analysis_blocker":
+                required(resolution, frozenset({"kind", "occurrence", "feature"}),
+                         f"{where}.applications[{j}].callee_resolution")
+                if not isinstance(resolution["feature"], str):
+                    raise ValueError(f"{where}.applications[{j}].callee_resolution.feature: string required")
+                _, ref = node(resolution["occurrence"],
+                              f"{where}.applications[{j}].callee_resolution.occurrence")
+                if ref.key not in node_by_key:
+                    raise ValueError(f"{where}.applications[{j}].callee_resolution.occurrence: orphan reference")
+            else:
+                raise ValueError(f"{where}.applications[{j}].callee_resolution.kind: invalid value")
+
+        obligation_ids: set[str] = set()
+        obligations = table(item["obligations"], f"{where}.obligations",
+                            frozenset({"id", "node", "kind", "detail"}))
+        for j, obligation in enumerate(obligations):
+            oid = obligation["id"]
+            if not isinstance(oid, str) or len(oid) != 64 or oid in obligation_ids:
+                raise ValueError(f"{where}.obligations[{j}].id: duplicate or invalid id")
+            obligation_ids.add(oid)
+            _, ref = node(obligation["node"], f"{where}.obligations[{j}].node")
+            if ref.key not in node_by_key:
+                raise ValueError(f"{where}.obligations[{j}].node: orphan reference")
+            if not isinstance(obligation["kind"], str) or not obligation["kind"]:
+                raise ValueError(f"{where}.obligations[{j}].kind: non-empty string required")
+            if not isinstance(obligation["detail"], str):
+                raise ValueError(f"{where}.obligations[{j}].detail: string required")
+        for j, application in enumerate(applications):
+            resolution = application["callee_resolution"]
+            if resolution.get("kind") == "needs_context" and resolution["context_obligation"] not in obligation_ids:
+                raise ValueError(f"{where}.applications[{j}].callee_resolution: orphan obligation")
     return root
