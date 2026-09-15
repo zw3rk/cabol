@@ -98,9 +98,9 @@ def validate_reviewed_scope(facts, observed):
         if key != "root" and entry != introducer + "/" + child_role:
             raise ValueError("REVIEWED_SCOPE_REGION: " + key)
     for row in facts["references"]:
-        decision, owner, token, target, environment = row
+        decision, owner, token, target, environment, constructor, field, typed_constructor = row
         declaration = declarations[target]
-        use = selected_typed_use(observed, owner, "Pexp_ident", declaration["name"], "Texp_ident")
+        use = selected_typed_use(observed, owner, constructor, declaration["name"], typed_constructor, field=field)
         if use["token"] != token or use["declaration"] != {"source": source_name, "span": declaration["descriptor_span"]}:
             raise ValueError("REVIEWED_REFERENCE_TARGET: " + decision)
         bindings = [{"kind": "value", "name": declarations[key]["name"], "source": source_name,

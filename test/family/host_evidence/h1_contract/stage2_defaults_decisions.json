@@ -37,15 +37,15 @@
     "body":["outer_first","outer_second","parameter_first","parameter_second","parameter_third"],
     "after":["outer_first","outer_second","ordered"]
   },
-  "reference_columns": ["decision_id", "owner", "token_span", "target", "environment"],
+  "reference_columns": ["decision_id", "owner", "token_span", "target", "environment", "constructor", "field", "typed_constructor"],
   "references": [
-    ["defaults.first","structure/2/binding/0/rhs/parameter/0/default",[53,58,false],"outer_first","first"],
-    ["defaults.second","structure/2/binding/0/rhs/parameter/1/default",[71,76,false],"parameter_first","second"],
-    ["defaults.third","structure/2/binding/0/rhs/parameter/2/default",[88,94,false],"parameter_second","third"],
-    ["defaults.body_first","structure/2/binding/0/rhs/body/element/0",[101,106,false],"parameter_first","body"],
-    ["defaults.body_second","structure/2/binding/0/rhs/body/element/1",[108,114,false],"parameter_second","body"],
-    ["defaults.body_third","structure/2/binding/0/rhs/body/element/2",[116,121,false],"parameter_third","body"],
-    ["defaults.after_first","structure/3/binding/0/rhs/element/0",[134,139,false],"outer_first","after"],
-    ["defaults.after_second","structure/3/binding/0/rhs/element/1",[141,147,false],"outer_second","after"]
+    ["defaults.first","structure/2/binding/0/rhs/parameter/0/default",[53,58,false],"outer_first","first","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.second","structure/2/binding/0/rhs/parameter/1/default",[71,76,false],"parameter_first","second","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.third","structure/2/binding/0/rhs/parameter/2/default",[88,94,false],"parameter_second","third","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.body_first","structure/2/binding/0/rhs/body/element/0",[101,106,false],"parameter_first","body","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.body_second","structure/2/binding/0/rhs/body/element/1",[108,114,false],"parameter_second","body","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.body_third","structure/2/binding/0/rhs/body/element/2",[116,121,false],"parameter_third","body","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.after_first","structure/3/binding/0/rhs/element/0",[134,139,false],"outer_first","after","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.after_second","structure/3/binding/0/rhs/element/1",[141,147,false],"outer_second","after","Pexp_ident","identifier","Texp_ident"]
   ]
 }

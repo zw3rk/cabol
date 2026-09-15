@@ -87,7 +87,7 @@ def make_source_certificate(authority, observations, fixture_key):
     for key, owner, name, name_span, _descriptor in facts["declarations"]:
         group = groups[member_group[key]]
         group_constructor = node_rows[nodes[member_group[key]]]["constructor"]
-        role = {"function_param": "parameter", "case": "case", "Pexp_for": "loop"}.get(group_constructor, "let")
+        role = {"function_param": "parameter", "case": "case", "Pexp_for": "loop", "Pexp_letop": "letop"}.get(group_constructor, "let")
         declaration = add("declarations", namespace="value", name=name,
             origin={"kind": "source", "owner": nodes[owner], "names": [{"owner": nodes[owner],
                     "field_path": source_edges("name"), "span": location(name_span), "decoded_name": name}]},
@@ -116,8 +116,8 @@ def make_source_certificate(authority, observations, fixture_key):
         environments[key] = add("environments", context_id=context, scope_id=scopes[facts["environment_scopes"][key]],
                                 ordered_delta_ids=deltas)
     names = {row[0]: row[2] for row in facts["declarations"]}
-    for _decision, owner, token, target, env in facts["references"]:
-        add("references", occurrence=nodes[owner], occurrence_field=source_edges("identifier"), token_span=location(token),
+    for _decision, owner, token, target, env, _constructor, field, _typed in facts["references"]:
+        add("references", occurrence=nodes[owner], occurrence_field=source_edges(field), token_span=location(token),
             longident={"kind": "Lident", "name": names[target]}, namespace="value",
             lexical_scope=scopes[facts["environment_scopes"][env]], environment=environments[env],
             result={"kind": "Bound", "target": declarations[target], "proof": [{"kind": "LexicalBinding",

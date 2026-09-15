@@ -160,7 +160,7 @@ def check_source_certificate(authority, observations, certificate, selection):
             require(occurrence["owner"] == nodes[owner]["id"] and address(occurrence["field_path"]) == "name"
                     and occurrence["decoded_name"] == name and span_array(occurrence["span"]) == token)
             constructor = parsed_nodes[membership[key]]["constructor"]
-            role = "parameter" if constructor == "function_param" else "case" if constructor == "case" else "loop" if constructor == "Pexp_for" else "let"
+            role = "parameter" if constructor == "function_param" else "case" if constructor == "case" else "loop" if constructor == "Pexp_for" else "letop" if constructor == "Pexp_letop" else "let"
             require(d["role"] == role and d["declared_type"] == {"kind": "Unannotated"})
         for owner, recursive, members, _scope in facts["groups"]:
             require(groups[owner]["recursive"] == recursive
@@ -192,9 +192,9 @@ def check_source_certificate(authority, observations, certificate, selection):
         require(set(event_rows) == used_events)
         references = keyed(wire["references"], lambda row: (paths[row["occurrence"]], address(row["occurrence_field"])))
         environments_used = set()
-        for decision, owner, token, target, env in facts["references"]:
+        for decision, owner, token, target, env, _constructor, field, _typed in facts["references"]:
             fact_id = decision_fact_id(selection, decision)
-            reference = references.get((owner, "identifier"))
+            reference = references.get((owner, field))
             if reference is None:
                 return reject("WRONG_REFERENCE_OCCURRENCE", fact_id)
             if reference["namespace"] != "value" or reference["longident"] != {"kind": "Lident", "name": declarations[target]["name"]}:
