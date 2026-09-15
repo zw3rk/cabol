@@ -107,3 +107,77 @@ become only a retirement diagnostic.
 
 Stage 0 closes only after an Astra review accepts the frozen denominator,
 worktree/ACL layout, exact fixture drift gate, and dependency ordering.
+
+## WO-CONTROLLER-STAGE0-HOST-EVIDENCE-R1
+
+- Design authority:
+  `../../critical-review/shared-ocaml-host-evidence-foundation-design-astra-2026-09-15/REVIEW.md`.
+- Worker: direct `gpt-5.6-luna` controller-dependency lane.
+- Base: `fd3924858fe1425819aabd07b690220ad079db85`.
+- Source census authority: `e6827f7ef3aca40b685f08f7de10c36af280540e`.
+- Worktree:
+  `/Users/angerman/Projects/zw3rk/cabol-host-evidence-stage0-r1-20260915`.
+- Branch: `controller/host-evidence-stage0-r1-20260915`.
+- Write ACL: `scripts/host_evidence/**`, `test/family/host_evidence/**`, and
+  only the named host-evidence targets in the root `Makefile`.
+- Forbidden writes: every language frontend, language test/example tree,
+  migration ledger, reconciliation schema/checker, prior partial package,
+  status file, and unrelated controller substrate.
+
+This package replaces the failed CardaLog R7a1-R7a3 and Karda R9 M2 resolver
+implementations. Preserve those packages as failure specimens. Do not read
+their semantic reports as generator input. The shared tool proves physical
+source identity, exhaustive OCaml syntax, declaration identity, lexical
+visibility, module and interface exports, Dune ownership, compilation context,
+and immutable reconstruction. CardaLog and Karda retain separate lane-owned
+source selectors, sink registries, value and call analysis, products,
+assertions, and migration-ledger adapters.
+
+Implement these bounded milestones in order. Freeze a clean commit at every
+milestone. A failed milestone remains partial.
+
+1. **A - executable red contract and strict wire schema.** Add tiny
+   compiler-controlled positive and negative fixtures for every scope, pattern,
+   application, module, interface, Dune, generated-source, and installed-client
+   case listed in the design authority. Tests inspect records and identities,
+   not totals.
+2. **B - exhaustive source records.** Use OCaml 5.3 compiler-libs with explicit
+   exhaustive matches. Emit every syntax node, structural child edge, pattern
+   occurrence, logical declaration, application, argument, and stable
+   domain-separated identity. Add an independent raw coverage and binder
+   checker. Obtain fresh Astra review of the immutable A-B range.
+3. **C - lexical environments.** Implement persistent source-order
+   environments and all visibility rules in the design authority. Resolve
+   references to exact declarations. Represent field-call and dynamic callee
+   obligations precisely. Never use a blanket unresolved state.
+4. **D - Dune, signatures, and compilation contexts.** Authenticate the
+   support closure, stanza ownership, wrappers, private modules, interfaces,
+   exports, flags, copy/generated rules, and bounded installed-client command
+   contexts. Obtain fresh Astra review of the immutable C-D range.
+5. **E - coherent mutations and immutable verification.** The checker parses
+   source and reconstructs scopes, declarations, module views, and Dune facts
+   independently from the producer. It enumerates expected obligations before
+   reading the report. Add every coherent mutation from the design authority.
+   Verification must not rewrite its input.
+6. **F - lane profiles and sealed reproduction.** Generate CardaLog and Karda
+   physical/source certificates from independently supplied profiles. Rebuild
+   each twice in clean outputs, verify exact equality, seal the artifacts, and
+   prove generation does not depend on old semantic reports or the migration
+   ledger. Obtain fresh Astra acceptance of the exact tool commit, profile
+   hashes, certificate hashes, and commands.
+
+Required Make targets are `host-evidence-build`,
+`test-host-evidence-syntax`, `test-host-evidence-scope`,
+`test-host-evidence-dune`, `test-host-evidence-checker`,
+`test-host-evidence-mutations`, `host-evidence-generate`,
+`host-evidence-verify`, `test-host-evidence-reproducibility`, and
+`host-evidence-seal`. Each target must have a self-documenting `##` comment.
+Use the exact bounded commands and subprocess limits in the design authority.
+Any Dune build uses `-j 1`. Do not run a frontend, full repository, Lean, or
+Blaster build in this package.
+
+Acceptance of this package means only that source and lexical evidence is
+verified for the supplied contexts. CardaLog R7a4 and Karda R9 M2 must consume
+the accepted versioned certificate through separate lane adapters and receive
+their own immutable Astra reviews. This package cannot close later value-flow,
+semantic, product, assertion, or migration obligations.
