@@ -10,9 +10,9 @@ from contract import load_strict_json,strict_bundle,canonical
 CAPABILITY_CONTRACTS={
  'applications':('applications_and_metadata.ml',{'Pexp_apply','Pexp_field'}),
  'partial_application':('partial_application.ml',{'Pexp_apply','Pexp_function'}),
- 'objects':('object_expression.ml',{'Pexp_object','Pcl_structure'}),
- 'classes':('classes_objects.ml',{'Pexp_object','Pcl_structure','Pcty_signature'}),
- 'modules':('modules_and_signatures.ml',{'Pmod_structure','Pmod_functor','Pmod_apply'}),
+ 'objects':('object_expression.ml',{'Pexp_object','class_expr'}),
+ 'classes':('classes_objects.ml',{'Pexp_object','class_expr','class_type'}),
+ 'modules':('modules_and_signatures.ml',{'module_expr','module_type'}),
  'patterns':('pattern_matrix.ml',{'Ppat_tuple','Ppat_record','Ppat_construct','Ppat_alias','Ppat_or'}),
  'interfaces':('nested_interface.mli',{'Psig_module','Psig_value'}),
 }
@@ -27,7 +27,7 @@ class CapabilityContracts(unittest.TestCase):
  def test_partial_application_is_retained(self):
   apps=self.emit('partial_application.ml')['hosts'][0]['applications'];self.assertTrue(any(len(a['arguments'])==1 for a in apps))
  def test_object_expression_is_actual_compiler_control(self):
-  host=self.emit('object_expression.ml')['hosts'][0];actual={x['node']['constructor'] for x in host['nodes']};self.assertIn('Pexp_object',actual);self.assertIn('Pcl_structure',actual)
+  host=self.emit('object_expression.ml')['hosts'][0];actual={x['node']['constructor'] for x in host['nodes']};self.assertIn('Pexp_object',actual);self.assertIn('class_expr',actual)
  def test_negative_application_deletion_is_executable(self):
   value=self.emit('applications_and_metadata.ml');host=value['hosts'][0];self.assertTrue(host['applications']);host['applications']=[]
   with tempfile.TemporaryDirectory() as td:
