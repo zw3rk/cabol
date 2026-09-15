@@ -98,5 +98,7 @@ let check ~source ~report =
     in
     let supplied_sites = List.sort compare supplied_sites in
     let raw_sites = List.sort compare raw.Source_coverage.binder_sites in
-    if supplied_sites <> raw_sites then Error (Printf.sprintf "source binder coverage mismatch supplied=%d raw=%d" (List.length supplied_sites) (List.length raw_sites))
+    if supplied_sites <> raw_sites then Error (Printf.sprintf "source binder coverage mismatch supplied=%s raw=%s"
+      (String.concat ";" (List.map (fun (n,a,b) -> Printf.sprintf "%s@%d-%d" n a b) supplied_sites))
+      (String.concat ";" (List.map (fun (n,a,b) -> Printf.sprintf "%s@%d-%d" n a b) raw_sites)))
     else Ok ()
