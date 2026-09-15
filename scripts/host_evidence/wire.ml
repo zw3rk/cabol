@@ -65,7 +65,7 @@ let digest_field name j =
 let digest_value name = function
   | `String s when String.length s = 64 && String.for_all (function '0'..'9'|'a'..'f' -> true | _ -> false) s -> Ok s
   | _ -> failf "%s must be a SHA-256 digest" name
-let node_of_json j = let* xs=obj j in let* ()=strict ["host";"path";"constructor";"span"] xs in let* h=digest_field "host" j in let* p=path_of_json (get "path" xs) in let* c=string_field "constructor" j in let* s=span_of_json(get "span" xs) in Ok{host=h;path=p;constructor=c;span=s}
+let node_of_json j = let* xs=obj j in let* ()=strict ["host";"path";"constructor";"span"] xs in let* h=digest_field "host" j in let* p=path_of_json (get "path" xs) in let* c=string_field "constructor" j in let* ()=if c<>"" then Ok () else failf "constructor must not be empty" in let* s=span_of_json(get "span" xs) in Ok{host=h;path=p;constructor=c;span=s}
 let syntax_of_json j =
   let* xs=obj j in let* ()=strict ["node";"children"] xs in
   let* node=node_of_json (get "node" xs) in
