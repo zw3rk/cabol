@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "cfe8c6356555a8af4aeebaa05436b00ec1d69ddb",
-    "tree": "764c1a2b69b61c4f4c3ee91f5931d5814addce60"
+    "commit": "137e677d932b7a303a1ca8dcc3ce3e28a548be2b",
+    "tree": "6d9fdaa33a148661479f8440d6a0325f5bc8dc7d"
   },
   "sources": {
     "scope": {
@@ -17,9 +17,9 @@
     "scope_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_scope_decisions.json",
       "git_mode": "100644",
-      "git_oid": "56bcb72c6371550978f8df680c6b01babe2d63f4",
-      "sha256": "1ad5ed6953add1358f93ce74e5f4dacf5e4c05c3c998b435caaeb79112ca828b",
-      "bytes": 12703,
+      "git_oid": "804fd169f3d7adea8f0b58ae85bb0002bcce061b",
+      "sha256": "61c3357110b61e71a4c263c2608cb767a63955de84d4558594baa8ca2d49e078",
+      "bytes": 13693,
       "role": "witness"
     },
     "probe": {
@@ -42,9 +42,25 @@
       "repo_path": "test/family/host_evidence/h1_contract/stage2_defaults_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "0229be079d6222caa15017af9e94239362d59632",
-      "sha256": "813b0b71d9fdf0e5118483a32d2d8589c3ba41ac0753ff1e19c6a35fc8c356b0",
-      "bytes": 3867
+      "git_oid": "75c762b99037a174804e5d6af3eee1e7d8e4ef81",
+      "sha256": "4064e420be9b14f66cb588d881c1fca2f7d6386a6455cf5eeb0934744cb80718",
+      "bytes": 4224
+    },
+    "letop": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/letop_groups.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "c6fc0054e03f7038aebf504edb8373bfd0587f70",
+      "sha256": "a1a251c770a65ef8d76abdb54037ab3d8c8e6c340d534508f7712ce1ff284d92",
+      "bytes": 138
+    },
+    "letop_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_letop_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "3ab5eb5fd5ba978b83b0d3a0d6017a706212e65d",
+      "sha256": "122b2029c6baebad6bf7c978aeb4ff525eb16286c1b0362d4c39fd7988adde5e",
+      "bytes": 4626
     }
   },
   "imports": {
@@ -189,6 +205,11 @@
     "defaults": {
       "source": "defaults",
       "witness": "defaults_decisions",
+      "mode": "typed"
+    },
+    "letop": {
+      "source": "letop",
+      "witness": "letop_decisions",
       "mode": "typed"
     }
   }
