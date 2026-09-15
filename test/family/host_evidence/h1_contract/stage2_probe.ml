@@ -58,15 +58,17 @@ let parse file =
     if Filename.check_suffix file ".mli" then `Signature (Parse.interface lexbuf)
     else `Structure (Parse.implementation lexbuf)) in
   let nodes = ref [] and names = ref [] and applications = ref [] and coverage = ref [] and groups = ref [] in
+  let node_paths = Hashtbl.create 128 in
   let cover kind loc metadata = obj ["constructor",str kind; "span",span loc; "metadata",string_of_bool metadata] in
   let add path kind loc metadata =
+    if Hashtbl.mem node_paths path then failwith ("DUPLICATE_NODE_ADDRESS: " ^ path);
+    Hashtbl.add node_paths path ();
     nodes := obj ["path",str path; "constructor",str kind; "span",span loc; "metadata",string_of_bool metadata] :: !nodes;
     if String.starts_with ~prefix:"Pexp_" kind || String.starts_with ~prefix:"Ppat_" kind then
       coverage := cover kind loc metadata :: !coverage
   in
   let name p f namespace role text loc =
-    names := obj ["owner",str p; "field",str f; "namespace",str namespace;
-                  "role",str role; "name",str text; "span",span loc] :: !names
+    names := (p,f,namespace,role,text,loc) :: !names
   in
   let use p f ns l = name p f ns "use" (lid l.txt) l.loc in
   let bind p f ns l = name p f ns "binding" l.txt l.loc in
@@ -432,7 +434,21 @@ let parse file =
     attribute = (fun self a -> let old = !metadata in metadata := true; base.attribute self a; metadata := old);
     extension = (fun self e -> let old = !metadata in metadata := true; base.extension self e; metadata := old)} in
   (match tree with `Structure xs -> iterator.structure iterator xs | `Signature xs -> iterator.signature iterator xs);
-  print_endline (obj ["nodes",arr (List.rev !nodes); "names",arr (List.rev !names); "groups",arr (List.rev !groups);
+  (* A located name in a tuple/list field belongs to the containing AST node.
+     Retain all intervening structural field/index edges; never invent a node
+     for the identifier field or the tuple carrying it. *)
+  let rec containing_node p f =
+    if Hashtbl.mem node_paths p then p,f
+    else match String.rindex_opt p '/' with
+      | None -> failwith ("NO_CONTAINING_NODE: " ^ p)
+      | Some i -> containing_node (String.sub p 0 i)
+          (String.sub p (i+1) (String.length p-i-1) ^ "/" ^ f)
+  in
+  let names = List.rev_map (fun (p,f,namespace,role,text,loc) ->
+    let p,f = containing_node p f in
+    obj ["owner",str p; "field",str f; "namespace",str namespace;
+         "role",str role; "name",str text; "span",span loc]) !names in
+  print_endline (obj ["nodes",arr (List.rev !nodes); "names",arr names; "groups",arr (List.rev !groups);
     "applications",arr (List.rev !applications); "addressed_coverage",arr (List.sort compare !coverage);
     "iterator_coverage",arr (List.sort compare !iterator_rows)])
 
