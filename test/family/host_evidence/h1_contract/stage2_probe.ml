@@ -489,7 +489,46 @@ let typed file =
    | _ -> failwith "complete CMT/CMTI required");
   print_endline (arr (List.rev !rows))
 
+let imports file =
+  let cmi = Cmi_format.read_cmi file in
+  let rows = ref [] in
+  let add p namespace id loc shape = rows := obj ["path",str p; "namespace",str namespace;
+    "name",str (Ident.name id); "origin",located loc; "shape",shape] :: !rows in
+  let rec signature p xs = List.iteri (fun i item ->
+    let p = element p "signature" i in
+    match item with
+    | Types.Sig_value (id,d,_) ->
+        let primitive = match d.Types.val_kind with Types.Val_prim q ->
+          obj ["kind",str "Primitive"; "bytecode",str q.Primitive.prim_name; "native",str q.prim_native_name]
+          | _ -> obj ["kind",str "Regular"] in
+        add p "value" id d.val_loc primitive
+    | Types.Sig_type (id,d,_,_) -> add p "type" id d.Types.type_loc (obj ["kind",str "Type"])
+    | Types.Sig_typext (id,d,_,_) -> add p "constructor" id d.Types.ext_loc (obj ["kind",str "ExtensionConstructor"])
+    | Types.Sig_module (id,_,d,_,_) -> add p "module" id d.Types.md_loc (shape d.md_type); module_type p d.md_type
+    | Types.Sig_modtype (id,d,_) -> add p "module_type" id d.Types.mtd_loc
+        (match d.mtd_type with None -> obj ["kind",str "Abstract"] | Some m -> shape m);
+        Option.iter (module_type p) d.mtd_type
+    | Types.Sig_class (id,d,_,_) -> add p "class" id d.Types.cty_loc (obj ["kind",str "Class"])
+    | Types.Sig_class_type (id,d,_,_) -> add p "class_type" id d.Types.clty_loc (obj ["kind",str "ClassType"])) xs
+  and shape = function
+    | Types.Mty_ident p -> obj ["kind",str "Identifier"; "path",str (Path.name p)]
+    | Types.Mty_alias p -> obj ["kind",str "Alias"; "path",str (Path.name p)]
+    | Types.Mty_signature _ -> obj ["kind",str "Signature"]
+    | Types.Mty_functor (Types.Unit,_) -> obj ["kind",str "UnitFunctor"]
+    | Types.Mty_functor (Types.Named (id,_),_) -> obj ["kind",str "NamedFunctor";
+        "parameter",(match id with None -> "null" | Some id -> str (Ident.name id))]
+  and module_type p = function
+    | Types.Mty_ident _ | Types.Mty_alias _ -> ()
+    | Types.Mty_signature s -> signature p s
+    | Types.Mty_functor (Types.Unit,result) -> module_type (field p "result") result
+    | Types.Mty_functor (Types.Named (_,parameter),result) ->
+        module_type (field p "parameter") parameter; module_type (field p "result") result
+  in
+  signature "" cmi.cmi_sign;
+  print_endline (obj ["unit_name",str cmi.cmi_name; "descriptors",arr (List.rev !rows)])
+
 let () = match Array.to_list Sys.argv with
   | [_; "parse"; file] -> parse file
   | [_; "typed"; file] -> typed file
-  | _ -> failwith "usage: stage2_probe (parse|typed) path"
+  | [_; "imports"; file] -> imports file
+  | _ -> failwith "usage: stage2_probe (parse|typed|imports) path"
