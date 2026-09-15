@@ -1,0 +1,134 @@
+{
+  "stage": 1,
+  "complete_h1": false,
+  "scope": "Only direct reference and collision A ownership pairs; later H1 stages and H2/H3 remain deferred.",
+  "pin": {
+    "commit": "b785f87c0a17d97e4984c4339e9bb1c9fac0b561",
+    "tree": "84a1ac894101074db1919b3bb6edaeb1409f3a63"
+  },
+  "sources": {
+    "direct": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+      "mount": "control/stage1_direct.ml",
+      "role": "source",
+      "identity": {
+        "git_mode": "100644",
+        "git_oid": "2dc209bb2453936f8581978a48cc51b4d470d799",
+        "sha256": "7326a9955750309c123504a60dbb2c588557b38a422237508bbab2869ebde8e7",
+        "bytes": 51
+      }
+    },
+    "probe": {
+      "repo_path": "test/family/host_evidence/h1_contract/compiler_probe.ml",
+      "mount": "control/compiler_probe.ml",
+      "role": "probe",
+      "identity": {
+        "git_mode": "100644",
+        "git_oid": "16467db84d7d61b0b5254da9542c5dd272f21075",
+        "sha256": "38ba6a8bfde224d91f814cec60904e777b590fc2ea0afdd3b791904fc1295d7c",
+        "bytes": 4196
+      }
+    },
+    "project": {
+      "repo_path": "test/family/host_evidence/h1_contract/dune_project/dune-project",
+      "mount": "project/dune-project",
+      "role": "project",
+      "identity": {
+        "git_mode": "100644",
+        "git_oid": "052c7bfb6f25f8b718f0d28f6b6c901401ec7ceb",
+        "sha256": "1014d906e9251c2179f99a7adc5c17e4bc37cb98d1e59472ab6f94879899a89b",
+        "bytes": 45
+      }
+    },
+    "workspace": {
+      "repo_path": "test/family/host_evidence/h1_contract/dune_project/dune-workspace",
+      "mount": "project/dune-workspace",
+      "role": "workspace",
+      "identity": {
+        "git_mode": "100644",
+        "git_oid": "5675024967d0189b27990334ce674f1d7d8ef2a5",
+        "sha256": "522d0e24af851ddc40e0431565989760811ab9c5c95f327b4671a7a9904cb71a",
+        "bytes": 37
+      }
+    },
+    "collision_a": {
+      "repo_path": "test/family/host_evidence/dune/dir_collision_a/a.ml",
+      "mount": "project/dir_collision_a/a.ml",
+      "role": "source",
+      "identity": {
+        "git_mode": "100644",
+        "git_oid": "3c37c33b59a926df259bd6478214f20de71b9f63",
+        "sha256": "ccdab916a2664126bae77709d63891fea8e32421e01f33fa9814de8abe9ba3e3",
+        "bytes": 14
+      }
+    },
+    "dune_a": {
+      "repo_path": "test/family/host_evidence/dune/dir_collision_a/dune",
+      "mount": "project/dir_collision_a/dune",
+      "role": "dune",
+      "identity": {
+        "git_mode": "100644",
+        "git_oid": "f310f02763b0fc8c9ef9ca1a15ce1ecc682d14e4",
+        "sha256": "d99a67001176e9054e285237cea3ffa050f13c4085492259f4b802d477625949",
+        "bytes": 41
+      }
+    },
+    "collision_b": {
+      "repo_path": "test/family/host_evidence/dune/dir_collision_b/a.ml",
+      "mount": "project/dir_collision_b/a.ml",
+      "role": "source",
+      "identity": {
+        "git_mode": "100644",
+        "git_oid": "6392506b28889f613a5bb6a7fc4daacd59ae0f17",
+        "sha256": "5a538d8c6ddfe72f8cfd744dbc63c1503de7266368a63ecd33dc23024c00e991",
+        "bytes": 14
+      }
+    },
+    "dune_b": {
+      "repo_path": "test/family/host_evidence/dune/dir_collision_b/dune",
+      "mount": "project/dir_collision_b/dune",
+      "role": "dune",
+      "identity": {
+        "git_mode": "100644",
+        "git_oid": "e4e9271e8a31ae46b001000fe58d2840d838bd9d",
+        "sha256": "24e02e59a1c7c07b633523a6c1a54a4571590703496c08432c70649024277384",
+        "bytes": 57
+      }
+    }
+  },
+  "toolchain": {
+    "ocamlc": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlc.opt",
+      "sha256": "408bd95ba711df05007179fef9e303fc09ea9eb05708501d88b97d6250af3035",
+      "version": "5.3.0"
+    },
+    "ocamlobjinfo": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlobjinfo.opt",
+      "sha256": "4616eb187cb46914b42203d00f8b6bee88a6fd0f9a074246640fb3eb311857f4",
+      "version": "5.3.0"
+    },
+    "dune": {
+      "path": "/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin/dune",
+      "sha256": "209af5369dff27a747779fba12dee48c99106742b4b8c68b0f306f8bd8d89680",
+      "version": "3.18.2"
+    }
+  },
+  "witnesses": {
+    "source_facts.json": "d2f4c058795bb6325308ae5a36edb851e755b3957a384eabe4508c3f55c70003",
+    "decisions.json": "0606c581c575a6f6e7a9f80d115b1db968b8e60ec7f168a231f07790701fc278"
+  },
+  "subjects": [
+    {
+      "decision_id": "S1-SOURCE-DIRECT-BOUND",
+      "kind": "source",
+      "subject_id": "419658400568fec17226ddf14ed150dad353ad1cfc16275363a2ccf394d4fdcc",
+      "fact_id": "739efa8a83535cf2efdb54625d1291762d26a52c9580cd93b351bdbe6259ba65"
+    },
+    {
+      "decision_id": "S1-DUNE-COLLISION-A-OWNER",
+      "kind": "dune",
+      "subject_id": "a9ea6d18ef3b56099cb183e9dd8d16e25da38d2fbfd2a6c8e652f6e66b02ea2a",
+      "fact_id": "ea8708cba54dac42d91eac98ae177c2f6020584e2ee5af96602c48314fa26d43"
+    }
+  ]
+}
