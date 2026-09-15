@@ -142,3 +142,20 @@ def validate_import_references(observed, imported, facts):
             if use["namespace"] != "module" or use["path"] != typed_path or use["declaration"] != declaration or use["environment"] != earlier:
                 raise ValueError("IMPORT_SOURCE_REFERENCE")
         earlier = [*earlier, {"kind": "module", "name": name + "_control", "source": Path(facts["source"]).name, "span": control_span}]
+
+
+def validate_absence_control(spec, negative, positive):
+    """Validate source-addressed diagnostic evidence, never fabricate a CMT."""
+    if negative["returncode"] != 2 or negative["stdout"] != "" or negative["stderr"] != spec["diagnostic"] or negative["typed"] is not None:
+        raise ValueError("PRECISE_ABSENCE_DIAGNOSTIC")
+    for side, observed in (("negative", negative), ("positive", positive)):
+        anchor = spec[side]
+        exactly_one([node for node in observed["parse"]["nodes"] if node["path"] == anchor["owner"]
+                     and node["constructor"] == anchor["constructor"]], "ABSENCE_SOURCE_ANCHOR")
+        exactly_one([name for name in observed["parse"]["names"] if name == {
+            "owner": anchor["owner"], "field": anchor["field"], "role": "use", "name": anchor["name"],
+            "namespace": anchor["namespace"], "span": anchor["span"]}], "ABSENCE_SOURCE_ANCHOR")
+    anchor = spec["positive"]
+    use = selected_typed_use(positive, anchor["owner"], anchor["constructor"], anchor["name"], anchor["typed_constructor"], field=anchor["field"])
+    if use["namespace"] != anchor["typed_namespace"] or use["declaration"] != {"source": anchor["file"], "span": anchor["descriptor_span"]}:
+        raise ValueError("ABSENCE_POSITIVE_DESCRIPTOR")
