@@ -1039,6 +1039,40 @@ test-live-d123-composition: ## Verify forty production routes through retained D
 test-live-d123-observation: ## Verify evaluator process evidence retention without an archive build
 	@timeout --kill-after=10s 120 dune exec -j 1 test/family/test_live_d123_composition.exe -- -runner sequential -only-test 'live-d123-composition:29:vector success retains exact process evidence' -only-test 'live-d123-composition:30:vector signal retains evidence without becoming rejection' -only-test 'live-d123-composition:31:vector missing program retains failure evidence'
 
+# H1 host-evidence commands are file-independent and cannot be bypassed by a same-named file.
+.PHONY: host-evidence-build test-host-evidence-syntax test-host-evidence-scope test-host-evidence-dune test-host-evidence-checker test-host-evidence-mutations host-evidence-generate host-evidence-verify test-host-evidence-reproducibility host-evidence-seal
+
 # Both retained routes execute serial/serial, serial/eight and eight/eight pairs.
 test-live-d123-composition-focused: ## Verify retained Karda FC00 and CardaLog FC04 R5
 	@$(MAKE) test-live-d123-composition D123_TEST_ARGS='-only-test "live-d123-composition:12:r4 identity karda fc00" -only-test "live-d123-composition:13:r4 identity cardalog fc04"'
+
+host-evidence-build: ## Build the standalone host-evidence tool (Milestone B)
+	@timeout --kill-after=10s 180 dune build -j1 scripts/host_evidence/host_evidence_main.exe
+
+test-host-evidence-syntax: host-evidence-build ## Run the Milestone A and B source-record contracts
+	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence.py
+	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence_b.py
+
+test-host-evidence-scope: ## Run the host-evidence scope contract (implemented in Milestone C)
+	@echo "host-evidence scope contract is intentionally unavailable before Milestone C" >&2; exit 2
+
+test-host-evidence-dune: ## Run the host-evidence Dune contract (implemented in Milestone D)
+	@echo "host-evidence Dune contract is intentionally unavailable before Milestone D" >&2; exit 2
+
+test-host-evidence-checker: host-evidence-build ## Run the independent host-evidence checker
+	@timeout --kill-after=10s 120 python3 -B test/family/host_evidence/test_host_evidence_b.py -k independent_checker
+
+test-host-evidence-mutations: ## Run mutation checks (implemented in Milestone E)
+	@echo "host-evidence mutations are intentionally unavailable before Milestone E" >&2; exit 2
+
+host-evidence-generate: ## Generate a host-evidence certificate (implemented in Milestone F)
+	@echo "host-evidence generation is intentionally unavailable before Milestone F" >&2; exit 2
+
+host-evidence-verify: ## Verify a host-evidence certificate (implemented in Milestone E)
+	@echo "host-evidence verification is intentionally unavailable before Milestone E" >&2; exit 2
+
+test-host-evidence-reproducibility: ## Test sealed host-evidence reproduction (implemented in Milestone F)
+	@echo "host-evidence reproducibility is intentionally unavailable before Milestone F" >&2; exit 2
+
+host-evidence-seal: ## Seal host-evidence hashes (implemented in Milestone F)
+	@echo "host-evidence sealing is intentionally unavailable before Milestone F" >&2; exit 2

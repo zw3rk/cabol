@@ -1,0 +1,1 @@
+{"schema":"host-evidence-v1","failure":"identity changes when structural path changes","required":{"domain":"declaration","full_sha256":true}}

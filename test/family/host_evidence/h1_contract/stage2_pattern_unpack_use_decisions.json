@@ -1,0 +1,2216 @@
+{
+  "source": "test/family/host_evidence/h1_contract/syntax/pattern_unpack_use.ml",
+  "raw_names": [
+    {
+      "owner": "structure/0/module_type",
+      "field": "name",
+      "namespace": "module_type",
+      "role": "binding",
+      "name": "PACKED",
+      "span": [
+        12,
+        18,
+        false
+      ]
+    },
+    {
+      "owner": "structure/0/module_type/type/signature/0/value",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "value",
+      "span": [
+        29,
+        34,
+        false
+      ]
+    },
+    {
+      "owner": "structure/0/module_type/type/signature/0/value/type",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "int",
+      "span": [
+        37,
+        40,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "unpack",
+      "span": [
+        49,
+        55,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/binding/0/rhs/parameter/0/pattern/pattern",
+      "field": "name",
+      "namespace": "module",
+      "role": "binding",
+      "name": "M",
+      "span": [
+        64,
+        65,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/binding/0/rhs/parameter/0/pattern/type",
+      "field": "module_type",
+      "namespace": "module_type",
+      "role": "use",
+      "name": "PACKED",
+      "span": [
+        68,
+        74,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/binding/0/rhs/body/expression/module",
+      "field": "identifier",
+      "namespace": "module",
+      "role": "use",
+      "name": "M",
+      "span": [
+        86,
+        87,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/binding/0/rhs/body/type",
+      "field": "module_type",
+      "namespace": "module_type",
+      "role": "use",
+      "name": "PACKED",
+      "span": [
+        90,
+        96,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "guarded",
+      "span": [
+        102,
+        109,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/pattern",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "Some",
+      "span": [
+        121,
+        125,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "n",
+      "span": [
+        126,
+        127,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/guard/callee",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": ">",
+      "span": [
+        135,
+        136,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/guard/argument/0",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "n",
+      "span": [
+        133,
+        134,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/rhs",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "n",
+      "span": [
+        142,
+        143,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "unpack_alias",
+      "span": [
+        157,
+        169,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+      "field": "name",
+      "namespace": "module",
+      "role": "binding",
+      "name": "M",
+      "span": [
+        179,
+        180,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/type",
+      "field": "module_type",
+      "namespace": "module_type",
+      "role": "use",
+      "name": "PACKED",
+      "span": [
+        183,
+        189,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+      "field": "alias",
+      "namespace": "value",
+      "role": "binding",
+      "name": "whole",
+      "span": [
+        194,
+        199,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/element/0/expression/module",
+      "field": "identifier",
+      "namespace": "module",
+      "role": "use",
+      "name": "M",
+      "span": [
+        212,
+        213,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/element/0/type",
+      "field": "module_type",
+      "namespace": "module_type",
+      "role": "use",
+      "name": "PACKED",
+      "span": [
+        216,
+        222,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/element/1",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "whole",
+      "span": [
+        225,
+        230,
+        false
+      ]
+    }
+  ],
+  "raw_groups": [
+    {
+      "owner": "structure/1",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/1/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/1/binding/0/rhs/parameter/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/1/binding/0/rhs/parameter/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/2",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/2/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/2/binding/0/rhs/case/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/1",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/2/binding/0/rhs/case/1/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/3",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/3/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/3/binding/0/rhs/parameter/0/pattern"
+      ],
+      "names": []
+    }
+  ],
+  "patterns": [
+    {
+      "owner": "structure/1/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        49,
+        55,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d2",
+          "name": {
+            "owner": "structure/1/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "unpack",
+            "span": [
+              49,
+              55,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/1/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_constraint",
+      "span": [
+        56,
+        75,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d3",
+          "name": {
+            "owner": "structure/1/binding/0/rhs/parameter/0/pattern/pattern",
+            "field": "name",
+            "namespace": "module",
+            "role": "binding",
+            "name": "M",
+            "span": [
+              64,
+              65,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/1/binding/0/rhs/parameter/0/pattern/pattern",
+      "constructor": "Ppat_unpack",
+      "span": [
+        64,
+        65,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d3",
+          "name": {
+            "owner": "structure/1/binding/0/rhs/parameter/0/pattern/pattern",
+            "field": "name",
+            "namespace": "module",
+            "role": "binding",
+            "name": "M",
+            "span": [
+              64,
+              65,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        102,
+        109,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d4",
+          "name": {
+            "owner": "structure/2/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "guarded",
+            "span": [
+              102,
+              109,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/pattern",
+      "constructor": "Ppat_construct",
+      "span": [
+        121,
+        127,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d5",
+          "name": {
+            "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              126,
+              127,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+      "constructor": "Ppat_var",
+      "span": [
+        126,
+        127,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d5",
+          "name": {
+            "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              126,
+              127,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/1/pattern",
+      "constructor": "Ppat_any",
+      "span": [
+        146,
+        147,
+        false
+      ],
+      "occurrences": []
+    },
+    {
+      "owner": "structure/3/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        157,
+        169,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d6",
+          "name": {
+            "owner": "structure/3/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "unpack_alias",
+            "span": [
+              157,
+              169,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_alias",
+      "span": [
+        170,
+        200,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+            "field": "name",
+            "namespace": "module",
+            "role": "binding",
+            "name": "M",
+            "span": [
+              179,
+              180,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d8",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+            "field": "alias",
+            "namespace": "value",
+            "role": "binding",
+            "name": "whole",
+            "span": [
+              194,
+              199,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+      "constructor": "Ppat_constraint",
+      "span": [
+        171,
+        190,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+            "field": "name",
+            "namespace": "module",
+            "role": "binding",
+            "name": "M",
+            "span": [
+              179,
+              180,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+      "constructor": "Ppat_unpack",
+      "span": [
+        179,
+        180,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+            "field": "name",
+            "namespace": "module",
+            "role": "binding",
+            "name": "M",
+            "span": [
+              179,
+              180,
+              false
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "declarations": [
+    {
+      "key": "d0",
+      "owner": "structure/0/module_type",
+      "names": [
+        {
+          "owner": "structure/0/module_type",
+          "field": "name",
+          "namespace": "module_type",
+          "role": "binding",
+          "name": "PACKED",
+          "span": [
+            12,
+            18,
+            false
+          ]
+        }
+      ],
+      "group": "structure/0/module_type",
+      "role": "module_type",
+      "annotation": null
+    },
+    {
+      "key": "d1",
+      "owner": "structure/0/module_type/type/signature/0/value",
+      "names": [
+        {
+          "owner": "structure/0/module_type/type/signature/0/value",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "value",
+          "span": [
+            29,
+            34,
+            false
+          ]
+        }
+      ],
+      "group": "structure/0/module_type/type/signature/0/value",
+      "role": "signature",
+      "annotation": {
+        "owner": "structure/0/module_type/type/signature/0/value/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          37,
+          40,
+          false
+        ]
+      }
+    },
+    {
+      "key": "d2",
+      "owner": "structure/1/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/1/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "unpack",
+          "span": [
+            49,
+            55,
+            false
+          ]
+        }
+      ],
+      "group": "structure/1",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d3",
+      "owner": "structure/1/binding/0/rhs/parameter/0/pattern/pattern",
+      "names": [
+        {
+          "owner": "structure/1/binding/0/rhs/parameter/0/pattern/pattern",
+          "field": "name",
+          "namespace": "module",
+          "role": "binding",
+          "name": "M",
+          "span": [
+            64,
+            65,
+            false
+          ]
+        }
+      ],
+      "group": "structure/1/binding/0/rhs/parameter/0",
+      "role": "module",
+      "annotation": {
+        "owner": "structure/1/binding/0/rhs/parameter/0/pattern/type",
+        "constructor": "Ptyp_package",
+        "span": [
+          68,
+          74,
+          false
+        ]
+      }
+    },
+    {
+      "key": "d4",
+      "owner": "structure/2/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/2/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "guarded",
+          "span": [
+            102,
+            109,
+            false
+          ]
+        }
+      ],
+      "group": "structure/2",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d5",
+      "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+      "names": [
+        {
+          "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "n",
+          "span": [
+            126,
+            127,
+            false
+          ]
+        }
+      ],
+      "group": "structure/2/binding/0/rhs/case/0",
+      "role": "case",
+      "annotation": null
+    },
+    {
+      "key": "d6",
+      "owner": "structure/3/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "unpack_alias",
+          "span": [
+            157,
+            169,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d7",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+          "field": "name",
+          "namespace": "module",
+          "role": "binding",
+          "name": "M",
+          "span": [
+            179,
+            180,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3/binding/0/rhs/parameter/0",
+      "role": "module",
+      "annotation": {
+        "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/type",
+        "constructor": "Ptyp_package",
+        "span": [
+          183,
+          189,
+          false
+        ]
+      }
+    },
+    {
+      "key": "d8",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+          "field": "alias",
+          "namespace": "value",
+          "role": "binding",
+          "name": "whole",
+          "span": [
+            194,
+            199,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": null
+    }
+  ],
+  "groups": [
+    {
+      "owner": "structure/1",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d2"
+      ]
+    },
+    {
+      "owner": "structure/1/binding/0/rhs/parameter/0",
+      "recursive": false,
+      "scope": "structure/1/binding/0/rhs",
+      "members": [
+        "d3"
+      ]
+    },
+    {
+      "owner": "structure/2",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d4"
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0",
+      "recursive": false,
+      "scope": "structure/2/binding/0/rhs/case/0",
+      "members": [
+        "d5"
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/1",
+      "recursive": false,
+      "scope": "structure/2/binding/0/rhs/case/1",
+      "members": []
+    },
+    {
+      "owner": "structure/3",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d6"
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0",
+      "recursive": false,
+      "scope": "structure/3/binding/0/rhs",
+      "members": [
+        "d7",
+        "d8"
+      ]
+    },
+    {
+      "owner": "structure/0/module_type",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d0"
+      ]
+    },
+    {
+      "owner": "structure/0/module_type/type/signature/0/value",
+      "recursive": false,
+      "scope": "structure/0/module_type/type",
+      "members": [
+        "d1"
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "key": "root",
+      "kind": "compilation_unit",
+      "owner": "structure/0",
+      "parent": null,
+      "entry": "structure/0",
+      "child_role": "",
+      "exit": "structure/3/binding/0/rhs/body/element/1",
+      "covers": ""
+    },
+    {
+      "key": "structure/0/module_type/type",
+      "kind": "signature",
+      "owner": "structure/0/module_type/type",
+      "parent": "root",
+      "entry": "structure/0/module_type/type",
+      "child_role": "",
+      "exit": "structure/0/module_type/type",
+      "covers": "structure/0/module_type/type"
+    },
+    {
+      "key": "structure/1/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/1/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/1/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/1/binding/0/rhs",
+      "covers": "structure/1/binding/0/rhs"
+    },
+    {
+      "key": "structure/2/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/2/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/2/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/2/binding/0/rhs",
+      "covers": "structure/2/binding/0/rhs"
+    },
+    {
+      "key": "structure/2/binding/0/rhs/case/0",
+      "kind": "case",
+      "owner": "structure/2/binding/0/rhs/case/0",
+      "parent": "structure/2/binding/0/rhs",
+      "entry": "structure/2/binding/0/rhs/case/0",
+      "child_role": "",
+      "exit": "structure/2/binding/0/rhs/case/0",
+      "covers": "structure/2/binding/0/rhs/case/0"
+    },
+    {
+      "key": "structure/2/binding/0/rhs/case/1",
+      "kind": "case",
+      "owner": "structure/2/binding/0/rhs/case/1",
+      "parent": "structure/2/binding/0/rhs",
+      "entry": "structure/2/binding/0/rhs/case/1",
+      "child_role": "",
+      "exit": "structure/2/binding/0/rhs/case/1",
+      "covers": "structure/2/binding/0/rhs/case/1"
+    },
+    {
+      "key": "structure/3/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/3/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/3/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/3/binding/0/rhs",
+      "covers": "structure/3/binding/0/rhs"
+    }
+  ],
+  "opens": [],
+  "references": [
+    {
+      "decision": "use:structure/0/module_type/type/signature/0/value/type:type",
+      "owner": "structure/0/module_type/type/signature/0/value/type",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        37,
+        40,
+        false
+      ],
+      "name": "int",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "int",
+          "namespace": "type"
+        }
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": true,
+            "name": "int",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": {
+          "name": "int",
+          "namespace": "type"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "int"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        }
+      ],
+      "events": [],
+      "scope": "structure/0/module_type/type"
+    },
+    {
+      "decision": "use:structure/1/binding/0/rhs/parameter/0/pattern/type:module_type",
+      "owner": "structure/1/binding/0/rhs/parameter/0/pattern/type",
+      "constructor": "Ptyp_package",
+      "field": "module_type",
+      "token": [
+        68,
+        74,
+        false
+      ],
+      "name": "PACKED",
+      "namespace": "module_type",
+      "typed_constructor": "Ttyp_package",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d0"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_unpack_use.ml",
+        "span": [
+          0,
+          44,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ]
+      ],
+      "scope": "structure/1/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/1/binding/0/rhs/body/expression/module:identifier",
+      "owner": "structure/1/binding/0/rhs/body/expression/module",
+      "constructor": "Pmod_ident",
+      "field": "identifier",
+      "token": [
+        86,
+        87,
+        false
+      ],
+      "name": "M",
+      "namespace": "module",
+      "typed_constructor": "Tmod_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d3"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "M",
+          "namespace": "module",
+          "source": "pattern_unpack_use.ml",
+          "span": [
+            64,
+            65,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_unpack_use.ml",
+        "span": [
+          64,
+          65,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerGenerated",
+          "owner": "structure/1/binding/0/rhs/parameter/0/pattern/pattern",
+          "observation": {
+            "kind": "value",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              64,
+              65,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "module",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              64,
+              65,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ],
+        [
+          "group",
+          "structure/1/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/1/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/1/binding/0/rhs/body/type:module_type",
+      "owner": "structure/1/binding/0/rhs/body/type",
+      "constructor": "Ptyp_package",
+      "field": "module_type",
+      "token": [
+        90,
+        96,
+        false
+      ],
+      "name": "PACKED",
+      "namespace": "module_type",
+      "typed_constructor": "Ttyp_package",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d0"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_unpack_use.ml",
+        "span": [
+          0,
+          44,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerGenerated",
+          "owner": "structure/1/binding/0/rhs/parameter/0/pattern/pattern",
+          "observation": {
+            "kind": "value",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              64,
+              65,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "module",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              64,
+              65,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ],
+        [
+          "group",
+          "structure/1/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/1/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/2/binding/0/rhs/case/0/pattern:constructor",
+      "owner": "structure/2/binding/0/rhs/case/0/pattern",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        121,
+        125,
+        false
+      ],
+      "name": "Some",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "Some",
+          "namespace": "constructor"
+        }
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 1,
+          "constants": 1,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": true,
+              "name": "option",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Block"
+          }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
+        },
+        "predefined_key": {
+          "name": "Some",
+          "namespace": "constructor"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "Some"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "value",
+            "name": "unpack",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              49,
+              55,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ],
+        [
+          "group",
+          "structure/1"
+        ]
+      ],
+      "scope": "structure/2/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/2/binding/0/rhs/case/0/guard/argument/0:identifier",
+      "owner": "structure/2/binding/0/rhs/case/0/guard/argument/0",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        133,
+        134,
+        false
+      ],
+      "name": "n",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d5"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "n",
+          "namespace": "value",
+          "source": "pattern_unpack_use.ml",
+          "span": [
+            126,
+            127,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_unpack_use.ml",
+        "span": [
+          126,
+          127,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "value",
+            "name": "unpack",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              49,
+              55,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "n",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              126,
+              127,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2/binding/0/rhs/case/0"
+        ]
+      ],
+      "scope": "structure/2/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/2/binding/0/rhs/case/0/rhs:identifier",
+      "owner": "structure/2/binding/0/rhs/case/0/rhs",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        142,
+        143,
+        false
+      ],
+      "name": "n",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d5"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "n",
+          "namespace": "value",
+          "source": "pattern_unpack_use.ml",
+          "span": [
+            126,
+            127,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_unpack_use.ml",
+        "span": [
+          126,
+          127,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "value",
+            "name": "unpack",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              49,
+              55,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "n",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              126,
+              127,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2/binding/0/rhs/case/0"
+        ]
+      ],
+      "scope": "structure/2/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/parameter/0/pattern/pattern/type:module_type",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/type",
+      "constructor": "Ptyp_package",
+      "field": "module_type",
+      "token": [
+        183,
+        189,
+        false
+      ],
+      "name": "PACKED",
+      "namespace": "module_type",
+      "typed_constructor": "Ttyp_package",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d0"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_unpack_use.ml",
+        "span": [
+          0,
+          44,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "value",
+            "name": "unpack",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              49,
+              55,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "guarded",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              102,
+              109,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/element/0/expression/module:identifier",
+      "owner": "structure/3/binding/0/rhs/body/element/0/expression/module",
+      "constructor": "Pmod_ident",
+      "field": "identifier",
+      "token": [
+        212,
+        213,
+        false
+      ],
+      "name": "M",
+      "namespace": "module",
+      "typed_constructor": "Tmod_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d7"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "M",
+          "namespace": "module",
+          "source": "pattern_unpack_use.ml",
+          "span": [
+            179,
+            180,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_unpack_use.ml",
+        "span": [
+          179,
+          180,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "value",
+            "name": "unpack",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              49,
+              55,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "guarded",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              102,
+              109,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerGenerated",
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+          "observation": {
+            "kind": "value",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              179,
+              180,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "whole",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              194,
+              199,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "module",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              179,
+              180,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/element/0/type:module_type",
+      "owner": "structure/3/binding/0/rhs/body/element/0/type",
+      "constructor": "Ptyp_package",
+      "field": "module_type",
+      "token": [
+        216,
+        222,
+        false
+      ],
+      "name": "PACKED",
+      "namespace": "module_type",
+      "typed_constructor": "Ttyp_package",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d0"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_unpack_use.ml",
+        "span": [
+          0,
+          44,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "value",
+            "name": "unpack",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              49,
+              55,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "guarded",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              102,
+              109,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerGenerated",
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+          "observation": {
+            "kind": "value",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              179,
+              180,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "whole",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              194,
+              199,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "module",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              179,
+              180,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/element/1:identifier",
+      "owner": "structure/3/binding/0/rhs/body/element/1",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        225,
+        230,
+        false
+      ],
+      "name": "whole",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d8"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "whole",
+          "namespace": "value",
+          "source": "pattern_unpack_use.ml",
+          "span": [
+            194,
+            199,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_unpack_use.ml",
+        "span": [
+          194,
+          199,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "module_type",
+            "name": "PACKED",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              0,
+              44,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "value",
+            "name": "unpack",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              49,
+              55,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "guarded",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              102,
+              109,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerGenerated",
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+          "observation": {
+            "kind": "value",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              179,
+              180,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "whole",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              194,
+              199,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "module",
+            "name": "M",
+            "source": "pattern_unpack_use.ml",
+            "span": [
+              179,
+              180,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0/module_type"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    }
+  ],
+  "exclusions": [
+    {
+      "occurrence": {
+        "owner": "structure/2/binding/0/rhs/case/0/guard/callee",
+        "field": "identifier",
+        "namespace": "value",
+        "role": "use",
+        "name": ">",
+        "span": [
+          135,
+          136,
+          false
+        ]
+      },
+      "reason": "outside_selected_pattern_identity_scope"
+    }
+  ],
+  "decisions": [
+    "inventory",
+    "pattern:structure/1/binding/0/pattern",
+    "pattern:structure/1/binding/0/rhs/parameter/0/pattern",
+    "pattern:structure/1/binding/0/rhs/parameter/0/pattern/pattern",
+    "pattern:structure/2/binding/0/pattern",
+    "pattern:structure/2/binding/0/rhs/case/0/pattern",
+    "pattern:structure/2/binding/0/rhs/case/0/pattern/argument",
+    "pattern:structure/2/binding/0/rhs/case/1/pattern",
+    "pattern:structure/3/binding/0/pattern",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern/pattern/pattern",
+    "use:structure/0/module_type/type/signature/0/value/type:type",
+    "use:structure/1/binding/0/rhs/parameter/0/pattern/type:module_type",
+    "use:structure/1/binding/0/rhs/body/expression/module:identifier",
+    "use:structure/1/binding/0/rhs/body/type:module_type",
+    "use:structure/2/binding/0/rhs/case/0/pattern:constructor",
+    "use:structure/2/binding/0/rhs/case/0/guard/argument/0:identifier",
+    "use:structure/2/binding/0/rhs/case/0/rhs:identifier",
+    "use:structure/3/binding/0/rhs/parameter/0/pattern/pattern/type:module_type",
+    "use:structure/3/binding/0/rhs/body/element/0/expression/module:identifier",
+    "use:structure/3/binding/0/rhs/body/element/0/type:module_type",
+    "use:structure/3/binding/0/rhs/body/element/1:identifier"
+  ]
+}

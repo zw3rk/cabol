@@ -1,0 +1,9 @@
+{
+  "schema": "host-evidence-failure-specimens-v1",
+  "read_only": true,
+  "specimens": [
+    {"name": "cardalog-r7a3-fabricated-functor-rows", "source": "preserved-review", "expected": "reject"},
+    {"name": "cardalog-r7a2-omitted-variant-and-loop-binders", "source": "preserved-review", "expected": "reject"},
+    {"name": "karda-r9-blanket-unresolved", "source": "preserved-review", "expected": "reject"}
+  ]
+}

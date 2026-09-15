@@ -1,0 +1,51 @@
+{
+  "source": "syntax/ordered_defaults.ml",
+  "declaration_columns": ["key", "owner", "name", "name_span", "descriptor_span", "namespace", "name_field", "role"],
+  "declarations": [
+    ["outer_first","structure/0/binding/0/pattern","first",[4,9,false],[4,9,false],"value","name","let"],
+    ["outer_second","structure/1/binding/0/pattern","second",[19,25,false],[19,25,false],"value","name","let"],
+    ["ordered","structure/2/binding/0/pattern","ordered",[35,42,false],[35,42,false],"value","name","let"],
+    ["parameter_first","structure/2/binding/0/rhs/parameter/0/pattern","first",[45,50,false],[45,50,false],"value","name","parameter"],
+    ["parameter_second","structure/2/binding/0/rhs/parameter/1/pattern","second",[62,68,false],[62,68,false],"value","name","parameter"],
+    ["parameter_third","structure/2/binding/0/rhs/parameter/2/pattern","third",[80,85,false],[80,85,false],"value","name","parameter"],
+    ["after","structure/3/binding/0/pattern","after",[126,131,false],[126,131,false],"value","name","let"]
+  ],
+  "group_columns": ["owner", "recursive", "members", "scope"],
+  "groups": [
+    ["structure/0",false,["outer_first"],"root"],
+    ["structure/1",false,["outer_second"],"root"],
+    ["structure/2",false,["ordered"],"root"],
+    ["structure/2/binding/0/rhs/parameter/0",false,["parameter_first"],"ordered"],
+    ["structure/2/binding/0/rhs/parameter/1",false,["parameter_second"],"ordered"],
+    ["structure/2/binding/0/rhs/parameter/2",false,["parameter_third"],"ordered"],
+    ["structure/2/binding/0/rhs/parameter/3",false,[],"ordered"],
+    ["structure/3",false,["after"],"root"]
+  ],
+  "scope_columns": ["key", "kind", "introducer", "parent", "entry", "child_role", "exit"],
+  "scopes": [
+    ["root","compilation_unit","structure/0",null,"structure/0","structure/0","structure/3"],
+    ["ordered","function","structure/2/binding/0/rhs","root","structure/2/binding/0/rhs/parameter/0","parameter/0","structure/2/binding/0/rhs/body"],
+    ["default_first","parameter_default","structure/2/binding/0/rhs/parameter/0","ordered","structure/2/binding/0/rhs/parameter/0/default","default","structure/2/binding/0/rhs/parameter/0/default"],
+    ["default_second","parameter_default","structure/2/binding/0/rhs/parameter/1","ordered","structure/2/binding/0/rhs/parameter/1/default","default","structure/2/binding/0/rhs/parameter/1/default"],
+    ["default_third","parameter_default","structure/2/binding/0/rhs/parameter/2","ordered","structure/2/binding/0/rhs/parameter/2/default","default","structure/2/binding/0/rhs/parameter/2/default"]
+  ],
+  "environment_scopes": {"first":"default_first","second":"default_second","third":"default_third","body":"ordered","after":"root"},
+  "environments": {
+    "first":["outer_first","outer_second"],
+    "second":["outer_first","outer_second","parameter_first"],
+    "third":["outer_first","outer_second","parameter_first","parameter_second"],
+    "body":["outer_first","outer_second","parameter_first","parameter_second","parameter_third"],
+    "after":["outer_first","outer_second","ordered"]
+  },
+  "reference_columns": ["decision_id", "owner", "token_span", "target", "environment", "constructor", "field", "typed_constructor"],
+  "references": [
+    ["defaults.first","structure/2/binding/0/rhs/parameter/0/default",[53,58,false],"outer_first","first","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.second","structure/2/binding/0/rhs/parameter/1/default",[71,76,false],"parameter_first","second","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.third","structure/2/binding/0/rhs/parameter/2/default",[88,94,false],"parameter_second","third","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.body_first","structure/2/binding/0/rhs/body/element/0",[101,106,false],"parameter_first","body","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.body_second","structure/2/binding/0/rhs/body/element/1",[108,114,false],"parameter_second","body","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.body_third","structure/2/binding/0/rhs/body/element/2",[116,121,false],"parameter_third","body","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.after_first","structure/3/binding/0/rhs/element/0",[134,139,false],"outer_first","after","Pexp_ident","identifier","Texp_ident"],
+    ["defaults.after_second","structure/3/binding/0/rhs/element/1",[141,147,false],"outer_second","after","Pexp_ident","identifier","Texp_ident"]
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "source": "syntax/letop_groups.ml",
+  "declaration_columns": ["key", "owner", "name", "name_span", "descriptor_span", "namespace", "name_field", "role"],
+  "declarations": [
+    ["let_operator","structure/0/binding/0/pattern","let*",[4,12,false],[4,12,false],"value","name","let"],
+    ["let_value","structure/0/binding/0/rhs/parameter/0/pattern","value",[13,18,false],[13,18,false],"value","name","parameter"],
+    ["let_callback","structure/0/binding/0/rhs/parameter/1/pattern","f",[19,20,false],[19,20,false],"value","name","parameter"],
+    ["and_operator","structure/1/binding/0/pattern","and*",[35,43,false],[35,43,false],"value","name","let"],
+    ["and_left","structure/1/binding/0/rhs/parameter/0/pattern","left",[44,48,false],[44,48,false],"value","name","parameter"],
+    ["and_right","structure/1/binding/0/rhs/parameter/1/pattern","right",[49,54,false],[49,54,false],"value","name","parameter"],
+    ["outer_x","structure/2/binding/0/pattern","x",[73,74,false],[73,74,false],"value","name","let"],
+    ["outer_y","structure/3/binding/0/pattern","y",[84,85,false],[84,85,false],"value","name","let"],
+    ["combined","structure/4/binding/0/pattern","combined",[95,103,false],[95,103,false],"value","name","let"],
+    ["inner_x","structure/4/binding/0/rhs/operator/0/pattern","x",[111,112,false],[111,112,false],"value","name","letop"],
+    ["inner_y","structure/4/binding/0/rhs/operator/1/pattern","y",[122,123,false],[122,123,false],"value","name","letop"]
+  ],
+  "group_columns": ["owner", "recursive", "members", "scope"],
+  "groups": [
+    ["structure/0",false,["let_operator"],"root"],
+    ["structure/0/binding/0/rhs/parameter/0",false,["let_value"],"let_operator"],
+    ["structure/0/binding/0/rhs/parameter/1",false,["let_callback"],"let_operator"],
+    ["structure/1",false,["and_operator"],"root"],
+    ["structure/1/binding/0/rhs/parameter/0",false,["and_left"],"and_operator"],
+    ["structure/1/binding/0/rhs/parameter/1",false,["and_right"],"and_operator"],
+    ["structure/2",false,["outer_x"],"root"],
+    ["structure/3",false,["outer_y"],"root"],
+    ["structure/4",false,["combined"],"root"],
+    ["structure/4/binding/0/rhs",false,["inner_x","inner_y"],"combined"]
+  ],
+  "scope_columns": ["key", "kind", "introducer", "parent", "entry", "child_role", "exit"],
+  "scopes": [
+    ["root","compilation_unit","structure/0",null,"structure/0","structure/0","structure/4"],
+    ["let_operator","function","structure/0/binding/0/rhs","root","structure/0/binding/0/rhs/parameter/0","parameter/0","structure/0/binding/0/rhs/body"],
+    ["and_operator","function","structure/1/binding/0/rhs","root","structure/1/binding/0/rhs/parameter/0","parameter/0","structure/1/binding/0/rhs/body"],
+    ["combined","let","structure/4/binding/0/rhs","root","structure/4/binding/0/rhs/operator/0","operator/0","structure/4/binding/0/rhs/body"]
+  ],
+  "environment_scopes": {"let_body":"let_operator","and_body":"and_operator","operators_and_rhs":"combined","body":"combined"},
+  "environments": {
+    "let_body":["let_value","let_callback"],
+    "and_body":["let_operator","and_left","and_right"],
+    "operators_and_rhs":["let_operator","and_operator","outer_x","outer_y"],
+    "body":["let_operator","and_operator","outer_x","outer_y","inner_x","inner_y"]
+  },
+  "reference_columns": ["decision_id", "owner", "token_span", "target", "environment", "constructor", "field", "typed_constructor"],
+  "references": [
+    ["letop.definition_callback","structure/0/binding/0/rhs/body/callee",[23,24,false],"let_callback","let_body","Pexp_ident","identifier","Texp_ident"],
+    ["letop.definition_value","structure/0/binding/0/rhs/body/argument/0",[25,30,false],"let_value","let_body","Pexp_ident","identifier","Texp_ident"],
+    ["letop.definition_left","structure/1/binding/0/rhs/body/element/0",[57,61,false],"and_left","and_body","Pexp_ident","identifier","Texp_ident"],
+    ["letop.definition_right","structure/1/binding/0/rhs/body/element/1",[63,68,false],"and_right","and_body","Pexp_ident","identifier","Texp_ident"],
+    ["letop.let_operator","structure/4/binding/0/rhs/operator/0",[106,110,false],"let_operator","operators_and_rhs","binding_op","operator","binding_op"],
+    ["letop.rhs_x","structure/4/binding/0/rhs/operator/0/rhs",[115,116,false],"outer_x","operators_and_rhs","Pexp_ident","identifier","Texp_ident"],
+    ["letop.and_operator","structure/4/binding/0/rhs/operator/1",[117,121,false],"and_operator","operators_and_rhs","binding_op","operator","binding_op"],
+    ["letop.rhs_y","structure/4/binding/0/rhs/operator/1/rhs",[126,127,false],"outer_y","operators_and_rhs","Pexp_ident","identifier","Texp_ident"],
+    ["letop.body_x","structure/4/binding/0/rhs/body/element/0",[132,133,false],"inner_x","body","Pexp_ident","identifier","Texp_ident"],
+    ["letop.body_y","structure/4/binding/0/rhs/body/element/1",[135,136,false],"inner_y","body","Pexp_ident","identifier","Texp_ident"]
+  ]
+}

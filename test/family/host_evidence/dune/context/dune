@@ -1,0 +1,7 @@
+(rule
+ (targets generated.ml generated.sha256)
+ (deps generated_input.ml)
+ (action
+  (progn
+   (copy %{deps} generated.ml)
+   (with-stdout-to generated.sha256 (run sha256sum %{deps})))))

@@ -1,0 +1,74 @@
+{
+  "stage": 1,
+  "complete_h1": false,
+  "scope": "Only direct reference and collision A ownership pairs; later H1 stages and H2/H3 remain deferred.",
+  "subjects": [
+    {
+      "decision_id": "S1-SOURCE-DIRECT-BOUND",
+      "kind": "source",
+      "subject_id": "419658400568fec17226ddf14ed150dad353ad1cfc16275363a2ccf394d4fdcc",
+      "fact_id": "739efa8a83535cf2efdb54625d1291762d26a52c9580cd93b351bdbe6259ba65",
+      "mutation_id": "S1-SOURCE-WRONG-TARGET"
+    },
+    {
+      "decision_id": "S1-DUNE-COLLISION-A-OWNER",
+      "kind": "dune",
+      "subject_id": "a9ea6d18ef3b56099cb183e9dd8d16e25da38d2fbfd2a6c8e652f6e66b02ea2a",
+      "fact_id": "ea8708cba54dac42d91eac98ae177c2f6020584e2ee5af96602c48314fa26d43",
+      "mutation_id": "S1-DUNE-WRONG-OWNER"
+    }
+  ],
+  "transports": [
+    "reused",
+    "permuted",
+    "reversed"
+  ],
+  "adapters": [
+    "accept_all",
+    "reject_all",
+    "reject_every_context",
+    "no_host_only",
+    "unknown_field_only",
+    "blanket_context",
+    "filename",
+    "order",
+    "reused_path_cache",
+    "bundle_only",
+    "wrong_subject",
+    "wrong_fact",
+    "wrong_obligations",
+    "mutating",
+    "independent_oracle",
+    "product_shaped_oracle"
+  ],
+  "mutations": [
+    {
+      "id": "S1-SOURCE-WRONG-TARGET",
+      "decision_id": "S1-SOURCE-DIRECT-BOUND",
+      "semantic_fact_path": "references/direct.result.target",
+      "dependent_closure": [],
+      "code": "WRONG_REFERENCE_TARGET"
+    },
+    {
+      "id": "S1-DUNE-WRONG-OWNER",
+      "decision_id": "S1-DUNE-COLLISION-A-OWNER",
+      "semantic_fact_path": "units/collision_a.owning_stanza",
+      "dependent_closure": [
+        "units/collision_a.id",
+        "contexts/collision_a.unit_id",
+        "contexts/collision_a.id"
+      ],
+      "code": "WRONG_UNIT_OWNER"
+    }
+  ],
+  "counts": {
+    "registered_decisions": 2,
+    "positives": 2,
+    "semantic_negatives": 2,
+    "schema_negative_cases": 18,
+    "transport_plans": 3,
+    "adapters": 16,
+    "classified_product_gaps": 0
+  },
+  "authority_manifest": "fixtures.json"
+}

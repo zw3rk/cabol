@@ -1,0 +1,2087 @@
+{
+  "source": "test/family/host_evidence/h1_contract/syntax/predefined_shadow.ml",
+  "raw_names": [
+    {
+      "owner": "structure/0/type/0",
+      "field": "name",
+      "namespace": "type",
+      "role": "binding",
+      "name": "saved",
+      "span": [
+        5,
+        10,
+        false
+      ]
+    },
+    {
+      "owner": "structure/0/type/0/manifest",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "option",
+      "span": [
+        17,
+        23,
+        false
+      ]
+    },
+    {
+      "owner": "structure/0/type/0/manifest/argument/0",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "int",
+      "span": [
+        13,
+        16,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/type/0",
+      "field": "name",
+      "namespace": "type",
+      "role": "binding",
+      "name": "option",
+      "span": [
+        32,
+        38,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/type/0/constructor/0",
+      "field": "name",
+      "namespace": "constructor",
+      "role": "binding",
+      "name": "None",
+      "span": [
+        41,
+        45,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/type/0/constructor/1",
+      "field": "name",
+      "namespace": "constructor",
+      "role": "binding",
+      "name": "Some",
+      "span": [
+        48,
+        52,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "local",
+      "span": [
+        63,
+        68,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/pattern",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "Some",
+      "span": [
+        80,
+        84,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "n",
+      "span": [
+        85,
+        86,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/rhs",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "n",
+      "span": [
+        90,
+        91,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/1/pattern",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "None",
+      "span": [
+        94,
+        98,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "selected",
+      "span": [
+        108,
+        116,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "x",
+      "span": [
+        118,
+        119,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/type",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "saved",
+      "span": [
+        122,
+        127,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/scrutinee",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "x",
+      "span": [
+        137,
+        138,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/0/pattern",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "Some",
+      "span": [
+        144,
+        148,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/0/pattern/argument",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "n",
+      "span": [
+        149,
+        150,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/0/rhs",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "n",
+      "span": [
+        154,
+        155,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/1/pattern",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "None",
+      "span": [
+        158,
+        162,
+        false
+      ]
+    }
+  ],
+  "raw_groups": [
+    {
+      "owner": "structure/2",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/2/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/2/binding/0/rhs/case/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/1",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/2/binding/0/rhs/case/1/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/3",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/3/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/3/binding/0/rhs/parameter/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/3/binding/0/rhs/body/case/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/1",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/3/binding/0/rhs/body/case/1/pattern"
+      ],
+      "names": []
+    }
+  ],
+  "patterns": [
+    {
+      "owner": "structure/2/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        63,
+        68,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d4",
+          "name": {
+            "owner": "structure/2/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "local",
+            "span": [
+              63,
+              68,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/pattern",
+      "constructor": "Ppat_construct",
+      "span": [
+        80,
+        86,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d5",
+          "name": {
+            "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              85,
+              86,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+      "constructor": "Ppat_var",
+      "span": [
+        85,
+        86,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d5",
+          "name": {
+            "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              85,
+              86,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/1/pattern",
+      "constructor": "Ppat_construct",
+      "span": [
+        94,
+        98,
+        false
+      ],
+      "occurrences": []
+    },
+    {
+      "owner": "structure/3/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        108,
+        116,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d6",
+          "name": {
+            "owner": "structure/3/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "selected",
+            "span": [
+              108,
+              116,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_constraint",
+      "span": [
+        117,
+        128,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              118,
+              119,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        118,
+        119,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              118,
+              119,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/0/pattern",
+      "constructor": "Ppat_construct",
+      "span": [
+        144,
+        150,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d8",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/body/case/0/pattern/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              149,
+              150,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/0/pattern/argument",
+      "constructor": "Ppat_var",
+      "span": [
+        149,
+        150,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d8",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/body/case/0/pattern/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              149,
+              150,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/1/pattern",
+      "constructor": "Ppat_construct",
+      "span": [
+        158,
+        162,
+        false
+      ],
+      "occurrences": []
+    }
+  ],
+  "declarations": [
+    {
+      "key": "d0",
+      "owner": "structure/0/type/0",
+      "names": [
+        {
+          "owner": "structure/0/type/0",
+          "field": "name",
+          "namespace": "type",
+          "role": "binding",
+          "name": "saved",
+          "span": [
+            5,
+            10,
+            false
+          ]
+        }
+      ],
+      "group": "structure/0",
+      "role": "type",
+      "annotation": null
+    },
+    {
+      "key": "d1",
+      "owner": "structure/1/type/0",
+      "names": [
+        {
+          "owner": "structure/1/type/0",
+          "field": "name",
+          "namespace": "type",
+          "role": "binding",
+          "name": "option",
+          "span": [
+            32,
+            38,
+            false
+          ]
+        }
+      ],
+      "group": "structure/1",
+      "role": "type",
+      "annotation": null
+    },
+    {
+      "key": "d2",
+      "owner": "structure/1/type/0/constructor/0",
+      "names": [
+        {
+          "owner": "structure/1/type/0/constructor/0",
+          "field": "name",
+          "namespace": "constructor",
+          "role": "binding",
+          "name": "None",
+          "span": [
+            41,
+            45,
+            false
+          ]
+        }
+      ],
+      "group": "structure/1",
+      "role": "constructor",
+      "annotation": null
+    },
+    {
+      "key": "d3",
+      "owner": "structure/1/type/0/constructor/1",
+      "names": [
+        {
+          "owner": "structure/1/type/0/constructor/1",
+          "field": "name",
+          "namespace": "constructor",
+          "role": "binding",
+          "name": "Some",
+          "span": [
+            48,
+            52,
+            false
+          ]
+        }
+      ],
+      "group": "structure/1",
+      "role": "constructor",
+      "annotation": null
+    },
+    {
+      "key": "d4",
+      "owner": "structure/2/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/2/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "local",
+          "span": [
+            63,
+            68,
+            false
+          ]
+        }
+      ],
+      "group": "structure/2",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d5",
+      "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+      "names": [
+        {
+          "owner": "structure/2/binding/0/rhs/case/0/pattern/argument",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "n",
+          "span": [
+            85,
+            86,
+            false
+          ]
+        }
+      ],
+      "group": "structure/2/binding/0/rhs/case/0",
+      "role": "case",
+      "annotation": null
+    },
+    {
+      "key": "d6",
+      "owner": "structure/3/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "selected",
+          "span": [
+            108,
+            116,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d7",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "x",
+          "span": [
+            118,
+            119,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": {
+        "owner": "structure/3/binding/0/rhs/parameter/0/pattern/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          122,
+          127,
+          false
+        ]
+      }
+    },
+    {
+      "key": "d8",
+      "owner": "structure/3/binding/0/rhs/body/case/0/pattern/argument",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/rhs/body/case/0/pattern/argument",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "n",
+          "span": [
+            149,
+            150,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3/binding/0/rhs/body/case/0",
+      "role": "case",
+      "annotation": null
+    }
+  ],
+  "groups": [
+    {
+      "owner": "structure/2",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d4"
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/0",
+      "recursive": false,
+      "scope": "structure/2/binding/0/rhs/case/0",
+      "members": [
+        "d5"
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/rhs/case/1",
+      "recursive": false,
+      "scope": "structure/2/binding/0/rhs/case/1",
+      "members": []
+    },
+    {
+      "owner": "structure/3",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d6"
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0",
+      "recursive": false,
+      "scope": "structure/3/binding/0/rhs",
+      "members": [
+        "d7"
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/0",
+      "recursive": false,
+      "scope": "structure/3/binding/0/rhs/body/case/0",
+      "members": [
+        "d8"
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/case/1",
+      "recursive": false,
+      "scope": "structure/3/binding/0/rhs/body/case/1",
+      "members": []
+    },
+    {
+      "owner": "structure/0",
+      "recursive": true,
+      "scope": "root",
+      "members": [
+        "d0"
+      ]
+    },
+    {
+      "owner": "structure/1",
+      "recursive": true,
+      "scope": "root",
+      "members": [
+        "d1",
+        "d2",
+        "d3"
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "key": "root",
+      "kind": "compilation_unit",
+      "owner": "structure/0",
+      "parent": null,
+      "entry": "structure/0",
+      "child_role": "",
+      "exit": "structure/3/binding/0/rhs/body/case/1/rhs",
+      "covers": ""
+    },
+    {
+      "key": "structure/2/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/2/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/2/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/2/binding/0/rhs",
+      "covers": "structure/2/binding/0/rhs"
+    },
+    {
+      "key": "structure/2/binding/0/rhs/case/0",
+      "kind": "case",
+      "owner": "structure/2/binding/0/rhs/case/0",
+      "parent": "structure/2/binding/0/rhs",
+      "entry": "structure/2/binding/0/rhs/case/0",
+      "child_role": "",
+      "exit": "structure/2/binding/0/rhs/case/0",
+      "covers": "structure/2/binding/0/rhs/case/0"
+    },
+    {
+      "key": "structure/2/binding/0/rhs/case/1",
+      "kind": "case",
+      "owner": "structure/2/binding/0/rhs/case/1",
+      "parent": "structure/2/binding/0/rhs",
+      "entry": "structure/2/binding/0/rhs/case/1",
+      "child_role": "",
+      "exit": "structure/2/binding/0/rhs/case/1",
+      "covers": "structure/2/binding/0/rhs/case/1"
+    },
+    {
+      "key": "structure/3/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/3/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/3/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/3/binding/0/rhs",
+      "covers": "structure/3/binding/0/rhs"
+    },
+    {
+      "key": "structure/3/binding/0/rhs/body/case/0",
+      "kind": "case",
+      "owner": "structure/3/binding/0/rhs/body/case/0",
+      "parent": "structure/3/binding/0/rhs",
+      "entry": "structure/3/binding/0/rhs/body/case/0",
+      "child_role": "",
+      "exit": "structure/3/binding/0/rhs/body/case/0",
+      "covers": "structure/3/binding/0/rhs/body/case/0"
+    },
+    {
+      "key": "structure/3/binding/0/rhs/body/case/1",
+      "kind": "case",
+      "owner": "structure/3/binding/0/rhs/body/case/1",
+      "parent": "structure/3/binding/0/rhs",
+      "entry": "structure/3/binding/0/rhs/body/case/1",
+      "child_role": "",
+      "exit": "structure/3/binding/0/rhs/body/case/1",
+      "covers": "structure/3/binding/0/rhs/body/case/1"
+    }
+  ],
+  "opens": [],
+  "references": [
+    {
+      "decision": "use:structure/0/type/0/manifest:type",
+      "owner": "structure/0/type/0/manifest",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        17,
+        23,
+        false
+      ],
+      "name": "option",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "option",
+          "namespace": "type"
+        }
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 1,
+          "form": "Variant",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": true,
+            "name": "option",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": {
+          "name": "option",
+          "namespace": "type"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "option"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/0/type/0/manifest/argument/0:type",
+      "owner": "structure/0/type/0/manifest/argument/0",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        13,
+        16,
+        false
+      ],
+      "name": "int",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "int",
+          "namespace": "type"
+        }
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": true,
+            "name": "int",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": {
+          "name": "int",
+          "namespace": "type"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "int"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/2/binding/0/rhs/case/0/pattern:constructor",
+      "owner": "structure/2/binding/0/rhs/case/0/pattern",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        80,
+        84,
+        false
+      ],
+      "name": "Some",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d3"
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 1,
+          "constants": 1,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": false,
+              "name": "option",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Block"
+          }
+        },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 1,
+          "kind": "Item",
+          "unit": "Predefined_shadow"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 3,
+          "kind": "Item",
+          "unit": "Predefined_shadow"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "predefined_shadow.ml",
+        "span": [
+          46,
+          58,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "option",
+            "source": "predefined_shadow.ml",
+            "span": [
+              24,
+              58,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ]
+      ],
+      "scope": "structure/2/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/2/binding/0/rhs/case/0/rhs:identifier",
+      "owner": "structure/2/binding/0/rhs/case/0/rhs",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        90,
+        91,
+        false
+      ],
+      "name": "n",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d5"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "n",
+          "namespace": "value",
+          "source": "predefined_shadow.ml",
+          "span": [
+            85,
+            86,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "predefined_shadow.ml",
+        "span": [
+          85,
+          86,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "option",
+            "source": "predefined_shadow.ml",
+            "span": [
+              24,
+              58,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "n",
+            "source": "predefined_shadow.ml",
+            "span": [
+              85,
+              86,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2/binding/0/rhs/case/0"
+        ]
+      ],
+      "scope": "structure/2/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/2/binding/0/rhs/case/1/pattern:constructor",
+      "owner": "structure/2/binding/0/rhs/case/1/pattern",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        94,
+        98,
+        false
+      ],
+      "name": "None",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d2"
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 0,
+          "constants": 1,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": false,
+              "name": "option",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Constant"
+          }
+        },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 1,
+          "kind": "Item",
+          "unit": "Predefined_shadow"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 2,
+          "kind": "Item",
+          "unit": "Predefined_shadow"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "predefined_shadow.ml",
+        "span": [
+          41,
+          45,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "option",
+            "source": "predefined_shadow.ml",
+            "span": [
+              24,
+              58,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ]
+      ],
+      "scope": "structure/2/binding/0/rhs/case/1"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/parameter/0/pattern/type:type",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/type",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        122,
+        127,
+        false
+      ],
+      "name": "saved",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d0"
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": false,
+            "name": "saved",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Predefined_shadow"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "predefined_shadow.ml",
+        "span": [
+          0,
+          23,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "option",
+            "source": "predefined_shadow.ml",
+            "span": [
+              24,
+              58,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "local",
+            "source": "predefined_shadow.ml",
+            "span": [
+              63,
+              68,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/scrutinee:identifier",
+      "owner": "structure/3/binding/0/rhs/body/scrutinee",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        137,
+        138,
+        false
+      ],
+      "name": "x",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d7"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "x",
+          "namespace": "value",
+          "source": "predefined_shadow.ml",
+          "span": [
+            118,
+            119,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "predefined_shadow.ml",
+        "span": [
+          118,
+          119,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "option",
+            "source": "predefined_shadow.ml",
+            "span": [
+              24,
+              58,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "local",
+            "source": "predefined_shadow.ml",
+            "span": [
+              63,
+              68,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "predefined_shadow.ml",
+            "span": [
+              118,
+              119,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/case/0/pattern:constructor",
+      "owner": "structure/3/binding/0/rhs/body/case/0/pattern",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        144,
+        148,
+        false
+      ],
+      "name": "Some",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "Some",
+          "namespace": "constructor"
+        }
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 1,
+          "constants": 1,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": true,
+              "name": "option",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Block"
+          }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
+        },
+        "predefined_key": {
+          "name": "Some",
+          "namespace": "constructor"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "Some"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "option",
+            "source": "predefined_shadow.ml",
+            "span": [
+              24,
+              58,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "local",
+            "source": "predefined_shadow.ml",
+            "span": [
+              63,
+              68,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "predefined_shadow.ml",
+            "span": [
+              118,
+              119,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs/body/case/0"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/case/0/rhs:identifier",
+      "owner": "structure/3/binding/0/rhs/body/case/0/rhs",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        154,
+        155,
+        false
+      ],
+      "name": "n",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d8"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "n",
+          "namespace": "value",
+          "source": "predefined_shadow.ml",
+          "span": [
+            149,
+            150,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "predefined_shadow.ml",
+        "span": [
+          149,
+          150,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "option",
+            "source": "predefined_shadow.ml",
+            "span": [
+              24,
+              58,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "local",
+            "source": "predefined_shadow.ml",
+            "span": [
+              63,
+              68,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "predefined_shadow.ml",
+            "span": [
+              118,
+              119,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "n",
+            "source": "predefined_shadow.ml",
+            "span": [
+              149,
+              150,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/body/case/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs/body/case/0"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/case/1/pattern:constructor",
+      "owner": "structure/3/binding/0/rhs/body/case/1/pattern",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        158,
+        162,
+        false
+      ],
+      "name": "None",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "None",
+          "namespace": "constructor"
+        }
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 0,
+          "constants": 1,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": true,
+              "name": "option",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Constant"
+          }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
+        },
+        "predefined_key": {
+          "name": "None",
+          "namespace": "constructor"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "None"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "saved",
+            "source": "predefined_shadow.ml",
+            "span": [
+              0,
+              23,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "option",
+            "source": "predefined_shadow.ml",
+            "span": [
+              24,
+              58,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "local",
+            "source": "predefined_shadow.ml",
+            "span": [
+              63,
+              68,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "predefined_shadow.ml",
+            "span": [
+              118,
+              119,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs/body/case/1"
+    }
+  ],
+  "exclusions": [],
+  "decisions": [
+    "inventory",
+    "pattern:structure/2/binding/0/pattern",
+    "pattern:structure/2/binding/0/rhs/case/0/pattern",
+    "pattern:structure/2/binding/0/rhs/case/0/pattern/argument",
+    "pattern:structure/2/binding/0/rhs/case/1/pattern",
+    "pattern:structure/3/binding/0/pattern",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+    "pattern:structure/3/binding/0/rhs/body/case/0/pattern",
+    "pattern:structure/3/binding/0/rhs/body/case/0/pattern/argument",
+    "pattern:structure/3/binding/0/rhs/body/case/1/pattern",
+    "use:structure/0/type/0/manifest:type",
+    "use:structure/0/type/0/manifest/argument/0:type",
+    "use:structure/2/binding/0/rhs/case/0/pattern:constructor",
+    "use:structure/2/binding/0/rhs/case/0/rhs:identifier",
+    "use:structure/2/binding/0/rhs/case/1/pattern:constructor",
+    "use:structure/3/binding/0/rhs/parameter/0/pattern/type:type",
+    "use:structure/3/binding/0/rhs/body/scrutinee:identifier",
+    "use:structure/3/binding/0/rhs/body/case/0/pattern:constructor",
+    "use:structure/3/binding/0/rhs/body/case/0/rhs:identifier",
+    "use:structure/3/binding/0/rhs/body/case/1/pattern:constructor"
+  ]
+}

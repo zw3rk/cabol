@@ -1,0 +1,5334 @@
+{
+  "source": "test/family/host_evidence/h1_contract/syntax/pattern_scope_leaks.ml",
+  "raw_names": [
+    {
+      "owner": "structure/0/type/0",
+      "field": "name",
+      "namespace": "type",
+      "role": "binding",
+      "name": "a",
+      "span": [
+        5,
+        6,
+        false
+      ]
+    },
+    {
+      "owner": "structure/0/type/0/manifest",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "int",
+      "span": [
+        9,
+        12,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/type/0",
+      "field": "name",
+      "namespace": "type",
+      "role": "binding",
+      "name": "packed",
+      "span": [
+        18,
+        24,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/type/0/constructor/0",
+      "field": "name",
+      "namespace": "constructor",
+      "role": "binding",
+      "name": "Pack",
+      "span": [
+        27,
+        31,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/type/0/constructor/0/result",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "packed",
+      "span": [
+        40,
+        46,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "continuation",
+      "span": [
+        51,
+        63,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "index",
+      "span": [
+        72,
+        77,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "loop",
+      "span": [
+        87,
+        91,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/parameter/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "bound",
+      "span": [
+        92,
+        97,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/body/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "index",
+      "span": [
+        104,
+        109,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/body/upper",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "bound",
+      "span": [
+        117,
+        122,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/body/body/callee",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "ignore",
+      "span": [
+        126,
+        132,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/body/body/argument/0",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "index",
+      "span": [
+        133,
+        138,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "after_loop",
+      "span": [
+        148,
+        158,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "index",
+      "span": [
+        161,
+        166,
+        false
+      ]
+    },
+    {
+      "owner": "structure/6",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "Effect.t",
+      "span": [
+        174,
+        182,
+        false
+      ]
+    },
+    {
+      "owner": "structure/6/constructor/0",
+      "field": "name",
+      "namespace": "constructor",
+      "role": "binding",
+      "name": "Tick",
+      "span": [
+        186,
+        190,
+        false
+      ]
+    },
+    {
+      "owner": "structure/6/constructor/0/result",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "Effect.t",
+      "span": [
+        197,
+        205,
+        false
+      ]
+    },
+    {
+      "owner": "structure/6/constructor/0/result/argument/0",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "int",
+      "span": [
+        193,
+        196,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "handle",
+      "span": [
+        210,
+        216,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/parameter/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "value",
+      "span": [
+        217,
+        222,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/scrutinee",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "value",
+      "span": [
+        233,
+        238,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/0/pattern/effect",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "Tick",
+      "span": [
+        255,
+        259,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/0/pattern/continuation",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "continuation",
+      "span": [
+        261,
+        273,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/0/rhs/callee",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "Effect.Deep.continue",
+      "span": [
+        277,
+        297,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/0/rhs/argument/0",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "continuation",
+      "span": [
+        298,
+        310,
+        false
+      ]
+    },
+    {
+      "owner": "structure/8/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "after_effect",
+      "span": [
+        328,
+        340,
+        false
+      ]
+    },
+    {
+      "owner": "structure/8/binding/0/rhs",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "continuation",
+      "span": [
+        343,
+        355,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "existential",
+      "span": [
+        360,
+        371,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "Pack",
+      "span": [
+        373,
+        377,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern",
+      "field": "existential/0/name",
+      "namespace": "type",
+      "role": "binding",
+      "name": "a",
+      "span": [
+        384,
+        385,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "x",
+      "span": [
+        388,
+        389,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/type",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "a",
+      "span": [
+        392,
+        393,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/body/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "inside",
+      "span": [
+        402,
+        408,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/body/binding/0/constraint/type",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "a",
+      "span": [
+        411,
+        412,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/body/binding/0/rhs",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "x",
+      "span": [
+        415,
+        416,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/body/body/callee",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "ignore",
+      "span": [
+        420,
+        426,
+        false
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/body/body/argument/0",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "inside",
+      "span": [
+        427,
+        433,
+        false
+      ]
+    },
+    {
+      "owner": "structure/10/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "outside",
+      "span": [
+        438,
+        445,
+        false
+      ]
+    },
+    {
+      "owner": "structure/10/binding/0/constraint/type",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "a",
+      "span": [
+        448,
+        449,
+        false
+      ]
+    }
+  ],
+  "raw_groups": [
+    {
+      "owner": "structure/2",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/2/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/3",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/3/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/4",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/4/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/parameter/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/4/binding/0/rhs/parameter/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/body",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/4/binding/0/rhs/body/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/5",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/5/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/7",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/7/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/parameter/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/7/binding/0/rhs/parameter/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/7/binding/0/rhs/body/case/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/1",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/7/binding/0/rhs/body/case/1/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/8",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/8/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/9",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/9/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/9/binding/0/rhs/parameter/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/body",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/9/binding/0/rhs/body/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/10",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/10/binding/0/pattern"
+      ],
+      "names": []
+    }
+  ],
+  "patterns": [
+    {
+      "owner": "structure/2/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        51,
+        63,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d3",
+          "name": {
+            "owner": "structure/2/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "continuation",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        72,
+        77,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d4",
+          "name": {
+            "owner": "structure/3/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "index",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        87,
+        91,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d5",
+          "name": {
+            "owner": "structure/4/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "loop",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        92,
+        97,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d6",
+          "name": {
+            "owner": "structure/4/binding/0/rhs/parameter/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "bound",
+            "span": [
+              92,
+              97,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/body/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        104,
+        109,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/4/binding/0/rhs/body/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "index",
+            "span": [
+              104,
+              109,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        148,
+        158,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d8",
+          "name": {
+            "owner": "structure/5/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "after_loop",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        210,
+        216,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d10",
+          "name": {
+            "owner": "structure/7/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "handle",
+            "span": [
+              210,
+              216,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        217,
+        222,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d11",
+          "name": {
+            "owner": "structure/7/binding/0/rhs/parameter/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "value",
+            "span": [
+              217,
+              222,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/0/pattern",
+      "constructor": "Ppat_effect",
+      "span": [
+        248,
+        273,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d12",
+          "name": {
+            "owner": "structure/7/binding/0/rhs/body/case/0/pattern/continuation",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "continuation",
+            "span": [
+              261,
+              273,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/0/pattern/effect",
+      "constructor": "Ppat_construct",
+      "span": [
+        255,
+        259,
+        false
+      ],
+      "occurrences": []
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/0/pattern/continuation",
+      "constructor": "Ppat_var",
+      "span": [
+        261,
+        273,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d12",
+          "name": {
+            "owner": "structure/7/binding/0/rhs/body/case/0/pattern/continuation",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "continuation",
+            "span": [
+              261,
+              273,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/1/pattern",
+      "constructor": "Ppat_any",
+      "span": [
+        317,
+        318,
+        false
+      ],
+      "occurrences": []
+    },
+    {
+      "owner": "structure/8/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        328,
+        340,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d13",
+          "name": {
+            "owner": "structure/8/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "after_effect",
+            "span": [
+              328,
+              340,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        360,
+        371,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d14",
+          "name": {
+            "owner": "structure/9/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "existential",
+            "span": [
+              360,
+              371,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_construct",
+      "span": [
+        372,
+        395,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d15",
+          "name": {
+            "owner": "structure/9/binding/0/rhs/parameter/0/pattern",
+            "field": "existential/0/name",
+            "namespace": "type",
+            "role": "binding",
+            "name": "a",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d16",
+          "name": {
+            "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              388,
+              389,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument",
+      "constructor": "Ppat_constraint",
+      "span": [
+        387,
+        394,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d16",
+          "name": {
+            "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              388,
+              389,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        388,
+        389,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d16",
+          "name": {
+            "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              388,
+              389,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/body/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        402,
+        408,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d17",
+          "name": {
+            "owner": "structure/9/binding/0/rhs/body/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "inside",
+            "span": [
+              402,
+              408,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/10/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        438,
+        445,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d18",
+          "name": {
+            "owner": "structure/10/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "outside",
+            "span": [
+              438,
+              445,
+              false
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "declarations": [
+    {
+      "key": "d0",
+      "owner": "structure/0/type/0",
+      "names": [
+        {
+          "owner": "structure/0/type/0",
+          "field": "name",
+          "namespace": "type",
+          "role": "binding",
+          "name": "a",
+          "span": [
+            5,
+            6,
+            false
+          ]
+        }
+      ],
+      "group": "structure/0",
+      "role": "type",
+      "annotation": null
+    },
+    {
+      "key": "d1",
+      "owner": "structure/1/type/0",
+      "names": [
+        {
+          "owner": "structure/1/type/0",
+          "field": "name",
+          "namespace": "type",
+          "role": "binding",
+          "name": "packed",
+          "span": [
+            18,
+            24,
+            false
+          ]
+        }
+      ],
+      "group": "structure/1",
+      "role": "type",
+      "annotation": null
+    },
+    {
+      "key": "d2",
+      "owner": "structure/1/type/0/constructor/0",
+      "names": [
+        {
+          "owner": "structure/1/type/0/constructor/0",
+          "field": "name",
+          "namespace": "constructor",
+          "role": "binding",
+          "name": "Pack",
+          "span": [
+            27,
+            31,
+            false
+          ]
+        }
+      ],
+      "group": "structure/1",
+      "role": "constructor",
+      "annotation": null
+    },
+    {
+      "key": "d3",
+      "owner": "structure/2/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/2/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "continuation",
+          "span": [
+            51,
+            63,
+            false
+          ]
+        }
+      ],
+      "group": "structure/2",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d4",
+      "owner": "structure/3/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "index",
+          "span": [
+            72,
+            77,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d5",
+      "owner": "structure/4/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/4/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "loop",
+          "span": [
+            87,
+            91,
+            false
+          ]
+        }
+      ],
+      "group": "structure/4",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d6",
+      "owner": "structure/4/binding/0/rhs/parameter/0/pattern",
+      "names": [
+        {
+          "owner": "structure/4/binding/0/rhs/parameter/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "bound",
+          "span": [
+            92,
+            97,
+            false
+          ]
+        }
+      ],
+      "group": "structure/4/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": null
+    },
+    {
+      "key": "d7",
+      "owner": "structure/4/binding/0/rhs/body/pattern",
+      "names": [
+        {
+          "owner": "structure/4/binding/0/rhs/body/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "index",
+          "span": [
+            104,
+            109,
+            false
+          ]
+        }
+      ],
+      "group": "structure/4/binding/0/rhs/body",
+      "role": "loop",
+      "annotation": null
+    },
+    {
+      "key": "d8",
+      "owner": "structure/5/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/5/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "after_loop",
+          "span": [
+            148,
+            158,
+            false
+          ]
+        }
+      ],
+      "group": "structure/5",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d9",
+      "owner": "structure/6/constructor/0",
+      "names": [
+        {
+          "owner": "structure/6/constructor/0",
+          "field": "name",
+          "namespace": "constructor",
+          "role": "binding",
+          "name": "Tick",
+          "span": [
+            186,
+            190,
+            false
+          ]
+        }
+      ],
+      "group": "structure/6/constructor/0",
+      "role": "constructor",
+      "annotation": null
+    },
+    {
+      "key": "d10",
+      "owner": "structure/7/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/7/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "handle",
+          "span": [
+            210,
+            216,
+            false
+          ]
+        }
+      ],
+      "group": "structure/7",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d11",
+      "owner": "structure/7/binding/0/rhs/parameter/0/pattern",
+      "names": [
+        {
+          "owner": "structure/7/binding/0/rhs/parameter/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "value",
+          "span": [
+            217,
+            222,
+            false
+          ]
+        }
+      ],
+      "group": "structure/7/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": null
+    },
+    {
+      "key": "d12",
+      "owner": "structure/7/binding/0/rhs/body/case/0/pattern/continuation",
+      "names": [
+        {
+          "owner": "structure/7/binding/0/rhs/body/case/0/pattern/continuation",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "continuation",
+          "span": [
+            261,
+            273,
+            false
+          ]
+        }
+      ],
+      "group": "structure/7/binding/0/rhs/body/case/0",
+      "role": "case",
+      "annotation": null
+    },
+    {
+      "key": "d13",
+      "owner": "structure/8/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/8/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "after_effect",
+          "span": [
+            328,
+            340,
+            false
+          ]
+        }
+      ],
+      "group": "structure/8",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d14",
+      "owner": "structure/9/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/9/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "existential",
+          "span": [
+            360,
+            371,
+            false
+          ]
+        }
+      ],
+      "group": "structure/9",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d15",
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern",
+      "names": [
+        {
+          "owner": "structure/9/binding/0/rhs/parameter/0/pattern",
+          "field": "existential/0/name",
+          "namespace": "type",
+          "role": "binding",
+          "name": "a",
+          "span": [
+            384,
+            385,
+            false
+          ]
+        }
+      ],
+      "group": "structure/9/binding/0/rhs/parameter/0/pattern",
+      "role": "existential",
+      "annotation": null
+    },
+    {
+      "key": "d16",
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/pattern",
+      "names": [
+        {
+          "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "x",
+          "span": [
+            388,
+            389,
+            false
+          ]
+        }
+      ],
+      "group": "structure/9/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": {
+        "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          392,
+          393,
+          false
+        ]
+      }
+    },
+    {
+      "key": "d17",
+      "owner": "structure/9/binding/0/rhs/body/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/9/binding/0/rhs/body/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "inside",
+          "span": [
+            402,
+            408,
+            false
+          ]
+        }
+      ],
+      "group": "structure/9/binding/0/rhs/body",
+      "role": "let",
+      "annotation": {
+        "owner": "structure/9/binding/0/rhs/body/binding/0/constraint/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          411,
+          412,
+          false
+        ]
+      }
+    },
+    {
+      "key": "d18",
+      "owner": "structure/10/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/10/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "outside",
+          "span": [
+            438,
+            445,
+            false
+          ]
+        }
+      ],
+      "group": "structure/10",
+      "role": "let",
+      "annotation": {
+        "owner": "structure/10/binding/0/constraint/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          448,
+          449,
+          false
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "owner": "structure/2",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d3"
+      ]
+    },
+    {
+      "owner": "structure/3",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d4"
+      ]
+    },
+    {
+      "owner": "structure/4",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d5"
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/parameter/0",
+      "recursive": false,
+      "scope": "structure/4/binding/0/rhs",
+      "members": [
+        "d6"
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/body",
+      "recursive": false,
+      "scope": "structure/4/binding/0/rhs/body",
+      "members": [
+        "d7"
+      ]
+    },
+    {
+      "owner": "structure/5",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d8"
+      ]
+    },
+    {
+      "owner": "structure/7",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d10"
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/parameter/0",
+      "recursive": false,
+      "scope": "structure/7/binding/0/rhs",
+      "members": [
+        "d11"
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/0",
+      "recursive": false,
+      "scope": "structure/7/binding/0/rhs/body/case/0",
+      "members": [
+        "d12"
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/body/case/1",
+      "recursive": false,
+      "scope": "structure/7/binding/0/rhs/body/case/1",
+      "members": []
+    },
+    {
+      "owner": "structure/8",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d13"
+      ]
+    },
+    {
+      "owner": "structure/9",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d14"
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0",
+      "recursive": false,
+      "scope": "structure/9/binding/0/rhs",
+      "members": [
+        "d16"
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/body",
+      "recursive": false,
+      "scope": "structure/9/binding/0/rhs/body",
+      "members": [
+        "d17"
+      ]
+    },
+    {
+      "owner": "structure/10",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d18"
+      ]
+    },
+    {
+      "owner": "structure/0",
+      "recursive": true,
+      "scope": "root",
+      "members": [
+        "d0"
+      ]
+    },
+    {
+      "owner": "structure/1",
+      "recursive": true,
+      "scope": "root",
+      "members": [
+        "d1",
+        "d2"
+      ]
+    },
+    {
+      "owner": "structure/6/constructor/0",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d9"
+      ]
+    },
+    {
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern",
+      "recursive": false,
+      "scope": "structure/9/binding/0/rhs",
+      "members": [
+        "d15"
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "key": "root",
+      "kind": "compilation_unit",
+      "owner": "structure/0",
+      "parent": null,
+      "entry": "structure/0",
+      "child_role": "",
+      "exit": "structure/10/binding/0/rhs",
+      "covers": ""
+    },
+    {
+      "key": "structure/4/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/4/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/4/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/4/binding/0/rhs",
+      "covers": "structure/4/binding/0/rhs"
+    },
+    {
+      "key": "structure/4/binding/0/rhs/body",
+      "kind": "loop",
+      "owner": "structure/4/binding/0/rhs/body",
+      "parent": "structure/4/binding/0/rhs",
+      "entry": "structure/4/binding/0/rhs/body/body",
+      "child_role": "body",
+      "exit": "structure/4/binding/0/rhs/body/body",
+      "covers": "structure/4/binding/0/rhs/body/body"
+    },
+    {
+      "key": "structure/7/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/7/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/7/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/7/binding/0/rhs",
+      "covers": "structure/7/binding/0/rhs"
+    },
+    {
+      "key": "structure/7/binding/0/rhs/body/case/0",
+      "kind": "case",
+      "owner": "structure/7/binding/0/rhs/body/case/0",
+      "parent": "structure/7/binding/0/rhs",
+      "entry": "structure/7/binding/0/rhs/body/case/0",
+      "child_role": "",
+      "exit": "structure/7/binding/0/rhs/body/case/0",
+      "covers": "structure/7/binding/0/rhs/body/case/0"
+    },
+    {
+      "key": "structure/7/binding/0/rhs/body/case/1",
+      "kind": "case",
+      "owner": "structure/7/binding/0/rhs/body/case/1",
+      "parent": "structure/7/binding/0/rhs",
+      "entry": "structure/7/binding/0/rhs/body/case/1",
+      "child_role": "",
+      "exit": "structure/7/binding/0/rhs/body/case/1",
+      "covers": "structure/7/binding/0/rhs/body/case/1"
+    },
+    {
+      "key": "structure/9/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/9/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/9/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/9/binding/0/rhs",
+      "covers": "structure/9/binding/0/rhs"
+    },
+    {
+      "key": "structure/9/binding/0/rhs/body",
+      "kind": "let",
+      "owner": "structure/9/binding/0/rhs/body",
+      "parent": "structure/9/binding/0/rhs",
+      "entry": "structure/9/binding/0/rhs/body/body",
+      "child_role": "body",
+      "exit": "structure/9/binding/0/rhs/body/body",
+      "covers": "structure/9/binding/0/rhs/body/body"
+    }
+  ],
+  "opens": [],
+  "references": [
+    {
+      "decision": "use:structure/0/type/0/manifest:type",
+      "owner": "structure/0/type/0/manifest",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        9,
+        12,
+        false
+      ],
+      "name": "int",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "int",
+          "namespace": "type"
+        }
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": true,
+            "name": "int",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": {
+          "name": "int",
+          "namespace": "type"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "int"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/1/type/0/constructor/0/result:type",
+      "owner": "structure/1/type/0/constructor/0/result",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        40,
+        46,
+        false
+      ],
+      "name": "packed",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d1"
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": false,
+            "name": "packed",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 1,
+          "kind": "Item",
+          "unit": "Pattern_scope_leaks"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          13,
+          46,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/4/binding/0/rhs/body/upper:identifier",
+      "owner": "structure/4/binding/0/rhs/body/upper",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        117,
+        122,
+        false
+      ],
+      "name": "bound",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d6"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "bound",
+          "namespace": "value",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            92,
+            97,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          92,
+          97,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d6",
+          "observation": {
+            "kind": "value",
+            "name": "bound",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              92,
+              97,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/4/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/4/binding/0/rhs/body/body/argument/0:identifier",
+      "owner": "structure/4/binding/0/rhs/body/body/argument/0",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        133,
+        138,
+        false
+      ],
+      "name": "index",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d7"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "index",
+          "namespace": "value",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            104,
+            109,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          100,
+          143,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d6",
+          "observation": {
+            "kind": "value",
+            "name": "bound",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              92,
+              97,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              100,
+              143,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4/binding/0/rhs/parameter/0"
+        ],
+        [
+          "group",
+          "structure/4/binding/0/rhs/body"
+        ]
+      ],
+      "scope": "structure/4/binding/0/rhs/body"
+    },
+    {
+      "decision": "use:structure/5/binding/0/rhs:identifier",
+      "owner": "structure/5/binding/0/rhs",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        161,
+        166,
+        false
+      ],
+      "name": "index",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d4"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "index",
+          "namespace": "value",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            72,
+            77,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          72,
+          77,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/6/constructor/0/result:type",
+      "owner": "structure/6/constructor/0/result",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        197,
+        205,
+        false
+      ],
+      "name": "Effect.t",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "imported",
+        "import_name": "Effect",
+        "path": "signature/0"
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 1,
+          "form": "Open",
+          "kind": "Type"
+        },
+        "path": {
+          "kind": "Pdot",
+          "name": "t",
+          "prefix": {
+            "kind": "Pdot",
+            "name": "Effect",
+            "prefix": {
+              "ident": {
+                "is_predef": false,
+                "name": "Stdlib",
+                "persistent": true
+              },
+              "kind": "Pident"
+            }
+          }
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "interface",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Stdlib__Effect"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "effect.mli",
+        "span": [
+          1201,
+          1224,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/6/constructor/0/result/argument/0:type",
+      "owner": "structure/6/constructor/0/result/argument/0",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        193,
+        196,
+        false
+      ],
+      "name": "int",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "int",
+          "namespace": "type"
+        }
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": true,
+            "name": "int",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": {
+          "name": "int",
+          "namespace": "type"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "int"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/7/binding/0/rhs/body/scrutinee:identifier",
+      "owner": "structure/7/binding/0/rhs/body/scrutinee",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        233,
+        238,
+        false
+      ],
+      "name": "value",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d11"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "value",
+          "namespace": "value",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            217,
+            222,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          217,
+          222,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d11",
+          "observation": {
+            "kind": "value",
+            "name": "value",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              217,
+              222,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/7/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/7/binding/0/rhs/body/case/0/pattern/effect:constructor",
+      "owner": "structure/7/binding/0/rhs/body/case/0/pattern/effect",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        255,
+        259,
+        false
+      ],
+      "name": "Tick",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d9"
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 0,
+          "constants": -1,
+          "generalized": true,
+          "kind": "ExtensionConstructor",
+          "nonconstants": -1,
+          "parent_path": {
+            "kind": "Pdot",
+            "name": "t",
+            "prefix": {
+              "kind": "Pdot",
+              "name": "Effect",
+              "prefix": {
+                "ident": {
+                  "is_predef": false,
+                  "name": "Stdlib",
+                  "persistent": true
+                },
+                "kind": "Pident"
+              }
+            }
+          },
+          "private": false,
+          "tag": {
+            "constant": true,
+            "kind": "Extension",
+            "path": {
+              "ident": {
+                "is_predef": false,
+                "name": "Tick",
+                "persistent": false
+              },
+              "kind": "Pident"
+            }
+          }
+        },
+        "parent_uid": {
+          "from": "interface",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Stdlib__Effect"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 9,
+          "kind": "Item",
+          "unit": "Pattern_scope_leaks"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          186,
+          205,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d11",
+          "observation": {
+            "kind": "value",
+            "name": "value",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              217,
+              222,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerGenerated",
+          "owner": "structure/7/binding/0/rhs/body",
+          "observation": {
+            "kind": "type",
+            "name": "%eff",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              227,
+              323,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/7/binding/0/rhs/body/case/0"
+    },
+    {
+      "decision": "use:structure/7/binding/0/rhs/body/case/0/rhs/argument/0:identifier",
+      "owner": "structure/7/binding/0/rhs/body/case/0/rhs/argument/0",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        298,
+        310,
+        false
+      ],
+      "name": "continuation",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d12"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "continuation",
+          "namespace": "value",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            261,
+            273,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          261,
+          273,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d11",
+          "observation": {
+            "kind": "value",
+            "name": "value",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              217,
+              222,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerGenerated",
+          "owner": "structure/7/binding/0/rhs/body",
+          "observation": {
+            "kind": "type",
+            "name": "%eff",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              227,
+              323,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d12",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              261,
+              273,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7/binding/0/rhs/parameter/0"
+        ],
+        [
+          "group",
+          "structure/7/binding/0/rhs/body/case/0"
+        ]
+      ],
+      "scope": "structure/7/binding/0/rhs/body/case/0"
+    },
+    {
+      "decision": "use:structure/8/binding/0/rhs:identifier",
+      "owner": "structure/8/binding/0/rhs",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        343,
+        355,
+        false
+      ],
+      "name": "continuation",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d3"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "continuation",
+          "namespace": "value",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            51,
+            63,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          51,
+          63,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "handle",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              210,
+              216,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/9/binding/0/rhs/parameter/0/pattern:constructor",
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        373,
+        377,
+        false
+      ],
+      "name": "Pack",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d2"
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 1,
+          "constants": 0,
+          "generalized": true,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": false,
+              "name": "packed",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Block"
+          }
+        },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 1,
+          "kind": "Item",
+          "unit": "Pattern_scope_leaks"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 2,
+          "kind": "Item",
+          "unit": "Pattern_scope_leaks"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          27,
+          46,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "handle",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              210,
+              216,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "value",
+            "name": "after_effect",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              328,
+              340,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d15",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerCopy",
+          "source_entry": 10,
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7"
+        ],
+        [
+          "group",
+          "structure/8"
+        ],
+        [
+          "group",
+          "structure/9/binding/0/rhs/parameter/0/pattern"
+        ]
+      ],
+      "scope": "structure/9/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/9/binding/0/rhs/parameter/0/pattern/argument/type:type",
+      "owner": "structure/9/binding/0/rhs/parameter/0/pattern/argument/type",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        392,
+        393,
+        false
+      ],
+      "name": "a",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d15"
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": false,
+            "name": "a",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 17,
+          "kind": "Item",
+          "unit": "Pattern_scope_leaks"
+        }
+      },
+      "binding_occurrences": [
+        {
+          "name": "a",
+          "namespace": "type",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            384,
+            385,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          384,
+          385,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "handle",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              210,
+              216,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "value",
+            "name": "after_effect",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              328,
+              340,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d15",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7"
+        ],
+        [
+          "group",
+          "structure/8"
+        ],
+        [
+          "group",
+          "structure/9/binding/0/rhs/parameter/0/pattern"
+        ]
+      ],
+      "scope": "structure/9/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/9/binding/0/rhs/body/binding/0/constraint/type:type",
+      "owner": "structure/9/binding/0/rhs/body/binding/0/constraint/type",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        411,
+        412,
+        false
+      ],
+      "name": "a",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 2,
+      "target": {
+        "kind": "source",
+        "key": "d15"
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": false,
+            "name": "a",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 17,
+          "kind": "Item",
+          "unit": "Pattern_scope_leaks"
+        }
+      },
+      "binding_occurrences": [
+        {
+          "name": "a",
+          "namespace": "type",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            384,
+            385,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          384,
+          385,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "handle",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              210,
+              216,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "value",
+            "name": "after_effect",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              328,
+              340,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d15",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerCopy",
+          "source_entry": 10,
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d16",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              388,
+              389,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7"
+        ],
+        [
+          "group",
+          "structure/8"
+        ],
+        [
+          "group",
+          "structure/9/binding/0/rhs/parameter/0/pattern"
+        ],
+        [
+          "group",
+          "structure/9/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/9/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/9/binding/0/rhs/body/binding/0/rhs:identifier",
+      "owner": "structure/9/binding/0/rhs/body/binding/0/rhs",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        415,
+        416,
+        false
+      ],
+      "name": "x",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d16"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "x",
+          "namespace": "value",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            388,
+            389,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          388,
+          389,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "handle",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              210,
+              216,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "value",
+            "name": "after_effect",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              328,
+              340,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d15",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerCopy",
+          "source_entry": 10,
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d16",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              388,
+              389,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7"
+        ],
+        [
+          "group",
+          "structure/8"
+        ],
+        [
+          "group",
+          "structure/9/binding/0/rhs/parameter/0/pattern"
+        ],
+        [
+          "group",
+          "structure/9/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/9/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/9/binding/0/rhs/body/body/argument/0:identifier",
+      "owner": "structure/9/binding/0/rhs/body/body/argument/0",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        427,
+        433,
+        false
+      ],
+      "name": "inside",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d17"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "inside",
+          "namespace": "value",
+          "source": "pattern_scope_leaks.ml",
+          "span": [
+            402,
+            408,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          402,
+          408,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "handle",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              210,
+              216,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "value",
+            "name": "after_effect",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              328,
+              340,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d15",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerCopy",
+          "source_entry": 10,
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              384,
+              385,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d16",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              388,
+              389,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d17",
+          "observation": {
+            "kind": "value",
+            "name": "inside",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              402,
+              408,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7"
+        ],
+        [
+          "group",
+          "structure/8"
+        ],
+        [
+          "group",
+          "structure/9/binding/0/rhs/parameter/0/pattern"
+        ],
+        [
+          "group",
+          "structure/9/binding/0/rhs/parameter/0"
+        ],
+        [
+          "group",
+          "structure/9/binding/0/rhs/body"
+        ]
+      ],
+      "scope": "structure/9/binding/0/rhs/body"
+    },
+    {
+      "decision": "use:structure/10/binding/0/constraint/type:type",
+      "owner": "structure/10/binding/0/constraint/type",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        448,
+        449,
+        false
+      ],
+      "name": "a",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 2,
+      "target": {
+        "kind": "source",
+        "key": "d0"
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": false,
+            "name": "a",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Pattern_scope_leaks"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_scope_leaks.ml",
+        "span": [
+          0,
+          12,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              0,
+              12,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d1",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              13,
+              46,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "value",
+            "name": "continuation",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              51,
+              63,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d4",
+          "observation": {
+            "kind": "value",
+            "name": "index",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              72,
+              77,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              87,
+              91,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "after_loop",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              148,
+              158,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "constructor",
+            "name": "Tick",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              186,
+              205,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "handle",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              210,
+              216,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "value",
+            "name": "after_effect",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              328,
+              340,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d14",
+          "observation": {
+            "kind": "value",
+            "name": "existential",
+            "source": "pattern_scope_leaks.ml",
+            "span": [
+              360,
+              371,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6/constructor/0"
+        ],
+        [
+          "group",
+          "structure/7"
+        ],
+        [
+          "group",
+          "structure/8"
+        ],
+        [
+          "group",
+          "structure/9"
+        ]
+      ],
+      "scope": "root"
+    }
+  ],
+  "exclusions": [
+    {
+      "occurrence": {
+        "owner": "structure/4/binding/0/rhs/body/body/callee",
+        "field": "identifier",
+        "namespace": "value",
+        "role": "use",
+        "name": "ignore",
+        "span": [
+          126,
+          132,
+          false
+        ]
+      },
+      "reason": "outside_selected_pattern_identity_scope"
+    },
+    {
+      "occurrence": {
+        "owner": "structure/6",
+        "field": "type",
+        "namespace": "type",
+        "role": "use",
+        "name": "Effect.t",
+        "span": [
+          174,
+          182,
+          false
+        ]
+      },
+      "reason": "no_unique_typed_node",
+      "matches": 0
+    },
+    {
+      "occurrence": {
+        "owner": "structure/7/binding/0/rhs/body/case/0/rhs/callee",
+        "field": "identifier",
+        "namespace": "value",
+        "role": "use",
+        "name": "Effect.Deep.continue",
+        "span": [
+          277,
+          297,
+          false
+        ]
+      },
+      "reason": "outside_selected_pattern_identity_scope"
+    },
+    {
+      "occurrence": {
+        "owner": "structure/9/binding/0/rhs/body/body/callee",
+        "field": "identifier",
+        "namespace": "value",
+        "role": "use",
+        "name": "ignore",
+        "span": [
+          420,
+          426,
+          false
+        ]
+      },
+      "reason": "outside_selected_pattern_identity_scope"
+    }
+  ],
+  "decisions": [
+    "inventory",
+    "pattern:structure/2/binding/0/pattern",
+    "pattern:structure/3/binding/0/pattern",
+    "pattern:structure/4/binding/0/pattern",
+    "pattern:structure/4/binding/0/rhs/parameter/0/pattern",
+    "pattern:structure/4/binding/0/rhs/body/pattern",
+    "pattern:structure/5/binding/0/pattern",
+    "pattern:structure/7/binding/0/pattern",
+    "pattern:structure/7/binding/0/rhs/parameter/0/pattern",
+    "pattern:structure/7/binding/0/rhs/body/case/0/pattern",
+    "pattern:structure/7/binding/0/rhs/body/case/0/pattern/effect",
+    "pattern:structure/7/binding/0/rhs/body/case/0/pattern/continuation",
+    "pattern:structure/7/binding/0/rhs/body/case/1/pattern",
+    "pattern:structure/8/binding/0/pattern",
+    "pattern:structure/9/binding/0/pattern",
+    "pattern:structure/9/binding/0/rhs/parameter/0/pattern",
+    "pattern:structure/9/binding/0/rhs/parameter/0/pattern/argument",
+    "pattern:structure/9/binding/0/rhs/parameter/0/pattern/argument/pattern",
+    "pattern:structure/9/binding/0/rhs/body/binding/0/pattern",
+    "pattern:structure/10/binding/0/pattern",
+    "use:structure/0/type/0/manifest:type",
+    "use:structure/1/type/0/constructor/0/result:type",
+    "use:structure/4/binding/0/rhs/body/upper:identifier",
+    "use:structure/4/binding/0/rhs/body/body/argument/0:identifier",
+    "use:structure/5/binding/0/rhs:identifier",
+    "use:structure/6/constructor/0/result:type",
+    "use:structure/6/constructor/0/result/argument/0:type",
+    "use:structure/7/binding/0/rhs/body/scrutinee:identifier",
+    "use:structure/7/binding/0/rhs/body/case/0/pattern/effect:constructor",
+    "use:structure/7/binding/0/rhs/body/case/0/rhs/argument/0:identifier",
+    "use:structure/8/binding/0/rhs:identifier",
+    "use:structure/9/binding/0/rhs/parameter/0/pattern:constructor",
+    "use:structure/9/binding/0/rhs/parameter/0/pattern/argument/type:type",
+    "use:structure/9/binding/0/rhs/body/binding/0/constraint/type:type",
+    "use:structure/9/binding/0/rhs/body/binding/0/rhs:identifier",
+    "use:structure/9/binding/0/rhs/body/body/argument/0:identifier",
+    "use:structure/10/binding/0/constraint/type:type"
+  ]
+}
