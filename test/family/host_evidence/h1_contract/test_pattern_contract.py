@@ -17,6 +17,23 @@ PATTERN_FIXTURES = {"pattern_matrix", "pattern_additions", "pattern_unpack_use",
 
 
 class PatternCertificateControls(unittest.TestCase):
+    def test_pattern_constructor_and_no_binder_decisions_are_explicit(self):
+        from source_schema import CONSTRUCTORS
+        authority = load_source_authority(ROOT, PIN, HERE / "stage2_authority.json")
+        covered = set()
+        for key in PATTERN_FIXTURES:
+            fixture = authority.config()["fixtures"][key]
+            facts = json.loads(authority.source(fixture["witness"]).data)
+            if key == "pattern_blocker":
+                covered.update(n["constructor"] for n in facts["parse"]["nodes"] if n["path"] in facts["blockers"])
+                continue
+            for pattern in facts["patterns"]:
+                covered.add(pattern["constructor"])
+                self.assertIn("pattern:" + pattern["owner"], facts["decisions"])
+                if pattern["constructor"] in ("Ppat_any", "Ppat_constant", "Ppat_interval", "Ppat_type"):
+                    self.assertEqual(pattern["occurrences"], [])
+        self.assertEqual(covered, {name for name in CONSTRUCTORS if name.startswith("Ppat_")})
+
     def test_complete_pattern_authority_and_honest_certificates(self):
         authority = load_source_authority(ROOT, PIN, HERE / "stage2_authority.json")
         fixtures = authority.config()["fixtures"]

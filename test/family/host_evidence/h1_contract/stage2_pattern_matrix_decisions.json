@@ -6868,6 +6868,12 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Pattern_matrix"
+        },
         "predefined_key": null,
         "uid": {
           "from": "implementation",
@@ -9383,6 +9389,12 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Pattern_matrix"
+        },
         "predefined_key": null,
         "uid": {
           "from": "implementation",
@@ -11379,6 +11391,10 @@
             }
           }
         },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "exn"
+        },
         "predefined_key": null,
         "uid": {
           "from": "implementation",
@@ -12536,6 +12552,10 @@
               "kind": "Pident"
             }
           }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "exn"
         },
         "predefined_key": null,
         "uid": {
@@ -14065,6 +14085,12 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "from": "interface",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Stdlib__List"
+        },
         "predefined_key": null,
         "uid": {
           "from": "interface",
@@ -14408,6 +14434,12 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "from": "interface",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Stdlib__List"
+        },
         "predefined_key": null,
         "uid": {
           "from": "interface",
@@ -14750,6 +14782,12 @@
             "index": 0,
             "kind": "Constant"
           }
+        },
+        "parent_uid": {
+          "from": "interface",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Stdlib__List"
         },
         "predefined_key": null,
         "uid": {
@@ -16181,6 +16219,12 @@
             }
           }
         },
+        "parent_uid": {
+          "from": "interface",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Stdlib__Effect"
+        },
         "predefined_key": null,
         "uid": {
           "from": "implementation",
@@ -17334,6 +17378,12 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "from": "interface",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Stdlib__List"
+        },
         "predefined_key": null,
         "uid": {
           "from": "interface",
@@ -17725,6 +17775,10 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "list"
+        },
         "predefined_key": {
           "name": "::",
           "namespace": "constructor"
@@ -18104,6 +18158,10 @@
             "index": 0,
             "kind": "Constant"
           }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "list"
         },
         "predefined_key": {
           "name": "[]",
@@ -18862,6 +18920,10 @@
             "index": 1,
             "kind": "Constant"
           }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "bool"
         },
         "predefined_key": {
           "name": "true",

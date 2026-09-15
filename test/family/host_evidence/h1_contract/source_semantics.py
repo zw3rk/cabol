@@ -54,7 +54,7 @@ def check_source_certificate(authority, observations, certificate, selection):
     if len(requested) != 1:
         return Rejected("selection", "UNREGISTERED_FIXTURE", selection, selection)
     fixture_key, fixture = requested[0]
-    inventory_fact = decision_fact_id(selection, "source_inventory")
+    inventory_fact = decision_fact_id(selection, "source_inventory" if fixture["mode"] == "typed" else "inventory")
 
     def reject(code, fact=inventory_fact):
         return Rejected("semantic", code, selection, fact)
@@ -155,7 +155,7 @@ def check_source_certificate(authority, observations, certificate, selection):
         except ValueError as error:
             return reject(str(error))
 
-        if fixture["mode"] == "patterns":
+        if fixture["mode"] in ("patterns", "identity_patterns"):
             from pattern_semantics import validate_pattern_tables, PatternMismatch
             from pattern_controls import validate_pattern_facts
             try:
@@ -163,6 +163,8 @@ def check_source_certificate(authority, observations, certificate, selection):
                 validate_pattern_tables(wire, facts, nodes, context)
             except PatternMismatch as error:
                 return reject(error.code, decision_fact_id(selection, error.decision))
+            except InventoryMismatch:
+                return reject("PATTERN_RECORD_INVENTORY")
             except ValueError as error:
                 return reject(str(error))
             return Accepted(selection, tuple(sorted(decision_fact_id(selection, d) for d in facts["decisions"])))

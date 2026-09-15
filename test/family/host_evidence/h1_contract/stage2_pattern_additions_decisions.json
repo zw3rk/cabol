@@ -2266,6 +2266,12 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Pattern_additions"
+        },
         "predefined_key": null,
         "uid": {
           "from": "implementation",
@@ -3321,6 +3327,12 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 3,
+          "kind": "Item",
+          "unit": "Pattern_additions"
+        },
         "predefined_key": null,
         "uid": {
           "from": "implementation",
@@ -4318,6 +4330,10 @@
             "kind": "Constant"
           }
         },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "bool"
+        },
         "predefined_key": {
           "name": "true",
           "namespace": "constructor"
@@ -4500,6 +4516,10 @@
             "kind": "Constant"
           }
         },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "bool"
+        },
         "predefined_key": {
           "name": "false",
           "namespace": "constructor"
@@ -4681,6 +4701,10 @@
             "index": 0,
             "kind": "Block"
           }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
         },
         "predefined_key": {
           "name": "Some",
@@ -4881,6 +4905,10 @@
             "index": 0,
             "kind": "Block"
           }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
         },
         "predefined_key": {
           "name": "Some",
@@ -5289,6 +5317,10 @@
             "index": 0,
             "kind": "Constant"
           }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
         },
         "predefined_key": {
           "name": "None",

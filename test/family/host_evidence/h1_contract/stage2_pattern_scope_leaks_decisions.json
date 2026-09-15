@@ -2960,6 +2960,12 @@
             }
           }
         },
+        "parent_uid": {
+          "from": "interface",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Stdlib__Effect"
+        },
         "predefined_key": null,
         "uid": {
           "from": "implementation",
@@ -3615,6 +3621,12 @@
             "index": 0,
             "kind": "Block"
           }
+        },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 1,
+          "kind": "Item",
+          "unit": "Pattern_scope_leaks"
         },
         "predefined_key": null,
         "uid": {

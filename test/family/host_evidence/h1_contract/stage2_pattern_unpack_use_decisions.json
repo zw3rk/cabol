@@ -1302,6 +1302,10 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
+        },
         "predefined_key": {
           "name": "Some",
           "namespace": "constructor"

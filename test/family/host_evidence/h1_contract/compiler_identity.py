@@ -31,9 +31,13 @@ def identity_schema(value):
 
     tag = variant(Constant={"index": integer}, Block={"index": integer}, Unboxed={},
                   Extension={"path": path, "constant": boolean})
+    def open_count(value):
+        if type(value) is not int or value != -1:
+            raise ValueError("OPEN_CONSTRUCTOR_COUNT_REQUIRED")
+
     constructor = dict(parent_path=path, arity=integer, tag=tag, constants=integer, nonconstants=integer,
                        generalized=boolean, private=boolean)
     variant(Unobserved={}, Type={"uid": uid, "path": path, "predefined_key": key,
         "descriptor": variant(Type={"arity": integer, "form": enum("Abstract", "Variant", "Record", "Open")})},
-        Constructor={"uid": uid, "predefined_key": key,
-                     "descriptor": variant(Constructor=constructor, Exception=constructor)})(value)
+        Constructor={"uid": uid, "parent_uid": uid, "predefined_key": key,
+                     "descriptor": variant(Constructor=constructor, Exception={**constructor, "constants": open_count, "nonconstants": open_count})})(value)

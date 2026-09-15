@@ -85,7 +85,7 @@ def make_source_certificate(authority, observations, fixture_key):
     for fact in catalogue_facts(observations.predefined):
         add("declarations", **declaration_fields(authority, observations.predefined, fact))
 
-    if config["mode"] == "patterns":
+    if config["mode"] in ("patterns", "identity_patterns"):
         from pattern_certificate import append_pattern_tables
         append_pattern_tables(wire, add, nodes, context, facts)
         return strict_contract(wire)

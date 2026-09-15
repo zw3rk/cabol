@@ -147,12 +147,13 @@ class PatternMutations(unittest.TestCase):
             return next(r for r in w["references"] if ids[r["occurrence"]]==selected["owner"] and address(r["occurrence_field"])==selected["field"])
         self.attack("pattern_additions",lambda w:row(w)["result"]["proof"][0].update(descriptor_key={"namespace":"type","name":"float"}),"PATTERN_LOOKUP_PROOF",selected["decision"])
         self.attack("pattern_additions",lambda w:w["contexts"][0].update(toolchain_id="0"*64),"SOURCE_FACT_MISMATCH")
-        selected=next(r for r in self.facts("pattern_additions")["references"] if r["target"]["kind"]=="source" and r["events"])
-        self.attack("pattern_additions",lambda w:next(e for e in w["environments"] if e["id"]==row(w)["environment"])["ordered_delta_ids"].pop(),"PATTERN_SCOPE_ENVIRONMENT",selected["decision"])
+        selected=next(r for r in self.facts("pattern_additions")["references"] if r["target"]["kind"]=="source" and len(r["events"])>=2)
+        self.attack("pattern_additions",lambda w:next(e for e in w["environments"] if e["id"]==row(w)["environment"])["ordered_delta_ids"].reverse(),"PATTERN_SCOPE_ENVIRONMENT",selected["decision"])
 
     def test_real_addresses_constructors_and_spans_remain_exact(self):
         for change in (lambda n:n.update(constructor="Ppat_any"),lambda n:n["span"].update(ghost=True)):
             self.attack("pattern_additions",lambda w,c=change:c(next(n for n in w["nodes"] if n["constructor"]=="Ppat_var")),"SOURCE_FACT_MISMATCH")
+        self.attack("pattern_additions",lambda w:w["references"][0].update(occurrence=next(n["id"] for n in w["nodes"] if n["constructor"]=="Pexp_constant")),"PATTERN_REFERENCE_INVENTORY")
         self.attack("pattern_blocker",lambda w:w["obligations"].clear(),"SOURCE_FACT_MISMATCH")
 
     def test_raw_catalogue_and_explicit_toolchain_commands_are_retained(self):

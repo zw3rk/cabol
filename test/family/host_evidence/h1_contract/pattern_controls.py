@@ -34,16 +34,16 @@ def validate_pattern_facts(facts, observed, imports):
     # The compiler's complete Ident.same partition includes unused pattern
     # binders. Typed copies remain observations; duplicate source positions are
     # normalized only inside their actual compiler identity group.
-    compiler_groups = {tuple(sorted({canonical(n) for n in row})) for row in observed["bindings"]}
-    expected_groups = set()
+    compiler_groups = sorted(tuple(sorted({canonical(n) for n in row})) for row in observed["bindings"])
+    expected_groups = []
     for d in declarations.values():
         require(d["key"] in groups[d["group"]]["members"], "PATTERN_GROUP_MEMBERS")
         if all(nodes[n["owner"]]["constructor"].startswith("Ppat_") for n in d["names"]):
-            expected_groups.add(tuple(sorted(canonical({"namespace": n["namespace"], "name": n["name"], "source": source, "span": n["span"]}) for n in d["names"])))
+            expected_groups.append(tuple(sorted(canonical({"namespace": n["namespace"], "name": n["name"], "source": source, "span": n["span"]}) for n in d["names"])))
         if len(d["names"]) > 1:
             require(nodes[d["owner"]]["constructor"] == "Ppat_or" and
                     all(under(n["owner"], d["owner"]) for n in d["names"]), "PATTERN_LOGICAL_GROUP_OWNER")
-    require(expected_groups == compiler_groups, "PATTERN_COMPILER_BINDING_PARTITION")
+    require(sorted(expected_groups) == compiler_groups, "PATTERN_COMPILER_BINDING_PARTITION")
     for raw in parsed["groups"]:
         require(raw["owner"] in groups and groups[raw["owner"]]["recursive"] == raw["recursive"], "PATTERN_SOURCE_GROUP")
         actual = {d["key"] for d in declarations.values() if any(under(n["owner"], p) for n in d["names"] for p in raw["patterns"])
@@ -88,6 +88,8 @@ def validate_pattern_facts(facts, observed, imports):
             descriptor, = [d for d in imports[target["import_name"]]["descriptors"] if d["path"] == target["path"]]
             if use["identity"] is not None:
                 require(descriptor["identity"] is not None and use["identity"]["uid"] == descriptor["identity"]["uid"], "PATTERN_IMPORTED_TARGET")
+                if "parent_uid" in use["identity"]:
+                    require(use["identity"]["parent_uid"] == descriptor["identity"]["parent_uid"], "PATTERN_IMPORTED_PARENT")
             else:
                 require(descriptor["origin"] == use["declaration"] and descriptor["namespace"] == use["namespace"] and descriptor["name"] == use["name"], "PATTERN_IMPORTED_TARGET")
         else:

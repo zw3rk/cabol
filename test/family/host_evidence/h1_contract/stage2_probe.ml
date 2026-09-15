@@ -521,9 +521,10 @@ let predefined_key namespace observed_uid =
 let type_shape d = obj ["kind",str "Type"; "arity",string_of_int d.Types.type_arity;
   "form",str (match d.type_kind with Types.Type_abstract _ -> "Abstract" | Types.Type_variant _ -> "Variant"
     | Types.Type_record _ -> "Record" | Types.Type_open -> "Open")]
+let constructor_parent d = match Types.get_desc d.Types.cstr_res with
+  | Types.Tconstr (p,_,_) -> p | _ -> failwith "CONSTRUCTOR_PARENT_REQUIRED"
 let constructor_shape d =
-  let parent = match Types.get_desc d.Types.cstr_res with
-    | Types.Tconstr (p,_,_) -> p | _ -> failwith "CONSTRUCTOR_PARENT_REQUIRED" in
+  let parent = constructor_parent d in
   let tag = match d.cstr_tag with
     | Types.Cstr_constant n -> obj ["kind",str "Constant"; "index",string_of_int n]
     | Types.Cstr_block n -> obj ["kind",str "Block"; "index",string_of_int n]
@@ -534,10 +535,24 @@ let constructor_shape d =
     "constants",string_of_int d.cstr_consts; "nonconstants",string_of_int d.cstr_nonconsts;
     "generalized",string_of_bool d.cstr_generalized; "private",string_of_bool (d.cstr_private=Private)]
 let type_identity p d =
-  let key = match p with Path.Pident id when Ident.is_predef id -> predefined_key "type" d.Types.type_uid | _ -> "null" in
+  let key = match p with Path.Pident id when Ident.is_predef id ->
+      (match List.filter (fun (other,pre) -> Ident.same id other && Shape.Uid.equal d.Types.type_uid pre.Types.type_uid &&
+        type_shape d=type_shape pre) predef_types with
+       | [id,_] -> descriptor_key "type" (Ident.name id)
+       | _ -> failwith "PREDEFINED_TYPE_IDENTITY")
+    | _ -> "null" in
   obj ["uid",uid d.Types.type_uid; "path",compiler_path p; "predefined_key",key; "descriptor",type_shape d]
-let constructor_identity d = obj ["uid",uid d.Types.cstr_uid;
-  "predefined_key",predefined_key "constructor" d.cstr_uid; "descriptor",constructor_shape d]
+let constructor_identity ~parent_uid d =
+  let key = predefined_key "constructor" d.Types.cstr_uid in
+  if key <> "null" then (
+    let candidates = predef_constructors @ List.map (fun (id,ext) ->
+      id,Datarepr.extension_descr ~current_unit:None (Path.Pident id) ext) predef_exceptions in
+    match List.filter (fun (id,pre) -> Ident.is_predef id && Shape.Uid.equal d.cstr_uid pre.Types.cstr_uid &&
+      Path.same (constructor_parent d) (constructor_parent pre) && Types.equal_tag d.cstr_tag pre.cstr_tag &&
+      constructor_shape d=constructor_shape pre) candidates with
+    | [_] -> () | _ -> failwith "PREDEFINED_CONSTRUCTOR_IDENTITY");
+  obj ["uid",uid d.Types.cstr_uid; "parent_uid",uid parent_uid;
+       "predefined_key",key; "descriptor",constructor_shape d]
 let predefined () =
   let entry namespace id u location descriptor =
     if not (Ident.is_predef id) || (match u with Shape.Uid.Predef _ -> false | _ -> true) then failwith "PREDEFINED_IDENTITY_REQUIRED";
@@ -612,9 +627,11 @@ let typed ?(only_bindings=false) file =
   let descriptor ?(identity="null") namespace constructor loc name declaration env =
     emit ~identity namespace constructor loc name "null" declaration env "[]" in
   let restored env = Envaux.env_of_only_summary env in
+  let constructor_identity env d = constructor_identity
+      ~parent_uid:(Env.find_type (constructor_parent d) (restored env)).Types.type_uid d in
   let observe_pattern : type k. Tast_iterator.iterator -> k Typedtree.general_pattern -> unit = fun self p ->
     (match p.Typedtree.pat_desc with
-     | Typedtree.Tpat_construct (n,d,_,_) -> descriptor ~identity:(constructor_identity d) "constructor" "Tpat_construct" p.pat_loc n d.Types.cstr_loc p.pat_env
+     | Typedtree.Tpat_construct (n,d,_,_) -> descriptor ~identity:(constructor_identity p.pat_env d) "constructor" "Tpat_construct" p.pat_loc n d.Types.cstr_loc p.pat_env
      | Typedtree.Tpat_record (fields,_) -> List.iter (fun (n,d,_) ->
          descriptor "record_label" "Tpat_record" p.pat_loc n d.Types.lbl_loc p.pat_env) fields
      | _ -> ());
@@ -635,7 +652,7 @@ let typed ?(only_bindings=false) file =
      | Typedtree.Texp_instvar (_,p,n) -> observe ~namespace:"instance_variable" "Texp_instvar" e.exp_loc
          {n with txt=Longident.Lident n.txt} p (Env.find_value p (restored e.exp_env)).Types.val_loc e.exp_env
      | Typedtree.Texp_new (p,n,d) -> observe ~namespace:"class" "Texp_new" e.exp_loc n p d.Types.cty_loc e.exp_env
-     | Typedtree.Texp_construct (n,d,_) -> descriptor ~identity:(constructor_identity d) "constructor" "Texp_construct" e.exp_loc n d.Types.cstr_loc e.exp_env
+     | Typedtree.Texp_construct (n,d,_) -> descriptor ~identity:(constructor_identity e.exp_env d) "constructor" "Texp_construct" e.exp_loc n d.Types.cstr_loc e.exp_env
      | Typedtree.Texp_field (_,n,d) -> descriptor "record_label" "Texp_field" e.exp_loc n d.Types.lbl_loc e.exp_env
      | Typedtree.Texp_setfield (_,n,d,_) -> descriptor "record_label" "Texp_setfield" e.exp_loc n d.Types.lbl_loc e.exp_env
      | Typedtree.Texp_record {fields;_} -> Array.iter (function
@@ -684,7 +701,7 @@ let imports file =
         add p "value" id d.val_loc primitive
     | Types.Sig_type (id,d,_,_) ->
         add ~identity:(type_identity (Path.Pident id) d) p "type" id d.Types.type_loc (obj ["kind",str "Type"]);
-        List.iteri (fun index (id,c) -> add ~identity:(constructor_identity c)
+        List.iteri (fun index (id,c) -> add ~identity:(constructor_identity ~parent_uid:d.type_uid c)
           (element p "constructor" index) "constructor" id c.Types.cstr_loc (obj ["kind",str "Constructor"]))
           (Datarepr.constructors_of_type ~current_unit:None (Path.Pident id) d)
     | Types.Sig_typext (id,d,_,_) -> add p "constructor" id d.Types.ext_loc (obj ["kind",str "ExtensionConstructor"])

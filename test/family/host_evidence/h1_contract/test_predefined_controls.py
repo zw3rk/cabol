@@ -43,10 +43,12 @@ class PredefinedControls(unittest.TestCase):
         use, = [r for r in observed["typed"] if r["constructor"] == "Tpat_construct" and r["token"] == [1084,1086,False]]
         self.assertEqual(use["identity"]["uid"], {"kind": "Item", "unit": "Stdlib__List", "index": 2, "from": "interface"})
         self.assertIsNone(use["identity"]["predefined_key"])
+        self.assertEqual(use["identity"]["parent_uid"], {"kind": "Item", "unit": "Stdlib__List", "index": 0, "from": "interface"})
         self.assertEqual(use["declaration"], {"source": "list.mli", "span": [1965,1987,False]})
         raw = json.loads(command([self.probe, "imports", OCAMLC.parent.parent / "lib/ocaml/stdlib__List.cmi"], self.scratch))
         descriptor, = [r for r in raw["descriptors"] if r["path"] == "signature/0/constructor/1"]
         self.assertEqual(descriptor["identity"]["uid"], use["identity"]["uid"])
+        self.assertEqual(descriptor["identity"]["parent_uid"], use["identity"]["parent_uid"])
 
     def test_predefined_compiles_without_standard_library_or_imports(self):
         source = self.scratch / "no_stdlib.ml"

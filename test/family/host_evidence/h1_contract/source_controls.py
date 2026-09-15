@@ -59,7 +59,8 @@ class SourceObservations:
                 "compilation": json.loads(row.compilation), "emitted_interface": json.loads(row.emitted_interface), "bindings": json.loads(row.bindings)}
 
     def unchanged(self):
-        return all(file.unchanged() for file in self.files)
+        catalogues = [c.stdout for c in self.commands if c.argv[-1:] == ("predefined",)]
+        return catalogues == [self.predefined] and all(file.unchanged() for file in self.files)
 
 
 def prepare_source_controls(authority, scratch):
@@ -157,7 +158,7 @@ def prepare_source_controls(authority, scratch):
         observation = observe(key, fixture["source"])
         if key == "import_control":
             validate_import_references(decoded(observation), {name: json.loads(raw) for name, raw in imported}, facts)
-        elif fixture.get("mode") == "patterns":
+        elif fixture.get("mode") in ("patterns", "identity_patterns"):
             from pattern_controls import validate_pattern_facts
             validate_pattern_facts(facts, decoded(observation), {name: json.loads(raw) for name, raw in imported})
         else:

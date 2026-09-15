@@ -53,7 +53,7 @@ class SourceSemanticControls(unittest.TestCase):
                         and row["origin"]["signature_path"] == [{"kind": "Element", "name": "signature", "index": 4}]]
         self.assertEqual(len(declarations), 1)
         self.assertEqual(declarations[0]["origin"]["descriptor"], {
-            "namespace": "constructor", "name": "Exit",
+            "namespace": "constructor", "name": "Exit", "compiler_identity": {"kind": "Unobserved"},
             "location": {"kind": "CompilerUnlocated", "source_name": "_none_",
                          "span": {"start_byte": -1, "end_byte": -1, "ghost": True}},
             "installed_source": {"kind": "NotAssociated"}})

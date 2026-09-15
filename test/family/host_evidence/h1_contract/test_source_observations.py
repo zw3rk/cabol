@@ -30,7 +30,8 @@ class SourceObservationControls(unittest.TestCase):
         self.assertEqual(len(observations.support_units), 7)
         self.assertTrue(observations.commands)
         self.assertTrue(all(command.returncode in (0, 2) for command in observations.commands))
-        self.assertEqual(sum(command.returncode == 2 for command in observations.commands), 10)
+        self.assertEqual(sum(command.returncode == 2 for command in observations.commands), 11)
+        self.assertEqual(len(observations.pattern_blockers), 1)
         self.assertFalse(any("dune" in Path(command.argv[0]).name for command in observations.commands))
         first = observations.fixture("scope")
         first["typed"].clear()
@@ -99,7 +100,7 @@ class SourceObservationControls(unittest.TestCase):
             self.assertTrue(absence.stderr)
             self.assertTrue(json.loads(absence.parsed)["nodes"])
             self.assertFalse(hasattr(absence, "typed"))
-        refused = [command for command in self.observations.commands if command.returncode == 2]
+        refused = [command for command in self.observations.commands if command.returncode == 2 and Path(command.cwd).parent.name == "absences"]
         self.assertEqual(len(refused), 10)
         self.assertTrue(all(not list((self.scratch / "absences" / str(index)).glob("*.cmt")) for index in range(10)))
 

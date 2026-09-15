@@ -1063,6 +1063,12 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 1,
+          "kind": "Item",
+          "unit": "Predefined_shadow"
+        },
         "predefined_key": null,
         "uid": {
           "from": "implementation",
@@ -1276,6 +1282,12 @@
             "index": 0,
             "kind": "Constant"
           }
+        },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 1,
+          "kind": "Item",
+          "unit": "Predefined_shadow"
         },
         "predefined_key": null,
         "uid": {
@@ -1629,6 +1641,10 @@
             "kind": "Block"
           }
         },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
+        },
         "predefined_key": {
           "name": "Some",
           "namespace": "constructor"
@@ -1918,6 +1934,10 @@
             "index": 0,
             "kind": "Constant"
           }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
         },
         "predefined_key": {
           "name": "None",

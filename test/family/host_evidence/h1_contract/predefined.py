@@ -85,11 +85,15 @@ def schema_variants(ref):
 
     tag = variant(Constant={"index": integer}, Block={"index": integer}, Unboxed={},
                   Extension={"extension": identifier, "constant": boolean})
+    def open_count(value):
+        if type(value) is not int or value != -1:
+            raise ValueError("OPEN_CONSTRUCTOR_COUNT_REQUIRED")
+
     constructor = dict(parent=identifier, arity=integer, tag=tag, constants=integer,
                        nonconstants=integer, generalized=boolean, private=boolean)
     origin = dict(toolchain_id=digest, catalogue_digest=digest, key=key, uid=uid, location=unlocated,
         descriptor=variant(Type={"arity": integer, "form": enum("Abstract", "Variant", "Record", "Open")},
-                           Constructor=constructor, Exception=constructor))
+                           Constructor=constructor, Exception={**constructor, "constants": open_count, "nonconstants": open_count}))
     declared = dict(toolchain_id=digest, catalogue_digest=digest, key=key)
     proof = dict(context_id=ref("contexts"), declaration_id=ref("declarations"), descriptor_key=key)
     return origin, declared, proof
