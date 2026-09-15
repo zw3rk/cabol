@@ -91,6 +91,14 @@ class PatternCompilerControls(unittest.TestCase):
         self.assertEqual([a for a in observed["parse"]["applications"]
                           if a["path"].startswith("structure/4/")], [])
 
+    def test_located_fields_have_real_containing_ast_nodes(self):
+        for source in (HERE.parent / "syntax/pattern_matrix.ml", HERE / "syntax/pattern_additions.ml"):
+            observed = observe_source(self.probe, source, self.scratch)
+            nodes = {row["path"] for row in observed["parse"]["nodes"]}
+            for name in observed["parse"]["names"]:
+                with self.subTest(source=source.name, owner=name["owner"], field=name["field"]):
+                    self.assertIn(name["owner"], nodes)
+
 
 class ModuleCompilerControls(unittest.TestCase):
     @classmethod
