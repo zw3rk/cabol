@@ -9,7 +9,7 @@ from test_support import source_only_certificate
 
 def import_shape():
     wire = source_only_certificate().wire()
-    fields = dict(unit_name="Stdlib", source_interface={"path": "/controlled/stdlib.mli",
+    fields = dict(source_module_name="Stdlib", compiled_unit_name="Stdlib", compiler_interface_digest="5" * 32, source_interface={"path": "/controlled/stdlib.mli",
         "sha256": "1" * 64, "bytes": 100, "mode": "100644"},
         compiled_interface={"path": "/controlled/stdlib.cmi", "sha256": "2" * 64, "bytes": 200, "mode": "100644"},
         toolchain_id=wire["toolchain_ref"], descriptor_digest="3" * 64)

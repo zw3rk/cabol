@@ -99,7 +99,7 @@ def check_source_certificate(authority, observations, certificate, selection):
             else:
                 require(key not in parent_edges)
 
-        imports = keyed(wire["imports"], lambda row: row["unit_name"])
+        imports = keyed(wire["imports"], lambda row: row["source_module_name"])
         require(set(imports) == {item.name for item in authority.imports})
         imported_controls = dict(observations.imports)
         imported_declarations = [row for row in wire["declarations"] if row["origin"]["kind"] == "imported_signature"]
@@ -110,7 +110,9 @@ def check_source_certificate(authority, observations, certificate, selection):
             row = imports[pinned.name]
             raw = imported_controls[pinned.name]
             require(row["source_interface"] == file_pin(pinned.mli) and row["compiled_interface"] == file_pin(pinned.cmi)
-                    and row["toolchain_id"] == authority.toolchain_ref and row["descriptor_digest"] == sha(raw))
+                    and row["toolchain_id"] == authority.toolchain_ref and row["descriptor_digest"] == sha(raw)
+                    and row["compiled_unit_name"] == json.loads(raw)["unit_name"]
+                    and row["compiler_interface_digest"] == json.loads(raw)["interface_digest"])
             for descriptor in json.loads(raw)["descriptors"]:
                 key = (row["id"], descriptor["path"])
                 require(key not in descriptors)

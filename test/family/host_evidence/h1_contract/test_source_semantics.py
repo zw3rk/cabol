@@ -46,7 +46,7 @@ class SourceSemanticControls(unittest.TestCase):
 
     def test_exact_unlocated_cmi_origin_is_accepted(self):
         wire = self.positive.wire()
-        stdlib = [row for row in wire["imports"] if row["unit_name"] == "Stdlib"]
+        stdlib = [row for row in wire["imports"] if row["source_module_name"] == "Stdlib"]
         self.assertEqual(len(stdlib), 1)
         declarations = [row for row in wire["declarations"] if row["origin"]["kind"] == "imported_signature"
                         and row["origin"]["import_id"] == stdlib[0]["id"]

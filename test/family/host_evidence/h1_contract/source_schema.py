@@ -110,7 +110,8 @@ def source_specs(existing, ref, namespaces):
                 "searched_view": variant(Lexical={}, View={"view_id": ref("views")}),
                 "namespace": enum(*namespaces), "missing_component": string, "closed_evidence": sequence(node, True)},
         NeedsContext={"obligation": ref("obligations")}))
-    existing["imports"] = dict(unit_name=string, source_interface=file_identity, compiled_interface=file_identity,
+    existing["imports"] = dict(source_module_name=string, compiled_unit_name=string, compiler_interface_digest=lambda v: digest(v, 32),
+                               source_interface=file_identity, compiled_interface=file_identity,
                                toolchain_id=digest, descriptor_digest=digest)
     existing["views"] = dict(owner=variant(SourceNode={"node": node},
         ImportedDescriptor={"import_id": ref("imports"), "signature_path": edges}),

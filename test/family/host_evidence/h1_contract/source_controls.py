@@ -8,7 +8,7 @@ import subprocess
 
 from identities import canonical
 from source_oracle import CapturedFile, CommandObservation
-from stage2_controls import validate_reviewed_scope
+from stage2_controls import validate_reviewed_scope, validate_import_references
 
 
 @dataclass(frozen=True)
@@ -16,6 +16,7 @@ class SourceObservation:
     key: str
     parsed: bytes
     typed: bytes
+    compilation: bytes
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,7 @@ class SourceObservations:
         if len(rows) != 1:
             raise ValueError("UNREGISTERED_SOURCE_CONTROL")
         row = rows[0]
-        return {"parse": json.loads(row.parsed), "typed": json.loads(row.typed)}
+        return {"parse": json.loads(row.parsed), "typed": json.loads(row.typed), "compilation": json.loads(row.compilation)}
 
     def unchanged(self):
         return all(file.unchanged() for file in self.files)
@@ -84,7 +85,8 @@ def prepare_source_controls(authority, scratch):
     imported = tuple((item.name, run([probe, "imports", item.cmi.path], scratch)) for item in authority.imports)
     installed_sources = tuple((item.name, run([probe, "parse", item.mli.path], scratch)) for item in authority.imports)
     fixture_observations = []
-    for key, fixture in config["fixtures"].items():
+    controls = [("import_control", {"source": "import_references", "witness": "import_decisions"}), *config["fixtures"].items()]
+    for key, fixture in controls:
         source = authority.source(fixture["source"])
         directory = scratch / key
         directory.mkdir()
@@ -93,9 +95,14 @@ def prepare_source_controls(authority, scratch):
         parsed = run([probe, "parse", name], directory)
         run([ocamlc, "-w", "-a", "-bin-annot", "-c", name], directory)
         typed = run([probe, "typed", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
+        compilation = run([probe, "compilation", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
         facts = json.loads(authority.source(fixture["witness"]).data)
-        validate_reviewed_scope(facts, {"parse": json.loads(parsed), "typed": json.loads(typed)})
-        fixture_observations.append(SourceObservation(key, parsed, typed))
+        observation = {"parse": json.loads(parsed), "typed": json.loads(typed), "compilation": json.loads(compilation)}
+        if key == "import_control":
+            validate_import_references(observation, {name: json.loads(raw) for name, raw in imported}, facts)
+        else:
+            validate_reviewed_scope(facts, observation)
+        fixture_observations.append(SourceObservation(key, parsed, typed, compilation))
     if not authority.unchanged():
         raise ValueError("AUTHORITY_CHANGED")
     files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())

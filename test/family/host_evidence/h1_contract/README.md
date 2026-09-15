@@ -1,11 +1,10 @@
 # H1 Stage 1 contract boundary
 
-Stage 2 source controls are in progress in `stage2_probe.ml`,
-`stage2_controls.py`, and `test_stage2_controls.py`. They are explicitly run
-compiler controls, not yet a frozen Stage 2 authority or certificate tranche.
-The scope package now has a separately pinned authority, fresh compiler controls,
-strict certificates and paired target/environment/proof mutations. This is a
-partial Stage 2 package; the remaining source decisions are not qualified.
+Stage 2 source controls are in progress. The scope, ordered-default, let-operator
+and case packages have a separately pinned authority, fresh compiler controls,
+strict certificates and paired target/environment/proof mutations. Their 59
+registered source decisions are partial Stage 2 coverage. Remaining patterns,
+views, applications and absence certificates are not qualified by these counts.
 The accepted Stage 1 entry points and pins below remain unchanged.
 
 CMI declaration locations are preserved exactly as reported by compiler-libs.
@@ -19,6 +18,15 @@ unlocated origin. Even a real installed-source anchor cannot be attached to a
 CMI descriptor without an independently proved association. The paired control
 accepts the explicit unlocated descriptor and rejects that fabricated link
 after schema validation and complete dependent-ID relinking.
+
+Source module names and compiled unit names are also distinct evidence fields.
+`Map` is the parsed source-facing reference; the corresponding installed CMI
+reports `Stdlib__Map`. `import_references.ml` contains real module-expression and
+module-type-of references to all seven pinned imports. The reviewed registry
+selects exact source addresses and exact Stdlib CMI alias descriptor paths.
+Fresh CMT import digests must equal each pinned CMI's self interface digest.
+That compiler interface digest is retained separately from the full-file
+SHA-256. A schema-valid mutant that conflates the two module names is rejected.
 
 Two frozen fixture proposals required compiler-proved corrections. OCaml 5.3.0
 rejects two module declarations with the same name in one structure. The

@@ -38,7 +38,8 @@ def observe_source(probe, source, scratch):
     command([OCAMLC, "-w", "-a", "-bin-annot", "-c", materialized.name], directory)
     annotation = ".cmti" if materialized.suffix == ".mli" else ".cmt"
     typed = json.loads(command([probe, "typed", materialized.with_suffix(annotation).name], directory))
-    return {"parse": parsed, "typed": typed}
+    compilation = json.loads(command([probe, "compilation", materialized.with_suffix(annotation).name], directory))
+    return {"parse": parsed, "typed": typed, "compilation": compilation}
 
 
 def observe_absence(probe, source, scratch):
@@ -108,3 +109,36 @@ def validate_reviewed_scope(facts, observed):
                      "span": declarations[key]["descriptor_span"]} for key in facts["environments"][environment]]
         if use["environment"] != [{"kind": "open", "path": "Stdlib"}, *bindings]:
             raise ValueError("REVIEWED_ENVIRONMENT: " + decision)
+
+
+def validate_import_references(observed, imported, facts):
+    """Source occurrences -> CMI alias descriptors -> compiler import digests.
+
+    The finite address registry is manually reviewed. Names never select a
+    source occurrence or substitute for the registered CMI signature path.
+    """
+    if set(imported) != {row[1] for row in facts["imports"]}:
+        raise ValueError("IMPORT_CONTROL_INVENTORY")
+    earlier = [{"kind": "open", "path": "Stdlib"}]
+    for index, name, compiled, descriptor_path, control_span in facts["imports"]:
+        cmi = imported[name]
+        if cmi["unit_name"] != compiled:
+            raise ValueError("COMPILED_IMPORT_NAME")
+        compiled_ref = exactly_one([row for row in observed["compilation"]["imports"]
+                                    if row["unit_name"] == compiled], "COMPILER_IMPORT_REQUIRED")
+        if compiled_ref["interface_digest"] != cmi["interface_digest"]:
+            raise ValueError("COMPILER_IMPORT_DIGEST")
+        if descriptor_path is None:
+            declaration = {"source": "_none_", "span": [-1,-1,True]}
+            typed_path = "Stdlib"
+        else:
+            descriptor = exactly_one([row for row in imported["Stdlib"]["descriptors"]
+                                      if row["path"] == descriptor_path], "IMPORT_ALIAS_ADDRESS")
+            if (descriptor["name"], descriptor["namespace"], descriptor["shape"]) != (name, "module", {"kind": "Alias", "path": compiled}):
+                raise ValueError("IMPORT_ALIAS_IDENTITY")
+            declaration, typed_path = descriptor["origin"], "Stdlib." + name
+        for field in ("expression", "type/module"):
+            use = selected_typed_use(observed, f"structure/{index}/module/body/{field}", "Pmod_ident", name, "Tmod_ident")
+            if use["namespace"] != "module" or use["path"] != typed_path or use["declaration"] != declaration or use["environment"] != earlier:
+                raise ValueError("IMPORT_SOURCE_REFERENCE")
+        earlier = [*earlier, {"kind": "module", "name": name + "_control", "source": Path(facts["source"]).name, "span": control_span}]

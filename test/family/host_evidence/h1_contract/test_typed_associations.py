@@ -41,12 +41,16 @@ class TypedAssociations(unittest.TestCase):
         self.assertIsNone(label["path"])
 
     def test_import_references_bind_actual_compiled_interface_digests(self):
-        from stage2_controls import validate_import_references
-        from stage2_authority import PIN, load_source_authority
-        from source_oracle import ROOT
+        import json
+        from stage2_controls import validate_import_references, command
         observed = observe_source(self.probe, HERE / "syntax/import_references.ml", self.scratch)
-        authority = load_source_authority(ROOT, PIN, HERE / "stage2_authority.json")
-        validate_import_references(observed, authority.imports, self.probe, self.scratch)
+        config = json.loads((HERE / "stage2_authority.json").read_bytes())
+        imported = {name: json.loads(command([self.probe, "imports", row["cmi"]["path"]], self.scratch)) for name, row in config["imports"].items()}
+        facts = json.loads((HERE / "stage2_import_decisions.json").read_bytes())
+        validate_import_references(observed, imported, facts)
+        imported["Map"]["unit_name"] = "Map"
+        with self.assertRaisesRegex(ValueError, "COMPILED_IMPORT_NAME"):
+            validate_import_references(observed, imported, facts)
 
 
 if __name__ == "__main__":

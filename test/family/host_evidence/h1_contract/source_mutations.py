@@ -12,6 +12,7 @@ SCOPE_MUTATIONS = {
     "S2-DEFAULTS-SHADOWED-OUTER": ("references", ("result", "target")),
     "S2-LETOP-PREMATURE-BINDING": ("references", ("result", "target")),
     "S2-CASE-SIBLING-BINDING": ("references", ("result", "target")),
+    "S2-IMPORT-CONFLATED-UNIT": ("imports", ("compiled_unit_name",)),
 }
 
 
@@ -37,7 +38,7 @@ def selected_reference(wire, mutation):
 
 
 def selected_import_declaration(wire):
-    stdlib = only([row for row in wire["imports"] if row["unit_name"] == "Stdlib"])
+    stdlib = only([row for row in wire["imports"] if row["source_module_name"] == "Stdlib"])
     return only([row for row in wire["declarations"] if row["origin"]["kind"] == "imported_signature"
                  and row["origin"]["import_id"] == stdlib["id"]
                  and row["origin"]["signature_path"] == [{"kind": "Element", "name": "signature", "index": 0}]])
@@ -69,6 +70,8 @@ def mutate_source_fact(certificate, mutation):
             "kind": "SourceAnchor", "path": [{"kind": "Element", "name": "signature", "index": 2}, {"kind": "Field", "name": "value"}],
             "constructor": "value_description", "span": {"start_byte": 1585, "end_byte": 1622, "ghost": False},
             "name_span": {"start_byte": 1594, "end_byte": 1599, "ghost": False}}
+    elif mutation == "S2-IMPORT-CONFLATED-UNIT":
+        only([row for row in wire["imports"] if row["source_module_name"] == "Map"])["compiled_unit_name"] = "Map"
     result = strict_contract(relink(wire))
     assert_source_one_fact(certificate, result, mutation)
     return result
@@ -104,6 +107,8 @@ def assert_source_one_fact(before, after, mutation):
     reference = selected_reference(a, mutation)
     table, path = SCOPE_MUTATIONS[mutation]
     target_id = selected_import_declaration(a)["id"] if table == "declarations" else reference["environment"] if table == "environments" else reference["id"]
+    if table == "imports":
+        target_id = only([row for row in a["imports"] if row["source_module_name"] == "Map"])["id"]
     index = only([i for i, row in enumerate(a[table]) if row["id"] == target_id])
     left, right = without_derived_ids(a), without_derived_ids(b)
     old, new = left[table][index], right[table][index]

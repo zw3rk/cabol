@@ -1,0 +1,13 @@
+{
+  "source": "syntax/import_references.ml",
+  "columns": ["structure_index", "source_module_name", "compiled_unit_name", "stdlib_signature_path", "preceding_control_span"],
+  "imports": [
+    [0,"Stdlib","Stdlib",null,[0,54,false]],
+    [1,"Map","Stdlib__Map","signature/238",[55,100,false]],
+    [2,"Set","Stdlib__Set","signature/256",[101,146,false]],
+    [3,"String","Stdlib__String","signature/259",[147,201,false]],
+    [4,"Int","Stdlib__Int","signature/231",[202,247,false]],
+    [5,"Effect","Stdlib__Effect","signature/221",[248,302,false]],
+    [6,"List","Stdlib__List","signature/236",[303,351,false]]
+  ]
+}

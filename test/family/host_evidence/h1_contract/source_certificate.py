@@ -58,7 +58,8 @@ def make_source_certificate(authority, observations, fixture_key):
     for imported in authority.imports:
         raw = imported_observations[imported.name]
         descriptors = json.loads(raw)["descriptors"]
-        import_id = add("imports", unit_name=imported.name, source_interface=file_pin(imported.mli),
+        import_id = add("imports", source_module_name=imported.name, compiled_unit_name=json.loads(raw)["unit_name"],
+                        compiler_interface_digest=json.loads(raw)["interface_digest"], source_interface=file_pin(imported.mli),
                         compiled_interface=file_pin(imported.cmi), toolchain_id=authority.toolchain_ref,
                         descriptor_digest=sha(raw))
         members = []

@@ -27,7 +27,7 @@ RECIPES = {
     "build_contexts": ("workspace_inputs", "context_name", "profile", "toolchain_id"),
     "units": ("build_context_id", "owning_stanza", "compilation_group", "source_unit_name"),
     "artifacts": ("logical_root", "relative_path", "bytes", "sha256", "mode", "origin"),
-    "imports": ("unit_name", "source_interface", "compiled_interface", "toolchain_id", "descriptor_digest"),
+    "imports": ("source_module_name", "compiled_unit_name", "compiler_interface_digest", "source_interface", "compiled_interface", "toolchain_id", "descriptor_digest"),
     "views": ("owner",),  # Membership is separately authenticated, avoiding cycles.
     "exposures": ("kind",),  # Exact fields for each source variant are below.
     "applications": ("occurrence",),

@@ -607,10 +607,18 @@ let imports file =
         module_type (field p "parameter") parameter; module_type (field p "result") result
   in
   signature "" cmi.cmi_sign;
-  print_endline (obj ["unit_name",str cmi.cmi_name; "descriptors",arr (List.rev !rows)])
+  let self_digest = match List.assoc cmi.cmi_name cmi.cmi_crcs with
+    | Some digest -> Digest.to_hex digest | None -> failwith "CMI_SELF_DIGEST_REQUIRED" in
+  print_endline (obj ["unit_name",str cmi.cmi_name; "interface_digest",str self_digest; "descriptors",arr (List.rev !rows)])
+
+let compilation file =
+  let cmt = Cmt_format.read_cmt file in
+  print_endline (obj ["unit_name",str cmt.cmt_modname; "imports",arr (List.map (fun (name,digest) ->
+    obj ["unit_name",str name; "interface_digest",(match digest with None -> "null" | Some d -> str (Digest.to_hex d))]) cmt.cmt_imports)])
 
 let () = match Array.to_list Sys.argv with
   | [_; "parse"; file] -> parse file
   | [_; "typed"; file] -> typed file
   | [_; "imports"; file] -> imports file
-  | _ -> failwith "usage: stage2_probe (parse|typed|imports) path"
+  | [_; "compilation"; file] -> compilation file
+  | _ -> failwith "usage: stage2_probe (parse|typed|imports|compilation) path"
