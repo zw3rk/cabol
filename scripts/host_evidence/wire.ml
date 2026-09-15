@@ -56,14 +56,14 @@ let strict allowed xs = let names=List.map fst xs in if List.length names<>List.
 let edge_of_json j = let* xs=obj j in let* ()=strict ["kind";"name";"index"] xs in match List.assoc_opt "kind" xs,List.assoc_opt "name" xs,List.assoc_opt "index" xs with Some(`String "field"),Some(`String n),None->Ok(Field n)|Some(`String "element"),Some(`String n),Some(`Int i) when i>=0->Ok(Element(n,i))|_->failf "invalid edge"
 let path_of_json j = let* xs=list j in let rec loop acc=function []->Ok(List.rev acc)|x::tl->let* e=edge_of_json x in loop(e::acc)tl in loop [] xs
 let span_of_json j = let* xs=obj j in let* ()=strict ["start_byte";"end_byte";"ghost"] xs in let* a=int_field "start_byte" j in let* b=int_field "end_byte" j in let* g=bool_field "ghost" j in if a<0||b<a then failf "invalid span" else Ok{start_byte=a;end_byte=b;ghost=g}
-let source_of_json j = let* xs=obj j in let* ()=strict ["repo_path";"git_mode";"git_oid";"sha256";"bytes"] xs in let* p=string_field "repo_path" j in let* m=string_field "git_mode" j in let* o=string_field "git_oid" j in let* h=string_field "sha256" j in let* b=int_field "bytes" j in let hex n x=String.length x=n && String.for_all (function '0'..'9'|'a'..'f'|'A'..'F' -> true | _ -> false) x in if b<0 || not(List.mem m ["100644";"100755"]) || not(hex 40 o) || not(hex 64 h) then failf "invalid trusted source" else Ok{repo_path=p;git_mode=m;git_oid=o;sha256=h;bytes=b}
+let source_of_json j = let* xs=obj j in let* ()=strict ["repo_path";"git_mode";"git_oid";"sha256";"bytes"] xs in let* p=string_field "repo_path" j in let* m=string_field "git_mode" j in let* o=string_field "git_oid" j in let* h=string_field "sha256" j in let* b=int_field "bytes" j in let hex n x=String.length x=n && String.for_all (function '0'..'9'|'a'..'f' -> true | _ -> false) x in if b<0 || not(List.mem m ["100644";"100755"]) || not(hex 40 o) || not(hex 64 h) then failf "invalid trusted source" else Ok{repo_path=p;git_mode=m;git_oid=o;sha256=h;bytes=b}
 let get name xs = Option.value ~default:`Null (List.assoc_opt name xs)
 let digest_field name j =
   let* s = string_field name j in
-  if String.length s = 64 && String.for_all (function '0'..'9'|'a'..'f'|'A'..'F' -> true | _ -> false) s
+  if String.length s = 64 && String.for_all (function '0'..'9'|'a'..'f' -> true | _ -> false) s
   then Ok s else failf "%s must be a SHA-256 digest" name
 let digest_value name = function
-  | `String s when String.length s = 64 && String.for_all (function '0'..'9'|'a'..'f'|'A'..'F' -> true | _ -> false) s -> Ok s
+  | `String s when String.length s = 64 && String.for_all (function '0'..'9'|'a'..'f' -> true | _ -> false) s -> Ok s
   | _ -> failf "%s must be a SHA-256 digest" name
 let node_of_json j = let* xs=obj j in let* ()=strict ["host";"path";"constructor";"span"] xs in let* h=digest_field "host" j in let* p=path_of_json (get "path" xs) in let* c=string_field "constructor" j in let* s=span_of_json(get "span" xs) in Ok{host=h;path=p;constructor=c;span=s}
 let syntax_of_json j =
@@ -89,6 +89,7 @@ let decl_origin_of_json j =
       let* ()=strict ["kind";"owner_node";"name_occurrences"] xs in
       let* owner=node_of_json (get "owner_node" xs) in
       let* names=list (get "name_occurrences" xs) in
+      let* ()=if names<>[] then Ok () else failf "source declaration requires name occurrences" in
       let* names=Result_ext.map_list node_of_json names in Ok (Source {owner_node=owner;name_occurrences=names})
   | "imported_signature" ->
       let* ()=strict ["kind";"package";"signature_digest";"signature_path"] xs in
@@ -100,7 +101,7 @@ let declaration_of_json j =
   let* xs=obj j in let* ()=strict ["id";"namespace";"name";"origin";"binding_group";"declared_type"] xs in
   let* ()=match List.assoc_opt "declared_type" xs with None->failf "missing field declared_type"|Some _->Ok () in
   let* id=digest_field "id" j in let* ns=string_field "namespace" j in
-  let* name=string_field "name" j in let* origin=decl_origin_of_json (get "origin" xs) in
+  let* name=string_field "name" j in let* ()=if name<>"" then Ok () else failf "declaration name must not be empty" in let* origin=decl_origin_of_json (get "origin" xs) in
   let* binding_group=digest_field "binding_group" j in
   let* declared_type=match get "declared_type" xs with `Null -> Ok None | x -> let* n=node_of_json x in Ok (Some n) in
   try Ok {id;namespace=namespace_of_string ns;name;origin;binding_group;declared_type} with Invalid_argument e -> failf "%s" e
