@@ -3,7 +3,7 @@ import copy
 import unittest
 
 from identities import canonical, record_identity
-from mutations import relink
+from mutations import assert_one_fact_change, mutate_fact, relink
 from schema import Certificate, load_contract_json, selected_subject, strict_contract
 from test_support import source_only_certificate
 
@@ -35,6 +35,32 @@ def malformed(wire, name):
     elif name == "wrong_recomputed_id": wire["physical_sources"][0]["sha256"] = "0" * 64
     else: raise ValueError(name)
     return canonical(wire)
+
+
+def ownership_schema_shape():
+    """Structural test double, never passed to a semantic oracle.
+
+    The real contract session still requires fresh compiler/Dune controls. This
+    double only lets the identity/foreign-key regression run without a lease.
+    """
+    import json
+    from types import SimpleNamespace
+    from dune_oracle import stanza_facts
+    from source_oracle import HERE, ROOT, PIN, load_authority
+    from stage1 import make_honest_certificate
+    authority = load_authority(ROOT, PIN, HERE / "fixtures.json")
+    rows = []
+    for suffix in "ab":
+        rows.append({"source": authority.source("collision_" + suffix).repo_path,
+                     "stanza": authority.source("dune_" + suffix).repo_path,
+                     "stanza_facts": stanza_facts(authority.source("dune_" + suffix)),
+                     "source_unit_name": "A", "compiled_unit_name": "Unobserved_" + suffix,
+                     "library_name": "collision_" + suffix, "output": "shape-" + suffix,
+                     "dune_output": "schema-only/" + suffix + ".cmi"})
+    observation_double = SimpleNamespace(authority_ref=authority.authority_ref,
+        dune=canonical(rows), output=lambda _: SimpleNamespace(data=b"schema-only", mode="100644"))
+    return make_honest_certificate(authority, observation_double,
+                                   json.loads(authority.trusted_files[2].data))
 
 
 class SchemaContract(unittest.TestCase):
@@ -82,6 +108,21 @@ class SchemaContract(unittest.TestCase):
             strict_contract(wire)
         # Ordering is a semantic claim, not a malformed shape once relinked.
         strict_contract(relink(wire))
+
+    def test_wrong_owner_retains_two_distinct_units_and_contexts(self):
+        positive = ownership_schema_shape()
+        strict_contract(load_contract_json(positive.raw))
+        mutant = mutate_fact(positive, "S1-DUNE-WRONG-OWNER")
+        strict_contract(load_contract_json(mutant.raw))
+        assert_one_fact_change(positive, mutant, "S1-DUNE-WRONG-OWNER")
+        units = mutant.table("units")
+        self.assertEqual(len({unit["id"] for unit in units}), 2)
+        self.assertEqual(units[0]["owning_stanza"], units[1]["owning_stanza"])
+        self.assertNotEqual(units[0]["compilation_group"], units[1]["compilation_group"])
+        contexts = [row for row in mutant.table("contexts") if row["kind"] == "DuneUnit"]
+        self.assertEqual({context["unit_id"] for context in contexts}, {unit["id"] for unit in units})
+        self.assertEqual(len({context["id"] for context in contexts}), 2)
+        self.assertEqual(positive.table("units")[1], units[1])
 
     def test_stage1_scope_root_and_child_address_are_structural(self):
         wire = self.positive.wire()
