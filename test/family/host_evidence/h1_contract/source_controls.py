@@ -1,0 +1,100 @@
+"""Fresh bounded source observations, retained separately from certificates."""
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+from identities import canonical
+from source_oracle import CapturedFile, CommandObservation
+from stage2_controls import validate_reviewed_scope
+
+
+@dataclass(frozen=True)
+class SourceObservation:
+    key: str
+    parsed: bytes
+    typed: bytes
+
+
+@dataclass(frozen=True)
+class SourceObservations:
+    authority_ref: str
+    scratch: Path
+    fixtures: tuple[SourceObservation, ...]
+    imports: tuple[tuple[str, bytes], ...]
+    commands: tuple[CommandObservation, ...]
+    files: tuple[CapturedFile, ...]
+
+    def fixture(self, key):
+        rows = [row for row in self.fixtures if row.key == key]
+        if len(rows) != 1:
+            raise ValueError("UNREGISTERED_SOURCE_CONTROL")
+        row = rows[0]
+        return {"parse": json.loads(row.parsed), "typed": json.loads(row.typed)}
+
+    def unchanged(self):
+        return all(file.unchanged() for file in self.files)
+
+
+def prepare_source_controls(authority, scratch):
+    """No candidate, decision verdict or mutation registry enters this function."""
+    if not authority.unchanged():
+        raise ValueError("AUTHORITY_CHANGED")
+    scratch = Path(scratch).resolve()
+    scratch.mkdir(parents=True, exist_ok=True)
+    if any(scratch.iterdir()):
+        raise ValueError("FRESH_SCRATCH_REQUIRED")
+    config = authority.config()
+    environment = os.environ.copy()
+    for variable in ("OCAMLPARAM", "OCAMLLIB", "OCAMLPATH"):
+        environment.pop(variable, None)
+    commands = []
+    log = scratch / "commands"
+    log.mkdir()
+
+    def run(argv, cwd):
+        result = subprocess.run([str(arg) for arg in argv], cwd=cwd, env=environment,
+                                capture_output=True, timeout=10)
+        observed = CommandObservation(tuple(map(str, argv)), str(cwd), result.stdout, result.stderr, result.returncode)
+        index = len(commands)
+        commands.append(observed)
+        (log / f"{index:03d}.stdout").write_bytes(result.stdout)
+        (log / f"{index:03d}.stderr").write_bytes(result.stderr)
+        (log / f"{index:03d}.json").write_bytes(canonical({"argv": observed.argv, "cwd": observed.cwd, "returncode": observed.returncode}))
+        if result.returncode:
+            raise ValueError("SOURCE_CONTROL_FAILED: " + repr(observed))
+        return result.stdout
+
+    ocamlc = Path(config["toolchain"]["ocamlc"]["path"])
+    if run([ocamlc, "-version"], scratch) != b"5.3.0\n":
+        raise ValueError("OCAML_VERSION_MISMATCH")
+    headers = Path(config["toolchain"]["parsetree"]["path"]).read_text()
+    pattern_desc = headers.split("and pattern_desc =", 1)[1].split("(** {2 Value expressions}", 1)[0]
+    actual_constructors = set(re.findall(r"^\s*\| (Ppat_\w+)\b", pattern_desc, re.M))
+    from source_schema import CONSTRUCTORS
+    if actual_constructors != {constructor for constructor in CONSTRUCTORS if constructor.startswith("Ppat_")}:
+        raise ValueError("PINNED_PATTERN_CONSTRUCTOR_SET_CHANGED")
+    probe_source = authority.source("probe")
+    (scratch / "stage2_probe.ml").write_bytes(probe_source.data)
+    probe = scratch / "stage2_probe"
+    run([ocamlc, "-w", "-a", "-I", "+compiler-libs", "ocamlcommon.cma", "stage2_probe.ml", "-o", probe], scratch)
+    imported = tuple((item.name, run([probe, "imports", item.cmi.path], scratch)) for item in authority.imports)
+    fixture_observations = []
+    for key, fixture in config["fixtures"].items():
+        source = authority.source(fixture["source"])
+        directory = scratch / key
+        directory.mkdir()
+        name = Path(source.repo_path).name
+        (directory / name).write_bytes(source.data)
+        parsed = run([probe, "parse", name], directory)
+        run([ocamlc, "-w", "-a", "-bin-annot", "-c", name], directory)
+        typed = run([probe, "typed", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
+        facts = json.loads(authority.source(fixture["witness"]).data)
+        validate_reviewed_scope(facts, {"parse": json.loads(parsed), "typed": json.loads(typed)})
+        fixture_observations.append(SourceObservation(key, parsed, typed))
+    if not authority.unchanged():
+        raise ValueError("AUTHORITY_CHANGED")
+    files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())
+    return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, tuple(commands), files)

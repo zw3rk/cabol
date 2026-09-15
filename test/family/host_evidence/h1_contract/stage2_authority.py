@@ -8,7 +8,7 @@ from identities import identity
 from schema import digest, enum, exact, fields, integer, load_contract_json, path as relative_path, string
 from source_oracle import CapturedFile, PhysicalSource, git, sha
 
-PIN = "fabe2a249c49fa5af0208fe3d592e482786aef32"
+PIN = "7ceabf15df81c42b24c4a7dc55e5ce20f98ac830"
 
 
 @dataclass(frozen=True)
@@ -93,10 +93,10 @@ def load_source_authority(repo, pin, manifest_path):
     for name, entry in config["imports"].items():
         exact(entry, ("mli", "cmi"))
         imports.append(ImportPin(name, captured(entry["mli"]), captured(entry["cmi"])))
-    exact(config["toolchain"], ("version", "ocamlc", "parsetree", "typedtree", "compiler_library"))
+    exact(config["toolchain"], ("version", "ocamlc", "ocamlrun", "parsetree", "typedtree", "compiler_library"))
     if config["toolchain"]["version"] != "5.3.0":
         raise ValueError("AUTHORITY_OCAML_VERSION")
-    for key in ("ocamlc", "parsetree", "typedtree", "compiler_library"):
+    for key in ("ocamlc", "ocamlrun", "parsetree", "typedtree", "compiler_library"):
         captured(config["toolchain"][key])
     for fixture in config["fixtures"].values():
         exact(fixture, ("source", "witness", "mode"))

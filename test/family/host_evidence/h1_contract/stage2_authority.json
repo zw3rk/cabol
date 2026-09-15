@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "fabe2a249c49fa5af0208fe3d592e482786aef32",
-    "tree": "f4b7a5f4a8e26218d301a494c9867e2189cb3c66"
+    "commit": "7ceabf15df81c42b24c4a7dc55e5ce20f98ac830",
+    "tree": "ff2e5a59c83660dff4bf3c91ee081a6c4faa4112"
   },
   "sources": {
     "scope": {
@@ -25,9 +25,9 @@
     "probe": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_probe.ml",
       "git_mode": "100644",
-      "git_oid": "f83cd946459e51f18bbbbe57ab27a22fbe389bb1",
-      "sha256": "88f5191a3126cf081e7b4a3676ea213f1b4a75c2914d7a9c042e45c459fc05d9",
-      "bytes": 36481,
+      "git_oid": "7f63a4aba5f7069cb2753ace352554c5edbb73bf",
+      "sha256": "c702896da08b8eaeb05296c52a2dd39443549c8c7864f6415ea76405b9f5b879",
+      "bytes": 37277,
       "role": "probe"
     }
   },
@@ -156,6 +156,12 @@
       "sha256": "57f79f16ab4ed378d5ef571730ed11c7b8fbf53d7f40641da81acba0032ece53",
       "bytes": 20205029,
       "mode": "100644"
+    },
+    "ocamlrun": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlrun",
+      "sha256": "2b7b92e926d40101b5c12fe41256f143ee73c03fc84aba016f6371627a9054d1",
+      "bytes": 412912,
+      "mode": "100755"
     }
   },
   "fixtures": {
