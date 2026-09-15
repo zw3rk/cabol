@@ -27,7 +27,9 @@ class SourceContract(unittest.TestCase):
 
     def test_observation_is_real_use_and_compiler_target(self):
         typed = json.loads(self.s.observations.typed)
-        self.assertEqual(typed, {"name": "direct", "target": "direct", "token": [44, 50, False], "declaration": [4, 10, False]})
+        self.assertEqual(typed, {"name": "direct", "target": "direct", "token": [44, 50, False], "declaration": [4, 10, False], "environment": [
+            {"name": "direct", "declaration": [4, 10, False]},
+            {"name": "other", "declaration": [19, 24, False]}]})
         self.assertNotEqual(typed["token"], typed["declaration"])
         self.assertTrue(any("compiler_probe" in command.argv[0] and "typed" in command.argv for command in self.s.observations.commands))
         self.assertFalse(any("host_evidence_main" in arg for command in self.s.observations.commands for arg in command.argv))

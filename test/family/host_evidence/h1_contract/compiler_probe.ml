@@ -36,6 +36,35 @@ let parse path =
   in
   Printf.printf "[%s]\n" (String.concat "," rows)
 
+(* CMTs retain environment summaries even when lookup tables are stripped.
+   This exact fixture has no opens or shadowing of its own source bindings.
+   Preserve the summary order and every value from this source; do not select
+   names from the certificate or reconstruct an expected environment. *)
+let local_environment source env =
+  let rec values = function
+    | Env.Env_empty -> []
+    | Env.Env_value (previous, id, description) ->
+        let earlier = values previous in
+        if description.Types.val_loc.Location.loc_start.Lexing.pos_fname = source then
+          earlier @ [Printf.sprintf "{\"name\":%S,\"declaration\":%s}"
+                       (Ident.name id) (span description.Types.val_loc)]
+        else earlier
+    | Env.Env_type (previous, _, _)
+    | Env.Env_extension (previous, _, _)
+    | Env.Env_module (previous, _, _, _)
+    | Env.Env_modtype (previous, _, _)
+    | Env.Env_class (previous, _, _)
+    | Env.Env_cltype (previous, _, _)
+    | Env.Env_open (previous, _)
+    | Env.Env_functor_arg (previous, _)
+    | Env.Env_constraints (previous, _)
+    | Env.Env_copy_types previous
+    | Env.Env_persistent (previous, _)
+    | Env.Env_value_unbound (previous, _, _)
+    | Env.Env_module_unbound (previous, _, _) -> values previous
+  in
+  "[" ^ String.concat "," (values (Env.summary env)) ^ "]"
+
 let typed path =
   match (Cmt_format.read_cmt path).cmt_annots with
   | Cmt_format.Implementation tree ->
@@ -44,9 +73,11 @@ let typed path =
           begin match binding.Typedtree.vb_expr.exp_desc with
           | Typedtree.Texp_ident (target, name, description) ->
               Printf.printf
-                "{\"name\":%S,\"target\":%S,\"token\":%s,\"declaration\":%s}\n"
+                "{\"name\":%S,\"target\":%S,\"token\":%s,\"declaration\":%s,\"environment\":%s}\n"
                 (Longident.last name.txt) (Path.name target)
                 (span name.loc) (span description.Types.val_loc)
+                (local_environment name.loc.Location.loc_start.Lexing.pos_fname
+                   binding.Typedtree.vb_expr.exp_env)
           | _ -> failwith "selected RHS must be a typed identifier"
           end
       | _ -> failwith "typed control must have exactly three bindings"
