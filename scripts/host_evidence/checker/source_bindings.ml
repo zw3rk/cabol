@@ -83,7 +83,10 @@ let check ~source ~report =
   let* root = obj report in
   let* () = strict ["schema";"hosts"] root in
   let* () = match List.assoc_opt "schema" root with Some (`String "host-evidence-bundle-v1") -> Ok () | _ -> Error "invalid bundle schema" in
-  let* () = match List.assoc_opt "hosts" root with Some (`List xs) when xs <> [] -> Ok () | _ -> Error "missing or empty hosts" in
+  let* host_jsons = match List.assoc_opt "hosts" root with Some (`List xs) -> Ok xs | _ -> Error "missing hosts" in
+  let* parsed_hosts = Result_ext.map_list Wire.host_of_json host_jsons in
+  let seen_hosts = Hashtbl.create (List.length parsed_hosts) in
+  let* () = Result_ext.map_list (fun (h : Wire.host) -> if h.Wire.schema <> "host-evidence-v1" then Error "invalid host schema" else if Hashtbl.mem seen_hosts h.Wire.host_id then Error "duplicate host id" else (Hashtbl.add seen_hosts h.Wire.host_id (); Ok ())) parsed_hosts in
   let* host = supplied_host ~source report in
   let* () = if host.Wire.schema = "host-evidence-v1" then Ok () else Error "invalid host schema" in
   let* () = check_source_identity source host in
