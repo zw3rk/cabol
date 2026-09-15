@@ -10,7 +10,7 @@ import sys
 import unittest
 
 HERE = Path(__file__).resolve().parent
-LIGHTWEIGHT = ("test_boundary_red", "test_schema", "test_stage1", "test_evidence_retention", "test_output_tamper")
+LIGHTWEIGHT = ("test_boundary_red", "test_schema", "test_stage1", "test_evidence_retention", "test_output_tamper", "test_cli_evidence")
 STAGE1 = (*LIGHTWEIGHT, "test_source_contract", "test_dune_contract", "test_checker_contract")
 
 
@@ -67,6 +67,13 @@ def run_suite(lightweight):
     return 0 if result.wasSuccessful() else 1
 
 
+def evidence_directory_argument(raw):
+    # Validate before Path can erase an empty or '.' final component.
+    if raw.rsplit(os.sep, 1)[-1] in ("", ".", ".."):
+        raise argparse.ArgumentTypeError("evidence destination requires a nonempty final component other than '.' or '..'")
+    return Path(raw)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -74,7 +81,7 @@ def main():
     mode.add_argument("--contracts", action="store_true")
     mode.add_argument("--product-gaps", action="store_true")
     parser.add_argument("--require-product", action="store_true")
-    parser.add_argument("--evidence-dir", type=Path,
+    parser.add_argument("--evidence-dir", type=evidence_directory_argument,
                         help="controller-selected new directory for raw Stage 1 controls")
     parser.add_argument("--_worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -83,7 +90,10 @@ def main():
     if args.contracts and args.evidence_dir is None:
         parser.error("--contracts requires a controller-selected --evidence-dir")
     if args.evidence_dir is not None:
-        os.environ["H1_STAGE1_EVIDENCE_DIR"] = str(args.evidence_dir.resolve())
+        # Preserve the final component in both supervisor and worker. Resolving
+        # it here would redirect a dangling symlink before exclusive publication.
+        evidence = args.evidence_dir
+        os.environ["H1_STAGE1_EVIDENCE_DIR"] = str(evidence.parent.resolve() / evidence.name)
     if args._worker:
         return run_suite(args.lightweight)
     return supervise([sys.executable, "-B", str(Path(__file__).resolve()), *sys.argv[1:], "--_worker"], 180)

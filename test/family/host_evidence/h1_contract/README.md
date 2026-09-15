@@ -83,6 +83,12 @@ sibling `.staging-` directory first. Publication uses one native no-replace
 directory rename: Darwin `renameatx_np(RENAME_EXCL)` or Linux
 `renameat2(RENAME_NOREPLACE)`. Unsupported platforms fail explicitly. Existing
 directories, symlinks, and destinations created during staging are never replaced.
+The CLI resolves only ancestors before forwarding the destination to its worker;
+it preserves the final component and rejects an empty, `.` or `..` final
+component before path parsing can erase it. A lightweight subprocess probe runs
+the actual supervisor/worker CLI with a publication-only test double. It verifies
+ordinary publication and refusal of a dangling final symlink without touching
+its absent target.
 Failed writes or validation remove staging and leave the final path absent, so
 the same destination can be retried. Ordinary runs never rewrite expectations.
 It refuses product-gap modes because Stage 2 product projection/classification
