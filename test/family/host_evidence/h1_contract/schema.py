@@ -135,7 +135,7 @@ edge = variant(Field={"name": enum("pattern", "rhs", "name", "identifier", "alia
     "formal", "actual", "open", "include", "inherit", "method", "variable", "label", "operator", "exception", "scrutinee")},
                Element={"name": enum("structure", "binding", "parameter", "case", "element", "argument", "field",
     "constructor", "type", "signature", "class", "class_type", "module", "operator", "existential", "constraint",
-    "attribute", "row"), "index": integer})
+    "attribute", "row", "univar"), "index": integer})
 edges = sequence(edge)
 
 

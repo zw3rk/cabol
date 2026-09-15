@@ -26,8 +26,10 @@ def validate_compiler_environments(facts, observed):
         raise ValueError("COMPILER_ORIGIN_KIND")
 
     environments = {}
+    repeated_source = False
     for key, entries in facts["environments"].items():
         rows = []
+        source_occurrences = set()
         for entry in entries:
             kind = entry["kind"]
             if kind == "ImplicitOpen":
@@ -41,6 +43,13 @@ def validate_compiler_environments(facts, observed):
                 origin = facts["bindings"][entry["binding"]] if kind == "Source" else entry
                 if kind == "Source":
                     name = name_at(origin["owner"], origin["field"])
+                    # Witness keys do not define distinct source occurrences.
+                    # Repeated compiler entries must point back to the first
+                    # source association through an explicit CompilerCopy.
+                    occurrence = (origin["owner"], origin["field"])
+                    if occurrence in source_occurrences:
+                        repeated_source = True
+                    source_occurrences.add(occurrence)
                     namespace, text = name["namespace"], name["name"]
                 else:
                     namespace, text = entry["namespace"], entry["name"]
@@ -57,4 +66,6 @@ def validate_compiler_environments(facts, observed):
         use = selected_typed_use(observed, owner, constructor, name, typed, field=field, multiplicity=multiplicity)
         if use["environment"] != [row["observation"] for row in environments[environment]]:
             raise ValueError("COMPILER_ENVIRONMENT_ORIGIN: " + decision)
+    if repeated_source:
+        raise ValueError("COMPILER_COPY_REQUIRED")
     return environments
