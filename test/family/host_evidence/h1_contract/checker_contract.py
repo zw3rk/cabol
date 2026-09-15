@@ -20,6 +20,10 @@ class Rejected:
     selected_subject: str
     fact_id: str
 
+    def __post_init__(self):
+        if self.phase not in ("schema", "selection", "semantic"):
+            raise ValueError("INVALID_REJECTION_PHASE")
+
 
 @dataclass(frozen=True)
 class Case:

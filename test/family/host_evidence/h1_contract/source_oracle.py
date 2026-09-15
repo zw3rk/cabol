@@ -251,13 +251,13 @@ def check_source(authority, observations, cert, selection):
     fact = authority.config()["subjects"][0]["fact_id"]
     error = integrity_error(authority, observations)
     if error:
-        return Rejected("authority", error, selection, fact)
+        return Rejected("semantic", error, selection, fact)
     wire = cert.wire()
     if wire["authority_ref"] != authority.authority_ref or wire["toolchain_ref"] != authority.toolchain_ref:
         return Rejected("semantic", "SOURCE_FACT_MISMATCH", selection, fact)
     facts = source_graph(authority)
     if json.loads(observations.parsed) != facts["parse"] or json.loads(observations.typed) != facts["typed"]:
-        return Rejected("authority", "SOURCE_CONTROL_MISMATCH", selection, fact)
+        return Rejected("semantic", "SOURCE_CONTROL_MISMATCH", selection, fact)
     from semantic_inventory import source_inventory
     actual = source_inventory(wire)
     expected = facts["inventory"]

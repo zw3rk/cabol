@@ -29,7 +29,7 @@ def main():
     suite = unittest.defaultTestLoader.loadTestsFromNames(LIGHTWEIGHT if args.lightweight else STAGE1)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     signal.alarm(0)
-    manifest = json.loads((HERE / "fixtures.json").read_bytes())
+    manifest = json.loads((HERE / "stage1_manifest.json").read_bytes())
     print(json.dumps({"stage": 1, "complete_h1": False, "mode": "lightweight" if args.lightweight else "contracts",
                       "registered_counts": manifest["counts"], "test_methods_run": result.testsRun,
                       "success": result.wasSuccessful()}, sort_keys=True))

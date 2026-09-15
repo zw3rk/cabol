@@ -58,7 +58,7 @@ class DuneContract(unittest.TestCase):
             artifact["bytes"] = len(output.path.read_bytes())
             forged = strict_contract(relink(wire))
             result = check_dune(self.s.authority, self.s.observations, forged, self.subject["subject_id"])
-            self.assertEqual(result, Rejected("authority", "OBSERVATION_CHANGED", self.subject["subject_id"], self.subject["fact_id"]))
+            self.assertEqual(result, Rejected("semantic", "OBSERVATION_CHANGED", self.subject["subject_id"], self.subject["fact_id"]))
         finally:
             output.path.write_bytes(output.data)
 
@@ -81,7 +81,7 @@ class DuneContract(unittest.TestCase):
             physical["sha256"] = sha(path.read_bytes())
             forged = strict_contract(relink(wire))
             result = check_dune(authority, self.s.observations, forged, self.subject["subject_id"])
-            self.assertEqual(result, Rejected("authority", "AUTHORITY_SOURCE_CHANGED", self.subject["subject_id"], self.subject["fact_id"]))
+            self.assertEqual(result, Rejected("semantic", "AUTHORITY_SOURCE_CHANGED", self.subject["subject_id"], self.subject["fact_id"]))
 
 
 if __name__ == "__main__":

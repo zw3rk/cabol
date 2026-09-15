@@ -72,7 +72,7 @@ def check_dune(authority, observations, cert, selection):
     fact = subject["fact_id"]
     error = integrity_error(authority, observations)
     if error:
-        return Rejected("authority", error, selection, fact)
+        return Rejected("semantic", error, selection, fact)
     wire = cert.wire()
     if wire["authority_ref"] != authority.authority_ref or wire["toolchain_ref"] != authority.toolchain_ref:
         return Rejected("semantic", "SOURCE_FACT_MISMATCH", selection, fact)

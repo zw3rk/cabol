@@ -56,7 +56,7 @@ class Stage1Authority(unittest.TestCase):
             Rejected("authority", "CODE", "subject", "fact")
 
     def test_stage1_manifest_counts_are_separate_and_explicit(self):
-        manifest = json.loads((HERE / "fixtures.json").read_bytes())
+        manifest = json.loads((HERE / "stage1_manifest.json").read_bytes())
         self.assertEqual(manifest["stage"], 1)
         self.assertIs(manifest["complete_h1"], False)
         self.assertEqual(len(manifest["subjects"]), 2)
