@@ -100,7 +100,7 @@ class MilestoneB(unittest.TestCase):
             [(item["position"], item["label"]) for item in app["arguments"]]
             for app in applications]
         self.assertIn([(0, ""), (1, "")], vectors)
-        self.assertIn([(0, "~f")], vectors)
+        self.assertIn([(0, "~f"), (1, "")], vectors)
         self.assertIn([(0, "~pos"), (1, "~len"), (2, "")], vectors)
         for app in applications:
             self.assertEqual(app["callee"]["host"], host["host_id"])
