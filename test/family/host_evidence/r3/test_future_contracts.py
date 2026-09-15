@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import copy
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +11,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 PRODUCER = ROOT / "_build/default/scripts/host_evidence/host_evidence_main.exe"
 CONTROL = "test/family/host_evidence/syntax/applications_and_metadata.ml"
+
+import sys
+sys.path.insert(0, str(ROOT / "scripts/host_evidence"))
+from contract import canonical, strict_bundle
 
 
 CASES = {
@@ -26,14 +31,15 @@ CASES = {
         {"exported": ["visible"], "hidden": ["hidden"]},
     ),
     "copy_origin": (
-        "test/family/host_evidence/dune/copy_origin/source.ml",
-        {"copy_origin": "test/family/host_evidence/dune/copy_origin/source.ml",
-         "destination": "context/source.ml"},
+        "test/family/host_evidence/dune/copy_origin_source/source.ml",
+        {"copy_origin": "test/family/host_evidence/dune/copy_origin_source/source.ml",
+         "destination": "test/family/host_evidence/dune/copy_origin/copied.ml"},
     ),
     "generated_input": (
         "test/family/host_evidence/dune/context/generated_input.ml",
         {"generated": False, "rule_output": "generated.ml",
-         "authenticated_input": "test/family/host_evidence/dune/context/generated_input.ml"},
+         "authenticated_input": "test/family/host_evidence/dune/context/generated_input.ml",
+         "recipe": "sha256sum generated_input.ml -> generated.sha256"},
     ),
     "nonempty_flags_standard": (
         "test/family/host_evidence/dune/flags/flags.ml",
@@ -41,7 +47,8 @@ CASES = {
     ),
     "installed_client_command": (
         "test/family/host_evidence/dune/installed_harness/client.ml",
-        {"installed_client": True, "command": ["ocamlc", "-c", "client.ml"]},
+        {"installed_client": True, "command": ["ocamlc", "-c", "client.ml"],
+         "target": "client.cmo"},
     ),
 }
 
@@ -84,6 +91,19 @@ def exact_checker_contract(relative: str, expected: dict) -> None:
             generated_host(CONTROL, report)
         checked = checker(relative, report)
         host = json.loads(report.read_text())["hosts"][0]
+
+        forged = copy.deepcopy(json.loads(report.read_text()))
+        forged["hosts"][0]["source"]["repo_path"] += ".forged"
+        try:
+            strict_bundle(forged)
+            python_rejected = False
+        except ValueError:
+            python_rejected = True
+        forged_report = Path(directory) / "forged.json"
+        forged_report.write_bytes(canonical(forged))
+        forged_checked = checker(relative, forged_report)
+        assert python_rejected and forged_checked.returncode != 0
+
         assert checked.returncode == 0, checked.stderr
         assert host.get("dune_context") == expected
 

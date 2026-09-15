@@ -1,1 +1,4 @@
-(copy_files# source.ml)
+(rule
+ (targets copied.ml)
+ (deps ../copy_origin_source/source.ml)
+ (action (copy %{deps} %{targets})))

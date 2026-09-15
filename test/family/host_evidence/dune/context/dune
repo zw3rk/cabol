@@ -1,3 +1,7 @@
-(copy_files# ../installed_client.ml)
-(rule (targets generated.ml) (deps generated_input.ml)
- (action (copy %{deps} %{targets})))
+(rule
+ (targets generated.ml generated.sha256)
+ (deps generated_input.ml)
+ (action
+  (progn
+   (copy %{deps} generated.ml)
+   (with-stdout-to generated.sha256 (run sha256sum %{deps})))))

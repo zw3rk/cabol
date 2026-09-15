@@ -12,7 +12,8 @@ PRODUCER = ROOT / "_build/default/scripts/host_evidence/host_evidence_main.exe"
 
 import sys
 sys.path.insert(0, str(ROOT / "scripts/host_evidence"))
-from contract import canonical, load_strict_json, strict_bundle
+from contract import (canonical, declaration_identity, load_strict_json,
+                      NodeRef, Span, strict_bundle)
 
 
 def emit(relative: str) -> dict:
@@ -41,8 +42,8 @@ CASES = {
                   "Ppat_record", "Ppat_construct"), False),
     "guards_letop_loops": ("test/family/host_evidence/syntax/bindings_and_scopes.ml",
                             ("case", "Pexp_letop", "Pexp_for"), False),
-    "modules_opens": ("test/family/host_evidence/syntax/modules_and_signatures.ml",
-                       ("Pmod_structure", "Pmod_functor", "Pexp_open", "Pstr_open"), True),
+    "modules_opens": ("test/family/host_evidence/syntax/open_cases.ml",
+                       ("module_binding", "module_expr", "Pexp_open"), True),
     "module_views": ("test/family/host_evidence/syntax/modules_and_signatures.ml",
                       ("alias_capture", "include_view", "constrained_export"), True),
     "namespaces": ("test/family/host_evidence/syntax/modules_and_signatures.ml",
@@ -61,6 +62,8 @@ CASES = {
     "dune_contexts": ("test/family/host_evidence/dune/dir_collision_a/a.ml",
                        ("dune.owner", "dune.visibility", "dune.wrapper",
                         "dune.flags", "dune.installed_client"), True),
+    "optional_application": ("test/family/host_evidence/syntax/optional_application.ml",
+                               ("Pexp_apply",), True),
     "projection_callee": ("test/family/host_evidence/syntax/applications_and_metadata.ml",
                            ("Pexp_field",), False),
 }
@@ -74,8 +77,8 @@ DECLARATIONS = {
     "ordered_defaults": ("9cca3e5a28ae43a4c048bca520afce779c053a2f7e3826db16f4b33574909542", "ordered", "value", "2a2ee257cbd4fc2ea345ba2cd0ce246558416370c68d5dfe8138d129210f36b4", "Ppat_var"),
     "patterns": ("040dcfbe8d1abf08731d289eb863d2bc793624e0d95e3cdeb12aeed422df7514", "aliases", "value", "f95ca6fb81a87c147a05f6296e40915e51c3e513389ca6ab80954078e4cec4c2", "Ppat_var"),
     "guards_letop_loops": ("1676959b643e9779e7a9bcd0808478b60b5422c025980c3163a8b3c569af67ca", "guarded", "value", "d66bade53294c961dd35fc34ce9a184d4737973381ed32d24920e5c531b1f31c", "Ppat_var"),
-    "modules_opens": ("3b9f12e25e7678dfadd6c21527f7fad7f6a18653828a27efee6c61631622de7d", "F", "module", "5a5a81471f907ad0a21d45fe26ea3002d26c279cbb9a1c57cc14029a6d558b0f", "module_binding"),
-    "module_views": ("0cd5d5a3193b45c75eb38d577ced0c2287e0cac5eb8e8f6ca697c1ff546f4f58", "Alias", "module", "4d4acb098d322c422ce6ff5c171bf88dcce52bed38ed192c6ec4c86e51754ab", "module_binding"),
+    "modules_opens": ("21e430f8766118c641157b06a13e27f433a1ce7562246eefed3cf726d50d284b", "Source", "module", "b4804091a0443a645486a37c62d241b917d6d162678da485da501dcae9222480", "module_binding"),
+    "module_views": ("0cd5d5a3193b45c75eb38d577ced0c2287e0cac5eb8e8f6ca697c1ff546f4f58", "Alias", "module", "4d4acb098d322c422ce6ff5c171bf88dcce52bed38ed192c6ec4c86e51754ab6", "module_binding"),
     "namespaces": ("23c657d3ccc72eda1e1daa863fedaa5988fad1ae7ea2f85b471f499539f3c644", "Base", "module", "db4bc3ebd99eeba4d971fb83299fc9c9d503154dd8c62c4b97e072cf74272e94", "module_binding"),
     "externals_signatures": ("32842be6b98f5c767045e070662434aa77192e18ec3b417cb88b8a4cdd2ebd96", "host_primitive", "value", "5e783008df4020abcef84ac4effa1a831069da603e554b2f66d8a6fd658067d7", "value_description"),
     "functor_declarations": ("dd8e5b9c5727dcd0e23b0c4977e2d3d55c056e42a941579b2b4ea0e691ceea1a", "M", "module", "b4804091a0443a645486a37c62d241b917d6d162678da485da501dcae9222480", "module_binding"),
@@ -83,6 +86,7 @@ DECLARATIONS = {
     "metadata_extensions": ("eeb9b87a9cd36c41a3855d8d137eccc1d1205e57097898f447cedc1c95add6cc", "extension", "value", "8512e9aa4f6e83e019fa89f638f75d8a671833fb9fa30a19d0466af918fb0c2e", "Ppat_var"),
     "applications": ("8d238946925ab78d9ccc4e7e47a1b85d62ef44fd3de39f689880d569b91156ff", "direct", "value", "13a4b9184e50d2803c9c8c960cb8077a6995ff6419c231d3ca458fdd5a8fd5f9", "Ppat_var"),
     "dune_contexts": ("befee1ceffcc6f2d229dc60c5cff14549e44c1f0a54f966a0fb6545f509e234c", "value", "value", "9ec751d6184b95b7768e2d8529143b6e4912ec06d168c7ccb7252347149d8db4", "Ppat_var"),
+    "optional_application": ("3a09afb05b6d22ab383456aece65f8723a45cc176029de9f6bac406cca60b208", "optional_call", "value", "13a4b9184e50d2803c9c8c960cb8077a6995ff6419c231d3ca458fdd5a8fd5f9", "Ppat_var"),
     "projection_callee": ("6fa7d6b90315163a240885fc9de9ab9fd87b24568f57c52523c80d2ef766ab47", "projection_call", "value", "f95ca6fb81a87c147a05f6296e40915e51c3e513389ca6ab80954078e4cec4c2", "Ppat_var"),
 }
 
@@ -108,6 +112,10 @@ PROJECTION_APP_PATH = [edge("element", "structure", 8), edge("element", "binding
                        edge("field", "rhs"), edge("field", "body")]
 PROJECTION_CALLEE_PATH = PROJECTION_APP_PATH + [edge("field", "callee")]
 PROJECTION_ARGUMENT_PATH = PROJECTION_APP_PATH + [edge("element", "argument", 0)]
+OPTIONAL_APP_PATH = [edge("element", "structure", 1), edge("element", "binding", 0),
+                     edge("field", "rhs")]
+OPTIONAL_CALLEE_PATH = OPTIONAL_APP_PATH + [edge("field", "callee")]
+OPTIONAL_ARGUMENT_PATH = OPTIONAL_APP_PATH + [edge("element", "argument", 0)]
 
 
 def check_wire_identity(host: dict) -> None:
@@ -119,6 +127,14 @@ def check_wire_identity(host: dict) -> None:
         assert node["span"]["start_byte"] <= node["span"]["end_byte"]
     for declaration in host["declarations"]:
         assert declaration["origin"]["kind"] in {"source", "imported_signature"}
+
+
+def node_ref(raw: dict) -> NodeRef:
+    path = tuple((e["kind"], e["name"], e.get("index"))
+                 for e in raw["path"])
+    span = raw["span"]
+    return NodeRef(raw["host"], path, raw["constructor"],
+                   Span(span["start_byte"], span["end_byte"], span["ghost"]))
 
 
 def check_application_vectors(host: dict, projection_only: bool = False) -> None:
@@ -146,6 +162,14 @@ def positive(case: str) -> None:
     assert (declaration["name"], declaration["namespace"], declaration["binding_group"]) == (name, namespace, binding_group)
     assert declaration["origin"]["kind"] == "source"
     assert declaration["origin"]["owner_node"]["constructor"] == owner_constructor
+    owner = node_ref(declaration["origin"]["owner_node"])
+    occurrences = tuple(node_ref(n) for n in declaration["origin"]["name_occurrences"])
+    derived_ids = {
+        declaration_identity(host["host_id"], namespace, owner, role, occurrences)
+        for role in ("value", "module", "module_type", "type", "class", "constructor",
+                     "record_label", "parameter")
+    }
+    assert declaration_id in derived_ids, (case, declaration_id)
     assert host.get("visibility") == VISIBILITY[case]
     actual = {entry["node"]["constructor"] for entry in host["nodes"]}
     for constructor in constructors:
@@ -167,6 +191,13 @@ def positive(case: str) -> None:
         assert app["callee"]["path"] == PROJECTION_CALLEE_PATH
         assert [(a["position"], a["label"], a["expression"]["constructor"], a["expression"]["path"])
                 for a in app["arguments"]] == [(0, "", "Pexp_constant", PROJECTION_ARGUMENT_PATH)]
+    elif case == "optional_application":
+        app = next(a for a in host["applications"]
+                   if a["node"]["path"] == OPTIONAL_APP_PATH)
+        assert app["callee"]["constructor"] == "Pexp_ident"
+        assert app["callee"]["path"] == OPTIONAL_CALLEE_PATH
+        assert [(a["position"], a["label"], a["expression"]["constructor"], a["expression"]["path"])
+                for a in app["arguments"]] == [(0, "", "Pexp_constant", OPTIONAL_ARGUMENT_PATH)]
 
 
 def negative(case: str) -> None:
@@ -176,8 +207,12 @@ def negative(case: str) -> None:
     declaration_id, _, _, _, _ = DECLARATIONS[case]
     target = next(d for d in host["declarations"] if d["id"] == declaration_id)
     target["name"] = "wrong_declaration"
-    if case in {"applications", "projection_callee"}:
-        application = host["applications"][0]
+    if case in {"applications", "projection_callee", "optional_application"}:
+        app_path = {"applications": DIRECT_APP_PATH,
+                    "projection_callee": PROJECTION_APP_PATH,
+                    "optional_application": OPTIONAL_APP_PATH}[case]
+        application = next(a for a in host["applications"]
+                           if a["node"]["path"] == app_path)
         application["callee"] = copy.deepcopy(application["arguments"][0]["expression"])
     with tempfile.TemporaryDirectory() as directory:
         report = Path(directory) / "bundle.json"
