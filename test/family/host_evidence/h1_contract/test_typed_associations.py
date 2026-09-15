@@ -55,7 +55,7 @@ class TypedAssociations(unittest.TestCase):
 
     def test_existential_annotation_requires_every_reviewed_compiler_copy(self):
         observed = observe_source(self.probe, HERE / "syntax/pattern_additions.ml", self.scratch)
-        arguments = ("structure/5/binding/0/rhs/body/binding/0/pattern/type", "Ptyp_constr", "a", "Ttyp_constr")
+        arguments = ("structure/5/binding/0/rhs/body/binding/0/constraint/type", "Ptyp_constr", "a", "Ttyp_constr")
         use = selected_typed_use(observed, *arguments, field="type", multiplicity=2)
         self.assertEqual(use["declaration"], {"source": "pattern_additions.ml", "span": [256,257,False]})
         self.assertEqual(sum(row == {"kind":"type","name":"a","source":"pattern_additions.ml","span":[256,257,False]}
@@ -76,6 +76,17 @@ class TypedAssociations(unittest.TestCase):
         use = selected_typed_use(observed, "structure/5/binding/0/rhs/parameter/0/pattern/argument/type", "Ptyp_constr", "a", "Ttyp_constr", field="type")
         self.assertEqual(use["binding_occurrences"], [
             {"namespace":"type","name":"a","source":"pattern_additions.ml","span":[256,257,False]}])
+
+    def test_independent_core_type_coverage_detects_omitted_constraint(self):
+        from stage2_controls import validate_parse_inventory
+        observed = observe_source(self.probe, HERE / "syntax/pattern_additions.ml", self.scratch)
+        validate_parse_inventory(observed["parse"])
+        dropped = copy.deepcopy(observed["parse"])
+        victim = {"constructor":"Ptyp_constr","span":[282,283,False],"metadata":False}
+        self.assertIn(victim, dropped["addressed_coverage"])
+        dropped["addressed_coverage"].remove(victim)
+        with self.assertRaisesRegex(ValueError, "INDEPENDENT_AST_COVERAGE"):
+            validate_parse_inventory(dropped)
 
 
 if __name__ == "__main__":
