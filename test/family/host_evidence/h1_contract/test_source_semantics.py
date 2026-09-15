@@ -75,6 +75,16 @@ class SourceSemanticControls(unittest.TestCase):
         self.assertEqual(check_source_certificate(self.authority, self.observations, strict_contract(wire), self.selection),
                          check_source_certificate(self.authority, self.observations, self.positive, self.selection))
 
+    def test_source_module_and_compiled_unit_names_remain_distinct(self):
+        imported = [row for row in self.positive.wire()["imports"] if row["source_module_name"] == "Map"]
+        self.assertEqual(len(imported), 1)
+        self.assertEqual(imported[0]["compiled_unit_name"], "Stdlib__Map")
+        from source_mutations import mutate_source_fact, assert_source_one_fact
+        negative = mutate_source_fact(self.positive, "S2-IMPORT-CONFLATED-UNIT")
+        assert_source_one_fact(self.positive, negative, "S2-IMPORT-CONFLATED-UNIT")
+        self.assertEqual(check_source_certificate(self.authority, self.observations, negative, self.selection),
+            Rejected("semantic", "SOURCE_FACT_MISMATCH", self.selection, decision_fact_id(self.selection, "source_inventory")))
+
 
 if __name__ == "__main__":
     unittest.main()

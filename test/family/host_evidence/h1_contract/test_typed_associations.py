@@ -40,6 +40,14 @@ class TypedAssociations(unittest.TestCase):
         self.assertNotEqual(label["declaration"], receiver["declaration"])
         self.assertIsNone(label["path"])
 
+    def test_import_references_bind_actual_compiled_interface_digests(self):
+        from stage2_controls import validate_import_references
+        from stage2_authority import PIN, load_source_authority
+        from source_oracle import ROOT
+        observed = observe_source(self.probe, HERE / "syntax/import_references.ml", self.scratch)
+        authority = load_source_authority(ROOT, PIN, HERE / "stage2_authority.json")
+        validate_import_references(observed, authority.imports, self.probe, self.scratch)
+
 
 if __name__ == "__main__":
     unittest.main()
