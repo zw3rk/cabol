@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Milestone A red contract.
+"""Frozen Milestone A contract and compiler-controlled fixture controls.
 
-The suite exits non-zero until the Milestone B producer is present.  The
-fixture compilation checks are independent and prove the controls are tiny
-OCaml 5.3 sources rather than hand-written census data.
+The record assertions for the executable producer live in
+``test_host_evidence_b.py``; this file keeps the frozen fixture matrix and
+strict wire/identity contract in one independently runnable suite.
 """
 from __future__ import annotations
 
@@ -105,11 +105,11 @@ class MilestoneA(unittest.TestCase):
             self.assertIn(capability, negative_names)
 
     def test_red_contract_has_one_failure_per_capability(self) -> None:
-        producer = HERE.parents[2] / "scripts" / "host_evidence" / "host_evidence_main.exe"
-        self.assertFalse(producer.exists(), "Milestone A must remain red before B")
+        producer = HERE.parents[2] / "_build" / "default" / "scripts" / "host_evidence" / "host_evidence_main.exe"
+        self.assertTrue(producer.exists(), "Milestone B producer must be built")
 
     def assert_record_contract(self, capability: str, records: tuple[str, ...]) -> None:
-        producer = HERE.parents[2] / "scripts" / "host_evidence" / "host_evidence_main.exe"
+        producer = HERE.parents[2] / "_build" / "default" / "scripts" / "host_evidence" / "host_evidence_main.exe"
         if not producer.exists():
             self.fail(f"RED {capability}: missing records {', '.join(records)}")
 
