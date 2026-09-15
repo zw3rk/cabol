@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "686ef3ffcb7585c94c7d8f03d96ddd7c8eb60f5d",
-    "tree": "02ae98c3694e3199c17bedc762f6cd2fee05bbe7"
+    "commit": "a0c146fb255daf438ae7a6cf695954a1c7759717",
+    "tree": "5f62087135807565002f930580250f9a01bd8525"
   },
   "sources": {
     "scope": {
@@ -25,9 +25,9 @@
     "probe": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_probe.ml",
       "git_mode": "100644",
-      "git_oid": "f90a3c59dd06c42092f0d5b4d527a923bc193be0",
-      "sha256": "3bbd33235f544aa573c274ac83f2cd8295691d187cf056e04e22a1a12a4b5584",
-      "bytes": 42110,
+      "git_oid": "5f452f1f5db15f8a02adfb6063859bcf0a2c8327",
+      "sha256": "94c05a000b0267f8d87fa9aee375cbfdfd32027778ef7f1c3143df330ae3b3b6",
+      "bytes": 42988,
       "role": "probe"
     },
     "defaults": {
@@ -285,6 +285,14 @@
       "git_oid": "a8532729f5998c1ed962ac45d948e36dd6d04f0f",
       "sha256": "a38028f35be7484e506185b41cc5321dc540ddc55c6c3fd7e17c269ca3a7ac4e",
       "bytes": 1137
+    },
+    "pattern_unpack_use": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/pattern_unpack_use.ml",
+      "git_mode": "100644",
+      "git_oid": "58fcba0dd13dbe3200877b7f9e40bc516096fbe5",
+      "sha256": "416489f086a4348a88f54a74ebcc6ec855be5845e00568f7f2b476fb83eea5fb",
+      "bytes": 232,
+      "role": "source"
     }
   },
   "imports": {
