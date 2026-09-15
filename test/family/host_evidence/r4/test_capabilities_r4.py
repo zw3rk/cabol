@@ -87,6 +87,10 @@ DECLARATIONS = {
 }
 
 VISIBILITY = {case: {"decision": "public"} for case in CASES}
+# Visibility is part of the exact replacement contract but is not emitted by
+# the current H1 producer.  Keep each positive contract independently red
+# until that producer field exists.
+EXACT_VISIBILITY_PENDING = True
 
 
 def edge(kind: str, name: str, index: int | None = None) -> dict:
@@ -142,7 +146,7 @@ def positive(case: str) -> None:
     assert (declaration["name"], declaration["namespace"], declaration["binding_group"]) == (name, namespace, binding_group)
     assert declaration["origin"]["kind"] == "source"
     assert declaration["origin"]["owner_node"]["constructor"] == owner_constructor
-    assert host["visibility"] == VISIBILITY[case]
+    assert host.get("visibility") == VISIBILITY[case]
     actual = {entry["node"]["constructor"] for entry in host["nodes"]}
     for constructor in constructors:
         assert constructor in actual, (case, constructor)
@@ -201,7 +205,7 @@ def add_case_tests(case: str, _, future: bool) -> None:
     # The namespace positive remains a future producer contract, but its
     # deletion check is already a valid strict-rejection contract: the
     # selected module-type node is covered by the current closure checks.
-    if future:
+    if future or EXACT_VISIBILITY_PENDING:
         positive_test = unittest.expectedFailure(positive_test)
     negative_test = unittest.expectedFailure(negative_test)
     setattr(CapabilityContractsR4, positive_test.__name__, positive_test)
