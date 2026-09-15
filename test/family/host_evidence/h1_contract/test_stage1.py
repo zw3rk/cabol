@@ -33,6 +33,28 @@ class Stage1Authority(unittest.TestCase):
                 with self.subTest(field=field), self.assertRaises(ValueError):
                     load_authority(ROOT, PIN, path)
 
+    def test_authority_carries_no_contract_verdict_or_mutation_metadata(self):
+        authority = load_authority(ROOT, PIN, HERE / "fixtures.json")
+        forbidden = {"mutations", "mutation_id", "code", "positive", "expected", "adapters", "transports", "counts"}
+        def inspect(value):
+            if isinstance(value, dict):
+                self.assertFalse(set(value) & forbidden)
+                for child in value.values():
+                    inspect(child)
+            elif isinstance(value, list):
+                for child in value:
+                    inspect(child)
+        inspect(authority.config())
+        for file in authority.trusted_files:
+            inspect(json.loads(file.data))
+
+    def test_rejection_phase_uses_only_the_frozen_three_phases(self):
+        from checker_contract import Rejected
+        for phase in ("schema", "selection", "semantic"):
+            self.assertEqual(Rejected(phase, "CODE", "subject", "fact").phase, phase)
+        with self.assertRaises(ValueError):
+            Rejected("authority", "CODE", "subject", "fact")
+
     def test_stage1_manifest_counts_are_separate_and_explicit(self):
         manifest = json.loads((HERE / "fixtures.json").read_bytes())
         self.assertEqual(manifest["stage"], 1)
