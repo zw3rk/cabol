@@ -20,15 +20,15 @@ class ScopeCompilerControls(unittest.TestCase):
     def test_inner_use_selects_inner_declaration_and_environment(self):
         use = selected_typed_use(self.observed, "structure/2/binding/0/rhs/body",
                                  "Pexp_ident", "x", "Texp_ident")
-        self.assertEqual(use["declaration"]["span"], [42, 43, False])
-        self.assertIn({"kind": "value", "name": "x", "span": [42, 43, False],
+        self.assertEqual(use["declaration"]["span"], [43, 44, False])
+        self.assertIn({"kind": "value", "name": "x", "span": [43, 44, False],
                        "source": "scope_cases.ml"}, use["environment"])
 
     def test_after_use_restores_outer_declaration_and_environment(self):
         use = selected_typed_use(self.observed, "structure/3/binding/0/rhs",
                                  "Pexp_ident", "x", "Texp_ident")
         self.assertEqual(use["declaration"]["span"], [4, 5, False])
-        self.assertNotIn({"kind": "value", "name": "x", "span": [42, 43, False],
+        self.assertNotIn({"kind": "value", "name": "x", "span": [43, 44, False],
                           "source": "scope_cases.ml"}, use["environment"])
 
     def test_wrong_path_or_constructor_is_refused_without_name_fallback(self):
