@@ -88,6 +88,17 @@ class TypedAssociations(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "INDEPENDENT_AST_COVERAGE"):
             validate_parse_inventory(dropped)
 
+    def test_both_value_binding_coercion_children_have_real_addresses(self):
+        from stage2_controls import validate_parse_inventory
+        observed = observe_source(self.probe, HERE / "syntax/binding_constraints.ml", self.scratch)
+        validate_parse_inventory(observed["parse"])
+        paths = {node["path"]: node["constructor"] for node in observed["parse"]["nodes"]}
+        self.assertEqual(paths["structure/1/binding/0/constraint/type"], "Ptyp_constr")
+        self.assertEqual(paths["structure/2/binding/0/constraint/coercion"], "Ptyp_constr")
+        self.assertEqual(paths["structure/3/binding/0/constraint/ground"], "Ptyp_variant")
+        self.assertEqual(paths["structure/3/binding/0/constraint/coercion"], "Ptyp_constr")
+        self.assertNotIn("structure/2/binding/0/constraint/ground", paths)
+
 
 if __name__ == "__main__":
     unittest.main()
