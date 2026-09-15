@@ -1,2 +1,2 @@
 (library (name private_visibility) (modules private)
- (flags (:standard -w -32)))
+ (private_modules private))

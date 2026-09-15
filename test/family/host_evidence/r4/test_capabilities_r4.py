@@ -151,6 +151,25 @@ def check_wire_identity(host: dict) -> None:
         assert declaration["origin"]["kind"] in {"source", "imported_signature"}
 
 
+def assert_node_reference(host: dict, raw: dict) -> None:
+    """Require a reference to agree with the emitted node in every fact."""
+    key = (raw["host"], tuple((e["kind"], e["name"], e.get("index"))
+                               for e in raw["path"]))
+    matches = []
+    for entry in host["nodes"]:
+        node = entry["node"]
+        nkey = (node["host"], tuple((e["kind"], e["name"], e.get("index"))
+                                     for e in node["path"]))
+        if nkey == key:
+            matches.append(node)
+    assert len(matches) == 1, raw
+    node = matches[0]
+    assert raw["constructor"] == node["constructor"]
+    assert raw["span"] == node["span"]
+    assert node_identity(host["host_id"], node_ref(raw)) == node_identity(
+        host["host_id"], node_ref(node))
+
+
 def node_ref(raw: dict) -> NodeRef:
     path = tuple((e["kind"], e["name"], e.get("index"))
                  for e in raw["path"])
@@ -190,6 +209,12 @@ def positive(case: str) -> None:
     derived_id = declaration_identity(
         host["host_id"], namespace, owner, role, occurrences)
     assert declaration_id == derived_id, (case, declaration_id, derived_id)
+    assert declaration["origin"]["owner_node"]["host"] == host["host_id"]
+    assert_node_reference(host, declaration["origin"]["owner_node"])
+    for occurrence in declaration["origin"]["name_occurrences"]:
+        assert occurrence["host"] == host["host_id"]
+        assert_node_reference(host, occurrence)
+    assert len(declaration["binding_group"]) == 64
     actual = {entry["node"]["constructor"] for entry in host["nodes"]}
     for constructor in constructors:
         assert constructor in actual, (case, constructor)
@@ -203,6 +228,10 @@ def positive(case: str) -> None:
                     (0, "", "Pexp_ident", DIRECT_ARGUMENT_PATHS[0]),
                     (1, "", "Pexp_constant", DIRECT_ARGUMENT_PATHS[1]),
                 ]
+        assert_node_reference(host, app["node"])
+        assert_node_reference(host, app["callee"])
+        for argument in app["arguments"]:
+            assert_node_reference(host, argument["expression"])
     elif case == "projection_callee":
         app = next(a for a in host["applications"]
                    if a["callee"]["constructor"] == "Pexp_field")
@@ -210,13 +239,22 @@ def positive(case: str) -> None:
         assert app["callee"]["path"] == PROJECTION_CALLEE_PATH
         assert [(a["position"], a["label"], a["expression"]["constructor"], a["expression"]["path"])
                 for a in app["arguments"]] == [(0, "", "Pexp_constant", PROJECTION_ARGUMENT_PATH)]
+        assert_node_reference(host, app["node"])
+        assert_node_reference(host, app["callee"])
+        assert_node_reference(host, app["arguments"][0]["expression"])
     elif case == "optional_application":
         app = next(a for a in host["applications"]
                    if a["node"]["path"] == OPTIONAL_APP_PATH)
         assert app["callee"]["constructor"] == "Pexp_ident"
         assert app["callee"]["path"] == OPTIONAL_CALLEE_PATH
         assert [(a["position"], a["label"], a["expression"]["constructor"], a["expression"]["path"])
-                for a in app["arguments"]] == [(0, "", "Pexp_constant", OPTIONAL_ARGUMENT_PATH)]
+                for a in app["arguments"]] == [
+                    (0, "~flag", "Pexp_constant", OPTIONAL_ARGUMENT_PATH),
+                    (1, "", "Pexp_constant", OPTIONAL_APP_PATH + [edge("element", "argument", 1)])]
+        assert_node_reference(host, app["node"])
+        assert_node_reference(host, app["callee"])
+        for argument in app["arguments"]:
+            assert_node_reference(host, argument["expression"])
     # Keep visibility last so every exact declaration, node, and application
     # vector is exercised before the known H2 visibility gap is observed.
     assert host.get("visibility") == VISIBILITY[case]

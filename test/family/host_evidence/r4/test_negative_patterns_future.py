@@ -36,19 +36,18 @@ class NegativePatternsFuture(unittest.TestCase):
             self.assertNotEqual(checked.returncode, 0)
             self.assertIn(REFUSAL, checked.stderr)
 
-            # The positive source remains an independent public-checker
-            # control for this contract.
+
+    def test_positive_control_is_independently_checkable(self):
+        with tempfile.TemporaryDirectory() as directory:
             control = Path(directory) / "control.json"
             generated = subprocess.run(
                 [str(PRODUCER), "generate", str(ROOT), str(control), CONTROL],
                 capture_output=True, text=True, timeout=10)
             self.assertEqual(generated.returncode, 0, generated.stderr)
-            self.assertEqual(
-                subprocess.run(
-                    [str(PRODUCER), "check", str(ROOT), str(control), CONTROL],
-                    capture_output=True, text=True, timeout=10).returncode,
-                0,
-            )
+            checked = subprocess.run(
+                [str(PRODUCER), "check", str(ROOT), str(control), CONTROL],
+                capture_output=True, text=True, timeout=10)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
 
 
 if __name__ == "__main__":

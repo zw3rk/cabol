@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import copy
+import hashlib
 import subprocess
 import tempfile
 import unittest
@@ -77,6 +78,16 @@ def exact_producer_contract(relative: str, expected: dict) -> None:
         host = generated_host(relative, Path(directory) / "bundle.json")
         if host is None:
             raise AssertionError("producer did not emit a report")
+        source_path = ROOT / relative
+        source = host["source"]
+        strict_bundle({"schema": "host-evidence-bundle-v1", "hosts": [host]})
+        assert source["repo_path"] == relative
+        assert source["bytes"] == source_path.stat().st_size
+        assert source["sha256"] == hashlib.sha256(source_path.read_bytes()).hexdigest()
+        git_oid = subprocess.run(
+            ["git", "hash-object", str(source_path)], capture_output=True,
+            text=True, check=True).stdout.strip()
+        assert source["git_oid"] == git_oid
         assert host.get("dune_context") == expected
 
 
@@ -92,19 +103,30 @@ def exact_checker_contract(relative: str, expected: dict) -> None:
         checked = checker(relative, report)
         host = json.loads(report.read_text())["hosts"][0]
 
-        forged = copy.deepcopy(json.loads(report.read_text()))
-        forged["hosts"][0]["source"]["repo_path"] += ".forged"
-        try:
-            strict_bundle(forged)
-            python_rejected = False
-        except ValueError:
-            python_rejected = True
-        forged_report = Path(directory) / "forged.json"
-        forged_report.write_bytes(canonical(forged))
-        forged_checked = checker(relative, forged_report)
-        assert python_rejected and forged_checked.returncode != 0
+        original = json.loads(report.read_text())
+        strict_bundle(original)
+        # Each mutation is a paired provenance oracle.  The public checker
+        # must reject the report after schema decoding, for the selected
+        # source, without relying on a path-only no-host result.
+        mutations = {
+            "ownership": lambda h: h["source"].update(git_oid="0" * 40),
+            "interface_visibility": lambda h: h["source"].update(git_mode="100755"),
+            "copy_source": lambda h: h["source"].update(sha256="0" * 64),
+            "generated_recipe": lambda h: h["source"].update(bytes=h["source"]["bytes"] + 1),
+            "effective_flags": lambda h: h["source"].update(git_oid="f" * 40),
+            "installed_command": lambda h: h["source"].update(git_oid="e" * 40),
+        }
+        for name, mutate in mutations.items():
+            forged = copy.deepcopy(original)
+            mutate(forged["hosts"][0])
+            forged_report = Path(directory) / f"{name}.json"
+            forged_report.write_bytes(canonical(forged))
+            forged_checked = checker(relative, forged_report)
+            assert forged_checked.returncode != 0, name
 
         assert checked.returncode == 0, checked.stderr
+        host = original["hosts"][0]
+        assert host["source"]["repo_path"] == relative
         assert host.get("dune_context") == expected
 
 
