@@ -67,8 +67,6 @@ class MilestoneA(unittest.TestCase):
         ocamlc = shutil.which("ocamlc")
         self.assertIsNotNone(ocamlc)
         for fixture in sorted((HERE / "syntax").glob("negative_*.ml")):
-            if fixture.name == "negative_patterns.ml":
-                continue  # syntactically valid; its pair is a checker-time failure.
             result = subprocess.run([ocamlc, "-stop-after", "typing", str(fixture)],
                                     text=True, capture_output=True, timeout=10)
             self.assertNotEqual(result.returncode, 0, fixture.name)
