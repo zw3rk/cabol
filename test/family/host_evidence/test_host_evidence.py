@@ -209,7 +209,7 @@ class MilestoneA(unittest.TestCase):
     def test_zero_width_ghost_span_is_valid(self) -> None:
         value = {"schema": "host-evidence-bundle-v1", "hosts": [{
             "schema": "host-evidence-v1", "source": {
-                "repo_path": "zero.ml", "git_mode": "100644", "git_oid": "oid",
+                "repo_path": "zero.ml", "git_mode": "100644", "git_oid": "c" * 40,
                 "sha256": "a" * 64, "bytes": 0}, "host_id": "b" * 64,
             "nodes": [{"node": {"host": "b" * 64, "path": [],
                                   "constructor": "implementation",

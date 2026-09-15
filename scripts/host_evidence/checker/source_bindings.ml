@@ -7,6 +7,25 @@ let field name fields =
   | Some value -> Ok value
   | None -> Error ("missing " ^ name)
 
+let strict allowed fields =
+  let names = List.map fst fields in
+  if List.length names <> List.length (List.sort_uniq String.compare names)
+  then Error "duplicate object key"
+  else match List.find_opt (fun (name, _) -> not (List.mem name allowed)) fields with
+    | Some (name, _) -> Error ("unknown field " ^ name)
+    | None -> Ok ()
+
+module Result_ext = struct
+  let map_list f values =
+    let rec loop acc = function
+      | [] -> Ok (List.rev acc)
+      | value :: rest ->
+          let* result = f value in
+          loop (result :: acc) rest
+    in
+    loop [] values
+end
+
 let supplied_host ~source report =
   let* root = obj report in
   let* hosts = field "hosts" root in
@@ -86,7 +105,7 @@ let check ~source ~report =
   let* host_jsons = match List.assoc_opt "hosts" root with Some (`List xs) -> Ok xs | _ -> Error "missing hosts" in
   let* parsed_hosts = Result_ext.map_list Wire.host_of_json host_jsons in
   let seen_hosts = Hashtbl.create (List.length parsed_hosts) in
-  let* () = Result_ext.map_list (fun (h : Wire.host) -> if h.Wire.schema <> "host-evidence-v1" then Error "invalid host schema" else if Hashtbl.mem seen_hosts h.Wire.host_id then Error "duplicate host id" else (Hashtbl.add seen_hosts h.Wire.host_id (); Ok ())) parsed_hosts in
+  let* _ = Result_ext.map_list (fun (h : Wire.host) -> if h.Wire.schema <> "host-evidence-v1" then Error "invalid host schema" else if Hashtbl.mem seen_hosts h.Wire.host_id then Error "duplicate host id" else (Hashtbl.add seen_hosts h.Wire.host_id (); Ok ())) parsed_hosts in
   let* host = supplied_host ~source report in
   let* () = if host.Wire.schema = "host-evidence-v1" then Ok () else Error "invalid host schema" in
   let* () = check_source_identity source host in
@@ -102,16 +121,47 @@ let check ~source ~report =
   let* () = check_edges host in
   let by_path = Hashtbl.create (List.length host.Wire.nodes) in
   List.iter (fun (syntax : Wire.syntax_node) -> Hashtbl.replace by_path (path_key syntax.Wire.node) syntax.Wire.node) host.Wire.nodes;
-  let* () = Result_ext.map_list (fun (syntax : Wire.syntax_node) ->
+  let* _ = Result_ext.map_list (fun (syntax : Wire.syntax_node) ->
     let* () = check_ref ~source ~host by_path syntax.Wire.node in
     Result_ext.map_list (fun (_edge, child) -> if List.exists (fun (s:Wire.syntax_node) -> Identity.node_id ~host:s.Wire.node.Wire.host s.Wire.node.Wire.path ~constructor:s.Wire.node.Wire.constructor s.Wire.node.Wire.span = child) host.Wire.nodes then Ok () else Error "orphan child id") syntax.Wire.children) host.Wire.nodes in
-  let* () = Result_ext.map_list (fun (occ : Wire.pattern_occurrence) -> if List.exists (fun (s:Wire.syntax_node) -> path_key s.Wire.node = path_key occ.Wire.node) host.Wire.nodes then Ok () else Error "orphan occurrence node") host.Wire.occurrences in
+  let* _ = Result_ext.map_list (fun (occ : Wire.pattern_occurrence) -> if List.exists (fun (s:Wire.syntax_node) -> path_key s.Wire.node = path_key occ.Wire.node) host.Wire.nodes then Ok () else Error "orphan occurrence node") host.Wire.occurrences in
   let declaration_ids = Hashtbl.create (List.length host.Wire.declarations) in
-  let* () = Result_ext.map_list (fun (d : Wire.declaration) ->
+  let check_refs refs =
+    let* _ = Result_ext.map_list (fun n -> check_ref ~source ~host by_path n) refs in
+    Ok ()
+  in
+  let* _ = Result_ext.map_list (fun (d : Wire.declaration) ->
     if String.length d.Wire.id <> 64 || Hashtbl.mem declaration_ids d.Wire.id then Error "duplicate or invalid declaration id"
-    else (Hashtbl.add declaration_ids d.Wire.id (); let* () = match d.Wire.origin with Wire.Source x -> let* () = check_ref ~source ~host by_path x.owner_node in Result_ext.map_list (fun n -> check_ref ~source ~host by_path n) x.name_occurrences | Wire.Imported_signature _ -> Ok () in match d.Wire.declared_type with None -> Ok () | Some n -> check_ref ~source ~host by_path n)) host.Wire.declarations in
+    else begin
+      Hashtbl.add declaration_ids d.Wire.id ();
+      let* () = match d.Wire.origin with
+        | Wire.Source x ->
+            let* () = check_ref ~source ~host by_path x.owner_node in
+            check_refs x.name_occurrences
+        | Wire.Imported_signature _ -> Ok ()
+      in
+      match d.Wire.declared_type with
+      | None -> Ok ()
+      | Some n -> check_ref ~source ~host by_path n
+    end)
+    host.Wire.declarations in
   let app_ids = Hashtbl.create (List.length host.Wire.applications) in
-  let* () = Result_ext.map_list (fun (a : Wire.application) -> let app_key = path_key a.Wire.node in if Hashtbl.mem app_ids app_key then Error "duplicate application node" else (Hashtbl.add app_ids app_key (); let* () = check_ref ~source ~host by_path a.Wire.node in let* () = check_ref ~source ~host by_path a.Wire.callee in Result_ext.map_list (fun (arg:Wire.argument) -> check_ref ~source ~host by_path arg.Wire.expression) a.Wire.arguments) host.Wire.applications in
+  let* _ =
+    Result_ext.map_list
+      (fun (a : Wire.application) ->
+        let app_key = path_key a.Wire.node in
+        if Hashtbl.mem app_ids app_key then Error "duplicate application node"
+        else begin
+          Hashtbl.add app_ids app_key ();
+          let* () = check_ref ~source ~host by_path a.Wire.node in
+          let* () = check_ref ~source ~host by_path a.Wire.callee in
+          Result_ext.map_list
+            (fun (arg : Wire.argument) ->
+              check_ref ~source ~host by_path arg.Wire.expression)
+            a.Wire.arguments
+        end)
+      host.Wire.applications
+  in
   let root = Filename.concat
       (Sys.getenv_opt "HOST_EVIDENCE_SOURCE_ROOT" |> Option.value ~default:".")
       source.Wire.repo_path in
