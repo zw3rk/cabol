@@ -124,6 +124,22 @@ class SchemaContract(unittest.TestCase):
         self.assertEqual(len({context["id"] for context in contexts}), 2)
         self.assertEqual(positive.table("units")[1], units[1])
 
+    def test_unit_implementation_link_requires_the_physical_source_artifact(self):
+        # This is a source/foreign-key predicate, not a compiled-output control.
+        from authority_inventory import check_common_inventory
+        from source_oracle import HERE, ROOT, PIN, load_authority
+        authority = load_authority(ROOT, PIN, HERE / "fixtures.json")
+        positive = ownership_schema_shape()
+        self.assertTrue(check_common_inventory(authority, None, positive))
+        wire = positive.wire()
+        unit = wire["units"][0]
+        physical_id = unit["implementation_artifact"]
+        unit["implementation_artifact"] = unit["output_artifact"]
+        forged = strict_contract(relink(wire))
+        self.assertEqual(positive.table("units")[0]["id"], forged.table("units")[0]["id"])
+        self.assertIn(physical_id, {row["id"] for row in forged.table("artifacts")})
+        self.assertFalse(check_common_inventory(authority, None, forged))
+
     def test_stage1_scope_root_and_child_address_are_structural(self):
         wire = self.positive.wire()
         wire["nodes"][0]["children"][0]["target"] = wire["nodes"][4]["id"]
