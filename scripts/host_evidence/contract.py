@@ -378,6 +378,9 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                                         "callee_resolution"}))
         application_nodes: set[str] = set()
         for j, application in enumerate(applications):
+            required(application, frozenset({"node", "callee", "arguments",
+                                             "environment", "callee_resolution"}),
+                     f"{where}.applications[{j}]")
             app_node = checked_ref(application["node"], f"{where}.applications[{j}].node")
             if (not isinstance(application["environment"], str)
                     or len(application["environment"]) != 64
@@ -392,6 +395,8 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                          frozenset({"position", "label", "expression"}))
             positions = []
             for k, argument in enumerate(args):
+                required(argument, frozenset({"position", "label", "expression"}),
+                         f"{where}.applications[{j}].arguments[{k}]")
                 if (not isinstance(argument["position"], int)
                         or argument["position"] < 0
                         or not isinstance(argument["label"], str)):
@@ -405,6 +410,8 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                 frozenset({"kind", "expression", "references", "context_obligation",
                            "occurrence", "feature"}),
                 f"{where}.applications[{j}].callee_resolution")
+            required(resolution, frozenset({"kind"}),
+                     f"{where}.applications[{j}].callee_resolution")
             kind = resolution.get("kind")
             if kind == "needs_context":
                 if set(resolution) != {"kind", "context_obligation"}:
