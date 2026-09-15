@@ -8,7 +8,7 @@ from identities import identity
 from schema import digest, enum, exact, fields, integer, load_contract_json, path as relative_path, string
 from source_oracle import CapturedFile, PhysicalSource, git, sha
 
-PIN = "a0c146fb255daf438ae7a6cf695954a1c7759717"
+PIN = "2cdd903e9f64fe8f5d4e8d7c36771c5b6fd87d14"
 
 
 @dataclass(frozen=True)
@@ -114,7 +114,7 @@ def load_source_authority(repo, pin, manifest_path):
         captured(config["toolchain"][key])
     for fixture in config["fixtures"].values():
         exact(fixture, ("source", "witness", "mode"))
-        if fixture["source"] not in dict(sources) or fixture["witness"] not in dict(sources) or fixture["mode"] != "typed":
+        if fixture["source"] not in dict(sources) or fixture["witness"] not in dict(sources) or fixture["mode"] not in ("typed", "patterns", "pattern_blocker"):
             raise ValueError("AUTHORITY_FIXTURE")
     toolchain_ref = identity("source-toolchain", config["toolchain"])
     authority_ref = identity("source-authority", {"commit": commit, "tree": tree,

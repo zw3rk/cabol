@@ -155,6 +155,28 @@ def check_source_certificate(authority, observations, certificate, selection):
         except ValueError as error:
             return reject(str(error))
 
+        if fixture["mode"] == "patterns":
+            from pattern_semantics import validate_pattern_tables, PatternMismatch
+            from pattern_controls import validate_pattern_facts
+            try:
+                validate_pattern_facts(facts, observed, {name: json.loads(raw) for name, raw in observations.imports})
+                validate_pattern_tables(wire, facts, nodes, context)
+            except PatternMismatch as error:
+                return reject(error.code, decision_fact_id(selection, error.decision))
+            except ValueError as error:
+                return reject(str(error))
+            return Accepted(selection, tuple(sorted(decision_fact_id(selection, d) for d in facts["decisions"])))
+        if fixture["mode"] == "pattern_blocker":
+            require(observed["parse"] == facts["parse"] and observed["returncode"] == 2)
+            require(not [d for d in wire["declarations"] if d["origin"]["kind"] == "source"])
+            for table in ("binding_groups", "scopes", "events", "environments", "references", "applications", "support_inputs", "stanzas", "build_contexts", "units", "artifacts", "derivations", "export_queries"):
+                require(not wire[table])
+            obligations = keyed(wire["obligations"], lambda row: paths[row["occurrence"]])
+            require(set(obligations) == set(facts["blockers"]))
+            for obligation in obligations.values():
+                require(obligation["kind"] == "AnalysisBlocker" and obligation["reason"] == "unexpanded_extension" and obligation["references"] == [])
+            return Accepted(selection, tuple(sorted(decision_fact_id(selection, d) for d in facts["decisions"])))
+
         source_declarations = keyed([d for d in wire["declarations"] if d["origin"]["kind"] == "source"],
                                     lambda d: paths[d["origin"]["owner"]])
         require(set(source_declarations) == {row[1] for row in facts["declarations"]})

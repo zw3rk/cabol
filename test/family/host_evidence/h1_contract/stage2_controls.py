@@ -40,7 +40,8 @@ def observe_source(probe, source, scratch):
     annotation = ".cmti" if materialized.suffix == ".mli" else ".cmt"
     typed = json.loads(command([probe, "typed", materialized.with_suffix(annotation).name], directory))
     compilation = json.loads(command([probe, "compilation", materialized.with_suffix(annotation).name], directory))
-    return {"parse": parsed, "typed": typed, "compilation": compilation}
+    bindings = json.loads(command([probe, "bindings", materialized.with_suffix(annotation).name], directory))
+    return {"parse": parsed, "typed": typed, "compilation": compilation, "bindings": bindings}
 
 
 def observe_absence(probe, source, scratch):

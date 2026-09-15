@@ -19,6 +19,7 @@ class SourceObservation:
     typed: bytes
     compilation: bytes
     emitted_interface: bytes
+    bindings: bytes
 
 
 @dataclass(frozen=True)
@@ -41,16 +42,21 @@ class SourceObservations:
     predefined: bytes
     absences: tuple[SourceAbsenceObservation, ...]
     compiler_environments: tuple[tuple[str, bytes], ...]
+    pattern_blockers: tuple[tuple[str, bytes, bytes, bytes, int], ...]
     commands: tuple[CommandObservation, ...]
     files: tuple[CapturedFile, ...]
 
     def fixture(self, key):
         rows = [row for row in self.fixtures if row.key == key]
+        blockers = [row for row in self.pattern_blockers if row[0] == key]
+        if blockers:
+            _, parsed, stdout, stderr, returncode = blockers[0]
+            return {"parse": json.loads(parsed), "stdout": stdout, "stderr": stderr, "returncode": returncode}
         if len(rows) != 1:
             raise ValueError("UNREGISTERED_SOURCE_CONTROL")
         row = rows[0]
         return {"parse": json.loads(row.parsed), "typed": json.loads(row.typed),
-                "compilation": json.loads(row.compilation), "emitted_interface": json.loads(row.emitted_interface)}
+                "compilation": json.loads(row.compilation), "emitted_interface": json.loads(row.emitted_interface), "bindings": json.loads(row.bindings)}
 
     def unchanged(self):
         return all(file.unchanged() for file in self.files)
@@ -123,18 +129,37 @@ def prepare_source_controls(authority, scratch):
         compilation = probe_run(["compilation", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
         emitted_interface = probe_run(["imports", str(Path(name).with_suffix(".cmi"))], directory)
         validate_compilation_imports(json.loads(compilation), json.loads(emitted_interface), units)
-        return SourceObservation(key, parsed, typed, compilation, emitted_interface)
+        bindings = probe_run(["bindings", str(Path(name).with_suffix(".cmti" if name.endswith(".mli") else ".cmt"))], directory)
+        return SourceObservation(key, parsed, typed, compilation, emitted_interface, bindings)
 
     def decoded(observation):
-        return {"parse": json.loads(observation.parsed), "typed": json.loads(observation.typed), "compilation": json.loads(observation.compilation)}
+        return {"parse": json.loads(observation.parsed), "typed": json.loads(observation.typed), "compilation": json.loads(observation.compilation), "bindings": json.loads(observation.bindings)}
 
     fixture_observations = []
+    pattern_blockers = []
     controls = [("import_control", {"source": "import_references", "witness": "import_decisions"}), *config["fixtures"].items()]
     for key, fixture in controls:
-        observation = observe(key, fixture["source"])
         facts = json.loads(authority.source(fixture["witness"]).data)
+        if fixture.get("mode") == "pattern_blocker":
+            source = authority.source(fixture["source"])
+            directory = scratch / key
+            directory.mkdir()
+            name = Path(source.repo_path).name
+            (directory / name).write_bytes(source.data)
+            parsed = probe_run(["parse", name], directory)
+            run([ocamlc, "-w", "-a", "-color", "never", "-error-style", "short", "-c", name], directory, expected_status=2)
+            refusal = commands[-1]
+            if (json.loads(parsed) != facts["parse"] or refusal.stdout or refusal.stderr.decode() != facts["stderr"]
+                or list(directory.glob("*.cmt")) or list(directory.glob("*.cmo"))):
+                raise ValueError("PATTERN_EXTENSION_BLOCKER")
+            pattern_blockers.append((key, parsed, refusal.stdout, refusal.stderr, refusal.returncode))
+            continue
+        observation = observe(key, fixture["source"])
         if key == "import_control":
             validate_import_references(decoded(observation), {name: json.loads(raw) for name, raw in imported}, facts)
+        elif fixture.get("mode") == "patterns":
+            from pattern_controls import validate_pattern_facts
+            validate_pattern_facts(facts, decoded(observation), {name: json.loads(raw) for name, raw in imported})
         else:
             validate_reviewed_scope(facts, decoded(observation))
         fixture_observations.append(observation)
@@ -176,4 +201,4 @@ def prepare_source_controls(authority, scratch):
         raise ValueError("AUTHORITY_CHANGED")
     files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())
     return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, support_units, installed_sources, predefined,
-                              tuple(absences), tuple(compiler_environments), tuple(commands), files)
+                              tuple(absences), tuple(compiler_environments), tuple(pattern_blockers), tuple(commands), files)

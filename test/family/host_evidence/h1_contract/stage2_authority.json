@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "a0c146fb255daf438ae7a6cf695954a1c7759717",
-    "tree": "5f62087135807565002f930580250f9a01bd8525"
+    "commit": "2cdd903e9f64fe8f5d4e8d7c36771c5b6fd87d14",
+    "tree": "4e24f3cf6cf1c6ec7f985f5c493ef66e9849e2f6"
   },
   "sources": {
     "scope": {
@@ -25,9 +25,9 @@
     "probe": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_probe.ml",
       "git_mode": "100644",
-      "git_oid": "5f452f1f5db15f8a02adfb6063859bcf0a2c8327",
-      "sha256": "94c05a000b0267f8d87fa9aee375cbfdfd32027778ef7f1c3143df330ae3b3b6",
-      "bytes": 42988,
+      "git_oid": "1f534d525ad13ba177d0f68de960d364313d5a20",
+      "sha256": "b1ffa0152f49b0f8caa5ce86533891cbea4bdc47dff1bd25b15edacd1e0a94f0",
+      "bytes": 48124,
       "role": "probe"
     },
     "defaults": {
@@ -293,6 +293,30 @@
       "sha256": "416489f086a4348a88f54a74ebcc6ec855be5845e00568f7f2b476fb83eea5fb",
       "bytes": 232,
       "role": "source"
+    },
+    "predefined_catalogue": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_predefined_catalogue.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "5a2a843890ea5261182699b881fbcc049689771f",
+      "sha256": "51994887be0c8452761b86abdd52d30f8c4ab92291b232e18d2eed7457a1c681",
+      "bytes": 22919
+    },
+    "predefined_controls": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/predefined_controls.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "c244e2c12b435a3e049c087d3c818ec28c024dc9",
+      "sha256": "08a3007ddc666737432816575495a97f4ae7c03118f4ad7b5102fb7014625ecd",
+      "bytes": 520
+    },
+    "predefined_no_stdlib": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/predefined_no_stdlib.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "5b77e65df4acd968697bb6e2e40bd3db2b55146c",
+      "sha256": "5a299dfba370ed900257a7f65bc692a3bb8a2287192761c9a0ac273298d7e0fc",
+      "bytes": 62
     }
   },
   "imports": {

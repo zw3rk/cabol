@@ -85,6 +85,15 @@ def make_source_certificate(authority, observations, fixture_key):
     for fact in catalogue_facts(observations.predefined):
         add("declarations", **declaration_fields(authority, observations.predefined, fact))
 
+    if config["mode"] == "patterns":
+        from pattern_certificate import append_pattern_tables
+        append_pattern_tables(wire, add, nodes, context, facts)
+        return strict_contract(wire)
+    if config["mode"] == "pattern_blocker":
+        for path in facts["blockers"]:
+            add("obligations", occurrence=nodes[path], kind="AnalysisBlocker", reason="unexpanded_extension", references=[])
+        return strict_contract(wire)
+
     groups = {owner: add("binding_groups", owner=nodes[owner], recursive=recursive, declarations=[])
               for owner, recursive, _, _ in facts["groups"]}
     member_group = {member: owner for owner, _, members, _ in facts["groups"] for member in members}

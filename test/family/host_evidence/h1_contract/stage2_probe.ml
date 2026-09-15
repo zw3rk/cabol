@@ -549,7 +549,7 @@ let predefined () =
     entry "constructor" id d.Types.ext_uid d.ext_loc (constructor_shape c)) predef_exceptions in
   print_endline (arr (types @ constructors @ exceptions))
 
-let typed file =
+let typed ?(only_bindings=false) file =
   Compmisc.init_path ();
   let tree = (Cmt_format.read_cmt file).cmt_annots in
   let walk iterator = match tree with
@@ -586,6 +586,15 @@ let typed file =
      | Typedtree.Texp_for (id,p,_,_,_,_) ->
          (match p.ppat_desc with Ppat_var n -> binding "value" id n | _ -> failwith "FOR_VARIABLE_PATTERN")
      | _ -> ()); base.expr self e)};
+  if only_bindings then (
+    let remaining = ref (List.rev !bindings) in
+    let groups = ref [] in
+    while !remaining <> [] do
+      let namespace,id,_ = List.hd !remaining in
+      let same,rest = List.partition (fun (ns,other,_) -> ns=namespace && Ident.same id other) !remaining in
+      groups := arr (List.map (fun (_,_,row) -> row) same) :: !groups; remaining := rest
+    done;
+    print_endline (arr (List.rev !groups))) else (
   let occurrences namespace = function
     | Path.Pident id -> arr (List.filter_map (fun (space,other,row) ->
         if space=namespace && Ident.same id other then Some row else None) (List.rev !bindings))
@@ -654,7 +663,7 @@ let typed file =
            (Env.find_modtype k.pack_path (restored t.ctyp_env)).Types.mtd_loc t.ctyp_env
        | _ -> ()); base.typ self t)} in
   walk iterator;
-  print_endline (arr (List.rev !rows))
+  print_endline (arr (List.rev !rows)))
 
 let interface_imports entries = arr (List.map (fun (name,digest) ->
   obj ["unit_name",str name; "interface_digest",(match digest with
@@ -713,6 +722,7 @@ let () = match Array.to_list Sys.argv with
   | [_; "predefined"] -> predefined ()
   | [_; "parse"; file] -> parse file
   | [_; "typed"; file] -> typed file
+  | [_; "bindings"; file] -> typed ~only_bindings:true file
   | [_; "imports"; file] -> imports file
   | [_; "compilation"; file] -> compilation file
   | _ -> failwith "usage: stage2_probe (parse|typed|imports|compilation) path"
