@@ -80,5 +80,35 @@ class LetopControls(unittest.TestCase):
                 Rejected("semantic", "WRONG_REFERENCE_TARGET", selection, decision_fact_id(selection, "letop.rhs_x")))
 
 
+class CaseControls(unittest.TestCase):
+    def test_match_try_and_function_case_environments_are_closed(self):
+        with tempfile.TemporaryDirectory(prefix="h1-stage2-case-package-") as tmp:
+            observed = observe_source(compile_probe(tmp), HERE / "syntax/case_groups.ml", tmp)
+            facts = json.loads((HERE / "stage2_case_decisions.json").read_bytes())
+            validate_reviewed_scope(facts, observed)
+            self.assertEqual(len(facts["references"]), 14)
+            facts["references"][3][3] = "match_first"
+            with self.assertRaisesRegex(ValueError, "REVIEWED_REFERENCE_TARGET: cases.match_second"):
+                validate_reviewed_scope(facts, observed)
+
+    def test_sibling_case_binding_is_a_semantic_rejection(self):
+        from source_controls import prepare_source_controls
+        from source_certificate import make_source_certificate
+        from source_semantics import check_source_certificate, decision_fact_id
+        from source_mutations import mutate_source_fact, assert_source_one_fact
+        authority = load_source_authority(ROOT, PIN, HERE / "stage2_authority.json")
+        with tempfile.TemporaryDirectory(prefix="h1-stage2-case-pinned-") as tmp:
+            observations = prepare_source_controls(authority, tmp)
+            positive = make_source_certificate(authority, observations, "cases")
+            selection = authority.source("cases").wire()["id"]
+            decisions = json.loads(authority.source("case_decisions").data)["references"]
+            self.assertEqual(check_source_certificate(authority, observations, positive, selection),
+                             Accepted(selection, tuple(sorted(decision_fact_id(selection, row[0]) for row in decisions))))
+            negative = mutate_source_fact(positive, "S2-CASE-SIBLING-BINDING")
+            assert_source_one_fact(positive, negative, "S2-CASE-SIBLING-BINDING")
+            self.assertEqual(check_source_certificate(authority, observations, negative, selection),
+                Rejected("semantic", "WRONG_REFERENCE_TARGET", selection, decision_fact_id(selection, "cases.match_second")))
+
+
 if __name__ == "__main__":
     unittest.main()
