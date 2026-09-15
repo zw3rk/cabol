@@ -139,6 +139,10 @@ def strict_bundle(value: Any) -> dict[str, Any]:
             raise ValueError(f"{name} must be a SHA-256 digest")
         return value
 
+    def is_digest(value: Any) -> bool:
+        return (isinstance(value, str) and len(value) == 64
+                and all(c in "0123456789abcdefABCDEF" for c in value))
+
     def digest_value(name: str, value: Any) -> str:
         if (not isinstance(value, str) or len(value) != 64
                 or any(c not in "0123456789abcdefABCDEF" for c in value)):
@@ -238,6 +242,8 @@ def strict_bundle(value: Any) -> dict[str, Any]:
         node_by_key: dict[str, tuple[dict[str, Any], NodeRef]] = {}
         node_digest: dict[str, str] = {}
         for j, entry in enumerate(nodes):
+            required(entry, frozenset({"node", "children"}),
+                     f"{where}.nodes[{j}]")
             node_item, ref = node(entry["node"], f"{where}.nodes[{j}].node")
             if ref.host != hid:
                 raise ValueError(f"{where}.nodes[{j}].node.host: host mismatch")
@@ -271,6 +277,8 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                              frozenset({"edge", "child"}))
             seen_child_edges: set[Edge] = set()
             for k, child in enumerate(children):
+                required(child, frozenset({"edge", "child"}),
+                         f"{where}.nodes[{j}].children[{k}]")
                 child_edge = edge(child["edge"],
 
                                    f"{where}.nodes[{j}].children[{k}].edge")
@@ -293,9 +301,11 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                             frozenset({"id", "node", "name", "namespace", "role", "logical_binding"}))
         occurrence_nodes: list[tuple[dict[str, Any], NodeRef]] = []
         for j, occurrence in enumerate(occurrences):
+            required(occurrence, frozenset({"id", "node", "name", "namespace",
+                                            "role", "logical_binding"}),
+                     f"{where}.pattern_occurrences[{j}]")
             oid = occurrence["id"]
-            if (not isinstance(oid, str) or len(oid) != 64
-                    or oid in occurrence_ids):
+            if (not is_digest(oid) or oid in occurrence_ids):
                 raise ValueError(f"{where}.pattern_occurrences[{j}].id: duplicate or invalid id")
             occurrence_ids.add(oid)
             if not isinstance(occurrence["name"], str) or not isinstance(occurrence["role"], str):
@@ -316,21 +326,22 @@ def strict_bundle(value: Any) -> dict[str, Any]:
         declaration_nodes: list[tuple[dict[str, Any], NodeRef, list[NodeRef]]] = []
         for j, declaration in enumerate(declarations):
             did = declaration["id"]
-            if not isinstance(did, str) or len(did) != 64 or did in declaration_ids:
+            if not is_digest(did) or did in declaration_ids:
                 raise ValueError(f"{where}.declarations[{j}].id: duplicate or invalid id")
             declaration_ids.add(did)
             if declaration["namespace"] not in namespaces:
                 raise ValueError(f"{where}.declarations[{j}].namespace: invalid value")
             if not isinstance(declaration["name"], str) or not declaration["name"]:
                 raise ValueError(f"{where}.declarations[{j}].name: non-empty string required")
-            if (not isinstance(declaration["binding_group"], str)
-                    or len(declaration["binding_group"]) != 64):
+            if not is_digest(declaration["binding_group"]):
                 raise ValueError(f"{where}.declarations[{j}].binding_group: full ID required")
             origin = strict_object(declaration["origin"], frozenset({"kind", "owner_node",
                 "name_occurrences", "package", "signature_digest", "signature_path"}),
                 f"{where}.declarations[{j}].origin")
             kind = origin.get("kind")
             if kind == "source":
+                if set(origin) != {"kind", "owner_node", "name_occurrences"}:
+                    raise ValueError(f"{where}.declarations[{j}].origin: invalid source fields")
                 required(origin, frozenset({"kind", "owner_node", "name_occurrences"}),
                          f"{where}.declarations[{j}].origin")
                 owner = checked_ref(origin["owner_node"],
@@ -341,11 +352,14 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                 name_refs = [checked_ref(n, f"{where}.declarations[{j}].origin.name_occurrences[{k}]")
                              for k, n in enumerate(names)]
             elif kind == "imported_signature":
+                if set(origin) != {"kind", "package", "signature_digest",
+                                   "signature_path"}:
+                    raise ValueError(f"{where}.declarations[{j}].origin: invalid imported-signature fields")
                 required(origin, frozenset({"kind", "package", "signature_digest",
                                             "signature_path"}),
                          f"{where}.declarations[{j}].origin")
-                if not isinstance(origin["package"], str):
-                    raise ValueError(f"{where}.declarations[{j}].origin.package: string required")
+                if not is_digest(origin["package"]):
+                    raise ValueError(f"{where}.declarations[{j}].origin.package: full digest required")
                 digest_field("signature_digest", {"signature_digest": origin["signature_digest"]})
                 path_of = origin["signature_path"]
                 if not isinstance(path_of, list):
@@ -382,9 +396,7 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                                              "environment", "callee_resolution"}),
                      f"{where}.applications[{j}]")
             app_node = checked_ref(application["node"], f"{where}.applications[{j}].node")
-            if (not isinstance(application["environment"], str)
-                    or len(application["environment"]) != 64
-                    or any(c not in "0123456789abcdefABCDEF" for c in application["environment"])):
+            if not is_digest(application["environment"]):
                 raise ValueError(f"{where}.applications[{j}].environment: full ID required")
             if app_node.key in application_nodes:
                 raise ValueError(f"{where}.applications[{j}].node: duplicate reference")
@@ -397,7 +409,7 @@ def strict_bundle(value: Any) -> dict[str, Any]:
             for k, argument in enumerate(args):
                 required(argument, frozenset({"position", "label", "expression"}),
                          f"{where}.applications[{j}].arguments[{k}]")
-                if (not isinstance(argument["position"], int)
+                if (type(argument["position"]) is not int
                         or argument["position"] < 0
                         or not isinstance(argument["label"], str)):
                     raise ValueError(f"{where}.applications[{j}].arguments[{k}]: invalid argument")
@@ -431,6 +443,8 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                     raise ValueError(f"{where}.applications[{j}].callee_resolution.references: list required")
                 for reference in refs:
                     digest_value("reference", reference)
+                    if reference not in declaration_ids:
+                        raise ValueError(f"{where}.applications[{j}].callee_resolution.references: orphan reference")
             elif kind == "analysis_blocker":
                 if set(resolution) != {"kind", "occurrence", "feature"}:
                     raise ValueError(f"{where}.applications[{j}].callee_resolution: invalid analysis_blocker fields")
@@ -447,13 +461,13 @@ def strict_bundle(value: Any) -> dict[str, Any]:
         obligations = table(item["obligations"], f"{where}.obligations",
                             frozenset({"id", "node", "kind", "detail"}))
         for j, obligation in enumerate(obligations):
+            required(obligation, frozenset({"id", "node", "kind", "detail"}),
+                     f"{where}.obligations[{j}]")
             oid = obligation["id"]
-            if not isinstance(oid, str) or len(oid) != 64 or oid in obligation_ids:
+            if not is_digest(oid) or oid in obligation_ids:
                 raise ValueError(f"{where}.obligations[{j}].id: duplicate or invalid id")
             obligation_ids.add(oid)
-            _, ref = node(obligation["node"], f"{where}.obligations[{j}].node")
-            if ref.key not in node_by_key:
-                raise ValueError(f"{where}.obligations[{j}].node: orphan reference")
+            checked_ref(obligation["node"], f"{where}.obligations[{j}].node")
             if obligation["kind"] not in {"lexical-resolution"}:
                 raise ValueError(f"{where}.obligations[{j}].kind: invalid value")
             if not isinstance(obligation["detail"], str):
