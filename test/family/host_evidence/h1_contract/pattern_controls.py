@@ -27,6 +27,12 @@ def validate_pattern_facts(facts, observed, imports):
             "PATTERN_BINDING_OCCURRENCE_INVENTORY")
     patterns = {row["owner"]: row for row in facts["patterns"]}
     require(set(patterns) == {path for path, row in nodes.items() if row["constructor"].startswith("Ppat_")}, "PATTERN_CONSTRUCTOR_INVENTORY")
+    selections = {(r["owner"], r["field"]) for r in facts["references"]}
+    exclusions = {(r["occurrence"]["owner"], r["occurrence"]["field"]) for r in facts["exclusions"]}
+    all_uses = {(n["owner"], n["field"]) for n in parsed["names"] if n["role"] == "use"}
+    require(not selections & exclusions and selections | exclusions == all_uses, "PATTERN_REFERENCE_COVERAGE")
+    require(all((n["owner"], n["field"]) in selections for n in parsed["names"] if n["role"] == "use" and
+                any(under(n["owner"], path) for path in patterns)), "PATTERN_CONTAINED_REFERENCE_REQUIRED")
     for path, row in patterns.items():
         expected = [{"key": d["key"], "name": n} for d in declarations.values() for n in d["names"] if under(n["owner"], path)]
         require(row == {"owner": path, "constructor": nodes[path]["constructor"], "span": nodes[path]["span"], "occurrences": expected},

@@ -1,10 +1,11 @@
-# H1 Stage 1 contract boundary
+# H1 test contract boundary
 
 Stage 2 source controls are in progress. The scope, ordered-default, let-operator
 and case packages have a separately pinned authority, fresh compiler controls,
 strict certificates and paired target/environment/proof mutations. Their 59
-registered source decisions are partial Stage 2 coverage. Remaining patterns,
-views, applications and absence certificates are not qualified by these counts.
+registered source decisions remain a separate Stage 2 scope tranche. The finite
+pattern tranche below extends the same 22 tables. General views, applications
+and absence certificates remain unqualified.
 The accepted Stage 1 entry points and pins below remain unchanged.
 
 CMI declaration locations are preserved exactly as reported by compiler-libs.
@@ -67,7 +68,71 @@ Pattern identity controls read effect continuations from the compiler's separate
 `case.c_cont` identifier. Unpack's module binder can be a Typedtree alias whose
 child has `Tpat_unpack`; its namespace is distinct from an ordinary value alias
 around the unpack. Identity matching also requires the namespace. These compiler
-controls do not yet constitute the complete pattern certificate matrix.
+controls also expose the complete compiler identity partition, including unused
+pattern binders, to the pattern certificate checks.
+
+The §5.2 pattern tranche enrolls `pattern_matrix`, `pattern_additions`,
+`pattern_unpack_use`, `pattern_scope_leaks`, and the parse-valid
+`blocker_pattern`. The four successful sources retain 127 actual pattern nodes,
+96 logical source declarations (including surrounding declarations), and 100
+selected uses. Their complete compiler binding partitions contain 74 logical
+pattern bindings. The extension contributes an `AnalysisBlocker` obligation,
+with its exact compiler refusal and no typed-success artifact. The existing
+`negative_patterns.ml` is separately pinned and compiler-refused for its
+incompatible or arms; the successful `valid_or` control remains independently
+compiled. Neither refusal is an absence certificate. Together these
+sources enumerate all 19 installed `pattern_desc` constructors. The additional
+four-line `predefined_shadow` control has 10 pattern nodes and 10 selected uses;
+it qualifies both local and predefined constructors with the same spelling.
+These counts describe this finite test contract, not product coverage or H1
+completion.
+
+Each committed pattern witness includes exact source names and groups, every
+pattern's recursively contained binder occurrences, logical or-arm groups,
+selected declaration/body/guard uses, and full ordered compiler environments.
+An empty pattern occurrence list is an explicit zero-binder decision. Compiler
+copies and generated entries are retained separately from source events. The
+oracle checks every source node, declaration, group, scope, event, environment,
+selected lookup, and required catalogue entry. Tests never regenerate witnesses.
+Fixture maintenance may write an external proposal for inspection; the pinned
+facts change only through a reviewed source commit and authority repin.
+
+The imported CMI inventory now includes constructors nested inside type
+variants. The existing `List.(head :: _)` selects `Stdlib__List` UID item 2,
+with parent UID item 0 and reported `list.mli` span 1965–1987. Its terminal
+lookup uses the existing imported List view and the actual pattern-open event.
+The separate bare list constructor has a compiler predefined identity. Matching
+uses the selected Typedtree descriptor UID and result-type UID, never a name
+lookup, runtime tag, or type expansion alone.
+
+All 39 compiler predefined entries are retained and enrolled: 19 types, seven
+ordinary variant constructors, and 13 exceptions. They require actual compiler
+predefined identifiers, `Uid.Predef`, exact descriptor facts, `_none_` positions
+`[-1,-1,true]`, and `NoSourceGroup`. Their declaration origins bind the toolchain
+and complete raw catalogue digest; `CompilerPredefinedDescriptor` and terminal
+`CompilerPredefined` proofs retain that distinction. They introduce no CMI
+import, source group, source offset, or module view. Probe linking uses the
+absolute pinned `ocamlcommon.cma`; probe invocation uses the pinned runtime.
+Build/run commands, executable, catalogue, CMT and emitted CMI bytes remain in
+the separate observation snapshot. The no-standard-library positive compiles
+with `-nopervasives -nostdlib` and has only its self unit in CMI/CMT imports.
+
+The original unused `aliases.x` remains in the complete source/compiler
+inventory; the additions fixture supplies the required real `x` body use. The
+original `M.value` is an explicit deferred member lookup. `pattern_unpack_use`
+separately proves real module `M` uses and the surrounding value alias. Imported
+operator/value calls outside the selected pattern capability and the type-
+extension head's non-core-type name field are listed as explicit exclusions.
+No integer/character literal is promoted to a named type reference, and no
+polymorphic variant tag becomes an ordinary constructor declaration.
+
+Run only these bounded compiler/source checks for this package:
+
+```sh
+timeout 45 python3 -B -m unittest -v test_predefined_controls test_pattern_identity_controls test_pattern_contract test_pattern_mutations
+timeout 45 python3 -B -m unittest -v test_source_observations test_source_semantics test_source_packages test_stage2_authority test_source_schema test_compilation_inputs
+timeout 45 python3 -B -m unittest -v test_stage2_controls test_compiler_environments
+```
 
 `stage2_compiler_environments.json` separately records the full ordered compiler
 environment for the existential annotation, unpacked module use and effect
@@ -110,8 +175,9 @@ an instance variable`; `present_initializer_self.ml` permits self in the
 initializer clause. Tests assert exact diagnostics and use no typed annotation
 for failed compilation. Normal tests do not alter source expectations.
 
-This directory currently implements **Stage 1 only** of the two frozen Astra
-reviews dated 2026-09-15. It does not complete H1 or implement H2/H3. The harness-only `stage1_manifest.json`
+The following entry points preserve the accepted **Stage 1** boundary from the
+two frozen Astra reviews dated 2026-09-15. They do not complete H1 or implement
+H2/H3. The harness-only `stage1_manifest.json`
 registers two decisions, two positives and two semantic negatives. Collision B
 is an observed alternate owner for the collision A subject, not a third decision.
 Source/Dune controls must pass afresh before a contract run can succeed.

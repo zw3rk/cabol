@@ -191,6 +191,13 @@ class PatternMutations(unittest.TestCase):
         next(group for group in observed["bindings"] if len(group)==2 and group[0]["name"]=="n").pop()
         with self.assertRaisesRegex(ValueError,"^PATTERN_COMPILER_BINDING_PARTITION$"):
             validate_pattern_facts(facts,observed,imports)
+        observed=self.observations.fixture("pattern_additions")
+        omitted=next(r for r in facts["references"] if r["constructor"]=="Ppat_construct" and r["name"]=="Some")
+        facts["references"].remove(omitted)
+        occurrence=next(n for n in facts["raw_names"] if n["owner"]==omitted["owner"] and n["field"]==omitted["field"])
+        facts["exclusions"].append({"occurrence":occurrence,"reason":"invented_skip"})
+        with self.assertRaisesRegex(ValueError,"^PATTERN_CONTAINED_REFERENCE_REQUIRED$"):
+            validate_pattern_facts(facts,observed,imports)
 
     def test_changed_catalogue_output_is_retained_and_refused_during_preparation(self):
         from unittest import mock

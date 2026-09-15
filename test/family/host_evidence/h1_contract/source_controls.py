@@ -142,6 +142,12 @@ def prepare_source_controls(authority, scratch):
     controls = [("import_control", {"source": "import_references", "witness": "import_decisions"}), *config["fixtures"].items()]
     for key, fixture in controls:
         facts = json.loads(authority.source(fixture["witness"]).data)
+        selected_path = authority.source(fixture["source"]).repo_path
+        witness_directory = Path(authority.source(fixture["witness"]).repo_path).parent
+        # Earlier accepted witnesses use paths relative to their own directory;
+        # the pattern tranche records repository-relative paths explicitly.
+        if facts["source"] != selected_path and str(witness_directory / facts["source"]) != selected_path:
+            raise ValueError("SOURCE_WITNESS_SELECTION")
         if fixture.get("mode") == "pattern_blocker":
             source = authority.source(fixture["source"])
             directory = scratch / key

@@ -68,6 +68,17 @@ class SourceObservationControls(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "^COMPILATION_IMPORT_DIGEST: CamlinternalFormatBasics$"):
                     prepare_source_controls(self.authority, tmp)
 
+    def test_preparation_rejects_witness_for_a_different_source(self):
+        source = self.authority.source("import_decisions")
+        facts = json.loads(source.data)
+        facts["source"] = "syntax/scope_cases.ml"
+        substituted = replace(self.authority, sources=tuple(
+            (key, replace(value, data=json.dumps(facts).encode()) if key == "import_decisions" else value)
+            for key, value in self.authority.sources))
+        with tempfile.TemporaryDirectory(prefix="h1-wrong-witness-source-") as tmp:
+            with self.assertRaisesRegex(ValueError, "^SOURCE_WITNESS_SELECTION$"):
+                prepare_source_controls(substituted, tmp)
+
     def test_later_output_change_is_detected_and_empty_scratch_is_required(self):
         output = self.scratch / "scope/scope_cases.cmt"
         before = output.read_bytes()

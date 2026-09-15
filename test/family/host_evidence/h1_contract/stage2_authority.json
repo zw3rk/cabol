@@ -2,8 +2,8 @@
   "stage": 2,
   "complete_h1": false,
   "pin": {
-    "commit": "2865643f2157d3777a6696980193c25567c35a8a",
-    "tree": "726738a8deb30075674558911677d4db08ae1e14"
+    "commit": "87e665d5ee281cd8e5e9e2e8a84d2336ea2f7792",
+    "tree": "56ff3444ab980c758b6c66bdf1acbe6f5302d0ef"
   },
   "sources": {
     "scope": {
@@ -25,9 +25,9 @@
     "probe": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_probe.ml",
       "git_mode": "100644",
-      "git_oid": "ee2587912f2d0cfc4e83530c6dd0f9f825fc4cc7",
-      "sha256": "09518c8099186289f6160ad150a5fd29e00ef79483b7b1bb7e76e754f1744a18",
-      "bytes": 48647,
+      "git_oid": "158e1f493d47c52c4d0f20f5cf9d3174cb35b843",
+      "sha256": "1ea674530c73102382fe0361a859b443e88a7250bc272d47272931ce90a8cd61",
+      "bytes": 49824,
       "role": "probe"
     },
     "defaults": {
@@ -338,33 +338,33 @@
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_matrix_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "29bd3c02fc882713e08ab2f050eb3d73f85cf3f5",
-      "sha256": "fd3e4c2415c62b4168674c7e2601253fe2ba1b95ddebca89aaa7953468c85909",
-      "bytes": 432400
+      "git_oid": "e80ec33e1b061a8efa909965b594e7fd7201a50c",
+      "sha256": "e5ee0d627df0f55bc9c6cca01ccfad7c542e266218214d424afed6b3ccd75c32",
+      "bytes": 433916
     },
     "pattern_additions_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_additions_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "d786e1de3b24e411219929bec89b4a4ab50d9331",
-      "sha256": "b34c2c54b35208c2999914b0630481e45ee7fe1b99fdf0a71c00e72446b9a77c",
-      "bytes": 123027
+      "git_oid": "1d2c51178edbf2260f559e5b3a654ac9cd5da066",
+      "sha256": "0173b6e1bcce5008cc1dfa1792d07a2fe5d5e1a058af6491215e951fddd66277",
+      "bytes": 123787
     },
     "pattern_unpack_use_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_unpack_use_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "e07493e894966b6197f8f7d8eeb21c2127764c26",
-      "sha256": "27133b930542667faf2e0ceb99cf9e34f47e0482c68a26297579eab8a0f89269",
-      "bytes": 49299
+      "git_oid": "1de7bde01bf43e40fbeda7794fbba3e68bd86466",
+      "sha256": "7123dc471191c4f7dbe8ea653ce4fdd3d9d31d41691ae5c5591a1dfb0dc501eb",
+      "bytes": 49389
     },
     "pattern_scope_leaks_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_scope_leaks_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "6791c2d616e884dce66f225d1d655d3d057d4bd1",
-      "sha256": "d0482263d11000698e6b11685594f11a7819b782e189bb93c07663c27352f6f4",
-      "bytes": 115092
+      "git_oid": "c02c386de5d5091f277339cea28c5cddb36337b9",
+      "sha256": "b5d677b75963e94eb044d56d90955c84022bec8e1895737beb2d04f547d8cc04",
+      "bytes": 115411
     },
     "pattern_blocker_decisions": {
       "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_blocker_decisions.json",
@@ -386,9 +386,25 @@
       "repo_path": "test/family/host_evidence/h1_contract/stage2_predefined_shadow_decisions.json",
       "role": "witness",
       "git_mode": "100644",
-      "git_oid": "c6faa5ddcfc5806b0150dc5b2774d3c0cf2017dc",
-      "sha256": "6029e52e96960c2149a3cfa75dec8c079d94c5bda22798ec4856896d6932a3e8",
-      "bytes": 45597
+      "git_oid": "13efac5a3f681d944b38a33390892ee43e2fd705",
+      "sha256": "2b658412b09e96182628c5c5b75acc8a2b814bc5ff32adebf807355638e3119f",
+      "bytes": 46091
+    },
+    "negative_patterns": {
+      "repo_path": "test/family/host_evidence/syntax/negative_patterns.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "7581c057331acbd8bcada24075af3098b3072abe",
+      "sha256": "681a7dfe1f63916895cd5e1be318a714df436aacfbff2813c8f147b801fb5d3a",
+      "bytes": 24
+    },
+    "pattern_refusal": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_refusal.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "92168b4d5f3519f59cba5eb031d7e8eca976b7c7",
+      "sha256": "e168ab7aeb95ed1ec2f4f526a828526fe92033722cdb5e9c7c9c6be4572b612a",
+      "bytes": 215
     }
   },
   "imports": {
