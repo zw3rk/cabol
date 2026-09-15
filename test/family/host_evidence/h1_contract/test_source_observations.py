@@ -54,6 +54,18 @@ class SourceObservationControls(unittest.TestCase):
         self.assertEqual(descriptors[0]["origin"], {"source": "stdlib.mli", "span": [1602, 1639, False]})
         self.assertNotEqual(installed[0]["span"], descriptors[0]["origin"]["span"])
 
+    def test_pinned_absence_observations_are_not_typed_successes(self):
+        self.assertEqual(len(self.observations.absences), 10)
+        for absence in self.observations.absences:
+            self.assertEqual(absence.returncode, 2)
+            self.assertEqual(absence.stdout, b"")
+            self.assertTrue(absence.stderr)
+            self.assertTrue(json.loads(absence.parsed)["nodes"])
+            self.assertFalse(hasattr(absence, "typed"))
+        refused = [command for command in self.observations.commands if command.returncode == 2]
+        self.assertEqual(len(refused), 10)
+        self.assertTrue(all(not list((self.scratch / "absences" / str(index)).glob("*.cmt")) for index in range(10)))
+
 
 if __name__ == "__main__":
     unittest.main()
