@@ -30,7 +30,7 @@ class SourceObservationControls(unittest.TestCase):
         self.assertEqual(len(observations.support_units), 7)
         self.assertTrue(observations.commands)
         self.assertTrue(all(command.returncode in (0, 2) for command in observations.commands))
-        self.assertEqual(sum(command.returncode == 2 for command in observations.commands), 11)
+        self.assertEqual(sum(command.returncode == 2 for command in observations.commands), 12)
         self.assertEqual(len(observations.pattern_blockers), 1)
         self.assertFalse(any("dune" in Path(command.argv[0]).name for command in observations.commands))
         first = observations.fixture("scope")

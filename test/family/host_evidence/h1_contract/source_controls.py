@@ -41,6 +41,7 @@ class SourceObservations:
     installed_sources: tuple[tuple[str, bytes], ...]
     predefined: bytes
     absences: tuple[SourceAbsenceObservation, ...]
+    pattern_refusals: tuple[SourceAbsenceObservation, ...]
     compiler_environments: tuple[tuple[str, bytes], ...]
     pattern_blockers: tuple[tuple[str, bytes, bytes, bytes, int], ...]
     commands: tuple[CommandObservation, ...]
@@ -169,6 +170,21 @@ def prepare_source_controls(authority, scratch):
         if flags and [row["unit_name"] for row in json.loads(observation.compilation)["imports"]] != ["Predefined_no_stdlib"]:
             raise ValueError("PREDEFINED_UNEXPECTED_IMPORT")
         fixture_observations.append(observation)
+    refusal_facts = json.loads(authority.source("pattern_refusal").data)
+    source = authority.source("negative_patterns")
+    if source.repo_path != refusal_facts["source"]:
+        raise ValueError("PATTERN_REFUSAL_SOURCE")
+    directory = scratch / "pattern_refusal"
+    directory.mkdir()
+    name = Path(source.repo_path).name
+    (directory / name).write_bytes(source.data)
+    parsed = probe_run(["parse", name], directory)
+    run([ocamlc, "-w", "-a", "-color", "never", "-error-style", "short", "-c", name], directory, expected_status=2)
+    refusal = commands[-1]
+    if (refusal.stdout or refusal.stderr.decode() != refusal_facts["stderr"] or
+        any(directory.glob("*.cmt")) or any(directory.glob("*.cmo")) or any(directory.glob("*.cmi"))):
+        raise ValueError("PATTERN_OR_REFUSAL")
+    pattern_refusals = (SourceAbsenceObservation("incompatible_or_pattern", parsed, refusal.stdout, refusal.stderr, refusal.returncode),)
     absences = []
     absence_facts = json.loads(authority.source("absence_decisions").data)
     for index, spec in enumerate(absence_facts["controls"]):
@@ -202,4 +218,4 @@ def prepare_source_controls(authority, scratch):
         raise ValueError("AUTHORITY_CHANGED")
     files = tuple(CapturedFile.capture(path) for path in sorted(scratch.rglob("*")) if path.is_file())
     return SourceObservations(authority.authority_ref, scratch, tuple(fixture_observations), imported, support_units, installed_sources, predefined,
-                              tuple(absences), tuple(compiler_environments), tuple(pattern_blockers), tuple(commands), files)
+                              tuple(absences), pattern_refusals, tuple(compiler_environments), tuple(pattern_blockers), tuple(commands), files)
