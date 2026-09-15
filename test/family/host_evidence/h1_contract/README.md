@@ -78,8 +78,13 @@ regression covers this boundary. There are no expected failures.
 `--contracts` requires a controller-selected new evidence directory. Before any
 candidate is constructed, the runner retains command arguments/status, exact
 stdout/stderr, Parsetree/Typedtree/Dune observations, authority inputs, and all
-captured control/output bytes there. Existing evidence directories are refused.
-Ordinary runs never rewrite expectations.
+captured control/output bytes there. Every file, including the receipt, is written, closed and read back in a unique
+sibling `.staging-` directory first. Publication uses one native no-replace
+directory rename: Darwin `renameatx_np(RENAME_EXCL)` or Linux
+`renameat2(RENAME_NOREPLACE)`. Unsupported platforms fail explicitly. Existing
+directories, symlinks, and destinations created during staging are never replaced.
+Failed writes or validation remove staging and leave the final path absent, so
+the same destination can be retried. Ordinary runs never rewrite expectations.
 It refuses product-gap modes because Stage 2 product projection/classification
 has not been implemented. The inherited `product_adapter.py` placeholder is not
 called or counted. The earlier R3/R4 contracts remain unchanged pending the
