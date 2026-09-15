@@ -478,15 +478,57 @@ let environment source env =
 
 let typed file =
   Compmisc.init_path ();
+  let tree = (Cmt_format.read_cmt file).cmt_annots in
+  let walk iterator = match tree with
+    | Cmt_format.Implementation tree -> iterator.Tast_iterator.structure iterator tree
+    | Cmt_format.Interface tree -> iterator.Tast_iterator.signature iterator tree
+    | _ -> failwith "complete CMT/CMTI required" in
+  let base = Tast_iterator.default_iterator in
+  let bindings = ref [] in
+  let binding namespace id name =
+    bindings := (id,obj ["namespace",str namespace; "name",str name.txt;
+      "source",str name.loc.Location.loc_start.Lexing.pos_fname; "span",span name.loc]) :: !bindings in
+  let collect_pattern : type k. Tast_iterator.iterator -> k Typedtree.general_pattern -> unit = fun self p ->
+    (match p.Typedtree.pat_desc with
+     | Typedtree.Tpat_var (id,n,_) ->
+         let unpack = List.exists (function Typedtree.Tpat_unpack,_,_ -> true | _ -> false) p.pat_extra in
+         binding (if unpack then "module" else "value") id n
+     | Typedtree.Tpat_alias (_,id,n,_) -> binding "value" id n
+     | _ -> ()); base.pat self p in
+  walk {base with pat=collect_pattern; expr=(fun self e ->
+    (match e.Typedtree.exp_desc with
+     | Typedtree.Texp_for (id,p,_,_,_,_) ->
+         (match p.ppat_desc with Ppat_var n -> binding "value" id n | _ -> failwith "FOR_VARIABLE_PATTERN")
+     | _ -> ()); base.expr self e)};
+  let occurrences = function
+    | Path.Pident id -> arr (List.filter_map (fun (other,row) -> if Ident.same id other then Some row else None) (List.rev !bindings))
+    | Path.Pdot _ | Path.Papply _ | Path.Pextra_ty _ -> "[]" in
   let rows = ref [] in
-  let observe ?(namespace="value") constructor loc name path declaration env =
+  let emit namespace constructor loc name path declaration env binding_occurrences =
     rows := obj ["constructor",str constructor; "span",span loc; "name",str (lid name.txt);
-      "token",span name.loc; "path",str (Path.name path); "declaration",located declaration;
+      "token",span name.loc; "path",path; "declaration",located declaration;
       "namespace",str namespace;
+      "binding_occurrences",binding_occurrences;
       "environment",environment name.loc.Location.loc_start.Lexing.pos_fname env] :: !rows
   in
-  let base = Tast_iterator.default_iterator in
+  let observe ?(namespace="value") constructor loc name path declaration env =
+    emit namespace constructor loc name (str (Path.name path)) declaration env (occurrences path) in
+  let descriptor namespace constructor loc name declaration env =
+    emit namespace constructor loc name "null" declaration env "[]" in
   let restored env = Envaux.env_of_only_summary env in
+  let observe_pattern : type k. Tast_iterator.iterator -> k Typedtree.general_pattern -> unit = fun self p ->
+    (match p.Typedtree.pat_desc with
+     | Typedtree.Tpat_construct (n,d,_,_) -> descriptor "constructor" "Tpat_construct" p.pat_loc n d.Types.cstr_loc p.pat_env
+     | Typedtree.Tpat_record (fields,_) -> List.iter (fun (n,d,_) ->
+         descriptor "record_label" "Tpat_record" p.pat_loc n d.Types.lbl_loc p.pat_env) fields
+     | _ -> ());
+    List.iter (fun (extra,loc,_) -> match extra with
+      | Typedtree.Tpat_type (path,n) -> observe ~namespace:"type" "Tpat_type" loc n path
+          (Env.find_type path (restored p.pat_env)).Types.type_loc p.pat_env
+      | Typedtree.Tpat_open (path,n,env) -> observe ~namespace:"module" "Tpat_open" loc n path
+          (Env.find_module path (restored env)).Types.md_loc env
+      | _ -> ()) p.pat_extra;
+    base.pat self p in
   let iterator = {base with expr = (fun self e ->
     (match e.Typedtree.exp_desc with
      | Typedtree.Texp_ident (p,n,d) -> observe "Texp_ident" e.exp_loc n p d.Types.val_loc e.exp_env
@@ -497,7 +539,14 @@ let typed file =
      | Typedtree.Texp_instvar (_,p,n) -> observe ~namespace:"instance_variable" "Texp_instvar" e.exp_loc
          {n with txt=Longident.Lident n.txt} p (Env.find_value p (restored e.exp_env)).Types.val_loc e.exp_env
      | Typedtree.Texp_new (p,n,d) -> observe ~namespace:"class" "Texp_new" e.exp_loc n p d.Types.cty_loc e.exp_env
+     | Typedtree.Texp_construct (n,d,_) -> descriptor "constructor" "Texp_construct" e.exp_loc n d.Types.cstr_loc e.exp_env
+     | Typedtree.Texp_field (_,n,d) -> descriptor "record_label" "Texp_field" e.exp_loc n d.Types.lbl_loc e.exp_env
+     | Typedtree.Texp_setfield (_,n,d,_) -> descriptor "record_label" "Texp_setfield" e.exp_loc n d.Types.lbl_loc e.exp_env
+     | Typedtree.Texp_record {fields;_} -> Array.iter (function
+         | d,Typedtree.Overridden (n,_) -> descriptor "record_label" "Texp_record" e.exp_loc n d.Types.lbl_loc e.exp_env
+         | _,Typedtree.Kept _ -> ()) fields
      | _ -> ()); base.expr self e);
+    pat=observe_pattern;
     module_expr = (fun self m ->
       (match m.Typedtree.mod_desc with
        | Typedtree.Tmod_ident (p,n) -> observe ~namespace:"module" "Tmod_ident" m.mod_loc n p
@@ -517,10 +566,7 @@ let typed file =
        | Typedtree.Ttyp_package k -> observe ~namespace:"module_type" "Ttyp_package" t.ctyp_loc k.pack_txt k.pack_path
            (Env.find_modtype k.pack_path (restored t.ctyp_env)).Types.mtd_loc t.ctyp_env
        | _ -> ()); base.typ self t)} in
-  (match (Cmt_format.read_cmt file).cmt_annots with
-   | Cmt_format.Implementation tree -> iterator.structure iterator tree
-   | Cmt_format.Interface tree -> iterator.signature iterator tree
-   | _ -> failwith "complete CMT/CMTI required");
+  walk iterator;
   print_endline (arr (List.rev !rows))
 
 let imports file =

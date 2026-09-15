@@ -19,8 +19,8 @@ class TypedAssociations(unittest.TestCase):
         observed = observe_source(self.probe, HERE / "syntax/pattern_additions.ml", self.scratch)
         use = selected_typed_use(observed, "structure/7/binding/0/rhs/case/0/rhs", "Pexp_ident", "n", "Texp_ident")
         self.assertEqual(use["binding_occurrences"], [
-            {"namespace": "value", "name": "n", "source": "pattern_additions.ml", "span": [367,368,False]},
-            {"namespace": "value", "name": "n", "source": "pattern_additions.ml", "span": [376,377,False]}])
+            {"namespace": "value", "name": "n", "source": "pattern_additions.ml", "span": [382,383,False]},
+            {"namespace": "value", "name": "n", "source": "pattern_additions.ml", "span": [391,392,False]}])
 
     def test_shadowed_same_name_is_excluded_by_compiler_identity(self):
         observed = observe_source(self.probe, HERE / "syntax/scope_cases.ml", self.scratch)
@@ -33,8 +33,8 @@ class TypedAssociations(unittest.TestCase):
 
     def test_record_label_and_receiver_have_distinct_compiler_descriptors(self):
         observed = observe_source(self.probe, HERE / "syntax/application_cases.ml", self.scratch)
-        receiver = selected_typed_use(observed, "structure/15/binding/0/rhs/body/callee/receiver", "Pexp_ident", "direct", "Texp_ident")
-        label = selected_typed_use(observed, "structure/15/binding/0/rhs/body/callee", "Pexp_field", "evaluate", "Texp_field", field="label")
+        receiver = selected_typed_use(observed, "structure/14/binding/0/rhs/body/callee/receiver", "Pexp_ident", "direct", "Texp_ident")
+        label = selected_typed_use(observed, "structure/14/binding/0/rhs/body/callee", "Pexp_field", "evaluate", "Texp_field", field="label")
         self.assertEqual(label["namespace"], "record_label")
         self.assertNotEqual(label["token"], receiver["token"])
         self.assertNotEqual(label["declaration"], receiver["declaration"])
