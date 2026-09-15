@@ -9,6 +9,7 @@ SCOPE_MUTATIONS = {
     "S2-SCOPE-EARLY-ENVIRONMENT": ("environments", ("ordered_delta_ids",)),
     "S2-SCOPE-WRONG-PROOF-EVENT": ("references", ("result", "proof", 0, "event_id")),
     "S2-IMPORT-FABRICATED-SOURCE-ANCHOR": ("declarations", ("origin", "descriptor", "installed_source")),
+    "S2-DEFAULTS-SHADOWED-OUTER": ("references", ("result", "target")),
 }
 
 
@@ -23,8 +24,9 @@ def node_at(wire, path):
     return only([node for node in wire["nodes"] if node["path"] == source_edges(path)])
 
 
-def selected_reference(wire):
-    node = node_at(wire, "structure/2/binding/0/rhs/body")
+def selected_reference(wire, mutation):
+    path = "structure/2/binding/0/rhs/parameter/1/default" if mutation == "S2-DEFAULTS-SHADOWED-OUTER" else "structure/2/binding/0/rhs/body"
+    node = node_at(wire, path)
     return only([row for row in wire["references"] if row["occurrence"] == node["id"]])
 
 
@@ -39,8 +41,8 @@ def mutate_source_fact(certificate, mutation):
     if mutation not in SCOPE_MUTATIONS:
         raise ValueError("UNREGISTERED_SOURCE_MUTATION")
     wire = certificate.wire()
-    reference = selected_reference(wire)
-    if mutation == "S2-SCOPE-SHADOWED-OUTER":
+    reference = selected_reference(wire, mutation)
+    if mutation in ("S2-SCOPE-SHADOWED-OUTER", "S2-DEFAULTS-SHADOWED-OUTER"):
         owner = node_at(wire, "structure/0/binding/0/pattern")["id"]
         alternate = only([d for d in wire["declarations"] if d["origin"]["kind"] == "source" and d["origin"]["owner"] == owner])
         reference["result"]["target"] = alternate["id"]
@@ -90,7 +92,7 @@ def assert_source_one_fact(before, after, mutation):
     if mutation not in SCOPE_MUTATIONS:
         raise ValueError("UNREGISTERED_SOURCE_MUTATION")
     a, b = before.wire(), after.wire()
-    reference = selected_reference(a)
+    reference = selected_reference(a, mutation)
     table, path = SCOPE_MUTATIONS[mutation]
     target_id = selected_import_declaration(a)["id"] if table == "declarations" else reference["environment"] if table == "environments" else reference["id"]
     index = only([i for i, row in enumerate(a[table]) if row["id"] == target_id])
