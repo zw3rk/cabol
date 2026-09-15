@@ -56,7 +56,7 @@ let strict allowed xs = let names=List.map fst xs in if List.length names<>List.
 let edge_of_json j = let* xs=obj j in let* ()=strict ["kind";"name";"index"] xs in match List.assoc_opt "kind" xs,List.assoc_opt "name" xs,List.assoc_opt "index" xs with Some(`String "field"),Some(`String n),None->Ok(Field n)|Some(`String "element"),Some(`String n),Some(`Int i) when i>=0->Ok(Element(n,i))|_->failf "invalid edge"
 let path_of_json j = let* xs=list j in let rec loop acc=function []->Ok(List.rev acc)|x::tl->let* e=edge_of_json x in loop(e::acc)tl in loop [] xs
 let span_of_json j = let* xs=obj j in let* ()=strict ["start_byte";"end_byte";"ghost"] xs in let* a=int_field "start_byte" j in let* b=int_field "end_byte" j in let* g=bool_field "ghost" j in if a<0||b<a then failf "invalid span" else Ok{start_byte=a;end_byte=b;ghost=g}
-let source_of_json j = let* xs=obj j in let* ()=strict ["repo_path";"git_mode";"git_oid";"sha256";"bytes"] xs in let* p=string_field "repo_path" j in let* m=string_field "git_mode" j in let* o=string_field "git_oid" j in let* h=string_field "sha256" j in let* b=int_field "bytes" j in if b<0 then failf "negative bytes" else Ok{repo_path=p;git_mode=m;git_oid=o;sha256=h;bytes=b}
+let source_of_json j = let* xs=obj j in let* ()=strict ["repo_path";"git_mode";"git_oid";"sha256";"bytes"] xs in let* p=string_field "repo_path" j in let* m=string_field "git_mode" j in let* o=string_field "git_oid" j in let* h=string_field "sha256" j in let* b=int_field "bytes" j in let hex n x=String.length x=n && String.for_all (function '0'..'9'|'a'..'f'|'A'..'F' -> true | _ -> false) x in if b<0 || not(List.mem m ["100644";"100755"]) || not(hex 40 o) || not(hex 64 h) then failf "invalid trusted source" else Ok{repo_path=p;git_mode=m;git_oid=o;sha256=h;bytes=b}
 let get name xs = Option.value ~default:`Null (List.assoc_opt name xs)
 let digest_field name j =
   let* s = string_field name j in
@@ -98,6 +98,7 @@ let decl_origin_of_json j =
   | _ -> failf "invalid declaration origin"
 let declaration_of_json j =
   let* xs=obj j in let* ()=strict ["id";"namespace";"name";"origin";"binding_group";"declared_type"] xs in
+  let* ()=match List.assoc_opt "declared_type" xs with None->failf "missing field declared_type"|Some _->Ok () in
   let* id=digest_field "id" j in let* ns=string_field "namespace" j in
   let* name=string_field "name" j in let* origin=decl_origin_of_json (get "origin" xs) in
   let* binding_group=digest_field "binding_group" j in
@@ -118,7 +119,7 @@ let application_of_json j =
   let* args=list(get "arguments" xs) in
   let* arguments=Result_ext.map_list (fun arg -> let* ys=obj arg in let* ()=strict ["position";"label";"expression"] ys in let* position=int_field "position" arg in if position<0 then failf "negative argument position" else let* label=string_field "label" arg in let* expression=node_of_json(get "expression" ys) in Ok {position;label;expression}) args in
   let* environment=digest_field "environment" j in let* callee_resolution=resolution_of_json(get "callee_resolution" xs) in Ok {node;callee;arguments;environment;callee_resolution}
-let obligation_of_json j = let* xs=obj j in let* ()=strict ["id";"node";"kind";"detail"] xs in let* id=digest_field "id" j in let* node=node_of_json(get "node" xs) in let* kind=string_field "kind" j in let* detail=string_field "detail" j in Ok {id;node;kind;detail}
+let obligation_of_json j = let* xs=obj j in let* ()=strict ["id";"node";"kind";"detail"] xs in let* id=digest_field "id" j in let* node=node_of_json(get "node" xs) in let* kind=string_field "kind" j in let* ()=if kind="lexical-resolution" then Ok () else failf "invalid obligation kind" in let* detail=string_field "detail" j in Ok {id;node;kind;detail}
 let host_of_json j =
   let* xs=obj j in let* ()=strict ["schema";"source";"host_id";"nodes";"pattern_occurrences";"declarations";"applications";"obligations"] xs in
   let* schema=string_field "schema" j in let* source=source_of_json(get "source" xs) in let* host_id=digest_field "host_id" j in

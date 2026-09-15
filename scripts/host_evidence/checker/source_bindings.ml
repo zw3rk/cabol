@@ -33,35 +33,59 @@ let check_node_id host node =
   if node.Wire.host <> host.Wire.host_id then Error "node belongs to another host"
   else Ok ()
 
+let path_key n = Wire.path_to_string n.Wire.path
+let same_span a b = a.Wire.start_byte = b.Wire.start_byte && a.Wire.end_byte = b.Wire.end_byte && a.Wire.ghost = b.Wire.ghost
+
 let check_edges host =
   let by_path = Hashtbl.create (List.length host.Wire.nodes) in
+  let duplicate = ref None in
   List.iter (fun (syntax : Wire.syntax_node) ->
-    Hashtbl.replace by_path (Wire.path_to_string syntax.Wire.node.Wire.path) syntax.Wire.node)
+    let key = path_key syntax.Wire.node in
+    if Hashtbl.mem by_path key then duplicate := Some key
+    else Hashtbl.add by_path key syntax.Wire.node)
     host.Wire.nodes;
-  let expected_child parent edge =
-    let path = parent.Wire.path @ [edge] in
-    match Hashtbl.find_opt by_path (Wire.path_to_string path) with
-    | None -> None
-    | Some child -> Some (Identity.node_id ~host:child.Wire.host child.Wire.path
-                            ~constructor:child.Wire.constructor child.Wire.span)
-  in
-  let rec check_nodes = function
-    | [] -> Ok ()
-    | (syntax : Wire.syntax_node) :: rest ->
-        let rec check_children = function
-          | [] -> check_nodes rest
-          | (edge, child_id) :: children ->
-              (match expected_child syntax.Wire.node edge with
-               | Some expected when expected = child_id -> check_children children
-               | Some _ -> Error "child identity mismatch"
-               | None -> Error "child edge points to a missing node")
-        in
-        check_children syntax.Wire.children
-  in
-  check_nodes host.Wire.nodes
+  match !duplicate with
+  | Some key -> Error ("duplicate syntax node " ^ key)
+  | None ->
+      let expected_child parent edge =
+        let path = parent.Wire.path @ [edge] in
+        match Hashtbl.find_opt by_path (String.concat "/" (List.map Wire.edge_to_string path)) with
+        | None -> None
+        | Some child -> Some (Identity.node_id ~host:child.Wire.host child.Wire.path
+                                ~constructor:child.Wire.constructor child.Wire.span)
+      in
+      let rec check_nodes = function
+        | [] -> Ok ()
+        | (syntax : Wire.syntax_node) :: rest ->
+            let seen = Hashtbl.create 7 in
+            let rec check_children = function
+              | [] -> check_nodes rest
+              | (edge, child_id) :: children ->
+                  let ek = Wire.edge_to_string edge in
+                  if Hashtbl.mem seen ek then Error ("duplicate child edge " ^ ek)
+                  else (Hashtbl.add seen ek (); match expected_child syntax.Wire.node edge with
+                    | Some expected when expected = child_id -> check_children children
+                    | Some _ -> Error "child identity mismatch"
+                    | None -> Error "child edge points to a missing node")
+            in check_children syntax.Wire.children
+      in check_nodes host.Wire.nodes
+
+let check_ref ~source ~host by_path (n : Wire.node_ref) =
+  if n.Wire.host <> host.Wire.host_id then Error "reference host mismatch"
+  else if n.Wire.span.Wire.start_byte < 0 || n.Wire.span.Wire.end_byte > source.Wire.bytes
+  then Error "reference span outside source"
+  else match Hashtbl.find_opt by_path (path_key n) with
+    | None -> Error "orphan node reference"
+    | Some expected when expected.Wire.constructor = n.Wire.constructor && same_span expected.Wire.span n.Wire.span -> Ok ()
+    | Some _ -> Error "node reference facts mismatch"
 
 let check ~source ~report =
+  let* root = obj report in
+  let* () = strict ["schema";"hosts"] root in
+  let* () = match List.assoc_opt "schema" root with Some (`String "host-evidence-bundle-v1") -> Ok () | _ -> Error "invalid bundle schema" in
+  let* () = match List.assoc_opt "hosts" root with Some (`List xs) when xs <> [] -> Ok () | _ -> Error "missing or empty hosts" in
   let* host = supplied_host ~source report in
+  let* () = if host.Wire.schema = "host-evidence-v1" then Ok () else Error "invalid host schema" in
   let* () = check_source_identity source host in
   let* () =
     let rec loop = function
@@ -73,6 +97,18 @@ let check ~source ~report =
     loop host.Wire.nodes
   in
   let* () = check_edges host in
+  let by_path = Hashtbl.create (List.length host.Wire.nodes) in
+  List.iter (fun (syntax : Wire.syntax_node) -> Hashtbl.replace by_path (path_key syntax.Wire.node) syntax.Wire.node) host.Wire.nodes;
+  let* () = Result_ext.map_list (fun (syntax : Wire.syntax_node) ->
+    let* () = check_ref ~source ~host by_path syntax.Wire.node in
+    Result_ext.map_list (fun (_edge, child) -> if List.exists (fun (s:Wire.syntax_node) -> Identity.node_id ~host:s.Wire.node.Wire.host s.Wire.node.Wire.path ~constructor:s.Wire.node.Wire.constructor s.Wire.node.Wire.span = child) host.Wire.nodes then Ok () else Error "orphan child id") syntax.Wire.children) host.Wire.nodes in
+  let* () = Result_ext.map_list (fun (occ : Wire.pattern_occurrence) -> if List.exists (fun (s:Wire.syntax_node) -> path_key s.Wire.node = path_key occ.Wire.node) host.Wire.nodes then Ok () else Error "orphan occurrence node") host.Wire.occurrences in
+  let declaration_ids = Hashtbl.create (List.length host.Wire.declarations) in
+  let* () = Result_ext.map_list (fun (d : Wire.declaration) ->
+    if String.length d.Wire.id <> 64 || Hashtbl.mem declaration_ids d.Wire.id then Error "duplicate or invalid declaration id"
+    else (Hashtbl.add declaration_ids d.Wire.id (); let* () = match d.Wire.origin with Wire.Source x -> let* () = check_ref ~source ~host by_path x.owner_node in Result_ext.map_list (fun n -> check_ref ~source ~host by_path n) x.name_occurrences | Wire.Imported_signature _ -> Ok () in match d.Wire.declared_type with None -> Ok () | Some n -> check_ref ~source ~host by_path n)) host.Wire.declarations in
+  let app_ids = Hashtbl.create (List.length host.Wire.applications) in
+  let* () = Result_ext.map_list (fun (a : Wire.application) -> let app_key = path_key a.Wire.node in if Hashtbl.mem app_ids app_key then Error "duplicate application node" else (Hashtbl.add app_ids app_key (); let* () = check_ref ~source ~host by_path a.Wire.node in let* () = check_ref ~source ~host by_path a.Wire.callee in Result_ext.map_list (fun (arg:Wire.argument) -> check_ref ~source ~host by_path arg.Wire.expression) a.Wire.arguments) host.Wire.applications in
   let root = Filename.concat
       (Sys.getenv_opt "HOST_EVIDENCE_SOURCE_ROOT" |> Option.value ~default:".")
       source.Wire.repo_path in

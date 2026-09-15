@@ -1039,6 +1039,9 @@ test-live-d123-composition: ## Verify forty production routes through retained D
 test-live-d123-observation: ## Verify evaluator process evidence retention without an archive build
 	@timeout --kill-after=10s 120 dune exec -j 1 test/family/test_live_d123_composition.exe -- -runner sequential -only-test 'live-d123-composition:29:vector success retains exact process evidence' -only-test 'live-d123-composition:30:vector signal retains evidence without becoming rejection' -only-test 'live-d123-composition:31:vector missing program retains failure evidence'
 
+# H1 host-evidence commands are file-independent and cannot be bypassed by a same-named file.
+.PHONY: host-evidence-build test-host-evidence-syntax test-host-evidence-scope test-host-evidence-dune test-host-evidence-checker test-host-evidence-mutations host-evidence-generate host-evidence-verify test-host-evidence-reproducibility host-evidence-seal
+
 # Both retained routes execute serial/serial, serial/eight and eight/eight pairs.
 test-live-d123-composition-focused: ## Verify retained Karda FC00 and CardaLog FC04 R5
 	@$(MAKE) test-live-d123-composition D123_TEST_ARGS='-only-test "live-d123-composition:12:r4 identity karda fc00" -only-test "live-d123-composition:13:r4 identity cardalog fc04"'

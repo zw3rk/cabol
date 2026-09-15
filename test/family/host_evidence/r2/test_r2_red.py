@@ -44,4 +44,17 @@ class R2Red(unittest.TestCase):
  def test_nonhex_ids(self):
   def m(v):v['hosts'][0]['applications'][0]['node']['host']='nothex'
   self.assert_both(m)
+
+ def test_unknown_host_schema(self):
+  def m(v):v['hosts'][0]['schema']='invented-host-schema'
+  self.assert_both(m)
+ def test_duplicate_host(self):
+  def m(v):v['hosts'].append(copy.deepcopy(v['hosts'][0]))
+  self.assert_both(m)
+ def test_bad_declared_type_reference(self):
+  def m(v):
+   for d in v['hosts'][0]['declarations']:
+    if d.get('declared_type') is not None:d['declared_type']['constructor']='forged';return
+  self.assert_both(m)
+
 if __name__ == '__main__': unittest.main()
