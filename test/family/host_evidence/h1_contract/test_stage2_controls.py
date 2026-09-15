@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+import json
 
 from stage2_controls import compile_probe, observe_source, observe_absence, selected_typed_use
 
@@ -39,6 +40,11 @@ class ScopeCompilerControls(unittest.TestCase):
 
     def test_independent_iterator_inventory_covers_the_addressed_tree(self):
         self.assertEqual(self.observed["parse"]["addressed_coverage"], self.observed["parse"]["iterator_coverage"])
+
+    def test_all_reviewed_scope_targets_and_full_source_environments(self):
+        from stage2_controls import validate_reviewed_scope
+        facts = json.loads((HERE / "stage2_scope_decisions.json").read_bytes())
+        validate_reviewed_scope(facts, self.observed)
 
 
 class PatternCompilerControls(unittest.TestCase):
