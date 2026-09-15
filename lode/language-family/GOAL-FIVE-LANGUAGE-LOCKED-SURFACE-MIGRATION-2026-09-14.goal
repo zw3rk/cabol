@@ -32,9 +32,14 @@ inside this repository. Do not count historical reviews, receipts, archived
 evidence, or files under a documented legacy fence as live canonical programs.
 
 The user's 2026-09-14 lock authorizes the breaking FC01 surface replacements
-recorded in the authority document. It does not authorize unrelated removals.
-A supported positive behavior may be removed only with explicit user approval
-after a reviewed migration record states the exact behavior and evidence.
+recorded in the authority document. The user's 2026-09-15 direction confirms
+that none of these languages or routes has been released and that backward
+compatibility is not required. Replace old syntax, APIs, fixtures, and routes
+directly. Do not add compatibility aliases, legacy parser branches, adapters,
+or deprecated entry points. Still preserve each supported contract behavior in
+the canonical replacement unless the user separately approves removing that
+behavior. The migration ledger proves this coverage; it does not require the
+old spelling or route to remain executable.
 
 READ FIRST
 
@@ -352,7 +357,9 @@ and Unit-result vectors.
 Obtain a fresh Astra xhigh integrated review of the shared substrate plus all
 five FC01 verticals. Fix findings in their owning lane or controller package,
 rerun affected gates, and repeat review until clear. FC01 success does not
-authorize removal of older routes and does not complete this goal.
+complete this goal. Retire an older route after the migration ledger proves
+that every supported behavior and source consumer it owns has moved to the
+canonical replacement.
 
 STAGE 4 - COMPLETE THE SUPPORTED CORPUS
 
@@ -395,10 +402,11 @@ to a locked contract goes to the user with exact evidence.
 
 STAGE 5 - ROUTE RETIREMENT
 
-Do not remove an executable public route until every supported positive behavior
-it owns has a passing replacement or an expressly approved removal. Retained
-negative and legacy inputs need passing diagnostic-only evidence. Historical
-evidence remains historical and does not count as a replacement.
+Remove each obsolete public route after every supported positive behavior it
+owns has a passing canonical replacement or an expressly approved removal.
+Backward-compatible aliases and adapters are not required. Retained negative
+and legacy inputs need passing diagnostic-only evidence. Historical evidence
+remains historical and does not count as a replacement.
 
 For every language:
 
@@ -407,11 +415,10 @@ For every language:
 2. Remove or seal token scanners, filename switches, comment switches,
    declaration switches, exact-policy recognizers, fallback compilers, and
    direct product lowerers that bypass the canonical checked route.
-3. Keep a migration reader only when it always returns a stable located
-   retirement diagnostic and cannot return or publish an artifact through CLI
-   or API entry points.
-4. Preserve installed API compatibility only where it does not expose a hidden
-   source route. Record any approved API break and migrate its clients.
+3. Keep a migration reader only when its diagnostic is needed to prove that an
+   old source cannot reach compilation or publication. Otherwise remove it.
+4. Break obsolete installed APIs directly and migrate every in-repository
+   client to the one canonical interface. Do not retain compatibility wrappers.
 
 Run an Astra xhigh review before the first route removal and after the complete
 route-retirement package. Review the migration ledger, replacements, removals,
