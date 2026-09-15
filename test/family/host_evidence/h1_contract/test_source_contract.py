@@ -34,6 +34,20 @@ class SourceContract(unittest.TestCase):
         self.assertTrue(any("compiler_probe" in command.argv[0] and "typed" in command.argv for command in self.s.observations.commands))
         self.assertFalse(any("host_evidence_main" in arg for command in self.s.observations.commands for arg in command.argv))
 
+    def test_selected_typed_environment_is_required_and_exact(self):
+        from dataclasses import replace
+        from identities import canonical
+        subject, fact = self.subject["subject_id"], self.subject["fact_id"]
+        for change in ("missing", "extra"):
+            typed = json.loads(self.s.observations.typed)
+            if change == "missing":
+                del typed["environment"]
+            else:
+                typed["environment"].append({"name": "selected", "declaration": [33, 41, False]})
+            observations = replace(self.s.observations, typed=canonical(typed))
+            self.assertEqual(check_source(self.s.authority, observations, self.s.positive, subject),
+                             Rejected("semantic", "SOURCE_CONTROL_MISMATCH", subject, fact))
+
     def test_unselected_declaration_is_authenticated(self):
         wire = self.s.positive.wire()
         row = next(row for row in wire["declarations"] if row["name"] == "other")

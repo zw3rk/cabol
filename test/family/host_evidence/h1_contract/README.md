@@ -6,8 +6,9 @@ registers two decisions, two positives and two semantic negatives. Collision B
 is an observed alternate owner for the collision A subject, not a third decision.
 Source/Dune controls must pass afresh before a contract run can succeed.
 
-The fixture authority is Git commit `8e60889f010594c2d4bfd19ad3d0b0fae6e0f7ef`,
-which follows the clean worktree base `9b62e014758005b16a6bd4fc1dc8c59af9ac1e54`.
+The fixture authority is Git commit `b785f87c0a17d97e4984c4339e9bb1c9fac0b561`,
+which includes the reviewed environment-probe correction after the initial red
+fixture checkpoint `8e60889f010594c2d4bfd19ad3d0b0fae6e0f7ef` and clean worktree base `9b62e014758005b16a6bd4fc1dc8c59af9ac1e54`.
 It adds the direct-use fixture, independent compiler-libs probe, isolated Dune
 project/workspace, and three red boundary regressions. The separate authority manifest `fixtures.json` pins its
 exact tree, every selected source/support mode and blob, byte length and digest,
@@ -16,7 +17,9 @@ decisions are held outside the candidate. Ordinary runs never update them.
 
 `prepare_controls` runs before the candidate builder. It materializes only the
 explicit source mapping, compiles the independent probe, checks its Parsetree
-and CMT observations against all three binding anchors, builds the two named
+and CMT observations against all three binding anchors, including the complete
+local-value environment summary at the selected RHS (direct and other, with
+selected absent), builds the two named
 collision library archives with Dune `-j1`, reads Dune rules/printenv, and observes
 CMI unit names and actual bytes. Every process has a 10-second compiler or
 60-second Dune limit. Source/control/output snapshots are checked again during

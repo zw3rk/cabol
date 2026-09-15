@@ -3,8 +3,8 @@
   "complete_h1": false,
   "scope": "Only direct reference and collision A ownership pairs; later H1 stages and H2/H3 remain deferred.",
   "pin": {
-    "commit": "8e60889f010594c2d4bfd19ad3d0b0fae6e0f7ef",
-    "tree": "74d090346b42a4255182230e5abc0aa690973912"
+    "commit": "b785f87c0a17d97e4984c4339e9bb1c9fac0b561",
+    "tree": "84a1ac894101074db1919b3bb6edaeb1409f3a63"
   },
   "sources": {
     "direct": {
@@ -24,9 +24,9 @@
       "role": "probe",
       "identity": {
         "git_mode": "100644",
-        "git_oid": "87046cd1b22e1003c8113a44c73b309d86a07e98",
-        "sha256": "87b44cf84861cd405c3f03dab523df1dfb02e4316047a33f3be33a72ce7aa0a5",
-        "bytes": 2715
+        "git_oid": "16467db84d7d61b0b5254da9542c5dd272f21075",
+        "sha256": "38ba6a8bfde224d91f814cec60904e777b590fc2ea0afdd3b791904fc1295d7c",
+        "bytes": 4196
       }
     },
     "project": {
@@ -114,7 +114,7 @@
     }
   },
   "witnesses": {
-    "source_facts.json": "ee4c5dbde639c2eee0e33328fdb2da29aba332ea695682fe9bc50501b44027ec",
+    "source_facts.json": "d2f4c058795bb6325308ae5a36edb851e755b3957a384eabe4508c3f55c70003",
     "decisions.json": "0606c581c575a6f6e7a9f80d115b1db968b8e60ec7f168a231f07790701fc278"
   },
   "subjects": [

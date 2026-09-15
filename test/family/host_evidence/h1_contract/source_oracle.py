@@ -18,7 +18,7 @@ from checker_contract import Accepted, Rejected
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-PIN = "8e60889f010594c2d4bfd19ad3d0b0fae6e0f7ef"
+PIN = "b785f87c0a17d97e4984c4339e9bb1c9fac0b561"
 
 
 def sha(data):
