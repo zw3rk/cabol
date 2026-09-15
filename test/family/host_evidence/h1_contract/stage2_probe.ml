@@ -500,24 +500,36 @@ let typed file =
   let base = Tast_iterator.default_iterator in
   let bindings = ref [] in
   let binding namespace id name =
-    bindings := (id,obj ["namespace",str namespace; "name",str name.txt;
+    bindings := (namespace,id,obj ["namespace",str namespace; "name",str name.txt;
       "source",str name.loc.Location.loc_start.Lexing.pos_fname; "span",span name.loc]) :: !bindings in
   let collect_pattern : type k. Tast_iterator.iterator -> k Typedtree.general_pattern -> unit = fun self p ->
+    (* The compiler can represent an unpack binder as an alias, not a variable.
+       Its explicit unpack annotation identifies the source module namespace. *)
+    let is_unpack extra = List.exists (function Typedtree.Tpat_unpack,_,_ -> true | _ -> false) extra in
+    let namespace = if is_unpack p.Typedtree.pat_extra then "module" else "value" in
     (match p.Typedtree.pat_desc with
-     | Typedtree.Tpat_var (id,n,_) ->
-         let unpack = List.exists (function Typedtree.Tpat_unpack,_,_ -> true | _ -> false) p.pat_extra in
-         binding (if unpack then "module" else "value") id n
-     | Typedtree.Tpat_alias (_,id,n,_) -> binding "value" id n
+     | Typedtree.Tpat_var (id,n,_) -> binding namespace id n
+     | Typedtree.Tpat_alias (child,id,n,_) ->
+         binding (if is_unpack child.pat_extra then "module" else namespace) id n
      | Typedtree.Tpat_construct (_,_,_,Some (ids,_)) -> List.iter (fun n ->
          binding "type" n.txt {n with txt=Ident.name n.txt}) ids
      | _ -> ()); base.pat self p in
-  walk {base with pat=collect_pattern; expr=(fun self e ->
+  let collect_case : type k. Tast_iterator.iterator -> k Typedtree.case -> unit = fun self c ->
+    (* Effect continuations are stored separately from the Typedtree pattern.
+       Read their own compiler identifier and descriptor, never a name match. *)
+    Option.iter (fun id ->
+      let env = Envaux.env_of_only_summary c.c_rhs.exp_env in
+      let descriptor = Env.find_value (Path.Pident id) env in
+      binding "value" id {Location.txt=Ident.name id; loc=descriptor.Types.val_loc}) c.c_cont;
+    base.case self c in
+  walk {base with pat=collect_pattern; case=collect_case; expr=(fun self e ->
     (match e.Typedtree.exp_desc with
      | Typedtree.Texp_for (id,p,_,_,_,_) ->
          (match p.ppat_desc with Ppat_var n -> binding "value" id n | _ -> failwith "FOR_VARIABLE_PATTERN")
      | _ -> ()); base.expr self e)};
-  let occurrences = function
-    | Path.Pident id -> arr (List.filter_map (fun (other,row) -> if Ident.same id other then Some row else None) (List.rev !bindings))
+  let occurrences namespace = function
+    | Path.Pident id -> arr (List.filter_map (fun (space,other,row) ->
+        if space=namespace && Ident.same id other then Some row else None) (List.rev !bindings))
     | Path.Pdot _ | Path.Papply _ | Path.Pextra_ty _ -> "[]" in
   let rows = ref [] in
   let emit namespace constructor loc name path declaration env binding_occurrences =
@@ -528,7 +540,7 @@ let typed file =
       "environment",environment name.loc.Location.loc_start.Lexing.pos_fname env] :: !rows
   in
   let observe ?(namespace="value") constructor loc name path declaration env =
-    emit namespace constructor loc name (str (Path.name path)) declaration env (occurrences path) in
+    emit namespace constructor loc name (str (Path.name path)) declaration env (occurrences namespace path) in
   let descriptor namespace constructor loc name declaration env =
     emit namespace constructor loc name "null" declaration env "[]" in
   let restored env = Envaux.env_of_only_summary env in

@@ -37,6 +37,17 @@ class PatternIdentityControls(unittest.TestCase):
             {"namespace": "value", "name": "n", "source": "pattern_additions.ml", "span": [391, 392, False]},
         ])
 
+    def test_alias_around_an_unpack_remains_a_separate_value_binding(self):
+        observed = observe_source(self.probe, HERE / "syntax/pattern_unpack_use.ml", self.scratch)
+        for suffix, constructor, name, typed, namespace, token in (
+            ("element/0/expression/module", "Pmod_ident", "M", "Tmod_ident", "module", [179, 180, False]),
+            ("element/1", "Pexp_ident", "whole", "Texp_ident", "value", [194, 199, False]),
+        ):
+            with self.subTest(namespace=namespace):
+                use = selected_typed_use(observed, "structure/3/binding/0/rhs/body/" + suffix, constructor, name, typed)
+                self.assertEqual(use["binding_occurrences"], [{"namespace": namespace, "name": name,
+                    "source": "pattern_unpack_use.ml", "span": token}])
+
 
 if __name__ == "__main__":
     unittest.main()

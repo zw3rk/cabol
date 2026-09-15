@@ -63,6 +63,12 @@ equality of every copy; a dropped or conflicting copy is rejected. Compiler
 identity associations use `Ident.same` inside one CMT and preserve source
 origins, without freezing compiler stamps.
 
+Pattern identity controls read effect continuations from the compiler's separate
+`case.c_cont` identifier. Unpack's module binder can be a Typedtree alias whose
+child has `Tpat_unpack`; its namespace is distinct from an ordinary value alias
+around the unpack. Identity matching also requires the namespace. These compiler
+controls do not yet constitute the complete pattern certificate matrix.
+
 `stage2_compiler_environments.json` separately records the full ordered compiler
 environment for the existential annotation, unpacked module use and effect
 continuation use. Its source associations use exact Parsetree addresses.
