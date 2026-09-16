@@ -78,8 +78,8 @@
   data. Purpose is therefore required semantic information, but it needs no dedicated
   statement. Each entry has one consistent source-derived purpose contract in the most
   natural boundary form for its language:
-  a checked ScriptInfo narrowing, a constructor-bearing CABOL LINKAGE description, an AdaBasic purpose-first validator
-  header, a CardaLog clause-head pattern, or a Karda validator combinator. The compiler resolves
+  a checked ScriptInfo narrowing, a constructor-bearing CABOL LINKAGE description, an AdaBasic purpose-constrained
+  context declaration, a CardaLog clause-head pattern, or a Karda validator combinator. The compiler resolves
   declared types and modules; it never derives purpose from identifier spelling.</p>
   <p><b>Plutus V3 wire fact:</b> purpose is the constructor of the third
   <code>ScriptContext</code> field. It is not another field or an off-chain label.</p>
@@ -202,13 +202,13 @@ deadline range.</p>
 Data argument containing ScriptContext. Each locked source exposes the same boundary
 contract through native constructs. CABOL uses its LINKAGE description and explicit
 optional branch. PasCard uses ordered checked casts. AdaBasic uses TARGET, validator,
-CONTEXT, and required DATUM declarations. CardaLog uses a schema-checked clause head and
+an explicit purpose-constrained CONTEXT and typed DIM initialization. CardaLog uses a schema-checked clause head and
 ordinary clause failure. Karda composes pure logic with imported library code and an
 explicit entry registration.</p>
 <table><thead><tr><th>Language</th><th>Locked boundary owner</th><th>Native failure</th></tr></thead><tbody>
   <tr><td>CABOL</td><td>Inline LINKAGE, <code>OPTIONAL</code>, and the body branch</td><td><code>IS OMITTED</code> selects the explicit REJECT branch</td></tr>
   <tr><td>PasCard</td><td><code>params</code> plus two ordered checked <code>as</code> expressions</td><td>The failing cast rejects at its expression</td></tr>
-  <tr><td>AdaBasic</td><td>TARGET, purpose-first VALIDATOR, CONTEXT, and required DATUM</td><td>The responsible declaration rejects before policy execution</td></tr>
+  <tr><td>AdaBasic</td><td>TARGET, VALIDATOR, purpose-constrained CONTEXT, and typed DIM initialization</td><td>The responsible declaration or initialization rejects before policy execution</td></tr>
   <tr><td>CardaLog</td><td>Imported schemas plus the exported clause head</td><td>Head mismatch is ordinary clause failure</td></tr>
   <tr><td>Karda</td><td>Compiled library combinator plus explicit export registration</td><td>Checked library operations reject; true policy result becomes Unit</td></tr>
 </tbody></table>
@@ -333,9 +333,9 @@ a conditional cast or accepts a path that bypasses it.</p>
 TARGET PlutusV3
 USES VestingDatumV1
 
-SPENDING VALIDATOR Claim
-    CONTEXT Ctx
-    DATUM ClaimDatum AS VestingDatum REQUIRED
+VALIDATOR Claim
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
 
     ' The beneficiary must sign, and the deadline must have passed.
     REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
@@ -347,12 +347,15 @@ END CONTRACT</code></pre>
 <p class="small"><code>TARGET PlutusV3</code> selects the versioned ledger ABI and
 its standard context interface. <code>USES VestingDatumV1</code> resolves that module
 and makes its exported names available; a missing or ambiguous
-<code>VestingDatum</code> is a located error. <code>SPENDING VALIDATOR Claim</code>
-declares one entry and requires ScriptInfo constructor 1. <code>CONTEXT Ctx</code>
-binds the one raw ScriptContext argument. Its type comes from the stated target, never
-from the spelling <code>Ctx</code>. The datum declaration requires Spending's datum,
-checks it as <code>VestingDatum</code>, and rejects Nothing or malformed data before the
-first policy statement.</p>
+<code>VestingDatum</code> is a located error. <code>VALIDATOR Claim</code> declares one
+named entry. <code>SPENDING CONTEXT Ctx</code> binds the one raw ScriptContext argument
+and requires ScriptInfo constructor 1. Its type and purpose come from the stated
+declaration, never from the spelling <code>Ctx</code>. <code>DIM ClaimDatum AS
+VestingDatum = Ctx.Datum</code> is an ordinary typed local initialization. The
+target-declared <code>Datum</code> member is available on a Spending context; the
+initialization requires its presence, checks it as <code>VestingDatum</code>, and rejects
+Nothing or malformed data at that statement before policy execution. No identifier
+name supplies a hidden datum binding.</p>
 <p class="small"><code>Ctx.Signers</code> and <code>Ctx.ValidityStart</code> are declared
 members of the PlutusV3 context interface. They are not identifier conventions.
 <code>Signers</code> is TxInfo field 8 as a checked list of
@@ -713,14 +716,16 @@ SELECT CASE over ChoiceValue has no supported lowering for this body shape.
   <table><thead><tr><th>Source declaration</th><th>Checked meaning</th></tr></thead><tbody>
     <tr><td><code>TARGET PlutusV3</code></td><td>Select the versioned V3 ABI and standard context interface.</td></tr>
     <tr><td><code>USES VestingDatumV1</code></td><td>Resolve one module and its exported types. Missing or ambiguous unqualified names fail checking.</td></tr>
-    <tr><td><code>SPENDING VALIDATOR Claim</code></td><td>Declare one named entry and require the Spending ScriptInfo constructor.</td></tr>
-    <tr><td><code>CONTEXT Ctx</code></td><td>Bind the one raw ledger argument with the target's ScriptContext type. Renaming <code>Ctx</code> changes no semantics.</td></tr>
-    <tr><td><code>DATUM ClaimDatum AS VestingDatum REQUIRED</code></td><td>Take Spending's datum, require its presence, and decode it with the named exported type before policy execution.</td></tr>
+    <tr><td><code>VALIDATOR Claim</code></td><td>Declare one named entry. The name has no effect on its purpose or ABI.</td></tr>
+    <tr><td><code>SPENDING CONTEXT Ctx</code></td><td>Bind the one raw ledger argument with the target's ScriptContext type and require the Spending ScriptInfo constructor. Renaming <code>Ctx</code> changes no semantics.</td></tr>
+    <tr><td><code>DIM ClaimDatum AS VestingDatum = Ctx.Datum</code></td><td>Declare an ordinary typed local, read the datum from the Spending context, require its presence, and decode it with the named exported type before policy execution.</td></tr>
   </tbody></table>
-  <p>These declarations replace repeated decoder calls with one visible checked
-  boundary. Nothing, a wrong purpose, a malformed datum, an unresolved type, or an
-  ambiguous type rejects at the responsible declaration span. No partly decoded datum
-  reaches the body.</p>
+  <p>The purpose constraint and typed initialization make the two checks visible in
+  source. A wrong purpose rejects at <code>SPENDING CONTEXT</code>. Nothing, a malformed
+  datum, an unresolved type, or an ambiguous type rejects at the <code>DIM</code>
+  statement. <code>DIM ... AS ... = ...</code> is the general typed-local form; it has no
+  datum-specific name rule. No partly decoded datum reaches the following policy
+  statements.</p>
   <p><code>Ctx.Signers</code> is the target-declared projection of
   <code>TxInfo.signatories</code>. Its type is <code>LIST OF PaymentKeyHash</code>.
   Generated runtime checks validate the complete list before membership is evaluated,
@@ -1049,7 +1054,7 @@ lists the owned files, required changes, tests, and evidence for each row. A row
   <tr><td>Controller substrate</td><td>Shared kernel, backend, typed-boundary interfaces, ABI descriptors, artifact and source-map gates</td><td>pin V3 representation → typed effects and codecs → checked views and list validation → module evidence → source origins → executable substrate gates</td><td>selective FC01 validation profile; no hoisting or name recognition; one raw argument and Unit success</td></tr>
   <tr><td>CABOL</td><td>Only the exact parser, AST, checker/lowering, preprocessor, CLI, CABOL test, and CABOL documentation files listed below</td><td>source formats → inline TAG/positional LINKAGE → OPTIONAL/OMITTED and OCCURS DYNAMIC → statements and COPY → locked fixture and migrations</td><td>fixed/free columns; exact arity and FILLER; optional dominance; complete dynamic-list validation; branch preservation</td></tr>
   <tr><td>PasCard</td><td><code>src/pascard/</code>, <code>test/pascard/</code>, <code>examples/pascard/</code>, <code>examples/family/contracts/*/pascard/</code></td><td>module resolution and <code>params</code> → checked <code>as</code> casts and dominance → types/subranges/identity → locked fixture and migrations</td><td>one raw entry argument; cast order and terminal failure; both casts dominate policy calls and success; no policy DSL</td></tr>
-  <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>TARGET/USES → purpose-first entry, CONTEXT, required DATUM → typed members and expressions → control flow/diagnostics → locked fixture and migrations</td><td>module resolution; declaration roles; complete signer validation; checked validity view; BASIC comments; no statement-text matching</td></tr>
+  <tr><td>AdaBasic</td><td><code>src/adabasic/</code>, <code>test/adabasic/</code>, <code>examples/adabasic/</code>, <code>examples/family/contracts/*/adabasic/</code></td><td>TARGET/USES → ordinary VALIDATOR, purpose-constrained CONTEXT, typed DIM initialization → typed members and expressions → control flow/diagnostics → locked fixture and migrations</td><td>module resolution; declaration and initialization roles; complete signer validation; checked validity view; BASIC comments; no statement-text matching</td></tr>
   <tr><td>CardaLog</td><td><code>src/cardalog/</code>, <code>test/cardalog/</code>, <code>examples/cardalog/</code>, <code>examples/family/contracts/*/cardalog/</code></td><td>module/directive AST → schema-scoped head patterns → imported relations and bounds → LD-D2 canonical plan → modes/identities → locked fixture and migrations</td><td>Prolog tokens and clause failure; exact exported ABI; structural/numeric bounds; plan equals compile evidence</td></tr>
   <tr><td>Karda</td><td><code>src/karda/</code>, <code>test/karda/</code>, <code>examples/karda/</code>, <code>examples/family/contracts/*/karda/</code></td><td>q grammar/AST and one parser → modules, nominal types, and checked views → lambdas, application, and projection → compiled library adapter and explicit export → specialization/lowering → locked fixture and migrations</td><td>q syntax; no lexical capture; generic type evidence and views; no privileged library names; Boolean-to-Unit entry</td></tr>
 </tbody></table>
@@ -1204,7 +1209,7 @@ invariant or has an unresolved internal contract does not merge.</p>
   <tr><td>Explicit ABI</td><td>Removing or conflicting with the locked entry, purpose contract, raw argument, datum type/presence rule, module evidence, traversal rule, or export produces a located error. No identifier spelling replaces missing evidence. PasCard casts dominate both policy calls and successful <code>end.</code>; CABOL optional access remains branch-checked; CardaLog preserves ordinary clause failure; Karda requires explicit export registration.</td></tr>
   <tr><td>Common FC01 wire boundary</td><td>All five artifacts enforce the shared selective profile: context tag 0/arity 3; TxInfo tag 0/arity 16; deep field 7 and 8 checks; opaque unused TxInfo fields; raw redeemer; Spending tag 1/arity 2; complete TxOutRef with a direct 32-byte TxId and integer index; exact Just/Nothing envelope; and VestingDatum tag 0/arity 2 with a 28-byte key and arbitrary-precision deadline. Paired malformed-Data vectors produce the same verdict through all five artifacts.</td></tr>
   <tr><td>PasCard boundary</td><td>The exact <code>uses</code>, <code>plutus v3</code>, <code>params</code>, two checked <code>as</code> assignments, <code>require</code> calls, <code>accept</code>, and final <code>end.</code> compile as one Pascal entry. Tests reject conditional, unreachable, conflicting, and post-success narrowings and prove distinct wrong-purpose, Nothing, and malformed-datum failures.</td></tr>
-  <tr><td>AdaBasic boundary</td><td>The exact locked TARGET, USES, purpose-first validator, CONTEXT, <code>DATUM ... REQUIRED</code>, apostrophe comment, expressions, ACCEPT, and terminators form one golden. Tests cover missing and unknown targets, missing and ambiguous exports, renamed binders, wrong purpose, absent or malformed datum, wrong membership types, malformed signer suffixes, empty and long lists, and unknown context members. The checker handles expressions compositionally rather than matching FC01 text.</td></tr>
+  <tr><td>AdaBasic boundary</td><td>The exact locked TARGET, USES, ordinary VALIDATOR, <code>SPENDING CONTEXT</code>, typed <code>DIM ... AS ... = Ctx.Datum</code> initialization, apostrophe comment, expressions, ACCEPT, and terminators form one golden. Tests cover missing and unknown targets, missing and ambiguous exports, renamed binders, wrong purpose, absent or malformed datum, wrong initializer types, wrong membership types, malformed signer suffixes, empty and long lists, and unknown context members. The checker handles declarations and expressions compositionally rather than matching FC01 text.</td></tr>
   <tr><td>CardaLog boundary</td><td>The exact locked module, imports, predicate indicators, directives, and <code>claim/1</code> head compile through Prolog grammar. Tests cover every nested constructor's tag and arity; other purposes; Nothing; malformed datum, selected TxInfo fields, and ignored output reference; missing or conflicting schema imports; wrong exported arity; undeclared functors; underscore-variable sharing; alternative clauses; and arithmetic before variables are ground. Entry selection remains independent of the atom <code>claim</code>.</td></tr>
   <tr><td>CardaLog plan evidence</td><td><code>cardalog plan</code> and compile consume the same checked plan. Reported module, entry, schema, mode, determinism, bound, and schedule evidence matches lowering exactly. Structural bounds impose no numeric cap; a separate bound-10 test covers lengths ten and eleven with a matching signer first and last.</td></tr>
   <tr><td>Karda module and adapter</td><td>Compile the actual PlutusV3 adapter and VestingDatumV1 module sources. Tests cover module/export resolution, explicit entry selection, tagged positional type construction, context/Spending/Maybe/datum tags and arities, complete ignored output reference, checked-view access, missing and extra arguments, no schema dictionary, and no privileged recognition of <code>spendingValidator</code> or an FC01-shaped body.</td></tr>
@@ -1243,8 +1248,9 @@ decision includes a typed AST or interface shape, diagnostics, and executable ex
       PaymentKeyHash constructor, and counted bounded-array declaration without adding
       a policy DSL.</li>
   <li><b>AdaBasic:</b> preserve <code>TARGET PlutusV3</code> and one-module
-      <code>USES</code> resolution, the purpose-first validator header, target-typed
-      <code>CONTEXT</code>, required named <code>DATUM</code>, typed <code>IN</code>, and
+      <code>USES</code> resolution, the ordinary validator header, target-typed
+      <code>SPENDING CONTEXT</code>, general typed <code>DIM</code> initialization from
+      <code>Ctx.Datum</code>, typed <code>IN</code>, and
       the exact <code>Signers</code> and <code>ValidityStart</code> property contracts.
       Verify apostrophe and REM comments, CABOL-marker rejection, identity type
       discipline, and the terminal-flow rule after optional ELSE. The literal spelling

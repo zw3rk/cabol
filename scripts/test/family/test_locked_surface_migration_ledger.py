@@ -220,7 +220,8 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             {
                 Path("test/adabasic/test_gen2_datum_records.ml"): (
                     b'let source = "CONTRACT C\\nTARGET PlutusV3\\n'
-                    b'SPENDING VALIDATOR Claim\\nEND VALIDATOR"'
+                    b'VALIDATOR Claim\\n    SPENDING CONTEXT Ctx\\n'
+                    b'END VALIDATOR"'
                 )
             },
             "base",

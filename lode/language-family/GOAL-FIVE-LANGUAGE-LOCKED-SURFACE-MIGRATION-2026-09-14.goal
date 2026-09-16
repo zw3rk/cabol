@@ -161,10 +161,13 @@ LOCKED LANGUAGE LAW
 - PasCard stays Pascal. It uses units through uses, a typed params entry, normal
   declarations and assignments, checked as expressions, begin/end blocks, and
   ordered terminal cast failure. Do not add a policy DSL or implicit narrowing.
-- AdaBasic stays BASIC. TARGET, USES, the purpose-first validator header,
-  CONTEXT, required DATUM, typed properties, IN, comparison, REQUIRE, and ACCEPT
-  are explicit checked constructs. Do not infer roles from variable spelling or
-  recognize FC01 statement text.
+- AdaBasic stays BASIC. TARGET, USES, the ordinary VALIDATOR header, the
+  purpose-constrained SPENDING CONTEXT declaration, general typed DIM
+  initialization from Ctx.Datum, typed properties, IN, comparison, REQUIRE, and
+  ACCEPT are explicit checked constructs. The user's 2026-09-16 revision in the
+  HTML authority supersedes the earlier purpose-first validator and special
+  DATUM declaration. Do not infer roles from variable spelling or recognize
+  FC01 statement text.
 - CardaLog stays Prolog. Modules, imports, predicate indicators, directives,
   compound-term head matching, conjunction, ordinary clause alternatives,
   logical failure, ground arithmetic, and declared traversal bounds retain

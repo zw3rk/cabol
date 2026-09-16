@@ -12,6 +12,13 @@ Source pin:
 e6827f7ef3aca40b685f08f7de10c36af280540e
 ```
 
+The user's 2026-09-16 AdaBasic revision supersedes the former locked spelling
+stored at this historical source pin. The census must still record those pinned
+bytes as an owned supported input, but it must not present them as the current
+replacement target. The current normative block is in the Phase 8 HTML
+authority: ordinary `VALIDATOR Claim`, `SPENDING CONTEXT Ctx`, and general typed
+`DIM ClaimDatum AS VestingDatum = Ctx.Datum`. No compatibility route is required.
+
 Shared-checker pin:
 
 ```text
@@ -200,7 +207,7 @@ Required cases:
 - GEN7 purpose-specific accepted compilation and unsupported-lowering diagnostics;
 - runtime-rejecting vectors of successfully compiled programs.
 
-Keep corpus disposition separate from current route outcome. A supported program requiring missing lowering remains a migration obligation. A runtime-negative vector does not convert its source into a retirement diagnostic. Locked FC01 remains a supported target even where the old parser refuses it.
+Keep corpus disposition separate from current route outcome. A supported program requiring missing lowering remains a migration obligation. A runtime-negative vector does not convert its source into a retirement diagnostic. The former FC01 spelling at the pin remains a supported migration input even where the old parser refuses it; the revised HTML block is the replacement target.
 
 For ambiguous intent or unobserved behavior, record an exact dependency. Do not invent a successful baseline, demote a supported positive, or claim replacement evidence from a baseline assertion.
 
@@ -208,7 +215,7 @@ For ambiguous intent or unobserved behavior, record an exact dependency. Do not 
 
 Represent each validator independently. Record source-declared purpose, checked purpose, selected validator, actual entry ABI, parameter order, raw-context handling and result convention, with separate evidence for each.
 
-Handle both the existing name-first validator declarations and the locked purpose-first FC01 source. Recognizing declared intent does not mean the pinned compiler accepts it. For locked FC01, retain its exact bytes, declared Spending purpose, required datum/context contract, and the actual old-route limitation.
+Handle both the existing name-first validator declarations and the former purpose-first FC01 source present at the pin. Recognizing declared intent does not mean the pinned compiler accepts it. Retain those source bytes, declared Spending purpose, required datum/context contract, and the actual old-route limitation as baseline evidence. Keep the revised `VALIDATOR` / `SPENDING CONTEXT` / typed `DIM` target distinct; do not synthesize it into the pinned baseline or add a compatibility path.
 
 `TARGET PlutusV3` alone is not an ABI proof. Trace relevant canonical, legacy Surface, specialized residual, context and public command paths. Do not select one route for every program in a host.
 
