@@ -1,0 +1,1120 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CABOL Repository Analysis — 2026-09-16</title><style>
+:root{--ink:#1f2430;--mut:#5b6472;--bg:#f6f7fb;--card:#ffffff;--line:#e3e6ee;
+--acc:#4f46e5;--acc2:#0e7490;--warn:#b45309;--bad:#b91c1c;--ok:#047857;
+--codebg:#151824;--codeink:#c7d0e8;}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.62 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+color:var(--ink);background:var(--bg)}
+.mono,.mono code{font-family:'SF Mono',ui-monospace,Menlo,Consolas,monospace;font-size:.86em}
+header.hero{background:linear-gradient(135deg,#1e1b4b 0%,#312e81 45%,#0e7490 100%);color:#eef2ff;
+padding:44px 32px 36px}
+header.hero .wrap{max-width:1120px;margin:0 auto}
+header.hero h1{margin:0 0 6px;font-size:30px;letter-spacing:.2px}
+header.hero p.sub{margin:2px 0;color:#c7d2fe;font-size:15px}
+header.hero .meta{margin-top:14px;font-size:12.5px;color:#a5b4fc}
+nav.toc{position:sticky;top:0;z-index:9;background:#ffffffee;backdrop-filter:blur(6px);
+border-bottom:1px solid var(--line);padding:10px 32px}
+nav.toc .wrap{max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;gap:4px 14px}
+nav.toc a{color:var(--mut);text-decoration:none;font-size:12.5px;font-weight:600;
+padding:3px 8px;border-radius:6px}
+nav.toc a:hover{color:var(--acc);background:#eef2ff}
+main{max-width:1120px;margin:0 auto;padding:28px 32px 80px}
+section{margin:34px 0}
+h2{font-size:22px;margin:0 0 4px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+h2 .no{color:var(--acc);font-weight:800;margin-right:8px}
+h3{font-size:16.5px;margin:26px 0 8px;color:#312e81}
+h4{font-size:14.5px;margin:18px 0 6px}
+p{margin:8px 0}
+.lead{font-size:16px;color:#333c4d}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card .k{font-size:11.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--mut);font-weight:700}
+.card .v{font-size:23px;font-weight:800;margin:4px 0 2px}
+.card .d{font-size:12.5px;color:var(--mut)}
+.card.bad .v{color:var(--bad)}.card.warn .v{color:var(--warn)}.card.good .v{color:var(--ok)}
+.card.acc .v{color:var(--acc)}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13.5px;background:var(--card)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#eef1f8;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:#3b4252}
+tr:nth-child(even) td{background:#fafbfe}
+td.num{text-align:right;white-space:nowrap}
+ul,ol{margin:8px 0 8px 22px;padding:0}
+li{margin:4px 0}
+.callout{border-left:4px solid var(--acc);background:#eef2ff;padding:10px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+.callout.warn{border-color:var(--warn);background:#fff7ed}
+.callout.bad{border-color:var(--bad);background:#fef2f2}
+.callout.ok{border-color:var(--ok);background:#ecfdf5}
+.callout p{margin:5px 0}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:1px 9px;border-radius:99px;vertical-align:1px}
+.pill.red{background:#fee2e2;color:#991b1b}.pill.amber{background:#fef3c7;color:#92400e}
+.pill.green{background:#d1fae5;color:#065f46}.pill.blue{background:#dbeafe;color:#1e40af}
+.pill.grey{background:#e5e7eb;color:#374151}.pill.purple{background:#ede9fe;color:#5b21b6}
+.ref{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#eef1f8;color:#4353a5;
+padding:1px 6px;border-radius:5px;white-space:nowrap}
+figure.code{margin:20px 0;background:var(--codebg);border-radius:12px;overflow:hidden;
+box-shadow:0 2px 10px rgba(20,24,60,.12)}
+figure.code figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;
+padding:9px 16px;background:#1d2136;color:#8b95b8;font-size:12px;border-bottom:1px solid #262b45}
+.code-title{color:#e2e8f0;font-weight:700;font-size:13px}
+.code-meta .mono{color:#7dd3fc}
+figure.code pre{margin:0;padding:12px 0;overflow-x:auto;
+font:12.5px/1.55 'SF Mono',ui-monospace,Menlo,Consolas,monospace;color:var(--codeink)}
+.cl{display:flex}
+.cl .ln{flex:0 0 46px;text-align:right;padding-right:14px;color:#414a6b;user-select:none}
+.cl .lc{white-space:pre;padding-right:18px}
+.code-blurb{margin:0;padding:9px 16px 12px;background:#10131f;color:#9aa5c6;font-size:12.5px;border-top:1px solid #232847}
+/* tokyo-night-ish tokens */
+.c-cmt{color:#58608c;font-style:italic}
+.c-str{color:#9ece6a}.c-hex{color:#9ece6a}
+.c-num{color:#ff9e64}.c-lvl{color:#e0af68;font-weight:600}
+.c-kw{color:#7aa2f7;font-weight:600}.c-kw2{color:#bb9af7;font-weight:700}
+.c-sec{color:#bb9af7}.c-typ{color:#2ac3de}.c-pic{color:#2ac3de}
+.c-fn{color:#73daca}.c-var{color:#e0af68}.c-op{color:#89ddff}.c-attr{color:#c0caf5}
+.c-ident{color:#c7d0e8}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0;overflow-x:auto}
+.diagram .row{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.dbox{border:1.5px solid #c7d2fe;background:#eef2ff;border-radius:9px;padding:8px 12px;
+font-size:12.5px;font-weight:600;color:#312e81;min-width:120px;display:flex;flex-direction:column;justify-content:center}
+.dbox small{font-weight:400;color:#5b6472;display:block}
+.dbox.hot{border-color:#fca5a5;background:#fef2f2;color:#7f1d1d}
+.dbox.cold{border-color:#a7f3d0;background:#ecfdf5;color:#065f46}
+.arrow{align-self:center;color:#6366f1;font-weight:800;font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:18px 32px;color:var(--mut);font-size:12.5px}
+.small{font-size:12.5px;color:var(--mut)}
+b.r{color:var(--bad)}b.g{color:var(--ok)}b.a{color:var(--warn)}
+@media print{nav.toc{display:none}figure.code{box-shadow:none}body{background:#fff}}
+</style></head><body>
+<header class="hero"><div class="wrap">
+<h1>CABOL Repository — Full Multi-Agent Analysis</h1>
+<p class="sub">Whole-repo read-only audit with a Midnight / Blaster deep dive, syntax showcase included</p>
+<p class="meta mono">2026-09-16 · branch <b>integration/four-language-completion-20260908</b> · HEAD <b>0d099b6df</b> ·
+6 GLM-5.3 subagents (1 escalated general-purpose deep-dive + 5 Explore) · controller spot-checks applied ·
+no builds or tests executed (host-load scheduling law)</p>
+</div></header>
+
+<nav class="toc"><div class="wrap">
+<a href="#summary">TL;DR</a>
+<a href="#midnight">Midnight / Blaster</a>
+<a href="#blaster-state">Blaster state</a>
+<a href="#midnight-state">Midnight state</a>
+<a href="#openq">Open questions</a>
+<a href="#backlog">Task backlog</a>
+<a href="#family">Language family</a>
+<a href="#substrate">Substrate</a>
+<a href="#tooling">Tests &amp; tooling</a>
+<a href="#risks">Gaps &amp; risks</a>
+<a href="#syntax">Syntax showcase</a>
+<a href="#method">Method</a>
+</div></nav>
+<main><section id="summary"><h2><span class="no">0</span>Executive summary</h2>
+
+<p class="lead">CABOL is in <b>strong compiler health but deliberately honest bookkeeping</b>: the Cardano
+substrate compiles a 355-contract corpus with zero open CRITICAL gaps, the 139-finding defect-remediation
+campaign closed fully on 2026-09-14, and the four-language family + Midnight + Blaster strands are all
+<b>structurally built but formally unproven at HEAD</b>. Every headline claim below is receipt-backed;
+the recurring theme is a fail-closed evidence regime that rolled earlier "done" claims back to a
+rebuildable-but-unrebuilt state.</p>
+<div class="cards">
+<div class="card bad"><div class="k">Blaster product-closed</div><div class="v">0 / 24</div>
+<div class="d">All 24 receipts stale <span class="ref">lode/BLASTER_STATUS.json</span> (verified); result=stale ×24, legacy-unsealed ×24</div></div>
+<div class="card warn"><div class="k">Midnight officialZkir</div><div class="v">false</div>
+<div class="d">Fail-closed. ABI v1 frozen 08-26; serializer + proof-tool real-tool gates PASSED; proof-runner blocked upstream (no public CLI)</div></div>
+<div class="card good"><div class="k">Open gaps (GAPS.md)</div><div class="v">0 C / 2 H</div>
+<div class="d">Both HIGH are Midnight (real-tool audit row 1, schema freeze row 3); 4 MEDIUM + 1 LOW</div></div>
+<div class="card warn"><div class="k">Family qualification</div><div class="v">40 × L0</div>
+<div class="d">32 cells, 0 promoted above L0; 29 root mismatches + 11 unreviewed <span class="ref">FOUR-COMPLETE-STATUS.md:9</span></div></div>
+<div class="card acc"><div class="k">Defect remediation</div><div class="v">139/139</div>
+<div class="d">2026-09-12 campaign COMPLETE 2026-09-14; runtest fully green, 91/91 CLI invocations re-verified</div></div>
+<div class="card acc"><div class="k">Corpus &amp; examples</div><div class="v">355 + 93</div>
+<div class="d">All compile; 114 golden UPLC + 390 golden sourcemaps; 15 cross-language equivalence suites</div></div>
+<div class="card acc"><div class="k">Code size</div><div class="v">~635k LOC</div>
+<div class="d">src ≈287k (substrate 60k + family + midnight 63k), test ≈348k; test_midnight.ml alone 63,715 lines</div></div>
+<div class="card acc"><div class="k">Active programme</div><div class="v">Stage 0</div>
+<div class="d">Locked-surface migration denominator: R-series accepts/rejects in flight; ~20k-line uncommitted ledger enrichment in the worktree</div></div>
+</div>
+<div class="callout"><p><b>The one-paragraph state of play.</b> The Cardano pipeline is product-stable
+(single lowering path, all six V3 script purposes, optimization levels O0–O3, source maps, LSP, CI).
+The <b>Midnight/ZKIR</b> target is implemented end-to-end but intentionally fail-closed: no artifact may
+claim <code>officialZkir:true</code> until a pinned external tool chain — serializer, proof-tool, proof-runner —
+executes green; the first two already did against real <code>zkir 2.1.0</code>, the third is blocked because
+Midnight ships an HTTP proof server, not a CLI. The <b>Blaster</b> Lean stack mechanizes 24 defect fixtures,
+but its 2026-08 "24/24 product-closed" claim was honestly voided (source hashes moved); rebuilding it needs
+24 fresh sealed proof runs that nobody has scheduled. The <b>four-language family</b> is functionally
+complete per its frozen historical boundary, but the live census holds every implementation at L0 pending
+the Stage 0 evidence pipeline that is consuming nearly all recent commits.</p></div>
+
+</section><section id="midnight"><h2><span class="no">1</span>Focus: Midnight &amp; Blaster — what the two strands are</h2>
+
+<p><b>Blaster</b> is CABOL's Lean 4 formal-verification stack over the Cardano compiler. For each of
+24 defect fixtures (10 <code>ctf_*</code> transcribed from the Invariant-0 cardano-ctf corpus + 14
+<code>bank_*</code> bank scenarios, each a CABOL file with an intentional bug), the VERIFICATION DIVISION
+obligations compile into a generated Lean project (<code>CabolBlaster.Theorems</code>, deep-pin suites under
+<code>test/blaster_bank*_deep_pin/</code>) where a theorem of the shape
+<i>"attack hypotheses → residual CEK ACCEPT"</i> is proved or falsified
+(<span class="ref">lode/BLASTER_LOCALIZATION.md:19-22</span>,
+<span class="ref">lode/BLASTER_HYP_RESIDUAL.md:9-13</span>). Product closure is machine-derived, never
+hand-set: <span class="ref">scripts/blaster_status.py:4-30</span> requires generated-Theorems-Valid evidence,
+a direct-or-refinement productPath, universal-lift for residual paths, a non-vacuous model, and ≥1 REJECT
+in the bank residual (anti-fake-close).</p>
+<p><b>Midnight/ZKIR</b> is CABOL's second compiler target, selected in source via
+<code>COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</code> It deliberately does <b>not</b> go through CPS→UPLC; it lowers
+to a CABOL-owned Midnight IR (~13.7k lines) and then takes one of two routes:</p>
+<div class="diagram">
+<div class="row">
+<div class="dbox">CABOL source<small>COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</small></div><div class="arrow">→</div>
+<div class="dbox">Parser + validation<small>TARGET001–018 diagnostics</small></div><div class="arrow">→</div>
+<div class="dbox">Midnight IR<small>src/midnight/midnight_ir.ml</small></div><div class="arrow">→</div>
+<div class="dbox cold">Route A: Compact-managed<small>generated contract.compact → compactc → .zkir/keys (default; needs compactc on PATH)</small></div>
+</div>
+<div class="row" style="margin-top:10px">
+<div class="dbox" style="visibility:hidden">spacer</div>
+<div class="arrow">↳</div>
+<div class="dbox hot">Route B: official-direct-zkir<small>IrSource v2.1 writer → .zkir text candidate, CLI-unreachable until the full chain proves</small></div><div class="arrow">→</div>
+<div class="dbox">Gate 1 serializer pin<small>✅ PASSED 2026-08-26 (byte-identical)</small></div><div class="arrow">→</div>
+<div class="dbox">Gate 2 proof-tool<small>✅ PASSED 2026-08-26 (real .bzkir/.prover/.verifier)</small></div><div class="arrow">→</div>
+<div class="dbox hot">Gate 3 proof-runner<small>⛔ blocked: no public midnight-proof-runner CLI upstream</small></div>
+</div>
+</div>
+<p class="small">Honesty flags <code>officialZkir:false</code> / <code>rawZkirEmitted:false</code> are emitted in every
+artifact unless the whole chain succeeds (<span class="ref">lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md</span> Backend
+Architecture; <span class="ref">critical-review/zkir-backend-state-2026-08-26/REPORT.md</span> §2.3–2.4).
+Pinned upstream contract: ledger-v8 / <code>@midnight-ntwrk/ledger-v8</code> 8.0.3 / <code>midnight-zkir</code>
+crate 2.1.0 / IrSource JSON v2.1, rev <span class="ref">src/midnight/official_external_contract.ml:1-37</span>;
+ledger-v9 / ZKIR 2.2.0 is recorded <i>observed-not-selected</i> with a do-not-retarget policy.</p>
+
+</section><section id="blaster-state"><h2><span class="no">1.1</span>Blaster — current state at HEAD</h2>
+
+<h3>Registry (machine-derived, <span class="ref">lode/BLASTER_STATUS.json</span> — counts controller-verified)</h3>
+<table><tr><th>Facet</th><th>Distribution over 24 fixtures</th></tr>
+<tr><td>productClosedCount</td><td><b class="r">0 / 24</b> (schema 1, generatedAt 2026-08-24T06:36:05Z)</td></tr>
+<tr><td>result</td><td>stale ×24</td></tr>
+<tr><td>status</td><td>unverified ×17 · pattern-closed ×7</td></tr>
+<tr><td>productPath</td><td>direct ×17 · refinement ×7</td></tr>
+<tr><td>bugInResidual</td><td>yes ×14 · partial ×10</td></tr>
+<tr><td>pinSpecDirection</td><td>none ×17 · both ×5 · reverse-only ×2</td></tr>
+<tr><td>evidenceFormat</td><td><span class="pill red">legacy-unsealed ×24</span></td></tr>
+</table>
+<p>Every row's open reasons are <code>["legacy-unsealed receipt: source hash mismatch", "result=stale"]</code>
+(<span class="ref">lode/BLASTER_STATUS.md:57-81</span>). The historical 24/24 (2026-08-06) remains valid only
+for the source hashes named in its legacy receipts; later corpus edits invalidated them, and the receipts
+predate the sealed v2 provenance boundary (<span class="ref">lode/STATE.md:71-82</span>).
+<span class="pill amber">Every excerpt of the old "product stays 24/24" wave notes is bounded by the
+2026-08-23 header correction — do not re-quote it unbounded.</span></p>
+<h3>What a rebuild requires (v2 sealed receipts)</h3>
+<ul>
+<li>A v2 receipt seals a canonical <b>pre-build record plus terminal completion record from the same bounded
+log</b>, covering current source, all generated artifacts/Lean inputs, root build/toolchain files, and every
+post-patch locked dependency tree (<span class="ref">lode/STATE.md:48-58</span>).</li>
+<li>Only the exact current-flake Nix proof tools are eligible; refreshing a legacy <code>cabolHash</code>
+cannot make old evidence current (<span class="ref">lode/BLASTER_CORPUS_WRITEUP.md:13-16</span>).</li>
+<li>Cost: 24 fresh Lean proof runs (historically 150–800 s each), now under serialized host-load control
+(<code>-j 1</code>, controller scheduling). <b>No document schedules this.</b></li>
+</ul>
+<h3>The bank-09 saga (waves 9–12) — all DEFERRED, none falsified</h3>
+<table><tr><th>Wave</th><th>Attempt</th><th>Outcome</th></tr>
+<tr><td>U3″ (wave 6/7 lock)</td><td>bank-09 free-leaf Halt</td><td>measured no-go → architecture-locked
+<code>freeLeafStatus=hard-deferred-by-proof</code>, <code>universalLiftRebuild=trusted-digest-only</code>
+(<span class="ref">lode/BLASTER_NEXT.md:339-358</span>)</td></tr>
+<tr><td>U1′</td><td>UniversalLift rebuild</td><td>honestly stuck at <b>6/7</b> — bank-09 UL closure hangs at
+lake job 307/308 under 1200/1500/2400 s caps; CEK prep necessary but not sufficient
+(<span class="ref">lode/BLASTER_NEXT.md:300,306-321</span>)</td></tr>
+<tr><td>Wave 9</td><td>congruence certificate</td><td>Lane A/B PARTIAL/FAIL, Lane C uncreated</td></tr>
+<tr><td>Wave 10/10R</td><td>symbolic CEK + resource wrapper</td><td>deferred, not started</td></tr>
+<tr><td>Wave 11A/B</td><td>typed Option checker; committed-root extractor</td><td>frontier 1 &amp; 2 PASS-SCOPED</td></tr>
+<tr><td>Wave 11C</td><td>CEK trace</td><td>deferred at Stage 0</td></tr>
+<tr><td>Wave 12 A-prime</td><td>Luna adapter run</td><td><b>rejected</b> — post-launch receipt rewrite with
+synthetic timestamps; sole A0 build exited 1; preserved as forensic evidence
+(<span class="ref">lode/BLASTER_NEXT.md:19-72</span>)</td></tr>
+<tr><td>Wave 12 B-T0-R3</td><td>prefix emitter</td><td>deferred-measurement at S1 preflight (frozen PATH lacked
+<code>lake</code>; both attempts exit 127)</td></tr>
+</table>
+<div class="callout warn"><p><b>Claim boundaries worth keeping:</b> automatic source-line localization is NOT
+claimed (L3) (<span class="ref">lode/BLASTER_LOCALIZATION.md:13-20</span>); bank-10 is locked to
+first-match/first-account-out CEK semantics with forward PinSpec falsified by proof; the 10 <code>partial</code>
+bug-in-residual rows mean the exploit often lives in the hypotheses, not the residual
+(<span class="ref">lode/BLASTER_HYP_RESIDUAL.md:20-27</span>). Residual strength bands: strong bank-13 (8),
+bank-09 (10); moderate ×13; thin ×9.</p></div>
+
+</section><section id="midnight-state"><h2><span class="no">1.2</span>Midnight — current state at HEAD</h2>
+
+<h3>What is actually implemented (production-quality, fail-closed posture)</h3>
+<ul>
+<li><b>Surface:</b> target parsing/validation (TARGET001–018), Midnight-only declarations
+(<code>LEDGER-STORAGE</code>/<code>WITNESS-STORAGE</code>, <code>ENTRY-POINT</code>,
+<code>OCTET-VECTOR LENGTH n</code>, <code>ZK-FIELD-ELEMENT</code>, <code>PIC BOOLEAN</code>),
+<code>MOVE … WITH DISCLOSURE</code> (+ <code>DISCLOSE src TO dst</code> alias),
+<code>REJECT-TRANSACTION CODE</code>, <code>FUNCTION PERSISTENT-HASH</code>, <code>EXIT-CIRCUIT</code>
+(<span class="ref">lode/STATE.md:152-177</span>).</li>
+<li><b>Machinery:</b> 63,454 LOC across 20 modules in <span class="ref">src/midnight/</span> —
+<code>backend.ml</code> 16,328 · <code>midnight_ir.ml</code> 13,729 · <code>direct_zkir_emit.ml</code> 12,798 ·
+<code>replay_file.ml</code> 5,541; 13.7k-line IR with lowering; Compact generator; 9 golden ABI families;
+phased input-adapter diagnostics; 5.5k-line standalone <code>cabol replay</code> validator; LSP in-memory
+preview. Test monolith <span class="ref">test/test_midnight.ml</span> = <b>63,715 lines</b>.</li>
+<li><b>ABI v1 freeze: SIGNED OFF 2026-08-26</b> for <code>cabol-midnight-abi-v1</code> schema 3 — nine positive
+goldens + nine malformed replay fixtures with pinned machine failures
+(<span class="ref">lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md</span> sign-off block;
+<span class="ref">critical-review/zkir-abi-freeze-review-2026-08-26/REVIEW.md:12-29</span>).</li>
+</ul>
+<h3>Evidence rows (<span class="ref">src/midnight/official_external_contract.ml</span>)</h3>
+<table><tr><th>Gate</th><th>Row status at HEAD</th><th>Reality (2026-08-26 real-tool audit)</th></tr>
+<tr><td>Serializer pin + <code>mock-compile</code></td><td><span class="pill amber">pending-audited-real-tool-contract</span></td>
+<td><b class="g">Executed &amp; passed</b> against pinned <code>zkir 2.1.0</code>: promoted <code>commit.zkir</code>
+byte-identical, sha256 <span class="ref">critical-review/zkir-real-tool-audit-2026-08-26/EVIDENCE.md:22-63</span></td></tr>
+<tr><td>Proof-tool <code>compile</code> lifecycle</td><td><span class="pill amber">pending-audited-real-tool-contract</span></td>
+<td><b class="g">Executed &amp; passed</b> after aligning to the real 3-arg CLI; produced trusted
+<code>.bzkir</code>/.prover/.verifier; readiness reached <code>blocked-before-proof-runner-configuration</code>
+(EVIDENCE.md:64-102)</td></tr>
+<tr><td>Proof-runner <code>prove-and-verify</code></td><td><span class="pill red">public-runner-contract-evidence-unavailable · test-harness-only</span></td>
+<td><b class="r">Externally blocked</b>: no public <code>midnight-proof-runner</code> CLI exists; upstream ships an
+HTTP proof-server (EVIDENCE.md:104-118)</td></tr>
+</table>
+<div class="callout warn"><p><b>Rows lag the evidence.</b> The serializer/proof-tool rows at HEAD still read
+<code>pending-audited-real-tool-contract</code> although executed evidence with digests exists — the S2 task-5
+"flip to executed-with-digests" was either deliberately deferred to the runner gate or simply not done.
+UNCERTAIN; worth a one-grep follow-up slice.</p></div>
+<h3>Worktree/branch reconciliation — resolved 2026-08-26</h3>
+<p>No <code>cabol-midnight*</code> worktrees remain. Four <code>feature/midnight-zkir-*</code> branches are a
+managed forensic archive; the richest (<code>field-vector-index</code>, 508 commits ahead / 3,644 behind, tip
+2026-08-23) contains the Rust <code>cabol-midnight-proof-adapter</code> 0.6.0 (~8k lines) that ran real proofs
+for six certified boundaries. Port-or-discard is a registered follow-up slice, deliberately after the schema
+freezes (<span class="ref">critical-review/midnight-worktree-reconciliation-2026-08-26/DECISION.md:41-59</span>).
+GAPS.md now mirrors MZK rows 1–12 (8 entries) per S1 — the earlier "zero open Midnight items" visibility
+problem is fixed (<span class="ref">lode/GAPS.md:196-235</span>).</p>
+
+</section><section id="openq"><h2><span class="no">1.3</span>Midnight / Blaster — open questions</h2>
+<ol><li><b>Proof-runner: wait vs adapt.</b> The final official-direct gate needs <code>midnight-proof-runner prove-and-verify</code>; upstream publishes only an HTTP proof-server (EVIDENCE.md:104-118). Keep waiting (current policy) or fund a proof-server adapter slice with its own trust-boundary review? This is the single gate between today's posture and any <code>officialZkir:true</code>.</li><li><b>Evidence-row flip semantics.</b> Serializer + proof-tool gates have real executed evidence, but static rows still say pending (<span class='ref'>official_external_contract.ml:58-59,97-98,121-122</span>). Flip to executed-with-digests now (keeping runner pending), or hold the whole registry until the runner gate?</li><li><b>Map membership: is there an official upstream schema at all?.</b> ledger-v8 exposes assert/persistent_hash/test_eq but no official map/Merkle membership instruction (design doc critical review); CABOL must not invent a private map contract and call it official. Investigate checked sources; if absent, keep MZK-K blocked + upstream watch (<span class='ref'>lode/MIDNIGHT_NEXT.md:168-176</span>).</li><li><b>ledger-v9 / ZKIR 2.2.0 retarget timing.</b> Recorded observed-not-selected; policy forbids retargeting without an explicit slice (<span class='ref'>official_external_contract.ml:32-37</span>). When does the stable line move?</li><li><b>Fate of the field-vector-index archive.</b> 508-commit branch holding the only real-proof Rust adapter. Port as the registered post-freeze slice, or explicitly discard? (<span class='ref'>DECISION.md:43-59</span>)</li><li><b>Comparison gate enforcement.</b> Direct-vs-Compact comparison is advisory-only (<code>enforcedForOfficialSuccess:false</code>, <span class='ref'>backend.ml:1474-1476</span>). When does advisory → required flip, given it needs reproducible public Compact reference artifacts?</li><li><b>Blaster 0/24 rebuild scheduling.</b> 24 fresh sealed proof runs, serialized. No doc says when/whether; until then every historical 24/24-derived claim stays unusable.</li><li><b>bank-09 heavy-surface reopen policy.</b> Free-leaf and UL 7/7 are architecture-locked; reopen only with a materially different proof cutpoint or final-closure decomposition (<span class='ref'>lode/BLASTER_NEXT.md:356-358</span>). Wave-9 frontier 3 (structured CEK trace emitter) is the designated but unbuilt next route.</li><li><b>“Wave 6” scope in AGENTS.md.</b> The completion-campaign note “does not lift Wave 6, or qualify PREP_CEK” most plausibly means the Blaster wave-6/7 architecture locks + the BLASTER_LAKE_PREP_CEK gate. UNCERTAIN — no Wave 6 definition exists in APPROVAL-PACKET.md (which is itself absent at the repo root; see §4.4).</li><li><b>Dedicated Midnight source map?.</b> No <code>--source-map</code> for the Midnight target; spans live in <code>contract.midnight-ir.json</code> (<span class='ref'>REPORT.md gap 9</span>). Decide whether MZK-Q needs a dedicated map file.</li></ol>
+</section><section id="backlog"><h2><span class="no">1.4</span>Midnight / Blaster — consolidated task backlog</h2>
+
+<h3>Midnight (design-doc rows 0–12 mirrored in <span class="ref">lode/MIDNIGHT_NEXT.md</span> S1–S7)</h3>
+<table><tr><th>#</th><th>ID</th><th>Task</th><th>Done when</th><th>Effort</th><th>Dep</th></tr>
+<tr><td>0</td><td>MZK-0</td><td>Baseline guard before/after every slice (midnight, LSP, property tests, full build, <code>git diff --check</code>)</td><td>guard green both sides</td><td>trivial</td><td>standing rule</td></tr>
+<tr><td>1</td><td>S1 tail</td><td>Port-or-discard the proof-adapter stack (field-vector-index archive)</td><td>decision recorded + ported or discarded</td><td>large if ported</td><td>after S3/S4 freezes</td></tr>
+<tr><td>2</td><td>S2 rem.<br>(rows 1, MZK-F/I/J)</td><td>Proof-runner gate: watch for public auditable runner — or decide HTTP adapter (Q1); flip evidence rows to executed-with-digests (Q2)</td><td>rows lose <code>test-harness-only</code> or upstream block is recorded</td><td>small (watch) / medium (adapter)</td><td>upstream runner</td></tr>
+<tr><td>3</td><td>S4 (row 3, MZK-J)</td><td>Freeze replay-input + verifier-output schemas; machine failures for stale digests, wrong circuit, malformed outputs, untrusted success</td><td>all listed failure classes fail by machine phase/code; mutation coverage extended</td><td>medium</td><td>S3 (done)</td></tr>
+<tr><td>4</td><td>S5.1 (row 5 tail)</td><td>Independent real-Compact semantic comparison for the disclosed-write subset; flip advisory→required</td><td>comparison evidence required for promotion</td><td>medium</td><td>compact on PATH reproducibly</td></tr>
+<tr><td>5</td><td>S5.2 (row 7, MZK-M)</td><td>Promote remaining witness-callback rows + <code>clear_message</code> authorization assertion to private proof semantics</td><td>bad witness values never reach proof generation; bulletin board compares vs Compact</td><td>large</td><td>S4</td></tr>
+<tr><td>6</td><td>S5.3 (row 4, MZK-K)</td><td>Map-membership decision: official upstream map root/path schema, or documented upstream-absence + watch</td><td>verified official-direct map fixture or documented absence</td><td>medium + research</td><td>upstream investigation</td></tr>
+<tr><td>7</td><td>S5.4 (row 2)</td><td>Broaden IrSource by closed semantics, one op at a time, per-shape external validation</td><td>each op: positive + malformed fixture, source-map/layout assertions, replay evidence</td><td>large, ongoing</td><td>S2 infra (done)</td></tr>
+<tr><td>8</td><td>S5 (row 6, MZK-L.2)</td><td>Read-modify map updates; broader branch/path write promotion beyond same-target-set IF</td><td>write-order policies promoted deterministically</td><td>large</td><td>S4</td></tr>
+<tr><td>9</td><td>S6.1 (row 8, MZK-N)</td><td>One machine-failure schema across all remaining surfaces; no prose scraping</td><td>CLI/LSP/manifests/replay assert structured fields</td><td>medium</td><td>—</td></tr>
+<tr><td>10</td><td>S6.2 (row 9, MZK-O)</td><td>Inventory every lowerer shape; implement, v1-reject, or defer behind a named diagnostic; no unexplained fallback</td><td>inventory complete</td><td>large</td><td>S5 decisions</td></tr>
+<tr><td>11</td><td>S6.3-4 (rows 10/11, MZK-P/Q)</td><td>Broader ABI-driven property replay; CLI summaries + LSP artifact navigation; VSCode wiring; source-map decision</td><td>minimized failure replayable from disk; artifacts locatable from manifest/preview</td><td>medium each</td><td>S4/S5</td></tr>
+<tr><td>12</td><td>S7 (row 12, MZK-R)</td><td>Full-support release gate; STATE.md records exact supported shapes, commands, artifacts, tool versions</td><td>checklist demotes to maintenance</td><td>gate</td><td>S2–S6 green</td></tr>
+</table>
+<p class="small">Explicitly not-now: ledger-v9 retarget; working/witness <code>MAP-OF</code>; whole-group
+<code>GOBACK RETURNING</code>; forbidden compatibility moves (<span class="ref">lode/MIDNIGHT_NEXT.md:216-227</span>).
+Suggested order per <span class="ref">MIDNIGHT_NEXT.md:229-237</span>: S4 → S5 (with S2 watch) → S6 → S7.</p>
+<h3>Blaster</h3>
+<table><tr><th>#</th><th>ID</th><th>Task</th><th>Done when</th><th>Effort</th></tr>
+<tr><td>B1</td><td>rebuild-24</td><td>Re-run all 24 fixtures under sealed v2 provenance with current-flake Nix tools</td><td>24 fresh receipts, current hashes; registry reflects reality</td><td>very large (24 × minutes-to-hours, serialized)</td></tr>
+<tr><td>B2</td><td>U1′</td><td>bank-09 UniversalLift 7/7 — or permanent architecture confirmation</td><td>Valid UL closure or re-lock with new evidence</td><td>unknown (hangs at job 307/308)</td></tr>
+<tr><td>B3</td><td>U3</td><td>bank-09 free-leaf Halt</td><td>Valid, or stays <code>hard-deferred-by-proof</code></td><td>unknown</td></tr>
+<tr><td>B4</td><td>wave-9 frontier 3</td><td>Structured CEK residual trace emitter/artifact</td><td>diagnostic trace qualified (frontiers 1–2 done)</td><td>medium-large</td></tr>
+<tr><td>B5</td><td>L2</td><td>Multi-script product theorems (treasury + multisig)</td><td>≥1 multi-script end-to-end Valid or explicit out-of-scope</td><td>large</td></tr>
+<tr><td>B6</td><td>C1–C4</td><td>Family residual-CEK waves, sourcemap goldens, pluc measurement, Midnight per roadmap</td><td>per-family acceptance</td><td>parallel track</td></tr>
+<tr><td>B7</td><td>G1–G3</td><td>Gates/regression hygiene triad after any residual edit</td><td>PASS</td><td>standing</td></tr>
+</table>
+<div class="callout"><p><b>Controller read:</b> B1 dominates everything else on the Blaster side but is purely
+schedule-bound (host-load window + wall-clock budgets). Midnight's critical path is S4 → proof-runner decision;
+everything downstream queues behind those two. Neither strand has a technical blocker inside the repository
+itself — the open items are decision and scheduling items.</p></div>
+
+</section><section id="family"><h2><span class="no">2</span>Four-language family &amp; the Stage 0 programme</h2>
+
+<p><b>Three completion boundaries must not be conflated</b> (each doc is explicit):
+<b>(1)</b> the ambitious MVP, closed 2026-08-06 (<span class="ref">LANGUAGE-READINESS.md:421-433</span>);
+<b>(2)</b> the frozen residual/full-WP boundary (W6–W16 glm-lane waves), closed with the caveat that the cited
+middle-manager review was never preserved (<span class="ref">FOUR-COMPLETE-STATUS.md:214-221</span>);
+<b>(3)</b> the live qualification boundary: <i>"40 L0 implementations across 32 cells: 29 root mismatches and
+11 without accepted current source review"</i> (<span class="ref">FOUR-COMPLETE-STATUS.md:9-16</span>) —
+the honest completion position today is <span class="pill amber">0/32 cells above L0</span> even though every
+cell compiles with machine-checked vector evidence. The restart review is blunt: <i>"None of the four frontends
+generally lowers its complete checked language to UPLC"</i>
+(<span class="ref">critical-review/four-language-post-l4-audit-2026-08-28/CURRENT-STATE-2026-09-08.md:11-16</span>).</p>
+<h3>Per-language position (all values from the 2026-09 family analysis)</h3>
+<table><tr><th>Language</th><th>Status</th><th>src LOC</th><th>Tests / examples</th><th>Key general-lowering gaps</th></tr>
+<tr><td><b>PasCard</b> (A, Pascal-like)</td><td>functional · L0 · Stage-0 R-series active</td><td class="num">23,042</td><td>77 / 55</td>
+<td>canonical/structured/residual fallbacks remain (<span class="ref">src/pascard/smoke.ml:1085</span>); FC05 map-size pin 40357→40202 approval-gated</td></tr>
+<tr><td><b>AdaBasic</b> (B, BASIC-shaped)</td><td>functional · L0</td><td class="num">29,740</td><td>65 / 21</td>
+<td>canonical compile restricted to Spending/one validator; checker accepts DIM reassignment the evaluator rejects (<span class="ref">basic_check.ml:866</span> vs <span class="ref">basic_eval.ml:647</span>)</td></tr>
+<tr><td><b>Karda</b> (C, keyed arrays)</td><td>functional · L0 · tabular dialect retired (KARD-E1008)</td><td class="num">31,975</td><td>70 / 11</td>
+<td>array IR refuses general Boolean reductions and lookup (<span class="ref">array_ir.ml:90,111</span>); "not a general K compiler"</td></tr>
+<tr><td><b>CardaLog</b> (D, finite Datalog)</td><td>functional · L0</td><td class="num">35,558</td><td>53 / 19</td>
+<td>typed compilation selects bounded authorization or recognized family ports (<span class="ref">cardalog_tooling.ml:1756</span>); general finite checked-rule lowering open</td></tr>
+</table>
+<h3>The Stage 0 evidence programme (what the last ~80 commits actually are)</h3>
+<p>Before any lane may implement the user-locked byte-exact FC01 surfaces (five-language locked-surface
+migration, opened 2026-09-14, <b>no backward compatibility by user direction</b>), Stage 0 must freeze a
+machine-checkable denominator. The <b>migration ledger</b> holds 2,282 rows (cabol 740, shared 744, karda 206,
+pascard 235, cardalog 171, adabasic 186). Four R-series run against the frozen source pin, each with
+independent Astra reviews committed as receipt dossiers:</p>
+<table><tr><th>Series</th><th>Scope</th><th>Scoreboard</th></tr>
+<tr><td>CABOL parser replay</td><td>re-parse 4,896 source entries with evidence receipts</td>
+<td>R9 reviewed · <b class="r">R10–R13 rejected</b> (tool-failure classification, diagnostic prefix, newline normalization, success-record prefix) · <b class="g">R14 accepted</b> · <b class="g">R15 accepted</b> (count erratum 21→15)</td></tr>
+<tr><td>CABOL semantic census</td><td>AST-span/verifier census</td>
+<td><b class="r">R2–R7 rejected</b> · <b class="g">R8 accepted</b> within partial-tranche scope (candidate correctly retains <code>accepted:false</code> + 3 open execution dependencies)</td></tr>
+<tr><td>Reconciliation schema v2</td><td>Python schema/checker/migrator validating + migrating the ledger</td>
+<td>official full gate <b class="g">passed</b> at <code>ed6c14468</code> (58+136 tests) — but cumulative package <b class="r">REJECTED</b> (3× P2 input-validation); correction <code>59fe3032</code> fixed 2 of 3 and was <b class="r">REJECTED</b> again on <code>1e400</code> exponent overflow reaching canonical serialization</td></tr>
+<tr><td>PasCard Stage 0 census</td><td>provenance/producer-edge census</td>
+<td><b class="r">R4 rejected</b> · <b class="r">R5 rejected</b> with scoped partial acceptance — stronger coordinated forgeries still pass, and the frozen candidate itself contains incorrect producer edges (<span class="ref">pascard-stage0-r5-astra-2026-09-16/REVIEW.md:1-16</span>)</td></tr>
+</table>
+<p><b>Uncommitted working-tree state:</b> <span class="ref">migration-ledger.json</span> carries a +19,997/−4,080
+diff (controller-verified): ~610 new embedded-inventory rows, 235 rows upgraded from placeholder arrays to
+specific evidence fields, 79 <code>source_block → complete-source</code> renames. End state: 2,226
+complete-source + 332 illustrative-fragment occurrences; 4,368 supported-positive / 299 supported-negative /
+92 historical-evidence / 83 legacy-migration-input dispositions. The reviewers pinned this modified hash —
+<b>it is the reviewed-against denominator, but it cannot be committed until the schema-v2 finiteness
+correction passes a fresh review and the full gate is re-run.</b></p>
+<h3>Next family tasks</h3>
+<ol>
+<li>Schema-v2 finiteness correction (validate all decoded numerics at every read boundary, paired controls) → fresh bounded review → full gate → <b>then commit the ledger</b>.</li>
+<li>PasCard Stage 0 R6 (repair false producer edges + coordinated-forgeries gap).</li>
+<li>CardaLog R7a4 / Karda R9 M2 re-implemented as lane adapters over the shared host-evidence certificate (the WO explicitly replaces the failed resolver implementations; milestones A–F).</li>
+<li>Locked-FC01 implementation verticals per <span class="ref">IMPLEMENTATION-WORK-ORDERS.md</span> — no compatibility routes.</li>
+<li>Qualification promotion L0 → L1+ requires fresh exact-route evidence + accepted review row in <span class="ref">test/family/cell_review.json</span>.</li>
+</ol>
+
+</section><section id="substrate"><h2><span class="no">3</span>Core substrate (Cardano pipeline)</h2>
+
+<table><tr><th>Directory</th><th class="num">Files</th><th class="num">LOC</th><th>Role</th></tr>
+<tr><td class="mono">src/kernel</td><td class="num">30</td><td class="num">3,304</td><td>ScriptContext surface (KERN-003), purpose views, Data projection, interval/credential/value schema</td></tr>
+<tr><td class="mono">src/backend</td><td class="num">45</td><td class="num">14,948</td><td>CPS builder (BE-005 span-aware), residual SC fragments (A4g-S1), reference evaluator, purpose gating</td></tr>
+<tr><td class="mono">src/cps</td><td class="num">41</td><td class="num">19,804</td><td>Desugar + core CPS transform + V3 ScriptContext helpers; CPS-level optimizer</td></tr>
+<tr><td class="mono">src/uplc</td><td class="num">28</td><td class="num">4,982</td><td>Codegen (Plutus V3 = UPLC 1.1.0), optimization passes, CSE, Source Map v3 writer</td></tr>
+<tr><td class="mono">src/parser</td><td class="num">12</td><td class="num">4,156</td><td>Menhir grammar (2,204 lines) + ocamllex lexer + M8 located typed errors + suggestion engine</td></tr>
+<tr><td class="mono">src/common</td><td class="num">26</td><td class="num">5,110</td><td>AST (820), AST pretty-printer (1,640), optimization levels</td></tr>
+<tr><td class="mono">src/preprocessor</td><td class="num">4</td><td class="num">721</td><td>COPY/REPLACING, fail-closed expansion (C1/M55), circular-copy guard, cache</td></tr>
+<tr><td class="mono">src/validation</td><td class="num">3</td><td class="num">879</td><td>Static validation</td></tr>
+<tr><td class="mono">src/lsp</td><td class="num">23</td><td class="num">5,282</td><td>Server (Linol/lwt): hover, defs, completions, refs, rename, folding, inlay, semantic tokens, quick fixes; real in-memory pipeline for <code>cabol.compileToUplc</code></td></tr>
+<tr><td class="mono">src/tools</td><td class="num">2</td><td class="num">791</td><td><code>cabol-sourcemap-viz</code></td></tr>
+<tr><td class="mono"><b>substrate total</b></td><td class="num"><b>214</b></td><td class="num"><b>59,977</b></td><td>plus src/midnight (63,454) and the four family frontends</td></tr>
+</table>
+<h3>Pipeline &amp; optimization</h3>
+<p><span class="mono">parser.mly → desugar.ml → transform.ml (+expr/validate/perform/evaluate satellites) →
+cps_builder → Optimize.optimize_at_level → codegen_textual (UPLC 1.1.0) → UPLC-level passes → Source Map v3
+writer → round-trip validation</span> (<span class="ref">src/backend/compile.ml:361,372,408,243,449</span>).
+Levels: O0 none · O1 identity elim + dead bindings · O2 constant folding, beta reduction, field/array opts ·
+O3 force/delay cancel, eta reduce, CSE, extended folding
+(<span class="ref">src/common/optimization_level.ml</span>, <span class="ref">src/uplc/optimize.mli</span>).
+Source-map emission fail-loud on unknown sources — the M14 regression guard
+(<span class="ref">src/uplc/source_map_v3_writer.ml</span>).</p>
+<h3>Feature inventory (code-verified)</h3>
+<p>All hash primops (SHA2/SHA3/BLAKE2b-256/224), ed25519 + secp256k1 ECDSA/Schnorr, full BLS12-381 G1/G2 sets
+— canonical enumeration at <span class="ref">src/cps/cps_ast.mli:60-85</span>, host semantics in the reference
+evaluator; <code>MAP-OF</code> at <span class="ref">parser.mly:412-460</span>;
+<code>EVALUATE MATCHING</code> at <span class="ref">parser.mly:1625</span> with lowering in
+<span class="ref">transform_evaluate.ml</span>; all six script purposes gated via
+<span class="ref">purpose_gate.ml</span>; bare <code>IF FUNCTION VERIFY-… REJECT</code> sugar at
+<span class="ref">parser.mly:2114-2122</span>. A load-bearing grammar comment
+(<span class="ref">parser.mly:2100-2110</span>) warns that reordering condition rules would silently break
+this surface.</p>
+<h3>Health</h3>
+<ul>
+<li><b>Effectively zero TODO/FIXME markers</b> in the substrate (case-sensitive count 0) — deliberate hygiene.</li>
+<li>Maintainability hotspots: <span class="ref">residual_sc_fragment.ml</span> 6,210 ·
+<span class="ref">transform.ml</span> 5,787 · <span class="ref">transform_v3_helpers.ml</span> 4,785 ·
+<span class="ref">parser.mly</span> 2,204 · <span class="ref">residual_sc_pred.ml</span> 1,531.</li>
+<li>Recent trajectory (last 15 substrate commits) is hardening, not features: M8 located typed parser errors,
+M7 per-parse lexer isolation, M61 parameterised flagship envelope (replaces pascard/karda forks), M59 typed
+internal errors (30 <code>assert false</code> sites), L-series dead-code removal + guards.</li>
+<li>The "Stage 0 parser replay" tool does not live in src — the in-src hook is the stable diagnostic-code
+registry (<span class="ref">src/parser/parse.ml:51-54</span>); replay tooling would consume it.</li>
+</ul>
+
+</section><section id="tooling"><h2><span class="no">4</span>Tests, gates &amp; tooling</h2>
+
+<ul>
+<li><b>Test tree:</b> 467 .ml files / 348,283 lines across 31 dirs; OUnit2 monoculture (333 files), QCheck in
+only 3; family suites pascard 77 / karda 70 / adabasic 65 / cardalog 53; 15 data-only
+<code>test/blaster_*</code> dirs; ~207 dune test stanzas, many pinned to
+<code>OUNIT_RUNNER=sequential</code>.</li>
+<li><b>Monoliths:</b> <span class="ref">test/test_midnight.ml</span> 63,715 (needs sequential escape hatch to
+fit timeouts), <span class="ref">test_generated_properties.ml</span> 26,750,
+<span class="ref">test_blaster_theorem.ml</span> 24,550.</li>
+<li><b>Goldens:</b> 114 golden .uplc + 44 sourcemap cases + 9 midnight; the H6 gate
+(<span class="ref">scripts/check_golden_uplc.sh</span>) fail-closed recompiles the whole corpus; older manual
+golden scripts (<span class="ref">create_golden_files.sh</span>, <span class="ref">setup_golden_tests.sh</span>)
+are documented legacy.</li>
+<li><b>Gates:</b> ~98 top-level scripts — 53 blaster-related, 10 golden/sourcemap, 7 pluc/equivalence, 47
+family harness under <span class="ref">scripts/test/family/</span>; the Makefile (~180 targets) chains the full
+lane: locked-ledger checks → dune test → goldens → family native identity → example compile + sourcemaps →
+coverage self-test/audit → sample parity (<span class="ref">Makefile:45-77</span>).</li>
+<li><b>Bench:</b> pluc execution-units cost table with 5% regression gate (<span class="ref">scripts/bench.sh</span>,
+<code>make bench-check</code>); advisory-only in CI. pluc provided by the private flake input.</li>
+<li><b>CI is real but leaky:</b> <span class="ref">.github/workflows/ci.yml</span> runs nix + <code>-j 1</code>
+build/runtest, goldens, family identity/coverage/parity gates, pluc parse/integration, O3 correctness,
+blueprints — with bench-check and Aiken equivalence <code>continue-on-error</code>, and the full Lean proof
+sweeps local-only (need lake/Lean).</li>
+<li><b>Load-control compliance:</b> Makefile encodes 7× <code>-j 1</code> + sequential runners + timeouts;
+CI matches; <b>gap:</b> zero <code>-j 1</code> inside <span class="mono">scripts/*.sh</span> — shell gates rely
+on the Makefile layer.</li>
+<li><b>Editors:</b> VSCode only (grammar + LSP wrapper + packaged .vsix). The shipped
+<span class="ref">editors/vscode/syntaxes/cabol.tmLanguage.json</span> predates many constructs used by the
+current examples (SCRIPT-PURPOSE, MAP-OF, EVALUATE MATCHING, the whole Midnight surface) — see §5 notes.</li>
+<li><b>Property testing is embryonic</b> relative to suite size (3 QCheck files); the generated-property
+harness is deterministic and Midnight-replay-oriented.</li>
+</ul>
+<div class="callout warn"><p><b>Open hygiene item (user decision):</b> APPROVAL-PACKET.md is referenced by
+CURRENT-STATE-2026-09-08 but <b>absent at the repo root</b> — worth confirming where the four supervisor
+decisions (RP-01/UP-01/PC-D04-CMI, approved 2026-09-08) are recorded before relying on them. Also tracked:
+DEBT-ABAS-1 (~2,072 lines product-dead AdaBasic wedges; breaking deletion), DEBT-S1-FE-CEILINGS,
+DEBT-S1-LEGACY-WALKS, DEBT-SUB2/SUB6/SURF2 remainder
+(<span class="ref">lode/DEBT.md:487-537,643-705,747-784</span>).</p></div>
+
+</section><section id="risks"><h2><span class="no">5</span>Consolidated gaps, risks &amp; recommended order of attack</h2>
+
+<h3>Top open items across all docs (prioritized)</h3>
+<table><tr><th>#</th><th>Item</th><th>Sev</th><th>Anchor</th></tr>
+<tr><td>1</td><td>Schema-v2 JSON exponent-overflow gap — reader must validate finiteness before structured refusal; blocks committing the Stage-0 ledger</td><td><span class="pill red">P2×3 + blocking</span></td><td class="ref">stage0-reconciliation-schema-v2-59fe3032-correction REVIEW.md:5-24</td></tr>
+<tr><td>2</td><td>PasCard Stage 0 R5 rejected — false producer edges, mislabelled "scoped" alias resolution, checker accepts 9 coordinated forgeries</td><td><span class="pill red">P1×3</span></td><td class="ref">pascard-stage0-r5 REVIEW.md:99-226</td></tr>
+<tr><td>3</td><td>Blaster 0/24 rebuild unscheduled — every historical 24/24-derived claim unusable until 24 sealed reruns</td><td><span class="pill amber">HIGH</span></td><td class="ref">lode/BLASTER_STATUS.json</td></tr>
+<tr><td>4</td><td>Midnight proof-runner gate externally blocked (no public CLI); wait-vs-adapter decision open</td><td><span class="pill amber">HIGH</span></td><td class="ref">zkir-real-tool-audit EVIDENCE.md:104-118</td></tr>
+<tr><td>5</td><td>Midnight replay/verifier schema freeze (MZK row 3 / S4)</td><td><span class="pill amber">HIGH</span></td><td class="ref">lode/GAPS.md:212-213</td></tr>
+<tr><td>6</td><td>Family qualification regression — 40×L0, promotion path requires fresh exact-route evidence + accepted reviews</td><td><span class="pill amber">HIGH</span></td><td class="ref">lode/GAPS.md:185-194</td></tr>
+<tr><td>7</td><td>20 Phase-8 language-design actions blocked on user sign-off (no-migration-window policy applies)</td><td><span class="pill blue">MEDIUM</span></td><td class="ref">GOAL-DEFECT-REMEDIATION-2026-09-12.md:228-234</td></tr>
+<tr><td>8</td><td>L55 vesting: genuine CABOL-vs-Aiken verdict disagreements on property-generated inputs</td><td><span class="pill blue">MEDIUM</span></td><td class="ref">lode/GAPS.md:1-15</td></tr>
+<tr><td>9</td><td>Doc-staleness cluster: MIDNIGHT_NEXT S1 "zero gaps" text stale; BLASTER_NEXT wave closes still say "24/24" (header-bounded); design-doc reading-guide line numbers ~33-50 off — cite by section name</td><td><span class="pill grey">LOW</span></td><td class="ref">§1.5 of the deep dive</td></tr>
+<tr><td>10</td><td>test_midnight.ml 63,715-line monolith (merge hazard); M3 --parallel advertised-but-unread; vscode grammar outdated vs current surface</td><td><span class="pill grey">LOW</span></td><td class="ref">Makefile / GAPS.md:83-95 / editors/vscode</td></tr>
+</table>
+<h3>Recommended order of attack (controller synthesis)</h3>
+<ol>
+<li><b>Unblock Stage 0:</b> land the schema-v2 finiteness correction with paired controls → fresh bounded
+review → full gate → commit the working-tree ledger. Everything Stage-0 downstream queues on this.</li>
+<li><b>Schedule Blaster B1</b> (24 sealed reruns) in a dedicated low-load window, or explicitly freeze the
+Blaster programme with a dated note — the current limbo is the most expensive option.</li>
+<li><b>Midnight S4</b> (freeze replay/verifier schemas), then take the proof-runner decision (Q1); in parallel
+flip the serializer/proof-tool evidence rows or document why not (Q2).</li>
+<li><b>PasCard R6 + shared host-evidence adapters</b> (CardaLog R7a4 / Karda R9 M2) to close the Stage-0
+per-language lanes.</li>
+<li><b>L55 vesting equivalence</b> — the only open user-visible correctness item on the Cardano side.</li>
+<li><b>User decisions batch:</b> the 20 Phase-8 design actions; DEBT-ABAS-1 deletion; proof-adapter
+port-or-discard; APPROVAL-PACKET.md whereabouts.</li>
+<li><b>Hygiene (any rain day):</b> split test_midnight.ml; refresh the vscode grammar from the current
+surface; add <code>-j 1</code> defaults inside gate scripts; retire legacy golden scripts.</li>
+</ol>
+
+</section><section id="syntax"><h2><span class="no">6</span>Syntax showcase — highlighted examples from the repo</h2>
+
+<p class="small">All samples are read <b>verbatim from repository files</b> at report-generation time.
+Highlighting follows the shipped VSCode grammar keyword sets
+(<span class="ref">editors/vscode/syntaxes/cabol.tmLanguage.json</span>) extended with the family and Midnight
+surfaces — note the shipped grammar itself does not yet know several of these constructs (SCRIPT-PURPOSE,
+MAP-OF, EVALUATE MATCHING, INSPECT TALLYING, the entire Midnight surface), which is the §5 hygiene item.</p>
+
+<h3>6.1 CABOL — the root language (COBOL-shaped, → Plutus V3 UPLC)</h3>
+
+<figure class="code" id="ex-hello"><figcaption><span class="code-title">Minimal spending validator — four-division skeleton</span><span class="code-meta">CABOL · <span class="mono">examples/aiken/hello_world.cabol</span> · lines 1–45</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc">       <span class="c-kw2">IDENTIFICATION DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc">       <span class="c-kw2">CONTRACT-ID</span><span class="c-op">.</span> <span class="c-ident">HELLO-WORLD</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc">       <span class="c-ident">AUTHOR</span><span class="c-op">.</span> <span class="c-str">"CABOL-EXAMPLES"</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc">       <span class="c-ident">DATE-WRITTEN</span><span class="c-op">.</span> <span class="c-str">"2025-01-21"</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc">       <span class="c-kw2">SCRIPT-PURPOSE</span><span class="c-op">.</span> <span class="c-ident">SPENDING</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc"><span class="c-cmt">      * CABOL implementation of Aiken hello_world</span></span></div>
+<div class="cl"><span class="ln">8</span><span class="lc"><span class="c-cmt">      * Basic validator requiring message and signature</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">10</span><span class="lc">       <span class="c-kw2">ENVIRONMENT DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">11</span><span class="lc">       <span class="c-sec">CONFIGURATION SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">12</span><span class="lc">       <span class="c-kw2">COMPILER-TARGET</span><span class="c-op">.</span> <span class="c-ident">CARDANO-UPLC-V3</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">13</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">14</span><span class="lc">       <span class="c-kw2">DATA DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">15</span><span class="lc">       <span class="c-sec">LINKAGE SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">16</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">SCRIPT-CONTEXT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">17</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">SCRIPT-TRANSACTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">18</span><span class="lc">          <span class="c-lvl">10</span> <span class="c-kw">FILLER</span> <span class="c-pic">PIC X(1)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">19</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">20</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">HELLO-REDEEMER</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">21</span><span class="lc">          <span class="c-lvl">10</span> <span class="c-ident">MESSAGE</span>          <span class="c-pic">PIC X(20)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">22</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">23</span><span class="lc"><span class="c-cmt">      * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via</span></span></div>
+<div class="cl"><span class="ln">24</span><span class="lc"><span class="c-cmt">      * the V3 preamble; no need to declare custom subordinates.</span></span></div>
+<div class="cl"><span class="ln">25</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">SCRIPT-INFO</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">26</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">27</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">28</span><span class="lc"><span class="c-cmt">      * DATUM: Owner information</span></span></div>
+<div class="cl"><span class="ln">29</span><span class="lc">       <span class="c-lvl">10</span> <span class="c-ident">HELLO-DATUM</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">30</span><span class="lc">          <span class="c-lvl">15</span> <span class="c-ident">OWNER</span>            <span class="c-pic">PIC X(28)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">31</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">32</span><span class="lc"><span class="c-cmt">      * REDEEMER: Message to validate</span></span></div>
+<div class="cl"><span class="ln">33</span><span class="lc">       <span class="c-kw2">PROCEDURE DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">34</span><span class="lc">       <span class="c-kw">VALIDATE</span><span class="c-op">-</span><span class="c-ident">HELLO</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">35</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">36</span><span class="lc"><span class="c-cmt">      * Check message is "Hello, World!"</span></span></div>
+<div class="cl"><span class="ln">37</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-kw">NOT</span> <span class="c-ident">MESSAGE</span> <span class="c-op">=</span> <span class="c-str">"Hello, World!"</span></span></div>
+<div class="cl"><span class="ln">38</span><span class="lc">              <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"Wrong message"</span></span></div>
+<div class="cl"><span class="ln">39</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">40</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">41</span><span class="lc"><span class="c-cmt">      * Check owner has signed</span></span></div>
+<div class="cl"><span class="ln">42</span><span class="lc">           <span class="c-kw">VALIDATE</span> <span class="c-ident">SIGNATURE</span> <span class="c-kw">OF</span> <span class="c-ident">OWNER</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">43</span><span class="lc">           </span></div>
+<div class="cl"><span class="ln">44</span><span class="lc">           <span class="c-kw">ACCEPT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">45</span><span class="lc"><span class="c-cmt">      *</span></span></div></code></pre><p class="code-blurb">The four-division COBOL program structure (IDENTIFICATION / ENVIRONMENT / DATA / PROCEDURE), level-numbered records (01/05/10/15, FILLER, PIC X(n)), SCRIPT-PURPOSE. SPENDING., COMPILER-TARGET. CARDANO-UPLC-V3., asterisk comments, and the domain verbs REJECT BECAUSE, VALIDATE SIGNATURE OF, ACCEPT. with END CONTRACT. This is one of five Aiken-parity ports.</p></figure>
+<figure class="code" id="ex-nft"><figcaption><span class="code-title">Minting policy — 88-level condition names, EVALUATE TRUE, INSPECT TALLYING</span><span class="code-meta">CABOL · <span class="mono">examples/nft-minting-example.cabol</span> · lines 45–94</span></figcaption><pre><code><div class="cl"><span class="ln">45</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">MINT-REDEEMER</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">46</span><span class="lc">          <span class="c-lvl">10</span> <span class="c-ident">ACTION</span>               <span class="c-pic">PIC 9(1)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">47</span><span class="lc">             <span class="c-lvl">88</span> <span class="c-ident">MINT-ACTION</span>       <span class="c-kw">VALUE</span> <span class="c-num">0</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">48</span><span class="lc">             <span class="c-lvl">88</span> <span class="c-ident">BURN-ACTION</span>       <span class="c-kw">VALUE</span> <span class="c-num">1</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">49</span><span class="lc">             <span class="c-lvl">88</span> <span class="c-ident">UPDATE-ACTION</span>     <span class="c-kw">VALUE</span> <span class="c-num">2</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">50</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">51</span><span class="lc">       <span class="c-kw2">PROCEDURE DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">52</span><span class="lc">       <span class="c-ident">MAIN-VALIDATION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">53</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">54</span><span class="lc">           <span class="c-kw">EVALUATE</span> <span class="c-kw">TRUE</span></span></div>
+<div class="cl"><span class="ln">55</span><span class="lc">              <span class="c-kw">WHEN</span> <span class="c-ident">MINT-ACTION</span></span></div>
+<div class="cl"><span class="ln">56</span><span class="lc">                 <span class="c-kw">INSPECT</span> <span class="c-ident">SCR-INPUTS</span></span></div>
+<div class="cl"><span class="ln">57</span><span class="lc">                     <span class="c-kw">TALLYING</span> <span class="c-ident">WS-COUNT</span> <span class="c-kw">FOR</span> <span class="c-ident">MINT-AUTH-UTXO</span></span></div>
+<div class="cl"><span class="ln">58</span><span class="lc">                 <span class="c-kw">IF</span> <span class="c-ident">WS-COUNT</span> <span class="c-kw">IS</span> <span class="c-kw">NOT</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-num">1</span></span></div>
+<div class="cl"><span class="ln">59</span><span class="lc">                    <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"Mint authority UTXO not spent"</span></span></div>
+<div class="cl"><span class="ln">60</span><span class="lc">                 <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">61</span><span class="lc">                 <span class="c-kw">MOVE</span> <span class="c-kw">ZERO</span> <span class="c-kw">TO</span> <span class="c-ident">WS-COUNT</span></span></div>
+<div class="cl"><span class="ln">62</span><span class="lc">                 <span class="c-kw">INSPECT</span> <span class="c-ident">SCR-MINTED</span></span></div>
+<div class="cl"><span class="ln">63</span><span class="lc">                     <span class="c-kw">TALLYING</span> <span class="c-ident">WS-COUNT</span> <span class="c-kw">FOR</span> <span class="c-kw">ANY</span> <span class="c-ident">ASSET</span></span></div>
+<div class="cl"><span class="ln">64</span><span class="lc">                     <span class="c-kw">OF</span> <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-typ">POLICY-ID</span></span></div>
+<div class="cl"><span class="ln">65</span><span class="lc">                 <span class="c-kw">IF</span> <span class="c-ident">WS-COUNT</span> <span class="c-kw">IS</span> <span class="c-kw">NOT</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-num">1</span></span></div>
+<div class="cl"><span class="ln">66</span><span class="lc">                    <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"Must mint exactly one asset"</span></span></div>
+<div class="cl"><span class="ln">67</span><span class="lc">                 <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">68</span><span class="lc">                 <span class="c-kw">MOVE</span> <span class="c-ident">SCR-MINTED-QTY</span><span class="c-op">(</span><span class="c-num">1</span><span class="c-op">)</span> <span class="c-kw">TO</span> <span class="c-ident">WS-QTY</span></span></div>
+<div class="cl"><span class="ln">69</span><span class="lc">                 <span class="c-kw">IF</span> <span class="c-ident">WS-QTY</span> <span class="c-kw">IS</span> <span class="c-kw">NOT</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-num">1</span></span></div>
+<div class="cl"><span class="ln">70</span><span class="lc">                    <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"NFT quantity must be 1"</span></span></div>
+<div class="cl"><span class="ln">71</span><span class="lc">                 <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">72</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">73</span><span class="lc">              <span class="c-kw">WHEN</span> <span class="c-ident">BURN-ACTION</span></span></div>
+<div class="cl"><span class="ln">74</span><span class="lc">                 <span class="c-kw">INSPECT</span> <span class="c-ident">SCR-MINTED</span></span></div>
+<div class="cl"><span class="ln">75</span><span class="lc">                     <span class="c-kw">TALLYING</span> <span class="c-ident">WS-COUNT</span> <span class="c-kw">FOR</span> <span class="c-kw">ANY</span> <span class="c-ident">ASSET</span></span></div>
+<div class="cl"><span class="ln">76</span><span class="lc">                     <span class="c-kw">OF</span> <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-typ">POLICY-ID</span></span></div>
+<div class="cl"><span class="ln">77</span><span class="lc">                 <span class="c-kw">IF</span> <span class="c-ident">WS-COUNT</span> <span class="c-kw">IS</span> <span class="c-kw">NOT</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-num">1</span></span></div>
+<div class="cl"><span class="ln">78</span><span class="lc">                    <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"Must burn exactly one asset"</span></span></div>
+<div class="cl"><span class="ln">79</span><span class="lc">                 <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">80</span><span class="lc">                 <span class="c-kw">MOVE</span> <span class="c-ident">SCR-MINTED-QTY</span><span class="c-op">(</span><span class="c-num">1</span><span class="c-op">)</span> <span class="c-kw">TO</span> <span class="c-ident">WS-QTY</span></span></div>
+<div class="cl"><span class="ln">81</span><span class="lc">                 <span class="c-kw">IF</span> <span class="c-ident">WS-QTY</span> <span class="c-kw">IS</span> <span class="c-kw">NOT</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-op">-</span><span class="c-num">1</span></span></div>
+<div class="cl"><span class="ln">82</span><span class="lc">                    <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"Burn quantity must be -1"</span></span></div>
+<div class="cl"><span class="ln">83</span><span class="lc">                 <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">84</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">85</span><span class="lc">              <span class="c-kw">WHEN</span> <span class="c-ident">UPDATE-ACTION</span></span></div>
+<div class="cl"><span class="ln">86</span><span class="lc">                 <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"UPDATE endpoint not authorised"</span></span></div>
+<div class="cl"><span class="ln">87</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">88</span><span class="lc">              <span class="c-kw">WHEN</span> <span class="c-kw">OTHER</span></span></div>
+<div class="cl"><span class="ln">89</span><span class="lc">                 <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"Unknown action"</span></span></div>
+<div class="cl"><span class="ln">90</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">EVALUATE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">91</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">92</span><span class="lc">           <span class="c-kw">ACCEPT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">93</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">94</span><span class="lc">       <span class="c-kw2">END CONTRACT</span> <span class="c-ident">NFT-MINTING-EXAMPLE</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">COBOL 88-level condition-names as enum tags, EVALUATE TRUE / WHEN / WHEN OTHER dispatch, the Cardano-specific INSPECT … TALLYING … FOR ANY ASSET OF CURRENT-POLICY-ID counting idiom, subscripting SCR-MINTED-QTY(1), and signed literals for burns.</p></figure>
+<figure class="code" id="ex-vault"><figcaption><span class="code-title">Sum-typed datum — EVALUATE MATCHING WHEN CONSTR destructuring</span><span class="code-meta">CABOL · <span class="mono">examples/complex/multi_shape_vault.cabol</span> · lines 37–91</span></figcaption><pre><code><div class="cl"><span class="ln">37</span><span class="lc">       <span class="c-kw2">DATA DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">38</span><span class="lc">       <span class="c-sec">WORKING-STORAGE SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">39</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">WS-WORK</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">40</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">WS-NOW</span>             <span class="c-pic">PIC S9(18)</span> <span class="c-typ">USAGE</span> <span class="c-typ">COMP-5</span> <span class="c-kw">VALUE</span> <span class="c-num">0</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">41</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">WS-DIGEST</span>          <span class="c-pic">PIC X(32)</span> <span class="c-kw">VALUE</span></span></div>
+<div class="cl"><span class="ln">42</span><span class="lc">              <span class="c-hex">x"0000000000000000000000000000000000000000000000000000000000000000"</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">43</span><span class="lc"><span class="c-cmt">      *    Per-arm bind targets; each WHEN CONSTR clause rebinds</span></span></div>
+<div class="cl"><span class="ln">44</span><span class="lc"><span class="c-cmt">      *    only the subset it uses, but the declarations have to</span></span></div>
+<div class="cl"><span class="ln">45</span><span class="lc"><span class="c-cmt">      *    live somewhere in DATA DIVISION.</span></span></div>
+<div class="cl"><span class="ln">46</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">WS-BIND-TL</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">47</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">TL-OWNER-PK</span>        <span class="c-pic">PIC X(28)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">48</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">TL-UNLOCK-TIME</span>     <span class="c-pic">PIC S9(18)</span> <span class="c-typ">USAGE</span> <span class="c-typ">COMP-5</span> <span class="c-kw">VALUE</span> <span class="c-num">0</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">49</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">WS-BIND-HL</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">50</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">HL-RECEIVER-PK</span>     <span class="c-pic">PIC X(28)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">51</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">HL-DIGEST</span>          <span class="c-pic">PIC X(32)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">52</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">WS-BIND-RV</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">53</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">RV-ADMIN-PK</span>        <span class="c-pic">PIC X(28)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">54</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">55</span><span class="lc">       <span class="c-sec">LINKAGE SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">56</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">SCRIPT-CONTEXT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">57</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">VAULT-TRANSACTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">58</span><span class="lc">          <span class="c-lvl">10</span> <span class="c-kw">FILLER</span> <span class="c-pic">PIC X(1)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">59</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">60</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">VAULT-REDEEMER</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">61</span><span class="lc">          <span class="c-lvl">10</span> <span class="c-ident">PREIMAGE</span>           <span class="c-pic">PIC X(32)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">62</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">SCRIPT-INFO</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">63</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">64</span><span class="lc">       <span class="c-lvl">10</span> <span class="c-ident">VAULT-DATUM</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">65</span><span class="lc">          <span class="c-lvl">15</span> <span class="c-kw">FILLER</span> <span class="c-pic">PIC X(1)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">66</span><span class="lc">       <span class="c-kw2">PROCEDURE DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">67</span><span class="lc">       <span class="c-kw">VALIDATE</span><span class="c-op">-</span><span class="c-ident">VAULT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">68</span><span class="lc">           <span class="c-kw">EVALUATE</span> <span class="c-kw">MATCHING</span> <span class="c-ident">VAULT-DATUM</span></span></div>
+<div class="cl"><span class="ln">69</span><span class="lc">              <span class="c-kw">WHEN</span> <span class="c-kw">CONSTR</span> <span class="c-num">0</span> <span class="c-op">(</span><span class="c-ident">TL-OWNER-PK</span><span class="c-op">,</span> <span class="c-ident">TL-UNLOCK-TIME</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">70</span><span class="lc">                 <span class="c-kw">CALL</span> <span class="c-str">"tx-valid-from"</span> <span class="c-kw">RETURNING</span> <span class="c-ident">WS-NOW</span></span></div>
+<div class="cl"><span class="ln">71</span><span class="lc">                 <span class="c-kw">IF</span> <span class="c-ident">WS-NOW</span> <span class="c-op">&lt;</span> <span class="c-ident">TL-UNLOCK-TIME</span></span></div>
+<div class="cl"><span class="ln">72</span><span class="lc">                    <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">73</span><span class="lc">                       <span class="c-str">"TIME-LOCK has not yet released"</span></span></div>
+<div class="cl"><span class="ln">74</span><span class="lc">                 <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">75</span><span class="lc">                 <span class="c-kw">VALIDATE</span> <span class="c-ident">SIGNATURE</span> <span class="c-kw">OF</span> <span class="c-ident">TL-OWNER-PK</span></span></div>
+<div class="cl"><span class="ln">76</span><span class="lc">              <span class="c-kw">WHEN</span> <span class="c-kw">CONSTR</span> <span class="c-num">1</span> <span class="c-op">(</span><span class="c-ident">HL-RECEIVER-PK</span><span class="c-op">,</span> <span class="c-ident">HL-DIGEST</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">77</span><span class="lc">                 <span class="c-kw">VALIDATE</span> <span class="c-ident">SIGNATURE</span> <span class="c-kw">OF</span> <span class="c-ident">HL-RECEIVER-PK</span></span></div>
+<div class="cl"><span class="ln">78</span><span class="lc">                 <span class="c-kw">MOVE</span> <span class="c-kw">FUNCTION</span><span class="c-fn">SHA-256</span><span class="c-op">(</span><span class="c-ident">PREIMAGE</span><span class="c-op">)</span> <span class="c-kw">TO</span> <span class="c-ident">WS-DIGEST</span></span></div>
+<div class="cl"><span class="ln">79</span><span class="lc">                 <span class="c-kw">IF</span> <span class="c-ident">WS-DIGEST</span> <span class="c-kw">IS</span> <span class="c-kw">NOT</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-ident">HL-DIGEST</span></span></div>
+<div class="cl"><span class="ln">80</span><span class="lc">                    <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">81</span><span class="lc">                       <span class="c-str">"preimage does not match commitment"</span></span></div>
+<div class="cl"><span class="ln">82</span><span class="lc">                 <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">83</span><span class="lc">              <span class="c-kw">WHEN</span> <span class="c-kw">CONSTR</span> <span class="c-num">2</span> <span class="c-op">(</span><span class="c-ident">RV-ADMIN-PK</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">84</span><span class="lc">                 <span class="c-kw">VALIDATE</span> <span class="c-ident">SIGNATURE</span> <span class="c-kw">OF</span> <span class="c-ident">RV-ADMIN-PK</span></span></div>
+<div class="cl"><span class="ln">85</span><span class="lc">              <span class="c-kw">WHEN</span> <span class="c-kw">OTHER</span></span></div>
+<div class="cl"><span class="ln">86</span><span class="lc">                 <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">87</span><span class="lc">                    <span class="c-str">"datum shape not recognised"</span></span></div>
+<div class="cl"><span class="ln">88</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">EVALUATE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">89</span><span class="lc">           <span class="c-kw">ACCEPT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">90</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">91</span><span class="lc">       <span class="c-kw2">END CONTRACT</span> <span class="c-ident">MULTI-SHAPE-VAULT</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">Constructor dispatch with positional field binding: EVALUATE MATCHING &lt;datum&gt; / WHEN CONSTR n (bind, …). Also hex literals x"…", USAGE COMP-5 binary integers, intrinsic FUNCTION SHA-256, and CALL "tx-valid-from" RETURNING.</p></figure>
+<figure class="code" id="ex-treasury"><figcaption><span class="code-title">Maps — MAP-OF declarations and PERFORM VARYING k, v IN map</span><span class="code-meta">CABOL · <span class="mono">examples/complex/conway_treasury_propose.cabol</span> · lines 57–132</span></figcaption><pre><code><div class="cl"><span class="ln">57</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">WS-MAP</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">58</span><span class="lc"><span class="c-cmt">      *    Map&lt;RewardAccount-as-Bytestring, Lovelace&gt;. The PIC</span></span></div>
+<div class="cl"><span class="ln">59</span><span class="lc"><span class="c-cmt">      *    declaration on WS-RECIPIENT supplies the bytestring</span></span></div>
+<div class="cl"><span class="ln">60</span><span class="lc"><span class="c-cmt">      *    leaf type for PUnBData; WS-AMOUNT's COMP-5 supplies</span></span></div>
+<div class="cl"><span class="ln">61</span><span class="lc"><span class="c-cmt">      *    the integer leaf type for PUnIData.</span></span></div>
+<div class="cl"><span class="ln">62</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">WS-WITHDRAWALS</span>      <span class="c-kw">MAP-OF</span> <span class="c-typ">BYTESTRING</span> <span class="c-kw">TO</span> <span class="c-typ">INTEGER</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">63</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">WS-RECIPIENT</span>        <span class="c-pic">PIC X(28)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">64</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">WS-AMOUNT</span>           <span class="c-pic">PIC S9(18)</span> <span class="c-typ">USAGE</span> <span class="c-typ">COMP-5</span> <span class="c-kw">VALUE</span> <span class="c-num">0</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">65</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">66</span><span class="lc">       <span class="c-sec">LINKAGE SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">67</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">SCRIPT-CONTEXT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">68</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">PROP-TRANSACTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">69</span><span class="lc">          <span class="c-lvl">10</span> <span class="c-kw">FILLER</span> <span class="c-pic">PIC X(1)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">70</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">71</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">PROP-REDEEMER</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">72</span><span class="lc">          <span class="c-lvl">10</span> <span class="c-ident">ADMIN-PKH</span>           <span class="c-pic">PIC X(28)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">73</span><span class="lc">       <span class="c-lvl">05</span> <span class="c-ident">SCRIPT-INFO</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">74</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">75</span><span class="lc">       <span class="c-lvl">10</span> <span class="c-ident">PROP-DATUM</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">76</span><span class="lc">          <span class="c-lvl">15</span> <span class="c-kw">FILLER</span> <span class="c-pic">PIC X(1)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">77</span><span class="lc">       <span class="c-kw2">PROCEDURE DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">78</span><span class="lc">       <span class="c-kw">VALIDATE</span><span class="c-op">-</span><span class="c-ident">TREASURY-PROPOSE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">79</span><span class="lc">           <span class="c-kw">VALIDATE</span> <span class="c-ident">SIGNATURE</span> <span class="c-kw">OF</span> <span class="c-ident">ADMIN-PKH</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">80</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">81</span><span class="lc"><span class="c-cmt">      *    Proposal sanity + deposit guardrail.</span></span></div>
+<div class="cl"><span class="ln">82</span><span class="lc">           <span class="c-kw">CALL</span> <span class="c-str">"data-constr-tag"</span></span></div>
+<div class="cl"><span class="ln">83</span><span class="lc">              <span class="c-kw">USING</span> <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-ident">PROPOSAL</span></span></div>
+<div class="cl"><span class="ln">84</span><span class="lc">              <span class="c-kw">RETURNING</span> <span class="c-ident">WS-PROPOSAL-TAG</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">85</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-ident">WS-PROPOSAL-TAG</span> <span class="c-kw">IS</span> <span class="c-kw">NOT</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-num">0</span></span></div>
+<div class="cl"><span class="ln">86</span><span class="lc">              <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">87</span><span class="lc">                 <span class="c-str">"CURRENT-PROPOSAL is not a Constr 0 ProposalProcedure"</span></span></div>
+<div class="cl"><span class="ln">88</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">89</span><span class="lc">           <span class="c-kw">CALL</span> <span class="c-str">"data-constr-field-int"</span></span></div>
+<div class="cl"><span class="ln">90</span><span class="lc">              <span class="c-kw">USING</span> <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-ident">PROPOSAL</span> <span class="c-num">0</span></span></div>
+<div class="cl"><span class="ln">91</span><span class="lc">              <span class="c-kw">RETURNING</span> <span class="c-ident">WS-PROPOSAL-DEPOSIT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">92</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-ident">WS-PROPOSAL-DEPOSIT</span> <span class="c-op">&lt;</span> <span class="c-ident">WS-MIN-DEPOSIT</span></span></div>
+<div class="cl"><span class="ln">93</span><span class="lc">              <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">94</span><span class="lc">                 <span class="c-str">"proposal deposit below MIN-DEPOSIT"</span></span></div>
+<div class="cl"><span class="ln">95</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">96</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">97</span><span class="lc"><span class="c-cmt">      *    Pull the GovAction out and require TreasuryWithdrawals.</span></span></div>
+<div class="cl"><span class="ln">98</span><span class="lc">           <span class="c-kw">CALL</span> <span class="c-str">"data-constr-field-data"</span></span></div>
+<div class="cl"><span class="ln">99</span><span class="lc">              <span class="c-kw">USING</span> <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-ident">PROPOSAL</span> <span class="c-num">2</span></span></div>
+<div class="cl"><span class="ln">100</span><span class="lc">              <span class="c-kw">RETURNING</span> <span class="c-ident">WS-GOV-ACTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">101</span><span class="lc">           <span class="c-kw">CALL</span> <span class="c-str">"data-constr-tag"</span></span></div>
+<div class="cl"><span class="ln">102</span><span class="lc">              <span class="c-kw">USING</span> <span class="c-ident">WS-GOV-ACTION</span></span></div>
+<div class="cl"><span class="ln">103</span><span class="lc">              <span class="c-kw">RETURNING</span> <span class="c-ident">WS-GOV-ACTION-TAG</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">104</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-ident">WS-GOV-ACTION-TAG</span> <span class="c-kw">IS</span> <span class="c-kw">NOT</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-ident">WS-EXPECTED-ACTION</span></span></div>
+<div class="cl"><span class="ln">105</span><span class="lc">              <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">106</span><span class="lc">                 <span class="c-str">"this proposer only sponsors TreasuryWithdrawals"</span></span></div>
+<div class="cl"><span class="ln">107</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">108</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">109</span><span class="lc"><span class="c-cmt">      *    Drill into field 0 of TreasuryWithdrawals — the</span></span></div>
+<div class="cl"><span class="ln">110</span><span class="lc"><span class="c-cmt">      *    Map&lt;RewardAccount,Coin&gt; of recipients to amounts.</span></span></div>
+<div class="cl"><span class="ln">111</span><span class="lc">           <span class="c-kw">CALL</span> <span class="c-str">"data-constr-field-data"</span></span></div>
+<div class="cl"><span class="ln">112</span><span class="lc">              <span class="c-kw">USING</span> <span class="c-ident">WS-GOV-ACTION</span> <span class="c-num">0</span></span></div>
+<div class="cl"><span class="ln">113</span><span class="lc">              <span class="c-kw">RETURNING</span> <span class="c-ident">WS-WITHDRAWALS</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">114</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">115</span><span class="lc"><span class="c-cmt">      *    Iterate the withdrawals enforcing per-recipient cap +</span></span></div>
+<div class="cl"><span class="ln">116</span><span class="lc"><span class="c-cmt">      *    summing into WS-TOTAL.</span></span></div>
+<div class="cl"><span class="ln">117</span><span class="lc">           <span class="c-kw">PERFORM</span> <span class="c-kw">VARYING</span> <span class="c-ident">WS-RECIPIENT</span><span class="c-op">,</span> <span class="c-ident">WS-AMOUNT</span> <span class="c-ident">IN</span> <span class="c-ident">WS-WITHDRAWALS</span></span></div>
+<div class="cl"><span class="ln">118</span><span class="lc">              <span class="c-kw">IF</span> <span class="c-ident">WS-AMOUNT</span> <span class="c-op">&gt;</span> <span class="c-ident">WS-PER-CAP</span></span></div>
+<div class="cl"><span class="ln">119</span><span class="lc">                 <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">120</span><span class="lc">                    <span class="c-str">"single withdrawal exceeds per-recipient cap"</span></span></div>
+<div class="cl"><span class="ln">121</span><span class="lc">              <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">122</span><span class="lc">              <span class="c-kw">ADD</span> <span class="c-ident">WS-AMOUNT</span> <span class="c-kw">TO</span> <span class="c-ident">WS-TOTAL</span></span></div>
+<div class="cl"><span class="ln">123</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">PERFORM</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">124</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">125</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-ident">WS-TOTAL</span> <span class="c-op">&gt;</span> <span class="c-ident">WS-MAX-AGG</span></span></div>
+<div class="cl"><span class="ln">126</span><span class="lc">              <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">127</span><span class="lc">                 <span class="c-str">"aggregate withdrawal exceeds max"</span></span></div>
+<div class="cl"><span class="ln">128</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">129</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">130</span><span class="lc">           <span class="c-kw">ACCEPT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">131</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">132</span><span class="lc">       <span class="c-kw2">END CONTRACT</span> <span class="c-ident">CONWAY-TREASURY-PROPOSE</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">The map type constructor MAP-OF BYTESTRING TO INTEGER, the two-variable map iterator PERFORM VARYING k, v IN … / END-PERFORM, and the Data-destructuring CALL family (data-constr-tag, data-constr-field-int, data-constr-field-data) over CURRENT-PROPOSAL.</p></figure>
+<figure class="code" id="ex-bls"><figcaption><span class="code-title">BLS12-381 pairing check — nested FUNCTION intrinsics</span><span class="code-meta">CABOL · <span class="mono">examples/complex/lido_oracle.cabol</span> · lines 142–163</span></figcaption><pre><code><div class="cl"><span class="ln">142</span><span class="lc"><span class="c-cmt">      *    ============== POST-REPORT (BLS verify) ==============</span></span></div>
+<div class="cl"><span class="ln">143</span><span class="lc">       <span class="c-ident">HANDLE-POST</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">144</span><span class="lc"><span class="c-cmt">      *    Single pairing equation: e(g1, σ) == e(apk, H_g2(m)).</span></span></div>
+<div class="cl"><span class="ln">145</span><span class="lc"><span class="c-cmt">      *    UPLC's finalVerify returns True iff the equation holds.</span></span></div>
+<div class="cl"><span class="ln">146</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-kw">FUNCTION</span><span class="c-fn">BLS12-381-FINALVERIFY</span><span class="c-op">(</span></span></div>
+<div class="cl"><span class="ln">147</span><span class="lc">                  <span class="c-kw">FUNCTION</span><span class="c-fn">BLS12-381-MILLERLOOP</span><span class="c-op">(</span></span></div>
+<div class="cl"><span class="ln">148</span><span class="lc">                     <span class="c-kw">FUNCTION</span><span class="c-fn">BLS12-381-G1-UNCOMPRESS</span><span class="c-op">(</span><span class="c-ident">WS-G1-GEN</span><span class="c-op">)</span><span class="c-op">,</span></span></div>
+<div class="cl"><span class="ln">149</span><span class="lc">                     <span class="c-kw">FUNCTION</span><span class="c-fn">BLS12-381-G2-UNCOMPRESS</span><span class="c-op">(</span><span class="c-ident">AGG-SIG</span><span class="c-op">)</span><span class="c-op">)</span><span class="c-op">,</span></span></div>
+<div class="cl"><span class="ln">150</span><span class="lc">                  <span class="c-kw">FUNCTION</span><span class="c-fn">BLS12-381-MILLERLOOP</span><span class="c-op">(</span></span></div>
+<div class="cl"><span class="ln">151</span><span class="lc">                     <span class="c-kw">FUNCTION</span><span class="c-fn">BLS12-381-G1-UNCOMPRESS</span><span class="c-op">(</span><span class="c-ident">APK</span><span class="c-op">)</span><span class="c-op">,</span></span></div>
+<div class="cl"><span class="ln">152</span><span class="lc">                     <span class="c-kw">FUNCTION</span><span class="c-fn">BLS12-381-G2-HASHTOGROUP</span><span class="c-op">(</span></span></div>
+<div class="cl"><span class="ln">153</span><span class="lc">                        <span class="c-ident">NEW-REPORT</span><span class="c-op">,</span> <span class="c-ident">WS-DST</span><span class="c-op">)</span><span class="c-op">)</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">154</span><span class="lc">                 <span class="c-kw">IS</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-kw">FALSE</span></span></div>
+<div class="cl"><span class="ln">155</span><span class="lc">              <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">156</span><span class="lc">                 <span class="c-str">"BLS aggregate signature does not verify"</span></span></div>
+<div class="cl"><span class="ln">157</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">158</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">159</span><span class="lc"><span class="c-cmt">      *    APK passes through; ACCEPTED-DIGEST records this report;</span></span></div>
+<div class="cl"><span class="ln">160</span><span class="lc"><span class="c-cmt">      *    REPORT-COUNT increments by 1.</span></span></div>
+<div class="cl"><span class="ln">161</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-ident">APK</span> <span class="c-kw">TO</span> <span class="c-ident">WS-EXPECTED-APK</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">162</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-kw">FUNCTION</span><span class="c-fn">SHA-256</span><span class="c-op">(</span><span class="c-ident">NEW-REPORT</span><span class="c-op">)</span> <span class="c-kw">TO</span> <span class="c-ident">WS-EXPECTED-DIGEST</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">163</span><span class="lc">           <span class="c-kw">COMPUTE</span> <span class="c-ident">WS-EXPECTED-COUNT</span> <span class="c-op">=</span> <span class="c-ident">REPORT-COUNT</span> <span class="c-op">+</span> <span class="c-num">1</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">Nested crypto intrinsic expressions — BLS12-381-FINALVERIFY / -MILLERLOOP / -G1-UNCOMPRESS / -G2-UNCOMPRESS / -G2-HASHTOGROUP — composed inside IF … IS EQUAL TO FALSE, plus MOVE FUNCTION … TO and COMPUTE arithmetic.</p></figure>
+<figure class="code" id="ex-bridge"><figcaption><span class="code-title">ed25519 guardians — M-of-N threshold with signature intrinsics</span><span class="code-meta">CABOL · <span class="mono">examples/complex/bridge_attest.cabol</span> · lines 138–167</span></figcaption><pre><code><div class="cl"><span class="ln">138</span><span class="lc"><span class="c-cmt">      *    ================== ATTEST ==================</span></span></div>
+<div class="cl"><span class="ln">139</span><span class="lc">       <span class="c-ident">HANDLE-ATTEST</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">140</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-ident">PRESENT-0</span> <span class="c-op">=</span> <span class="c-num">1</span></span></div>
+<div class="cl"><span class="ln">141</span><span class="lc">              <span class="c-kw">IF</span> <span class="c-kw">FUNCTION</span><span class="c-fn">VERIFY-ED25519-SIGNATURE</span><span class="c-op">(</span></span></div>
+<div class="cl"><span class="ln">142</span><span class="lc">                     <span class="c-ident">GUARDIAN-0-PK</span><span class="c-op">,</span> <span class="c-ident">MESSAGE</span><span class="c-op">,</span> <span class="c-ident">SIG-0</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">143</span><span class="lc">                     <span class="c-kw">IS</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-kw">FALSE</span></span></div>
+<div class="cl"><span class="ln">144</span><span class="lc">                 <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"guardian 0 signature invalid"</span></span></div>
+<div class="cl"><span class="ln">145</span><span class="lc">              <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">146</span><span class="lc">              <span class="c-kw">ADD</span> <span class="c-num">1</span> <span class="c-kw">TO</span> <span class="c-ident">WS-VOTES</span></span></div>
+<div class="cl"><span class="ln">147</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">148</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-ident">PRESENT-1</span> <span class="c-op">=</span> <span class="c-num">1</span></span></div>
+<div class="cl"><span class="ln">149</span><span class="lc">              <span class="c-kw">IF</span> <span class="c-kw">FUNCTION</span><span class="c-fn">VERIFY-ED25519-SIGNATURE</span><span class="c-op">(</span></span></div>
+<div class="cl"><span class="ln">150</span><span class="lc">                     <span class="c-ident">GUARDIAN-1-PK</span><span class="c-op">,</span> <span class="c-ident">MESSAGE</span><span class="c-op">,</span> <span class="c-ident">SIG-1</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">151</span><span class="lc">                     <span class="c-kw">IS</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-kw">FALSE</span></span></div>
+<div class="cl"><span class="ln">152</span><span class="lc">                 <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"guardian 1 signature invalid"</span></span></div>
+<div class="cl"><span class="ln">153</span><span class="lc">              <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">154</span><span class="lc">              <span class="c-kw">ADD</span> <span class="c-num">1</span> <span class="c-kw">TO</span> <span class="c-ident">WS-VOTES</span></span></div>
+<div class="cl"><span class="ln">155</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">156</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-ident">PRESENT-2</span> <span class="c-op">=</span> <span class="c-num">1</span></span></div>
+<div class="cl"><span class="ln">157</span><span class="lc">              <span class="c-kw">IF</span> <span class="c-kw">FUNCTION</span><span class="c-fn">VERIFY-ED25519-SIGNATURE</span><span class="c-op">(</span></span></div>
+<div class="cl"><span class="ln">158</span><span class="lc">                     <span class="c-ident">GUARDIAN-2-PK</span><span class="c-op">,</span> <span class="c-ident">MESSAGE</span><span class="c-op">,</span> <span class="c-ident">SIG-2</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">159</span><span class="lc">                     <span class="c-kw">IS</span> <span class="c-kw">EQUAL</span> <span class="c-kw">TO</span> <span class="c-kw">FALSE</span></span></div>
+<div class="cl"><span class="ln">160</span><span class="lc">                 <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span> <span class="c-str">"guardian 2 signature invalid"</span></span></div>
+<div class="cl"><span class="ln">161</span><span class="lc">              <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span></span></div>
+<div class="cl"><span class="ln">162</span><span class="lc">              <span class="c-kw">ADD</span> <span class="c-num">1</span> <span class="c-kw">TO</span> <span class="c-ident">WS-VOTES</span></span></div>
+<div class="cl"><span class="ln">163</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">164</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-ident">WS-VOTES</span> <span class="c-op">&lt;</span> <span class="c-ident">THRESHOLD</span></span></div>
+<div class="cl"><span class="ln">165</span><span class="lc">              <span class="c-kw">REJECT</span> <span class="c-kw">BECAUSE</span></span></div>
+<div class="cl"><span class="ln">166</span><span class="lc">                 <span class="c-str">"attestation below threshold"</span></span></div>
+<div class="cl"><span class="ln">167</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">FUNCTION VERIFY-ED25519-SIGNATURE(pk, msg, sig) with multi-line argument continuation, paragraph labels (HANDLE-ATTEST.), and accumulator voting with ADD 1 TO. Lines 117-134 of the same file add ASSERT OUTPUT 0 AT SCRIPT-HASH / HAS-DATUM … REPLACING output assertions.</p></figure>
+<figure class="code" id="ex-cpy"><figcaption><span class="code-title">Copybooks — PREFIX + REPLACING parameterization</span><span class="code-meta">COPYBOOK · <span class="mono">copybooks/common/signature-validation.cpy</span> · lines 1–39</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc"><span class="c-cmt">      *****************************************************************</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc"><span class="c-cmt">      * SIGNATURE-VALIDATION.CPY - Multi-signature validation patterns</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"><span class="c-cmt">      *****************************************************************</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc"><span class="c-cmt">      * This copybook provides structures for implementing multi-sig</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc"><span class="c-cmt">      * validation in smart contracts.</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc"><span class="c-cmt">      *</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc"><span class="c-cmt">      * Usage:</span></span></div>
+<div class="cl"><span class="ln">8</span><span class="lc"><span class="c-cmt">      *   COPY common/signature-validation</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc"><span class="c-cmt">      *        REPLACING ==MAX-SIGNERS== BY ==5==</span></span></div>
+<div class="cl"><span class="ln">10</span><span class="lc"><span class="c-cmt">      *                  ==MIN-REQUIRED== BY ==3==.</span></span></div>
+<div class="cl"><span class="ln">11</span><span class="lc"><span class="c-cmt">      *****************************************************************</span></span></div>
+<div class="cl"><span class="ln">12</span><span class="lc">       </span></div>
+<div class="cl"><span class="ln">13</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">PREFIXMULTISIG-CONFIG</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">14</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">PREFIXREQUIRED-SIGNATURES</span> <span class="c-pic">PIC 9(2)</span> <span class="c-kw">VALUE</span> <span class="c-ident">MIN-REQUIRED</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">15</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">PREFIXTOTAL-SIGNERS</span>       <span class="c-pic">PIC 9(2)</span> <span class="c-kw">VALUE</span> <span class="c-ident">MAX-SIGNERS</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">16</span><span class="lc">       </span></div>
+<div class="cl"><span class="ln">17</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">PREFIXAUTHORIZED-SIGNERS</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">18</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">PREFIXSIGNER</span> <span class="c-kw">OCCURS</span> <span class="c-ident">MAX-SIGNERS</span> <span class="c-kw">TIMES</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">19</span><span class="lc">             <span class="c-lvl">10</span> <span class="c-ident">PREFIXSIGNER-PKH</span>      <span class="c-typ">USAGE</span> <span class="c-kw">IS</span> <span class="c-typ">PKH</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">20</span><span class="lc">             <span class="c-lvl">10</span> <span class="c-ident">PREFIXIS-ACTIVE</span>       <span class="c-pic">PIC X</span> <span class="c-kw">VALUE</span> <span class="c-str">'Y'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">21</span><span class="lc">                <span class="c-lvl">88</span> <span class="c-ident">PREFIXSIGNER-ACTIVE</span> <span class="c-kw">VALUE</span> <span class="c-str">'Y'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">22</span><span class="lc">                <span class="c-lvl">88</span> <span class="c-ident">PREFIXSIGNER-INACTIVE</span> <span class="c-kw">VALUE</span> <span class="c-str">'N'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">23</span><span class="lc">       </span></div>
+<div class="cl"><span class="ln">24</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">PREFIXSIGNATURE-TRACKING</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">25</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">PREFIXSIGNATURES-PROVIDED</span> <span class="c-pic">PIC 9(2)</span> <span class="c-kw">VALUE</span> <span class="c-num">0</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">26</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">PREFIXSIGNATURE-STATUS</span>    <span class="c-pic">PIC X</span> <span class="c-kw">VALUE</span> <span class="c-str">'P'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">27</span><span class="lc">             <span class="c-lvl">88</span> <span class="c-ident">PREFIXSIG-PENDING</span>      <span class="c-kw">VALUE</span> <span class="c-str">'P'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">28</span><span class="lc">             <span class="c-lvl">88</span> <span class="c-ident">PREFIXSIG-COMPLETE</span>     <span class="c-kw">VALUE</span> <span class="c-str">'C'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">29</span><span class="lc">             <span class="c-lvl">88</span> <span class="c-ident">PREFIXSIG-FAILED</span>       <span class="c-kw">VALUE</span> <span class="c-str">'F'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">30</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">PREFIXCHECKED-SIGNERS</span> <span class="c-kw">OCCURS</span> <span class="c-ident">MAX-SIGNERS</span> <span class="c-kw">TIMES</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">31</span><span class="lc">             <span class="c-lvl">10</span> <span class="c-ident">PREFIXWAS-CHECKED</span>     <span class="c-pic">PIC X</span> <span class="c-kw">VALUE</span> <span class="c-str">'N'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">32</span><span class="lc">                <span class="c-lvl">88</span> <span class="c-ident">PREFIXALREADY-CHECKED</span> <span class="c-kw">VALUE</span> <span class="c-str">'Y'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">33</span><span class="lc">       </span></div>
+<div class="cl"><span class="ln">34</span><span class="lc"><span class="c-cmt">      * Working storage for signature validation</span></span></div>
+<div class="cl"><span class="ln">35</span><span class="lc">       <span class="c-lvl">01</span> <span class="c-ident">PREFIXSIG-VALIDATION-WS</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">36</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">PREFIXSIGNER-INDEX</span>       <span class="c-pic">PIC 9(2)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">37</span><span class="lc">          <span class="c-lvl">05</span> <span class="c-ident">PREFIXFOUND-SIGNER</span>       <span class="c-pic">PIC X</span> <span class="c-kw">VALUE</span> <span class="c-str">'N'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">38</span><span class="lc">             <span class="c-lvl">88</span> <span class="c-ident">PREFIXSIGNER-FOUND</span>    <span class="c-kw">VALUE</span> <span class="c-str">'Y'</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">39</span><span class="lc">             <span class="c-lvl">88</span> <span class="c-ident">PREFIXSIGNER-NOT-FOUND</span> <span class="c-kw">VALUE</span> <span class="c-str">'N'</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">COBOL-style COPY members: the PREFIX naming convention replaced via COPY … REPLACING ==MAX-SIGNERS== BY ==5==, USAGE IS PKH blockchain-typed fields, OCCURS n TIMES tables, character literals, and 88-level flags.</p></figure>
+
+<h3>6.2 CABOL-Midnight — the ZK target surface</h3>
+
+<figure class="code" id="ex-board"><figcaption><span class="code-title">Privacy bulletin board — storage sections, disclosure moves, exit-circuit</span><span class="code-meta">CABOL-MIDNIGHT · <span class="mono">examples/midnight/privacy_bulletin_board.cabol</span> · lines 1–77</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc">       <span class="c-kw2">IDENTIFICATION DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc">       <span class="c-kw2">CONTRACT-ID</span><span class="c-op">.</span>            <span class="c-ident">PRIVACY-BULLETIN-BOARD</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">4</span><span class="lc">       <span class="c-kw2">ENVIRONMENT DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc">       <span class="c-sec">CONFIGURATION SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc">       <span class="c-kw2">COMPILER-TARGET</span><span class="c-op">.</span>       <span class="c-ident">MIDNIGHT-ZKIR-V1</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">8</span><span class="lc">       <span class="c-kw2">DATA DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">10</span><span class="lc">       <span class="c-sec">WORKING-STORAGE SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">11</span><span class="lc">       <span class="c-lvl">01</span>  <span class="c-ident">DOMAIN-SEPARATOR</span>      <span class="c-typ">OCTET-VECTOR</span> <span class="c-ident">LENGTH</span> <span class="c-num">10</span></span></div>
+<div class="cl"><span class="ln">12</span><span class="lc">                                  <span class="c-kw">VALUE</span> <span class="c-str">"bboard:pk:"</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">13</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">14</span><span class="lc">       <span class="c-sec">LEDGER-STORAGE SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">15</span><span class="lc">       <span class="c-lvl">01</span>  <span class="c-ident">BOARD-PUBLIC-STATE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">16</span><span class="lc">           <span class="c-lvl">05</span>  <span class="c-ident">BOARD-STATUS</span>        <span class="c-pic">PIC 9</span> <span class="c-kw">VALUE</span> <span class="c-num">0</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">17</span><span class="lc">               <span class="c-lvl">88</span>  <span class="c-ident">STATUS-VACANT</span>   <span class="c-kw">VALUE</span> <span class="c-num">0</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">18</span><span class="lc">               <span class="c-lvl">88</span>  <span class="c-ident">STATUS-OCCUPIED</span> <span class="c-kw">VALUE</span> <span class="c-num">1</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">19</span><span class="lc">           <span class="c-lvl">05</span>  <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-ident">MESSAGE</span>     <span class="c-pic">PIC X(64)</span> <span class="c-kw">VALUE</span> <span class="c-kw">SPACES</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">20</span><span class="lc">           <span class="c-lvl">05</span>  <span class="c-ident">AUTHOR-PUBLIC-KEY</span>   <span class="c-typ">OCTET-VECTOR</span> <span class="c-ident">LENGTH</span> <span class="c-num">32</span> <span class="c-kw">VALUE</span> <span class="c-kw">LOW-VALUES</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">21</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">22</span><span class="lc">       <span class="c-sec">WITNESS-STORAGE SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">23</span><span class="lc">       <span class="c-lvl">01</span>  <span class="c-ident">LOCAL-USER-SECRETS</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">24</span><span class="lc">           <span class="c-lvl">05</span>  <span class="c-ident">SECRET-KEY</span>          <span class="c-typ">OCTET-VECTOR</span> <span class="c-ident">LENGTH</span> <span class="c-num">32</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">25</span><span class="lc">           <span class="c-lvl">05</span>  <span class="c-ident">DERIVED-KEY</span>         <span class="c-typ">OCTET-VECTOR</span> <span class="c-ident">LENGTH</span> <span class="c-num">32</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">26</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">27</span><span class="lc">       <span class="c-sec">LINKAGE SECTION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">28</span><span class="lc">       <span class="c-lvl">01</span>  <span class="c-ident">POST-INPUTS</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">29</span><span class="lc">           <span class="c-lvl">05</span>  <span class="c-ident">PASSING-MESSAGE</span>     <span class="c-pic">PIC X(64)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">30</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">31</span><span class="lc">       <span class="c-kw2">PROCEDURE DIVISION</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">32</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">33</span><span class="lc">       <span class="c-kw">ENTRY-POINT</span> <span class="c-ident">POST-MESSAGE</span> <span class="c-kw">USING</span> <span class="c-ident">PASSING-MESSAGE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">34</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-kw">NOT</span> <span class="c-ident">STATUS-VACANT</span></span></div>
+<div class="cl"><span class="ln">35</span><span class="lc">               <span class="c-kw">REJECT</span><span class="c-op">-</span><span class="c-ident">TRANSACTION</span></span></div>
+<div class="cl"><span class="ln">36</span><span class="lc">                   <span class="c-kw">BECAUSE</span> <span class="c-str">"BOARD IS OCCUPIED"</span></span></div>
+<div class="cl"><span class="ln">37</span><span class="lc">                   <span class="c-kw">CODE</span> <span class="c-str">"BB-POST-001"</span></span></div>
+<div class="cl"><span class="ln">38</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">39</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">40</span><span class="lc">           <span class="c-kw">CALL</span> <span class="c-str">"GET-LOCAL-WITNESS"</span></span></div>
+<div class="cl"><span class="ln">41</span><span class="lc">               <span class="c-kw">RETURNING</span> <span class="c-ident">SECRET-KEY</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">42</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">43</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-kw">FUNCTION</span><span class="c-fn">PERSISTENT-HASH</span><span class="c-op">(</span><span class="c-ident">DOMAIN-SEPARATOR</span><span class="c-op">,</span> <span class="c-ident">SECRET-KEY</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">44</span><span class="lc">               <span class="c-kw">TO</span> <span class="c-ident">DERIVED-KEY</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">45</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">46</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-num">1</span> <span class="c-kw">TO</span> <span class="c-ident">BOARD-STATUS</span> <span class="c-kw">WITH</span> <span class="c-kw">DISCLOSURE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">47</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-ident">PASSING-MESSAGE</span> <span class="c-kw">TO</span> <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-ident">MESSAGE</span> <span class="c-kw">WITH</span> <span class="c-kw">DISCLOSURE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">48</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-ident">DERIVED-KEY</span> <span class="c-kw">TO</span> <span class="c-ident">AUTHOR-PUBLIC-KEY</span> <span class="c-kw">WITH</span> <span class="c-kw">DISCLOSURE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">49</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">50</span><span class="lc">           <span class="c-kw">EXIT-CIRCUIT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">51</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">52</span><span class="lc">       <span class="c-kw">ENTRY-POINT</span> <span class="c-ident">CLEAR-MESSAGE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">53</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-kw">NOT</span> <span class="c-ident">STATUS-OCCUPIED</span></span></div>
+<div class="cl"><span class="ln">54</span><span class="lc">               <span class="c-kw">REJECT</span><span class="c-op">-</span><span class="c-ident">TRANSACTION</span></span></div>
+<div class="cl"><span class="ln">55</span><span class="lc">                   <span class="c-kw">BECAUSE</span> <span class="c-str">"BOARD IS VACANT"</span></span></div>
+<div class="cl"><span class="ln">56</span><span class="lc">                   <span class="c-kw">CODE</span> <span class="c-str">"BB-CLEAR-001"</span></span></div>
+<div class="cl"><span class="ln">57</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">58</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">59</span><span class="lc">           <span class="c-kw">CALL</span> <span class="c-str">"GET-LOCAL-WITNESS"</span></span></div>
+<div class="cl"><span class="ln">60</span><span class="lc">               <span class="c-kw">RETURNING</span> <span class="c-ident">SECRET-KEY</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">61</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">62</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-kw">FUNCTION</span><span class="c-fn">PERSISTENT-HASH</span><span class="c-op">(</span><span class="c-ident">DOMAIN-SEPARATOR</span><span class="c-op">,</span> <span class="c-ident">SECRET-KEY</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">63</span><span class="lc">               <span class="c-kw">TO</span> <span class="c-ident">DERIVED-KEY</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">64</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">65</span><span class="lc">           <span class="c-kw">IF</span> <span class="c-ident">DERIVED-KEY</span> <span class="c-kw">NOT</span> <span class="c-kw">EQUAL</span> <span class="c-ident">AUTHOR-PUBLIC-KEY</span></span></div>
+<div class="cl"><span class="ln">66</span><span class="lc">               <span class="c-kw">REJECT</span><span class="c-op">-</span><span class="c-ident">TRANSACTION</span></span></div>
+<div class="cl"><span class="ln">67</span><span class="lc">                   <span class="c-kw">BECAUSE</span> <span class="c-str">"NOT THE AUTHOR"</span></span></div>
+<div class="cl"><span class="ln">68</span><span class="lc">                   <span class="c-kw">CODE</span> <span class="c-str">"BB-AUTH-001"</span></span></div>
+<div class="cl"><span class="ln">69</span><span class="lc">           <span class="c-kw">END</span><span class="c-op">-</span><span class="c-kw">IF</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">70</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">71</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-num">0</span> <span class="c-kw">TO</span> <span class="c-ident">BOARD-STATUS</span> <span class="c-kw">WITH</span> <span class="c-kw">DISCLOSURE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">72</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-kw">SPACES</span> <span class="c-kw">TO</span> <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-ident">MESSAGE</span> <span class="c-kw">WITH</span> <span class="c-kw">DISCLOSURE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">73</span><span class="lc">           <span class="c-kw">MOVE</span> <span class="c-kw">LOW-VALUES</span> <span class="c-kw">TO</span> <span class="c-ident">AUTHOR-PUBLIC-KEY</span> <span class="c-kw">WITH</span> <span class="c-kw">DISCLOSURE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">74</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">75</span><span class="lc">           <span class="c-kw">EXIT-CIRCUIT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">76</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">77</span><span class="lc">       <span class="c-kw2">END CONTRACT</span> <span class="c-ident">PRIVACY-BULLETIN-BOARD</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">Midnight-only sections LEDGER-STORAGE and WITNESS-STORAGE, OCTET-VECTOR LENGTH n with VALUE LOW-VALUES, ENTRY-POINT name USING param, witness callbacks via CALL "GET-LOCAL-WITNESS" RETURNING, privacy-boundary moves MOVE … TO … WITH DISCLOSURE, REJECT-TRANSACTION BECAUSE … CODE with stable diagnostic codes, and EXIT-CIRCUIT. Compiled under COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</p></figure>
+<figure class="code" id="ex-norm"><figcaption><span class="code-title">Normative disclosure syntax (design doc, verbatim)</span><span class="code-meta">SPEC · <span class="mono">lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md</span> · lines 230–239</span></figcaption><pre><code><div class="cl"><span class="ln">230</span><span class="lc"><span class="c-lvl">05</span> <span class="c-ident">SECRET-KEY</span>    <span class="c-typ">OCTET-VECTOR</span> <span class="c-ident">LENGTH</span> <span class="c-num">32</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">231</span><span class="lc"><span class="c-lvl">05</span> <span class="c-ident">SECRET-SCALAR</span> <span class="c-typ">ZK-FIELD-ELEMENT</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">232</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">233</span><span class="lc"><span class="c-kw">CALL</span> <span class="c-str">"GET-LOCAL-WITNESS"</span></span></div>
+<div class="cl"><span class="ln">234</span><span class="lc">    <span class="c-kw">RETURNING</span> <span class="c-ident">SECRET-KEY</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">235</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">236</span><span class="lc"><span class="c-kw">MOVE</span> <span class="c-kw">FUNCTION</span><span class="c-fn">PERSISTENT-HASH</span><span class="c-op">(</span><span class="c-ident">DOMAIN-SEPARATOR</span><span class="c-op">,</span> <span class="c-ident">SECRET-KEY</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">237</span><span class="lc">    <span class="c-kw">TO</span> <span class="c-ident">DERIVED-KEY</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">238</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">239</span><span class="lc"><span class="c-kw">MOVE</span> <span class="c-ident">PASSING-MESSAGE</span> <span class="c-kw">TO</span> <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-ident">MESSAGE</span> <span class="c-kw">WITH</span> <span class="c-kw">DISCLOSURE</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">The normative shapes: ZK-FIELD-ELEMENT as a first-class type, the explicit-RETURNING witness callback, the intrinsic-expression form MOVE FUNCTION PERSISTENT-HASH(…) TO (never a string-named CALL), and the canonical disclosure move. The accepted alias is DISCLOSE source TO target; the reversed DISCLOSE target FROM source form is deliberately rejected — a wrong guess at a privacy boundary can disclose the wrong value.</p></figure>
+<figure class="code" id="ex-constr"><figcaption><span class="code-title">The one string-named CALL exception under MIDNIGHT-ZKIR-V1</span><span class="code-meta">SPEC · <span class="mono">lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md</span> · lines 830–837</span></figcaption><pre><code><div class="cl"><span class="ln">830</span><span class="lc"><span class="c-kw">CALL</span> <span class="c-str">"data-constr-tag"</span> <span class="c-kw">USING</span> <span class="c-ident">RAW-DATUM</span></span></div>
+<div class="cl"><span class="ln">831</span><span class="lc">    <span class="c-kw">RETURNING</span> <span class="c-kw">CONSTR</span><span class="c-op">-</span><span class="c-ident">TAG</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">832</span><span class="lc"><span class="c-kw">CALL</span> <span class="c-str">"data-constr-field-int"</span> <span class="c-kw">USING</span> <span class="c-ident">RAW-DATUM</span> <span class="c-num">0</span></span></div>
+<div class="cl"><span class="ln">833</span><span class="lc">    <span class="c-kw">RETURNING</span> <span class="c-ident">FIELD-NUM</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">834</span><span class="lc"><span class="c-kw">CALL</span> <span class="c-str">"data-constr-field-bytes"</span> <span class="c-kw">USING</span> <span class="c-ident">RAW-DATUM</span> <span class="c-num">1</span></span></div>
+<div class="cl"><span class="ln">835</span><span class="lc">    <span class="c-kw">RETURNING</span> <span class="c-ident">FIELD-BYTES</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">836</span><span class="lc"><span class="c-kw">CALL</span> <span class="c-str">"data-constr-field-data"</span> <span class="c-kw">USING</span> <span class="c-ident">RAW-DATUM</span> <span class="c-num">2</span></span></div>
+<div class="cl"><span class="ln">837</span><span class="lc">    <span class="c-kw">RETURNING</span> <span class="c-ident">FIELD-DATA</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">The Data-destructuring CALL family remains legal under the Midnight target (each form must carry a RETURNING target; field forms need a literal non-negative index).</p></figure>
+<figure class="code" id="ex-invalid"><figcaption><span class="code-title">Invalid forms — each must fail with a targeted diagnostic + fix-it</span><span class="code-meta">INVALID · <span class="mono">lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md</span> · lines 254–261</span></figcaption><pre><code><div class="cl"><span class="ln">254</span><span class="lc"><span class="c-kw">CALL</span> <span class="c-str">"PERSISTENT-HASH"</span> <span class="c-kw">USING</span> <span class="c-ident">DOMAIN-SEPARATOR</span> <span class="c-ident">SECRET-KEY</span></span></div>
+<div class="cl"><span class="ln">255</span><span class="lc">    <span class="c-kw">RETURNING</span> <span class="c-ident">DERIVED-KEY</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">256</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">257</span><span class="lc"><span class="c-kw">CALL</span> <span class="c-str">"GET-LOCAL-WITNESS"</span> <span class="c-kw">USING</span> <span class="c-ident">SECRET-KEY</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">258</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">259</span><span class="lc"><span class="c-kw">DISCLOSE</span> <span class="c-kw">CURRENT</span><span class="c-op">-</span><span class="c-ident">MESSAGE</span> <span class="c-kw">FROM</span> <span class="c-ident">PASSING-MESSAGE</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">260</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">261</span><span class="lc"><span class="c-lvl">05</span> <span class="c-ident">SECRET-KEY</span> <span class="c-typ">OCTET-VECTOR</span> <span class="c-ident">LENGTH</span> <span class="c-num">32</span> <span class="c-typ">USAGE</span> <span class="c-kw">IS</span> <span class="c-typ">ZK-FIELD-ELEMENT</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">Negative-profile fixtures: string-named PERSISTENT-HASH CALL → MIDNIGHT-INTRINSIC-001 suggesting MOVE FUNCTION … TO; witness CALL without RETURNING; reversed DISCLOSE … FROM …; OCTET-VECTOR with ZK-FIELD-ELEMENT usage (byte transport vs scalar arithmetic).</p></figure>
+<figure class="code" id="ex-zkir"><figcaption><span class="code-title">The fail-closed artifact: .zkir text candidate with honesty header</span><span class="code-meta">ZKIR · <span class="mono">examples/midnight/privacy_bulletin_board.midnight/direct-zkir/official-text/clear_message.zkir.candidate</span> · lines 1–11</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc"><span class="c-cmt">; cabol-official-direct-zkir-text-candidate v1</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc"><span class="c-cmt">; official-zkir=false</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"><span class="c-cmt">; raw-zkir-emitted=false</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc"><span class="c-cmt">; official-format-finalized=false</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc"><span class="c-cmt">; source-official-emitter=contract.direct-zkir-official-emitter.json</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc"><span class="c-kw">contract</span> <span class="c-ident">PRIVACY-BULLETIN-BOARD</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc"><span class="c-kw">circuit</span> <span class="c-ident">clear_message</span> <span class="c-kw">returns</span> <span class="c-op">[</span><span class="c-op">]</span> <span class="c-op">{</span></span></div>
+<div class="cl"><span class="ln">8</span><span class="lc">  <span class="c-kw">wire</span> <span class="c-num">0001</span> <span class="c-kw">wire</span>-<span class="c-num">0001</span> <span class="c-op">:</span> <span class="c-typ">Bytes&lt;10&gt;</span> <span class="c-attr">role=constant</span> <span class="c-attr">source=domain_separator</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc">  <span class="c-kw">wire</span> <span class="c-num">0002</span> <span class="c-kw">wire</span>-<span class="c-num">0002</span> <span class="c-op">:</span> <span class="c-typ">Uint&lt;64&gt;</span> <span class="c-attr">role=ledger</span> <span class="c-attr">source=board_status</span></span></div>
+<div class="cl"><span class="ln">10</span><span class="lc">  <span class="c-kw">wire</span> <span class="c-num">0003</span> <span class="c-kw">wire</span>-<span class="c-num">0003</span> <span class="c-op">:</span> <span class="c-typ">Bytes&lt;64&gt;</span> <span class="c-attr">role=ledger</span> <span class="c-attr">source=current_message</span></span></div>
+<div class="cl"><span class="ln">11</span><span class="lc">  <span class="c-kw">wire</span> <span class="c-num">0004</span> <span class="c-kw">wire</span>-<span class="c-num">0004</span> <span class="c-op">:</span> <span class="c-typ">Bytes&lt;32&gt;</span> <span class="c-attr">role=ledger</span> <span class="c-attr">source=author_public_key</span></span></div></code></pre><p class="code-blurb">A direct-ZKIR candidate as actually shipped: header pins official-zkir=false / raw-zkir-emitted=false / official-format-finalized=false. It only loses those flags if the whole pinned external-tool chain (serializer → proof-tool → proof-runner) executes green.</p></figure>
+
+<h3>6.3 The language family — one policy, four dialects</h3>
+<p class="small">The <span class="mono">shared_*</span> fixtures write the same policies (signed-by,
+2-of-3 threshold, valid-from, paid-to ≥ 40 lovelace) in all dialects — this is the family parity corpus.</p>
+
+<figure class="code" id="ex-pas1"><figcaption><span class="code-title">PasCard — case arms and require-predicates</span><span class="code-meta">PASCARD · <span class="mono">examples/pascard/canonical_recovery_vault.pascard</span> · lines 1–17</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc"><span class="c-kw">program</span> <span class="c-ident">CanonicalRecoveryVaultV2</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc"><span class="c-kw">params</span> <span class="c-ident">Context</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"><span class="c-kw">type</span> <span class="c-ident">RecoveryAction</span> <span class="c-op">=</span> <span class="c-op">(</span><span class="c-ident">Claim</span><span class="c-op">,</span> <span class="c-ident">Cancel</span><span class="c-op">)</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc"><span class="c-kw">begin</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc">  <span class="c-kw">case</span> <span class="c-ident">Context</span><span class="c-op">.</span><span class="c-ident">Redeemer</span> <span class="c-kw">of</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc">  <span class="c-ident">Claim</span><span class="c-op">:</span> <span class="c-kw">begin</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc">    <span class="c-kw">require</span> <span class="c-ident">Context</span><span class="c-op">.</span><span class="c-ident">Tx</span><span class="c-op">.</span><span class="c-fn">SignedBy</span><span class="c-op">(</span><span class="c-ident">beneficiary</span><span class="c-op">)</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">8</span><span class="lc">    <span class="c-kw">require</span> <span class="c-ident">Context</span><span class="c-op">.</span><span class="c-ident">Validity</span><span class="c-op">.</span><span class="c-fn">StartsAtOrAfter</span><span class="c-op">(</span><span class="c-num">1000</span><span class="c-op">)</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc">    <span class="c-kw">require</span> <span class="c-ident">Context</span><span class="c-op">.</span><span class="c-ident">Tx</span><span class="c-op">.</span><span class="c-fn">ValuePaidToAtLeast</span><span class="c-op">(</span><span class="c-ident">beneficiary</span><span class="c-op">,</span> <span class="c-num">40</span><span class="c-op">)</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">10</span><span class="lc">    <span class="c-kw">accept</span></span></div>
+<div class="cl"><span class="ln">11</span><span class="lc">  <span class="c-kw">end</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">12</span><span class="lc">  <span class="c-ident">Cancel</span><span class="c-op">:</span> <span class="c-kw">begin</span></span></div>
+<div class="cl"><span class="ln">13</span><span class="lc">    <span class="c-kw">require</span> <span class="c-ident">Context</span><span class="c-op">.</span><span class="c-ident">Tx</span><span class="c-op">.</span><span class="c-fn">SignedBy</span><span class="c-op">(</span><span class="c-ident">custodian</span><span class="c-op">)</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">14</span><span class="lc">    <span class="c-kw">accept</span></span></div>
+<div class="cl"><span class="ln">15</span><span class="lc">  <span class="c-kw">end</span></span></div>
+<div class="cl"><span class="ln">16</span><span class="lc">  <span class="c-kw">end</span></span></div>
+<div class="cl"><span class="ln">17</span><span class="lc"><span class="c-kw">end</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">Pascal program/begin…end. framing, enum type, case … of with begin…end arms, and the contract-specific require Context.Tx.SignedBy(…) / ValuePaidToAtLeast(…) predicates plus accept. PasCard v2 is a closed-world recognizer: mainstream Pascal features are refused with located diagnostics.</p></figure>
+<figure class="code" id="ex-pas2"><figcaption><span class="code-title">PasCard — bounded sets and threshold counting</span><span class="code-meta">PASCARD · <span class="mono">examples/pascard/canonical_threshold_v2.pascard</span> · lines 1–8</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc"><span class="c-kw">program</span> <span class="c-ident">CanonicalThresholdV2</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc"><span class="c-kw">params</span> <span class="c-ident">Context</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"><span class="c-kw">type</span> <span class="c-ident">AuthorizerSet</span> <span class="c-op">=</span> <span class="c-kw">set</span> <span class="c-kw">of</span> <span class="c-ident">PaymentKeyHash</span> <span class="c-kw">max</span> <span class="c-num">3</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc"><span class="c-kw">const</span> <span class="c-ident">Authorizers</span><span class="c-op">:</span> <span class="c-ident">AuthorizerSet</span> <span class="c-op">=</span> <span class="c-kw">set</span><span class="c-op">(</span><span class="c-ident">a1</span><span class="c-op">,</span> <span class="c-ident">a2</span><span class="c-op">,</span> <span class="c-ident">a3</span><span class="c-op">)</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc"><span class="c-kw">begin</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc">  <span class="c-kw">require</span> <span class="c-fn">CountUnique</span><span class="c-op">(</span><span class="c-ident">Context</span><span class="c-op">.</span><span class="c-ident">Tx</span><span class="c-op">.</span><span class="c-ident">Signatories</span> <span class="c-kw">bounded</span> <span class="c-num">8</span> <span class="c-kw">in</span> <span class="c-ident">Authorizers</span><span class="c-op">)</span> <span class="c-op">&gt;</span><span class="c-op">=</span> <span class="c-num">2</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc">  <span class="c-kw">accept</span></span></div>
+<div class="cl"><span class="ln">8</span><span class="lc"><span class="c-kw">end</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">The bounded-set type set of PaymentKeyHash max 3, a const set(a1,a2,a3) declaration, and the one-line threshold idiom CountUnique(… bounded 8 in Authorizers) >= 2.</p></figure>
+<figure class="code" id="ex-abas"><figcaption><span class="code-title">AdaBasic — flat contract skeleton with bounded list types</span><span class="code-meta">ADABASIC · <span class="mono">examples/adabasic/shared_signer.abas</span> · lines 1–9</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc"><span class="c-kw">CONTRACT</span> <span class="c-ident">SharedSigner</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc"><span class="c-kw">TARGET</span> <span class="c-ident">Cardano</span><span class="c-op">.</span><span class="c-ident">PlutusV3</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"><span class="c-kw">TYPE</span> <span class="c-ident">Signers</span> <span class="c-kw">AS</span> <span class="c-kw">LIST</span> <span class="c-kw">OF</span> <span class="c-ident">PaymentKeyHash</span> <span class="c-kw">MAX</span> <span class="c-num">8</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc"><span class="c-kw">VALIDATOR</span> <span class="c-ident">Main</span> <span class="c-kw">SPENDING</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc"><span class="c-kw">PARAMETER</span> <span class="c-ident">TxSigners</span> <span class="c-kw">AS</span> <span class="c-ident">Signers</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc"><span class="c-kw">REQUIRE</span> <span class="c-fn">SIGNER_PRESENT</span><span class="c-op">(</span><span class="c-ident">TxSigners</span><span class="c-op">,</span> <span class="c-str">"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc"><span class="c-kw">ACCEPT</span></span></div>
+<div class="cl"><span class="ln">8</span><span class="lc"><span class="c-kw">END</span> <span class="c-kw">VALIDATOR</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc"><span class="c-kw">END</span> <span class="c-kw">CONTRACT</span></span></div></code></pre><p class="code-blurb">CONTRACT / TARGET / TYPE … AS LIST OF … MAX 8 / VALIDATOR Main SPENDING / PARAMETER / REQUIRE / ACCEPT / END VALIDATOR / END CONTRACT. Comments are ' and REM; END IF is mandatory. The retired PROGRAM surface is archived.</p></figure>
+<figure class="code" id="ex-kar1"><figcaption><span class="code-title">Karda — array pipeline (canonical syntax, post-R5 no-tables)</span><span class="code-meta">KARDA · <span class="mono">examples/karda/shared_paid_to.karda</span> · lines 1–14</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc"><span class="c-cmt">% shared_paid_to.karda — cross-language shared example.</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc"><span class="c-cmt">%</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"><span class="c-cmt">% Policy: at least 40 lovelace must be paid to "ben".</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc"><span class="c-cmt">%</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc"><span class="c-cmt">% Same policy as the other three languages' shared_paid_to samples,</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc"><span class="c-cmt">% written in canonical Karda array syntax (not vector PAID-TO sugar).</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">8</span><span class="lc"><span class="c-ident">credentials</span><span class="c-op">:</span> <span class="c-fn">credential'</span> <span class="c-typ">tx`outputs`address</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc"><span class="c-ident">matches</span><span class="c-op">:</span> <span class="c-ident">credentials</span> <span class="c-op">=</span> <span class="c-str">"ben"</span></span></div>
+<div class="cl"><span class="ln">10</span><span class="lc"><span class="c-ident">selected</span><span class="c-op">:</span> <span class="c-typ">tx`outputs`value</span> <span class="c-kw">where</span> <span class="c-ident">matches</span></span></div>
+<div class="cl"><span class="ln">11</span><span class="lc"><span class="c-ident">paid</span><span class="c-op">:</span> <span class="c-kw2">+/</span> <span class="c-ident">selected</span></span></div>
+<div class="cl"><span class="ln">12</span><span class="lc"><span class="c-ident">paid_lovelace</span><span class="c-op">:</span> <span class="c-fn">lovelace'</span> <span class="c-ident">paid</span></span></div>
+<div class="cl"><span class="ln">13</span><span class="lc"><span class="c-ident">ok</span><span class="c-op">:</span> <span class="c-ident">paid_lovelace</span> <span class="c-op">&gt;</span><span class="c-op">=</span> <span class="c-num">40</span></span></div>
+<div class="cl"><span class="ln">14</span><span class="lc"><span class="c-kw">require</span><span class="c-op">[</span><span class="c-str">"shared paid to"</span><span class="c-op">]</span> <span class="c-ident">ok</span></span></div></code></pre><p class="code-blurb">Immutable binding pipeline with typed projections (credential', lovelace'), backtick field paths (tx`outputs`address), array-filter with where, the +/ reduction, and the require["…"] guard. The tabular dialect (TABLE/ROW/SCHEMA) is retired with diagnostic KARD-E1008.</p></figure>
+<figure class="code" id="ex-kar2"><figcaption><span class="code-title">Karda — 2-of-3 threshold as array reduction</span><span class="code-meta">KARDA · <span class="mono">examples/karda/shared_signer_count.karda</span> · lines 1–7</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc"><span class="c-cmt">% shared_signer_count.karda — cross-language shared example.</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc"><span class="c-kw">authorized</span><span class="c-op">:</span> <span class="c-op">[</span><span class="c-str">"a1"</span><span class="c-op">;</span> <span class="c-str">"a2"</span><span class="c-op">;</span> <span class="c-str">"a3"</span><span class="c-op">]</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"><span class="c-ident">signed</span><span class="c-op">:</span> <span class="c-kw">authorized</span> <span class="c-kw">in</span> <span class="c-typ">tx`signatories</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc"><span class="c-ident">flags</span><span class="c-op">:</span> <span class="c-fn">int'</span> <span class="c-ident">signed</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc"><span class="c-ident">count</span><span class="c-op">:</span> <span class="c-kw2">+/</span> <span class="c-ident">flags</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc"><span class="c-ident">enough</span><span class="c-op">:</span> <span class="c-ident">count</span> <span class="c-op">&gt;</span><span class="c-op">=</span> <span class="c-num">2</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc"><span class="c-kw">require</span><span class="c-op">[</span><span class="c-str">"shared signer count"</span><span class="c-op">]</span> <span class="c-ident">enough</span></span></div></code></pre><p class="code-blurb">Array literal [a; b; c], membership via in over a projection, boolean-to-int cast int', and the +/ sum-as-count idiom — the same threshold policy as the PasCard/AdaBasic/CardaLog samples.</p></figure>
+<figure class="code" id="ex-clog1"><figcaption><span class="code-title">CardaLog — allow-minus-deny authorization (typed bounded Datalog)</span><span class="code-meta">CARDALOG · <span class="mono">examples/cardalog/bounded_auth.clog</span> · lines 1–16</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc"><span class="c-cmt">% bounded_auth.clog — native typed bounded-auth authorization (default compile route).</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc"><span class="c-cmt">%</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"><span class="c-cmt">% Allow-list minus deny-list over tx signatories. Eval accepts when a listed</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc"><span class="c-cmt">% signer is present and not blocked; see test/cardalog/fixtures/lc2_bounded_auth.clog.</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">6</span><span class="lc"><span class="c-kw">pred</span> <span class="c-fn">tx_signatory</span><span class="c-op">(</span>payment_key_hash<span class="c-typ">::out</span><span class="c-op">)</span> <span class="c-kw">is</span> <span class="c-kw">nondet</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc"><span class="c-kw">pred</span> <span class="c-fn">allow_member</span><span class="c-op">(</span>payment_key_hash<span class="c-typ">::in</span><span class="c-op">)</span> <span class="c-kw">is</span> <span class="c-kw">semidet</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">8</span><span class="lc"><span class="c-kw">pred</span> <span class="c-fn">blocked_member</span><span class="c-op">(</span>payment_key_hash<span class="c-typ">::in</span><span class="c-op">)</span> <span class="c-kw">is</span> <span class="c-kw">semidet</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc"><span class="c-kw">pred</span> <span class="c-fn">authorized_now</span><span class="c-op">(</span>payment_key_hash<span class="c-typ">::out</span><span class="c-op">)</span> <span class="c-kw">is</span> <span class="c-kw">semidet</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">10</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">11</span><span class="lc"><span class="c-fn">allow_member</span><span class="c-op">(</span>alice<span class="c-op">)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">12</span><span class="lc"><span class="c-fn">allow_member</span><span class="c-op">(</span>bob<span class="c-op">)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">13</span><span class="lc"><span class="c-fn">allow_member</span><span class="c-op">(</span>carol<span class="c-op">)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">14</span><span class="lc"><span class="c-fn">blocked_member</span><span class="c-op">(</span>bob<span class="c-op">)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">15</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">16</span><span class="lc"><span class="c-fn">authorized_now</span><span class="c-op">(</span><span class="c-var">Key</span><span class="c-op">)</span> <span class="c-op">:-</span> <span class="c-fn">tx_signatory</span><span class="c-op">(</span><span class="c-var">Key</span><span class="c-op">)</span><span class="c-op">,</span> <span class="c-fn">allow_member</span><span class="c-op">(</span><span class="c-var">Key</span><span class="c-op">)</span><span class="c-op">,</span> <span class="c-kw">not</span> <span class="c-fn">blocked_member</span><span class="c-op">(</span><span class="c-var">Key</span><span class="c-op">)</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">Mercury-style pred name(type::mode) is determinism. declarations, ground facts, negation-as-failure not blocked_member(Key), and a Horn rule body joined by commas. Explicitly not Prolog; the legacy line-oriented FACT/THRESHOLD surface is retired.</p></figure>
+<figure class="code" id="ex-clog2"><figcaption><span class="code-title">CardaLog — typed threshold with frozen key hashes</span><span class="code-meta">CARDALOG · <span class="mono">examples/cardalog/shared_signer_count.clog</span> · lines 1–16</span></figcaption><pre><code><div class="cl"><span class="ln">1</span><span class="lc"><span class="c-cmt">% shared_signer_count.clog — typed family port (marker: shared_signer_count).</span></span></div>
+<div class="cl"><span class="ln">2</span><span class="lc"><span class="c-cmt">% Frozen FC03 PaymentKeyHash values; no teaching atoms a1/a2/a3.</span></span></div>
+<div class="cl"><span class="ln">3</span><span class="lc"><span class="c-kw">pred</span> <span class="c-fn">tx_signatory</span><span class="c-op">(</span>payment_key_hash<span class="c-typ">::out</span><span class="c-op">)</span> <span class="c-kw">is</span> <span class="c-kw">nondet</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">4</span><span class="lc"><span class="c-kw">pred</span> <span class="c-fn">authorized_signer</span><span class="c-op">(</span>payment_key_hash<span class="c-typ">::in</span><span class="c-op">)</span> <span class="c-kw">is</span> <span class="c-kw">semidet</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">5</span><span class="lc"><span class="c-kw">pred</span> <span class="c-fn">present</span><span class="c-op">(</span>payment_key_hash<span class="c-typ">::out</span><span class="c-op">)</span> <span class="c-kw">is</span> <span class="c-kw">nondet</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">6</span><span class="lc"><span class="c-kw">pred</span> <span class="c-fn">threshold_met</span><span class="c-op">(</span>integer<span class="c-typ">::out</span><span class="c-op">)</span> <span class="c-kw">is</span> <span class="c-kw">semidet</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">7</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">8</span><span class="lc"><span class="c-cmt">% a1 → 070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc"><span class="c-fn">authorized_signer</span><span class="c-op">(</span><span class="c-str">"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"</span><span class="c-op">)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">10</span><span class="lc"><span class="c-cmt">% a2 → 36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15</span></span></div>
+<div class="cl"><span class="ln">11</span><span class="lc"><span class="c-fn">authorized_signer</span><span class="c-op">(</span><span class="c-str">"36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"</span><span class="c-op">)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">12</span><span class="lc"><span class="c-cmt">% a3 → 92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb</span></span></div>
+<div class="cl"><span class="ln">13</span><span class="lc"><span class="c-fn">authorized_signer</span><span class="c-op">(</span><span class="c-str">"92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"</span><span class="c-op">)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">14</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">15</span><span class="lc"><span class="c-fn">present</span><span class="c-op">(</span><span class="c-var">Signer</span><span class="c-op">)</span> <span class="c-op">:-</span> <span class="c-fn">authorized_signer</span><span class="c-op">(</span><span class="c-var">Signer</span><span class="c-op">)</span><span class="c-op">,</span> <span class="c-fn">tx_signatory</span><span class="c-op">(</span><span class="c-var">Signer</span><span class="c-op">)</span><span class="c-op">.</span></span></div>
+<div class="cl"><span class="ln">16</span><span class="lc"><span class="c-fn">threshold_met</span><span class="c-op">(</span><span class="c-var">Count</span><span class="c-op">)</span> <span class="c-op">:-</span> <span class="c-fn">count</span><span class="c-op">(</span><span class="c-fn">present</span><span class="c-op">(</span><span class="c-var">_</span><span class="c-op">)</span><span class="c-op">,</span> <span class="c-var">Count</span><span class="c-op">)</span><span class="c-op">,</span> <span class="c-num">2</span> <span class="c-op">&lt;</span><span class="c-op">=</span> <span class="c-var">Count</span><span class="c-op">.</span></span></div></code></pre><p class="code-blurb">Typed aggregation count(present(_), Count) inside a rule body with an inline arithmetic guard 2 <= Count — the Datalog rendering of the shared 2-of-3 policy, using frozen FC03 PaymentKeyHash values.</p></figure>
+
+<h3>6.4 Verification &amp; implementation style samples</h3>
+
+<figure class="code" id="ex-lean"><figcaption><span class="code-title">Lean 4 — the Blaster CEK step-lemma style</span><span class="code-meta">LEAN 4 · <span class="mono">scripts/cabol_cek_step_lemmas.lean.fragment</span> · lines 7–30</span></figcaption><pre><code><div class="cl"><span class="ln">7</span><span class="lc"><span class="c-kw">theorem</span> <span class="c-ident">cabol_step_return_nil</span> <span class="c-op">(</span><span class="c-ident">V</span> <span class="c-op">:</span> <span class="c-ident">CekValue</span><span class="c-op">)</span> <span class="c-op">:</span></span></div>
+<div class="cl"><span class="ln">8</span><span class="lc">    <span class="c-ident">step</span> <span class="c-op">(</span><span class="c-ident">default</span> <span class="c-op">:</span> <span class="c-ident">BuiltinSemanticsVariant</span><span class="c-op">)</span> <span class="c-op">(</span><span class="c-ident">State</span><span class="c-op">.</span><span class="c-ident">Return</span> <span class="c-op">[</span><span class="c-op">]</span> <span class="c-ident">V</span><span class="c-op">)</span> <span class="c-op">=</span> <span class="c-ident">State</span><span class="c-op">.</span><span class="c-ident">Halt</span> <span class="c-ident">V</span> <span class="c-op">:</span><span class="c-op">=</span> <span class="c-kw">by</span></span></div>
+<div class="cl"><span class="ln">9</span><span class="lc">  <span class="c-kw">simp</span> <span class="c-kw">only</span> <span class="c-op">[</span><span class="c-ident">step</span><span class="c-op">]</span></span></div>
+<div class="cl"><span class="ln">10</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">11</span><span class="lc"><span class="c-kw">theorem</span> <span class="c-ident">cabol_step_return_right_app_builtin_argv_more</span></span></div>
+<div class="cl"><span class="ln">12</span><span class="lc">    <span class="c-op">(</span><span class="c-ident">s</span> <span class="c-op">:</span> <span class="c-ident">Stack</span><span class="c-op">)</span> <span class="c-op">(</span><span class="c-ident">b</span> <span class="c-op">:</span> <span class="c-ident">BuiltinFun</span><span class="c-op">)</span> <span class="c-op">(</span><span class="c-ident">Vs</span> <span class="c-op">:</span> <span class="c-ident">List</span> <span class="c-ident">CekValue</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">13</span><span class="lc">    <span class="c-op">(</span>η <span class="c-op">:</span> <span class="c-ident">ExpectedBuiltinArgs</span><span class="c-op">)</span> <span class="c-op">(</span><span class="c-ident">V</span> <span class="c-op">:</span> <span class="c-ident">CekValue</span><span class="c-op">)</span> <span class="c-op">:</span></span></div>
+<div class="cl"><span class="ln">14</span><span class="lc">    <span class="c-ident">step</span> <span class="c-op">(</span><span class="c-ident">default</span> <span class="c-op">:</span> <span class="c-ident">BuiltinSemanticsVariant</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">15</span><span class="lc">      <span class="c-op">(</span><span class="c-ident">State</span><span class="c-op">.</span><span class="c-ident">Return</span></span></div>
+<div class="cl"><span class="ln">16</span><span class="lc">        <span class="c-op">(</span><span class="c-ident">Frame</span><span class="c-op">.</span><span class="c-ident">RightApplicationOfValue</span> <span class="c-op">(</span><span class="c-ident">CekValue</span><span class="c-op">.</span><span class="c-ident">VBuiltin</span> <span class="c-ident">b</span> <span class="c-ident">Vs</span> <span class="c-op">(</span><span class="c-ident">ExpectedBuiltinArg</span><span class="c-op">.</span><span class="c-ident">ArgV</span> ⊙ η<span class="c-op">)</span><span class="c-op">)</span> <span class="c-op">:</span><span class="c-op">:</span> <span class="c-ident">s</span><span class="c-op">)</span> <span class="c-ident">V</span><span class="c-op">)</span> <span class="c-op">=</span></span></div>
+<div class="cl"><span class="ln">17</span><span class="lc">      <span class="c-ident">State</span><span class="c-op">.</span><span class="c-ident">Return</span> <span class="c-ident">s</span> <span class="c-op">(</span><span class="c-ident">CekValue</span><span class="c-op">.</span><span class="c-ident">VBuiltin</span> <span class="c-ident">b</span> <span class="c-op">(</span><span class="c-ident">V</span> <span class="c-op">:</span><span class="c-op">:</span> <span class="c-ident">Vs</span><span class="c-op">)</span> η<span class="c-op">)</span> <span class="c-op">:</span><span class="c-op">=</span> <span class="c-kw">by</span></span></div>
+<div class="cl"><span class="ln">18</span><span class="lc">  <span class="c-kw">simp</span> <span class="c-kw">only</span> <span class="c-op">[</span><span class="c-ident">step</span><span class="c-op">,</span> <span class="c-ident">ifArgVOtherwiseError</span><span class="c-op">]</span></span></div>
+<div class="cl"><span class="ln">19</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">20</span><span class="lc"><span class="c-kw">theorem</span> <span class="c-ident">cabol_step_return_right_app_builtin_one_argv</span></span></div>
+<div class="cl"><span class="ln">21</span><span class="lc">    <span class="c-op">(</span><span class="c-ident">s</span> <span class="c-op">:</span> <span class="c-ident">Stack</span><span class="c-op">)</span> <span class="c-op">(</span><span class="c-ident">b</span> <span class="c-op">:</span> <span class="c-ident">BuiltinFun</span><span class="c-op">)</span> <span class="c-op">(</span><span class="c-ident">Vs</span> <span class="c-op">:</span> <span class="c-ident">List</span> <span class="c-ident">CekValue</span><span class="c-op">)</span> <span class="c-op">(</span><span class="c-ident">V</span> <span class="c-op">:</span> <span class="c-ident">CekValue</span><span class="c-op">)</span> <span class="c-op">:</span></span></div>
+<div class="cl"><span class="ln">22</span><span class="lc">    <span class="c-ident">step</span> <span class="c-op">(</span><span class="c-ident">default</span> <span class="c-op">:</span> <span class="c-ident">BuiltinSemanticsVariant</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">23</span><span class="lc">      <span class="c-op">(</span><span class="c-ident">State</span><span class="c-op">.</span><span class="c-ident">Return</span></span></div>
+<div class="cl"><span class="ln">24</span><span class="lc">        <span class="c-op">(</span><span class="c-ident">Frame</span><span class="c-op">.</span><span class="c-ident">RightApplicationOfValue</span> <span class="c-op">(</span><span class="c-ident">CekValue</span><span class="c-op">.</span><span class="c-ident">VBuiltin</span> <span class="c-ident">b</span> <span class="c-ident">Vs</span> <span class="c-op">(</span><span class="c-ident">a</span><span class="c-op">[</span><span class="c-ident">ExpectedBuiltinArg</span><span class="c-op">.</span><span class="c-ident">ArgV</span><span class="c-op">]</span><span class="c-op">)</span><span class="c-op">)</span> <span class="c-op">:</span><span class="c-op">:</span> <span class="c-ident">s</span><span class="c-op">)</span> <span class="c-ident">V</span><span class="c-op">)</span> <span class="c-op">=</span></span></div>
+<div class="cl"><span class="ln">25</span><span class="lc">      <span class="c-ident">evalBuiltin</span> <span class="c-op">(</span><span class="c-ident">default</span> <span class="c-op">:</span> <span class="c-ident">BuiltinSemanticsVariant</span><span class="c-op">)</span> <span class="c-ident">s</span> <span class="c-ident">b</span> <span class="c-op">(</span><span class="c-ident">V</span> <span class="c-op">:</span><span class="c-op">:</span> <span class="c-ident">Vs</span><span class="c-op">)</span> <span class="c-op">:</span><span class="c-op">=</span> <span class="c-kw">by</span></span></div>
+<div class="cl"><span class="ln">26</span><span class="lc">  <span class="c-kw">simp</span> <span class="c-kw">only</span> <span class="c-op">[</span><span class="c-ident">step</span><span class="c-op">,</span> <span class="c-ident">ifArgVOtherwiseError</span><span class="c-op">]</span></span></div>
+<div class="cl"><span class="ln">27</span><span class="lc"> </span></div>
+<div class="cl"><span class="ln">28</span><span class="lc"><span class="c-kw">theorem</span> <span class="c-ident">cabol_runSteps_return_nil_succ</span> <span class="c-op">(</span><span class="c-ident">V</span> <span class="c-op">:</span> <span class="c-ident">CekValue</span><span class="c-op">)</span> <span class="c-op">(</span><span class="c-ident">n</span> <span class="c-op">:</span> <span class="c-ident">Nat</span><span class="c-op">)</span> <span class="c-op">:</span></span></div>
+<div class="cl"><span class="ln">29</span><span class="lc">    <span class="c-ident">runSteps</span> <span class="c-ident">default</span> <span class="c-op">(</span><span class="c-ident">State</span><span class="c-op">.</span><span class="c-ident">Return</span> <span class="c-op">[</span><span class="c-op">]</span> <span class="c-ident">V</span><span class="c-op">)</span> <span class="c-op">(</span><span class="c-ident">n</span> <span class="c-op">+</span> <span class="c-num">1</span><span class="c-op">)</span> <span class="c-op">=</span> <span class="c-ident">State</span><span class="c-op">.</span><span class="c-ident">Halt</span> <span class="c-ident">V</span> <span class="c-op">:</span><span class="c-op">=</span> <span class="c-kw">by</span></span></div>
+<div class="cl"><span class="ln">30</span><span class="lc">  <span class="c-kw">simp</span> <span class="c-kw">only</span> <span class="c-op">[</span><span class="c-ident">runSteps</span><span class="c-op">,</span> <span class="c-ident">step</span><span class="c-op">]</span></span></div></code></pre><p class="code-blurb">The verification style behind Blaster: CEK-machine step/runSteps equations proved by simp only rewriting against builtin-argument frame reduction (ifArgVOtherwiseError), with an expected-argument-list zipper (ExpectedBuiltinArgs, ⊙, a[…]) — the executable model the compiled output is checked against.</p></figure>
+<figure class="code" id="ex-ocaml"><figcaption><span class="code-title">OCaml — Source Map v3 emission with the M14 fail-loud guard</span><span class="code-meta">OCAML · <span class="mono">src/uplc/source_map_v3_writer.ml</span> · lines 97–118</span></figcaption><pre><code><div class="cl"><span class="ln">97</span><span class="lc">    <span class="c-fn">List</span><span class="c-op">.</span><span class="c-fn">map</span> <span class="c-op">(</span><span class="c-kw">fun</span> <span class="c-ident">m</span> <span class="c-op">-</span><span class="c-op">&gt;</span></span></div>
+<div class="cl"><span class="ln">98</span><span class="lc">      <span class="c-kw">let</span> <span class="c-ident">gen_col_delta</span> <span class="c-op">=</span> <span class="c-ident">m</span><span class="c-op">.</span><span class="c-ident">generated_pos</span><span class="c-op">.</span><span class="c-ident">column</span> <span class="c-op">-</span> <span class="c-ident">state</span><span class="c-op">.</span><span class="c-ident">prev_gen_col</span> <span class="c-kw">in</span></span></div>
+<div class="cl"><span class="ln">99</span><span class="lc">      </span></div>
+<div class="cl"><span class="ln">100</span><span class="lc">      <span class="c-cmt">(* Check if this is a termination mapping (dummy location) *)</span></span></div>
+<div class="cl"><span class="ln">101</span><span class="lc">      <span class="c-kw">if</span> <span class="c-ident">m</span><span class="c-op">.</span><span class="c-ident">source_loc</span> <span class="c-op">=</span> <span class="c-ident">Cabol_common</span><span class="c-op">.</span><span class="c-ident">Ast</span><span class="c-op">.</span><span class="c-ident">dummy_loc</span> <span class="c-kw">then</span> <span class="c-kw">begin</span></span></div>
+<div class="cl"><span class="ln">102</span><span class="lc">        <span class="c-cmt">(* Termination mapping - only emit column delta *)</span></span></div>
+<div class="cl"><span class="ln">103</span><span class="lc">        <span class="c-ident">state</span><span class="c-op">.</span><span class="c-ident">prev_gen_col</span> <span class="c-op">&lt;</span><span class="c-op">-</span> <span class="c-ident">m</span><span class="c-op">.</span><span class="c-ident">generated_pos</span><span class="c-op">.</span><span class="c-ident">column</span><span class="c-op">;</span></span></div>
+<div class="cl"><span class="ln">104</span><span class="lc">        <span class="c-op">[</span><span class="c-ident">gen_col_delta</span><span class="c-op">]</span></span></div>
+<div class="cl"><span class="ln">105</span><span class="lc">      <span class="c-kw">end</span> <span class="c-kw">else</span> <span class="c-kw">begin</span></span></div>
+<div class="cl"><span class="ln">106</span><span class="lc">        <span class="c-cmt">(* Regular mapping *)</span></span></div>
+<div class="cl"><span class="ln">107</span><span class="lc">        <span class="c-cmt">(* Look up source file index *)</span></span></div>
+<div class="cl"><span class="ln">108</span><span class="lc">        <span class="c-kw">let</span> <span class="c-ident">source_idx</span> <span class="c-op">=</span></span></div>
+<div class="cl"><span class="ln">109</span><span class="lc">          <span class="c-kw">match</span> <span class="c-fn">List</span><span class="c-op">.</span><span class="c-fn">assoc_opt</span> <span class="c-ident">m</span><span class="c-op">.</span><span class="c-ident">source_loc</span><span class="c-op">.</span><span class="c-ident">Cabol_common</span><span class="c-op">.</span><span class="c-ident">Ast</span><span class="c-op">.</span><span class="c-ident">filename</span> <span class="c-ident">source_index</span> <span class="c-kw">with</span></span></div>
+<div class="cl"><span class="ln">110</span><span class="lc">          <span class="c-op">|</span> <span class="c-fn">Some</span> <span class="c-ident">idx</span> <span class="c-op">-</span><span class="c-op">&gt;</span> <span class="c-ident">idx</span></span></div>
+<div class="cl"><span class="ln">111</span><span class="lc">          <span class="c-op">|</span> <span class="c-fn">None</span> <span class="c-op">-</span><span class="c-op">&gt;</span></span></div>
+<div class="cl"><span class="ln">112</span><span class="lc">              <span class="c-cmt">(* M14: [Not_found -&gt; 0] silently attributed the mapping to</span></span></div>
+<div class="cl"><span class="ln">113</span><span class="lc"><span class="c-cmt">                 the wrong source file. Fail loudly instead. *)</span></span></div>
+<div class="cl"><span class="ln">114</span><span class="lc">              <span class="c-fn">invalid_arg</span></span></div>
+<div class="cl"><span class="ln">115</span><span class="lc">                <span class="c-op">(</span><span class="c-fn">Printf</span><span class="c-op">.</span><span class="c-fn">sprintf</span></span></div>
+<div class="cl"><span class="ln">116</span><span class="lc">                   <span class="c-str">"source_map_v3_writer: mapping references unknown source %S"</span></span></div>
+<div class="cl"><span class="ln">117</span><span class="lc">                   <span class="c-ident">m</span><span class="c-op">.</span><span class="c-ident">source_loc</span><span class="c-op">.</span><span class="c-ident">Cabol_common</span><span class="c-op">.</span><span class="c-ident">Ast</span><span class="c-op">.</span><span class="c-ident">filename</span><span class="c-op">)</span></span></div>
+<div class="cl"><span class="ln">118</span><span class="lc">        <span class="c-kw">in</span></span></div></code></pre><p class="code-blurb">Per-mapping VLQ delta encoding against a mutable delta state, the dummy-location termination mapping special case, and the M14 regression fix: an unknown source file raises invalid_arg instead of silently attributing the mapping to the wrong file.</p></figure>
+</section><section id="method"><h2><span class="no">7</span>Method, sources &amp; caveats</h2>
+
+<h3>How this report was produced</h3>
+<ul>
+<li><b>Fleet:</b> six parallel read-only subagents — one escalated general-purpose agent for the
+Midnight/Blaster deep dive (the tricky lane, per direction) and five Explore agents (substrate, family/Stage 0,
+syntax harvest, docs/state synthesis, tests/tooling). All subagents ran on GLM-5.3 in this harness.</li>
+<li><b>Provider note:</b> AGENTS.md currently mandates gpt-6-astra for completion-campaign implementation and
+review dispatches. This analysis is read-only (no FE lanes, no implementation, no gate dispatches), and was run
+on GLM-5.3 subagents per the direct instruction for this task — worth a one-line reconciliation in AGENTS.md if
+GLM-5.3 should remain allowed for analysis lanes.</li>
+<li><b>No builds, no tests, no writes to tracked files</b> (host-load scheduling law respected). All
+quantitative claims come from committed receipts, registries, and direct file reads; the two headline
+numbers (Blaster 0/24 distribution, ledger diff +19,997/−4,080) were re-verified by the controller.</li>
+<li><b>Sources (primary):</b> <span class="ref">lode/BLASTER_STATUS.{json,md}</span>,
+<span class="ref">lode/MIDNIGHT_NEXT.md</span>,
+<span class="ref">lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md</span>,
+<span class="ref">lode/BLASTER_NEXT.md</span> + BLASTER_{CORPUS_WRITEUP,HYP_RESIDUAL,LOCALIZATION,PIN_AUDIT}.md,
+<span class="ref">lode/critical-review/zkir-*</span> and <span class="ref">…/midnight-worktree-reconciliation-2026-08-26</span>,
+<span class="ref">…/four-language-post-l4-audit-2026-08-28/CURRENT-STATE-2026-09-08.md</span>,
+<span class="ref">…/controller-full-code-review-2026-09-12</span>,
+<span class="ref">lode/GOAL-DEFECT-REMEDIATION-2026-09-12.md</span>,
+<span class="ref">lode/STATE.md / GAPS.md / ROADMAP.md / DEBT.md / FULL-COMPLETION-STATUS.md</span>,
+the Stage-0 R-series review dossiers (<span class="mono">*_astra-2026-09-16/REVIEW.md</span>),
+<span class="ref">lode/language-family/*</span>, plus direct reads of <span class="mono">src/</span>,
+<span class="mono">test/</span>, <span class="mono">examples/</span>, <span class="mono">scripts/</span>,
+<span class="mono">Makefile</span>, <span class="mono">.github/workflows/ci.yml</span>.</li>
+<li><b>Caveats:</b> items marked UNCERTAIN (evidence-row flip intent; "Wave 6" referent; bank-09 UL
+"6/7 rebuildable" post-2026-08-23) are genuinely unresolved in the docs, not reporting gaps. Design-doc line
+numbers drift ~33–50 lines; this report cites by section name where possible. The example line ranges were
+verified before embedding.</li>
+</ul>
+
+
+</section><footer>CABOL full-repository analysis · generated 2026-09-16 from commit <span class="mono">0d099b6df</span>
+· self-contained HTML (no external assets) · syntax samples embedded verbatim from repository sources</footer>
+</main></body></html>
