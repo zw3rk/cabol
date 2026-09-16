@@ -59,9 +59,12 @@ become only a retirement diagnostic.
 - Branch: `family/adabasic-locked-surface-20260914`.
 - Read scope: `src/adabasic/**`, `test/adabasic/**`, `examples/adabasic/**`, every
   family AdaBasic source, installed clients, family routes, evidence, and docs.
-- Required focus: LD-A2, LD-A3, LD-A4; `TARGET PlutusV3`; `USES`; purpose-first
-  validator; bare CONTEXT; required DATUM; target-declared members; typed IN and
-  comparison; apostrophe/REM comments; checker-time refusal; optional ELSE.
+- Required focus: LD-A2, LD-A3, LD-A4; `TARGET PlutusV3`; `USES`; ordinary
+  `VALIDATOR`; purpose-constrained `SPENDING CONTEXT`; general typed
+  `DIM ... AS ... = Ctx.Datum` initialization; target-declared members; typed
+  IN and comparison; apostrophe/REM comments; checker-time refusal; optional
+  ELSE. The former purpose-first validator and special DATUM declaration are
+  historical migration inputs only; do not add compatibility routes.
 - Write ACL for this order: none.
 
 ## WO-CARDALOG-STAGE0-R1

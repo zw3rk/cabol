@@ -235,9 +235,12 @@ syntax_format.mli,dune}`, `test/adabasic/dune`, and the new
 Packages:
 
 1. `ADABASIC-SURFACE-R1`: exact locked fixture; `TARGET PlutusV3`; one `USES`
-   module per line; purpose-first validator; bare CONTEXT; required DATUM;
-   apostrophe/REM comments; typed projections, IN, comparison, REQUIRE, ACCEPT;
-   reject COBOL comments at their spans.
+   module per line; ordinary `VALIDATOR`; purpose-constrained
+   `SPENDING CONTEXT`; general typed `DIM ... AS ... = Ctx.Datum`
+   initialization; apostrophe/REM comments; typed projections, IN, comparison,
+   REQUIRE, ACCEPT; reject COBOL comments at their spans. Remove the former
+   purpose-first validator and special DATUM declaration; do not retain aliases
+   or compatibility parser branches.
 2. `ADABASIC-CHECKED-R1`: module and nominal resolution, target-declared views,
    full signer validation, effective validity start, optional ELSE with required
    END IF, and checker-time ABAS-E2401 refusals before lowering.
