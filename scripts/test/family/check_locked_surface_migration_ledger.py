@@ -7,11 +7,25 @@ import argparse
 import base64
 import hashlib
 import json
+import os
+import tempfile
 from pathlib import Path
 import re
 import subprocess
 import sys
 from typing import NamedTuple
+
+try:
+    import locked_surface_occurrence_schema as occurrence_schema
+except ModuleNotFoundError:  # loaded by the unittest module from an absolute path
+    import importlib.util
+    _schema_spec = importlib.util.spec_from_file_location(
+        "locked_surface_occurrence_schema", Path(__file__).with_name("locked_surface_occurrence_schema.py")
+    )
+    if _schema_spec is None or _schema_spec.loader is None:
+        raise
+    occurrence_schema = importlib.util.module_from_spec(_schema_spec)
+    _schema_spec.loader.exec_module(occurrence_schema)
 
 
 _UNAVAILABLE = object()
@@ -28,6 +42,10 @@ OCCURRENCE_AUTHORITY = Path(
 OCCURRENCE_AUTHORITY_SHA256 = "1f4a74ca12a5c1d8a62bf087df372aa8180fbf8a5108711938c1b85c96baf796"
 OCCURRENCE_CENSUS_COMMIT = "e6827f7ef3aca40b685f08f7de10c36af280540e"
 OCCURRENCE_SOURCE_REPORT_SHA256 = "454725f90f8b40108bd29efad806ab40c3241dfaf8b43e7e231957ff8ed77b19"
+OCCURRENCE_CATALOG = Path(
+    "lode/language-family/locked-surface-migration-2026-09-14/occurrence-authorities.json"
+)
+OCCURRENCE_CATALOG_SHA256 = "62132f377b6a7bacde02e26d61d2e1cceeee1b37b6ee073b3efe7ef3df188c04"
 PREFLIGHT = Path(
     "lode/language-family/locked-surface-migration-2026-09-14/preflight.json"
 )
@@ -377,37 +395,36 @@ def _stable_string(value: object) -> bool:
     return isinstance(value, str) and bool(value)
 
 
+def _reject_reconciliation_alias(row_id: object, row: dict[str, object], errors: list[str]) -> None:
+    if "consumer_reconciliation" in row:
+        errors.append(f"{row_id}: unsupported field consumer_reconciliation; use reconciliation")
+
+
 def _occurrence_mapping(
     row_id: str, row: dict[str, object], errors: list[str]
 ) -> list[object] | None:
-    """Return one explicit occurrence mapping, checking all supported aliases."""
-    mappings: list[tuple[str, list[object]]] = []
-    for alias in ("reconciliation", "consumer_reconciliation"):
-        if alias not in row:
+    """Read the canonical row field and validate its occurrence mapping."""
+    _reject_reconciliation_alias(row_id, row, errors)
+    if not occurrence_schema.check_reconciliation_fields(row, errors):
+        return None
+    if "reconciliation" not in row:
+        return None
+    value = row.get("reconciliation")
+    if not isinstance(value, dict):
+        errors.append(f"{row_id}: reconciliation must be an object")
+        return None
+    fields: list[tuple[str, list[object]]] = []
+    for field in ("occurrence_ids", "sink_occurrences"):
+        if field not in value:
             continue
-        value = row.get(alias)
-        if not isinstance(value, dict):
-            errors.append(f"{row_id}: {alias} must be an object")
+        mapped = value.get(field)
+        if not isinstance(mapped, list):
+            errors.append(f"{row_id}: reconciliation.{field} must be a list")
             continue
-        fields: list[tuple[str, list[object]]] = []
-        for field in ("occurrence_ids", "sink_occurrences"):
-            if field not in value:
-                continue
-            mapped = value.get(field)
-            if not isinstance(mapped, list):
-                errors.append(f"{row_id}: {alias}.{field} must be a list")
-                continue
-            fields.append((field, mapped))
-        if len(fields) == 2 and fields[0][1] != fields[1][1]:
-            errors.append(f"{row_id}: {alias} occurrence mappings conflict")
-        if fields:
-            mappings.append((alias, fields[0][1]))
-    if "reconciliation" in row and "consumer_reconciliation" in row:
-        if row.get("reconciliation") != row.get("consumer_reconciliation"):
-            errors.append(f"{row_id}: reconciliation and consumer_reconciliation conflict")
-    if len(mappings) == 2 and mappings[0][1] != mappings[1][1]:
-        errors.append("{}: reconciliation and consumer_reconciliation conflict".format(row_id))
-    return mappings[0][1] if mappings else None
+        fields.append((field, mapped))
+    if len(fields) == 2 and fields[0][1] != fields[1][1]:
+        errors.append(f"{row_id}: reconciliation occurrence mappings conflict")
+    return fields[0][1] if fields else None
 
 
 def _dependency_ids(row: dict[str, object]) -> set[str]:
@@ -480,6 +497,8 @@ def _audit_reconciliation(
     occurrences: object = None,
     open_dependencies: object = None,
     final: bool = False,
+    repo: Path | None = None,
+    row_context: dict[str, object] | None = None,
 ) -> None:
     """Audit the generic host/consumer reconciliation schema.
 
@@ -490,6 +509,25 @@ def _audit_reconciliation(
     a successful audit.
     """
     prefix = f"{row_id}: reconciliation"
+    if row_context is not None:
+        _reject_reconciliation_alias(row_id, row_context, errors)
+        if not occurrence_schema.check_reconciliation_fields(row_context, errors):
+            return
+    if isinstance(reconciliation, dict) and reconciliation.get("schema") == occurrence_schema.RECONCILIATION_SCHEMA:
+        authority, authority_errors = _load_catalog_authority(repo or Path.cwd(), reconciliation.get("authority_id"))
+        errors.extend(authority_errors)
+        if authority is None or authority.get("schema") != occurrence_schema.AUTHORITY_SCHEMA:
+            errors.append(f"{prefix} has no trusted v2 authority record")
+        else:
+            context = occurrence_schema.reconciliation_row({**(row_context or {}), "id": row_id}, reconciliation)
+            errors.extend(occurrence_schema.audit_reconciliation(
+                context, authority,
+                final=final,
+                trusted_authorities=_catalog_v2_requirements(repo or Path.cwd())[0],
+            ))
+        if final and isinstance(open_dependencies, list) and open_dependencies:
+            errors.append(f"{prefix} has unresolved open dependencies")
+        return
     if not isinstance(reconciliation, dict):
         errors.append(f"{prefix} must be an object")
         return
@@ -506,7 +544,7 @@ def _audit_reconciliation(
     if isinstance(registry, dict) and isinstance(occurrences, list):
         canonical = json.dumps(
             {"version": registry.get("version"), "occurrences": occurrences},
-            sort_keys=True, separators=(",", ":"),
+            sort_keys=True, separators=(",", ":"), allow_nan=False,
         ).encode("utf-8")
         expected_hash = _sha256(canonical)
         if registry.get("sha256") != expected_hash:
@@ -588,6 +626,8 @@ def _audit_reconciliation(
                 errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} has invalid outcome phase")
         if isinstance(outcome, dict) and outcome.get("status") == "runtime-negative" and consumer.get("disposition", resolution.get("disposition") if isinstance(resolution, dict) else None) != "supported-positive":
             errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} runtime-negative must be supported-positive")
+        if final and isinstance(outcome, dict) and _stable_string(outcome.get("status")) and outcome.get("status") in RECONCILIATION_OUTCOME_STATUSES:
+            errors.append(f"{prefix} consumer {consumer_id or '<unknown>'} {outcome.get('status')} v1 outcome requires trusted v2 migration")
 
     assembly_rows = reconciliation.get("assemblies")
     if not isinstance(assembly_rows, list):
@@ -620,7 +660,7 @@ def _audit_reconciliation(
                 errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} has duplicate or missing component id")
             else:
                 component_ids.append(component_id)
-            if not isinstance(component.get("sha256"), str) or re.fullmatch(r"[0-9a-f]{64}", component["sha256"]) is None or isinstance(component.get("bytes"), bool) or not isinstance(component.get("bytes"), int) or component["bytes"] <= 0 or not isinstance(component.get("data"), str):
+            if not isinstance(component.get("sha256"), str) or re.fullmatch(r"[0-9a-f]{64}", component["sha256"]) is None or isinstance(component.get("bytes"), bool) or not isinstance(component.get("bytes"), int) or component["bytes"] < 0 or not isinstance(component.get("data"), str):
                 errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} component {component_id or '<unknown>'} lacks hash/bytes")
         component_map = {
             component.get("id"): component
@@ -672,7 +712,7 @@ def _audit_reconciliation(
                 errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} replay result hash/bytes mismatch")
         except (KeyError, TypeError, ValueError, UnicodeError, base64.binascii.Error) as error:
             errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} has an unreplayable recipe: {error}")
-        if not isinstance(assembly.get("result_sha256"), str) or re.fullmatch(r"[0-9a-f]{64}", assembly["result_sha256"]) is None or isinstance(assembly.get("result_bytes"), bool) or not isinstance(assembly.get("result_bytes"), int) or assembly["result_bytes"] <= 0:
+        if not isinstance(assembly.get("result_sha256"), str) or re.fullmatch(r"[0-9a-f]{64}", assembly["result_sha256"]) is None or isinstance(assembly.get("result_bytes"), bool) or not isinstance(assembly.get("result_bytes"), int) or assembly["result_bytes"] < 0:
             errors.append(f"{prefix} assembly {assembly_id or '<unknown>'} lacks reproducible result hash/bytes")
 
     for target in sorted(referenced_assembly_ids - assembly_ids):
@@ -739,7 +779,8 @@ def _audit_reconciliation(
 
 
 def _audit_reconciliation_manifest(
-    document: dict[str, object], errors: list[str], *, final: bool = False
+    document: dict[str, object], errors: list[str], *, final: bool = False,
+    repo: Path | None = None,
 ) -> None:
     manifest = document.get("reconciliation_manifest")
     if manifest is None:
@@ -771,22 +812,26 @@ def _audit_reconciliation_manifest(
         if not isinstance(occurrences, list) or not occurrences:
             errors.append(f"{row_id}: reconciliation occurrence manifest is empty")
         elif row is not None:
+            _reject_reconciliation_alias(row_id, row, errors)
+            records = occurrence_schema.reconciliation_records(row, errors)
             expected_occurrence = {
                 "id": row_id, "path": row.get("path"),
                 "sha256": row.get("old_sha256"), "bytes": row.get("old_bytes"),
             }
             if occurrences != [expected_occurrence]:
                 errors.append(f"{row_id}: reconciliation occurrences do not match pinned source")
-            reconciliation = row.get("reconciliation")
-            if not isinstance(reconciliation, dict):
-                reconciliation = row.get("consumer_reconciliation")
+            if not occurrence_schema.check_reconciliation_fields(row, errors):
+                continue
+            reconciliation = records[0] if records else None
             _audit_reconciliation(
                 row_id, reconciliation, row.get("embedded_programs", []), errors,
                 occurrences, row.get("open_dependencies"), final,
+                repo,
+                row,
             )
     for row_id in seen:
         row = rows.get(row_id)
-        if row is not None and "reconciliation" not in row and "consumer_reconciliation" not in row:
+        if row is not None and "reconciliation" not in row:
             errors.append(f"{row_id}: reconciliation is required by occurrence manifest")
 
 
@@ -794,12 +839,172 @@ def _authority_digest(data: bytes) -> str:
     return _sha256(data)
 
 
+def _load_trusted_authority_catalog(repo: Path) -> tuple[dict[str, object] | None, list[str]]:
+    path = repo / OCCURRENCE_CATALOG
+    if not path.is_file():
+        return None, [f"missing trusted occurrence authority catalog: {OCCURRENCE_CATALOG}"]
+    catalog, errors = occurrence_schema.load_catalog(path, pinned_sha256=OCCURRENCE_CATALOG_SHA256)
+    return (None if errors else catalog), errors
+
+
+def _load_catalog_authority(repo: Path, authority_id: object, *, validate: bool = True) -> tuple[dict[str, object] | None, list[str]]:
+    catalog, errors = _load_trusted_authority_catalog(repo)
+    if catalog is None:
+        return None, errors
+    if not _stable_string(authority_id):
+        return None, [*errors, "trusted catalog authority lookup id must be a non-empty string"]
+    entries = catalog.get("entries", [])
+    entry = next((value for value in entries if isinstance(value, dict) and value.get("authority_id") == authority_id), None)
+    if entry is None:
+        return None, [*errors, f"trusted catalog has no authority {authority_id}"]
+    relative = entry.get("path")
+    if not isinstance(relative, str) or not relative:
+        return None, [*errors, f"trusted catalog authority {authority_id} has no path"]
+    path = repo / relative
+    if not path.is_file():
+        return None, [*errors, f"trusted catalog authority {authority_id} is missing"]
+    raw = path.read_bytes()
+    if _sha256(raw) != entry.get("sha256"):
+        return None, [*errors, f"trusted catalog authority {authority_id} hash drifted"]
+    try:
+        authority = occurrence_schema.loads_json(raw.decode("utf-8"))
+    except occurrence_schema.DuplicateJsonMember as error:
+        return None, [*errors, f"trusted catalog authority {authority_id}: {error}"]
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None, [*errors, f"trusted catalog authority {authority_id} is not valid JSON"]
+    if not isinstance(authority, dict):
+        return None, [*errors, f"trusted catalog authority {authority_id} is not an object"]
+    for field in ("authority_id", "schema", "census_commit", "source_report_sha256"):
+        if authority.get(field) != entry.get(field):
+            errors.append(f"trusted catalog authority {authority_id} metadata {field} differs")
+    catalog_languages = entry.get("languages")
+    authority_languages = authority.get("languages")
+    catalog_languages_valid = occurrence_schema.validate_languages(catalog_languages, f"catalog {authority_id}", errors)
+    authority_languages_valid = occurrence_schema.validate_languages(authority_languages, f"authority {authority_id}", errors)
+    if catalog_languages_valid and authority_languages_valid and set(catalog_languages) != set(authority_languages):
+        errors.append(f"trusted catalog authority {authority_id} metadata languages differ")
+    if entry.get("required_reconciliation_schema") == occurrence_schema.RECONCILIATION_SCHEMA and authority.get("schema") != occurrence_schema.AUTHORITY_SCHEMA:
+        errors.append(f"trusted catalog authority {authority_id} v2 adapter has an incompatible authority schema")
+    if authority.get("schema") == occurrence_schema.AUTHORITY_SCHEMA and validate:
+        # The public loader uses the same complete two-phase context as the
+        # catalog audit.  Raw reads above never validate or self-enroll peers.
+        trusted, context_errors = _catalog_v2_requirements(repo)
+        errors.extend(context_errors)
+        authority = trusted.get(authority_id, authority)
+    return authority, errors
+
+
+def _v2_reconciliations(row: dict[str, object], errors: list[str] | None = None) -> list[dict[str, object]]:
+    value = occurrence_schema.reconciliation_records(row, errors if errors is not None else [])
+    return [
+        item for item in value
+        if isinstance(item, dict)
+        and item.get("schema") == occurrence_schema.RECONCILIATION_SCHEMA
+    ]
+
+
+def _catalog_v2_requirements(
+    repo: Path,
+) -> tuple[dict[str, dict[str, object]], list[str]]:
+    catalog, errors = _load_trusted_authority_catalog(repo)
+    if catalog is None:
+        return {}, errors
+    authorities: dict[str, dict[str, object]] = {}
+    entries_by_id: dict[str, dict[str, object]] = {}
+    for entry in catalog.get("entries", []):
+        if not isinstance(entry, dict) or entry.get("required_reconciliation_schema") != occurrence_schema.RECONCILIATION_SCHEMA:
+            continue
+        authority_id = entry.get("authority_id")
+        authority, authority_errors = _load_catalog_authority(repo, authority_id, validate=False)
+        errors.extend(authority_errors)
+        if authority is not None and _stable_string(authority_id):
+            authorities[authority_id] = authority
+            entries_by_id[authority_id] = entry
+
+    # Load all authorities before validation so qualified references resolve
+    # against the complete trusted catalog rather than local IDs.
+    tracked: dict[Path, bytes] = {}
+    expected_rows: set[str] = set()
+    census_commits: set[str] = set()
+    for authority_id, entry in entries_by_id.items():
+        census = entry.get("census_commit")
+        if not isinstance(census, str) or not census:
+            errors.append(f"trusted catalog authority {authority_id} has no pinned census commit")
+            continue
+        try:
+            if _census_commit(repo) != census:
+                errors.append(f"trusted catalog authority {authority_id} census is not bound to preflight")
+            reviewed_base = _reviewed_base(repo)
+            current = _tracked_files_at(repo, census)
+        except occurrence_schema.DuplicateJsonMember as error:
+            errors.append(f"trusted catalog authority {authority_id} preflight: {error}")
+            continue
+        except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError, json.JSONDecodeError, subprocess.TimeoutExpired):
+            errors.append(f"trusted catalog authority {authority_id} census source bytes are unavailable")
+            continue
+        census_commits.add(census)
+        if not tracked:
+            tracked = current
+        elif tracked != current:
+            errors.append(f"trusted catalog authorities use different census source trees")
+        expected_rows.update(
+            str(row.get("id"))
+            for row in build_document(current, reviewed_base, census).get("rows", [])
+            if isinstance(row, dict) and _stable_string(row.get("id"))
+        )
+    source_bytes = {path.as_posix(): data for path, data in tracked.items()}
+    for authority_id, authority in authorities.items():
+        errors.extend(occurrence_schema.validate_authority(
+            authority,
+            expected_row_ids=expected_rows,
+            source_bytes=source_bytes,
+            trusted_authorities=authorities,
+        ))
+    return authorities, errors
+
+
+def _audit_catalog_mappings(
+    rows: list[dict[str, object]], repo: Path, errors: list[str], *, final: bool = False,
+) -> None:
+    authorities, catalog_errors = _catalog_v2_requirements(repo)
+    errors.extend(catalog_errors)
+    submitted: dict[tuple[str, str], list[dict[str, object]]] = {}
+    for row in rows:
+        row_id = row.get("id")
+        _reject_reconciliation_alias(row_id, row, errors)
+        for reconciliation in _v2_reconciliations(row, errors):
+            submitted.setdefault((str(row_id), str(reconciliation.get("authority_id"))), []).append(reconciliation)
+            if str(reconciliation.get("authority_id")) not in authorities:
+                errors.append(f"{row_id}: v2 authority is not enrolled in trusted catalog")
+    for authority_id, authority in authorities.items():
+        authority_occurrences = authority.get("occurrences", [])
+        if not isinstance(authority_occurrences, list):
+            authority_occurrences = []
+        required_rows = {
+            str(item.get("row_id"))
+            for item in authority_occurrences
+            if isinstance(item, dict) and _stable_string(item.get("row_id"))
+        }
+        for row_id in sorted(required_rows):
+            matches = submitted.get((row_id, authority_id), [])
+            if len(matches) != 1:
+                errors.append(f"{row_id}: trusted authority {authority_id} mapping is missing or duplicated")
+                continue
+            row = next((item for item in rows if item.get("id") == row_id), None)
+            if row is not None:
+                errors.extend(occurrence_schema.audit_reconciliation(
+                    occurrence_schema.reconciliation_row(row, matches[0]), authority, final=final,
+                    expected_row_ids={str(item.get("id")) for item in rows if isinstance(item, dict) and isinstance(item.get("id"), str)},
+                    trusted_authorities=authorities,
+                ))
+
+
 def _canonical_registry_digest(authority: dict[str, object]) -> str:
     payload = {
         "sink_registry": authority.get("sink_registry"),
         "occurrences": authority.get("occurrences"),
     }
-    return _sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode())
+    return _sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode())
 
 
 def _authority_occurrence_id(occurrence: dict[str, object]) -> object:
@@ -1106,14 +1311,29 @@ def _load_occurrence_authority(repo: Path) -> tuple[dict[str, object] | None, li
         return None, [f"missing CardaLog occurrence authority: {OCCURRENCE_AUTHORITY}"]
     raw = path.read_bytes()
     errors: list[str] = []
+    catalog, catalog_errors = _load_trusted_authority_catalog(repo)
+    errors.extend(catalog_errors)
+    if catalog is not None:
+        entries = catalog.get("entries", [])
+        matching = [entry for entry in entries if isinstance(entry, dict) and entry.get("path") == OCCURRENCE_AUTHORITY.as_posix()]
+        if not matching or matching[0].get("sha256") != OCCURRENCE_AUTHORITY_SHA256:
+            errors.append("trusted catalog does not pin the accepted CardaLog authority")
     if _authority_digest(raw) != OCCURRENCE_AUTHORITY_SHA256:
         errors.append("CardaLog occurrence authority hash drifted")
     try:
-        authority = json.loads(raw.decode("utf-8"))
+        authority = occurrence_schema.loads_json(raw.decode("utf-8"))
+    except occurrence_schema.DuplicateJsonMember as error:
+        return None, [*errors, f"CardaLog occurrence authority: {error}"]
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None, [*errors, "CardaLog occurrence authority is not valid JSON"]
     if not isinstance(authority, dict):
         return None, [*errors, "CardaLog occurrence authority must be an object"]
+    if catalog is not None and matching:
+        entry = matching[0]
+        if entry.get("schema") != authority.get("schema"):
+            errors.append("trusted catalog authority schema differs from authority bytes")
+        if entry.get("required_reconciliation_schema") != "cabol.family.reconciliation/v1":
+            errors.append("accepted CardaLog v1 authority has an invalid adapter requirement")
     if authority.get("census_commit") != OCCURRENCE_CENSUS_COMMIT:
         errors.append("CardaLog occurrence authority census commit drifted")
     if authority.get("source_report_sha256") != OCCURRENCE_SOURCE_REPORT_SHA256:
@@ -1308,12 +1528,13 @@ FROZEN_ROW_FIELDS = {
 }
 
 
-def audit_document(document: dict[str, object], *, final: bool = False) -> list[str]:
-    errors: list[str] = []
-    rows = document.get("rows")
-    if not isinstance(rows, list):
-        return ["ledger rows must be a list"]
-    _audit_reconciliation_manifest(document, errors, final=final)
+def audit_document(document: dict[str, object], *, final: bool = False, repo: Path | None = None) -> list[str]:
+    errors, rows = occurrence_schema.validate_row_inventory(document.get("rows"))
+    if errors:
+        return errors
+    mapping_rows = rows
+    _audit_catalog_mappings(mapping_rows, repo or Path.cwd(), errors, final=final)
+    _audit_reconciliation_manifest(document, errors, final=final, repo=repo)
     manifest = document.get("reconciliation_manifest")
     manifest_entries = manifest if isinstance(manifest, list) else []
     manifest_ids = {
@@ -1322,14 +1543,8 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
         if isinstance(entry, dict) and isinstance(entry.get("row_id"), str)
     }
     seen: set[str] = set()
-    for index, item in enumerate(rows):
-        if not isinstance(item, dict):
-            errors.append(f"row {index} is not an object")
-            continue
+    for item in rows:
         identifier = item.get("id")
-        if not isinstance(identifier, str) or not identifier:
-            errors.append(f"row {index} has no stable id")
-            continue
         if identifier in seen:
             errors.append(f"duplicate row id: {identifier}")
         seen.add(identifier)
@@ -1363,6 +1578,8 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
         ):
             errors.append(f"{identifier}: open baseline has no exact dependency")
         if isinstance(dependencies, list) and dependencies:
+            if final:
+                errors.append(f"{identifier}: final ledger has unresolved open dependencies")
             for dependency in dependencies:
                 dependency_id = (
                     dependency.get("id", dependency.get("dependency_id", dependency.get("row_id")))
@@ -1440,7 +1657,7 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                     )
                     if (
                         not isinstance(program, dict)
-                        or not all(program.get(field) for field in scalar_fields)
+                        or not all(program.get(field) is not None and program.get(field) != "" for field in scalar_fields)
                         or not isinstance(program.get("required_features"), list)
                     ):
                         errors.append(f"{identifier}: malformed embedded program")
@@ -1456,10 +1673,11 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                     if (
                         language not in affected
                         or identity in program_ids
+                        or not isinstance(program["sha256"], str)
                         or re.fullmatch(r"[0-9a-f]{64}", program["sha256"]) is None
                         or isinstance(program["bytes"], bool)
                         or not isinstance(program["bytes"], int)
-                        or program["bytes"] <= 0
+                        or program["bytes"] < 0
                         or isinstance(line_start, bool)
                         or not isinstance(line_start, int)
                         or isinstance(line_end, bool)
@@ -1477,6 +1695,23 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                     ):
                         errors.append(f"{identifier}: invalid embedded program evidence")
                         break
+                    if "content" in program:
+                        raw_content, content_errors = occurrence_schema.decode_content(
+                            program.get("content"), f"embedded program {local_id} content"
+                        )
+                        errors.extend(
+                            f"{identifier}: {message}"
+                            for message in content_errors
+                        )
+                        if raw_content is not None and (
+                            len(raw_content) != program.get("bytes")
+                            or _sha256(raw_content) != program.get("sha256")
+                        ):
+                            errors.append(f"{identifier}: embedded program content differs from program identity")
+                    elif program.get("bytes") == 0:
+                        errors.append(
+                            f"{identifier}: zero-byte embedded program needs exact content"
+                        )
                     program_ids.add(identity)
                     programs_by_language[language].add(local_id)
                 for language, review in reviews.items():
@@ -1536,18 +1771,20 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                             errors.append(
                                 f"{identifier}#{program_id}: embedded removal lacks approval/evidence"
                             )
-        if ("reconciliation" in item or "consumer_reconciliation" in item) and identifier not in manifest_ids:
-            reconciliation = item.get("reconciliation")
-            if not isinstance(reconciliation, dict):
-                reconciliation = item.get("consumer_reconciliation")
-            _audit_reconciliation(
-                identifier,
-                reconciliation,
-                item.get("embedded_programs", []),
-                errors,
-                open_dependencies=item.get("open_dependencies"),
-                final=final,
-            )
+        if identifier not in manifest_ids:
+            for reconciliation in occurrence_schema.reconciliation_records(item, errors):
+                if reconciliation is None:
+                    continue
+                _audit_reconciliation(
+                    identifier,
+                    reconciliation,
+                    item.get("embedded_programs", []),
+                    errors,
+                    open_dependencies=item.get("open_dependencies"),
+                    final=final,
+                    repo=repo,
+                    row_context=item,
+                )
         if final:
             if baseline_status != "measured":
                 errors.append(f"{identifier}: baseline is not measured")
@@ -1575,7 +1812,7 @@ def audit_document(document: dict[str, object], *, final: bool = False) -> list[
                 errors.append(
                     f"{identifier}: supported row has no replacement artifact evidence"
                 )
-            if disposition in {
+            if _stable_string(disposition) and disposition in {
                 "supported-negative", "legacy-migration-input"
             } and not {"diagnostic", "no-artifact"}.issubset(replacement_kinds):
                 errors.append(
@@ -1632,48 +1869,122 @@ def _tracked_files_at(repo: Path, revision: str) -> dict[Path, bytes]:
 
 
 def _reviewed_base(repo: Path) -> str:
-    preflight = json.loads((repo / PREFLIGHT).read_text(encoding="utf-8"))
-    return str(preflight["controller"]["head"])
+    preflight = occurrence_schema.loads_json((repo / PREFLIGHT).read_text(encoding="utf-8"))
+    if not isinstance(preflight, dict):
+        raise ValueError("preflight must be an object")
+    controller = preflight.get("controller")
+    if not isinstance(controller, dict):
+        raise ValueError("preflight controller must be an object")
+    head = controller.get("head")
+    if not _stable_string(head):
+        raise ValueError("preflight controller.head must be a non-empty string")
+    return head
 
 
 def _census_commit(repo: Path) -> str:
-    preflight = json.loads((repo / PREFLIGHT).read_text(encoding="utf-8"))
-    return str(preflight["migration_census_commit"])
+    preflight = occurrence_schema.loads_json((repo / PREFLIGHT).read_text(encoding="utf-8"))
+    if not isinstance(preflight, dict):
+        raise ValueError("preflight must be an object")
+    census = preflight.get("migration_census_commit")
+    if not _stable_string(census):
+        raise ValueError("preflight migration_census_commit must be a non-empty string")
+    return census
 
 
 def _encoded(document: dict[str, object]) -> bytes:
-    return (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    return (json.dumps(document, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+
+
+class ExpectedDocumentError(ValueError):
+    """Trusted inputs could not produce an unambiguous expected document."""
+
+    def __init__(self, errors: list[str]):
+        self.errors = errors
+        super().__init__("; ".join(errors))
 
 
 def expected_document(repo: Path) -> dict[str, object]:
-    census_commit = _census_commit(repo)
+    catalog, catalog_errors = _load_trusted_authority_catalog(repo)
+    if catalog_errors or catalog is None:
+        raise ExpectedDocumentError(catalog_errors)
+    # Parse outer JSON before following encoded receipt content. All trusted
+    # loader errors below block derivation; final outcome closure is separate.
+    for entry in catalog.get("entries", []):
+        path = repo / entry["path"]
+        try:
+            occurrence_schema.loads_json(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, occurrence_schema.DuplicateJsonMember, json.JSONDecodeError) as error:
+            raise ExpectedDocumentError([f"trusted catalog authority {entry['authority_id']}: {error}"]) from error
+    _, authority_errors = _catalog_v2_requirements(repo)
+    if any(entry.get("required_reconciliation_schema") == "cabol.family.reconciliation/v1" for entry in catalog.get("entries", [])):
+        _, legacy_errors = _load_occurrence_authority(repo)
+        authority_errors.extend(legacy_errors)
+    if authority_errors:
+        raise ExpectedDocumentError(authority_errors)
+    try:
+        census_commit = _census_commit(repo)
+        reviewed_base = _reviewed_base(repo)
+    except ValueError as error:
+        raise ExpectedDocumentError([str(error)]) from error
     document = build_document(
         _tracked_files_at(repo, census_commit),
-        _reviewed_base(repo),
+        reviewed_base,
         census_commit,
     )
-    document["occurrence_authority_path"] = OCCURRENCE_AUTHORITY.as_posix()
-    document["occurrence_authority_sha256"] = OCCURRENCE_AUTHORITY_SHA256
+    entries = catalog.get("entries", [])
+    legacy_entry = next(
+        (entry for entry in entries if isinstance(entry, dict) and entry.get("required_reconciliation_schema") == "cabol.family.reconciliation/v1"),
+        None,
+    )
+    document["occurrence_authority_path"] = (
+        legacy_entry.get("path") if isinstance(legacy_entry, dict) else OCCURRENCE_AUTHORITY.as_posix()
+    )
+    document["occurrence_authority_sha256"] = (
+        legacy_entry.get("sha256") if isinstance(legacy_entry, dict) else OCCURRENCE_AUTHORITY_SHA256
+    )
+    document["occurrence_authority_catalog_path"] = OCCURRENCE_CATALOG.as_posix()
+    document["occurrence_authority_catalog_sha256"] = OCCURRENCE_CATALOG_SHA256
+    document["occurrence_authorities"] = [
+        {
+            key: entry.get(key)
+            for key in ("authority_id", "path", "sha256", "schema", "languages", "required_reconciliation_schema")
+        }
+        for entry in entries
+        if isinstance(entry, dict)
+    ]
     return document
 
 
 def merge_evidence(
     expected: dict[str, object], actual: dict[str, object]
 ) -> dict[str, object]:
-    merged = json.loads(json.dumps(expected))
-    old_rows = actual.get("rows", [])
+    row_errors, old_rows = occurrence_schema.validate_row_inventory(
+        actual.get("rows"), "migration ledger rows"
+    )
+    if row_errors:
+        raise ValueError("; ".join(row_errors))
+    merged = json.loads(json.dumps(expected, allow_nan=False))
     old_by_id = {
         row.get("id"): row
         for row in old_rows
-        if isinstance(row, dict) and isinstance(row.get("id"), str)
     }
     for row in merged["rows"]:
         previous = old_by_id.get(row["id"])
         if previous is None:
             continue
+        previous_status = previous.get("embedded_inventory_status")
+        if (
+            row.get("embedded_inventory_status") == "open"
+            and "embedded_inventory_status" in previous
+            and (
+                not _stable_string(previous_status)
+                or previous_status not in {"open", "reviewed"}
+            )
+        ):
+            raise ValueError(f"{row['id']}: invalid embedded_inventory_status")
         require_new_embedded_review = (
             row.get("embedded_inventory_status") == "open"
-            and previous.get("embedded_inventory_status")
+            and previous_status
             not in {"open", "reviewed"}
         )
         for field, value in previous.items():
@@ -1698,29 +2009,80 @@ def validate_document(
     ):
         if actual.get(field) != expected.get(field):
             errors.append(f"migration ledger frozen field drifted: {field}")
-    for field in ("occurrence_authority_path", "occurrence_authority_sha256"):
+    for field in (
+        "occurrence_authority_path", "occurrence_authority_sha256",
+        "occurrence_authority_catalog_path", "occurrence_authority_catalog_sha256",
+        "occurrence_authorities",
+    ):
         if actual.get(field) != expected.get(field):
             errors.append(f"CardaLog occurrence authority {field} drifted or was omitted")
-    expected_rows = expected.get("rows")
-    actual_rows = actual.get("rows")
-    if not isinstance(expected_rows, list) or not isinstance(actual_rows, list):
-        return [*errors, "migration ledger rows must be lists"]
+    expected_row_errors, expected_rows = occurrence_schema.validate_row_inventory(
+        expected.get("rows"), "expected migration ledger rows"
+    )
+    actual_row_errors, actual_rows = occurrence_schema.validate_row_inventory(
+        actual.get("rows"), "migration ledger rows"
+    )
+    if expected_row_errors or actual_row_errors:
+        return [*errors, *expected_row_errors, *actual_row_errors]
     actual_by_id: dict[str, dict[str, object]] = {}
     for row in actual_rows:
-        if isinstance(row, dict) and _stable_string(row.get("id")):
-            actual_by_id[row["id"]] = row  # type: ignore[index]
-    if len(actual_by_id) != len(actual_rows):
-        errors.append("migration ledger has duplicate or invalid ids")
-    expected_ids = {
-        row["id"] for row in expected_rows
-        if isinstance(row, dict) and _stable_string(row.get("id"))
-    }
-    if len(expected_ids) != len(expected_rows):
-        errors.append("expected migration ledger has duplicate or invalid ids")
+        _reject_reconciliation_alias(row.get("id"), row, errors)
+        actual_by_id[row["id"]] = row
+    expected_ids = {row["id"] for row in expected_rows}
     if set(actual_by_id) != expected_ids:
         errors.append("migration ledger census id set drifted")
         return errors
-    authority, authority_errors = _load_occurrence_authority(repo or Path.cwd())
+    for expected_row in expected_rows:
+        actual_row = actual_by_id[expected_row["id"]]
+        embedded_status = actual_row.get("embedded_inventory_status")
+        if (
+            expected_row.get("embedded_inventory_status") == "open"
+            and "embedded_inventory_status" in actual_row
+            and (
+                not _stable_string(embedded_status)
+                or embedded_status not in {"open", "reviewed"}
+            )
+        ):
+            errors.append(f"{expected_row['id']}: invalid embedded_inventory_status")
+    effective_repo = repo or Path.cwd()
+    v2_authorities, catalog_errors = _catalog_v2_requirements(effective_repo)
+    errors.extend(catalog_errors)
+    # Catalog obligations are derived from trusted authority occurrences, so a
+    # candidate cannot delete its reconciliation to delete the requirement.
+    submitted: dict[tuple[str, str], list[dict[str, object]]] = {}
+    for row_id, row in actual_by_id.items():
+        for reconciliation in _v2_reconciliations(row, errors):
+            authority_id = str(reconciliation.get("authority_id"))
+            submitted.setdefault((row_id, authority_id), []).append(reconciliation)
+            if authority_id not in v2_authorities:
+                errors.append(f"{row_id}: v2 authority is not enrolled in trusted catalog")
+    for authority_id, trusted_authority in v2_authorities.items():
+        authority_occurrences = trusted_authority.get("occurrences", [])
+        if not isinstance(authority_occurrences, list):
+            authority_occurrences = []
+        required_rows = {
+            str(item.get("row_id"))
+            for item in authority_occurrences
+            if isinstance(item, dict) and _stable_string(item.get("row_id"))
+        }
+        for row_id in sorted(required_rows):
+            matches = submitted.get((row_id, authority_id), [])
+            if len(matches) != 1:
+                errors.append(f"{row_id}: trusted authority {authority_id} mapping is missing or duplicated")
+                continue
+            row = actual_by_id.get(row_id)
+            if row is not None:
+                errors.extend(occurrence_schema.audit_reconciliation(
+                    occurrence_schema.reconciliation_row(row, matches[0]), trusted_authority,
+                    final=False, expected_row_ids=set(actual_by_id),
+                    trusted_authorities=v2_authorities,
+                ))
+    catalog, _ = _load_trusted_authority_catalog(effective_repo)
+    legacy_required = isinstance(catalog, dict) and any(
+        isinstance(entry, dict) and entry.get("required_reconciliation_schema") == "cabol.family.reconciliation/v1"
+        for entry in catalog.get("entries", [])
+    )
+    authority, authority_errors = _load_occurrence_authority(effective_repo) if legacy_required or catalog is None else (None, [])
     errors.extend(authority_errors)
     if authority is not None:
         authority_occurrences = authority.get("occurrences", [])
@@ -1743,9 +2105,7 @@ def validate_document(
             linked = _occurrence_mapping(actual_row_id, actual_row, errors)
             if linked is not None:
                 linked_by_row[actual_row_id] = linked
-            reconciliation = actual_row.get("reconciliation")
-            if not isinstance(reconciliation, dict):
-                reconciliation = actual_row.get("consumer_reconciliation")
+            reconciliation = actual_row.get("reconciliation") if occurrence_schema.check_reconciliation_fields(actual_row, errors) else None
             if isinstance(reconciliation, dict):
                 typed_products_by_row[actual_row_id] = _typed_product_registry(
                     reconciliation.get("typed_products"), errors,
@@ -1767,9 +2127,7 @@ def validate_document(
             if not _stable_string(occurrence_id) or linked_ids is None or linked_ids.count(occurrence_id) != 1:
                 errors.append(f"{occurrence.get('row_id')}: authority occurrence {occurrence_id} is unlinked")
             if row is not None:
-                reconciliation = row.get("reconciliation")
-                if not isinstance(reconciliation, dict):
-                    reconciliation = row.get("consumer_reconciliation")
+                reconciliation = row.get("reconciliation") if occurrence_schema.check_reconciliation_fields(row, errors) else None
                 products = typed_products_by_row.get(row_id, {})
                 assemblies = reconciliation.get("assemblies", []) if isinstance(reconciliation, dict) else []
                 _validate_authority_occurrence(
@@ -1820,14 +2178,14 @@ def validate_document(
                 elif linked != wanted:
                     errors.append(f"{row_id}: occurrence mapping differs from authority")
     for row_id, row in actual_by_id.items():
-        reconciliation = row.get("reconciliation")
-        if not isinstance(reconciliation, dict):
-            reconciliation = row.get("consumer_reconciliation")
-        if isinstance(reconciliation, dict):
-            _audit_reconciliation(
-                row_id, reconciliation, row.get("embedded_programs", []), errors,
-                open_dependencies=row.get("open_dependencies"),
-            )
+        for reconciliation in occurrence_schema.reconciliation_records(row, errors):
+            if isinstance(reconciliation, dict):
+                _audit_reconciliation(
+                    row_id, reconciliation, row.get("embedded_programs", []), errors,
+                    open_dependencies=row.get("open_dependencies"),
+                    repo=repo,
+                    row_context=row,
+                )
     for wanted in expected_rows:
         got = actual_by_id[wanted["id"]]
         for field in FROZEN_ROW_FIELDS:
@@ -1856,21 +2214,75 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stage0-audit", action="store_true")
     args = parser.parse_args(argv)
     repo = args.repo.resolve()
-    document = expected_document(repo)
     ledger_path = repo / LEDGER
+    try:
+        document = expected_document(repo)
+        actual = occurrence_schema.loads_json(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else None
+    except ExpectedDocumentError as error:
+        diagnostics = list(error.errors)
+        # A malformed trusted authority must still fail the public command,
+        # but an audit can inspect the submitted ledger independently.  Keep
+        # those later row and outcome diagnostics visible instead of allowing
+        # expected-document derivation to hide them behind its first error.
+        if args.audit or args.stage0_audit:
+            try:
+                candidate = occurrence_schema.loads_json(ledger_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, occurrence_schema.DuplicateJsonMember, json.JSONDecodeError):
+                candidate = None
+            if isinstance(candidate, dict):
+                diagnostics.extend(audit_document(candidate, final=args.audit, repo=repo))
+        for diagnostic in dict.fromkeys(diagnostics):
+            print(diagnostic, file=sys.stderr)
+        return 1
+    except (OSError, UnicodeDecodeError, occurrence_schema.DuplicateJsonMember, json.JSONDecodeError) as error:
+        print(f"invalid migration ledger input: {error}", file=sys.stderr)
+        return 1
     if args.write:
-        ledger_path.parent.mkdir(parents=True, exist_ok=True)
         if ledger_path.is_file():
-            document = merge_evidence(
-                document, json.loads(ledger_path.read_text(encoding="utf-8"))
+            if not isinstance(actual, dict):
+                print("invalid migration ledger: top-level value must be an object", file=sys.stderr)
+                return 1
+            field_errors: list[str] = []
+            row_errors, actual_rows = occurrence_schema.validate_row_inventory(
+                actual.get("rows"), "migration ledger rows"
             )
-        ledger_path.write_bytes(_encoded(document))
+            field_errors.extend(row_errors)
+            for row in actual_rows:
+                _reject_reconciliation_alias(row.get("id"), row, field_errors)
+                occurrence_schema.check_reconciliation_fields(row, field_errors)
+                occurrence_schema.reconciliation_records(row, field_errors)
+            if field_errors:
+                for error in field_errors:
+                    print(error, file=sys.stderr)
+                return 1
+            try:
+                document = merge_evidence(document, actual)
+            except (RecursionError, ValueError) as error:
+                print(f"invalid migration ledger: {error}", file=sys.stderr)
+                return 1
+        try:
+            encoded = _encoded(document)
+        except RecursionError as error:
+            print(f"invalid migration ledger output: {error}", file=sys.stderr)
+            return 1
+        ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=ledger_path.parent, delete=False) as output:
+                temporary_path = Path(output.name)
+                output.write(encoded)
+            os.replace(temporary_path, ledger_path)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
         print(summary(document))
         return 0
     if not ledger_path.is_file():
         print(f"missing migration ledger: {LEDGER}", file=sys.stderr)
         return 1
-    actual = json.loads(ledger_path.read_text(encoding="utf-8"))
+    if not isinstance(actual, dict):
+        print("invalid migration ledger: top-level value must be an object", file=sys.stderr)
+        return 1
     validation_errors = validate_document(document, actual, repo=repo)
     if validation_errors:
         for error in validation_errors[:100]:
@@ -1878,7 +2290,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(summary(actual))
     if args.audit or args.stage0_audit:
-        errors = audit_document(actual, final=args.audit)
+        errors = audit_document(actual, final=args.audit, repo=repo)
         if errors:
             for error in errors[:100]:
                 print(error, file=sys.stderr)

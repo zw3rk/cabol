@@ -3,7 +3,14 @@ from __future__ import annotations
 import importlib.util
 import hashlib
 import json
+import ast
+import copy
+import contextlib
+import io
+import re
+import subprocess
 import os
+import sys
 import tempfile
 from unittest import mock
 from pathlib import Path
@@ -220,8 +227,7 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             {
                 Path("test/adabasic/test_gen2_datum_records.ml"): (
                     b'let source = "CONTRACT C\\nTARGET PlutusV3\\n'
-                    b'VALIDATOR Claim\\n    SPENDING CONTEXT Ctx\\n'
-                    b'END VALIDATOR"'
+                    b'SPENDING VALIDATOR Claim\\nEND VALIDATOR"'
                 )
             },
             "base",
@@ -247,7 +253,7 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
             "adabasic check examples/a.abas",
         )
 
-    def test_regeneration_opens_newly_detected_owned_embedded_source(self) -> None:
+    def test_regeneration_rejects_legacy_embedded_inventory_status(self) -> None:
         path = Path("test/adabasic/host.ml")
         data = b'let s = "CONTRACT A\\nTARGET PlutusV3\\nVALIDATOR V"'
         expected = ledger.build_document({path: data}, "base", "census")
@@ -256,8 +262,8 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         # not applicable. The source hash is irrelevant to merge_evidence.
         actual["rows"][0]["id"] = expected["rows"][0]["id"]
         actual["rows"][0]["embedded_inventory_status"] = "not-applicable"
-        merged = ledger.merge_evidence(expected, actual)
-        self.assertEqual(merged["rows"][0]["embedded_inventory_status"], "open")
+        with self.assertRaisesRegex(ValueError, "invalid embedded_inventory_status"):
+            ledger.merge_evidence(expected, actual)
 
     def test_regeneration_preserves_partial_embedded_reviews(self) -> None:
         path = Path("docs/family.md")
@@ -486,13 +492,347 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "authority.json"
             path.write_text(json.dumps(authority), encoding="utf-8")
+            catalog_path = Path(root) / ledger.OCCURRENCE_CATALOG
+            catalog_path.parent.mkdir(parents=True, exist_ok=True)
+            catalog = {"schema": "cabol.family.occurrence-authorities/v1", "entries": [{
+                "authority_id": "cardalog", "schema": authority["schema"],
+                "path": "authority.json", "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "census_commit": ledger.OCCURRENCE_CENSUS_COMMIT, "languages": ["cardalog"],
+                "required_reconciliation_schema": "cabol.family.reconciliation/v1",
+                "source_report_sha256": ledger.OCCURRENCE_SOURCE_REPORT_SHA256,
+                "review_reference": "test-review",
+            }]}
+            catalog_path.write_text(json.dumps(catalog), encoding="utf-8")
             with mock.patch.object(ledger, "OCCURRENCE_AUTHORITY", Path("authority.json")), \
-                 mock.patch.object(ledger, "OCCURRENCE_AUTHORITY_SHA256", hashlib.sha256(path.read_bytes()).hexdigest()):
+                 mock.patch.object(ledger, "OCCURRENCE_AUTHORITY_SHA256", hashlib.sha256(path.read_bytes()).hexdigest()), \
+                 mock.patch.object(ledger, "OCCURRENCE_CATALOG_SHA256", hashlib.sha256(catalog_path.read_bytes()).hexdigest()):
                 with mock.patch.dict(os.environ, {}, clear=False):
                     with mock.patch("pathlib.Path.cwd", return_value=Path("/definitely/elsewhere")):
                         loaded, errors = ledger._load_occurrence_authority(Path(root))
             self.assertIsNotNone(loaded)
             self.assertEqual(errors, [])
+
+            original = path.read_bytes()
+            for member in ("schema", "registry_sha256"):
+                raw = b"{" + json.dumps(member).encode() + b':"invalid",' + original[1:]
+                self.assertEqual(json.loads(raw), authority)
+                path.write_bytes(raw)
+                digest = hashlib.sha256(raw).hexdigest()
+                catalog["entries"][0]["sha256"] = digest
+                catalog_path.write_text(json.dumps(catalog), encoding="utf-8")
+                with self.subTest(duplicate_member=member), \
+                     mock.patch.object(ledger, "OCCURRENCE_AUTHORITY", Path("authority.json")), \
+                     mock.patch.object(ledger, "OCCURRENCE_AUTHORITY_SHA256", digest), \
+                     mock.patch.object(ledger, "OCCURRENCE_CATALOG_SHA256", hashlib.sha256(catalog_path.read_bytes()).hexdigest()):
+                    loaded, errors = ledger._load_occurrence_authority(Path(root))
+                    self.assertIsNone(loaded)
+                    self.assertIsInstance(errors, list)
+                    self.assertTrue(all(isinstance(error, str) for error in errors))
+                    self.assertIn(f"duplicate JSON object member {member!r}", "\n".join(errors))
+
+    def test_metadata_consumers_do_not_coerce_guarded_identifiers(self) -> None:
+        sites = {"locked_surface_occurrence_schema.py": {"validate_catalog"}, "check_locked_surface_migration_ledger.py": {"_load_catalog_authority", "_catalog_v2_requirements"}}
+        coercions = []
+        for filename, functions in sites.items():
+            tree = ast.parse(Path(ledger.__file__).with_name(filename).read_text())
+            for function in tree.body:
+                if not isinstance(function, ast.FunctionDef) or function.name not in functions:
+                    continue
+                for node in ast.walk(function):
+                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "str" and any(isinstance(arg, ast.Name) and arg.id == "authority_id" for arg in node.args):
+                        coercions.append((filename, function.name, node.lineno))
+        self.assertEqual(coercions, [])
+
+    def test_catalog_authority_lookup_rejects_non_string_keys(self) -> None:
+        catalog = {"schema": ledger.occurrence_schema.CATALOG_SCHEMA, "entries": [{
+            "authority_id": "fixture", "schema": ledger.occurrence_schema.AUTHORITY_SCHEMA,
+            "path": "authority.json", "sha256": "a" * 64, "census_commit": "fixture",
+            "languages": ["cabol"], "required_reconciliation_schema": ledger.occurrence_schema.RECONCILIATION_SCHEMA,
+            "source_report_sha256": "f" * 64, "review_reference": "fixture",
+        }]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "catalog.json"
+            path.write_bytes(ledger.occurrence_schema.canonical(catalog))
+            with mock.patch.object(ledger, "OCCURRENCE_CATALOG", Path("catalog.json")), \
+                 mock.patch.object(ledger, "OCCURRENCE_CATALOG_SHA256", hashlib.sha256(path.read_bytes()).hexdigest()):
+                self.assertEqual(ledger._load_trusted_authority_catalog(root), (catalog, []))
+                for value in (None, True, 1, 1.0, "", [], {}):
+                    with self.subTest(lookup=value):
+                        loaded, errors = ledger._load_catalog_authority(root, value)
+                        self.assertIsNone(loaded)
+                        self.assertIsInstance(errors, list)
+                        self.assertTrue(all(isinstance(error, str) for error in errors))
+                        self.assertIn("trusted catalog authority lookup id must be a non-empty string", errors)
+                loaded, errors = ledger._load_catalog_authority(root, "unknown")
+                self.assertIsNone(loaded)
+                self.assertEqual(errors, ["trusted catalog has no authority unknown"])
+
+    def test_legacy_trusted_loader_errors_block_derivation_and_write(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_path = root / "test/cardalog/test.ml"
+            source_path.parent.mkdir(parents=True)
+            source_path.write_bytes(b"x" * 40)
+            for command in (["git", "init", "-q", "-b", "master"], ["git", "config", "user.email", "fixture@example.invalid"], ["git", "config", "user.name", "Fixture"], ["git", "add", "."], ["git", "commit", "-qm", "source"]):
+                subprocess.run(command, cwd=root, check=True, timeout=30)
+            census = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+            occurrence = self.authority_occurrence()
+            occurrence.update(row_id="cardalog:test/cardalog/test.ml")
+            occurrence["host"]["path"] = "test/cardalog/test.ml"
+            authority = {
+                "schema": "cabol.cardalog-consumer-occurrences.v1", "census_commit": census,
+                "source_report_sha256": ledger.OCCURRENCE_SOURCE_REPORT_SHA256,
+                "sink_registry": {"sinks": [{"sink_id": "syntax.parse", "resolved_callee": "Cabol_cardalog.Syntax.parse"}]},
+                "occurrences": [occurrence],
+            }
+            authority["registry_sha256"] = ledger._canonical_registry_digest(authority)
+            authority_path, catalog_path, ledger_path = root / "authority.json", root / ledger.OCCURRENCE_CATALOG, root / ledger.LEDGER
+            catalog_path.parent.mkdir(parents=True)
+            (root / ledger.PREFLIGHT).write_text(json.dumps({"migration_census_commit": census, "controller": {"head": census}}))
+            for label, diagnostic in (("valid", None), ("registry", "registry hash drifted or was omitted"), ("source-report", "source report drifted")):
+                candidate = copy.deepcopy(authority)
+                if label == "registry":
+                    candidate["registry_sha256"] = "0" * 64
+                elif label == "source-report":
+                    candidate["source_report_sha256"] = "0" * 64
+                authority_path.write_bytes(ledger.occurrence_schema.canonical(candidate))
+                digest = hashlib.sha256(authority_path.read_bytes()).hexdigest()
+                catalog_path.write_bytes(ledger.occurrence_schema.canonical({"schema": ledger.occurrence_schema.CATALOG_SCHEMA, "entries": [{
+                    "authority_id": "cardalog", "schema": authority["schema"], "path": "authority.json", "sha256": digest,
+                    "census_commit": census, "languages": ["cardalog"], "required_reconciliation_schema": "cabol.family.reconciliation/v1",
+                    "source_report_sha256": ledger.OCCURRENCE_SOURCE_REPORT_SHA256, "review_reference": "fixture",
+                }]}))
+                with mock.patch.object(ledger, "OCCURRENCE_AUTHORITY", Path("authority.json")), \
+                     mock.patch.object(ledger, "OCCURRENCE_AUTHORITY_SHA256", digest), \
+                     mock.patch.object(ledger, "OCCURRENCE_CATALOG_SHA256", hashlib.sha256(catalog_path.read_bytes()).hexdigest()), \
+                     mock.patch.object(ledger, "OCCURRENCE_CENSUS_COMMIT", census):
+                    if diagnostic is None:
+                        expected = ledger.expected_document(root)
+                    else:
+                        with self.assertRaises(ledger.ExpectedDocumentError) as failure:
+                            ledger.expected_document(root)
+                        self.assertTrue(all(isinstance(error, str) for error in failure.exception.errors))
+                        self.assertIn(diagnostic, "\n".join(failure.exception.errors))
+                    for state in ("absent", "existing", "whitespace-sentinel"):
+                        if ledger_path.exists():
+                            ledger_path.unlink()
+                        if state != "absent":
+                            ledger_path.write_bytes((b"\n\t" if state == "whitespace-sentinel" else b"") + ledger._encoded(expected))
+                        before = ledger_path.read_bytes() if ledger_path.exists() else None
+                        inode = ledger_path.stat().st_ino if ledger_path.exists() else None
+                        stdout, stderr = io.StringIO(), io.StringIO()
+                        with self.subTest(authority=label, output=state), \
+                             mock.patch.object(ledger.os, "replace", wraps=ledger.os.replace) as publication, \
+                             contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                            status = ledger.main(["--repo", str(root), "--write"])
+                            self.assertIs(type(status), int)
+                            if diagnostic is None:
+                                self.assertEqual(status, 0, stderr.getvalue())
+                                self.assertEqual(publication.call_count, 1)
+                            else:
+                                self.assertNotEqual(status, 0)
+                                self.assertIn(diagnostic, stderr.getvalue())
+                                self.assertEqual(publication.call_count, 0)
+                                self.assertEqual(ledger_path.read_bytes() if ledger_path.exists() else None, before)
+                                self.assertEqual(ledger_path.stat().st_ino if ledger_path.exists() else None, inode)
+
+    def test_v1_catalog_preflight_failures_are_structured_in_real_subprocesses(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_path = root / "test/cardalog/test.ml"
+            source_path.parent.mkdir(parents=True)
+            source_path.write_bytes(b"x" * 40)
+            for command in (
+                ["git", "init", "-q", "-b", "master"],
+                ["git", "config", "user.email", "fixture@example.invalid"],
+                ["git", "config", "user.name", "Fixture"],
+                ["git", "add", "."], ["git", "commit", "-qm", "source"],
+            ):
+                subprocess.run(command, cwd=root, check=True, timeout=30)
+            census = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=root, check=True,
+                capture_output=True, text=True, timeout=30,
+            ).stdout.strip()
+            occurrence = self.authority_occurrence()
+            occurrence.update(row_id="cardalog:test/cardalog/test.ml")
+            occurrence["host"]["path"] = "test/cardalog/test.ml"
+            authority = {
+                "schema": "cabol.cardalog-consumer-occurrences.v1",
+                "census_commit": census,
+                "source_report_sha256": ledger.OCCURRENCE_SOURCE_REPORT_SHA256,
+                "sink_registry": {"sinks": [{
+                    "sink_id": "syntax.parse",
+                    "resolved_callee": "Cabol_cardalog.Syntax.parse",
+                }]},
+                "occurrences": [occurrence],
+            }
+            authority["registry_sha256"] = ledger._canonical_registry_digest(authority)
+            authority_path = root / "authority.json"
+            catalog_path = root / ledger.OCCURRENCE_CATALOG
+            ledger_path = root / ledger.LEDGER
+            preflight = root / ledger.PREFLIGHT
+            catalog_path.parent.mkdir(parents=True, exist_ok=True)
+            preflight.parent.mkdir(parents=True, exist_ok=True)
+
+            def write_enrollment(value: dict[str, object]) -> str:
+                authority_path.write_bytes(ledger.occurrence_schema.canonical(value))
+                digest = hashlib.sha256(authority_path.read_bytes()).hexdigest()
+                catalog_path.write_bytes(ledger.occurrence_schema.canonical({
+                    "schema": ledger.occurrence_schema.CATALOG_SCHEMA,
+                    "entries": [{
+                        "authority_id": "cardalog", "schema": value["schema"],
+                        "path": "authority.json", "sha256": digest,
+                        "census_commit": census, "languages": ["cardalog"],
+                        "required_reconciliation_schema": "cabol.family.reconciliation/v1",
+                        "source_report_sha256": ledger.OCCURRENCE_SOURCE_REPORT_SHA256,
+                        "review_reference": "fixture",
+                    }],
+                }))
+                return digest
+
+            authority_digest = write_enrollment(authority)
+            valid_preflight = {"migration_census_commit": census, "controller": {"head": census}}
+            preflight.write_text(json.dumps(valid_preflight), encoding="utf-8")
+            catalog_digest = hashlib.sha256(catalog_path.read_bytes()).hexdigest()
+            with mock.patch.object(ledger, "OCCURRENCE_AUTHORITY", Path("authority.json")), \
+                 mock.patch.object(ledger, "OCCURRENCE_AUTHORITY_SHA256", authority_digest), \
+                 mock.patch.object(ledger, "OCCURRENCE_CATALOG_SHA256", catalog_digest), \
+                 mock.patch.object(ledger, "OCCURRENCE_CENSUS_COMMIT", census):
+                expected = ledger.expected_document(root)
+            ledger_path.parent.mkdir(parents=True, exist_ok=True)
+            encoded = ledger._encoded(expected)
+
+            cli_source = Path(ledger.__file__).read_text(encoding="utf-8")
+            cli_source = re.sub(
+                r'OCCURRENCE_AUTHORITY = Path\((?:\s*"[^"]+"\s*)+\)',
+                'OCCURRENCE_AUTHORITY = Path("authority.json")', cli_source,
+            )
+            cli_source = re.sub(
+                r'OCCURRENCE_AUTHORITY_SHA256 = "[0-9a-f]+"',
+                f'OCCURRENCE_AUTHORITY_SHA256 = "{authority_digest}"', cli_source,
+            )
+            cli_source = re.sub(
+                r'OCCURRENCE_CATALOG = Path\(\s*"[^"]+"\s*\)',
+                'OCCURRENCE_CATALOG = Path("' + catalog_path.relative_to(root).as_posix() + '")', cli_source,
+            )
+            cli_source = re.sub(
+                r'OCCURRENCE_CATALOG_SHA256 = "[0-9a-f]+"',
+                f'OCCURRENCE_CATALOG_SHA256 = "{catalog_digest}"', cli_source,
+            )
+            cli_source = re.sub(
+                r'OCCURRENCE_CENSUS_COMMIT = "[0-9a-f]+"',
+                f'OCCURRENCE_CENSUS_COMMIT = "{census}"', cli_source,
+            )
+            cli_path = root / "checker-cli.py"
+            cli_path.write_text(cli_source, encoding="utf-8")
+            (root / "locked_surface_occurrence_schema.py").write_text(
+                Path(ledger.occurrence_schema.__file__).read_text(encoding="utf-8"), encoding="utf-8"
+            )
+
+            def run_case(value: object, *, remove: str | None = None, state: str) -> None:
+                candidate = copy.deepcopy(valid_preflight)
+                if remove == "root":
+                    candidate = value  # type: ignore[assignment]
+                elif remove == "controller-missing":
+                    candidate.pop("controller")
+                elif remove == "controller":
+                    candidate["controller"] = value
+                elif remove == "head":
+                    candidate["controller"].pop("head")
+                elif remove == "census":
+                    candidate.pop("migration_census_commit")
+                elif remove is None:
+                    target = candidate["controller"] if field == "head" else candidate
+                    target["head" if field == "head" else "migration_census_commit"] = value
+                preflight.write_text(json.dumps(candidate), encoding="utf-8")
+                if state == "existing":
+                    ledger_path.write_bytes(encoded)
+                else:
+                    ledger_path.unlink(missing_ok=True)
+                before = ledger_path.read_bytes() if ledger_path.exists() else None
+                inode = ledger_path.stat().st_ino if ledger_path.exists() else None
+                for flag in ("--stage0-audit", "--audit", "--write"):
+                    completed = subprocess.run(
+                        [sys.executable, os.fspath(cli_path), "--repo", os.fspath(root), flag],
+                        cwd=root, capture_output=True, text=True, timeout=15,
+                    )
+                    self.assertEqual(completed.returncode, 1, (field, value, remove, state, flag, completed.stderr))
+                    self.assertNotIn("Traceback", completed.stderr)
+                    self.assertNotIn("EXCEPTION", completed.stderr)
+                self.assertEqual(ledger_path.read_bytes() if ledger_path.exists() else None, before)
+                self.assertEqual(ledger_path.stat().st_ino if ledger_path.exists() else None, inode)
+
+            def run_alias_case(alias_value: object) -> None:
+                candidate = json.loads(encoded)
+                row = candidate["rows"][0]
+                row["reconciliation"] = {"occurrence_ids": []}
+                row["consumer_reconciliation"] = copy.deepcopy(alias_value)
+                alias_encoded = ledger._encoded(candidate)
+                preflight.write_text(json.dumps(valid_preflight), encoding="utf-8")
+
+                def snapshot() -> tuple[bytes, str, int, int]:
+                    value = ledger_path.read_bytes()
+                    stat = ledger_path.stat()
+                    return value, hashlib.sha256(value).hexdigest(), stat.st_ino, stat.st_mtime_ns
+
+                for flag in ("--stage0-audit", "--audit", "--write"):
+                    ledger_path.write_bytes(alias_encoded)
+                    before = snapshot()
+                    completed = subprocess.run(
+                        [sys.executable, os.fspath(cli_path), "--repo", os.fspath(root), flag],
+                        cwd=root, capture_output=True, text=True, timeout=15,
+                    )
+                    self.assertEqual(completed.returncode, 1, (alias_value, flag, completed.stderr))
+                    self.assertIn(
+                        f'{row["id"]}: unsupported field consumer_reconciliation; use reconciliation',
+                        completed.stderr,
+                    )
+                    self.assertNotIn("Traceback", completed.stderr)
+                    self.assertNotIn("EXCEPTION", completed.stderr)
+                    self.assertEqual(snapshot(), before)
+
+            for alias_value in (
+                {"occurrence_ids": []},
+                None,
+                [],
+                {},
+                {"unexpected": True},
+            ):
+                with self.subTest(alias_value=alias_value):
+                    run_alias_case(alias_value)
+
+            for state in ("existing", "absent"):
+                with self.subTest(control=state):
+                    preflight.write_text(json.dumps(valid_preflight), encoding="utf-8")
+                    if state == "existing":
+                        ledger_path.write_bytes(encoded)
+                    else:
+                        ledger_path.unlink(missing_ok=True)
+                    completed = subprocess.run(
+                        [sys.executable, os.fspath(cli_path), "--repo", os.fspath(root), "--write"],
+                        cwd=root, capture_output=True, text=True, timeout=15,
+                    )
+                    self.assertEqual(completed.returncode, 0, completed.stderr)
+                    self.assertTrue(ledger_path.exists())
+
+            for state in ("existing", "absent"):
+                for field, values in (
+                    ("head", [None, True, 1, "", [], {}]),
+                    ("migration_census_commit", [None, True, 1, "", [], {}]),
+                ):
+                    for value in values:
+                        with self.subTest(field=field, value=value, state=state):
+                            run_case(value, state=state)
+                for root_value in (None, True, 1, "", [], {}):
+                    with self.subTest(root=root_value, state=state):
+                        run_case(root_value, remove="root", state=state)
+                for controller_value in (None, True, 1, "", [], {}):
+                    with self.subTest(controller=controller_value, state=state):
+                        run_case(controller_value, remove="controller", state=state)
+                for remove in ("controller-missing", "head", "census"):
+                    with self.subTest(remove=remove, state=state):
+                        run_case(None, remove=remove, state=state)
 
     def authority_occurrence(self) -> dict[str, object]:
         return {
@@ -580,12 +920,12 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         occurrence = self.authority_occurrence()
         occurrence["row_id"] = first["id"]
         occurrence["host"]["path"] = first["path"]
-        first["consumer_reconciliation"] = {"occurrence_ids": [occurrence]}
+        first["reconciliation"] = {"occurrence_ids": [occurrence]}
         invented = json.loads(json.dumps(occurrence))
         invented["occurrence_id"] = "sink:invented:1"
         invented["row_id"] = second["id"]
         invented["host"]["path"] = second["path"]
-        second["consumer_reconciliation"] = {"occurrence_ids": [invented]}
+        second["reconciliation"] = {"occurrence_ids": [invented]}
         with mock.patch.object(
             ledger, "_load_occurrence_authority",
             return_value=({"occurrences": [occurrence]}, []),
@@ -636,12 +976,26 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         row["reconciliation"]["assemblies"] = []
         self.assertEqual(ledger.audit_document(document), [])
 
+    def test_final_audit_rejects_unused_open_dependency(self) -> None:
+        document, row = self.reconciliation_row()
+        row["open_dependencies"] = [{
+            "id": "unused", "row_id": row["id"], "owner": "controller",
+            "work_package": "stage0", "question": "recover evidence",
+            "required_evidence": "receipt", "evidence_source": "fixture",
+        }]
+        self.assertTrue(any("unresolved open dependencies" in error for error in ledger.audit_document(document, final=True)))
+
     def test_occurrence_mapping_aliases_are_lists_and_must_agree(self) -> None:
         row = {"reconciliation": {"occurrence_ids": ["one"]},
                "consumer_reconciliation": {"sink_occurrences": ["two"]}}
         errors: list[str] = []
         self.assertEqual(ledger._occurrence_mapping("row", row, errors), ["one"])
-        self.assertTrue(any("conflict" in error for error in errors))
+        self.assertIn("row: unsupported field consumer_reconciliation; use reconciliation", errors)
+        errors.clear()
+        row.pop("consumer_reconciliation")
+        row["reconciliation"]["sink_occurrences"] = ["two"]
+        ledger._occurrence_mapping("row", row, errors)
+        self.assertTrue(any("occurrence mappings conflict" in error for error in errors))
         errors.clear()
         row["reconciliation"]["sink_occurrences"] = None
         ledger._occurrence_mapping("row", row, errors)
@@ -878,10 +1232,217 @@ class LockedSurfaceMigrationLedgerTest(unittest.TestCase):
         document = {"rows": [{"id": {}}]}
         self.assertTrue(ledger.audit_document(document))
 
-    def test_consumer_reconciliation_is_audited(self) -> None:
-        document, row = self.reconciliation_row()
-        row["consumer_reconciliation"] = row.pop("reconciliation")
-        self.assertEqual(ledger.audit_document(document), [])
+    def test_row_inventory_is_canonical_before_validation_or_merge(self) -> None:
+        expected = ledger.build_document(
+            {Path("examples/a.abas"): b"CONTRACT A"}, "base", "census"
+        )
+        valid = copy.deepcopy(expected)
+        self.assertEqual(ledger.occurrence_schema.validate_row_inventory(valid["rows"])[0], [])
+        self.assertEqual(ledger.merge_evidence(expected, valid), expected)
+
+        cases: list[object] = [None, True, 1, "bad", {}, [None], [{}]]
+        for value in cases:
+            with self.subTest(rows=value):
+                actual = {"rows": value}
+                self.assertTrue(ledger.validate_document(expected, actual))
+                with self.assertRaises(ValueError):
+                    ledger.merge_evidence(expected, actual)
+        for identifier in (None, True, 1, [], {}, ""):
+            with self.subTest(identifier=identifier):
+                actual = copy.deepcopy(expected)
+                actual["rows"][0]["id"] = identifier
+                self.assertTrue(ledger.validate_document(expected, actual))
+                with self.assertRaises(ValueError):
+                    ledger.merge_evidence(expected, actual)
+
+        first = copy.deepcopy(expected["rows"][0])
+        second = copy.deepcopy(first)
+        second["review"] = [{"kind": "review", "reference": "second"}]
+        for rows in ([first, copy.deepcopy(first)], [second, first]):
+            with self.subTest(rows=rows):
+                actual = {"rows": rows}
+                self.assertTrue(ledger.validate_document(expected, actual))
+                with self.assertRaises(ValueError):
+                    ledger.merge_evidence(expected, actual)
+
+    def test_preflight_metadata_requires_typed_nonempty_strings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            preflight = root / ledger.PREFLIGHT
+            preflight.parent.mkdir(parents=True)
+            valid = {"migration_census_commit": "census", "controller": {"head": "head"}}
+            preflight.write_text(json.dumps(valid), encoding="utf-8")
+            self.assertEqual(ledger._reviewed_base(root), "head")
+            self.assertEqual(ledger._census_commit(root), "census")
+            for field, values in (
+                ("head", [None, True, 1, [], {}, ""]),
+                ("migration_census_commit", [None, True, 1, [], {}, ""]),
+            ):
+                for value in values:
+                    with self.subTest(field=field, value=value):
+                        candidate = copy.deepcopy(valid)
+                        if field == "head":
+                            candidate["controller"]["head"] = value
+                        else:
+                            candidate[field] = value
+                        preflight.write_text(json.dumps(candidate), encoding="utf-8")
+                        if field == "head":
+                            with self.assertRaises(ValueError):
+                                ledger._reviewed_base(root)
+                        else:
+                            with self.assertRaises(ValueError):
+                                ledger._census_commit(root)
+
+    def test_competing_reconciliation_fields_never_select_a_winner(self) -> None:
+        value = {"schema": ledger.occurrence_schema.RECONCILIATION_SCHEMA, "authority_id": "fixture", "occurrence_ids": ["one"]}
+        self.assertEqual(ledger._v2_reconciliations({"reconciliation": value}), [value])
+        self.assertEqual(ledger._v2_reconciliations({"reconciliations": [value]}), [value])
+        for singular, plural in ((value, [value]), (None, [value]), ({}, [value]), (value, None), (value, []), (value, {})):
+            row = {"reconciliation": singular, "reconciliations": plural}
+            with self.subTest(singular=singular, plural=plural):
+                self.assertEqual(ledger._v2_reconciliations(row), [])
+                errors = []
+                self.assertIsNone(ledger._occurrence_mapping("row", row, errors))
+                self.assertIn("reconciliation and reconciliations are mutually exclusive", "\n".join(errors))
+
+    def test_reconciliation_consumers_share_exclusive_selection(self) -> None:
+        paths = {
+            "check_locked_surface_migration_ledger.py": {
+                "_occurrence_mapping": "check_reconciliation_fields",
+                "_audit_reconciliation": "check_reconciliation_fields",
+                "_audit_reconciliation_manifest": "check_reconciliation_fields",
+                "_v2_reconciliations": "reconciliation_records",
+                "audit_document": "reconciliation_records",
+                "validate_document": "reconciliation_records",
+                "main": "check_reconciliation_fields",
+            },
+            "locked_surface_occurrence_schema.py": {
+                "audit_reconciliation": "check_reconciliation_fields",
+                "audit_document": "reconciliation_records",
+                "reconciliation_records": "check_reconciliation_fields",
+            },
+        }
+        for filename, required in paths.items():
+            tree = ast.parse(Path(ledger.__file__).with_name(filename).read_text())
+            functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+            for caller, helper in required.items():
+                with self.subTest(file=filename, caller=caller):
+                    self.assertIn(caller, functions)
+                    calls = [node for node in ast.walk(functions[caller]) if isinstance(node, ast.Call)]
+                    self.assertTrue(any((isinstance(node.func, ast.Name) and node.func.id == helper) or (isinstance(node.func, ast.Attribute) and node.func.attr == helper) for node in calls))
+            scoped = ("_audit_reconciliation", "_audit_catalog_mappings", "validate_document") if filename.startswith("check_") else ("audit_document",)
+            for caller in scoped:
+                with self.subTest(file=filename, scoped_caller=caller):
+                    self.assertTrue(any(isinstance(node, ast.Call) and ((isinstance(node.func, ast.Attribute) and node.func.attr == "reconciliation_row") or (isinstance(node.func, ast.Name) and node.func.id == "reconciliation_row")) for node in ast.walk(functions[caller])))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get" and node.args and isinstance(node.args[0], ast.Constant):
+                    self.assertNotEqual(node.args[0].value, "reconciliations", (filename, node.lineno))
+
+    def test_external_json_reads_cannot_restore_last_member_wins(self) -> None:
+        bad = []
+        for name in ("locked_surface_occurrence_schema.py", "check_locked_surface_migration_ledger.py", "migrate_locked_surface_reconciliation.py"):
+            tree = ast.parse(Path(ledger.__file__).with_name(name).read_text())
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute) or not isinstance(node.func.value, ast.Name) or node.func.value.id != "json" or node.func.attr not in {"load", "loads"}:
+                    continue
+                internal_copy = bool(node.args) and isinstance(node.args[0], ast.Call) and isinstance(node.args[0].func, ast.Attribute) and isinstance(node.args[0].func.value, ast.Name) and node.args[0].func.value.id == "json" and node.args[0].func.attr == "dumps"
+                duplicate_guard = any(keyword.arg == "object_pairs_hook" for keyword in node.keywords)
+                if not internal_copy and not duplicate_guard:
+                    bad.append((name, node.lineno))
+        self.assertEqual(bad, [])
+
+    def test_catalog_rejects_nested_and_escaped_duplicate_members(self) -> None:
+        entry = {"authority_id": "fixture", "schema": ledger.occurrence_schema.AUTHORITY_SCHEMA, "path": "authority.json", "sha256": "a" * 64, "census_commit": "fixture", "languages": ["cabol"], "required_reconciliation_schema": ledger.occurrence_schema.RECONCILIATION_SCHEMA, "source_report_sha256": "f" * 64, "review_reference": "fixture"}
+        catalog = {"schema": ledger.occurrence_schema.CATALOG_SCHEMA, "entries": [entry, {**entry, "authority_id": "other"}]}
+        raw = ledger.occurrence_schema.canonical(catalog)
+        nested = ledger.occurrence_schema.canonical(entry).rstrip(b"\n")
+        variants = (("canonical", raw, None), ("escaped", b'{"entr\\u0069es":[],' + raw[1:], "entries"), ("nested", raw.replace(nested, b'{"authority_id":"invalid",' + nested[1:], 1), "authority_id"))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "catalog.json"
+            for label, data, member in variants:
+                self.assertEqual(json.loads(data), catalog)
+                if member is not None:
+                    self.assertNotEqual(data, raw)
+                path.write_bytes(data)
+                with self.subTest(catalog=label):
+                    loaded, errors = ledger.occurrence_schema.load_catalog(path, pinned_sha256=hashlib.sha256(data).hexdigest())
+                    self.assertIsInstance(errors, list)
+                    self.assertTrue(all(isinstance(error, str) for error in errors))
+                    if member is None:
+                        self.assertEqual((loaded, errors), (catalog, []))
+                    else:
+                        self.assertIsNone(loaded)
+                        self.assertIn(f"duplicate JSON object member {member!r}", "\n".join(errors))
+
+    def test_consumer_reconciliation_is_rejected_by_presence(self) -> None:
+        for form in ("canonical", "alternate-only", "equal", "conflicting", "null", "list", "object"):
+            document, row = self.reconciliation_row()
+            if form != "canonical":
+                row["consumer_reconciliation"] = copy.deepcopy(row["reconciliation"]) if form in {"alternate-only", "equal"} else {
+                    "conflicting": {"different": True}, "null": None, "list": [], "object": {},
+                }[form]
+                if form == "alternate-only":
+                    row.pop("reconciliation")
+            with self.subTest(form=form):
+                errors = ledger.audit_document(document)
+                self.assertIsInstance(errors, list)
+                self.assertTrue(all(isinstance(error, str) for error in errors))
+                if form == "canonical":
+                    self.assertEqual(errors, [])
+                else:
+                    self.assertIn(f"{row['id']}: unsupported field consumer_reconciliation; use reconciliation", errors)
+                    row["corpus_role"] = "invented"
+                    errors = ledger.audit_document(document)
+                    self.assertIn(f"{row['id']}: unsupported field consumer_reconciliation; use reconciliation", errors)
+                    self.assertTrue(any("corpus role is not one of the accepted roles" in error for error in errors))
+
+    def test_v2_selector_never_reads_consumer_reconciliation(self) -> None:
+        canonical = {"schema": ledger.occurrence_schema.RECONCILIATION_SCHEMA, "authority_id": "canonical"}
+        alternate = {**canonical, "authority_id": "alternate"}
+        for value in (alternate, None, [], {}, 1, True):
+            for row, wanted in (
+                ({"reconciliation": canonical}, [canonical]),
+                ({"consumer_reconciliation": value}, []),
+                ({"reconciliation": canonical, "consumer_reconciliation": value}, [canonical]),
+                ({"reconciliation": None, "consumer_reconciliation": value}, []),
+                ({"reconciliations": [canonical], "consumer_reconciliation": value}, [canonical]),
+            ):
+                with self.subTest(row=row):
+                    self.assertEqual(ledger._v2_reconciliations(row), wanted)
+        for form in ("alternate-only", "equal", "conflicting", "null", "list", "object"):
+            row = {"reconciliation": {"occurrence_ids": ["canonical"]}}
+            row["consumer_reconciliation"] = copy.deepcopy(row["reconciliation"]) if form in {"alternate-only", "equal"} else {
+                "conflicting": {"occurrence_ids": ["alternate"]}, "null": None, "list": [], "object": {},
+            }[form]
+            if form == "alternate-only":
+                row.pop("reconciliation")
+            errors = []
+            with self.subTest(mapping=form):
+                self.assertEqual(ledger._occurrence_mapping("row", row, errors), None if form == "alternate-only" else ["canonical"])
+                self.assertIn("row: unsupported field consumer_reconciliation; use reconciliation", errors)
+
+    def test_checker_has_no_row_alias_consumers(self) -> None:
+        tree = ast.parse(Path(ledger.__file__).read_text())
+        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        bad = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and node.value == "consumer_reconciliation":
+                parent = parents[node]
+                presence_check = isinstance(parent, ast.Compare) and parent.left is node and len(parent.ops) == 1 and isinstance(parent.ops[0], ast.In)
+                if not presence_check:
+                    bad.append(node.lineno)
+        self.assertEqual(bad, [])
+
+    def test_v2_audit_preserves_the_original_row_fields(self) -> None:
+        reconciliation = {"schema": ledger.occurrence_schema.RECONCILIATION_SCHEMA, "authority_id": "fixture"}
+        authority = {"schema": ledger.occurrence_schema.AUTHORITY_SCHEMA, "authority_id": "fixture"}
+        original = {"id": "row", "reconciliation": reconciliation, "consumer_reconciliation": None, "retained-marker": "original"}
+        errors = []
+        with mock.patch.object(ledger, "_load_catalog_authority", return_value=(authority, [])), \
+             mock.patch.object(ledger, "_catalog_v2_requirements", return_value=({"fixture": authority}, [])), \
+             mock.patch.object(ledger.occurrence_schema, "audit_reconciliation", return_value=[]) as audit:
+            ledger._audit_reconciliation("row", reconciliation, [], errors, row_context=original)
+        self.assertEqual(audit.call_args.args[0], original)
 
 
 if __name__ == "__main__":
