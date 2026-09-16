@@ -443,8 +443,9 @@ published type. It takes a statically resolved datum type and a function of type
 from the spelling <code>compiledValidator</code>, and there is no contract-wide schema
 dictionary.</p>
 <p class="small">The CABOL inline LINKAGE record, PasCard checked cast expressions,
-AdaBasic <code>DATUM ... REQUIRED</code>, CardaLog entry-head pattern, and Karda typed
-combinator are locked boundary forms. Implement them as these fixtures specify. Preserve
+AdaBasic <code>SPENDING CONTEXT</code> plus typed <code>DIM</code> initialization, CardaLog
+entry-head pattern, and Karda typed combinator are locked boundary forms. Implement them
+as these fixtures specify. Preserve
 their native failure behavior, diagnostics, and source origins without putting procedural
 decoder plumbing into each policy body.</p>
 </section>
@@ -695,7 +696,7 @@ end.</code></pre>
 
 <section id="adabasic"><h2>AdaBasic actions</h2>
 <p>AdaBasic stays BASIC-shaped. It uses CONTRACT, TARGET, USES, TYPE, VALIDATOR,
-CONTEXT, DATUM, REQUIRE, structured IF, SELECT CASE, ACCEPT, and REJECT. Apostrophe
+SPENDING CONTEXT, DIM, REQUIRE, structured IF, SELECT CASE, ACCEPT, and REJECT. Apostrophe
 and REM introduce comments. COBOL <code>*&gt;</code> is a foreign token and fails at its
 source span.</p>
 <h3 class="action" id="ld-a2"><span class="id">LD-A2</span>Unsupported lowering fails during checking</h3>
