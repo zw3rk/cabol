@@ -1,0 +1,89 @@
+{
+  "argv": [
+    "timeout",
+    "120",
+    "ocamlfind",
+    "ocamlopt",
+    "-package",
+    "compiler-libs.common,yojson",
+    "-linkpkg",
+    "-o",
+    "bin/ast_inventory.exe",
+    "bin/ast_inventory.ml"
+  ],
+  "candidate": {
+    "artifact_commit": "da2490f5db0e680cf5454cd0afca2a310ebf4f65",
+    "branch": "family/adabasic-stage0-r7-slice40-luna",
+    "head_before": "f3e27f0032d03ce04eb277ddcfd36eaf0443bc1d",
+    "head_final": "f9d950bbdbe36f479b4cdda5e94adcb0460820f7",
+    "status_after": [
+      " M bin/ast_inventory.cmi",
+      " M bin/ast_inventory.cmx",
+      " M bin/ast_inventory.exe",
+      " M bin/ast_inventory.o"
+    ],
+    "status_final": []
+  },
+  "controller": {
+    "branch": "integration/four-language-completion-20260908",
+    "head": "3fd3aa5a20dd9ee7a9233804e61b1ea3c607db70"
+  },
+  "cwd": "/Users/angerman/Projects/zw3rk/cabol-adabasic-stage0-r7-slice40-luna",
+  "duration_seconds": 0.7160708750598133,
+  "exit_status": 0,
+  "finalized_at_utc": "2026-09-17T20:48:03.217196+00:00",
+  "finished_at_utc": "2026-09-17T20:37:05.674788+00:00",
+  "post_build": {
+    "bin/ast_inventory.cmi": {
+      "sha256": "2c0c8a51eefdad5ff71cd61c342b4acb97bcb98e7e3f23a10fc9a2f91dde6175",
+      "size": 3426
+    },
+    "bin/ast_inventory.cmx": {
+      "sha256": "46d77424a07dc4f8b0bd98b79ca08cf791f76d78eafe76a21acfb2cf3efe7b07",
+      "size": 2738
+    },
+    "bin/ast_inventory.exe": {
+      "sha256": "784b4369d06278c74337a7c351fe8bfb8376ce798fe5794e96dec1cd4294dd59",
+      "size": 10987536
+    },
+    "bin/ast_inventory.ml": {
+      "sha256": "d88555557def3ae3faaa83ad94118d822410f92ce73fae74cff6ce6e30d9bac3",
+      "size": 12326
+    },
+    "bin/ast_inventory.o": {
+      "sha256": "510a3ecbdb1d0420a5c861377539de40981e1e8d79136059e504f0ebdd26e4c9",
+      "size": 49392
+    }
+  },
+  "pre_build": {
+    "bin/ast_inventory.cmi": {
+      "sha256": "3bd96aa68c5887c54f2c534b4d2b6d8b40a26f0dbc0b579fef65e4b29f4dd078",
+      "size": 3426
+    },
+    "bin/ast_inventory.cmx": {
+      "sha256": "1e2598dcc584865ee957ff3f352a20e14a5f77060417cdfe0a036e475ea0bc92",
+      "size": 2738
+    },
+    "bin/ast_inventory.exe": {
+      "sha256": "31b2de1519889459879ea86afba0a25f91b336f557961397c5a5236de6de2e8f",
+      "size": 10987616
+    },
+    "bin/ast_inventory.ml": {
+      "sha256": "d88555557def3ae3faaa83ad94118d822410f92ce73fae74cff6ce6e30d9bac3",
+      "size": 12326
+    },
+    "bin/ast_inventory.o": {
+      "sha256": "aa11bbe7068086edf9aa6427cd93af436f9d898c3535dc8e66fc8d5bd0afc32b",
+      "size": 49864
+    }
+  },
+  "schema": "adabasic-slice40-helper-rebuild-v1",
+  "started_at_utc": "2026-09-17T20:37:04.958472+00:00",
+  "stderr_file": "stderr.log",
+  "stdout_file": "stdout.log",
+  "toolchain": {
+    "ocamlfind_ocamlopt_version_exit_status": 0,
+    "ocamlfind_ocamlopt_version_stderr": "",
+    "ocamlfind_ocamlopt_version_stdout": "5.3.0"
+  }
+}
