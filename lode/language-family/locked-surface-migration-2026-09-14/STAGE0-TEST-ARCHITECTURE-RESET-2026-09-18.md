@@ -39,6 +39,11 @@ was recorded.
 | Karda candidate | `/Users/angerman/Projects/zw3rk/cabol-karda-stage0-r30-luna` / `family/karda-stage0-r30-luna` | `a9e64aaec6a3171a07d260f82526c291637d54e4` | `/tmp/karda-r30-astra-review-20260918` |
 | Karda successor | `/Users/angerman/Projects/zw3rk/cabol-karda-stage0-r31-luna` / `family/karda-stage0-r31-luna` | `a9e64aaec6a3171a07d260f82526c291637d54e4` | No R31 red evidence yet. |
 | CardaLog | `/tmp/cabol-cardalog-stage0-r7a30-luna` / `family/cardalog-stage0-r7a30-luna` | `0076a36e19e132ccebc9c794ca004e3173a8576f` | `/tmp/cardalog-r7a29-astra-review` |
+| CardaLog C1 red | `/tmp/cabol-cardalog-stage0-c1-replay-red` / `family/cardalog-stage0-c1-replay-red` | `ebaac734e3bf83a443432b1bf897b5fc077da13b` | Red contract not authored. |
+| CardaLog C2 red | `/tmp/cabol-cardalog-stage0-c2-deadline-tool-red` / `family/cardalog-stage0-c2-deadline-tool-red` | `ebaac734e3bf83a443432b1bf897b5fc077da13b` | Red contract not authored. |
+| CardaLog C3 red | `/tmp/cabol-cardalog-stage0-c3-process-red` / `family/cardalog-stage0-c3-process-red` | `ebaac734e3bf83a443432b1bf897b5fc077da13b` | Red contract not authored. |
+| CardaLog C4 red | `/tmp/cabol-cardalog-stage0-c4-archive-red` / `family/cardalog-stage0-c4-archive-red` | `ebaac734e3bf83a443432b1bf897b5fc077da13b` | Red contract not authored. |
+| CardaLog C5 red | `/tmp/cabol-cardalog-stage0-c5-dune-package-red` / `family/cardalog-stage0-c5-dune-package-red` | `ebaac734e3bf83a443432b1bf897b5fc077da13b` | Red contract not authored. |
 
 The CardaLog `0076a36` commit is retained only as rejected red-contract evidence.
 It is not the base for green implementation. The five CardaLog packages start
@@ -57,4 +62,3 @@ from the immutable production base and receive separate red reviews.
 5. If ghost agents or the thread cap prevent three useful workers, preserve
    state and start a fresh continuation. Do not fill the gap with controller
    frontend implementation.
-
