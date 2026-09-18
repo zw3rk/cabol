@@ -1,9 +1,13 @@
 # Stage 0 red-contract work orders — 2026-09-18
 
-These are test-only packages. Luna may write the proposed red contract within
-the stated ACL, but may not edit production code. A fresh Astra agent reviews
-the immutable red commit. Production ACLs open only after that review records
-`ACCEPT` for the exact commit.
+**Superseded dispatch.** Do not run the Luna-author block below. P22, A45, and
+K31 were authored and Astra-rejected. P23/P24, A46/A47, and K32 likewise.
+P25 / A48 / K33 are cancelled. Live Stage 0 reds follow
+[`FINITE-RED-PROTOCOL-2026-09-18.md`](./FINITE-RED-PROTOCOL-2026-09-18.md).
+The package texts remain provenance for seams and forbidden oracles.
+
+These are test-only packages. Production ACLs open only after a fresh Astra
+review records `ACCEPT` for the exact commit.
 
 Every Astra red review must prove all of the following:
 
@@ -16,20 +20,18 @@ Every Astra red review must prove all of the following:
    command retained;
 6. focused semantic execution is independent of heavyweight qualification.
 
-## Dispatch order
+## Dispatch order — CANCELLED
 
-When three worker slots are available, start these test-only Luna authors in
-parallel:
+Historical, do not execute:
 
 1. PasCard P22-RED;
 2. AdaBasic A45-RED;
 3. Karda K31-RED.
 
-As soon as an author freezes a red commit, replace that author with a fresh
-Astra reviewer for the same package. Queue CardaLog C1 next. Keep C2–C5 queued
-in order unless their accepted fixtures make independent parallel authorship
-possible. CABOL has no new red-author package because R19 already has Astra
-acceptance.
+Replacement: one PasCard finite-red **design** (measured leaf table) first.
+Astra authors the test from that table. AdaBasic, Karda, and CardaLog wait.
+CABOL has no new red-author package because R19 already has Astra acceptance.
+Held tests stay unapplied.
 
 ## P22-RED — PasCard exact-set semantics
 

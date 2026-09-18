@@ -5,6 +5,25 @@ freeze, dependency and corpus census, bounded TDD implementation, independent
 review, controlled integration, complete corpus migration, route retirement,
 artifact evidence, and final verification. Never push or deploy.
 
+CURRENT STEERING — 2026-09-18 (controller, user-directed)
+
+Stop the Stage 0 reject mill. Cancel P25, A48, and K33. Abort those children
+if they are still running. Do not write “complete previous review” reds.
+Do not dispatch Luna onto unmeasured or unbounded red work orders.
+
+Live Stage 0 law:
+lode/language-family/locked-surface-migration-2026-09-14/FINITE-RED-PROTOCOL-2026-09-18.md
+and the cancelled launch order in
+lode/language-family/locked-surface-migration-2026-09-14/STAGE0-TEST-ARCHITECTURE-RESET-2026-09-18.md
+
+Next allowed Stage 0 work: one PasCard finite-red DESIGN only. Measure the
+exact base, commit a closed 8–16 row leaf table, one seam. Astra authors any
+later test from that table. AdaBasic, Karda, and CardaLog wait. Held-test
+packet stays unapplied. CABOL R19 stays accepted and frozen.
+
+This does not cancel the locked FC01 language goal. It forbids the unbounded
+red-contract loop as a substitute for that goal.
+
 MISSION AND COMPLETION BOUNDARY
 
 Implement every locked language and boundary decision in:
