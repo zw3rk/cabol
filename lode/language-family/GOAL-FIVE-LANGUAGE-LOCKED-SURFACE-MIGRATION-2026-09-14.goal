@@ -5,24 +5,32 @@ freeze, dependency and corpus census, bounded TDD implementation, independent
 review, controlled integration, complete corpus migration, route retirement,
 artifact evidence, and final verification. Never push or deploy.
 
-CURRENT STEERING — 2026-09-18 (controller, user-directed)
+CURRENT STEERING — 2026-09-18 (controller, user-directed; S1 closed)
 
-Stop the Stage 0 reject mill. Cancel P25, A48, and K33. Abort those children
-if they are still running. Do not write “complete previous review” reds.
-Do not dispatch Luna onto unmeasured or unbounded red work orders.
+Stop the Stage 0 reject mill. Cancel P25, A48, and K33. Do not write
+“complete previous review” reds. Do not dispatch Luna onto unmeasured or
+unbounded red work orders. Finite reds follow
+lode/language-family/locked-surface-migration-2026-09-14/FINITE-RED-PROTOCOL-2026-09-18.md.
 
-Live Stage 0 law:
-lode/language-family/locked-surface-migration-2026-09-14/FINITE-RED-PROTOCOL-2026-09-18.md
-and the cancelled launch order in
-lode/language-family/locked-surface-migration-2026-09-14/STAGE0-TEST-ARCHITECTURE-RESET-2026-09-18.md
+PasCard host-evidence seam S1 is done. Do not re-review or enlarge it.
+- Design: 5d256c2eb
+- Red: bc0ff695b ACCEPT ffd9c79b5
+- Green: 61feced ACCEPT e2d9b09ac (src/ocaml_inventory.ml constructor payload)
 
-Next allowed Stage 0 work: one PasCard finite-red DESIGN only. Measure the
-exact base, commit a closed 8–16 row leaf table, one seam. Astra authors any
-later test from that table. AdaBasic, Karda, and CardaLog wait. Held-test
-packet stays unapplied. CABOL R19 stays accepted and frozen.
+The user directed Codex to resume this goal. Host-evidence TDD is not a
+substitute for the goal. Continue autonomously at the goal's real next work:
 
-This does not cancel the locked FC01 language goal. It forbids the unbounded
-red-contract loop as a substitute for that goal.
+1. Stage 0 exit: locked FC01 fixture drift checks, and every live source
+   consumer has an owner and disposition. Exact open dependencies are
+   allowed. Do not omit a row. Do not invent a 100-leaf red to close a row.
+2. Stage 1 shared substrate (controller ACL only).
+3. Five locked FC01 verticals from test/family/locked_fc01/, byte-for-byte
+   with PHASE8-DESIGN-ACTIONS.html, through each language's public route.
+4. Then corpus migration FC00–FC07 and remaining supported sources.
+
+Held-test packet stays unapplied. CABOL R19 stays accepted and frozen.
+Never push. Isolated worktrees; one writer per language; no controller
+frontend implementation.
 
 MISSION AND COMPLETION BOUNDARY
 
