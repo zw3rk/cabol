@@ -1,0 +1,278 @@
+# STYLE-GUIDE — CABOL (`.cabol`)
+
+Corpus-idiomatic campaign T-06 section. Rules `CBL-nn` are citable from work
+orders and reviews. Distilled, with quotes, from:
+
+- **LOCK** — `test/family/locked_fc01/family_vesting_claim.cabol`
+  (sha256 `e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c`,
+  re-verified 2026-09-22), the byte-locked idiomatic anchor.
+- **FC00–FC07** — `examples/family/contracts/FC0{0..7}-*/cabol/ref.cabol`
+  (the canonical example set).
+- **AUTH/LEDGER** — `lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html`
+  (sha256 `454ed2ab…f9bf4`, re-verified) and
+  `lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json`
+  (actions FAM-1/2, LD-C1..C5, C7).
+- **GRAMMAR** — `docs/CABOL - Formal Grammar Specification.md`;
+  **V3** — `docs/CABOL - Plutus V3 Update.md`;
+  **TYPES** — `docs/CABOL_DATA_TYPES.md`;
+  dossier `06-CABOL-LANGUAGE-ROLE.md` ("CABOL narrates": institutional,
+  procedure-shaped readability).
+
+## Surface-baseline caveat (checklist A6)
+
+Verified 2026-09-22 at base `2c2700dcc`:
+
+- `direnv exec . dune exec cabol -- parse <file>` → **exit 0** for all eight
+  FC00–FC07 `ref.cabol` files.
+- Same command on **LOCK** → **exit 1**,
+  `Error: Unknown keyword '0'` at `10:36` (the locked
+  `01 SCRIPT-CONTEXT USAGE DATA TAG 0.` line) — matching `HARNESS.md`.
+
+The locked-surface forms sanctioned by LOCK/AUTH (CBL-09, CBL-12, CBL-17,
+CBL-18) are therefore **expected to be rejected by today's pre-lock route**.
+Never weaken an artifact to satisfy the old route; record the reproduced
+diagnostic and mark the row `accepted-pending-route` (plan §8 A6). `GRAMMAR`
+is a floor, not the ceiling: it omits accepted forms the canonical set uses
+(`SCRIPT-PURPOSE.`, `ACCEPT.`, `CALL`, `SET`, `EXIT PERFORM`); LOCK and the
+parse-verified FC set are the authorities.
+
+---
+
+## 1. File header and provenance
+
+**CBL-01 — Four divisions, fixed order, one contract.** A CABOL artifact is
+exactly IDENTIFICATION → ENVIRONMENT → DATA → PROCEDURE, closed by
+`END CONTRACT <CONTRACT-ID>.` DO (FC01:1-5, 45; LOCK:1-5, 55):
+`IDENTIFICATION DIVISION.` / `CONTRACT-ID. AIKEN-VESTING.` … `END CONTRACT AIKEN-VESTING.`
+DON'T: extra or missing divisions, or a bare tail — FC00:7-13 documents that
+IDENTIFICATION+PROCEDURE with no ENVIRONMENT/DATA "does not parse".
+
+**CBL-02 — COBOL fixed columns.** Division/paragraph names start in Area A
+(col 8, i.e. seven leading spaces); sentences start in Area B (col 12+);
+full-line comments put `*` in col 7 (`      *`). DO: every FC file and LOCK
+maintains these columns. DON'T: free-format/left-margin code or tab
+indentation (LD-C1 locks "correct COBOL fixed columns").
+
+**CBL-03 — Provenance lives in IDENTIFICATION + a `*` comment block.** Use
+`CONTRACT-ID.`, `AUTHOR. "<literal>".`, `DATE-WRITTEN. "<date>".` (FC01:2-4),
+then a column-7 comment banner carrying every A1 field: corpus unit id, row
+id, upstream repo + pinned commit + path, source sha256, license identifier,
+campaign base commit, translation date, lane id, reviewer id. DO (FC01:6-9):
+`* CABOL implementation of Aiken vesting contract` style banner; long form
+FC05:6-32 documents datum shapes in the banner. DON'T: prose in an invented
+paragraph — `REMARKS.` appears only in the superseded v1.0 design doc
+(correction banner at its lines 1-8) and is not in GRAMMAR §2.
+
+**CBL-04 — Purpose and policy identity in the header.** State
+`SCRIPT-PURPOSE. SPENDING.` / `. MINTING.` (FC00:3, FC04:6; A9 purpose
+preservation). A minting policy declares
+`MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".` exactly as FC04:5 does.
+DON'T: hardcode a fabricated policy-id literal, or drop SCRIPT-PURPOSE
+because LOCK omits it — LOCK is byte-frozen, not a header exemplar.
+
+## 2. Validator / entry-point structure
+
+**CBL-05 — ENVIRONMENT carries the target.** DO (FC01:10-12, all FC files):
+`ENVIRONMENT DIVISION.` / `CONFIGURATION SECTION.` /
+`COMPILER-TARGET. CARDANO-UPLC-V3.` DON'T: `SOURCE-COMPUTER.`/`OBJECT-COMPUTER.`/
+`NETWORK IS MAINNET.` — those are v1.0-design-doc relics, not in GRAMMAR §3.
+
+**CBL-06 — Named paragraphs; one SCRIPT-CONTEXT binding.** Every paragraph is
+named and verb-shaped; on the locked surface bind the context explicitly.
+DO (LOCK:45-46): `PROCEDURE DIVISION USING SCRIPT-CONTEXT.` / `CLAIM.`;
+canonical bare form (FC07:33-34): `PROCEDURE DIVISION.` / `VALIDATE-GIFT.`
+DON'T: unnamed paragraphs (FC00:7-13: "no paragraph name … does not parse");
+a multi-record `USING datum redeemer ctx` list — dossier 06:102-104 shows
+that only as explicitly illustrative, not grammar.
+
+**CBL-07 — Every path ends in ACCEPT; failures REJECT BECAUSE.** Fall-through
+guards early, `ACCEPT.` last. DO (FC03:63-67):
+`CHECK-THRESHOLD.` / `IF WS-PRESENT IS LESS THAN THRESHOLD` / `REJECT BECAUSE "Insufficient signatures"` / `END-IF.` / `ACCEPT.`
+Give each branch a distinct reason literal (FC04:53, 62, 68: three different
+messages). DON'T: silent no-op failure branches, `ACCEPT.` as a guard, or
+omitting the reason literal on policy rejections.
+
+## 3. Datum / script-context access
+
+**CBL-08 — One `01 SCRIPT-CONTEXT` in LINKAGE; datum lives under
+SCRIPT-INFO.** Name the `05` groups after the contract. DO (FC01:16-31):
+`01 SCRIPT-CONTEXT.` / `05 SCRIPT-TRANSACTION. …` / `05 VESTING-REDEEMER. …` / `05 SCRIPT-INFO.` / `10 VESTING-DATUM. …`
+DON'T: pre-V3 separate `01 DATUM-RECORD.` / `01 REDEEMER-RECORD.` records
+(V3 §2 shows that shape only as "Before (Pre-V3)"), or a
+`TRANSACTION SECTION` — removed per V3 §3, absent from GRAMMAR §4, and
+superseded by LD-C3's "one inline, tagged LINKAGE record".
+
+**CBL-09 — Locked surface: tagged positional declaration with typed USAGEs.**
+Declare the ScriptContext by Constr position with `USAGE DATA TAG n`, skip
+unwanted fields with `FILLER USAGE DATA.` + `*>` comment, and type the fields
+you use. DO (LOCK:10-22, 31-43):
+`01 SCRIPT-CONTEXT       USAGE DATA TAG 0.` / `02 TX-INFO           USAGE DATA TAG 0.` / `03 FILLER         USAGE DATA. *> inputs` / `03 SIGNATORY PIC X(28) USAGE PAYMENT-KEY-HASH OCCURS DYNAMIC.` / `03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.` (with `BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH`, `DEADLINE USAGE POSIX-TIME.`)
+DON'T: renumber or silently drop positional fields (position *is* the
+encoding), and don't approximate typed usages with plain `PIC` — the typed
+`PAYMENT-KEY-HASH` / `POSIX-TIME` / `POSIX-TIME-RANGE` / `OPTIONAL` /
+`OCCURS DYNAMIC` forms are what FAM-2/LD-C3 lock. Expect the current route to
+reject these lines (A6 caveat above).
+
+**CBL-10 — Canonical (pre-lock) shape: FILLER placeholders with comments.**
+When following the FC shape, declare every context slot you skip as
+`FILLER PIC X(1)` and say what it stands for. DO (FC07:17-25):
+`05 GIFT-REDEEMER.` / `10 FILLER PIC X(1).` with comment
+`* SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via the V3 preamble.`
+DON'T: declare only the fields you like in invented positions.
+
+**CBL-11 — Real V3 fields bind via `FIELD-INDEX`.** DO (FC03:32-33):
+`10 TX-SIGNATORY FIELD-INDEX SIGNATORIES PIC X(28) OCCURS 10 TIMES.`
+(FC04:33, 36: `FIELD-INDEX INPUTS`, `FIELD-INDEX MINT`). DON'T: guessing a
+V3 field by writing its ordinal as a bare `OCCURS` child — point the named
+V3 field explicitly.
+
+**CBL-12 — Qualified access with `OF`.** DO (LOCK:48-51):
+`VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM USING TX-INFO OF SCRIPT-CONTEXT`
+(GRAMMAR §6 qualified-reference). DON'T: host-language paths —
+`txInfo.signatories`, `TxInfo.Signatories`, `ctx.tx_info[i]`, `datum.beneficiary`
+are Aiken/Pascal/Python/Haskell spellings and are rejected in review.
+
+## 4. Conditionals and control flow
+
+**CBL-13 — COBOL word relationals inside IF/ELSE/END-IF.** DO (FC03:64,
+FC04:52): `IF WS-PRESENT IS LESS THAN THRESHOLD`, `IF WS-COUNT IS NOT EQUAL TO 1`;
+locked omission guard (LOCK:47): `IF VESTING-DATUM IS NOT OMITTED`.
+DON'T: C-family operators `==`, `!=`, `&&`, `||` or braces — they are foreign
+syntax; prefer the word forms even though bare `<`/`=` parse (FC05:71).
+
+**CBL-14 — EVALUATE on an identifier, always with WHEN OTHER.** DO (FC06:45-61):
+`EVALUATE ACTION` / `WHEN "CLAIM" …` / `WHEN "REFUND" …` / `WHEN OTHER` / `REJECT BECAUSE "Invalid HTLC action"` / `END-EVALUATE.`
+Unknown redeemer/datum shapes are policy failures, not omissions.
+DON'T: a WHEN chain without WHEN OTHER, or `switch`/`match` expressions.
+`EVALUATE TRUE` is grammar-legal (GRAMMAR §5) but unexercised by the
+canonical set — flag it to review before using it in an artifact.
+
+**CBL-15 — Sum-type datums: EVALUATE MATCHING … WHEN CONSTR n (binds).**
+Document the Constr tags in the banner, declare the per-arm bind targets in
+DATA DIVISION, dispatch by tag. DO (FC05:68-88):
+`EVALUATE MATCHING VAULT-DATUM` / `WHEN CONSTR 0 (TL-OWNER-PK, TL-UNLOCK-TIME) …` / `WHEN OTHER` / `REJECT BECAUSE "datum shape not recognised"` / `END-EVALUATE.`
+DON'T: Aiken-style `when datum is {…}` destructuring, or inventing
+`MATCH …` / `case` syntax.
+
+**CBL-16 — Bounded PERFORM for iteration; PERFORM paragraph for sub-checks.**
+DO (FC03:52-61):
+`PERFORM VARYING WS-IDX FROM 1 BY 1 UNTIL WS-IDX > 5 … END-PERFORM.` with
+`ADD 1 TO WS-PRESENT` inside and `PERFORM CHECK-THRESHOLD.` after.
+`EXIT PERFORM` leaves the innermost loop (LD-C5). DON'T: `while`/`for`
+expressions, recursion, or unbounded loops — every loop bound must be a
+declared literal or field (see CBL-25 on the missing list-length intrinsic).
+
+## 5. Timing / deadline and signer checks
+
+**CBL-17 — Signer checks are `VALIDATE SIGNATURE OF`.** Single-signer policy
+DO (FC07:37): `VALIDATE SIGNATURE OF BENEFICIARY.`; locked qualified form DO
+(LOCK:48-49): `VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM USING TX-INFO OF SCRIPT-CONTEXT`.
+DON'T: `FUNCTION VERIFY-ED25519-SIGNATURE(...)` for "did this party sign the
+tx" — that builtin is for raw payload signatures; and don't hand-roll a
+membership scan where one VALIDATE applies. (Aggregates like N-of-M
+thresholds are the exception: FC03's `CONTAINS` + counted `PERFORM` is the
+canonical pattern.)
+
+**CBL-18 — Deadlines are `PIC S9(18) COMP-5` (POSIX ms) checked with
+`VALIDATE TIME-RANGE`.** Canonical DO (FC01:41, FC06:56):
+`VALIDATE TIME-RANGE IS AFTER DEADLINE.`; locked qualified form DO
+(LOCK:50-51): `VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT IS AT OR AFTER DEADLINE OF VESTING-DATUM`
+with the range typed in LINKAGE (LOCK:19): `03 TIME-RANGE USAGE POSIX-TIME-RANGE.`
+Name the typed range field `TIME-RANGE` as LOCK does — the verb binds it by
+name. DON'T: ad-hoc comparisons against self-invented context field names
+(TIME_VALIDATION_GUIDE:13-27 shows nested fields are the fragile path), and
+don't shift units (ms) or use unsigned `9(18)` for time.
+
+**CBL-19 — No wall clock exists.** The only time input is the transaction
+validity range; there is no `CURRENT-TIME`/`NOW` intrinsic in the GRAMMAR §6
+function catalogue. DON'T: invent `FUNCTION NOW`, "current slot", or
+deadline-versus-now logic — express time policy only against the validity
+range or datum fields, else record a capability gap (CBL-26).
+
+## 6. Naming conventions
+
+**CBL-20 — Contract and paragraph names.** `CONTRACT-ID` is uppercase,
+hyphenated, traces to the source contract; for corpus artifacts derive it
+from the unit id (e.g. `CU-012-VESTING` → `CONTRACT-ID. CU-012-VESTING.`).
+Paragraphs are verb-noun: `VALIDATE-VESTING` (FC01:35), `CHECK-THRESHOLD`
+(FC03:63), `CLAIM` (LOCK:46). DON'T: camelCase or lowercase ids
+(`SimpleValidator` appears only in the historical V3 doc), or purpose-free
+names (`MAIN.`, `RUN.`) — the canonical set never uses them.
+
+**CBL-21 — `WS-` prefix for WORKING-STORAGE scratch.** DO (FC03:25-27):
+`01 WS-COUNTERS.` / `05 WS-PRESENT PIC 9(2) VALUE 0.` / `05 WS-IDX PIC 9(2) VALUE 0.`
+(TYPES:150-154 same convention). DON'T: undeclared temporaries or scratch
+items hidden in LINKAGE — LINKAGE is the on-chain boundary only.
+
+**CBL-22 — PIC conventions follow the exemplars, not the prose docs.**
+Signer hashes and key hashes `PIC X(28)` (raw bytes: FC01:30, FC03:44,
+LOCK:21), tx-id/digest bytes `PIC X(32)` (LOCK:36, FC06:39), times and
+amounts `PIC S9(18) USAGE COMP-5` (FC03:45, FC04:39), fixed action words
+`PIC X(10)` with `88`-level condition names (FC06:26-27):
+`88 CLAIM VALUE IS "CLAIM".` DON'T: the hex-text `PIC X(56)` PKH convention
+from TYPES:14-17 (no canonical example or LOCK uses it for datum fields),
+floating point, `PIC 9(18)V` decimals, or renamed level words.
+
+## 7. Comments, layout, scope
+
+**CBL-23 — Column-7 `*` full-line comments, `*>` inline tails, banner
+continuations.** DO (LOCK:12-13): `03 FILLER USAGE DATA. *> inputs`;
+numbered policy steps as comments (FC04:49-70: `*    1. The authorising
+UTxO must be among the spent inputs.`). DON'T: `//`, `#`, `--`, `/* */`,
+docstrings, or blank-line-separated "paragraph prose" outside the comment
+grammar.
+
+**CBL-24 — Artifacts are single, self-contained files.** The campaign layout
+ships exactly one `<UNIT-ID>.cabol` per unit (plan §6; A3 bans imports).
+Keep all declarations inline; do not use `COPY`/copybooks in campaign
+artifacts (LD-C7 sanctions copybooks in the language, but not here), no
+pseudo-`import`, no embedded UPLC, no host-language code (A7).
+
+## 8. Expressibility gaps of the locked surface
+
+**CBL-25 — These constructs do NOT exist; never write them.** A translation
+needing one records a gap (CBL-26) instead of inventing syntax (plan §3, A3):
+
+- `PROGRAM-ID.` — the implemented keyword is `CONTRACT-ID` (v1.0 doc
+  correction banner, lines 1-8; GRAMMAR §2). Dossier 06's `PROGRAM-ID`
+  schematic is explicitly illustrative (dossier 06:81).
+- `FILE SECTION` / `FD` — never built (v1.0 correction banner).
+- `TRANSACTION SECTION` — removed (V3 §3); all context via LINKAGE (LD-C3).
+- `REMARKS.` — not in GRAMMAR §2.
+- Parameterized subroutines — `PERFORM <paragraph>` passes nothing; `CALL`
+  invokes only the documented builtin spellings (LD-C4), e.g. FC06:48
+  `CALL "sha256" USING PREIMAGE RETURNING WS-HASH`, FC05:70
+  `CALL "tx-valid-from" RETURNING WS-NOW`. There is no user-defined
+  FUNCTION/PROCEDURE definition, no type aliases (TYPES:3).
+- List/occurs length intrinsic — the GRAMMAR §6 catalogue has `LENGTH-BYTES`
+  but no list length; loops run to declared bounds (FC03:52-53,
+  `OCCURS n TIMES`/`OCCURS DYNAMIC` is a declaration, not a runtime count).
+  Dynamic-count signatory scans beyond `VALIDATE SIGNATURE` are a gap.
+- `GO TO`, `GOBACK`, `STOP RUN`, `NEXT SENTENCE`, multiple `RETURNING`
+  points — absent from GRAMMAR §5; only `EXIT PERFORM` exists (LD-C5).
+- `STRING`/`UNSTRING`, `INSPECT … REPLACING`, pointer/reference semantics —
+  `INSPECT` is tallying-only (GRAMMAR §5:145-147).
+- Floating point / decimals — integers only; money is lovelace/token
+  quantity in `S9(18) COMP-5`.
+- Whole-record structural equality and arbitrary Data introspection beyond
+  the shipped intrinsic catalogue and documented `CALL` spellings — treat as
+  a gap, not a place to improvise.
+
+**CBL-26 — Gap law.** If the source contract's policy cannot be expressed
+with the constructs above, translate the expressible subset faithfully and
+write the missing behavior into the unit's `LIMITATIONS.md` (per language,
+explicit "none" when empty — A10), citing the CBL-25 bullet. Never invent
+syntax, silently drop a policy branch, or strengthen a deadline/signer check
+beyond the source (A2, honesty rule §9.4).
+
+---
+
+### Checks run for this section (2026-09-22)
+
+- `shasum -a 256` on AUTH HTML and LOCK: both match plan §5 pins
+  (`454ed2ab…`, `e04afa5e…`).
+- `direnv exec . dune exec cabol -- parse examples/family/contracts/FC0*/cabol/ref.cabol`
+  → exit 0 ×8 (canonical set parses on the current route).
+- `direnv exec . dune exec cabol -- parse test/family/locked_fc01/family_vesting_claim.cabol`
+  → exit 1, `Error: Unknown keyword '0'` at `10:36` (locked forms
+  pending-route, A6).
