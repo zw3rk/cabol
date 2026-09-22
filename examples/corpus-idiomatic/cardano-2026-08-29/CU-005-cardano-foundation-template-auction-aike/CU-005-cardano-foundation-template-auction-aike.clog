@@ -86,39 +86,23 @@ auction_spend(
 ) :-
     selected_bid(Action).
 
-% END with no bids yet (source sentinel highest_bidder == ""): the settlement
-% must be valid strictly after expiration and the seller must sign. The item
-% routing back to the seller and the single-asset-output check are
-% output-shape gaps. From > Expiration mirrors source
-% valid_after(validity_range, expiration), i.e. lower bound > point.
+% END (source auction.ak:184-238): settle strictly after expiration. The source
+% splits on the empty-bytes sentinel highest_bidder == "" (ak:203) and requires
+% the seller signature only on the no-bid branch (ak:214); the sentinel test and
+% its negation are both inexpressible (no bytestring literal for a
+% PaymentKeyHash position per FAM-2/LD-D4, no negation per CLG-15), so the two
+% sub-branches collapse into one clause that requires the seller signature
+% unconditionally - a recorded fail-closed tightening, not a silent drop. The
+% item routing, seller payment, single-asset-output and no-continuing-output
+% checks remain recorded output-shape gaps (ak:184-238).
 auction_spend(
     script_context(TxInfo,
                    _Redeemer,
                    spending_script(_TxOutRef,
-                                   just(auction_datum(Seller, HighestBidder,
+                                   just(auction_datum(Seller, _HighestBidder,
                                                       _HighestBid, Expiration,
                                                       _AssetPolicy, _AssetName))))
 ) :-
     selected_end(Action),
-    HighestBidder = "",
-    tx_validity_start(TxInfo, From),
-    From > Expiration,
+    tx_validity_strict_after(Expiration),
     tx_signer(TxInfo, Seller).
-
-% END with a winning bidder: settle strictly after expiration. The item output
-% to the winner, the seller payment of at least the highest bid, and the
-% no-continuing-output check are output-shape gaps. The source requires no
-% seller signature on this branch, and sentinel disequality is unexpressible
-% (no negation, CLG-15), so this clause is selected by the END tag alone and
-% also admits no-bid settlements that lack the seller signature.
-auction_spend(
-    script_context(TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef,
-                                   just(auction_datum(_Seller, _HighestBidder,
-                                                      _HighestBid, Expiration,
-                                                      _AssetPolicy, _AssetName))))
-) :-
-    selected_end(Action),
-    tx_validity_start(TxInfo, From),
-    From > Expiration.

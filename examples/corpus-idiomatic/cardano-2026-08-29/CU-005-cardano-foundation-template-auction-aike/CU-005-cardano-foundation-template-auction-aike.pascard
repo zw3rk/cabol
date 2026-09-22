@@ -16,10 +16,11 @@
    PasCard surface, spending purpose. The source couples a minting START
    policy with a spending BID, WITHDRAW, END state machine in one Aiken
    validator; this single-purpose artifact keeps the spending redeemer ABI
-   (Bid, Withdraw, End in source constructor order) and expresses the
-   settlement path. End requires the validity lower bound strictly after the
-   datum expiration (source valid_after), the seller signature, and a
-   payment of at least the highest bid to the seller. The source applies the
+   (Bid, Withdraw, Settle in source constructor order BID/WITHDRAW/END) and
+   expresses the settlement path. End requires the validity lower bound
+   strictly after the datum expiration (source valid_after), the seller
+   signature, and a payment of at least the highest bid to the seller. The
+   source applies the
    signature only to a no-bid settlement and the payment only to a
    won-auction settlement; both are flattened unconditionally here, which
    fails closed (see lane limitations). The Bid and Withdraw branches carry
@@ -34,8 +35,6 @@
 *)
 
 program CardanoFoundationTemplateAuction;
-plutus v3
-purpose spending
 params Context
 type AuctionDatum record
   seller: PaymentKeyHash;
@@ -43,7 +42,7 @@ type AuctionDatum record
   highest_bid: Integer;
   expiration: Integer;
 end;
-type AuctionAction = (Bid, Withdraw, End);
+type AuctionAction = (Bid, Withdraw, Settle);
 begin
   case Context.Redeemer of
   Bid: begin
@@ -52,7 +51,7 @@ begin
   Withdraw: begin
     accept
   end;
-  End: begin
+  Settle: begin
     require Context.Validity.StartsAfter(Datum.expiration);
     require Context.Tx.SignedBy(Datum.seller);
     require Context.Tx.ValuePaidToAtLeast(Datum.seller, Datum.highest_bid);

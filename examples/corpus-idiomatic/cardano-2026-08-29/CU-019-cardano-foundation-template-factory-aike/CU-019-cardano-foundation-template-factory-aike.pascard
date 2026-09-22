@@ -1,5 +1,6 @@
 (** Family CU-019 factory: stateful product factory (Cardano Foundation
-    Aiken template, spend validator) under the locked PasCard surface.
+    Aiken template, Plutus V3 era, spend validator) under the locked
+    PasCard surface.
     The source factory holds a FACTORY_MARKER NFT in its spent UTxO and
     authorises exactly one transition, CreateProduct: the owner must be
     a transaction signatory, the marker must carry over into exactly one
@@ -8,15 +9,17 @@
     inline datum products list grows by that policy. On this surface the
     value checks (marker on the spent input, exactly-one continuing
     output carrying the marker), the redeemer-carried product identity,
-    and the datum growth check have no expressible form and are dropped
-    as recorded capability gaps; what remains is the single-action
-    CreateProduct dispatch, the owner signature, and the
-    exactly-one-token mint guard. The owner is a validator parameter in
-    the source with no literal anywhere in it, so the const below is a
-    56-zero instantiation placeholder, not a value taken from the
-    source; the marker policy parameter is likewise not representable.
-    The Aiken else branch, which fails every other purpose, is the
-    purpose pinning of this artifact.
+    the datum growth check, and the CreateProduct redeemer tag itself
+    have no expressible form and are dropped as recorded capability
+    gaps: canonical case dispatch needs an action type with at least
+    two constructors and no sanctioned tag-predicate form exists, so
+    this artifact discriminates no redeemer shape. What remains is the
+    owner signature and the exactly-one-token mint guard. The owner is
+    a validator parameter in the source with no literal anywhere in it,
+    so the const below is a 56-zero instantiation placeholder, not a
+    value taken from the source; the marker policy parameter is
+    likewise not representable. The Aiken else branch, which fails
+    every other purpose, is the purpose pinning of this artifact.
 
     unit-id: CU-019-cardano-foundation-template-factory-aike
     corpus-row: CC-0019
@@ -32,17 +35,11 @@
     reviewer: queued *)
 
 program CardanoFoundationTemplateFactory;
-plutus v3
-purpose spending
 params Context
-type FactoryAction = (CreateProduct);
+purpose spending
 const owner: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 begin
-  case Context.Redeemer of
-  CreateProduct: begin
-    require Context.Tx.SignedBy(owner);
-    require Context.Tx.MintsExactlyOne();
-    accept
-  end
-  end
+  require Context.Tx.SignedBy(owner);
+  require Context.Tx.MintsExactlyOne();
+  accept
 end.

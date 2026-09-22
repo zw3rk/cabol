@@ -12,9 +12,12 @@
     contains(make_from(deadline), validity_range), becomes StartsAtOrAfter:
     make_from builds a closed lower bound at the deadline (interval.py:99-104
     in the pinned source), so a validity lower bound exactly at the deadline
-    passes, and because the constructed upper bound is +infinity the
+    passes; the constructed upper bound is a closed +infinity, so the
     containment reduces to the lower-bound comparison (contains,
-    interval.py:79-83). The three helper functions are inlined into the two
+    interval.py:79-83) for every finite or closed transaction upper bound —
+    only an open +infinity transaction upper bound makes compare_upper_bound
+    (interval.py:54-63) yield 1, i.e. contains false, a corner unreachable
+    for a real Cardano transaction. The three helper functions are inlined into the two
     require guards (no function declarations on this surface) and the assert
     message strings are dropped (no reject-with-message form; a failed
     require aborts). beneficiary is the source bytes verification-key hash
@@ -33,15 +36,15 @@
     source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
     license: MIT
     purpose: spending
+    plutus-era: v3
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
     lane: pilot-cc-0112-pascard
     reviewer: queued *)
 
 program OpshinExampleVesting;
-plutus v3
-purpose spending
 params Context
+purpose spending
 type VestingParams record
   beneficiary: PaymentKeyHash;
   deadline: Integer;

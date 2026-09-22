@@ -105,7 +105,7 @@
       *    CreateProduct is the only transition; any other redeemer
       *    shape fails the source's pattern match and fails here.
       *
-           EVALUATE MATCHING REDEEMER OF SCRIPT-CONTEXT
+           EVALUATE MATCHING REDEEMER
                WHEN CONSTR 0 (PRODUCT-POLICY-ID, PRODUCT-ID)
       *    Owner signature, marker continuity on the spent and
       *    continuing outputs, product-mint exactness, and the

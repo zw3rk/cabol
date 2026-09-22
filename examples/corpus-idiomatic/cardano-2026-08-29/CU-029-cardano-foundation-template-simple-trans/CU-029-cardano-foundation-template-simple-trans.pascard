@@ -1,7 +1,8 @@
 (** Family CU-029 simple transfer: signature-gated spending with the
     recipient fixed per script instance (Cardano Foundation Aiken
-    template, spending purpose). One artifact over the locked PasCard
-    surface. The source validator is parameterized:
+    template, spending purpose). One artifact over the route-register
+    PasCard surface (FC01-claim/FC04 body idiom). The source validator
+    is parameterized:
     validator simpleTransfer(receiver: VerificationKeyHash) bakes the
     recipient key hash into the script hash at apply time, so each
     receiver gets a distinct script address; its spend arm ignores the
@@ -36,9 +37,8 @@
     reviewer: queued *)
 
 program CardanoFoundationTemplateSimpleTransfer;
-plutus v3
-purpose spending
 params Context
+purpose spending
 type SimpleTransferDatum record
   receiver: PaymentKeyHash;
 end;

@@ -32,7 +32,7 @@ VALIDATOR Escrow
     SPENDING CONTEXT Ctx
     ' Requiring and decoding the escrow datum mirrors the source's
     ' typed decode: a missing or malformed datum rejects here.
-    DIM EscrowState AS EscrowDatumV1 = Ctx.Datum
+    DIM EscrowState AS EscrowDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE RecipientDeposit

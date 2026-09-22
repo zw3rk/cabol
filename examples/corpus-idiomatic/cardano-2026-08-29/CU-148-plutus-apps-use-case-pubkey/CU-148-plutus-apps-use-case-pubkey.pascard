@@ -5,7 +5,7 @@
     (unPaymentPubKeyHash pk'): the spend is admitted iff the transaction is
     signed by the validator's PaymentPubKeyHash parameter; datum and
     redeemer are both (). That single policy renders here as
-    Context.Tx.SignedBy(Datum.owner). The source takes its key from script
+    Context.Tx.SignedBy(Context.Datum.owner). The source takes its key from script
     parameterization (typedValidator = mkTypedValidatorParam over
     mkValidator), which has no form on this surface, and the source datum
     is (): the parameter becomes the sole field of the spending datum
@@ -38,11 +38,10 @@
 program PlutusAppsUseCasePubKey;
 plutus v3
 purpose spending
-params Context
-type PubKeyDatum record
-  owner: PaymentKeyHash;
-end;
+type PubKeyDatum record owner:PaymentKeyHash
+params Context: ScriptContext of PubKeyDatum
+redeemer _
 begin
-  require Context.Tx.SignedBy(Datum.owner);
+  require Context.Tx.SignedBy(Context.Datum.owner);
   accept
 end.

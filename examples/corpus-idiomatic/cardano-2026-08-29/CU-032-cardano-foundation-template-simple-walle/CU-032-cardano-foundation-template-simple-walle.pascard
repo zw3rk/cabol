@@ -1,6 +1,7 @@
 (** Family CU-032 simple wallet: owner-signature spending authorization
     (Cardano Foundation Scalus template, wallet/authorization). One
-    artifact over the locked PasCard surface. The source defines no
+    artifact under the locked PasCard surface, route-register forms
+    (FC07 shell). The source defines no
     Plutus validator: it is Scalus transaction-builder code for
     Cardano's native simple wallet (rosetta simple_wallet), whose
     entire authorization policy is that the owner's signature admits
@@ -39,11 +40,10 @@
 program CardanoFoundationTemplateSimpleWallet;
 plutus v3
 purpose spending
-params Context
-type SimpleWalletDatum record
-  owner: PaymentKeyHash;
-end;
+type SimpleWalletDatum record owner:PaymentKeyHash
+params Context: ScriptContext of SimpleWalletDatum
+redeemer _
 begin
-  require Context.Tx.SignedBy(Datum.owner);
+  require Context.Tx.SignedBy(Context.Datum.owner);
   accept
 end.

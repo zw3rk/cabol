@@ -10,10 +10,10 @@
     minted-value equality to the canonical own-policy singleton guard
     Context.Tx.MintsExactlyOne() and the pinned-input test to
     Context.Tx.AuthoritySpent(txid, 0). The empty token name has no operand
-    on this locked surface; the pinned TxId literal is preserved verbatim
-    (#abc123 -> "abc123") although the route's authority decoder expects a
-    64-hex TxId, so a check-time length diagnostic is expected on today's
-    route and the artifact is faithful over route-clean.
+    on this locked surface; the pinned TxId literal is preserved verbatim (#abc123 ->
+    "abc123"); the route's authority decoder expects a 64-hex TxId (PASC-P5-E010), so this
+    literal can never pass a decoding route, while the rejection recorded on today's route is the
+    parse-level [PASC-E2001] diagnostic of VERIFICATION.md — the artifact is faithful over route-clean.
 
     unit-id: CU-201-nft-mint
     corpus-row: CC-0201

@@ -97,7 +97,7 @@
       *       value_minted == Value::new(tt_assetclass, 1) is an
       *       exact Value equality, so no other policy and no
       *       lovelace may be minted alongside).
-           PERFORM VARYING MINT-POLICY, MINT-TOKENS IN MAP MINT-VALUE
+           PERFORM VARYING MINT-POLICY, MINT-TOKENS IN MINT-VALUE
               ADD 1 TO WS-POLICY-COUNT
               IF MINT-POLICY IS NOT EQUAL TO CURRENT-POLICY-ID
                  ADD 1 TO WS-FOREIGN-COUNT

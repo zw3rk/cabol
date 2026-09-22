@@ -17,41 +17,31 @@
 / unlock time and both payment-key hashes, and the owner keeps an
 / unconditional clawback path while the beneficiary may collect only
 / once lock_until has passed.
-/
+
 / Mapping: the combinator owns the required spending datum (the
 / source's expect Some(datum)), passes no redeemer (the source's
 / _redeemer is unused), and checks the spent output reference; the
 / spending purpose is stated by the spendingValidator call site.
-/ Signatures are checked by membership over the complete signatory
-/ list, the deadline comparison reads lock_until from the datum (never
-/ written into the source), and the two policy paths of the source's
-/ or-clause are reduced explicitly: the unlock conjunction with the
-/ all-of reduction, the outer disjunction with the at-least-one count
-/ idiom, because no dyadic or is attested on any karda surface. The
-/ source's five mocktail tests are host-side Aiken test code with no
-/ locked-surface counterpart; the policy truth table (owner alone
-/ accepts; beneficiary with time passed accepts; otherwise reject) is
-/ preserved in-policy.
+/ The beneficiary signature is checked by membership over the
+/ complete signatory list, and the time leg reads lock_until from
+/ the datum (never written into the source), requiring the
+/ effective validity start strictly after lock_until in POSIX
+/ milliseconds (pinned sidan-lab/vodka 0.1.23 valid_after:
+/ lower_bound > required_timestamp over the effective finite
+/ bound). The source's or{clawback, and{signed, time}} disjunction
+/ is inexpressible on the locked surface (KRD-15-class gap: no
+/ dyadic or, no Boolean-vector construction), so only the
+/ beneficiary claim path is translated; the owner clawback path is
+/ dropped fail-closed and owner-signed clawback txs reject
+/ (recorded gap). The source's five mocktail tests are host-side
+/ Aiken test code with no locked-surface counterpart.
 
 imports:`PlutusV3`VestingDatumV1;
 
 / Pure business logic receives checked TxInfo and VestingDatum values.
 vestingLogic:{[tx;datum]
-  / Owner clawback path: the owner's signature alone accepts.
-  ownerSigned:(datum`owner) in tx`signatories;
-  / Beneficiary unlock path: the beneficiary signs and the effective
-  / validity start is at or after the datum lock_until in POSIX
-  / milliseconds (Aiken valid_after(tx.validity_range, datum.lock_until)).
-  beneficiarySigned:(datum`beneficiary) in tx`signatories;
-  lockPassed:tx[`validity;`from]>=datum`lock_until;
-  unlockLegs:[beneficiarySigned;lockPassed];
-  unlocked:&/ unlockLegs;
-  / Either path accepts; the require fails when neither holds. The
-  / surface has no dyadic or, so the paths are counted per the
-  / threshold idiom instead.
-  claimPaths:[ownerSigned;unlocked];
-  pathsMet:+/ claimPaths;
-  require["vesting conditions not met";pathsMet>=1];
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
+  require["too early";tx[`validity;`from]>datum`lock_until];
   1b
  };
 

@@ -40,11 +40,17 @@
       *    The pattern's mint_script_hash: the hash of this very
       *    script, which serves as the minting policy id of the
       *    coupled endpoint. A spending validator has no
-      *    CURRENT-POLICY-ID binding, so the deployer fills the
-      *    28-byte hash following the FC04 placeholder convention.
-          05 WS-COUPLED-POLICY-ID PIC X(28) VALUE
-              "TO_BE_FILLED_BY_COMPILER".
+      *    CURRENT-POLICY-ID binding, so the deployer substitutes
+      *    the coupled policy's 28-byte hash for the FC04-style
+      *    TO_BE_FILLED_BY_COMPILER placeholder at deployment.
+      *    VALUE SPACES defers initialization: the compiler
+      *    rejects a VALUE literal narrower than the PIC X(28)
+      *    width (#151 VALUE-width check), and the policy id is
+      *    28 bytes (CBL-22).
+          05 WS-COUPLED-POLICY-ID PIC X(28) VALUE SPACES.
        01 WS-MINT-COUNTERS.
+          05 WS-MINT-POLICY       PIC X(28).
+          05 WS-POLICY-TOKENS     USAGE DATA.
           05 WS-POLICY-HITS       PIC 9(2) VALUE 0.
       *
        LINKAGE SECTION.
@@ -89,8 +95,8 @@
       *       Serializers emit no empty token maps, so the policy
       *       being present means at least one of its assets is
       *       being minted or burnt.
-           PERFORM VARYING MINT-POLICY, POLICY-TOKENS IN MAP MINT-VALUE
-              IF MINT-POLICY IS EQUAL TO WS-COUPLED-POLICY-ID
+           PERFORM VARYING WS-MINT-POLICY, WS-POLICY-TOKENS IN MINT-VALUE
+              IF WS-MINT-POLICY IS EQUAL TO WS-COUPLED-POLICY-ID
                  ADD 1 TO WS-POLICY-HITS
               END-IF
            END-PERFORM.

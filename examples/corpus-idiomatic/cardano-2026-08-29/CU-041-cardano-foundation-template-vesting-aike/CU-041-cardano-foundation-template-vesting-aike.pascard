@@ -1,6 +1,7 @@
 (** Family CU-041 vesting: time-locked payment with owner clawback
-    (Cardano Foundation Aiken template, spend validator) under the
-    locked PasCard surface, route-register forms. The source spend arm
+    (Cardano Foundation Aiken template, spend validator) in the PasCard
+    route register (FC01-claim record/body shape, FC04 params/purpose
+    order, FC06 strict StartsAfter). The source spend arm
     accepts key_signed(owner) OR (key_signed(beneficiary) AND
     valid_after(lock_until)) with the redeemer ignored; this surface
     has no disjunction or conditional branch that could keep both paths
@@ -39,9 +40,8 @@
     reviewer: queued *)
 
 program CardanoFoundationTemplateVesting;
-plutus v3
-purpose spending
 params Context
+purpose spending
 type VestingDatum record
   lockUntil: Integer;
   owner: PaymentKeyHash;

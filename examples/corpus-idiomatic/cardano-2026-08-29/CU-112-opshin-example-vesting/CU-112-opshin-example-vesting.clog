@@ -47,12 +47,21 @@
 % (opshin/ledger/interval.py:99-104) is the inclusive interval
 % [deadline, +inf) ("including the given time"); contains
 % (interval.py:79-83) then holds iff the range's lower bound is at or
-% after deadline — a closed bound at L gives L >= deadline, an open bound
-% at L gives L > deadline. tx_validity_start/2 yields the closed lower
-% bound t (LD-D1), so the faithful comparison is From >= Deadline: the
-% locked FC01 fixture's own inclusive spelling (fixture:19-20, CLG-07),
-% which matches this source's make_from semantics (unlike CU-041's strict
-% vodka valid_after helper).
+% after deadline — a closed bound at L gives L >= deadline, and an open
+% bound at L also gives L >= deadline (at equal limits
+% compare_lower_bound orders the closed bound first, interval.py:71-75,
+% so an open bound at exactly deadline passes). tx_validity_start/2
+% yields the closed lower bound t and maps an open bound L to L+1
+% (LD-D1), so From >= Deadline is exact for closed lower bounds and
+% rejects an infinite lower bound exactly as contains() does (the
+% relation fails); for an open lower bound it also accepts
+% open@(deadline-1), which contains() rejects — a 1 ms boundary slack
+% inherent to the locked surface, which exposes no closed/open
+% distinction (CLG-07, CLG-15), and the same slack the adabasic entry
+% records. A strict From > Deadline is NOT the fix: it would falsely
+% reject closed@deadline, which the source accepts. From >= Deadline is
+% the locked FC01 fixture's own inclusive spelling (fixture:19-20,
+% CLG-07), unlike CU-041's strict vodka valid_after helper.
 %
 % The helper functions is_after/deadline_reached are pure structure with
 % no on-chain policy of their own; the locked fixture expresses this same

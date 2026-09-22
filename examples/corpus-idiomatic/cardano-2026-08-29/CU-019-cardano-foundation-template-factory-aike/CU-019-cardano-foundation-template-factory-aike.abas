@@ -39,7 +39,7 @@ VALIDATOR Factory
     ' Option<FactoryDatum> but deliberately ignores it (_datum_opt);
     ' the decode here pins the factory datum shape and fails closed
     ' where the source would tolerate a missing or malformed datum.
-    DIM FactoryState AS FactoryDatumV1 = Ctx.Datum
+    DIM FactoryState AS FactoryDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE CreateProduct

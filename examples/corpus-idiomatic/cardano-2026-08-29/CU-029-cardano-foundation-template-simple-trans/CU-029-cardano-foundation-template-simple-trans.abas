@@ -13,22 +13,21 @@
 
 CONTRACT FamilySimpleTransfer
 TARGET PlutusV3
+USES SimpleTransferDatumV1
 
 VALIDATOR SimpleTransfer
     SPENDING CONTEXT Ctx
+    DIM TransferDatum AS SimpleTransferDatum = Ctx.Datum
 
-    ' Minimal send-funds gate: only the receiver may spend the script UTxO.
-    ' The receiver is identified by a payment key hash carried as a validator
-    ' parameter, baked into the script hash when the receiver's address is
-    ' generated, so each receiver gets a distinct address. The gate requires
-    ' that hash to appear among the transaction signatories. The source
-    ' carries no datum and no time-lock.
-    '
-    ' Capability gap: the locked surface has no validator-parameter
-    ' declaration and no sanctioned payment-key-hash constant spelling, so
-    ' the signers-membership gate cannot name its identity here. Recorded as
-    ' a capability gap; the validator fails closed rather than accept a
-    ' spend the receiver's signature has not authorized.
-    REJECT "receiver-parameter signature gate not expressible on locked surface"
+    ' Only the receiver may spend. The source bakes the receiver's
+    ' payment key hash into the script hash as a validator parameter
+    ' (simple-transfer.ak:8); the locked surface has no parameter
+    ' construct (ABA-20), so the key hash travels in the decoded
+    ' datum instead (recorded gap; FC01 reads its beneficiary the
+    ' same way). The source ignores its datum; requiring a
+    ' well-formed one is a recorded fail-closed tightening.
+    REQUIRE TransferDatum.Receiver IN Ctx.Signers
+
+    ACCEPT
 END VALIDATOR
 END CONTRACT

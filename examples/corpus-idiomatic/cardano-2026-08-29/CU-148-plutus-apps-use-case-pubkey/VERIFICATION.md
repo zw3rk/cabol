@@ -1,10 +1,10 @@
 # Verification — CU-148-plutus-apps-use-case-pubkey
 
-- date: 2026-09-22
+- date: 2026-09-23 (regenerated after pilot revise round 1)
 - surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-- canonical commands: per language below (installed route binaries; dune exec <cli> equivalent)
 - mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
-  accepted-pending-route is conferred only by senior review
+  accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
+  parsed-clean and their A3 sanction is the reviewer's call
 
 ## adabasic
 
@@ -18,7 +18,7 @@
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.cabol:37:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.cabol:37:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.cabol:37:36: Syntax error |   37 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                                    ^ | Error: Unknown keyword '0
 
 ## cardalog
 
@@ -37,6 +37,6 @@
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.pascard:42:1: error: [PC-PARSE] type expects 'type <Name> record field:Type …'
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: name: PlutusAppsUseCasePubKey | params: [Context] | body: [require-cardano; accept]

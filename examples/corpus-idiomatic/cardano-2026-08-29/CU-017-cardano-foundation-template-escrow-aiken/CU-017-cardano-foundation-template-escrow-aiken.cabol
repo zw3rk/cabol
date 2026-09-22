@@ -112,24 +112,24 @@
        VALIDATE-ESCROW.
       *
       *    A spending datum is required (Aiken: expect InlineDatum on
-      *    the spent input).
-           IF ESCROW-DATUM OF SPENDING-INFO OF SCRIPT-CONTEXT
-                   IS OMITTED
+      *    the spent input). The redeemer constructor is dispatched
+      *    inside the datum-present branch (LOCK:47-55 shape).
+           IF ESCROW-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (RD-RECIPIENT, RD-RECIPIENT-ASSETS)
+                       PERFORM VALIDATE-DEPOSIT
+                   WHEN CONSTR 1 ()
+                       PERFORM VALIDATE-CANCEL
+                   WHEN CONSTR 2 ()
+                       PERFORM VALIDATE-COMPLETE
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "ESCROW REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
            END-IF.
-      *
-      *    Dispatch on the redeemer constructor.
-           EVALUATE MATCHING REDEEMER OF SCRIPT-CONTEXT
-               WHEN CONSTR 0 (RD-RECIPIENT, RD-RECIPIENT-ASSETS)
-                   PERFORM VALIDATE-DEPOSIT
-               WHEN CONSTR 1 ()
-                   PERFORM VALIDATE-CANCEL
-               WHEN CONSTR 2 ()
-                   PERFORM VALIDATE-COMPLETE
-               WHEN OTHER
-                   REJECT BECAUSE "ESCROW REDEEMER NOT RECOGNISED"
-           END-EVALUATE.
-           ACCEPT.
       *
        VALIDATE-DEPOSIT.
       *
@@ -139,7 +139,6 @@
       *    on the single output at the script address, bundle
       *    equality, value deposited) are recorded surface limits.
            EVALUATE MATCHING ESCROW-DATUM
-               OF SPENDING-INFO OF SCRIPT-CONTEXT
                WHEN CONSTR 0 (IN-INITIATOR, IN-INITIATOR-ASSETS)
                    ACCEPT
                WHEN OTHER
@@ -153,14 +152,12 @@
       *    party. Repaying both original deposits is a recorded
       *    surface limit.
            EVALUATE MATCHING ESCROW-DATUM
-               OF SPENDING-INFO OF SCRIPT-CONTEXT
                WHEN CONSTR 0 (IN-INITIATOR, IN-INITIATOR-ASSETS)
                    VALIDATE SIGNATURE OF IN-INITIATOR
                WHEN CONSTR 1 (AC-INITIATOR, AC-INITIATOR-ASSETS,
                        AC-RECIPIENT, AC-RECIPIENT-ASSETS)
-                   IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
-                           AC-INITIATOR OR SIGNATORY OF TX-INFO OF
-                           SCRIPT-CONTEXT CONTAINS AC-RECIPIENT
+                   IF SIGNATORY CONTAINS AC-INITIATOR OR SIGNATORY
+                           CONTAINS AC-RECIPIENT
                        ACCEPT
                    ELSE
                        REJECT BECAUSE
@@ -176,12 +173,10 @@
       *    sign (neither party can force settlement). The crossed
       *    value checks are recorded surface limits.
            EVALUATE MATCHING ESCROW-DATUM
-               OF SPENDING-INFO OF SCRIPT-CONTEXT
                WHEN CONSTR 1 (AC-INITIATOR, AC-INITIATOR-ASSETS,
                        AC-RECIPIENT, AC-RECIPIENT-ASSETS)
-                   IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
-                           AC-INITIATOR AND SIGNATORY OF TX-INFO OF
-                           SCRIPT-CONTEXT CONTAINS AC-RECIPIENT
+                   IF SIGNATORY CONTAINS AC-INITIATOR AND SIGNATORY
+                           CONTAINS AC-RECIPIENT
                        ACCEPT
                    ELSE
                        REJECT BECAUSE
