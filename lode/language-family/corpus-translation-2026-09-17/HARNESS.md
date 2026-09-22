@@ -36,8 +36,11 @@ diagnostic. (Correction record: Qwen review round 1, stage0-exit dossier
 finding F-2, 2026-09-22; the first version of this table recorded `parse`
 for all five CLIs.)
 
-Each CLI produces a located `file:line:col` diagnostic on stderr and exits
-nonzero on syntax errors.
+Each CLI exits nonzero on syntax errors with a located diagnostic on stderr;
+the exact form varies — cabol/pascard/adabasic point at `line:col`, karda
+emits a `line 1, column 1-line 1, column 1` range without a file path, and
+cardalog prefixes the path with a `:1:33-1:33` range. A scripted gate should
+match per-language, not one `file:line:col` regex.
 
 ## Surface-baseline caveat (plan §2.2, checklist A6)
 

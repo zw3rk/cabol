@@ -9,7 +9,7 @@
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
       * lane: smoke-cabol
-      * reviewer: queued
+      * reviewer: qwen3.8-max/smoke-cu041-r2-review-qwen38-2026-09-22 (ACCEPT, a6 confirmed)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-041-VESTING.
        AUTHOR. "SMOKE-CABOL".

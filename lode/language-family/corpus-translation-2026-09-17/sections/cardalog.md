@@ -21,11 +21,14 @@ Cite rules as `CLG-nn` in work orders and reviews.
 1. **Locked target style — author to this.** The forms of the byte-locked fixture,
    plus authority-sanctioned supplemental forms (LD-D3 directive declarations,
    LD-D4 `pkh/1` constants, `traversal_bound/2`). Today's
-   `dune exec cardalog -- parse <file>` route still speaks the pre-lock surface and
-   rejects the locked fixture (HARNESS.md baseline 2026-09-22: exit 1 with a located
+   `dune exec cardalog -- check <file>` route still speaks the pre-lock surface and
+   rejects the locked fixture (HARNESS.md baseline 2026-09-22: exit 1 with
+   `CLOG-LC2-E-PARSE: <path>:1:33-1:33: invalid character '['`). `parse` is not a
+   cardalog subcommand (exits 1 with `unknown command "parse"` usage error, not a
    diagnostic). An artifact using locked forms that the route rejects is
    `accepted-pending-route` (checklist A6) — never downgrade it to the old surface
-   to satisfy today's route.
+   to satisfy today's route. (Correction record: Qwen round-2 review R2-F1,
+   2026-09-22 — this item originally recorded the nonexistent `parse` route.)
 2. **Pre-lock exemplars — idiom only.** The FC00–FC07 `cardalog/` files use older
    "m8-narrowing" (`:- context(Ctx).` + `script/2`, `datum/2`, …) and typed-residual
    styles pending migration; the authority records "No current CardaLog fixture uses

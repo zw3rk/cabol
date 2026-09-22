@@ -640,11 +640,14 @@ Cite rules as `CLG-nn` in work orders and reviews.
 1. **Locked target style — author to this.** The forms of the byte-locked fixture,
    plus authority-sanctioned supplemental forms (LD-D3 directive declarations,
    LD-D4 `pkh/1` constants, `traversal_bound/2`). Today's
-   `dune exec cardalog -- parse <file>` route still speaks the pre-lock surface and
-   rejects the locked fixture (HARNESS.md baseline 2026-09-22: exit 1 with a located
+   `dune exec cardalog -- check <file>` route still speaks the pre-lock surface and
+   rejects the locked fixture (HARNESS.md baseline 2026-09-22: exit 1 with
+   `CLOG-LC2-E-PARSE: <path>:1:33-1:33: invalid character '['`). `parse` is not a
+   cardalog subcommand (exits 1 with `unknown command "parse"` usage error, not a
    diagnostic). An artifact using locked forms that the route rejects is
    `accepted-pending-route` (checklist A6) — never downgrade it to the old surface
-   to satisfy today's route.
+   to satisfy today's route. (Correction record: Qwen round-2 review R2-F1,
+   2026-09-22 — this item originally recorded the nonexistent `parse` route.)
 2. **Pre-lock exemplars — idiom only.** The FC00–FC07 `cardalog/` files use older
    "m8-narrowing" (`:- context(Ctx).` + `script/2`, `datum/2`, …) and typed-residual
    styles pending migration; the authority records "No current CardaLog fixture uses
@@ -1207,13 +1210,18 @@ and translates the expressible subset faithfully (plan §3, checklist A2):
 
 ## Verification note
 
-Parse route (HARNESS.md): ``dune exec karda -- parse <file>``. At the campaign
-base commit the route still speaks the pre-lock surface and **rejects the
-locked fixture** (``dune exec karda -- parse
-test/family/locked_fc01/family_vesting_claim.karda`` exited 1, 2026-09-22,
-HARNESS.md §Baseline parse evidence). Locked-form artifacts are therefore
-verified per A6 (``accepted-pending-route`` with reproduced diagnostics), and
-re-verified at each wave's integration gate.
+Syntax route (HARNESS.md): ``dune exec karda -- check <file>``. At the
+campaign base commit the route still speaks the pre-lock surface and
+**rejects the locked fixture** (``dune exec karda -- check
+test/family/locked_fc01/family_vesting_claim.karda`` exited 1 with
+``karda syntax line 1, column 1-line 1, column 1: unexpected character``,
+2026-09-22, HARNESS.md §Baseline route evidence). `parse` is not a karda
+subcommand (exits 1 with `unknown command "parse"` usage error, not a
+diagnostic). Locked-form artifacts are therefore verified per A6
+(``accepted-pending-route`` with reproduced diagnostics), and re-verified at
+each wave's integration gate. (Correction record: Qwen round-2 review
+R2-F1, 2026-09-22 — this note originally recorded the nonexistent `parse`
+route.)
 
 
 ## pascard

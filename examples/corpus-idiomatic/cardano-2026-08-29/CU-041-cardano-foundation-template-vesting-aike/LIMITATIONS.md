@@ -11,9 +11,9 @@
    five test scenarios are preserved below as fidelity notes for the
    reviewer's traceability:
    - owner signed (alone) → accepts (clawback path, artifact lines
-     77-79);
+     76-78);
    - beneficiary signed + time ≥ lock_until → accepts (artifact lines
-     80-85);
+     79-84);
    - beneficiary signed + time < lock_until → rejects (time VALIDATE);
    - beneficiary signed alone, time not passed → rejects (same);
    - neither signed → rejects (beneficiary VALIDATE / clawback CONTAINS

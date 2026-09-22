@@ -2,9 +2,11 @@
 
 Campaign: `CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17`
 
-Selected from `corpus-idiomatic/cardano-2026-08-29/units.jsonl` (135 selected
+Selected from `corpus-idiomatic/cardano-2026-08-29/units.jsonl` (134 selected
 units; all `complete-source`, all with recorded `source_sha256`, all permissive
-licenses: MIT 77 / Apache-2.0 55 / BSD-3-Clause 2 / CC0-1.0 1). Each pick was
+licenses: MIT 77 / Apache-2.0 54 / BSD-3-Clause 2 / CC0-1.0 1; counts updated
+2026-09-22 after the Qwen round-1 re-disposition of CC-0133 moved the
+inventory from 135 to 134 units — the ten picks below are unaffected). Each pick was
 cross-checked against `catalogue-map.jsonl`: every unit below maps to exactly
 one `selected` catalogue row (row numbers 5, 17, 19, 29, 32, 41, 84, 112, 148,
 201).
@@ -29,7 +31,7 @@ each row carries in `units.jsonl`.
 | 7 | `CU-084-transaction-level-minting` | Transaction-level minting | Transaction-level validation | W0-candidate | MIT | minting | 47-line self-contained one-shot mint policy paired with a spend endpoint — the minting rung's simplest probe and an early test of Map/list support on redeemers (row note: "pilot-suitable"). |
 | 8 | `CU-201-nft-mint` | NFT mint | NFT minting | W0-candidate | MIT | minting | 28-line one-shot NFT minting policy (UTxO-consumed check + exact mint) in Helios source — second minting probe and a fifth source language; "tiny, complete, clean MIT" per its row note. |
 | 9 | `CU-019-cardano-foundation-template-factory-aike` | Cardano Foundation template — Factory (Aiken) | Factory / instance creation | W3 | MIT | multi-validator | The multi-validator rung: three coupled validators (factory state holder, one-shot UTxO-parameterized marker policy, product checking the marker) + lib + tests — marker-NFT continuity is the pattern the locked surface must coordinate. |
-| 10 | `CU-032-cardano-foundation-template-simple-walle` | Cardano Foundation template — Simple wallet (Scalus) | Wallet / authorization | W1 | MIT | native-script-era | Only native-script-era row in the entire 135-unit inventory: pubkey spends + native `Timelock.MOf` m-of-n multisig, "No Plutus contract is required" per source — mandatory pick for that ladder rung; tests the native-policy authorization rung (W1) of the locked surface. |
+| 10 | `CU-032-cardano-foundation-template-simple-walle` | Cardano Foundation template — Simple wallet (Scalus) | Wallet / authorization | W1 | MIT | native-script-era | Only native-script-era row in the entire 134-unit inventory: pubkey spends + native `Timelock.MOf` m-of-n multisig, "No Plutus contract is required" per source — mandatory pick for that ladder rung; tests the native-policy authorization rung (W1) of the locked surface. |
 
 ## Smoke unit (T-08 end-to-end template test)
 

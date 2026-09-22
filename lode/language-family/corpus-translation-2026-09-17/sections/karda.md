@@ -238,10 +238,15 @@ and translates the expressible subset faithfully (plan §3, checklist A2):
 
 ## Verification note
 
-Parse route (HARNESS.md): ``dune exec karda -- parse <file>``. At the campaign
-base commit the route still speaks the pre-lock surface and **rejects the
-locked fixture** (``dune exec karda -- parse
-test/family/locked_fc01/family_vesting_claim.karda`` exited 1, 2026-09-22,
-HARNESS.md §Baseline parse evidence). Locked-form artifacts are therefore
-verified per A6 (``accepted-pending-route`` with reproduced diagnostics), and
-re-verified at each wave's integration gate.
+Syntax route (HARNESS.md): ``dune exec karda -- check <file>``. At the
+campaign base commit the route still speaks the pre-lock surface and
+**rejects the locked fixture** (``dune exec karda -- check
+test/family/locked_fc01/family_vesting_claim.karda`` exited 1 with
+``karda syntax line 1, column 1-line 1, column 1: unexpected character``,
+2026-09-22, HARNESS.md §Baseline route evidence). `parse` is not a karda
+subcommand (exits 1 with `unknown command "parse"` usage error, not a
+diagnostic). Locked-form artifacts are therefore verified per A6
+(``accepted-pending-route`` with reproduced diagnostics), and re-verified at
+each wave's integration gate. (Correction record: Qwen round-2 review
+R2-F1, 2026-09-22 — this note originally recorded the nonexistent `parse`
+route.)
