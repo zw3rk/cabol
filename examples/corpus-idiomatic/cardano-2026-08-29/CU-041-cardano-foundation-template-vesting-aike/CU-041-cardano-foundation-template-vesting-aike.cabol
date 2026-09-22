@@ -14,7 +14,6 @@
        CONTRACT-ID. CU-041-VESTING.
        AUTHOR. "SMOKE-CABOL".
        DATE-WRITTEN. "2026-09-22".
-       SCRIPT-PURPOSE. SPENDING.
       *
       * CABOL implementation of the Cardano Foundation Aiken vesting
       * template (vesting.ak, validator vesting/spend). Time-locked

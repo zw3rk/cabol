@@ -41,3 +41,7 @@
 - Locked-surface authority:
   `lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html`
   (LD-C1..C5, LD-C7, FAM-1/FAM-2).
+
+## Revision record
+
+- Revision 1 (2026-09-22, revise round 1 per L-5): removed line 17 `SCRIPT-PURPOSE. SPENDING.` per senior review F-1 (Phase 8 LD-C3: SCRIPT-PURPOSE cannot accompany the locked tagged LINKAGE; TAG 1 is the one purpose declaration). No other change.

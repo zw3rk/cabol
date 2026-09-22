@@ -62,6 +62,11 @@
   VESTING-DATUM` (CBL-18 locked qualified form, "AT OR AFTER" = ≥).
 - `expect Some(datum) = datum_opt` ↔ `IF VESTING-DATUM IS NOT OMITTED ...
   ELSE REJECT ...` (locked exemplar guard, LOCK:47-55).
+- `else(_) { fail }` (vesting.ak lines 41-43: non-Spending ScriptInfo
+  rejects) ↔ atomic boundary rejection via `SPENDING-INFO USAGE DATA
+  TAG 1` in the artifact (line 55 after the F-1 revision; line 56
+  before it), per Phase 8 LD-C3: TAG 1 is the one purpose declaration,
+  and non-Spending purposes reject at the boundary.
 - Unused `spend` parameters `_redeemer`/`_input` are declared positionally
   (`02 REDEEMER USAGE DATA.`, `03 SPENDING-REF USAGE DATA TAG 0.`) but
   never referenced — same treatment as the exemplar (LOCK:31-38).
