@@ -5,7 +5,7 @@
   "authority_goal": "lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.goal",
   "campaign_branch": "integration/corpus-idiomatic-translation-20260917",
   "campaign_base_commit": "2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f",
-  "campaign_base_commit_note": "Plan §5 mentioned c771debd9 as the then-HEAD; the plan requires recording the actual HEAD at Stage 0, which is 2c2700dcc (includes the accepted Stage 0 exit of the locked-surface migration). All artifacts pin this commit as their surface-baseline.",
+  "campaign_base_commit_note": "Plan \u00a75 mentioned c771debd9 as the then-HEAD; the plan requires recording the actual HEAD at Stage 0, which is 2c2700dcc (includes the accepted Stage 0 exit of the locked-surface migration). All artifacts pin this commit as their surface-baseline.",
   "corpus_root": "/Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29",
   "corpus_digests": {
     "STATUS.md": "63d5ac3d193e41106ccbac69e8bd31504c06432a52f809896e6bf439d7f9e4be",
@@ -23,25 +23,73 @@
   },
   "phase8_authority_digest": "454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4",
   "t02_drift_checks": {
-    "check_locked_fc01_sources.py": "pass — locked FC01 sources match the Phase 8 authority",
-    "check_plutus_v3_abi_pin.py": "pass — Plutus V3 ABI pin matches cardano-ledger 6176e413b2be9880c23cedbdaa899f9752693b22"
+    "check_locked_fc01_sources.py": "pass \u2014 locked FC01 sources match the Phase 8 authority",
+    "check_plutus_v3_abi_pin.py": "pass \u2014 Plutus V3 ABI pin matches cardano-ledger 6176e413b2be9880c23cedbdaa899f9752693b22"
   },
   "route_baseline_observation": {
     "date": "2026-09-22",
     "note": "Corrected in Qwen review round 1 (stage0-exit dossier F-2/F-3): `parse` is a subcommand only of cabol, pascard, and adabasic; karda and cardalog have no parse subcommand (exit 1 'unknown command'), and their real syntax route is `check`, which produces located diagnostics on the locked fixtures. All five routes reject the locked FC01 surface (pre-lock routes). Acceptance checklist law A6 (accepted-pending-route) applies to artifacts using locked-surface forms; never weaken an artifact to satisfy a current route.",
     "per_language_baseline": {
-      "cabol": { "command": "dune exec cabol -- parse <file>", "exit_on_locked_fixture": 1, "diagnostic": "10:36 Error: Unknown keyword '0'" },
-      "pascard": { "command": "dune exec pascard -- parse <file>", "exit_on_locked_fixture": 1, "diagnostic": "2:5 [PASC-E2001] syntax error near unexpected token" },
-      "adabasic": { "command": "dune exec adabasic -- parse <file>", "exit_on_locked_fixture": 1, "diagnostic": "2:1 [ABAS-E2101] TARGET requires a dotted target name" },
-      "karda": { "command": "dune exec karda -- check <file>", "exit_on_locked_fixture": 1, "diagnostic": "karda syntax line 1, column 1: unexpected character" },
-      "cardalog": { "command": "dune exec cardalog -- check <file>", "exit_on_locked_fixture": 1, "diagnostic": "CLOG-LC2-E-PARSE ... 1:33 invalid character '['" }
+      "cabol": {
+        "command": "dune exec cabol -- parse <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "10:36 Error: Unknown keyword '0'"
+      },
+      "pascard": {
+        "command": "dune exec pascard -- parse <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "2:5 [PASC-E2001] syntax error near unexpected token"
+      },
+      "adabasic": {
+        "command": "dune exec adabasic -- parse <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "2:1 [ABAS-E2101] TARGET requires a dotted target name"
+      },
+      "karda": {
+        "command": "dune exec karda -- check <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "karda syntax line 1, column 1: unexpected character"
+      },
+      "cardalog": {
+        "command": "dune exec cardalog -- check <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "CLOG-LC2-E-PARSE ... 1:33 invalid character '['"
+      }
     }
   },
-  "interlocks": ["I-1", "I-2", "I-3", "I-4", "I-5", "I-6"],
+  "interlocks": [
+    "I-1",
+    "I-2",
+    "I-3",
+    "I-4",
+    "I-5",
+    "I-6"
+  ],
   "protected_files": [
     "lode/language-family/locked-surface-migration-2026-09-14/migration-ledger.json"
   ],
-  "stage0_tasks_done": ["T-01", "T-02", "T-03", "T-04", "T-05", "T-06", "T-07", "T-08", "T-09", "T-10"],
-  "stage0_tasks_open": ["T-11"],
-  "stage0_t11_status": "REVISE (qwen3.8-max round 1, 2026-09-22): blocking F-1 (CC-0133 license-gate inconsistency — re-dispositioned 135->134 units) and F-2 (HARNESS karda/cardalog parse commands nonexistent — corrected to `check`); minors F-3/F-4 applied or queued to T-25. Controller fixes applied 2026-09-22; focused re-review round 2 pending. Dossier: lode/language-family/corpus-translation-2026-09-17/reviews/stage0-exit-review-qwen38-2026-09-22/"
+  "stage0_tasks_done": [
+    "T-01",
+    "T-02",
+    "T-03",
+    "T-04",
+    "T-05",
+    "T-06",
+    "T-07",
+    "T-08",
+    "T-09",
+    "T-10"
+  ],
+  "stage0_tasks_open": [],
+  "stage0_t11_status": "EXITED 2026-09-22 \u2014 Qwen round-3 re-check ACCEPT (dossier: lode/language-family/corpus-translation-2026-09-17/reviews/stage0-exit-r3-recheck-qwen38-2026-09-22/). All round-2 corrections verified applied; counts exact (240 = 134 selected + 86 deferred + 20 excluded); scope and protection invariants intact. Pilot-dispatch gate opens; user T-18 go/no-go is the next campaign gate.",
+  "stage0_exit": {
+    "date": "2026-09-22",
+    "verdict": "ACCEPT",
+    "reviewer_model": "qwen3.8-max (xhigh, fresh context)",
+    "rounds": [
+      "r1 REVISE",
+      "r2 REVISE",
+      "r3 recheck ACCEPT"
+    ]
+  }
 }
