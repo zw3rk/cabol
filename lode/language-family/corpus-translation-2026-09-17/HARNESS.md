@@ -21,13 +21,20 @@ dune build -j 1          # builds all five CLIs (exit 0 at base commit)
 | CABOL | `.cabol` | `dune exec cabol -- parse <file>` |
 | PasCard | `.pascard` | `dune exec pascard -- parse <file>` |
 | AdaBasic | `.abas` | `dune exec adabasic -- parse <file>` |
-| Karda | `.karda` | `dune exec karda -- parse <file>` |
-| CardaLog | `.clog` | `dune exec cardalog -- parse <file>` |
+| Karda | `.karda` | `dune exec karda -- check <file>` |
+| CardaLog | `.clog` | `dune exec cardalog -- check <file>` |
 
 The executable names are the short dune public names; the dotted names
 (`cabol.pascard`, `cabol.karda`, …) are libraries, not CLIs. `dune exec
 <name>.exe` (plan §5 provisional form) does not resolve; use the short form
 above.
+
+`parse` is a subcommand of cabol, pascard, and adabasic only. Karda and
+CardaLog expose `check` as their syntax route; `dune exec karda -- parse …`
+exits 1 with `unknown command "parse"` — a usage error, not a located
+diagnostic. (Correction record: Qwen review round 1, stage0-exit dossier
+finding F-2, 2026-09-22; the first version of this table recorded `parse`
+for all five CLIs.)
 
 Each CLI produces a located `file:line:col` diagnostic on stderr and exits
 nonzero on syntax errors.
@@ -51,9 +58,19 @@ and the failure is reproduced and logged (A6). Never weaken an artifact to
 satisfy a pre-lock route. Every `accepted-pending-route` row re-verifies at
 each wave's integration gate.
 
-## Baseline parse evidence (2026-09-22, base commit)
+## Baseline route evidence (2026-09-22, base commit)
 
-`dune exec <cli> -- parse test/family/locked_fc01/family_vesting_claim.<ext>`
-exited `1` for all of cabol, pascard, adabasic, karda, cardalog, each with a
-located diagnostic (stderr captured during Stage 0; full transcripts in the
-session log, digests in `corpus-idiomatic/cardano-2026-08-29/campaign.lock.json`).
+All five routes reject the locked FC01 fixtures at the base commit, each with
+a located diagnostic (reproduced again during Qwen review round 1):
+
+- cabol `parse` — exit 1, `10:36 Error: Unknown keyword '0'` (rejects the
+  locked tagged `01 SCRIPT-CONTEXT USAGE DATA TAG 0.` LINKAGE boundary)
+- pascard `parse` — exit 1, `2:5 [PASC-E2001]` syntax error near unexpected token
+- adabasic `parse` — exit 1, `2:1 [ABAS-E2101] TARGET requires a dotted target name`
+- karda `check` — exit 1, `karda syntax line 1, column 1: unexpected character`
+- cardalog `check` — exit 1, `CLOG-LC2-E-PARSE ... 1:33 invalid character '['`
+
+An earlier version of this section claimed `parse` exits with located
+diagnostics for all five CLIs; for karda and cardalog that exit 1 was the
+`unknown command` usage error, not a syntax diagnostic (Qwen review round 1,
+finding F-2).

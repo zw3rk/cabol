@@ -393,10 +393,19 @@ paragraph — `REMARKS.` appears only in the superseded v1.0 design doc
 
 **CBL-04 — Purpose and policy identity in the header.** State
 `SCRIPT-PURPOSE. SPENDING.` / `. MINTING.` (FC00:3, FC04:6; A9 purpose
-preservation). A minting policy declares
+preservation) — EXCEPT on the locked inline tagged LINKAGE: an artifact that
+uses the locked tagged LINKAGE boundary must NOT emit `SCRIPT-PURPOSE.`
+Phase 8 LD-C3 is unconditional here: `TAG 1` on SPENDING-INFO is the one
+purpose declaration, and "SCRIPT-PURPOSE cannot accompany this linkage
+description" (the locked fixture LOCK:1-5 carries no SCRIPT-PURPOSE). On the
+locked surface, state the purpose in the A1 header banner instead
+(`* purpose: spending`) together with the TAG 1 declaration. Correction
+record: Qwen smoke review round 1 (2026-09-22, finding F-1a) — the earlier
+"DON'T drop SCRIPT-PURPOSE because LOCK omits it" clause misread why LOCK
+omits it. A minting policy declares
 `MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".` exactly as FC04:5 does.
-DON'T: hardcode a fabricated policy-id literal, or drop SCRIPT-PURPOSE
-because LOCK omits it — LOCK is byte-frozen, not a header exemplar.
+DON'T: hardcode a fabricated policy-id literal, or add SCRIPT-PURPOSE to a
+tagged-linkage artifact.
 
 ## 2. Validator / entry-point structure
 
