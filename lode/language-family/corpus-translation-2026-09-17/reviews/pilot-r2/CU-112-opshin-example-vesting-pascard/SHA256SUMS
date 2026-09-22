@@ -1,0 +1,17 @@
+77ea4be071f842c509818f8d16d89bc5e241a0e79f4d8e5ffef8b868e11109bf  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard
+9e8e7aac234bf166014b090c3a0ea5127de5909ab429789957779974249dc95e  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/SOURCE.md
+00c9610ee9a1acaeb2ced961581b6b4ae02e7e8c2ea0b5b19b3adec63910eb38  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/LIMITATIONS.md
+20129b3ce8441214f7dca26dff65caf77745ea025921e086f5cb1792a44eb6f5  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/VERIFICATION.md
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208  examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+56d9a6f09fb90762f6719d56bd4fccdc09b46ac2889b91eea3722c044fd95595  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+3a74bf63b3737c37193cccc22f9133dced75396ff79499d39d255b467a907094  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-112-opshin-example-vesting-pascard/REVIEW.md
+9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/vesting.py
+977648532c6946bde94457522c7f9bbe2bd746f76c49380599eef47a9143ab7f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/opshin/ledger/interval.py
+85ab9e9e0cf3b2b1238e5ac4ed0374be865d123510958878375445dbcc99291f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/LICENSE.txt
+a2662ee2fcd281df58a02ba14a79d8ce56c99fb8256fb354de6985e6e161362f  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r2/CU-112-opshin-example-vesting-pascard/REVIEW.md

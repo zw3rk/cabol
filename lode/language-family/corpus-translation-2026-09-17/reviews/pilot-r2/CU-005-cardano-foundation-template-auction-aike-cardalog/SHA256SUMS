@@ -1,0 +1,36 @@
+# SHA256SUMS — pilot-r2 (FINAL round) senior re-review: CU-005-cardano-foundation-template-auction-aike x cardalog
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# date: 2026-09-23; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 1554b07912d4543483148e340ef2c6b3c948974e  branch: integration/corpus-idiomatic-translation-20260917 (not switched)
+# revise commit under review: 2a316f449 (pilot revise round 1, L-5)
+# verdict: ACCEPT   a6_confirmed: true   parse_clean_confirmed: false   coverage: accepted-pending-route
+# All hashes computed this session with: shasum -a 256 <path>
+#
+## revised artifact under review (NOT modified by this review)
+a3be1e158bd8d9ab743031bc187f52b4c5b78303694edd9342103a39096d6257  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.clog
+## the round-1-reviewed bytes, recovered from git and used as the diff base (pin equality proven in REVIEW.md §6 check 2)
+e3536b42f399f25c9a30b4f804c2f7f301517e29969e61e8ebc41c3b9d4cb687  (git show 2a316f449^:<artifact>)  # = pilot-r1 SHA256SUMS pin
+## unit companions (audited as claims, none credited as proof — NOT modified)
+b6af2ace127d457cc91a12dae9cbd00a218af2cdf7bcc9d49345ee176bbce95e  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/SOURCE.md
+b9ecb5518c5e68d24d1a90db1b0654ea0ecf35c892e0865b5f00561992d93495  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/LIMITATIONS.md
+ba3c066eb0e05ea5eb471056a3d94d29a5c4abafd5d4948b4193fb9c1821e9a2  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/VERIFICATION.md
+## corpus source of record (READ ONLY, never executed, never written; 0 files modified this session)
+eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/auction/onchain/aiken/validators/auction.ak
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+## locked exemplar / style authorities / rubric (read only)
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+e3a8dcdd2edbab9465b067a83bf706cbfc2eb529e5a236fb869af0ef743194d6  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+## canonical FC CardaLog examples cited as idiom evidence (read only)
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+## published surface grammar / operator / relation-signature evidence (read only)
+c4583315cc7bd445a8247aede5aac7d83660564c6da61fde4904c79b280cd0b1  src/cardalog/syntax.mli
+a10ebd971ee56a5032b0b960b5ab110557ca0c3b81c5cb21555ba3ceef8c16c4  src/cardalog/syntax.ml
+a2f3b8e1a58d7e743d5d361f6fede78b4f0a0bd4ce7bdc99183a360a0117c544  src/cardalog/fc06_dispatch_family.ml
+## predecessor dossier (read only; hash equals the value it records for itself -> round-1 findings unmodified)
+965b5835b42f65e1f75baed4ecd1a53c402bec2a22ee39440d8edc0c506b3f08  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-005-cardano-foundation-template-auction-aike-cardalog/REVIEW.md
+## this dossier
+6ceb44b21920760261b8d0ab22332ac082519623a3d1f6b83a1d23a954b86495  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r2/CU-005-cardano-foundation-template-auction-aike-cardalog/REVIEW.md

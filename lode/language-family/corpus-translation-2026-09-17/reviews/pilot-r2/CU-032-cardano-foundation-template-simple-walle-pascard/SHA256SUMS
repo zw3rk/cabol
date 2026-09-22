@@ -1,0 +1,23 @@
+# SHA256SUMS — pilot-r2 (final round) review, CU-032-cardano-foundation-template-simple-walle × pascard
+# All hashes computed by the reviewer this session (2026-09-23, shasum -a 256).
+# Repo-relative paths are under /Users/angerman/Projects/zw3rk/cabol; the corpus path is
+# absolute (corpus root is read-only, outside the repo). The /tmp entry is the round-1-reviewed
+# artifact bytes reconstructed with `git show be17e1b92:<path>` for the correction diff.
+ba23eeee00c50abbcc58f7e15311bf1ac0cd564ab674cee7ab7f684c089037fe  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard
+5ee8b6e0931bfba5eb2b86e90830f5e2952df3ea8d4261d5e323c1e9c7594ca5  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/SOURCE.md
+46ef8c7f0d121009caac5c51ee23746a34633ca11238b9ce83d8ee62636b19be  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/LIMITATIONS.md
+de7e44a26afd37004200d9039779022f6285d667e01f5c4b7d29418d26039c16  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/VERIFICATION.md
+ba711e86dedaed0da9c4462eb6840225f7e272c086922d0ba26add33b98e1b4c  /tmp/cu032-r1.pascard
+689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/licenses/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f  examples/family/contracts/FC00-always-accept/pascard/port.pascard
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+56d9a6f09fb90762f6719d56bd4fccdc09b46ac2889b91eea3722c044fd95595  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+db1f7131522e5bed506d6d5d9f50784423cb6b16b917fd47d5142bb83d84eb51  lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.plan
+efda8e8dfd04ff823479bdf0a3716bee2f430523135146cf5e8743698e244d8d  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-032-cardano-foundation-template-simple-walle-pascard/REVIEW.md

@@ -1,0 +1,15 @@
+4ab4436c85b037037a0b9d925db4dc12a7087c519ee00db0cc1a30522a835095  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.karda
+f12e0fac03613ed051a10cd6c9be07790cde68166c5236e2c9a73b53b83816f9  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/SOURCE.md
+39139297cbb792499674e4579fc761ef0a463395eea021a3301a0de44acad122  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/LIMITATIONS.md
+48dace58e3373102f7f348c6390fd84504fa49526407eecb3544d6f2651f777f  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2d030f5f0abf5d3f5b69391b0e4ad57ff96e4421ebb6a52aff2ac99f2b297e08  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+e781a887ec439b8bbbd4308f087b4ecce8871141731a52a8148c87da26c5780c  examples/family/contracts/FC06-htlc-hashlock/karda/port.karda
+806075b4fc7c117c503b928d737adcc26da0d387824701903c0e5216bb439a66  examples/family/contracts/FC06-htlc-hashlock/karda/refund.karda
+14fea1744a7d7d713e6c0b187dbe55c39ef7b803c7a72b02d4f9f4c42df98999  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+8bda9fda7a09bcfb4bc97ca5c67e1e6f0bd642657472550afeb52bf2757946db  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-041-cardano-foundation-template-vesting-aike-karda/REVIEW.md
+88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/validators/vesting.ak
+a6c1f792d2a544900721eaa4b6cdc358e56f9bb2388f59fadb3b6d63c1314271  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/aiken.lock
+f61ac9c4f8acbc3330049d16c177b13d1809019f63ccd08152319341c9b7d852  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r2/CU-041-cardano-foundation-template-vesting-aike-karda/REVIEW.md

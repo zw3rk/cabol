@@ -1,0 +1,24 @@
+f989ee7b42fda580ac03e040358a78c5be7a44ebfe067ae99a1fa936c91948f4  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard
+ae50eb28f2cf5c17b86fb9e54852e73066f474a089005a67039b51c17097201c  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/SOURCE.md
+385d53d994becb57b146f57469a53534f8936f8387a07e20770585be9d3e90a2  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/LIMITATIONS.md
+f6ffe7b5c91b6cdb37157f0256e8f744f15f4c8305dd32864948c2bc39a86a17  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/VERIFICATION.md
+ed8f3df8810f910b1df4de61ca3f488bbcfc2a74ccd3a8d41ce706cfc9a0b191  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-019-cardano-foundation-template-factory-aike-pascard/REVIEW.md
+14ab45cc9a1066d4c405b7b5e761185cd86f6968542a86aee8bfecd3711df9dc  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-019-cardano-foundation-template-factory-aike-pascard/SHA256SUMS
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+5f6d79a0ae45bbba9f175eee84cacf7b8c6e81f26446de46e3108366d739fffd  examples/family/contracts/FC02-hello-owner/pascard/port.pascard
+2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208  examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+56d9a6f09fb90762f6719d56bd4fccdc09b46ac2889b91eea3722c044fd95595  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+db1f7131522e5bed506d6d5d9f50784423cb6b16b917fd47d5142bb83d84eb51  lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.plan
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+23f1a433ba89e950e1a34cf52618c534006e67a1abc385b99017d889451150b7  _build/install/default/bin/pascard
+14fea1744a7d7d713e6c0b187dbe55c39ef7b803c7a72b02d4f9f4c42df98999  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/factory/onchain/aiken/validators/factory.ak
+cf92647fd9b16a03a58ead1fb59f5d0db55831d15d734ff200f75274748e88d2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/factory/onchain/aiken/validators/tests/factory_test.ak
+d0ed4d5717978988af25ca92be45e02d8f5297b31c588e2898a40a8b5527dafd  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/factory/onchain/aiken/aiken.toml
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+# round-1 artifact bytes, extracted read-only via: git show be17e1b92:examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard
+3aeb209a44483b661a3d7d3d866d18772b0ffce57610be880db8e262abaa65db  /tmp/cu019-r1.pascard
