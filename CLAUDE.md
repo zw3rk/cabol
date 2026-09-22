@@ -19,6 +19,23 @@ The four supervisor decisions in `APPROVAL-PACKET.md` remain approved; the
 provider exception is now Astra-only. This does not expand API/test/artifact
 approval scope, authorize a push, lift Wave 6, or qualify PREP_CEK.
 
+## Review-provider substitution while Astra is unavailable — 2026-09-22
+
+Astra access is unavailable (user-reported 2026-09-22). The user directed
+qwen-3.8-max (Alibaba Cloud) as the review provider in Astra's place. This
+covers the queued corpus-campaign reviews (T-11 Stage 0 exit, per-artifact
+senior reviews) and, by the same direction, the queued migration reviews
+(R8 execution-order review, R8 measured results, Stage 1 exit compose review)
+that were Astra-gated. Review laws are unchanged: fresh context per review,
+reviewer never the author, verdicts ACCEPT | REVISE | REJECT with evidence,
+reviews recorded in the campaign ledgers/dossiers. Implementation and
+authoring law is unchanged (Luna under the five-language migration goal;
+session-model lanes for campaign authoring work). Dispatch reviews through
+the session's dynamic-workflow `subagent_model`
+(`qwen-alibaba-model-studio-intl/qwen3.8-max`, default reasoning xhigh) or an
+equivalent pinned-model path; do not silently fall back to the session model
+for a review that names its reviewer model.
+
 ## Completion-campaign test scheduling — 2026-09-08
 
 The supervisor directed resource control after measured host load reached
