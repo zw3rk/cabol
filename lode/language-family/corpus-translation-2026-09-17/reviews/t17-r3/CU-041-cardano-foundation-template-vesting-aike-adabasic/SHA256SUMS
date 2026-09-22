@@ -1,0 +1,57 @@
+# SHA256SUMS — T-17 round-3 focused re-review, cell CU-041-cardano-foundation-template-vesting-aike x adabasic
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; date 2026-09-23
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 612ea66c2
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger files (coverage.jsonl, review-log.jsonl, STATUS.md) are pinned as READ; integration may rewrite them after this review (expected drift).
+#
+# --- pre-change state (annotation, not a repo path) ---
+# git show 27ccab319:examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.abas
+#   sha256 27af14d39ccf0e972eeca20011c936a6dbb22476ede134a460bef9cb210f5e35  (== pilot-r1/CU-041-...-adabasic/SHA256SUMS:1 and pilot-t17/SHA256SUMS:37)
+#   materialized to /tmp/cu041-pre.abas for the prescribed diff and parse comparison; parses exit 1, ABAS-E2101 at :14:1 (identical to post-change)
+# git show 27ccab319:examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/LIMITATIONS.md
+#   materialized to /tmp/cu041-lim-pre.md; diff vs current = one hunk adding the restored '## cabol' section (F-3); adabasic section byte-identical
+# external fetch (not a repo path): https://raw.githubusercontent.com/sidan-lab/vodka/0.1.23/lib/cocktail/vodka_validity_range.ak
+#   one WebFetch this session; valid_after arms (Finite(b),True)->b>t, (Finite(b),False)->b>=t, _->False; not captured to disk (write-set law)
+#
+# --- artifact and unit companions (this cell) ---
+6984daa0f5f867578a4749594d8db18f2f7ebf90218025a636acf58faf6e6b20  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.abas
+da0dd537d4fc467c50c3d770348566377c3b0da01fb83eea449705fc11e06569  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/LIMITATIONS.md
+a5a66ef4a96006d002df398be9db4667e2232723b18ed7538b87786bea7cfc44  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/SOURCE.md
+48dace58e3373102f7f348c6390fd84504fa49526407eecb3544d6f2651f777f  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/VERIFICATION.md
+#
+# --- sibling artifacts of the same unit (cross-language fence consistency, section 3.5; O-1/O-2 observations) ---
+9babbc6b312576465fda4b530cbaaaa83552e3f9a8db4b494cc4fce4453f49be  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol
+337425dd74ac04cbe99ee4b181b8e7c1416934fe62a3646890242845540ab799  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.clog
+4ab4436c85b037037a0b9d925db4dc12a7087c519ee00db0cc1a30522a835095  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.karda
+d7dda8f01f7ff4cba9fa75a157751ce7b2b106ae8d88d2e40b69375de3ab6b50  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard
+#
+# --- precedent cells (strict spelling attested for adabasic and cabol) ---
+9d0e35eb04aae3ae57c961f230385d55b3d8364fecb13e2d49c88ec684bc81c9  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.abas
+1c951fafc6339a0210a6eb24bc09ef2a13328d0b7baf01a8dc4e53cf3628bb94  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+#
+# --- locked surface / language authority ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+61676010d00ea3c7e5f8c5d10de3ef2c27c8be3130a44787339a447309945b6c  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+e3a265d59c4bfdfb68c7238d8696af4776a49192362209c3d976ec9fbb7aa9be  lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json
+a333b1130eb004c8d3b171b3f3f0c564fddedb4e52eab70e2f8dc978802dda67  src/adabasic/syntax_ast.ml
+53abcdcd6d9f9a7460b17c9aa37231269af759c709d4eb529af1bfcf8ff0f143  src/adabasic/syntax_expression_parser.ml
+5ab55dad74752a50c8dff86bc5ba90af87580e709c5ca2c8b7fdf36f82c4948d  src/adabasic/basic_check.ml
+5096868e281600aeb5ba1f09c1188726d8a57da016a5c67d4cd200508acf5ba7  src/adabasic/basic_eval.ml
+# test/family/locked_fc01/family_vesting_claim.abas == campaign.lock.json locked_fixture_digests pin 964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9 (fixture unmodified)
+#
+# --- prior dossiers and campaign registries (read-only) ---
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+7b5fe23dc0e0cfe6638fcb18ef698406620f1bc1bf902b00048bd49ecb125c7a  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-041-cardano-foundation-template-vesting-aike-adabasic/REVIEW.md
+b9a2c88c13e3064c3416b4774902d1e3a970099ab6f794744e3dd1c84a43b238  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+364ffc613c780cbded3fafc7cd01a0196bfb5452001c9ee1acc6c97835daa0a2  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+e04abc8ce3a637d6e3ac6a3b58086699e151de5f36f10427ec05f519e92297ee  corpus-idiomatic/cardano-2026-08-29/STATUS.md
+14fea1744a7d7d713e6c0b187dbe55c39ef7b803c7a72b02d4f9f4c42df98999  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+#
+# --- corpus source of record (read + hashed only, never executed; absolute paths under campaign.lock.json corpus_root) ---
+88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/validators/vesting.ak
+2339cc6c2662c61849cf238706bb835d89a21386ee37a65857c7fd305f327d5a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/aiken.toml
+a6c1f792d2a544900721eaa4b6cdc358e56f9bb2388f59fadb3b6d63c1314271  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/aiken.lock
+4142f487686c1b18ce9b4a5d66ead4ac88c0ac9c90111bb9e5b1e843a70f5da3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/offchain/meshjs/vesting.ts
+e4fccb1485851f943b1f13f583409f72bc981b88f8cdf7df3efb82e9470fdbc0  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/offchain/pycardano/vesting.py
+# vesting.ak sha256 88fa5bb1... == artifact header :6, SOURCE.md:9, and the review ask's stated pin

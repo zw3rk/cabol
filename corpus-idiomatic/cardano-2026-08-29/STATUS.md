@@ -27,11 +27,15 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
-  blocking findings, ALL applied: F-1/F-2 CU-041 cabol+adabasic validity re-spelled strict
-  (vodka 0.1.23 verified semantics; focused round-3 re-review of those two cells queued before W1),
-  F-3 CU-041 unit docs restored the cabol section, F-4 CU-084 pascard state corrected to
-  `accepted` (r1 reviewer's explicit ruling; **corrected tallies: 9 parse-clean / 41
-  pending-route**), F-5 CU-017 pascard ABI position-shift consequence recorded.
+  blocking findings, ALL applied and DISCHARGED: F-1/F-2 CU-041 cabol+adabasic validity re-spelled
+  strict (vodka 0.1.23 semantics verified independently three times; round-3 focused re-review:
+  cabol **ACCEPT**, adabasic REVISE on a documentation-only finding whose exact prescribed text was
+  applied verbatim — reviewer calibration: ACCEPT-equivalent), F-3 CU-041 unit docs restored the
+  cabol section, F-4 CU-084 pascard state corrected to `accepted` (r1 reviewer's explicit ruling;
+  **tallies: 9 parse-clean / 41 pending-route**), F-5 CU-017 pascard ABI position-shift consequence
+  recorded. T-17's cross-cell inconsistency finding is closed: all five CU-041 cells now read the
+  fence strictly. New in-corpus corroboration found in round 3 (the pinned tree's own off-chain
+  drivers state the strict requirement: meshjs vesting.ts:217,219; pycardano vesting.py:452,474).
 - T-17 adjudications adopted: header `purpose:` records the artifact's own entry purpose (S-3);
   time-fence mapping must be pinned PER HELPER in STYLE-GUIDE v1.1 (13/15 cells were correct;
   the two wrong cells sit in the W0 exemplar unit); PasCard has FOUR accepted shell arrangements —
