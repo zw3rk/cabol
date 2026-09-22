@@ -1,0 +1,62 @@
+# LIMITATIONS — CU-148-plutus-apps-use-case-pubkey
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## adabasic
+
+- Source validator is parameterized by PaymentPubKeyHash (mkTypedValidatorParam, PubKey.hs:47-52); the locked surface has no validator-parameter construct (style-guide ABA-20 gap table), so the key hash travels in the datum field Owner - boundary deviation, accept condition unchanged.
+- Source datum is unit () (PubKey.hs:44-45); translated datum PubKeyDatum carries one field Owner AS PaymentKeyHash - consequence of the parameter-to-datum move above.
+- Off-chain lock flow (Constraints.mustPayToTheScriptWithDatumInTx :79, mkTxConstraints/submitUnbalancedTx :81-82, awaitTxConfirmed :84, script-output ref discovery :85-87) is PAB client monad code with no on-chain locked-surface counterpart - not translated.
+- Chain-index sync workaround (awaitChainIndexSlot polling loop and TipAtGenesis handling, :111-132, and the source TODO block :92-110) is off-chain client code - not translated.
+- PubKeyError variants (ScriptOutputMissing, MultipleScriptOutputs, PKContractError, :54-59) are client-side error types - not translated; the on-chain surface fails via failed REQUIRE only.
+
+Lane uncertainties for the reviewer: Schema module PubKeyDatumV1 (field Owner: PaymentKeyHash) follows the landed lanes' <Noun>DatumV1 convention (AuctionDatumV1, EscrowDatumV1, FactoryDatumV1); whether the controller's schema registry needs a matching entry is outside this lane. Name choices CONTRACT PlutusAppsPubKey / VALIDATOR Spend / local SpendDatum / field Owner are ABA-17 judgment calls a reviewer may relabel freely (validator name has no ABI effect, LD-A3). The parse route (dune exec adabasic -- parse) was NOT run - the ask forbids running parsers or compilers; locked-surface conformance was checked only by fixture/authority cross-reference, so the artifact stands accepted-pending-route pending the controller's parse run and the queued senior review (A5/A6).
+
+## cabol
+
+- Validator parameter moved into datum: source parameterizes mkValidator by PaymentPubKeyHash (PubKey.hs:38-39, 47-52); the locked surface has no parameterized-validator construct, so AUTHORIZED-PKH is carried in the spending datum (CBL-25/26 gap).
+- Datum shape changed: source datum is unit () with no policy content (PubKey.hs:44-45); replaced by the pkh-carrying PUBKEY-DATUM (consequence of the parameter move).
+- Added omitted-datum guard: IF PUBKEY-DATUM IS NOT OMITTED ... ELSE REJECT has no source counterpart (compile-time key; unit datum always inline) - carrier necessity, not a strengthening of the signer check.
+- Off-chain contract machinery untranslated: tx build/submit (mustPayToTheScriptWithDatumInTx, mkTxConstraints, adjustUnbalancedTx, submitUnbalancedTx, PubKey.hs:76-82), awaitTxConfirmed (:84), produced-output ref filtering (:85-87), unspentTxOutFromRef (:114) and the PubKeyError taxonomy (:54-64) are PAB client-side with no on-chain cabol surface.
+- awaitChainIndexSlot chain-index sync polling (:119-132) is off-chain only; untranslated.
+- typedValidator/wrap untyped-validator wrapping (:47-52) is compile-time parameterization machinery, not policy; untranslated.
+
+Lane uncertainties for the reviewer: Purpose token classified spending from the typed-validator shape (datum, redeemer, ScriptContext) and mustPayToTheScriptWithDatumInTx usage (PubKey.hs:44-45, 79); the module names no purpose explicitly. Kept the OPTIONAL datum + IS NOT OMITTED guard to match LOCK/CU-041/CU-112 for SpendingScript's Maybe Datum even though the source's unit datum is always inline-present; the resulting REJECT branch is recorded as a deviation. Chose the full positional boundary declaration over a trimmed one because position is the encoding (CBL-09). Parse was NOT run (ask forbids parsers/compilers; controller verifies); locked forms are expected pending-route per style-guide A6.
+
+## cardalog
+
+- Validator-parameter key has no literal in the source; translated as a 56-zero pkh/1 instantiation placeholder fact (CU-029 disposition) — each deployment instantiates a distinct program
+- Off-chain PAB driver pubKeyContract (lock/submit/awaitTxConfirmed, PubKey.hs:66-116) has no on-chain locked-surface counterpart; not translated (off-chain scaffolding)
+- Chain-index sync workaround awaitChainIndexSlot (PubKey.hs:118-132) is off-chain indexer logic; not translated
+- PubKeyError/AsPubKeyError (PubKey.hs:54-64) is an off-chain error type; no on-chain counterpart
+- mkUntypedValidator wrapping and mkTypedValidatorParam boilerplate (PubKey.hs:48-52) are Plutus compiler wiring with no cardalog counterpart
+- Datum slot named ignore admits a missing datum whereas the source lock always attaches the unit datum; acceptance unchanged (datum never read)
+- Locked-surface schema module cardano_plutus_v3 not yet a resolvable product at base commit; artifact is accepted-pending-route (A6), no check run per ask (controller verifies)
+
+Lane uncertainties for the reviewer: Two disposition choices rest on sibling precedent rather than locked-fixture attestation, both flagged in the artifact header for the queued senior review: (1) the parameterized key as a 56-zero pkh/1 placeholder fact follows CU-029's recorded disposition, since no CLG-10-compliant literal exists in the source; (2) the datum slot is a named ignore (_Datum) admitting present-or-absent, although the source's lock always attaches the unit datum (mustPayToTheScriptWithDatumInTx (), PubKey.hs:79) — acceptance is unchanged because the validator never reads it, but a just(unit) spelling has no attested constructor. Purpose header token is 'spending' (validator guards spending; off-chain code mints nothing).
+
+## karda
+
+- No locked validator-parameter form (authority 1267-1269): the source's PaymentPubKeyHash instance parameter is relocated into the spending datum (PubKeyDatum.owner) — key chosen per lock-up instead of at script creation.
+- The per-key distinct-script-address deployment property of typedValidator pk does not survive that relocation.
+- Source's () datum replaced by a required-Just PubKeyDatum: a spend now requires a decodable datum on the spent UTxO where the source required none (datum-less spending unattested, KRD-15.3).
+- No frozen PKH identity-literal spelling on the locked surface (KRD-15.1) — the root cause forcing the parameter relocation.
+- Off-chain client (pubKeyContract lock-tx build/submit/confirm await, awaitChainIndexSlot chain-index sync polling, PubKeyError sum type) has no on-chain representation; only the on-chain validator subset is translated.
+- Introduced datum field name `owner` and require message `unauthorized` (source parameter anonymous, Bool validator has no failure text).
+- Parse gate not run by this lane (L-4/A5): controller must verify accepted-pending-route; the base-commit route rejects locked forms (karda.md verification note, lines 239-252).
+
+Lane uncertainties for the reviewer: PubKeyDatumV1 is named, not present as a repo file — same status as the fixture's VestingDatumV1 (surface library module per LD-K3's implementation contract, authority lines 943-954); its constrType definition is stated in the artifact header. Datum field name `owner` and require message `unauthorized` are introduced: the source parameter is anonymous (pk') and its Bool validator carries no failure text. Lane-independence note (L-1): while gathering authorities I also read sibling artifacts CU-029/CU-112 karda (importer+relocation precedents); my deviation analysis was derived from the authorities and coincides with CU-029's. Parse gate not run (barred by work order and L-4) — controller verifies per A5/A6; the base-commit route rejects locked forms per karda.md verification note.
+
+## pascard
+
+- Validator parameter PaymentPubKeyHash (typedValidator, PubKey.hs:47-52) has no script-parameter form on the locked surface: it became the sole datum field PubKeyDatum.owner (intentional deviation, CU-032 precedent).
+- Source datum () replaced by the one-field PubKeyDatum record hosting the former parameter (datum-ABI deviation; forced by the parameter translation).
+- No key-hash literal invented: key selection moves from validator configuration to output-datum configuration.
+- Off-chain pubKeyContract driver (lock via mustPayToTheScriptWithDatumInTx, adjustUnbalancedTx/submitUnbalancedTx, awaitTxConfirmed, script-output-ref selection, PubKey.hs:68-116) untranslated: wallet/PAB host effects, no I/O on this surface (PAS-15(14)).
+- awaitChainIndexSlot chain-index sync polling (PubKey.hs:119-132) untranslated: off-chain PAB indexing workaround, not on-chain policy.
+- PubKeyError variants ScriptOutputMissing/MultipleScriptOutputs/PKContractError (PubKey.hs:54-59) untranslated: client error plumbing, not policy.
+- Parse gate `dune exec pascard -- parse` NOT run (ask forbids running parsers/compilers); expected-parse status rests on route-register forms, unverified here.
+
+Lane uncertainties for the reviewer: Field name `owner` (rather than `pk`) follows the CU-032 precedent for the identical allowed-spender role; the source names it only pk'. The datum ABI is doubly deviated (unit datum -> one-field datum hosting the former validator parameter); the only alternative on this surface, a typed const literal, would require fabricating a key hash, which this lane treats as forbidden. Purpose `spending` is inferred from the module's role (typed validator over mustPayToTheScriptWithDatumInTx script outputs) - the source declares no purpose explicitly. Parse gate not run: the ask forbids running parsers; the artifact uses route-register forms (like CU-032/CU-041) that the style guide expects to parse, but the parse check is the controller's.

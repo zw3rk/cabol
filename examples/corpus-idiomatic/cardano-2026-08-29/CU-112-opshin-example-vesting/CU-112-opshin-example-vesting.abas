@@ -1,0 +1,41 @@
+' unit-id: CU-112-opshin-example-vesting
+' corpus-row: CC-0112
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/vesting.py
+' source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cc-0112-adabasic
+' reviewer: queued
+CONTRACT OpShinVesting
+TARGET PlutusV3
+USES VestingDatumV1
+
+VALIDATOR Claim
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+
+    ' The source asserts a Spending purpose and resolves the datum of
+    ' its own spent UTxO (own_spent_utxo, resolve_datum_unsafe); the
+    ' SPENDING CONTEXT line and the typed DIM above enforce both: a
+    ' non-Spending purpose rejects at the purpose line, a missing or
+    ' malformed datum rejects at the DIM. The source carries no
+    ' redeemer, so no CASE is needed.
+    '
+    ' The beneficiary must sign, and the deadline must have passed.
+    ' OpShin checks contains(make_from(deadline), validity_range):
+    ' the whole validity range must occur at or after the deadline,
+    ' so every possible execution time is past the deadline. The
+    ' helper predicates of the source (signed_by_beneficiary,
+    ' is_after, deadline_reached) are inlined into the REQUIREs
+    ' below; a failed REQUIRE rejects as the assert messages
+    ' "beneficiary signature missing" / "deadline not reached" do.
+    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

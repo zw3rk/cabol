@@ -1,0 +1,68 @@
+/ unit-id: CU-148-plutus-apps-use-case-pubkey
+/ corpus-row: CC-0148
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+/ source-sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cc-0148-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Pay-to-pubkey output implemented as a Plutus contract (plutus-apps use
+/ case PubKey), translated onto the locked Karda surface. The source's
+/ entire on-chain validator is one check -- mkValidator pk _ _ p =
+/ txSignedBy (scriptContextTxInfo p) (unPaymentPubKeyHash pk): the
+/ spending transaction must be signed by the payment-key hash baked into
+/ the typed validator instance. The datum is () and the redeemer is ();
+/ the validator ignores both.
+/
+/ Mapping: the raw ScriptContext decode, the required-Just datum
+/ handling, and the Boolean-to-Unit conversion are boundary work the
+/ spendingValidator combinator owns (purpose stated at the call site).
+/ txSignedBy over the instance parameter is expressed as membership in
+/ the checked TxInfo signatory list.
+/
+/ The locked Karda surface has no validator-parameter form and no frozen
+/ identity-literal spelling (an open decision), while the
+/ spendingValidator combinator always requires a Just datum of a stated
+/ type. The parameter therefore travels as the single PubKeyHash field
+/ of the decoded spending datum instead of a script parameter.
+/ PubKeyDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares PubKeyDatum as
+/ constrType tag 0 with the single field owner of type
+/ PlutusV3.PubKeyHash. A spend here additionally requires that datum on
+/ the spent UTxO, where the source carried a () datum -- a recorded
+/ deviation forced by the surface. The per-key distinct-script-address
+/ deployment property of typedValidator pk does not survive this
+/ relocation: the key is chosen per lock-up instead of at script
+/ creation.
+/
+/ The source module also ships wallet-side client code -- pubKeyContract
+/ builds and submits the locking transaction, awaits confirmation, waits
+/ for chain-index sync (awaitChainIndexSlot), and reports PubKeyError.
+/ The locked surface expresses on-chain validators only, so that client
+/ machinery has no representation here; the on-chain validator subset is
+/ translated faithfully.
+
+imports:`PlutusV3`PubKeyDatumV1;
+
+/ Pure business logic receives checked TxInfo and PubKeyDatum values.
+pubKeyLogic:{[tx;datum]
+  / Signature gate (Haskell: txSignedBy over the instance parameter):
+  / the payment-key hash must be among the transaction signatories.
+  require["unauthorized";(datum`owner) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence, and
+/ datum type. The source's () datum and () redeemer stay at the boundary.
+compiledValidator:PlutusV3.spendingValidator[
+  PubKeyDatumV1.PubKeyDatum;
+  pubKeyLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

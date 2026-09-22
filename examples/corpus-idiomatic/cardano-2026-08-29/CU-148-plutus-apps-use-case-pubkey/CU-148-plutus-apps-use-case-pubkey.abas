@@ -1,0 +1,43 @@
+' unit-id: CU-148-plutus-apps-use-case-pubkey
+' corpus-row: CC-0148
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+' source-sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cc-0148-adabasic
+' reviewer: queued
+CONTRACT PlutusAppsPubKey
+TARGET PlutusV3
+USES PubKeyDatumV1
+
+VALIDATOR Spend
+    SPENDING CONTEXT Ctx
+    DIM SpendDatum AS PubKeyDatum = Ctx.Datum
+
+    ' The source (plutus-apps PubKey.hs) is a "pay-to-pubkey" output
+    ' shaped as a Plutus contract: its spending validator mkValidator
+    ' accepts exactly when the spending transaction is signed by the
+    ' payment key hash the validator was compiled against
+    ' (V2.txSignedBy). Membership in Ctx.Signers is that same check
+    ' on the locked surface.
+    '
+    ' The source carries the key hash as a validator parameter over a
+    ' unit datum and a unit redeemer. The locked surface has no
+    ' validator-parameter construct and no sanctioned identity
+    ' literal, so the key hash travels in the decoded datum instead
+    ' (recorded gap); the unit redeemer needs no CASE. The off-chain
+    ' half of the source (building and submitting the locking
+    ' transaction, awaiting confirmation, and the chain-index sync
+    ' loop) is client code with no on-chain counterpart on this
+    ' surface.
+    '
+    ' Only the holder of the key named in the datum may spend.
+    REQUIRE SpendDatum.Owner IN Ctx.Signers
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

@@ -1,85 +1,55 @@
-# LIMITATIONS — CU-041-cardano-foundation-template-vesting-aike (CABOL)
+# LIMITATIONS — CU-041-cardano-foundation-template-vesting-aike
 
-## Expressibility gaps
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
 
-1. **Aiken test harness not translated.** The source ships five `test`
-   blocks plus the `mocktail`/`cocktail` mock harness (`get_test_tx`,
-   `vesting_datum`, `mock_pub_key_hash`, `mock_utxo_ref`, lines 46-139).
-   The locked CABOL surface has no test/mock forms (CBL-24: a campaign
-   artifact is one self-contained validator file; A7 bans host-language
-   code), so only the validator (`vesting.spend`) is translated. The
-   five test scenarios are preserved below as fidelity notes for the
-   reviewer's traceability:
-   - owner signed (alone) → accepts (clawback path, artifact lines
-     76-78);
-   - beneficiary signed + time ≥ lock_until → accepts (artifact lines
-     79-84);
-   - beneficiary signed + time < lock_until → rejects (time VALIDATE);
-   - beneficiary signed alone, time not passed → rejects (same);
-   - neither signed → rejects (beneficiary VALIDATE / clawback CONTAINS
-     fails with datum present).
-   Note the first source test (`success_unlocking`, owner AND beneficiary
-   AND time all true) exercises the same clawback accept path as the
-   owner-only test; no separate artifact branch is needed.
+## adabasic
 
-2. **No boolean "is signed" condition exists; owner test uses CONTAINS.**
-   The source disjunction `key_signed(tx.extra_signatories, datum.owner)
-   or (key_signed(...) and valid_after(...))` needs a *testable* signer
-   condition, but `VALIDATE SIGNATURE OF` is statement-only (grammar
-   §5 `<validate-statement>`; CBL-17) and cannot appear in an IF
-   condition. The owner clawback test is therefore expressed with the
-   sanctioned membership condition `SIGNATORY ... CONTAINS OWNER-PKH`
-   (grammar §6 `<identifier> CONTAINS <operand>`; canonical precedent
-   `examples/family/contracts/FC03-multisig-threshold/cabol/ref.cabol:54`).
-   The beneficiary branch, being unconditional inside its ELSE, uses the
-   preferred `VALIDATE SIGNATURE OF ... USING TX-INFO OF SCRIPT-CONTEXT`
-   (CBL-17) rather than a second CONTAINS. Semantics are identical
-   (membership of the payment-key hash in the tx signatories); the mixed
-   idiom is a deliberate fidelity-preserving choice, flagged for review.
+- Source boolean OR has no locked-surface spelling (ABA-20 gap); translated as ABA-11 IF/ELSE — owner signature accepts outright, otherwise both beneficiary REQUIREs must hold; same accept/reject set.
+- Aiken valid_after inclusivity not locally verifiable (sidan-lab/vodka 0.1.23 pinned in aiken.lock but not vendored in the corpus snapshot); used fixture-normative Ctx.ValidityStart >= ClaimDatum.LockUntil (ABA-14); source tests pass under either inclusive or strict reading.
+- Non-spend purposes (source else(_) { fail }) have no locked-surface spelling; covered by the SPENDING-only purpose constraint (ABA-20 non-spending-purposes gap).
+- Datum schema not declarable in-file (TYPE declarations are pre-lock only); referenced via USES VestingDatumV1 with fields mirroring the source datum (LockUntil as PosixTime, Owner/Beneficiary as PaymentKeyHash).
+- Aiken mocktail unit tests (vesting.ak:46-139, 5 tests) are off-chain test scaffolding, not on-chain policy — not translated.
+- IF condition ClaimDatum.Owner IN Ctx.Signers composes two individually sanctioned forms (ABA-15 membership in ABA-11 IF); the composition itself is unattested on the locked surface — left for senior-review confirmation.
+- Parse route not run per lane law (ask forbids builds/parsers; controller verifies) — artifact stands accepted-pending-route per style-guide A5/A6.
 
-3. **REJECT reason literals are CABOL additions.** Aiken fails with no
-   message (`else(_) { fail }`; `expect` failure). CBL-07 requires a
-   distinct reason literal on policy rejections, so the missing-datum
-   path carries `"SPENDING DATUM IS REQUIRED"` (mirroring the locked
-   exemplar, `family_vesting_claim.cabol:54`). VALIDATE-statement
-   failures carry no literal (exemplar-sanctioned).
+Lane uncertainties for the reviewer: The vodka dependency (sidan-lab/vodka 0.1.23, cocktail/vodka_validity_range.valid_after) is pinned only in vesting/onchain/aiken/aiken.lock, not vendored in the corpus snapshot, so valid_after's exact inclusivity was not locally readable; I used the fixture-normative Ctx.ValidityStart >= spelling (ABA-14, LD-A3 closed-bound normalization), which satisfies the source tests (lower bound set to lock_until+1). The IF condition composes two individually sanctioned forms (ABA-15 membership inside an ABA-11 IF), but no locked exemplar shows IF at all — flagged for the pending senior review. Datum field types (PosixTime, PaymentKeyHash) and the USES schema field names are convention, since in-file schema declarations are a locked-surface gap; identities come from the decoded datum (ABA-16 DO-case), so no identity-literal gap arises.
 
-## Fidelity notes (policy-preserving mapping)
+## cardalog
 
-- `tx.extra_signatories` ↔ `SIGNATORY PIC X(28) USAGE PAYMENT-KEY-HASH
-  OCCURS DYNAMIC` at TxInfo position 8 (locked tagged LINKAGE, CBL-09;
-  position *is* the encoding). Dropped slots are declared `FILLER USAGE
-  DATA.` with `*>` comments — never renumbered (CBL-09 DON'T).
-- `lock_until: Int` (POSIX ms) ↔ `LOCK-UNTIL USAGE POSIX-TIME`, same
-  typed handling as the exemplar's `DEADLINE` (LOCK:43, CBL-18). The
-  source's slot-to-time caveat is off-chain concern only; no unit shift
-  is performed.
-- `owner`/`beneficiary: ByteArray` ↔ `OWNER-PKH`/`BENEFICIARY PIC X(28)
-  USAGE PAYMENT-KEY-HASH` (CBL-22; the docs' `PIC X(56)` hex convention
-  is superseded per CBL-22). `OWNER-PKH` follows `CABOL_DATA_TYPES.md:15`.
-- `valid_after(tx.validity_range, datum.lock_until)` ↔ `VALIDATE
-  TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT IS AT OR AFTER LOCK-UNTIL OF
-  VESTING-DATUM` (CBL-18 locked qualified form, "AT OR AFTER" = ≥).
-- `expect Some(datum) = datum_opt` ↔ `IF VESTING-DATUM IS NOT OMITTED ...
-  ELSE REJECT ...` (locked exemplar guard, LOCK:47-55).
-- `else(_) { fail }` (vesting.ak lines 41-43: non-Spending ScriptInfo
-  rejects) ↔ atomic boundary rejection via `SPENDING-INFO USAGE DATA
-  TAG 1` in the artifact (line 55 after the F-1 revision; line 56
-  before it), per Phase 8 LD-C3: TAG 1 is the one purpose declaration,
-  and non-Spending purposes reject at the boundary.
-- Unused `spend` parameters `_redeemer`/`_input` are declared positionally
-  (`02 REDEEMER USAGE DATA.`, `03 SPENDING-REF USAGE DATA TAG 0.`) but
-  never referenced — same treatment as the exemplar (LOCK:31-38).
-- The IF-condition line wraps across two source lines (fixed-form Area B
-  ≤ col 72). No canonical FC example wraps an IF condition (FC03 wraps a
-  PERFORM the same way); tokenization should be unaffected, but this
-  layout is flagged for the parse gate and reviewer.
-- The `source-sha256:` provenance comment line exceeds column 72
-  (unavoidable for a 64-hex digest in one line); it is a comment line in
-  the A1-mandated header block, not code.
+- Locked-surface route gap (A6): product schema modules cardano_plutus_v3 and vesting_datum_v1 are named locked-surface imports but not resolvable products at base commit 2c2700d; artifact disposition is accepted-pending-route, not downgraded to the pre-lock surface.
+- Source's Aiken property-test block (vesting.ak lines 46-139, mocktail/cocktail scaffolding) has no locked-surface test construct; only the on-chain policy is translated (tests are not on-chain code).
+- Source or{} disjunction becomes two entry clauses (CLG-08): when both legs hold, both proofs succeed; on-chain acceptance (existential over solutions, LD-D1) is preserved, but strict single-proof enumeration is a route-level concern under pending-route.
+- Boundary comparison is strict From > LockUntil (vodka valid_after semantics), intentionally differing from the locked FC01 fixture's inclusive From >= Deadline, whose source policy was inclusive; form is CLG-07-attested.
+- Datum module vesting_datum_v1 carries CU-041's three-field VestingDatum (lock_until, owner, beneficiary in source order) under the same conventional name as the fixture's two-field module; noted in the artifact header.
+- owner/beneficiary are typed ByteArray in the source but payment_key_hash in the datum schema (vkh-sized bytes), following CU-017 precedent; confirmed against the meshjs deposit building mConStr0([lockUntilMs, ownerVkh, beneficiaryVkh]).
+- Source comments (POSIX-ms vs slot-to-time sync caveat, vesting.ak lines 14-17) are explanatory, not policy; carried as the header boundary-semantics note only.
 
-## Not translated (no CABOL counterpart)
+Lane uncertainties for the reviewer: The strict boundary is grounded in sidan-lab/vodka tag 0.1.23 fetched from GitHub this session (lib/cocktail/vodka_validity_range.ak: inclusive lower_bound -> lower_bound > required_timestamp) plus repo-internal meshjs offchain comments (vesting.ts:19,217-219); the corpus checkout does not vendor the dependency. Datum module naming: vesting_datum_v1 follows sibling convention (<contract>_datum_v1) and coincides with the locked FC01 fixture's import name but carries CU-041's three-field shape; schema modules are not resolvable products at base commit, so head-schema checking is accepted-pending-route (A6). Reviewer is queued; no self-acceptance. No compiler route was run (ask forbids it; controller verifies).
 
-- `use` imports (A7: no cross-language imports / single file).
-- `pub type VestingDatum` declaration ↔ realized structurally in the
-  LINKAGE `VESTING-DATUM` record (no user-defined type alias, CBL-25).
+## karda
+
+- or{clawback, and{signed,time}} has no dyadic-or spelling on any karda surface (no | or |/ attested in any .karda file); expressed as the KRD-08 threshold-count idiom over [ownerSigned;unlocked] with pathsMet>=1 — form-level deviation, disjunctive semantics preserved.
+- [leg;leg] bracket list literal of computed Boolean legs extends FC03's attested literal-of-strings spelling (examples/family/contracts/FC03-multisig-threshold/karda/port.karda:28); expression elements unattested.
+- Source's five mocktail tests (vesting.ak:46-139) are Aiken host-side test code; the locked karda surface has no test combinator, so untranslated — the policy truth table (owner alone; beneficiary and time; otherwise reject) is preserved in-policy.
+- Datum type is not declared in the artifact (KRD-14 forbids inline declarations): imported VestingDatumV1 must carry the source's three-field constrType (tag 0; lock_until POSIXTime; owner, beneficiary PubKeyHash) outside this single file.
+- Syntax check not run: the ask forbids running parsers/compilers and the controller verifies; base-commit route rejects the locked surface (karda.md verification note), so the artifact is accepted-pending-route per A6.
+- reviewer header token left 'queued'; no self-acceptance (senior review pending).
+
+Lane uncertainties for the reviewer: 1) [beneficiarySigned;lockPassed] bracket list literal with computed Boolean expression elements extends FC03's attested literal-of-string-literals spelling (canonical array route); acceptance by the locked route is unverified — syntax check not run (ask forbids parsers/compilers; base-commit route rejects the locked surface per karda.md verification note, so A6 accepted-pending-route applies). 2) Module name VestingDatumV1 follows the CU-005/CU-017 <SourceTypeName>V1 convention but collides with the FC01 fixture module of the same name declaring a different two-field datum; the CU-041 module must declare tag 0 with lock_until (POSIXTime), owner and beneficiary (PubKeyHash). 3) A reviewer might prefer the pre-lock-attested dyadic & (FC01-FC07 examples) over the &/ reduction for the unlock conjunction; the reduction is the KRD-08-sanctioned spelling. 4) Aiken ByteArray datum fields typed as PlutusV3.PubKeyHash — the source uses them only as key_signed signatory hashes.
+
+## pascard
+
+- Owner clawback path (vesting.ak:33) dropped fail-closed: surface has no or (PAS-15(11)), no if/else (PAS-15(5)), one final accept (PAS-07), and the one-artifact work order excludes FC01-style role-named sibling files; only the beneficiary claim path (vesting.ak:35-36) is translated.
+- Redeemer stays unconstrained (source ignores _redeemer: Data, vesting.ak:25): no case dispatch invented — a fabricated OwnerReclaim/BeneficiaryClaim enum would add wire ABI the source lacks (CU-029 precedent); consequence: clawback-only txs reject.
+- Strictness: StartsAfter per pinned dep sidan-lab/vodka 0.1.23 valid_after closed-bound case (b > lock_until) and source test at lock_until+1 ms; vodka's open-bound case (b >= lock_until) is tightened by this reading.
+- Sibling discrepancy for review: CU-005 pascard read the same valid_after as StartsAfter; the reviewed CABOL CU-041 pilot used AT OR AFTER (CABOL LD-C effective-bound rule) — cross-language readings differ.
+- lock_until POSIX-milliseconds Int -> lockUntil: Integer, no unit conversion; PosixTime type unavailable (PAS-15(10)).
+- owner/beneficiary ByteArray -> PaymentKeyHash (28-byte key hashes, key_signed operands).
+- Datum field owner declared but unread — its only use was the dropped clawback path; kept in source order to preserve the datum ABI.
+- Aiken test harness (five test blocks, mocktail/cocktail, vesting.ak:46-139) untranslated (A7: no host-language code).
+- expect Some(datum) and else(_) { fail } map to the route-register datum binding and the purpose spending clause; no reject(...) form exists on this surface (PAS-07).
+- Parse gate not run — parsers/builds are forbidden to this lane; controller verifies (route-register forms expected to parse per style-guide parse-gate note).
+
+Lane uncertainties for the reviewer: Strictness of valid_after is the one judgment call: I fetched sidan-lab/vodka 0.1.23 (pinned in the vesting template's aiken.lock) cocktail/vodka_validity_range.ak — with the inclusive lower bound wallets emit, only b > lock_until passes, matching the source comment 'once lock_until passes' and its lock_until+1 ms test, hence StartsAfter. But vodka's open-bound case (exclusive t accepts at t >= lock_until) is tightened by that reading, and sibling lanes disagree: CU-005 pascard used StartsAfter for the same helper while the reviewed CABOL CU-041 pilot used AT OR AFTER under CABOL's own LD-C effective-bound rule. Flagging for the senior review to confirm the pascard reading and cross-lane consistency. Second: I chose the recorded clawback gap (CU-017-style fail-closed) over a fabricated two-constructor redeemer dispatch, which CU-029's ignored-redeemer precedent argues against; review may prefer the other trade-off.

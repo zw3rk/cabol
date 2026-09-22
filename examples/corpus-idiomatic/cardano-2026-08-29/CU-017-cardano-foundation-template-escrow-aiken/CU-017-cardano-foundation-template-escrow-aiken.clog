@@ -1,0 +1,64 @@
+% unit-id: CU-017-cardano-foundation-template-escrow-aiken
+% corpus-row: CC-0017
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: escrow/onchain/aiken/validators/escrow.ak
+% source-sha256: b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cc-0017-cardalog
+% reviewer: queued
+
+:- module(cu017_cardano_foundation_template_escrow_aiken, [escrow/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(escrow_datum_v1).
+
+:- plutus(v3).
+:- export_validator(escrow/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% CU-017 escrow — two-party asset swap with recipient opt-in (Cardano
+% Foundation Aiken template, spend validator) as one CardaLog Horn program.
+% Source datum: Initiation[initiator, initiator_assets] and
+% ActiveEscrow[initiator, initiator_assets, recipient, recipient_assets],
+% carried here by the escrow_datum_v1 constructors initiation/2 and
+% active_escrow/4. The source party fields are Addresses that the validator
+% reduces with address_pub_key/1 (expect-Some fails unless each is a plain
+% pubkey address), so the datum module types them as payment key hashes.
+% Source redeemer: RecipientDeposit[recipient, recipient_assets],
+% CancelTrade, CompleteTrade. The locked surface exposes no redeemer
+% relation, so the three legs cannot be discriminated; they are translated
+% fail-closed per datum variant. The initiation clause keeps the
+% CancelTrade condition (initiator signs; the RecipientDeposit leg required
+% no signature, so a deposit is over-constrained here). The active_escrow
+% clause keeps the CompleteTrade condition (both parties sign; the
+% CancelTrade leg accepted either signature alone). All value conditions
+% (deposited bundles, repayments, crossed swap amounts) and the
+% own-input/own-output isolation checks have no locked-surface relation and
+% are recorded gaps. The source has no validity-interval constraint; none
+% is added.
+% The head exposes the complete outer V3 path used by this validator; the
+% two clauses dispatch on the escrow datum variant.
+escrow(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(initiation(Initiator, _InitiatorAssets)))
+    )
+) :-
+    tx_signer(TxInfo, Initiator).
+
+escrow(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(active_escrow(Initiator, _InitiatorAssets,
+                                           Recipient, _RecipientAssets)))
+    )
+) :-
+    tx_signer(TxInfo, Initiator),
+    tx_signer(TxInfo, Recipient).

@@ -1,0 +1,95 @@
+% unit-id: CU-019-cardano-foundation-template-factory-aike
+% corpus-row: CC-0019
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: factory/onchain/aiken/validators/factory.ak
+% source-sha256: da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cc-0019-cardalog
+% reviewer: queued
+%
+% Stateful factory (source factory.ak, spend validator): the factory UTxO
+% holds a FACTORY_MARKER NFT under the factory_marker_policy parameter and
+% its FactoryDatum tracks the set of authorised product policy ids.
+% CreateProduct is the only transition: the owner signs, the marker
+% continues into exactly one output at the factory address, the product
+% token is minted once, and the continuing output's inline FactoryDatum
+% gains the product policy id. The source never reads the spent datum (its
+% _datum_opt is ignored) and states no validity-interval constraint; none is
+% added.
+%
+% Validator parameters: the source is applied at script creation with
+% owner: VerificationKeyHash and factory_marker_policy: PolicyId. The locked
+% surface has no validator-parameter syntax, so the applied owner is the
+% extension of the deployment relation factory_owner/1 (CLG-10
+% constant-fact pattern; values fixed at deployment, no fabricated hex
+% literals). The marker policy parameter feeds only value-shape checks that
+% have no attested relation, so it has no cardalog call site here; both
+% parameters are recorded limitations of this unit.
+%
+% This locked-surface translation carries the expressible subset: the
+% spending head with the spent datum option left uninspected (the schema
+% still checks the position completely, LD-D1), CreateProduct (Constr 0)
+% redeemer tag selection, and the owner-signs check. The own-input lookup
+% and marker check (find_input + has_nft_strict), the exactly-one continuing
+% output at the factory address carrying the marker (outputs_at |>
+% outputs_with), the mint check (exactly one product_id token of quantity 1
+% under product_policy_id), the continuing output's inline FactoryDatum
+% decode, and the products-list membership (list.has) have no attested
+% relations; they are recorded capability gaps (CLG-15), never silent
+% drops. The redeemer payload (product_policy_id, product_id) feeds only
+% those gapped checks, so no head pattern binds it (CLG-15 redeemer-payload
+% gap). Any other script purpose fails (source else(_) -> fail); here that
+% is ordinary clause failure of the spending_script head (LD-D1). The tag
+% dispatch follows the FC05/FC06 pre-lock idiom (CLG-08, CLG-09) and is
+% pending-route on the locked surface.
+
+:- module(cu019_cardano_foundation_template_factory_aike, [factory_create_product/1]).
+:- use_module(cardano_plutus_v3).
+% factory_datum_v1 carries the source FactoryDatum (products list); its
+% decode is only reachable through the gapped continuing-output checks, so
+% no head pattern uses it here.
+:- use_module(factory_datum_v1).
+
+:- plutus(v3).
+:- export_validator(factory_create_product/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% CreateProduct is the sole constructor of FactoryRedeemer, hence Constr 0.
+% factory_owner/1 is a signer test over the deployment-applied owner keys,
+% so it consumes a key: in and semidet (LD-D3).
+:- predicate(create_product_tag/1).
+:- argument(create_product_tag/1, 1, integer, in).
+:- determinism(create_product_tag/1, semidet).
+:- predicate(selected_create_product/1).
+:- argument(selected_create_product/1, 1, integer, out).
+:- determinism(selected_create_product/1, semidet).
+:- predicate(factory_owner/1).
+:- argument(factory_owner/1, 1, payment_key_hash, in).
+:- determinism(factory_owner/1, semidet).
+
+create_product_tag(0).
+
+selected_create_product(Action) :-
+    tx_redeemer_constr(Action),
+    create_product_tag(Action).
+
+% The head exposes the complete outer V3 path used by this validator. The
+% spent datum option stays a named underscore exactly as the source ignores
+% it (_datum_opt: Option<FactoryDatum>): the schema still validates the
+% position completely (LD-D1), a non-Spending purpose fails the head match,
+% and binding just(factory_datum(...)) here would wrongly require a present,
+% well-formed spent datum the source never demands.
+factory_create_product(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _OwnDatum)
+    )
+) :-
+    selected_create_product(Action),
+    tx_signer(TxInfo, Owner),
+    factory_owner(Owner).

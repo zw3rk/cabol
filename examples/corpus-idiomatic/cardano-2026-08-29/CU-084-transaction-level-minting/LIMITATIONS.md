@@ -1,0 +1,76 @@
+# LIMITATIONS — CU-084-transaction-level-minting
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## adabasic
+
+- Source is a library of two functions, not a validator; FUNCTION definitions are unattested on the locked surface (ABA-20), so the artifact renders the pattern's spending-validator integration point as one SPENDING validator (intentional deviation).
+- MINTING purpose has no locked-surface spelling (only SPENDING CONTEXT is sanctioned, LD-A3; ABA-20 table), so the coupled minting endpoint cannot be written; header records spending per the source's primary documented use.
+- validate_mint's redeemer-pair lookup (list.at + expect Some at mint_redeemer_index) is inexpressible: no redeemers-list context projection is sanctioned (ABA-08) and no indexed list access exists.
+- ScriptPurpose equality (rdmr_pair.1st == Mint(mint_script_hash)) is inexpressible: no script-purpose value or comparison exists on the locked surface.
+- Mint inspection (assets.tokens under the policy; dict.is_empty non-emptiness of validate_mint_minimal) is inexpressible: value/mint predicates are pre-lock only (ABA-20).
+- No spelling for the script's own policy id (mint_script_hash): FAM-2 forbids hashing a label to invent an identity and no self-policy-id accessor is sanctioned.
+- The higher-order mint_validator callback (arbitrary per-policy mint logic run once) cannot exist: no FUNCTION/closure on the locked surface; its delegated policy is unrepresented.
+- The validator fails closed (unconditional REJECT) where the source dynamically verifies the spend/mint coupling - a fail-closed rendering, not a semantic-equivalence claim.
+- Both source functions collapse into one validator's owed-policy comments; validate_mint_minimal gets no separate entry, consistent with the source doc presenting it as a minimal variant of validate_mint.
+
+Lane uncertainties for the reviewer: purpose token recorded as 'spending': the source couples spending and minting and its functions serve both endpoints, but its doc names the spending validator as primary use; sibling CU-019 set the precedent of 'spending' for a spend+mint source. Reviewer may want minting noted alongside. Bare unconditional REJECT (no SELECT CASE REDEEMER) chosen because the source defines no redeemer variants to select; matches CU-029/CU-032. Whether the pre-lock parse route accepts a validator without USES/DIM is unverified: this lane ran no parser or build (forbidden by the ask), so route verification is the controller's per checklist A5/A6.
+
+## cabol
+
+- validate_mint's redeemer-position check (redeemers[mint_redeemer_index].1st == Mint(mint_script_hash)) is not translated: no runtime positional indexing of a dynamic list, no ScriptPurpose value construction, no Data equality form on the locked surface (CBL-25).
+- validate_mint's delegation to the higher-order mint_validator(redeemer, tokens) callback is not translatable: no parameterized subroutines (CBL-25); the arbitrary policy executes at the coupled minting endpoint, outside this single-entry artifact.
+- validate_mint_minimal's dict.is_empty is expressed as outer-level key presence under the coupled policy (serializers emit no empty inner token maps); inner-map iteration is not expressible — PERFORM VARYING IN MAP requires a declared MAP-OF item, not a loop-bound value (transform_perform.ml:558-560).
+- mint_script_hash is instantiated as a WS constant with the FC04 TO_BE_FILLED_BY_COMPILER placeholder: spending validators have no CURRENT-POLICY-ID binding (transform.ml:4830) and CBL-04 bans fabricated policy-id literals.
+- MAP-OF data clause and PERFORM VARYING K,V IN MAP are implemented compiler surface but unexercised by LOCK/FC00-FC07 — flagged for the queued senior review (W0 pilot note designates CU-084 as the map/list probe).
+- Source prose says 'non-zero amount' while the code checks key presence (dict.is_empty); the artifact follows the code.
+- purpose: spending — both source functions run inside the spending validator (source lines 18-20); the coupled minting endpoint is not part of this artifact, though campaign W0 classifies the corpus row's rung as minting.
+- SPENDING-DATUM declared plain USAGE DATA (any Data, Nothing or Just) rather than LOCK's OPTIONAL TAG 0, because the pattern's spend logic carries and checks no datum (Aiken Spend(_, Option<Data>), unused).
+
+Lane uncertainties for the reviewer: Parser/compiler not run (interlock: controller verifies); lowering claims are from reading: parser.mly:421,463-470 (MAP-OF clause), parser.mly:1712-1721 (PERFORM VARYING K,V IN MAP), transform.ml:4202-4218 (map_fields recursion into subordinates), transform_perform.ml:536-560 (map iteration, accumulator threading), transform.ml:4830 (CURRENT-POLICY-ID bound only for Minting). Uncertain: (1) no dedicated decode-side check for a MAP-OF child of a tagged LINKAGE record found in transform_v3_helpers.ml — decode may treat position 4 as generic Data, iteration failing closed on non-maps; (2) equality of a MapBytestring loop key (PUnBData-unwrapped) with a PIC X(28) WS item is presumed bytestring PEq (FC05:79 precedent); (3) the TO_BE_FILLED_BY_COMPILER VALUE-clause placeholder is a new use of the FC04 convention — no compiler recognition exists (ast.mli:456 stores the literal only), so deployment must substitute the real 28-byte hash.
+
+## cardalog
+
+- No locked-surface relation exposes the tx-level redeemers list, so validate_mint's positional check (list.at index + ScriptPurpose == Mint(policy), tx-level-minter.ak:33,35) is unexpressible — dropped from the clause, recorded (CLG-15).
+- No locked-surface relation exposes the tx mint field, so assets.tokens extraction (:37) and validate_mint_minimal's non-emptiness test (:45-47) are unexpressible — dropped, recorded (CLG-15).
+- The higher-order mint_validator parameter (fn(Redeemer, Dict<AssetName,Int>) -> Bool, :29) has no Horn spelling (call/1 excluded, CLG-15) — the pattern is not instantiated with concrete mint-side logic.
+- The minting-purpose head constructor (V3 Mint(PolicyId); would-be minting_script/1) is unattested — the minting-policy half of the coupled pattern is not translated; the entry covers the spending half only (CU-005 precedent).
+- Semantics widening: the exported gate accepts every spending-purpose context, whereas the source additionally required the paired mint to execute — acceptance is strictly wider than source (recorded per A2, never silenced).
+- Source is a parameterized library (no concrete policy hash, datum, redeemer payload, signer, or deadline): nothing fabricated (A7); mint_script_hash and mint_validator remain documented parameters, not source facts.
+- CLG-02 skeleton omissions are intentional: no datum-module import (library is datum-agnostic; _Datum named ignore) and no traversal_bound (no signer enumeration; unused bounds are LD-D2 located errors).
+- Entry arity is 1 (one ground context argument, LD-D1) versus the source function's arity 5 — nominal mapping; source args are carried by the context schema and documented parameters.
+- Accepted-pending-route (A6): locked-surface forms; the cardalog check route was NOT run per lane rules (no parsers/compilers) — controller verifies.
+
+Lane uncertainties for the reviewer: purpose token: chose minting+spending (CU-005 precedent) because the pattern IS the endpoint coupling; the exported entry is the spending half — a reviewer preferring bare 'spending' should flag it. The empty-body fact clause is my rendering of 'expressible subset = empty conjunction'; if the controller deems the gap disqualifying, the CLG-15 disposition record is controller-owned — the artifact still documents the boundary head. _Datum as a bare variable at the spending_script datum position has no direct fixture precedent (nearest: whole-field named ignores _Redeemer/_TxOutRef); it matches just/nothing and stays schema-checked (LD-D1). Whether the future cardano_plutus_v3 product names a minting purpose constructor minting_script/1 is unverified; I did not use or invent it. Check route not run (lane forbids parsers/compilers); accepted-pending-route per A6.
+
+## karda
+
+- No exported entry: the source declares no validator (lib/ module) and the locked surface sanctions only the spendingValidator combinator (KRD-15.2), so no combinator application or exportValidator registration exists - a forced deviation from the fixture's four-part skeleton (KRD-01/KRD-03), not a purpose swap.
+- purpose: spending records this file's own endpoint (both exports are spending-validator helpers, source line 18); the corpus row's 'Minting' label covers the pattern's coordination endpoint whose body is the mint_validator callback parameter (source line 29), not in this file - sibling lanes disagree (pascard/adabasic spending, cardalog minting+spending); controller reconciles.
+- validate_mint (source lines 24-40) translated as contract-in-comments only: ScriptPurpose value construction, positional redeemer-list indexing with expect-failure, and pair projection (.1st/.2nd) are unattested locked-surface forms (KRD-13, KRD-15 items 5/6).
+- No membership surrogate was substituted for validate_mint's positional index check - it would state a weaker rule than the source; recorded, not silenced.
+- tx`mint / redeemers TxInfo views are unsanctioned (KRD-15 item 6), so the spending-side caller of these helpers cannot be instantiated on this surface.
+- validate_mint_minimal signature deviation: (mint_script_hash; mint) collapse to a single amounts parameter because assets.tokens (Value-to-token-map traversal, KRD-15 items 5/13) is unattested; the policy-id parameter has no remaining role.
+- dict.is_empty negation mapped to the threshold-reduction idiom movedCount:+/0<>amounts; mintedOrBurnt:movedCount>=1 (KRD-08); vectorized 0<> generalizes the authority's attested 0< mask - no dict primitives exist at artifact level.
+- Aiken parameter types (PolicyId, Value, Pairs<ScriptPurpose,Redeemer>, Dict<AssetName,Int>) have no karda counterpart; parameters are untyped.
+- Source use-imports (aiken/collection/dict, aiken/collection/list, cardano/assets, cardano/transaction, source lines 13-16) and pub visibility have no counterparts; no imports: line because no PlutusV3 adapter symbol is referenced.
+- The single-execution guarantee (source lines 2-3, 10-11) is a redeemer-mechanism property carried in the header narrative; no enforceable form exists on this surface.
+- Parse gate not run by this lane (L-4); at the campaign base commit the karda route is pre-lock and rejects locked forms (style guide Verification note), so A6 accepted-pending-route treatment is expected.
+
+Lane uncertainties for the reviewer: Purpose token: chose spending because both exports are spending-validator helpers (source line 18) and the minting body is the mint_validator callback parameter (line 29) not in this file; the catalogue row's 'Minting' labels the pattern. Sibling lanes for this unit disagree (pascard/adabasic: spending; cardalog: minting+spending) - controller should reconcile at T-17. Whether an artifact with no combinator/export satisfies the campaign's parse-gate expectations is the controller's call: no sanctioned combinator exists for a library or a minting entry, and fabricating a datum-less spendingValidator would invent structure the source lacks. 0<> as a vectorized not-equal mask generalizes the attested 0< fragment; if the reviewer reads 'comparisons' narrowly there is no attested negation fallback. Parse check not run per lane law L-4 (controller verifies).
+
+## pascard
+
+- Bare-accept body fails OPEN where the source spend validator rejects when the mint check fails — recorded deviation, not a silence.
+- Mint-field token lookup and non-emptiness check (validate_mint_minimal, !dict.is_empty) unexpressible: PAS-15(11) negation, (12) Value ops; PAS-11 forbids invented mint accessors like Context.Tx.Mint reads.
+- Positional redeemer lookup expect Some(rdmr_pair) = redeemers |> list.at(mint_redeemer_index) unexpressible: PAS-15(8) Option/Some partial lookups, (6) collection access.
+- ScriptPurpose construction and equality Mint(hash) / rdmr_pair.1st == mint_purpose: no purpose-inspection or equality form on the surface (only >= is evidenced, PAS-15(11)).
+- Callback mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool unexpressible: PAS-15(7) functions; no Dict or generic Pairs types (PAS-15(9) covers lists only).
+- No minting-purpose artifact written: the pattern's policy logic is a user callback whose body is not in the source file; writing one would fabricate it.
+- No policy id preserved: the source is fully parameterized (mint_script_hash); none fabricated.
+- FC04 mint forms (MintsExactlyOne, AuthoritySpent) not reused under spending: evidenced only under the minting purpose, and MintsExactlyOne would overconstrain (source allows any non-zero mint or burn; one endpoint execution is not one token).
+- Parse gate not run by this lane (ask forbids parsers/builds); expected to parse via route-register forms only — controller verifies.
+
+Lane uncertainties for the reviewer: The source is a library, so its 'actual script purpose' is a judgment call: spending follows the exports' documented use; a minting reading would require inventing the callback body, which is not in the file. The artifact uses only route-register forms (FC00 shell; clause order copied from gate-evidenced sibling CU-041) and is expected to parse, but the parse gate (dune exec pascard -- parse) was NOT run by this lane — the ask forbids running parsers; the controller verifies. Reviewer is queued; no self-acceptance.

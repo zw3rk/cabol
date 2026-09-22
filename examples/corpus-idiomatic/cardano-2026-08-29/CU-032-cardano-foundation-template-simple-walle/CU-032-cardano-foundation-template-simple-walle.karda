@@ -1,0 +1,86 @@
+/ unit-id: CU-032-cardano-foundation-template-simple-walle
+/ corpus-row: CC-0032
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+/ source-sha256: 689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cc-0032-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Cardano Foundation "simple wallet" template (Scalus route), translated
+/ onto the locked Karda surface (fixture-shaped: slash comments, imports:,
+/ named policy lambda, spendingValidator, exportValidator).
+/
+/ The source defines no on-chain Plutus contract. Its own Scalus docstring
+/ says so: on Cardano a plain pubkey address already holds funds and
+/ authorizes withdrawals, and "No Plutus contract is required". transfer
+/ pays an amount to a recipient with change to the owner, and withdrawAll
+/ spends every owner UTxO to one recipient; both are off-chain TxBuilder
+/ orchestration whose only authorization is the owner's signature ("The
+/ owner's signature is the only authorization"). The only on-chain script
+/ in the file is the separate MultiSigWallet m-of-n native (Timelock)
+/ spending credential -- see the third deviation below.
+/
+/ A locked Karda artifact can state a policy only as a spendingValidator
+/ policy over checked TxInfo and a required-Just datum. This artifact
+/ therefore expresses the simple wallet's authorization decision itself:
+/ a spend is valid exactly when the owner's payment-key hash is among the
+/ transaction signatories (the fixture's membership idiom over the checked
+/ signatory list). The source performs no time check, so no validity view
+/ is referenced here.
+/
+/ Recorded deviations, forced by the locked surface:
+/
+/ 1. Datum relocation. The source carries the owner as a call parameter
+/    and uses no datum anywhere. The locked combinator always fixes a
+/    required-Just datum of a stated type, there is no validator-parameter
+/    form, and no frozen identity-literal spelling exists (an open
+/    decision), so the owner's payment-key hash travels as the single
+/    PubKeyHash field `owner of the decoded spending datum. A spend here
+/    additionally requires that datum on the spent UTxO, where the source
+/    required nothing: the plain-pubkey-address property ("no Plutus
+/    contract") does not survive translation onto a script surface.
+/    SimpleWalletDatumV1 (the locked module form, resolved from the
+/    installed module set like the fixture's VestingDatumV1) declares
+/    SimpleWalletDatum as constrType tag 0 with the single field owner of
+/    type PlutusV3.PubKeyHash.
+/ 2. Off-chain halves untranslated. UTxO selection, payment construction,
+/    change routing, and witness signing (the TxBuilder payTo, complete,
+/    and sign calls in transfer and withdrawAll) are off-chain API
+/    orchestration with no on-chain counterpart to translate; the policy
+/    below is the on-chain-expressible content shared by both source
+/    operations.
+/ 3. MultiSigWallet is not translated (capability gap; no syntax was
+/    invented). Its policy -- any `required` of `owners` must sign --
+/    needs a list-of-PubKeyHash datum field and an integer `required`
+/    datum field, but the locked surface attests only scalar PubKeyHash
+/    and POSIXTime constrType field types (the fixture module form),
+/    leaves identity literals an open decision, fixes exactly one export
+/    per artifact, and has no native-script (Timelock) combinator. The
+/    m-of-n degenerate case required=1 over a single owner is exactly the
+/    policy below.
+
+imports:`PlutusV3`SimpleWalletDatumV1;
+
+/ Pure business logic receives checked TxInfo and SimpleWalletDatum
+/ values. Owner authorization (source: the owner's signature is the only
+/ authorization): the owner's key hash must be among the signatories.
+simpleWalletLogic:{[tx;datum]
+  require["unauthorized";(datum`owner) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence, and
+/ datum type. The source uses no datum; the required-Just datum of the
+/ stated type is the recorded relocation above.
+compiledValidator:PlutusV3.spendingValidator[
+  SimpleWalletDatumV1.SimpleWalletDatum;
+  simpleWalletLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

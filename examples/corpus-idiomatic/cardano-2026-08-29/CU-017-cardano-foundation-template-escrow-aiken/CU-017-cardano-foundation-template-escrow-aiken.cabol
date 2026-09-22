@@ -1,0 +1,195 @@
+      * unit-id: CU-017-cardano-foundation-template-escrow-aiken
+      * corpus-row: CC-0017
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: escrow/onchain/aiken/validators/escrow.ak
+      * source-sha256: b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: pilot-cc-0017-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-017-ESCROW.
+       AUTHOR. "PILOT-CC-0017-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken escrow
+      * template (escrow.ak, validator escrow/spend): a two-party
+      * asset swap with explicit recipient opt-in and no third-party
+      * arbitration. The initiator locks their side under an
+      * Initiation datum; the redeemer then selects:
+      *
+      *   Constr 0 RECIPIENT-DEPOSIT: the named recipient deposits
+      *     their side; the state moves Initiation -> ActiveEscrow.
+      *     No signature is required (escrow.ak 50-87).
+      *   Constr 1 CANCEL-TRADE: unwind. An Initiation is reclaimed
+      *     by the initiator's signature alone; an ActiveEscrow is
+      *     unwound by either party (escrow.ak 95-134).
+      *   Constr 2 COMPLETE-TRADE: atomic swap; BOTH parties must
+      *     sign and the bundles cross (escrow.ak 138-162).
+      *
+      * Datum shapes (spending datum, Just payload), Constr tags:
+      *   Constr 0 INITIATION
+      *     field 0 initiator (payment-key hash)
+      *     field 1 initiator assets (asset bundle, opaque here)
+      *   Constr 1 ACTIVE-ESCROW
+      *     field 0 initiator, field 1 initiator assets,
+      *     field 2 recipient, field 3 recipient assets
+      * Redeemer: Constr 0 RecipientDeposit (recipient + recipient
+      * assets), Constr 1 CancelTrade (no fields), Constr 2
+      * CompleteTrade (no fields).
+      *
+      * Recorded surface limits (unit limitations, not silenced): the
+      * source additionally requires exactly one input and the stated
+      * outputs at the script address (inputs_at/outputs_at), inline
+      * datums on both sides, the ActiveEscrow continuation on the
+      * deposited output with matching initiator/recipient/bundles,
+      * asset-bundle equality (from_asset_list), and value checks
+      * (value_geq / merge / get_all_value_to). The locked CABOL
+      * surface has no value arithmetic, bundle comparison, output
+      * selection, or address-typed fields, so this artifact carries
+      * the state discipline and the signature policy only. Source
+      * parties are full Addresses (address_pub_key, expect Some);
+      * the artifact models them as payment-key hashes, the
+      * extraction's only success path.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind targets (FC05 pattern). Asset bundles have no
+      *    bundle type on this surface and are bound opaque.
+       01 WS-BIND-DEPOSIT.
+          05 RD-RECIPIENT          PIC X(28).
+          05 RD-RECIPIENT-ASSETS   USAGE DATA.
+       01 WS-BIND-INITIATION.
+          05 IN-INITIATOR          PIC X(28).
+          05 IN-INITIATOR-ASSETS   USAGE DATA.
+       01 WS-BIND-ACTIVE.
+          05 AC-INITIATOR          PIC X(28).
+          05 AC-INITIATOR-ASSETS   USAGE DATA.
+          05 AC-RECIPIENT          PIC X(28).
+          05 AC-RECIPIENT-ASSETS   USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe EscrowDatum = Nothing | Just (EscrowDatum); the payload
+      * is itself a sum type (INITIATION | ACTIVE-ESCROW), so no TAG
+      * is stated here and EVALUATE MATCHING dispatches the arm.
+             03 ESCROW-DATUM   USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ESCROW.
+      *
+      *    A spending datum is required (Aiken: expect InlineDatum on
+      *    the spent input).
+           IF ESCROW-DATUM OF SPENDING-INFO OF SCRIPT-CONTEXT
+                   IS OMITTED
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+      *    Dispatch on the redeemer constructor.
+           EVALUATE MATCHING REDEEMER OF SCRIPT-CONTEXT
+               WHEN CONSTR 0 (RD-RECIPIENT, RD-RECIPIENT-ASSETS)
+                   PERFORM VALIDATE-DEPOSIT
+               WHEN CONSTR 1 ()
+                   PERFORM VALIDATE-CANCEL
+               WHEN CONSTR 2 ()
+                   PERFORM VALIDATE-COMPLETE
+               WHEN OTHER
+                   REJECT BECAUSE "ESCROW REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+           ACCEPT.
+      *
+       VALIDATE-DEPOSIT.
+      *
+      *    RecipientDeposit: no signature; the locked side must be in
+      *    the Initiation state. The redeemer names the recipient and
+      *    bundle; the output-side checks (ActiveEscrow continuation
+      *    on the single output at the script address, bundle
+      *    equality, value deposited) are recorded surface limits.
+           EVALUATE MATCHING ESCROW-DATUM
+               OF SPENDING-INFO OF SCRIPT-CONTEXT
+               WHEN CONSTR 0 (IN-INITIATOR, IN-INITIATOR-ASSETS)
+                   ACCEPT
+               WHEN OTHER
+                   REJECT BECAUSE "DEPOSIT REQUIRES INITIATION STATE"
+           END-EVALUATE.
+      *
+       VALIDATE-CANCEL.
+      *
+      *    CancelTrade: an Initiation is reclaimed by the initiator's
+      *    signature alone; an ActiveEscrow may be unwound by either
+      *    party. Repaying both original deposits is a recorded
+      *    surface limit.
+           EVALUATE MATCHING ESCROW-DATUM
+               OF SPENDING-INFO OF SCRIPT-CONTEXT
+               WHEN CONSTR 0 (IN-INITIATOR, IN-INITIATOR-ASSETS)
+                   VALIDATE SIGNATURE OF IN-INITIATOR
+               WHEN CONSTR 1 (AC-INITIATOR, AC-INITIATOR-ASSETS,
+                       AC-RECIPIENT, AC-RECIPIENT-ASSETS)
+                   IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
+                           AC-INITIATOR OR SIGNATORY OF TX-INFO OF
+                           SCRIPT-CONTEXT CONTAINS AC-RECIPIENT
+                       ACCEPT
+                   ELSE
+                       REJECT BECAUSE
+                           "CANCEL REQUIRES A PARTY SIGNATURE"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "CANCEL DATUM SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-COMPLETE.
+      *
+      *    CompleteTrade: the bundles cross and BOTH parties must
+      *    sign (neither party can force settlement). The crossed
+      *    value checks are recorded surface limits.
+           EVALUATE MATCHING ESCROW-DATUM
+               OF SPENDING-INFO OF SCRIPT-CONTEXT
+               WHEN CONSTR 1 (AC-INITIATOR, AC-INITIATOR-ASSETS,
+                       AC-RECIPIENT, AC-RECIPIENT-ASSETS)
+                   IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
+                           AC-INITIATOR AND SIGNATORY OF TX-INFO OF
+                           SCRIPT-CONTEXT CONTAINS AC-RECIPIENT
+                       ACCEPT
+                   ELSE
+                       REJECT BECAUSE
+                           "COMPLETE REQUIRES BOTH PARTY SIGNATURES"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE
+                       "COMPLETE REQUIRES ACTIVE ESCROW STATE"
+           END-EVALUATE.
+      *
+       END CONTRACT CU-017-ESCROW.

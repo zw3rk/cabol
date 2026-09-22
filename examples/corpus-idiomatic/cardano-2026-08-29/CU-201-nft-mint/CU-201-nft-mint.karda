@@ -1,0 +1,52 @@
+/ unit-id: CU-201-nft-mint
+/ corpus-row: CC-0201
+/ source-repo: lley154/helios-examples
+/ source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+/ source-path: nft/contracts/nft.hl
+/ source-sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
+/ license: MIT
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cc-0201-karda
+/ reviewer: queued
+
+/ One-shot NFT mint (helios examples, nft/contracts/nft.hl), translated
+/ onto the locked Karda surface. The source is a minting policy (line 1,
+/ "minting nft"): one transaction may mint exactly one token whose asset
+/ name is TN = "" (line 11) under this policy's own hash, and only by
+/ consuming one fixed UTxO, TxId #abc123 output index 0 (lines 7-10).
+/ That authority reference makes the mint unrepeatable: once the UTxO is
+/ spent, no later transaction can satisfy the input check again. The
+/ redeemer enum is Init (lines 3-5) and main discards it, so no redeemer
+/ parameter appears here either.
+/
+/ Mapping: the source's entire body is minting-endpoint logic, and the
+/ locked surface sanctions only the spendingValidator combinator (its
+/ frozen extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator). No minting combinator exists to
+/ state this purpose, and registering a spendingValidator would swap the
+/ purpose the source declares, so no entry is stated and nothing is
+/ exported -- the recorded CU-084 disposition for minting-endpoint
+/ logic. Both conjuncts of main are therefore kept as their contract,
+/ not as code, and no weaker surrogate is written in their place:
+/
+/ NFT1 (source lines 17-23): the whole minted value equals exactly
+/ Value::new(AssetClass::new(get_current_minting_policy_hash, ""), 1) --
+/ one unit of this policy's empty-named token and nothing else minted
+/ under any policy. It needs the tx.minted view, the current-policy
+/ hash, Value and AssetClass construction and equality, and the ""
+/ token-name bytes; none is a sanctioned locked-surface view, and byte
+/ array literals have no frozen locked spelling.
+/
+/ NFT2 (source lines 24-27): at least one input of the transaction has
+/ output_id equal to TxOutputId::new(TxId::new(#abc123), 0) -- the
+/ source uses any, i.e. at-least-one, not exactly-once. It needs the
+/ tx.inputs view, per-input output-id access, and TxId or TxOutputId
+/ literal forms; none is sanctioned either.
+/
+/ Under the locked guard idiom the two conjuncts would become separate
+/ require guards with distinct messages carrying the source's own trace
+/ labels, "NFT1: " and "NFT2: "; the surface has no trace facility, and
+/ that idiom is reachable only once the conjuncts themselves are
+/ expressible.

@@ -1,0 +1,53 @@
+(** OpShin example vesting (examples/smart_contracts/vesting.py) under the
+    locked PasCard surface, route-register forms. The source is a Spending
+    validator over datum VestingParams [beneficiary: bytes, deadline:
+    POSIXTime] that requires the beneficiary's signature and that the whole
+    transaction validity range lies at or after the deadline. Mapping:
+    assert isinstance(purpose, Spending) and the own_spent_utxo +
+    resolve_datum_unsafe datum resolution become the purpose spending clause
+    and the implicit spending Datum binding (a missing or malformed datum
+    rejects at the binding, as resolve_datum_unsafe fails); the helper
+    signed_by_beneficiary (beneficiary in tx.signatories) becomes
+    SignedBy(Datum.beneficiary); deadline_reached, which is
+    contains(make_from(deadline), validity_range), becomes StartsAtOrAfter:
+    make_from builds a closed lower bound at the deadline (interval.py:99-104
+    in the pinned source), so a validity lower bound exactly at the deadline
+    passes, and because the constructed upper bound is +infinity the
+    containment reduces to the lower-bound comparison (contains,
+    interval.py:79-83). The three helper functions are inlined into the two
+    require guards (no function declarations on this surface) and the assert
+    message strings are dropped (no reject-with-message form; a failed
+    require aborts). beneficiary is the source bytes verification-key hash
+    as PaymentKeyHash; deadline keeps the source POSIX-time integer in an
+    Integer field (no PosixTime type on this surface; no unit conversion).
+    The source uses no redeemer and states no value, output, or mint
+    constraint; the redeemer stays unconstrained and none is added. The
+    opshin.ledger.interval and opshin.prelude imports are library plumbing,
+    not policy, and are not translated.
+
+    unit-id: CU-112-opshin-example-vesting
+    corpus-row: CC-0112
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/vesting.py
+    source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cc-0112-pascard
+    reviewer: queued *)
+
+program OpshinExampleVesting;
+plutus v3
+purpose spending
+params Context
+type VestingParams record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+end;
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.

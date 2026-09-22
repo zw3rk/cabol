@@ -1,0 +1,66 @@
+/ unit-id: CU-041-cardano-foundation-template-vesting-aike
+/ corpus-row: CC-0041
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: vesting/onchain/aiken/validators/vesting.ak
+/ source-sha256: 88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cc-0041-karda
+/ reviewer: queued
+
+/ Time-locked vesting (Cardano Foundation Aiken template, validator
+/ vesting/spend), translated onto the locked Karda surface. One script
+/ address hosts many independent schedules: the datum carries the
+/ unlock time and both payment-key hashes, and the owner keeps an
+/ unconditional clawback path while the beneficiary may collect only
+/ once lock_until has passed.
+/
+/ Mapping: the combinator owns the required spending datum (the
+/ source's expect Some(datum)), passes no redeemer (the source's
+/ _redeemer is unused), and checks the spent output reference; the
+/ spending purpose is stated by the spendingValidator call site.
+/ Signatures are checked by membership over the complete signatory
+/ list, the deadline comparison reads lock_until from the datum (never
+/ written into the source), and the two policy paths of the source's
+/ or-clause are reduced explicitly: the unlock conjunction with the
+/ all-of reduction, the outer disjunction with the at-least-one count
+/ idiom, because no dyadic or is attested on any karda surface. The
+/ source's five mocktail tests are host-side Aiken test code with no
+/ locked-surface counterpart; the policy truth table (owner alone
+/ accepts; beneficiary with time passed accepts; otherwise reject) is
+/ preserved in-policy.
+
+imports:`PlutusV3`VestingDatumV1;
+
+/ Pure business logic receives checked TxInfo and VestingDatum values.
+vestingLogic:{[tx;datum]
+  / Owner clawback path: the owner's signature alone accepts.
+  ownerSigned:(datum`owner) in tx`signatories;
+  / Beneficiary unlock path: the beneficiary signs and the effective
+  / validity start is at or after the datum lock_until in POSIX
+  / milliseconds (Aiken valid_after(tx.validity_range, datum.lock_until)).
+  beneficiarySigned:(datum`beneficiary) in tx`signatories;
+  lockPassed:tx[`validity;`from]>=datum`lock_until;
+  unlockLegs:[beneficiarySigned;lockPassed];
+  unlocked:&/ unlockLegs;
+  / Either path accepts; the require fails when neither holds. The
+  / surface has no dyadic or, so the paths are counted per the
+  / threshold idiom instead.
+  claimPaths:[ownerSigned;unlocked];
+  pathsMet:+/ claimPaths;
+  require["vesting conditions not met";pathsMet>=1];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  vestingLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

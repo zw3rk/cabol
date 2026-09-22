@@ -1,0 +1,48 @@
+(** Family CU-019 factory: stateful product factory (Cardano Foundation
+    Aiken template, spend validator) under the locked PasCard surface.
+    The source factory holds a FACTORY_MARKER NFT in its spent UTxO and
+    authorises exactly one transition, CreateProduct: the owner must be
+    a transaction signatory, the marker must carry over into exactly one
+    continuing output at the same address, exactly one product token
+    (policy and asset name carried by the redeemer) is minted, and the
+    inline datum products list grows by that policy. On this surface the
+    value checks (marker on the spent input, exactly-one continuing
+    output carrying the marker), the redeemer-carried product identity,
+    and the datum growth check have no expressible form and are dropped
+    as recorded capability gaps; what remains is the single-action
+    CreateProduct dispatch, the owner signature, and the
+    exactly-one-token mint guard. The owner is a validator parameter in
+    the source with no literal anywhere in it, so the const below is a
+    56-zero instantiation placeholder, not a value taken from the
+    source; the marker policy parameter is likewise not representable.
+    The Aiken else branch, which fails every other purpose, is the
+    purpose pinning of this artifact.
+
+    unit-id: CU-019-cardano-foundation-template-factory-aike
+    corpus-row: CC-0019
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: factory/onchain/aiken/validators/factory.ak
+    source-sha256: da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cc-0019-pascard
+    reviewer: queued *)
+
+program CardanoFoundationTemplateFactory;
+plutus v3
+purpose spending
+params Context
+type FactoryAction = (CreateProduct);
+const owner: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
+begin
+  case Context.Redeemer of
+  CreateProduct: begin
+    require Context.Tx.SignedBy(owner);
+    require Context.Tx.MintsExactlyOne();
+    accept
+  end
+  end
+end.

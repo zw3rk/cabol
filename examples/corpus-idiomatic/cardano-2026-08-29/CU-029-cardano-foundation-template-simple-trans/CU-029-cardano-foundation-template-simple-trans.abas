@@ -1,0 +1,34 @@
+' unit-id: CU-029-cardano-foundation-template-simple-trans
+' corpus-row: CC-0029
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: simple-transfer/onchain/aiken/validators/simple-transfer.ak
+' source-sha256: 63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cc-0029-adabasic
+' reviewer: queued
+
+CONTRACT FamilySimpleTransfer
+TARGET PlutusV3
+
+VALIDATOR SimpleTransfer
+    SPENDING CONTEXT Ctx
+
+    ' Minimal send-funds gate: only the receiver may spend the script UTxO.
+    ' The receiver is identified by a payment key hash carried as a validator
+    ' parameter, baked into the script hash when the receiver's address is
+    ' generated, so each receiver gets a distinct address. The gate requires
+    ' that hash to appear among the transaction signatories. The source
+    ' carries no datum and no time-lock.
+    '
+    ' Capability gap: the locked surface has no validator-parameter
+    ' declaration and no sanctioned payment-key-hash constant spelling, so
+    ' the signers-membership gate cannot name its identity here. Recorded as
+    ' a capability gap; the validator fails closed rather than accept a
+    ' spend the receiver's signature has not authorized.
+    REJECT "receiver-parameter signature gate not expressible on locked surface"
+END VALIDATOR
+END CONTRACT

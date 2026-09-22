@@ -1,0 +1,151 @@
+      * unit-id: CU-005-cardano-foundation-template-auction-aike
+      * corpus-row: CC-0005
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: auction/onchain/aiken/validators/auction.ak
+      * source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
+      * license: MIT
+      * purpose: minting+spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: pilot-cc-0005-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-005-AUCTION.
+       AUTHOR. "PILOT-CC-0005-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken auction
+      * template (auction.ak, validator auction). An English auction
+      * state machine: the minted lot NFT anchors the auction's
+      * identity and the datum carries its state.
+      *
+      * Datum (Constr 0, six positional fields):
+      *   0 seller          payment-key hash of the seller
+      *   1 highest_bidder  payment-key hash of the current highest
+      *                     bidder, or empty bytes ("") before the
+      *                     first bid (the source's sentinel)
+      *   2 highest_bid     current highest bid in lovelace
+      *   3 expiration      POSIX time bounding the bidding phase
+      *   4 asset_policy    28-byte policy id of the auctioned NFT
+      *   5 asset_name      token name of the auctioned NFT
+      *
+      * Redeemer (Action): BID = Constr 0, WITHDRAW = Constr 1,
+      * END = Constr 2.
+      *
+      * State machine: mint = START (one script output carries the
+      * lot NFT and the initial datum; seller signs; no bidder yet;
+      * bid >= 0; expiration still ahead; asset present in the
+      * value), then BID* (one continuing output at the script
+      * address, strictly higher bid, previous bidder refunded
+      * inline, seller/asset/expiration unchanged, asset present on
+      * both sides, ada not drained), then END after expiration
+      * (lot to the winner, or back to the seller when unsold;
+      * highest bid to the seller; no continuing output). WITHDRAW
+      * always fails in the source: refunds happen inside BID.
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required, redeemer
+      * dispatch, WITHDRAW fails, BID before expiration, END after
+      * expiration.
+      *   - One LINKAGE boundary declares exactly one ScriptInfo
+      *     constructor (LD-C3: TAG 1 is the one purpose
+      *     declaration), so the source's mint (START) purpose
+      *     cannot share this entry; minting invocations reject at
+      *     the boundary decode, as does every other non-spending
+      *     purpose (the source's else(_) fail).
+      *   - Output and value introspection (scanning outputs for
+      *     the script address, lovelace_of, asset-policy
+      *     membership, the refund payout, the continuing output's
+      *     inline datum) has no attested construct; those source
+      *     checks are not restated.
+      *   - highest_bidder's empty-bytes sentinel and asset_name
+      *     are variable-length bytes; no variable-length PIC
+      *     exists, so both are opaque USAGE DATA. SELLER and
+      *     ASSET-POLICY are typed at the standard 28-byte widths
+      *     where the Aiken ByteArray is length-untyped.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (scan; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe AuctionDatum]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just AuctionDatum (Constr 0, six fields)
+             03 AUCTION-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 SELLER       PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 HIGHEST-BIDDER
+                   USAGE DATA. *> "" sentinel or pkh (variable bytes)
+                04 HIGHEST-BID  USAGE INTEGER.
+                04 EXPIRATION   USAGE POSIX-TIME.
+                04 ASSET-POLICY PIC X(28) USAGE BYTE-STRING.
+                04 ASSET-NAME   USAGE DATA. *> variable-length bytes
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-AUCTION.
+      *
+      *    A spending datum is required (Aiken: expect Some(datum));
+      *    the redeemer then drives the state machine.
+      *
+           IF AUCTION-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    BID. Source also requires: a strictly higher new bid read
+      *    from the continuing output's inline datum, the new
+      *    bidder's signature, seller/asset/expiration unchanged,
+      *    the asset present on both sides, the outbid bidder
+      *    refunded exactly highest_bid, and no ada drained — all
+      *    needing output or value access (gap). Expressed: the
+      *    bidding phase closes before expiration.
+                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                         IS BEFORE EXPIRATION OF AUCTION-DATUM
+                  WHEN CONSTR 1 ()
+      *    WITHDRAW. The source fails unconditionally; refunds are
+      *    paid inline in BID.
+                     REJECT BECAUSE "WITHDRAW IS NOT SUPPORTED"
+                  WHEN CONSTR 2 ()
+      *    END. Source also requires: exactly one asset-bearing
+      *    output, no continuing auction output, the lot to the
+      *    winner (or back to the seller when unsold), the high bid
+      *    to the seller, and the seller's signature when unsold —
+      *    all needing output or value access, and the unsold gate
+      *    needs the empty-bytes sentinel test (gaps). Expressed:
+      *    settlement only after expiration (valid_after applies in
+      *    both source sub-branches).
+                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                         IS AFTER EXPIRATION OF AUCTION-DATUM
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED AUCTION ACTION"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-005-AUCTION.

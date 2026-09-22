@@ -1,0 +1,39 @@
+(** Family CU-201 NFT mint: one-shot Helios minting policy (nft.hl). The
+    transaction's minted value must equal exactly one unit of the current
+    policy's asset class, Value::new(AssetClass(current_mph, ""), 1) with the
+    empty token name (source trace "NFT1: "), and some spent input must carry
+    the pinned output reference TxOutputId(TxId(#abc123), 0) (source trace
+    "NFT2: "). Purpose stays minting (source `minting nft`); it is never
+    swapped. The single-constructor Init redeemer is bound to _ in main and
+    never inspected, so no redeemer declaration or dispatch is emitted and
+    acceptance is identical for every redeemer value. Translation maps the
+    minted-value equality to the canonical own-policy singleton guard
+    Context.Tx.MintsExactlyOne() and the pinned-input test to
+    Context.Tx.AuthoritySpent(txid, 0). The empty token name has no operand
+    on this locked surface; the pinned TxId literal is preserved verbatim
+    (#abc123 -> "abc123") although the route's authority decoder expects a
+    64-hex TxId, so a check-time length diagnostic is expected on today's
+    route and the artifact is faithful over route-clean.
+
+    unit-id: CU-201-nft-mint
+    corpus-row: CC-0201
+    source-repo: lley154/helios-examples
+    source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+    source-path: nft/contracts/nft.hl
+    source-sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
+    license: MIT
+    purpose: minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cc-0201-pascard
+    reviewer: queued *)
+
+program NftMint;
+plutus v3
+purpose minting
+params Context
+begin
+  require Context.Tx.MintsExactlyOne();
+  require Context.Tx.AuthoritySpent("abc123", 0);
+  accept
+end.

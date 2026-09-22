@@ -1,0 +1,66 @@
+% unit-id: CU-201-nft-mint
+% corpus-row: CC-0201
+% source-repo: lley154/helios-examples
+% source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+% source-path: nft/contracts/nft.hl
+% source-sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
+% license: MIT
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cc-0201-cardalog
+% reviewer: queued
+%
+% One-shot NFT mint (source nft.hl, `minting nft`, source lines 1-28): the
+% policy accepts when the transaction mints exactly Value((this policy's own
+% hash, ""), 1) — one token of the asset class built from the current
+% minting policy hash and the empty token name TN (source lines 15-23) —
+% AND one of the transaction inputs spends the fixed output reference
+% TX_ID#0, with TX_ID = #abc123 and TX_IDX = 0 (source lines 7-10, 24-27).
+% No signer, deadline, or spent datum is read. The single-constructor
+% Redeemer enum Init is ignored by main (source line 13 `_`), so the
+% redeemer rides as the named ignore _Redeemer (CLG-05).
+%
+% Locked-surface expressibility (CLG-15; dispositions mirror CU-005 and
+% CU-084): 1. Purpose — the locked head schema attests only spending_script
+% (fixture family_vesting_claim.clog:14); a minting-purpose constructor (a
+% would-be minting_script/1; V3 MintingScript = Constr 0 [CurrencySymbol])
+% is unattested in every canonical .clog, so the ScriptInfo position is a
+% checked named ignore _ScriptInfo and the head matches every well-formed
+% V3 purpose — strictly wider than the source's minting-only gate. The
+% purpose is never silently swapped to spending_script, which would invert
+% the gate. 2. Minted-value equality — no locked-surface relation exposes
+% the tx mint field (TxInfo field 4) or Value/AssetClass construction and
+% equality, so the exact-one check (own policy hash, empty token name,
+% quantity 1) is unexpressible. 3. Input membership — no locked-surface
+% relation exposes the tx inputs field (field 0) or TxOutputId equality, so
+% the TX_ID#0 consumption check is unexpressible (the pre-lock FC04 residual
+% fact authority_spent/2 has no locked counterpart; no dead fact is
+% fabricated here). The exported entry therefore carries the expressible
+% subset: the context-shape head alone, succeeding with no further
+% condition — that widening is a recorded capability gap, never a silent
+% drop (A2).
+%
+% Skeleton notes (CLG-02): no datum module is imported — a minting policy
+% receives no spent datum and the source declares none; no traversal_bound
+% is declared because no clause enumerates signatories, and unused bounds
+% are located errors (LD-D2, CLG-13); the clause body is empty, an ordinary
+% Prolog fact (CLG-08). Locked-form artifact: accepted-pending-route per A6
+% (the locked fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
+
+:- module(cu201_nft_mint, [nft_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(nft_mint/1).
+
+% The head exposes the complete outer V3 path: one ground context argument
+% whose three fields are checked by script_context/3. The TxInfo, the
+% ignored Init redeemer, and the ScriptInfo are named ignores, each checked
+% by its enclosing schema (LD-D1, CLG-04, CLG-05); the ScriptInfo ignore
+% stands in for the unattested minting-purpose narrowing (see header).
+nft_mint(
+    script_context(_TxInfo,
+                   _Redeemer,
+                   _ScriptInfo)).

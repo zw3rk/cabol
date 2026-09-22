@@ -1,0 +1,51 @@
+/ unit-id: CU-112-opshin-example-vesting
+/ corpus-row: CC-0112
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/vesting.py
+/ source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cc-0112-karda
+/ reviewer: queued
+
+/ Time-locked vesting (OpShin example smart contract), translated onto
+/ the locked Karda surface. One script UTxO holds one vesting: the
+/ datum carries the beneficiary payment-key hash and the vesting
+/ deadline; a spend is valid only when the beneficiary has signed and
+/ the whole validity range lies at or after the deadline.
+/
+/ Mapping: the source's Spending purpose assertion, own_spent_utxo
+/ lookup, and resolve_datum_unsafe are boundary work the
+/ spendingValidator combinator owns (purpose stated at the call site,
+/ required-Just datum of the imported type). The helper predicates
+/ signed_by_beneficiary and deadline_reached become the two require
+/ guards below, keeping the source's assert messages. is_after's
+/ interval containment (contains(make_from(deadline), valid_range)) is
+/ expressed with the documented tx[`validity;`from] checked view (the
+/ effective finite lower bound: closed t -> t, open t -> t+1, infinite
+/ bounds reject), which is verdict-equivalent to that containment. The
+/ source's beneficiary: bytes is the payment-key hash role; it travels
+/ as the locked PubKeyHash field of VestingDatumV1.VestingDatum, whose
+/ single-constructor shape matches the source's VestingParams.
+
+imports:`PlutusV3`VestingDatumV1;
+
+/ Pure business logic receives checked TxInfo and VestingDatum values.
+vestingLogic:{[tx;datum]
+  require["beneficiary's signature missing";(datum`beneficiary) in tx`signatories];
+  require["deadline not reached";tx[`validity;`from]>=datum`deadline];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  vestingLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

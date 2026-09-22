@@ -1,0 +1,48 @@
+(** Family CU-148 pay-to-pubkey: a signature-gated spending output rendered
+    as a Plutus contract (plutus-apps use case, PubKey) under the locked
+    PasCard surface, route-register forms. The source validator is
+    mkValidator pk' _ _ p = txSignedBy (scriptContextTxInfo p)
+    (unPaymentPubKeyHash pk'): the spend is admitted iff the transaction is
+    signed by the validator's PaymentPubKeyHash parameter; datum and
+    redeemer are both (). That single policy renders here as
+    Context.Tx.SignedBy(Datum.owner). The source takes its key from script
+    parameterization (typedValidator = mkTypedValidatorParam over
+    mkValidator), which has no form on this surface, and the source datum
+    is (): the parameter becomes the sole field of the spending datum
+    (PubKeyDatum), moving key selection from validator parameterization to
+    output-datum configuration — a recorded intentional deviation; no owner
+    key hash is invented. The unit redeemer stays unconstrained (no case
+    dispatch). The off-chain pubKeyContract driver (lock funds via
+    mustPayToTheScriptWithDatumInTx, adjust and submit the tx,
+    awaitTxConfirmed, script-output-ref selection over the produced
+    outputs, and the awaitChainIndexSlot chain-index sync loop) and the
+    PubKeyError variants (ScriptOutputMissing, MultipleScriptOutputs,
+    PKContractError) are wallet/PAB host effects and client error plumbing,
+    not on-chain policy: none is translated (no procedures-as-effects or
+    I/O on this surface). The source has no validity-interval, value,
+    output, or mint constraint; none is added.
+
+    unit-id: CU-148-plutus-apps-use-case-pubkey
+    corpus-row: CC-0148
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+    source-sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cc-0148-pascard
+    reviewer: queued *)
+
+program PlutusAppsUseCasePubKey;
+plutus v3
+purpose spending
+params Context
+type PubKeyDatum record
+  owner: PaymentKeyHash;
+end;
+begin
+  require Context.Tx.SignedBy(Datum.owner);
+  accept
+end.

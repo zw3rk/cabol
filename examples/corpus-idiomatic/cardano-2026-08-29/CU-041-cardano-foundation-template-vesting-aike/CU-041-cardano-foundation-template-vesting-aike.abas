@@ -1,0 +1,45 @@
+' unit-id: CU-041-cardano-foundation-template-vesting-aike
+' corpus-row: CC-0041
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: vesting/onchain/aiken/validators/vesting.ak
+' source-sha256: 88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cc-0041-adabasic
+' reviewer: queued
+CONTRACT FamilyVesting
+TARGET PlutusV3
+USES VestingDatumV1
+
+VALIDATOR Vesting
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+
+    ' Time-locked vesting. A spending datum is required (Aiken:
+    ' expect Some(datum)); the typed DIM above rejects a missing or
+    ' malformed datum before any policy statement runs. The source
+    ' ignores its redeemer, so no CASE is needed, and the catch-all
+    ' else(_) fail of the source covers non-spend purposes, which
+    ' reject at the SPENDING purpose constraint above.
+    '
+    ' The owner keeps an unconditional clawback path; the
+    ' beneficiary may collect only once lock_until has passed. The
+    ' datum carries both payment-key hashes and the unlock time, so
+    ' a single script address can host many independent vesting
+    ' schedules. The boolean OR between the two paths is spelled as
+    ' IF/ELSE on this surface: an owner signature accepts outright,
+    ' otherwise both beneficiary requirements below must hold.
+    IF ClaimDatum.Owner IN Ctx.Signers THEN
+        ACCEPT
+    ELSE
+        ' Beneficiary branch: signature plus lock_until elapsed
+        ' (Aiken: valid_after on the tx validity range).
+        REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+        REQUIRE Ctx.ValidityStart >= ClaimDatum.LockUntil
+        ACCEPT
+    END IF
+END VALIDATOR
+END CONTRACT

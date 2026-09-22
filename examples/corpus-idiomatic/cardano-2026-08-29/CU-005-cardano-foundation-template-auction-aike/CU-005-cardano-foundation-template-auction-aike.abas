@@ -1,0 +1,56 @@
+' unit-id: CU-005-cardano-foundation-template-auction-aike
+' corpus-row: CC-0005
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: auction/onchain/aiken/validators/auction.ak
+' source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cc-0005-adabasic
+' reviewer: queued
+CONTRACT FamilyAuction
+TARGET PlutusV3
+USES AuctionDatumV1
+
+VALIDATOR Auction
+    SPENDING CONTEXT Ctx
+    DIM AuctionState AS AuctionDatum = Ctx.Datum
+
+    ' English auction: the source validator pairs a minting arm
+    ' (START, creates the auction output) with this spending arm
+    ' (BID, then settle after expiration). Only the spending purpose
+    ' is expressible on this surface; the minting arm is a recorded
+    ' capability gap. The source catch-all else(_) fail is covered
+    ' by the SPENDING purpose constraint and by CASE ELSE below.
+    '
+    ' BID needs transaction-output scanning (one continuing auction
+    ' output, refund to the outbid bidder, auction asset in both
+    ' values, lovelace non-decrease) and the validity upper bound;
+    ' no loop, value predicate, or upper-bound spelling exists on
+    ' this surface, so BID fails closed rather than accepting an
+    ' unproven bid. WITHDRAW is always-fail in the source.
+    SELECT CASE REDEEMER
+        CASE Bid
+            REJECT "bid policy is not enforceable on this surface"
+        CASE Withdraw
+            REJECT "withdraw path is intentionally disabled"
+        CASE Settle
+            ' Source action END, renamed: END collides with the
+            ' case-insensitive structural keywords.
+            ' Aiken: valid_after(validity_range, expiration).
+            REQUIRE Ctx.ValidityStart > AuctionState.Expiration
+            ' The source requires the seller signature only when no
+            ' bid was made (its empty-bytes sentinel has no sanctioned
+            ' literal here), so settle conservatively always requires
+            ' it. Output checks (asset to the winner, seller paid at
+            ' least the highest bid, no continuing auction output)
+            ' are a recorded capability gap.
+            REQUIRE AuctionState.Seller IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT
