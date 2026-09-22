@@ -1,0 +1,11 @@
+f66c926e815cac9986523807886964a24930ed89af43fb59a072c9cfe4cfa51a  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-084-transaction-level-minting-pascard/REVIEW.md
+c8d392483ed5dc0f6fea376a542f50bc1f781c71e82889a46509874e4cdcbb23  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard
+b038f31c7ac349cc5fb006d1536d70a329b9ca751e56d2484b2ffe7d4ac86aa3  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/SOURCE.md
+627cc6219dc4835937a932304008e435f10e63fff0ff51a8cba337111a6dac7b  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/LIMITATIONS.md
+3e1ec8e7951da6382d41bd4608db869c6de2f29b39baba6d9facce68d57db8cb  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/VERIFICATION.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f  examples/family/contracts/FC00-always-accept/pascard/port.pascard
+2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208  examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/tx-level-minter.ak

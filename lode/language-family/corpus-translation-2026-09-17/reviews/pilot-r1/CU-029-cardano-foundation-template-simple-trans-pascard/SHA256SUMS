@@ -1,0 +1,5 @@
+e50580ea6d3b1b5f01b07c33a6582bcd27f4b939739e06e4465e2287a4ead3a4  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.pascard
+6b32f85304d5d9029a1f7d3c5c790b670c59882dfff2cf10df06921bee73b199  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/SOURCE.md
+f040e60eacfa2047e2dec4190ee77b114770051c75783cc204306f05add80122  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/LIMITATIONS.md
+65f82be66aaca56ef705ddca74247cf15f15d0ad83578da687899bddc359b6b8  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/VERIFICATION.md
+63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-transfer/onchain/aiken/validators/simple-transfer.ak

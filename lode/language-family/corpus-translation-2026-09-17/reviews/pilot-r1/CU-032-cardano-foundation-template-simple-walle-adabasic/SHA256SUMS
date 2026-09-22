@@ -1,0 +1,11 @@
+cc3d6651c082b3c7d6f8b4c1fa2138be8f87c3abfb957b9d99c6f910fd238a3d  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.abas
+5ee8b6e0931bfba5eb2b86e90830f5e2952df3ea8d4261d5e323c1e9c7594ca5  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/SOURCE.md
+46ef8c7f0d121009caac5c51ee23746a34633ca11238b9ce83d8ee62636b19be  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/LIMITATIONS.md
+e1846fc073aafe6e1453ce4dcac3ae00220ef61bb4e026d54c73de08f0373511  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/VERIFICATION.md
+bcda87f6d6cd02d6add537767f20ee37fc3728ec57bf515b3659f8aee2a71933  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.abas
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+61676010d00ea3c7e5f8c5d10de3ef2c27c8be3130a44787339a447309945b6c  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+311857eb53c5e4926548cc64a4a1b4269e80c494dda03c6cda89be40572a79af  _build/install/default/bin/adabasic
+689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala

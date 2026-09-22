@@ -1,0 +1,16 @@
+82784c51817645e0be4b7d9d0356309e5670dba29f094f6ad1cd882f0bbeb050  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.clog
+5ee8b6e0931bfba5eb2b86e90830f5e2952df3ea8d4261d5e323c1e9c7594ca5  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/SOURCE.md
+46ef8c7f0d121009caac5c51ee23746a34633ca11238b9ce83d8ee62636b19be  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/LIMITATIONS.md
+e1846fc073aafe6e1453ce4dcac3ae00220ef61bb4e026d54c73de08f0373511  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/VERIFICATION.md
+689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/licenses/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385  examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+64623e0844be4db62a3753fd24e8610fed9ca079fae4a29298f7b20fefcb36db  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.clog
+337425dd74ac04cbe99ee4b181b8e7c1416934fe62a3646890242845540ab799  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.clog
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+e3a8dcdd2edbab9465b067a83bf706cbfc2eb529e5a236fb869af0ef743194d6  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+c3382e9e731aa1a2561c0581ca785e0fa704386ebcd60c19a08f5a40e0c3bd66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+ac638cc524bc74823a931f9ae48efa800125d104df9b70ea4f71cf9175c2dff5  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
