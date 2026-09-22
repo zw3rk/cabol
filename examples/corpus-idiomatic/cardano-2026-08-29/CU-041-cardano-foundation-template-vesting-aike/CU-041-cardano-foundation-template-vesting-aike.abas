@@ -38,7 +38,7 @@ VALIDATOR Vesting
         ' Beneficiary branch: signature plus lock_until elapsed
         ' (Aiken: valid_after on the tx validity range).
         REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
-        REQUIRE Ctx.ValidityStart >= ClaimDatum.LockUntil
+        REQUIRE Ctx.ValidityStart > ClaimDatum.LockUntil
         ACCEPT
     END IF
 END VALIDATOR

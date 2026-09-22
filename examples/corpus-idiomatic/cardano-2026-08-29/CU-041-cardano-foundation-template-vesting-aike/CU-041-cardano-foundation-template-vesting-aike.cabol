@@ -69,8 +69,10 @@
       *    1. A spending datum is required (Aiken: expect Some(datum)).
       *    2. Owner clawback: the owner's signature alone accepts.
       *    3. Otherwise the beneficiary signature is required and the
-      *       validity range must start at or after lock_until
-      *       (Aiken: valid_after(tx.validity_range, datum.lock_until)).
+      *       validity range must start strictly after lock_until
+      *       (Aiken: valid_after(tx.validity_range, datum.lock_until) — sidan-lab/vodka
+      *       0.1.23 requires the effective lower bound STRICTLY greater than lock_until;
+      *       correction per T-17 review F-1, matching CU-005 cabol).
       *
            IF VESTING-DATUM IS NOT OMITTED
                IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
@@ -80,7 +82,7 @@
                    VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
                        USING TX-INFO OF SCRIPT-CONTEXT
                    VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                       IS AT OR AFTER LOCK-UNTIL OF VESTING-DATUM
+                       IS AFTER LOCK-UNTIL OF VESTING-DATUM
                    ACCEPT
                END-IF
            ELSE

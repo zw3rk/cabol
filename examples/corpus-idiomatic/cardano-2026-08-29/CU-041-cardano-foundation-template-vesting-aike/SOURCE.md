@@ -30,6 +30,13 @@
 - Purpose (source): spending
 - Provenance verified by lane: yes
 
+## cabol
+
+- Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol
+- Purpose (source): spending — translated as the campaign smoke artifact (pre-pilot), accepted through
+  its own review chain (smoke senior review + r2), not the pilot authoring lanes.
+- Provenance verified by lane: yes
+
 ## pascard
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard

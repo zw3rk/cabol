@@ -26,7 +26,19 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 
 ## In flight
 
-- T-17 whole-pilot senior review (cross-language story consistency per unit) — dispatched.
+- T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
+  blocking findings, ALL applied: F-1/F-2 CU-041 cabol+adabasic validity re-spelled strict
+  (vodka 0.1.23 verified semantics; focused round-3 re-review of those two cells queued before W1),
+  F-3 CU-041 unit docs restored the cabol section, F-4 CU-084 pascard state corrected to
+  `accepted` (r1 reviewer's explicit ruling; **corrected tallies: 9 parse-clean / 41
+  pending-route**), F-5 CU-017 pascard ABI position-shift consequence recorded.
+- T-17 adjudications adopted: header `purpose:` records the artifact's own entry purpose (S-3);
+  time-fence mapping must be pinned PER HELPER in STYLE-GUIDE v1.1 (13/15 cells were correct;
+  the two wrong cells sit in the W0 exemplar unit); PasCard has FOUR accepted shell arrangements —
+  v1.1 must enumerate exactly what is sanctioned; a fail-open/fail-closed posture ladder and a
+  row-subject selection rule for contract-free rows are W1-blocking conventions.
+- T-17 integrity findings (reliable for W1): zero post-acceptance artifact drift across all 50
+  cells; revise chains hash-traceable; honesty granularity even across languages.
 
 ## T-16 retrospective outcomes + W1-prep items (controller)
 
