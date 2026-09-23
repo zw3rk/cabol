@@ -91,5 +91,44 @@
       "r2 REVISE",
       "r3 recheck ACCEPT"
     ]
-  }
+  },
+  "user_decisions": [
+    {
+      "decision": "license-rulings",
+      "date": "2026-09-23",
+      "directive": "all",
+      "rows_promoted": [
+        "CC-0081",
+        "CC-0128",
+        "CC-0061",
+        "CC-0062",
+        "CC-0114",
+        "CC-0115",
+        "CC-0116",
+        "CC-0117",
+        "CC-0133",
+        "CC-0160",
+        "CC-0161",
+        "CC-0162",
+        "CC-0163",
+        "CC-0164",
+        "CC-0165",
+        "CC-0166",
+        "CC-0167",
+        "CC-0208",
+        "CC-0213",
+        "CC-0226",
+        "CC-0227",
+        "CC-0235",
+        "CC-0236",
+        "CC-0237"
+      ],
+      "gpl_rows": [
+        "CC-0081",
+        "CC-0128"
+      ],
+      "law": "plan A8 explicit recorded user decision; campaign artifacts carry full provenance; corpus is read-only evidence",
+      "recorded_in": "campaign.lock.json user_decisions + STATUS.md"
+    }
+  ]
 }

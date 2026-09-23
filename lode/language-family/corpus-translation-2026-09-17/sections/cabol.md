@@ -285,3 +285,90 @@ beyond the source (A2, honesty rule §9.4).
 - `direnv exec . dune exec cabol -- parse test/family/locked_fc01/family_vesting_claim.cabol`
   → exit 1, `Error: Unknown keyword '0'` at `10:36` (locked forms
   pending-route, A6).
+
+---
+
+## v1.1 additions (2026-09-23, post-pilot)
+
+Added after the Stage 1 pilot and the T-17 whole-pilot review
+(`lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md`,
+verdict REVISE, all five blocking findings applied). Numbering continues
+CBL-01..CBL-26; cite the new rules as CBL-27..CBL-30.
+
+**CBL-27 — Pinned helper mappings (per helper, not per language).** The
+boundary reading of a source time-fence helper is pinned BY THE HELPER, never
+re-judged per cell or per language: the pilot proved this language can spell
+both readings (`IS AFTER` vs `IS AT OR AFTER`), so "the rule made me" is never
+a justification. Ground (T-17 F-1/F-2 and the thread-(a) adjudication,
+`reviews/pilot-t17/REVIEW.md` §2 and §4a):
+
+- vodka/cocktail `valid_after(t)` (sidan-lab/vodka **0.1.23**, the templates'
+  aiken.lock pin) is **STRICT** on the effective lower bound F (closed `b`→`b`,
+  open `b`→`b+1` ms): closed arm `b > t`, open arm `b >= t` ⇔ `b+1 > t`,
+  non-finite → False — every finite arm reduces to `F > t`. Spell it
+  **`IS AFTER`**. DO (CU-005 `.cabol:142-143`, r1 ACCEPT; CU-041 `.cabol:84-85`,
+  the F-1 re-spell): `VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT IS AFTER
+  LOCK-UNTIL OF VESTING-DATUM.` DON'T: `IS AT OR AFTER` for this helper — that
+  was CU-041's one-tick fail-open (closed lower bound `b == lock_until` accepts
+  where the source rejects), the pilot's only true cross-language semantic
+  contradiction. `valid_before(t)` is the mirror image on the effective upper
+  bound: `< t`.
+- opshin `contains(make_from(d), r)` is **INCLUSIVE** — the whole validity
+  range at or after `d`, `F >= d`. Spell the `>=` family: **`IS AT OR
+  AFTER`** (CU-112 `.cabol:81-82`, r1 ACCEPT). Preserve the helper difference:
+  the same datum deadline takes `IS AFTER` under vodka and `IS AT OR AFTER`
+  under opshin.
+
+Ground each mapping in the artifact's records with one citation: the pilot
+review dossier (F-1/F-2), the CU-005 precedents, and the pinned corpus's own
+off-chain drivers, which state the strict requirement in terms
+(`vesting/offchain/meshjs/vesting.ts:217,219` "invalidBefore strictly after
+lockShortSlot", `lockShortSlot + 1`;
+`vesting/offchain/pycardano/vesting.py:452,474` "validity_start must be
+strictly after lock_until_slot (valid_after check)").
+
+**CBL-28 — Posture ladder for inexpressible legs.** When a source policy leg
+cannot be expressed on this surface, take the highest rung of the ladder and
+record the choice: (a) **expressible-subset faithful translation** — the
+default; (b) **fail-closed** — `REJECT BECAUSE "…"` (CBL-07) or a tightened
+`VALIDATE`/`VALIDATE SIGNATURE` — when the leg cannot be expressed and
+accepting would authorize unverified state transitions; (c) **documented
+fail-open** ONLY when the source's own leg is a no-op-ish accept this surface
+cannot constrain (the CU-084 pascard bare-accept case). When the whole policy
+is inexpressible, reject-all is a permitted posture (the CU-017 adabasic
+shape). Every LIMITATIONS language section must state the net acceptance
+relation against the source — weaker / stronger / "neither weaker nor
+stronger" — the exact sentence round-1 review forced into CU-017's cardalog
+section in place of a false "fail-closed" claim (pilot-t17 §5; unit
+`LIMITATIONS.md`, "Net acceptance relation (review round 1, F-2/C3)").
+DON'T: leave a leg's direction implicit, or claim fail-closed without the net
+relation sentence.
+
+**CBL-29 — Row-subject selection rule for contract-free rows.** When the
+pinned source defines no on-chain validator (off-chain tx builders, native
+scripts, wallet drivers), render the strongest on-chain policy the row
+actually contains — a native m-of-n script outranks a plain
+wallet-signature leg — disclose the subject choice in the artifact banner and
+LIMITATIONS together with the dropped alternative, and keep the choice
+consistent across the unit's languages (the controller reconciles per unit).
+Recorded near-miss: CU-032, where three languages rendered the MultiSigWallet
+`Timelock.MOf` m-of-n policy and two the single-owner wallet leg — each cell
+individually disclosed, but the unit told two policy stories (pilot-t17 §4b,
+thread (b)).
+
+**CBL-30 — Campaign conventions (reviewer tokens, lane ids, parameter
+relocation).** (1) The provenance header's reviewer token is written
+`queued` by lanes and filled ONLY by the controller, per A11/A12, after
+ACCEPT (pilot census S-7: 49/50 accepted artifacts correctly carried
+`queued`; never self-fill). (2) Lane ids are unit-based,
+`wave-<unit-slug>-cabol`, matching coverage.jsonl; the pilot's CC-row-based
+`pilot-cc-NNNN-cabol` header ids are retired (S-9). (3) A source validator
+parameter with no locked construct relocates to the decoded datum by default —
+disclosed in the banner and LIMITATIONS as an instance/trust-model change
+(parameter selection moves to output-datum configuration). Where datum
+relocation would change the policy, the disclosed-placeholder alternative is
+the `TO_BE_FILLED_BY_COMPILER` + `VALUE SPACES` spelling: DO (CU-084
+`.cabol:50`, r2-verified) `05 WS-COUPLED-POLICY-ID PIC X(28) VALUE SPACES.`
+with the banner note that the compiler rejects a VALUE literal narrower than
+the PIC width, so SPACES defers initialization to deployment. DON'T:
+fabricate a source value, or leave the parameter undeclared.

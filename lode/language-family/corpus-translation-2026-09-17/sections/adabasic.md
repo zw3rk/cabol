@@ -316,3 +316,97 @@ Authored 2026-09-22 (T-06) from: `test/family/locked_fc01/family_vesting_claim.a
 canonical examples `examples/family/contracts/FC00-always-accept` …
 `FC07-gift-simple`/`adabasic/*.abas`. Drift gate
 `scripts/test/family/check_locked_fc01_sources.py` run 2026-09-22: pass.
+
+---
+
+## v1.1 additions (2026-09-23, post-pilot)
+
+Added after the Stage 1 pilot and the T-17 whole-pilot review
+(`reviews/pilot-t17/REVIEW.md`, verdict REVISE, all five blocking findings
+applied; the adabasic F-2 re-spell was re-reviewed round 3,
+`reviews/t17-r3/CU-041-…-adabasic/REVIEW.md`). Numbering continues
+ABA-01..ABA-20.
+
+**ABA-21 — Pinned helper mappings (per helper, not per language).** The
+boundary reading of a source time-fence helper is pinned BY THE HELPER, never
+re-judged per cell or per language: this language can spell both readings
+(`>` vs `>=`), so the source helper decides, and a fixture's own inclusive
+deadline (ABA-14's DO example) is not a license to read every helper
+inclusively. Ground (T-17 F-2 and the thread-(a) adjudication,
+`reviews/pilot-t17/REVIEW.md` §2 and §4a; round-3 re-derivation at
+`t17-r3/…adabasic/REVIEW.md` §3.3):
+
+- vodka/cocktail `valid_after(t)` (sidan-lab/vodka **0.1.23**, the templates'
+  aiken.lock pin) is **STRICT** on the effective lower bound F =
+  `Ctx.ValidityStart` (LD-A3: closed `t`→`t`, open `t`→`t+1` ms): closed arm
+  `b > t`, open arm `b >= t` ⇔ `b+1 > t`, non-finite → False — every finite
+  arm reduces to `F > t`. Spell it **`REQUIRE Ctx.ValidityStart > …`**. DO
+  (CU-005 `.abas:43`, r1 ACCEPT; CU-041 `.abas:41`, the F-2 re-spell):
+  `REQUIRE Ctx.ValidityStart > ClaimDatum.LockUntil` DON'T: `>=` for this
+  helper — one tick fail-open on the closed-bound class (the only class
+  ledgers emit), and the "inclusivity not locally verifiable" justification
+  is retired: it "must not stand as the record of final disposition" (T-17
+  F-2). `valid_before(t)` is the mirror image on the effective upper bound:
+  `< t`.
+- opshin `contains(make_from(d), r)` is **INCLUSIVE** — the whole validity
+  range at or after `d`, `F >= d`. Spell the `>=` family: **`REQUIRE
+  Ctx.ValidityStart >= …`** (CU-112 `.abas:37`, r1 ACCEPT). Preserve the
+  helper difference: the same datum deadline takes `>` under vodka and `>=`
+  under opshin.
+
+Ground each mapping in the artifact's records with one citation: the pilot
+review dossier (F-1/F-2), the CU-005 precedent, and the pinned corpus's own
+off-chain drivers, which state the strict requirement in terms
+(`vesting/offchain/meshjs/vesting.ts:217,219` "invalidBefore strictly after
+lockShortSlot", `lockShortSlot + 1`;
+`vesting/offchain/pycardano/vesting.py:452,474` "validity_start must be
+strictly after lock_until_slot (valid_after check)"). When a recorded choice
+is superseded, update its LIMITATIONS entry in place — a stale justification
+contradicted by the artifact's own bytes is a review-blocking honesty defect
+(t17-r3 B-1), even when it under-claims.
+
+**ABA-22 — Posture ladder for inexpressible legs.** When a source policy leg
+cannot be expressed on this surface, take the highest rung of the ladder and
+record the choice: (a) **expressible-subset faithful translation** — the
+default; (b) **fail-closed** — a tightened `REQUIRE`, or `REJECT "…"` per
+ABA-06 — when the leg cannot be expressed and accepting would authorize
+unverified state transitions; (c) **documented fail-open** ONLY when the
+source's own leg is a no-op-ish accept this surface cannot constrain (the
+CU-084 pascard bare-accept case). When the whole policy is inexpressible,
+reject-all is a permitted posture — DO (CU-017 `.abas:48,57,63,65`): one
+`REJECT "recipient deposit cannot be verified"` / `"cancel trade cannot be
+verified"` / `"complete trade cannot be verified"` / `"unsupported redeemer"`
+ladder, one message per inexpressible leg. Every LIMITATIONS language section
+must state the net acceptance relation against the source — weaker / stronger
+/ "neither weaker nor stronger" (the CU-017 cardalog wording round-1 review
+forced in place of a false "fail-closed" claim; pilot-t17 §5). DON'T: leave a
+leg's direction implicit, or claim fail-closed without the net relation
+sentence.
+
+**ABA-23 — Row-subject selection rule for contract-free rows.** When the
+pinned source defines no on-chain validator (off-chain tx builders, native
+scripts, wallet drivers), render the strongest on-chain policy the row
+actually contains — a native m-of-n script outranks a plain wallet-signature
+leg — disclose the subject choice in the provenance comments and LIMITATIONS
+together with the dropped alternative, and keep the choice consistent across
+the unit's languages (the controller reconciles per unit). Recorded near-miss:
+CU-032, where this language rendered the MultiSigWallet m-of-n policy
+(fail-closed REJECT, m-of-n inexpressible) while two sibling languages
+rendered the single-owner wallet leg — individually disclosed, but the unit
+told two policy stories (pilot-t17 §4b, thread (b)).
+
+**ABA-24 — Campaign conventions (reviewer tokens, lane ids, parameter
+relocation).** (1) The provenance header's `Reviewer:` key is written
+`queued` by lanes and filled ONLY by the controller, per A11/A12, after
+ACCEPT (pilot census S-7: 49/50 accepted artifacts correctly carried
+`queued`; never self-fill). (2) Lane ids are unit-based,
+`wave-<unit-slug>-adabasic`, matching coverage.jsonl; the pilot's CC-row-based
+`pilot-cc-NNNN-adabasic` header ids are retired (S-9). (3) A source validator
+parameter with no locked construct relocates to the decoded datum by default —
+the datum `DIM` record gains the field, disclosed in the provenance comments
+and LIMITATIONS as an instance/trust-model change (parameter selection moves
+to output-datum configuration; CU-029/CU-041 pattern). This surface has no
+sanctioned constant-literal spelling (ABA-16, FAM-2 open decision), so NO
+placeholder-const alternative exists: where datum relocation would change the
+policy, record the gap (ABA-20) — don't invent a `CONST` spelling and don't
+fabricate a key hash.

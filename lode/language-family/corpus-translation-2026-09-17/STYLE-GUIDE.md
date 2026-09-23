@@ -1,6 +1,9 @@
 # STYLE-GUIDE (assembled)
 
-Assembled by the controller merge step from sections/*.md; one section per language.
+v1.1 (2026-09-23, post-pilot): assembled from sections/*.md; one section per language.
+v1.1 additions (marked per section) carry the pilot outcomes: pinned per-helper time-fence
+mappings, the four sanctioned PasCard shells, the posture ladder, the row-subject rule,
+and the lane/reviewer-token conventions.
 
 ## adabasic
 
@@ -323,6 +326,100 @@ canonical examples `examples/family/contracts/FC00-always-accept` …
 `FC07-gift-simple`/`adabasic/*.abas`. Drift gate
 `scripts/test/family/check_locked_fc01_sources.py` run 2026-09-22: pass.
 
+---
+
+## v1.1 additions (2026-09-23, post-pilot)
+
+Added after the Stage 1 pilot and the T-17 whole-pilot review
+(`reviews/pilot-t17/REVIEW.md`, verdict REVISE, all five blocking findings
+applied; the adabasic F-2 re-spell was re-reviewed round 3,
+`reviews/t17-r3/CU-041-…-adabasic/REVIEW.md`). Numbering continues
+ABA-01..ABA-20.
+
+**ABA-21 — Pinned helper mappings (per helper, not per language).** The
+boundary reading of a source time-fence helper is pinned BY THE HELPER, never
+re-judged per cell or per language: this language can spell both readings
+(`>` vs `>=`), so the source helper decides, and a fixture's own inclusive
+deadline (ABA-14's DO example) is not a license to read every helper
+inclusively. Ground (T-17 F-2 and the thread-(a) adjudication,
+`reviews/pilot-t17/REVIEW.md` §2 and §4a; round-3 re-derivation at
+`t17-r3/…adabasic/REVIEW.md` §3.3):
+
+- vodka/cocktail `valid_after(t)` (sidan-lab/vodka **0.1.23**, the templates'
+  aiken.lock pin) is **STRICT** on the effective lower bound F =
+  `Ctx.ValidityStart` (LD-A3: closed `t`→`t`, open `t`→`t+1` ms): closed arm
+  `b > t`, open arm `b >= t` ⇔ `b+1 > t`, non-finite → False — every finite
+  arm reduces to `F > t`. Spell it **`REQUIRE Ctx.ValidityStart > …`**. DO
+  (CU-005 `.abas:43`, r1 ACCEPT; CU-041 `.abas:41`, the F-2 re-spell):
+  `REQUIRE Ctx.ValidityStart > ClaimDatum.LockUntil` DON'T: `>=` for this
+  helper — one tick fail-open on the closed-bound class (the only class
+  ledgers emit), and the "inclusivity not locally verifiable" justification
+  is retired: it "must not stand as the record of final disposition" (T-17
+  F-2). `valid_before(t)` is the mirror image on the effective upper bound:
+  `< t`.
+- opshin `contains(make_from(d), r)` is **INCLUSIVE** — the whole validity
+  range at or after `d`, `F >= d`. Spell the `>=` family: **`REQUIRE
+  Ctx.ValidityStart >= …`** (CU-112 `.abas:37`, r1 ACCEPT). Preserve the
+  helper difference: the same datum deadline takes `>` under vodka and `>=`
+  under opshin.
+
+Ground each mapping in the artifact's records with one citation: the pilot
+review dossier (F-1/F-2), the CU-005 precedent, and the pinned corpus's own
+off-chain drivers, which state the strict requirement in terms
+(`vesting/offchain/meshjs/vesting.ts:217,219` "invalidBefore strictly after
+lockShortSlot", `lockShortSlot + 1`;
+`vesting/offchain/pycardano/vesting.py:452,474` "validity_start must be
+strictly after lock_until_slot (valid_after check)"). When a recorded choice
+is superseded, update its LIMITATIONS entry in place — a stale justification
+contradicted by the artifact's own bytes is a review-blocking honesty defect
+(t17-r3 B-1), even when it under-claims.
+
+**ABA-22 — Posture ladder for inexpressible legs.** When a source policy leg
+cannot be expressed on this surface, take the highest rung of the ladder and
+record the choice: (a) **expressible-subset faithful translation** — the
+default; (b) **fail-closed** — a tightened `REQUIRE`, or `REJECT "…"` per
+ABA-06 — when the leg cannot be expressed and accepting would authorize
+unverified state transitions; (c) **documented fail-open** ONLY when the
+source's own leg is a no-op-ish accept this surface cannot constrain (the
+CU-084 pascard bare-accept case). When the whole policy is inexpressible,
+reject-all is a permitted posture — DO (CU-017 `.abas:48,57,63,65`): one
+`REJECT "recipient deposit cannot be verified"` / `"cancel trade cannot be
+verified"` / `"complete trade cannot be verified"` / `"unsupported redeemer"`
+ladder, one message per inexpressible leg. Every LIMITATIONS language section
+must state the net acceptance relation against the source — weaker / stronger
+/ "neither weaker nor stronger" (the CU-017 cardalog wording round-1 review
+forced in place of a false "fail-closed" claim; pilot-t17 §5). DON'T: leave a
+leg's direction implicit, or claim fail-closed without the net relation
+sentence.
+
+**ABA-23 — Row-subject selection rule for contract-free rows.** When the
+pinned source defines no on-chain validator (off-chain tx builders, native
+scripts, wallet drivers), render the strongest on-chain policy the row
+actually contains — a native m-of-n script outranks a plain wallet-signature
+leg — disclose the subject choice in the provenance comments and LIMITATIONS
+together with the dropped alternative, and keep the choice consistent across
+the unit's languages (the controller reconciles per unit). Recorded near-miss:
+CU-032, where this language rendered the MultiSigWallet m-of-n policy
+(fail-closed REJECT, m-of-n inexpressible) while two sibling languages
+rendered the single-owner wallet leg — individually disclosed, but the unit
+told two policy stories (pilot-t17 §4b, thread (b)).
+
+**ABA-24 — Campaign conventions (reviewer tokens, lane ids, parameter
+relocation).** (1) The provenance header's `Reviewer:` key is written
+`queued` by lanes and filled ONLY by the controller, per A11/A12, after
+ACCEPT (pilot census S-7: 49/50 accepted artifacts correctly carried
+`queued`; never self-fill). (2) Lane ids are unit-based,
+`wave-<unit-slug>-adabasic`, matching coverage.jsonl; the pilot's CC-row-based
+`pilot-cc-NNNN-adabasic` header ids are retired (S-9). (3) A source validator
+parameter with no locked construct relocates to the decoded datum by default —
+the datum `DIM` record gains the field, disclosed in the provenance comments
+and LIMITATIONS as an instance/trust-model change (parameter selection moves
+to output-datum configuration; CU-029/CU-041 pattern). This surface has no
+sanctioned constant-literal spelling (ABA-16, FAM-2 open decision), so NO
+placeholder-const alternative exists: where datum relocation would change the
+policy, record the gap (ABA-20) — don't invent a `CONST` spelling and don't
+fabricate a key hash.
+
 
 ## cabol
 
@@ -613,6 +710,93 @@ beyond the source (A2, honesty rule §9.4).
 - `direnv exec . dune exec cabol -- parse test/family/locked_fc01/family_vesting_claim.cabol`
   → exit 1, `Error: Unknown keyword '0'` at `10:36` (locked forms
   pending-route, A6).
+
+---
+
+## v1.1 additions (2026-09-23, post-pilot)
+
+Added after the Stage 1 pilot and the T-17 whole-pilot review
+(`lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md`,
+verdict REVISE, all five blocking findings applied). Numbering continues
+CBL-01..CBL-26; cite the new rules as CBL-27..CBL-30.
+
+**CBL-27 — Pinned helper mappings (per helper, not per language).** The
+boundary reading of a source time-fence helper is pinned BY THE HELPER, never
+re-judged per cell or per language: the pilot proved this language can spell
+both readings (`IS AFTER` vs `IS AT OR AFTER`), so "the rule made me" is never
+a justification. Ground (T-17 F-1/F-2 and the thread-(a) adjudication,
+`reviews/pilot-t17/REVIEW.md` §2 and §4a):
+
+- vodka/cocktail `valid_after(t)` (sidan-lab/vodka **0.1.23**, the templates'
+  aiken.lock pin) is **STRICT** on the effective lower bound F (closed `b`→`b`,
+  open `b`→`b+1` ms): closed arm `b > t`, open arm `b >= t` ⇔ `b+1 > t`,
+  non-finite → False — every finite arm reduces to `F > t`. Spell it
+  **`IS AFTER`**. DO (CU-005 `.cabol:142-143`, r1 ACCEPT; CU-041 `.cabol:84-85`,
+  the F-1 re-spell): `VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT IS AFTER
+  LOCK-UNTIL OF VESTING-DATUM.` DON'T: `IS AT OR AFTER` for this helper — that
+  was CU-041's one-tick fail-open (closed lower bound `b == lock_until` accepts
+  where the source rejects), the pilot's only true cross-language semantic
+  contradiction. `valid_before(t)` is the mirror image on the effective upper
+  bound: `< t`.
+- opshin `contains(make_from(d), r)` is **INCLUSIVE** — the whole validity
+  range at or after `d`, `F >= d`. Spell the `>=` family: **`IS AT OR
+  AFTER`** (CU-112 `.cabol:81-82`, r1 ACCEPT). Preserve the helper difference:
+  the same datum deadline takes `IS AFTER` under vodka and `IS AT OR AFTER`
+  under opshin.
+
+Ground each mapping in the artifact's records with one citation: the pilot
+review dossier (F-1/F-2), the CU-005 precedents, and the pinned corpus's own
+off-chain drivers, which state the strict requirement in terms
+(`vesting/offchain/meshjs/vesting.ts:217,219` "invalidBefore strictly after
+lockShortSlot", `lockShortSlot + 1`;
+`vesting/offchain/pycardano/vesting.py:452,474` "validity_start must be
+strictly after lock_until_slot (valid_after check)").
+
+**CBL-28 — Posture ladder for inexpressible legs.** When a source policy leg
+cannot be expressed on this surface, take the highest rung of the ladder and
+record the choice: (a) **expressible-subset faithful translation** — the
+default; (b) **fail-closed** — `REJECT BECAUSE "…"` (CBL-07) or a tightened
+`VALIDATE`/`VALIDATE SIGNATURE` — when the leg cannot be expressed and
+accepting would authorize unverified state transitions; (c) **documented
+fail-open** ONLY when the source's own leg is a no-op-ish accept this surface
+cannot constrain (the CU-084 pascard bare-accept case). When the whole policy
+is inexpressible, reject-all is a permitted posture (the CU-017 adabasic
+shape). Every LIMITATIONS language section must state the net acceptance
+relation against the source — weaker / stronger / "neither weaker nor
+stronger" — the exact sentence round-1 review forced into CU-017's cardalog
+section in place of a false "fail-closed" claim (pilot-t17 §5; unit
+`LIMITATIONS.md`, "Net acceptance relation (review round 1, F-2/C3)").
+DON'T: leave a leg's direction implicit, or claim fail-closed without the net
+relation sentence.
+
+**CBL-29 — Row-subject selection rule for contract-free rows.** When the
+pinned source defines no on-chain validator (off-chain tx builders, native
+scripts, wallet drivers), render the strongest on-chain policy the row
+actually contains — a native m-of-n script outranks a plain
+wallet-signature leg — disclose the subject choice in the artifact banner and
+LIMITATIONS together with the dropped alternative, and keep the choice
+consistent across the unit's languages (the controller reconciles per unit).
+Recorded near-miss: CU-032, where three languages rendered the MultiSigWallet
+`Timelock.MOf` m-of-n policy and two the single-owner wallet leg — each cell
+individually disclosed, but the unit told two policy stories (pilot-t17 §4b,
+thread (b)).
+
+**CBL-30 — Campaign conventions (reviewer tokens, lane ids, parameter
+relocation).** (1) The provenance header's reviewer token is written
+`queued` by lanes and filled ONLY by the controller, per A11/A12, after
+ACCEPT (pilot census S-7: 49/50 accepted artifacts correctly carried
+`queued`; never self-fill). (2) Lane ids are unit-based,
+`wave-<unit-slug>-cabol`, matching coverage.jsonl; the pilot's CC-row-based
+`pilot-cc-NNNN-cabol` header ids are retired (S-9). (3) A source validator
+parameter with no locked construct relocates to the decoded datum by default —
+disclosed in the banner and LIMITATIONS as an instance/trust-model change
+(parameter selection moves to output-datum configuration). Where datum
+relocation would change the policy, the disclosed-placeholder alternative is
+the `TO_BE_FILLED_BY_COMPILER` + `VALUE SPACES` spelling: DO (CU-084
+`.cabol:50`, r2-verified) `05 WS-COUPLED-POLICY-ID PIC X(28) VALUE SPACES.`
+with the banner note that the compiler rejects a VALUE literal narrower than
+the PIC width, so SPACES defers initialization to deployment. DON'T:
+fabricate a source value, or leave the parameter undeclared.
 
 
 ## cardalog
@@ -967,6 +1151,101 @@ language's spelling (PasCard `PaymentKeyHash('…')`, BASIC `DIM … AS …`, CO
 rejected at located spans), and not a dossier draft form. If the gap is
 disqualifying, the unit's disposition record says so (plan §3, §4.4).
 
+---
+
+## v1.1 additions (2026-09-23, post-pilot)
+
+Added after the Stage 1 pilot and the T-17 whole-pilot review
+(`reviews/pilot-t17/REVIEW.md`, verdict REVISE, all five blocking findings
+applied). Numbering continues CLG-01..CLG-15.
+
+### CLG-16 — Pinned helper mappings (per helper, not per language)
+
+The boundary reading of a source time-fence helper is pinned BY THE HELPER,
+never re-judged per cell or per language: this surface can spell both readings
+(`From > …` vs `From >= …`, plus the distinct strict view), so the source
+helper decides. Ground (T-17 F-1/F-2 and the thread-(a) adjudication,
+`reviews/pilot-t17/REVIEW.md` §2 and §4a):
+
+- vodka/cocktail `valid_after(t)` (sidan-lab/vodka **0.1.23**, the templates'
+  aiken.lock pin) is **STRICT** on the effective lower bound F (`tx_validity_start/2`
+  yields the closed lower bound `t`, LD-D1; open bounds normalize to `t + 1` ms):
+  closed arm `b > t`, open arm `b >= t` ⇔ `b+1 > t`, non-finite → False — every
+  finite arm reduces to `F > t`. Spell it **`tx_validity_strict_after/1`
+  (pending-route, pre-lock attested FC06 `dispatch.clog:24`) or `From > …`
+  over `tx_validity_start/2`**. DO (CU-041 `.clog:92-93`, r1/r2 ACCEPT):
+  `tx_validity_start(TxInfo, From),` / `From > LockUntil.` DON'T: `>=` for
+  this helper — one tick fail-open on the closed-bound class. `valid_before(t)`
+  is the mirror image on the effective upper bound: `< t`.
+- opshin `contains(make_from(d), r)` is **INCLUSIVE** — the whole validity
+  range at or after `d`, `F >= d`. Spell the `>=` family: **`From >= Deadline`
+  over `tx_validity_start/2`** (CU-112 `.clog:92-93`, r1 ACCEPT). Preserve the
+  helper difference: the same datum deadline takes `>` (or the strict view)
+  under vodka and `>=` under opshin.
+
+Ground each mapping in the artifact's records with one citation: the pilot
+review dossier (F-1/F-2), the CU-005/CU-041 strict precedents, and the pinned
+corpus's own off-chain drivers, which state the strict requirement in terms
+(`vesting/offchain/meshjs/vesting.ts:217,219` "invalidBefore strictly after
+lockShortSlot", `lockShortSlot + 1`;
+`vesting/offchain/pycardano/vesting.py:452,474` "validity_start must be
+strictly after lock_until_slot (valid_after check)").
+
+### CLG-17 — Posture ladder for inexpressible legs
+
+When a source policy leg cannot be expressed on this surface, take the highest
+rung of the ladder and record the choice: (a) **expressible-subset faithful
+translation** — the default, as guarded clauses; (b) **fail-closed** — a
+clause head no admissible context matches (ordinary clause failure *is* the
+rejection path, CLG-03/LD-D1) — when the leg cannot be expressed and accepting
+would authorize unverified state transitions; (c) **documented fail-open**
+ONLY when the source's own leg is a no-op-ish accept this surface cannot
+constrain (the CU-084 pascard bare-accept case). When the whole policy is
+inexpressible, reject-all and no-export are permitted postures: reject-all as
+the entry relation with a tag-fact ladder and no satisfying clause (the
+CU-017 cardalog RecipientDeposit leg: tag fact kept, no clause selects it);
+no-export as omitting `:- export_validator/1.`. Every LIMITATIONS language
+section must state the net acceptance relation against the source — weaker /
+stronger / "neither weaker nor stronger" — this language's CU-017 entry is the
+pilot's model sentence ("Net acceptance relation (review round 1, F-2/C3):
+neither weaker nor stronger than the source — not 'fail-closed' as the prior
+text claimed"), forced in by round-1 review after a false fail-closed claim
+(pilot-t17 §5). DON'T: leave a leg's direction implicit, or claim fail-closed
+without the net relation sentence.
+
+### CLG-18 — Row-subject selection rule for contract-free rows
+
+When the pinned source defines no on-chain validator (off-chain tx builders,
+native scripts, wallet drivers), render the strongest on-chain policy the row
+actually contains — a native m-of-n script outranks a plain wallet-signature
+leg — disclose the subject choice in the `%` provenance block and LIMITATIONS
+together with the dropped alternative, and keep the choice consistent across
+the unit's languages (the controller reconciles per unit). Recorded near-miss:
+CU-032, where this language rendered the MultiSigWallet `Timelock.MOf`
+m-of-n policy while two sibling languages rendered the single-owner wallet
+leg — individually disclosed, but the unit told two policy stories (pilot-t17
+§4b, thread (b)).
+
+### CLG-19 — Campaign conventions (reviewer tokens, lane ids, parameter relocation)
+
+1. The provenance block's reviewer field is written `queued` by lanes and
+   filled ONLY by the controller, per A11/A12, after ACCEPT (pilot census
+   S-7: 49/50 accepted artifacts correctly carried `queued`; never self-fill).
+2. Lane ids are unit-based, `wave-<unit-slug>-cardalog`, matching
+   coverage.jsonl; the pilot's CC-row-based `pilot-cc-NNNN-cardalog` header
+   ids are retired (S-9).
+3. A source validator parameter with no locked construct relocates to the
+   decoded datum by default — the clause-head schema pattern gains the field,
+   disclosed in the provenance block and LIMITATIONS as an
+   instance/trust-model change (parameter selection moves to output-datum
+   configuration). Where datum relocation would change the policy, the
+   disclosed-placeholder alternative is the clauseless deployment fact: DO
+   (CU-019 cardalog) extend the deployment relation `factory_owner/1` (CLG-10
+   constant-fact pattern) with the header noting values are fixed at
+   deployment and no hex literal is fabricated. DON'T: invent a `pkh/1`
+   literal for an unknown parameter, or leave the parameter an unbound free
+   atom.
+
 
 ## karda
 
@@ -1222,6 +1501,91 @@ diagnostic). Locked-form artifacts are therefore verified per A6
 each wave's integration gate. (Correction record: Qwen round-2 review
 R2-F1, 2026-09-22 — this note originally recorded the nonexistent `parse`
 route.)
+
+## v1.1 additions (2026-09-23, post-pilot)
+
+Added after the Stage 1 pilot and the T-17 whole-pilot review
+(`reviews/pilot-t17/REVIEW.md`, verdict REVISE, all five blocking findings
+applied). Numbering continues KRD-01..KRD-15.
+
+**KRD-16 — Pinned helper mappings (per helper, not per language).** The
+boundary reading of a source time-fence helper is pinned BY THE HELPER, never
+re-judged per cell or per language: this surface can spell both readings
+(``>`` vs ``>=`` over the effective validity view), so the source helper
+decides. Ground (T-17 F-1/F-2 and the thread-(a) adjudication,
+`reviews/pilot-t17/REVIEW.md` §2 and §4a):
+
+- vodka/cocktail ``valid_after(t)`` (sidan-lab/vodka **0.1.23**, the
+  templates' aiken.lock pin) is **STRICT** on the effective lower bound F
+  (the ``tx[`validity;`from]`` checked view: closed ``t``→``t``, open
+  ``t``→``t+1`` ms, KRD-09): closed arm ``b > t``, open arm ``b >= t`` ⇔
+  ``b+1 > t``, non-finite → False — every finite arm reduces to ``F > t``.
+  Spell it with **``>`` over the effective validity view**. DO (CU-041
+  ``.karda:44``, the F-1 sibling re-spell, r2 WebFetch-confirmed):
+  ``require["too early";tx[`validity;`from]>datum`lock_until];`` DON'T:
+  ``>=`` for this helper — one tick fail-open on the closed-bound class.
+  ``valid_before(t)`` is the mirror image on the effective upper bound:
+  ``< t``.
+- opshin ``contains(make_from(d), r)`` is **INCLUSIVE** — the whole validity
+  range at or after ``d``, ``F >= d``. Spell the ``>=`` family (CU-112
+  ``.karda:39``, r1 ACCEPT): ``require["deadline not reached";tx[`validity;`from]>=datum`deadline];``
+  Preserve the helper difference: the same datum deadline takes ``>`` under
+  vodka and ``>=`` under opshin.
+
+Ground each mapping in the artifact's records with one citation: the pilot
+review dossier (F-1/F-2), the CU-005/CU-041 strict precedents, and the pinned
+corpus's own off-chain drivers, which state the strict requirement in terms
+(`vesting/offchain/meshjs/vesting.ts:217,219` "invalidBefore strictly after
+lockShortSlot", `lockShortSlot + 1`;
+`vesting/offchain/pycardano/vesting.py:452,474` "validity_start must be
+strictly after lock_until_slot (valid_after check)").
+
+**KRD-17 — Posture ladder for inexpressible legs.** When a source policy leg
+cannot be expressed on this surface, take the highest rung of the ladder and
+record the choice: (a) **expressible-subset faithful translation** — the
+default, as ``require["msg";cond]`` guards ending ``1b`` (KRD-07); (b)
+**fail-closed** — a guard no admissible input satisfies — when the leg cannot
+be expressed and accepting would authorize unverified state transitions; (c)
+**documented fail-open** ONLY when the source's own leg is a no-op-ish accept
+this surface cannot constrain (the CU-084 pascard bare-accept case). When the
+whole policy is inexpressible, reject-all and no-export are permitted
+postures: reject-all as a policy lambda that never admits, no-export as
+withholding the ``exportValidator`` registration — DO (CU-084/CU-201 karda):
+no minting combinator exists (KRD-15(2)), so the artifact records the gap and
+registers no entry. Every LIMITATIONS language section must state the net
+acceptance relation against the source — weaker / stronger / "neither weaker
+nor stronger" (the CU-017 cardalog wording round-1 review forced in place of
+a false "fail-closed" claim; pilot-t17 §5). DON'T: leave a leg's direction
+implicit, or claim fail-closed without the net relation sentence.
+
+**KRD-18 — Row-subject selection rule for contract-free rows.** When the
+pinned source defines no on-chain validator (off-chain tx builders, native
+scripts, wallet drivers), render the strongest on-chain policy the row
+actually contains — a native m-of-n script outranks a plain wallet-signature
+leg — disclose the subject choice in the slash-comment header and LIMITATIONS
+together with the dropped alternative, and keep the choice consistent across
+the unit's languages (the controller reconciles per unit). Recorded near-miss:
+CU-032, where this language rendered the single-owner wallet leg (the
+m-of-n ``required=1`` degeneration recorded as the bridge) while three
+sibling languages rendered the MultiSigWallet ``Timelock.MOf`` m-of-n policy
+— individually disclosed, but the unit told two policy stories (pilot-t17
+§4b, thread (b)).
+
+**KRD-19 — Campaign conventions (reviewer tokens, lane ids, parameter
+relocation).** (1) The provenance header's reviewer field is written
+``queued`` by lanes and filled ONLY by the controller, per A11/A12, after
+ACCEPT (pilot census S-7: 49/50 accepted artifacts correctly carried
+``queued``; never self-fill). (2) Lane ids are unit-based,
+``wave-<unit-slug>-karda``, matching coverage.jsonl; the pilot's CC-row-based
+``pilot-cc-NNNN-karda`` header ids are retired (S-9). (3) A source validator
+parameter with no locked construct relocates to the datum module's
+``constrType`` record by default — disclosed in the header and LIMITATIONS as
+an instance/trust-model change (parameter selection moves to output-datum
+configuration). This surface has no sanctioned identity-literal spelling
+(KRD-12, open decision), so NO placeholder-literal alternative exists: where
+datum relocation would change the policy, record the gap (KRD-15) — don't
+embed a fabricated key hash and don't leave the parameter an unresolved
+symbol.
 
 
 ## pascard
@@ -1610,4 +1974,155 @@ may be `accepted-pending-route` only with the reproduced diagnostic logged and
 senior-review confirmation (A6) — never weaken the artifact to satisfy a
 pre-lock route. Route-register artifacts (PAS-01 minimal shell + FC00–FC07
 forms) are expected to parse.
+
+---
+
+## v1.1 additions (2026-09-23, post-pilot)
+
+Added after the Stage 1 pilot and the T-17 whole-pilot review
+(`reviews/pilot-t17/REVIEW.md`, verdict REVISE, all five blocking findings
+applied). The round-1 systematic pascard failure was shell hybridization
+(8 of 9 pascard REVISEs — T-16 retrospective, STATUS W1-prep item 1), which
+PAS-17 now pins shut. Numbering continues PAS-01..PAS-15.
+
+### PAS-16 — Pinned helper mappings (per helper, not per language)
+
+The boundary reading of a source time-fence helper is pinned BY THE HELPER,
+never re-judged per cell or per language: this surface can spell both readings
+(`StartsAfter` vs `StartsAtOrAfter`), so the source helper decides. Ground
+(T-17 F-1/F-2 and the thread-(a) adjudication, `reviews/pilot-t17/REVIEW.md`
+§2 and §4a):
+
+- vodka/cocktail `valid_after(t)` (sidan-lab/vodka **0.1.23**, the templates'
+  aiken.lock pin) is **STRICT** on the effective lower bound F (closed `b`→`b`,
+  open `b`→`b+1` ms): closed arm `b > t`, open arm `b >= t` ⇔ `b+1 > t`,
+  non-finite → False — every finite arm reduces to `F > t`. Spell it
+  **`StartsAfter`**. DO (CU-005 `.pascard:55`, r1 ACCEPT; CU-041 `.pascard:52`):
+  `require Context.Validity.StartsAfter(Datum.lockUntil);` DON'T:
+  `StartsAtOrAfter` for this helper — one tick fail-open on the closed-bound
+  class wallets emit. `valid_before(t)` is the mirror image on the effective
+  upper bound: `< t`.
+- opshin `contains(make_from(d), r)` is **INCLUSIVE** — the whole validity
+  range at or after `d`, `F >= d`. Spell the `>=` family: **`StartsAtOrAfter`**
+  (CU-112 `.pascard:12`, r1 ACCEPT). Preserve the helper difference: the same
+  datum deadline takes `StartsAfter` under vodka and `StartsAtOrAfter` under
+  opshin.
+
+Ground each mapping in the artifact's records with one citation: the pilot
+review dossier (F-1/F-2), the CU-005 precedents, and the pinned corpus's own
+off-chain drivers, which state the strict requirement in terms
+(`vesting/offchain/meshjs/vesting.ts:217,219` "invalidBefore strictly after
+lockShortSlot", `lockShortSlot + 1`;
+`vesting/offchain/pycardano/vesting.py:452,474` "validity_start must be
+strictly after lock_until_slot (valid_after check)").
+
+### PAS-17 — Sanctioned file shells (exactly these four, no hybrids)
+
+The pilot's accepted set carries exactly four shell arrangements. Pick ONE for
+the whole file and keep its clause order exact; the pilot's round-1 systematic
+failure (8 of 9 pascard REVISEs) was splicing shells. The pre-lock route's
+`has_plutus` routing (`src/pascard/product_compile.ml:503,542`) sends any file
+carrying an era clause down the FC07-shaped path, so a hybrid is unparseable.
+
+1. **Clauseless route register** — `program N;` / `params Context` / optional
+   `type … record … end;` and `type A = (…);` declarations / `begin … end.`;
+   NO era clause, NO `purpose` clause — the purpose lives only in the
+   provenance header (`purpose: spending`). DO (CU-005 `.pascard:37-46`;
+   CU-017 `.pascard:33-42`): `program CardanoFoundationTemplateAuction;` /
+   `params Context` / `type AuctionDatum record … end;` /
+   `type AuctionAction = (Bid, Withdraw, Settle);` / `begin`.
+2. **Params-before-purpose, no era clause** — `program N;` / `params Context` /
+   `purpose spending` / optional `const` or `type` declarations / `begin … end.`
+   DO (CU-019 `.pascard:37-44` with the typed `const owner`; CU-029
+   `.pascard:39-45`, CU-041 `.pascard:42-50`, CU-112 `.pascard:45-52` with the
+   datum record).
+3. **Era+purpose-first (FC07-exact) with single-line record, typed params,
+   unconstrained redeemer** — `program N;` / `plutus v3` / `purpose spending` /
+   `type D record f:T` on a single line / `params Context: ScriptContext of D` /
+   `redeemer _` / `begin … end.` DO (CU-032 `.pascard:40-49`; CU-148):
+   `type SimpleWalletDatum record owner:PaymentKeyHash` /
+   `params Context: ScriptContext of SimpleWalletDatum` / `redeemer _`.
+4. **Bare era+purpose minimal** — `program N;` / `plutus v3` /
+   `purpose spending` (or `minting`) / `params Context` / `begin … accept end.`
+   DO (CU-084 `.pascard:48-54`; CU-201 `.pascard:31-35`, `purpose minting`).
+
+**DON'T** — splice the FC07 preamble (`plutus v3` + `purpose`) onto an
+FC01-style clauseless body, or mix clause orders within a file. Every accepted
+pilot pascard artifact is exactly one of shells 1–4; W1 work orders pin the
+shell per artifact.
+
+### PAS-18 — Redeemer-ABI preservation: never drop or reorder constructors
+
+On this surface the declared constructor order **is** the wire position
+(`type A = (C0, C1, C2)` binds C0 to Constr 0 …; CU-005 pascard LIMITATIONS
+:82: "enum order, not spelling, carries the wire position"). When the source
+redeemer enum has constructors whose policy is inexpressible, KEEP them — as
+dead branches in source order — so every later constructor keeps its wire
+position. DO (CU-005 `.pascard:51-53`): the policy-less `Withdraw: begin
+accept end` branch was kept in source order BID/WITHDRAW/END precisely to
+preserve the ABI (LIMITATIONS :81 records the reasoning). DON'T: drop a source
+constructor from the enum — CU-017 pascard is the recorded counterexample
+(T-17 F-5): it declared `type EscrowAction = (Cancel, Complete);`
+(`.pascard:41`) against the source order RecipientDeposit=0, CancelTrade=1,
+CompleteTrade=2 (`escrow.ak:29-33`), so Cancel binds Constr 0 and Complete
+Constr 1 — a source-ABI RecipientDeposit(0) tx binds the Cancel policy and
+CancelTrade(1) binds the Complete policy (every mismatched binding happened to
+land fail-closed; the consequence is recorded in the unit LIMITATIONS). If a
+constructor must be dropped, the LIMITATIONS entry must record the
+position-shift consequence and the fail-open/fail-closed direction of every
+mismatched case.
+
+### PAS-19 — Posture ladder for inexpressible legs
+
+When a source policy leg cannot be expressed on this surface, take the highest
+rung of the ladder and record the choice: (a) **expressible-subset faithful
+translation** — the default, spelled as `require` guards (PAS-07); (b)
+**fail-closed** — guard every accepting path with the evidence the source
+demands, so an unmet `require` aborts — when the leg cannot be expressed and
+accepting would authorize unverified state transitions; (c) **documented
+fail-open** — the bare `accept` — ONLY when the source's own leg is a
+no-op-ish accept this surface cannot constrain (the CU-084 pascard case:
+`.pascard:52-53` bare accept against a source spend validator that rejects
+when the mint check fails, recorded as "a recorded deviation, not a silence"
+in the header). This surface has no reject statement (PAS-15(4)) and no
+not-exported posture (a `program` is always the entry), so when the whole
+policy is inexpressible the LIMITATIONS record must say so and review sets the
+posture. Every LIMITATIONS language section must state the net acceptance
+relation against the source — weaker / stronger / "neither weaker nor
+stronger" (the CU-017 cardalog wording round-1 review forced in place of a
+false "fail-closed" claim; pilot-t17 §5). DON'T: leave a leg's direction
+implicit, or claim fail-closed without the net relation sentence.
+
+### PAS-20 — Row-subject selection rule for contract-free rows
+
+When the pinned source defines no on-chain validator (off-chain tx builders,
+native scripts, wallet drivers), render the strongest on-chain policy the row
+actually contains — a native m-of-n script outranks a plain wallet-signature
+leg — disclose the subject choice in the provenance header and LIMITATIONS
+together with the dropped alternative, and keep the choice consistent across
+the unit's languages (the controller reconciles per unit). Recorded near-miss:
+CU-032, where this language rendered the single-owner wallet leg while three
+sibling languages rendered the MultiSigWallet `Timelock.MOf` m-of-n policy —
+individually disclosed ("a reviewer could prefer the multisig half"), but the
+unit told two policy stories (pilot-t17 §4b, thread (b)).
+
+### PAS-21 — Campaign conventions (reviewer tokens, lane ids, parameter relocation)
+
+1. The provenance header's `reviewer:` field is written `queued` by lanes and
+   filled ONLY by the controller, per A11/A12, after ACCEPT (pilot census S-7:
+   49/50 accepted artifacts correctly carried `queued`; never self-fill).
+2. Lane ids are unit-based, `wave-<unit-slug>-pascard`, matching
+   coverage.jsonl; the pilot's CC-row-based `pilot-cc-NNNN-pascard` header ids
+   are retired (S-9).
+3. A source validator parameter with no form on this surface relocates to the
+   datum by default — disclosed in the header and LIMITATIONS as an
+   instance/trust-model change ("moving owner selection from wallet
+   configuration to output-datum configuration"; CU-032 `SimpleWalletDatum`,
+   CU-148 `PubKeyDatum`). Where datum relocation would change the policy, the
+   disclosed-placeholder alternative is the typed 56-zero const: DO (CU-019
+   `.pascard:40`) `const owner: PaymentKeyHash =
+   "00000000000000000000000000000000000000000000000000000000";` with the
+   header stating it is an instantiation placeholder, not a source value.
+   DON'T: invent a key hash, or leave the parameter an undeclared free
+   identifier (PAS-08 DON'T).
 

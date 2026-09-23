@@ -382,3 +382,154 @@ may be `accepted-pending-route` only with the reproduced diagnostic logged and
 senior-review confirmation (A6) — never weaken the artifact to satisfy a
 pre-lock route. Route-register artifacts (PAS-01 minimal shell + FC00–FC07
 forms) are expected to parse.
+
+---
+
+## v1.1 additions (2026-09-23, post-pilot)
+
+Added after the Stage 1 pilot and the T-17 whole-pilot review
+(`reviews/pilot-t17/REVIEW.md`, verdict REVISE, all five blocking findings
+applied). The round-1 systematic pascard failure was shell hybridization
+(8 of 9 pascard REVISEs — T-16 retrospective, STATUS W1-prep item 1), which
+PAS-17 now pins shut. Numbering continues PAS-01..PAS-15.
+
+### PAS-16 — Pinned helper mappings (per helper, not per language)
+
+The boundary reading of a source time-fence helper is pinned BY THE HELPER,
+never re-judged per cell or per language: this surface can spell both readings
+(`StartsAfter` vs `StartsAtOrAfter`), so the source helper decides. Ground
+(T-17 F-1/F-2 and the thread-(a) adjudication, `reviews/pilot-t17/REVIEW.md`
+§2 and §4a):
+
+- vodka/cocktail `valid_after(t)` (sidan-lab/vodka **0.1.23**, the templates'
+  aiken.lock pin) is **STRICT** on the effective lower bound F (closed `b`→`b`,
+  open `b`→`b+1` ms): closed arm `b > t`, open arm `b >= t` ⇔ `b+1 > t`,
+  non-finite → False — every finite arm reduces to `F > t`. Spell it
+  **`StartsAfter`**. DO (CU-005 `.pascard:55`, r1 ACCEPT; CU-041 `.pascard:52`):
+  `require Context.Validity.StartsAfter(Datum.lockUntil);` DON'T:
+  `StartsAtOrAfter` for this helper — one tick fail-open on the closed-bound
+  class wallets emit. `valid_before(t)` is the mirror image on the effective
+  upper bound: `< t`.
+- opshin `contains(make_from(d), r)` is **INCLUSIVE** — the whole validity
+  range at or after `d`, `F >= d`. Spell the `>=` family: **`StartsAtOrAfter`**
+  (CU-112 `.pascard:12`, r1 ACCEPT). Preserve the helper difference: the same
+  datum deadline takes `StartsAfter` under vodka and `StartsAtOrAfter` under
+  opshin.
+
+Ground each mapping in the artifact's records with one citation: the pilot
+review dossier (F-1/F-2), the CU-005 precedents, and the pinned corpus's own
+off-chain drivers, which state the strict requirement in terms
+(`vesting/offchain/meshjs/vesting.ts:217,219` "invalidBefore strictly after
+lockShortSlot", `lockShortSlot + 1`;
+`vesting/offchain/pycardano/vesting.py:452,474` "validity_start must be
+strictly after lock_until_slot (valid_after check)").
+
+### PAS-17 — Sanctioned file shells (exactly these four, no hybrids)
+
+The pilot's accepted set carries exactly four shell arrangements. Pick ONE for
+the whole file and keep its clause order exact; the pilot's round-1 systematic
+failure (8 of 9 pascard REVISEs) was splicing shells. The pre-lock route's
+`has_plutus` routing (`src/pascard/product_compile.ml:503,542`) sends any file
+carrying an era clause down the FC07-shaped path, so a hybrid is unparseable.
+
+1. **Clauseless route register** — `program N;` / `params Context` / optional
+   `type … record … end;` and `type A = (…);` declarations / `begin … end.`;
+   NO era clause, NO `purpose` clause — the purpose lives only in the
+   provenance header (`purpose: spending`). DO (CU-005 `.pascard:37-46`;
+   CU-017 `.pascard:33-42`): `program CardanoFoundationTemplateAuction;` /
+   `params Context` / `type AuctionDatum record … end;` /
+   `type AuctionAction = (Bid, Withdraw, Settle);` / `begin`.
+2. **Params-before-purpose, no era clause** — `program N;` / `params Context` /
+   `purpose spending` / optional `const` or `type` declarations / `begin … end.`
+   DO (CU-019 `.pascard:37-44` with the typed `const owner`; CU-029
+   `.pascard:39-45`, CU-041 `.pascard:42-50`, CU-112 `.pascard:45-52` with the
+   datum record).
+3. **Era+purpose-first (FC07-exact) with single-line record, typed params,
+   unconstrained redeemer** — `program N;` / `plutus v3` / `purpose spending` /
+   `type D record f:T` on a single line / `params Context: ScriptContext of D` /
+   `redeemer _` / `begin … end.` DO (CU-032 `.pascard:40-49`; CU-148):
+   `type SimpleWalletDatum record owner:PaymentKeyHash` /
+   `params Context: ScriptContext of SimpleWalletDatum` / `redeemer _`.
+4. **Bare era+purpose minimal** — `program N;` / `plutus v3` /
+   `purpose spending` (or `minting`) / `params Context` / `begin … accept end.`
+   DO (CU-084 `.pascard:48-54`; CU-201 `.pascard:31-35`, `purpose minting`).
+
+**DON'T** — splice the FC07 preamble (`plutus v3` + `purpose`) onto an
+FC01-style clauseless body, or mix clause orders within a file. Every accepted
+pilot pascard artifact is exactly one of shells 1–4; W1 work orders pin the
+shell per artifact.
+
+### PAS-18 — Redeemer-ABI preservation: never drop or reorder constructors
+
+On this surface the declared constructor order **is** the wire position
+(`type A = (C0, C1, C2)` binds C0 to Constr 0 …; CU-005 pascard LIMITATIONS
+:82: "enum order, not spelling, carries the wire position"). When the source
+redeemer enum has constructors whose policy is inexpressible, KEEP them — as
+dead branches in source order — so every later constructor keeps its wire
+position. DO (CU-005 `.pascard:51-53`): the policy-less `Withdraw: begin
+accept end` branch was kept in source order BID/WITHDRAW/END precisely to
+preserve the ABI (LIMITATIONS :81 records the reasoning). DON'T: drop a source
+constructor from the enum — CU-017 pascard is the recorded counterexample
+(T-17 F-5): it declared `type EscrowAction = (Cancel, Complete);`
+(`.pascard:41`) against the source order RecipientDeposit=0, CancelTrade=1,
+CompleteTrade=2 (`escrow.ak:29-33`), so Cancel binds Constr 0 and Complete
+Constr 1 — a source-ABI RecipientDeposit(0) tx binds the Cancel policy and
+CancelTrade(1) binds the Complete policy (every mismatched binding happened to
+land fail-closed; the consequence is recorded in the unit LIMITATIONS). If a
+constructor must be dropped, the LIMITATIONS entry must record the
+position-shift consequence and the fail-open/fail-closed direction of every
+mismatched case.
+
+### PAS-19 — Posture ladder for inexpressible legs
+
+When a source policy leg cannot be expressed on this surface, take the highest
+rung of the ladder and record the choice: (a) **expressible-subset faithful
+translation** — the default, spelled as `require` guards (PAS-07); (b)
+**fail-closed** — guard every accepting path with the evidence the source
+demands, so an unmet `require` aborts — when the leg cannot be expressed and
+accepting would authorize unverified state transitions; (c) **documented
+fail-open** — the bare `accept` — ONLY when the source's own leg is a
+no-op-ish accept this surface cannot constrain (the CU-084 pascard case:
+`.pascard:52-53` bare accept against a source spend validator that rejects
+when the mint check fails, recorded as "a recorded deviation, not a silence"
+in the header). This surface has no reject statement (PAS-15(4)) and no
+not-exported posture (a `program` is always the entry), so when the whole
+policy is inexpressible the LIMITATIONS record must say so and review sets the
+posture. Every LIMITATIONS language section must state the net acceptance
+relation against the source — weaker / stronger / "neither weaker nor
+stronger" (the CU-017 cardalog wording round-1 review forced in place of a
+false "fail-closed" claim; pilot-t17 §5). DON'T: leave a leg's direction
+implicit, or claim fail-closed without the net relation sentence.
+
+### PAS-20 — Row-subject selection rule for contract-free rows
+
+When the pinned source defines no on-chain validator (off-chain tx builders,
+native scripts, wallet drivers), render the strongest on-chain policy the row
+actually contains — a native m-of-n script outranks a plain wallet-signature
+leg — disclose the subject choice in the provenance header and LIMITATIONS
+together with the dropped alternative, and keep the choice consistent across
+the unit's languages (the controller reconciles per unit). Recorded near-miss:
+CU-032, where this language rendered the single-owner wallet leg while three
+sibling languages rendered the MultiSigWallet `Timelock.MOf` m-of-n policy —
+individually disclosed ("a reviewer could prefer the multisig half"), but the
+unit told two policy stories (pilot-t17 §4b, thread (b)).
+
+### PAS-21 — Campaign conventions (reviewer tokens, lane ids, parameter relocation)
+
+1. The provenance header's `reviewer:` field is written `queued` by lanes and
+   filled ONLY by the controller, per A11/A12, after ACCEPT (pilot census S-7:
+   49/50 accepted artifacts correctly carried `queued`; never self-fill).
+2. Lane ids are unit-based, `wave-<unit-slug>-pascard`, matching
+   coverage.jsonl; the pilot's CC-row-based `pilot-cc-NNNN-pascard` header ids
+   are retired (S-9).
+3. A source validator parameter with no form on this surface relocates to the
+   datum by default — disclosed in the header and LIMITATIONS as an
+   instance/trust-model change ("moving owner selection from wallet
+   configuration to output-datum configuration"; CU-032 `SimpleWalletDatum`,
+   CU-148 `PubKeyDatum`). Where datum relocation would change the policy, the
+   disclosed-placeholder alternative is the typed 56-zero const: DO (CU-019
+   `.pascard:40`) `const owner: PaymentKeyHash =
+   "00000000000000000000000000000000000000000000000000000000";` with the
+   header stating it is an instantiation placeholder, not a source value.
+   DON'T: invent a key hash, or leave the parameter an undeclared free
+   identifier (PAS-08 DON'T).
