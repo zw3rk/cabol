@@ -1,6 +1,6 @@
 # Verification — CU-089-validity-range-handling
 
-- date: 2026-09-23 (W1 authoring gate)
+- date: 2026-09-23 (regenerated after W1 revise round 1)
 - surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 - mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
   accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
@@ -18,7 +18,7 @@
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.cabol:77:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.cabol:77:36: Syntax error |   77 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                                    ^ | Error: Unknown keyword '0' | Did you mean
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.cabol:104:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.cabol:104:36: Syntax error |  104 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                                    ^ | Error: Unknown keyword '0' | Did you me
 
 ## cardalog
 

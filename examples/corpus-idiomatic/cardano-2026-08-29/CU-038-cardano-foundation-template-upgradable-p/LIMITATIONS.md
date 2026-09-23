@@ -46,6 +46,8 @@ Lane uncertainties for the reviewer: I ran no parser or compiler (the ask bars b
 - Redeemer payload newLogicHash (source:31) not decoded: redeemer-payload clause heads unattested (CLG-15); no call site since its only use (source:91) is inexpressible.
 - Datum schema module proxy_datum_v1 and the locked forms themselves are accepted-pending-route (A6): not resolvable/parseable at base commit; check not run by this lane (controller verifies; never execute corpus code).
 - Source error strings (source:95-104) are diagnostics with no on-chain counterpart; rejection is ordinary clause failure (LD-D1).
+- Net acceptance relation (CLG-17): neither weaker nor stronger than the source overall — strictly wider on the Upgrade leg (gapped shared and continuation guards), strictly narrower on the Call leg (fail-closed); as stated in the artifact header (.clog:79-83).
+- Redeemer tag dispatch (tx_redeemer_constr/1 + the LD-D3 predicate/argument/determinism directive forms) is pre-lock-attested / authority-sanctioned supplemental only, not fixture-attested — pending-route on the locked surface (CLG-12, CLG-15).
 
 Lane uncertainties for the reviewer: Posture judgment: Upgrade leg kept expressible-subset (CLG-17(a)) rather than fail-closed, on the CU-037 precedent (same contract's aiken row, same language, this wave) that the owner-administration leg's trust anchor is the owner signature; the gapped continuation/value guards make it strictly wider and are fully disclosed. Flagged for the queued senior review. Constr numbering (Call=0, Upgrade=1) rests on Scalus declaration-order Data derivation per the CU-022 precedent, not an executed encoder (corpus code is read/hash only). Datum module name proxy_datum_v1 mirrors the CU-037 sibling; controller should reconcile if the registry pins a different name.
 
@@ -68,14 +70,18 @@ Lane uncertainties for the reviewer: ProxyDatumV1 is imported, not inlined (KRD-
 ## pascard
 
 - Withdrawal/logic-invocation check (source :79-80) inexpressible — no withdrawal access on this surface (CU-037 precedent)
+- Own-input lookup tx.findOwnInputOrFail(ownRef) (source :51) has no form on this surface — plumbing whose consumers (:57 credential, :63 address, :72 value) are the recorded gaps above
 - Single-proxy-input count (:56-59) inexpressible — no input-set access or counting
 - Continuation-output lookup and inline-datum requirement (:61-69) inexpressible — no output scanning (PAS-15(6)/(8))
 - Value preservation (:71-74) inexpressible — no Value ops (PAS-15(12)); ValuePaidToAtLeast deliberately not substituted (different policy)
 - Call-branch state checks (:83-84) inexpressible — no continuation-datum access, no record-field equality (PAS-15(11))
 - Upgrade redeemer payload newLogicHash (:31) has no carrier — constructor payloads are PAS-15(3); target-hash check (:91) unenforceable
+- Source failure-message strings (:95-104) are diagnostics with no carrier on this surface (PAS-15(4): no reject(...)); no policy lost
+- Source constructor Call (UpgradeableProxyValidator.scala:29) is unspellable on this surface — call is a reserved word of the PasCard lexer (src/pascard/lexer.mll:38); rendered Invoke at declaration position 0, so the wire ABI (Call=0, Upgrade=1) is unchanged
 - Upgrade branch net weaker than source: any owner-signed tx accepted, including value-extracting ones (:88 kept; :91-92 dropped)
 - Call branch net stronger than source: rejects all, including source-valid Calls (fail-closed nobody, PAS-19(b)) — liveness loss recorded
 - Nominal coarsening: ValidatorHash→PaymentKeyHash (logic_hash) and PubKeyHash→PaymentKeyHash (owner) — 28-byte 56-hex shape kept, nominal type not
 - Net acceptance relation vs source spend entry: neither weaker nor stronger overall (Call strictly stronger, Upgrade strictly weaker); source's stake-side logic script is a separate validator absent from this source file and is not rendered
 
-Lane uncertainties for the reviewer: Posture split follows the CU-037 sibling-unit precedent (its SPEND fail-closed / UPDATE owner-gated): Call fail-closed, Upgrade keeps the expressible owner gate; the queued senior review may prefer fail-closed Upgrade too, since the owner-signed superset admits value-extracting txs the source forbids. Sibling .abas/.clog/.karda lanes for this same unit were writing into the shared directory concurrently; per PAS-20 the controller should reconcile posture and net-relation wording across the unit's five artifacts. Parse gate not run (lanes never build); shell 2 matches accepted pilot shells (CU-029/CU-037), so route-parse is expected per style-guide PAS-17.
+Lane uncertainties for the reviewer: Posture split follows the CU-037 sibling-unit precedent (its SPEND fail-closed / UPDATE owner-gated): Call fail-closed, Upgrade keeps the expressible owner gate; the queued senior review may prefer fail-closed Upgrade too, since the owner-signed superset admits value-extracting txs the source forbids. Sibling .abas/.clog/.karda lanes for this same unit were writing into the shared directory concurrently; per PAS-20 the controller should reconcile posture and net-relation wording across the unit's five artifacts. Parse gate: not run by this lane (lanes never build); the controller's round-1 gate rejected the as-authored artifact on the reserved-word constructor (PASC-P5-E010 at :108:21), the reviewer reproduced that diagnostic and verified the Invoke rename parses clean (exit 0), and the controller re-records the gate after this revise (expected parsed-clean, not parse-rejected-route-prelock — a6/accepted-pending-route inapplicable per review F-1b).
+

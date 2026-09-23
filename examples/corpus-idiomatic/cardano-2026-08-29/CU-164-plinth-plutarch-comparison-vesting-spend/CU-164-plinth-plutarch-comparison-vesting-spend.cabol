@@ -8,7 +8,7 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cc-0164-cabol
+      * lane: w1-cu-164-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
       *
       * CABOL implementation of the Plinth-Plutarch comparison
@@ -20,6 +20,10 @@
       * gain must equal declared - fee, and a partial release must
       * continue the contract in exactly one output restating the
       * inline datum unchanged (Vesting.hs 199, 239-247).
+      * Variant record (W1-selection.md row 12): the repo's Plinth
+      * twin src/Vesting/Contracts/VestingPlinth.hs (same commit) is
+      * the unselected variant; this artifact translates only the
+      * row-pinned Plutarch source Vesting.hs.
       *
       * Wire shapes are pinned by the source's own derives and
       * test builders (src/Vesting/Types/VestingState.hs 24-45 and
@@ -82,7 +86,7 @@
       *
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-164-VESTING.
-       AUTHOR. "W1-CC-0164-CABOL".
+       AUTHOR. "W1-CU-164-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
        ENVIRONMENT DIVISION.

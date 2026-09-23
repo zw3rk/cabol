@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cc-0207-cabol
+      * lane: w1-cu-207-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-207-HELIOS-FAUCET.
-       AUTHOR. "W1-CC-0207-CABOL".
+       AUTHOR. "W1-CU-207-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Gimbalabs PPBL-2024 Helios
@@ -142,10 +142,10 @@
       *    exactly 1 access token, and the continuing output's
       *    inline datum equal to the spent datum. Expressed
       *    here: the Withdraw redeemer shape only.
+                     ACCEPT
                   WHEN OTHER
                      REJECT BECAUSE "WRONG REDEEMER"
                END-EVALUATE
-               ACCEPT
            ELSE
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
            END-IF.

@@ -1,7 +1,9 @@
 (**
    Plinth-Plutarch comparison vesting, spending side (seungheonoh/
    plinth-plutarch-comparison src/Vesting/Contracts/Vesting.hs, the
-   Plinth mkVestingValidator half of the comparison) under the locked
+   Plutarch mkVestingValidator half of the comparison (the Plinth twin
+   src/Vesting/Contracts/VestingPlinth.hs is a recorded variant, not
+   translated)) under the locked
    PasCard surface, route-register forms, spending purpose. The source
    is a Spending validator over datum VestingDatum [beneficiary,
    startTimestamp, duration, amount] with a single Release
@@ -18,9 +20,10 @@
    must keep exactly one output at the contract address carrying a
    datum equal to the current one. Mapping: the signatories scan
    becomes SignedBy(Datum.beneficiary); the source's own arithmetic
-   consequence that a positive release needs vested > 0, hence raw
-   elapsed = t - startTimestamp > 0, becomes the strict lower-bound
-   guard StartsAfter(Datum.startTimestamp). Unlike the pebble linear-
+   consequence that, for non-negative released, a positive release
+   needs vested > 0, hence raw elapsed = t - startTimestamp > 0,
+   becomes the strict lower-bound guard
+   StartsAfter(Datum.startTimestamp). Unlike the pebble linear-
    vesting sibling this source has no amount > 0 assert and maps a
    non-finite lower bound to t = 0 instead of rejecting, so the guard
    over-rejects the source's non-positive-release settlements at or
@@ -53,7 +56,8 @@
    nor stronger - fail-open on every amount, balance and continuation
    leg (any beneficiary-signed tx with a finite lower bound above
    startTimestamp passes with any redeemer), fail-closed on the
-   non-positive-release, infinite-bound and one-tick subclasses above.
+   non-positive-release and infinite-bound subclasses above, fail-open
+   on the one-tick subclass.
 
    unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
    corpus-row: CC-0164
@@ -65,7 +69,7 @@
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-22
-   lane: w1-cc-0164-pascard
+   lane: w1-cu-164-pascard
    reviewer: queued *)
 
 program PlinthPlutarchComparisonVestingSpend;

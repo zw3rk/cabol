@@ -26,11 +26,17 @@
 % The head exposes the complete outer V3 path used by this validator; a
 % non-spending purpose or a missing datum fails the spending_script/just head
 % match — ordinary clause failure, the source's rejection path (CLG-03). The
-% imported datum module vault_datum_v1 carries State's six fields in source
+% source's inline error-string constants (lines 219-256) have no message
+% channel on this surface; every rejection is that same ordinary clause
+% failure. The imported datum module vault_datum_v1 carries State's six
+% fields in source
 % order, typing the key-hash bytestrings as payment key hashes (as CU-041
 % does) and the status enum as the two nullary constructors status_idle and
 % status_pending; per-contract datum schema modules are not yet resolvable
-% products at the base commit (accepted-pending-route, A6, CLG-15).
+% products at the base commit (accepted-pending-route, A6, CLG-15). The
+% module name coincides with sibling CU-039's vault_datum_v1
+% (vault_datum/1, LockTime-only); the contracts differ in arity and
+% content; controller reconciliation when schema products land.
 %
 % Redeemer dispatch: the four tag facts mirror the Action constructors
 % (CLG-08); tx_redeemer_constr/1 is pre-lock attested (FC05 dispatch.clog)
@@ -41,8 +47,9 @@
 % status, waitTime, finalizationDeadline preservation), and lovelace
 % conservation — and the locked surface attests no output-enumeration,
 % output-datum, or value relation, no validity upper-bound relation, and no
-% deadline arithmetic. Accepting those legs on their empty expressible
-% subset would authorize unverified state transitions (CLG-17b): an
+% deadline arithmetic. Accepting those legs on their expressible but
+% policy-insufficient subsets (empty only for Deposit) would authorize
+% unverified state transitions (CLG-17b): an
 % unguarded "deposit" or "cancel" is an open drain on the vault, and an
 % unguarded "initiate" lets the writer set any finalizationDeadline —
 % defeating the wait the upper-bound derivation exists to enforce (source
@@ -72,13 +79,14 @@
 % so no tx_signer/2 call remains and the fixture's traversal_bound/2 line
 % is omitted — an unused bound is a located error (LD-D2).
 %
-% Net acceptance relation against the source (CLG-17): weaker. Every
-% source-accepted Deposit, InitiateWithdrawal and Cancel is rejected here,
-% and finalize accepts transactions the source would reject (under-drains,
-% returns to the vault), while every finalize acceptance still requires a
-% Pending vault, a validity range entirely after the recorded deadline, and
-% at least one output to the owner carrying at least the recorded amount;
-% a source-accepted finalize satisfies every goal of the clause below.
+% Net acceptance relation against the source (CLG-17): neither weaker nor
+% stronger — every source-accepted Deposit, InitiateWithdrawal and Cancel
+% is rejected here, and finalize accepts transactions the source would
+% reject (under-drains, returns to the vault), while every finalize
+% acceptance still requires a Pending vault, a validity range entirely
+% after the recorded deadline, and at least one output to the owner
+% carrying at least the recorded amount; a source-accepted finalize
+% satisfies every goal of the clause below.
 % Local helper declarations use the LD-D3 Prolog-shaped directive forms
 % (CLG-12: authority-sanctioned supplemental, not fixture-attested).
 
@@ -90,16 +98,16 @@
 :- export_validator(vault_spend/1).
 
 :- predicate(deposit_tag/1).
-:- argument(deposit_tag/1, 1, integer, out).
+:- argument(deposit_tag/1, 1, integer, in).
 :- determinism(deposit_tag/1, semidet).
 :- predicate(initiate_withdrawal_tag/1).
-:- argument(initiate_withdrawal_tag/1, 1, integer, out).
+:- argument(initiate_withdrawal_tag/1, 1, integer, in).
 :- determinism(initiate_withdrawal_tag/1, semidet).
 :- predicate(finalize_withdrawal_tag/1).
-:- argument(finalize_withdrawal_tag/1, 1, integer, out).
+:- argument(finalize_withdrawal_tag/1, 1, integer, in).
 :- determinism(finalize_withdrawal_tag/1, semidet).
 :- predicate(cancel_tag/1).
-:- argument(cancel_tag/1, 1, integer, out).
+:- argument(cancel_tag/1, 1, integer, in).
 :- determinism(cancel_tag/1, semidet).
 :- predicate(selected_finalize_withdrawal/1).
 :- argument(selected_finalize_withdrawal/1, 1, integer, out).
@@ -122,7 +130,7 @@ selected_finalize_withdrawal(Action) :-
 % and the owner receives the recorded amount across at least one output.
 vault_spend(
     script_context(
-        TxInfo,
+        _TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
                         just(vault_datum(Owner,

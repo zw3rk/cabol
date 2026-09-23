@@ -36,9 +36,16 @@
    The datum record preserves the source Constr field positions; the end
    field is renamed finish because end is a reserved word on this surface
    (naming sugar only, wire positions unchanged). Net acceptance relation:
-   strictly weaker than the source - the two spelled guards are faithful
-   necessary conditions that never over-reject, and every unexpressible leg
-   above is an unguarded remainder no fail-closed spelling exists for.
+   strictly weaker than the source under the disclosed deployment
+   assumption claimed >= 0 - the source's own drivers deploy claimed: 0n
+   (offchain/e2e.ts:58, offchain/preprod.ts:50) - so under that assumption
+   the two spelled guards are faithful necessary conditions that never
+   over-reject, and every unexpressible leg above is an unguarded remainder
+   no fail-closed spelling exists for. For a hand-built datum with
+   claimed < 0 the source can accept claims at lower bounds <= start
+   (vested = 0, amount <= -claimed) that StartsAfter(Datum.start) rejects:
+   on that degenerate class, unproduced by the source's own drivers, the
+   artifact is stronger than the source (CU-042 surplus-corner analogue).
 
    unit-id: CU-211-pebble-linear-vesting
    corpus-row: CC-0211
@@ -50,7 +57,7 @@
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-22
-   lane: w1-cc-0211-pascard
+   lane: w1-cu-211-pascard
    reviewer: queued *)
 
 program PebbleLinearVesting;

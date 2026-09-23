@@ -38,12 +38,16 @@
       * labels are preserved in this banner and the branch comments.
       *
       * Time-fence mapping (CBL-27, pinned by helper): package.json
-      * pins @hyperionbt/helios ^0.10; the v0.10.15 IR lowers
-      * TimeRange.is_after(t) to FALSE for an unbounded lower end,
-      * t < b for a closed bound and t <= b for an open bound —
-      * every finite arm reduces to the effective lower bound being
-      * STRICTLY after t. Same reading as vodka valid_after
-      * (CU-005/CU-041 precedent): spelled IS AFTER.
+      * pins @hyperionbt/helios ^0.10 (lockfile resolves 0.10.6);
+      * the is_after lowering is byte-identical at both pinned-range
+      * endpoints (v0.10.6 and v0.10.15 IR): is_after(t) is FALSE
+      * for an unbounded lower end, t < b for a closed bound and
+      * t <= b for an open bound — every finite arm reduces to the
+      * effective lower bound being STRICTLY after t. Same reading
+      * as vodka valid_after (CU-005/CU-041 precedent). The time
+      * relational is statement-only (grammar §5; CBL-27), so the
+      * branch uses the FC05 idiom: CALL "tx-valid-from" (CBL-25)
+      * + IF WS-FENCE-START IS GREATER THAN the lock time.
       *
       * Deployment parameters: the source's TIME_LOCK, OWNER and
       * BENEFICIARY module constants (empty "#" placeholders in
@@ -53,16 +57,29 @@
       * datum, which is where this artifact reads them. No value is
       * fabricated.
       *
-      * Capability gaps on the locked surface: none. Net acceptance:
-      * neither weaker nor stronger than the source — same datum
-      * requirement (NOT OMITTED), same strict fence, same signer
-      * membership checks, redeemer ignored on both sides.
+      * Capability gaps on the locked surface: none. Net acceptance
+      * relation: neither weaker nor stronger than the source on
+      * every finite validity lower bound, closed or open, at every
+      * boundary tick (source is_after and the cabol fence both
+      * reduce to effective-lower-bound > lockUntil). On
+      * transactions with an infinite or malformed lower bound the
+      * translation is strictly stronger: the locked surface
+      * rejects (Phase 8 FC01 rule; tx-valid-from errors at runtime
+      * on NegInf/PosInf, src/cps/transform.ml:2690-2703), while
+      * the source routes is_after to false (owner branch) and
+      * accepts an owner-signed spend. Same datum requirement (NOT
+      * OMITTED), same signer membership checks, redeemer ignored
+      * on both sides.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TIMING.
+          05 WS-FENCE-START    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
@@ -105,15 +122,17 @@
       *       typed datum; a malformed datum aborts evaluation).
       *    2. Fence: tx.time_range.is_after(datum.lockUntil) —
       *       STRICT after the effective lower bound (see banner),
-      *       so IS AFTER.
+      *       so WS-FENCE-START (from CALL "tx-valid-from") must
+      *       be strictly greater than the lock (IS GREATER THAN).
       *    3. After the fence the beneficiary must have signed —
       *       "After time-lock but not signed by beneficiary".
       *    4. Before the fence the owner must have signed —
       *       "Before time-lock but not signed by owner".
       *
            IF TIME-LOCK-DATUM IS NOT OMITTED
-               IF TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                       IS AFTER LOCK-UNTIL OF TIME-LOCK-DATUM
+               CALL "tx-valid-from" RETURNING WS-FENCE-START
+               IF WS-FENCE-START IS GREATER THAN
+                       LOCK-UNTIL OF TIME-LOCK-DATUM
       *        Beneficiary path: fence passed.
                    VALIDATE SIGNATURE OF BENEFICIARY OF TIME-LOCK-DATUM
                        USING TX-INFO OF SCRIPT-CONTEXT

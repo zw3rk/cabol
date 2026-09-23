@@ -11,7 +11,7 @@
 / lane: w1-cc-0164-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ Plinth-Plutarch comparison vesting, spending side (the Plinth
+/ Plinth-Plutarch comparison vesting, spending side (the Plutarch
 / mkVestingValidator), translated onto the locked Karda surface. One
 / vesting UTxO carries the schedule in its datum: a beneficiary
 / PubKeyHash, a POSIX-millisecond startTimestamp, a duration, and a

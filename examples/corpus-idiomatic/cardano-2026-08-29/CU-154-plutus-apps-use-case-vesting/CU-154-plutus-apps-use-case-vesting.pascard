@@ -15,12 +15,22 @@
     leg has no form on this surface — there is no value-locked-by-the-
     script construct, and the needed Value operations, arithmetic, and
     conditional branch are recorded capability gaps (PAS-15(5)(11)(12)) —
-    so the leg is dropped: the artifact accepts exactly the owner-signed
-    txs and is strictly weaker than the source (fail-open on this leg),
-    not fail-closed. No validity-interval guard is added in its place:
-    the source admits owner-signed txs before a tranche vests when enough
-    value stays locked, so StartsAfter/StartsAtOrAfter guards on the
-    tranche dates would invent policy the source lacks. The three
+    so the leg is rendered by a fail-closed time-gate approximation
+    (PAS-19(b)): the artifact requires the tx validity range to start at
+    or after BOTH tranche dates (Context.Validity.StartsAtOrAfter on
+    Datum.tranche1Date and Datum.tranche2Date; the inclusive boundary is
+    the PAS-16 opshin-contains reading of Interval.from d contains range
+    (Vesting.hs:109-116), the same mapping the cabol ("IS AT OR AFTER")
+    and karda (">=") siblings used, not the vodka valid_after strict
+    reading). The exact Value.geq arithmetic remains a recorded
+    capability gap (PAS-15(11)(12)): the net relation is strictly
+    stronger / fail-closed, not equivalent — the artifact accepts exactly
+    the owner-signed spends whose validity range starts at or after both
+    tranche dates (the fully-vested region, where the source's
+    remainingExpected is zero and the source also accepts owner-signed
+    txs) and rejects source-admissible pre-vest and between-date partial
+    withdrawals. The two tranche amount fields stay unread — their only
+    source use was the dropped value math. The three
     VestingParams fields are validator parameters (PlutusTx.makeLift over
     the record, mkTypedValidatorParam instantiation), which have no form
     on this surface, and the source datum is (): they become fields of the
@@ -29,15 +39,16 @@
     tranche and owner selection from validator parameterization to
     output-datum configuration — a recorded intentional deviation
     (per-output configurations become possible where the source fixes one
-    configuration per validator instance); no key hash is invented. Only
-    owner is read by the policy; the four tranche fields are kept in
-    source order to preserve the parameter shape but are unread here —
-    their only use was the dropped value leg. Tranche amounts are
+    configuration per validator instance); no key hash is invented. Owner
+    and both tranche dates are read by the policy; the two tranche amount
+    fields are kept in source order to preserve the parameter shape but
+    are unread here — their only use was the dropped value math. Tranche amounts are
     multi-asset Values and tranche dates POSIXTimes in the source; the
     evidenced record field types on this surface are PaymentKeyHash and
     Integer only, so both stand as Integer fields (amounts on a
     single-asset scale, dates keeping the source POSIX convention; no
-    unit conversion) — those stand-ins matter only to the dropped leg.
+    unit conversion) — the amount stand-ins matter only to the dropped
+    value math; the date stand-ins feed the two StartsAtOrAfter gates.
     The unit datum and unit redeemer become the implicit spending Datum
     binding and an unconstrained redeemer (no case dispatch). The
     helpers totalAmount, availableFrom, remainingFrom, availableAt are
@@ -72,5 +83,7 @@ type VestingParamsDatum record
 end;
 begin
   require Context.Tx.SignedBy(Datum.owner);
+  require Context.Validity.StartsAtOrAfter(Datum.tranche1Date);
+  require Context.Validity.StartsAtOrAfter(Datum.tranche2Date);
   accept
 end.

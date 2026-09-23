@@ -82,9 +82,10 @@
 % translation the failing check rejects - here, ordinary clause failure
 % (LD-D1).
 %
-% Net acceptance relation: weaker than the source - the Deposit leg
-% rejects where the source conditionally accepts (fail-closed), and the
-% Withdraw leg accepts a superset of the source's withdraw acceptances
+% Net acceptance relation: neither weaker nor stronger than the source -
+% stronger on the Deposit leg, which rejects where the source
+% conditionally accepts (fail-closed), and weaker on the Withdraw leg,
+% which accepts a superset of the source's withdraw acceptances
 % (fail-open on the recorded dimensions above). The source has no
 % validity-interval constraint; none is added.
 %

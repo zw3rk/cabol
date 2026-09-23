@@ -18,10 +18,13 @@
     after lockShortSlot" with lockShortSlot + 1, and pycardano
     vesting.py:452,474 "validity_start must be strictly after
     lock_until_slot"), plus SignedBy(beneficiary) (vesting.hl:31), in
-    source trace order. This repo's own drivers set no validity window
-    (pages/api/vesting.ts only serves the source file; src/deploy-vesting.js
-    only computes the validator hash), so the on-chain comparisons are the
-    only boundary ground here.
+    source trace order. The repo's own tx builders set wall-clock validity
+    windows unrelated to the datum deadline (pages/index.tsx:384-385 Claim
+    / :471-472 Cancel: validFrom(now − 5 min), validTo(now + 2 h), written
+    as closed-finite bounds by the vendored helios.js toValidTimeRangeData,
+    :32715-32727); pages/api/vesting.ts only serves the source file and
+    src/deploy-vesting.js only computes the validator hash. The
+    deadline-boundary ground is therefore the on-chain comparisons alone.
 
     Capability gap (recorded, not silenced). Cancel demands now < deadline
     (vesting.hl:21), the validity start strictly BEFORE the deadline: this
@@ -33,8 +36,10 @@
     position 1 (PAS-18; CU-005 precedent).
 
     Net acceptance relation against the source: strictly weaker. The
-    Claim arm is exactly the source relation; the Cancel arm accepts a
-    creator-signed cancel at any validity start, including starts at or
+    Claim arm is exact on every ledger-reachable bound class (NegInf and
+    closed-finite); the synthetic open-finite class diverges one tick
+    weaker, as recorded by the sibling languages. The Cancel arm accepts
+    a creator-signed cancel at any validity start, including starts at or
     after the deadline that the source rejects; nothing the source
     accepts is rejected here.
 

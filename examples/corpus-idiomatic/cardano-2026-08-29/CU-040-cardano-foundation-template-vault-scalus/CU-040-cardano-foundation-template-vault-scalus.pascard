@@ -22,10 +22,15 @@
     StartsAfter: the helper reads only the validity lower bound and
     demands it strictly past the threshold (corpus Plinth twin: closed t
     needs threshold < t, open t gives t + 1 ms), the strict reading per
-    the by-helper rule (PAS-16); one unreachable corner differs — Scalus
-    returns true for a PosInf lower bound where this surface's validity
-    view rejects infinite bounds. The owner payout maps the source sum
-    over outputs to the owner credential of lovelace >= datum.amount to
+    the by-helper rule (PAS-16), grounded in the corpus-pinned Scalus
+    source (scalus3/scalus/ea3f939bdc3b, v1 Contexts.scala :253-260:
+    finite-closed deadline < b, finite-open deadline <= b, and
+    case _ => false on non-finite bounds): the mapping agrees with the
+    source in every bound class — the surface's validity view fails
+    closed on infinite bounds exactly as Scalus does. (The corpus Plinth
+    comparison helper's PosInf -> True arm is Plutus-interval semantics
+    of that other library, not Scalus.) The owner payout maps the source
+    sum over outputs to the owner credential of lovelace >= datum.amount to
     ValuePaidToAtLeast with its AtLeast semantics preserved (not
     tightened to equality). Dropped legs, all continuing-output or
     state-machine conditions this surface cannot reach (no output

@@ -50,13 +50,14 @@
 ' _datum_opt); requiring a well-formed datum that carries Owner is a
 ' recorded fail-closed tightening (CU-029 pattern).
 '
-' Net acceptance relation: per (tx, redeemer) pair the artifact is
-' weaker, since it accepts an owner-signed ExecuteTx without the intent
-' proof. Whole-contract the accepted spend set is equal: the source's
-' own Withdraw leg already accepts every owner-signed spend, so no
-' spend becomes possible that the source could not execute by
-' re-picking the redeemer, and nothing the source accepts is refused
-' here (both arms require the owner signature).
+' Net acceptance relation: neither weaker nor stronger. Per redeemer:
+' ExecuteTx is weaker (accepts an owner-signed ExecuteTx without the
+' intent proof); Withdraw is stronger (requires the well-formed datum
+' the source ignores, funds.ak:22). Whole-contract the accepted spend
+' set equals the source's own via its unconditional Withdraw leg
+' (funds.ak:73-75) modulo that datum-presence change: owner-signed
+' spends of datum-less UTxOs, which the source accepts, refuse at the
+' typed DIM (recorded fail-closed tightening above and in LIMITATIONS).
 '
 ' Schema note: USES FundsDatumV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this

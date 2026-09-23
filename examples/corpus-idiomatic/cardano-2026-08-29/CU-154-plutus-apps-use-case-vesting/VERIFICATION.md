@@ -1,6 +1,6 @@
 # Verification — CU-154-plutus-apps-use-case-vesting
 
-- date: 2026-09-23 (W1 authoring gate)
+- date: 2026-09-23 (regenerated after W1 revise round 1)
 - surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 - mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
   accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
@@ -11,7 +11,7 @@
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.abas:24:1: [ABAS-E2101] TARGET requires a dotted target name
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.abas:27:1: [ABAS-E2101] TARGET requires a dotted target name
 
 ## cabol
 
@@ -39,4 +39,4 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: PlutusAppsUseCaseVesting | params: [Context] | body: [require; accept]
+- diagnostic: name: PlutusAppsUseCaseVesting | params: [Context] | body: [require; require; require; accept]

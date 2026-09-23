@@ -1,6 +1,6 @@
 # Verification — CU-207-gimbalabs-helios-faucet
 
-- date: 2026-09-23 (W1 authoring gate)
+- date: 2026-09-23 (regenerated after W1 revise round 1)
 - surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 - mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
   accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
@@ -39,4 +39,4 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.pascard:66:6: error: [PASC-P5-E016] case action type must declare at least two constructors | examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.pascard:69:3: error: [PASC-P5-E017] unknown action constructor "Withdraw" | examples/corpus-
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.pascard:68:8: error: [PASC-E2306] context parameter "Context" is declared but never read: require Context.Tx.SignedBy(…) / Context.Validity.StartsAtOrAfter(…) names it, or drop the script-argument binding

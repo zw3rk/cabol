@@ -34,11 +34,32 @@ Lane uncertainties for the reviewer: Parse-pending: the ask forbids running the 
 
 ## cardalog
 
-- GUESS leg fail-closed (CLG-17b): source conditionally accepts on sha2_256(answer)==secret (htlc.ak:29); this program rejects every GUESS redeemer - net acceptance weaker than source.
+- GUESS leg fail-closed (CLG-17b): source conditionally accepts on sha2_256(answer)==secret
+  (htlc.ak:29); this program rejects every GUESS redeemer. Net acceptance relation: STRICTLY
+  STRONGER than the source (narrowing only) - in the campaign's pinned vocabulary "weaker"
+  means accepts-more (pilot-t17 REVIEW.md:93; CU-017 LIMITATIONS:24; this unit's cabol :28
+  "stronger (rejects)" and karda :53 "strictly stronger"); no spend this program accepts is
+  one the source rejects.
 - GUESS preimage check inexpressible on locked surface: no redeemer-payload binding form (CLG-15) and no locked hash-equality relation (sha256_eq/2 is pre-lock FC06 only, CLG-15).
 - Validator parameters secret/expiration/owner relocated to the decoded spending datum (CLG-19.3 default); instance/trust-model change: source bakes parameters per script giving each instance its own script hash (htlc.ak:8-10) and ignores its datum (Option<Data>); parameter selection moves to output-datum configuration.
 - Datum module htlc_datum_v1 (htlc_datum/3, order secret->expiration->owner per pycardano/htlc.py:264-265) is a translation-constructed relocation carrier; the source defines no datum schema.
+- Datum now REQUIRED (fail-closed tightening): the source ignores its _datum (Option<Data>,
+  htlc.ak:19) and the repo's own driver locks and refunds with no datum at all
+  (pycardano/htlc.py:402 "No datum is used", :510 datum=None), so the source judges such a
+  spend on the redeemer alone; this program's head requires just(htlc_datum/3) (fixture :14-15
+  shape, CLG-03/CLG-04), so a Nothing or non-conforming datum rejects - CU-029 precedent, as
+  the adabasic/cabol/karda sections of this unit record.
 - Redeemer tag dispatch over tx_redeemer_constr is pending-route (pre-lock FC05/FC06 attested; CLG-15).
+  The CLG-12 `:- predicate/1` / `:- argument/3` / `:- determinism/2` forms used for
+  guess_tag/1, withdraw_tag/1 and selected_withdraw/1 (artifact :91-99) are LD-D3
+  authority-sanctioned supplemental forms, not fixture-attested (CU-017 LIMITATIONS:40
+  precedent); the `integer` type name and the `out`+`semidet` selector shape follow
+  CU-017 :36-50 and the pre-lock FC05/FC06 dispatch declarations.
+- Constr indices GUESS=0 / WITHDRAW=1 (artifact :101-102) are presumed from Aiken declaration
+  order (htlc.ak:12-15); no compiled blueprint exists in the pinned snapshot to confirm them
+  (htlc/onchain/aiken/ holds only aiken.lock, aiken.toml, README.md, validators/htlc.ak;
+  meshjs/htlc.ts:18-20 expects a plutus.json that is absent) - CU-017 LIMITATIONS:41
+  precedent, and this unit's cabol section records the same assumption.
 - Imported schema modules cardano_plutus_v3/htlc_datum_v1 are not resolvable products at the base commit - accepted-pending-route (A6, CLG-15).
 - Strict fence spelled tx_validity_start/2 + From > (CLG-16, CU-041 precedent); the pending-route tx_validity_strict_after/1 alternative was not used.
 - Source import valid_before (htlc.ak:4) is unused in both source arms: no upper-bound constraint exists in the source policy; none added.
@@ -50,7 +71,7 @@ Lane uncertainties for the reviewer: The cocktail wrapper sources (cocktail/vodk
 
 - GUESS leg (htlc.ak:29) dropped fail-closed: no redeemer reaches the locked policy (KRD-15(4)) and no hash primitive exists in the sanctioned set (sha256' is pre-lock only, KRD-15(5)); every source GUESS-only acceptance rejects here.
 - WITHDRAW conditions applied unconditionally (no redeemer dispatch on this surface): the artifact states the WITHDRAW contract for all spends.
-- Net acceptance relation: strictly stronger than the source — under a datum carrying the instance's expiration/owner, every acceptance is a source WITHDRAW acceptance, and nothing the source rejects is accepted (KRD-17 relation sentence).
+- Net acceptance relation (KRD-17): at WITHDRAW-arm granularity — quotienting over the redeemer label, which the locked policy never sees (bullet 2 above) — strictly stronger than the source: under a datum carrying the instance's expiration/owner, every acceptance here is a spend the source accepts under the WITHDRAW redeemer (strict post-expiry fence plus owner signature), and every source-only acceptance (any GUESS preimage claim, any pre-expiry spend) rejects here. At full validator granularity the relation is neither weaker nor stronger: a post-expiry owner-signed spend carrying a GUESS redeemer with an invalid preimage is rejected by the source (its GUESS arm fails, htlc.ak:29; the WITHDRAW arm matches only the WITHDRAW constructor, htlc.ak:33) but accepted here, because no redeemer reaches the policy — a label divergence with no capability gain (the same spend body is WITHDRAW-arm-acceptable by the source).
 - Parameter relocation (KRD-19(3)): expiration (Int→POSIXTime) and owner (VerificationKeyHash→PubKeyHash) moved into the datum — parameter selection moves to output-datum configuration; the per-instance distinct script-hash property (htlc.ak:8-10) does not survive (CU-029 precedent).
 - secret parameter unrepresented: no ByteArray constrType field type is attested (only PubKeyHash/POSIXTime) and no placeholder-literal route exists on karda (KRD-19(3); the pascard sibling's 56-zero typed-const route is unavailable here) — recorded gap, not an unresolved symbol.
 - Required-Just datum forced: the source ignores its spend datum (htlc.ak:19, Option<Data>); a spend here must carry a decodable HtlcDatum — deviation forced by the locked combinator (CU-029 precedent).
@@ -61,7 +82,7 @@ Lane uncertainties for the reviewer: The cocktail wrapper sources (cocktail/vodk
 - Syntax check not run by the lane (the ask forbids parsers/builds; the controller verifies): the base-commit route rejects the locked surface (style-guide verification note), so the artifact is accepted-pending-route per A6.
 - Source's cocktail/vodka imports (key_signed, valid_after, imported-unused valid_before, sha2_256) and the unused _utxo OutputReference are library plumbing/boundary values — untranslated (A7).
 
-Lane uncertainties for the reviewer: 1) The 'strictly stronger' relation is per datum configuration equal to the source instance's parameters; under arbitrary spender-chosen datums the accept set is parameterized by output-datum configuration (KRD-19(3) trust-model change) — the source's per-instance distinct script address does not survive. 2) A post-expiry owner-signed spend: the source accepts via either arm, the artifact accepts once — same verdict, arm identity unverifiable. 3) Reviewer may prefer the CU-001-style no-export posture over the leg-drop; KRD-17 rung (a) was chosen because one leg is expressible (CU-041/CU-005 precedent). 4) Cross-language (KRD-18 note): the pascard sibling rendered both legs (its surface has redeemer dispatch and a Sha256 redeemer predicate); karda's locked surface cannot — controller reconciles per unit. 5) Strict > is grounded in the KRD-16 pin plus the source's own comment (htlc.ak:30-32); htlc.ak has no test blocks, so no test discriminates the boundary tick.
+Lane uncertainties for the reviewer: 1) The 'strictly stronger' relation is per datum configuration equal to the source instance's parameters; under arbitrary spender-chosen datums the accept set is parameterized by output-datum configuration (KRD-19(3) trust-model change) — the source's per-instance distinct script address does not survive. 2) A post-expiry owner-signed spend: the source accepts it under the WITHDRAW redeemer (and under GUESS only with a valid preimage); the artifact accepts it once, with no arm identity. Note the subclass: with an invalid preimage attached under a GUESS redeemer the source rejects while the artifact accepts (the redeemer is never inspected) — see the net relation sentence; no capability gain, since the same spend body is WITHDRAW-arm-acceptable by the source. 3) Reviewer may prefer the CU-001-style no-export posture over the leg-drop; KRD-17 rung (a) was chosen because one leg is expressible (CU-041/CU-005 precedent). 4) Cross-language (KRD-18 note): the pascard sibling rendered both legs (its surface has redeemer dispatch and a Sha256 redeemer predicate); karda's locked surface cannot — controller reconciles per unit. 5) Strict > is grounded in the KRD-16 pin plus the source's own comment (htlc.ak:30-32); htlc.ak has no test blocks, so no test discriminates the boundary tick.
 
 ## pascard
 

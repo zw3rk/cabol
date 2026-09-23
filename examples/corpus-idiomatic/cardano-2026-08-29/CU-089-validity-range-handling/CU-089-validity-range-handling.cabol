@@ -34,43 +34,70 @@
       * alternative (an opaque, purpose-agnostic ScriptInfo child)
       * is recorded here.
       *
-      * Capability gaps on the locked surface (per CBL-26). With all
-      * of the following open, the whole classification policy is
-      * inexpressible, so the artifact fails closed (CBL-28 posture,
-      * the CU-017 reject-all shape) instead of inventing syntax:
+      * Capability gaps on the locked surface (per CBL-26). The
+      * expressible subset is translated per the CBL-28(a)
+      * expressible-subset default; the remaining gaps are
+      * recorded, not silently resolved:
       *   - No user-defined datatypes and no value-returning
-      *     functions exist (CBL-25), so NormalizedTimeRange and the
-      *     resolve_lower/resolve_upper helpers have no declaration.
+      *     functions exist (CBL-25), so NormalizedTimeRange has
+      *     no declaration, and no value of it can be constructed
+      *     or returned.
       *   - The interval bound types (NegativeInfinity,
       *     PositiveInfinity, Finite) and their inclusivity flags
       *     are not introspectable: USAGE POSIX-TIME-RANGE is an
-      *     opaque typed view, so the five-way bound-type match has
-      *     no dispatch form.
-      *   - resolve_lower's closed-t/open-t+1 rule survives only
-      *     implicitly inside a VALIDATE TIME-RANGE comparison (the
-      *     shared effective-lower-bound rule, Phase 8 FC01), but
-      *     the source provides no operand to compare against;
-      *     inventing a datum deadline would add a check beyond the
-      *     source (CBL-26 forbids strengthening).
-      *   - resolve_upper's open-t-1 rule and the InvalidRange
-      *     re-check (normalized lower >= normalized upper) compare
-      *     the interval's own two ends; no construct reads the
-      *     upper bound.
-      *   - Divergence: evaluating the checked lower-bound view
-      *     rejects an infinite lower bound, while the source
-      *     classifies NegInf lower bounds as meaningful (Always,
-      *     FromNegInf).
+      *     opaque typed view with no EVALUATE-able bound-type
+      *     tag (generic data-constr destructuring is attested
+      *     only on datum operands, never on the context interval
+      *     field), so the five-way value-level bound-type match
+      *     has no dispatch form. Arm separation is still decided
+      *     at runtime: both probes succeed exactly when both
+      *     bounds are Finite.
+      *   - resolve_lower and resolve_upper are materialized
+      *     explicitly, not merely implicitly: the V3
+      *     ScriptContext probes CALL "tx-valid-from" and CALL
+      *     "tx-valid-to" return the finite lower/upper bound as
+      *     an integer with the closure boolean honored (closed t
+      *     unchanged, open t + 1 / t - 1) - exactly the source's
+      *     normalization, so the interval's own two ends are the
+      *     comparison operands and no datum deadline is invented
+      *     (CBL-26 respected).
+      *   - Divergence (forced tightening, both directions): a
+      *     NegInf lower bound errors CALL "tx-valid-from" and a
+      *     PosInf upper bound errors CALL "tx-valid-to" at
+      *     runtime, while the source classifies those bounds as
+      *     meaningful (Always, FromNegInf, ToPosInf).
+      *   - Generality narrowing: the source re-performs the
+      *     finite-pair check "in order to keep this helper
+      *     generic for ValidityRange instances from any source"
+      *     (validity-range-normalization.ak 47-49, which also
+      *     notes Cardano phase-1 already rejects the inversion);
+      *     this gate binds the transaction's own validity range
+      *     only.
       *
-      * Net acceptance relation (CBL-28): the source is a total pure
-      * classification with no acceptance relation; this artifact
-      * accepts nothing and rejects every invocation, so it is
-      * strictly stronger than any caller applying the source's
-      * normalization, whose meaningful classes all reject here.
+      * Net acceptance relation (CBL-28): the source is a total
+      * pure classification with no acceptance relation. This
+      * gate accepts exactly the source's ClosedRange class
+      * (finite-finite with normalized lower < normalized
+      * upper), rejects its InvalidRange class faithfully (the
+      * two probes plus the normalized lower >= normalized upper
+      * comparison reproduce .ak 50-54 decision for decision),
+      * and rejects Always, FromNegInf, and ToPosInf - strictly
+      * stronger than a caller gating on the source's
+      * classification, whose three infinite classes are
+      * meaningful.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Resolved validity-range endpoints (the probes return
+      *    the source's resolve_lower/resolve_upper values in
+      *    POSIX milliseconds; FC05 probe idiom).
+       01 WS-RANGE.
+          05 WS-FROM            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TO              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
 
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -117,11 +144,27 @@
       *         normalized (closed l, open l + 1).
       *      5. otherwise (a PosInf lower bound or a NegInf upper
       *         bound) gives InvalidRange.
-      *    No arm is decidable on the locked surface (see the gap
-      *    record above; Cardano phase-1 already rejects the
-      *    finite-pair inversion per the source comment), so the
-      *    artifact fails closed: every invocation rejects and no
-      *    classification outcome is manufactured.
+      *    Arm 3 is decided here (CBL-28(a)): CALL "tx-valid-from"
+      *    and CALL "tx-valid-to" materialize the source's
+      *    resolve_lower/resolve_upper normalized endpoints
+      *    (closure boolean honored: closed t unchanged, open t
+      *    +/- 1), so the comparison below reproduces the
+      *    finite-finite arm's InvalidRange re-check (.ak 50-54)
+      *    decision for decision. Arms 1, 2, and 4 reject on the
+      *    probes' runtime error for NegInf/PosInf bounds: a
+      *    recorded forced tightening, not a classification; the
+      *    source treats those three infinite classes as
+      *    meaningful. Arm 5's residual pairs also hold an
+      *    infinite bound and reject the same way, matching the
+      *    source's InvalidRange verdict. Value-level
+      *    NormalizedTimeRange construction remains a gap (see
+      *    the banner).
       *
-           REJECT BECAUSE "VALIDITY-RANGE NORMALIZATION INEXPRESSIBLE".
+           CALL "tx-valid-from" RETURNING WS-FROM
+           CALL "tx-valid-to" RETURNING WS-TO
+           IF WS-FROM IS GREATER THAN OR EQUAL TO WS-TO
+               REJECT BECAUSE
+                   "NORMALIZED RANGE LOWER BOUND NOT BEFORE UPPER"
+           END-IF
+           ACCEPT.
        END CONTRACT CU-089-VALIDITY-RANGE.

@@ -6,25 +6,35 @@
     blake2b_256(cbor(inputs[input_index].output_reference)) at the
     redeemer-pointed input (validation.ak:22-23, utils.ak:90-98), locks
     it in the output at output_index at the script address with an
-    inline MultisigDatum whose signer set, threshold and spending limit
-    are validated against the tx signatories (validation.ak:25-42,
-    utils.ak:23-54); EndMultiSig burns every policy token at quantity
-    -1, validation.ak:52-57) and a spend handler (MultisigRedeemer
+    inline MultisigDatum whose signer set and threshold are validated
+    against the tx signatories (validation.ak:25-42, utils.ak:23-54);
+    EndMultiSig burns every policy token at quantity -1,
+    validation.ak:52-57) and a spend handler (MultisigRedeemer
     Sign / Update / Remove, multisig.ak:21-36, validation.ak:59-223).
     Purpose preservation: this single-purpose artifact renders the
-    spending leg — Sign, Update, Remove in source constructor order —
+    spending leg (Sign, Update, Remove in source constructor order)
     and drops the minting leg as the disclosed alternative; the
     one-artifact lane law (I-6) rules out the FC01/FC05-style
     role-named sibling split a two-leg source would otherwise take
-    (PAS-01), matching the sibling precedents CU-005, CU-001 and
-    CU-037.
+    (PAS-01), following the CU-005 dual-purpose precedent (pilot-r2
+    ACCEPT); CU-001 and CU-037 are same-wave siblings of like shape
+    (unreviewed).
 
-    What survives of the spend leg: in every branch the threshold
-    signer discipline signed_within_threshold(datum,
-    tx.extra_signatories) (utils.ak:76-81) — threshold-many of the
-    datum's signers signed — spelled as the FC03 idiom
-    CountUnique(Context.Tx.Signatories bounded 8 in Datum.signers) >=
-    Datum.threshold (CU-144 precedent). Everything else is below the
+    What survives of the spend leg: only the constructor-tag dispatch.
+    The threshold signer discipline signed_within_threshold(datum,
+    tx.extra_signatories) (utils.ak:76-81), which requires
+    threshold-many of the datum's signers to have signed, is
+    inexpressible: a datum-carried signer set has no sanctioned form
+    (no set-typed record field, PAS-15(10); Phase 8 LD-P2 confines
+    Pascal sets to ordinal element types) and the FC03 count idiom
+    admits only a const configured set with an integer literal, never
+    CountUnique over Datum operands. Accepting without the threshold
+    would let an unthresholded Sign authorize unverified fund
+    extraction (the spending limit is likewise unenforceable), so
+    documented fail-open is barred and every branch fails closed
+    (PAS-19(b)): each requires the 56-zero const nobody to have
+    signed (PAS-21(3) instantiation placeholder, not a source value),
+    which no real key satisfies. Everything else is below the
     expressive subset and recorded, not silenced. The
     singular_utxo_indexer anchoring that reads which input/output is
     "own" from the redeemer payloads input_index/output_index
@@ -45,26 +55,30 @@
     MultisigAction after the CU-037 ProxySpendAction precedent). The
     source signer list is unbounded and duplicate-sensitive
     (has_enough_signers decrements per matched position,
-    utils.ak:56-74); the evidenced set form is bounded and
-    deduplicated, so SignatorySet caps the datum set at 8, the
-    evidenced "bounded 8" window examines at most 8 tx signatories,
-    and duplicate entries count once — tightenings the source lacks.
-    The datum record preserves source field order (types.ak:7-13);
-    fund_policy_id/fund_asset_name are typed PaymentKeyHash — a
+    utils.ak:56-74); with no datum-carried signer set and no count
+    over datum operands, none of that discipline renders here.
+    The datum record types the four expressible scalar fields in
+    source field order (types.ak:7-13, minus the dropped signer
+    set); the source field threshold is renamed min_signatures
+    because threshold is a reserved word on this surface;
+    fund_policy_id/fund_asset_name are typed PaymentKeyHash, a
     recorded nominal coarsening (only PaymentKeyHash and Integer are
-    evidenced field types, PAS-15(10)); neither is dereferenced on
-    this surface. The source's expect Some(d) = datum_option
-    (multisig.ak:27) becomes the surface's typed datum decode; a
-    missing datum rejects at decode. The source's else(_) { fail }
-    (multisig.ak:38-40) is implicit: a single-purpose spending program
-    never runs at other purposes on this surface. Net acceptance
-    relation per rendered branch: neither weaker nor stronger overall
-    — each admits source-invalid txs (the invariant legs above are
-    unenforced) while the set cap, the count window and
-    deduplication can reject source-valid configurations. Posture:
-    the expressible-subset rung PAS-19(a), not fail-closed, because
-    every branch keeps an expressible gate; the dropped minting leg
-    and the residual posture are for the queued senior review.
+    evidenced field types, PAS-15(10)); all four retained fields are
+    declared but not dereferenced on this surface (the CU-037
+    script_pointer pattern, same-wave sibling). The source's
+    expect Some(d) = datum_option (multisig.ak:27) becomes the
+    surface's typed datum decode; a missing datum rejects at decode.
+    The source's else(_) { fail } (multisig.ak:38-40) is implicit: a
+    single-purpose spending program never runs at other purposes on
+    this surface. Net acceptance relation per rendered branch:
+    strictly stronger than the source in every rendered branch
+    (every gate rejects, so source-valid Sign/Update/Remove spends
+    are rejected too; a liveness loss, disclosed); the minting leg
+    is unrendered. Posture: PAS-19(b) fail-closed, per the round-1
+    senior review; rung (a) is unavailable because the threshold
+    leg's only attempted spelling was unsanctioned, and rung (c)
+    documented fail-open is barred because the source's threshold
+    legs are load-bearing.
 
     unit-id: CU-061-aiken-upgradable-multisig
     corpus-row: CC-0061
@@ -76,16 +90,15 @@
     purpose: spending/minting
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
-    lane: w1-cc-0061-pascard
+    lane: w1-cu-061-pascard
     reviewer: queued (a senior review is pending; you never self-accept) *)
 
 program AikenUpgradableMultisig;
 params Context
 purpose spending
-type SignatorySet = set of PaymentKeyHash max 8;
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type MultisigDatum record
-  signers: SignatorySet;
-  threshold: Integer;
+  min_signatures: Integer;
   fund_policy_id: PaymentKeyHash;
   fund_asset_name: PaymentKeyHash;
   spending_limit: Integer;
@@ -94,15 +107,15 @@ type MultisigAction = (Sign, Update, Remove);
 begin
   case Context.Redeemer of
   Sign: begin
-    require CountUnique(Context.Tx.Signatories bounded 8 in Datum.signers) >= Datum.threshold;
+    require Context.Tx.SignedBy(nobody);
     accept
   end;
   Update: begin
-    require CountUnique(Context.Tx.Signatories bounded 8 in Datum.signers) >= Datum.threshold;
+    require Context.Tx.SignedBy(nobody);
     accept
   end;
   Remove: begin
-    require CountUnique(Context.Tx.Signatories bounded 8 in Datum.signers) >= Datum.threshold;
+    require Context.Tx.SignedBy(nobody);
     accept
   end
   end

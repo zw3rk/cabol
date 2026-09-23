@@ -7,9 +7,12 @@
     (datum.getOrFail + .to[Parties]) and so does the Datum read. The source
     redeemer Action = Deposit(amount: Value) | Withdraw(amount: Value) is
     kept in source constructor order as the payload-less
-    TransferAction = (Deposit, Withdraw) — Constr 0 / Constr 1 wire ABI
-    preserved; the Value payloads have no constructor-payload form on this
-    surface. Expressed policy: Deposit requires the owner signature,
+    TransferAction = (Deposit, Withdraw) — Constr 0 / Constr 1 tag order
+    preserved (PAS-18); the Value payloads have no constructor-payload form
+    on this surface (PAS-15(3)), and the route decodes bare constructors at
+    exact arity 0, so source-shaped payload-bearing redeemers (Constr 0/1
+    with one Value field) are rejected at dispatch and never reach the
+    signer gates. Expressed policy: Deposit requires the owner signature,
     Withdraw requires the recipient signature. Dropped as recorded
     capability gaps (see lane limitations), never silenced: the redeemer
     amount positivity checks; the common exactly-one-own-input /
@@ -20,12 +23,14 @@
     balance - withdraw with datum preserved; otherwise fail "Withdraw
     exceeds balance") — blocked by the numbered gaps (constructor payloads,
     if/then/else, own-input/output access, arithmetic and Value operations,
-    reject statement). Net acceptance relation: the artifact is strictly
-    weaker than the source — identical redeemer ABI and signer gates, but
-    it accepts a superset: any correctly signed Deposit/Withdraw spend of
-    an output carrying a well-formed Parties datum passes, including
-    transactions the source rejects on value, counting, or datum-preservation
-    grounds.
+    reject statement). Net acceptance relation: neither weaker nor stronger
+    (PAS-19) — the acceptance sets are disjoint on the redeemer wire shape:
+    the artifact accepts payload-less Constr 0 [] / Constr 1 [] spends of an
+    output carrying a well-formed Parties datum, signed by owner/recipient
+    respectively, regardless of values, own-output counts, or datum
+    preservation (all rejected by the source, first at redeemer decode),
+    and rejects every payload-bearing redeemer the source accepts
+    (exact-arity dispatch).
 
     unit-id: CU-030-cardano-foundation-template-simple-trans
     corpus-row: CC-0030

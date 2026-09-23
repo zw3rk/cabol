@@ -33,17 +33,26 @@
 / membership over the complete signatory list. The Reveal (receiver claim)
 / leg needs the redeemer preimage, a sha3_256 view, and a finite upper
 / validity bound view; the locked surface exposes none of them, so that
-/ leg is dropped fail-closed: every receiver reveal claim rejects.
+/ leg is dropped. The drop is not fail-closed over all Reveal-redeemer
+/ transactions: because the policy never sees the redeemer, every spend
+/ is judged by the Timeout leg alone, so a committer-signed spend at or
+/ after the timeout is accepted here whatever its redeemer shape (Reveal
+/ or undecodable included), where the source rejects every non-Timeout
+/ redeemer (dispatch at :55, Reveal conjuncts at :62-66). Receiver-only
+/ claims (no committer signature) always reject.
 
-/ Net acceptance relation against the source: on the Reveal path this
-/ artifact is strictly stronger (always rejects claims the source may
-/ accept); on the Timeout path it is equivalent on closed lower validity
-/ bounds, admits a one-tick wider class on open lower bounds (the
-/ effective-bound view spells the intent the source's raw comparison
-/ approximates), and is stricter on an infinite lower bound (rejects on
-/ access where the source falls back to time 0 and accepts only a
-/ pre-epoch timeout). The imported datum module is part of the product
-/ datum library's implementation contract, in the EscrowDatumV1 pattern:
+/ Net acceptance relation against the source: neither weaker nor stronger.
+/ Stronger side: receiver-authorized claims reject, except the degenerate
+/ co-signed window (open lower bound timeout-1, upper bound timeout, valid
+/ preimage, both parties signing -- accepted by both, so no "always
+/ rejects" claim holds); and an infinite lower bound rejects on access
+/ where the source falls back to time 0 and accepts only a pre-epoch
+/ timeout. Weaker side: (i) the redeemer-blind class above; (ii) a
+/ one-tick wider class on open lower bounds (the effective-bound view
+/ spells the intent the source's raw comparison approximates). On
+/ Timeout-redeemer transactions with closed finite lower bounds the two
+/ are equivalent. The imported datum module is part of the product datum
+/ library's implementation contract, in the EscrowDatumV1 pattern:
 / constructor tag 0 with fields committer, receiver, image, timeout in
 / that order.
 

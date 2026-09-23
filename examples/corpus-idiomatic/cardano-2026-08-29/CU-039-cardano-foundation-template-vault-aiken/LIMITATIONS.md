@@ -40,8 +40,17 @@ Lane uncertainties for the reviewer: 1) No parse/lint/build run — the ask bars
 - Validator parameters owner/waitTime (vault.ak:30) have no locked construct: relocated to clauseless deployment relations vault_owner/1 and vault_wait_time/1, no fabricated literals (CLG-19.3); datum relocation was rejected for waitTime because it would change the policy (cool-down baked into the address, vault.ak:17-18).
 - Infix + in From > WaitTime + LockTime is unattested in canonical or accepted cardalog artifacts (repo grep this session); it extends the fixture-attested ground comparison (CLG-07) minimally and is recorded pending-route.
 - Redeemer tag dispatch (tx_redeemer_constr/1 + tag facts) is the FC05/FC06 pre-lock idiom, pending-route on the locked surface (CLG-15 row).
+- The CLG-12 `:- predicate/1` / `:- argument/3` / `:- determinism/2` forms used for the eight
+  local relations (artifact :97-120) are LD-D3 authority-sanctioned supplemental forms, not
+  fixture-attested (CU-017 cardalog LIMITATIONS bullet 1, CU-019 LIMITATIONS:55 precedent);
+  the `integer` and `payment_key_hash` type atoms and the `out`+`semidet` selector shape
+  follow CU-019 :64-72 and the pre-lock FC05/FC06 dispatch declarations; `vault_wait_time/1`'s
+  `out`+`semidet` (vs CU-019 `factory_owner/1`'s `in`) is this lane's recorded judgment
+  (LIMITATIONS:47) — a single-value deployment producer, not an enumeration, so no explicit
+  bound is owed (LD-D3).
 - FINALIZE timing is intentionally strict (From > ...) per vodka valid_after 0.1.23 (aiken.toml:19-20) and CLG-16 — a deliberate divergence from the locked FC01 fixture's inclusive >=, whose own source policy was inclusive.
 - Datum module vault_datum_v1 carries the source type WithdrawDatum{lock_time} under the <contract>_datum_v1 sibling convention (constructor vault_datum/1), so constructor name diverges from the source type name (CU-041 convention note).
+- Ignored spent-datum slot _SpentDatum in the WITHDRAW/CANCEL heads (artifact :153, :188) has no locked-fixture precedent (fixture binds just(...)); chosen because the source leaves the spent datum unread in those branches (read only on FINALIZE, vault.ak:75); schema still validates the position per LD-D1 (disclosed in artifact comments :144-148, :181-183).
 - No check/build was run by this lane (ask forbids parsers/compilers); textual self-checks only: header token order (lines 1-12), foreign-token scan (none), paren balance (65/65).
 
 Lane uncertainties for the reviewer: vodka 0.1.23 is not vendored in the corpus snapshot; the STRICT valid_after reading rests on CLG-16's pinned ruling and the vault's own offchain driver (vault/offchain/pycardano/vault.py:392 'lock_time must be < validity_start', :428-430 'tip > lock_time + waitTime', :466 '+1') rather than locally-read helper source — same footing as CU-041's accepted limitation. Aiken enum tags 0/1/2 follow declaration order (standard Aiken semantics); the pinned blueprint was not inspected. vault_wait_time/1 mode out/semidet (vs CU-019's in for factory_owner) is this lane's judgment: the FINALIZE clock consumes the value. No parser/check route was run (ask forbids builds/parsers/compilers; controller verifies), so spelling of the infix + form, the directives, and the head schemas is unverified by machine — accepted-pending-route (A6).

@@ -84,9 +84,10 @@ VALIDATOR Vault
             ' address (:86, :194-195), an ADA-only value (:88-89),
             ' lovelace strictly increased (:91), the spent input
             ' equal to Amount (:92, :188-192), and the new datum
-            ' carrying the same Amount, WaitTime,
-            ' FinalizationDeadline and Status (:93-102 — a deposit
-            ' must not flip the withdrawal state machine). No
+            ' carrying Amount equal to the output lovelace (:94)
+            ' and the same WaitTime, FinalizationDeadline and
+            ' Status (:95-102 — a deposit must not flip the
+            ' withdrawal state machine). No
             ' signature or time leg exists to anchor, and every
             ' listed leg needs output, value, or datum-equality
             ' inspection, so the arm cannot be verified;

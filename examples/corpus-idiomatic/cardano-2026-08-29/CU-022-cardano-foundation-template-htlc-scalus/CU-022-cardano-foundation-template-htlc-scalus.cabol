@@ -37,14 +37,16 @@
       *     SHA3-256(preimage) must equal the committed image
       *     (HtlcValidator.scala 62-66).
       *
-      * Time-fence mapping: the REVEAL arm compares the validity
-      * range's upper endpoint against the timeout ("validTo is
-      * exclusive, hence 10 <= 10 is correct", line 63) via CALL
-      * "tx-valid-to" (crowdsale_pool.cabol 122 precedent), which
-      * yields the effective inclusive upper endpoint, raw when
-      * closed and one millisecond less when open, and fails at
-      * runtime on an unbounded range, the source's finiteOrFail
-      * ("ValidTo must be set", line 72).
+      * Time-fence mapping: the REVEAL arm requires the validity
+      * range's effective inclusive upper endpoint to be strictly
+      * before the timeout (VALIDATE TIME-RANGE OF TX-INFO IS
+      * BEFORE TIMEOUT-AT, the checked view), exactly matching the
+      * source's validTo <= timeout fence (line 64) under the
+      * ledger's always-exclusive finite upper bounds ("Always
+      * exclusive", Scalus Interop.scala 490-492; the source's own
+      * comment, line 63, "validTo is exclusive"); an unbounded
+      * upper bound rejects when the checked view is evaluated,
+      * the source's finiteOrFail ("ValidTo must be set", line 72).
       *
       * Non-spending purposes reject at the tagged LINKAGE boundary
       * (SPENDING-INFO TAG 1), the locked surface's spelling of the
@@ -65,7 +67,6 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-HASH PIC X(32) VALUE SPACES.
-       01 WS-VALID-TO PIC S9(18) USAGE COMP-5 VALUE 0.
       *    Per-arm bind targets (FC05 pattern).
        01 WS-BIND-REVEAL.
           05 RL-PREIMAGE        PIC X(32).
@@ -131,12 +132,8 @@
                            OF CONFIG-DATUM
                            USING TX-INFO OF SCRIPT-CONTEXT
                    WHEN CONSTR 1 (RL-PREIMAGE)
-                       CALL "tx-valid-to" RETURNING WS-VALID-TO
-                       IF WS-VALID-TO IS GREATER THAN TIMEOUT-AT
-                               OF CONFIG-DATUM
-                           REJECT BECAUSE
-                               "MUST BE INCLUSIVELY BEFORE TIMEOUT"
-                       END-IF
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS BEFORE TIMEOUT-AT OF CONFIG-DATUM
                        VALIDATE SIGNATURE OF RECEIVER-PKH
                            OF CONFIG-DATUM
                            USING TX-INFO OF SCRIPT-CONTEXT

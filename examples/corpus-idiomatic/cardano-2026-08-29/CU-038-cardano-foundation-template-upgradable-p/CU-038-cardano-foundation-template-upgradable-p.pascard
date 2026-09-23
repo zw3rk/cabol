@@ -15,63 +15,17 @@
     OBSERVED by the source, via the withdrawals check recorded below as
     a capability gap.
 
-    What survives of the policy:
-    - Datum presence and shape: the source's
-      datum.getOrFail(MissingDatum).to[ProxyDatum]
-      (UpgradeableProxyValidator.scala:49) is carried by this surface's
-      datum boundary — the implicit single Spending datum rejects a
-      missing or malformed ProxyDatum before any policy runs.
-    - Upgrade's owner gate: tx.isSignedBy(d.owner)
-      (UpgradeableProxyValidator.scala:88) is spelled
-      Context.Tx.SignedBy(Datum.owner) — the branch's expressible
-      subset (PAS-19(a)).
+    Expressible subset: datum presence/shape (source :49, enforced
+    where a datum field is read — the Upgrade branch; the Call branch
+    reads none) and Upgrade's owner gate (:88,
+    Context.Tx.SignedBy(Datum.owner)); every other leg is recorded in
+    LIMITATIONS §pascard with its source line.
 
-    Everything else is below the expressive subset and recorded, not
-    silenced:
-    - The one-proxy-input check
-      (tx.findOwnInputsByCredential(...) === BigInt(1),
-      UpgradeableProxyValidator.scala:56-59) needs input-set access and
-      counting this surface does not expose.
-    - The continuation-output lookup
-      (first output at the proxy address,
-      UpgradeableProxyValidator.scala:61-65) and its inline-datum
-      requirement (UpgradeableProxyValidator.scala:67-69) need
-      output scanning — PAS-15(6)/(8).
-    - Value preservation (continuationOutput.value ===
-      ownInput.resolved.value, UpgradeableProxyValidator.scala:71-74)
-      has no form: no Value operations on this surface (PAS-15(12));
-      Context.Tx.ValuePaidToAtLeast is a different policy
-      (pay-to-recipient minimum) and was NOT used as a substitute.
-    - The logic-invocation check (tx.withdrawals.getOrFail(
-      ScriptCredential(d.logicHash), LogicNotInvoked),
-      UpgradeableProxyValidator.scala:79-80) has no form: no
-      withdrawal access (CU-037 sibling precedent).
-    - The Call-branch state-preservation checks (continuationDatum.
-      logicHash === d.logicHash and owner === d.owner,
-      UpgradeableProxyValidator.scala:83-84) and the Upgrade-branch
-      continuation checks (logicHash === newLogicHash and owner
-      unchanged, UpgradeableProxyValidator.scala:91-92) need the
-      continuation output's decoded datum and record-field equality —
-      neither exists here (PAS-15(3), (8), (11)); the Upgrade redeemer
-      payload newLogicHash: ValidatorHash also has no carrier on this
-      surface (constructor payloads are PAS-15(3); operands ride only
-      predicate checks per PAS-13, none of which applies).
-
-    Posture (PAS-19): Call takes the fail-closed rung (b) — with every
-    source Call condition inexpressible, a bare accept would authorize
-    spending the proxy UTxO with no logic invocation, no value
-    preservation and no state check, so the branch requires the 56-zero
-    const nobody (an instantiation placeholder no real key satisfies;
-    CU-037 precedent), rejecting everything including source-valid
-    Calls (strictly stronger; a liveness loss, not only strictness).
-    Upgrade keeps its expressible owner gate (rung (a)) and accepts a
-    strict superset of source Upgrade — any owner-signed transaction,
-    including ones that violate value preservation or change the
-    effective logic (weaker). Net acceptance relation against the
-    source spend entry: neither weaker nor stronger overall (Call
-    strictly stronger — rejects all; Upgrade strictly weaker —
-    superset). The residual posture choices are for the queued senior
-    review.
+    Posture (PAS-19): Call fail-closed (rung (b), the 56-zero const
+    nobody — rejects all, including source-valid Calls; strictly
+    stronger), Upgrade keeps its expressible owner gate (rung (a);
+    strictly weaker); net relation vs the source spend entry: neither
+    weaker nor stronger overall — detail in LIMITATIONS §pascard.
 
     Nominal coarsenings (recorded): ValidatorHash is typed
     PaymentKeyHash for logic_hash (no script-hash field type on this
@@ -81,8 +35,12 @@
     ProxyDatum record preserves source field order (logicHash, owner;
     UpgradeableProxyValidator.scala:26) with snake_case multiword field
     spelling (CU-005 convention). Redeemer ABI: type ProxyAction =
-    (Call, Upgrade) preserves source constructor order, so wire
-    positions 0/1 keep their own policies (PAS-18).
+    (Invoke, Upgrade) preserves source constructor order, so wire
+    positions 0/1 keep their own policies (PAS-18); the source
+    constructor Call (UpgradeableProxyValidator.scala:29) is unspellable
+    on this surface — call is a reserved word of the PasCard lexer
+    (src/pascard/lexer.mll:38) — rendered Invoke at declaration
+    position 0; the wire ABI (Call=0, Upgrade=1) is unchanged.
 
     unit-id: CU-038-cardano-foundation-template-upgradable-p
     corpus-row: CC-0038
@@ -93,8 +51,8 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cc-0038-pascard
+    date: 2026-09-23
+    lane: w1-cu-038-pascard
     reviewer: queued (a senior review is pending; you never self-accept) *)
 
 program CardanoFoundationTemplateUpgradableProxy;
@@ -105,10 +63,10 @@ type ProxyDatum record
   logic_hash: PaymentKeyHash;
   owner: PaymentKeyHash;
 end;
-type ProxyAction = (Call, Upgrade);
+type ProxyAction = (Invoke, Upgrade);
 begin
   case Context.Redeemer of
-  Call: begin
+  Invoke: begin
     require Context.Tx.SignedBy(nobody);
     accept
   end;

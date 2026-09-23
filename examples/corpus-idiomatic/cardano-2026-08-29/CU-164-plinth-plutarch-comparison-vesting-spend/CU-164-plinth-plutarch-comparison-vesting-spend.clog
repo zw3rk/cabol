@@ -7,11 +7,11 @@
 % license: BSD-3-Clause
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-22
-% lane: w1-cc-0164-cardalog
-% reviewer: queued (a senior review is pending; you never self-accept)
+% date: 2026-09-23
+% lane: w1-cu-164-cardalog
+% reviewer: queued
 %
-% Plinth linear vesting, spend leg (source Vesting.hs): a UTxO at the
+% Plutarch linear vesting, spend leg (source Vesting.hs): a UTxO at the
 % validator carries the four-field VestingDatum (beneficiary PubKeyHash,
 % startTimestamp, duration, amount; VestingState.hs:26-31) and its
 % redeemer Release n declares how much lovelace the beneficiary takes out
@@ -57,7 +57,7 @@
 % value extraction have no attested relation; tx_output/2 is
 % outputs-only and pre-lock, CLG-11); the multiply/divide/subtract
 % arithmetic of the vesting formula and released (the only arithmetic in
-% any canonical or accepted cardalog artifact is CU-039's single infix
+% any canonical or same-wave cardalog artifact is CU-039's single infix
 % +, CU-039 .clog:178); the lovelace folds over outputs and inputs at
 % the beneficiary's pubkey credential; the fee read (no fee relation);
 % and the continuation check (outputs-at-address enumeration, count,

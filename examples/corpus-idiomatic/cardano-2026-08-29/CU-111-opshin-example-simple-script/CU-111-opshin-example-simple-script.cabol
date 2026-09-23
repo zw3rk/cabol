@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cc-0111-cabol
+      * lane: w1-cu-111-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-111-SIMPLE-SCRIPT.
-       AUTHOR. "W1-CC-0111-CABOL".
+       AUTHOR. "W1-CU-111-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the OpShin simple-script example
@@ -76,12 +76,13 @@
       *
       * Net acceptance relation (CBL-28): Constr 0 exact; Constr 1
       * and 2 fail closed (strictly stronger, never weaker);
-      * Constr 3 strictly stronger (exact for num <= 0); Constr 4
-      * and 5 neither weaker nor stronger overall (boundary-tick
-      * and infinite-bound divergences as itemised above); a
-      * missing or unknown-shape datum rejects (the source raises
-      * on invalid shapes; the datum itself is the relocated
-      * parameter).
+      * Constr 3 strictly stronger on well-formed child lists
+      * (exact for num <= 0); weaker where a malformed child
+      * under num <= 0 would raise in the source; Constr 4 and 5
+      * neither weaker nor stronger overall (boundary-tick and
+      * infinite-bound divergences as itemised above); a missing
+      * datum rejects (relocated parameter; the source has no
+      * datum dependence).
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.

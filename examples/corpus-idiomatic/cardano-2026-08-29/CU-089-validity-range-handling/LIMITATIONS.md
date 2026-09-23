@@ -20,18 +20,19 @@ Lane uncertainties for the reviewer: 1) 'DIM ... AS PosixTime = Ctx.ValidityStar
 
 ## cabol
 
-- NormalizedTimeRange (5-constructor sum type) undeclarable - CBL-25 no user-defined types; preserved as banner documentation only.
-- Five-way bound-type classification (NegInf/PosInf/Finite) inexpressible - USAGE POSIX-TIME-RANGE is an opaque typed view; no bound-type introspection construct.
-- resolve_lower (open t -> t+1) survives only implicitly inside VALIDATE TIME-RANGE's effective-lower-bound rule; unexercised - the source provides no operand and a datum deadline would strengthen the check beyond the source (CBL-26).
-- resolve_upper (open t -> t-1) and the lower>=upper InvalidRange re-check need the interval's own upper bound - no construct reads it; gap.
-- Semantic divergence: the locked surface rejects an infinite lower bound when the checked view is evaluated, while the source classifies (NegInf, *) ranges as meaningful (Always/FromNegInf).
-- Net acceptance relation (CBL-28): the source is a total pure classification with no acceptance relation; the artifact accepts nothing (reject-all) - strictly stronger than any caller applying the source's normalization.
+- NormalizedTimeRange (5-constructor sum type) undeclarable - CBL-25 no user-defined types and no value-returning functions; preserved as banner documentation only, and no value of it can be constructed or returned.
+- Five-way value-level bound-type classification (NegInf/PosInf/Finite + inclusivity flags) inexpressible - USAGE POSIX-TIME-RANGE is an opaque typed view with no EVALUATE-able bound-type tag; generic data-constr destructuring is attested only on datum operands, never the context interval field. Runtime arm separation IS expressible: both probes succeed exactly when both bounds are Finite, and the offending probe errors otherwise.
+- resolve_lower (closed t -> t, open t -> t+1) and resolve_upper (closed t -> t, open t -> t-1) are materialized explicitly via CALL "tx-valid-from" / CALL "tx-valid-to" (V3 ScriptContext probe registry; the probes honor the closure boolean and return the finite bound as an integer).
+- The finite-finite InvalidRange re-check (.ak:50-54) is expressed: normalized lower >= normalized upper rejects (word-relational comparison on the two probe results), else accepts - the source's ClosedRange; no strengthening (CBL-26 respected; the interval's own two ends are the operands).
+- Semantic divergence (forced tightening, both directions): a NegInf lower bound errors CALL "tx-valid-from" and a PosInf upper bound errors CALL "tx-valid-to" at runtime, while the source classifies those ranges as meaningful (Always/FromNegInf/ToPosInf); the arm-5 residual pairs (which also hold an infinite bound) reject the same way, matching the source's InvalidRange verdict.
+- Generality narrowing: the source re-performs the phase-1-duplicated check "in order to keep this helper generic for ValidityRange instances from any source" (.ak:47-49); the gate binds the transaction's own validity range only.
+- Net acceptance relation (CBL-28): the source is a total pure classification with no acceptance relation; the artifact accepts exactly the source's ClosedRange class, rejects InvalidRange faithfully, and rejects Always/FromNegInf/ToPosInf - strictly stronger than a caller gating on the source's classification, whose three infinite classes are meaningful.
 - Spending wrapper (TAG 1) is a disclosed CBL-29 subject choice; dropped alternative: an opaque purpose-agnostic ScriptInfo child.
 - Aiken use imports and pub type declarations untranslated (A3 single-file law, CBL-24).
 - REJECT BECAUSE literal is a CABOL addition (the source has no failure messages); CBL-07, CU-041 precedent.
 - Parse route not run by this lane (work order forbids builds/parsers; controller verifies); locked forms expected accepted-pending-route per style-guide A6.
 
-Lane uncertainties for the reviewer: 1) Reject-all chosen over a bare-accept wrapper: the source's normalization is effectively a no-op on phase-1-valid transactions, so a CBL-28(c) documented fail-open reading is arguable; rejected because it would manufacture success (CU-017 adabasic/karda house precedent). Reviewer to weigh. 2) TxInfo field 8 (signatories) and the SpendingScript Maybe-Datum slot are FILLER USAGE DATA here: policy-driven decoding reads only field 7, deviating from the FC01 five-artifact profile that types field 8; the placements are grammar-legal but unattested in this combination. 3) purpose token value 'none (pure library; spending wrapper disclosed)' is the first library-row purpose spelling in the campaign; controller may want a canonical form. 4) Parse/check not run (lane law; controller verifies); locked forms expected accepted-pending-route per style-guide A6. 5) Sibling language lanes share the unit directory (.abas/.karda/.pascard present); this lane wrote only the .cabol file.
+Lane uncertainties for the reviewer: 1) Posture re-recorded after w1-r1 R-1: the CBL-28(a) expressible-subset default dissolves the earlier reject-all-vs-bare-accept dilemma - the gate renders the one expressible policy leg (the two probes + the InvalidRange re-check); the infinite-bound arms reject as a recorded forced tightening, not as a posture choice. 2) TxInfo field 8 (signatories) and the SpendingScript Maybe-Datum slot are FILLER USAGE DATA here: policy-driven decoding reads only field 7, deviating from the FC01 five-artifact profile that types field 8; the placements are grammar-legal but unattested in this combination. 3) purpose token value 'none (pure library; spending wrapper disclosed)' is the first library-row purpose spelling in the campaign; controller may want a canonical form. 4) Parse/check not run (lane law; controller verifies); locked forms expected accepted-pending-route per style-guide A6. 5) Sibling language lanes share the unit directory (.abas/.karda/.pascard present); this lane wrote only the .cabol file.
 
 ## cardalog
 
@@ -46,6 +47,22 @@ Lane uncertainties for the reviewer: 1) Reject-all chosen over a bare-accept wra
 - aiken/interval and cardano/transaction imports are library plumbing, not translated.
 - Accepted-pending-route (A6): locked-form artifact; today's check route rejects the locked surface and no parse/check was run (forbidden by the ask; controller verifies).
 - The module's total value-level classification has no Horn spelling beyond the probe and tag skeleton; only its accept/reject-grade fragment (lower-bound probe) is rendered.
+- Net acceptance relation (CLG-17): the source module defines no acceptance relation (the
+  classifier is total and aborts for none), so against the module itself the artifact is
+  neither weaker nor stronger; against a hypothetical consumer that rejects InvalidRange
+  classifications it is neither strictly weaker nor strictly stronger - it accepts spends
+  whose raw range survives ledger phase-1 yet normalizes to an empty interval (the residual
+  fail-open entry above), and rejects NegativeInfinity-lower spends that such a consumer
+  would accept (the forced-tightening entry above). (Matches artifact header :85-96.)
+- The CLG-12 `:- predicate/1` / `:- argument/4` / `:- determinism/2` directive forms used for
+  normalized_class_tag/1 (artifact :115-117) are LD-D3 authority-sanctioned supplemental
+  forms, not fixture-attested (CU-017 LIMITATIONS:40 precedent); the `integer` type name and
+  the `in`+`semidet` tag-fact shape follow CU-017 :36-38.
+- Constructor tags 0-4 for NormalizedTimeRange (artifact :113, :119-123) are presumed from
+  Aiken's declaration-order convention (source :16-22); no compiled blueprint exists in the
+  pinned snapshot to confirm them (CU-017 LIMITATIONS:41 precedent). The presumption is
+  policy-inert here: no clause selects any class, so no index assignment changes the
+  accept/reject behavior.
 
 Lane uncertainties for the reviewer: 1) determinism(normalized_class_tag/1, semidet) is declared under mode in (each bound call matches at most one distinct fact; CU-017 tag idiom); if the checker reads determinism mode-independently, five facts would need nondet/out - unverifiable here because the ask forbids running the checker/parser. 2) The schema-completeness claim for the _Datum variable at the option position is taken from the queued CU-086 cardalog sibling (same repo, commit, wave), not from an executed check. 3) tx_validity_start/2 infinite/malformed-failure semantics are cited from the Phase 8 authority (fc01-cardalog) and the locked fixture, not executed. 4) Posture: expressible-subset default CLG-17(a) with the probe spelled, aligning with CU-086 cardalog for the same library situation; the AdaBasic sibling chose fail-closed REJECT - the controller reconciles per CLG-18.
 

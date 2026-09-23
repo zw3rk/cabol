@@ -61,11 +61,16 @@
 % The WITHDRAW clause consults only Expiration and Owner; the commitment
 % digest stays a named schema-checked ignore in its head (CLG-04, CLG-05).
 %
-% Net acceptance relation (CLG-17): weaker than the source - every GUESS
-% claim the source conditionally accepts (a valid preimage) is rejected
-% here; the WITHDRAW arm is neither weaker nor stronger than the source
-% for an output whose datum carries the applied instance values; and
-% non-spending purposes reject in both. Tag dispatch over
+% Net acceptance relation (CLG-17): STRICTLY STRONGER than the source - a
+% narrowing only, never a widening. Every GUESS claim the source
+% conditionally accepts (a valid preimage) is rejected here, and a spend
+% whose output carries no decodable htlc_datum is rejected here though the
+% source ignores its _datum (htlc.ak:19; the repo's own driver locks and
+% refunds with no datum, pycardano/htlc.py:402,510). Nothing this program
+% accepts is rejected by the source: the WITHDRAW arm is neither weaker nor
+% stronger than the source for an output whose datum carries the applied
+% instance values, and non-spending purposes reject in both.
+% Tag dispatch over
 % tx_redeemer_constr follows the FC05/FC06 idiom (CLG-08, CLG-09) and is
 % pending-route on the locked surface, as are the imported schema modules
 % (accepted-pending-route, A6, CLG-15).

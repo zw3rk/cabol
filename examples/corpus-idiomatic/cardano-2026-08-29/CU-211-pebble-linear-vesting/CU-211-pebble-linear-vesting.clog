@@ -23,7 +23,8 @@
 % [0, total] with truncating integer division rounding vesting down
 % (lines 55-59 and the source's own comment, lines 28-30); t is the
 % transaction's validity lower bound read through a Finite destructure
-% that also rejects open bounds (line 52 and its comment, lines 49-51).
+% that rejects infinite bounds and takes a finite bound's raw n,
+% ignoring isInclusive (line 52; pin preludeTypesSrc.ts:220-228).
 % A withdrawal leaving anything unvested must return the remainder
 % under the same schedule with claimed advanced by exactly amount
 % (lines 75-101): one continuation output at the own address carrying
@@ -85,23 +86,29 @@
 %
 % Boundary slack: tx_validity_start/2 maps an open validity lower
 % bound L to L + 1 ms (LD-D1). For a closed bound the From > Start
-% gate is exact; the source's Finite destructure rejects every open
-% bound (source line 52), while an open bound L >= Start passes here
-% with From = L + 1 — the same 1 ms boundary-slack class CU-112 and
-% CU-204 record; the locked surface exposes no closed/open distinction
-% (CLG-07, CLG-15).
+% gate is exact; the source's Finite destructure rejects infinite
+% (NegInf/PosInf) bounds and, for a finite lower bound, reads the raw
+% n while ignoring the sibling isInclusive (source line 52, with the
+% pin's preludeTypesSrc.ts:220-228 ExtendedInteger/IntervalBoundary),
+% gating on vested(L): a finite open bound L >= Start passes here with
+% From = L + 1 and the source rejects at L = Start (vested 0) — the
+% same 1 ms fail-open boundary-slack class CU-112 and CU-204 record;
+% infinite bounds are rejected on both sides (the relation fails with
+% no sentinel, LD-D1, as recorded above); the locked surface exposes
+% no closed/open distinction (CLG-07, CLG-15).
 %
 % Net acceptance relation vs the source (CLG-17): neither weaker nor
 % stronger. Weaker on the post-start class: any beneficiary-signed
 % spend with validity start after start is accepted where the source
 % additionally caps the amount at vested - claimed, guards the single
 % script input, and — for partial withdrawals — pins the continuation
-% output, its lovelace, its inline datum, and the advanced claimed.
-% Stronger on two classes the source can accept: the negative-claimed
-% deployment-datum corner above, and open lower bounds at or after
-% start. Every accepting path still requires the beneficiary's
-% signature and a present, well-shaped five-field Vesting datum, so
-% unauthenticated parties cannot move funds.
+% output, its lovelace, its inline datum, and the advanced claimed;
+% and, by a 1 ms tick, finite open lower bounds at exactly start
+% (boundary-slack paragraph above). Stronger on one class the source
+% can accept: the negative-claimed deployment-datum corner above.
+% Every accepting path still requires the beneficiary's signature and
+% a present, well-shaped five-field Vesting datum, so unauthenticated
+% parties cannot move funds.
 %
 % The imported datum module vesting_v1 carries this contract's Vesting
 % state in source field order (beneficiary, start, end, total, claimed;

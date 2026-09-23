@@ -44,7 +44,7 @@
     surface — and VerificationKeyHash maps to PaymentKeyHash (CU-029
     precedent). Redeemer ABI: type ProxySpendAction = (Spend, Update) keeps
     source constructor order, so wire positions 0/1 keep their own policies
-    (PAS-18); the mint-side ProxyMintRedeemer (INIT=0, MINT=1) has no
+    (PAS-18); the mint-side ProxyMintRedeemer (MINT=0, INIT=1) has no
     rendering with the dropped leg. The source's else(_) { fail } for every
     other purpose (proxy.ak:278-280) is implicit: a single-purpose spending
     program never runs at other purposes on this surface. Net acceptance

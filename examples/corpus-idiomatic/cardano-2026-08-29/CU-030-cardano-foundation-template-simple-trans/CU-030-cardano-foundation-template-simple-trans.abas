@@ -39,24 +39,31 @@
 ' exactly-one-own-output guard (:68-71), the output-value equality
 ' balance + amount (:73-76), and output-datum preservation (:77-78);
 ' value arithmetic and output access are unsanctioned (ABA-20). The
-' arm accepts on the source's own authorization root, the owner's
-' signature (posture ladder rung a, ABA-22).
+' arm fails closed (ABA-22 rung b): the owner signature is a
+' necessary condition, not an entitlement to move value, and the
+' source's Deposit legs confine every owner-signed spend to a
+' value-preserving-and-increasing continuation, so accepting on the
+' signature alone would authorize unverified state transitions
+' (CU-022 Reveal precedent).
 '
 ' Withdraw arm (Action.Withdraw, :79-98). Expressible: the recipient
 ' signature (:80). Inexpressible: payload binding and isPositive
 ' (:81), the withdraw-all no-own-output arm (:82-84), the
 ' partial-withdraw residual accounting balance - withdraw with
 ' unchanged datum (:85-97), and the exceeds-balance failure (:98).
-' The arm likewise accepts on the recipient's signature (rung a).
+' The arm accepts on the recipient's signature (rung a).
 '
-' Net acceptance relation: the artifact is weaker than the source. It
-' accepts a strict superset of the source's accepted spends, because
-' every value-accounting and double-satisfaction leg above is dropped.
-' The superset stays inside the source's own trust roots: a superset
-' spend still carries the owner's signature (Deposit) or the
-' recipient's signature (Withdraw), and the source itself lets a
-' recipient-signed withdraw take the entire balance (:82-84), so no
-' party gains spending power the source did not already grant.
+' Net acceptance relation: neither weaker nor stronger than the
+' source (ABA-22's third vocabulary item), as a per-arm split. The
+' Deposit arm is strictly stronger than the source: it rejects every
+' Deposit spend the source accepts, because the accounting legs that
+' gate each source-accepted deposit are inexpressible and the arm
+' fails closed. The Withdraw arm is strictly weaker than the source:
+' it accepts a strict superset of the source's recipient-signed
+' withdraws (every value-accounting leg above is dropped), bounded
+' by the recipient's source-granted full-drain entitlement
+' (:82-84); on this arm alone, no party gains spending power the
+' source did not already grant.
 '
 ' Schema note: USES PartiesDatumV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this
@@ -79,10 +86,15 @@ VALIDATOR SimpleTransfer
 
     SELECT CASE REDEEMER
         CASE Deposit
-            ' Deposit must be signed by the owner
-            ' (SimpleTransferValidator.scala:65).
-            REQUIRE Parties.Owner IN Ctx.Signers
-            ACCEPT
+            ' Deposit requires the owner's signature
+            ' (SimpleTransferValidator.scala:65) plus the positivity,
+            ' own-output-count, output-value and output-datum legs
+            ' (:66, :68-71, :73-76, :77-78), all inexpressible on the
+            ' locked surface (ABA-20). Accepting on the signature alone
+            ' would let an owner-signed spend drain the balance, a
+            ' state transition the source never authorizes, so the
+            ' arm fails closed (ABA-22 rung b; CU-022 Reveal precedent).
+            REJECT "deposit accounting cannot be verified"
         CASE Withdraw
             ' Withdraw must be signed by the recipient
             ' (SimpleTransferValidator.scala:80).

@@ -8,7 +8,7 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: w1-cc-0042-cardalog
+% lane: w1-cu-042-cardalog
 % reviewer: queued (a senior review is pending)
 %
 % Vesting (source VestingValidator.scala): a Scalus linear-vesting spend
@@ -30,19 +30,30 @@
 % match (CLG-03); the beneficiary signature (isSignedBy, lines 74-77)
 % is the imported tx_signer/2 relation (CLG-06).
 %
-% Derived strict time gate: linearVesting (lines 124-131) is 0 for
-% t < startTimestamp (line 127) and still 0 at t = startTimestamp (the
-% final arm computes initialAmount * 0 / duration, line 130), so with
-% requestedAmount > 0 (line 51) and released >= 0 - the invariant the
-% source's own continuation-value leg maintains (lines 113-116) - no
-% positive withdrawal is available at or before startTimestamp. The
-% clause therefore requires From > StartTimestamp, strict, over
-% tx_validity_start/2, which yields the finite effective lower bound
-% (closed t, open t + 1 ms; LD-D1); the strict spelling is CU-041's
-% precedent (CU-041 .clog:92-93). Caveat: on the anomalous surplus
-% corner (the UTxO holds more than initialAmount, released < 0) the
-% source can accept a withdrawal at t <= startTimestamp up to the
-% surplus; this artifact rejects every t <= startTimestamp.
+% Derived strict time gate: for duration > 0, linearVesting (lines
+% 124-131) is 0 for t < startTimestamp (line 127) and still 0 at
+% t = startTimestamp (the final arm computes initialAmount * 0 /
+% duration, line 130), so with requestedAmount > 0 (line 51) and
+% released >= 0 - the invariant the source's own continuation-value leg
+% maintains (lines 113-116) - no positive withdrawal is available at or
+% before startTimestamp. For duration <= 0 the arm order differs:
+% max = startTimestamp + duration (line 126) is <= startTimestamp, so
+% at t = startTimestamp the second arm (timestamp >= max, line 128)
+% returns initialAmount and the line-130 arm is never reached - on a
+% normal released = 0 datum the source can accept a positive (up to
+% full) withdrawal at t = startTimestamp, and this artifact rejects
+% every From <= StartTimestamp, i.e. it is stronger on that corner
+% too. The clause therefore requires From > StartTimestamp, strict,
+% over tx_validity_start/2, which yields the finite effective lower
+% bound (closed t, open t + 1 ms; LD-D1); the strict spelling is
+% CU-041's precedent (CU-041 .clog:92-93). Caveat - two corners where
+% the source can accept and this artifact rejects every
+% t <= startTimestamp: the anomalous surplus corner (the UTxO holds
+% more than initialAmount, released < 0), where the source can accept
+% a withdrawal at t <= startTimestamp up to the surplus; and the
+% duration <= 0 corner above, where the source can accept a positive
+% (up to full) withdrawal at t = startTimestamp on a normal
+% released = 0 datum.
 %
 % Recorded capability gaps (the expressible subset is translated;
 % syntax is never invented, CLG-15): the redeemer payload decode
@@ -63,7 +74,14 @@
 % address including the staking credential (lines 105-108), whole-value
 % preservation including native tokens (lines 110-116), and inline
 % datum equality (lines 118-121) - need output scanning, value
-% operations, and whole-term equality. The datum's duration and
+% operations, and whole-term equality. Also unspelled: own-input
+% location by txOutRef and its address read (findOwnInputOrFail/
+% contractAddress, lines 53-54) - no input-list scan or record
+% equality; own-output collection by credential
+% (findOwnOutputsByCredential, line 66) - no output enumeration;
+% full-vs-partial branch requestedAmount === contractAmount (line 99)
+% - both operands are recorded gaps; the partial legs are recorded
+% above. The datum's duration and
 % initialAmount feed only that inexpressible arithmetic and are named
 % ignores (_Duration, _InitialAmount, CLG-05); their schema positions
 % are still checked.
@@ -74,11 +92,12 @@
 % additionally caps the amount, guards single-input spends, pins the
 % beneficiary balance, and - for partial withdrawals - the continuing
 % output's address, value, and datum. Stronger on the pre-start class:
-% the source can accept at t <= startTimestamp only on the surplus
-% corner above; this artifact rejects every t <= startTimestamp. Every
-% accepting path still requires the beneficiary's signature and a
-% present, well-shaped Config datum, so unauthenticated parties cannot
-% move funds.
+% the source can accept at t <= startTimestamp only on the two corners
+% above (surplus released < 0 at t <= startTimestamp; duration <= 0 at
+% t = startTimestamp); this artifact rejects every
+% t <= startTimestamp. Every accepting path still requires the
+% beneficiary's signature and a present, well-shaped Config datum, so
+% unauthenticated parties cannot move funds.
 %
 % tx_validity_start/2 maps an open validity lower bound L to L + 1 ms
 % (LD-D1). For a closed bound the From > StartTimestamp comparison is
