@@ -1,0 +1,117 @@
+% unit-id: CU-022-cardano-foundation-template-htlc-scalus
+% corpus-row: CC-0022
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: htlc/fullstack/scalus/HtlcValidator.scala
+% source-sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cc-0022-cardalog
+% reviewer: queued
+%
+% HTLC (source HtlcValidator.scala): a spent output carries the four-field
+% Config datum (committer: PubKeyHash, receiver: PubKeyHash, image:
+% ByteString, timeout: PosixTime; source lines 14-20, field order confirmed
+% by the off-chain driver HtlcTransactions.scala:30) and the redeemer
+% Action is Timeout or Reveal(preimage) (source lines 23-25; Scalus derives
+% the Data encoding in declaration order, so Timeout = Constr 0 and
+% Reveal = Constr 1). Before the timeout the receiver claims by revealing a
+% sha3_256 preimage of the datum image (source lines 61-66); at or after
+% the timeout the committer reclaims (source lines 56-60).
+%
+% validate() fails unless the purpose is SpendingScript (source lines
+% 40-43, fail(MustBeSpending)); that gate is the spending_script head, and
+% any other purpose is ordinary clause failure (CLG-03). datum.getOrFail
+% (source line 54, InvalidDatum) makes a Nothing datum fail the just(...)
+% head the same way. The source error strings (source lines 70-77) are
+% diagnostics with no on-chain counterpart; in both source and translation
+% the failing check rejects - here, ordinary clause failure (LD-D1).
+%
+% The two legs are discriminated by the FC05/FC06 tag idiom (CLG-08,
+% CLG-09) over the tx_redeemer_constr relation; pending-route on the
+% locked surface (CLG-15).
+%
+% Timeout leg (source lines 56-60): the source reads validFrom =
+% tx.validRange.from.finite(0) and requires config.timeout <= validFrom;
+% its own comment pins the reading as inclusive ("validFrom is inclusive,
+% hence 10 <= 10 is correct", source line 58), so the comparison is the
+% locked fixture's inclusive spelling From >= Timeout over
+% tx_validity_start/2 (fixture:19-20, CLG-07) - the CU-112 inclusive
+% family, not the CU-041 strict vodka valid_after one (CLG-16). The
+% committer signature (source line 60) is the imported tx_signer/2
+% relation (CLG-06). Recorded deviation: .finite(0) substitutes 0 when
+% the lower validity bound is infinite, so the source accepts a Timeout
+% spend with unbounded-below validity iff timeout <= 0, while
+% tx_validity_start/2 fails on an infinite or malformed lower bound and
+% supplies no sentinel (LD-D1) - the translation rejects that corner case.
+%
+% Reveal leg (source lines 61-66): the receiver claims before the timeout
+% by revealing a preimage whose sha3_256 equals the datum image. Two of
+% its three conditions have no locked-surface spelling: the validity
+% upper-bound read (validTo = tx.validRange.to.finiteOrFail, then
+% validTo <= timeout, source lines 62-64) has no relation at all, locked
+% or pre-lock (the CU-005 record: "validity upper bound ... no attested
+% relations"); and the sha3_256 preimage equality (source line 66) has no
+% hash relation - the only attested spelling is the pre-lock sha2_256
+% pair sha256_eq/2 (FC06 dispatch.clog:12,23), a different hash function
+% that is not substituted. With only the receiver signature expressible,
+% accepting would authorize unverified state transitions (funds released
+% with neither the preimage proof nor the deadline), so the leg takes the
+% CLG-17(b) fail-closed posture: it keeps its tag fact but no clause
+% selects it, and the leg always rejects - no solution rejects (LD-D1).
+% Net acceptance relation: weaker than the source - the Reveal leg
+% rejects where the source conditionally accepts; the Timeout leg is
+% exact except for the unbounded-below corner above, where the
+% translation is stricter.
+%
+% The head exposes the complete outer V3 path used by this validator:
+% Spending purpose and the present Config datum, carried by the imported
+% datum module config_v1 as config/4 in source field order (committer,
+% receiver, image, timeout) in the sibling <datum>_v1 convention
+% (vesting_params_v1, escrow_datum_v1); committer/receiver are typed as
+% payment key hashes (they are only ever compared against signatories, as
+% CU-112/CU-017 type their key-hash bytes), image as bytes, timeout as a
+% POSIX time. Datum schema modules are not yet resolvable products at the
+% base commit (accepted-pending-route, A6, CLG-15).
+
+:- module(cu022_cardano_foundation_template_htlc_scalus, [htlc_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(config_v1).
+
+:- plutus(v3).
+:- export_validator(htlc_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag-only dispatch surface. The Reveal leg keeps its tag fact but has no
+% selected_reveal clause and no entry clause: it always rejects (see the
+% Reveal note above).
+:- predicate(timeout_tag/1).
+:- argument(timeout_tag/1, 1, integer, in).
+:- determinism(timeout_tag/1, semidet).
+:- predicate(reveal_tag/1).
+:- argument(reveal_tag/1, 1, integer, in).
+:- determinism(reveal_tag/1, semidet).
+:- predicate(selected_timeout/1).
+:- argument(selected_timeout/1, 1, integer, out).
+:- determinism(selected_timeout/1, semidet).
+
+timeout_tag(0).
+reveal_tag(1).
+
+selected_timeout(Action) :- tx_redeemer_constr(Action), timeout_tag(Action).
+
+% Timeout: the transaction's validity starts at or after the datum
+% timeout (inclusive, source lines 56-60) and the committer signs.
+htlc_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(config(Committer, _Receiver, _Image, Timeout))))
+) :-
+    selected_timeout(Action),
+    tx_validity_start(TxInfo, From),
+    From >= Timeout,
+    tx_signer(TxInfo, Committer).

@@ -1,0 +1,84 @@
+(** Family CU-022 HTLC: hash time-locked contract (Cardano Foundation Scalus
+    template, spend validator) under the locked PasCard surface, route
+    register shell 2 (params-before-purpose, FC04 params/purpose order;
+    FC05 case dispatch; FC06 Sha256 redeemer predicate). The source datum
+    Config is Constr 0 [committer, receiver, image, timeout] and the field
+    order is preserved. image carries the sha3_256 digest of the secret
+    preimage; it is typed PaymentKeyHash, the only evidenced hash-carrying
+    field type on this surface (28 bytes) against the source's 32-byte
+    ByteString digest (recorded capability gap; FC06 hashlock precedent),
+    and timeout keeps the source's POSIX-time convention in an Integer
+    field (no PosixTime type on this surface). The redeemer enum keeps the
+    source constructor order Timeout=Constr 0, Reveal=Constr 1; the Reveal
+    preimage payload is carried implicitly by the Redeemer.Sha256 predicate
+    (FC06 idiom; no constructor-payload binding on this surface). The
+    commit arm requires the tx validity lower bound at or after timeout —
+    the source compares config.timeout <= validFrom on the inclusive lower
+    bound and its own comment fixes the reading ("validFrom is inclusive,
+    hence 10 <= 10 is correct", HtlcValidator.scala:57-59), so per the
+    by-helper rule (PAS-16) this is the inclusive StartsAtOrAfter — unlike
+    sibling CU-021, whose Aiken source pinned vodka's strict valid_after
+    and therefore takes StartsAfter; the source's finite(0) default makes
+    an unbounded-lower tx fail this check, the same fail direction the
+    inclusive spelling carries. The claim arm's upper fence — the source
+    requires the exclusive validity upper bound at or before timeout
+    ("validTo is exclusive", HtlcValidator.scala:62-64) — has no spelling
+    on this surface: only StartsAfter/StartsAtOrAfter lower-bound
+    predicates are evidenced and no Ends* predicate exists in any fixture
+    or example, so the fence is dropped as a recorded capability gap and
+    the Reveal arm keeps only the receiver signature and the preimage
+    check, admitting a qualifying tx at ANY time (fail-open on that arm's
+    time dimension, and the source's finite-upper requirement is dropped
+    with it). Deviation on the hash family: the source hashes the preimage
+    with sha3_256, which is unexercised on this surface, so the evidenced
+    Sha256 predicate stands in — the preimage relation is preserved in
+    structure but not in hash function. Structural absorptions: the
+    ScriptInfo.SpendingScript guard with fail(MustBeSpending) is the
+    purpose spending pinning of this artifact; the source's
+    datum.getOrFail(InvalidDatum) Option unwrap is the typed Datum
+    binding; the eight inline error strings have no channel here (no
+    reject statement on this surface — a failed require aborts). Net
+    acceptance relation against the source: the commit arm is preserved;
+    the reveal arm is weaker on time (no upper fence) and neither weaker
+    nor stronger on the preimage (different hash family), so overall the
+    artifact is neither weaker nor stronger than the source — each accepts
+    transactions the other rejects. The source states no value, output, or
+    mint constraint and none is added.
+
+    unit-id: CU-022-cardano-foundation-template-htlc-scalus
+    corpus-row: CC-0022
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: htlc/fullstack/scalus/HtlcValidator.scala
+    source-sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cc-0022-pascard
+    reviewer: queued *)
+
+program CardanoFoundationTemplateHtlcScalus;
+params Context
+purpose spending
+type HtlcDatum record
+  committer: PaymentKeyHash;
+  receiver: PaymentKeyHash;
+  image: PaymentKeyHash;
+  timeout: Integer;
+end;
+type HtlcAction = (Timeout, Reveal);
+begin
+  case Context.Redeemer of
+  Timeout: begin
+    require Context.Validity.StartsAtOrAfter(Datum.timeout);
+    require Context.Tx.SignedBy(Datum.committer);
+    accept
+  end;
+  Reveal: begin
+    require Context.Tx.SignedBy(Datum.receiver);
+    require Context.Redeemer.Sha256(Datum.image);
+    accept
+  end
+  end
+end.

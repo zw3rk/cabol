@@ -1,0 +1,76 @@
+' unit-id: CU-021-cardano-foundation-template-htlc-aiken
+' corpus-row: CC-0021
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: htlc/onchain/aiken/validators/htlc.ak
+' source-sha256: 5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cc-0021-adabasic
+' reviewer: queued
+
+' Hash-timelock contract (Cardano Foundation Aiken template,
+' validator htlc/spend, htlc.ak:17-38). The owner locks funds
+' against a sha2_256 preimage and an expiry: anyone who reveals a
+' valid preimage claims the funds via GUESS, or the owner reclaims
+' after expiry via WITHDRAW. In the source the hash, expiry, and
+' owner are validator parameters (htlc.ak:17), so each HTLC
+' instance has its own script hash and the secret never appears
+' on-chain pre-reveal (htlc.ak:8-10).
+'
+' The locked surface has no validator-parameter construct
+' (ABA-20), so the three parameters travel in the decoded datum
+' instead (ABA-24(3), CU-029 pattern): Secret, Expiration, and
+' Owner are datum fields chosen at output-datum configuration
+' time. This is a recorded trust-model change: one script address
+' can host many HTLC instances, and the digest is published in
+' the lock datum rather than baked into the script hash (the
+' preimage still never appears on-chain until a claim reveal).
+' The source ignores its datum (htlc.ak:19 _datum: Option<Data>,
+' driver htlc.py:402), so requiring and decoding a well-formed
+' one is a recorded fail-closed tightening.
+'
+' Net acceptance relation: WITHDRAW matches the source exactly
+' (owner signature plus a strictly-after-expiry fence); GUESS
+' fails closed, so the artifact accepts strictly fewer spends
+' than the source. The source's catch-all else(_) fail
+' (htlc.ak:40-42) is covered by the SPENDING purpose constraint
+' and by CASE ELSE below.
+
+CONTRACT FamilyHtlc
+TARGET PlutusV3
+USES HtlcDatumV1
+
+VALIDATOR Htlc
+    SPENDING CONTEXT Ctx
+    DIM HtlcTerms AS HtlcDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Guess
+            ' Claim by secret reveal. Source: sha2_256(answer) ==
+            ' secret (htlc.ak:29) with no signature or address
+            ' constraint. The redeemer payload, sha2_256 hashing,
+            ' and byte equality are unsanctioned on the locked
+            ' surface (ABA-20), so the claim cannot be verified;
+            ' it fails closed rather than authorize an unproven
+            ' takeover of the locked funds.
+            REJECT "preimage claim cannot be verified"
+        CASE Withdraw
+            ' Owner refund after expiry. Source: valid_after on
+            ' the tx validity range and key_signed for the owner
+            ' (htlc.ak:33-36). valid_after is strict on the lower
+            ' bound (vodka 0.1.23 per htlc/onchain/aiken/
+            ' aiken.lock:10-11; the pinned driver requires
+            ' "validity_start > expiration_slot", htlc.py:487 and
+            ' htlc.py:503-504), so the fence is spelled > per
+            ' ABA-21.
+            REQUIRE Ctx.ValidityStart > HtlcTerms.Expiration
+            REQUIRE HtlcTerms.Owner IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,146 @@
+      * unit-id: CU-204-vesting
+      * corpus-row: CC-0204
+      * source-repo: lley154/helios-examples
+      * source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+      * source-path: vesting/contracts/vesting.hl
+      * source-sha256: 035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cc-0204-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-204-VESTING.
+       AUTHOR. "W1-CC-0204-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the lley154 Helios vesting example
+      * (vesting/contracts/vesting.hl, spending validator): a
+      * time-locked deposit with two paths. The creator may cancel
+      * while the transaction validity range starts before the
+      * deadline; the beneficiary may claim once the validity range
+      * starts after the deadline (vesting.hl 18-33).
+      *
+      * Redeemer (enum Redeemer, declaration order): CANCEL = Constr 0
+      * and CLAIM = Constr 1, both fieldless - grounded in the repo's
+      * own off-chain driver (pages/index.tsx 365 Claim =
+      * new ConstrData(1, []); 455 Cancel = new ConstrData(0, [])).
+      * Datum fields in declaration order: creator (payment-key
+      * hash), beneficiary (payment-key hash), deadline (POSIX ms).
+      *
+      * Time mapping (STYLE-GUIDE CBL-27): the source compares
+      * tx.time_range.start with the datum deadline directly, not
+      * through a helper. CLAIM's strict now > deadline (vesting.hl
+      * 28) is the strict start-side relation, spelled IS AFTER
+      * (matching CU-005/CU-021/CU-039/CU-041). CANCEL's strict
+      * now < deadline (vesting.hl 21) has no start-side before
+      * relation on this surface (the grammar's VALIDATE TIME-RANGE
+      * offers only AFTER | BEFORE, and BEFORE reads the range END -
+      * Formal Grammar Specification line 150), so it is spelled with
+      * the documented lower-bound view CALL "tx-valid-from" (LD-C4
+      * registry; FC05 ref.cabol 70) behind a fail-closed
+      * IS NOT LESS THAN guard.
+      *
+      * Helios time_range.start extracts the raw lower bound
+      * (vendored src/helios.js 27327-27330) and errors on an unset
+      * NegInf range, so the source rejects an unset range too; the
+      * locked lower-bound view rejects an infinite bound with the
+      * same verdict. Ledger validity lower bounds are closed, where
+      * both spellings compare identically.
+      *
+      * Recorded surface limits: the source's trace("VS1: ") ...
+      * trace("VS4: ") labels (vesting.hl 21-31) are pure
+      * diagnostics with no acceptance effect and no construct on
+      * this surface; dropped without changing the accepted set.
+      *
+      * Net acceptance relation (CBL-28): neither weaker nor
+      * stronger than the source - per redeemer the artifact accepts
+      * exactly the source's conjunction of the time fence and the
+      * required signature; unknown redeemer tags and a missing
+      * datum reject as in the source.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-WORK.
+          05 WS-NOW             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe VestingDatum = Nothing | Constr 0
+      *   [creator pkh, beneficiary pkh, deadline POSIX ms]
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 CREATOR     PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 DEADLINE    USAGE POSIX-TIME.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VESTING.
+      *
+      *    1. A spending datum is required (Helios decodes
+      *       datum: Datum before main runs).
+      *    2. CANCEL (Constr 0) - creator clawback: validity start
+      *       strictly before the deadline, then the creator
+      *       signature (vesting.hl 21, 24).
+      *    3. CLAIM (Constr 1) - beneficiary collection: validity
+      *       start strictly after the deadline, then the
+      *       beneficiary signature (vesting.hl 28, 31).
+      *
+           IF VESTING-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    CANCEL - the time fence runs first, as in the source
+      *    (trace VS1 before VS2, vesting.hl 21-24).
+                       CALL "tx-valid-from" RETURNING WS-NOW
+                       IF WS-NOW IS NOT LESS THAN
+                               DEADLINE OF VESTING-DATUM
+                           REJECT BECAUSE "VESTING DEADLINE HAS PASSED"
+                       END-IF
+                       VALIDATE SIGNATURE OF CREATOR OF VESTING-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                   WHEN CONSTR 1 ()
+      *    CLAIM - strictly after the deadline (IS AFTER is the
+      *    strict start-side relation, CBL-27; vesting.hl 28-31).
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER DEADLINE OF VESTING-DATUM
+                       VALIDATE SIGNATURE OF BENEFICIARY
+                           OF VESTING-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                   WHEN OTHER
+                       REJECT BECAUSE "VESTING REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-204-VESTING.

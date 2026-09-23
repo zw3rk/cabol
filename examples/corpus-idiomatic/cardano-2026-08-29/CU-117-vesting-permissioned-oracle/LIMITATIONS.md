@@ -1,0 +1,67 @@
+# LIMITATIONS — CU-117-vesting-permissioned-oracle
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## adabasic
+
+- Fee-payment leg (contract.py:70-78) inexpressible: output iteration (ABA-13), output-address payment-credential hash comparison and lovelace-amount comparison (ABA-08/ABA-20) all unexposed; Claim arm fails closed via REJECT after its expressible legs.
+- Oracle-condition leg (contract.py:82-91) inexpressible: reference-input access, resolved output datum, PublishParams decode, and strict info > limit comparison unexposed (ABA-20); covered by the same fail-closed REJECT.
+- PublishParams oracle datum type (contract.py:25-36) has no mapping: no USES schema provides it and in-file type declarations are pre-lock (ABA-20); its owner/deadline fields are unused.
+- Net acceptance relation: artifact strictly stronger than source (accepts strictly fewer) - Claim accepts nothing where source accepts signature+deadline+fee-paid+oracle-exceeded claims; Refund accepts exactly when source signs; unsupported redeemers reject as in source (:94-95).
+- Datum fields FeeAddress/Fee/Limit are carried by the declared schema but read by no expressible statement (their consuming legs are inexpressible).
+- Parse check not run - prohibited for lanes by the ask; controller owns verification (expected accepted-pending-route at base 2c2700dc per HARNESS.md).
+- License unknown - no SPDX identifier claimed, recorded verbatim per the ask.
+
+Lane uncertainties for the reviewer: License is unknown per the ask - recorded as such, no SPDX claimed. The USES module name VestingParamsV1 follows the accepted CU-017 convention (EscrowDatumV1); provisioning of that schema module at verification is controller-owned. The single REJECT message names both inexpressible claim legs because they share one CASE arm; CU-017's ladder used one REJECT per arm, so a reviewer may prefer per-leg wording. date: 2026-09-22 and lane: w1-cc-0117-adabasic are taken verbatim from the ask (CU-111 uses the same w1-cc-NNNN series). Parse check intentionally not run: the ask forbids lanes running parsers; at campaign base 2c2700dc the route rejects locked-surface forms, so expected disposition is accepted-pending-route per HARNESS.md (A5/A6) - controller verifies.
+
+## cabol
+
+- Claim fee leg (some output to fee_address with lovelace >= fee; contract.py:70-78) inexpressible: needs context-list scan beyond VALIDATE SIGNATURE (CBL-25 gap), payment-credential union (PubKeyHash Constr 0 / ScriptHash Constr 1) has no single-TAG spelling, and lovelace sits in Map-kind Value with no locked reader — claim arm fails closed after expressible checks (CBL-28 rung b).
+- Claim oracle leg (reference input with NoScriptHash + inline PublishParams datum whose info > limit; contract.py:82-91) inexpressible for the same scan/union reasons — covered by the same fail-closed REJECT BECAUSE "FEE AND ORACLE CONDITION CANNOT BE VERIFIED"; source literals 'Fee address not found in outputs!', 'Fee too small!', 'Claim condition not met!' have no direct counterpart.
+- Net acceptance relation: CLAIM strictly stronger than source (rejects even source-valid claims); REFUND identical (source signature, no deadline — matches contract.py:92-93); unknown redeemer identical (reject, contract.py:94-95); artifact never accepts a tx the source rejects, so value is never stranded (publisher can always refund).
+- FEE-ADDRESS declared PIC X(28) USAGE BYTE-STRING (credential-hash width): a fee_address of any other length rejects at decode instead of failing the fee scan — same net reject, different path; the source type is unbounded bytes.
+- FEE-AMOUNT and ORACLE-LIMIT are declared to preserve the Constr 0 datum shape but read by no statement, since the legs they gate fail closed.
+- Oracle PublishParams shape (contract.py:25-36) is documented in the banner only; reference inputs remain opaque FILLER (marked '> reference inputs (gap)').
+- Nullary WHEN CONSTR n () bind form and redeemer EVALUATE MATCHING provenance is repo test fixtures + accepted CU-005 (CU-005 LIMITATIONS:31,36 records the same), not the canonical FC set or LOCK.
+- Banner lane token is w1-cc-0117-cabol exactly as the work order mandates; CBL-30(2) would prescribe wave-cu-117-…-cabol — ask value wins, flagged for the controller.
+
+Lane uncertainties for the reviewer: Parser/compile NOT run — the ask forbids builds/parsers (controller verifies); per style-guide A6, locked forms are expected to be rejected by today's pre-lock route anyway. Reviewer should confirm the posture call: I took CBL-28 rung (b) fail-closed for the claim branch (fee+oracle legs authorize unverified transfers if dropped); accepted pilot CU-005 instead used rung (a) drop-and-disclose on similar legs, so the two precedents diverge and this is my one judgment call. Nullary `WHEN CONSTR n ()` and EVALUATE MATCHING on the untyped REDEEMER rest on repo test fixtures (blaster_redeemer_*, ux_evaluate_matching_binders.cabol) plus accepted CU-005, not LOCK/FC set. FEE-ADDRESS pinned to PIC X(28): a non-28-byte fee_address rejects at decode where the source fails at policy — same net reject. Lane token is the ask-mandated `w1-cc-0117-cabol`, though CBL-30(2) prescribes `wave-<unit-slug>-cabol`.
+
+## cardalog
+
+- Oracle-permission leg (contract.py:82-91) inexpressible - no reference-input relation, resolved-output datum access, or PublishParams decode on the surface; carried by clauseless oracle_info_exceeds(TxInfo, Limit) so the claim arm rejects all; net acceptance relation: strictly stronger than source (refund arm identical), matching the adabasic sibling and diverging from the pascard sibling's fail-open drop.
+- tx_redeemer_constr/1 (dispatch) and tx_output/2 (fee leg) are pre-lock FC05-attested only, pending-route (CLG-08/09/11); no output traversal bound exists on the surface.
+- fee_address source-typed bytes narrowed to payment_key_hash - a script-hash fee credential falls outside the typing (grounded by pinned driver claim.py:41-43; same narrowing as the pascard sibling).
+- tx_validity_start/2 maps an open lower bound L to L+1, so open@(deadline-1) is accepted where opshin contains() rejects - 1 ms locked-surface slack, same record as CU-112.
+- Datum module vesting_params_v1 and cardano_plutus_v3 are named locked-surface imports but not resolvable products at the base commit - artifact is accepted-pending-route (A6, CLG-15).
+- PublishParams (oracle datum type, contract.py:25-36) is not declared as a schema; its only consumer is the gapped oracle leg.
+- Assert message strings (source lines 63, 66, 77-78, 91, 93, 95) and the opshin.ledger.interval import have no on-chain counterpart / are library plumbing - dropped/folded, no policy effect.
+- LD-D3 directive forms for local helper declarations are authority-sanctioned supplemental, not fixture-attested (CLG-12).
+
+Lane uncertainties for the reviewer: The INCLUSIVE make_from/contains reading rests on CLG-16's binding by-helper pin and the CU-112 r1-ACCEPT precedent: the pinned repo does not vendor the opshin library (only requirements.txt), so I could not read interval.py this session. Whether the checker would demand a traversal_bound for the tx_output/2 enumeration is unresolved - only signatories_of(1) for tx_signer/2 is attested; CU-040 shipped tx_output goals with no output bound and I follow it. The posture split across siblings is a judgment under CLG-17: cardalog and adabasic fail the claim arm closed, pascard drops the oracle leg fail-open; the controller may reconcile the unit. No compiler/check route was run, per the work order (controller verifies); the artifact is locked-form, which today's route rejects anyway (A6).
+
+## karda
+
+- No redeemer reaches the locked policy (KRD-15(4)): the Claim|Refund dispatch (contract.py:39-48,56,92) and the 'Wrong redeemer' else arm (94-95, unreachable in opshin's decoded Union) have no policy-level translation.
+- Refund path dropped fail-closed: source-signed reclaim txs the source accepts (contract.py:92-93, 'Refund signature missing!') reject here.
+- Fee leg inexpressible (needs TxInfo outputs view, payment-credential resolution, value lovelace lookup; contract.py:70-78): fail-closed (KRD-15(5)/(6), KRD-17(b)).
+- Oracle leg inexpressible (needs reference-inputs view, reference-script/output-datum inspection, second PublishParams datum decode; contract.py:82-91, 25-36): fail-closed; PublishParams has no locked-surface home.
+- Beneficiary-signature and deadline gates (61-66) are spellable but unenforced: enforcing them without the fee/oracle cores admits source-rejected fee-free claims (KRD-17(b), CU-042 posture); deadline pinned opshin-contains-inclusive (>=) for the record.
+- Net acceptance relation: strictly stronger than the source - the artifact rejects every transaction (acceptance set empty; it never accepts a source-rejected or source-accepted spend).
+- Datum module record owns unattested spellings (CU-144/CU-019 convention): fee_address bytes role-mapped to PubKeyHash (28-byte payment-key-hash credential, contract.py:73); fee/limit as bare arbitrary-precision integers (only PubKeyHash/POSIXTime are attested constrType field types on the locked contract).
+
+Lane uncertainties for the reviewer: Syntax route not run: the lane ask forbids running parsers/compilers (controller verifies). Per the style guide's verification note the base-commit route rejects locked forms anyway, so A6 accepted-pending-route applies with re-verification at the integration gate. Module name VestingDatumV1 is per-unit-resolved ('resolved from the installed module set'); this unit's six-field shape needs controller reconciliation against sibling vesting units using the same module name (CU-112 two-field fixture shape, CU-204 three-field). Lane id w1-cc-0117-karda per KRD-19(2); header date is the ask-pinned 2026-09-22. Source `validator` compiles for spending purpose in opshin; purpose recorded as spending.
+
+## pascard
+
+- Oracle leg (contract.py:82-91) dropped: no reference-input/other-input access, no loops (PAS-15(6)), no Option/SomeOutputDatum (PAS-15(8)); PublishParams (25-36) undeclared.
+- Net acceptance relation: strictly weaker than source on Claim (accepts deadline-passed, fee-paid claims with no oracle datum info > limit); Refund arm exactly the source relation; unknown redeemer rejects as source (PAS-19 record).
+- fee_address typed PaymentKeyHash: source bytes allows any payment credential hash incl. script credentials — a recorded narrowing of the fee-recipient class.
+- Fee leg flattened: source's two asserts (fee address present in outputs; that output's pure-lovelace portion >= fee, contract.py:73-78) merge into one ValuePaidToAtLeast(fee_address, fee); per-output lovelace-portion semantics approximated by the surface's at-least payment form.
+- Datum field limit kept declared but unread (its only use was the dropped oracle leg) to preserve datum shape — CU-041 precedent.
+- deadline POSIXTime -> Integer field, no PosixTime type (PAS-15(10), no unit conversion); assert message strings dropped (PAS-15(4)); opshin.ledger.interval import not translated (library plumbing).
+- No source params exist in the source (datum-configured design); no key hashes invented — source/beneficiary/fee_address remain datum fields.
+
+Lane uncertainties for the reviewer: Parse gate NOT run: the ask forbids running parsers/builds; the controller must run `dune exec pascard -- parse <artifact>`. The shell-2 + case-dispatch combination follows ten accepted W1 siblings (CU-030/031/037/038/039/040/021/022/204/207, grep-verified), but I could not execute the parse myself. ValuePaidToAtLeast's exact lowering (recipient matched by key hash vs full payment credential, amount = pure lovelace) was checked only by reading route-register usage (FC05:19, CU-005:57, src/pascard/parser.mly:2759), not by compiling; if it matches key-hash addresses only, a script-credential fee payout would reject where the source accepts. Header date 2026-09-22 taken from the ask (today is 2026-09-23). Lane id w1-cc-0117-pascard taken from the ask verbatim.

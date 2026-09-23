@@ -1,0 +1,81 @@
+# LIMITATIONS — CU-038-cardano-foundation-template-upgradable-p
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## adabasic
+
+- Reject-all posture (ABA-22 rung b): both arms REJECT; net relation strictly stronger — accepts nothing where the source accepts verified Call and owner-signed value-preserving Upgrade spends.
+- Call arm wholly inexpressible: withdrawal from ScriptCredential(logicHash) (:79-80) has no locked-surface spelling (no withdrawal access); leg fails closed.
+- Single-proxy-input double-satisfaction guard (:51,56-59) inexpressible: no input enumeration/count on the locked surface; dropped (subsumed by reject-all).
+- Continuation-output legs inexpressible: same-address output filter (:61-65) and inline-datum requirement (:67-69); no output/output-datum access; fail closed.
+- Value-preservation equality (:71-74) inexpressible: no value access on the locked surface; fail closed.
+- Continuation-datum equalities LogicHashChanged/OwnerChanged (:83-84) and LogicHashMismatch (:91-92) inexpressible: they need output-datum reads; fail closed.
+- Upgrade redeemer payload newLogicHash (:31) unreadable: no payload binding beyond bare SELECT CASE (ABA-20); subsumed by reject-all.
+- Owner-signature conjunct (:88) expressible (IN Ctx.Signers exact) but not kept live: a REQUIRE before an unconditional REJECT is dead; per sibling CU-037's recorded choice for the same template.
+- ProxyDatumV1 is a campaign datum-module stand-in (no schema products resolve at base); datum fields PascalCased (LogicHash, Owner); source ValidatorHash/PubKeyHash mapped to documentation-only shapes.
+- Source failure-message strings (:95-104) reworded as idiomatic quoted REJECT strings; policy content preserved.
+- Parse route not run (ask forbids parsers/builds): accepted-pending-route pending controller verification.
+
+Lane uncertainties for the reviewer: Module/type spelling: this lane uses USES ProxyDatumV1 + DIM ... AS ProxyDatum (fixture pattern and 15/17 sibling convention); sibling CU-037 spells the DIM type AS ProxyDatumV1 — same module name, different type spelling; controller may reconcile at acceptance. The isSignedBy = signatories.contains pin was verified in the corpus-body copy at ea3f939bdc3b; if the campaign pin differs, recheck the exactness claim. The owner-signature conjunct is documented but not spelled as a live REQUIRE, following sibling CU-037's recorded choice; a reviewer preferring a spelled-but-dead REQUIRE should say so. Parse route not run (ask forbids parsers/builds; controller verifies) — accepted-pending-route per the style guide's verification protocol.
+
+## cabol
+
+- Single-proxy-input guard (source lines 56-59, anti double-satisfaction) inexpressible (input/address introspection, CBL-25) — dropped; Upgrade is weaker than source on this leg
+- Continuation-output lookup at the proxy address (lines 61-65) inexpressible (output scan) — dropped
+- Continuation inline-datum requirement (lines 67-69) inexpressible (OutputDatum introspection) — dropped
+- Value-preservation equality (lines 71-74) inexpressible (whole-Value structural equality, CBL-25) — dropped
+- Call arm's withdrawal-from-logic-credential check (lines 79-80) inexpressible (withdrawal-map introspection) — Call arm fails closed (CBL-28 rung b): artifact rejects all Calls, stronger than source
+- Call arm's continuation-datum equality legs (lines 83-84) inexpressible — covered by the same fail-closed posture
+- Upgrade arm's continuation-datum legs (lines 91-92) inexpressible — Upgrade accepts on owner signature alone (CBL-28 rung a), weaker than source
+- Upgrade redeemer field newLogicHash binds to UP-LOGIC-HASH but has no expressible policy consumer; bind retained to state the Constr 1 arity
+- Net acceptance relation: weaker than source on Upgrade, stronger on Call (reject-all), identical on datum presence and redeemer-shape rejection
+- No parse/compile check run — barred by the lane work order; controller verifies
+
+Lane uncertainties for the reviewer: I ran no parser or compiler (the ask bars builds/parsers; the controller verifies). Per the style guide's A6 caveat the locked-surface forms (USAGE DATA TAG, OPTIONAL, OCCURS DYNAMIC, EVALUATE MATCHING, qualified VALIDATE SIGNATURE) are expected to be rejected by today's pre-lock route. The redeemer wire shape (Call = Constr 0 [], Upgrade = Constr 1 [hash]) is read from the Scalus enum declaration order, not from an executed encoder — the same derivation convention CU-022/CU-037 used for this repo. CU-037 (Aiken variant of the same template) made the identical rung-a Upgrade / rung-b Call split; I matched it for template-level consistency, but per-unit reconciliation is the controller's call.
+
+## cardalog
+
+- Call leg fail-closed (CLG-17(b)): withdrawal-from-logic-credential proof (source:79-80) has no locked/pre-lock relation; call_tag(0) kept, no clause selects it; leg always rejects where source conditionally accepts.
+- Upgrade leg strictly wider: continuation-datum guards logicHash==newLogicHash and owner-unchanged (source:91-92) inexpressible; only the owner signature (source:88) is retained.
+- Shared single-proxy-input double-satisfaction guard (source:53-59) inexpressible: no own-inputs-by-credential enumeration relation.
+- Shared continuation-output lookup and inline-datum requirement (source:61-69) inexpressible: no output/inline-datum relation.
+- Shared value-preservation guard (source:71-74) inexpressible: no value relation.
+- Own-input lookup tx.findOwnInputOrFail(ownRef) (source:51) has no locked relation; its address/value feed only the inexpressible guards above.
+- Redeemer payload newLogicHash (source:31) not decoded: redeemer-payload clause heads unattested (CLG-15); no call site since its only use (source:91) is inexpressible.
+- Datum schema module proxy_datum_v1 and the locked forms themselves are accepted-pending-route (A6): not resolvable/parseable at base commit; check not run by this lane (controller verifies; never execute corpus code).
+- Source error strings (source:95-104) are diagnostics with no on-chain counterpart; rejection is ordinary clause failure (LD-D1).
+
+Lane uncertainties for the reviewer: Posture judgment: Upgrade leg kept expressible-subset (CLG-17(a)) rather than fail-closed, on the CU-037 precedent (same contract's aiken row, same language, this wave) that the owner-administration leg's trust anchor is the owner signature; the gapped continuation/value guards make it strictly wider and are fully disclosed. Flagged for the queued senior review. Constr numbering (Call=0, Upgrade=1) rests on Scalus declaration-order Data derivation per the CU-022 precedent, not an executed encoder (corpus code is read/hash only). Datum module name proxy_datum_v1 mirrors the CU-037 sibling; controller should reconcile if the registry pins a different name.
+
+## karda
+
+- Redeemer dispatch (Call vs Upgrade, scala:76-92) inexpressible: the locked policy receives no redeemer (KRD-15(4)); the owner-signature guard therefore fires on Call spends too, which the source does not demand.
+- LogicNotInvoked withdrawal check (scala:79-80) dropped: no sanctioned withdrawals TxInfo view or ScriptCredential construction on this surface (KRD-15(5)/(6)).
+- MultipleProxyInputs double-satisfaction guard (scala:56-59) dropped: no input traversal view by credential.
+- MissingContinuation and ContinuationMustHaveInlineDatum (scala:61-69) dropped: no output traversal or OutputDatum inspection.
+- ValueMustBePreserved (scala:71-74) dropped: no output/input value views.
+- Call-arm continuation-datum equalities LogicHashChanged and OwnerChanged (scala:83-84) dropped: continuation datum unreachable.
+- Upgrade-arm continuation-datum equalities LogicHashMismatch and OwnerChanged (scala:91-92) dropped: continuation datum unreachable.
+- ProxyRedeemer enum (scala:28-31) untranslated: no redeemer type exists in the locked form.
+- ScriptHash datum-field spelling open (scala:26 logicHash): module record relies on the family's script-hash type; only PubKeyHash/POSIXTime constrType spellings are attested (authority 947-953).
+- Net acceptance relation (KRD-17): neither weaker nor stronger - weaker on Upgrade accepts (structural legs dropped, source Upgrade accepts are a subset of artifact accepts); on Call it adds the owner signature and drops the structural legs, so source Call accepts without the owner signature are rejected (incomparable).
+- No route/compile check run (ask forbids running parsers or compilers; controller verifies) - locked-form artifact recorded accepted-pending-route per style-guide verification note.
+
+Lane uncertainties for the reviewer: ProxyDatumV1 is imported, not inlined (KRD-14); its logicHash field needs a script-hash constrType type, and the locked contract attests only PubKeyHash and POSIXTime spellings (authority lines 947-953). I followed the CU-037 sibling precedent (same template) recording the family's script-hash type as an open spelling; the controller's integration gate resolves the actual installed-module spelling. No syntax route check was run: the ask forbids parsers/compilers, and the style guide's verification note records the route rejects locked forms at this base commit (A6 accepted-pending-route), so conformance is by inspection against the fixture, authority LD-K1/K2/K3, and guide rules KRD-01..KRD-19. The stated net acceptance relation is my manual analysis of the two policies, not a machine-checked equivalence claim.
+
+## pascard
+
+- Withdrawal/logic-invocation check (source :79-80) inexpressible — no withdrawal access on this surface (CU-037 precedent)
+- Single-proxy-input count (:56-59) inexpressible — no input-set access or counting
+- Continuation-output lookup and inline-datum requirement (:61-69) inexpressible — no output scanning (PAS-15(6)/(8))
+- Value preservation (:71-74) inexpressible — no Value ops (PAS-15(12)); ValuePaidToAtLeast deliberately not substituted (different policy)
+- Call-branch state checks (:83-84) inexpressible — no continuation-datum access, no record-field equality (PAS-15(11))
+- Upgrade redeemer payload newLogicHash (:31) has no carrier — constructor payloads are PAS-15(3); target-hash check (:91) unenforceable
+- Upgrade branch net weaker than source: any owner-signed tx accepted, including value-extracting ones (:88 kept; :91-92 dropped)
+- Call branch net stronger than source: rejects all, including source-valid Calls (fail-closed nobody, PAS-19(b)) — liveness loss recorded
+- Nominal coarsening: ValidatorHash→PaymentKeyHash (logic_hash) and PubKeyHash→PaymentKeyHash (owner) — 28-byte 56-hex shape kept, nominal type not
+- Net acceptance relation vs source spend entry: neither weaker nor stronger overall (Call strictly stronger, Upgrade strictly weaker); source's stake-side logic script is a separate validator absent from this source file and is not rendered
+
+Lane uncertainties for the reviewer: Posture split follows the CU-037 sibling-unit precedent (its SPEND fail-closed / UPDATE owner-gated): Call fail-closed, Upgrade keeps the expressible owner gate; the queued senior review may prefer fail-closed Upgrade too, since the owner-signed superset admits value-extracting txs the source forbids. Sibling .abas/.clog/.karda lanes for this same unit were writing into the shared directory concurrently; per PAS-20 the controller should reconcile posture and net-relation wording across the unit's five artifacts. Parse gate not run (lanes never build); shell 2 matches accepted pilot shells (CU-029/CU-037), so route-parse is expected per style-guide PAS-17.

@@ -1,0 +1,102 @@
+/ unit-id: CU-144-plutus-apps-use-case-multisig
+/ corpus-row: CC-0144
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+/ source-sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cc-0144-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ n-out-of-m multisig (plutus-apps use case MultiSig, spending
+/ validator validate), translated onto the locked Karda surface.
+/ Funds are locked under a MultiSig parameter -- signatories
+/ (payment-key hashes) and minNumSignatures -- and a spend is
+/ admitted iff at least minNumSignatures of those signatories
+/ signed the transaction: validate counts the signatories
+/ meeting V2.txSignedBy and holds the count against the
+/ threshold (MultiSig.hs:62-65). The datum is () and the
+/ redeemer is (); the validator ignores both.
+
+/ Mapping: the raw ScriptContext decode, the required-Just datum
+/ handling, and the Boolean-to-Unit conversion are boundary work
+/ the spendingValidator combinator owns (purpose stated at the
+/ call site). The threshold check is this surface's N-of-M count
+/ idiom (KRD-08/KRD-10): membership of the configured signer
+/ list in the checked TxInfo signatory list broadcasts to one
+/ boolean per configured signer, and +/ reduces that mask to
+/ the present-signature count. The source's >= comparison and
+/ its traceIfFalse message are kept verbatim. The FC03 idiom's
+/ int' mask cast has no locked attestation (KRD-15(5)), so the
+/ count reduces the boolean mask directly.
+
+/ The MultiSig parameter has no locked-surface home: the surface
+/ has no validator-parameter form, and the KRD-19(3) default
+/ relocation travels the parameter as the two fields of the
+/ decoded spending datum instead -- the CU-148 PubKeyDatum
+/ instance/trust-model change, one dimension richer. Signer-set
+/ and threshold selection move from script instantiation to
+/ output-datum configuration, and the per-parameter script
+/ address of typedValidator ms does not survive. MultiSigDatumV1
+/ (the locked module form, resolved from the installed module
+/ set like the fixture's VestingDatumV1) declares MultiSigDatum
+/ as constrType tag 0 with the fields signatories (a list of
+/ PlutusV3.PubKeyHash) and minNumSignatures (an
+/ arbitrary-precision integer), in the source field order
+/ (MultiSig.hs:46-54). The locked contract attests no
+/ list-typed or bare-integer constrType field spelling (only
+/ PubKeyHash and POSIXTime are attested); the module record owns
+/ both spellings and the gaps are recorded in the lane
+/ limitations (the adjudicated CU-019 FactoryDatumV1 convention).
+
+/ A spend here additionally requires a decodable MultiSigDatum
+/ on the spent UTxO, where the source carried a () datum -- a
+/ recorded deviation forced by the combinator boundary
+/ (KRD-15(3)). The () redeemer never reaches the policy
+/ (KRD-15(4)); the source ignores it too, so no acceptance
+/ changes thereby. The source's docstring invariant
+/ (minNumSignatures should not exceed length signatories,
+/ MultiSig.hs:51-52) is not on-chain policy there, and none is
+/ fabricated here.
+
+/ The source module also ships client code -- the lock endpoint
+/ (mustPayToTheScriptWithDatumInTx, MultiSig.hs:79-86) and the
+/ unlock endpoint (utxosAt, spendUtxosFromTheScript,
+/ mustBeSignedBy, submitUnbalancedTx over the MultiSigSchema
+/ selectList, MultiSig.hs:42-44,88-100). The locked surface
+/ expresses on-chain validators only, so that machinery has no
+/ representation here; the on-chain validator subset is
+/ translated faithfully. Net acceptance relation: on any fixed
+/ signer set and threshold the decision condition is the
+/ source's own (present >= minNumSignatures over the same
+/ operands), so the artifact is strictly stronger there -- it
+/ adds only the required-Just datum the source does not demand;
+/ the signer-set/threshold relocation to the spent datum is the
+/ disclosed trust-model change above.
+
+imports:`PlutusV3`MultiSigDatumV1;
+
+/ Pure business logic receives checked TxInfo and MultiSigDatum values.
+multiSigLogic:{[tx;datum]
+  / Threshold gate (MultiSig.hs:63-65): one membership boolean
+  / per configured signer, reduced to the count of signers
+  / present; then the source's >= threshold, with its message.
+  signed:(datum`signatories) in tx`signatories;
+  count:+/signed;
+  enough:count>=datum`minNumSignatures;
+  require["not enough signatures";enough];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's () redeemer stays at the boundary.
+compiledValidator:PlutusV3.spendingValidator[
+  MultiSigDatumV1.MultiSigDatum;
+  multiSigLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

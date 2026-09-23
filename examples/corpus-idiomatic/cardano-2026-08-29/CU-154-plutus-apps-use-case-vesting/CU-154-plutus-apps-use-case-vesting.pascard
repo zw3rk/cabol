@@ -1,0 +1,76 @@
+(** Family CU-154 vesting (plutus-apps use case, Vesting) under the locked
+    PasCard surface, route-register forms (params-before-purpose shell).
+    The source spending validator is
+    validate VestingParams{vestingTranche1, vestingTranche2, vestingOwner}
+    () () ctx = valueLockedBy txInfo (ownHash ctx) >= remainingFrom
+    vestingTranche1 txInfoValidRange + remainingFrom vestingTranche2
+    txInfoValidRange && txSignedBy txInfo (unPaymentPubKeyHash vestingOwner)
+    (datum and redeemer are both ()): it admits a spending tx iff the
+    owner's key signed AND the value locked by the script in the tx inputs
+    covers the not-yet-vested remainder, where a tranche is released once
+    the tx validity range starts at or after its date (remainingFrom =
+    amount minus availableFrom; availableFrom = full tranche amount when
+    Interval.from date contains the validity range, zero otherwise). The
+    signature leg renders as SignedBy(Datum.owner). The value-conservation
+    leg has no form on this surface — there is no value-locked-by-the-
+    script construct, and the needed Value operations, arithmetic, and
+    conditional branch are recorded capability gaps (PAS-15(5)(11)(12)) —
+    so the leg is dropped: the artifact accepts exactly the owner-signed
+    txs and is strictly weaker than the source (fail-open on this leg),
+    not fail-closed. No validity-interval guard is added in its place:
+    the source admits owner-signed txs before a tranche vests when enough
+    value stays locked, so StartsAfter/StartsAtOrAfter guards on the
+    tranche dates would invent policy the source lacks. The three
+    VestingParams fields are validator parameters (PlutusTx.makeLift over
+    the record, mkTypedValidatorParam instantiation), which have no form
+    on this surface, and the source datum is (): they become fields of the
+    spending datum (VestingParamsDatum, flattened in source order
+    tranche1Date/tranche1Amount/tranche2Date/tranche2Amount/owner), moving
+    tranche and owner selection from validator parameterization to
+    output-datum configuration — a recorded intentional deviation
+    (per-output configurations become possible where the source fixes one
+    configuration per validator instance); no key hash is invented. Only
+    owner is read by the policy; the four tranche fields are kept in
+    source order to preserve the parameter shape but are unread here —
+    their only use was the dropped value leg. Tranche amounts are
+    multi-asset Values and tranche dates POSIXTimes in the source; the
+    evidenced record field types on this surface are PaymentKeyHash and
+    Integer only, so both stand as Integer fields (amounts on a
+    single-asset scale, dates keeping the source POSIX convention; no
+    unit conversion) — those stand-ins matter only to the dropped leg.
+    The unit datum and unit redeemer become the implicit spending Datum
+    binding and an unconstrained redeemer (no case dispatch). The
+    helpers totalAmount, availableFrom, remainingFrom, availableAt are
+    pure functions with no declaration form on this surface, and the
+    off-chain contract (vest funds / retrieve funds endpoints, liveness
+    bookkeeping, InsufficientFundsError, tx building and submission) is
+    wallet/PAB host orchestration, not on-chain policy: none is
+    translated (no procedures-as-effects or I/O on this surface).
+
+    unit-id: CU-154-plutus-apps-use-case-vesting
+    corpus-row: CC-0154
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/Vesting.hs
+    source-sha256: fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cc-0154-pascard
+    reviewer: queued *)
+
+program PlutusAppsUseCaseVesting;
+params Context
+purpose spending
+type VestingParamsDatum record
+  tranche1Date: Integer;
+  tranche1Amount: Integer;
+  tranche2Date: Integer;
+  tranche2Amount: Integer;
+  owner: PaymentKeyHash;
+end;
+begin
+  require Context.Tx.SignedBy(Datum.owner);
+  accept
+end.

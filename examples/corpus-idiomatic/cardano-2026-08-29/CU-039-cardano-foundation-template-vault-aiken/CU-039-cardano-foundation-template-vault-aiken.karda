@@ -1,0 +1,103 @@
+/ unit-id: CU-039-cardano-foundation-template-vault-aiken
+/ corpus-row: CC-0039
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: vault/onchain/aiken/validators/vault.ak
+/ source-sha256: 7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cc-0039-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Time-locked vault with a two-step withdrawal (Cardano Foundation
+/ Aiken template, validator vault/spend, vault.ak:30-104). The
+/ validator is parameterised by owner: VerificationKeyHash and
+/ waitTime: Int, so every vault has its cool-down baked into its
+/ address. Three redeemer arms: WITHDRAW schedules a withdrawal --
+/ the lovelace returning to the script address must equal what was
+/ spent, every datum-bearing output back to that address must stamp
+/ a lock_time the transaction already starts strictly after, and
+/ the owner must sign (vault.ak:45-69); FINALIZE collects the funds
+/ once the transaction starts strictly after lock_time + waitTime,
+/ with no output checks (vault.ak:74-80); CANCEL aborts a scheduled
+/ withdrawal under the same conservation and owner-signature legs
+/ as WITHDRAW (vault.ak:85-97). "else(_) { fail }"
+/ (vault.ak:101-103) rejects every other purpose.
+
+/ Mapping: the locked spendingValidator hands the policy only the
+/ checked TxInfo and the decoded datum -- no redeemer reaches the
+/ policy (KRD-15(4)), so the three-way Action dispatch cannot be
+/ preserved and the FINALIZE arm, the only arm whose legs are all
+/ expressible here, is translated as the unconditional policy. Its
+/ guards mirror the source conjunct order: key_signed over
+/ extra_signatories becomes membership over the complete signatory
+/ list, and valid_after(validity_range, waitTime + lock_time)
+/ becomes a strict comparison against the effective validity start
+/ (pinned sidan-lab/vodka 0.1.23 valid_after is STRICT over the
+/ effective finite lower bound, so the comparison spells > per
+/ KRD-16, the CU-041/CU-021 sibling precedent); the cool-down sum
+/ is plain q scalar addition over the datum fields. The WITHDRAW
+/ and CANCEL arms fail closed: their lovelace-conservation leg
+/ (sum of outputs filtered to the script address) and WITHDRAW's
+/ per-continuing-output InlineDatum inspection are ledger traversal
+/ views outside the locked contract (KRD-15(5),(6)), and no
+/ expressible subset approximates them. Net acceptance relation:
+/ strictly stronger than the source -- every acceptance here
+/ (owner-signed, tx starting strictly past lockTime + waitTime) is
+/ a source FINALIZE acceptance under matching datum contents, while
+/ source WITHDRAW schedulings, CANCEL aborts, and all datum-less
+/ idle-state spends reject under this artifact.
+
+/ Parameter relocation (KRD-19(3)): owner (VerificationKeyHash, the
+/ key_signed operand, becomes PubKeyHash) and waitTime (Int, POSIX
+/ ms, becomes POSIXTime) travel as constrType fields of the decoded
+/ spending datum beside the source's own lock_time (Int, POSIX ms,
+/ becomes POSIXTime) -- the standard instance/trust-model change:
+/ parameter selection moves to output-datum configuration, so the
+/ source's per-instance distinct script address and baked-in
+/ cool-down do not survive (CU-021/CU-029 sibling precedent). The
+/ source datum is Option<WithdrawDatum> and the idle vault state is
+/ datum-less; the locked combinator always requires a Just datum of
+/ the stated type (KRD-15(3)), so every spend here must carry a
+/ decodable WithdrawDatum -- a recorded deviation forced by the
+/ surface, and CANCEL's revert-to-datum-less transition is dropped
+/ with its arm. Datum field names normalise to lowerCamelCase
+/ (lock_time becomes lockTime).
+/
+/ WithdrawDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ WithdrawDatum as constrType tag 0 with the fields owner of type
+/ PubKeyHash, waitTime of type POSIXTime, and lockTime of type
+/ POSIXTime -- validator parameters first in their source order,
+/ then the source datum field.
+
+imports:`PlutusV3`WithdrawDatumV1;
+
+/ Pure business logic receives checked TxInfo and WithdrawDatum
+/ values. Both guards state the FINALIZE arm; no WITHDRAW or CANCEL
+/ arm exists on this surface, and the cool-down is computed from
+/ the datum, never written into the source, so one artifact serves
+/ every agreement.
+vaultLogic:{[tx;datum]
+  / FINALIZE conjunct 1: key_signed -- the owner signs.
+  require["unauthorized";(datum`owner) in tx`signatories];
+  / FINALIZE conjunct 2: valid_after -- the tx starts strictly
+  / after lockTime plus waitTime.
+  require["too early";tx[`validity;`from]>(datum`waitTime)+datum`lockTime];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the raw context decode including the
+/ spent output reference the source recovers via find_input. The
+/ source's non-spend else(_) { fail } rejection is the same
+/ boundary's purpose pinning.
+compiledValidator:PlutusV3.spendingValidator[
+  WithdrawDatumV1.WithdrawDatum;
+  vaultLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

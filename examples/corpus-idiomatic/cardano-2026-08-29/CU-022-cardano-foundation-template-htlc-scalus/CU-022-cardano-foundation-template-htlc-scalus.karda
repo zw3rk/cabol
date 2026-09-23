@@ -1,0 +1,70 @@
+/ unit-id: CU-022-cardano-foundation-template-htlc-scalus
+/ corpus-row: CC-0022
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: htlc/fullstack/scalus/HtlcValidator.scala
+/ source-sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cc-0022-karda
+/ reviewer: queued
+
+/ Hash Time-Locked Contract (Cardano Foundation Scalus template, validator
+/ HtlcValidator, spending purpose only), translated onto the locked Karda
+/ surface. The spending datum (the source's Config) carries the committer
+/ and receiver payment-key hashes, the sha3_256 image byte string, and the
+/ timeout as a POSIX millisecond time. The source redeemer Action dispatches
+/ two decision paths: Reveal(preimage) lets the receiver claim the funds
+/ before the timeout by revealing a preimage whose sha3_256 digest equals
+/ the image; Timeout lets the committer reclaim the funds at or after the
+/ timeout.
+
+/ Mapping: the spendingValidator combinator owns the source's
+/ spending-purpose refusal (MustBeSpending) and the required-Just datum
+/ decode (InvalidDatum), and it passes no redeemer, so the Action dispatch
+/ itself is inexpressible on this surface (KRD-15-class gap). Only the
+/ Timeout (committer reclaim) leg is expressible, and it is translated in
+/ the source's own order: first the inclusive time fence (the source
+/ compares timeout <= validFrom and its comment pins the equality case as
+/ correct, so the spelling is >= over the effective finite lower validity
+/ bound rather than a strict valid_after), then the committer signature as
+/ membership over the complete signatory list. The Reveal (receiver claim)
+/ leg needs the redeemer preimage, a sha3_256 view, and a finite upper
+/ validity bound view; the locked surface exposes none of them, so that
+/ leg is dropped fail-closed: every receiver reveal claim rejects.
+
+/ Net acceptance relation against the source: on the Reveal path this
+/ artifact is strictly stronger (always rejects claims the source may
+/ accept); on the Timeout path it is equivalent on closed lower validity
+/ bounds, admits a one-tick wider class on open lower bounds (the
+/ effective-bound view spells the intent the source's raw comparison
+/ approximates), and is stricter on an infinite lower bound (rejects on
+/ access where the source falls back to time 0 and accepts only a
+/ pre-epoch timeout). The imported datum module is part of the product
+/ datum library's implementation contract, in the EscrowDatumV1 pattern:
+/ constructor tag 0 with fields committer, receiver, image, timeout in
+/ that order.
+
+imports:`PlutusV3`HtlcConfigV1;
+
+/ Pure business logic receives checked TxInfo and Config values.
+htlcLogic:{[tx;datum]
+  / Source Timeout leg: timeout <= validFrom (validFrom is inclusive;
+  / the source's comment pins 10 <= 10 as correct), then isSignedBy
+  / committer. Error strings are the source's own.
+  require["Must be exclusively after timeout";tx[`validity;`from]>=datum`timeout];
+  require["Must be signed by a committer";(datum`committer) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  HtlcConfigV1.Config;
+  htlcLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

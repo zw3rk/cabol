@@ -1,0 +1,83 @@
+/ unit-id: CU-111-opshin-example-simple-script
+/ corpus-row: CC-0111
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/simple_script.py
+/ source-sha256: 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cc-0111-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Simple script emulation (OpShin example smart contract), translated
+/ onto the locked Karda surface. The source defines a six-variant
+/ Script tree -- RequireSignature, RequireAllOf, RequireAnyOf,
+/ RequireMOf, RequireBefore, RequireAfter (CONSTR_ID 0..5) -- and a
+/ recursive interpreter validate_script over it; validator(script,
+/ context) asserts that the tree holds against the transaction's
+/ signatories and validity range. As written the tree is the
+/ contract's build-time parameter (the source comment: compile with
+/ --force-three-params to pass it per spend), a spending validator.
+/
+/ The locked surface cannot state the tree walk: constructor dispatch
+/ is pre-lock-route vocabulary (KRD-15(4)), and neither recursion over
+/ List[Datum] children nor an upper-bound validity view exists on the
+/ surface. This artifact therefore renders the one decision path the
+/ locked surface expresses exactly -- the RequireSignature leaf, the
+/ interpreter's base case -- as the spending validator, and records
+/ the other five constructors as capability gaps (the family idiom of
+/ separate artifacts per decision path, compressed to this lane's
+/ single artifact). SimpleScriptV1 (the locked module form, resolved
+/ from the installed module set like the fixture's VestingDatumV1)
+/ declares RequireSignature as constrType tag 0 -- the source's
+/ CONSTR_ID -- with the single field vkeyhash of type
+/ PlutusV3.PubKeyHash (the source's bytes carrying "either a
+/ PubKeyHash or a VerificationKeyHash": the same 28-byte key-hash
+/ role). The tree parameter relocates to the spending datum
+/ (KRD-19(3)): tree selection moves from build time to output-datum
+/ configuration, so a spend additionally requires that datum on the
+/ spent UTxO.
+/
+/ Mapping: validate_script's RequireSignature arm (script.vkeyhash in
+/ signatories) is the membership guard below; the source's single
+/ assert message is kept. context.transaction.signatories is the
+/ checked tx`signatories list (every element validated before the
+/ membership result is used, no cap). The interpreter's assert False,
+/ "Invalid simple script passed", for data outside the six variants,
+/ and the strict RequireSignature datum shape are both carried by the
+/ combinator's datum-type check: such data reject, the source's
+/ verdict for that leg. The Boolean-to-Unit conversion of validator's
+/ assert is combinator boundary work. Recorded gaps, not rendered
+/ here: RequireAllOf, RequireAnyOf, RequireMOf (a recursive interpreter
+/ over heterogeneous List[Datum] children -- recursion and list-typed
+/ datum fields are unattested on the surface); RequireBefore
+/ (reads the validity-range upper bound; the only sanctioned time view
+/ is the effective finite lower bound tx[`validity;`from]); RequireAfter
+/ (branches on the lower bound's closed-vs-open flag, which the effective
+/ view erases -- no single spelling over the view is exact on both
+/ arms, and the fail-open spelling is not taken -- and its PosInf and
+/ NegInf arms have no view at all). The artifact is therefore strictly
+/ weaker than the source: exact on RequireSignature datums, rejecting
+/ every other datum shape where the source's interpreter may accept.
+
+imports:`PlutusV3`SimpleScriptV1;
+
+/ Pure business logic receives checked TxInfo and RequireSignature
+/ values.
+requireSignatureLogic:{[tx;datum]
+  / RequireSignature arm: the key hash must be among the signatories.
+  require["Simple Script validation failed!";(datum`vkeyhash) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  SimpleScriptV1.RequireSignature;
+  requireSignatureLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

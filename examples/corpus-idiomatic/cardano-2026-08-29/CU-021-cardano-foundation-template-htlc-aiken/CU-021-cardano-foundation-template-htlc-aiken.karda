@@ -1,0 +1,98 @@
+/ unit-id: CU-021-cardano-foundation-template-htlc-aiken
+/ corpus-row: CC-0021
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: htlc/onchain/aiken/validators/htlc.ak
+/ source-sha256: 5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cc-0021-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Hash-timelock contract (Cardano Foundation Aiken template, validator
+/ htlc/spend, htlc.ak:17-38), translated onto the locked Karda surface.
+/ The source locks funds against a sha2_256 preimage and an expiry, with
+/ two redeemer arms: GUESS lets anyone who reveals a valid preimage take
+/ the funds, with no signature or address constraints (htlc.ak:26-29),
+/ and WITHDRAW lets the owner reclaim once the transaction is strictly
+/ after expiration -- the source states the strict intent itself:
+/ valid_after pins the tx strictly after the expiration parameter, so a
+/ refund and a claim can never both be valid in the same slot
+/ (htlc.ak:30-32). "else(_) { fail }" (htlc.ak:40-42) rejects every
+/ other purpose. The hash is a validator parameter, not a datum, so each
+/ instance has its own script hash and the preimage never appears
+/ on-chain before reveal (htlc.ak:8-10).
+
+/ Mapping: the locked spendingValidator hands the policy only the checked
+/ TxInfo and the decoded datum -- no redeemer reaches the policy
+/ (KRD-15(4)), and the sanctioned operation set has no hash primitive
+/ (sha256' is a pre-lock-route view only, KRD-15(5)), so the GUESS leg
+/ is inexpressible and is dropped fail-closed: every GUESS claim rejects
+/ under this artifact. The WITHDRAW leg is translated as the
+/ unconditional policy: the effective validity start must be strictly
+/ after the datum expiration (pinned sidan-lab/vodka 0.1.23 valid_after
+/ is STRICT over the effective finite lower bound, so the comparison
+/ spells > per KRD-16, the CU-041 sibling precedent), and the owner must
+/ be among the transaction signatories (key_signed over
+/ extra_signatories; membership traverses the complete list). The
+/ require order mirrors the source's and{valid_after, key_signed}
+/ conjunct order. Net acceptance relation: strictly stronger than the
+/ source -- under a datum carrying the instance's expiration and owner,
+/ every acceptance here is a source WITHDRAW acceptance, and every
+/ source-only acceptance (any GUESS claim, any pre-expiry spend)
+/ rejects; a pre-expiry owner spend rejects in both (source via the
+/ valid_after False arm, artifact via the time guard).
+
+/ Parameter relocation (KRD-19(3)): the source carries secret,
+/ expiration, and owner as validator parameters (htlc.ak:17); the locked
+/ surface has no validator-parameter form. expiration (Int, POSIX ms,
+/ becomes POSIXTime) and owner (VerificationKeyHash, the key_signed
+/ operand, becomes PubKeyHash) travel as the two constrType fields of
+/ the decoded spending datum -- the standard instance/trust-model
+/ change: parameter selection moves to output-datum configuration, so
+/ the source's per-instance distinct script address does not survive
+/ (CU-029 sibling precedent). The datum itself is new: the source spend
+/ handler ignores its datum ("_datum: Option<Data>", htlc.ak:19), but
+/ the locked combinator always requires a Just datum of the stated
+/ type, so a spend here must carry a decodable HtlcDatum -- a recorded
+/ deviation forced by the surface. The secret parameter (ByteArray, a
+/ sha2_256 digest) has no relocation: no ByteArray constrType field
+/ type is attested (only PubKeyHash and POSIXTime), no placeholder
+/ literal exists on this surface (KRD-19(3), KRD-12), and its only
+/ consumer, the GUESS leg, is inexpressible regardless, so the
+/ parameter is unrepresented here -- a recorded gap, not an unresolved
+/ symbol. The source's unused _utxo OutputReference and the
+/ imported-but-unused valid_before helper stay at the boundary. The
+/ cocktail/vodka helper imports are library plumbing, not policy.
+/
+/ HtlcDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares HtlcDatum as
+/ constrType tag 0 with the fields expiration of type POSIXTime and
+/ owner of type PubKeyHash, in the source parameter order.
+
+imports:`PlutusV3`HtlcDatumV1;
+
+/ Pure business logic receives checked TxInfo and HtlcDatum values.
+/ Both guards state the WITHDRAW leg; no GUESS arm exists on this
+/ surface, and the expiration is read from the datum, never written
+/ into the source, so one artifact serves every agreement.
+htlcLogic:{[tx;datum]
+  / WITHDRAW conjunct 1: valid_after -- strictly after expiration.
+  require["too early";tx[`validity;`from]>datum`expiration];
+  / WITHDRAW conjunct 2: key_signed -- the owner signs.
+  require["unauthorized";(datum`owner) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's non-spend else(_) { fail } rejection is
+/ the same boundary's purpose pinning.
+compiledValidator:PlutusV3.spendingValidator[
+  HtlcDatumV1.HtlcDatum;
+  htlcLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

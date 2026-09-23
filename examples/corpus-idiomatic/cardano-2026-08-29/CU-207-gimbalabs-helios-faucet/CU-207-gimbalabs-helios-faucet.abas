@@ -1,0 +1,75 @@
+' unit-id: CU-207-gimbalabs-helios-faucet
+' corpus-row: CC-0207
+' source-repo: gimbalabs/ppbl-2024-helios-examples
+' source-commit: 59037411336a80e8e48555a0b6173aa5ff55dddd
+' source-path: contracts/faucet.hl
+' source-sha256: aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cc-0207-adabasic
+' reviewer: queued
+
+' Gimbalabs PPBL 2024 Helios faucet (spending validator
+' contracts/faucet.hl), a controlled token-distribution tap. The
+' datum carries the per-withdrawal amount (WithdrawalAmount) and
+' the faucet token name (FaucetTokenName); the single Withdraw
+' redeemer names the recipient key (SenderPkh) and the access
+' token name (AccessTokenName). On a withdrawal the source
+' requires exactly one continuing output locked by this validator
+' and at least one output to the recipient, such that (SPV1) the
+' continuing output keeps exactly the input's faucet-token
+' balance minus WithdrawalAmount for the asset class
+' (FAUCET_TOKEN_SYMBOL, FaucetTokenName), (SPV2) the recipient's
+' first output carries exactly WithdrawalAmount of that asset
+' class, (SPV3) the recipient's first output carries exactly one
+' access token of the class (ACCESS_TOKEN_SYMBOL,
+' AccessTokenName), and (SPV4) the continuing output carries an
+' inline datum decoding to a datum equal to the input one; any
+' other output shape fails (SPV5), and any other redeemer fails
+' (SPV6). Both symbol constants are empty byte arrays in the
+' pinned source.
+'
+' The locked AdaBasic surface exposes no transaction input,
+' output, or value inspection, no minting-policy or asset-class
+' construction, no redeemer field access, no struct equality, and
+' no boolean combination, so none of SPV1-SPV5 can be enforced;
+' every leg that cannot be fully enforced fails closed (REJECT).
+' Net acceptance relation: the artifact is strictly stronger than
+' the source, accepting nothing at all where the source accepts
+' correctly shaped withdrawals. The policy each arm owes is
+' stated in its comments and in the lane limitations.
+
+CONTRACT FamilyHeliosFaucet
+TARGET PlutusV3
+USES FaucetDatumV1
+
+VALIDATOR Faucet
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the faucet datum mirrors the
+    ' source's typed decode: a missing or malformed datum rejects
+    ' here, as it does when the source casts its Datum struct.
+    DIM FaucetState AS FaucetDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Withdraw
+            ' The arm owes, over exactly one continuing output
+            ' locked by this validator and at least one output to
+            ' the redeemer's SenderPkh: the faucet balance drop of
+            ' WithdrawalAmount (SPV1), the recipient's first
+            ' output carrying exactly WithdrawalAmount faucet
+            ' tokens (SPV2) and exactly one access token (SPV3),
+            ' and an inline continuing datum equal to the input
+            ' datum (SPV4). Output, value, asset-class,
+            ' redeemer-field, and datum-equality access is not
+            ' exposed on the locked surface, so the withdrawal
+            ' cannot be verified.
+            REJECT "withdraw cannot be verified"
+        CASE ELSE
+            ' The source's catch-all else fails (SPV6: wrong
+            ' redeemer).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

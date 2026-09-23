@@ -1,0 +1,55 @@
+' unit-id: CU-208-helios-time-lock
+' corpus-row: CC-0208
+' source-repo: wowica/helios-time-lock
+' source-commit: 877a24b54b6dc087bcc8487e592090e59d8f8973
+' source-path: validator.hl
+' source-sha256: 6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893
+' license: unknown
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cc-0208-adabasic
+' reviewer: queued
+CONTRACT FamilyHeliosTimeLock
+TARGET PlutusV3
+USES VestingDatumV1
+
+VALIDATOR TimeLock
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+
+    ' A time-locked dual-owner spend: before lock_until passes the
+    ' owner may spend, after it only the beneficiary may. The
+    ' source's struct Datum (lockUntil, owner, beneficiary) is
+    ' decoded once as the typed datum above; a missing or malformed
+    ' datum rejects at the DIM before any policy statement runs.
+    ' The source's helpers (traceIfFalse, is_after, is_signed_by)
+    ' are inlined into the statements below; a failed REQUIRE
+    ' rejects where the source's trace strings would have reported.
+    '
+    ' Helios reads the fence strictly: TimeRange.is_after over the
+    ' tx validity range (pinned @hyperionbt/helios 0.10.6 per
+    ' package-lock.json; __helios__timerange__is_after,
+    ' src/ir-defs.js:3103) accepts only when the range's effective
+    ' lower bound is strictly after lock_until (closed bound b:
+    ' t < b; open bound b: t <= b, i.e. b+1 > t), so the locked
+    ' spelling is Ctx.ValidityStart > on the effective lower bound.
+    ' On the source's infinite-lower-bound input the helper returns
+    ' false and routes to the owner path; this surface instead
+    ' rejects when ValidityStart is evaluated with an infinite
+    ' lower bound, so that corner is fail-closed here.
+    '
+    ' The source's TIME_LOCK, OWNER and BENEFICIARY constants are
+    ' off-chain datum parameters (validator.js changeParam), not
+    ' script policy: the parties and the fence are read from the
+    ' datum, so no identity or time literals are embedded and the
+    ' trailing DATUM default is output-datum configuration.
+    IF Ctx.ValidityStart > ClaimDatum.LockUntil THEN
+        REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    ELSE
+        REQUIRE ClaimDatum.Owner IN Ctx.Signers
+    END IF
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

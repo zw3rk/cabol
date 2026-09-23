@@ -1,0 +1,84 @@
+# LIMITATIONS — CU-164-plinth-plutarch-comparison-vesting-spend
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## adabasic
+
+- Redeemer payload (declared claim inside Release, VestingState.hs:42,70) unexposed on locked surface (ABA-20) — release arm fails closed (rung b, ABA-22).
+- Linear vesting arithmetic vested(t)=total*(t-start)/duration clamped [0,total] (Vesting.hs:143-153) inexpressible (no integer arithmetic) — recorded, not rendered.
+- released = totalAmount - contractAmount entitlement (Vesting.hs:213-220) needs own-input lookup (pfindOwnInput) and value/lovelace extraction — unexposed; recorded, not rendered.
+- Beneficiary signer gate (Vesting.hs:199, pmustBeSignedBy) expressible (ABA-15) but recorded-not-rendered: without the declared amount it bounds nothing (CU-211/CU-017 precedent); net relation unchanged either way.
+- Ada-flow equation beneAdaOut == declaredAmount + beneAdaIn - fee (Vesting.hs:243-246) needs input/output value scans and fee access — unexposed; recorded, not rendered.
+- checkContractOutput continuation guard (Vesting.hs:223-238): outputs-at-address collection, exactly-one count, full-vs-partial branch, inline-datum equality — all unexposed; recorded, not rendered.
+- Validity-range deviation: source defaults a non-finite lower bound to time 0 (pgetEarliestTime, Vesting.hs:123-129); locked Ctx.ValidityStart rejects infinite/malformed bounds (LD-A3) — moot under fail-closed, recorded as deviation.
+- Datum schema: USES VestingDatumV1 is a campaign stand-in (no schema products resolve at base 2c2700dc); 4-field PVestingDatum mapped to Beneficiary/StartTimestamp/Duration/Amount, PascalCased per house style.
+- Source's punsafeCoerce uses and phoistAcyclic/pfix recursion plumbing are implementation details, not policy — not translated.
+- Net acceptance relation: artifact accepts nothing; source accepts a non-empty subset of beneficiary-signed spends — artifact strictly stronger on every (datum, redeemer, tx) triple.
+- Parse check not run (lanes prohibited from parsers/builds); checklist A5/A6 verification and senior review deferred to controller.
+
+Lane uncertainties for the reviewer: The artifact accepts nothing; net acceptance relation (strictly stronger than source on every triple) is stated in the artifact comments per ABA-22. Rendering vs record-not-render of the expressible signer leg followed the reviewed W1 precedents CU-211/CU-017 (both render nothing when every arm fails closed); adding REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers before the SELECT CASE would leave the net relation unchanged if the controller prefers it. Parse check NOT run (lanes prohibited from running parsers/builds); only fixture/LD-A3/LD-A4-sanctioned forms are used, so expect accepted-pending-route pending the controller's parse run and the queued senior review. Reviewer token left queued; never self-accepted.
+
+## cabol
+
+- Own-input lookup and contract lovelace (pfindOwnInput Vesting.hs:36-43; pgetLovelaceAmount :52-64, first-entry/first-token read) inexpressible - contractAmount never formed.
+- released = amount - contractAmount (:213) and releaseAmount = linearVesting - released (:214-220) inexpressible; declared == releaseAmount (:241-242) not rendered.
+- Linear vesting formula (:143-153) not emitted: plain arithmetic whose only consumption is the inexpressible equality; a dead COMPUTE would misstate enforcement.
+- Payment leg beneAdaOut == declared + beneAdaIn - fee (:243-246) inexpressible: no per-credential ADA sums over inputs/outputs (:67-99), no fee read (:212).
+- Continuation leg (:223-238) inexpressible: no output address filtering, exactly-one count, inline-datum read-back (:131-137), or whole-record datum equality (CBL-25).
+- txEarliestTime deviation: source maps non-finite validity lower bound to 0 (:123-129); locked tx-valid-from view rejects it; moot under fail-closed posture.
+- Posture CBL-28(b) fail-closed: artifact accepts nothing; net acceptance relation strictly stronger than source (source conditionally accepts compliant releases).
+- Datum/redeemer wire shapes pinned from sibling VestingState.hs (same repo/commit, in-session sha256 9d1a79aa...) - not covered by the row-pinned source hash.
+
+Lane uncertainties for the reviewer: Constr tags derive from the single-constructor derives (PlutusTx.asData, DeriveAsDataStruct) and the repo's own test builders (test/Vesting/Test/Vesting.hs:64-71,118-120); the repo has no off-chain driver, so the tag-0 claim rests on standard PlutusTx encoding. Sibling module VestingState.hs (sha256 9d1a79aa...) verified this session but outside the row-pinned hash. Posture judgment: CBL-28(b) fail-closed over rung (a) because no amount bound survives translation (CU-025 precedent); a reviewer preferring CU-211's rung (a) accept-after-signature would get a strictly weaker artifact — flagged for senior review. EVALUATE MATCHING on the opaque REDEEMER linkage item follows in-wave precedents CU-204/CU-211; no FC canonical applies it to a locked-surface REDEEMER. Parser/compile not run (forbidden by the work order); controller verifies.
+
+## cardalog
+
+- Fail-closed posture (CLG-17b): release_schedule_honoured/1 declared with no defining clauses - validator rejects every context; net acceptance relation stronger than the source (every source-accepted spend rejected).
+- Release redeemer payload decode (VestingState.hs:42; Vesting.hs:209-210) unexpressible - no redeemer-pattern clause head (CLG-09/CLG-15); _Redeemer named ignore; declaredAmount equality leg gapped.
+- Own-input lovelace read contractAmount (Vesting.hs:203-208, helpers 36-44, 52-64) unexpressible - input resolution by out-ref and value extraction have no attested relation (tx_output/2 is outputs-only and pre-lock; CLG-11).
+- Linear vesting formula and released/releaseAmount arithmetic (Vesting.hs:143-153, 213-220) unexpressible - multiply/subtract/integer division unattested (only CU-039's single infix + precedent, per CU-211's census).
+- beneAdaOut/beneAdaIn credential-filtered lovelace folds over outputs and inputs (Vesting.hs:221-222, 67-99, 46-50) unexpressible - no enumeration-by-credential input/output relation.
+- Fee read (Vesting.hs:212) unexpressible - no fee relation on the locked surface.
+- checkContractOutput continuation leg (Vesting.hs:223-238, helpers 101-113, 131-137) unexpressible - outputs-at-address enumeration, count, output-datum decode, datum equality unattested.
+- No tx_validity_start goal added: source states no independent time conjunct; adding a gate would both reject source-accepted pre-start continuations and express nothing the source checks (CU-154 mapping-note precedent) - disclosed decision, not silent.
+- Deviation class recorded: source computes txEarliestTime = 0 on non-finite validity lower bounds (Vesting.hs:129) where tx_validity_start/2 fails outright (LD-D1); subsumed by the blanket rejection.
+- Deviation class recorded: source-accepted pre-start zero-release continuations (declaredAmount = 0) are rejected under fail-closed; subsumed by the net relation (stronger).
+- Accepted-pending-route per A6: locked-form artifact; vesting_datum_v1 not yet a resolvable product at base commit (CLG-15); check route NOT run in this lane per work-order prohibition (no builds/parsers/compilers) - controller verifies.
+- Source infrastructure helpers (pfix recursion, plistLength, punsafeCoerce decodes) are plumbing, not policy - not translated (no host-language code, A7).
+
+Lane uncertainties for the reviewer: Posture call: the release equation needs multiply/divide arithmetic unattested anywhere on the surface, so rung (b) fail-closed (CU-154 precedent) rather than rung (a) signature-only, which would accept arbitrary beneficiary-signed drains. Net relation: stronger - rejects every context, including all the source accepts (the source can accept pre-start zero-release continuations with a datum-equal continuation output). pgetEarliestTime's `_ -> 0` on non-finite lower bounds (Vesting.hs:129) vs tx_validity_start/2's failure is immaterial under fail-closed but recorded. Datum module vesting_datum_v1/vesting_datum/4 per CU-041/CU-204 convention; note the locked FC01 fixture uses the same module name with a 2-field datum - sibling precedent treats these as per-contract modules. Check route not run (work order forbids builds/parsers/compilers); accepted-pending-route per A6/HARNESS baseline cited, not re-executed.
+
+## karda
+
+- Redeemer PRelease(declaredAmount) (VestingState.hs:42; Vesting.hs:209-210) has no carrier — no redeemer reaches the locked policy (KRD-15(4); CU-204 karda:30, CU-207 karda:31 precedent); the declaredAmount equality leg is untranslated.
+- Linear vesting schedule (Vesting.hs:143-153) needs value-producing branching and multiply/divide/subtract — outside the sanctioned locked set (KRD-07, KRD-15); untranslated.
+- released subtraction and fee term (Vesting.hs:212-213) need own-input lovelace and Value access (KRD-15(5)-(6)); untranslated.
+- Beneficiary balance identity beneAdaOut == declaredAmount + beneAdaIn - fee (Vesting.hs:243-246) needs arithmetic plus the ADA input/output credential folds (Vesting.hs:46-99) — ledger traversal views are pre-lock only (KRD-15(5)-(6)); untranslated.
+- Partial-claim continuation: outputs at the contract address, single-output count, output-datum equality (Vesting.hs:223-238, via pgetOutputsByAddress/plistLength/pgetOutputDatum) — address/output/inline-datum views unsanctioned (KRD-15(5)-(6)); untranslated.
+- Time-read deviations, moot under fail-closed but recorded: source maps a non-finite lower bound to 0 (Vesting.hs:127-129) where the locked view rejects on access, and reads the raw finite bound ignoring closure where the view normalizes open t to t+1 ms.
+- Datum module: VestingDatumV1 record documented in comments (tag 0; beneficiary:PubKeyHash; startTimestamp:POSIXTime; duration, amount integers per VestingState.hs:26-30) — concrete integer field spellings are the product datum library's implementation contract (CU-207 karda:50, CU-144 karda:50 precedent); recorded gap.
+- PDNothing and non-Spending legs (Vesting.hs:250, 251) become combinator-owned boundary rejections — same rejection class, different mechanism; punsafeCoerce casts (Vesting.hs:128,136,174,177) are host machinery, not translated.
+- Posture KRD-17(b) fail-closed: net acceptance relation strictly stronger — the artifact rejects every transaction and accepts nothing the source accepts; sibling pascard accepts with a derived strict-start guard (difference flagged in uncertainties).
+- Syntax route check not run (ask forbids running parsers; route rejects locked forms at campaign base commit per style-guide verification note) — artifact is accepted-pending-route per A6, re-verify at the wave integration gate.
+
+Lane uncertainties for the reviewer: 1) No .q datum module tree exists in the repo (find returned nothing for VestingDatumV1/*.q under karda), so the imported VestingDatumV1 module is not byte-present; the artifact follows the CU-211 convention (document the constrType record in comments, import by name) and the integration gate owns module resolution. 2) The unit's pascard sibling derived a strict-start guard and accepts (fail-open on amount/balance/continuation legs); this lane took KRD-17(b) fail-closed per the CU-211 karda precedent because the unexpressible legs are load-bearing — the unit's languages currently state different net acceptance relations, flagged for controller reconciliation. 3) No syntax check was run: the ask forbids running parsers/compilers, and the style guide's verification note records the route at the campaign base commit rejects locked forms (accepted-pending-route, A6) — not run, not passed. 4) The repo's minting half of the comparison is outside this row's pinned file and was not read for translation.
+
+## pascard
+
+- Linear vesting schedule (mul/div/sub, style-guide gap 11) untranslated - the releasable amount is unguarded
+- Release(declaredAmount) redeemer payload has no carrier (no constructor-payload binding, no integer redeemer predicate) - redeemer accepted unconstrained; single constructor, no wire-position shift
+- released = amount - own-input lovelace untranslated - needs own-input lookup (pfindOwnInput) and Value access
+- Exact net-balance equation beneAdaOut == declaredAmount + beneAdaIn - fee untranslated - needs lovelace scans over inputs/outputs (gaps 6/12) and the fee term
+- Partial-claim continuation leg untranslated - single output at the contract address with datum equality needs own-address reference, output scans, output-datum reads (gaps 6/12)
+- Fail-closed subclass: source maps a non-finite validity lower bound to t=0 and can accept negative settlements there; StartsAfter rejects those bounds
+- Fail-closed subclass: source accepts non-positive-release settlements at or before startTimestamp (no amount>0 assert); the strict guard over-rejects them
+- One-tick fail-open subclass: surface guard sees the effective bound (open n -> n+1 ms) while the source reads the raw Finite bound
+- Source ADA scans count only PubKeyCredential outputs (pcredentialMatchesVkh, Vesting.hs:46-50); that refinement is untranslated with the value-scan gap
+- Net acceptance relation: neither weaker nor stronger - fail-open on every amount/balance/continuation leg, fail-closed on the two subclasses above
+- Datum field types narrowed to the evidenced surface set: PPubKeyHash -> PaymentKeyHash, POSIX timestamps as Integer (no PosixTime, gap 10)
+- punsafeCoerce data casting and the Plinth/Plutarch comparison harness are host machinery, not translated (A7)
+- Parse gate not run (ask forbids parsers/builds); controller verifies - shell-2 route-register form is expected to parse per the style guide
+
+Lane uncertainties for the reviewer: Ask pins no shell, so I chose PAS-17 shell 2 following same-wave siblings CU-211/CU-041 (route register, expected to parse). StartsAfter vs StartsAtOrAfter: the source has no time-fence helper, so PAS-16 does not pin it; I followed CU-211's vested>0 => t>start rationale, but this source lacks an amount>0 assert, so the guard over-rejects a non-positive-release subclass (direction documented in header). Redeemer: no enum declared, following CU-211; PAS-18 does not trigger with a single constructor (no later wire position to protect) - a reviewer could prefer declaring `type VestingRedeemer = (Release);` unused. Parse gate not run (ask forbids running parsers); route-register parse expectation is unverified by me. Source types file VestingState.hs read only for field names/types.

@@ -1,0 +1,74 @@
+(** Family CU-042 vesting: Scalus linear-vesting spend validator (Cardano
+    Foundation template) in the PasCard route register, shell 2 per the
+    vesting siblings CU-041/CU-112 (params/purpose, datum record,
+    route-register guards). Source: spending validator over datum Config
+    [beneficiary: PubKeyHash, startTimestamp: PosixTime, duration:
+    PosixTime, initialAmount: Lovelace] and redeemer Action [amount:
+    Lovelace]. Translated expressible subset: the spend purpose and
+    findOwnInputOrFail become the purpose spending clause with the implicit
+    Datum binding; datum.getOrFail becomes that binding (a missing or
+    malformed datum rejects there); isSignedBy(beneficiary) becomes
+    SignedBy(Datum.beneficiary); and the earliest-claim gate of
+    linearVesting becomes StartsAfter(Datum.startTimestamp):
+    linearVesting is 0 for t <= start and exactly 0 at t = start, so while
+    the contract holds no more than initialAmount (released >= 0) no
+    positive withdrawal is available at or before start and the source's
+    requested <= available cap rejects there; the strict spelling keeps
+    the inclusive lower bounds wallets emit from passing one tick early.
+    Recorded capability gaps (the expressible subset is translated, never
+    invented): the redeemer's amount payload is unread (no payload binding
+    on this surface), so require(amount > 0) and the cap requested <=
+    available are not spelled; the linear schedule itself
+    (initialAmount*(t-start)/duration, released = initialAmount -
+    contractAmount, available = linearVesting - released) needs
+    if/then/else and * - arithmetic (gaps PAS-15(5)/(11)); the
+    double-satisfaction guard exactly one own-credential input has no
+    surface check; the beneficiary ADA accounting adaOut == requested +
+    adaIn - fee is an exact computed balance with no arithmetic and no
+    exact-balance predicate (ValuePaidToAtLeast is AtLeast with a datum
+    constant, so it is not used); and the partial-withdrawal legs (exactly
+    one continuing output; continuing address == own address incl. the
+    staking credential; continuing value == own value minus the request
+    with native tokens kept; continuing datum == the original datum) need
+    output scanning, value operations, and the full-vs-partial branch
+    (PAS-15(5)/(6)/(12)), so both withdrawal cases collapse into the
+    accept after the two guards. PosixTime/Lovelace stay Integer fields in
+    source declaration order (no PosixTime type, no unit conversion);
+    source error-message strings are dropped (a failed require aborts; no
+    reject-with-message form). Net acceptance relation vs the source:
+    neither weaker nor stronger — weaker on the vested-amount class (after
+    start any beneficiary-signed withdrawal passes where the source caps
+    it by the linear schedule plus the beneficiary-balance and
+    continuing-output legs) and stronger on the anomalous surplus corner
+    (the source can accept t <= start when the contract holds more than
+    initialAmount; this artifact rejects all t <= start). Every accepting
+    path still requires the beneficiary's signature and a present,
+    well-shaped datum, so unauthenticated parties cannot move funds.
+
+    unit-id: CU-042-cardano-foundation-template-vesting-scal
+    corpus-row: CC-0042
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: vesting/fullstack/scalus/VestingValidator.scala
+    source-sha256: 3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cc-0042-pascard
+    reviewer: queued *)
+
+program CardanoFoundationTemplateVestingScalus;
+params Context
+purpose spending
+type VestingConfig record
+  beneficiary: PaymentKeyHash;
+  startTimestamp: Integer;
+  duration: Integer;
+  initialAmount: Integer;
+end;
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAfter(Datum.startTimestamp);
+  accept
+end.

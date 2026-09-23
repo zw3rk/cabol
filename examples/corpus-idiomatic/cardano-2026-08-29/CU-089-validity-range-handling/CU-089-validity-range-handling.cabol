@@ -1,0 +1,127 @@
+      * unit-id: CU-089-validity-range-handling
+      * corpus-row: CC-0089
+      * source-repo: Anastasia-Labs/aiken-design-patterns
+      * source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+      * source-path: lib/aiken-design-patterns/validity-range-normalization.ak
+      * source-sha256: 6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9
+      * license: MIT
+      * purpose: none (pure library; spending wrapper disclosed)
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cc-0089-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-089-VALIDITY-RANGE.
+       AUTHOR. "W1-CC-0089-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Anastasia Labs validity-range
+      * normalization pattern (validity-range-normalization.ak). The
+      * source is a pure library module, not a validator: it declares
+      * NormalizedTimeRange (ClosedRange, FromNegInf, ToPosInf,
+      * Always, InvalidRange) and normalize_time_range, which folds a
+      * transaction ValidityRange into that datatype under an
+      * all-values-inclusive convention (an open lower bound t is
+      * normalized to t + 1; an open upper bound t to t - 1),
+      * classifies the bound-type pair, and re-checks that the
+      * normalized lower is less than the normalized upper for the
+      * finite-finite arm.
+      *
+      * Subject choice (CBL-29): the row defines no validator and no
+      * script purpose, so the artifact renders the strongest
+      * on-chain policy the row contains, a validity-range
+      * well-formedness gate, on a spending boundary; the dropped
+      * alternative (an opaque, purpose-agnostic ScriptInfo child)
+      * is recorded here.
+      *
+      * Capability gaps on the locked surface (per CBL-26). With all
+      * of the following open, the whole classification policy is
+      * inexpressible, so the artifact fails closed (CBL-28 posture,
+      * the CU-017 reject-all shape) instead of inventing syntax:
+      *   - No user-defined datatypes and no value-returning
+      *     functions exist (CBL-25), so NormalizedTimeRange and the
+      *     resolve_lower/resolve_upper helpers have no declaration.
+      *   - The interval bound types (NegativeInfinity,
+      *     PositiveInfinity, Finite) and their inclusivity flags
+      *     are not introspectable: USAGE POSIX-TIME-RANGE is an
+      *     opaque typed view, so the five-way bound-type match has
+      *     no dispatch form.
+      *   - resolve_lower's closed-t/open-t+1 rule survives only
+      *     implicitly inside a VALIDATE TIME-RANGE comparison (the
+      *     shared effective-lower-bound rule, Phase 8 FC01), but
+      *     the source provides no operand to compare against;
+      *     inventing a datum deadline would add a check beyond the
+      *     source (CBL-26 forbids strengthening).
+      *   - resolve_upper's open-t-1 rule and the InvalidRange
+      *     re-check (normalized lower >= normalized upper) compare
+      *     the interval's own two ends; no construct reads the
+      *     upper bound.
+      *   - Divergence: evaluating the checked lower-bound view
+      *     rejects an infinite lower bound, while the source
+      *     classifies NegInf lower bounds as meaningful (Always,
+      *     FromNegInf).
+      *
+      * Net acceptance relation (CBL-28): the source is a total pure
+      * classification with no acceptance relation; this artifact
+      * accepts nothing and rejects every invocation, so it is
+      * strictly stronger than any caller applying the source's
+      * normalization, whose meaningful classes all reject here.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       LINKAGE SECTION.
+
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories (unused)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+
+          02 REDEEMER          USAGE DATA.
+
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> Maybe Datum (unused)
+
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       CHECK-VALIDITY-RANGE.
+      *
+      *    The source classifies the transaction validity range:
+      *      1. (NegInf, PosInf)     gives Always.
+      *      2. (NegInf, Finite u)   gives FromNegInf, upper u
+      *         normalized (closed u, open u - 1).
+      *      3. (Finite l, Finite u) gives ClosedRange with both
+      *         ends normalized (closed l, open l + 1; closed u,
+      *         open u - 1) when the normalized lower is less than
+      *         the normalized upper, else InvalidRange.
+      *      4. (Finite l, PosInf)   gives ToPosInf, lower l
+      *         normalized (closed l, open l + 1).
+      *      5. otherwise (a PosInf lower bound or a NegInf upper
+      *         bound) gives InvalidRange.
+      *    No arm is decidable on the locked surface (see the gap
+      *    record above; Cardano phase-1 already rejects the
+      *    finite-pair inversion per the source comment), so the
+      *    artifact fails closed: every invocation rejects and no
+      *    classification outcome is manufactured.
+      *
+           REJECT BECAUSE "VALIDITY-RANGE NORMALIZATION INEXPRESSIBLE".
+       END CONTRACT CU-089-VALIDITY-RANGE.

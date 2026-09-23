@@ -1,0 +1,58 @@
+(** Family CU-144 n-out-of-m multisig (plutus-apps use case, MultiSig) under
+    the locked PasCard surface, route-register forms (params-before-purpose
+    shell). The source validator is validate MultiSig{signatories,
+    minNumSignatures} _ _ p = traceIfFalse "not enough signatures"
+    (length (filter (txSignedBy (scriptContextTxInfo p) . unPaymentPubKeyHash)
+    signatories) >= minNumSignatures): the spend is admitted iff the count of
+    the parameter-listed signatories that signed the transaction is at least
+    minNumSignatures; datum and redeemer are both (). That count renders as
+    the FC03 threshold idiom CountUnique(Context.Tx.Signatories bounded 8 in
+    Datum.signatories) >= Datum.minNumSignatures — CountUnique over the tx
+    signatories that are members of the declared set equals the source's
+    filter-length because tx signatories are distinct. The two MultiSig
+    fields are validator parameters (PlutusTx.makeLift over the record,
+    mkTypedValidatorParam instantiation), which have no form on this
+    surface, and the source datum is (): both become fields of the spending
+    datum (MultiSigDatum), moving signatory-set and threshold selection from
+    validator parameterization to output-datum configuration — a recorded
+    intentional deviation (per-output configurations become possible where
+    the source fixes one configuration per validator instance); no key hash
+    is invented. The source signatory list is unbounded; the surface's
+    evidenced set form is bounded, so SignatorySet caps the datum set at 8
+    and the evidenced "bounded 8" window examines at most 8 tx signatories —
+    two caps the source lacks; both only tighten acceptance (a subset count
+    never exceeds the full count), never loosen it. The traceIfFalse message
+    string is dropped (a failed require aborts; no reject-with-message
+    form). The redeemer stays unconstrained (source ()); the source states
+    no validity-interval, value, output, or mint constraint, and none is
+    added. The off-chain endpoints lock (mustPayToTheScriptWithDatumInTx,
+    adjust, submit) and unlock (utxosAt, spendUtxosFromTheScript,
+    mustBeSignedBy, adjust, submit) are wallet/PAB host effects and
+    tx-builder plumbing, not on-chain policy: none is translated (no
+    procedures-as-effects or I/O on this surface).
+
+    unit-id: CU-144-plutus-apps-use-case-multisig
+    corpus-row: CC-0144
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+    source-sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cc-0144-pascard
+    reviewer: queued *)
+
+program PlutusAppsUseCaseMultiSig;
+params Context
+purpose spending
+type SignatorySet = set of PaymentKeyHash max 8;
+type MultiSigDatum record
+  signatories: SignatorySet;
+  minNumSignatures: Integer;
+end;
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Datum.signatories) >= Datum.minNumSignatures;
+  accept
+end.

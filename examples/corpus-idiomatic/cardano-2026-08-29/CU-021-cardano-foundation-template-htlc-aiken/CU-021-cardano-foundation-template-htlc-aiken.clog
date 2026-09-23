@@ -1,0 +1,118 @@
+% unit-id: CU-021-cardano-foundation-template-htlc-aiken
+% corpus-row: CC-0021
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: htlc/onchain/aiken/validators/htlc.ak
+% source-sha256: 5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cc-0021-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Hash-timelock contract (source htlc.ak, spend validator): the owner locks
+% funds against a sha2_256 preimage and an expiry (source lines 6-10). The
+% validator carries three parameters baked in at lock time - secret (the
+% sha2_256 commitment digest, ByteArray), expiration (POSIX milliseconds
+% Int), owner (VerificationKeyHash) - as the repo's own drivers state them
+% (htlc/offchain/pycardano/htlc.py:8-11, htlc/offchain/meshjs/htlc.ts:23).
+% The Htlc redeemer is GUESS{answer: ByteArray} = Constr 0 or WITHDRAW =
+% Constr 1 (declaration order, source lines 12-15); any other script
+% purpose fails (source else(_) -> fail, lines 40-42), here the ordinary
+% clause failure of the spending_script head (LD-D1).
+%
+% GUESS (source lines 26-29) checks only sha2_256(answer) == secret - no
+% signature, no time fence (pycardano/htlc.py:428). Both halves of that
+% check are inexpressible on the locked surface: the redeemer payload has
+% no binding form (CLG-15 redeemer-payload gap) and the hash equality has
+% no locked relation (sha256_eq/2 is pre-lock FC06 surface only, CLG-15).
+% A tag-only GUESS clause would accept any Constr-0 spend with no preimage
+% knowledge, authorizing an unverified fund transfer, so the leg takes the
+% CLG-17(b) fail-closed posture, the CU-017 RecipientDeposit pattern: the
+% tag fact is kept, no clause selects it, and the leg always rejects (no
+% solution rejects, LD-D1).
+%
+% WITHDRAW (source lines 30-36) is fully expressed as one clause:
+% cocktail/vodka_validity_range.valid_after(expiration) and
+% cocktail/vodka_extra_signatories.key_signed(extra_signatories, owner).
+% The time-fence reading is pinned per helper (CLG-16): valid_after is
+% STRICT on the effective lower bound under the sidan-lab/vodka 0.1.23 pin
+% (htlc/onchain/aiken/aiken.toml:19-20), and the repo's own drivers
+% operationalize it as strictly after - "invalidBefore must be strictly
+% past expirationSlot" (meshjs/htlc.ts:222), "validity_start must be
+% strictly after expiration_slot ... validity_start =
+% max(expiration_slot + 1, ...)" (pycardano/htlc.py:503-504).
+% tx_validity_start/2 yields the closed lower bound (LD-D1), so the
+% faithful comparison is From > Expiration, as accepted in CU-041.
+% key_signed is pure list membership and becomes the imported tx_signer/2
+% relation (CLG-06). The source imports valid_before (line 4) but states
+% no upper-bound constraint in either arm; none is added.
+%
+% Parameter relocation (CLG-19.3): the locked surface has no
+% validator-parameter construct, so secret, expiration, owner relocate to
+% the decoded spending datum in application order secret -> expiration ->
+% owner (pycardano/htlc.py:264-265), carried by htlc_datum_v1 as
+% htlc_datum(SecretDigest, Expiration, Owner). Disclosed instance/trust
+% -model change: the source ignores its _datum entirely (Option<Data>,
+% pycardano/htlc.py:402) so that each HTLC instance has its own script
+% hash (source lines 8-10); here one script address can host many
+% instances and parameter selection moves to output-datum configuration.
+% The WITHDRAW clause consults only Expiration and Owner; the commitment
+% digest stays a named schema-checked ignore in its head (CLG-04, CLG-05).
+%
+% Net acceptance relation (CLG-17): weaker than the source - every GUESS
+% claim the source conditionally accepts (a valid preimage) is rejected
+% here; the WITHDRAW arm is neither weaker nor stronger than the source
+% for an output whose datum carries the applied instance values; and
+% non-spending purposes reject in both. Tag dispatch over
+% tx_redeemer_constr follows the FC05/FC06 idiom (CLG-08, CLG-09) and is
+% pending-route on the locked surface, as are the imported schema modules
+% (accepted-pending-route, A6, CLG-15).
+
+:- module(cu021_cardano_foundation_template_htlc_aiken, [htlc_redeem/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(htlc_datum_v1).
+
+:- plutus(v3).
+:- export_validator(htlc_redeem/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts for both Htlc constructors in source declaration order: GUESS =
+% Constr 0, WITHDRAW = Constr 1. guess_tag/1 is kept for the fail-closed
+% GUESS leg - no clause selects it (CU-017 deposit_tag precedent). Tag
+% tests consume a tag: in and semidet; the selector produces the redeemer's
+% constructor tag: out and semidet (LD-D3).
+:- predicate(guess_tag/1).
+:- argument(guess_tag/1, 1, integer, in).
+:- determinism(guess_tag/1, semidet).
+:- predicate(withdraw_tag/1).
+:- argument(withdraw_tag/1, 1, integer, in).
+:- determinism(withdraw_tag/1, semidet).
+:- predicate(selected_withdraw/1).
+:- argument(selected_withdraw/1, 1, integer, out).
+:- determinism(selected_withdraw/1, semidet).
+
+guess_tag(0).
+withdraw_tag(1).
+
+selected_withdraw(Action) :-
+    tx_redeemer_constr(Action),
+    withdraw_tag(Action).
+
+% WITHDRAW - owner reclaim strictly after expiry (source lines 30-36).
+% The head exposes the complete outer V3 path used by this validator; the
+% relocated parameters ride in the spent datum, and the commitment digest
+% is a named ignore this clause does not consult (CLG-04, CLG-05).
+htlc_redeem(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(htlc_datum(_SecretDigest, Expiration, Owner)))
+    )
+) :-
+    selected_withdraw(Action),
+    tx_signer(TxInfo, Owner),
+    tx_validity_start(TxInfo, From),
+    From > Expiration.

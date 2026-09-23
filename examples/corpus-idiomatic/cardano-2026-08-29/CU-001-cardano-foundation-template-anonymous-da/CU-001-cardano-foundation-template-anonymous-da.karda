@@ -1,0 +1,74 @@
+/ unit-id: CU-001-cardano-foundation-template-anonymous-da
+/ corpus-row: CC-0001
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: anonymous-data/onchain/aiken/validators/anonymous-data.ak
+/ source-sha256: 289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cc-0001-karda
+/ reviewer: queued
+/
+/ Anonymous-data commit-reveal (Cardano Foundation templates,
+/ anonymous-data.ak), translated onto the locked Karda surface. The
+/ source is one dual-purpose validator, "validator anonymous_data"
+/ (line 13), with a mint endpoint (the commit, lines 17-37) and a
+/ spend endpoint (the reveal, lines 43-60); "else(_) { fail }"
+/ (lines 62-64) rejects every other purpose. The datum is opaque
+/ payload: only the commit path touches a datum, requiring the
+/ marker-holding output to carry an InlineDatum (line 30, design
+/ note line 12); the spend handler's own datum parameter is ignored
+/ ("_datum_opt: Option<Data>", line 44).
+/
+/ Mapping: both endpoints' entire bodies are inexpressible on the
+/ locked surface, so no entry is stated and nothing is exported --
+/ the recorded CU-201 disposition for whole-policy gaps. The frozen
+/ extension list (module, imports:, constrType, cast,
+/ spendingValidator, exportValidator) has no minting combinator, and
+/ registering a spendingValidator would state a required-Just typed
+/ datum the source does not have, so no combinator, datum module,
+/ policy lambda, or export appears here, and no weaker surrogate is
+/ written in their place. Each guard is kept as its contract, not as
+/ code:
+/
+/ COMMIT C1 (line 20): exactly one token minted under this policy
+/ whose asset name equals the mint endpoint's redeemer "id" -- the
+/ commitment hash itself, blake2b_256(pkh || nonce) (design notes
+/ lines 10 and 42). Needs the tx.mint view and per-asset-name
+/ quantity lookup; none is a sanctioned locked-surface view.
+/
+/ COMMIT C2-C3 (lines 22-34): some transaction output holds quantity
+/ 1 of (policy_id, id), and that output's datum is an InlineDatum --
+/ the payload travels with the marker. Needs the tx.outputs view,
+/ Value quantity lookup by asset name, and output-datum inspection;
+/ none is sanctioned.
+/
+/ REVEAL R1-R2 (lines 51-54): the spent input is resolved by its own
+/ output reference, and its value carries exactly one non-ADA token,
+/ [(policy_id, committed_id, 1)] -- the committed id is recovered
+/ from the spent UTxO's value, not from the redeemer, so a spender
+/ cannot claim a different commitment (design note lines 39-42).
+/ Needs the tx.inputs view, own-input resolution by output
+/ reference, and Value token traversal; none is sanctioned.
+/
+/ REVEAL R3 (lines 56-59): some extra signatory pkh satisfies
+/ blake2b_256(pkh || nonce) == committed_id, where "nonce" is the
+/ spend endpoint's redeemer (line 45). Needs byte concatenation, the
+/ blake2b_256 hash primitive, redeemer access, and the
+/ value-recovered committed id; the locked spendingValidator hands
+/ the policy only [tx; datum], and the sanctioned operation set
+/ (bindings, lookup, membership, comparisons, reductions, require,
+/ Boolean atoms) has no crypto primitive.
+/
+/ Posture and net acceptance relation: the no-export posture for a
+/ wholly inexpressible policy. The artifact states no on-chain entry
+/ and authorizes no transaction; every acceptance the source grants
+/ -- a commit with a well-formed marker on a datum-bearing output,
+/ a reveal with a hash-reconstructing signer -- is absent here. The
+/ artifact is strictly stronger than the source (it accepts
+/ nothing), never weaker; the source's else-fail for all other
+/ purposes is subsumed by the same absence. The gap is recorded, not
+/ silenced; an expressible re-statement awaits the minting
+/ combinator, ledger traversal views, and a hash primitive.

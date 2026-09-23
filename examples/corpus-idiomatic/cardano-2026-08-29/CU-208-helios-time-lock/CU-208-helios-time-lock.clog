@@ -1,0 +1,100 @@
+% unit-id: CU-208-helios-time-lock
+% corpus-row: CC-0208
+% source-repo: wowica/helios-time-lock
+% source-commit: 877a24b54b6dc087bcc8487e592090e59d8f8973
+% source-path: validator.hl
+% source-sha256: 6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cc-0208-cardalog
+% reviewer: queued
+%
+% Time lock (source validator.hl): a spent output carries the three-field
+% Datum (lockUntil: Time POSIX ms, owner: PubKeyHash, beneficiary:
+% PubKeyHash; source lines 3-7). Before the time lock has passed the
+% owner's signature spends the output; once the transaction's time range
+% is after lockUntil only the beneficiary's signature does (source lines
+% 18-28). The validator is declared `spending` (source line 1); any other
+% script purpose is the ordinary clause failure of the spending_script
+% head (CLG-03). Entry time_lock/1 keeps the source validator's name
+% (validator.hl:1); module name is the unit's snake identifier.
+%
+% Boundary semantics: tx.time_range.is_after(datum.lockUntil) (source
+% line 20) is strict on the interval's effective lower bound. The repo
+% pins @hyperionbt/helios 0.10.6 (package-lock.json:23), whose
+% __helios__timerange__is_after lowers to t < bound on a closed lower
+% bound and t <= bound on an open one (HeliosLang/compiler v0.10.6,
+% src/ir-defs.js:3103-3129; NegInf -> false, PosInf -> true).
+% tx_validity_start/2 yields the closed lower bound t and maps an open
+% bound L to L+1 (LD-D1), so From > LockUntil is exact for both bound
+% kinds — the strict CLG-16/CU-041 spelling, not the fixture's inclusive
+% >=. The source else arm is that predicate's complement, LockUntil >=
+% From, exact as well (finite bounds).
+%
+% Branch mapping: the source if/else (source lines 22-28) becomes two
+% alternative clauses of the entry predicate, the locked-surface branch
+% form (CLG-08). Each arm carries its own time guard — hasTimeLockPassed
+% for the beneficiary clause, its complement for the owner clause — so
+% neither signature alone succeeds in the other arm's range, matching the
+% source's exclusive branches. The redeemer is not read by the source
+% (main takes datum and ctx only); _Redeemer and _TxOutRef are named
+% ignores checked completely by their enclosing schemas (CLG-04, CLG-05).
+%
+% Datum and signer: the datum fields bind in source field order from the
+% just-present datum; a Nothing datum fails the head match (CLG-03,
+% CLG-04). The datum schema types the two key hashes as payment key hashes
+% and lockUntil as the POSIX integer, as CU-041/CU-112 type theirs. The
+% imported datum module time_lock_datum_v1 carries the three fields in the
+% <contract>_datum_v1 sibling convention; datum schema modules are not yet
+% resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15). tx.is_signed_by (source lines 24, 27) is the imported
+% tx_signer/2 relation (CLG-06) under the fixture's traversal bound.
+%
+% Elisions with no on-chain policy: traceIfFalse (source lines 9-16)
+% prints a message and returns its test unchanged — instrumentation the
+% locked surface has no construct for; the failing check rejects as
+% ordinary clause failure (LD-D1), the same acceptance as the source. The
+% trailing TIME_LOCK/OWNER/BENEFICIARY/DATUM consts (source lines 31-41)
+% are deployment template placeholders substituted off-chain by
+% validator.js changeParam (validator.js:29-32); they are not validator
+% policy, and no hex literals are fabricated for them (CLG-10, CLG-19) —
+% the schedule rides on the spent output's datum at spend time.
+
+:- module(cu208_helios_time_lock, [time_lock/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(time_lock_datum_v1).
+
+:- plutus(v3).
+:- export_validator(time_lock/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% After the time lock: the transaction's time range starts strictly after
+% lockUntil and the beneficiary signs (source lines 22-24). The head
+% exposes the complete outer V3 path used by this validator (locked
+% fixture:10-17).
+time_lock(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(time_lock_datum(LockUntil, _Owner, Beneficiary))))
+) :-
+    tx_validity_start(TxInfo, From),
+    From > LockUntil,
+    tx_signer(TxInfo, Beneficiary).
+
+% Before the time lock: the time range does not start after lockUntil —
+% the exact complement of the strict guard above — and the owner signs
+% (source lines 25-28).
+time_lock(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(time_lock_datum(LockUntil, Owner, _Beneficiary))))
+) :-
+    tx_validity_start(TxInfo, From),
+    LockUntil >= From,
+    tx_signer(TxInfo, Owner).

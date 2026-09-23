@@ -1,0 +1,66 @@
+(** Family CU-208 Helios time lock: two-phase vesting spending validator
+    (wowica variation of the Helios Book time-lock example, spending
+    purpose) in the PasCard route register (PAS-17 shell 2, FC01-claim
+    record/body shape, FC06 strict StartsAfter). The source main accepts
+    beneficiary-signed transactions once the validity lower bound is
+    after datum.lockUntil, and otherwise owner-signed transactions
+    before it. This surface has no conditional branch and no negation
+    or disjunction (PAS-15(5), PAS-15(11)), and the lane renders one
+    artifact, so the expressible subset translated here is the
+    beneficiary unlock arm — SignedBy(beneficiary) and a validity lower
+    bound strictly after lockUntil — and the owner-before-lock arm is
+    dropped fail-closed as a recorded capability gap, not a silence
+    (cf. CU-041's owner clawback). Strictness is grounded in the pinned
+    HeliosLang compiler source (__helios__timerange__is_after): on a
+    closed finite lower bound b it evaluates t < b (strictly beyond b);
+    an open bound b evaluates t <= b, i.e. b+1 > t at the source's
+    millisecond grain; a negative-infinity bound is false — every
+    finite arm reduces to effective-lower-bound > lockUntil, the same
+    reduction PAS-16 pins for vodka valid_after, so StartsAfter, not
+    StartsAtOrAfter (cf. CU-005/CU-041 precedents). lockUntil keeps the
+    source's POSIX-milliseconds convention (validator.js seeds it from
+    Date.getTime()) in an Integer field (no PosixTime type on this
+    surface; no unit conversion). owner and beneficiary are the source
+    PubKeyHash fields as PaymentKeyHash; owner is declared in source
+    field order to preserve the datum shape but is unread here — its
+    only use was the dropped before-lock arm. The source main takes no
+    redeemer, so none is dispatched or constrained. The traceIfFalse
+    helper and its two trace messages are dropped (no function
+    declarations, no trace or I/O on this surface; a failed require
+    aborts silently). The trailing TIME_LOCK/OWNER/BENEFICIARY consts
+    and DATUM instantiation are off-chain application scaffolding
+    (validator.js changeParam placeholders, empty key hashes) — not
+    validator policy; nothing is fabricated for them and the policy is
+    fully datum-parameterized. The source has no value, output, or mint
+    constraint; none is added. Net acceptance relation: strictly
+    stronger than the source (fail-closed) — every artifact-accepted
+    transaction is source-accepted, and every owner-signed-before-lock
+    transaction the source accepts is rejected here; review sets the
+    posture (PAS-19).
+
+    unit-id: CU-208-helios-time-lock
+    corpus-row: CC-0208
+    source-repo: wowica/helios-time-lock
+    source-commit: 877a24b54b6dc087bcc8487e592090e59d8f8973
+    source-path: validator.hl
+    source-sha256: 6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893
+    license: unknown
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cc-0208-pascard
+    reviewer: queued *)
+
+program HeliosTimeLock;
+params Context
+purpose spending
+type TimeLockDatum record
+  lockUntil: Integer;
+  owner: PaymentKeyHash;
+  beneficiary: PaymentKeyHash;
+end;
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAfter(Datum.lockUntil);
+  accept
+end.

@@ -1,0 +1,197 @@
+      * unit-id: CU-040-cardano-foundation-template-vault-scalus
+      * corpus-row: CC-0040
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: vault/fullstack/VaultValidator.scala
+      * source-sha256: 95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cc-0040-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Cardano Foundation Scalus vault
+      * template (VaultValidator.scala, spend entry, 66-79): a
+      * single-owner lovelace vault with a two-phase withdrawal
+      * protocol and a separate recovery key. The State datum
+      * (Constr 0, six fields in source order, 14-22) carries
+      * owner, recoveryKey, Status, amount (lovelace), waitTime,
+      * and finalizationDeadline; the Action redeemer (25-29)
+      * selects:
+      *
+      *   Constr 0 DEPOSIT (no fields): permissionless top-up; the
+      *     one vault output to the script credential (197-202)
+      *     must keep owner and recoveryKey (209-216), pay back to
+      *     the vault address (194-195), carry lovelace only (89),
+      *     strictly increase the lovelace (91), spend exactly
+      *     datum.amount (188-192), and its inline datum must
+      *     restate amount, waitTime, finalizationDeadline and the
+      *     unchanged Status (93-102).
+      *   Constr 1 INITIATE-WITHDRAWAL (no fields): Status Idle
+      *     (106-109) and the owner signature (112-115); one vault
+      *     output keeps owner (117-124) with conserved value
+      *     (127-130); the request time is the validity range's
+      *     finite upper bound (136), and the continuation datum
+      *     must be Pending with finalizationDeadline = request
+      *     time + waitTime (137-143).
+      *   Constr 2 FINALIZE-WITHDRAWAL (no fields): Status Pending
+      *     (147); the validity range entirely after
+      *     finalizationDeadline (148); the whole vault spent
+      *     (150); nothing back to the script credential (152-153);
+      *     owner-credential outputs total at least datum.amount
+      *     (154-160).
+      *   Constr 3 CANCEL (no fields): the recoveryKey signature
+      *     (167-170) over a Pending state (172); the vault output
+      *     keeps owner (175) and amount (177-181) and resets
+      *     Status to Idle with the unchanged waitTime (182-183).
+      *
+      * Status is the source enum (lines 31-33; Constr 0 = Idle,
+      * Constr 1 = Pending). It is declared as a named opaque
+      * USAGE DATA leaf at its positional slot: the locked surface
+      * has no construct to dispatch on a nested constructor field
+      * or to compare two Data values for equality (CBL-25), so
+      * every isIdle/isPending/status-equality leg is
+      * inexpressible.
+      *
+      * Capability gaps on the locked surface (per CBL-26, not
+      * silenced). Every per-arm leg that inspects the
+      * transaction's inputs, outputs or values is inexpressible:
+      *   - Output introspection: findOwnInputOrFail, the
+      *     findOwnOutputsByCredential scan and the exactly-one
+      *     vault-output census (197-202) have no construct;
+      *     outputs remain opaque Data, with no TxOut, Address,
+      *     credential or Value typing (CBL-25 whole-record
+      *     introspection gap).
+      *   - Value algebra: getLovelace, withoutLovelace.isZero and
+      *     the per-output lovelace totals (89, 91, 127-130,
+      *     158-160) have no intrinsic in the GRAMMAR section 6
+      *     catalogue.
+      *   - Continuation datum: getVaultDatum (204-207) reads the
+      *     OUTPUT's inline State, which is unreachable here —
+      *     only the spent UTxO's own datum is exposed (SPENDING-
+      *     INFO OPTIONAL), so every newDatum restatement (93-102,
+      *     137-143, 177-183) is inexpressible.
+      *   - Censuses: output counts and the owner payout total
+      *     need a list-length intrinsic the surface lacks
+      *     (CBL-25); OCCURS DYNAMIC is a declared shape, not a
+      *     runtime count.
+      *
+      * Expressible subset (translated): the spending boundary
+      * decodes State strictly (Constr 0, six typed leaves in
+      * source order; absence rejects in the ELSE branch — source
+      * getOrFail "Contract has no datum", 72/219; malformed
+      * shapes reject atomically at the LINKAGE boundary, LD-C3),
+      * and the redeemer dispatch enumerates the four Action
+      * constructors with WHEN OTHER totality (CBL-14; unknown
+      * shapes reject, matching the source's exhaustive match).
+      * Three further legs would spell on this surface but are
+      * not written — in a reject-all artifact they would only
+      * guard an unconditional reject: the owner signature (113)
+      * and recoveryKey signature (168) as VALIDATE SIGNATURE,
+      * the finite upper bound (136) as CALL "tx-valid-to"
+      * (CU-022 precedent), and entirely-after (148) as VALIDATE
+      * TIME-RANGE ... IS AFTER on the interval-begins-strictly-
+      * after reading.
+      *
+      * Posture (CBL-28(b), fail-closed per arm): the vault is a
+      * custody contract; accepting any action without its
+      * output/value/state legs would authorize unverified moves
+      * of the vault funds (an owner-signed "initiate" would
+      * drain immediately and defeat the wait; a deadline-passed
+      * "finalize" would let anyone drain the vault; a recovery-
+      * signed "cancel" would grant the recovery key spending
+      * power the source never gives it; an unchecked "deposit"
+      * would let anyone spend the vault freely). Every arm
+      * rejects. Net acceptance relation: strictly STRONGER than
+      * the source — it accepts nothing where the source
+      * conditionally accepts compliant vault transitions, and
+      * accepts no input the source would reject. Non-spending
+      * purposes reject at the TAG 1 boundary (LD-C3; the locked
+      * tagged LINKAGE carries no SCRIPT-PURPOSE, CBL-04).
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-040-VAULT.
+       AUTHOR. "W1-CC-0040-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own-input; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (vault scan; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Action = Constr 0 DEPOSIT | 1 INITIATE-WITHDRAWAL |
+      * 2 FINALIZE-WITHDRAWAL | 3 CANCEL, all fieldless
+      * (source enum order 25-29).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe State = Nothing | Just; the payload is the source
+      * State datum (owner, recoveryKey, status, amount, waitTime,
+      * finalizationDeadline) in source field order (14-22).
+             03 STATE-DATUM    USAGE DATA TAG 0 OPTIONAL.
+                04 OWNER-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 RECOVERY-KEY-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      * Status = Constr 0 Idle | Constr 1 Pending (31-33); kept
+      * opaque — no nested-constructor dispatch on this surface.
+                04 STATE-STATUS
+                   USAGE DATA.
+                04 VAULT-AMOUNT  USAGE INTEGER.
+                04 WAIT-TIME     USAGE POSIX-TIME.
+                04 FINALIZE-DEADLINE USAGE POSIX-TIME.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VAULT.
+      *
+      *    1. A spending datum is required: it carries the vault
+      *       State (source getOrFail, "Contract has no datum").
+      *    2. The Action redeemer selects the vault transition
+      *       (source dispatch, 73-78).
+      *    3. Every arm rejects fail-closed (CBL-28(b)); the
+      *       banner records the per-arm gaps and the net
+      *       acceptance relation.
+      *
+           IF STATE-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       REJECT BECAUSE "DEPOSIT POLICY NOT EXPRESSIBLE"
+                   WHEN CONSTR 1 ()
+                       REJECT BECAUSE "INITIATE POLICY NOT EXPRESSIBLE"
+                   WHEN CONSTR 2 ()
+                       REJECT BECAUSE "FINALIZE POLICY NOT EXPRESSIBLE"
+                   WHEN CONSTR 3 ()
+                       REJECT BECAUSE "CANCEL POLICY NOT EXPRESSIBLE"
+                   WHEN OTHER
+                       REJECT BECAUSE "VAULT ACTION NOT RECOGNISED"
+               END-EVALUATE
+           ELSE
+               REJECT BECAUSE "CONTRACT HAS NO DATUM"
+           END-IF.
+       END CONTRACT CU-040-VAULT.
