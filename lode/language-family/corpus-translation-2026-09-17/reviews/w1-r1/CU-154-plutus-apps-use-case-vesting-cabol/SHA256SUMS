@@ -1,0 +1,17 @@
+723622eb32656dd0e1b6e9225076d01ca29045224425041aee4d980880506416  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.cabol
+ca422ac0c29e1860bcd589da0602dfbff8d23b8ec2b9d3113c95374f1bcf3b0d  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/SOURCE.md
+f2e07e2e7e2f1fcc287e3d04f4c87029e781aecce2f7b5ddc49b802300825379  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/LIMITATIONS.md
+55e45830f1cd8d8b984709bde94312b10d02f46c60bc58127dc418a1e21d6216  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/VERIFICATION.md
+fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Vesting.hs
+9e3da7bcb27794ea9ae0da12b3922b0ef0c31b3614298f4c812a20b4aab69b35  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+ef424812780911f56869309d700a255fcbae7d3ba3a3ba8b785309d865e7a564  lode/language-family/corpus-translation-2026-09-17/STYLE-GUIDE.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+c2b48e25c69987855b3fa53fae84a9fe976a057ae0bdeac246a93b67f23863a3  examples/family/contracts/FC01-vesting/cabol/ref.cabol
+9babbc6b312576465fda4b530cbaaaa83552e3f9a8db4b494cc4fce4453f49be  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol
+f023ffe325514f73ee069309d1f14fd9214a7d2c87cb6056497f5d5371ee18c2  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.cabol
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+7fde689d436e9f39f5f163157dd2b9836f8bd52d1ca6067e4cfea94bee07e459  corpus-idiomatic/cardano-2026-08-29/STATUS.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md

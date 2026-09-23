@@ -1,0 +1,14 @@
+9a9b81398a5aad2b67103cea3c6473816207ca81c5e491c91ab6db9667ad586f  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.karda
+519eebf006adb039c550ae05f79f62147424c45e9c321b9db5b2c6594755ed80  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/SOURCE.md
+00258a7ab122c6e7d26b1e03e68445e43b392e319c9366407753739fee00bf30  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/LIMITATIONS.md
+48bdf0f289443f0ec0172c5ae9d624530b96fbc68c8f0bc4feb1152e2a72f866  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/VERIFICATION.md
+035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/vesting/contracts/vesting.hl
+f596b93e2d51108bb2f6a7a66ca32ab5d37822a38bf25504dde7fe94a6c3868a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/LICENSE
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+e781a887ec439b8bbbd4308f087b4ecce8871141731a52a8148c87da26c5780c  examples/family/contracts/FC06-htlc-hashlock/karda/port.karda
+4ab4436c85b037037a0b9d925db4dc12a7087c519ee00db0cc1a30522a835095  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.karda
+829cd4471e6835e13f2ff034d916a62328cab5730a2dac6a946c001b4f073c88  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda
+84da867c8cd6da690a5ba01043fa131d34268638223bbabf151f2b3fedf4642f  examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.karda

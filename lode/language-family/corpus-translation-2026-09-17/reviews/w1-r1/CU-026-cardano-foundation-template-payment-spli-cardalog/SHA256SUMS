@@ -1,0 +1,20 @@
+# SHA256SUMS — W1 r1 senior review: CU-026-cardano-foundation-template-payment-spli × cardalog
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# date: 2026-09-22 (identity per ask; session executed 2026-09-23); campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (accepted-pending-route; a6_confirmed true)
+# All hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+a0626b37a2297974210e9db0829478c6eef4567a65082b64be80303077a1e2df  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-026-cardano-foundation-template-payment-spli-cardalog/REVIEW.md
+#
+# the reviewed artifact and its audited companions
+b6a9184730962b003b7aa6affa11a3596ca7e5411152137ccdec5c320ce556c9  examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.clog
+35900052221c7742226509f3cdd404adfd818b6ae21b3786b6ba902fdad7af18  examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/SOURCE.md
+1f3d4447acce3558ded1907d473ea832b6aa8f819f937ccfe2e2985b9c387688  examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/LIMITATIONS.md
+dfc65b06e18c1a627c463833220a4e3ec456de00c887e42f03f6a03874c11797  examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/VERIFICATION.md
+#
+# evidence sources of record (read-only, outside the repo)
+78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala
+17ac4f6cef54afe25c2d023bc404d52c4c1327c35842e0ec80eeb3559f4e3dc2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/payment-splitter/fullstack/scalus/OptimizedPaymentSplitterValidator.scala
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog

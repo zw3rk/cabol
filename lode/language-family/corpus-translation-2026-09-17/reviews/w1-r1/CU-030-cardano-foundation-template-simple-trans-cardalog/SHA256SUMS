@@ -1,0 +1,43 @@
+# SHA256SUMS — W1 round-1 senior review: CU-030-cardano-foundation-template-simple-trans × cardalog
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# identity date (ask-pinned): 2026-09-22; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: REVISE (R-1 net-relation mislabel per CLG-17; R-2 missing CLG-12 directive-forms note) — a6_confirmed: true
+# All hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+096f28bc90d94a99bc7dd0dffef5bf828dd4a81c827342f806691234a24cd7bc  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-030-cardano-foundation-template-simple-trans-cardalog/REVIEW.md
+#
+# the reviewed artifact (as reviewed — sha matches the ask and the coverage.jsonl row)
+936bd47a52181a876c88341a29b494fbc8e6adc365b4bf76e9f3bca2aa00f75f  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.clog
+#
+# the unit docs audited (controller-assembled; none credited as proof)
+ae88d16d483f17aaaed2bb3b8e87eaa92b58a65796479a32fdd4b8d67863aa53  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/SOURCE.md
+c851ef7ae6f64986c2af0c7bcf311714d0f2f39d202ed819beb4f60a926fbc0f  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/LIMITATIONS.md
+419f92eae308d61fe682c336e09879b6c5310af9e709085678532645d43f82d1  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/VERIFICATION.md
+#
+# corpus source of record (READ ONLY, never executed, never written)
+69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-transfer/fullstack/scalus/SimpleTransferValidator.scala
+#
+# style authorities and locked fixture
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+192c3b9f404f18802de9b37464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+#
+# precedent artifacts cited (CU-017/CU-112 hashes match pilot-t17 SHA256SUMS — precedents unmutated)
+a6b71a009e4ebd29962d71942061efac085f37894d785933485bba15064ed723  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.clog
+3616bdc592bc7d4ddff28bcbc80a82fd77fb53c80e0c44a441036bd5bc726501  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.clog
+c74507540d3ac968200190609377433a0b37a644b6d62b6ba81e53ef1262291c  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.clog
+#
+# review dossiers cited as precedent
+525233ab8b52b0f12532203d11c295ebb970a4083e271513361dd04fffbebdbf  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-017-cardano-foundation-template-escrow-aiken-cardalog/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+#
+# campaign ledgers (read, never written by this review)
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json

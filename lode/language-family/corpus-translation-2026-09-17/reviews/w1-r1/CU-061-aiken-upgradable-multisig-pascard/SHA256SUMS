@@ -1,0 +1,58 @@
+# SHA256SUMS — W1 round-1 senior review: CU-061-aiken-upgradable-multisig x pascard
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# reviewer-identity date per ask: 2026-09-22; commands executed host date 2026-09-23
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: REVISE (F-1..F-6 in REVIEW.md); a6_confirmed: false
+# all hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+203d6bf18caef6bb60fdd853aa00c9515b49ab6fc2f8badc44798f5ce9b98151  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-061-aiken-upgradable-multisig-pascard/REVIEW.md
+#
+# artifact under review
+d84d1e357a5ea627c21976dfe10811ae73eaaa64f438a10b371213a337421aef  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.pascard
+#
+# unit docs audited (claims only, credited as nothing)
+a6eea794a676ba926842408bbb9770ba7d1171fb6910ba9c1775aab416462b1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/SOURCE.md
+c4f313ff47e755d0af6218f2498bc5479167ca8036a1d752b3953b4a8f547ab0  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/LIMITATIONS.md
+2b0cc81926ed3dff778af7501e607ec0ca54a3a44ec24f78b11d0de08aa0f286  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/VERIFICATION.md
+#
+# corpus sources of record (READ ONLY, never executed, never written)
+45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/validators/multisig.ak
+9b6a99de48550549360213c403779484e5fa341e4b10f08a8167747af20e83c2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/lib/upgradable-multisig/types.ak
+d6fcc86f3ddbf65bd3aaaaa8bede7a43406b23d89f68893c0b4a09298a19836a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/lib/upgradable-multisig/multisig/utils.ak
+9b3b1379bff03a75ebfdc5855f51a3701593fc28f124cb3a187cd5ae1aa17fbc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/lib/upgradable-multisig/multisig/validation.ak
+3cab267c8db140258322efca34f7bbbf926174582243135dcdd53e251aa6cf48  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/.corpus-provenance.json
+8ef6e8337ab3127385806f93a2d629619118a498f5a1f07fb08dbd9023229f14  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/aiken.toml
+#
+# sibling/precedent artifacts cited (read-only; controls re-parsed this session)
+2a84d258eda3b7a7762a7c981bc6b76fa513b0f5f9a726cdd4818be9f135caa2  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard
+28fb806f1857dcf003f97d51f82783ad1a0ea00fe714df56fd665e44b1a494bd  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard
+6d66b960ca8a267aa645838c002efe021b9883307fd1c0c2209a6ee42615e90b  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.pascard
+a2a7b42ef145a9b43d4913e84538a04f10f06afa2c715f6617d0db4c00adda9e  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard
+1cd9727e493cb0760a59f0e4611bdef618e7ebb927c7154fc6208a8ca4363c4a  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard
+#
+# locked fixture + canonical examples cited
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+80ff71031341a3f6dcf305b3c31c406efe47a7666b5e5727335b0fbd7443d780  examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+#
+# campaign authority docs consulted
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+ef424812780911f56869309d700a255fcbae7d3ba3a3ba8b785309d865e7a564  lode/language-family/corpus-translation-2026-09-17/STYLE-GUIDE.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+#
+# parser/lexer sources cited (read-only code evidence)
+f200b17cab917fc187a7ac9855ea21fac35236c13fe03580c41942f3334128cc  src/pascard/lexer.mll
+3b21e78df330b123dc2349e3caf83876c4008de8e51a83a8cfb8dd0303c1fe42  src/pascard/parser.mly
+2c3a703b8e3ef507c3e84d92d063c208a2c01865eaef6e353e91a5c488b6ba54  src/pascard/surface_bridge.ml
+647dcccbb14eac3f2da54615d64267028aafb232f347b349cef5fa90e138120f  src/pascard/surface_resolve.ml
+#
+# campaign ledgers (READ ONLY — never written by this review)
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl

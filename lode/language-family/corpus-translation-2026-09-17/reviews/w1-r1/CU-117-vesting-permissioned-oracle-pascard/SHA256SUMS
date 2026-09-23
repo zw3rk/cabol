@@ -1,0 +1,80 @@
+# SHA256SUMS — W1 review round 1, cell CU-117-vesting-permissioned-oracle x pascard
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; ask-pinned review date 2026-09-22 (environment clock at run: 2026-09-23)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; branch integration/corpus-idiomatic-translation-20260917, HEAD 6697c680e
+# All hashes are my own shasum -a 256 runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Campaign ledgers (coverage.jsonl, review-log.jsonl, catalogue-map.jsonl, STATUS.md) were READ ONLY for claim verification and are hashed below as read; nothing was written outside this dossier.
+# Parse route reproduced this session: _build/install/default/bin/pascard parse <artifact> -> exit 0,
+#   name: VestingPermissionedOracle | params: [Context] | body: [case]  (byte-identical to VERIFICATION.md pascard entry)
+#
+# --- this dossier ---
+5d8538778d812b44a220a0f979295a737c762f5c79d095444fad153ed8e38bb3  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-117-vesting-permissioned-oracle-pascard/REVIEW.md
+#
+# --- artifact and unit companions (this cell; read-only, unmodified) ---
+f178139e24ffd0d2ad3f23637c730aad9861016e047bb09f4f39a49f11d46bf5  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.pascard
+28c16b310b3cd6eb0828c203bd8717de71bdc35465f907dfdfcad11753bb3a80  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/SOURCE.md
+1645aaea172b1bb909fa5a8211e8707ce099103500f752b51c512d5543f71d0c  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/LIMITATIONS.md
+060e28a8798c4b811a210e4b7d2b17a0b073533d2098fce41cc23c75a377dbfb  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/VERIFICATION.md
+#
+# --- sibling artifacts of the same unit (other lanes' work; pinned as read, not reviewed here) ---
+628d49841b513e4f74d625e9d8409f3510b6c4b586679277b396fb509792b45f  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.abas
+9e789690b6f6b4278beb01d33a4752036a87999b802aa6e69e35bd3c8e7eaf9d  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.cabol
+b37c6c1e7259ca51a4868b32e8f320ea2c6f0a15b2e9764fc3e02c4c79ee99a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.clog
+e9e42bbaa1d2bb30bc31ed474c51f8b9e466fb0acafe1d5fc2c6a10c7b52e8bd  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.karda
+#
+# --- corpus source of record and pinned library (read + hashed only, never executed) ---
+d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-apexpool/opshin-smart-contract-examples/686fa1a8fa2b/vesting_oracle_fee/vesting/contract.py
+dcebc8980430c5fff2de78b0f4443c9bd209d034066f6d7373b1d119dee65542  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-apexpool/opshin-smart-contract-examples/686fa1a8fa2b/vesting_oracle_fee/requirements.txt
+977648532c6946bde94457522c7f9bbe2bd746f76c49380599eef47a9143ab7f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/opshin/ledger/interval.py
+# contract.py sha256 d9c5f491... == artifact header :63 == SOURCE.md :9 == catalogue-map.jsonl:117 == the ask's stated pin
+#
+# --- accepted precedents cited in REVIEW.md ---
+77ea4be071f842c509818f8d16d89bc5e241a0e79f4d8e5ffef8b868e11109bf  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard
+718cbab176c086c6396f3fa11f0343592a03ed02cb1061591f4a3925091e89d3  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.pascard
+d7dda8f01f7ff4cba9fa75a157751ce7b2b106ae8d88d2e40b69375de3ab6b50  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard
+2a84d258eda3b7a7762a7c981bc6b76fa513b0f5f9a726cdd4818be9f135caa2  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard
+c8d392483ed5dc0f6fea376a542f50bc1f781c71e82889a46509874e4cdcbb23  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard
+8659ffd0c649c6daaa1ea414e03d9e2a7dbba607f70bf98c4f0396f8ec3f530d  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.pascard
+3a74bf63b3737c37193cccc22f9133dced75396ff79499d39d255b467a907094  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-112-opshin-example-vesting-pascard/REVIEW.md
+a2662ee2fcd281df58a02ba14a79d8ce56c99fb8256fb354de6985e6e161362f  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r2/CU-112-opshin-example-vesting-pascard/REVIEW.md
+f44823f41f893de7a24b6d00aa25eef6c309422f3fda90d91af5253429bde91c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r2/CU-005-cardano-foundation-template-auction-aike-pascard/REVIEW.md
+f66c926e815cac9986523807886964a24930ed89af43fb59a072c9cfe4cfa51a  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-084-transaction-level-minting-pascard/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+24f80e9171b466768bd1e5cdc5d651236b0b0eb66ece7ba7bfc83a133e92edcf  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-021-cardano-foundation-template-htlc-aiken-pascard/REVIEW.md
+85f0b74062012fe896156943e42c66bba16c871e3898a54d506a42be37b4a63f  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-089-validity-range-handling-pascard/REVIEW.md
+6314d0ec7d44beccddb19dfc30d9b2a6d2256393a5fd8a07ad18ce5149e4ef07  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-111-opshin-example-simple-script-pascard/REVIEW.md
+#
+# --- campaign ledgers as read this session (read-only pins) ---
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+7fde689d436e9f39f5f163157dd2b9836f8bd52d1ca6067e4cfea94bee07e459  corpus-idiomatic/cardano-2026-08-29/STATUS.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+#
+# --- locked surface / language / campaign authority ---
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# locked fixture hash == the 3a8ae2ce... pin recorded in sections/pascard.md:10 (fixture unmodified)
+#
+# --- route-register canonical examples (form attestation) ---
+32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f  examples/family/contracts/FC00-always-accept/pascard/port.pascard
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+#
+# --- substrate sources cited in REVIEW.md (read-only) ---
+3b21e78df330b123dc2349e3caf83876c4008de8e51a83a8cfb8dd0303c1fe42  src/pascard/parser.mly
+aeb75ed5117d233ac09f068b840502b0d301a031abafd6146fdbdda35bf8ede7  src/pascard/pascard_main.ml
+bdbeb211327f0d3a4a912011b21f33c666413a54a9335941042480d323c1555e  src/pascard/product_compile.ml
+9f111ff1475ce726774d0828993dbdf209d07c07d9be40697804e65102b38ebf  src/pascard/canonical_v2.ml
+28fa1bfa6d05290da0b11948fbdbf0b50a5df945db6dab6cb5e3d5ba23619efb  src/backend/residual_sc_fragment.ml
+5ec5cabc25ec2d5e033a948d7670e716bb56531fdf0ec83b2eba6165aaa88db9  src/backend/enrolled_sc_fragment.ml
+b0b625d3d8bb26a8e0bf47233dd816f65a5c7495297226a13a9f214696957b8c  test/pascard/test_recovery_vault.ml
+#
+# --- parse executable used for the reproduced gate (symlink _build/install/default/bin/pascard -> this exe; exe mtime Sep 14 08:44 postdates the newest src/pascard commit 2a52e488c 2026-09-13 23:49) ---
+23f1a433ba89e950e1a34cf52618c534006e67a1abc385b99017d889451150b7  _build/default/src/pascard/pascard_main.exe
+#
+# VERDICT: ACCEPT - CU-117-vesting-permissioned-oracle x pascard (W1 review round 1; record as plain accepted - route parses clean exit 0; a6_confirmed = true, limb (b) vacuous)

@@ -1,0 +1,40 @@
+# SHA256SUMS — W1 round-1 senior review: CU-144-plutus-apps-use-case-multisig x cardalog
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# identity date 2026-09-22; review session executed 2026-09-23
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (record as accepted-pending-route; a6_confirmed=true) — REVIEW.md §12
+# All hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+36945d9221d852b8664c9bd0d934a992e443fe49d4762005fd274b37b131e28f  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-144-plutus-apps-use-case-multisig-cardalog/REVIEW.md
+# artifact under review (matches ask + coverage.jsonl:128 artifact_sha256)
+acf8cc5862e76c00dd7cbd2af8a42ac2d5e38103b95d7bac22992cf37f7722f7  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.clog
+# unit companions as reviewed (controller-assembled claims; audited, not credited as proof)
+37eb18710ba4a5b0032adccb68ca831d0fc819160487c9bac85fa8c5c983fb2c  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/SOURCE.md
+aff800b7051becea08c787320bf8e46260fd938346ebdf320b9a3a7b07bf754e  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/LIMITATIONS.md
+e6a8d959755b9d78da83693b027a541a7a23e72be9cd4d2ee6e5ea96b10287a3  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/VERIFICATION.md
+# corpus source of record (matches pinned sha256 648c2e67...; read-only, never executed)
+648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+# style authorities consulted (fixture + Phase 8 digests match campaign.lock.json)
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385  examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+c4583315cc7bd445a8247aede5aac7d83660564c6da61fde4904c79b280cd0b1  src/cardalog/syntax.mli
+# accepted pilot precedents relied on (CU-019 r2 ACCEPT, CU-148 r1 ACCEPT) + their adjudications
+27ba64302abdf4659ab0b4e1a5ca1dc755942ab942a961997f1e6046fac5fd6f  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.clog
+699f82c70de184f24c73f55716222c9d340186345e4076269abcf499da68fa9b  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.clog
+12724b7d66e4eae5237662f0f8ea753e994686d87767ef0459317e09dc7d0c4e  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-148-plutus-apps-use-case-pubkey-cardalog/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+# peer round-1 dispositions relied on for N-1/N-2 treatment
+58fefde0de2d2595b2c91a0826f6365ce411c3ed4302416aca6693f5e6d4eab6  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-001-cardano-foundation-template-anonymous-da-cardalog/REVIEW.md
+15ae291bd5359cf149352f4d6c9d9bead9c0c91ada116a45226ce3718c3632e6  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-111-opshin-example-simple-script-cardalog/REVIEW.md
+# campaign ledgers (read-only, never written by this review)
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json

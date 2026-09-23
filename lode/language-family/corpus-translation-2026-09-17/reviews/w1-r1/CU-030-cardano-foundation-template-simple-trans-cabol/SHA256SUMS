@@ -1,0 +1,16 @@
+7d674c811f4d0bf8219602422de396e0d1cd1c6bbf47dfda57834ba017dca372  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.cabol
+ae88d16d483f17aaaed2bb3b8e87eaa92b58a65796479a32fdd4b8d67863aa53  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/SOURCE.md
+c851ef7ae6f64986c2af0c7bcf311714d0f2f39d202ed819beb4f60a926fbc0f  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/LIMITATIONS.md
+419f92eae308d61fe682c336e09879b6c5310af9e709085678532645d43f82d1  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/VERIFICATION.md
+69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-transfer/fullstack/scalus/SimpleTransferValidator.scala
+bad7fa57437f6c6d72d3e9b360ad36cd4b7673528bddd1bf9b01dd3d6f6a2e58  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/uplc/builtin/ToDataMacros.scala
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+738133fb52a08ee8fafa43234e0218d5f1947a1c4977c5590a19da42d37ea714  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.cabol
+747eae0169ddc3d934f7e43dbc7012206560e3ad9437c5de35f44178bb78933f  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.cabol
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+97983ccb87026cafa1fe46b99fd97f1e3ab7a373c33e5283ae503fe26aaba797  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-001-cardano-foundation-template-anonymous-da-cabol/REVIEW.md
+7fde689d436e9f39f5f163157dd2b9836f8bd52d1ca6067e4cfea94bee07e459  corpus-idiomatic/cardano-2026-08-29/STATUS.md

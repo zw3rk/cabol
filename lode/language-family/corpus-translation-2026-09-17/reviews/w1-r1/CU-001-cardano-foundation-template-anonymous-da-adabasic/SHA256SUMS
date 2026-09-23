@@ -1,0 +1,48 @@
+# SHA256SUMS — W1 review round 1, cell CU-001-cardano-foundation-template-anonymous-da x adabasic
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; ask-pinned review date 2026-09-22 (environment clock at run: 2026-09-23)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 6697c680e
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Campaign ledgers (campaign.lock.json, catalogue-map.jsonl, units.jsonl, coverage.jsonl, review-log.jsonl, STATUS.md) were
+# NOT read, NOT hashed, NOT written — the ask's no-touch law; lane-id/purpose/date reconciliations (REVIEW.md O-1..O-3) stay with the controller.
+# Parse route reproduced this session: _build/install/default/bin/adabasic parse <artifact> -> exit 1,
+#   <artifact>:31:1: [ABAS-E2101] TARGET requires a dotted target name  (byte-identical to VERIFICATION.md adabasic entry)
+#
+# --- artifact and unit companions (this cell; read-only, unmodified) ---
+94ed21799c28465972fcf02fa63fc7ebadf7ec4b9b1c573764c01a404c3bab43  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.abas
+7b5a70cc23d4c530c4833a73d0866207f178af5d00346d584282ead588810c2e  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/SOURCE.md
+0b87a985f165132366a555e56092525e494f91e66fbfddca760a2272b5a262ed  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/LIMITATIONS.md
+b59c283fa9b4b73666c4985ddb8746151be1f34a39b5100a68584d967d08e7a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/VERIFICATION.md
+#
+# --- sibling artifacts of the same unit (other lanes' work; pinned as read, not reviewed here) ---
+747eae0169ddc3d934f7e43dbc7012206560e3ad9437c5de35f44178bb78933f  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.cabol
+684a7c66d5a85c631a64a6a7594539ce997454a061592b454c93ab27397dd8a0  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.clog
+117ee41fe2ddba3768b5cedd897ae013ca987b613a8b4d2526cd4911264759a4  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.karda
+1cd9727e493cb0760a59f0e4611bdef618e7ebb927c7154fc6208a8ca4363c4a  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard
+#
+# --- accepted pilot precedents (posture/header conventions cited in REVIEW.md) ---
+a92c0ea5810c65ab02216d753f063d9e57cb18866b63582c08c71195d57203e6  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.abas
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+9d0e35eb04aae3ae57c961f230385d55b3d8364fecb13e2d49c88ec684bc81c9  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.abas
+#
+# --- locked surface / language / campaign authority ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# locked fixture hash == the pin recorded in sections/adabasic.md:9 (fixture unmodified)
+#
+# --- pre-lock canonical examples (DON'T-form comparison only; naming/layout authority) ---
+d0811d5d296e3773205a3b6ea461c1974bf0705821ef684be783310ba8583a90  examples/family/contracts/FC00-always-accept/adabasic/port.abas
+ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc  examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+#
+# --- parse executable used for the reproduced gate (symlink _build/install/default/bin/adabasic -> this exe; exe mtime Sep 14 08:45 postdates the newest src/adabasic commit a9e0cadcf 2026-09-13) ---
+311857eb53c5e4926548cc64a4a1b4269e80c494dda03c6cda89be40572a79af  _build/default/src/adabasic/adabasic_main.exe
+#
+# --- corpus source of record (read + hashed only, never executed; under the campaign corpus_root) ---
+289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/anonymous-data/onchain/aiken/validators/anonymous-data.ak
+a6c1f792d2a544900721eaa4b6cdc358e56f9bb2388f59fadb3b6d63c1314271  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/anonymous-data/onchain/aiken/aiken.lock
+fbde754a84ca62dfb10b14f06ae48c2075d0db09176c1b64262c36af059bca57  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/anonymous-data/offchain/pycardano/anonymous_data.py
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+# anonymous-data.ak sha256 289036d3... == artifact header :6 == SOURCE.md:9 == the review ask's stated pin

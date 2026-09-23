@@ -1,0 +1,12 @@
+# SHA256SUMS — review dossier CU-042-cardano-foundation-template-vesting-scal × cardalog (W1 r1)
+# Recomputed by the reviewer this session (shasum -a 256). Paths relative to
+# /Users/angerman/Projects/zw3rk/cabol unless absolute.
+855c606b638c7861f303de0a3f935ed961209d00a1084eb25c3b73aa4a6ddfd2  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.clog
+12d82ffe53b91e52faed3d88d5a08c815e5fe7744b6cb7029afcac08997b1523  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/SOURCE.md
+9be2df877c289407461e3c8abf121ac15d2c73dfebab592f918136c25c5f612e  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/LIMITATIONS.md
+a0310802df402dcf8ce122956fa4dbeac7f85999cdc51f08fdfacf18a0bb8f9c  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/VERIFICATION.md
+3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/fullstack/scalus/VestingValidator.scala
+337425dd74ac04cbe99ee4b181b8e7c1416934fe62a3646890242845540ab799  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.clog
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md

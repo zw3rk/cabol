@@ -1,0 +1,9 @@
+ec5ef3543a1bdba2d62a4fab5eb49007d402ad4edd7e2469363601b550408aa5  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.pascard
+40386321a7183206e7aab1db05f621632b4ad71e5f1f277fc39e9e6d4911b6ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/SOURCE.md
+fc88951d6946d6f73358b8d0a249bd18e203fadfe898f180ef6debf4b1fe4160  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/LIMITATIONS.md
+2d947daa60609230dc38ef446f3486171b0a1fe34ef74999ce3521706f851bce  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/VERIFICATION.md
+6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/validity-range-normalization.ak
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html

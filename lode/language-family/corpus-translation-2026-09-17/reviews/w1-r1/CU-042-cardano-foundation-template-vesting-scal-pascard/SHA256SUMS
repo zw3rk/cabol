@@ -1,0 +1,16 @@
+b071dfae23cf011fb164f8abf8c6995089f4fe235f9a28625140ce7d31109d5a  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.pascard
+12d82ffe53b91e52faed3d88d5a08c815e5fe7744b6cb7029afcac08997b1523  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/SOURCE.md
+9be2df877c289407461e3c8abf121ac15d2c73dfebab592f918136c25c5f612e  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/LIMITATIONS.md
+a0310802df402dcf8ce122956fa4dbeac7f85999cdc51f08fdfacf18a0bb8f9c  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/VERIFICATION.md
+ff45ff29bff678c218234b7a7e0e69f1281e69d17e1598c06e7e75ee7939dacb  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-042-cardano-foundation-template-vesting-scal-pascard/REVIEW.md
+3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/fullstack/scalus/VestingValidator.scala
+d7d45e11abec0f3395e1317ae0e96a22bf5a8b1eb57440a2012a903e31598e7f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/fullstack/scalus/test/VestingValidatorTest.scala
+4a55e6c746833adcb03f9df57bbd17911be3fae66c1d7f84e50189f84c8a7726  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/extracted-contracts/GH-0079/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v3/Contexts.scala
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+d7dda8f01f7ff4cba9fa75a157751ce7b2b106ae8d88d2e40b69375de3ab6b50  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard
+77ea4be071f842c509818f8d16d89bc5e241a0e79f4d8e5ffef8b868e11109bf  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard

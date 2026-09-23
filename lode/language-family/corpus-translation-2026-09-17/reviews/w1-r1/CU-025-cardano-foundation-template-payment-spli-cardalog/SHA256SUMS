@@ -1,0 +1,22 @@
+# SHA256SUMS — W1 round-1 senior review: CU-025-cardano-foundation-template-payment-spli x cardalog
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# identity date 2026-09-22; review session executed 2026-09-23
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (record as accepted-pending-route; a6_confirmed=true) — REVIEW.md §9
+# All hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+0dfbdd1660f8477b03b879b5a06d021a611c4b8aac3f6c850499d39181330d61  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-025-cardano-foundation-template-payment-spli-cardalog/REVIEW.md
+# artifact under review (matches ask + coverage.jsonl artifact_sha256)
+5acadd91aee2764803d3ae038eea799ef2d301697da98b3afeb47b1d811d0e4b  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.clog
+# unit companions as reviewed (controller-assembled claims; audited, not credited as proof)
+9b34e257afd166898ff77b79192afa6af93a2eaa379508a654204794ba92fbdd  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/SOURCE.md
+24e3785eb8e3b50fe8325527eb7bb0bf682c30f6e4b86ef77841eae9c4a88bee  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/LIMITATIONS.md
+c37310d3a12b962b76976cf71d4d911678b00ad41b566c3e6d626b744840e91c  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/VERIFICATION.md
+# corpus source of record (matches pinned sha256; read-only, never executed)
+e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/payment-splitter/onchain/aiken/validators/payment-splitter.ak
+# style authorities consulted
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md

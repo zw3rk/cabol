@@ -1,0 +1,13 @@
+53ed1e3ad72b9c64e5d270dfca4a1d28fa5e919c509d7e5019ad999f0b3ccb2b  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard
+9b34e257afd166898ff77b79192afa6af93a2eaa379508a654204794ba92fbdd  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/SOURCE.md
+24e3785eb8e3b50fe8325527eb7bb0bf682c30f6e4b86ef77841eae9c4a88bee  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/LIMITATIONS.md
+c37310d3a12b962b76976cf71d4d911678b00ad41b566c3e6d626b744840e91c  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/VERIFICATION.md
+2f0c312f301a86ed768b28d8c3c3fe9fcddb3223b7b552f62723d68e59d598ce  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-025-cardano-foundation-template-payment-spli-pascard/REVIEW.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f  examples/family/contracts/FC00-always-accept/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+c8d392483ed5dc0f6fea376a542f50bc1f781c71e82889a46509874e4cdcbb23  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard
+ba23eeee00c50abbcc58f7e15311bf1ac0cd564ab674cee7ab7f684c089037fe  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard
+11934b15db45e65abc9e1ee422cfe3b3df2b293632502561acf65ec7e39e68e2  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/payment-splitter/onchain/aiken/validators/payment-splitter.ak

@@ -1,0 +1,50 @@
+# SHA256SUMS — W1 r1 senior review: CU-001-cardano-foundation-template-anonymous-da x cardalog
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# date: 2026-09-22; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (record accepted-pending-route; a6_confirmed true)
+# all hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+58fefde0de2d2595b2c91a0826f6365ce411c3ed4302416aca6693f5e6d4eab6  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-001-cardano-foundation-template-anonymous-da-cardalog/REVIEW.md
+#
+# artifact under review
+684a7c66d5a85c631a64a6a7594539ce997454a061592b454c93ab27397dd8a0  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.clog
+#
+# unit companion docs (audited as claims only)
+7b5a70cc23d4c530c4833a73d0866207f178af5d00346d584282ead588810c2e  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/SOURCE.md
+0b87a985f165132366a555e56092525e494f91e66fbfddca760a2272b5a262ed  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/LIMITATIONS.md
+b59c283fa9b4b73666c4985ddb8746151be1f34a39b5100a68584d967d08e7a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/VERIFICATION.md
+#
+# corpus source of record (READ ONLY, never executed)
+289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/anonymous-data/onchain/aiken/validators/anonymous-data.ak
+692eab263e43c3c3cb0d029444cf576477acbf5e8717023f0c4e30db8923da16  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/anonymous-data/onchain/aiken/validators/tests/anonymous-data-test.ak
+a6c1f792d2a544900721eaa4b6cdc358e56f9bb2388f59fadb3b6d63c1314271  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/anonymous-data/onchain/aiken/aiken.lock
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+#
+# locked fixture + manifest + canonical examples consulted
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+697ee0c94282dc38a5b69eebcb59c88b6f03fa0e80d2267026dbbe269ef8e138  test/family/locked_fc01/manifest.json
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+d7b2c10e187d52f7b4d4821b99d4c17458dc089218e8fa67e76f514163231beb  examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog
+#
+# precedent pilot artifacts read (.clog)
+18cc898983b1f0da8a849f34902955f0d2da23f846d35ef3a4187cfe472b21c7  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.clog
+ffcc44d9d29d19592bbc1501c9623b729ff39531322df9e5b9c622230a1732fc  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.clog
+27ba64302abdf4659ab0b4e1a5ca1dc755942ab942a961997f1e6046fac5fd6f  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.clog
+a6b71a009e4ebd29962d71942061efac085f37894d785933485bba15064ed723  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.clog
+#
+# campaign authority docs consulted
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+#
+# campaign ledgers (READ ONLY, never written by this review)
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+7fde689d436e9f39f5f163157dd2b9836f8bd52d1ca6067e4cfea94bee07e459  corpus-idiomatic/cardano-2026-08-29/STATUS.md

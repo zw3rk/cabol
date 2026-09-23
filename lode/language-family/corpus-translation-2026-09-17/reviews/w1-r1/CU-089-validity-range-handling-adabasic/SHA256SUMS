@@ -1,0 +1,12 @@
+# SHA256SUMS — W1 review round 1: CU-089-validity-range-handling × adabasic (campaign plan T-14/T-21)
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh; date 2026-09-22
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review time 6697c680e (branch integration/corpus-idiomatic-translation-20260917)
+# verdict: REVISE (F-1 purpose-token correction, exact text in REVIEW.md §5; a6_confirmed = true — accepted-pending-route recordable after the header-only correction is verified) — REVIEW.md
+# all hashes computed this session with: shasum -a 256 <path>
+f918a725c1e43f93877e2036f9686dc04cfaafe601520b6be83f861113da530c  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-089-validity-range-handling-adabasic/REVIEW.md
+a348251ca85a56d041e540fdfe437682ee80ee85cbfe68eb9d86713ce1de6b74  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.abas
+40386321a7183206e7aab1db05f621632b4ad71e5f1f277fc39e9e6d4911b6ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/SOURCE.md
+fc88951d6946d6f73358b8d0a249bd18e203fadfe898f180ef6debf4b1fe4160  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/LIMITATIONS.md
+2d947daa60609230dc38ef446f3486171b0a1fe34ef74999ce3521706f851bce  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/VERIFICATION.md
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/validity-range-normalization.ak

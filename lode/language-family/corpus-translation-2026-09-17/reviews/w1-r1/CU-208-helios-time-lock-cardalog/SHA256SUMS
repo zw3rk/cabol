@@ -1,0 +1,51 @@
+# SHA256SUMS — W1 r1 senior review: CU-208-helios-time-lock x cardalog
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# date: 2026-09-22; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (record accepted-pending-route; a6_confirmed true)
+# all hashes computed this session with: shasum -a 256 <path>
+# external fetch anchors (not repo paths): HeliosLang/compiler tag v0.10.6 src/ir-defs.js = 836762fc40c2212585d7cab6bc908e69394477d55ed6a4ef565be84a8355c83a;
+#   tag v0.10.15 src/ir-defs.js = 21de74a154f372ed8e700277fe91cf3ac9d4dc906dc211c28aa99959c4f0dde6 (fetched via raw.githubusercontent.com)
+#
+# this review
+51bc4d570f81bf202a4bf8eb588a14c7aba92141e06992dc4905c0fe1fa9aa8c  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-208-helios-time-lock-cardalog/REVIEW.md
+#
+# artifact under review
+07936be231b694795d80d5600d545b8c3e405147367d6477754cd1d04b8906f5  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.clog
+#
+# unit companion docs (audited as claims only)
+acaae84dedbc2631ab8389343289c241b975e8cb5f35e81fb263c530f6d244ea  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/SOURCE.md
+4042d6976c6745162307d1b7ec5c75ec6098a8984a90b023d2cbda738bbd648c  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/LIMITATIONS.md
+b574fd6c7ea35999f1c366e666cc4b0a5e1dcf047af932631a472b072e634fad  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/VERIFICATION.md
+#
+# corpus source of record (READ ONLY, never executed)
+6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/validator.hl
+f4e7c619b4e5d51a74832ddd73a5316ddb6578d63cfbdaddc7758ccbb8c0652a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/package-lock.json
+9d3159e8420f795060c26476edc0e7e047302cdc9d30b41bd4850e1d07efbf3e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/package.json
+97cb5147760783005fdde6ff333a517f391d84bc434fd8430940af70f0a838b3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/validator.js
+e662903fa5d7120a4ed6ec49975eb4df3257b4586b4d283593f6ed6ff03a2922  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/.corpus-provenance.json
+#
+# locked fixture + manifest + canonical examples consulted
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+697ee0c94282dc38a5b69eebcb59c88b6f03fa0e80d2267026dbbe269ef8e138  test/family/locked_fc01/manifest.json
+c0e3063fb645828f1cc92423a65d73f55ca5d43b35a672c988133936afdd2fe6  examples/family/contracts/FC01-vesting/cardalog/claim.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+#
+# accepted precedent artifacts read (.clog)
+337425dd74ac04cbe99ee4b181b8e7c1416934fe62a3646890242845540ab799  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.clog
+3616bdc592bc7d4ddff28bcbc80a82fd77fb53c80e0c44a441036bd5bc726501  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.clog
+#
+# campaign authority docs consulted (PHASE8 hash equals manifest.json authority_sha256)
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+#
+# campaign ledgers (READ ONLY, never written by this review)
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+7fde689d436e9f39f5f163157dd2b9836f8bd52d1ca6067e4cfea94bee07e459  corpus-idiomatic/cardano-2026-08-29/STATUS.md

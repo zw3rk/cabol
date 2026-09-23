@@ -1,0 +1,12 @@
+# SHA256SUMS — W1 review round 1: CU-086-parameter-validation × adabasic (campaign plan T-14/T-21)
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh; date 2026-09-22
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review time 6697c680e (branch integration/corpus-idiomatic-translation-20260917)
+# verdict: ACCEPT (accepted-pending-route; a6_confirmed = true) — REVIEW.md
+# all hashes computed this session with: shasum -a 256 <path>
+3e591d214a6f7f650b5d6b71515eb84b43eca16d87770460d1ca62127d6dc843  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-086-parameter-validation-adabasic/REVIEW.md
+4000232d3f53e68d2436982c01771710732d494401cffd9fb4e068384e7a1134  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.abas
+18058b766af1e55651b2b87140d9f100cf4142350bf9b4fbb086d051669b5275  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/SOURCE.md
+2189e6925f3ba29aae59d584ec874b6a453cecbbb4c45e3a9ff7a376a54cabe7  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/LIMITATIONS.md
+af2a53bfaa56bba85a136a8ef09c2a710f82599a9fdc7431397030b2be28a1ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/VERIFICATION.md
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/parameter-validation.ak

@@ -1,0 +1,59 @@
+# SHA256SUMS — W1 round-1 senior review, cell CU-022-cardano-foundation-template-htlc-scalus x adabasic
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; date 2026-09-22 (dossier written 2026-09-23)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger files (coverage.jsonl, units.jsonl, review-log.jsonl, campaign.lock.json) are pinned as READ; integration may rewrite them after this review (expected drift).
+# Parse gate reproduced this session: `_build/install/default/bin/adabasic parse <artifact>` -> exit 1,
+#   diagnostic `<artifact>:68:1: [ABAS-E2101] TARGET requires a dotted target name` (byte-identical to VERIFICATION.md).
+#
+# --- artifact and unit companions (this cell) ---
+3e5be8848d5197aa1740bc934a5f5336a95257acea03ed2e86fa911afbe559de  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.abas
+a65ffb7dbd516c91b9d3b5462401b46932edf9da3b63f347cdedaa5dffddb540  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/SOURCE.md
+ce94a29b7864cb4217d671f65300cac5c0f9e981d2520ae340530226c338dabc  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/LIMITATIONS.md
+c4f674d064ff5defb548697f3dd48cdf2fac634394d89e3672bc0bca4b086142  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/VERIFICATION.md
+#
+# --- sibling artifacts of the same unit (hashed for the record; not reviewed here; O-4 concerns the .clog cell's LIMITATIONS claim) ---
+738133fb52a08ee8fafa43234e0218d5f1947a1c4977c5590a19da42d37ea714  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.cabol
+c74507540d3ac968200190609377433a0b37a644b6d62b6ba81e53ef1262291c  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.clog
+d2c3ebd87a3fa5fbd29754886eb1c918cbb3bd017c340d74b5b0f21abe79d308  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.karda
+73a8e7280a08fc10a447361e4476bec15d6981b28d7ac25930eba2f32af2877c  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.pascard
+#
+# --- precedent cells relied on (fences, REJECT ladder, sibling-difference and naming claims) ---
+01d579d115e0e7fb629be188d114ac3f507a9e53eba85613876af38b4463cce4  examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.abas
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+9d0e35eb04aae3ae57c961f230385d55b3d8364fecb13e2d49c88ec684bc81c9  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.abas
+6984daa0f5f867578a4749594d8db18f2f7ebf90218025a636acf58faf6e6b20  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.abas
+1dafbe1919606d0e0be5de91047ed5e90928fadacb85dfa0c64117bd38b70320  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.abas
+#
+# --- locked surface / language authority ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc  examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+68744941fb4d6fb2e820a750f9e853eb89d59240ebac8e21a457858f235c2251  examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas
+# test/family/locked_fc01/family_vesting_claim.abas == sections/adabasic.md tier-1 pin 964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9 (fixture unmodified)
+#
+# --- prior review dossier relied on for the S-7/S-9 rulings (F-1 disposition) ---
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+#
+# --- campaign registries (read-only pins; integration may rewrite after this review) ---
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+# coverage.jsonl CU-022 adabasic row: artifact_sha256 3e5be884... == my artifact hash; lane w1-cu-022-adabasic (F-1); parse_exit 1; state parse-rejected-route-prelock
+# review-log.jsonl: grep -c CU-022 -> 0 (first review round; artifact `reviewer: queued` correct)
+#
+# --- corpus source of record and corroborating library copies (read + hashed only, never executed; absolute paths under the campaign corpus root) ---
+a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/htlc/fullstack/scalus/HtlcValidator.scala
+cc20f2e43a9aaa71a088ee46139eac45f14c8b5fddd82958aab3d17f13b1e91c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/htlc/fullstack/scalus/build.sbt
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+80612770d20b0dbe9346e2c01b24e8be53ffd56099fbf66fdfb4161b8330d4a8  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/.corpus-provenance.json
+5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/htlc/onchain/aiken/validators/htlc.ak
+4a55e6c746833adcb03f9df57bbd17911be3fae66c1d7f84e50189f84c8a7726  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v3/Contexts.scala
+1ed25168a00144de8307c0aea573cf0078036be3f050e338d573491198c40db2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala
+65e68cfb0eb82ed270d5df8d2f9dface77b05dd1bc2b424ca54f78bf1f5ff89c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/.corpus-provenance.json
+# HtlcValidator.scala sha256 a5e945cf... == artifact header :6, SOURCE.md:9, units.jsonl CC-0022 source_sha256, and the review ask's stated pin
+# htlc.ak sha256 5068f8f7... == CU-021 artifact header source-sha256 (sibling-claim cross-check)
+# scalus v3 Contexts.scala:1093 isSignedBy = signatories.contains; v1 Contexts.scala:138 IntervalBound.finite (raw point / default) — both citations verified exact

@@ -1,0 +1,29 @@
+# SHA256SUMS — W1 review round 1, cell CU-111-opshin-example-simple-script x adabasic
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; review-round date 2026-09-22 per ask (host clock 2026-09-23)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 6697c680e
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger files (campaign.lock.json, catalogue-map.jsonl, units.jsonl, coverage.jsonl, review-log.jsonl, STATUS.md) were READ ONLY; hashes of ledger contents not pinned here (integration may rewrite them after this review — expected drift).
+# Corpus root is READ ONLY and outside the repo: /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29
+#
+# --- artifact under review (committed at 6697c680e; worktree clean) ---
+8f713400c738cd7be230caffaa50226460dc874f561f9d6ed689c3cb7dd9404a  examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.abas
+#   == ask-pinned artifact sha256; == coverage.jsonl CU-111 adabasic row artifact_sha256 (read-only check)
+#
+# --- corpus source of record (read in full; never executed) ---
+768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/simple_script.py
+#   == ask-expected source sha256; == artifact header source-sha256; == SOURCE.md; == catalogue-map.jsonl CC-0111 source_sha256
+#
+# --- locked style exemplar (primary sanction for A3/A6; unmodified) ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+#   == sections/adabasic.md tier-1 pin; == corpus-idiomatic/cardano-2026-08-29/campaign.lock.json locked_fixture_digests/family_vesting_claim.abas (read-only extract)
+#
+# --- parse-gate reproduction (my run, this session, from repo root) ---
+# $ _build/install/default/bin/adabasic parse examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.abas
+# examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.abas:60:1: [ABAS-E2101] TARGET requires a dotted target name
+# EXIT=1   — byte-identical to VERIFICATION.md adabasic entry (state parse-rejected-route-prelock); A6 confirmed
+#
+# --- route-drift guard ---
+# $ git diff --stat 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f..HEAD -- src/adabasic   → empty (route at base surface)
+#
+# --- this dossier (my only writes) ---
+9d4d4988db5276423ea31ce2c06fad4c0f3d4524592c237a40de1bafe4110451  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-111-opshin-example-simple-script-adabasic/REVIEW.md

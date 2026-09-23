@@ -1,0 +1,25 @@
+aefef6aaf37958308cbd76781fbc2c45f6a55ea865177c1d80318a9b55feb6df  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.cabol
+824a3cd973030de3fb30fb4a2325316a843f3d81d64dc1b8f347bc6992ae6bd9  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/SOURCE.md
+59dc87911abff8c9a94a648eab26cb1abaa203803e2df8ab9bc15506562df427  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/LIMITATIONS.md
+48d90730528be4fa94e156e3e64bded78c58923486d5b315c555790b22661cf6  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/VERIFICATION.md
+7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vault/onchain/aiken/validators/vault.ak
+a6c1f792d2a544900721eaa4b6cdc358e56f9bb2388f59fadb3b6d63c1314271  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vault/onchain/aiken/aiken.lock
+23f43352308eeeae4be00cd17bb1e734ad625f31a61ff58555c6a784ef4b55b3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vault/offchain/pycardano/vault.py
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/licenses/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md
+c2b48e25c69987855b3fa53fae84a9fe976a057ae0bdeac246a93b67f23863a3  examples/family/contracts/FC01-vesting/cabol/ref.cabol
+c5b9fd548254b83c7441fcbf7944fd46239d30b3c8c01fc3433c16460b48e1b6  examples/family/contracts/FC03-multisig-threshold/cabol/ref.cabol
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+16adc3d749c64ad810f4caea36ffed3b8081188b6b88e5bae9b2d30806d6fbc0  examples/family/contracts/FC06-htlc-hashlock/cabol/ref.cabol
+5f3fc209b75fa8a94e4769332ab823c478d4d5d29f31b7dc1185c8ea8bcdf34b  examples/complex/token_faucet.cabol
+67c75ccf75e843541b0c8b694ccb80442ba0d2136c12da738ad3f91cfd5e0362  examples/defi-staking-example.cabol
+1c951fafc6339a0210a6eb24bc09ef2a13328d0b7baf01a8dc4e53cf3628bb94  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+a9af3d4c914428672542b482bc2e9c837d385376969160f2df595235167d7bb7  examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.cabol
+9babbc6b312576465fda4b530cbaaaa83552e3f9a8db4b494cc4fce4453f49be  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol
+dbeca86b56c5346f9d49c3437bbb3ba7f3efe3d91e424c07b4189416784c1808  examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.cabol
+aa91cdd8c1b18cd0465a72a24d8e723c4d0ab996ed2e35ca0b6f57cea0a898fb  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-039-cardano-foundation-template-vault-aiken-cabol/REVIEW.md

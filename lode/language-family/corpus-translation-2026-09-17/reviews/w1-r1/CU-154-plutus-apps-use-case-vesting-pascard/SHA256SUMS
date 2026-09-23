@@ -1,0 +1,12 @@
+# SHA256SUMS — CU-154-plutus-apps-use-case-vesting × pascard (W1 r1 senior review)
+# Reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; 2026-09-22.
+# Hashes below were computed by the reviewer this session with `shasum -a 256` and matched
+# against the ask / SOURCE.md / artifact header. Paths are relative to the campaign repo root
+# (/Users/angerman/Projects/zw3rk/cabol) except the corpus source, given absolute (READ ONLY).
+
+# Artifact under review — VERIFIED, matches ask-expected 152428e3…
+152428e3e3b2b91ae4fb4ce4079828cb34aed99fd78f26fd355914232dd51083  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.pascard
+
+# Corpus source of record (IntersectMBO/plutus-apps @ dbafa0ffdc1b) — VERIFIED, matches
+# SOURCE.md / artifact header / ask-expected fd3fe01e…
+fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Vesting.hs

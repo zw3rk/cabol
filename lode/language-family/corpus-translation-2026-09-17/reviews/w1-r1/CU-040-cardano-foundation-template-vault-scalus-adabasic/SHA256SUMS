@@ -1,0 +1,47 @@
+# SHA256SUMS — W1 round-1 senior review, cell CU-040-cardano-foundation-template-vault-scalus x adabasic
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; date 2026-09-22 (W1-r1)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 6697c680e
+# All hashes computed this session (python hashlib.sha256 over file bytes, cross-checked against my `shasum -a 256` runs).
+# Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol. Ledger files are pinned as READ; integration may rewrite them after this review (expected drift).
+# This dossier's own REVIEW.md cannot pin its own hash; it is the only file in this directory besides this one.
+#
+# --- artifact and unit companions (this cell; companions audited, none credited as proof) ---
+65534e43904544fc2dd176b3f2d4eb6ae3b3cada62aadfe18211835e0f89420e  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.abas
+03ff3ea916d8838e91495c2f7cc4f6862dc035d2a0ef356b6ff955efa8490930  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/SOURCE.md
+b5ab9dfc20c6f107ab0c96904cae5cb34e68463d8e48189a76b0d37cbbde155e  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/LIMITATIONS.md
+000a303e694a77a54ff6e091e8f519551319fd1263d752f507db95a0e5440459  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/VERIFICATION.md
+# artifact sha == ask pin == coverage.jsonl artifact_sha256
+# parse reproduced by me: _build/install/default/bin/adabasic parse <artifact> -> exit 1, diagnostic byte-identical to VERIFICATION.md:
+#   "….abas:67:1: [ABAS-E2101] TARGET requires a dotted target name"
+#
+# --- precedent / sibling artifacts cited in REVIEW.md (read-only) ---
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+9d0e35eb04aae3ae57c961f230385d55b3d8364fecb13e2d49c88ec684bc81c9  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.abas
+3e5be8848d5197aa1740bc934a5f5336a95257acea03ed2e86fa911afbe559de  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.abas
+19af86bb428f01dd1b0fafc4972eaa61a4d11a409f568aea3576c4e10517b89d  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.abas
+#
+# --- locked surface / language authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+e3a265d59c4bfdfb68c7238d8696af4776a49192362209c3d976ec9fbb7aa9be  lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# fixture sha 964b9604… == the pin at sections/adabasic.md:9 (re-verified by me)
+#
+# --- campaign registries (READ ONLY; expected drift after integration) ---
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+#
+# --- corpus source of record and pinned library copies (read + hashed only, NEVER executed; absolute paths under the campaign corpus root) ---
+95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vault/fullstack/VaultValidator.scala
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+1ed25168a00144de8307c0aea573cf0078036be3f050e338d573491198c40db2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala
+4a55e6c746833adcb03f9df57bbd17911be3fae66c1d7f84e50189f84c8a7726  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v3/Contexts.scala
+7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vault/onchain/aiken/validators/vault.ak
+# VaultValidator.scala sha 95e48a9f… == artifact header :6 == SOURCE.md == units.jsonl source_sha256 == the ask's stated pin
+# LICENSE begins "MIT License / Copyright (c) 2025 Cardano Foundation" (A8 clean)
+#
+# VERDICT: REVISE — one blocking class-1 finding (F-1: Deposit owe-comment mis-traces VaultValidator.scala:94;
+# exact comment-only correction prescribed in REVIEW.md §4); a6_confirmed=true; all other five classes pass.

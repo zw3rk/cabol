@@ -1,0 +1,37 @@
+# SHA256SUMS — W1 r1 senior review: CU-117-vesting-permissioned-oracle x cardalog
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# date: 2026-09-22; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (record accepted-pending-route; a6_confirmed true)
+# all hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+3725d84d2f94112e347fa79eb5dc04ea9487fd92bd69f30673d0e2ac89f49c9c  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-117-vesting-permissioned-oracle-cardalog/REVIEW.md
+#
+# artifact under review (= ask's expected sha; = coverage.jsonl artifact_sha256)
+b37c6c1e7259ca51a4868b32e8f320ea2c6f0a15b2e9764fc3e02c4c79ee99a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.clog
+#
+# unit companions (audited, never credited as proof)
+28c16b310b3cd6eb0828c203bd8717de71bdc35465f907dfdfcad11753bb3a80  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/SOURCE.md
+1645aaea172b1bb909fa5a8211e8707ce099103500f752b51c512d5543f71d0c  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/LIMITATIONS.md
+060e28a8798c4b811a210e4b7d2b17a0b073533d2098fce41cc23c75a377dbfb  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/VERIFICATION.md
+#
+# corpus source of record (= ask's expected sha; read-only, never executed)
+d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-apexpool/opshin-smart-contract-examples/686fa1a8fa2b/vesting_oracle_fee/vesting/contract.py
+a8fb487696d93a09caa88f9362ec1c6718017f1a453987ced55dbeab0f23d5d1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-apexpool/opshin-smart-contract-examples/686fa1a8fa2b/vesting_oracle_fee/vesting/claim.py
+da1d431727c8cf28c9d352bf02200087e60f322e5f41eebbbf288da830dfa4b3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-apexpool/opshin-smart-contract-examples/686fa1a8fa2b/vesting_oracle_fee/vesting/refund.py
+dcebc8980430c5fff2de78b0f4443c9bd209d034066f6d7373b1d119dee65542  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-apexpool/opshin-smart-contract-examples/686fa1a8fa2b/vesting_oracle_fee/requirements.txt
+977648532c6946bde94457522c7f9bbe2bd746f76c49380599eef47a9143ab7f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/opshin/ledger/interval.py
+#
+# style authorities and precedents consulted
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+3616bdc592bc7d4ddff28bcbc80a82fd77fb53c80e0c44a441036bd5bc726501  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.clog
+154009d8eb6ed8ab0a5e27d9c1c52a384563e506374e27173e515cd6f6e52238  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.clog
+36f03a3642037e59c05060a81d9106c9e6079eab46e8b08ef091602ab9f5f8b9  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.clog
+a6b71a009e4ebd29962d71942061efac085f37894d785933485bba15064ed723  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html

@@ -1,0 +1,60 @@
+# SHA256SUMS — W1 review round 1, cell CU-025-cardano-foundation-template-payment-spli x adabasic
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; ask-pinned review date 2026-09-22 (environment clock at run: 2026-09-23)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 6697c680e
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger disclosure (REVIEW.md §0): units.jsonl and coverage.jsonl were each hit by ONE read-only `grep "CU-025"` before I
+# anchored on the sibling reviewer's full-abstinence construction; campaign.lock.json, catalogue-map.jsonl, review-log.jsonl
+# and STATUS.md were never opened; nothing was written, edited or staged in any ledger. O-1 cites the coverage lane value.
+# Parse route reproduced this session: _build/install/default/bin/adabasic parse <artifact> -> exit 1,
+#   <artifact>:42:1: [ABAS-E2101] TARGET requires a dotted target name  (byte-identical to VERIFICATION.md adabasic entry)
+# Fixture control run: same binary on test/family/locked_fc01/family_vesting_claim.abas -> exit 1, :2:1 [ABAS-E2101] (route rejects the locked fixture itself)
+#
+# --- artifact and unit companions (this cell; read-only, unmodified; `git diff --exit-code HEAD -- <unit dir>` clean) ---
+c94cc1b11541633a8496552d6197eb08ddc0e0b99858dd934c3eca595023be1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.abas
+9b34e257afd166898ff77b79192afa6af93a2eaa379508a654204794ba92fbdd  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/SOURCE.md
+24e3785eb8e3b50fe8325527eb7bb0bf682c30f6e4b86ef77841eae9c4a88bee  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/LIMITATIONS.md
+c37310d3a12b962b76976cf71d4d911678b00ad41b566c3e6d626b744840e91c  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/VERIFICATION.md
+# artifact sha256 == the ask's pin == coverage.jsonl artifact_sha256 (disclosed grep)
+#
+# --- sibling artifacts of the same unit (other lanes' work; hashed as read via the shared companions, NOT reviewed here) ---
+11934b15db45e65abc9e1ee422cfe3b3df2b293632502561acf65ec7e39e68e2  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.cabol
+5acadd91aee2764803d3ae038eea799ef2d301697da98b3afeb47b1d811d0e4b  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.clog
+221a90367741eb80cf94e04583b2d61c13916ec14302f122c115fde73d4d3121  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.karda
+53ed1e3ad72b9c64e5d270dfca4a1d28fa5e919c509d7e5019ad999f0b3ccb2b  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard
+#
+# --- accepted precedents cited in REVIEW.md (artifacts read in full; review dossiers grepped/read as cited) ---
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+6984daa0f5f867578a4749594d8db18f2f7ebf90218025a636acf58faf6e6b20  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.abas
+f980839c1312dab637afd0464cffab68372afc8c9099a8a7a65facec52a5c62a  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.abas
+821f23d98b5dea588ffe080250dc6e983e54d0b0266db88f46747e1b4b65efa0  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-017-cardano-foundation-template-escrow-aiken-adabasic/REVIEW.md
+2a84e142b1bcc0ae1ea1c90dbb6c8977ca1fdc601a2e892fc44c6a7a2f2a980f  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r2/CU-017-cardano-foundation-template-escrow-aiken-adabasic/REVIEW.md
+b8faf903d4944df789a0f7f02be0224debb607ea91c88ea4495420edfa97eea9  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r2/CU-029-cardano-foundation-template-simple-trans-adabasic/REVIEW.md
+e0b14cc1e137f10ad70cf26eb232e3caa6056fd873abc9e5416cb23b245633e3  lode/language-family/corpus-translation-2026-09-17/reviews/t17-r3/CU-041-cardano-foundation-template-vesting-aike-adabasic/REVIEW.md
+#
+# --- W1 sibling headers/dossier consulted for wave-uniformity and format (O-1/O-2 corroboration) ---
+7085e16f43a0a5cd35125a57355003f8f72e1c61e6cd6dc4828e3680b8756ccf  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-001-cardano-foundation-template-anonymous-da-adabasic/REVIEW.md
+# CU-001/CU-021 adabasic artifact headers read via `head -13` (lane/date uniformity); not hashed here — those cells have their own dossiers
+#
+# --- locked surface / language / campaign authority ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# locked fixture hash == the pin recorded in sections/adabasic.md:9 (fixture unmodified)
+#
+# --- pre-lock canonical examples (DON'T-form comparison only; naming/layout authority) ---
+d0811d5d296e3773205a3b6ea461c1974bf0705821ef684be783310ba8583a90  examples/family/contracts/FC00-always-accept/adabasic/port.abas
+ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc  examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+#
+# --- parse executable used for the reproduced gate (symlink _build/install/default/bin/adabasic -> this exe; exe mtime Sep 14 08:45 postdates the newest src/adabasic commit a9e0cadcf 2026-09-13; same exe hash the CU-001 sibling review recorded) ---
+311857eb53c5e4926548cc64a4a1b4269e80c494dda03c6cda89be40572a79af  _build/default/src/adabasic/adabasic_main.exe
+#
+# --- corpus source of record (read + hashed only, never executed; under the campaign corpus_root) ---
+e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/payment-splitter/onchain/aiken/validators/payment-splitter.ak
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl
+# payment-splitter.ak sha256 e6d38077... == artifact header :6 == SOURCE.md:9 == the review ask's stated pin
+# LICENSE:1-3 "MIT License / Copyright (c) 2025 Cardano Foundation" (class-5 evidence)
+# contract_catalogue.jsonl:25 = row CC-0025 (title/category/purpose match SOURCE.md and the ask)

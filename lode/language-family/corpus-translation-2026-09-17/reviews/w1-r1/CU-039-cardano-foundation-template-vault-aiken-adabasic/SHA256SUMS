@@ -1,0 +1,6 @@
+19af86bb428f01dd1b0fafc4972eaa61a4d11a409f568aea3576c4e10517b89d  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.abas
+824a3cd973030de3fb30fb4a2325316a843f3d81d64dc1b8f347bc6992ae6bd9  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/SOURCE.md
+59dc87911abff8c9a94a648eab26cb1abaa203803e2df8ab9bc15506562df427  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/LIMITATIONS.md
+48d90730528be4fa94e156e3e64bded78c58923486d5b315c555790b22661cf6  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/VERIFICATION.md
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vault/onchain/aiken/validators/vault.ak
