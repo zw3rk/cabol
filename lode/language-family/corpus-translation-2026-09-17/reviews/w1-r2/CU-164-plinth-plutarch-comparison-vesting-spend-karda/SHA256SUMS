@@ -1,0 +1,30 @@
+# SHA256SUMS — w1-r2 CU-164 x karda (reviewer GLM-5.3-Flash, 2026-09-22 pin; generated 2026-09-24)
+# artifact under review
+17761892f07929b1681ab68118e06e96b7758544d40e420910cc1de0c6304d44  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.karda
+# unit companions (controller-assembled, audited not credited)
+2e261bae08b1855f6723f4c1ddf58189929e8abf210147acc625e89d57500b33  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/SOURCE.md
+1173c292f799985262d5440f5ab846282329a33d3c75ff808667b31e40d5a4e6  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/LIMITATIONS.md
+8209a8c29d50e6facacf405463610b9db04e017fde6f4643b054a019a8ef94c0  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/VERIFICATION.md
+# sibling artifacts (C4 evidence only)
+ad87a6b31ca76c9fdad2f39526a477f52fb48e717d5cbcfb7eefc7db6d048ef8  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.abas
+0f95312ada53cb4da91a33b5dd629d081fbfdce5f910ed33116d3e159d148b73  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.cabol
+5f19ac53eab2127b704f3f09a2efbf34caa87ee3c399992a9e015dc47fb5c6e4  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.clog
+cc4a2bf515dd6528ea448a055a2b097096b0df9b9166f1bfed2bd5bc14433c95  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.pascard
+# corpus source of record + companions (READ ONLY, hashed not executed)
+ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/Vesting.hs
+9d1a79aad655becb80876f45f77982226974267664a8ef50a60c16752d15ec59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Types/VestingState.hs
+04bbf5228ac90d2ca29cbba0b58f63b049921574fb3a69f2330e65f5cf6ecacc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/VestingPlinth.hs
+07857c7e06ec152f3532c2825c3f118eb10d8a8487bdc5152427e67bde2a6704  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/plinth-plutarch-paper-code.cabal
+# authorities
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+d8e2988eb576760e6cd709750c8a6e91afbf52e14ba055143ca8281d39c53b20  examples/family/contracts/FC01-vesting/karda/claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+# round-1 dossier
+6dfffe133923e0cffbf78f6b57ce9a369cd14a7494f520516b6e25286f2b3b7c  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-164-plinth-plutarch-comparison-vesting-spend-karda/REVIEW.md
+441d788b92ae9908d100e2c44c54d56f4523a6ad74999d8003c3e9a1686c5cc8  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-164-plinth-plutarch-comparison-vesting-spend-karda/SHA256SUMS
+# pre-existing interrupted qwen3.8-max round-2 dossier files (provenance, replaced by this review)
+96e1efcad41d86726a1cfeabb888a0fc77f58e6954df44222fd2361c7d03603b  REVIEW.md.was-qwen-r2-interrupted
+bd87278b23e74fb78a8401355dd54080fe1d0cfca3d70baf4d3ef0c74d517964  SHA256SUMS.was-qwen-r2-interrupted

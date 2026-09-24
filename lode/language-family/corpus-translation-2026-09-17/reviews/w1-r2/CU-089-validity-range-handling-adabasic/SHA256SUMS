@@ -1,0 +1,16 @@
+# SHA256SUMS — W1 review round 2 (FINAL): CU-089-validity-range-handling × adabasic (campaign plan T-21/L-5)
+# reviewer: GLM-5.3-Flash (Z.AI individual coding plan, the session model), fresh context; interim reviewer per the user's 2026-09-23 directive (qwen3.8-max quota exhausted, resets 2026-10-04); date of record 2026-09-22 per the ask, executed 2026-09-24
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review time fccd5ef18 (W1 revise round 1; branch integration/corpus-idiomatic-translation-20260917)
+# verdict: ACCEPT — record accepted-pending-route (a6_confirmed = true; pre-lock route rejects the sanctioned TARGET PlutusV3 spelling, reproduced and logged).
+#   Round-1 corrections verified applied exactly: F-1 verbatim at .abas:8, F-2 option (a) at .abas:11; lines 74-89 byte-identical to the round-1 pin a348251c….
+#   Non-blocking controller companion item R2-2 (stale SOURCE.md:20 purpose quote; wave-wide, 0/50 SOURCE.md touched by the revise) — exact correction in REVIEW.md; does not gate ACCEPT.
+#   SUPERSEDED DOSSIER: this path previously held a round-2 dossier attributed to qwen3.8-max (verdict ACCEPT) from the quota-interrupted run; REVIEW.md sha256 85fdb6b67564f0c2422c686cb331e57c87f35e49d7cbc9be28aaba9678ff5d49 (replaced bytes, recorded for audit); this GLM-5.3-Flash review supersedes it.
+# all hashes computed this session with: shasum -a 256 <path>
+d4f70e5eefe671d89641f03d8d51c0be0743386b8c389d678c6de548e5f419d4  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-089-validity-range-handling-adabasic/REVIEW.md
+e7fe97da66e49650c7357cb1606d2777db183c5fe7756795f881fc3db2db6274  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.abas
+40386321a7183206e7aab1db05f621632b4ad71e5f1f277fc39e9e6d4911b6ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/SOURCE.md
+00a72b30128b1acf15a79943ee269866a48f61296ecf7ab1c18fbb82f349c996  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/LIMITATIONS.md
+1e21d2a969459718e39ac3e0ee755b675499f1eb0c35f99e99c2530a21a6012d  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/VERIFICATION.md
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+f918a725c1e43f93877e2036f9686dc04cfaafe601520b6be83f861113da530c  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-089-validity-range-handling-adabasic/REVIEW.md
+6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/validity-range-normalization.ak

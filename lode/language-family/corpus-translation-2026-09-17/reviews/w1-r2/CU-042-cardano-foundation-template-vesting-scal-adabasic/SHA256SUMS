@@ -1,0 +1,21 @@
+00af191b23fee5b629de192bc41361d6e5e28f836c0473c05092296d3c4f342e  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.abas
+12d82ffe53b91e52faed3d88d5a08c815e5fe7744b6cb7029afcac08997b1523  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/SOURCE.md
+221a1d184fb866bf4c62d8e09f83864c2689906d697d6861607e05cbe4377602  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/LIMITATIONS.md
+aa42428068811c499951f9f1e526cd38b782f178394feda752be6033097d8214  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/VERIFICATION.md
+3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/fullstack/scalus/VestingValidator.scala
+88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/validators/vesting.ak
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+4a55e6c746833adcb03f9df57bbd17911be3fae66c1d7f84e50189f84c8a7726  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v3/Contexts.scala
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+d650fe3982ce764bb0f70a05808c1a3aa78d14865b2bf4426bf91bb6e2631639  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.abas
+6984daa0f5f867578a4749594d8db18f2f7ebf90218025a636acf58faf6e6b20  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+c2f297de94e70f141b83a596c0e6382ca361840dd5dc2317b65a2f54457af531  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-042-cardano-foundation-template-vesting-scal-adabasic/REVIEW.md
+84ae90653591ee452a629cb9611a92bf0958a2c7981a5a9bb75dde89fa180833  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-042-cardano-foundation-template-vesting-scal-adabasic/SHA256SUMS
+cdb5b64fa4a38f1e714919686591694c06f22d6eb66a466a8c562c04b87cf6f1  git:6697c680e:examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.abas (round-1 pinned bytes; also at 9b33b9e12 — verified both)
+9be2df877c289407461e3c8abf121ac15d2c73dfebab592f918136c25c5f612e  git:9b33b9e12:examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/LIMITATIONS.md (round-1 pinned bytes)
+a0310802df402dcf8ce122956fa4dbeac7f85999cdc51f08fdfacf18a0bb8f9c  git:9b33b9e12:examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/VERIFICATION.md (round-1 pinned bytes)

@@ -1,0 +1,18 @@
+# Round-2 reviewer SHA256SUMS — GLM-5.3-Flash, 2026-09-24 session. Paths relative to /Users/angerman/Projects/zw3rk/cabol unless absolute (corpus root file kept absolute; READ-ONLY source of record).
+07f2ba28cc346ed129bf3a269e3ad9000b98198be43c0701990f87b69f50e41b  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.clog
+95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vault/fullstack/VaultValidator.scala
+03ff3ea916d8838e91495c2f7cc4f6862dc035d2a0ef356b6ff955efa8490930  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/SOURCE.md
+bab29ed88e8290e102fc994b1db02dd3c133c1164a3c6087520e95781c539655  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/LIMITATIONS.md
+43eb318658c116e2d70b6b6e0dad438e2f779f10dca448720723c8ce9feae9f8  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385  examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+8966d8553516870c3d9e99dd5e616f4b741659ba43292636ced43db16fe68022  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-040-cardano-foundation-template-vault-scalus-cardalog/REVIEW.md
+10c34430cbad15838d941b6f5e69992afcb5687a6fda8b55b4a3333f76bf55ef  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-040-cardano-foundation-template-vault-scalus-cardalog/SHA256SUMS
+# Round-1 pinned pre-revise artifact bytes, recovered from the authoring commit and re-hashed this session (matches reviews/w1-r1/.../SHA256SUMS:1 and the round-1 dossier pin):
+36f03a3642037e59c05060a81d9106c9e6079eab46e8b08ef091602ab9f5f8b9  git:6697c680e:examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.clog
+# This dossier (REVIEW.md hashed after SHA256SUMS is written, see the trailing self-hash note inside REVIEW.md is absent — the REVIEW.md digest is recorded by the submit result instead):

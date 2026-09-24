@@ -1,0 +1,47 @@
+# SHA256SUMS — W1 RE-REVIEW round 2 (FINAL), cell CU-038-cardano-foundation-template-upgradable-p x adabasic
+# reviewer: GLM-5.3-Flash (account:zai-individual-coding-plan/GLM-5.3-Flash), fresh context; interim
+#   reviewer per the user's 2026-09-23 directive (qwen3.8-max quota exhausted, resets 2026-10-04).
+#   Dispatch date 2026-09-22; session ran 2026-09-24 host time.
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; artifact revised in
+#   commit fccd5ef18 ("W1 revise round 1 (L-5)"), working tree clean at review.
+# All hashes are my own `shasum -a 256` runs this session, unless explicitly marked as carried.
+# Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger files (coverage.jsonl, units.jsonl, catalogue-map.jsonl, review-log.jsonl) are pinned as READ;
+# integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT; accepted-pending-route: a6_confirmed true, route exit 1) ---
+d28c82de4a35db05fc5088f677211a4ed37b82e65c602aa189f3dd803fa70f34  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.abas
+# --- round-1 bytes the corrections were diffed against (recovered via `git show 6697c680e:<artifact>`;
+#     matches the w1-r1 dossier pin 9acab2ab... — diff showed exactly lines 10-11 changed) ---
+9acab2ab32cb275d8e015af4210633cd470af98cc2c32b6f47646f464875b54d  <git 6697c680e:examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.abas>
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md + catalogue row) ---
+6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala
+# --- unit companions as reviewed (post-revise; SOURCE.md unchanged since authoring; LIMITATIONS/VERIFICATION
+#     changed only in other-language sections + date/pascard blocks per my diffs vs 6697c680e) ---
+4ed6fec4a19535bd89394211908db6af1c5b9f551758376034e3c9a1d0ff5161  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/SOURCE.md
+25ca34b21d24634f2272fe83a2d297b748b5280c874c48632a2978e63403f0e0  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/LIMITATIONS.md
+8b4a1077bcb8f3491198a762a461c53617237a45b251b3638539984ab03e5c02  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited (CU-037 sibling, post-its-own-r1-revise; CU-017 ABA-22 DO exemplar) ---
+5746e59c07fb0c3811759f08d50fa840e6d3fa6333fe2e43b90d506499b525c5  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.abas
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+# --- round-1 dossier (diff base for the correction verification; REVIEW.md self-pin 2757f132... matches) ---
+2757f132cba4a20ca2e699aec792d25ad44731b78bbb63e7e00b4d9ef56613b5  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-038-cardano-foundation-template-upgradable-p-adabasic/REVIEW.md
+23fd86766f7692c72fc3abd2ea3fced1bce5e0eb834aa0ace8775709648d69d1  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-038-cardano-foundation-template-upgradable-p-adabasic/SHA256SUMS
+# --- campaign ledgers as read (READ ONLY) ---
+fa9f552078ff707a16a59324041331f901e5b21d3f41a77bd6ed7f9165c3cf40  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+28627765bd73b11b5302d3392724e9c3d13c6bcff8bb8aff36fd1654532a769a  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+# --- superseded prior round-2 draft in this dossier (qwen3.8-max, interrupted run; replaced by this GLM review) ---
+#     SHA256SUMS: hashed by me immediately before replacement.
+e57b4d8f709ca13bf276f28a84b4032b008aa04069c130616d9be2650dc08749  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-038-cardano-foundation-template-upgradable-p-adabasic/SHA256SUMS  [superseded file, as replaced]
+#     REVIEW.md: replaced before I hash-pinned it; carried as-found from the superseded file's own self-pin
+#     (NOT re-verifiable by me):
+76f5381fabd11b452898c1931b2836bd849143240ad3879c36437e95ca0fcf17  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-038-cardano-foundation-template-upgradable-p-adabasic/REVIEW.md  [superseded file, carried self-pin]
+# --- this dossier ---
+705ba2dda085e148a29316c161294d53c6cae3bc93a9406a2bea6ba8ad59ea22  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-038-cardano-foundation-template-upgradable-p-adabasic/REVIEW.md

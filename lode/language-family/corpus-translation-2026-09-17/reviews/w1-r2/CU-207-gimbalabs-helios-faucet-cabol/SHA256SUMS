@@ -1,0 +1,15 @@
+50c820dbbe2e270ca06b6b680ba0c37243c5d051531f17af5ffe9cefab1d0e8d  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.cabol
+828daf7083108c3ef5a9214023249fba8206a0f7a555737fd90545e870454027  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.cabol  # round-1 pre-revision bytes (git show 9b33b9e12:…)
+6eec9205522a4317a9b8c637118c1341092d7b301775935b064ee39498498a14  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/SOURCE.md
+2518fc9b621101651c896a3a8ad70c9d7a0d56446f0769c5e9a54d71651f3ee5  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/LIMITATIONS.md
+ba378f4794d01921ff7bfdf38feee4723e456ae83fa25423553b0875c03cd422  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/VERIFICATION.md
+aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/gimbalabs/ppbl-2024-helios-examples/59037411336a/contracts/faucet.hl
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+40f5ad7de1b16b94a03f4afd3cd3179cf8efd0eac6d62de62f5ca914b009cbba  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-207-gimbalabs-helios-faucet-cabol/REVIEW.md
+236fb6a6cfaade317d195b4a28485dca337e0fb82a663716ef46c1586738112a  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-207-gimbalabs-helios-faucet-cabol/SHA256SUMS
+b777b5c5cd6bb158775364b0bd3815603e4bc8cac3acd4a00798e10401d4b902  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-207-gimbalabs-helios-faucet-cabol/REVIEW.md  # displaced prior-instance dossier (qwen3.8-max provenance; replaced per interim-provider law, see REVIEW.md provenance disclosure)
+ec1ab61fa01e59fa52e50731b3e31b311d5b565bdd58184d7f5799f463ac1921  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-207-gimbalabs-helios-faucet-cabol/SHA256SUMS  # displaced prior-instance SHA256SUMS
+6bb2f6582da2817820e151fb05f5d0d4a1343788fd319ac401499a5b82ebd6a2  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-207-gimbalabs-helios-faucet-cabol/REVIEW.md  # this dossier (GLM-5.3-Flash)

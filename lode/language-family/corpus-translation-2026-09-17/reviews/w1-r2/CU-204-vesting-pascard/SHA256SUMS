@@ -1,0 +1,30 @@
+# SHA256SUMS — W1 RE-REVIEW round 2 (FINAL): CU-204-vesting x pascard
+# Reviewer: GLM-5.3-Flash (interim, 2026-09-23 directive), fresh context, 2026-09-24.
+# Replaces the stale qwen3.8-max-attributed manifest from the interrupted run
+# (same byte pins verified: LIMITATIONS ee5eccc4..., VERIFICATION bf817f61...).
+# All hashes computed this session; corpus files read/hashed only, never executed.
+975a862bc4999d2e56a112769e60c4f52466c15e1e12025f99f81b3ffb530475  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.pascard
+519eebf006adb039c550ae05f79f62147424c45e9c321b9db5b2c6594755ed80  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/SOURCE.md
+ee5eccc4cdb568d7d631e476457a1700c0321d57bcaf825c523355de3274fcee  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/LIMITATIONS.md
+bf817f61af575b25adf4483fa61afe861259970967a8f185949f2f57956750eb  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/VERIFICATION.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+6969b2753e51e0ec9da89ee5f4f04fc06b3fffced3ec7568170ea3ac3cd2bfaf  examples/family/contracts/FC01-vesting/pascard/refund.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+4bd08538e5388c4f1ca35734d8a6b2c2086f71c6606aedbb06946baad3ae7c32  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-204-vesting-pascard/REVIEW.md
+a5b9a5587996f1c5a15872e1443b020f2854e14f58140345c44a2012cb7e0c9e  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-204-vesting-pascard/SHA256SUMS
+fa9f552078ff707a16a59324041331f901e5b21d3f41a77bd6ed7f9165c3cf40  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+28627765bd73b11b5302d3392724e9c3d13c6bcff8bb8aff36fd1654532a769a  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/vesting/contracts/vesting.hl
+62b5e1da1f01954fda3917318760ba211b3bc8229156bec6e4db3e6defce6290  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/vesting/pages/index.tsx
+6c39568b33f9133164d0a24f787f000ebdeb9e937b077396334c043bfc652ea0  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/vesting/pages/api/vesting.ts
+8b1a9a7503b190352141b28776f55295c7b430d130435466a1fea3f5e2a5ae31  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/vesting/src/deploy-vesting.js
+8661eada61a2e6b1183a2777a9a027c8062f1af565465704737d3ac42c68330c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/vesting/src/helios.js
+f596b93e2d51108bb2f6a7a66ca32ab5d37822a38bf25504dde7fe94a6c3868a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/LICENSE
+4142f487686c1b18ce9b4a5d66ead4ac88c0ac9c90111bb9e5b1e843a70f5da3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/offchain/meshjs/vesting.ts
+e4fccb1485851f943b1f13f583409f72bc981b88f8cdf7df3efb82e9470fdbc0  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/offchain/pycardano/vesting.py
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html

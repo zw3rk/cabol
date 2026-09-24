@@ -36,6 +36,22 @@ the session's dynamic-workflow `subagent_model`
 equivalent pinned-model path; do not silently fall back to the session model
 for a review that names its reviewer model.
 
+## Second review-provider substitution — 2026-09-23 (GLM interim)
+
+The qwen3.8-max monthly quota was exhausted 2026-09-23 (resets 2026-10-04
+16:00 UTC), stopping the W1 round-2 re-review run mid-flight. The user
+directed GLM-5.3 (the session model) as the interim review provider until
+the Qwen quota resets. Same terms as the Qwen substitution: fresh context
+per review, reviewer never the author, verdicts ACCEPT | REVISE | REJECT
+with evidence, reviewer identity recorded per dossier (dossiers from this
+window name GLM-5.3-Flash, not Qwen — never misstate reviewer provenance).
+Note: the corpus plan's own §7 originally specified exactly this pairing
+(glm-5.3-flash workers, GLM-5.3 senior reviewers), so same-family review
+here is the plan's original design, not a relaxation. Dispatch through the
+dynamic-workflow `subagent_model`
+(`account:zai-individual-coding-plan/GLM-5.3-Flash`); after the reset,
+reviews return to Qwen unless the user directs otherwise.
+
 ## Completion-campaign test scheduling — 2026-09-08
 
 The supervisor directed resource control after measured host load reached

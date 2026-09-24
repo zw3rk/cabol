@@ -1,0 +1,24 @@
+# SHA256SUMS — W1 round-2 senior re-review, FINAL (campaign plan T-21/L-5)
+# reviewer: GLM-5.3-Flash (account:zai-individual-coding-plan/GLM-5.3-Flash, the session model), fresh context
+# interim review provider per the user's 2026-09-23 directive (qwen3.8-max quota exhausted until 2026-10-04)
+# date: 2026-09-22 (ask pin; session executed 2026-09-24); campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# round-1 review HEAD: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b; revise-round-1 commit: fccd5ef18
+# verdict: ACCEPT · recorded as accepted-pending-route · a6_confirmed: true (route exit 1 reproduced, pre-lock baseline)
+# round-1 corrections C-1/C-2a/C-2b applied verbatim at LIMITATIONS.md:51/:48/:49
+# reviewed artifact (byte-identical through the revise round, per round-1's blocking byte-pin):
+e9a2b78329cd7ac44afe9f30619e09b6253e8d4b4f1c71e25e96e8661574c596  examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.clog
+# corpus source of record (read-only pin):
+1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-wallet/onchain/aiken/validators/funds.ak
+# unit companions as revised (controller-applied revise round 1; hashes verified by me this session):
+b3fef5754be55b9f73544398e2c3810f401ab6a7e20d9a33181863393716c7d1  examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/LIMITATIONS.md
+5c927331c13a66430b7a854ec5d918bbe32fc295d1afeb2b57ef3be333b64db4  examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/SOURCE.md
+8b4f0b86ea665418cd350e974f8105146bcec5401fcae7979dd89bb670545671  examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/VERIFICATION.md
+# locked fixture:
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+# round-1 dossier this re-review diffs against (integrity verified, matches its own SHA256SUMS:13 pin):
+c46c672e3d59825786eec0061208b59bfe682794676e65071aed8029d021a2de  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-031-cardano-foundation-template-simple-walle-cardalog/REVIEW.md
+# this dossier:
+fa82151ca83a00f73f128478953e5b4ad442dc3810d5f5f5688099a9af31f941  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-031-cardano-foundation-template-simple-walle-cardalog/REVIEW.md
+# replaced pre-existing dossier pair (interrupted qwen round-2 run; mtime 2026-09-23 23:42; provenance disclosure in REVIEW.md §0):
+209e5b6013bbcd4f2910ca0ab036d4caba4d06bfc132fbd092c54fd82efbd6a9  (replaced) REVIEW.md
+d25f06b9743792a56622af78113780e017060ea51158edd870e8c72eb5067f6b  (replaced) SHA256SUMS

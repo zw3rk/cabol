@@ -1,0 +1,31 @@
+# SHA256SUMS — CU-154-plutus-apps-use-case-vesting × pascard (W1 r2 FINAL senior re-review)
+# Reviewer: GLM-5.3-Flash (account:zai-individual-coding-plan, the session model), fresh
+# context; 2026-09-24 — interim reviewer per the user's 2026-09-23 directive (qwen3.8-max
+# quota exhausted, resets 2026-10-04). All hashes computed by the reviewer THIS session with
+# `shasum -a 256` (git-restored bytes hashed via `git show <rev>:<path> | shasum -a 256`).
+# Paths relative to the campaign repo root (/Users/angerman/Projects/zw3rk/cabol) except the
+# corpus source (absolute, READ ONLY). Unit working tree verified clean at HEAD fccd5ef18
+# (revise-round-1 commit).
+#
+# PROVENANCE NOTE: this file REPLACES a pre-existing SHA256SUMS in this directory that
+# claimed "qwen3.8-max … 2026-09-22" reviewer identity while pinning post-2026-09-23 revised
+# bytes — internally inconsistent (see REVIEW.md §0/O4). Every hash value that file pinned
+# was re-verified by this session before replacement; the values below are this session's own
+# computations.
+
+# Revised artifact under review — VERIFIED, matches ask-expected 05ad23a3…
+05ad23a3028258532526443cf1a31020da214e53c9af0eb38f562dbc0ee528e5  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.pascard
+
+# Round-1 artifact bytes (pre-revise, extracted at round-1 review-recording commit 9b33b9e12)
+# — VERIFIED, matches the w1-r1 dossier SHA256SUMS pin 152428e3…; the C1/C2 diff was taken
+# from these exact bytes (identical at authoring commit 6697c680e)
+152428e3e3b2b91ae4fb4ce4079828cb34aed99fd78f26fd355914232dd51083  git:9b33b9e12:examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.pascard
+
+# Corpus source of record (IntersectMBO/plutus-apps @ dbafa0ffdc1b) — VERIFIED, matches
+# SOURCE.md / artifact header / r1 dossier / ask-expected fd3fe01e…
+fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Vesting.hs
+
+# Companions audited this session (controller-assembled claims; hashed as reviewed)
+ca422ac0c29e1860bcd589da0602dfbff8d23b8ec2b9d3113c95374f1bcf3b0d  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/SOURCE.md
+0fc923dd8ee926bdc6d68e479eaac0f4e2eb39a83329a59b9f239ca5fc1549a9  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/LIMITATIONS.md
+8f3282a32c216ab8b089658583d8365bb2cf46c4f0ac2c146856b46c4426672b  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/VERIFICATION.md

@@ -24,6 +24,25 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   (`be17e1b92` authoring, `2a316f449` revise, integration commits per round); per-unit acceptance
   is recorded in coverage.jsonl, one row per (unit × language).
 
+## Stage 2 — W1 wave (T-19..T-21) — COMPLETE 2026-09-24
+
+- T-19 selection: 24 units (commit `d22c4a3d6`), calibration candidate CU-208.
+- T-12 authoring: 120/120 lanes (commit `6697c680e`), zero provenance stops.
+- T-13 gates: 100 pre-lock rejections / 20 parse-clean; all 120 A1 headers verified.
+- T-14 reviews (round 1, qwen3.8-max): 70 ACCEPT / 50 REVISE / 0 REJECT (`f7948f224`).
+- Revise round 1 (L-5): all 50 corrected, 40 LIMITATIONS sections updated, gates re-run (`fccd5ef18`).
+  Lanes correctly routed wave-systemic items (lane-id/date normalization, VERIFICATION relabels) back
+  to the controller.
+- Round 2 (FINAL, GLM-5.3-Flash interim after the qwen3.8-max quota exhaustion): 47 ACCEPT / 3 REVISE /
+  0 REJECT — the three final-round corrections (cu-144 adabasic records, cu-164 SOURCE.md Plutarch fix,
+  cu-207 pascard shell-4 CU-084-exact re-splice) applied; cu-207 now parses clean exactly as its
+  reviewer measured. All 50 cells closed ACCEPT (`8954a2260`).
+- **W1 final tally: 120/120 accepted** — 11 parse-clean `accepted` / 109 `accepted-pending-route`.
+  Campaign total: **170/170 accepted** (33 parse-clean).
+- Review provenance note: W1 round-2 dossiers name GLM-5.3-Flash (interim per the 2026-09-23 CLAUDE.md
+  substitution); interrupted-qwen draft dossiers were replaced under the GLM reviewer's own identity with
+  the replaced hashes pinned (disclosed in those dossiers).
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
