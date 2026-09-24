@@ -1,6 +1,6 @@
 # Verification — CU-207-gimbalabs-helios-faucet
 
-- date: 2026-09-23 (regenerated after W1 revise round 1)
+- date: 2026-09-23 (re-run 2026-09-24 after w1-r2 final correction R2-F-1: shell 4 CU-084-exact; EXIT=0 as the reviewer measured)
 - surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 - mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
   accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
@@ -9,8 +9,8 @@
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
+- exit: 0
+- mechanical state: parsed-clean
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.abas:45:1: [ABAS-E2101] TARGET requires a dotted target name
 
 ## cabol

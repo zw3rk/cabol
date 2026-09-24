@@ -1,7 +1,7 @@
 (** Family CU-207 Gimbalabs Helios faucet: token-drip spending validator
     (Gimbalabs PPBL-2024 Helios example, spending purpose). One artifact
-    over the route-register PasCard surface, PAS-17 shell 3
-    (CU-032-exact) with the redeemer declared unconstrained (redeemer
+    over the route-register PasCard surface, PAS-17 shell 4
+    (CU-084-exact) with the redeemer declared unconstrained (redeemer
     _). The source datum is [withdrawalAmount: Int, faucetTokenName:
     ByteArray]; the redeemer is the single constructor Withdraw
     {senderPkh: PubKeyHash, accessTokenName: ByteArray}; two
@@ -64,9 +64,7 @@
 program GimbalabsHeliosFaucet;
 plutus v3
 purpose spending
-type FaucetDatum record withdrawalAmount:Integer
-params Context: ScriptContext of FaucetDatum
-redeemer _
+params Context
 begin
   accept
 end.

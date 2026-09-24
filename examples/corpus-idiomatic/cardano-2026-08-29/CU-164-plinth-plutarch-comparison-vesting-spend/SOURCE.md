@@ -35,7 +35,7 @@ provenance; each lane re-verified independently.
 ## karda
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.karda
-- Purpose (source): spending — the pinned source is the Plinth mkVestingValidator under PSpendingScript (Vesting.hs:169); purpose preserved, never swapped.
+- Purpose (source): spending — the pinned source is the Plutarch mkVestingValidator under PSpendingScript (Vesting.hs:169); purpose preserved, never swapped.
 - Provenance verified by lane: yes
 
 ## pascard
@@ -43,3 +43,4 @@ provenance; each lane re-verified independently.
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.pascard
 - Purpose (source): spending
 - Provenance verified by lane: yes
+- Plinth twin recorded as the row's equivalent-source variant, not translated: `src/Vesting/Contracts/VestingPlinth.hs` @ e21532661107 (sha256 `04bbf5228ac90d2ca29cbba0b58f63b049921574fb3a69f2330e65f5cf6ecacc`) — recorded 2026-09-24 per w1-r2 R2-C1 (round-1 C2).
