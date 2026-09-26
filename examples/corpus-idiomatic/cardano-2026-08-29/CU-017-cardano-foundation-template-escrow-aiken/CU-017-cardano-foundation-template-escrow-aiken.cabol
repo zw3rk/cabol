@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: pilot-cc-0017-cabol
+      * lane: pilot-cu-0017-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-017-ESCROW.
-       AUTHOR. "PILOT-CC-0017-CABOL".
+       AUTHOR. "PILOT-CU-0017-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Aiken escrow

@@ -43,6 +43,17 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   substitution); interrupted-qwen draft dossiers were replaced under the GLM reviewer's own identity with
   the replaced hashes pinned (disclosed in those dossiers).
 
+## T-22 wave integration gate — PASSED 2026-09-24
+
+- Wave-wide header normalization applied (lane-id tokens only, reviewer-directed S-9 item):
+  170 artifacts swept, tokens w1-cc-*/pilot-cc-* -> w1-cu-*/pilot-cu-*; date tokens stand as
+  work-order pins per reviewer rulings; post-normalization sha256 re-stamped per row
+  (t22_normalized field).
+- Full re-parse sweep: all 170 accepted artifacts re-parsed through their public routes —
+  results recorded per row (parse_exit/parse_state).
+- Fixture + corpus digest re-verification: all 11 pinned digests match exactly.
+- Registry <-> filesystem reconciliation: 170/170 artifacts exist and hash-match coverage.jsonl.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five

@@ -52,6 +52,18 @@ dynamic-workflow `subagent_model`
 (`account:zai-individual-coding-plan/GLM-5.3-Flash`); after the reset,
 reviews return to Qwen unless the user directs otherwise.
 
+## Third review-provider substitution — 2026-09-24 (Kimi K3)
+
+The user directed Kimi K3 (moonshot-kimi/k3, now configured on this host,
+levels low/high/max) as the review provider in place of Qwen's return.
+Same terms as the prior substitutions: fresh context per review, reviewer
+never the author, verdicts ACCEPT | REVISE | REJECT with evidence, reviewer
+identity recorded per dossier as the actual provider (Kimi dossiers say
+moonshot-kimi/k3 — never misstate provenance). Dispatch through the
+dynamic-workflow `subagent_model` (`moonshot-kimi/k3`); GLM-5.3 remains the
+fallback if Kimi is unavailable; do not silently fall back to the session
+model for a review that names its reviewer model.
+
 ## Completion-campaign test scheduling — 2026-09-08
 
 The supervisor directed resource control after measured host load reached

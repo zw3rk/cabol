@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cc-0086-cabol
+      * lane: w1-cu-0086-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-086-PARAMETER-VALIDATION.
-       AUTHOR. "W1-CC-0086-CABOL".
+       AUTHOR. "W1-CU-0086-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Anastasia Labs parameter

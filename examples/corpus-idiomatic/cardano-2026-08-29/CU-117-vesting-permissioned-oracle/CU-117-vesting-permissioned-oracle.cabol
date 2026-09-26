@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cc-0117-cabol
+      * lane: w1-cu-0117-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-117-VESTING-ORACLE.
-       AUTHOR. "W1-CC-0117-CABOL".
+       AUTHOR. "W1-CU-0117-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the opshin vesting + permissioned

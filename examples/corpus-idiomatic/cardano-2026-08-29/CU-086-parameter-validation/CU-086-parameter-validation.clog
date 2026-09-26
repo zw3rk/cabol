@@ -8,7 +8,7 @@
 % purpose: minting+spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: w1-cc-0086-cardalog
+% lane: w1-cu-0086-cardalog
 % reviewer: queued
 %
 % Parameter validation (source parameter-validation.ak): a design-pattern

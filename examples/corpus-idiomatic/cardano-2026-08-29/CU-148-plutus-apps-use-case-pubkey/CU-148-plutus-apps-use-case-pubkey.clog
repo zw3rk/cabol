@@ -8,7 +8,7 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: pilot-cc-0148-cardalog
+% lane: pilot-cu-0148-cardalog
 % reviewer: queued
 %
 % Pay-to-pubkey-as-script (source PubKey.hs): funds are locked at a script

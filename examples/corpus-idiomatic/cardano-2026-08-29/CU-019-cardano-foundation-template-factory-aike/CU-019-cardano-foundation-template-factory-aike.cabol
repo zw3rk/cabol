@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: pilot-cc-0019-cabol
+      * lane: pilot-cu-0019-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-019-FACTORY.
-       AUTHOR. "PILOT-CC-0019-CABOL".
+       AUTHOR. "PILOT-CU-0019-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Aiken factory

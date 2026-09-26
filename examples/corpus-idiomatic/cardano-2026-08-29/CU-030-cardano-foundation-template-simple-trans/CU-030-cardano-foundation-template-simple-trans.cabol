@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cc-0030-cabol
+      * lane: w1-cu-0030-cabol
       * reviewer: queued (a senior review is pending; self-accept barred)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-030-SIMPLE-TRANSFER.
-       AUTHOR. "W1-CC-0030-CABOL".
+       AUTHOR. "W1-CU-0030-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Scalus

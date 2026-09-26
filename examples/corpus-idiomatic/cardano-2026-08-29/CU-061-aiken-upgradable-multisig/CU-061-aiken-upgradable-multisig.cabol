@@ -8,11 +8,11 @@
       * purpose: minting+spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cc-0061-cabol
+      * lane: w1-cu-0061-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-061-UPGRADABLE-MULTISIG.
-       AUTHOR. "W1-CC-0061-CABOL".
+       AUTHOR. "W1-CU-0061-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Anastasia-Labs Aiken upgradable

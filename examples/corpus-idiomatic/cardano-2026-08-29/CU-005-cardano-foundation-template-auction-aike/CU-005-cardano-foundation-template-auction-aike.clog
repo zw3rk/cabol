@@ -8,7 +8,7 @@
 % purpose: minting+spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: pilot-cc-0005-cardalog
+% lane: pilot-cu-0005-cardalog
 % reviewer: queued
 %
 % English auction (source auction.ak): the auctioned NFT is locked at the

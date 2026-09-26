@@ -8,7 +8,7 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: w1-cc-0211-cardalog
+% lane: w1-cu-0211-cardalog
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
 % Pebble linear vesting (source index.pebble): funds vest CONTINUOUSLY

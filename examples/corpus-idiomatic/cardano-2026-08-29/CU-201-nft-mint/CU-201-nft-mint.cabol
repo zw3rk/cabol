@@ -8,11 +8,11 @@
       * purpose: minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: pilot-cc-0201-cabol
+      * lane: pilot-cu-0201-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-201-NFT-MINT.
-       AUTHOR. "PILOT-CC-0201-CABOL".
+       AUTHOR. "PILOT-CU-0201-CABOL".
        DATE-WRITTEN. "2026-09-22".
        MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
       *

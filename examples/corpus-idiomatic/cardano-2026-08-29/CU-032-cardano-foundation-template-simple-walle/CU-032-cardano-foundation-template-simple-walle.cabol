@@ -8,7 +8,7 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: pilot-cc-0032-cabol
+      * lane: pilot-cu-0032-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
       *
       * CABOL implementation of the Cardano Foundation Scalus
@@ -57,7 +57,7 @@
       *
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-032-SIMPLE-WALLET.
-       AUTHOR. "PILOT-CC-0032-CABOL".
+       AUTHOR. "PILOT-CU-0032-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
        ENVIRONMENT DIVISION.

@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: pilot-cc-0084-cabol
+      * lane: pilot-cu-0084-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-084-TX-LEVEL-MINTING.
-       AUTHOR. "PILOT-CC-0084-CABOL".
+       AUTHOR. "PILOT-CU-0084-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Anastasia Labs tx-level minter

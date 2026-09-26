@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cc-0204-cabol
+      * lane: w1-cu-0204-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-204-VESTING.
-       AUTHOR. "W1-CC-0204-CABOL".
+       AUTHOR. "W1-CU-0204-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the lley154 Helios vesting example
