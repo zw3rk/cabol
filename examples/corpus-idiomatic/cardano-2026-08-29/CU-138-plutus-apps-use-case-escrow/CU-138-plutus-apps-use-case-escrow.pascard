@@ -1,0 +1,70 @@
+(**
+   unit-id: CU-138-plutus-apps-use-case-escrow
+   corpus-row: CC-0138
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Escrow.hs
+   source-sha256: 90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-0138-pascard
+   reviewer: queued
+
+   plutus-apps use-case Escrow (general-purpose multi-target escrow) under
+   the locked PasCard surface, spending purpose. The source validator is
+   parameterized by EscrowParams (escrowDeadline and escrowTargets, a list
+   of PaymentPubKeyTarget and ScriptTarget entries) with the contributor
+   PaymentPubKeyHash as its datum and dispatches on the redeemer Action;
+   the redeemer enum keeps the source constructor order Redeem=0/Refund=1
+   (Escrow.hs:175). The deadline and the target list relocate from
+   validator parameters into the datum (PAS-21(3)), alongside the source
+   datum field contributor, giving one Spending Just-datum [Constr 0
+   [contributor, deadline, recipient, amount]]; the unbounded target list
+   is reduced to its single expressible PaymentPubKeyTarget leg as the
+   datum fields recipient and amount, while the ScriptTarget leg
+   (scriptOutputsAt with OutputDatumHash equality, Escrow.hs:199-204) has
+   no surface form (no output-datum inspection, no script-address value
+   check) and is a recorded capability gap. The Redeem branch keeps the
+   expressible leg of meetsTarget, valuePaidTo pkh geq vl (Escrow.hs:198),
+   spelled ValuePaidToAtLeast with the source's deliberate at-least excess
+   tolerance; the escrowDeadline after txInfoValidRange guard
+   (Escrow.hs:211) is an upper-bound requirement, the whole validity range
+   strictly before the deadline (vendored plutus Interval.hs:430-431), and
+   no upper-bound Validity predicate is evidenced on this surface, so that
+   leg is dropped and the Redeem residual is fail-open in time. The Refund
+   branch keeps both source legs: (escrowDeadline - 1) before
+   txInfoValidRange requires the validity lower bound at or after the
+   deadline after closure normalization (Interval.hs:226-231, 277-279,
+   298-299, 425-426), spelled StartsAtOrAfter, and txSignedBy contributor
+   (Escrow.hs:215) is spelled SignedBy(Datum.contributor). Net relation:
+   the artifact is strictly weaker than the source, since Redeem loses the
+   deadline bound and all but one target, while Refund is neither weaker
+   nor stronger. The off-chain endpoints (pay, redeem, refund), the
+   datum-hash UTxO filtering, and the payRedeemRefund driver have no form
+   on this surface (no procedures-as-effects) and are not translated.
+*)
+
+program PlutusAppsUseCaseEscrow;
+params Context
+type EscrowDatum record
+  contributor: PaymentKeyHash;
+  deadline: Integer;
+  recipient: PaymentKeyHash;
+  amount: Integer;
+end;
+type EscrowAction = (Redeem, Refund);
+begin
+  case Context.Redeemer of
+  Redeem: begin
+    require Context.Tx.ValuePaidToAtLeast(Datum.recipient, Datum.amount);
+    accept
+  end;
+  Refund: begin
+    require Context.Validity.StartsAtOrAfter(Datum.deadline);
+    require Context.Tx.SignedBy(Datum.contributor);
+    accept
+  end
+  end
+end.

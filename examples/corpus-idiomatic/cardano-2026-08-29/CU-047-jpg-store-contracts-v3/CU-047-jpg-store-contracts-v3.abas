@@ -1,0 +1,80 @@
+' unit-id: CU-047-jpg-store-contracts-v3
+' corpus-row: CC-0047
+' source-repo: jpg-store/contracts-v3
+' source-commit: de7365cb3f06421002cb692b1f86631c9e6c1a9e
+' source-path: validators/ask.ak
+' source-sha256: e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-0047-adabasic
+' reviewer: queued
+
+' JPG Store marketplace ask/listing validator (validators/ask.ak,
+' validator spend, spending purpose; its policy helpers live in
+' lib/jpg/{constants,types,utils}.ak at the same commit). The
+' listing datum carries the owner's payment-key hash and the
+' royalty/seller payout list; the redeemer either buys (Buy, with
+' a payout-outputs offset) or cancels/updates the listing
+' (WithdrawOrUpdate).
+'
+' The source Buy arm owes: a blake2b-256 tag over the spent
+' input's own output reference, carried inline on payout outputs
+' as a double-satisfaction guard; dropping the first
+' payout_outputs_offset transaction outputs; per-payout checks in
+' datum order (output address equals the payout address, inline
+' datum tag on the first payout output, no datum on the rest,
+' ada-only single-asset value, quantity at least the payout
+' amount, amount positive); and, unless one of two hardcoded
+' marketplace-authorizer keys has signed, a first remaining output
+' at the hardcoded marketplace script address carrying the same
+' inline datum tag and at least the fee approximation
+' payouts_sum*50/49/50. The locked surface exposes none of this:
+' no transaction-output, address, or value inspection; no crypto
+' predicates; no iteration; no arithmetic; no
+' bytestring/key-hash/address literal spelling; no redeemer-field
+' access beyond bare SELECT CASE; no boolean combinations. An
+' unverified buy must not accept (it could pay no seller), so the
+' arm fails closed.
+'
+' Net acceptance relation: identical to the source on
+' WithdrawOrUpdate; strictly stronger on Buy (the source accepts
+' correctly-constructed buys, this artifact rejects all of them);
+' the CASE ELSE arm is unreachable in the source, whose
+' two-variant match is total.
+
+CONTRACT FamilyJpgStoreAsk
+TARGET PlutusV3
+USES AskDatumV1
+
+VALIDATOR Ask
+    SPENDING CONTEXT Ctx
+    ' The source requires its typed listing datum in both
+    ' redeemers (payouts for Buy, owner for WithdrawOrUpdate); the
+    ' typed DIM rejects a missing or malformed datum before any
+    ' policy statement runs. The source's expect Spend(out_ref) =
+    ' purpose holds by construction under the SPENDING purpose
+    ' constraint above.
+    DIM Listing AS AskDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Buy
+            ' Every check the source Buy arm owes (see header) is
+            ' inexpressible on this surface; fail closed rather
+            ' than authorize an unverified purchase.
+            REJECT "buy cannot be verified"
+        CASE WithdrawOrUpdate
+            ' An asset owner can cancel or update their listing at
+            ' any time; the transaction must carry the owner's
+            ' signature (source: list.has(extra_signatories,
+            ' datum.owner)).
+            REQUIRE Listing.Owner IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' Unreachable in the source (its two-variant match is
+            ' total); kept for explicit totality.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

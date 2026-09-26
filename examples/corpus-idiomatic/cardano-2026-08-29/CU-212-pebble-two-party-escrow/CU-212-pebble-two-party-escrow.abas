@@ -1,0 +1,161 @@
+' unit-id: CU-212-pebble-two-party-escrow
+' corpus-row: CC-0212
+' source-repo: HarmonicLabs/pebble
+' source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
+' source-path: examples/two-party-escrow/src/index.pebble
+' source-sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-0212-adabasic
+' reviewer: queued
+
+' Two-party ada escrow from the HarmonicLabs/pebble repo (contract
+' TwoPartyEscrow, state Escrow, spend actions accept, refund,
+' settle, recover). A buyer locks price lovelace for a named
+' seller; buyer, seller, and price are contract PARAMETERS, not
+' datum fields, so one script address serves exactly one pair
+' (index.pebble:33-35) and the datum carries only the deadline
+' (index.pebble:37-39). Four endpoints: accept -- the seller signs
+' and is paid at least price before the deadline (index.pebble:41-
+' 70); refund -- the buyer reclaims only once the deadline has
+' certainly passed (index.pebble:73-82); settle -- both parties
+' sign and split freely (index.pebble:85-89); recover -- a
+' check-free endpoint that keeps value with a malformed or missing
+' datum from accumulating at the address; as written it accepts
+' unconditionally, live escrows included (index.pebble:92-95).
+'
+' Time handling reads opposite bounds on purpose: accept needs the
+' deadline not passed and destructures the Finite UPPER bound,
+' requiring it at or before the deadline (index.pebble:49-50);
+' refund needs the deadline certainly passed and destructures the
+' Finite LOWER bound, strictly greater than the deadline
+' (index.pebble:80-81). Reading the convenient bound either way
+' would let a counterparty pick a wide interval and satisfy both
+' branches at once (index.pebble:28-29).
+'
+' The locked AdaBasic surface exposes only the validity interval's
+' effective LOWER bound (Ctx.ValidityStart, LD-A3); the upper
+' bound has no locked spelling (ABA-08, ABA-20), and there is no
+' transaction input/output inspection, no value or lovelace
+' predicate, and no inline-datum decode of an output. The accept
+' arm therefore owes four inexpressible legs beside its signer
+' leg: the finite upper bound at or before the deadline, exactly
+' one escrow input counted by payment credential
+' (index.pebble:54-56), a payment output to the seller of at
+' least price (index.pebble:61-64), and that output carrying an
+' inline datum tagging it with the spent UTxO's own ref
+' (index.pebble:66-69). Accepting on the signer leg alone would
+' let a datum-configured seller take the escrow after the
+' deadline -- an unverified state transition -- so the arm fails
+' closed (posture ladder rung b, ABA-22; CU-017/CU-211 posture).
+'
+' Expressible legs rendered: refund renders both source legs --
+' signer membership (ABA-15) and the strict lower-bound comparison
+' REQUIRE Ctx.ValidityStart > Deadline, matching the source's own
+' strict > on the Finite lower bound (index.pebble:81; ABA-21: the
+' source's operator decides). Deviation: the source's Finite
+' destructure rejects an open lower bound (index.pebble:80) while
+' the locked projection maps a finite open bound to t + 1 ms and
+' rejects only infinite or malformed bounds (LD-A3), so the
+' artifact can accept an open-bound refund the source would
+' reject. settle renders both signer legs and nothing else --
+' exactly the source's policy. recover renders the source's
+' check-free accept.
+'
+' Parameter relocation (ABA-24(3)): this surface has no PARAMETER
+' construct (ABA-20) and no sanctioned key-hash constant spelling
+' (ABA-16, FAM-2), so buyer, seller, and price relocate into the
+' decoded datum -- an instance/trust-model change: parameter
+' selection moves from compile time to output-datum configuration,
+' and the script address no longer proves who the counterparties
+' are. Relocation also makes the DIM reject the source's own
+' one-field state datums: no arm, recover included, can fire on a
+' source-shaped deposit; per-arm comparisons with the source only
+' align on relocated four-field deposits. The DIM likewise rejects
+' the malformed and missing datums the recover endpoint exists to
+' sweep, so recover is stronger than the source there.
+'
+' Net acceptance relation: neither weaker nor stronger overall.
+' Stronger: accept accepts nothing where the source accepts a
+' non-empty class; recover rejects malformed/missing-datum sweeps
+' the source accepts; the four-field decode is stricter than the
+' source's one-field state decode. Weaker: refund accepts open-
+' lower-bound transactions the source's Finite destructure rejects.
+' Configuration-dependent: buyer, seller, and price are datum-
+' selected rather than compile-time-selected, so comparisons only
+' align when the deposit datum names the true parties.
+'
+' Schema note: USES TwoPartyEscrowDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). Shape: Buyer and Seller PaymentKeyHash
+' (the source's PubKeyHash parameters), Price Int (lovelace; no
+' artifact leg reads it -- its checking leg is the inexpressible
+' payment output), Deadline PosixTime (the source's POSIX-
+' millisecond int) -- PascalCased per house style, as are the
+' endpoint names (accept/refund/settle/recover become Accept/
+' Refund/Settle/Recover). Requiring and decoding the datum mirrors
+' the source's typed state decode on the arms that read it: a
+' missing or malformed datum rejects at the DIM, before any policy
+' statement runs.
+
+CONTRACT FamilyPebbleTwoPartyEscrow
+TARGET PlutusV3
+USES TwoPartyEscrowDatumV1
+
+VALIDATOR TwoPartyEscrow
+    SPENDING CONTEXT Ctx
+    DIM EscrowState AS TwoPartyEscrowDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Accept
+            ' The seller completes the trade and is paid. The
+            ' source owes this arm: the seller must sign
+            ' (index.pebble:45); the tx must be incapable of
+            ' landing after the deadline -- a Finite upper bound
+            ' at or before it (index.pebble:49-50); exactly one
+            ' escrow input counted by payment credential
+            ' (index.pebble:54-56); a payment output to the
+            ' seller of at least price (index.pebble:61-64); and
+            ' that output carrying an inline datum holding the
+            ' spent UTxO's own ref (index.pebble:66-69). Upper-
+            ' bound, input/output, value, and output-datum access
+            ' are all unexposed on the locked surface, so the arm
+            ' cannot be enforced.
+            REJECT "accept cannot be verified"
+        CASE Refund
+            ' Buyer reclaims the funds once the seller has run
+            ' out of time (index.pebble:73-82): the buyer must
+            ' sign, and the tx cannot be on-chain before its
+            ' lower bound, so that bound must already be past
+            ' the deadline -- strictly, per the source's own >.
+            REQUIRE EscrowState.Buyer IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart > EscrowState.Deadline
+            ACCEPT
+        CASE Settle
+            ' Both parties agree on an outcome -- any split, any
+            ' time (index.pebble:85-89). Both must sign; the
+            ' source adds no other check.
+            REQUIRE EscrowState.Buyer IN Ctx.Signers
+            REQUIRE EscrowState.Seller IN Ctx.Signers
+            ACCEPT
+        CASE Recover
+            ' The source endpoint is check-free by design: value
+            ' whose datum identifies nobody stays claimable so it
+            ' does not accumulate at the address forever
+            ' (index.pebble:92-95). As written it accepts
+            ' unconditionally, live escrows included; this arm
+            ' preserves that policy on decodable datums (the DIM
+            ' already rejects the malformed datums the endpoint
+            ' was written for -- see the header notes).
+            ACCEPT
+        CASE ELSE
+            ' The source defines exactly four spend endpoints
+            ' (index.pebble:41,73,85,95); CASE ELSE is the
+            ' sanctioned totality spelling (LD-A4) and is
+            ' unreachable for the source's own redeemer type.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

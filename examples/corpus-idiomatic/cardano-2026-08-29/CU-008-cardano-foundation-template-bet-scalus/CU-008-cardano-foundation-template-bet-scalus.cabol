@@ -1,0 +1,196 @@
+      * unit-id: CU-008-cardano-foundation-template-bet-scalus
+      * corpus-row: CC-0008
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: bet/fullstack/scalus/BettingValidator.scala
+      * source-sha256: 1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322
+      * license: MIT
+      * purpose: spending+minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-0008-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-008-BET.
+       AUTHOR. "W2-CU-0008-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus bet
+      * template (BettingValidator.scala): a two-player, oracle-
+      * resolved wager. The minted bet token (the single asset
+      * under the script's own policy, held in the bet UTxO)
+      * anchors the bet's identity; the inline Config datum
+      * carries its state. Lifecycle: player1 creates the bet,
+      * player2 joins by doubling the pot, the oracle announces
+      * the winner after expiration, and an unclaimed bet is
+      * reclaimable by a player once expired.
+      *
+      * Datum (Config, Constr 0, four positional fields):
+      *   0 player1     payment-key hash of the bet creator
+      *   1 player2     payment-key hash of the joiner, or the
+      *                 source's empty-bytes sentinel before
+      *                 anyone joins (declared opaque here: the
+      *                 variable-length sentinel has no PIC, and
+      *                 the sentinel tests are a recorded gap)
+      *   2 oracle      payment-key hash of the trusted oracle
+      *   3 expiration  POSIX time bounding join and settlement
+      *
+      * Redeemer (Action): JOIN = Constr 0 (no fields),
+      * ANNOUNCE-WINNER = Constr 1 (field 0 winner pkh, field 1
+      * payout output index), TIMEOUT = Constr 2 (no fields).
+      *
+      * The source validator is multipurpose: a spending arm
+      * (JOIN, ANNOUNCE-WINNER, TIMEOUT) plus a minting arm
+      * (bet-token creation and the one-shot burn). One LINKAGE
+      * boundary declares exactly one ScriptInfo constructor
+      * (LD-C3: TAG 1 is the one purpose declaration), so the
+      * minting arm cannot share this entry; minting invocations
+      * reject at the boundary decode, as does every other
+      * non-spending purpose. The whole mint arm is a recorded
+      * capability gap (CBL-26), not a silent drop.
+      *
+      * Time fences: Scalus Interval.isEntirelyAfter and
+      * isEntirelyBefore are strict on the effective finite
+      * bounds (vendored scalus ea3f939bdc3b, Contexts.scala
+      * 253-267: closed b -> b > t and b < t, open b -> b+1 > t
+      * and b-1 < t, non-finite -> false), so they spell IS
+      * AFTER and IS BEFORE per STYLE-GUIDE CBL-27. JOIN's
+      * isEntirelyBefore fence applies to the continuing
+      * output's newExpiration, which the source pins equal to
+      * the current expiration (that equality leg itself needs
+      * the inaccessible output datum), so the expressed check
+      * uses this datum's EXPIRATION.
+      *
+      * Capability gaps on the locked surface (CBL-26; the
+      * expressible subset is translated, the rest is disclosed
+      * here and in the unit limitations, never silenced):
+      *   - Transaction-output and value introspection has no
+      *     attested construct: the single continuing script
+      *     output with its inline updated Config (and every
+      *     unchanged-ness leg read from it: joiner identity,
+      *     player1, oracle, expiration), the bet-token
+      *     presence on both sides (V002), the output-address
+      *     match including staking credential (V016), the
+      *     doubled lovelace, the winner payout address and
+      *     value (V005), the refund accounting, and the
+      *     single-bet-input count.
+      *   - The mint field has no typed view: the one-shot
+      *     bet-token burn of -1 (V003/V011) is not restated.
+      *   - PLAYER-2 is opaque (empty-bytes sentinel): the
+      *     joined/unjoined sentinel tests and the
+      *     winner-is-player2 half of the winner disjunction
+      *     are not expressible; expressing only the player1
+      *     half would strengthen the source, so the whole
+      *     disjunction is a gap. The winner bind is decoded
+      *     positionally for arm-arity parity (FC05) but no
+      *     policy can consult it.
+      * Posture (CBL-28): TIMEOUT's signed-by-either-player leg
+      * is fail-closed tightened to player1 only — accepting an
+      * unsigned or oracle-only reclaim would authorize an
+      * unverified payout, and player2-only reclaims now reject.
+      * Net acceptance relation: weaker than the source on
+      * every gapped leg above; stronger than the source only
+      * on the TIMEOUT signer leg.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind targets (FC05 pattern).
+       01 WS-BIND-ANNOUNCE.
+          05 AW-WINNER          PIC X(28).
+          05 AW-PAYOUT-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (gap; banner)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (burn gap; banner)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Config]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe Config = Nothing | Just; the payload is the source
+      * Config datum (player1, player2, oracle, expiration) in
+      * source order.
+             03 CONFIG-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 PLAYER-1    PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 PLAYER-2    USAGE DATA. *> "" sentinel or pkh
+                04 ORACLE      PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 EXPIRATION  USAGE POSIX-TIME.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BET.
+      *
+      *    1. A spending datum is required: the source matches
+      *       the spent input's inline OutputDatum and fails
+      *       otherwise ("Initial bet datum must be inline").
+      *    2. JOIN (Constr 0): joining must happen before the
+      *       bet expiration (source isEntirelyBefore on the
+      *       updated config's expiration, pinned equal to this
+      *       datum's).
+      *    3. ANNOUNCE-WINNER (Constr 1): the payout output index
+      *       must be non-negative, the oracle must sign, and
+      *       settlement happens strictly after expiration.
+      *    4. TIMEOUT (Constr 2): reclaim happens strictly after
+      *       expiration; the source's signed-by-either-player
+      *       leg is tightened fail-closed to player1 (banner).
+      *
+           IF CONFIG-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    JOIN. Source also requires: one continuing script
+      *    output carrying the inline updated config (joiner
+      *    identity, unchanged player1/oracle/expiration read
+      *    from it), the bet token on both sides, the output
+      *    address match, the doubled lovelace, and the empty
+      *    player2 sentinel — all gapped (banner).
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS BEFORE EXPIRATION OF CONFIG-DATUM
+                   WHEN CONSTR 1 (AW-WINNER, AW-PAYOUT-IDX)
+                       IF AW-PAYOUT-IDX IS LESS THAN 0
+                           REJECT BECAUSE
+                               "PAYOUT OUTPUT INDEX IS NEGATIVE"
+                       END-IF
+                       VALIDATE SIGNATURE OF ORACLE OF CONFIG-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER EXPIRATION OF CONFIG-DATUM
+                   WHEN CONSTR 2 ()
+      *    TIMEOUT. Source also requires: signed by either player
+      *    (tightened to player1 here), exactly one bet input,
+      *    the one-shot token burn, and the per-player refund
+      *    totals — all gapped (banner).
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER EXPIRATION OF CONFIG-DATUM
+                       VALIDATE SIGNATURE OF PLAYER-1 OF CONFIG-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                   WHEN OTHER
+                       REJECT BECAUSE "BET ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "INITIAL BET DATUM MUST BE INLINE"
+           END-IF.
+       END CONTRACT CU-008-BET.

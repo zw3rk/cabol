@@ -1,0 +1,94 @@
+' unit-id: CU-094-mesh-marketplace
+' corpus-row: CC-0094
+' source-repo: MeshJS/mesh
+' source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+' source-path: packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak
+' source-sha256: b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-0094-adabasic
+' reviewer: queued
+
+' MeshJS mesh marketplace listing validator (validators/marketplace.ak
+' under packages/mesh-contract/src/marketplace/aiken-workspace-v2,
+' validator marketplace, spend purpose; its helpers come from the vodka
+' workspace modules imported at the same commit). One fixed-price
+' listing UTxO: the datum carries the seller address, the lovelace
+' price, and the sale token's policy id and name (the source never
+' reads policy/tokenName on-chain; they identify the asset). Buy routes
+' the payment; Close lets the seller reclaim the listing UTxO.
+
+' The source Buy arm owes (marketplace.ak:32-52): exactly one script
+' input at the script's own address (find_input plus inputs_at
+' single-match, :33-39); value paid to the seller at least price plus
+' the spent UTxO's own lovelace (get_all_value_to then value_geq over
+' from_lovelace, :41-45); and value paid to the validator's owner
+' parameter at least the fee, price * fee_percentage_basis_point
+' / 10000 (:46-50), all conjoined at :51. The source Close arm
+' (:53-56) extracts the payment key hash from the seller address
+' (address_pub_key, :54) and requires that key among the transaction
+' signatories (key_signed, :55).
+
+' The locked surface exposes none of what Buy owes: no transaction
+' input/output or value inspection, no address lookup, no iteration or
+' counting, no arithmetic (the CU-047 gap family). Close needs
+' address-to-key resolution, also absent (CU-017), and Ctx.Signers is
+' LIST OF PaymentKeyHash, so the Address-typed seller cannot be
+' membership-tested without an unsanctioned coercion. An unverified
+' buy must not accept (it could pay no seller), and an unverified
+' close must not accept (anyone could drain the listing), so the whole
+' policy fails closed: one REJECT per arm.
+
+' The validator parameters owner (Address) and fee_percentage_basis_point
+' (Int) are pinned at script-hash time (marketplace.ak:23); their only
+' consumers are the inexpressible Buy legs, so they are deliberately NOT
+' relocated into the datum: the artifact never reads them and a datum
+' field would be dead payload (CU-031 wallet_script_hash precedent,
+' ABA-24(3)).
+
+' Schema note: USES MarketplaceDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products resolve
+' at this base). Shape mirrors the source datum: Seller Address,
+' Price Int, Policy ByteArray, TokenName ByteArray.
+
+' Net acceptance relation: strictly stronger than the source. The
+' artifact accepts nothing; the source accepts correctly-constructed
+' Buys (:32-52) and seller-signed Closes (:53-56). The typed DIM
+' mirrors the source's own typed decode (expect Some(datum), :30), so
+' datum presence is not a tightening. CASE ELSE is unreachable in the
+' source, whose two-variant match is total; kept for explicit totality.
+
+CONTRACT FamilyMeshMarketplace
+TARGET PlutusV3
+USES MarketplaceDatumV1
+
+VALIDATOR Marketplace
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the listing datum mirrors the source's
+    ' typed decode (expect Some(datum), marketplace.ak:30); a missing
+    ' or malformed datum rejects here, in both redeemers.
+    DIM Listing AS MarketplaceDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Buy
+            ' Every check the source Buy arm owes (see header: the
+            ' single-script-input guard, the seller proceeds, the
+            ' owner fee) is inexpressible on this surface; fail
+            ' closed rather than authorize an unverified sale.
+            REJECT "buy cannot be verified"
+        CASE Close
+            ' The seller must sign (marketplace.ak:53-56), but the
+            ' key must first be resolved out of the Address-typed
+            ' seller datum field and the surface has no
+            ' address-to-key resolution; fail closed rather than let
+            ' an unsigned party drain the listing.
+            REJECT "close cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source (its two-variant match is
+            ' total); kept for explicit totality.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

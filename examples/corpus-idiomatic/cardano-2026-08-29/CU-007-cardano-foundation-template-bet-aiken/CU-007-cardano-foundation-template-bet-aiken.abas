@@ -1,0 +1,85 @@
+' unit-id: CU-007-cardano-foundation-template-bet-aiken
+' corpus-row: CC-0007
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: bet/onchain/aiken/validators/bet.ak
+' source-sha256: fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-0007-adabasic
+' reviewer: queued
+
+' Two-player oracle-resolved bet (Cardano Foundation Aiken
+' template). Lifecycle: mint = CREATE (player1 stakes), JOIN
+' (player2 matches the stake), then ANNOUNCE_WINNER (the oracle
+' picks a side after expiration). The minted token is the bet's
+' identity and must travel with the UTxO until settlement. The
+' datum's player2 field doubles as a flat sentinel: empty bytes
+' mean no opponent has joined yet.
+'
+' The source validator is multipurpose: a mint arm (CREATE;
+' one script output carrying the inline BetDatum, player1's
+' signature, no opponent yet, oracle distinct from player1,
+' creation inside the open window) plus this spending arm
+' (JOIN, ANNOUNCE_WINNER). Only the spending purpose is
+' expressible on this surface; the mint arm is a recorded
+' capability gap. The source catch-all else(_) fail is covered
+' by the SPENDING purpose constraint and by CASE ELSE below.
+
+CONTRACT FamilyBet
+TARGET PlutusV3
+USES BetDatumV1
+
+VALIDATOR Bet
+    SPENDING CONTEXT Ctx
+    ' The source spend arm requires its typed input datum in
+    ' both redeemers (Aiken: expect Some(input_datum)); this
+    ' decode rejects a missing or malformed datum before any
+    ' policy statement runs.
+    DIM BetState AS BetDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Join
+            ' JOIN owes all of: the current datum still has no
+            ' opponent (empty-bytes sentinel; no bytestring
+            ' literal spelling exists on this surface), the spent
+            ' value carries the bet token whose policy equals the
+            ' owning script address, the joining player (read
+            ' from the continuing output's updated datum, which
+            ' this surface cannot inspect) has signed, oracle,
+            ' player1, and expiration are unchanged in that
+            ' updated datum, the joiner is neither player1 nor
+            ' the oracle, the output lovelace is exactly double
+            ' the input, and the tx upper validity bound is
+            ' before expiration (source valid_before; the
+            ' validity upper bound has no spelling here). Nothing
+            ' of the leg is enforceable, so it fails closed.
+            REJECT "join cannot be verified"
+        CASE AnnounceWinner
+            ' Source action ANNOUNCE_WINNER, spelled in this
+            ' surface's PascalCase action-label style. The
+            ' expressible policy: the oracle (read from the spent
+            ' datum) has signed, and settlement happens strictly
+            ' after expiration (source valid_after on the tx
+            ' validity range; the pinned vodka 0.1.23 helper is
+            ' strict, hence > and not >=).
+            REQUIRE BetState.Oracle IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart > BetState.Expiration
+            ' Not enforceable here: the redeemer's winner field
+            ' (no redeemer-field access beyond bare SELECT CASE)
+            ' so the winner-must-be-a-player disjunction is
+            ' dropped, the joined-bet precondition (empty-bytes
+            ' sentinel again), and the payout-shape checks
+            ' (exactly one output, paid to the winner's key
+            ' address, carrying no datum) because no transaction
+            ' output inspection exists on this surface. This arm
+            ' therefore accepts some transactions the source
+            ' would reject.
+            ACCEPT
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

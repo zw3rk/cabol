@@ -1,0 +1,81 @@
+# LIMITATIONS — CU-018-cardano-foundation-template-escrow-scalu
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## adabasic
+
+- Deposit arm: only the buyer-signature leg is expressible; output counts, balance=initializationAmount precondition, contract output = escrowAmount+initializationAmount, and inline-datum preservation are inexpressible -> REJECT; net relation: artifact accepts no spends, source accepts funded deposits (strictly stronger).
+- Pay arm: only the buyer-signature leg is expressible; fully-funded balance, non-empty seller/buyer outputs, and seller-receives-exactly legs are inexpressible -> REJECT (strictly stronger).
+- Refund arm: only the seller-signature leg is expressible; fully-funded balance, non-empty outputs, and buyer-receives-exactly-escrowAmount legs are inexpressible -> REJECT (strictly stronger).
+- No iteration/fold on the locked surface (ABA-13): the source's Utils.getAdaFromInputs/getAdaFromOutputs lovelace folds (pinned scalus Contexts.scala:1268-1270, :1242-1244) cannot be spelled.
+- No TxInfo input/output/address/value access on the locked context (ABA-08/ABA-20): findOwnInputOrFail, findOwnInputsByCredential, findOwnOutputsByCredential (:54-56, :81-83, :122-125, :160-163) cannot be spelled.
+- No output-datum or Data-equality access (ABA-20): the inline-datum-must-equal-spent-datum check (:102-109) cannot be spelled.
+- No attested ledger arithmetic on the locked surface: escrowAmount + initializationAmount sums (:95-100, :117-120, :142-147, :155-158) cannot be spelled.
+- USES ConfigV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc); it names the source's Config type with shape Seller/Buyer PaymentKeyHash, EscrowAmount/InitializationAmount Lovelace, disclosed in the schema note.
+- Signature legs are documented in per-arm comments rather than spelled as REQUIRE lines: a REQUIRE before an unconditional REJECT would be dead policy; per accepted CU-040 precedent.
+- Date header 2026-09-24 and unit slug taken verbatim from the work order; parse verification and VERIFICATION.md/LIMITATIONS.md/SOURCE.md are controller-owned and were not written by this lane.
+
+Lane uncertainties for the reviewer: Parse route NOT run (lane instructions forbid running parsers/compilers; controller verifies). Per the style guide the route at this base rejects even the locked fixture, so expect accepted-pending-route (A5/A6) for the fixture/authority-sanctioned forms used. Posture adjudication: all three arms fail closed following accepted W1 sibling CU-040 and the style-guide-cited CU-017 (ABA-22 DO example); the alternative rung-(a) reading (spell the signature leg, ACCEPT) was rejected because signature-only acceptance lets the signing party drain the escrow. USES module name ConfigV1 textually collides with CU-008's stand-in for the bet's Config (same source type name, different shape) — the schema note disambiguates by shape. Unit slug kept exactly as the ask specifies (...-escrow-scalu), not the truncated sibling pattern.
+
+## cabol
+
+- Contract-balance legs inexpressible (no input/output selection or value arithmetic, CBL-25): balance==initializationAmount before deposit (source :90-93) and balance==escrow+init before pay/refund (:117-120, :155-158) - dropped, not fail-closed.
+- Exactly-one-contract-output (:85-86) and exactly-one-buyer-output (:88) count checks - no list-length intrinsic or output inspection; dropped.
+- Output value checks - contract output total==escrow+init (:95-100), seller receives exactly escrow+init on Pay (:142-147), buyer receives exactly escrowAmount on Refund (:180-183) - no output value sums; dropped.
+- Inline-datum preservation on the contract output (:102-109, inlineData === receivedData) - no output-datum inspection or whole-Data equality (CBL-25 last bullet); dropped.
+- Non-empty seller/buyer output presence (:127-135, :160-173) - findOwnOutputsByCredential has no surface equivalent; dropped.
+- Net acceptance relation: artifact is WEAKER than source - accepts every source-valid spend plus spends that satisfy the signature legs but violate the dropped value/output-shape legs; posture rung (a) expressible-subset per CBL-28 (family precedent CU-017 cabol), disclosed in banner.
+- ESCROW-AMOUNT/INITIALIZATION-AMOUNT declared PIC S9(18) USAGE COMP-5 for exact wire shape but unreferenced in the procedure - their comparisons are the recorded gaps.
+- Source require() messages have no carrier on the locked VALIDATE SIGNATURE form; getOrFail("Datum not found") and the Scala match failure are re-spelled as REJECT literals "DATUM NOT FOUND" / "ESCROW ACTION NOT RECOGNISED".
+- findOwnInputOrFail/contractAddress/contractInputs (:54-57) are boundary machinery the locked route resolves from SPENDING-INFO TAG 1; no separate artifact leg.
+
+Lane uncertainties for the reviewer: 1) Constr tags assumed from Scala 3 derives ToData declaration order: Deposit=0, Pay=1, Refund=2; Config=Constr 0 with field order seller, buyer, escrowAmount, initializationAmount. 2) Utils.getAdaFromInputs/Outputs has no definition anywhere in the pinned repo tree (greps for 'object Utils' and 'getAdaFrom' found only call sites in escrow/vesting validators); semantics read as lovelace sums from name and usage. 3) Whether sibling CU-018 lanes took the same expressible-subset posture is unknown to this lane; cross-language consistency is controller-reconciled (CBL-29). 4) The unit directory already contained the sibling .pascard artifact before my write; I touched only the .cabol. 5) No parse/compile was run (forbidden for this lane); locked-surface forms are expected to be rejected by today's pre-lock route per the style guide A6 caveat.
+
+## cardalog
+
+- Deposit leg fail-closed (CLG-17b): deposit_tag(0) kept, no clause selects it - every source-accepted Deposit rejects (leg strictly stronger; net relation in header).
+- Contract-input balance equality dropped on all legs (source lines 90-93, 117-120, 155-158): no attested relation reads transaction inputs (CU-026 census); Pay/Refund fail-open on contract funding - under/over-funded addresses and bundled sibling-UTxO spends pass where the source rejects.
+- Deposit's exactly-one-contract-output and contract-output lovelace total (source lines 85-86, 95-100) dropped: no outputs-by-script-credential enumeration or lovelace-over-script-outputs relation.
+- Deposit's exactly-one-buyer-output (source line 88) dropped: exact count equality inexpressible even with pending-route count/2.
+- Deposit's inline-datum preservation (source lines 102-109) dropped: no output-datum relation on the locked surface.
+- Exact value equality (===) spelled as mirrored ground >= comparisons over EscrowAmount + InitializationAmount; =:= unattested repo-wide (grep this session) - novel idiom of attested forms, disclosed in header for reviewer scrutiny.
+- tx_redeemer_constr/1, tx_output/2, count/2, sum/3 are pre-lock attested only (FC03/FC05/FC06) - pending-route per CLG-11 caveat.
+- Local helper declarations use LD-D3 Prolog-shaped directive forms (CLG-12): authority-sanctioned supplemental, not fixture-attested; the LIMITATIONS cardalog section should carry this note (CU-030 R-2 pattern).
+- Datum module config_v1/config/4 name-collides with sibling CU-022's config_v1 (different field content) - controller reconciliation when schema products land (CU-040 F-3 pattern).
+- Source require/fail message strings have no on-chain message channel; every rejection is ordinary clause failure (LD-D1).
+- Whole artifact is locked-form accepted-pending-route (A6): today's check route rejects the locked fixture surface; controller verifies the route.
+
+Lane uncertainties for the reviewer: Constr numbering Deposit=0/Pay=1/Refund=2 is taken from Scalus declaration order per CU-006/CU-030/CU-040 precedent; the source has no explicit tag table. The mirrored-`>=` exactness spelling uses only attested forms (>= fixture:20; + in comparison CU-039:178) but the two-direction composition is unprecedented in the corpus - a reviewer may prefer one-directional >= with a recorded weakening. Pay/Refund presence conjuncts are redundant when escrow+init > 0 but kept to close the zero-amount corner. Accepted-pending-route status is asserted from the style guide read-first item 1 and sibling artifacts; the check route was NOT run (forbidden for this lane). Precedent postures rest on the W1 round-1 REVIEW.md files read this session and campaign commit messages 406ec7673/f691684c1 (170/170 accepted).
+
+## karda
+
+- Action redeemer dispatch (Deposit/Pay/Refund, EscrowValidator.scala:28-31,59-66) has no locked-surface form (KRD-15(4)); one policy body serves all three paths.
+- Refund signer leg isSignedBy(seller) (:175-178) is unstated: no disjunction idiom is attested on the locked surface, and conjoining it would fabricate a both-parties guard no source arm makes.
+- Deposit legs dropped as inexpressible (KRD-15(5)-(6)): exactly one contract output (:85), exactly one buyer output (:88), contract balance == initializationAmount (:90-93), continuation output lovelace == escrowAmount+initializationAmount (:95-100), inline-datum preservation (:102-109).
+- Pay legs dropped: contract balance == escrowAmount+initializationAmount (:117-120), seller outputs non-empty (:127-130), buyer outputs non-empty (:132-135), seller paid exactly escrowAmount+initializationAmount (:142-147).
+- Refund legs dropped: contract balance == escrowAmount+initializationAmount (:155-158), seller outputs non-empty (:165-168), buyer outputs non-empty (:170-173), buyer repaid exactly escrowAmount (:180-183).
+- Net acceptance relation: neither weaker nor stronger — admits any buyer-signed spend whatever it pays or preserves (drain exposure the source's value legs prevent); rejects every source-valid Refund spend (seller-only signature).
+- Datum module EscrowConfigV1 owns bare-integer spellings for the Lovelace fields escrowAmount/initializationAmount (only PubKeyHash/POSIXTime field spellings are attested on the locked contract; CU-011/CU-008 module-owned-gap convention); both fields declared for datum-shape fidelity, not read in-policy.
+- Single guard message is the Deposit arm's string (:78); the same predicate is the Pay arm's 'Only buyer can release payment' (:139) — one body, one message, disclosed in the artifact header.
+
+Lane uncertainties for the reviewer: Utils.getAdaFromInputs/getAdaFromOutputs are defined outside the pinned file (grep of the pinned repo finds only call sites, no `object Utils`/`def getAdaFrom`); semantics (sum of lovelace over the given inputs/outputs) taken from call-site usage. Posture: the artifact states the buyer-signature guard shared by the Deposit and Pay paths (KRD-17(a) default; CU-008/CU-011 W2 precedent) rather than the W1 CU-017 sibling's fail-closed 0b for the aiken escrow flavor — CU-017 had no expressible signer leg because its datum carries Addresses, while this Config carries PubKeyHash values; the choice is queued for senior review. The reviewer header token carries the ask's literal value including the parenthetical, matching CU-011's header. The karda syntax route was not run (the ask forbids parser/build runs; locked surface is verified per A6 at the integration gate).
+
+## pascard
+
+- Pay seller payout of exactly escrowAmount+initializationAmount dropped: needs + arithmetic (PAS-15(11)) and output-sum equality; ValuePaidToAtLeast not used for a computed balance (CU-042 precedent)
+- Deposit contract-output sum escrowAmount+initializationAmount dropped: same arithmetic gap (PAS-15(11))
+- Deposit contractBalance === initializationAmount precondition dropped: input scanning + equality inexpressible (PAS-15(6)/(11))
+- Pay/Refund fully-funded precondition contractBalance === escrowAmount+initializationAmount dropped: same gaps
+- Deposit exactly-one-contract-output and exactly-one-buyer-output counts dropped: no output counting on this surface
+- Pay buyer-outputs-nonEmpty and Refund seller-outputs-nonEmpty dropped: no output-existence predicate (Refund's paid-buyer nonEmpty subsumed by AtLeast except at escrowAmount = 0)
+- Refund buyer payout loosened from === escrowAmount to ValuePaidToAtLeast (AtLeast semantics kept, not tightened; strictly weaker on amount)
+- Deposit inline-OutputDatum-preserved check dropped: no continuing-output datum read, no Data equality (PAS-15(8))
+- Utils.getAdaFromInputs/Outputs (Scalus prelude, definition not in pinned repo) have no surface counterpart: no input/output scanning
+- 18 inline error strings dropped: no reject channel on this surface (PAS-15(4)); a failed require aborts without a message
+- Net acceptance relation vs source: strictly weaker - every arm accepts a superset of its source arm, no source-accepted tx rejected; every accepting path still requires a datum-party signature (recorded in header per PAS-19)
+- Lovelace typed Integer and PubKeyHash typed PaymentKeyHash: nominal ledger types absent (PAS-15(10))
+- Parse gate not executed by this lane (lane law forbids parsers/builds); controller-owned verification pending
+
+Lane uncertainties for the reviewer: 1) Utils.getAdaFromInputs/Outputs is not defined in the pinned repo (grep 'object Utils|def getAdaFrom' over cbc86fc5d5a2 -> no match); it comes from the scalus prelude import (source line 9). I inferred sum-of-lovelace semantics from the name and the identical usage in the twin VestingValidator.scala:88-89; the helper body was not readable in this checkout. 2) The route's ValuePaidToAtLeast aggregation (sum vs single output) is not spelled in the evidence; used per the accepted CU-040 precedent. 3) Parse gate NOT run - the ask forbids parsers/builds for this lane; the controller verifies. Per pascard.md's parse-gate note, route-register shell 2 artifacts are expected to parse, but that is expectation, not a run result.

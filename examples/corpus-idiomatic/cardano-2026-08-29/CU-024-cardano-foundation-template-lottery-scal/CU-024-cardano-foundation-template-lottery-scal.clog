@@ -1,0 +1,172 @@
+% unit-id: CU-024-cardano-foundation-template-lottery-scal
+% corpus-row: CC-0024
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: lottery/fullstack/scalus/LotteryValidator.scala
+% source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-0024-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Commit-reveal-punish two-player lottery (source LotteryValidator.scala,
+% spend validator, source lines 70-75): both players commit sha2_256
+% secrets, reveal in turn, and the pot goes to the parity winner -
+% (len(preimage1) + len(preimage2)) mod 2 == 0 crowns player one on the
+% second reveal (scheme note, source lines 39-42; checks at lines 200-201
+% and 256-257). Unlike the Aiken sibling (CU-023) this Scalus template is
+% tokenless: it stakes and pays plain lovelace.
+%
+% Datum: State[playerOneSecret, playerTwoSecret, revealDeadline,
+% lotteryState] (source lines 15-21), required via datum.getOrFail (line
+% 80), so a Nothing datum fails the just(...) head family. The nested enum
+% LotteryState (source lines 23-26) encodes Empty = Constr 0,
+% PlayerOneRevealed(length, pubKeyHash) = Constr 1, PlayerTwoRevealed =
+% Constr 2; the redeemer Action (source lines 29-33) encodes
+% RevealPlayerOne(preimage) = Constr 0, RevealPlayerTwo(preimage) = Constr
+% 1, Lose(preimage, winnerOutputIdx) = Constr 2, Timeout(preimage) = Constr
+% 3 - Scalus derives Data encodings in declaration order (the CU-022
+% precedent). The imported datum module lottery_datum_v1 carries State's
+% four fields in source order as lottery_datum/4 (the CU-040 vault_datum/6
+% pattern for a source State class): the two secrets as byte strings,
+% revealDeadline as a POSIX time, and the nested enum as the qualified
+% constructors lottery_state_empty/0,
+% lottery_state_player_one_revealed/2(Length, Pkh) and
+% lottery_state_player_two_revealed/2(Length, Pkh) (the CU-040
+% status_idle/status_pending convention; Length an integer, Pkh a payment
+% key hash). No clause patterns the datum in this artifact - every leg is
+% fail-closed (below) - so the import stands as the unit's schema
+% interface pending route (CLG-02 skeleton). The module name coincides
+% with sibling CU-023's Aiken lottery_datum_v1 (lottery_datum/8, flat
+% fields); the contracts differ in arity and shape; controller
+% reconciliation when schema products land.
+%
+% Why every leg is fail-closed. The locked surface decodes only the
+% constructor TAG of the redeemer (tx_redeemer_constr/1, pre-lock FC05
+% dispatch.clog:21, pending-route; CLG-08/CLG-09); every payload - all
+% four preimages and winnerOutputIdx - has no binding form (CLG-15
+% redeemer-payload gap). That alone removes the sha2_256
+% preimage-versus-secret identity check from all four actions (source
+% lines 88-89, 132-133, 191-193, 205-207, 223-225, 246-249, 261-264,
+% 278-281): the pre-lock sha256_eq/2 relation (FC06 dispatch.clog:12,23)
+% hashes exactly sha2_256, but its preimage argument is unreachable here,
+% so the relation is not substituted (the CU-022 discipline, one step
+% earlier: there the hash differed, here the input does).
+%
+%   - Empty + RevealPlayerOne / RevealPlayerTwo (source lines 86-128,
+%     130-172): the reveal legs read only what this surface cannot see -
+%     the single continuation output filtered by the own address and its
+%     count == 1 (lines 91-96, 136-141), the inline OutputDatum decode of
+%     the new State (lines 100-103, 144-147), the PlayerOneRevealed /
+%     PlayerTwoRevealed transition with length === preimage.length and the
+%     revealer signature drawn from the NEW datum (lines 106-114, 149-158),
+%     and the secrets/deadline preservation across the continuation (lines
+%     116-128, 160-172). No output-enumeration, output-datum, or
+%     continuation-state relation is attested (the CU-005/CU-023/CU-040
+%     record). A tag-only reveal clause would let anyone advance the game
+%     without proving their preimage against their commitment - an
+%     unverified state transition - so the legs take the CLG-17(b)
+%     fail-closed posture (the CU-021/CU-007/CU-008 Join pattern).
+%   - PlayerOneRevealed / PlayerTwoRevealed + self re-reveal (source lines
+%     188-189, 243-244): source-side fail("...already revealed"); no
+%     clause exists and ordinary clause failure reproduces the rejection
+%     (LD-D1).
+%   - PlayerOneRevealed + RevealPlayerTwo / PlayerTwoRevealed +
+%     RevealPlayerOne, the winning reveals (source lines 190-201, 245-257):
+%     preimage identity (unreachable, above), validity
+%     isEntirelyBefore(revealDeadline) (lines 196-199, 252-255) - no
+%     validity UPPER-bound relation exists at all, locked or pre-lock (the
+%     CU-005/CU-008 record; tx_validity_strict_after/1 is the after-side
+%     only) - and the (len1 + len2) mod 2 parity (lines 200-201, 256-257),
+%     whose mod arithmetic has no spelling and whose preimage lengths are
+%     the unreachable payloads. Nothing expressible remains; fail-closed.
+%   - Lose (source lines 203-219, 259-274): preimage identity plus the
+%     indexed winner output tx.outputs.at(winnerOutputIdx) with its
+%     address-credential match against the stored player hash
+%     (PubKeyCredential === playerXPkh, ScriptCredential fails; lines
+%     210-215, 265-270) and payout getLovelace >= amount (lines 216-219,
+%     271-274). No output indexing, address-credential, or own-input value
+%     relation is attested, and the source requires no signature on this
+%     leg, so tx_signer/2 cannot be added without inventing policy.
+%     Fail-closed.
+%   - Timeout (source lines 221-237, 276-293): the preimage is public in
+%     this state (source comment, lines 231-233 and 287-289: anyone may
+%     submit), isEntirelyAfter(revealDeadline) (lines 227-230, 283-286)
+%     would map to tx_validity_strict_after/1 (pending-route, pre-lock FC06
+%     dispatch.clog:24; the CU-040/CU-006/CU-008 strict family for Scalus
+%     isEntirelyAfter, CLG-16), and paysAtLeast(tx, playerXPkh, amount)
+%     (lines 234-237, 290-293, helper at lines 298-305) needs amount =
+%     ownInput.resolved.value.getLovelace (line 77) - no relation reads the
+%     spent output's lovelace (the CU-011/CU-019/CU-030 own-input value
+%     gap). An existence-only tx_output(playerXPkh, _) shadow would not
+%     preserve the leg's anti-theft pin: the source pins the pot to the
+%     revealer precisely so a third party cannot redirect it (source
+%     comment, lines 231-233, 287-289), and without the amount bound a
+%     tag-plus-clock clause would let any party drain the whole pot after
+%     the deadline for a dust output to the revealer - the CU-011 RECLAIM
+%     fail-close rationale. Fail-closed.
+%   - Empty + Lose / Timeout (source lines 174-175: fail("Too early ...")):
+%     source-side rejections; the missing clauses reproduce them.
+%
+% Posture (CLG-17): the whole policy is inexpressible, so the artifact
+% takes the reject-all posture - the exported entry relation keeps its
+% tag-fact ladder and has no satisfying clause: lottery_spend/1 accepts no
+% context, and no solution rejects (LD-D1). The source validator takes no
+% deployment parameters (the spend signature carries only datum, redeemer,
+% tx info and own reference, lines 70-75), so no CLG-19.3 relocation
+% applies; no pkh/1 constant is fabricated and none occurs in the source.
+% The 32-byte preimage recommendation (source lines 62-65) is
+% documentation, not an enforced check; nothing is translated for it. The
+% inline error-string constants (lines 89, 95, 175, ...) have no message
+% channel on this surface; every rejection is ordinary clause failure.
+%
+% Net acceptance relation (CLG-17): STRICTLY STRONGER than the source -
+% a narrowing, never a widening (the CU-022 sentence family). The entry
+% accepts nothing, while the source conditionally accepts each of its four
+% actions in the matching datum state; there is no context this artifact
+% accepts that the source rejects. Missing/malformed spent data and
+% non-Spending purposes reject in both (datum.getOrFail, line 80; the
+% spending_script head family). Unlike CU-022 there is not even a
+% one-tick open-lower-bound class: no clause evaluates any clock.
+%
+% Skeleton notes (CLG-02): the four tag facts follow Scalus declaration
+% order; no selected_* dispatch clauses exist because no leg remains to
+% select (reject-all ladder, CLG-17); traversal_bound/2 is omitted because
+% no clause tests signatories and an unused bound is a located error
+% (LD-D2; the CU-040 precedent). Local helper declarations use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects the
+% locked fixture surface (style guide read-first item 1, HARNESS.md
+% baseline 2026-09-22).
+
+:- module(cu024_cardano_foundation_template_lottery_scalus, [lottery_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(lottery_datum_v1).
+
+:- plutus(v3).
+:- export_validator(lottery_spend/1).
+
+% Action constructor tags, Scalus declaration order (source lines 29-33).
+% The whole policy is fail-closed: no selected_* dispatch clause and no
+% entry clause exists, so lottery_spend/1 has no satisfying clause and
+% every spend rejects (no solution rejects, LD-D1; CLG-17 reject-all).
+:- predicate(reveal_player_one_tag/1).
+:- argument(reveal_player_one_tag/1, 1, integer, in).
+:- determinism(reveal_player_one_tag/1, semidet).
+:- predicate(reveal_player_two_tag/1).
+:- argument(reveal_player_two_tag/1, 1, integer, in).
+:- determinism(reveal_player_two_tag/1, semidet).
+:- predicate(lose_tag/1).
+:- argument(lose_tag/1, 1, integer, in).
+:- determinism(lose_tag/1, semidet).
+:- predicate(timeout_tag/1).
+:- argument(timeout_tag/1, 1, integer, in).
+:- determinism(timeout_tag/1, semidet).
+
+reveal_player_one_tag(0).
+reveal_player_two_tag(1).
+lose_tag(2).
+timeout_tag(3).

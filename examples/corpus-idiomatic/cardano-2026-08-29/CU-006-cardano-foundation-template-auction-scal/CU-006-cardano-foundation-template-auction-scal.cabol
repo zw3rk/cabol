@@ -1,0 +1,219 @@
+      * unit-id: CU-006-cardano-foundation-template-auction-scal
+      * corpus-row: CC-0006
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: auction/fullstack/scalus/Auction.scala
+      * source-sha256: 425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc
+      * license: MIT
+      * purpose: minting+spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-0006-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-006-AUCTION.
+       AUTHOR. "W2-CU-0006-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus auction
+      * template (Auction.scala, AuctionValidator). A first-price
+      * single-item English auction (Rosetta-style): one compiled
+      * script serves as both minting policy and spending validator,
+      * parameterized by a one-shot TxOutRef so each instance's
+      * policyId/script hash is unique. The minted lot NFT anchors
+      * the auction's identity and the datum carries its state.
+      *
+      * Datum (Constr 0, five positional fields; source 34-41):
+      *   0 seller           payment-key hash of the seller
+      *   1 highestBidder    Option[PubKeyHash]: Some = Constr 0
+      *                      [pkh], None = Constr 1 [] (scalus
+      *                      serializes enums by case order,
+      *                      Option.scala 14-17 of the pinned
+      *                      scalus3/scalus snapshot)
+      *   2 highestBid       current highest bid in lovelace
+      *   3 auctionEndTime   POSIX time bounding the bidding phase
+      *   4 itemId           token name of the auction NFT
+      *                      (variable-length bytes)
+      *
+      * Redeemer (Action, source 57-93): Start = Constr 0
+      * [itemId, seller, startingBid, auctionEndTime],
+      * Bid = Constr 1 [amount, bidder, inputIdx, outputIdx,
+      * refundOutputIdx], End = Constr 2 [inputIdx,
+      * sellerOutputIdx, winnerOutputIdx].
+      *
+      * State machine: mint = START (one-shot UTxO spent; seller
+      * signs; exactly one token, the itemId NFT, quantity 1; end
+      * time still ahead; starting bid positive; one script output
+      * carries the NFT and the initial inline datum; otherwise the
+      * policy only burns), then BID* before auctionEndTime
+      * (indexed input must be this script input; bidder signs;
+      * bidder != seller; strictly higher bid; continuing output at
+      * the script address with the new inline datum, the NFT and
+      * at least the bid; previous bidder refunded exactly), then
+      * END after auctionEndTime (exactly one auction NFT spent;
+      * lot to the winner — never the seller — bid to the seller
+      * in an output tagged with the script hash; unsold, the
+      * seller signs and reclaims the NFT).
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required, redeemer
+      * dispatch, START fails in spending, BID before auctionEnd,
+      * END after auctionEnd, winner != seller, seller signature
+      * when unsold.
+      *   - One LINKAGE boundary declares exactly one ScriptInfo
+      *     constructor (LD-C3: TAG 1 is the one purpose
+      *     declaration), so the source's mint purpose (START and
+      *     the burn arm) cannot share this entry; minting
+      *     invocations reject at the boundary decode. Every mint
+      *     policy check listed above is therefore not restated.
+      *   - The one-shot TxOutRef parameter is not expressible on
+      *     the locked surface (no validator-parameter construct);
+      *     it is unused in the source's spending arm and used only
+      *     by the (dropped) mint arm.
+      *   - The redeemer's payload (bidder, bid amount, indices) is
+      *     carried by three alternative constructors; no attested
+      *     LINKAGE spelling types a multi-constructor redeemer, so
+      *     REDEEMER stays opaque USAGE DATA and every
+      *     payload-driven check (bidder signature, bidder !=
+      *     seller, bid > highest, index consistency) is not
+      *     restated.
+      *   - Input, output and value introspection (indexed input
+      *     vs outRef, script-credential check, total auction NFTs
+      *     spent, continuing/refund/winner/seller output checks)
+      *     has no attested construct; those source checks are not
+      *     restated.
+      *   - The source reads its state from the spent input's
+      *     inline datum (requiring a script credential); the
+      *     artifact reads the same content from the ScriptInfo
+      *     datum view (Just exactly when the spent output carries
+      *     an inline datum). The credential half of that source
+      *     check is a gap.
+      *
+      * Time-helper mapping (CBL-27, pinned by the helper): scalus
+      * isEntirelyBefore/After reduce to strict < on the effective
+      * finite bound (Contexts.scala 253-270 of the pinned scalus
+      * snapshot; template pins scalus 0.18.2), so BID spells
+      * IS BEFORE and END spells IS AFTER.
+      *
+      * Surface compositions flagged for review: EVALUATE MATCHING
+      * applied to the declared datum sub-field HIGHEST-BIDDER
+      * (FC05's CONSTR dispatch on a declared Data item) and an
+      * EVALUATE nested in a WHEN branch (statements nest per the
+      * grammar); neither token is new.
+      *
+      * Off-chain scope note: AuctionFactory/AuctionInstance and
+      * the TxBuilder methods of the source are off-chain driver
+      * code and are not part of this on-chain translation.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind target for the Maybe highest-bidder field
+      *    (FC05 pattern: WHEN CONSTR binds rebind into DATA
+      *    DIVISION names).
+       01 WS-BIND-BIDDER.
+          05 WS-WINNER          PIC X(28).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (indexed; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (indexed; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (policy side; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe AuctionDatum]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just AuctionDatum (Constr 0, five fields)
+             03 AUCTION-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 SELLER       PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 HIGHEST-BIDDER
+                   USAGE DATA. *> Maybe pkh; tags in banner
+                04 HIGHEST-BID  USAGE INTEGER.
+                04 AUCTION-END-TIME
+                   USAGE POSIX-TIME.
+                04 ITEM-ID      USAGE DATA. *> token-name bytes
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-AUCTION.
+      *
+      *    A spending datum is required (the source fails unless
+      *    the spent auction output carries an inline datum); the
+      *    redeemer then drives the state machine.
+      *
+           IF AUCTION-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    START. The source fails unconditionally in spending:
+      *    the start logic belongs to the mint policy (dropped
+      *    gap, see banner).
+                     REJECT BECAUSE
+                         "START ACTION IS ONLY VALID FOR MINTING"
+                  WHEN CONSTR 1 ()
+      *    BID. Source also requires: the indexed input to be this
+      *    script input, the bidder's signature, bidder != seller,
+      *    a strictly higher bid, the continuing output at the
+      *    script address with the new datum, the NFT and the bid,
+      *    and the exact refund of the outbid bidder — all needing
+      *    redeemer-payload or output/value access (gaps).
+      *    Expressed: the bidding phase closes before the auction
+      *    end time.
+                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                         IS BEFORE AUCTION-END-TIME OF AUCTION-DATUM
+                  WHEN CONSTR 2 ()
+      *    END. Source also requires: exactly one auction NFT
+      *    spent (double-satisfaction guard), the winner output to
+      *    carry exactly this auction's NFT, the seller output to
+      *    carry at least the highest bid tagged with the script
+      *    hash, and — unsold — the NFT back to the signing
+      *    seller. Output/value access and the redeemer indices
+      *    are gaps; the sold/unsold split and the two signature
+      *    gates below are expressed.
+                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                         IS AFTER AUCTION-END-TIME OF AUCTION-DATUM
+                     EVALUATE MATCHING HIGHEST-BIDDER OF AUCTION-DATUM
+                        WHEN CONSTR 0 (WS-WINNER)
+      *                      Sold. Defense in depth: the winner
+      *                      can never be the seller.
+                           IF WS-WINNER IS EQUAL TO SELLER
+                               OF AUCTION-DATUM
+                              REJECT BECAUSE "WINNER CANNOT BE SELLER"
+                           END-IF
+                        WHEN CONSTR 1 ()
+      *                      No bids: the seller must sign to
+      *                      reclaim the item.
+                           VALIDATE SIGNATURE OF SELLER OF AUCTION-DATUM
+                               USING TX-INFO OF SCRIPT-CONTEXT
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "HIGHEST-BIDDER SHAPE NOT RECOGNISED"
+                     END-EVALUATE
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED AUCTION ACTION"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-006-AUCTION.

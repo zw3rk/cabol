@@ -1,0 +1,69 @@
+' unit-id: CU-152-plutus-apps-use-case-token-account
+' corpus-row: CC-0152
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
+' source-sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-0152-adabasic
+' reviewer: queued
+
+' Token account (plutus-apps use case TokenAccount.hs) -- "an account
+' that can be unlocked with a token. Whoever owns the token can spend
+' the outputs locked by the contract" (:13-16). One parameterized
+' spending validator, validate (:127-129): Account, a newtype over the
+' account's AssetClass (:69-72), is lifted into the script
+' (PlutusTx.makeLift :230; mkTypedValidatorParam :131-134), so each
+' account instance compiles against its own custody token, and the
+' datum and redeemer are both unit and both ignored (:76-78). The
+' whole on-chain policy is a single custody check: the value spent by
+' the transaction must contain at least one token of the account's
+' asset class (valueSpent txInfo `geq` accountToken account, :129;
+' accountToken = assetClassValue currency 1, :123-125).
+
+' Off-chain, pay deposits value at the script address under a unit
+' datum (payTx :144-149; pay :151-167); redeem spends all of the
+' account's outputs and pays the custody token on to a destination
+' address, handing custody to whoever ends up holding it (redeemTx
+' :169-190, destination payment at :187; redeem :192-203); newAccount
+' mints the one token through the Currency contract (:216-228);
+' balance sums the account's UTxOs (:205-214). All of that is
+' client-side tx-builder code with no on-chain counterpart on this
+' surface.
+
+' The locked AdaBasic surface exposes no transaction input or value
+' inspection (ABA-08: only Ctx.Signers and Ctx.ValidityStart are
+' sanctioned context reads) and no value containment or asset-class
+' predicate (ABA-20: value/payment predicates are pre-lock only), so
+' the custody check -- the entire policy -- cannot be spelled.
+' Accepting anyway would authorize spending the account without the
+' token, so the validator fails closed (ABA-22(b); CU-094 and CU-084
+' precedent). Net acceptance relation: strictly stronger than the
+' source -- the artifact accepts nothing; the source accepts every
+' transaction that consumes at least one of the account's tokens
+' (:129).
+
+' The Account parameter is deliberately NOT relocated into the datum:
+' its only consumer is the inexpressible custody check, the artifact
+' never reads it, and a datum field would be dead payload (ABA-24(3);
+' CU-031 wallet_script_hash and CU-094 owner/fee precedent). The
+' source datum itself is unit (:78, paid as () at :149), so there is
+' no typed decode to mirror and no datum module to name. The unit
+' redeemer needs no CASE (CU-148 precedent).
+
+CONTRACT FamilyTokenAccount
+TARGET PlutusV3
+
+VALIDATOR Account
+    SPENDING CONTEXT Ctx
+
+    ' The custody check (:129) needs the transaction's spent value
+    ' and an asset-class containment test; neither is exposed on
+    ' this surface. Fail closed rather than authorize an unverified
+    ' unlock of the account.
+    REJECT "token custody cannot be verified"
+END VALIDATOR
+END CONTRACT

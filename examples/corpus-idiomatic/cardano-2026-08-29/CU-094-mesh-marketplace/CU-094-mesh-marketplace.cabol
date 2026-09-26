@@ -1,0 +1,164 @@
+      * unit-id: CU-094-mesh-marketplace
+      * corpus-row: CC-0094
+      * source-repo: MeshJS/mesh
+      * source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+      * source-path: packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak
+      * source-sha256: b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-0094-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-094-MESH-MARKETPLACE.
+       AUTHOR. "W2-CU-0094-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the MeshJS mesh marketplace
+      * validator (validators/marketplace.ak, validator
+      * marketplace(owner: Address, fee_percentage_basis_point:
+      * Int), spend purpose): a fixed-price listing escrow. The
+      * listing datum carries the seller address, the price in
+      * lovelace, and the sale asset's policy id and token name.
+      *
+      * Datum MarketplaceDatum (Constr 0, four positional fields):
+      *   0 seller    Address; the Close leg needs its payment
+      *               key hash
+      *   1 price     lovelace price (Int)
+      *   2 policy    sale asset policy id (ByteArray, carried
+      *               only; unused by the on-chain policy)
+      *   3 tokenName sale asset name (ByteArray, carried only;
+      *               unused by the on-chain policy)
+      *
+      * Redeemer: Buy = Constr 0 [] | Close = Constr 1 [].
+      *
+      * Source policy, Buy: the spending input is located by its
+      * output reference (expect Some(own_input) = find_input;
+      * on-chain always present); exactly one input may come from
+      * the script's own address (inputs_at == [_]); the outputs
+      * to the seller must total at least price plus the
+      * purchased input's lovelace (get_all_value_to(datum.seller)
+      * |> value_geq(from_lovelace(price + lovelace_of(own
+      * value)))); and the outputs to the owner parameter must
+      * total at least price * fee_percentage_basis_point /
+      * 10000. All three conditions must hold.
+      * Source policy, Close: the seller address's payment key
+      * hash (address_pub_key; expect makes a script payment
+      * credential reject) must have signed
+      * (key_signed(tx.extra_signatories, pub_key)).
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required, redeemer
+      * dispatch, and the seller-signed Close leg.
+      *   - Transaction inputs and outputs (TxInfo fields 0 and 2)
+      *     stay opaque: the locked surface has no spelling for a
+      *     dynamic list of structured input/output records, no
+      *     value-map introspection or lovelace extraction, no
+      *     whole-address structural equality, and no runtime list
+      *     count (CBL-25), so find_input, inputs_at,
+      *     get_all_value_to/value_geq and the price/fee
+      *     arithmetic cannot be restated.
+      *   - The validator parameters owner (Address) and
+      *     fee_percentage_basis_point (Int) feed only the fee leg
+      *     of Buy; datum relocation would change the encoding
+      *     (extra fields reject) and the trust model, so they are
+      *     not declared.
+      *   - Posture (CBL-28): the Buy leg cannot be expressed and
+      *     accepting it would authorize an unverified sale, so
+      *     Buy fails closed. Net acceptance relation: strictly
+      *     stronger than the source. Every transaction accepted
+      *     here (a VerificationKey-seller listing closed by the
+      *     seller's signature) is accepted by the source, while
+      *     every Buy, and every script-payment-credential-seller
+      *     listing (which the source's Buy path tolerates but
+      *     which decodes only as VerificationKey here), rejects.
+      *     The source's else(_) { fail } fallback for
+      *     non-spending purposes is expressed by the TAG 1
+      *     purpose declaration itself.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own-input; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (payment; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * Buy = Constr 0 [] | Close = Constr 1 []
+      * SpendingScript = Constr 1 [TxOutRef, Maybe MarketplaceDatum]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just MarketplaceDatum (Constr 0)
+             03 MARKETPLACE-DATUM  USAGE DATA TAG 0 OPTIONAL.
+      * Address = Constr 0 [PaymentCredential, Maybe StakingCredential]
+      * only the VerificationKey payment credential decodes here
+      * (the Script alternative, Constr 1, rejects at decode,
+      * where the source's address_pub_key expect fails)
+                04 SELLER             USAGE DATA TAG 0.
+                   05 SELLER-CREDENTIAL USAGE DATA TAG 0.
+                      06 SELLER-PKH
+                         PIC X(28) USAGE PAYMENT-KEY-HASH.
+      * stake credential unused — any Maybe shape accepted
+                   05 SELLER-STAKE    USAGE DATA.
+                04 PRICE              USAGE INTEGER.
+                04 SALE-POLICY        USAGE DATA. *> policy id (unused)
+                04 TOKEN-NAME         USAGE DATA. *> asset name (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-MARKETPLACE.
+      *
+      *    A spending datum is required; the redeemer then picks
+      *    the action (Aiken: fn spend(datum, redeemer, ...)).
+      *
+           IF MARKETPLACE-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    Buy. Source locates the spending input, requires
+      *    exactly one script-address input, proceeds to the
+      *    seller of at least price plus the purchased input's
+      *    lovelace, and a fee to the owner parameter of at least
+      *    price * fee_percentage_basis_point / 10000. Inputs,
+      *    outputs, value introspection and runtime list counts
+      *    are gaps (see banner); accepting this leg unverified
+      *    would authorize an unverified sale, so Buy fails
+      *    closed.
+                     REJECT BECAUSE
+                        "BUY PAYMENT VERIFICATION NOT EXPRESSIBLE"
+                  WHEN CONSTR 1 ()
+      *    Close. The seller payment key must have signed
+      *    (source: address_pub_key then key_signed over
+      *    tx.extra_signatories).
+                     VALIDATE SIGNATURE OF SELLER-PKH OF SELLER
+                         OF MARKETPLACE-DATUM
+                         USING TX-INFO OF SCRIPT-CONTEXT
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED MARKETPLACE REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-094-MESH-MARKETPLACE.

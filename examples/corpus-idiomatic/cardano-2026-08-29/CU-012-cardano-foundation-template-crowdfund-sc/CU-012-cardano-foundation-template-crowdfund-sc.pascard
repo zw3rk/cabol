@@ -1,0 +1,119 @@
+(**
+   unit-id: CU-012-cardano-foundation-template-crowdfund-sc
+   corpus-row: CC-0012
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: crowdfund/fullstack/scalus/Crowdfunding.scala
+   source-sha256: b5e1b0d12b8be1038a7445418383b46651c89c9d18d5155b1
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-0012-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Goal-based crowdfund (Cardano Foundation template, Scalus) under the
+   locked PasCard surface, spending purpose, shell 2 of style-guide
+   PAS-17 (CU-011 sibling shape; CU-008 Scalus shape). The source is
+   multi-script: one validator compiling a spend entry (the
+   Donate/Withdraw/Reclaim campaign state machine) together with a
+   campaign-NFT mint entry (Crowdfunding.scala:674), plus a separate
+   campaign-id-parameterized donation-token minting policy
+   (Crowdfunding.scala:153); this single-file artifact keeps the spend
+   entry and its redeemer ABI in source constructor order
+   Create/Donate/Withdraw/Reclaim (Constr 0/1/2/3, PAS-18) - unlike the
+   Aiken sibling CU-011, whose enum has no Create constructor, so wire
+   positions here are shifted by one relative to that unit.
+
+   Campaign parameters are datum-resident in this source (CampaignDatum,
+   Crowdfunding.scala:33-39), so goal/recipient/deadline are read from
+   the typed implicit Datum binding rather than relocated to placeholder
+   consts (the CU-011 contrast; PAS-21(3) relocation not needed).
+   Expressed in Withdraw: the validity lower bound strictly after the
+   datum deadline (source isEntirelyAfter, Crowdfunding.scala:444 - the
+   whole range after t reduces to the strict effective-lower-bound
+   fence; spelled StartsAfter, PAS-16 strict family; CU-006 mapped this
+   Scalus helper identically), the goal gate as a two-field integer
+   comparison total_sum >= goal (source :450; >= is the one evidenced
+   comparison operator, FC03:6 / PAS-15(11) - no two-datum-field
+   comparison exists in either register, so this line is disclosed for
+   senior review: dropping it degrades to the CU-011 shape), and the
+   recipient signature (:456). Expressed in Reclaim: the shared
+   isEntirelyAfter deadline fence (:518).
+
+   Create-as-spend unconditionally fails in the source (:363-364); with
+   no reject statement on this surface (PAS-15(4)) the branch is kept
+   for its wire position and accepts - a recorded deviation, not a
+   silence (CU-006 Start precedent). Donate and Reclaim carry only the
+   fences named above and otherwise accept: every remaining source leg
+   reads redeemer payloads (PAS-13), other inputs/outputs by index and
+   their datums, lovelace amounts (PAS-15(12)), or mint quantities, or
+   needs arithmetic, folds, or list ordering/distinctness
+   (PAS-15(6)/(7)/(11)) - none expressible; the mint-quantity legs are
+   not approximated with MintsExactlyOne(), which would forbid
+   source-legal co-minting under other policies (silent tightening).
+   The Donate before-deadline fence is the upper-bound mirror
+   isEntirelyBefore (:377) - no upper-bound helper is evidenced
+   (PAS-10) - and Reclaim's goal-not-reached gate needs < (:524), for
+   which only >= is evidenced (PAS-15(11)); both are recorded
+   capability gaps. Net acceptance relation against the source: the
+   artifact is strictly weaker on every branch as written (fail-open on
+   the dropped legs; no branch is stronger - each kept require is a
+   conjunct of the source's own branch condition).
+
+   The CampaignDatum record preserves source field order
+   (Crowdfunding.scala:33-39); PubKeyHash maps to PaymentKeyHash
+   (recorded nominal coarsening, CU-008 precedent) and PosixTime to
+   Integer (PAS-15(10)); the PolicyId donation_policy_id field is
+   omitted - no byte-string field type is evidenced (PAS-04; CU-006
+   itemId precedent); withdrawn is declared but never dereferenced here
+   (its source uses are the inexpressible continuing-output checks;
+   CU-008 player2 precedent). The source's inline-OutputDatum
+   requirement (:184-186) is absorbed into the typed Datum binding; the
+   inline-vs-hashed distinction is not expressible (CU-040 record).
+   require(<msg>) error strings are dropped (a failed require aborts
+   silently; no reject channel, PAS-07). Unmapped as capability gaps or
+   one-artifact scope: the campaign-NFT mint entry (:674-776 -
+   recipient-signed create, positive goal, future-deadline upper fence
+   (:704), blake2b_256 campaign-id derivation (:714) - no such hash
+   family on this surface, PAS-13; NFT quantity and single-token-type
+   checks; open burn branch), the DonationMintingPolicy script
+   (:143-245 - per-donation token mint/burn bound to the campaign
+   UTxO, empty token name, campaign-id script parameter), and the
+   off-chain Contract/blueprint scaffolding (:784-817, no
+   host-language code, A7). One program per file (PAS-01) and one
+   artifact per lane; a minting-purpose rendering cannot share this
+   file.
+*)
+
+program CardanoFoundationTemplateCrowdfundScal;
+params Context
+purpose spending
+type CampaignDatum record
+  total_sum: Integer;
+  goal: Integer;
+  recipient: PaymentKeyHash;
+  deadline: Integer;
+  withdrawn: Integer;
+end;
+type CrowdfundAction = (Create, Donate, Withdraw, Reclaim);
+begin
+  case Context.Redeemer of
+  Create: begin
+    accept
+  end;
+  Donate: begin
+    accept
+  end;
+  Withdraw: begin
+    require Context.Validity.StartsAfter(Datum.deadline);
+    require Datum.total_sum >= Datum.goal;
+    require Context.Tx.SignedBy(Datum.recipient);
+    accept
+  end;
+  Reclaim: begin
+    require Context.Validity.StartsAfter(Datum.deadline);
+    accept
+  end
+  end
+end.

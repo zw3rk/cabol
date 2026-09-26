@@ -1,0 +1,118 @@
+' unit-id: CU-136-plutus-apps-use-case-crowdfunding
+' corpus-row: CC-0136
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+' source-sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-0136-adabasic
+' reviewer: queued
+
+' Fully parallel crowdfunding (plutus-apps use case Crowdfunding.hs):
+' one script UTxO per contribution. The on-chain datum is the
+' contributor's payment key hash (Crowdfunding.hs:137) and the
+' redeemer is CampaignAction = Collect | Refund (:99,136);
+' mkValidator (:162-175) dispatches to validRefund (:146-152) and
+' validCollection (:154-160).
+'
+' The validator is parameterized by Campaign {campaignDeadline,
+' campaignCollectionDeadline, campaignOwner} (:83-93, lifted at :93),
+' applied with PlutusTx.applyCode so the campaign is part of the
+' script address (:163-169). This surface has no script-parameter or
+' constant-literal construct, so the three fields relocate into the
+' decoded datum (campaign default, ABA-24(3), the CU-154/CU-135
+' pattern) and the bare key-hash datum becomes a four-field flat
+' record: Contributor plus Deadline, CollectionDeadline, Owner.
+' Trust-model change: parameter selection moves to output-datum
+' configuration -- a contribution writes the campaign terms into its
+' own datum where the source pinned them at script-hash time. The
+' only accepting arm refunds a UTxO to its own declared contributor
+' after its own declared collection deadline, and the collect arm
+' fails closed, so the relocation cannot reach another party's
+' funds.
+'
+' REFUND (dispatch :171-173, validRefund :146-152) is fully
+' expressible. The whole validity range inside Interval.from
+' collectionDeadline (:130-132,150) is the inclusive >= family on
+' Ctx.ValidityStart (LD-A3 bound normalization; ABA-21; the CU-112
+' and CU-154 precedent for this same helper family in this repo),
+' and V2.txSignedBy contributor (:152) is IN Ctx.Signers (ABA-15).
+' Both legs then ACCEPT: the one arm this surface expresses
+' completely.
+'
+' COLLECT (dispatch :171-175, validCollection :154-160) keeps its
+' expressible regime legs: the owner signature (:160) and the lower
+' fence of the closed interval [campaignDeadline,
+' campaignCollectionDeadline] (:124-127,158). The upper fence rides
+' the validity upper bound, which has no locked spelling (LD-A3
+' exposes only Ctx.ValidityStart; ABA-20, the CU-135 upper-fence
+' gap), and without it an owner-signed spend could drain the pot
+' after the collection deadline -- exactly when the contributors'
+' refunds open. Accepting on the kept legs would authorize that
+' forbidden transition, so the arm fails closed (ABA-22 rung b; the
+' CU-012 Withdraw/Reclaim posture).
+'
+' The contribute endpoint (contribution payment :203-212, refund
+' claim :214-230), the scheduleCollection endpoint (:235-254), the
+' theCampaign sample parameters (:192-197) and the emulator traces
+' (:258-279) are off-chain client code with no on-chain counterpart
+' on this surface.
+'
+' Net acceptance relation: on the refund arm the artifact is neither
+' weaker nor stronger than the source, apart from the pinned
+' one-millisecond open-lower-bound band (where the source's
+' containment is strict and the Ctx.ValidityStart reading is
+' inclusive) and the datum-instance change above; on the collect arm
+' the artifact accepts nothing the source accepts, so it is strictly
+' stronger there; overall neither weaker nor stronger.
+'
+' Schema note: USES CampaignV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base), named for the source's lifted parameter record
+' Campaign and deliberately distinct from sibling CU-011's
+' CrowdfundDatumV1 and CU-012's CampaignDatumV1. The record carries
+' Contributor plus the relocated Deadline, CollectionDeadline and
+' Owner; no in-file type declarations exist on this surface
+' (ABA-20).
+
+CONTRACT FamilyPlutusAppsCrowdfunding
+TARGET PlutusV3
+USES CampaignV1
+
+VALIDATOR Crowdfunding
+    SPENDING CONTEXT Ctx
+    ' Decode the contribution record once; a missing or malformed
+    ' datum rejects here, as the source's untyped key-hash decode
+    ' does (:137).
+    DIM CampaignDatum AS Campaign = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Refund
+            ' Source: validRefund (Crowdfunding.hs:146-152). Gate
+            ' order is acceptance-neutral (a conjunction); fixture
+            ' idiom signs first.
+            REQUIRE CampaignDatum.Contributor IN Ctx.Signers
+            ' Interval.from collectionDeadline containment
+            ' (:130-132,150): closed lower bound, the inclusive >=
+            ' family.
+            REQUIRE Ctx.ValidityStart >= CampaignDatum.CollectionDeadline
+            ACCEPT
+        CASE Collect
+            ' Source: validCollection (Crowdfunding.hs:154-160).
+            ' Expressible regime legs, fixture sign-first order.
+            REQUIRE CampaignDatum.Owner IN Ctx.Signers
+            ' Lower fence of the closed [deadline,
+            ' collectionDeadline] window (:124-127,158); the upper
+            ' fence is inexpressible (see the provenance notes).
+            REQUIRE Ctx.ValidityStart >= CampaignDatum.Deadline
+            REJECT "collection cannot be verified"
+        CASE ELSE
+            ' The source's untyped redeemer decode fails on any
+            ' other data (CampaignAction, :99,136).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

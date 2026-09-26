@@ -1,0 +1,67 @@
+# LIMITATIONS — CU-105-opshin-example-marketplace
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## adabasic
+
+- Buy leg fail-closed: check_paid (some output paying >= price lovelace to vendor address) is inexpressible — no output iteration, value predicate, or address comparison; artifact rejects all buys including correctly paid ones (strictly stronger on this leg).
+- check_single_utxo_spent (exactly one contract-UTxO input) is inexpressible (no input iteration/counting, no own-address projection); Unlist accepts without the anti-double-spend guard (strictly weaker on this leg).
+- check_integrity(redeemer) has no equivalent; CASE ELSE constructor dispatch rejects malformed/unknown redeemers instead.
+- check_integrity(datum) is approximated by the typed DIM decode (missing/malformed datum rejects at DIM); recursive OpShin schema-integrity parity is not claimed.
+- USES ListingDatumV1 is a campaign datum-module stand-in with no resolvable schema product at this base (fixture VestingDatumV1 parity); controller owns schema provisioning.
+- Datum fields Price and Vendor are decoded but never read — their only consumer, check_paid, is the fail-closed leg.
+- Parse route not run by this lane (forbidden by the work order); artifact verifies via checklist A5/A6 accepted-pending-route, controller-owned.
+- Source helper functions are inlined as comments + single statements; no functions/loops/constants exist on the locked surface (ABA-13/ABA-16/ABA-20) and none were invented.
+
+Lane uncertainties for the reviewer: Parse route NOT run — the work order forbids running parsers/builds; the controller owns verification. Locked-surface forms (TARGET/USES/DIM/SELECT CASE/Ctx projections) are accepted-pending-route per checklist A5/A6; every form is fixture/authority-sanctioned (self-checked by token census this session). USES ListingDatumV1 has no resolvable schema product at base — same parity status as the fixture's own VestingDatumV1 (CU-021 C15 grep); schema provisioning is controller-owned. Posture judgment call for the reviewer: the Unlist leg is expressed faithfully but lacks the source's single-contract-UTxO guard (inexpressible), so the net relation is neither weaker nor stronger overall; a reviewer preferring reject-all (ABA-22) would tighten it further. Net relation is stated in the artifact header comments.
+
+## cabol
+
+- check_paid inexpressible: TxInfo outputs opaque (no dynamic structured-list spelling, no value-map/lovelace introspection, no whole-address equality; CBL-25) - Buy leg fails closed (CBL-28 rung b) where source accepts a paying tx
+- check_single_utxo_spent inexpressible (no runtime list count, no address equality) - guard lost on both legs; Unlist accepts multi-own-UTxO spends the source rejects
+- Net acceptance relation: neither weaker nor stronger overall; Buy strictly stronger; Unlist exact modulo the lost count==1 guard
+- No time policy in source, so TIME-RANGE is declared FILLER (unused), unlike LOCK/CU-112
+- Banner line 6 (source-sha256) exceeds col 72 (comment-only; identical in accepted siblings CU-094:6 and CU-111:6)
+- Parser/build deliberately not run by this lane; controller owns verification
+
+Lane uncertainties for the reviewer: VENDOR is typed to the Address shape (TAG 0, two opaque children) but not to a credential alternative: the source's check_integrity checks only constructor id + exact fields and check_paid compares whole addresses, so decode-time behavior matches; if review prefers fully opaque vendor, it is a one-line change. The net-acceptance claim assumes VALIDATE SIGNATURE is exact signatory-list membership (Phase 8 LD-C3). The lost single-own-UTxO guard applies to both legs but is masked on Buy by the fail-closed reject. No parser/build was run (lane interlock); locked-surface forms are expected pending-route per style guide A6, so parse status is unverified here.
+
+## cardalog
+
+- check_single_utxo_spent (source 41-47, applied to both legs at line 68) is inexpressible: no own-address or input-enumeration relation on the locked surface (CU-094 precedent) - dropped, recorded gap (CLG-15).
+- Buy's check_paid (source 32-38: some single output >= price lovelace to the vendor address) is inexpressible: no output/value relation or aggregate attested on the locked surface - dropped, recorded gap (CLG-15).
+- Net acceptance relation (CLG-17): weaker than the source - strict superset on both legs; Buy accepts tag+datum only, Unlist adds the owner signature but still drops the single-UTxO precondition.
+- Redeemer tag dispatch over tx_redeemer_constr + tag facts is the FC05/FC06 idiom, pending-route on the locked surface (CLG-15); artifact is accepted-pending-route (A6).
+- Datum module listing_datum_v1 is not a resolvable product at the base commit; the datum schema is carried by the import and the clause-head pattern only (CLG-15, A6).
+- Vendor typed as address (whole-address equality, source line 36), not reduced to a payment key hash; the surface exposes no address-consuming relation, so Vendor stays a named ignore - no silent retyping.
+- check_integrity (source 59, 61) maps to schema tag/arity/field checks over the decoded head; integrity of datum content beyond decoded fields has no counterpart (LD-D1 opaque-field residual).
+- No route/parse check run by this lane (forbidden); controller verification pending - reviewer token left 'queued' per CLG-19.
+
+Lane uncertainties for the reviewer: Provenance verified this session: `shasum -a 256` output equals the ask's value; source read in full; opshin prelude.py:72,164 and std/integrity.py:8-18 read for line cites. No parser/compiler/route check was run - forbidden for this lane (controller verifies); per the HARNESS baseline the current route rejects locked forms, so the artifact ships accepted-pending-route (A6), like CU-094/CU-112. listing_datum_v1's module/constructor spelling follows the sibling <datum>_v1 convention (vesting_params_v1, marketplace_datum_v1); the resolvable product is the controller's concern. Vendor is typed as a full address because the source compares whole-address equality (line 36); if the controller's datum product reduces addresses to payment keys, that is a trust-model change to record there.
+
+## karda
+
+- Redeemer dispatch (Buy/Unlist, marketplace.py:70-75) inexpressible (KRD-15(4)); the Unlist signer leg is stated redeemer-blind (CU-021/CU-011 disposition), so Buy loses its anonymity and Unlist carries no payment leg.
+- check_paid dropped (marketplace.py:32-38,71): tx.outputs traversal, output-address equality, and lovelace lookup are unsanctioned views (KRD-15(5)) — net relation stronger here: no anonymous source-valid Buy can spend.
+- check_single_utxo_spent dropped (marketplace.py:41-47,68): tx.inputs traversal and own-address resolution are unsanctioned views (KRD-15(5)) — net relation weaker here: an owner-signed spend unlocking multiple contract UTxOs is admitted.
+- check_integrity(redeemer) (:61) and the Wrong-redeemer else (:75) dropped — no redeemer view (KRD-15(6)); malformed redeemer tags go unchecked.
+- check_integrity(datum) (:59) approximated by the combinator's nominal constrType decode; opshin's recursive integrity nuance beyond tag/arity/field-type is unenforced.
+- Datum-module field spellings: price as bare arbitrary-precision integer and vendor as address-union constructor have no attested locked constrType spelling; the module record owns both (CU-006/CU-011 convention) — recorded gap, not invented artifact syntax.
+- require message keeps the constant prefix of check_owner_signed's f-string (:50-53); the interpolated hash echo is host formatting, not reproduced (deviation).
+- Net acceptance relation against the source: neither weaker nor stronger (weaker on multi-own-UTxO owner-signed spends and datum-integrity nuance; stronger on anonymous buys and malformed redeemer tags) — stated per KRD-17.
+- Route check not run: the ask forbids running parsers/compilers; per the style guide's Verification note `dune exec karda -- check` rejects the locked surface at the campaign base commit, so the artifact is accepted-pending-route (A6) — the controller verifies at the wave integration gate.
+
+Lane uncertainties for the reviewer: ListingDatumV1 is described in the header and imported by name, resolved 'from the installed module set like the fixture's VestingDatumV1' per the adjudicated convention; whether the product datum library carries that module, and the exact spellings its record owns for the bare-integer (price) and address-union (vendor) fields, are decided at module-authoring time outside this lane. opshin's check_integrity residue beyond a nominal tag/arity/field-type decode is approximated, not proven equivalent. Soundness of the redeemer-blind render rests on the source arms sharing no contradicting fence and the Unlist path admitting every owner-signed single-UTxO spend — argued from the read source, not machine-checked (no semantic-equivalence claims made). W2 siblings cited (CU-006/CU-011/CU-018) are in-flight and unreviewed; conventions were cross-checked against accepted W1 artifacts (CU-021/CU-111/CU-112/CU-001) and the style guide.
+
+## pascard
+
+- check_single_utxo_spent — exactly one spent input at the script's own address, applied unconditionally before dispatch (marketplace.py:41-47,68) — is inexpressible: input enumeration, counting, and own-address resolution (resolve_spent_utxo :65) have no form on this surface (PAS-15(6)); identical gap recorded in CU-094.
+- Net acceptance relation (PAS-19): strictly weaker than the source — the shared single-contract-UTxO guard is dropped on both branches (fail-open there); each kept require is a conjunct of the source's own branch condition, so nothing the source accepts is rejected.
+- vendor: Address narrowed to PaymentKeyHash (no Address field type, PAS-15(10); CU-094 precedent): full-address equality (payment + optional staking credential) becomes payment-credential matching via ValuePaidToAtLeast.
+- check_paid's per-output lovelace-bucket scan (value.get(b'').get(b'') >= price) maps to the pinned ValuePaidToAtLeast predicate; bucket-specificity and per-output aggregation are the predicate's pinned semantics.
+- assert message strings dropped (no reject-with-message form, PAS-15(4)/PAS-07); a failed require aborts silently.
+- check_integrity(datum)/check_integrity(redeemer) are expressed as the surface's typed record/enum decoding rather than separate statements (CU-112 precedent).
+
+Lane uncertainties for the reviewer: ValuePaidToAtLeast's pinned aggregation (per-output vs summed) versus the source's per-output lovelace-bucket scan is the one semantic seam; the mapping follows accepted CU-094 and is flagged for senior review. vendor-as-PaymentKeyHash matches only the payment credential of the source Address; no full-Address form exists on this surface. Parse gate not run (forbidden here — controller verifies per A5/A6); conformance rests on form-equivalence with accepted shell-2 case-dispatch artifacts (CU-012:89-119, CU-204:68-89) and FC05 vault:15-26. A sibling .cabol artifact exists in the unit directory from the parallel cabol lane; untouched by this lane.
