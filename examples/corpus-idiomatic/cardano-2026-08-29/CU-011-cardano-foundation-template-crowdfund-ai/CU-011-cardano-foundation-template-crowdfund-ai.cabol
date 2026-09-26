@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-0011-cabol
+      * lane: w2-cu-011-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-011-CROWDFUND.
-       AUTHOR. "W2-CU-0011-CABOL".
+       AUTHOR. "W2-CU-011-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the Cardano Foundation Aiken

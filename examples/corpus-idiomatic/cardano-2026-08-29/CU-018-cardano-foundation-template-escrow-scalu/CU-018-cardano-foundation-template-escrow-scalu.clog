@@ -8,7 +8,7 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-24
-% lane: w2-cu-0018-cardalog
+% lane: w2-cu-018-cardalog
 % reviewer: queued
 %
 % Escrow (source EscrowValidator.scala, docstring lines 33-42): a secure

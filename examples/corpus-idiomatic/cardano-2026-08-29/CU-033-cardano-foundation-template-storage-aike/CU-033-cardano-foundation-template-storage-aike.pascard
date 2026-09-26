@@ -9,7 +9,7 @@
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-24
-   lane: w2-cu-0033-pascard
+   lane: w2-cu-033-pascard
    reviewer: queued
 
    Append-only audit registry (Cardano Foundation Aiken template) under

@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-0149-cabol
+      * lane: w2-cu-149-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-149-SEALED-BID-AUCTION.
-       AUTHOR. "W2-CU-0149-CABOL".
+       AUTHOR. "W2-CU-149-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the plutus-apps use-case sealed-bid

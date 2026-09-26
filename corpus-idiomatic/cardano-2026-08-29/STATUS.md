@@ -54,6 +54,25 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 - Fixture + corpus digest re-verification: all 11 pinned digests match exactly.
 - Registry <-> filesystem reconciliation: 170/170 artifacts exist and hash-match coverage.jsonl.
 
+## Stage 3 — W2 wave (T-19..T-21) — COMPLETE 2026-09-26
+
+- T-19 selection: 24 stateful-spending units (commit `45887376e`), calibration CU-018.
+- T-12 authoring: 120/120 lanes (commit `908fdbacc`), zero provenance stops; work-order defects
+  from W1 fixed at source (date 2026-09-24, unit-based lane ids from the start).
+- T-13 gates: 98 pre-lock rejections / 22 parse-clean; 120/120 A1 headers verified first pass.
+- T-14 reviews (round 1, **Kimi K3 first wave**, moonshot-kimi/k3): 81 ACCEPT / 39 REVISE /
+  0 REJECT (`c7aa7641c`). New defect classes caught: CardaLog LD-D3 in/out mode errors,
+  PasCard reserved words (`Accept`, `threshold`), datum wire-ABI position shifts, half-open vs
+  closed interval readings.
+- Revise round 1 (L-5): all 39 corrected, 31 LIMITATIONS sections updated, gates re-run —
+  7 became parse-clean (`811403f23`).
+- Round 2 (FINAL, Kimi K3): **39 ACCEPT / 0 REVISE / 0 REJECT** — every round-1 correction
+  verified applied against the round-1 dossier pins (`8954a2260` lineage).
+- T-22-style gate: 111 W2 artifacts header-normalized (zero-padding sweep), full W2 re-parse
+  sweep (23 parse-clean / 97 pending-route), all 11 digests match, reconciliation clean.
+- **W2 final tally: 120/120 accepted** — campaign total: **290/290 accepted** (56 parse-clean /
+  234 accepted-pending-route), review-log 409 rows.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five

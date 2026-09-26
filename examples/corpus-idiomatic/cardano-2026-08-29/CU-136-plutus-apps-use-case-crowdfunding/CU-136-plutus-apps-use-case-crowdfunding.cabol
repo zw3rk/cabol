@@ -8,7 +8,7 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-0136-cabol
+      * lane: w2-cu-136-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
       *
       * CABOL implementation of the plutus-apps Crowdfunding use
@@ -95,7 +95,7 @@
       *
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-136-CROWDFUNDING.
-       AUTHOR. "W2-CU-0136-CABOL".
+       AUTHOR. "W2-CU-136-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
        ENVIRONMENT DIVISION.

@@ -8,7 +8,7 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-24
-' lane: w2-cu-0023-adabasic
+' lane: w2-cu-023-adabasic
 ' reviewer: queued
 
 ' Commit-reveal two-player lottery (Cardano Foundation Aiken

@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-0212-cabol
+      * lane: w2-cu-212-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-212-PEBBLE-ESCROW.
-       AUTHOR. "W2-CU-0212-CABOL".
+       AUTHOR. "W2-CU-212-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the Pebble two-party escrow

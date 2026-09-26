@@ -51,7 +51,7 @@
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-24
-    lane: w2-cu-0018-pascard
+    lane: w2-cu-018-pascard
     reviewer: queued *)
 
 program CardanoFoundationTemplateEscrowScalu;

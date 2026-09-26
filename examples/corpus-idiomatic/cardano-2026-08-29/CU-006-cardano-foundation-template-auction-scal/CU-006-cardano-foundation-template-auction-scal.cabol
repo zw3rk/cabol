@@ -8,11 +8,11 @@
       * purpose: minting+spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-0006-cabol
+      * lane: w2-cu-006-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-006-AUCTION.
-       AUTHOR. "W2-CU-0006-CABOL".
+       AUTHOR. "W2-CU-006-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the Cardano Foundation Scalus auction

@@ -9,7 +9,7 @@
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-24
-   lane: w2-cu-0047-pascard
+   lane: w2-cu-047-pascard
    reviewer: queued
 
    JPG Store v3 NFT marketplace ask/listing validator (Aiken spend

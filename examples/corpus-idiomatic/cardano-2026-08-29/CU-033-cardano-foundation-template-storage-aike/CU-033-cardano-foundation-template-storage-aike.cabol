@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-0033-cabol
+      * lane: w2-cu-033-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-033-STORAGE.
-       AUTHOR. "W2-CU-0033-CABOL".
+       AUTHOR. "W2-CU-033-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the Cardano Foundation Aiken storage

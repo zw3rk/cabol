@@ -8,11 +8,11 @@
       * purpose: minting+spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-0007-cabol
+      * lane: w2-cu-007-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-007-BET.
-       AUTHOR. "W2-CU-0007-CABOL".
+       AUTHOR. "W2-CU-007-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the Cardano Foundation Aiken bet

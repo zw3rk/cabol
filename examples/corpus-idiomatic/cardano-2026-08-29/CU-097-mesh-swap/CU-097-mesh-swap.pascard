@@ -9,7 +9,7 @@
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-24
-   lane: w2-cu-0097-pascard
+   lane: w2-cu-097-pascard
    reviewer: queued
 
    MeshJS mesh swap validator (Aiken spend validator, workspace v2) under

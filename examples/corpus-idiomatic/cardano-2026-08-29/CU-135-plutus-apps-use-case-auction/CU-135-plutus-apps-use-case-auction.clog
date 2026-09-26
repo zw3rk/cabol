@@ -8,7 +8,7 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-26
-% lane: w2-cu-0135-cardalog
+% lane: w2-cu-135-cardalog
 % reviewer: queued
 %
 % plutus-apps use-case auction (source Auction.hs): a first-price English

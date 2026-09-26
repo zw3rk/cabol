@@ -8,7 +8,7 @@
 % purpose: minting+spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-24
-% lane: w2-cu-0008-cardalog
+% lane: w2-cu-008-cardalog
 % reviewer: queued
 %
 % Bet (source BettingValidator.scala): a two-player betting game - player1
