@@ -1,0 +1,30 @@
+# SHA256SUMS — W2 round-1 senior review, cell CU-106-opshin-example-micropayments x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; dispatch date 2026-09-22 (session ran 2026-09-26 host time)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc72c54f25a4438a6d71754546eabaf98
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl / units.jsonl pinned as READ ONLY (audited for header<->ledger consistency per ABA-24(2) and the W1/pilot precedent); integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT; a6_confirmed true; recommended recording: accepted-pending-route) ---
+39c9a7eec11e5e928fb1a3e0b1e67d841f72e8178cbc42dd64ce62d66cb6ca4c  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md + units.jsonl) ---
+907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/micropayments.py
+# --- corpus license (READ ONLY; MIT text verified head -5) ---
+85ab9e9e0cf3b2b1238e5ac4ed0374be865d123510958878375445dbcc99291f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/LICENSE.txt
+# --- unit companions as reviewed (audited, not credited as proof) ---
+b6cb998365f1f67842dcebd0560787a48ab1e5704946b3b9e4636a52c2152532  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/SOURCE.md
+9c31907b9e749a075ae8ed8dc5697af40daa49d68d5030751fc635897ce4751c  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/LIMITATIONS.md
+3bcf31657dd0669e77c58aebb81489980cc476aed2a03ae763f9d2fd578822b1  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+36346eaa4a04dd1cd513b1e76438dd4517496dc3d0bf4adb751a3087b9335d74  lode/language-family/corpus-translation-2026-09-17/waves/W2-selection.md
+# --- precedent artifacts cited (CU-017 accepted reject-all ladder + header layout + USES convention, ABA-22 DO; CU-112 accepted USES VestingDatumV1 convention) ---
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+bc1b2fd9cf8a8982e98448cd542829e2d774cfffc4a0b899eee540fdcf290ba1  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.abas
+# --- campaign ledgers as read (READ ONLY) ---
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+# --- this dossier ---
+97ba28ae0501b21e67b0ad263f57e007db206f293f149367a85ca0b41693598a  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-106-opshin-example-micropayments-adabasic/REVIEW.md

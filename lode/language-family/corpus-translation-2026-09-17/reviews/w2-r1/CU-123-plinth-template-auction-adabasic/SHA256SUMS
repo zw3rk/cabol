@@ -1,0 +1,35 @@
+# SHA256SUMS — W2 round-1 senior review, cell CU-123-plinth-template-auction x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; dossier date token 2026-09-22 per the ask; executed 2026-09-26
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl / units.jsonl were pinned as READ ONLY (header/ledger consistency checks); no ledger was modified. Integration may rewrite ledgers after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT; a6_confirmed true; recommended recording: accepted-pending-route) ---
+e890d8dc2b545e652b8adda19a1100c4759531d4d09956f79e77b331473b1b05  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches the ask's expected value + header + SOURCE.md + units.jsonl) ---
+c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plinth-template/af68a89b968f/template/src/AuctionValidator.hs
+43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plinth-template/af68a89b968f/LICENSE.md
+# --- unit companions as reviewed (audited, not credited as proof) ---
+9f79b344a37693f29f2415ed4867da4db9622e7cef024d3eb0bf36c7c743306f  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/SOURCE.md
+f10b2e28cf1ace6ea95fb35ffaee4df1dcefd885b3ede8d8cc046f908b520ce3  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/LIMITATIONS.md
+083c98b06aacf090a0d8018c4f7bc097e82fcf5c65778ec15ee4273cdeaa3415  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited (reject-all ladder; REQUIRE-then-REJECT fail-closed settle; AuctionDatumV1 stand-in; ledger-pinned accepted bytes) ---
+ee5b3261aa25262a231782ad5b823b4e0b57282c9979a911d4127ac523a00791  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.abas
+95bd22588e5fc607b65b26a04ea1e13b8de36384d172315641fea326cf319aad  examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.abas
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+d0811d5d296e3773205a3b6ea461c1974bf0705821ef684be783310ba8583a90  examples/family/contracts/FC00-always-accept/adabasic/port.abas
+ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc  examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+# --- precedent dossiers cited (S-1/O-1 dispositions; w2-r1 format) ---
+3a9eaf982d886d69f613f210a20de7455acf4f7fed005bb80418fc85eebc6f1b  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-040-cardano-foundation-template-vault-scalus-adabasic/REVIEW.md
+# --- corpus catalogue row source (CC-0123; READ ONLY) ---
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl
+# --- campaign ledgers as read (READ ONLY) ---
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+# --- this dossier ---
+812a6dd2d3b61c8785e49abbda70b08d7931584e1f21637d2e7a96cef308f034  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-123-plinth-template-auction-adabasic/REVIEW.md

@@ -1,0 +1,19 @@
+# Reviewer SHA256SUMS — moonshot-kimi/k3 (Kimi K3), W2 round 1, 2026-09-26 session.
+# Paths relative to /Users/angerman/Projects/zw3rk/cabol unless absolute (corpus root files kept
+# absolute; READ-ONLY source of record). All hashes recomputed by the reviewer this session.
+c23ab619856e9491c8afcbbf009d52a3173c66753ba55a7410b951d10111f159  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.clog
+c9362a711fd341c75381ffe30b30f0a5a5e4241e72ece91f93ecef8fddb16314  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/SOURCE.md
+5c3e20d71844a03495d54f06b28aacc2fedd9075cf5264ba48e661dc323cd515  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/LIMITATIONS.md
+87ec7832a4d935bd11e8c5207c52fc86b34ac5bd467d42d9f895654a46a6d886  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+b35e756ebf3df6e38c65f36bbe21a1a9a88fb97e5e927d876f73cf860e9a0b13  examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.clog
+b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/crowdfund/fullstack/scalus/Crowdfunding.scala
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+1ed25168a00144de8307c0aea573cf0078036be3f050e338d573491198c40db2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala
+d79db7594965f5ca90211be705ccf5ecd1814e85adb4c5be21d7ee6995d9d428  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/crowdfund/fullstack/scalus/build.sbt

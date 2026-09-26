@@ -1,0 +1,5 @@
+3fb0b911f60c8304b386b765c0c4ef8102e4aefd9b2792b03db5280ee4fe2e9c  examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.karda
+28f3cad7b9b3df101518244547ae2bcff0d6d7b11d940a519c0346fe73c0dcfe  examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/SOURCE.md
+ef9553784886f535e50a9bf6308088dd10a4cba848ccbdcd2095cf98411c798b  examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/LIMITATIONS.md
+d57f9f1e589ecd02c5267380220ec3c45f6e9ec38c939789f560f7be87cd68b8  examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/VERIFICATION.md
+04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs

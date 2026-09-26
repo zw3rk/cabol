@@ -1,0 +1,16 @@
+# SHA256SUMS — w2-r1 dossier CU-136-plutus-apps-use-case-crowdfunding-cardalog
+# Reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider; user's 2026-09-24 third substitution).
+# All hashes computed by me this session (shasum -a 256, run from /Users/angerman/Projects/zw3rk/cabol).
+
+a87e1253e712d32ef722734db50fad587bf43973a41cfa38219d727576d4551c  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.clog
+bf77068ca5ae9fd9069a2ca2a071c668c0baf8d0d0a1d84be5178b5b19d0a88b  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/SOURCE.md
+b143137bd4dd3f6b0c6720fafdf1e31fac4466cc32f017ce456b71b3396f435c  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/LIMITATIONS.md
+4768d2a15314f76d098764999b5fdf3df1e9498e5c6de42076510424e589d50f  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/VERIFICATION.md
+
+1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+69ce94606a661fa3290eeaca21f3f9ad7d73dc985ffa346a1104704548f72d93  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/LICENSE
+
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md

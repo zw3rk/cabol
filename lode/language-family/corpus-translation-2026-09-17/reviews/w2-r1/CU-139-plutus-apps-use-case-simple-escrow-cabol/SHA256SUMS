@@ -1,0 +1,14 @@
+13ae4094223ab1039a279d3d965b93b26c6c8a7cf43d7bd78774eea378eab353  examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.cabol
+28f3cad7b9b3df101518244547ae2bcff0d6d7b11d940a519c0346fe73c0dcfe  examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/SOURCE.md
+ef9553784886f535e50a9bf6308088dd10a4cba848ccbdcd2095cf98411c798b  examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/LIMITATIONS.md
+d57f9f1e589ecd02c5267380220ec3c45f6e9ec38c939789f560f7be87cd68b8  examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/VERIFICATION.md
+04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs
+9e3da7bcb27794ea9ae0da12b3922b0ef0c31b3614298f4c812a20b4aab69b35  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+16adc3d749c64ad810f4caea36ffed3b8081188b6b88e5bae9b2d30806d6fbc0  examples/family/contracts/FC06-htlc-hashlock/cabol/ref.cabol
+2de816360883158afa096238319be2a7c1f62f95bff3c0766bd5902aa1743f6d  docs/TIME_VALIDATION_GUIDE.md
+f9a6a00008af68cc596f7b50d10437e3913cb9619a000405c3ffa82b5f13ca1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+874e3009c8684ad7ef84ce217e9a068a113f2d3e0fa845e83622054e332c7352  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.cabol

@@ -1,0 +1,15 @@
+be62fb6dfdb39c078654cffec3052f7c2462df1c38163a3b059e9370f1bc12d9  examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.abas
+9bac9faeace21b2fa1bd6745a8837b8d6774f22c09ce934619f0aac2e0bdd1e7  examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/SOURCE.md
+aa07ceee6a3c65473d9d62f79f527fc836b6c3ba7da09dac0e356f9f6fe084a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/LIMITATIONS.md
+7f3d4fb7c7c2e928cf6af1f038a6e5f1a6c21582ae062e0ccd688ce00330b601  examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/VERIFICATION.md
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+ee5b3261aa25262a231782ad5b823b4e0b57282c9979a911d4127ac523a00791  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.abas
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+828f6ff9d32659b2f0fef23236fbe004ddb248e4f942e5b308a3073a15db0d90  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.abas
+06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/lottery/onchain/aiken/validators/lottery.ak
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+d0ed4d5717978988af25ca92be45e02d8f5297b31c588e2898a40a8b5527dafd  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/lottery/onchain/aiken/aiken.toml
+a6c1f792d2a544900721eaa4b6cdc358e56f9bb2388f59fadb3b6d63c1314271  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/lottery/onchain/aiken/aiken.lock

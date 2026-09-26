@@ -1,0 +1,37 @@
+# SHA256SUMS — W2 round-1 senior review: CU-018-cardano-foundation-template-escrow-scalu x cardalog
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max
+# date: 2026-09-26; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 908fdbacc72c54f25a4438a6d71754546eabaf98  branch: integration/corpus-idiomatic-translation-20260917 (not switched)
+# verdict: ACCEPT   a6_confirmed: true   parse_clean_confirmed: false   coverage: accepted-pending-route
+# All hashes computed this session with: shasum -a 256 <path>
+#
+## artifact under review (NOT modified by this review; working-tree bytes == committed bytes == the ask's pin)
+ba409ab7fc732b1039918ad7d633386f807f52d6cac2438bfad95897269908a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.clog
+## unit companions (audited as claims, none credited as proof — NOT modified)
+a8a692fb1e0e86123ea123a67aa1da4fd390eb4d73ce7592fd43d267f24b308d  examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/SOURCE.md
+76011f0a5689fe063c245b3a69ac4ffbb31874105c2c19aa0c00ad741f331bdf  examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/LIMITATIONS.md
+eea983f8c7d8211019ea3f2162674a308b73ebb6f067681647c9e371e36ef1ce  examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/VERIFICATION.md
+## corpus source of record + pinned license (READ ONLY, never executed, never written; 0 corpus files modified this session)
+0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/escrow/fullstack/scalus/EscrowValidator.scala
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/licenses/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+## locked exemplar / style authorities / rubric (read only)
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+36346eaa4a04dd1cd513b1e76438dd4517496dc3d0bf4adb751a3087b9335d74  lode/language-family/corpus-translation-2026-09-17/waves/W2-selection.md
+## canonical FC CardaLog examples cited as idiom evidence (read only)
+c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385  examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+192c3b9f404f18802de9b33464f98cbe79ead2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+## accepted-precedent artifacts audited against the header/limitations claims (read only)
+0fba44332720cd25604eb43c12432bd55905ed713c1d591b9c473befbaea8bff  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.clog
+768a8dbdd6b3c7c42447092a2f16a9c5f4fcb97fd760d97c47d23af2feb9844e  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.clog
+7a75a24af5d49c56687f290caead5e09b612e1532e94fff0888cc28de130d892  examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.clog
+aae693bb089adf0eafd0e8d6801085889d5200e04609f5e6fb8147e5ccb1ae94  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.clog
+8d6d2b053978be3152cd59890c5dbd957c929391d9cd0a082dd36cdff3f7f306  examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.clog
+3f6cc53712d008f48906d2402a75e5679c5106fab5ae42245a2e773efd5cff9f  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/LIMITATIONS.md
+bab29ed88e8290e102fc994b1db02dd3c133c1164a3c6087520e95781c539655  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/LIMITATIONS.md
+## this dossier
+44e9eacfe1f282fe5790d262589026ef886cd6cc5f5e9154fbc3a3f64b9f5a54  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-018-cardano-foundation-template-escrow-scalu-cardalog/REVIEW.md

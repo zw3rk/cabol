@@ -1,0 +1,38 @@
+# SHA256SUMS — W2 round-1 senior review, cell CU-138-plutus-apps-use-case-escrow x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; dossier date 2026-09-22 per the ask; executed 2026-09-26
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl was read READ ONLY (header/ledger consistency check); no ledger was modified. Integration may rewrite ledgers after this review (expected drift).
+#
+# --- artifact under review (verdict REVISE — one class-3 record correction, F-1; a6_confirmed true; disposition after correction: accepted-pending-route) ---
+5482b379c4e1c138620c999f7afef98017df1782d6dc358307e2d93c59f85262  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches the ask's expected value + header + SOURCE.md) ---
+90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Escrow.hs
+69ce94606a661fa3290eeaca21f3f9ad7d73dc985ffa346a1104704548f72d93  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/LICENSE
+# --- corpus-pinned plutus checkout c3077e3665ff, helper citations verified (READ ONLY; directory snapshot, not git objects) ---
+9e3da7bcb27794ea9ae0da12b3922b0ef0c31b3614298f4c812a20b4aab69b35  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs
+ca07745f836b291009a7df9986ceb1ae12f9605938222d8b370243194cc34767  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V2/Contexts.hs
+# --- unit companions as reviewed (audited, not credited as proof) ---
+8aa23a67616c97d461af9fc679bc3f8bd3c49be99cbe087d02a98b3214e4adb6  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/SOURCE.md
+36237a2012e0901d4d00a4753343f1ab68d430b44ea35fa389a9025996a9b566  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/LIMITATIONS.md
+dded3bffcbeaf0e569abb4f68ffa49c4b89aa3354313297aca67b0e15738fba3  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited (accepted bytes: bare-REJECT ladder, USES stand-in, header conventions) ---
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+af517b39af2935473e9b1928a956e38903a5d5140d2c5e6641204b9223bad151  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.abas
+c4653081fb3a2eae27c8b043f44131d0c060abfca9927cf4529dedfca26ed261  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.abas
+99bb314836ad0e520922bd75179cc211333286ed2857efdd136d90bf442f0d17  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.abas
+29d660bae1ffc0f00488ea783a181586941d0855a1dfe062a2e961f40cd8ef6f  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas
+# --- precedent dossiers cited (ABA-22 net-relation enforcement; systemic header-token disposition) ---
+5442d56aba6386368902585ca50f1cf2e2cf1eca53aaa9b1197bbe34264b6488  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-154-plutus-apps-use-case-vesting-adabasic/REVIEW.md
+2c52984ca1e0cea2edc7d4da4e56db039944600fad01d8c1a435e4df23014a8f  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-154-plutus-apps-use-case-vesting-adabasic/REVIEW.md
+4912f4202dbe578dc1cf4a3fe451d88c34d3d831935dd364270f7cc266f2362a  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-006-cardano-foundation-template-auction-scal-adabasic/REVIEW.md
+# --- campaign files read READ ONLY ---
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+36346eaa4a04dd1cd513b1e76438dd4517496dc3d0bf4adb751a3087b9335d74  lode/language-family/corpus-translation-2026-09-17/waves/W2-selection.md
+# --- this dossier ---
+a000e73faf48a878b1f1f376b56f5289ac91d3ac1e69793ada806cd64743dc94  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-138-plutus-apps-use-case-escrow-adabasic/REVIEW.md

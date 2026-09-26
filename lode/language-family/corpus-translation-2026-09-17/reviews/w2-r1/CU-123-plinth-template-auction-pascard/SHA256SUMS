@@ -1,0 +1,7 @@
+a81dc078c38ebde667505943b42a21b331d6fa0086337693cb23d0316ebe29d1  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-123-plinth-template-auction-pascard/REVIEW.md
+b6d2e6ad620cc1612977a1c26e62141eca30f33c5e39d8d9d0b215473abb7fb5  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.pascard
+9f79b344a37693f29f2415ed4867da4db9622e7cef024d3eb0bf36c7c743306f  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/SOURCE.md
+f10b2e28cf1ace6ea95fb35ffaee4df1dcefd885b3ede8d8cc046f908b520ce3  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/LIMITATIONS.md
+083c98b06aacf090a0d8018c4f7bc097e82fcf5c65778ec15ee4273cdeaa3415  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/VERIFICATION.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plinth-template/af68a89b968f/template/src/AuctionValidator.hs

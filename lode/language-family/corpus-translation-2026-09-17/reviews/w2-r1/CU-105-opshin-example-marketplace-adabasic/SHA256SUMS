@@ -1,0 +1,12 @@
+# SHA256SUMS — W2 review round 1: CU-105-opshin-example-marketplace × adabasic (campaign plan T-21)
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max — 2026-09-24 third substitution (CLAUDE.md); date 2026-09-22
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review time 908fdbacc (branch integration/corpus-idiomatic-translation-20260917)
+# verdict: ACCEPT (accepted-pending-route; a6_confirmed = true) — REVIEW.md
+# all hashes computed this session with: shasum -a 256 <path>
+f98b4350d7f8acb0a5648bccb1324bc6dcc028d361966c48b8eaa5ea303ffb11  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-105-opshin-example-marketplace-adabasic/REVIEW.md
+669c529926306473b95478b1b7491345c706573bd8924612c7af042a809f2533  examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.abas
+8d9e67ad7d5c90194d0452b4b8940129b3c21dda5f61b790cd8d857893a0903d  examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/SOURCE.md
+b09fbda9f4ce633bf7fa9dbf54ff6863904a416951b0eb9f55c9d6bf3de37fd3  examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/LIMITATIONS.md
+9f6fc191ea261ffe1d08af495db2c302abdb3f8468dcb7d07276c401303e3cff  examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/VERIFICATION.md
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/marketplace.py

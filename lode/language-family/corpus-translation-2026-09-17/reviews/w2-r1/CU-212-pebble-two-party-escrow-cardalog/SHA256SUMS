@@ -1,0 +1,43 @@
+# SHA256SUMS — W2 round-1 senior review: CU-212-pebble-two-party-escrow x cardalog
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max
+# date: 2026-09-26 (review date label 2026-09-22 per the ask); campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 908fdbacc72c54f25a4438a6d71754546eabaf98  branch: integration/corpus-idiomatic-translation-20260917 (not switched)
+# verdict: REVISE   a6_confirmed: true   parse_clean_confirmed: false   coverage on revise landing: accepted-pending-route
+# All hashes computed this session with: shasum -a 256 <path>
+#
+## artifact under review (NOT modified by this review; working-tree bytes == committed bytes == the ask's pin)
+2801c959ce82a47fb1743132106190c83a5af6888f677d8fe0155f6334585f6c  examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.clog
+## unit companions (audited as claims, none credited as proof — NOT modified)
+0bf78d0314c67faf4d2c67eef5c4d7a9b9be014b1b7a934e1154b9e332307060  examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/SOURCE.md
+fbfaee352b7f109869f9294d71f0c6a43dcb7f3478df29337fe3f855cd84df43  examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/LIMITATIONS.md
+b71b948b4ec36244118bef768266dfc6f492117b4b8906447467f866ab05498f  examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/VERIFICATION.md
+## corpus source of record + pinned repo evidence + license (READ ONLY, never executed, never written; 0 corpus files modified this session)
+01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/examples/two-party-escrow/src/index.pebble
+9e9671caf235003d2896505677f2faa1898e80ba23c77d57948c578e3d631cf7  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/examples/two-party-escrow/offchain/escrow.ts
+87a3a349e62bec4aeb3265c34c43464941207f0dca48943dae23a6c3095311a0  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/examples/README.md
+5b47ccb882e4ee92dde0fbd8cd80725ea451dc3319d3ab3efd52df224bede1cc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/examples/onchain-evidence/two-party-escrow.json
+ae8a2c3d28781a1f255c9e22dc94525e00e03839547ffebd715f8498f429c78a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/packages/pebble/src/compiler/tir/program/stdScope/prelude/preludeTypesSrc.ts
+c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/licenses/HarmonicLabs/pebble/9f1ee2edb7d8/LICENSE
+## locked exemplar / style authorities / rubric (read only)
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+36346eaa4a04dd1cd513b1e76438dd4517496dc3d0bf4adb751a3087b9335d74  lode/language-family/corpus-translation-2026-09-17/waves/W2-selection.md
+## canonical FC CardaLog examples cited as idiom evidence (read only)
+c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385  examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+54eedf4793b282bcb216b0aaac8e24cb9e4efa42a3e4b15fbed53de85a4646c7  examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog
+## precedent artifacts audited against the header/LIMITATIONS cross-citations (read only)
+30549c556ce22f1c9979386eb25fb22bd92368d0071bbc264ccdc73ee0f88ee1  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.clog
+ba409ab7fc732b1039918ad7d633386f807f52d6cac2438bfad95897269908a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.clog
+54f63a407be579e9bd2e33ecdd46e5cc529a35ef98af7bf6f6069f77023f6fdb  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.clog
+b35e756ebf3df6e38c65f36bbe21a1a9a88fb97e5e927d876f73cf860e9a0b13  examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.clog
+8ee064698661809c0947645f8fa7647ba149cdd739a907c228c8b06dbc25d03b  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.clog
+116b4f2ac9c3c99740df97fbcd6d58e408cd0940c542fc65a7bebcb42e3777a2  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.clog
+## ledger read (read only — F-2 ground) and substrate evidence (read only — recover-leg ground)
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+a0990794b6fd7de32b80bde62bee928307c85739918962dc90b4c443b28cd27d  src/cardalog/residual_sc_narrowing.ml
+## this dossier
+af1e3807c25f1ca5109355e8f83c3d5fbffa6dd84c330b7011011fa72ecfedab  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-212-pebble-two-party-escrow-cardalog/REVIEW.md

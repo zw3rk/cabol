@@ -1,0 +1,17 @@
+29d660bae1ffc0f00488ea783a181586941d0855a1dfe062a2e961f40cd8ef6f  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas
+bf77068ca5ae9fd9069a2ca2a071c668c0baf8d0d0a1d84be5178b5b19d0a88b  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/SOURCE.md
+b143137bd4dd3f6b0c6720fafdf1e31fac4466cc32f017ce456b71b3396f435c  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/LIMITATIONS.md
+4768d2a15314f76d098764999b5fdf3df1e9498e5c6de42076510424e589d50f  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/VERIFICATION.md
+1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+6e95be23b63aada5eeb4b7f498d1a93752a69aa167c39a19c696e593e93f0c48  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-tx-constraints/src/Ledger/Tx/Constraints/ValidityInterval.hs
+69ce94606a661fa3290eeaca21f3f9ad7d73dc985ffa346a1104704548f72d93  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/LICENSE
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+c4653081fb3a2eae27c8b043f44131d0c060abfca9927cf4529dedfca26ed261  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.abas
+99bb314836ad0e520922bd75179cc211333286ed2857efdd136d90bf442f0d17  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.abas
+326a60367f514956cab9e6b81714a1fd1babc6bf7ac8337cf829cf7ab28d3419  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.abas
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+e68d4e7837e620c0989cc744f5908174590fb482e78375362c93ccb5a3502b47  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-135-plutus-apps-use-case-auction-adabasic/REVIEW.md
+5442d56aba6386368902585ca50f1cf2e2cf1eca53aaa9b1197bbe34264b6488  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-154-plutus-apps-use-case-vesting-adabasic/REVIEW.md

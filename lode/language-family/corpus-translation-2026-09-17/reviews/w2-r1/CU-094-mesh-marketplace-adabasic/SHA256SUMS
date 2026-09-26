@@ -1,0 +1,30 @@
+# SHA256SUMS — W2 round-1 senior review, cell CU-094-mesh-marketplace x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; dispatch date 2026-09-22 (session ran 2026-09-26 host time)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc72c54f25a4438a6d71754546eabaf98
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl / units.jsonl pinned as READ ONLY (audited for header<->ledger consistency per ABA-24(2) and the W1/W2 precedent); integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT; a6_confirmed true; recommended recording: accepted-pending-route) ---
+e2d8b0a37a88e29b0c84c8d68e2869db37c0935b3280ddbdf6bde2b1beae831b  examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md + units.jsonl) ---
+b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/MeshJS/mesh/bb18f6138413/packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak
+# --- corpus license evidence (READ ONLY; Apache-2.0 text at the pinned checkout root; corpus license record at licenses/MeshJS/mesh) ---
+062a5f136e8245e1b515fee07655eaa72a9cb332b7e951f36a88338a776e2fba  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/MeshJS/mesh/bb18f6138413/LICENSE.md
+# --- unit companions as reviewed (audited, not credited as proof) ---
+bd5ea2616f1423a6f7f2f9971bb4e679648c2cdafd70b4f0d48d6bdd45575ac7  examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/SOURCE.md
+6f230c1ab41f58f3b4af65734b06403184f0afce4d32a1a53392993770371546  examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/LIMITATIONS.md
+1d58dd3f604c4e0f2d6d15fa24db2ef19d52e30d1816e5b1cad15391eb742f50  examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent/sibling artifacts cited (CU-017 accepted fail-closed ladder, ABA-22 DO; CU-031 accepted parameter non-relocation precedent; CU-097 W2 sibling for the header-date convention) ---
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+c32866fe291ad3cac93ddeb71615b94ee25415a72a370560cc6dd0fd9ec8617b  examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.abas
+d881fd13870d345f03e3feced4f128bae7b97620cab41d020747bb94b1cc2714  examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.abas
+# --- campaign ledgers as read (READ ONLY) ---
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+# --- this dossier ---
+a21e2904c8c341cbebc2beb2529de0ca742065a83d83c7a930933c1a5c1b4d5a  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-094-mesh-marketplace-adabasic/REVIEW.md

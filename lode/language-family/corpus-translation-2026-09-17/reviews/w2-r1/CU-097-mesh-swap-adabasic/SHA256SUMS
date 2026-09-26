@@ -1,0 +1,47 @@
+# SHA256SUMS — W2 round-1 senior review, cell CU-097-mesh-swap x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max —
+#   review provider per the user's 2026-09-24 third substitution directive (CLAUDE.md); date 2026-09-22 (per the ask; dossier written 2026-09-26)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc72c54f25a4438a6d71754546eabaf98 (W2 authoring commit)
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger files (campaign.lock.json, units.jsonl, coverage.jsonl, review-log.jsonl) are pinned as READ; integration may rewrite them after this review (expected drift).
+# Parse gate reproduced this session: `_build/install/default/bin/adabasic parse <artifact>` -> exit 1,
+#   diagnostic `<artifact>:52:1: [ABAS-E2101] TARGET requires a dotted target name` (byte-identical to VERIFICATION.md, coverage.jsonl, and the ask's expected diagnostic).
+# Verdict: ACCEPT (zero findings in all six classes); a6_confirmed: true -> controller records accepted-pending-route.
+#
+# --- artifact and unit companions (this cell; read-only, unmodified) ---
+d881fd13870d345f03e3feced4f128bae7b97620cab41d020747bb94b1cc2714  examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.abas
+edb3ac70fb6e337866f26edcbfffb7d438798832ab7108153ff55f838c36c630  examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/SOURCE.md
+17e09a6ddd3d1bb34977efa659e0ebb8ec8dc8877d2d75846fa0fba8331c5235  examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/LIMITATIONS.md
+2efcbe0d5fb239739a2f7a085405f881290e100039821d98ae81fcd9617d08f0  examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/VERIFICATION.md
+# artifact sha == ask's stated hash == coverage.jsonl artifact_sha256; git status on the unit dir clean; touches: 908fdbacc (W2 authoring, only touch)
+#
+# --- locked surface / language authority ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+36346eaa4a04dd1cd513b1e76438dd4517496dc3d0bf4adb751a3087b9335d74  lode/language-family/corpus-translation-2026-09-17/waves/W2-selection.md
+# fixture hash == sections/adabasic.md tier-1 pin 964b9604... (fixture unmodified)
+#
+# --- FC canonical examples + accepted campaign precedent cited (read; pre-lock forms appear in the dossier only as DON'T evidence) ---
+d0811d5d296e3773205a3b6ea461c1974bf0705821ef684be783310ba8583a90  examples/family/contracts/FC00-always-accept/adabasic/port.abas
+ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc  examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+#
+# --- corpus source of record and corpus metadata (read + hashed only, never executed; absolute paths under the campaign corpus root) ---
+054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/MeshJS/mesh/bb18f6138413/packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak
+062a5f136e8245e1b515fee07655eaa72a9cb332b7e951f36a88338a776e2fba  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/licenses/MeshJS/mesh/bb18f6138413/LICENSE.md
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl
+af754562cd69217a3ff775e323a92e6fb61cc9869dfd0aedc0e381c174877147  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/manifest/repositories.jsonl
+# swap.ak sha256 054d752c... == artifact header :6 == SOURCE.md :9 == units.jsonl CC-0097 source_sha256 == the ask's expected pin; source read IN FULL this session
+# LICENSE.md head: "Apache License / Version 2.0, January 2004" (A8 clean); contract_catalogue.jsonl CC-0097: Mesh swap / Peer-to-peer swap / Spending
+#
+# --- campaign ledgers pinned as READ (never written by me) ---
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+ce93234636287ee6c9a21b61700ebbaa89eae85eae8d2b75983a0b83e5081279  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+# coverage.jsonl CU-097 adabasic row: artifact_sha256 d881fd13... == my artifact hash; diagnostic :52:1 == my reproduced run; parse_exit 1; state parse-rejected-route-prelock;
+#   lane w2-cu-097-adabasic (ledger unpadded vs header w2-cu-0097-adabasic 4-digit — dossier O-1, controller gate item); review "queued (W2 round 1)"; date 2026-09-26
+# review-log.jsonl: grep -c CU-097 -> 0 (first review round; bare `reviewer: queued` header value correct per ABA-24(1))
+# units.jsonl CC-0097: title Mesh swap / category Peer-to-peer swap / license Apache-2.0 / on_chain true / source repo+commit+path+sha all match; notes corroborate v2-of-three selection and absent vodka/mocktail snapshot libs

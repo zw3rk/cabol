@@ -1,0 +1,30 @@
+# SHA256SUMS — W2 round-1 senior review, cell CU-106-opshin-example-micropayments x karda
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; dispatch date 2026-09-22 (session ran 2026-09-26 host time)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc72c54f25a4438a6d71754546eabaf98
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl / units.jsonl pinned as READ ONLY (audited for header<->ledger consistency per the W1/pilot precedent); integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT; a6_confirmed true; recommended recording: accepted-pending-route) ---
+ff9271705e1c45a2b700ef23aafc650bbbc83f4c6bb98ef0ee8679d8a9573ccd  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.karda
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md + units.jsonl) ---
+907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/micropayments.py
+# --- corpus license (READ ONLY; MIT text verified head -5) ---
+85ab9e9e0cf3b2b1238e5ac4ed0374be865d123510958878375445dbcc99291f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/LICENSE.txt
+# --- unit companions as reviewed (audited, not credited as proof) ---
+b6cb998365f1f67842dcebd0560787a48ab1e5704946b3b9e4636a52c2152532  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/SOURCE.md
+9c31907b9e749a075ae8ed8dc5697af40daa49d68d5030751fc635897ce4751c  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/LIMITATIONS.md
+3bcf31657dd0669e77c58aebb81489980cc476aed2a03ae763f9d2fd578822b1  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/VERIFICATION.md
+# --- style authorities ---
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+36346eaa4a04dd1cd513b1e76438dd4517496dc3d0bf4adb751a3087b9335d74  lode/language-family/corpus-translation-2026-09-17/waves/W2-selection.md
+# --- precedent artifacts cited (CU-017 / CU-040 karda: accepted reject-all ladder, KRD-17(b) posture, datum-module import convention; both ACCEPTED with a6_confirmed true in pilot-r1 / w1-r1) ---
+d25693f0b28fc0e9cc3c966d39bb83a88c2bb6f7fb82abb7f5e13634b65c8278  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.karda
+db0380cbb4c2a07416bd1d2db436b2c87f7058db15f4819143bb464d6f17bb8a  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.karda
+# --- campaign ledgers as read (READ ONLY) ---
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+# --- this dossier ---
+0cdb812989aaeeb319a405a5d904d79e61b9c446dedced108d545b23ce9def68  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-106-opshin-example-micropayments-karda/REVIEW.md

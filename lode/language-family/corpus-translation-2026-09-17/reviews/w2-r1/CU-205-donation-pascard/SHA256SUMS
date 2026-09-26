@@ -1,0 +1,15 @@
+7460aef28d120e72de4c6a815e9fc7d4aa11c08fb00b9e3f9fd2eb8c5e8c8890  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.pascard
+61f5bfc501b80e9ce6edf723d855ea2b9a4ba403aa7a18119a3dd9e0ad190462  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/SOURCE.md
+814214a5db9645d78e006c2df5ddf7261e3fa43e239529af22dfe219ec8f07ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/LIMITATIONS.md
+3a0828963174cc354f2c99a2f27754fff3ec86d1b203d9933e9f8c53e7f447ad  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/VERIFICATION.md
+fae20d594de456f32e6083c0b5f55daf17e2387b843445e8f17f198cf13ef9a8  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-205-donation-pascard/REVIEW.md
+51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/donation/contracts/donation.hl
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+68122c6bfa846ef8f8c0b8e139ecca24dc6f598fae24d3c495266cf19a8b1449  examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard
+5f6d79a0ae45bbba9f175eee84cacf7b8c6e81f26446de46e3108366d739fffd  examples/family/contracts/FC02-hello-owner/pascard/port.pascard
+95b3207c0025a7d311d5848fdf0bd85665a0acd75ee0002d70e7a88dc7285766  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard
+131a5bd640db90ae02574adb5bc84adc1f59b65e1aa6dc7b6aea8bbae0b2292a  examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.pascard
+18734e69a9be90542b52738e00a11d971edc3a8ead98d6d4b5b7b51064610602  examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.pascard

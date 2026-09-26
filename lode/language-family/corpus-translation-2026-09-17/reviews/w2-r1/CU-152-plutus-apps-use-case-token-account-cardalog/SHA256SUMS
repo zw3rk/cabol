@@ -1,0 +1,5 @@
+7acebd511074a2fc008a99c5d5e28b16fed11493c71abe6401c0f923dd196d20  examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.clog
+e9b8ce10292eab0fb8c0e76ec9b3aca7c144206d697970fa7fc47eb06526af9f  examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/SOURCE.md
+0c7673b7c22feb5d4d589a645204c400a04959d4412120bf23f2958aed55a3c4  examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/LIMITATIONS.md
+20fd9b031128e58b4b44412ecb06034ae044c4c1a646053f248246c9b76f1776  examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/VERIFICATION.md
+36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs

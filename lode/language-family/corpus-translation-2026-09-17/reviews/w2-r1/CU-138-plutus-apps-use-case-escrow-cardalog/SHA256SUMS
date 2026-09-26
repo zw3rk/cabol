@@ -1,0 +1,24 @@
+# SHA256SUMS — CU-138-plutus-apps-use-case-escrow × cardalog (W2 round 1 review)
+# Reviewer: moonshot-kimi/k3 (fresh context, reasoning max), 2026-09-26.
+# All digests computed by the reviewer this session with `shasum -a 256`.
+
+## Artifact under review (equals dispatch value)
+c996ae9c7670bad8bbb25c987c49f383f8670c6c9d8524965cf76982b52476cb  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.clog
+
+## Unit companions (controller-assembled; audited, not credited as proof)
+8aa23a67616c97d461af9fc679bc3f8bd3c49be99cbe087d02a98b3214e4adb6  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/SOURCE.md
+36237a2012e0901d4d00a4753343f1ab68d430b44ea35fa389a9025996a9b566  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/LIMITATIONS.md
+dded3bffcbeaf0e569abb4f68ffa49c4b89aa3354313297aca67b0e15738fba3  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/VERIFICATION.md
+
+## Corpus source of record (equals dispatch/pin value; read in full, 382 lines)
+90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Escrow.hs
+
+## Style authorities
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+
+## Canonical pre-lock dispatch exemplars cited by the artifact
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog

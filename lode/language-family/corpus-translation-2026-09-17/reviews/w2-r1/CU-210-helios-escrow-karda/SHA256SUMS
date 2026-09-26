@@ -1,0 +1,48 @@
+# SHA256SUMS — W2 round-1 review, CU-210-helios-escrow × karda
+# All hashes computed this session with `shasum -a 256` from
+# /Users/angerman/Projects/zw3rk/cabol (repo-relative paths) unless absolute.
+# Reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context
+# — review provider per the user's 2026-09-24 third substitution (CLAUDE.md).
+# VERDICT: ACCEPT; a6_confirmed: true (accepted-pending-route).
+
+# Artifact under review (= ask's expected sha256 = coverage.jsonl W2 karda row)
+27254031b1c4774e1d02d41125d9c32c4f18bccd925e36d53a3f8e6b90534994  examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.karda
+
+# Unit companions (audited, credited as proof for nothing)
+08ca3655db9d01e8d8b73f9cd67ed03edd7512cd82d40b52d7b9fc7452747c45  examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/SOURCE.md
+7cae240befdef1345aae78fec7b35450ac8e3371976d0b97ce9c03f704127681  examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/LIMITATIONS.md
+d4525ab3a5f0ba111834f7916189060ff8daa4dbe3932f5b78f8e9868545ba11  examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/VERIFICATION.md
+
+# Corpus source of record + provenance (READ ONLY; nothing executed)
+446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/PiotrNap/escrow-smart-contract/e037ac7ea854/src/Escrow/helios/EscrowContract.hl
+113ceda76abd275668ad4b763367203c8527471751c1472cc57be917b7ebb86e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/PiotrNap/escrow-smart-contract/e037ac7ea854/LICENSE
+3f39241647c03a55867a54326d81df471fc4f502ea01fd973a01f7c1178c3ae0  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/PiotrNap/escrow-smart-contract/e037ac7ea854/.corpus-provenance.json
+
+# Style authorities
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+36346eaa4a04dd1cd513b1e76438dd4517496dc3d0bf4adb751a3087b9335d74  lode/language-family/corpus-translation-2026-09-17/waves/W2-selection.md
+
+# Precedent artifacts read (fail-closed disposition + module convention)
+db0380cbb4c2a07416bd1d2db436b2c87f7058db15f4819143bb464d6f17bb8a  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.karda
+9b771c1dbc3b0374245951e73c56e7c77fed3aae6e00cd507a500c6b5815f900  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.karda
+
+# Precedent review dossiers read (W1 adjudications cited for O-1/O-2 and posture)
+f13ddcec8d9eb666fe7eb1ae100140713eab93701fc2841a806f4b0f626a6447  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-040-cardano-foundation-template-vault-scalus-karda/REVIEW.md
+aab875bb8fe2cf178a949726a612fe564b903b5328b5d2e956fb1d66299bb2a7  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-061-aiken-upgradable-multisig-karda/REVIEW.md
+7d677bce96fb9874d652a1a785e05c587919627b7da69bfd92ebee72b81742bc  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-022-cardano-foundation-template-htlc-scalus-karda/REVIEW.md
+9ee988816cdce87417db4ac73704aaa61788f4c77400c8d2b6ddcdae1508f03c  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-022-cardano-foundation-template-htlc-scalus-karda/REVIEW.md
+
+# Campaign ledgers read (READ ONLY — never written by this reviewer)
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+ce93234636287ee6c9a21b61700ebbaa89eae85eae8d2b75983a0b83e5081279  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+
+# Parse-gate evidence (command run this session from /Users/angerman/Projects/zw3rk/cabol):
+#   _build/install/default/bin/karda check examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.karda
+#     -> "karda syntax line 1, column 1-line 1, column 1: unexpected character", EXIT: 1
+#   byte-identical to VERIFICATION.md (:35) and to the style-guide verification
+#   note (sections/karda.md:239-252) — pre-lock route rejection of locked forms.

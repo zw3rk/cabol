@@ -1,0 +1,7 @@
+# SHA256SUMS — review dossier CU-011-cardano-foundation-template-crowdfund-ai × cardalog (W2 r1)
+# Reviewer: moonshot-kimi/k3. All hashes recomputed this session with `shasum -a 256`
+# (macOS, darwin 25.5.0 arm64). Command:
+#   shasum -a 256 <artifact> <corpus source>
+b35e756ebf3df6e38c65f36bbe21a1a9a88fb97e5e927d876f73cf860e9a0b13  examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.clog
+a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/crowdfund/onchain/aiken/validators/crowdfund.ak
+# Both match the values stated in the review ask, the artifact header (:6), and SOURCE.md (:9).

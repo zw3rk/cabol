@@ -1,0 +1,20 @@
+c05e492e5f480cc3290535c123ab446a22e20a3ac46a9c1590f4e853601bc81c  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.cabol
+61f5bfc501b80e9ce6edf723d855ea2b9a4ba403aa7a18119a3dd9e0ad190462  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/SOURCE.md
+814214a5db9645d78e006c2df5ddf7261e3fa43e239529af22dfe219ec8f07ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/LIMITATIONS.md
+3a0828963174cc354f2c99a2f27754fff3ec86d1b203d9933e9f8c53e7f447ad  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/VERIFICATION.md
+51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/donation/contracts/donation.hl
+8661eada61a2e6b1183a2777a9a027c8062f1af565465704737d3ac42c68330c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/extracted-contracts/GH-0062/donation/src/helios.js
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+e3a265d59c4bfdfb68c7238d8696af4776a49192362209c3d976ec9fbb7aa9be  lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+64cd4f159c6a2208e947283df21ffac1cc742f4f8b90a64d0d59907d40d88a73  src/cps/transform.ml
+4ab4f46e886fab6cc7ee39a3dd9b981cd4c058dd734c34b259d62426d18f6cd2  examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.cabol
+ba7ea0dd7013cdad9edc83e4b1ea7d3775d3eb995a46b3bf51a3f88f203aa237  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol
+f9a6a00008af68cc596f7b50d10437e3913cb9619a000405c3ffa82b5f13ca1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+dceeddf560f24addec3ca1472a347394384c07c4b7c2fd0b75eda64f55a425c1  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.cabol
+cdf2cb5b81c446a243404ceaa157658351002736e823d685a85705ffe7d74110  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-031-cardano-foundation-template-simple-walle-cabol/REVIEW.md
+9b17d97a1ef0967bbd3dde8631e221f94524fe076925d1c729c7e4cdcaadbb02  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-040-cardano-foundation-template-vault-scalus-cabol/REVIEW.md

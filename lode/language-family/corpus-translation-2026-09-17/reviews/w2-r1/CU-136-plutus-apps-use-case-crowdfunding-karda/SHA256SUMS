@@ -1,0 +1,11 @@
+d71f136a44ade398d3e942eed2270a1c3369ab1d9c3314232e95be216cd400d3  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-136-plutus-apps-use-case-crowdfunding-karda/REVIEW.md
+6cea7f0f93a0da22ae9918ed9631a691012b895412018de950c970419d6f0613  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.karda
+bf77068ca5ae9fd9069a2ca2a071c668c0baf8d0d0a1d84be5178b5b19d0a88b  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/SOURCE.md
+b143137bd4dd3f6b0c6720fafdf1e31fac4466cc32f017ce456b71b3396f435c  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/LIMITATIONS.md
+4768d2a15314f76d098764999b5fdf3df1e9498e5c6de42076510424e589d50f  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+6e95be23b63aada5eeb4b7f498d1a93752a69aa167c39a19c696e593e93f0c48  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-tx-constraints/src/Ledger/Tx/Constraints/ValidityInterval.hs
+9e3da7bcb27794ea9ae0da12b3922b0ef0c31b3614298f4c812a20b4aab69b35  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs
+ca07745f836b291009a7df9986ceb1ae12f9605938222d8b370243194cc34767  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V2/Contexts.hs
