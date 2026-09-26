@@ -24,6 +24,7 @@
     precedent), and its inline-OutputDatum-preserved check (no
     continuing-output datum read, no Data equality); Pay's contractBalance
     === escrowAmount + initializationAmount fully-funded precondition, its
+    seller-outputs-nonEmpty leg (EscrowValidator.scala:127-130), its
     buyer-outputs-nonEmpty leg, and its seller payout of exactly
     escrowAmount + initializationAmount; Refund's fully-funded precondition
     and its seller-outputs-nonEmpty leg (the paid buyer's nonEmpty is

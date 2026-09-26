@@ -7,8 +7,8 @@
 % license: BSD-3-Clause
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
-% lane: w2-cu-0210-cardalog
+% date: 2026-09-26
+% lane: w2-cu-210-cardalog
 % reviewer: queued
 %
 % Helios escrow (source EscrowContract.hl, declared `spending
@@ -70,9 +70,9 @@
 % strict, From > ReleaseDate. tx_validity_start/2 normalizes an open
 % lower bound to t + 1 (LD-D1) where Helios reads the raw integer, so
 % on the open-lower-bound class each fence may diverge by one
-% millisecond (the in-window left edge one tick looser, guard 1 and
-% the release fence one tick stricter); on the closed class the two
-% agree exactly. Guard 12 needs From > createdAt + oneYear (lines 72,
+% millisecond (the in-window left edge one tick looser, guard 1 one
+% tick stricter, and the release fence one tick looser); on the closed
+% class the two agree exactly. Guard 12 needs From > createdAt + oneYear (lines 72,
 % 131): arithmetic addition has no attested locked form, so it rides
 % the recycle_after_one_year/2 carrier (CLG-15).
 %
@@ -149,9 +149,11 @@
 :- traversal_bound(tx_signer/2, signatories_of(1)).
 
 % Tag facts are signer-style tests: in and semidet (LD-D3); selectors
-% produce the matched tag (out and semidet). Constant facts consume
-% their value: in and semidet (the LD-D4 treasury/required_signer
-% shape). Carriers consume the tx info and the policy values they
+% produce the matched tag (out and semidet). treasury/1 produces the
+% deployment-fixed key for tx_signer/2: out and semidet (the LD-D4
+% allow(Tx, Key) :- beneficiary(Key), tx_signer(Tx, Key). producer
+% call shape). The other constant facts stay declared in with no call
+% sites. Carriers consume the tx info and the policy values they
 % compare (in, in; semidet is consistent with relations that yield no
 % solutions while undefined - the CU-123 carrier).
 :- predicate(cancel_tag/1).
@@ -173,7 +175,7 @@
 :- argument(selected_recycle/1, 1, integer, out).
 :- determinism(selected_recycle/1, semidet).
 :- predicate(treasury/1).
-:- argument(treasury/1, 1, payment_key_hash, in).
+:- argument(treasury/1, 1, payment_key_hash, out).
 :- determinism(treasury/1, semidet).
 :- predicate(beta_tester_policy_hash/1).
 :- argument(beta_tester_policy_hash/1, 1, string, in).

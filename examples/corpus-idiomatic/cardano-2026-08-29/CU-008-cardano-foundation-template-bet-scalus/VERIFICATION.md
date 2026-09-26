@@ -1,6 +1,6 @@
 # Verification — CU-008-cardano-foundation-template-bet-scalus
 
-- date: 2026-09-26 (W2 authoring gate)
+- date: 2026-09-26 (regenerated after W2 revise round 1)
 - surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 - mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
   accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
@@ -18,7 +18,7 @@
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.cabol:108:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.cabol:108:36: Syntax error |  108 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                   
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.cabol:179:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.cabol:179:36: Syntax error |  179 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                   
 
 ## cardalog
 

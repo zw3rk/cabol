@@ -7,8 +7,8 @@
 % license: Apache-2.0
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
-% lane: w2-cu-0123-cardalog
+% date: 2026-09-26
+% lane: w2-cu-123-cardalog
 % reviewer: queued
 %
 % Plinth template auction (source AuctionValidator.hs): a first-price
@@ -113,8 +113,8 @@
 % NewBid = Constr 0, Payout = Constr 1 (makeIsDataSchemaIndexed, source
 % line 82). Payout dispatch follows the FC05/FC06 tag idiom (CLG-08,
 % CLG-09); NewBid is fail-closed and keeps only its tag fact (see
-% header). auction_end_time/1 is a deployment-parameter test consuming
-% the time value: in and semidet (LD-D3). payout_settlement_honoured/1
+% header). auction_end_time/1 is a deployment constant supplying the
+% end time value: out and semidet (LD-D3). payout_settlement_honoured/1
 % consumes the tx info (LD-D3). semidet is consistent with a relation
 % that yields no solutions (CU-164).
 :- predicate(new_bid_tag/1).
@@ -127,7 +127,7 @@
 :- argument(selected_payout/1, 1, integer, out).
 :- determinism(selected_payout/1, semidet).
 :- predicate(auction_end_time/1).
-:- argument(auction_end_time/1, 1, integer, in).
+:- argument(auction_end_time/1, 1, integer, out).
 :- determinism(auction_end_time/1, semidet).
 :- predicate(payout_settlement_honoured/1).
 :- argument(payout_settlement_honoured/1, 1, tx_info, in).

@@ -136,8 +136,11 @@
       * reject fail-closed and the recover path accepts. In
       * every configuration the artifact is strictly stronger on
       * exactly one recover corner: a present-but-malformed
-      * datum rejects at the LINKAGE boundary where the source's
-      * recover would claim it. Never weaker than the source.
+      * datum rejects at the LINKAGE
+      * boundary where the source's recover would claim it. Under
+      * inclusive validity bounds never weaker than the source; under
+      * strict bounds the two fences are each at most one millisecond
+      * weaker, as recorded above.
       *
       * Surface compositions flagged for review: VALIDATE
       * SIGNATURE OF applied to WORKING-STORAGE typed leaves

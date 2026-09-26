@@ -92,11 +92,19 @@
       *     reads 0 and every arm rejects (fail-closed narrow
       *     gap).
       *   - The continuing output's inline datum is read
-      *     field-wise (pkh, amount), matching the source Bid Eq
-      *     exactly; a Nothing highest bid, a hashed datum or a
-      *     missing inline datum aborts the probe — the source's
-      *     traceError paths (166-172), same fail-closed
-      *     direction.
+      *     field-wise: fields 0, 1, 3 and 4 must restate the
+      *     spending datum's SELLER, CURRENCY-SYMBOL, MIN-BID
+      *     and END-TIME (AuctionParams are script-immutable in
+      *     the source, applied 228-233; relocation makes the
+      *     output datum their carrier, so a bidder-constructed
+      *     datum must not mutate them), and field 5 must be
+      *     Just a Bid equal field-wise to the new bid (pkh,
+      *     amount; the source Bid Eq, address ignored); Nothing
+      *     rejects (the source's traceError, 165-166) and a
+      *     hashed or missing inline datum aborts the probe
+      *     (169-172), same fail-closed direction. TOKEN-NAME
+      *     (field 2, USAGE DATA) has no sanctioned equality
+      *     form on this surface and is unchecked (LIMITATIONS).
       *   - Bid payloads (redeemer and datum) decode as opaque
       *     Data whose fields are typed only at the probe (tag
       *     and field-type mismatches abort — the source's
@@ -110,8 +118,12 @@
       * artifact accepts the expressible-leg conjunction of the
       * source strengthened by reject-only probes (the output
       * census, the WS-OWN-HASH placeholder, the probe runtime
-      * aborts) and weakened only by the total-paid payout
-      * proxies and the untyped bid-payload corner; every
+      * aborts) and by the continuing datum's parameter-equality
+      * probes (fields 0, 1, 3 and 4 restate the spending
+      * datum; the source holds AuctionParams script-immutable),
+      * and weakened only by the total-paid payout proxies, the
+      * untyped bid-payload corner, and the unchecked TOKEN-NAME
+      * field of the continuing datum (field 2); every
       * source-encoded datum rejects at the boundary (the
       * relocation instance change). Non-spending purposes reject
       * at the TAG 1 boundary (LD-C3; no SCRIPT-PURPOSE on the
@@ -150,6 +162,12 @@
        01 WS-CENSUS.
           05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-CONTINUING.
+          05 WS-OUT-MAYBE       USAGE DATA.
+          05 WS-OUT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-SELLER      PIC X(28) VALUE SPACES.
+          05 WS-OUT-SYMBOL      PIC X(28) VALUE SPACES.
+          05 WS-OUT-MIN-BID     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-END-TIME    PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-OUT-BID         USAGE DATA.
           05 WS-OUT-PKH         PIC X(28) VALUE SPACES.
           05 WS-OUT-AMT         PIC S9(18) USAGE COMP-5 VALUE 0.
@@ -281,7 +299,16 @@
                      END-IF
       *    correctOutput (156-184): exactly one continuing
       *    output, restating the new bid inline and carrying
-      *    the bid lovelace plus one of the lot token.
+      *    the bid lovelace plus one of the lot token. On the
+      *    relocated datum the output also carries the auction
+      *    parameters (script-immutable in the source, applied
+      *    228-233), so fields 0-4 must restate the spending
+      *    datum's values; TOKEN-NAME (field 2, USAGE DATA) has
+      *    no sanctioned equality form and is left unchecked
+      *    (LIMITATIONS). HIGHEST-BID (field 5) is the Maybe
+      *    Bid: tag-gate Just = Constr 0 (Nothing rejects - the
+      *    source's traceError, 165-166), unwrap the Bid, then
+      *    compare fields 1 and 2 (the source Bid Eq).
                      CALL "count-tx-outputs-at-script"
                         USING WS-OWN-HASH
                         RETURNING WS-OUT-COUNT
@@ -289,8 +316,51 @@
                         REJECT BECAUSE
                            "NOT EXACTLY ONE CONTINUING OUTPUT"
                      END-IF
-                     CALL "read-output-datum-field-data"
+                     CALL "read-output-datum-field-bytes"
                         USING WS-OWN-HASH 0
+                        RETURNING WS-OUT-SELLER
+                     IF NOT FUNCTION EQUALS-BYTES(
+                            WS-OUT-SELLER, SELLER OF AUCTION-DATUM)
+                        REJECT BECAUSE
+                           "OUTPUT DATUM SELLER DOES NOT MATCH"
+                     END-IF
+                     CALL "read-output-datum-field-bytes"
+                        USING WS-OWN-HASH 1
+                        RETURNING WS-OUT-SYMBOL
+                     IF NOT FUNCTION EQUALS-BYTES(
+                            WS-OUT-SYMBOL,
+                            CURRENCY-SYMBOL OF AUCTION-DATUM)
+                        REJECT BECAUSE
+                           "OUTPUT DATUM CURRENCY DOES NOT MATCH"
+                     END-IF
+                     CALL "read-output-datum-field-int"
+                        USING WS-OWN-HASH 3
+                        RETURNING WS-OUT-MIN-BID
+                     IF WS-OUT-MIN-BID IS NOT EQUAL TO MIN-BID
+                            OF AUCTION-DATUM
+                        REJECT BECAUSE
+                           "OUTPUT DATUM MINIMUM BID DOES NOT MATCH"
+                     END-IF
+                     CALL "read-output-datum-field-int"
+                        USING WS-OWN-HASH 4
+                        RETURNING WS-OUT-END-TIME
+                     IF WS-OUT-END-TIME IS NOT EQUAL TO END-TIME
+                            OF AUCTION-DATUM
+                        REJECT BECAUSE
+                           "OUTPUT DATUM END TIME DOES NOT MATCH"
+                     END-IF
+                     CALL "read-output-datum-field-data"
+                        USING WS-OWN-HASH 5
+                        RETURNING WS-OUT-MAYBE
+                     CALL "data-constr-tag"
+                        USING WS-OUT-MAYBE
+                        RETURNING WS-OUT-TAG
+                     IF WS-OUT-TAG IS NOT EQUAL TO 0
+                        REJECT BECAUSE
+                           "OUTPUT DATUM HAS NO HIGHEST BID"
+                     END-IF
+                     CALL "data-constr-field-data"
+                        USING WS-OUT-MAYBE 0
                         RETURNING WS-OUT-BID
                      CALL "data-constr-field-bytes"
                         USING WS-OUT-BID 1

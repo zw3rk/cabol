@@ -8,7 +8,7 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-24
-% lane: w2-cu-0212-cardalog
+% lane: w2-cu-212-cardalog
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
 % Two-party escrow (source index.pebble): a buyer locks `price` lovelace
@@ -65,12 +65,16 @@
 %
 % Accept leg (source lines 41-70), CLG-17(a) expressible subset. The
 % seller signature (source line 45) is tx_signer/2 over the deployed
-% escrow_seller (CLG-06). The seller payment - SOME output pays the seller
-% at least price (find + lovelaces() >= price, source lines 61-64) - is
-% the existential per-output spelling tx_output(Seller, Paid),
-% Paid >= Price, exactly the source's any-single-output semantics (the
-% CU-117 fee-leg idiom; tx_output/2 pre-lock attested FC05, pending-route,
-% CLG-11). Three checks are inexpressible and none may be silenced
+% escrow_seller (CLG-06). The seller payment is a fourth recorded
+% divergence: the source checks only the FIRST seller-paying output
+% (Array.prototype.find, source lines 61-64) and first-match selection
+% has no surface spelling, so the artifact uses the existential
+% per-output spelling tx_output(Seller, Paid), Paid >= Price (the
+% CU-117 fee-leg idiom; tx_output/2 pre-lock attested FC05,
+% pending-route, CLG-11) - a split payment the source rejects (first
+% seller output short of price) passes here when any seller output pays
+% at least price (the pascard sibling's recorded fourth class). Three
+% further checks are inexpressible and none may be silenced
 % (CLG-15): (1) the finite UPPER validity bound txLatest <= deadline
 % (source lines 49-50) - no upper-bound validity relation exists on this
 % surface; only tx_validity_start/2 is attested on the locked surface and
@@ -87,8 +91,9 @@
 % and no construct compares the head's _TxOutRef. Dropped (1) lets a
 % landing after the deadline pass; dropped (2) lets one payment discharge
 % two bundled escrow UTxOs; dropped (3) removes the ref-tag double-
-% satisfaction pin - accept is weaker than the source on exactly these
-% three dimensions.
+% satisfaction pin; and the first-match selection gap above admits split
+% payments whose first seller output is short of price - accept is
+% weaker than the source on exactly these four dimensions.
 %
 % Refund leg (source lines 73-82), CLG-17(a), exact for closed bounds.
 % The buyer signature (source line 76) is tx_signer/2 over the deployed
@@ -99,10 +104,17 @@
 % From > Deadline over tx_validity_start/2. The Finite{} destructure
 % fails on a non-finite lower bound exactly as tx_validity_start/2 fails
 % (fail-closed parity). tx_validity_start/2 maps an open lower bound L to
-% L+1 (LD-D1); Pebble's boundary type exposes no closed/open distinction
-% in the pinned sources, so the 1 ms open-bound slack of the locked
-% surface (CLG-07, CLG-15; the CU-112/CU-117 record) cannot be pinned to
-% a direction here - it is disclosed, not resolved.
+% L+1 (LD-D1). Pebble's boundary type does expose a closed/open
+% distinction - IntervalBoundary { boundary: ExtendedInteger,
+% isInclusive: boolean } (preludeTypesSrc.ts:226-230) - but the source
+% reads only .boundary and ignores isInclusive, comparing the raw n
+% (source lines 80-81), so the 1 ms open-bound slack of the locked
+% surface (CLG-07, CLG-15; the CU-112/CU-117 record) has a determinable
+% direction: on an open lower bound at exactly the deadline the source
+% rejects (raw deadline > deadline fails) and the surface's effective
+% bound accepts (deadline + 1 > deadline) - the artifact is one tick
+% weaker on exactly that class (the pascard sibling's recorded one-tick
+% fail-open entry, LIMITATIONS.md pascard bullet 6).
 %
 % Settle leg (source lines 85-89), exact. Both parties sign (source lines
 % 87-88, buyer then seller in source order); no other check. The state
@@ -128,8 +140,9 @@
 % Net acceptance relation against the source (CLG-17): neither weaker nor
 % stronger overall - per leg: accept is weaker (a strict superset: seller
 % still signs and the seller is still paid, but after-deadline landings,
-% bundled sibling escrow inputs, and untagged payments pass where the
-% source rejects them); refund is exact for finite closed lower bounds
+% bundled sibling escrow inputs, untagged payments, and split payments
+% whose first seller output is short of price pass where the source
+% rejects them); refund is exact for finite closed lower bounds
 % with only the disclosed 1 ms open-bound slack; settle is exact; recover
 % is strictly narrower (always rejects where the source conditionally
 % accepts).

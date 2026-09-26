@@ -56,7 +56,7 @@ Lane uncertainties for the reviewer: Constr numbering Deposit=0/Pay=1/Refund=2 i
 - Deposit legs dropped as inexpressible (KRD-15(5)-(6)): exactly one contract output (:85), exactly one buyer output (:88), contract balance == initializationAmount (:90-93), continuation output lovelace == escrowAmount+initializationAmount (:95-100), inline-datum preservation (:102-109).
 - Pay legs dropped: contract balance == escrowAmount+initializationAmount (:117-120), seller outputs non-empty (:127-130), buyer outputs non-empty (:132-135), seller paid exactly escrowAmount+initializationAmount (:142-147).
 - Refund legs dropped: contract balance == escrowAmount+initializationAmount (:155-158), seller outputs non-empty (:165-168), buyer outputs non-empty (:170-173), buyer repaid exactly escrowAmount (:180-183).
-- Net acceptance relation: neither weaker nor stronger — admits any buyer-signed spend whatever it pays or preserves (drain exposure the source's value legs prevent); rejects every source-valid Refund spend (seller-only signature).
+- Net acceptance relation: neither weaker nor stronger — admits any buyer-signed spend whatever it pays or preserves (drain exposure the source's value legs prevent); rejects every source-valid Refund spend not co-signed by the buyer (the Refund arm requires only the seller's signature, :175-178); a buyer-co-signed source-valid Refund passes the stated guard.
 - Datum module EscrowConfigV1 owns bare-integer spellings for the Lovelace fields escrowAmount/initializationAmount (only PubKeyHash/POSIXTime field spellings are attested on the locked contract; CU-011/CU-008 module-owned-gap convention); both fields declared for datum-shape fidelity, not read in-policy.
 - Single guard message is the Deposit arm's string (:78); the same predicate is the Pay arm's 'Only buyer can release payment' (:139) — one body, one message, disclosed in the artifact header.
 
@@ -69,7 +69,7 @@ Lane uncertainties for the reviewer: Utils.getAdaFromInputs/getAdaFromOutputs ar
 - Deposit contractBalance === initializationAmount precondition dropped: input scanning + equality inexpressible (PAS-15(6)/(11))
 - Pay/Refund fully-funded precondition contractBalance === escrowAmount+initializationAmount dropped: same gaps
 - Deposit exactly-one-contract-output and exactly-one-buyer-output counts dropped: no output counting on this surface
-- Pay buyer-outputs-nonEmpty and Refund seller-outputs-nonEmpty dropped: no output-existence predicate (Refund's paid-buyer nonEmpty subsumed by AtLeast except at escrowAmount = 0)
+- Pay seller-outputs-nonEmpty (source :127-130), Pay buyer-outputs-nonEmpty, and Refund seller-outputs-nonEmpty dropped: no output-existence predicate (Refund's paid-buyer nonEmpty subsumed by AtLeast except at escrowAmount = 0; Pay's seller-outputs-nonEmpty is NOT subsumed - the artifact's Pay arm keeps no seller-payout leg, so this drop weakens the Pay arm beyond the zero-amount corner)
 - Refund buyer payout loosened from === escrowAmount to ValuePaidToAtLeast (AtLeast semantics kept, not tightened; strictly weaker on amount)
 - Deposit inline-OutputDatum-preserved check dropped: no continuing-output datum read, no Data equality (PAS-15(8))
 - Utils.getAdaFromInputs/Outputs (Scalus prelude, definition not in pinned repo) have no surface counterpart: no input/output scanning
@@ -79,3 +79,4 @@ Lane uncertainties for the reviewer: Utils.getAdaFromInputs/getAdaFromOutputs ar
 - Parse gate not executed by this lane (lane law forbids parsers/builds); controller-owned verification pending
 
 Lane uncertainties for the reviewer: 1) Utils.getAdaFromInputs/Outputs is not defined in the pinned repo (grep 'object Utils|def getAdaFrom' over cbc86fc5d5a2 -> no match); it comes from the scalus prelude import (source line 9). I inferred sum-of-lovelace semantics from the name and the identical usage in the twin VestingValidator.scala:88-89; the helper body was not readable in this checkout. 2) The route's ValuePaidToAtLeast aggregation (sum vs single output) is not spelled in the evidence; used per the accepted CU-040 precedent. 3) Parse gate NOT run - the ask forbids parsers/builds for this lane; the controller verifies. Per pascard.md's parse-gate note, route-register shell 2 artifacts are expected to parse, but that is expectation, not a run result.
+

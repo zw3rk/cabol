@@ -51,11 +51,20 @@
       * one output pays the same key (sum == amt accepts some
       * head != amt transactions and rejects some head == amt
       * ones). With a single pure-lovelace payout per party
-      * the relations coincide. Net acceptance relation
+      * the relations coincide. The probe additionally accepts
+      * when a payout leg's amount is zero and no output pays
+      * that key: Spend with orderAmount == 1000000
+      * (donationAmt raised to minAda, so merchantAmt == 0),
+      * and Refund with orderAmount == 0. In these cases the
+      * source's outputs_sent_to(key).head errors on the empty
+      * list and no on-chain output can equal
+      * Value::lovelace(0), so the source rejects where the
+      * artifact accepts. Net acceptance relation
       * (CBL-28): neither strictly weaker nor strictly
-      * stronger than the source; it differs only on
-      * multi-payout or token-carrying payout transactions as
-      * recorded above. Non-Spending purposes reject at the
+      * stronger than the source; it differs on multi-payout
+      * or token-carrying payout transactions and on these
+      * zero-amount empty-payout-set cases as recorded above.
+      * Non-Spending purposes reject at the
       * TAG 1 boundary (LD-C3). No time policy exists in the
       * source; TxInfo field 7 keeps the locked anchor's typed
       * TIME-RANGE view unreferenced (CU-031 precedent).
@@ -137,7 +146,12 @@
       * OPTIONAL = Nothing | Just Datum(donation.hl 3-7):
       * orderAmount Int; orderId and adaUsdPrce ByteArrays are
       * unread in the source policy and stay opaque FILLERs
-      * (position preserved; CU-031 unread-field idiom).
+      * (position preserved; CU-031 unread-field idiom). The
+      * opaque FILLERs also drop the source's ByteArray type
+      * check on fields 1/2 (donation.hl 5-6): datums with
+      * non-byte-string orderId/adaUsdPrce fields decode here
+      * and may be accepted where the source's struct decode
+      * rejects them (ABI leniency on the two unread fields).
              03 DONATION-DATUM USAGE DATA TAG 0 OPTIONAL.
                 04 ORDER-AMOUNT  USAGE INTEGER.
                 04 FILLER        USAGE DATA. *> orderId (unread)

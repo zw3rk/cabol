@@ -13,6 +13,7 @@ deviation — never a silent simplification.
 - Iteration gaps (ABA-13): requireStrictlyAscending :625-632, requireDistinct :640-645, lovelace fold :464-467, donation/reclaimer zip fold :551-578.
 - Donation time fence isEntirelyBefore (:376-379, also inside both mint surfaces) reads the validity upper bound (pinned copy v1 Contexts.scala:264-270) — no surface spelling; full-interval access remains a gap.
 - Datum arithmetic (totalSum+amount :392, withdrawn+total :484/:584) unattested on this surface — dropped; needed only inside already-dropped legs.
+- Recipient field type coarsened: the source datum declares Recipient PubKeyHash (:36); the artifact's schema note and signer leg spell PaymentKeyHash, the surface's signer type (Ctx.Signers is LIST OF PaymentKeyHash, LD-A3) — nominal coarsening per the CU-008 sibling precedent, disclosed in the artifact header schema note (review N-1, W2-r1).
 - Donation-UTxO validator runs reject at the DIM where the source accepts membership-holding runs (:317-322, :356-361) — instance/trust deviation disclosed in the artifact comments; net relation unchanged.
 - Net acceptance relation: the artifact accepts no spends — strictly stronger than the source; the spelled Withdraw/Reclaim legs still end in fail-closed REJECT (ABA-22 rung b) because neither pair bounds a payout.
 
@@ -59,7 +60,7 @@ Lane uncertainties for the reviewer: 1. Scalus grounding: the corpus-vendored sc
 - Mint/burn inspection dropped (KRD-15(6)): token quantity and one-token-type checks (:201-213, :652-672), burn-only rules (:768-776), and the blake2b_256(serialiseData(first-input outref)) campaign id (:709-716).
 - Redeemer-carried lists (donationInputIndices strictly-ascending :461, reclaimerOutputIndices length/distinct :544-548) are redeemer data this surface never sees; dropped.
 - Identity-literal gap (KRD-15(1)/KRD-12): the campaign-id blake2b hash and policy-id bytes have no frozen literal spelling on the locked surface.
-- Datum module owns unattested spellings (CU-019/CU-144 convention): arbitrary-precision integers (totalSum, goal, withdrawn) and a 32-byte policy-id byte vector (donationPolicyId); only PubKeyHash and POSIXTime are attested.
+- Datum module owns unattested spellings (CU-019/CU-144 convention): arbitrary-precision integers (totalSum, goal, withdrawn) and a 28-byte policy-id byte vector (donationPolicyId); only PubKeyHash and POSIXTime are attested.
 - DonationDatum (:60-64) has no locked statement; donation-UTxO spends reject on the required-Just CampaignDatum decode (KRD-15(3)) - stronger than source on that class.
 - Net acceptance relation: neither weaker nor stronger than the source (stronger: source-accepted Donate, Reclaim, and donation-UTxO spends reject here; weaker: a passing spend is admitted regardless of payouts, burns, mint, or continuing datum - full statement in the artifact header).
 - Not run: dune exec karda -- check (builds/parsers prohibited for this lane); artifact is accepted-pending-route per A6, pending controller integration-gate re-parse and the queued senior review.
@@ -72,9 +73,9 @@ Lane uncertainties for the reviewer: purpose token spelled 'spending/minting' pe
 - Donate branch is fail-open bare accept: all source legs (:376-431) inexpressible — upper time fence, redeemer amount, output-index datum equality, lovelace, mint quantity, token placement, DonationDatum
 - isEntirelyBefore before-deadline fence (:377) unexpressible — no upper-bound validity helper evidenced (PAS-10; only StartsAfter/StartsAtOrAfter lower-bound forms)
 - Reclaim goal-not-reached gate totalSum<goal (:524) dropped — < not evidenced, only >= (PAS-15(11))
-- Withdraw dropped legs: strictly-ascending index check (:461), donation-input lovelace fold (:464-467), recipient payout >= computed sum (:470-478), token-burn check (:481), continuing-output datum/NFT preservation (:484-505)
+- Withdraw dropped legs: strictly-ascending index check (:461), donation-input lovelace fold (:464-467), recipient payout >= computed sum (:470-478), token-burn check (:481), continuing-output datum/NFT preservation (:484-505) and the Reclaim continuation NFT check (:605), plus the input-side campaign-NFT presence guards (:304, :343; helper :612-618)
 - Mint-quantity legs not approximated with MintsExactlyOne() — would silently tighten beyond source (forbids source-legal co-minting under other policies)
-- CampaignDatum.donation_policy_id (PolicyId) omitted — byte-string field type not evidenced (PAS-04; CU-006 itemId precedent)
+- CampaignDatum.donationPolicyId (source PolicyId, Crowdfunding.scala:33-40) kept as PaymentKeyHash — nominal byte-hash coarsening (a PolicyId is a 28-byte script hash; no byte-string field type beyond the evidenced hash types, PAS-04); never dereferenced; preserves source field order and the Constr-0 arity 6 the real campaign datum carries (create path writes all six, :752-759) (CU-040 field-position precedent; W2 r1 review correction — was omitted pre-review)
 - PosixTime -> Integer (PAS-15(10)); Scalus PubKeyHash -> PaymentKeyHash nominal coarsening (CU-008 precedent)
 - Inline-OutputDatum requirement (:184-186) absorbed into typed Datum binding; inline-vs-hashed distinction inexpressible (CU-040 record)
 - require(<msg>) error strings dropped — failed require aborts silently, no reject channel (PAS-07)
@@ -83,7 +84,9 @@ Lane uncertainties for the reviewer: purpose token spelled 'spending/minting' pe
 - blake2b_256 campaign-id derivation (:714) unexpressible — hash family not evidenced (PAS-13)
 - Redeemer payload fields (amount, indices, Create's goal/recipient/deadline) unreadable — operands only via predicate checks (PAS-13)
 - Off-chain Contract/blueprint scaffolding (:784-817) not translated — no host-language code (A7)
-- Net acceptance relation: artifact strictly weaker than source on every branch as written (fail-open on dropped legs; no branch stronger)
+- Donation-UTxO spend class stronger than source: donation UTxOs carry a 2-field DonationDatum (:60-64); spends of them carrying Withdraw/Reclaim redeemers fail the 6-field CampaignDatum decode and reject, where the source accepts them when the spent input is membership-listed in donationInputIndices (:317-322, :356-361)
+- Net acceptance relation: weaker than source (fail-open on the dropped legs) on every campaign-UTxO branch (Create/Donate/Withdraw/Reclaim); stronger (decode fail-closed) on the donation-UTxO spend class; neither weaker nor stronger overall
 - Parse gate not run — controller-owned per ask (dune exec pascard -- parse)
 
-Lane uncertainties for the reviewer: 1) require Datum.total_sum >= Datum.goal: >= is the one evidenced comparison (FC03:6, PAS-15(11)) but no register example compares two datum fields; disclosed in header — if the reviewer disallows the shape, dropping the line degrades Withdraw to the CU-011 shape and the artifact stays internally consistent. 2) isEntirelyAfter->StartsAfter follows CU-006's mapping of the same Scalus helper plus PAS-16's strict-family reasoning (whole range after t iff effective lower bound > t), but PAS-16's pinned citations name vodka/opshin helpers, not Scalus — reviewer may want Scalus semantics re-grounded. 3) Shell 2 (PAS-17) chosen to match siblings CU-011/CU-008; the ask pinned no shell. 4) Parse gate (dune exec pascard -- parse) not run — forbidden to lanes by the ask; controller verifies.
+Lane uncertainties for the reviewer: 1) require Datum.totalSum >= Datum.goal: >= is the one evidenced comparison (FC03:6, PAS-15(11)) but no register example compares two datum fields; disclosed in header — W2 r1 review confirmed the composition sanctioned (a6_confirmed: true), line kept. 2) isEntirelyAfter->StartsAfter follows CU-006's mapping of the same Scalus helper plus PAS-16's strict-family reasoning (whole range after t iff effective lower bound > t), but PAS-16's pinned citations name vodka/opshin helpers, not Scalus — reviewer may want Scalus semantics re-grounded. 3) Shell 2 (PAS-17) chosen to match siblings CU-011/CU-008; the ask pinned no shell. 4) Parse gate (dune exec pascard -- parse) not run — forbidden to lanes by the ask; controller verifies.
+

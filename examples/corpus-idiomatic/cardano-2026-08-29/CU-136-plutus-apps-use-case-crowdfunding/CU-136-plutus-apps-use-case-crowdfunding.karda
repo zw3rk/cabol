@@ -35,9 +35,12 @@
 / Interval.contains over Interval.from collectionDeadline
 / (refundRange :130-132, checked at :150), and the contributor named
 / by the datum signed (txSignedBy, :152). Collect - the validity
-/ range lies within the closed collection window
-/ Interval.interval deadline collectionDeadline (collectionRange
-/ :125-127, checked at :158) and the campaign owner signed (:160).
+/ range lies within the half-open collection window
+/ ValidityInterval.interval deadline collectionDeadline —
+/ [deadline, collectionDeadline), the upper bound open after
+/ toPlutusInterval (collectionRange :125-127;
+/ ValidityInterval.hs:66-70,103-110; checked at :158) and the
+/ campaign owner signed (:160).
 / Neither arm checks any output, value, or input beyond these time
 / and signature legs (:146-160).
 
@@ -69,12 +72,14 @@
 / exactly membership in txInfoSignatories, plutus Contexts.hs:247-250).
 
 / Inexpressible leg, recorded not silenced: the Collect window's
-/ upper fence - the validity range must also end by the collection
-/ deadline (Interval.contains over the closed Interval.interval,
-/ Interval.hs:341-345, checked at :158) - needs a finite UPPER-bound
-/ validity projection, and only the effective lower bound
-/ tx[`validity;`from] is a documented checked view (KRD-15(5),
-/ KRD-15(6); the CU-123 and CU-135 disposition). The Collect arm can
+/ upper fence - the validity range must also end strictly before
+/ the collection deadline (Interval.contains over the half-open
+/ ValidityInterval.interval, open upper bound per
+/ ValidityInterval.hs:103-110, checked at :158) - needs a finite
+/ UPPER-bound validity projection, and only the effective lower
+/ bound tx[`validity;`from] is a documented checked view
+/ (KRD-15(5), KRD-15(6); the CU-123 and CU-135 disposition).
+/ The Collect arm can
 / therefore never be stated next to the refund fence: its remaining
 / expressible guards (the lower fence F >= deadline via the
 / relocated parameter, and the owner signature) would hold

@@ -142,7 +142,7 @@
 % locked fixture surface (style guide read-first item 1, HARNESS.md
 % baseline 2026-09-22).
 
-:- module(cu024_cardano_foundation_template_lottery_scalus, [lottery_spend/1]).
+:- module(cu024_cardano_foundation_template_lottery_scal, [lottery_spend/1]).
 :- use_module(cardano_plutus_v3).
 :- use_module(lottery_datum_v1).
 

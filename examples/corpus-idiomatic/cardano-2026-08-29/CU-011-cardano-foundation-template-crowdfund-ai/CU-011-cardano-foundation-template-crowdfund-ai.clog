@@ -7,7 +7,7 @@
 % license: MIT
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
+% date: 2026-09-26
 % lane: w2-cu-0011-cardalog
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
@@ -189,8 +189,8 @@ crowdfund_spend(
     )
 ) :-
     selected_withdraw(Action),
-    crowdfund_beneficiary(Beneficiary),
     tx_signer(TxInfo, Beneficiary),
+    crowdfund_beneficiary(Beneficiary),
     crowdfund_deadline(Deadline),
     tx_validity_start(TxInfo, From),
     From > Deadline.

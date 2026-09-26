@@ -20,12 +20,14 @@
 / validatorHash (:138-142) derive the deployment site from the
 / instance. Both the datum and the redeemer are () (ValidatorTypes,
 / :76-79) and validate ignores both. The validator's one helper is
-/ accountToken (:123-125): assetClassValue currency 1, a single-asset
-/ Value holding exactly one token of the account's asset class --
-/ Account is a newtype over AssetClass (accountOwner :: AssetClass,
-/ :69), itself a (CurrencySymbol, TokenName) pair (pinned
-/ IntersectMBO/plutus c3077e3665ff,
-/ plutus-ledger-api/src/PlutusLedgerApi/V1/Value.hs:410-411).
+/ accountToken (:123-125): assetClassValue currency 1, a single-
+/ asset Value holding exactly one token of the account's asset
+/ class (pinned IntersectMBO/plutus c3077e3665ff,
+/ plutus-ledger-api/src/PlutusLedgerApi/V1/Value.hs:410-411) --
+/ Account is a newtype over AssetClass (accountOwner ::
+/ AssetClass, :69), itself a (CurrencySymbol, TokenName) pair
+/ (pinned IntersectMBO/plutus c3077e3665ff,
+/ plutus-ledger-api/src/PlutusLedgerApi/V1/Value.hs:207).
 
 / The gate, validate (:129): valueSpent (scriptContextTxInfo ptx)
 /   `Value.geq` accountToken account. In the pinned Value module geq

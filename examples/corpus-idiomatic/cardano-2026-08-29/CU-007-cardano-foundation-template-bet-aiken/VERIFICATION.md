@@ -1,6 +1,6 @@
 # Verification — CU-007-cardano-foundation-template-bet-aiken
 
-- date: 2026-09-26 (W2 authoring gate)
+- date: 2026-09-26 (regenerated after W2 revise round 1)
 - surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 - mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
   accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded

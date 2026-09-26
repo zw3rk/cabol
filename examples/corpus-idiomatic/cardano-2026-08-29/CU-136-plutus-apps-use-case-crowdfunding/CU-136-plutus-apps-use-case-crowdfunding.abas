@@ -45,8 +45,10 @@
 '
 ' COLLECT (dispatch :171-175, validCollection :154-160) keeps its
 ' expressible regime legs: the owner signature (:160) and the lower
-' fence of the closed interval [campaignDeadline,
-' campaignCollectionDeadline] (:124-127,158). The upper fence rides
+' fence of the half-open interval [campaignDeadline,
+' campaignCollectionDeadline) (:124-127,158; ValidityInterval.interval
+' is inclusive-lower / exclusive-upper -- ValidityInterval.hs:57-60,
+' 68-70,106-110). The upper fence rides
 ' the validity upper bound, which has no locked spelling (LD-A3
 ' exposes only Ctx.ValidityStart; ABA-20, the CU-135 upper-fence
 ' gap), and without it an owner-signed spend could drain the pot
@@ -104,9 +106,10 @@ VALIDATOR Crowdfunding
             ' Source: validCollection (Crowdfunding.hs:154-160).
             ' Expressible regime legs, fixture sign-first order.
             REQUIRE CampaignDatum.Owner IN Ctx.Signers
-            ' Lower fence of the closed [deadline,
-            ' collectionDeadline] window (:124-127,158); the upper
-            ' fence is inexpressible (see the provenance notes).
+            ' Lower fence of the [deadline, collectionDeadline)
+            ' window (:124-127,158; upper bound exclusive per
+            ' ValidityInterval.hs:68-70,106-110); the upper fence
+            ' is inexpressible (see the provenance notes).
             REQUIRE Ctx.ValidityStart >= CampaignDatum.Deadline
             REJECT "collection cannot be verified"
         CASE ELSE

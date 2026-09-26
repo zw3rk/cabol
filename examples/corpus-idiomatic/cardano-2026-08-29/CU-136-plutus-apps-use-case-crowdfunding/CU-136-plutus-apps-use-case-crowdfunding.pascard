@@ -27,15 +27,17 @@
    parameterization to output-datum configuration, a recorded
    trust-model change; no key hash is invented. Collect (Crowdfunding.hs
    validCollection) requires the tx validity range contained in the
-   closed window [deadline, collectionDeadline] plus the owner
-   signature: the inclusive lower bound renders as
+   window [deadline, collectionDeadline) — closed below, open above
+   (pinned toUpperBound (Just v) = UpperBound (Finite v) False,
+   plutus-tx-constraints/src/Ledger/Tx/Constraints/ValidityInterval.hs:104-105)
+   — plus the owner signature: the inclusive lower bound renders as
    Context.Validity.StartsAtOrAfter(Datum.deadline) (closed
    ValidityInterval.interval lower bound, the inclusive CU-154 reading)
    and the signature as Context.Tx.SignedBy(Datum.owner); the upper
-   containment (validity must end at or before collectionDeadline) has
-   no upper-bound Validity predicate on this surface and is a recorded
-   capability gap (the same gap CU-135 recorded), so the Collect
-   residual is fail-open past the window's upper edge. Refund
+   containment (validity must end strictly before collectionDeadline)
+   has no upper-bound Validity predicate on this surface and is a
+   recorded capability gap (the same gap CU-135 recorded), so the
+   Collect residual is fail-open past the window's upper edge. Refund
    (Crowdfunding.hs validRefund) requires the tx validity range
    contained in [collectionDeadline, unbounded above] (closed
    ValidityInterval.from lower bound) plus the contributor signature:

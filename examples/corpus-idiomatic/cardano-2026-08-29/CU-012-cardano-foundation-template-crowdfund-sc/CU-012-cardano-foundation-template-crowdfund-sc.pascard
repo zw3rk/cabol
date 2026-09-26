@@ -8,8 +8,8 @@
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-0012-pascard
+   date: 2026-09-26
+   lane: w2-cu-012-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
    Goal-based crowdfund (Cardano Foundation template, Scalus) under the
@@ -34,7 +34,7 @@
    whole range after t reduces to the strict effective-lower-bound
    fence; spelled StartsAfter, PAS-16 strict family; CU-006 mapped this
    Scalus helper identically), the goal gate as a two-field integer
-   comparison total_sum >= goal (source :450; >= is the one evidenced
+   comparison totalSum >= goal (source :450; >= is the one evidenced
    comparison operator, FC03:6 / PAS-15(11) - no two-datum-field
    comparison exists in either register, so this line is disclosed for
    senior review: dropping it degrades to the CU-011 shape), and the
@@ -44,33 +44,45 @@
    Create-as-spend unconditionally fails in the source (:363-364); with
    no reject statement on this surface (PAS-15(4)) the branch is kept
    for its wire position and accepts - a recorded deviation, not a
-   silence (CU-006 Start precedent). Donate and Reclaim carry only the
-   fences named above and otherwise accept: every remaining source leg
+   silence (CU-006 Start precedent). Donate keeps no fence on this
+   surface (its only source fence is the unexpressible upper-bound
+   mirror named below) and Reclaim carries only the deadline fence
+   named above; both otherwise accept: every remaining source leg
    reads redeemer payloads (PAS-13), other inputs/outputs by index and
-   their datums, lovelace amounts (PAS-15(12)), or mint quantities, or
-   needs arithmetic, folds, or list ordering/distinctness
-   (PAS-15(6)/(7)/(11)) - none expressible; the mint-quantity legs are
-   not approximated with MintsExactlyOne(), which would forbid
-   source-legal co-minting under other policies (silent tightening).
-   The Donate before-deadline fence is the upper-bound mirror
-   isEntirelyBefore (:377) - no upper-bound helper is evidenced
-   (PAS-10) - and Reclaim's goal-not-reached gate needs < (:524), for
-   which only >= is evidenced (PAS-15(11)); both are recorded
-   capability gaps. Net acceptance relation against the source: the
-   artifact is strictly weaker on every branch as written (fail-open on
-   the dropped legs; no branch is stronger - each kept require is a
-   conjunct of the source's own branch condition).
+   their datums - including the input-side campaign-NFT presence guards
+   (:304/:343, helper :612-618) and the continuation-side
+   NFT-preservation checks (:505, :605) - lovelace amounts
+   (PAS-15(12)), or mint quantities, or needs arithmetic, folds, or
+   list ordering/distinctness (PAS-15(6)/(7)/(11)) - none expressible;
+   the mint-quantity legs are not approximated with MintsExactlyOne(),
+   which would forbid source-legal co-minting under other policies
+   (silent tightening). The Donate before-deadline fence is the
+   upper-bound mirror isEntirelyBefore (:377) - no upper-bound helper
+   is evidenced (PAS-10) - and Reclaim's goal-not-reached gate needs <
+   (:524), for which only >= is evidenced (PAS-15(11)); both are
+   recorded capability gaps. Net acceptance relation against the
+   source: weaker on every campaign-UTxO branch (Create, Donate,
+   Withdraw, Reclaim - fail-open on the dropped legs; each kept
+   require is a conjunct of the source's own branch condition),
+   stronger on the donation-UTxO spend class (a 2-field DonationDatum
+   spend, source-accepted when the spent input is membership-listed,
+   :317-322/:356-361, fails the CampaignDatum decode here); neither
+   weaker nor stronger overall.
 
-   The CampaignDatum record preserves source field order
-   (Crowdfunding.scala:33-39); PubKeyHash maps to PaymentKeyHash
-   (recorded nominal coarsening, CU-008 precedent) and PosixTime to
-   Integer (PAS-15(10)); the PolicyId donation_policy_id field is
-   omitted - no byte-string field type is evidenced (PAS-04; CU-006
-   itemId precedent); withdrawn is declared but never dereferenced here
-   (its source uses are the inexpressible continuing-output checks;
-   CU-008 player2 precedent). The source's inline-OutputDatum
-   requirement (:184-186) is absorbed into the typed Datum binding; the
-   inline-vs-hashed distinction is not expressible (CU-040 record).
+   The CampaignDatum record preserves source field order and Constr-0
+   arity 6 (Crowdfunding.scala:33-40; the create path writes all six
+   fields, :752-759): PubKeyHash maps to PaymentKeyHash (recorded
+   nominal coarsening, CU-008 precedent) and PosixTime to Integer
+   (PAS-15(10)); the PolicyId donationPolicyId field is kept as
+   PaymentKeyHash - a nominal byte-hash coarsening (a PolicyId is a
+   28-byte script hash; no byte-string field type beyond the evidenced
+   hash types, PAS-04) - and is never dereferenced (CU-040
+   field-position precedent); withdrawn is declared but never
+   dereferenced here (its source uses are the inexpressible
+   continuing-output checks; CU-008 player2 precedent). The source's
+   inline-OutputDatum requirement (:184-186) is absorbed into the typed
+   Datum binding; the inline-vs-hashed distinction is not expressible
+   (CU-040 record).
    require(<msg>) error strings are dropped (a failed require aborts
    silently; no reject channel, PAS-07). Unmapped as capability gaps or
    one-artifact scope: the campaign-NFT mint entry (:674-776 -
@@ -90,11 +102,12 @@ program CardanoFoundationTemplateCrowdfundScal;
 params Context
 purpose spending
 type CampaignDatum record
-  total_sum: Integer;
+  totalSum: Integer;
   goal: Integer;
   recipient: PaymentKeyHash;
   deadline: Integer;
   withdrawn: Integer;
+  donationPolicyId: PaymentKeyHash;
 end;
 type CrowdfundAction = (Create, Donate, Withdraw, Reclaim);
 begin
@@ -107,7 +120,7 @@ begin
   end;
   Withdraw: begin
     require Context.Validity.StartsAfter(Datum.deadline);
-    require Datum.total_sum >= Datum.goal;
+    require Datum.totalSum >= Datum.goal;
     require Context.Tx.SignedBy(Datum.recipient);
     accept
   end;

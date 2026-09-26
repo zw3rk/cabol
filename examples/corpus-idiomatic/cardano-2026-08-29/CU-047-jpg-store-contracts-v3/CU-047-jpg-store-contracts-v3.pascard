@@ -17,8 +17,12 @@
    lib/jpg/constants.ak, lib/jpg/utils.ak) under the locked PasCard
    surface, spending purpose, clauseless route shell with case dispatch
    (CU-005/CU-023 precedent). Source policy: Buy must pay every datum
-   payout, in order, to consecutive outputs carrying a blake2b_256 tag
-   of the spent output reference (ask.ak:46-55, utils.ak:198-280), with
+   payout, in order, to consecutive outputs, the blake2b_256 tag of
+   the spent output reference landing only on the first checked
+   output's datum (utils.ak:207), the rest carrying NoDatum
+   (utils.ak:247), and in the non-discount fee path the tag sitting on
+   the marketplace output instead (ask.ak:46-55, utils.ak:198-280,
+   ask.ak:80-84), with
    either a marketplace-authorizer signature skipping the fee check
    (ask.ak:59-66) or, without one, a first marketplace output holding
    the fee approximated as payouts_sum * 50 / 49 / 50 at the hardcoded
@@ -26,9 +30,15 @@
    utils.ak:81-108, constants.ak:4-22); WithdrawOrUpdate needs only the
    datum owner's signature (ask.ak:91-93).
 
-   Expressible subset: the WithdrawOrUpdate leg is faithful —
-   SignedBy(Datum.owner) for the source's
-   list.has(extra_signatories, datum.owner). The Buy branch keeps its
+   Expressible subset: the WithdrawOrUpdate leg is fail-closed on
+   source-shaped datums, not faithful — SignedBy(Datum.owner) renders
+   the source's list.has(extra_signatories, datum.owner), but with the
+   leading payouts datum field dropped, owner binds at declared record
+   field 0 (this route binds datum fields by 0-based declared
+   position), so on a source-shaped datum Constr 0 [payouts, owner]
+   the signer read hits the payouts List and errors — the leg rejects
+   every source-shaped datum, including owner-signed ones.
+   The Buy branch keeps its
    constructor and wire position but accepts unconditionally: every Buy
    condition lives below the expressive subset — the datum_tag (blake2b_256
    over serialise_data of the spent output reference; the sole evidenced
@@ -38,10 +48,12 @@
    and their sum (manual output scans, Value operations, arithmetic),
    the authorizer-signature discount branch (no if/else, no disjunction;
    adding a require would change, not translate, the policy), and the
-   fee formula. Buy is recorded fail-open; net acceptance relation: the
-   artifact is strictly WEAKER than the source — WithdrawOrUpdate
-   matches the source leg exactly, Buy accepts anything the redeemer
-   names. The source has no validity-interval constraint and none is
+   fee formula. Buy is recorded fail-open; net acceptance relation
+   vs the source: neither weaker nor stronger — Buy accepts anything
+   the redeemer names (strictly weaker on Buy), WithdrawOrUpdate
+   rejects all source-shaped datums (fail-closed / strictly stronger
+   on that leg against the source wire schema). The source has no
+   validity-interval constraint and none is
    added.
 
    Redeemer ABI preserved in source constructor order (Buy = Constr 0,

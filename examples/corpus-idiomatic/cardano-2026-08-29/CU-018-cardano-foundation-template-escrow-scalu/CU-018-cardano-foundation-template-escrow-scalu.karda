@@ -54,11 +54,14 @@
 / stronger. Weaker: any buyer-signed spend of the escrow input is
 / admitted here whatever it pays, to whom, or whether the continuation
 / datum is preserved, where the source rejects on the dropped legs.
-/ Stronger: every source-valid Refund spend rejects here (the seller's
-/ signature alone does not satisfy the stated guard). Aligned, not a
-/ divergence: spending with a missing or non-Config datum rejects in
-/ both (the combinator's required-Just decode vs the source's
-/ getOrFail + to[Config], :51-53).
+/ Stronger: every source-valid Refund spend the buyer does not co-sign
+/ rejects here (the source's Refund arm requires only the seller's
+/ signature, :175-178; the stated guard requires the buyer's
+/ membership in the signatory list). A buyer-co-signed source-valid
+/ Refund spend is admitted here -- the weaker sentence covers it.
+/ Aligned, not a divergence: spending with a missing or non-Config
+/ datum rejects in both (the combinator's required-Just decode vs the
+/ source's getOrFail + to[Config], :51-53).
 /
 / EscrowConfigV1 (the locked module form, resolved from the installed
 / module set like the fixture's VestingDatumV1) declares Config as

@@ -52,8 +52,9 @@
 / Net acceptance relation against the source: neither weaker nor
 / stronger. Stronger: every source-accepted Donate spend rejects here
 / (donations need the validity range entirely before the deadline,
-/ :376-379, against the stated after-fence, and a Donate carries no
-/ recipient signature), every source-accepted Reclaim rejects (it
+/ :376-379, against the stated after-fence; the source's Donate arm
+/ requires no recipient signature (:367-431), and none is needed for
+/ the rejection), every source-accepted Reclaim rejects (it
 / needs totalSum < goal, :523-526, against the stated totalSum >=
 / goal), and each donation-UTxO spend of a Withdraw or Reclaim rejects
 / on the required-Just CampaignDatum decode where the source accepts
@@ -100,7 +101,7 @@
 / source order (:33-41): totalSum and goal of an arbitrary-precision
 / integer type, recipient of type PubKeyHash, deadline of type
 / POSIXTime, withdrawn of the integer type, and donationPolicyId of a
-/ 32-byte policy-id byte-vector type. Only PubKeyHash and POSIXTime
+/ 28-byte policy-id byte-vector type. Only PubKeyHash and POSIXTime
 / field spellings are attested on the locked contract: the module
 / record owns the bare-integer and policy-id spellings, and the gaps
 / are recorded in the lane limitations (the adjudicated CU-019/CU-144

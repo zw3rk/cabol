@@ -49,16 +49,17 @@
 / Net acceptance relation against the source: neither weaker nor
 / stronger. Stronger: every source-accepted Join spend rejects here
 / (the source requires the validity range entirely BEFORE expiration,
-/ :155-158, contradicting the stated after-fence), every
-/ source-accepted Timeout spend rejects (it needs a player's, not the
-/ oracle's, signature, :208-211), and an always-valid announce
-/ transaction rejects on the checked view's infinite-bound refusal
-/ where the source's interval logic accepts. Weaker: an announce- or
-/ timeout-redeemer spend strictly after expiration carrying the
-/ oracle's signature is accepted here whatever its payout address or
-/ amount (:176-184), bet-token burn (:194-199), or player
-/ authorization, where the source rejects. Source-accepted
-/ AnnounceWinner transactions always satisfy both stated guards.
+/ :155-158, contradicting the stated after-fence). Every
+/ source-accepted Timeout spend signed only by a player rejects; one
+/ co-signed by the oracle satisfies both stated guards and is
+/ accepted. The checked view's infinite-bound refusal matches the
+/ source's case _ => false on non-finite lower bounds - no acceptance
+/ difference on that class. Weaker: an announce- or timeout-redeemer
+/ spend strictly after expiration carrying the oracle's signature is
+/ accepted here whatever its payout address or amount (:176-184),
+/ bet-token burn (:194-199), or player authorization, where the
+/ source rejects. Source-accepted AnnounceWinner transactions always
+/ satisfy both stated guards.
 
 / The Scalus-specific TIMEOUT reclaim and the mint half have no
 / locked statement. The mint purpose has no locked-surface form (the

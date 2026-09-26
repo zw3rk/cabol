@@ -80,7 +80,7 @@
 % have no counterpart here; the clause below is the complete expressible
 % translation.
 %
-% Net acceptance relation (CLG-17): strictly weaker than the source. The
+% Net acceptance relation (CLG-17): strictly stronger than the source. The
 % WithdrawOrUpdate leg matches the source exactly (accepts iff redeemer tag
 % 1 and the owner signed); the Buy leg always rejects where the source
 % conditionally accepts a correctly-paying purchase; no transaction is
@@ -113,7 +113,7 @@ withdraw_tag(1).
 selected_withdraw(Action) :- tx_redeemer_constr(Action), withdraw_tag(Action).
 
 % WithdrawOrUpdate (ask.ak:88-93): the owner's signature alone cancels or
-% updates the listing. Buy (tag 0) has no clause: buy_tag/0 is never
+% updates the listing. Buy (tag 0) has no clause: buy_tag/1 is never
 % selected, so every Buy-shaped spend fails (CLG-17(b), CU-017
 % RecipientDeposit precedent). The head exposes the complete outer V3 path
 % used by this validator; the datum schema checks the ask_datum/2 shape and

@@ -1,6 +1,6 @@
 # Verification — CU-136-plutus-apps-use-case-crowdfunding
 
-- date: 2026-09-26 (W2 authoring gate)
+- date: 2026-09-26 (regenerated after W2 revise round 1)
 - surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 - mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
   accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
@@ -11,14 +11,14 @@
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas:82:1: [ABAS-E2101] TARGET requires a dotted target name
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas:84:1: [ABAS-E2101] TARGET requires a dotted target name
 
 ## cabol
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.cabol:110:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.cabol:110:36: Syntax error |  110 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                                    ^ |
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.cabol:117:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.cabol:117:36: Syntax error |  117 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                                    ^ |
 
 ## cardalog
 

@@ -43,7 +43,7 @@ Lane uncertainties for the reviewer: Two judgment calls flagged for the senior r
 
 ## karda
 
-- Whole source policy inexpressible: valueSpent (whole-input value sum) and multi-asset Value geq have no sanctioned locked view (KRD-15(5)/(6)) -> fail-closed 0b body (KRD-17(b)); net acceptance relation strictly stronger — rejects every transaction, accepts nothing the source accepts.
+- Whole source policy inexpressible: valueSpent (whole-input value sum) and multi-asset Value geq have no sanctioned locked view (KRD-15(5)) -> fail-closed 0b body (KRD-17(b)); net acceptance relation strictly stronger — rejects every transaction, accepts nothing the source accepts.
 - Validator parameter Account (AssetClass) relocated into the spent datum's accountOwner field — instance/trust-model change: account instance chosen per lock-up via output datum instead of at script creation (KRD-19(3), CU-148 route).
 - Per-account distinct-script-address deployment property of typedValidator/address (:131-142) not preserved under the relocation.
 - Datum-shape deviation: source datum is () (:76-79, locked via mustPayToTheScriptWithDatumInTx () :149); artifact requires a Just AccountDatum on the spent output.

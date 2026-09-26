@@ -23,7 +23,10 @@
    input selection they drive is dropped as a recorded capability gap.
 
    now is tx.time_range.start (source :70), this surface's validity
-   lower bound. Cancel: the source's in-window signer either/or —
+   lower bound — exact on closed bounds; one tick fail-open at the
+   fence boundary on the open-bound class (raw b vs effective b+1 ms;
+   recorded in LIMITATIONS). Cancel: the source's in-window signer
+   either/or —
    benefactor-signed refund-plus-cancel-fee (:87-97) or beneficiary-
    signed full refund (:98-99) — is flattened fail-closed to both
    signatures (no disjunction on this surface, PAS-15(11); CU-017
@@ -57,8 +60,10 @@
    predicate exists (PAS-15(6)/(12)). The trace labels "1".."12" are
    dropped (no trace form; a failed require aborts silently).
 
-   The datum record keeps the source field order and camelCase names
-   (CU-208 lockUntil precedent) for positions 0-6; Time fields are
+   The datum record keeps the source field order and the camelCase
+   style, the exact identifiers dropping the source's Pkh suffix
+   (beneficiaryPkh -> beneficiary, benefactorPkh -> benefactor;
+   CU-208 lockUntil precedent), for positions 0-6; Time fields are
    Integer POSIX milliseconds (no PosixTime type, PAS-15(10); no unit
    conversion). paymentTokens (String, datum position 7, tail, unread
    by the validator policy) is dropped — no String field type

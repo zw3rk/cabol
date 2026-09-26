@@ -28,14 +28,18 @@
       * unstableMakeIsData declaration order - Collect = Constr 0,
       * Refund = Constr 1 (101). Collect (validCollection):
       * the whole transaction validity range must lie inside
-      * collectionRange = Interval.interval campaignDeadline
-      * campaignCollectionDeadline (125-127, closed at both
-      * ends), and the transaction must be signed by the campaign
-      * owner. Refund (validRefund): the whole validity range
-      * must lie inside refundRange = Interval.from
-      * campaignCollectionDeadline (129-132), and the transaction
-      * must be signed by the contributing key held in the datum
-      * (datum type PaymentPubKeyHash, 137).
+      * collectionRange = ValidityInterval.interval
+      * campaignDeadline campaignCollectionDeadline (125-127),
+      * the half-open window [deadline, collectionDeadline):
+      * closed (inclusive) bottom, open (exclusive) top via
+      * toUpperBound (ValidityInterval.hs:53-54, 67-70, 105;
+      * containment compares inclusive endpoints, Interval.hs:
+      * 410, 261-263, 178), and the transaction must be signed
+      * by the campaign owner. Refund (validRefund): the whole
+      * validity range must lie inside refundRange =
+      * Interval.from campaignCollectionDeadline (129-132), and
+      * the transaction must be signed by the contributing key
+      * held in the datum (datum type PaymentPubKeyHash, 137).
       *
       * Validator parameters (CBL-30(3)). Campaign
       * (campaignDeadline, campaignCollectionDeadline,
@@ -60,10 +64,13 @@
       * both demand the range's effective lower bound >= the
       * fence: the inclusive family, spelled IS AT OR AFTER (the
       * CU-112 precedent for the same Interval.from containment).
-      * The closed upper end of the collection interval has no
+      * The open top of the half-open collection window has no
       * VALIDATE spelling; it is materialized with the CALL
       * "tx-valid-to" probe - the normalized upper bound (closed
-      * t unchanged, open t - 1 ms), so the comparison is
+      * t unchanged, open t - 1 ms, the range's last contained
+      * millisecond) under a strict reject guard: the spend is
+      * rejected when that bound is at or past the collection
+      * deadline (IS NOT LESS THAN), so the comparison is
       * decision-exact - and the probe errors at runtime on a
       * PosInf bound, where the source's containment also fails
       * (CU-089).
@@ -185,16 +192,19 @@
       *    the validity range must start at or after the campaign
       *    deadline (Interval.interval closed lower end; CBL-27
       *    inclusive reading). Leg 2, upper fence: the normalized
-      *    validity upper bound must not exceed the collection
-      *    deadline (closed upper end; tx-valid-to probe, CU-089/
-      *    CU-135 idiom; MOVE idiom CU-040). Leg 3: the campaign
-      *    owner signs (txSignedBy, CBL-17).
+      *    validity upper bound must stay strictly below the
+      *    collection deadline - the source window is half-open
+      *    [deadline, collectionDeadline), so a bound at or past
+      *    the deadline rejects (IS NOT LESS THAN strict guard;
+      *    tx-valid-to probe, CU-089/CU-135 idiom; MOVE idiom
+      *    CU-040). Leg 3: the campaign owner signs (txSignedBy,
+      *    CBL-17).
       *
            VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
                IS AT OR AFTER CAMPAIGN-DEADLINE OF CROWDFUND-DATUM
            CALL "tx-valid-to" RETURNING WS-VALID-TO
            MOVE COLLECTION-DEADLINE TO WS-COLLECT-DDL
-           IF WS-VALID-TO IS GREATER THAN WS-COLLECT-DDL
+           IF WS-VALID-TO IS NOT LESS THAN WS-COLLECT-DDL
                REJECT BECAUSE "VALIDITY EXTENDS PAST COLLECTION"
            END-IF
            VALIDATE SIGNATURE OF CAMPAIGN-OWNER OF CROWDFUND-DATUM

@@ -24,7 +24,10 @@
    (source vodka valid_after, strict per the pinned helper mapping) plus
    the player2 signature. Timeout2 keeps player1's signature with the same
    fence collapsed from end_reveal+delta (the +delta arithmetic is
-   inexpressible), which closes the source's grace window (fail-closed).
+   inexpressible), which drops the source's grace window: the artifact
+   accepts player1-signed Timeout2 claims inside
+   (end_reveal, end_reveal+delta] that the source rejects, fail-open on
+   the fence dimension.
    Settle requires BOTH players' signatures because the parity winner
    cannot be computed and disjunction is inexpressible, a fail-closed
    tightening of the source's winner-only signature. The no-continuing

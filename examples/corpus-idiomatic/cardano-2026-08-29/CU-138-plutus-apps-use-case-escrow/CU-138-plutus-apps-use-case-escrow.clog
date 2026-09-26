@@ -10,6 +10,10 @@
 % date: 2026-09-24
 % lane: w2-cu-0138-cardalog
 % reviewer: queued
+% date note: 2026-09-24 above is the lane-authoring date (the
+% wave-conventional W2 header value); the unit's SOURCE.md and
+% VERIFICATION.md record the controller-assembly date 2026-09-26
+% (translation-date records reconciled per W2-r1 review F-2).
 %
 % plutus-apps use-case escrow (source Escrow.hs): a general-purpose escrow
 % (17, 103-114) defined by a deadline and a list of targets - payment-pubkey
@@ -126,9 +130,9 @@
 
 % Redeem = Constr 0, Refund = Constr 1 (unstableMakeIsData declaration
 % order, source line 182); both legs follow the FC05/FC06 tag idiom
-% (CLG-08, CLG-09). escrow_deadline/1 is a deployment-parameter test
-% consuming the time value: in and semidet (LD-D3; the CU-136
-% campaign_deadline/1 shape). redeem_window_before_deadline_honoured/2
+% (CLG-08, CLG-09). escrow_deadline/1 is a deployment-parameter relation
+% producing the deployment-fixed deadline: out and semidet (LD-D3; the
+% CU-149 auction_end_time/1 shape). redeem_window_before_deadline_honoured/2
 % consumes the tx info and the deadline: in, in, semidet (LD-D3; the
 % CU-136 collection_window_upper_honoured/2 shape).
 % escrow_targets_met/1 consumes the tx info (LD-D3; the CU-135
@@ -147,7 +151,7 @@
 :- argument(selected_refund/1, 1, integer, out).
 :- determinism(selected_refund/1, semidet).
 :- predicate(escrow_deadline/1).
-:- argument(escrow_deadline/1, 1, integer, in).
+:- argument(escrow_deadline/1, 1, integer, out).
 :- determinism(escrow_deadline/1, semidet).
 :- predicate(redeem_window_before_deadline_honoured/2).
 :- argument(redeem_window_before_deadline_honoured/2, 1, tx_info, in).

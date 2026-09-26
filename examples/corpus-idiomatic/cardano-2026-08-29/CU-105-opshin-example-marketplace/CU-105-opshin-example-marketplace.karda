@@ -42,9 +42,9 @@
 / choice is sound redeemer-blind: the source arms share no
 / contradicting fence (no CU-006-style reject-all trigger), the
 / policy reads only datum fields, and apart from the dropped
-/ shared guard (below) every admitted spend is source-admissible
-/ via the Unlist redeemer, so the blind guard fabricates no
-/ acceptance class of its own.
+/ shared guard and the dropped redeemer view (below) every
+/ admitted spend is source-admissible via the Unlist redeemer, so
+/ the blind guard fabricates no acceptance class of its own.
 /
 / Dropped legs, all outside the locked contract: check_paid
 / (marketplace.py:32-38) needs the tx.outputs traversal, an
@@ -62,12 +62,14 @@
 / Net acceptance relation against the source: neither weaker nor
 / stronger. Weaker: an owner-signed transaction unlocking more
 / than one contract UTxO is admitted here and source-rejected
-/ (the dropped single-UTxO guard), and datum-integrity nuance
-/ beyond the nominal decode is unenforced. Stronger: every
-/ source-valid anonymous Buy rejects here -- the payment leg has
-/ no render and the stated guard demands the owner's signature --
-/ and a malformed redeemer tag goes unchecked here where the
-/ source's dispatch rejects it.
+/ (the dropped single-UTxO guard), datum-integrity nuance beyond
+/ the nominal decode is unenforced, and an owner-signed spend
+/ whose redeemer fails the source's ListingAction integrity or
+/ dispatch (marketplace.py:61,70-75 -- a malformed tag, or a Buy
+/ tag with no vendor payment) is admitted here unchecked (the
+/ dropped redeemer view). Stronger: every source-valid anonymous
+/ Buy rejects here -- the payment leg has no render and the
+/ stated guard demands the owner's signature.
 /
 / ListingDatumV1 (the locked module form, resolved from the
 / installed module set like the fixture's VestingDatumV1)

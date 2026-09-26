@@ -19,7 +19,7 @@
 % field's source spelling, sic, kept in the variable name). Enum Redeemer
 % (source lines 9-12): Spend = Constr 0, Refund = Constr 1 by declaration
 % order (vendored compiler EnumStatement registers members with their
-% declaration index, donation/src/helios.js:22050-22053; the app pins
+% declaration index, donation/src/helios.js:22049-22056; the app pins
 % @hyperionbt/helios 0.11.2, donation/package-lock.json:3368). Any other
 % script purpose fails the spending_script head - ordinary clause failure
 % (CLG-03, LD-D1).
@@ -129,7 +129,7 @@
 spend_tag(0).
 refund_tag(1).
 
-% The four source key constants in source order (source lines 15-27).
+% The four source key constants (source lines 15-27), listed alphabetically.
 admin_key(
     pkh('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682')).
 donor_key(
