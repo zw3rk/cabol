@@ -339,24 +339,17 @@ let rec pp_term ctx term =
         | term -> (term, acc)
       in
       let (head, args) = collect_args [arg] f in
-      
-      (* Check if this is the outermost application of a COMPUTE expression *)
-      let compute_info = 
-        match (head, args) with
-        | (Builtin _, _ :: _ :: _) ->
-            (* This is a multi-arg builtin application *)
-            List.find_opt (fun (k, _) -> 
-              String.starts_with ~prefix:"_compute_expr_" k
-            ) ctx.loc_map
-        | _ -> None
-      in
-      
-      let span = match compute_info with
-        | Some (_compute_key, compute_loc) ->
-            start_span ctx ~source_loc:(Some compute_loc) (Expression "COMPUTE")
-        | None ->
-            start_span ctx (Expression "application")
-      in
+
+      (* DEF-A-07: this used to attribute EVERY multi-arg builtin
+         application to the FIRST `_compute_expr_` entry found in the
+         loc_map, so with two COMPUTE statements the second statement's
+         application was mapped to the first statement's location. The
+         term carries no per-statement anchor (operands are fresh binders
+         or folded constants; the dest name lives on a separate
+         continuation binder), so there is nothing sound to key the
+         lookup by — the heuristic is dropped. Applications get a plain
+         span; the builtins and operands inside keep their own locs. *)
+      let span = start_span ctx (Expression "application") in
       
       (* Opening bracket - no separate span *)
       emit ctx "[";

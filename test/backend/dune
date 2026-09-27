@@ -138,3 +138,8 @@
  (name reg_A6_sourcemap_determinism)
  (modules reg_A6_sourcemap_determinism)
  (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A7_compute_span_borrow)
+ (modules reg_A7_compute_span_borrow)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))
