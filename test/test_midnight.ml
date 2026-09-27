@@ -63644,6 +63644,109 @@ let test_defect_e20_witness_bytes64_split_only_num_inputs _ =
     ~msg:"E-20 witness return occupies all 64 input slots" 64
     witness_indices
 
+(* DEF-E-21 (D-5): the plan's emitterReadiness used to claim
+   allExpressionsSupported: true for circuits the emitter refuses — every
+   data-constr call hits the unconditional
+   official-irsource-data-constr-semantics-not-lowered blocker, and
+   Uint<64> + - * / is only lowered for the constant-fold and bounded
+   +/-delta shapes. The plan now reports those emit refusals in
+   emitterReadiness.emitAlignedUnsupportedReasons and flips
+   emitAlignedAllExpressionsSupported accordingly, while the staging
+   partition (allExpressionsSupported / eligible-vs-skipped) is preserved
+   so the official-text pipeline still records the honest emit blockers on
+   the refused candidates. *)
+let test_defect_e21_data_constr_plan_matches_emit _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-DATA-CONSTR-STAGED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FIELD-TAG PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    CALL "data-constr-tag" USING RAW-DATUM
+        RETURNING FIELD-TAG.
+    GOBACK RETURNING FIELD-TAG.
+
+END CONTRACT OFFICIAL-IRSOURCE-DATA-CONSTR-STAGED.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_data_constr_staged.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains
+    "E-21 plan reports the unconditional data-constr emit refusal"
+    "official-irsource-data-constr-semantics-not-lowered"
+    direct_plan;
+  assert_contains
+    "E-21 emit-aligned expression support is false for the data-constr circuit"
+    {|"emitAlignedAllExpressionsSupported": false|}
+    direct_plan;
+  assert_contains
+    "E-21 staging keeps claiming expression support for the data-constr circuit"
+    {|"allExpressionsSupported": true|}
+    direct_plan
+
+let test_defect_e21_plan_reports_generic_uint_arithmetic_refusal _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PLAN-UINT-ARITH-GENERIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LEFT-VALUE PIC 9.
+   05 RIGHT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LEFT-VALUE RIGHT-VALUE.
+    COMPUTE RESULT-VALUE = LEFT-VALUE + RIGHT-VALUE.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT PLAN-UINT-ARITH-GENERIC.
+|}
+  in
+  let program =
+    parse_source ~filename:"plan_uint_arith_generic.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains
+    "E-21 generic uint addition carries the emit range-policy reason"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
+    direct_plan;
+  assert_contains
+    "E-21 emit-aligned expression support is false for the arithmetic circuit"
+    {|"emitAlignedAllExpressionsSupported": false|}
+    direct_plan;
+  assert_contains
+    "E-21 staging keeps claiming expression support for the arithmetic circuit"
+    {|"allExpressionsSupported": true|}
+    direct_plan
+
 let defect_remediation_e2_tests =
   [
     "E-14 verifier output verdicts come from the parse only"
@@ -63664,6 +63767,10 @@ let defect_remediation_e2_tests =
     >:: test_defect_e19_source_controlled_widths_bounded;
     "E-20 witness bytes64 split-only num_inputs match allocation"
     >:: test_defect_e20_witness_bytes64_split_only_num_inputs;
+    "E-21 data-constr plan reasons match the emit blockers"
+    >:: test_defect_e21_data_constr_plan_matches_emit;
+    "E-21 plan reports generic uint arithmetic emit refusal"
+    >:: test_defect_e21_plan_reports_generic_uint_arithmetic_refusal;
   ]
 
 let suite =

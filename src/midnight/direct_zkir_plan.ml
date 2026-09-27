@@ -1502,6 +1502,39 @@ let binary_op_unsupported_reasons op left_type right_type =
       else [ "unsupported-binary-equality-operand-type" ]
   | _ -> [ "unsupported-binary-operator" ]
 
+(* DEF-E-21 (D-5): the emitter lowers Uint<64> arithmetic only in the
+   constant-fold shape (both operands literal) and the bounded ±delta shape
+   (+/- with a literal right operand); generic arithmetic is refused with
+   the range-policy blocker. The plan must not report support beyond those
+   shapes, so the readiness walk composes these reasons on top of the
+   type-level reasons. *)
+let uint64_arithmetic_shape_reasons ~left ~op ~right left_type right_type =
+  if
+    String.equal left_type "Uint<64>"
+    && String.equal right_type "Uint<64>"
+    && List.mem op [ "+"; "-"; "*"; "/" ]
+  then
+    let is_uint_literal expr =
+      let text = String.trim expr.Midnight_ir.compact in
+      let n = String.length text in
+      n > 0 && String.for_all (fun ch -> ch >= '0' && ch <= '9') text
+    in
+    let left_literal = is_uint_literal left in
+    let right_literal = is_uint_literal right in
+    let constant_fold = left_literal && right_literal in
+    let bounded_delta =
+      (String.equal op "+" || String.equal op "-") && right_literal
+    in
+    if constant_fold || bounded_delta then []
+    else
+      [ "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:"
+        ^ (match op with
+          | "+" -> "add"
+          | "-" -> "subtract"
+          | "*" -> "multiply"
+          | _ -> "divide") ]
+  else []
+
 let rec expression_type ir expr =
   match find_decl_by_compact ir expr.compact with
   | Some decl -> decl.value_type.compact_type
@@ -1794,6 +1827,31 @@ let expression_emitter_kind ctx expr =
                   ( "bytes-concat",
                     bytes_concat_unsupported_reasons parse component_types )
               | None -> fallback_basic ())))
+
+(* DEF-E-21 (D-5): the plan's staging reasons deliberately stay optimistic —
+   circuits whose emit-side irsource candidate will be refused must still be
+   staged so the official-text/wire-program artifacts can record the honest
+   emit blockers. What the readiness report must not do is claim full emit
+   alignment. expression_emit_refusal_reasons reports, per expression, the
+   reasons the real emitter would refuse unconditionally:
+   - every data-constr call (official-irsource-data-constr-semantics-not-
+     lowered is unconditional in the emit-side static blockers);
+   - Uint<64> + - * / outside the constant-fold and bounded +/-delta shapes
+     the emitter lowers (official-irsource-binary-op-uint-arithmetic-range-
+     policy-not-pinned:<op>). *)
+let expression_emit_refusal_reasons ctx expr =
+  let compact = expr.compact in
+  let compact_expr c = { source = c; compact = c } in
+  let compact_type c = expression_type_with_hints ctx (compact_expr c) in
+  match parse_data_constr_call compact with
+  | Some (_name, _result_type, _args) ->
+      [ "official-irsource-data-constr-semantics-not-lowered" ]
+  | None -> (
+      match parse_top_level_binary compact with
+      | Some (left, op, right) ->
+          uint64_arithmetic_shape_reasons ~left:(compact_expr left) ~op
+            ~right:(compact_expr right) (compact_type left) (compact_type right)
+      | None -> [])
 
 let emitter_unsupported_phase = "emitter-unsupported"
 
@@ -3446,10 +3504,24 @@ let emitter_readiness_json ctx expression_rows operation_table =
                ~source_location:(operation_source_location op)
                ~subject_kind:"operation" ~subject:id ~emitter_kind reasons))
   in
+  (* DEF-E-21 (D-5): staged reasons stay optimistic (they decide which
+     circuits are staged), but the readiness report must also carry the
+     refusals the real emitter would issue, so consumers can tell a
+     staged-but-refused circuit from an actually supported one. *)
+  let emit_refusal_reasons =
+    expression_status
+    |> List.concat_map (fun (_id, (_row_id, expr), _staging_reasons) ->
+           expression_emit_refusal_reasons ctx expr)
+    |> unique_strings
+  in
   `Assoc
     [
       ("allOperationsSupported", `Bool (unsupported_operations = []));
       ("allExpressionsSupported", `Bool (unsupported_expressions = []));
+      ( "emitAlignedAllExpressionsSupported",
+        `Bool
+          ( unsupported_expressions = [] && emit_refusal_reasons = [] ) );
+      ("emitAlignedUnsupportedReasons", string_list_json emit_refusal_reasons);
       ("supportedOperationIds", string_list_json supported_operation_ids);
       ("unsupportedOperations", `List unsupported_operations);
       ("supportedExpressionIds", string_list_json supported_expression_ids);
