@@ -63799,8 +63799,60 @@ let test_defect_e22_top_status_surfaces_byte_mismatch _ =
     "E-22 the row still records the mismatch verdict"
     {|"comparisonResult": "byte-mismatch"|} mismatched
 
+(* DEF-E-23: the deferred-instruction retry pass used to re-emit producers
+   (load_imm/copy) for wires already lowered on an earlier pass, because
+   the dedupe table was created fresh per operation per pass. The table is
+   now threaded across passes; the guarded uint reversed add fixture
+   exercises exactly that multi-pass path, and its emitted instruction
+   stream is pinned at the deduped size. *)
+let test_defect_e23_retry_pass_does_not_reemit_producers _ =
+  let source =
+    guarded_uint_delta_source
+      ~contract:"OFFICIAL-IRSOURCE-GUARDED-UINT-REVERSED-ADD-DELTA"
+      ~result_name:"NEXT-IDX" ~expression:"2 + IDX"
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_guarded_uint_reversed_add_delta.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let encoder_input = Cabol_midnight.Direct_zkir_encoder_input.to_yojson ir in
+  let model = Cabol_midnight.Direct_zkir_emit.model_of_encoder_input encoder_input in
+  let circuit =
+    match model.circuits with
+    | [ circuit ] -> circuit
+    | _ -> assert_failure "E-23 expected one circuit"
+  in
+  let contract = Option.value model.contract ~default:"<unknown>" in
+  let result =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_json ~contract
+      circuit
+  in
+  assert_bool "E-23 fixture stays ready" result.ir_source_ready;
+  let ir_json =
+    match result.ir_source_json with
+    | None -> assert_failure "E-23 expected the ir source json"
+    | Some json -> json
+  in
+  let instructions = json_list_field "instructions" ir_json in
+  let load_imms =
+    List.filter
+      (fun row -> json_string_field_opt "op" row = Some "load_imm")
+      instructions
+  in
+  (* Pre-fix sizes: 27 instructions / 10 load_imm (one producer re-emitted
+     on the retry pass, plus its dependent op). *)
+  assert_equal ~msg:"E-23 no producer re-emitted on the retry pass" 25
+    (List.length instructions);
+  assert_equal ~msg:"E-23 constant producers emitted once each" 9
+    (List.length load_imms)
+
 let defect_remediation_e2_tests =
   [
+    "E-23 retry pass does not re-emit producers"
+    >:: test_defect_e23_retry_pass_does_not_reemit_producers;
+
     "E-14 verifier output verdicts come from the parse only"
     >:: test_defect_e14_verifier_output_verdicts;
     "E-14 proof output verdicts come from the parse only"

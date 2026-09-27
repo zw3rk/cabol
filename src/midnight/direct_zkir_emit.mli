@@ -1686,8 +1686,10 @@ val expression_producer_for_wire : circuit -> string -> instruction option
 val operation_expression_input_wire_ids :
   circuit -> instruction -> string list
 val lower_expression_dependencies_for_operation :
+  ?lowered:(string, unit) Hashtbl.t ->
   ir_source_emit_context -> circuit -> instruction -> unit
 val lower_ir_source_operation :
+  ?lowered:(string, unit) Hashtbl.t ->
   ir_source_emit_context -> circuit -> instruction -> unit
 val branch_reject_guard_has_uint_range_refinement : circuit -> bool
 val requires_operation_scoped_expression_lowering : circuit -> bool

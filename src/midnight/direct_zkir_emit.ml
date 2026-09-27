@@ -10515,8 +10515,14 @@ let operation_expression_input_wire_ids circuit instruction =
   in
   collect [] instruction |> unique_strings
 
-let lower_expression_dependencies_for_operation ctx circuit instruction =
-  let lowered = Hashtbl.create 16 in
+(* DEF-E-23: [lowered] dedupes producer emission per wire. It used to be
+   created fresh on every call, so when the deferred-instruction retry loop
+   re-ran an operation, its producers (load_imm/copy/persistent_hash) were
+   re-emitted and the instruction stream bloated. The retry loop in
+   lower_ir_source_instructions now creates one table and threads it
+   through every pass. *)
+let lower_expression_dependencies_for_operation
+    ?(lowered = Hashtbl.create 16) ctx circuit instruction =
   let rec lower seen wire_id =
     if Hashtbl.mem lowered wire_id || List.mem wire_id seen then ()
     else
@@ -10531,12 +10537,14 @@ let lower_expression_dependencies_for_operation ctx circuit instruction =
   operation_expression_input_wire_ids circuit instruction
   |> List.iter (lower [])
 
-let lower_ir_source_operation ctx circuit instruction =
+let lower_ir_source_operation ?(lowered = Hashtbl.create 16) ctx circuit
+    instruction =
   if instruction_skipped ctx instruction then ()
   else (
     let blocker_count = List.length ctx.blockers in
     try
-      lower_expression_dependencies_for_operation ctx circuit instruction;
+      lower_expression_dependencies_for_operation ~lowered ctx circuit
+        instruction;
       lower_ir_source_instruction ctx circuit instruction
     with Ir_source_deferred ->
       if List.length ctx.blockers > blocker_count then ()
@@ -10576,6 +10584,8 @@ let lower_ir_source_instructions ctx circuit instructions =
       List.filter (fun row -> not (expression_instruction row)) instructions
     else instructions
   in
+  (* DEF-E-23: one producer-dedupe table for every retry pass. *)
+  let lowered = Hashtbl.create 16 in
   let rec loop remaining =
     match remaining with
     | [] -> ()
@@ -10585,9 +10595,9 @@ let lower_ir_source_instructions ctx circuit instructions =
           remaining
           |> List.filter (fun instruction ->
                  try
-                   (if operation_scoped then lower_ir_source_operation
-                    else lower_ir_source_instruction)
-                     ctx circuit instruction;
+                   (if operation_scoped then
+                      lower_ir_source_operation ~lowered ctx circuit instruction
+                    else lower_ir_source_instruction ctx circuit instruction);
                    false
                  with Ir_source_deferred -> true)
         in
