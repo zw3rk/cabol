@@ -542,5 +542,6 @@ val render :
   ?source_raw_preview:Cabol_common.Ast.identifier ->
   ?source_raw_encoder:Cabol_common.Ast.identifier ->
   ?source_raw_text_candidate:Cabol_common.Ast.identifier ->
+  ?source_raw_artifact:String.t ->
   ?sidecar_status_mode:[< `Filesystem | `In_memory > `Filesystem ] ->
   proof_circuits:String.t list -> Midnight_ir.t -> string

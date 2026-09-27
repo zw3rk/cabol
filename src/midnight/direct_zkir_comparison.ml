@@ -2401,11 +2401,11 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
 let render ?source_plan ?source_boundary ?source_draft ~output_dir
     ?managed_reference_root ~toolchain_manifest ?source_wire_program
     ?source_encoder_input ?source_raw_preview ?source_raw_encoder
-    ?source_raw_text_candidate
+    ?source_raw_text_candidate ?source_raw_artifact
     ?sidecar_status_mode
     ~proof_circuits ir =
   to_yojson ?source_plan ?source_boundary ?source_draft ?source_wire_program
     ?source_encoder_input ?source_raw_preview ?source_raw_encoder
-    ?source_raw_text_candidate ?sidecar_status_mode ~output_dir
-    ?managed_reference_root ~toolchain_manifest ~proof_circuits ir
+    ?source_raw_text_candidate ?source_raw_artifact ?sidecar_status_mode
+    ~output_dir ?managed_reference_root ~toolchain_manifest ~proof_circuits ir
   |> Midnight_ir.pp_json

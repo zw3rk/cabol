@@ -63848,6 +63848,30 @@ let test_defect_e23_retry_pass_does_not_reemit_producers _ =
   assert_equal ~msg:"E-23 constant producers emitted once each" 9
     (List.length load_imms)
 
+(* DEF-E-24: Direct_zkir_comparison.render accepted every source artifact
+   override except ?source_raw_artifact and silently reported the default
+   raw-artifact filename; the parameter is now forwarded to to_yojson. *)
+let test_defect_e24_render_forwards_source_raw_artifact _ =
+  let program = parse_pure_hash_commitment () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let root = make_temp_dir "cabol_midnight_defect_e24_render" in
+  let out_dir = Filename.concat root "out" in
+  let managed_dir = Filename.concat root "managed" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:out_dir program
+  |> ignore;
+  Unix.mkdir managed_dir 0o755;
+  let rendered =
+    Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~managed_reference_root:managed_dir
+      ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
+      ~source_raw_artifact:"custom/direct-raw-artifact.json"
+      ~proof_circuits:[] ir
+  in
+  assert_contains "E-24 render forwards the raw artifact override"
+    {|"rawArtifactArtifact": "custom/direct-raw-artifact.json"|} rendered
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -63877,6 +63901,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e21_plan_reports_generic_uint_arithmetic_refusal;
     "E-22 top status surfaces byte mismatch"
     >:: test_defect_e22_top_status_surfaces_byte_mismatch;
+    "E-24 render forwards source_raw_artifact"
+    >:: test_defect_e24_render_forwards_source_raw_artifact;
   ]
 
 let suite =
