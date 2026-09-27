@@ -43,7 +43,28 @@ let sanitize_lean_name s =
 
 let lower_lean_name s = sanitize_lean_name (String.lowercase_ascii s)
 
-let lean_string s = Printf.sprintf "%S" s
+(* DEF-G-13: Lean 4 string literals do not accept OCaml %S escaping
+   (decimal backslash-escapes, and raw non-ASCII bytes pass through
+   unescaped). Emit only the escapes Lean defines — escaped quote,
+   escaped backslash, newline, tab, carriage return — printable ASCII
+   verbatim, and two-digit hex escapes for every other byte, so generated
+   Spec.lean always parses. *)
+let lean_string s =
+  let b = Buffer.create (String.length s + 2) in
+  Buffer.add_char b '"';
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string b "\\\""
+      | '\\' -> Buffer.add_string b "\\\\"
+      | '\n' -> Buffer.add_string b "\\n"
+      | '\t' -> Buffer.add_string b "\\t"
+      | '\r' -> Buffer.add_string b "\\r"
+      | c when Char.code c >= 32 && Char.code c <= 126 -> Buffer.add_char b c
+      | c -> Buffer.add_string b (Printf.sprintf "\\x%02X" (Char.code c)))
+    s;
+  Buffer.add_char b '"';
+  Buffer.contents b
 
 let json_string s = Yojson.Safe.to_string (`String s)
 

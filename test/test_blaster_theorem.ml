@@ -19993,6 +19993,60 @@ let test_generated_reference_input_script_hash_bytes_literal _ =
   (* The ASCII hex text must no longer appear as a quoted string literal. *)
   assert_not_contains spec ("\"" ^ hash ^ "\"")
 
+
+(* DEF-G-13: an ASSET-NAME with non-ASCII bytes must produce a Spec.lean
+   whose string literal uses Lean \xHH escapes (OCaml %S emits \ddd decimal
+   escapes that Lean rejects, and raw bytes pass through unescaped). *)
+let selected_asset_nonascii_name_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-ASSET-NONASCII-NAME-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-POLICY ASSIGN TO
+        POLICY-ID "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47".
+    SELECT EXPECTED-ASSET ASSIGN TO
+        ASSET-NAME "café-pool".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 MINT-TRANSACTION.
+   10 FILLER PIC X(1).
+05 MINT-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-MINTS-SELECTED-NONASCII-ASSET.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET
+           TOTAL-QUANTITY 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-ASSET-NONASCII-NAME-THEOREM-TEST.
+|}
+
+
+let test_generated_nonascii_asset_name_lean_escapes _ =
+  (* The generated spec emits the Lean xHH escapes for the non-ASCII
+     bytes and never carries the raw bytes or OCaml decimal escapes. *)
+  let program = parse selected_asset_nonascii_name_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  assert_contains spec "caf\\xC3\\xA9-pool";
+  assert_not_contains spec "caf\xe9-pool";
+  assert_not_contains spec "caf\\195\\169-pool";
+  assert_not_contains spec "caf\\233-pool"
+
 let test_generated_selected_reference_input_whole_datum _ =
   let program = parse selected_reference_input_whole_datum_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -24158,6 +24212,8 @@ let suite =
       test_generated_literal_filtered_selected_reference_input_fields;
     "generated_reference_input_script_hash_bytes_literal" >::
       test_generated_reference_input_script_hash_bytes_literal;
+    "generated_nonascii_asset_name_lean_escapes" >::
+      test_generated_nonascii_asset_name_lean_escapes;
     "generated_function_filtered_selected_reference_input_fields" >::
       test_generated_function_filtered_selected_reference_input_fields;
     "generated_selected_reference_input_whole_datum" >::
