@@ -63439,6 +63439,43 @@ let test_defect_e18_timeout_kills_process_group _ =
            marker)
         (wait_gone 12))
 
+(* DEF-E-19: source-controlled widths used to drive non-tail recursion
+   (repeat_int overflowed the stack on PIC X(100000000)) and a quadratic
+   2^bits decimal construction (decimal_string_fits_uint_bits with a huge
+   Uint<N> exponent hung). repeat_int is iterative, absurd byte widths
+   degrade to "no widths", the power table is memoized, and the fit check
+   decides huge exponents arithmetically from the literal's digit count. *)
+let test_defect_e19_source_controlled_widths_bounded _ =
+  let wide = Cabol_midnight.Backend.repeat_int 500_000 31 in
+  assert_equal ~msg:"E-19 repeat_int builds huge counts iteratively"
+    500_000 (List.length wide);
+  assert_equal ~msg:"E-19 absurd byte width degrades to no widths" None
+    (Cabol_midnight.Backend.proof_field_byte_widths_for_bytes 100_000_000);
+  assert_equal ~msg:"E-19 normal byte width still splits into chunks"
+    (Some [ 7; 31; 31 ])
+    (Cabol_midnight.Backend.proof_field_byte_widths_for_bytes 69);
+  let start = Unix.gettimeofday () in
+  assert_bool "E-19 small literal fits a huge uint"
+    (Cabol_midnight.Backend.decimal_string_fits_uint_bits "7" 100_000);
+  let elapsed = Unix.gettimeofday () -. start in
+  assert_bool
+    (Printf.sprintf "E-19 huge-exponent fit check stays bounded (%.2fs)" elapsed)
+    (elapsed < 1.0);
+  assert_bool "E-19 value above the uint bound does not fit"
+    (not
+       (Cabol_midnight.Backend.decimal_string_fits_uint_bits
+          "18446744073709551616" 64));
+  assert_bool "E-19 max uint64 fits"
+    (Cabol_midnight.Backend.decimal_string_fits_uint_bits
+       "18446744073709551615" 64);
+  assert_bool "E-19 2^63 does not fit 63 bits"
+    (not
+       (Cabol_midnight.Backend.decimal_string_fits_uint_bits
+          "9223372036854775808" 63));
+  assert_bool "E-19 2^63-1 fits 63 bits"
+    (Cabol_midnight.Backend.decimal_string_fits_uint_bits
+       "9223372036854775807" 63)
+
 let defect_remediation_e2_tests =
   [
     "E-14 verifier output verdicts come from the parse only"
@@ -63455,6 +63492,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e17_toolchain_temp_files_cleaned;
     "E-18 timeout kills the whole process group"
     >:: test_defect_e18_timeout_kills_process_group;
+    "E-19 source controlled widths stay bounded"
+    >:: test_defect_e19_source_controlled_widths_bounded;
   ]
 
 let suite =

@@ -452,11 +452,22 @@ let uint_bits_of_compact_type compact_type =
     with _ -> None
   else None
 
-let rec repeat_int count value =
-  if count <= 0 then [] else value :: repeat_int (count - 1) value
+(* DEF-E-19: byte widths are source-controlled (PIC X(N)); above this cap
+   the widths metadata is no longer meaningful and constructing it would
+   dominate the compile, so it degrades to "no widths". *)
+let proof_field_width_cap = 1_048_576
+
+let repeat_int count value =
+  (* iterative: the previous non-tail recursion overflowed the stack on
+     source-controlled widths (PIC X(100000000) ≈ 3.2M frames) *)
+  let rec build acc remaining =
+    if remaining <= 0 then acc else build (value :: acc) (remaining - 1)
+  in
+  build [] count
 
 let proof_field_byte_widths_for_bytes width =
   if width <= 0 then None
+  else if width > proof_field_width_cap then None
   else if width <= 31 then Some [ width ]
   else
     let full_chunks = width / 31 in
@@ -8513,11 +8524,22 @@ let decimal_double value =
   in
   String.of_seq (List.to_seq chars)
 
+(* DEF-E-19: 2^bits as a decimal string is quadratic to build and `bits` is
+   source-controlled (Uint<N> boundary rows), so the construction is
+   memoized; a huge exponent with a small literal never reaches it (see
+   decimal_string_fits_uint_bits). *)
+let decimal_power_of_two_cache : (int, string) Hashtbl.t = Hashtbl.create 8
+
 let decimal_power_of_two exponent =
-  let rec loop remaining value =
-    if remaining <= 0 then value else loop (remaining - 1) (decimal_double value)
-  in
-  loop exponent "1"
+  match Hashtbl.find_opt decimal_power_of_two_cache exponent with
+  | Some value -> value
+  | None ->
+      let rec loop remaining value =
+        if remaining <= 0 then value else loop (remaining - 1) (decimal_double value)
+      in
+      let value = loop exponent "1" in
+      Hashtbl.replace decimal_power_of_two_cache exponent value;
+      value
 
 let decimal_compare left right =
   Field_policy.decimal_compare left right
@@ -8526,7 +8548,12 @@ let decimal_string_fits_uint_bits value bits =
   match normalized_decimal_string value with
   | None -> false
   | Some normalized ->
-      decimal_compare normalized (decimal_power_of_two bits) < 0
+      (* DEF-E-19: a literal with `digits` digits is below 10^digits ≤
+         2^(digits*log2 10), so when bits ≥ 10*digits/3 + 2 the comparison
+         is decided without ever building 2^bits (quadratic in bits). *)
+      let digits = String.length normalized in
+      if bits >= ((10 * digits) / 3) + 2 then true
+      else decimal_compare normalized (decimal_power_of_two bits) < 0
 
 let boundary_field_or_return primary fallback row =
   match field_or_null primary row with
