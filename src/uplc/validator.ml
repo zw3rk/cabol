@@ -105,7 +105,13 @@ let builtin_arity = function
   | HeadList | TailList | NullList -> 1
   
   (* Data operations *)
-  | ChooseData -> 6
+  (* DEF-A-02: chooseData is applied to the scrutinee plus six branch
+     lambdas (constr/map/list/integer/bytestring/string) — the same
+     7-term-arg convention the codegen documents and emits
+     (codegen_textual.ml PChooseData). The old arity 6 false-rejected
+     every fully-applied chooseData once count_builtin_args learned to
+     look through Force. *)
+  | ChooseData -> 7
   | ConstrData -> 2
   | MapData | ListData | IData | BData -> 1
   | UnConstrData | UnMapData | UnListData | UnIData | UnBData -> 1
@@ -172,6 +178,23 @@ let rec validate_term env depth term =
         | TLocated (_, term) -> is_valid_force_target term
         | Delay _ -> true
         | Builtin _ -> true
+        (* DEF-A-02 (mirrors the M16 structural_validator fix): generated
+           code FORCES polymorphic builtins — IfThenElse is emitted as
+           Force (Apply (Apply (Apply (Force (Builtin IfThenElse), …)))).
+           The old pattern only matched UNFORCED builtin heads, so the
+           spine recursion ended on a [Force] node and false-rejected
+           almost every compiled program with a conditional. Look through
+           [Force] the same way as through [Apply]. *)
+        | Force t -> is_valid_force_target t
+        (* DEF-A-02: at O2/O3 share_forced_builtins binds each multiply-
+           occurring forced builtin to a lambda parameter and call sites
+           become Force (Var f_…) spines; laziness lowers IF branches to
+           Delay values that are likewise reached through a Var. The walk
+           is env-free, so a Var force target cannot be resolved here —
+           accept it (forcing a bound builtin/delay is the generated
+           shape); Force of a literal constant/lambda/error is still
+           rejected below. *)
+        | Var _ -> true
         | Apply (Builtin IfThenElse, _) -> true
         | Apply (Apply (Builtin IfThenElse, _), _) -> true
         | Apply (Apply (Apply (Builtin IfThenElse, _), _), _) -> true
@@ -247,6 +270,10 @@ let rec validate_builtin_apps term =
 and count_builtin_args term acc =
   match term with
   | TLocated (_, term) -> count_builtin_args term acc
+  (* DEF-A-02: forced builtins are the generated form of every
+     polymorphic builtin application; without this case the arity check
+     below never fired for them. *)
+  | Force t -> count_builtin_args t acc
   | Builtin b -> Some (b, acc)
   | Apply (f, x) -> count_builtin_args f (x :: acc)
   | _ -> None

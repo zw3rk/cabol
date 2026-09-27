@@ -117,3 +117,9 @@
  (name test_paid_phase_spans)
  (modules test_paid_phase_spans)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A2_validate_forced_builtins)
+ (modules reg_A2_validate_forced_builtins)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser
+            ounit2 str))
