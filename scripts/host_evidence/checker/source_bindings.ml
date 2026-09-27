@@ -227,104 +227,11 @@ let check ~source ~report =
   let* host = supplied_host ~source report in
   let* () = if host.Wire.schema = "host-evidence-v1" then Ok () else Error "invalid host schema" in
   let* () = check_source_identity source host in
-  let* () =
-    let rec loop = function
-      | [] -> Ok ()
-      | (syntax : Wire.syntax_node) :: rest ->
-          let* () = check_node_id host syntax.Wire.node in
-          loop rest
-    in
-    loop host.Wire.nodes
-  in
-  let* () = check_edges host in
-  let by_path = Hashtbl.create (List.length host.Wire.nodes) in
-  List.iter (fun (syntax : Wire.syntax_node) -> Hashtbl.replace by_path (path_key syntax.Wire.node) syntax.Wire.node) host.Wire.nodes;
-  let* _ = Result_ext.map_list (fun (syntax : Wire.syntax_node) ->
-    let* () = check_ref ~source ~host by_path syntax.Wire.node in
-    Result_ext.map_list (fun (_edge, child) -> if List.exists (fun (s:Wire.syntax_node) -> Identity.node_id ~host:s.Wire.node.Wire.host s.Wire.node.Wire.path ~constructor:s.Wire.node.Wire.constructor s.Wire.node.Wire.span = child) host.Wire.nodes then Ok () else Error "orphan child id") syntax.Wire.children) host.Wire.nodes in
-  let occurrence_ids = Hashtbl.create (List.length host.Wire.occurrences) in
-  let* _ = Result_ext.map_list (fun (occ : Wire.pattern_occurrence) ->
-    if Hashtbl.mem occurrence_ids occ.Wire.id then Error "duplicate occurrence id"
-    else begin
-      Hashtbl.add occurrence_ids occ.Wire.id ();
-      check_ref ~source ~host by_path occ.Wire.node
-    end)
-    host.Wire.occurrences in
-  let declaration_ids = Hashtbl.create (List.length host.Wire.declarations) in
-  let check_refs refs =
-    let* _ = Result_ext.map_list (fun n -> check_ref ~source ~host by_path n) refs in
-    Ok ()
-  in
-  let* _ = Result_ext.map_list (fun (d : Wire.declaration) ->
-    if String.length d.Wire.id <> 64 || Hashtbl.mem declaration_ids d.Wire.id then Error "duplicate or invalid declaration id"
-    else begin
-      Hashtbl.add declaration_ids d.Wire.id ();
-      let* () = match d.Wire.origin with
-        | Wire.Source x ->
-            let* () = check_ref ~source ~host by_path x.owner_node in
-            check_refs x.name_occurrences
-        | Wire.Imported_signature _ -> Ok ()
-      in
-      match d.Wire.declared_type with
-      | None -> Ok ()
-      | Some n -> check_ref ~source ~host by_path n
-    end)
-    host.Wire.declarations in
-  let obligation_ids = Hashtbl.create (List.length host.Wire.obligations) in
-  let* _ = Result_ext.map_list (fun (o : Wire.obligation) ->
-    if Hashtbl.mem obligation_ids o.Wire.id then Error "duplicate obligation id"
-    else begin
-      Hashtbl.add obligation_ids o.Wire.id ();
-      check_ref ~source ~host by_path o.Wire.node
-    end)
-    host.Wire.obligations in
-  let* _ = Result_ext.map_list (fun (occ : Wire.pattern_occurrence) ->
-    if Hashtbl.mem declaration_ids occ.Wire.logical_binding then Ok ()
-    else Error "orphan logical binding")
-    host.Wire.occurrences in
-  let check_resolution = function
-    | Wire.Needs_context {context_obligation} ->
-        if Hashtbl.mem obligation_ids context_obligation then Ok ()
-        else Error "orphan context obligation"
-    | Wire.Needs_value {expression;references} ->
-        let* () = check_ref ~source ~host by_path expression in
-        let rec check_references = function
-          | [] -> Ok ()
-          | reference :: rest ->
-              if not (Hashtbl.mem declaration_ids reference)
-              then Error "orphan resolution reference"
-              else check_references rest
-        in
-        check_references references
-    | Wire.Analysis_blocker {occurrence;_} ->
-        check_ref ~source ~host by_path occurrence
-  in
-  let app_ids = Hashtbl.create (List.length host.Wire.applications) in
-  let* _ =
-    Result_ext.map_list
-      (fun (a : Wire.application) ->
-        let app_key = path_key a.Wire.node in
-        if Hashtbl.mem app_ids app_key then Error "duplicate application node"
-        else begin
-          Hashtbl.add app_ids app_key ();
-          let* () = check_ref ~source ~host by_path a.Wire.node in
-          let* () = check_ref ~source ~host by_path a.Wire.callee in
-          let* arguments =
-            Result_ext.map_list
-            (fun (arg : Wire.argument) ->
-              check_ref ~source ~host by_path arg.Wire.expression)
-            a.Wire.arguments
-          in
-          let positions = List.map (fun (arg : Wire.argument) -> arg.Wire.position)
-              a.Wire.arguments in
-          if positions <> List.init (List.length positions) (fun i -> i)
-          then Error "non-contiguous argument positions"
-          else
-            let* () = check_resolution a.Wire.callee_resolution in
-            Ok arguments
-        end)
-      host.Wire.applications
-  in
+  (* DEF-G-11: reuse check_host_integrity instead of the inline copy of
+     the same integrity checks (they had drifted-able duplicated logic
+     for the supplied host; check_source_identity above already pinned
+     host.Wire.source to the trusted source). *)
+  let* () = check_host_integrity host in
   let root = Filename.concat
       (Sys.getenv_opt "HOST_EVIDENCE_SOURCE_ROOT" |> Option.value ~default:".")
       source.Wire.repo_path in

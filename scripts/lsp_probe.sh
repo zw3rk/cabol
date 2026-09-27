@@ -31,7 +31,11 @@ fi
 # helper does the framing so we don't have to hand-count bytes.
 frame() {
   local body="$1"
-  printf 'Content-Length: %d\r\n\r\n%s' "${#body}" "$body"
+  # DEF-G-11: Content-Length counts BYTES, not locale characters — multibyte
+  # text in the body would desynchronize the LSP framing with ${#body}.
+  local len
+  len=$(printf '%s' "$body" | wc -c | tr -d ' ')
+  printf 'Content-Length: %d\r\n\r\n%s' "$len" "$body"
 }
 
 URI="file://$(pwd)/$CABOL_FILE"

@@ -157,9 +157,14 @@ def clean_cabol(text: str) -> str:
 def clean_aiken(text: str) -> str:
     lines, seen = [], False
     for l in text.split("\n"):
-        if not seen and l.strip().startswith("//"):
-            continue
-        seen = True
+        if not seen:
+            if l.strip().startswith("//"):
+                continue
+            if not l.strip():
+                # DEF-G-11: leading blank lines must not end the
+                # comment-stripping prefix — keep skipping until real content.
+                continue
+            seen = True
         lines.append(l)
     while lines and not lines[0].strip():
         lines.pop(0)

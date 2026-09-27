@@ -85,7 +85,12 @@ run_one() {
     exit 1
   fi
   arg=$(case_ctx "$name")
-  result=$("$PLUC" "$out" --arg "$arg" --costs-stdout 2>&1)
+  # DEF-G-11: guard the assignment so a pluc failure reports the case
+  # instead of dying on errexit with no context.
+  if ! result=$("$PLUC" "$out" --arg "$arg" --costs-stdout 2>&1); then
+    echo "benchmark case pluc run failed: $name $opt" >&2
+    exit 1
+  fi
   if ! grep -q '(con unit ())' <<< "$result"; then
     echo "benchmark case failed: $name $opt" >&2
     echo "$result" >&2

@@ -79,7 +79,9 @@ def validate_source_location(location, label):
 
     for key in ("lineStart", "lineEnd", "columnStart", "columnEnd"):
         value = location.get(key)
-        if not isinstance(value, int):
+        # DEF-G-11: bool is an int subclass — reject it like the
+        # nonnegative_integer_member check above does.
+        if not isinstance(value, int) or isinstance(value, bool):
             fail(f"{label} sourceLocation {key} must be an integer")
 
     if location["lineStart"] <= 0:

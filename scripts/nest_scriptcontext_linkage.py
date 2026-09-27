@@ -53,9 +53,19 @@ def bump_level(n: int, steps: int) -> int:
         return n
     try:
         i = LEVELS.index(n)
-        return LEVELS[min(i + steps, len(LEVELS) - 1)]
     except ValueError:
-        return n + 5 * steps
+        new = n + 5 * steps
+        while new in FIXED_LEVELS:
+            new -= 5
+        return new
+    # DEF-G-11: never land ON a pinned level {66,77,88} — step over them and
+    # leave the level unchanged when only pinned levels remain above.
+    j = min(i + steps, len(LEVELS) - 1)
+    while j > i and LEVELS[j] in FIXED_LEVELS:
+        j -= 1
+    if LEVELS[j] in FIXED_LEVELS:
+        return n
+    return LEVELS[j]
 
 
 def bump_text(text: str, steps: int) -> str:
@@ -107,7 +117,6 @@ def split_groups(block: str) -> tuple[str, list[Group], str]:
         m = ROLE_01.match(line.rstrip("\n"))
         if m:
             starts.append(i)
-            rest = m.group(5) or "."
             metas.append((m.group(1), m.group(4), line))
     if not starts:
         return block, [], ""
@@ -384,6 +393,7 @@ def convert_quoted_linkage_lists(text: str) -> tuple[str, int]:
 SKIP_PATH_PARTS = {
     "SCRATCH",
     "_build",
+    "_build_final",
     "node_modules",
     "family-expose-2026-08-08",
 }
@@ -392,6 +402,9 @@ SKIP_PATH_PARTS = {
 def should_skip_path(path: Path) -> bool:
     parts = set(path.parts)
     if parts & SKIP_PATH_PARTS:
+        return True
+    # DEF-G-11: the _build_iso* variants are generated trees too.
+    if any(p.startswith("_build_iso") for p in parts):
         return True
     if path.name == "test_validation.ml":
         return True  # keeps the intentional flat-three LINK004 fixture

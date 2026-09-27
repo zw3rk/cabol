@@ -105,9 +105,16 @@ CBOR_HEX="${OUTER_HEADER}${INNER_HEX}"
 # --- Output JSON text envelope ---
 
 # Use printf to avoid jq dependency for this simple structure.
-# The description and type are known safe strings (no user-controlled escaping needed).
+# DEF-G-11: the description comes from argv, so escape the two characters
+# JSON requires and reject control characters rather than emitting a
+# malformed envelope.
+if printf '%s' "$DESCRIPTION" | LC_ALL=C grep -q '[^ -~]'; then
+  echo "make_envelope.sh: description contains control or non-ASCII characters; refusing" >&2
+  exit 1
+fi
+DESCRIPTION_JSON=$(printf '%s' "$DESCRIPTION" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
 printf '{\n'
 printf '    "type": "%s",\n' "$TYPE"
-printf '    "description": "%s",\n' "$DESCRIPTION"
+printf '    "description": "%s",\n' "$DESCRIPTION_JSON"
 printf '    "cborHex": "%s"\n' "$CBOR_HEX"
 printf '}\n'

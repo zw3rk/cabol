@@ -1686,11 +1686,15 @@ def main() -> int:
     if args.check_drift:
         return check_drift()
     reg = build_registry()
+    # DEF-G-11: --print together with --write used to silently drop the
+    # print; make the combination an explicit error.
+    if args.print and args.write:
+        print("--print and --write are mutually exclusive", file=sys.stderr)
+        return 2
     if args.write:
         write_registry(reg)
     if args.print or not args.write:
-        if not args.write:
-            print(json.dumps(reg, indent=2))
+        print(json.dumps(reg, indent=2))
     return 0
 
 

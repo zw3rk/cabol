@@ -284,9 +284,12 @@ def strict_bundle(value: Any) -> dict[str, Any]:
                     raise ValueError(f"{where}.nodes[{j}].children: duplicate edge")
                 seen_child_edges.add(child_edge)
                 child_id = child["child"]
+                # DEF-G-11: lowercase only — node_digest values are lowercase
+                # digests, so accepting uppercase here would surface later as
+                # a confusing "child identity mismatch".
                 if (not isinstance(child_id, str) or len(child_id) != 64
-                        or any(c not in "0123456789abcdefABCDEF" for c in child_id)):
-                    raise ValueError(f"{where}.nodes[{j}].children[{k}].child: full ID required")
+                        or any(c not in "0123456789abcdef" for c in child_id)):
+                    raise ValueError(f"{where}.nodes[{j}].children[{k}].child: full lowercase ID required")
                 child_key = NodeRef(hid, parent.path + (child_edge,), "",
                                     Span(0, 0, False)).key
                 if child_key not in node_by_key:

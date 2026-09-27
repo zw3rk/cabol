@@ -57,9 +57,15 @@ module.verify()
 
 def require_optimized_rejection(label: str, mutation: str) -> str | None:
     result = optimized_probe(mutation)
-    if result.returncode != 0:
-        return None
-    return f"python -O accepted corrupted {label} pins"
+    if result.returncode == 0:
+        return f"python -O accepted corrupted {label} pins"
+    # DEF-G-11: any nonzero exit used to count as a rejection — even an
+    # unrelated import error. Require the verifier's specific
+    # provenance-mismatch failure.
+    if "OX-D04 provenance mismatch" not in result.stderr:
+        snippet = result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "<no output>"
+        return f"python -O rejected corrupted {label} pins with an unrelated error: {snippet}"
+    return None
 
 
 def certification_records() -> list[dict[str, object]]:
@@ -67,7 +73,7 @@ def certification_records() -> list[dict[str, object]]:
 
 
 def require_certificate_rejection(
-    label: str, mutate: Callable[[list[object]], None]
+    label: str, mutate: Callable[[list[object]], None], expected_error: str
 ) -> str | None:
     records = certification_records()
     results = [record for record in records if "certified_transactions" in record]
@@ -86,8 +92,21 @@ def require_certificate_rejection(
         verifier.EVIDENCE = evidence
         try:
             verifier.load_certification()
-        except (AssertionError, KeyError, TypeError, ValueError):
+        except ValueError as exc:
+            # DEF-G-11: the loader's contract is a ValueError naming the
+            # specific guard; an unrelated error type or message must fail
+            # the test, not silently count as a rejection.
+            if expected_error not in str(exc):
+                return (
+                    f"certificate loader rejected {label} with an unrelated "
+                    f"error: {exc}"
+                )
             return None
+        except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+            return (
+                f"certificate loader rejected {label} with an unexpected "
+                f"error type {type(exc).__name__}: {exc}"
+            )
     return f"certificate loader accepted {label}"
 
 
@@ -122,9 +141,15 @@ def main() -> int:
             "for key, (_hash, _number, _slot, _tx, index) in "
             "module.OFFICIAL_BLOCKS.items()}",
         ),
-        require_certificate_rejection("ten certification rows", duplicate_tenth_row),
         require_certificate_rejection(
-            "nine rows with a duplicate transaction hash", duplicate_with_nine_rows
+            "ten certification rows",
+            duplicate_tenth_row,
+            "must contain exactly nine rows",
+        ),
+        require_certificate_rejection(
+            "nine rows with a duplicate transaction hash",
+            duplicate_with_nine_rows,
+            "nine unique transaction hashes",
         ),
     ]
     failures = [failure for failure in failures if failure is not None]

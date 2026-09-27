@@ -435,7 +435,8 @@ def certificate(trace: dict[str, Any], by_id: dict[str, dict[str, Any]], root_id
                 "scopeId": SCOPE_ID, "semanticBoundary": SEMANTIC_BOUNDARY,
                 "root": root_ref, "nodes": table}
     require(committed == expected, "committed root mismatch")
-    observations = {table[ref]["observation"]: ref for ref in binding_refs if table[ref]["kind"] == "observation"}
+    # DEF-G-11: removed the dead `observations` dict — nothing consumed it
+    # (observation values are read directly from table entries below).
     branch_predicates = {entry["predicate"] for entry in table if entry["kind"] == "branch"}
     bindings = []
     for ref in binding_refs:

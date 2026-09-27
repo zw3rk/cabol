@@ -996,7 +996,12 @@ def evaluate(policy, variant, raw):
             beneficiary = data_fields(datum, 0, 1)[0]
             return "success-unit" if has_signer(tx, beneficiary) else "validator-failure"
         return "validator-failure"
-    except Exception:
+    except (ValueError, IndexError, KeyError, TypeError):
+        # DEF-G-11: only the Data-shape failure class counts as the contract
+        # rejecting — expect_*/fail raise ValueError, malformed indices raise
+        # IndexError/KeyError/TypeError. A bug in the oracle itself (NameError,
+        # AttributeError, …) must surface instead of masquerading as
+        # "validator-failure".
         return "validator-failure"
 
 

@@ -17,6 +17,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO / "test" / "blaster_pin_fidelity"
+# DEF-G-11: hoisted out of scan_bank — one insert, not one per bank.
+sys.path.insert(0, str(REPO / "scripts"))
 
 BANKS = {
     "01": "bank-01-deposit",
@@ -50,8 +52,9 @@ def scan_bank(num: str) -> dict:
     text = pin.read_text(encoding="utf-8") if pin.is_file() else ""
     fields = sorted({name for pat, name in FIELD_PATTERNS if re.search(pat, text)})
     # Align with scripts/blaster_status.analyze_lift_source (anti-theater).
-    # Import lazily so fidelity scanner shares the hardened detector.
-    sys.path.insert(0, str(REPO / "scripts"))
+    # Import lazily so fidelity scanner shares the hardened detector; the
+    # sys.path insert lives at module level (DEF-G-11) instead of growing the
+    # path once per scanned bank.
     from blaster_status import analyze_lift_source  # type: ignore
 
     has_lift = False

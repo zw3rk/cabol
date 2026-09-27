@@ -83,7 +83,13 @@ class Parser:
         if token == "[":
             self.forms.add("Apply")
             count = 0
-            while self.stream[self.pos] != "]":
+            while True:
+                # DEF-G-11: truncated UPLC must surface as the caller's
+                # caught ValueError, not an escaping IndexError.
+                if self.pos >= len(self.stream):
+                    raise ValueError(f"{self.path}: truncated application")
+                if self.stream[self.pos] == "]":
+                    break
                 self.term()
                 count += 1
             self.expect("]")

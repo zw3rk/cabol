@@ -1099,7 +1099,12 @@ def _scan_log_records(log_path: Path) -> tuple[list[str], list[str]]:
                     (STAMP_PREFIX, stamps), (COMPLETION_PREFIX, completions)
                 ):
                     if line.startswith(prefix):
-                        if len(raw) > MAX_RECORD_LINE_BYTES:
+                        # DEF-G-11: bound the same quantity the writer bounds
+                        # (format_stamp/format_completion size PREFIX+content
+                        # WITHOUT the newline) — the raw line includes the
+                        # trailing newline, so a record written at exactly
+                        # MAX_RECORD_LINE_BYTES was rejected on read-back.
+                        if len(line.encode("utf-8")) > MAX_RECORD_LINE_BYTES:
                             raise ProvenanceError("proof record line exceeds size limit")
                         records.append(line[len(prefix):])
     except OSError as exc:

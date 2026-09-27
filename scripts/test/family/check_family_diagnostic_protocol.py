@@ -15,23 +15,40 @@ from check_family_contract_coverage import (
 )
 
 
+def expect(condition: bool, message: str) -> None:
+    # DEF-G-11: explicit checks — bare asserts vanish under `python -O` and
+    # the suite would pass vacuously.
+    if not condition:
+        print(f"FAIL: {message}", file=sys.stderr)
+        raise SystemExit(1)
+
+
 def main() -> int:
-    assert DIAGNOSTIC_SCHEMA == "cabol.family.diagnostic/v1"
-    assert validate_diagnostic_span(
-        {
-            "line_start": 1,
-            "column_start": 1,
-            "line_end": 1,
-            "column_end": 1,
-        }
+    expect(
+        DIAGNOSTIC_SCHEMA == "cabol.family.diagnostic/v1",
+        "diagnostic schema constant drifted",
     )
-    assert not validate_diagnostic_span(
-        {
-            "line_start": 0,
-            "column_start": 1,
-            "line_end": 1,
-            "column_end": 1,
-        }
+    expect(
+        validate_diagnostic_span(
+            {
+                "line_start": 1,
+                "column_start": 1,
+                "line_end": 1,
+                "column_end": 1,
+            }
+        ),
+        "valid span was rejected",
+    )
+    expect(
+        not validate_diagnostic_span(
+            {
+                "line_start": 0,
+                "column_start": 1,
+                "line_end": 1,
+                "column_end": 1,
+            }
+        ),
+        "zero line_start span was accepted",
     )
 
     good = {
@@ -52,12 +69,12 @@ def main() -> int:
         },
     }
     ok, reason = validate_l4_facts(good)
-    assert ok, reason
+    expect(ok, f"valid L4 facts rejected: {reason}")
 
     bad = dict(good)
     bad["diagnostic"] = {"schema": DIAGNOSTIC_SCHEMA, "code": "X", "span": {}}
     ok, reason = validate_l4_facts(bad)
-    assert not ok and "span" in reason
+    expect(not ok and "span" in reason, f"bad L4 facts accepted: ok={ok} reason={reason}")
 
     print("family diagnostic protocol boundary: PASS")
     return 0

@@ -445,9 +445,18 @@ def _evidence_map(
                     enrolled_inputs[(str(kind), str(local_id))] = record
         for field, allowed in (("source_ref", source_ids), ("product_ref", product_ids), ("input_ref", source_ids | product_ids)):
             value = evidence.get(field)
-            qualified = any(local_id == value and kind in {
-                "source" if field == "source_ref" else "product" if field == "product_ref" else "source", "product", "host"
-            } for kind, local_id in enrolled_inputs)
+            # DEF-G-11: fix the qualified-kind set — the old inline literal
+            # admitted "host" for every field and let "product"-kind inputs
+            # qualify a source_ref.
+            qualified_kinds = (
+                {"source"} if field == "source_ref"
+                else {"product"} if field == "product_ref"
+                else {"source", "product"}
+            )
+            qualified = any(
+                local_id == value and kind in qualified_kinds
+                for kind, local_id in enrolled_inputs
+            )
             if value is not None and (not _string(value) or value not in allowed) and not qualified:
                 errors.append(f"authority evidence {evidence_id} names an unknown {field}")
         qualified_source_identity = next((identity for identity in identities if isinstance(identity, dict)
@@ -497,12 +506,21 @@ def _evidence_map(
             artifact_raw = artifact_bytes.get(str(artifact_ref)) if artifact_namespace == authority.get("authority_id") else None
             if artifact_raw is None and artifact_record is not None:
                 artifact_resolver = resolver
+                decode_errors: list[str] = []
                 if isinstance(artifact_record.get("content_ref"), str) and context_index is not None:
                     owner_content = context_index.get((str(artifact_namespace), "content", artifact_record["content_ref"]))
                     if isinstance(owner_content, dict):
-                        artifact_raw = decode_content(owner_content, f"authority content {artifact_record['content_ref']}", resolver)[0]
+                        artifact_raw, decode_errors = decode_content(owner_content, f"authority content {artifact_record['content_ref']}", resolver)
                 if artifact_raw is None:
-                    artifact_raw = decode_content(artifact_record, f"authority artifact {artifact_ref}", artifact_resolver)[0]
+                    artifact_raw, record_errors = decode_content(artifact_record, f"authority artifact {artifact_ref}", artifact_resolver)
+                    if artifact_raw is not None:
+                        decode_errors = []
+                if artifact_raw is None and decode_errors:
+                    # DEF-G-11: propagate the decode failure — the previous
+                    # code dropped the errors and let the
+                    # sha256(artifact_raw or b"") fallback below bind empty
+                    # bytes (fail-open for a digest of b"").
+                    errors.extend(decode_errors)
             if artifact_record is None or not _string(artifact_ref):
                 errors.append(f"authority evidence {evidence_id} runtime artifact is not trusted")
             elif not isinstance(evidence.get("artifact_sha256"), str) or evidence.get("artifact_sha256") != sha256(artifact_raw or b""):
@@ -2248,17 +2266,18 @@ def migrate_v1_record(record: dict[str, Any], legacy_bytes: bytes | None = None)
         # coherent receipt with trusted:true cannot enroll itself as accepted
         # evidence.  Preserve it for an independently loaded authority
         # adapter, while leaving the migrated obligation open.
-        evidence_valid = False
+        evidence_valid = False  # statically false: see DEF-G-11 note below
         if isinstance(evidence, dict):
             migrated_evidence.append({"local_id": evidence_id, "trusted": False, "legacy_unverified": True, "record": json.loads(json.dumps(evidence, sort_keys=True, allow_nan=False))})
         expectation = {"state": "unknown", "reason_ref": "migration:ambiguous-outcome", "dependency_id": dependency_id}
         phase = old.get("phase") if isinstance(old, dict) else None
         phase = phase if _member(phase, PHASES) else "unknown"
-        observation: dict[str, Any]
-        if evidence_valid:
-            observation = {"state": "observed", "actual_verdict": evidence["actual_verdict"], "evidence_refs": [evidence_id]}
-        else:
-            observation = {"state": "unobserved", "dependency_id": dependency_id}
+        # DEF-G-11: evidence_valid is statically False here (self-enrolled
+        # legacy evidence is untrusted by construction), so the previously
+        # present observed-observation branch was unreachable dead code and
+        # has been removed; the flag survives only for the evidence_refs/
+        # closure fields below.
+        observation: dict[str, Any] = {"state": "unobserved", "dependency_id": dependency_id}
         stages.append({
             "id": f"legacy:{consumer_id}",
             "phase": phase,

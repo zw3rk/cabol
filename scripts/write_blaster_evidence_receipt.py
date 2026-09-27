@@ -84,7 +84,7 @@ def main() -> int:
     parser.add_argument(
         "--result",
         required=True,
-        choices=["Valid", "timeout", "error", "Falsified", "not-run"],
+        choices=["Valid", "timeout", "error", "Falsified"],
         help="Expected result only; the retained log and completion derive it",
     )
     parser.add_argument(
@@ -165,7 +165,9 @@ def main() -> int:
         "id": args.fixture_id,
         "result": derived_result,
         "runnerExit": args.runner_exit,
-        "cabol": str(cabol.relative_to(REPO)),
+        # DEF-G-11: stored_path falls back to the absolute path when the
+        # cabol tree is outside REPO instead of raising ValueError.
+        "cabol": stored_path(cabol),
         "cabolHash": provenance["source"]["sha256"],
         "wallClockSeconds": args.wall_clock_seconds,
         "logPath": stored_path(args.log),

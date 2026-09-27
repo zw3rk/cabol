@@ -76,6 +76,11 @@ def audit_repository(
             continue
         all_paths = spec.get("first_package_paths", [])
         for raw_path in all_paths:
+            # DEF-G-11: guard non-string entries — `repo / raw_path` raises an
+            # uncaught TypeError for an int/None path entry.
+            if not isinstance(raw_path, str) or not raw_path:
+                errors.append(f"{writer}: invalid first_package_paths entry: {raw_path!r}")
+                continue
             if raw_path not in new_paths and not (repo / raw_path).is_file():
                 errors.append(f"{writer}: listed existing path is missing: {raw_path}")
     return errors

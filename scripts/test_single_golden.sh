@@ -29,8 +29,6 @@ echo "=============================="
 
 # Files
 CABOL_FILE="$TEST_DIR/${TEST_NAME}.cabol"
-UPLC_FILE="$TEST_DIR/${TEST_NAME}.uplc"
-MAP_FILE="$TEST_DIR/${TEST_NAME}.uplc.map"
 GOLDEN_FILE="$TEST_DIR/${TEST_NAME}.uplc.map.golden"
 
 # Check files exist
@@ -46,9 +44,13 @@ make build > /dev/null 2>&1 || {
     exit 1
 }
 
-# Compile with sourcemap
+# Compile with sourcemap — DEF-G-11: emit into a scratch directory so the
+# run never overwrites the fixture's checked-in .uplc/.map files.
+TMP_OUT=$(mktemp -d "${TMPDIR:-/tmp}/test-single-golden.XXXXXX")
+trap 'rm -rf "$TMP_OUT"' EXIT
+
 echo -e "${BLUE}Compiling $TEST_NAME...${NC}"
-if _build/default/src/cabol.exe compile "$CABOL_FILE" -o "$UPLC_FILE" --source-map; then
+if _build/default/src/cabol.exe compile "$CABOL_FILE" -o "$TMP_OUT/${TEST_NAME}.uplc" --source-map; then
     echo -e "${GREEN}✓ Compilation successful${NC}"
 else
     echo -e "${RED}✗ Compilation failed${NC}"
@@ -56,6 +58,7 @@ else
 fi
 
 # Check if sourcemap was generated
+MAP_FILE="$TMP_OUT/${TEST_NAME}.uplc.map"
 if [[ ! -f "$MAP_FILE" ]]; then
     echo -e "${RED}✗ No sourcemap generated${NC}"
     exit 1
@@ -80,14 +83,16 @@ if [[ -f "$GOLDEN_FILE" ]]; then
         echo -e "${RED}✗ Differs from golden file${NC}"
         echo -e "\n${BLUE}Differences:${NC}"
         diff -u "$GOLDEN_FILE" "$MAP_FILE" || true
-        
+
         echo -e "\n${BLUE}Golden sourcemap:${NC}"
         cat "$GOLDEN_FILE" | jq . || cat "$GOLDEN_FILE"
-        
+
         if [[ -f "scripts/visualize_sourcemap.py" ]]; then
             echo -e "\n${BLUE}Golden visualization:${NC}"
             nix run nixpkgs#python3 -- scripts/visualize_sourcemap.py "$GOLDEN_FILE" 2>/dev/null || true
         fi
+        # DEF-G-11: a golden mismatch is a failure, not an observation.
+        exit 1
     fi
 else
     echo -e "\n${YELLOW}No golden file found at: $GOLDEN_FILE${NC}"

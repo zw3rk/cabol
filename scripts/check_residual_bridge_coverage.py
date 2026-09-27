@@ -77,10 +77,17 @@ def parse_census(path: Path) -> Counter:
                         break
             continue
         n, name = int(m.group(1)), m.group(2)
+        # DEF-G-11: count each name once — if the alias loop matched, the
+        # toData/lovelaceOf/valueOf marker checks below must not add the same
+        # occurrences again.
+        alias_matched = False
         for k, v in BUILTIN_ALIASES.items():
             if name.endswith(k) or name == k or k in name:
                 counts[v] += n
+                alias_matched = True
                 break
+        if alias_matched:
+            continue
         if "toData" in name or name.endswith("IsData.toData"):
             counts["toData"] += n
         if "lovelaceOf" in name:

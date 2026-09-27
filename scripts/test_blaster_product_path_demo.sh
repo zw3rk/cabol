@@ -21,21 +21,27 @@ python3 "$REPO_ROOT/scripts/check_blaster_axiom_allowlist.py" \
   | tee "$SCRATCH/allowlist.log"
 
 # Match product-optimize: only CABOL_REQUIRE_BLASTER_LAKE hard-requires Lake.
-# Bare CI=true without workdir is allowed to skip (structural-only path).
-BANK04=${CABOL_BANK04_WORKDIR:-/tmp/cabol-bank04-branch-diag-20260727/bank-04-lifecycle.blaster}
+# DEF-G-11: there is NO dated /tmp default — the demo only ever touches a
+# workdir the caller named explicitly via CABOL_BANK04_WORKDIR, never a
+# shared tree picked by convention.
+BANK04=${CABOL_BANK04_WORKDIR:-}
 require_lake=0
 if [ "${CABOL_REQUIRE_BLASTER_LAKE:-0}" = "1" ] \
    || [ "${CABOL_REQUIRE_BLASTER_LAKE:-}" = "true" ]; then
   require_lake=1
 fi
 
-if [ ! -d "$BANK04/.lake/packages/PlutusCore" ]; then
+if [ -z "$BANK04" ] || [ ! -d "$BANK04/.lake/packages/PlutusCore" ]; then
   if [ "$require_lake" = "1" ]; then
-    echo "FAIL: bank-04 workdir with packages required (CABOL_REQUIRE_BLASTER_LAKE): $BANK04" >&2
-    echo "Set CABOL_BANK04_WORKDIR or provision a lake project; re-sync PropSpecDeep from repo." >&2
+    if [ -z "$BANK04" ]; then
+      echo "FAIL: CABOL_BANK04_WORKDIR is required under CABOL_REQUIRE_BLASTER_LAKE (no /tmp default)" >&2
+    else
+      echo "FAIL: bank-04 workdir with packages required (CABOL_REQUIRE_BLASTER_LAKE): $BANK04" >&2
+      echo "Provision a lake project and re-sync PropSpecDeep from repo." >&2
+    fi
     exit 1
   fi
-  echo "skip lean demo: no bank-04 workdir with packages (set CABOL_REQUIRE_BLASTER_LAKE=1 to fail)" >&2
+  echo "skip lean demo: set CABOL_BANK04_WORKDIR to a lake project to run it (dated /tmp defaults are not authoritative; set CABOL_REQUIRE_BLASTER_LAKE=1 to fail)" >&2
   echo "ok: structural product-path allowlist only"
   exit 0
 fi

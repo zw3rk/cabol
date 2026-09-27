@@ -282,7 +282,10 @@ def validate_generated_positions(path: Path, segments: list[Segment], text: byte
             raise AuditError(
                 f"{path}: generated columns on line {generated_line} are not monotone"
             )
-    return sum(columns != sorted(columns) for columns in columns_by_line.values())
+    # DEF-G-11: every out-of-order column list raises above, so there is no
+    # count left to report; the old `return sum(...)` was always 0 and the
+    # caller discards the value.
+    return 0
 
 
 def compare_candidate(candidate_map: Path) -> tuple[int, int]:

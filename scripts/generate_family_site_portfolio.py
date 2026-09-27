@@ -266,10 +266,6 @@ def load_contracts() -> tuple[list[dict], int]:
     return contracts, source_files
 
 
-def js_string(value: str) -> str:
-    return json.dumps(value, ensure_ascii=False)
-
-
 def emit_contracts_js(contracts: list[dict]) -> str:
     # Pretty enough to diff; exact file bytes live in the JSON strings.
     return json.dumps(contracts, ensure_ascii=False, indent=2)
@@ -587,7 +583,10 @@ def replace_index_sample(html: str, language: str, rel: str) -> str:
         rf'<div class="example-caption">.*?</div>\s*'
         rf'<pre><code class="language-{language}">.*?</code></pre>'
     )
-    updated, n = re.subn(pattern, rf"\1{block}", html, count=1, flags=re.S)
+    # DEF-G-11: pass the replacement via a function — sample code can contain
+    # backslashes, which a template replacement string would eat as group
+    # references.
+    updated, n = re.subn(pattern, lambda m: m.group(1) + block, html, count=1, flags=re.S)
     if n != 1:
         raise SystemExit(f"could not patch index sample for {language}")
     return updated
@@ -662,12 +661,17 @@ def refresh_static_pages() -> list[tuple[Path, str]]:
     # CABOL host sample: nested SCRIPT-CONTEXT linkage
     cabol = load_sample("cabol", "examples/family/contracts/FC01-vesting/cabol/ref.cabol")
     if cabol:
+        # DEF-G-11: function replacement so backslashes in the sample survive.
+        cabol_block = (
+            '<div class="example-caption">examples/family/contracts/FC01-vesting/cabol/ref.cabol</div>\n'
+            '    <pre><code class="language-cabol">'
+            + html_lib.escape(cabol["code"].rstrip("\n"))
+            + "</code></pre>"
+        )
         html = re.sub(
             r'(<div class="example-caption">test/family/cabol/c01_vesting_shape.cabol.*?</div>\s*'
             r'<pre><code class="language-cabol">).*?(</code></pre>)',
-            r'<div class="example-caption">examples/family/contracts/FC01-vesting/cabol/ref.cabol</div>\n    <pre><code class="language-cabol">'
-            + html_lib.escape(cabol["code"].rstrip("\n"))
-            + r"</code></pre>",
+            lambda m: cabol_block,
             html,
             count=1,
             flags=re.S,
