@@ -54364,8 +54364,18 @@ END CONTRACT STRING-POINTER-DYNAMIC-TARGET.
   let program =
     parse_source ~filename:"string_pointer_dynamic_target.cabol" source
   in
+  (* DEF-E-03: an uninitialized WORKING bytes item has the padded zero
+     default as its current value, so a partial pointer write is valid and
+     lowers to the zero-padded rewrite; the pre-fix static model recorded ""
+     and falsely demanded MIDNIGHT-STRING-003 here. *)
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
+  assert_bool
+    "E-03 corrected static default lets the partial pointer write lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "partial pointer write lands in the zero-padded target"
+    "Bytes[...pad(1, \"\\000\"), ...pad(2, \"AB\"), ...pad(1, \"\\000\")]"
+    compact
 
 let test_midnight_string_pointer_after_runtime_move_lowers_full_width _ =
   let source =
@@ -62454,9 +62464,655 @@ END CONTRACT EXIT-PERFORM-OUTSIDE.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PERFORM-009" ir.diagnostics
 
+(* ------------------------------------------------------------------
+   DEFECT-REMEDIATION-PACKET-2026-09-27 — WO-E1 regressions (E-01..E-13).
+   Each test lowers a source snippet (or calls the exported lowering
+   entry) and asserts the emitted Compact source — the artifact the
+   prover executes — or the diagnostics the compiler refuses with. *)
+
+let count_sub needle haystack =
+  let rec loop idx acc =
+    try
+      let found = Str.search_forward (Str.regexp_string needle) haystack idx in
+      loop (found + String.length needle) (acc + 1)
+    with Not_found -> acc
+  in
+  loop 0 0
+
+let assert_lowered_without_diagnostics label
+    (ir : Cabol_midnight.Midnight_ir.t) =
+  assert_bool
+    (Printf.sprintf "%s expected no diagnostics, got:\n%s" label
+       (diagnostic_messages ir.diagnostics))
+    (ir.diagnostics = [])
+
+let has_diagnostic_code code (ir : Cabol_midnight.Midnight_ir.t) =
+  List.exists
+    (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) -> diag.code = code)
+    ir.diagnostics
+
+(* DEF-E-01: a runtime INSPECT TALLYING over a wide target must compile in
+   bounded time and emit one slice test per scan position (linear), not the
+   ~2^width doubling of the old both-branches-inline recursion. *)
+let test_defect_e1_runtime_inspect_tallying_is_linear _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-TALLYING-LINEAR-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 MATCH-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 PASSING-TEXT PIC X(32).
+    05 NEEDLE PIC X.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT NEEDLE.
+    INSPECT PASSING-TEXT TALLYING MATCH-COUNT FOR ALL NEEDLE.
+    GOBACK RETURNING MATCH-COUNT.
+
+END CONTRACT INSPECT-TALLYING-LINEAR-DEFECT.
+|}
+  in
+  let program = parse_source ~filename:"inspect_tallying_linear.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_lowered_without_diagnostics "E-01 runtime tallying" ir;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "E-01 tallying binds the first position temp"
+    "__inspect_count_0_" compact;
+  assert_contains "E-01 tallying binds the last position temp"
+    "__inspect_count_31_" compact;
+  assert_bool
+    (Printf.sprintf
+       "E-01 tallying must emit exactly one slice test per scan position, got %d"
+       (count_sub "slice<1>(" compact))
+    (count_sub "slice<1>(" compact = 32);
+  assert_bool
+    (Printf.sprintf
+       "E-01 tallying output must stay linear in the target width (%d chars)"
+       (String.length compact))
+    (String.length compact < 50_000)
+
+(* DEF-E-01: the REPLACING ALL runtime lowering is also linear now. *)
+let test_defect_e1_runtime_inspect_replacing_is_linear _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-REPLACING-LINEAR-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TEXT-DATA PIC X(32) VALUE SPACES.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 PASSING-TEXT PIC X(32).
+    05 SEARCH-BYTE PIC X.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT SEARCH-BYTE.
+    MOVE PASSING-TEXT TO TEXT-DATA.
+    INSPECT TEXT-DATA REPLACING ALL SEARCH-BYTE BY "X".
+    GOBACK RETURNING TEXT-DATA.
+
+END CONTRACT INSPECT-REPLACING-LINEAR-DEFECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_replacing_linear.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_lowered_without_diagnostics "E-01 runtime replacing" ir;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "E-01 replacing binds the first position temp"
+    "__inspect_repl_0_" compact;
+  assert_bool
+    (Printf.sprintf
+       "E-01 replacing output must stay linear in the target width (%d chars)"
+       (String.length compact))
+    (String.length compact < 80_000)
+
+(* DEF-E-02: STRING into an undeclared target must fail compilation with a
+   located diagnostic instead of silently lowering to nothing. *)
+let test_defect_e2_string_undeclared_target_is_diagnosed _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-UNDECLARED-TARGET-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 MSG PIC X(4) VALUE SPACES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING "AB" DELIMITED BY SIZE INTO NO-SUCH-TARGET
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-UNDECLARED-TARGET-DEFECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_undeclared_target.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "E-02 STRING with an undeclared target must produce MIDNIGHT-STRING-004"
+    (has_diagnostic_code "MIDNIGHT-STRING-004" ir)
+
+(* DEF-E-02: UNSTRING into an undeclared target likewise. *)
+let test_defect_e2_unstring_undeclared_target_is_diagnosed _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-UNDECLARED-TARGET-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-PART PIC X(2).
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-VALUE PIC X(4).
+   05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE DELIM.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY DELIM
+        INTO NO-SUCH-TARGET
+    END-UNSTRING.
+    GOBACK RETURNING LEFT-PART.
+
+END CONTRACT UNSTRING-UNDECLARED-TARGET-DEFECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_undeclared_target.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "E-02 UNSTRING with an undeclared target must produce MIDNIGHT-UNSTRING-005"
+    (has_diagnostic_code "MIDNIGHT-UNSTRING-005" ir)
+
+(* DEF-E-03: an untouched no-VALUE WORKING bytes item is N zero bytes at
+   runtime; static STRING width accounting must agree (piece width N), so
+   STRING of one untouched PIC X(2) source into a PIC X(2) target compiles. *)
+let test_defect_e3_uninitialized_bytes_static_width_agrees _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNINITIALIZED-BYTES-WIDTH-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 UNTOUCHED-SRC PIC X(2).
+01 FILLED-TGT PIC X(2) VALUE SPACES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING UNTOUCHED-SRC DELIMITED BY SIZE INTO FILLED-TGT
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNINITIALIZED-BYTES-WIDTH-DEFECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"uninitialized_bytes_width.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_lowered_without_diagnostics "E-03 uninitialized bytes width" ir;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "E-03 static model supplies the padded zero default"
+    {|pad(2, "\000\000")|}
+    compact
+
+(* DEF-E-04: a repeat run without parens counts every repetition. *)
+let test_defect_e4_pic_repeat_run_without_parens _ =
+  let printer = function Some n -> "Some " ^ string_of_int n | None -> "None" in
+  assert_equal ~printer (Some 3) (Cabol_midnight.Midnight_ir.pic_width "XXX");
+  assert_equal ~printer (Some 3) (Cabol_midnight.Midnight_ir.pic_width "999");
+  assert_equal ~printer (Some 4) (Cabol_midnight.Midnight_ir.pic_width "X(4)");
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PIC-REPEAT-RUN-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TRIPLE PIC XXX VALUE "ABC".
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT PIC-REPEAT-RUN-DEFECT.
+|}
+  in
+  let program = parse_source ~filename:"pic_repeat_run.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let triple =
+    List.find
+      (fun (decl : Cabol_midnight.Midnight_ir.declaration) ->
+        decl.source_name = "TRIPLE")
+      ir.declarations
+  in
+  assert_equal ~msg:"E-04 PIC XXX must type as Bytes<3>" "Bytes<3>"
+    triple.value_type.compact_type
+
+(* DEF-E-05: lowercase x-pictures are byte pictures, not Uint<64>. *)
+let test_defect_e5_lowercase_x_picture_types_as_bytes _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LOWERCASE-X-PICTURE-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LOWER-FLAG PIC x(32).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT LOWERCASE-X-PICTURE-DEFECT.
+|}
+  in
+  let program = parse_source ~filename:"lowercase_x_picture.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let lower_flag =
+    List.find
+      (fun (decl : Cabol_midnight.Midnight_ir.declaration) ->
+        decl.source_name = "LOWER-FLAG")
+      ir.declarations
+  in
+  assert_equal ~msg:"E-05 PIC x(32) must type as Bytes<32>" "Bytes<32>"
+    lower_flag.value_type.compact_type
+
+(* DEF-E-06: CALL RETURNING must use the declaration's (uniquified) compact
+   name, not the raw source spelling that duplicate-named decls no longer
+   emit. *)
+let test_defect_e6_hostcall_returning_uses_uniquified_name _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. HOSTCALL-RETURNING-UNIQUE-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+WITNESS-STORAGE SECTION.
+01 GROUP-A.
+    05 SECRET-KEY PIC X(4).
+01 GROUP-B.
+    05 SECRET-KEY PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT HOSTCALL-RETURNING-UNIQUE-DEFECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"hostcall_returning_unique.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "E-06 duplicate-named declarations must have been uniquified"
+    (List.exists
+       (fun (decl : Cabol_midnight.Midnight_ir.declaration) ->
+         decl.compact_name = "group_a_secret_key")
+       ir.declarations);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains
+    "E-06 the host call assigns through the uniquified declaration name"
+    "group_a_secret_key: Bytes<4> = get_local_witness()"
+    compact;
+  assert_not_contains
+    "E-06 the host call must not emit the raw duplicate source name"
+    "const secret_key"
+    compact
+
+(* DEF-E-07: an 88-level VALUE literal is compared at the field's full byte
+   width (padded), mirroring how MOVE pads string writes. *)
+let test_defect_e7_condition_values_padded_to_field_width _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CONDITION-VALUE-WIDTH-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 APPROVAL PIC X(4) VALUE SPACES.
+    88 APPROVED VALUE "Y".
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 RESPONSE PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RESPONSE.
+    MOVE RESPONSE TO APPROVAL.
+    IF APPROVED
+        MOVE "Y" TO APPROVAL
+    END-IF.
+    GOBACK RETURNING APPROVAL.
+
+END CONTRACT CONDITION-VALUE-WIDTH-DEFECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"condition_value_width.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_lowered_without_diagnostics "E-07 condition value width" ir;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_bool
+    (Printf.sprintf
+       "E-07 the 88-level literal is padded to the field width; compact was:\n%s"
+       compact)
+    (count_sub {|== pad(4, "Y")|} compact > 0);
+  assert_not_contains
+    "E-07 the 88-level literal must not compare at the wrong width"
+    {|== "Y"|}
+    compact
+
+(* DEF-E-08: an empty literal delimiter is refused on the static lowering
+   path exactly as the runtime path refuses it. *)
+let test_defect_e8_empty_delimiter_refused_statically _ =
+  let open Cabol_common.Ast in
+  let env = Cabol_midnight.Midnight_ir.create_privacy_env [] [] in
+  let piece, diags =
+    Cabol_midnight.Midnight_ir.lower_string_piece env [] dummy_loc
+      ( OpLiteral "ABC",
+        Some (DelimitedBy (OpLiteral "")) )
+  in
+  assert_bool
+    "E-08 empty delimiter must be diagnosed (MIDNIGHT-STRING-001)"
+    (List.exists
+       (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) ->
+         diag.code = "MIDNIGHT-STRING-001")
+       diags);
+  assert_bool
+    "E-08 a diagnosed piece must not be silently accepted by the lowering"
+    (match piece with
+    | None -> true
+    | Some p -> p.piece_width = 0 && diags <> [])
+
+(* DEF-E-09: numeric pictures that can exceed the 64-bit unsigned range are
+   diagnosed instead of silently typing Uint<64>. *)
+let test_defect_e9_numeric_digit_count_guard _ =
+  let source_with =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NUMERIC-WIDTH-OVERFLOW-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BIG-NUM PIC 9(20) VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT NUMERIC-WIDTH-OVERFLOW-DEFECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"numeric_width_overflow.cabol" source_with
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "E-09 PIC 9(20) must produce MIDNIGHT-TYPE-007"
+    (has_diagnostic_code "MIDNIGHT-TYPE-007" ir);
+  let source_without =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NUMERIC-WIDTH-FITS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OK-NUM PIC 9(19) VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT NUMERIC-WIDTH-FITS.
+|}
+  in
+  let program =
+    parse_source ~filename:"numeric_width_fits.cabol" source_without
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "E-09 PIC 9(19) must stay within Uint<64> without a width diagnostic"
+    (not (has_diagnostic_code "MIDNIGHT-TYPE-007" ir))
+
+(* DEF-E-10: alias rewriting must leave string literals verbatim. *)
+let test_defect_e10_rewrite_aliases_keeps_string_literals _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ALIAS-STRING-LITERAL-DEFECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 CNT PIC 9.
+01 MSG PIC X(8) VALUE SPACES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 1 TO CNT.
+    MOVE 2 TO CNT.
+    MOVE "cnt" TO MSG.
+    EXIT-CIRCUIT.
+
+END CONTRACT ALIAS-STRING-LITERAL-DEFECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"alias_string_literal.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_lowered_without_diagnostics "E-10 alias string literal" ir;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "E-10 the second assignment creates the cnt__1 alias"
+    "const cnt__1"
+    compact;
+  assert_contains "E-10 the literal payload stays verbatim" {|pad(8, "cnt")|}
+    compact;
+  assert_not_contains
+    "E-10 identifiers inside string literals must not be alias-rewritten"
+    {|pad(8, "cnt__1")|}
+    compact
+
+(* DEF-E-11: ABI usage resolution reads the field names producers emit. *)
+let test_defect_e11_usage_of_abi_row_field_names _ =
+  let module Input = Cabol_midnight.Input_adapter in
+  let open Cabol_common.Ast in
+  let row policy usage =
+    `Assoc
+      ([ ("byteLengthPolicy", match policy with Some p -> `String p | None -> `Null) ]
+      @ match usage with
+        | Some u -> [ ("usage", `String u) ]
+        | None -> [])
+  in
+  let return_row policy usage =
+    `Assoc
+      [ ("returnByteLengthPolicy", match policy with Some p -> `String p | None -> `Null);
+        ("returnUsage", match usage with Some u -> `String u | None -> `Null);
+      ]
+  in
+  assert_equal (Some OctetVector)
+    (Input.usage_of_abi_row (row (Some "exact") None));
+  assert_equal None (Input.usage_of_abi_row (row (Some "max") None));
+  assert_equal (Some Data)
+    (Input.usage_of_abi_row (row None (Some "DATA")));
+  assert_equal (Some OctetVector)
+    (Input.usage_of_abi_row ~prefix:"return" (return_row (Some "exact") None));
+  assert_equal (Some Data)
+    (Input.usage_of_abi_row ~prefix:"return"
+       (return_row None (Some "DATA")))
+
+(* DEF-E-12: the configured proof-runner pin template is what executes. *)
+let test_defect_e12_proof_runner_pin_template_is_executed _ =
+  let template =
+    "acme-runner prove-and-verify --mode=fast <contract.midnight-abi.json> \
+     <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> \
+     <verification-output.json>"
+  in
+  let command =
+    Cabol_midnight.Backend.official_proof_runner_command
+      ~prove_and_verify_template:(Some template)
+      ~runner_command:"/opt/runners/acme"
+      ~midnight_abi:"/out/contract.midnight-abi.json"
+      ~proof_artifacts:"/out/contract.proof-artifacts.json"
+      ~replay_input:"/out/replay-input.json"
+      ~proof_output:"/out/circuit.proof.json"
+      ~verification_output:"/out/circuit.verification.json"
+  in
+  assert_bool
+    (Printf.sprintf
+       "E-12 the pin template body is executed; template was:\n%s\ncommand was:\n%s"
+       template command)
+    (count_sub "--mode=fast" command > 0);
+  assert_contains "E-12 the configured command path is executed"
+    "'/opt/runners/acme'"
+    command;
+  assert_contains "E-12 placeholders resolve to quoted paths"
+    "'/out/contract.midnight-abi.json'"
+    command;
+  assert_not_contains "E-12 no placeholder survives verbatim"
+    "<contract.midnight-abi.json>"
+    command;
+  let default_command =
+    Cabol_midnight.Backend.official_proof_runner_command
+      ~prove_and_verify_template:None
+      ~runner_command:"/opt/runners/acme"
+      ~midnight_abi:"/out/contract.midnight-abi.json"
+      ~proof_artifacts:"/out/contract.proof-artifacts.json"
+      ~replay_input:"/out/replay-input.json"
+      ~proof_output:"/out/circuit.proof.json"
+      ~verification_output:"/out/circuit.verification.json"
+  in
+  assert_contains "E-12 the canonical default keeps prove-and-verify"
+    {|'/opt/runners/acme' prove-and-verify|}
+    default_command
+
+(* DEF-E-13: compile-template substitution replaces glued placeholders too. *)
+let test_defect_e13_compile_template_glued_placeholder_substituted _ =
+  let command =
+    Cabol_midnight.Backend.official_proof_tool_compile_command
+      ~template:
+        "zkir compile --text=<official-zkir-text> <prover-key-output> \
+         <verifier-key-output>"
+      ~tool_command:"/opt/zkir"
+      ~text_zkir:"/out/contract.zkir"
+      ~prover_key:"/out/prover.key"
+      ~verifier_key:"/out/verifier.key"
+  in
+  assert_bool
+    (Printf.sprintf
+       "E-13 the glued placeholder is substituted; command was:\n%s" command)
+    (count_sub {|--text='/out/contract.zkir'|} command > 0);
+  assert_bool
+    (Printf.sprintf "E-13 no angle-bracket placeholder survives; command was:\n%s"
+       command)
+    (count_sub "<official-zkir-text>" command = 0)
+
+let defect_remediation_e1_tests =
+  [
+    "E-01 runtime inspect tallying lowers linearly"
+    >:: test_defect_e1_runtime_inspect_tallying_is_linear;
+    "E-01 runtime inspect replacing lowers linearly"
+    >:: test_defect_e1_runtime_inspect_replacing_is_linear;
+    "E-02 string undeclared target is diagnosed"
+    >:: test_defect_e2_string_undeclared_target_is_diagnosed;
+    "E-02 unstring undeclared target is diagnosed"
+    >:: test_defect_e2_unstring_undeclared_target_is_diagnosed;
+    "E-03 uninitialized bytes static width agrees"
+    >:: test_defect_e3_uninitialized_bytes_static_width_agrees;
+    "E-04 pic repeat run without parens"
+    >:: test_defect_e4_pic_repeat_run_without_parens;
+    "E-05 lowercase x picture types as bytes"
+    >:: test_defect_e5_lowercase_x_picture_types_as_bytes;
+    "E-06 hostcall returning uses uniquified name"
+    >:: test_defect_e6_hostcall_returning_uses_uniquified_name;
+    "E-07 condition values padded to field width"
+    >:: test_defect_e7_condition_values_padded_to_field_width;
+    "E-08 empty delimiter refused statically"
+    >:: test_defect_e8_empty_delimiter_refused_statically;
+    "E-09 numeric digit count guard"
+    >:: test_defect_e9_numeric_digit_count_guard;
+    "E-10 rewrite aliases keeps string literals"
+    >:: test_defect_e10_rewrite_aliases_keeps_string_literals;
+    "E-11 usage of abi row field names"
+    >:: test_defect_e11_usage_of_abi_row_field_names;
+    "E-12 proof runner pin template is executed"
+    >:: test_defect_e12_proof_runner_pin_template_is_executed;
+    "E-13 compile template glued placeholder substituted"
+    >:: test_defect_e13_compile_template_glued_placeholder_substituted;
+  ]
+
 let suite =
   "Midnight backend"
   >::: [
+         "defect remediation packet 2026-09-27 (WO-E1)" >::: defect_remediation_e1_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
