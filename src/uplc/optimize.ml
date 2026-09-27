@@ -464,6 +464,15 @@ let rec constant_fold term =
            (* L14: min_int / -1 overflows; leave unfolded so the chain
               reports it exactly as the evaluator does. *)
            folded left right (Integer (Z.fdiv a b))
+       | QuotientInteger, Constant (Integer a), Constant (Integer b)
+         when not (Z.equal b Z.zero)
+              && not (Z.equal a (Z.pow (Z.of_int 2) 255) && Z.equal b (Z.minus_one)) ->
+           (* DEF-A-01 / decision D-1(a): [quotientInteger] truncates
+              toward zero (Haskell [quot], zarith [Z.div]); the same
+              min_int / -1 guard as [divideInteger] applies — the
+              truncating quotient 2^255 is also out of int256 range —
+              so leave that redex unfolded. *)
+           folded left right (Integer (Z.div a b))
        | EqualsInteger, Constant (Integer a), Constant (Integer b) ->
            folded left right (Bool (Z.equal a b))
        | LessThanInteger, Constant (Integer a), Constant (Integer b) ->

@@ -15,6 +15,12 @@
  (libraries cabol.backend cabol.uplc cabol.common ounit2))
 
 (test
+ (name reg_A1_divide_truncating)
+ (modules reg_A1_divide_truncating)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+            cabol.parser ounit2))
+
+(test
  (name test_constant_provenance)
  (modules test_constant_provenance)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser ounit2 str)

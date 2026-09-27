@@ -327,8 +327,12 @@ let rec fold_constants term =
        | (PMul, [TValue (VInt n1); TValue (VInt n2)]) ->
            fold_or_keep (mul_no_overflow n1 n2)
        | (PDiv, [TValue (VInt n1); TValue (VInt n2)]) when n2 <> 0 ->
-           (* Division never overflows for the rounding-toward-zero
-              semantics OCaml shares with UPLC's divideInteger. *)
+           (* DEF-A-01 / decision D-1(a): COBOL [DIVIDE] truncates toward
+              zero, and [PDiv] lowers to UPLC's [quotientInteger], which
+              truncates the same way (Haskell [quot], OCaml [/]). The old
+              comment claiming UPLC's [divideInteger] shares this rounding
+              was wrong — [divideInteger] floors — which is exactly why
+              [PDiv] no longer lowers to it. *)
            stats.constants_folded <- stats.constants_folded + 1;
            TContApp (k, [TValue (VInt (n1 / n2))])
        | _ -> TPrimApp (op, args', k))

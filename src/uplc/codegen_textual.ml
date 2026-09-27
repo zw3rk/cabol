@@ -108,11 +108,15 @@ let force_builtin builtin =
   in
   apply_force n base
 
+(* DEF-A-01 / decision D-1(a): COBOL [DIVIDE] truncates toward zero, so
+   [PDiv] lowers to [quotientInteger] (truncating), not [divideInteger]
+   (floor). The AST keeps [PDiv] and [PQuotient] distinct as surface
+   constructors even though both lower to [quotientInteger]. *)
 let convert_primop = function
   | PAdd -> AddInteger
   | PSub -> SubtractInteger
   | PMul -> MultiplyInteger
-  | PDiv -> DivideInteger
+  | PDiv -> QuotientInteger
   | PQuotient -> QuotientInteger
   | PRemainder -> RemainderInteger
   | PMod -> ModInteger
