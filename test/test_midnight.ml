@@ -63319,6 +63319,38 @@ let test_defect_e15_partial_promotion_rolls_back _ =
     "E-15 retry reports both circuits promoted"
     (List.length second.promotion_promoted_paths = 4)
 
+(* DEF-E-16: a trailing separator on the output directory (e.g. -o build/)
+   made relative_path's prefix a doubled separator that Filename.concat
+   never emits, so every collected artifact path came back unstripped and
+   the required-artifact check failed after a successful toolchain run. *)
+let test_defect_e16_trailing_slash_output_dir _ =
+  let root = make_temp_dir "cabol_midnight_defect_e16_root" in
+  let root_with_slash = root ^ Filename.dir_sep in
+  let contract_dir = Filename.concat root "contract" in
+  Unix.mkdir contract_dir 0o755;
+  write_text_file (Filename.concat contract_dir "contract.uplc") "uplc";
+  let relative =
+    Cabol_midnight.Backend.relative_path ~root:root_with_slash
+      (Filename.concat contract_dir "contract.uplc")
+  in
+  assert_equal
+    ~msg:"E-16 relative_path strips under a trailing-slash root"
+    "contract/contract.uplc" relative;
+  let files =
+    Cabol_midnight.Backend.files_under ~root:root_with_slash "contract"
+  in
+  assert_equal
+    ~msg:"E-16 files_under returns stripped paths for a trailing-slash root"
+    [ "contract/contract.uplc" ] files;
+  (* The plain root keeps working, including root "/" staying intact. *)
+  assert_equal
+    ~msg:"E-16 relative_path unchanged for a plain root"
+    "contract/contract.uplc"
+    (Cabol_midnight.Backend.relative_path ~root
+       (Filename.concat contract_dir "contract.uplc"));
+  assert_equal ~msg:"E-16 paths under a bare root slash strip cleanly"
+    "bin/sh" (Cabol_midnight.Backend.relative_path ~root:"/" "/bin/sh")
+
 let defect_remediation_e2_tests =
   [
     "E-14 verifier output verdicts come from the parse only"
@@ -63329,6 +63361,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e14_replay_input_verdicts;
     "E-15 partial promotion rolls back promoted circuits"
     >:: test_defect_e15_partial_promotion_rolls_back;
+    "E-16 trailing slash output dir strips relative paths"
+    >:: test_defect_e16_trailing_slash_output_dir;
   ]
 
 let suite =

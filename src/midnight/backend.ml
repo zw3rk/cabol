@@ -181,7 +181,25 @@ let option_bool_json = function Some value -> `Bool value | None -> `Null
 let directory_exists path = Sys.file_exists path && Sys.is_directory path
 
 let relative_path ~root path =
-  let prefix = root ^ Filename.dir_sep in
+  (* DEF-E-16: a trailing separator on root (e.g. `-o build/`) made the
+     prefix carry a doubled separator that Filename.concat never emits, so
+     every path came back unstripped and required-artifact accounting read
+     the wrong names after a successful toolchain run. Strip all trailing
+     separators (keeping a bare "/" as the single separator). *)
+  let dir_sep = Filename.dir_sep in
+  let sep_len = String.length dir_sep in
+  let rec strip r =
+    let n = String.length r in
+    if
+      n > 1 && n >= sep_len && String.sub r (n - sep_len) sep_len = dir_sep
+    then strip (String.sub r 0 (n - sep_len))
+    else r
+  in
+  let root = strip root in
+  let prefix =
+    (* a bare "/" is already the single separator *)
+    if root = "/" then dir_sep else root ^ dir_sep
+  in
   let prefix_len = String.length prefix in
   if String.length path >= prefix_len && String.sub path 0 prefix_len = prefix
   then String.sub path prefix_len (String.length path - prefix_len)
