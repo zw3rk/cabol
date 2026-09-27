@@ -35,11 +35,16 @@ let rec fold_term f acc term =
   | TValue _ | TVar _ | TError _ -> acc
 
 let self_call_args cps =
+  (* DEF-B-09: the fix-combinator self binder is fresh_var'd now, so
+     match any self-prefixed binder instead of the literal name. *)
   fold_term
     (fun acc term ->
       match strip term with
       | TApp (fn, args) -> (
-          match strip fn with TVar "self" -> args :: acc | _ -> acc)
+          match strip fn with
+          | TVar v when String.length v >= 4 && String.sub v 0 4 = "self" ->
+              args :: acc
+          | _ -> acc)
       | _ -> acc)
     [] cps.body
 
