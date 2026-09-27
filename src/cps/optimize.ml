@@ -668,6 +668,58 @@ let cont_inline_is_safe k params cont_body body =
   | Some _ -> false  (* arity mismatch — leave the binding intact *)
   | None -> true
 
+(** DEF-B-02: out-of-domain primop table for the shrinking pass, mirroring
+    the totality analysis in [src/uplc/optimize.ml] (which re-exports
+    [Builtin_domain.may_fail]). A CPS primop lands here when the UPLC
+    builtin(s) it lowers to abort the script on out-of-domain arguments
+    (empty list, wrong Data tag, division by zero, malformed key/length,
+    out-of-range index, …). [PListNth] lowers to a headList/tailList walk
+    (see [Uplc_codegen]'s special case), so it inherits their failure
+    modes. [PChooseUnit] aborts on a non-unit scrutinee. *)
+let primop_may_fail = function
+  | PDiv | PQuotient | PRemainder | PMod
+  | PConsByteString | PIndexByteString
+  | PIntegerToByteString | PTestBitByteString
+  | PWriteBitByteString | PReplicateByte
+  | PDecodeUtf8
+  | PHeadList | PTailList | PListNth
+  | PChooseUnit
+  | PVerifyEd25519Signature | PVerifyEcdsaSecp256k1Signature
+  | PVerifySchnorrSecp256k1Signature
+  | PBls12_381_G1_uncompress | PBls12_381_G2_uncompress
+  | PBls12_381_G1_hashToGroup | PBls12_381_G2_hashToGroup
+  | PUnConstrData | PUnMapData | PUnListData
+  | PUnIData | PUnBData -> true
+  | _ -> false
+
+(** Conservative "cannot be safely dropped" analysis: true when evaluating
+    [term] can abort the script ([TError], [THalt], an out-of-domain primop,
+    a [TSelect] Data destructuring), diverge (a variable-headed application
+    — the calling shape of every fix-combinator loop), or produce a value
+    whose evaluation can do either. [cps_contains_error] only sees literal
+    [TError] nodes, so rule 2D happily deleted mid-sequence statements whose
+    [TIf] wrapped a [THalt] branch or a mutating loop (DEF-B-02). Like
+    [uplc/optimize.ml]'s [is_total], a false positive only declines a
+    rewrite — it never changes program semantics. *)
+let rec cps_may_fail term =
+  match term with
+  | TLocated (_, term) -> cps_may_fail term
+  | TError _ | THalt _ -> true
+  | TPrimApp (op, _, _) -> primop_may_fail op
+  (* [TSelect] lowers to UnConstrData / list projections under the CABOL
+     field strategy — out-of-domain failure on malformed Data. *)
+  | TSelect _ -> true
+  | TApp (f, args) ->
+      (match view f with
+       | TVar _ -> true  (* named call: potentially fix-bound recursion *)
+       | _ -> cps_may_fail f || List.exists cps_may_fail args)
+  | TLet (_, t1, t2) | TLetCont (_, _, t1, t2) ->
+      cps_may_fail t1 || cps_may_fail t2
+  | TContApp (_, args) -> List.exists cps_may_fail args
+  | TIf (c, t, e) ->
+      cps_may_fail c || cps_may_fail t || cps_may_fail e
+  | TValue _ | TVar _ -> false
+
 (** O3 CPS shrinking reductions.
     These target administrative overhead from the CPS transform itself.
 
@@ -705,7 +757,12 @@ let rec shrink_term term =
   (* 2C: Dead code after error/halt.
      TLet(x, TError msg, rest) — rest is unreachable, truncate. *)
   (* 2D: Single-use let inlining.
-     TLet(x, rhs, body) where x occurs exactly once and rhs has no error. *)
+     TLet(x, rhs, body) where x occurs exactly once and rhs cannot
+     abort, diverge, or move a failure across a branch. DEF-B-02: the
+     old gate was [not (cps_contains_error rhs)], which is blind to
+     [THalt], out-of-domain primops, and fix-combinator loops — so a
+     mid-sequence [TLet (ignore, TIf (c, THalt, loop), rest)] was
+     deleted wholesale at O3, changing accept/reject behavior. *)
   | TLet (x, t1, t2) ->
       (match view t1 with
       | TError msg -> inherit_locations t1 (TError msg)
@@ -715,9 +772,10 @@ let rec shrink_term term =
           let t1' = shrink_term t1 in
           let t2' = shrink_term t2 in
           let uses = count_occurrences x t2' in
-          if uses = 0 && not (cps_contains_error t1') then
-            t2'  (* Dead binding, no error — safe to drop *)
-          else if uses = 1 && not (cps_contains_error t1')
+          let droppable = not (cps_may_fail t1') in
+          if uses = 0 && droppable then
+            t2'  (* Dead binding, provably total — safe to drop *)
+          else if uses = 1 && droppable
                   && substitution_is_safe x t1' t2' then (
             (* Single-use inline, but only when capture-free (substitute does
                not alpha-rename — see substitution_is_safe). *)

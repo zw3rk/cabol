@@ -19,6 +19,133 @@
 open OUnit2
 open Cabol_cps.Cps_ast
 
+let parse source =
+  match Cabol_parser.Parse.parse_string ~filename:"reg-wob-parity.cabol" source with
+  | Ok prog -> prog
+  | Error err ->
+      assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
+
+(* Compile [source] at optimization level [level] and evaluate the
+   resulting validator against a throwaway ScriptContext. These contracts
+   never touch LINKAGE, so the argument value is irrelevant. *)
+let compile_and_eval ~level source =
+  let ast = parse source in
+  let cps_prog = Cabol_cps.Transform.transform_program ast in
+  let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
+  let input : Cabol_backend.Backend_input.t =
+    {
+      program = cps_prog;
+      source_files = [];
+      field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+      language_id = "cabol";
+      language_version = "0.0.0";
+      purpose = None;
+      source_map_locs = None;
+    }
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    { c with Cabol_backend.Backend_config.optimization = level }
+  in
+  match (Cabol_backend.Compile.compile_from_cps config input).artifacts with
+  | None ->
+      assert_failure
+        ("compile_from_cps failed at "
+         ^ Cabol_common.Optimization_level.to_string level ^ ": "
+         ^ "no artifacts")
+  | Some arts ->
+      let sc = Cabol_kernel.Sc_fixture.to_script_context_data
+          (Cabol_kernel.Sc_fixture.c01_accept_fixture ()) in
+      Cabol_backend.Eval_reference.evaluate_validator_with_data arts sc
+
+let accepted = function
+  | Cabol_backend.Eval_reference.Success _ -> true
+  | _ -> false
+
+let outcome_string o =
+  Cabol_backend.Eval_reference.string_of_outcome o
+
+let levels =
+  [ Cabol_common.Optimization_level.O0;
+    Cabol_common.Optimization_level.O1;
+    Cabol_common.Optimization_level.O2;
+    Cabol_common.Optimization_level.O3 ]
+
+(* ------------------------------------------------------------------ *)
+(* DEF-B-02                                                            *)
+(* ------------------------------------------------------------------ *)
+
+(* The ELSE arm's loop body divides by a zero VALUED variable: it aborts
+   the script on-chain (quotientInteger out of domain) yet contains no
+   [TError] node, so pre-fix rule 2D judged the whole mid-sequence IF
+   droppable and deleted the loop at O3 — the contract accepted where O0
+   rejects. The GO-BACK arm carries the THalt the packet calls out.
+   ([THalt] lowers to its value, so a GO-BACK in a mid-sequence IF branch
+   returns and the following ACCEPT runs — identical pre-existing O0
+   semantics; the contract here is O0/O3 parity.) *)
+let shrink_contract ws_i_value =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. review-wob-shrink.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-I PIC 9 VALUE %s.
+01 WS-Z PIC 9 VALUE 7.
+01 WS-ZERO PIC 9 VALUE 0.
+01 WS-Y PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+        IF WS-I = 5
+            GO-BACK
+        ELSE
+            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 3
+                COMPUTE WS-Y = WS-Z / WS-ZERO
+            END-PERFORM
+        END-IF.
+        ACCEPT.
+
+END CONTRACT review-wob-shrink.
+|}
+    ws_i_value
+
+(* Condition false: the loop runs and the out-of-domain divide must
+   abort at every level. Pre-fix O3 silently accepted here. *)
+let shrink_cfalse_source = shrink_contract "0"
+
+(* Condition true: GO-BACK arm, accept at every level. *)
+let shrink_ctrue_source = shrink_contract "5"
+
+let test_b02_cfalse_case_matches_across_levels _ =
+  List.iter
+    (fun level ->
+       let outcome = compile_and_eval ~level shrink_cfalse_source in
+       assert_bool
+         (Printf.sprintf
+            "DEF-B-02: loop with failing body must abort at %s; got %s"
+            (Cabol_common.Optimization_level.to_string level)
+            (outcome_string outcome))
+         (not (accepted outcome)))
+    levels
+
+let test_b02_ctrue_case_matches_across_levels _ =
+  List.iter
+    (fun level ->
+       let outcome = compile_and_eval ~level shrink_ctrue_source in
+       assert_bool
+         (Printf.sprintf
+            "DEF-B-02: GO-BACK arm must accept at %s; got %s"
+            (Cabol_common.Optimization_level.to_string level)
+            (outcome_string outcome))
+         (accepted outcome))
+    levels
+
 (* ------------------------------------------------------------------ *)
 (* DEF-B-11                                                            *)
 (* ------------------------------------------------------------------ *)
@@ -109,6 +236,10 @@ let test_b11_fold_constants_still_folds_safe_divs _ =
 
 let suite =
   "reg-wob-optimizer-parity" >::: [
+    "B-02: failing loop body aborts at O0..O3"
+      >:: test_b02_cfalse_case_matches_across_levels;
+    "B-02: GO-BACK arm accepts at O0..O3"
+      >:: test_b02_ctrue_case_matches_across_levels;
     "B-11: mul_no_overflow guards min_int"
       >:: test_b11_mul_no_overflow_min_int;
     "B-11: fold_constants leaves min_int mul/div to runtime"
