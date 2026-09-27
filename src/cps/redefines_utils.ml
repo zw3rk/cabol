@@ -11,20 +11,49 @@ type field_info = {
   redefines : string option;
 }
 
-(** Calculate length from PIC clause *)
+(** Calculate length from PIC clause.
+
+    DEF-B-13: the previous single anchored regex matched only an
+    uppercase [9X](n) prefix — "9(8)X" reported 8 (trailing category
+    ignored) and lowercase pictures fell through to the length-1 floor.
+    Uppercase first, then scan the whole picture: runs of category
+    characters contribute one position each, and a parenthesised repeat
+    multiplies the run that precedes it. *)
 let pic_length pic_str =
-  (* Handle various PIC formats: 9(8), X(10), 999, XXX, etc. *)
-  let count_chars c str = 
-    String.fold_left (fun acc ch -> if ch = c then acc + 1 else acc) 0 str 
+  let pic = String.uppercase_ascii pic_str in
+  let n = String.length pic in
+  let is_position = function
+    (* Display-position categories: numeric, alphabetic, edited. S
+       (sign), V (assumed decimal point) and P (scaling) occupy no
+       storage and are skipped. *)
+    | '9' | 'X' | 'A' | 'Z' | 'B' | '0' | '*' | '$' | '-' | '+' | '/'
+    | ',' | '.' -> true
+    | _ -> false
   in
-  (* L12: mixed pictures like 99X99 hold FOUR display positions, but the
-     old max(nines, exes) reported 2. Sum all 9/X positions; the 1 floor
-     stays only for a pathological empty picture. *)
-  let re = Str.regexp "\\([9X]\\)(\\([0-9]+\\))" in
-  if Str.string_match re pic_str 0 then
-    int_of_string (Str.matched_group 2 pic_str)
-  else
-    max 1 (count_chars '9' pic_str + count_chars 'X' pic_str)
+  let rec scan i run acc =
+    if i >= n then acc + run
+    else
+      let c = pic.[i] in
+      if c = '(' then begin
+        let close =
+          match String.index_from_opt pic (i + 1) ')' with
+          | Some j -> j
+          | None -> n
+        in
+        let reps =
+          match
+            int_of_string_opt (String.sub pic (i + 1) (close - i - 1))
+          with
+          | Some k when k > 0 -> k
+          | _ -> 1
+        in
+        let run = if run = 0 then 1 else run in
+        scan (min n (close + 1)) 0 (acc + run * reps)
+      end
+      else if is_position c then scan (i + 1) (run + 1) acc
+      else scan (i + 1) run acc
+  in
+  max 1 (scan 0 0 0)
 
 (** Get numeric level from level_number type *)
 (* L11: single definition lives in Field_analysis; aliased here. *)
