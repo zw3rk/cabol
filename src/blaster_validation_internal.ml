@@ -1701,11 +1701,13 @@ let validate_external_parameter_declarations program =
              | None ->
                  Hashtbl.add seen_names key
                    (name, parameter.blaster_parameter_kind)
-             | Some (first_name, first_kind)
+             | Some (_, first_kind)
                when first_kind = parameter.blaster_parameter_kind ->
-                 if first_name <> name then
-                   Hashtbl.replace seen_names key
-                     (first_name, first_kind)
+                (* DEF-G-14: same kind under a case-variant spelling is
+                   accepted and records nothing — the stored spelling is
+                   never read, and the old Hashtbl.replace wrote back
+                   exactly the values it had just read. *)
+                ()
              | Some (first_name, first_kind) ->
                  fail_theorem_operand_validation theorem
                    (Printf.sprintf
