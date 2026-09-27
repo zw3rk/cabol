@@ -18,6 +18,7 @@ fail() {
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/cabol-blaster-lock.XXXXXX")
 signal_pid=""
 fake_pgid=""
+solo_pid=""
 cleanup() {
   if [ -n "$fake_pgid" ]; then
     kill -TERM -- "-$fake_pgid" 2>/dev/null || true
@@ -25,6 +26,10 @@ cleanup() {
     kill -TERM -- "-$signal_pid" 2>/dev/null || true
   fi
   [ -z "$signal_pid" ] || wait "$signal_pid" 2>/dev/null || true
+  if [ -n "$solo_pid" ]; then
+    kill -TERM -- "-$solo_pid" 2>/dev/null || true
+    wait "$solo_pid" 2>/dev/null || true
+  fi
   rm -rf -- "$tmpdir"
 }
 trap cleanup EXIT
@@ -198,5 +203,68 @@ if kill -0 "$signal_child_pid" 2>/dev/null; then
 fi
 fake_pgid=""
 [ ! -e "$signal_lock" ] || fail "workspace lock remained after SIGTERM"
+
+# DEF-G-10: a signal delivered to the RUNNER PID ALONE (not its process
+# group) must be forwarded to the shared-workspace build subshell and the
+# subshell reaped BEFORE the lock is released. Pre-fix, the parent's traps
+# released the lock immediately while the orphaned subshell kept building
+# (its Lake grandchild stayed alive), so a second runner could wipe the
+# workspace mid-build.
+solo_cache="$tmpdir/solo-cache"
+solo_ready="$tmpdir/fake-lake-solo.ready"
+BLASTER_LAKE_WORKSPACE_CACHE="$solo_cache" \
+BLASTER_LAKE_TIMEOUT_SECONDS=30 \
+FAKE_LAKE_BLOCK=1 \
+FAKE_LAKE_READY="$solo_ready" \
+LAKE="$fake_lake" \
+python3 -c \
+  'import os, sys; os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' \
+  "$RUNNER" "$project" CabolBlaster.Spec \
+  >"$tmpdir/solo.out" 2>&1 &
+solo_pid=$!
+
+for _ in $(seq 1 100); do
+  [ -s "$solo_ready" ] && break
+  kill -0 "$solo_pid" 2>/dev/null || break
+  sleep 0.1
+done
+[ -s "$solo_ready" ] || fail "parent-only-kill scenario: blocking fake Lake did not start"
+read -r _ solo_fake_pgid solo_child_pid < "$solo_ready"
+
+solo_lock=$(find "$solo_cache" -mindepth 1 -maxdepth 1 -type d \
+  -name 'ws-*.lock' -print)
+[ -n "$solo_lock" ] || fail "parent-only-kill scenario: runner did not hold the shared-workspace lock"
+
+kill -TERM "$solo_pid"
+# The runner must react PROMPTLY: forward the signal to the build subshell
+# (own process group), reap it, release the lock, and exit — not sit
+# unresponsive until the Lake wall-clock watchdog ends the build.
+solo_exited=""
+for _ in $(seq 1 100); do
+  kill -0 "$solo_pid" 2>/dev/null || { solo_exited=1; break; }
+  sleep 0.1
+done
+[ -n "$solo_exited" ] || {
+  kill -TERM -- "-$solo_pid" 2>/dev/null || true
+  fail "parent-only SIGTERM: runner stayed unresponsive for the whole build (traps deferred until the subshell finished) instead of forwarding the signal and tearing down promptly"
+}
+solo_status=0
+wait "$solo_pid" || solo_status=$?
+solo_pid=""
+case "$solo_status" in
+  130|143) ;;
+  *) fail "parent-only-kill scenario: runner returned unexpected status $solo_status" ;;
+esac
+
+# The build subshell's Lake grandchild must have died via the forwarded
+# signal; pre-fix it survived as an orphan of the still-running subshell.
+for _ in $(seq 1 50); do
+  kill -0 "$solo_child_pid" 2>/dev/null || break
+  sleep 0.1
+done
+if kill -0 "$solo_child_pid" 2>/dev/null; then
+  fail "parent-only SIGTERM left the build subshell's Lake grandchild alive"
+fi
+[ ! -e "$solo_lock" ] || fail "parent-only-kill scenario: workspace lock remained after runner exit"
 
 echo "Blaster shared-workspace lock recovery and signal cleanup passed."

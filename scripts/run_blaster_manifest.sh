@@ -191,6 +191,12 @@ fi
 manifest_tmp=$(mktemp -d)
 WS_LOCKDIR=""
 ACTIVE_LAKE_WATCHDOG_PID=""
+# DEF-G-10: PID of the shared-workspace build subshell while it runs. The
+# parent owns the signal traps, so on INT/TERM it must forward them to this
+# subshell's process group and reap it BEFORE the EXIT trap releases the
+# workspace lock — otherwise the lock is freed while an orphaned subshell
+# keeps building and a second runner can wipe the workspace mid-build.
+BUILD_SUBSHELL_PID=""
 
 terminate_active_lake() {
   local watchdog_pid="${ACTIVE_LAKE_WATCHDOG_PID:-}"
@@ -230,6 +236,14 @@ release_ws_lock() {
 }
 cleanup() {
   terminate_active_lake
+  if [ -n "${BUILD_SUBSHELL_PID:-}" ]; then
+    # DEF-G-10: forward the signal to the build subshell's process group and
+    # reap it before the workspace lock is released below.
+    kill -TERM -- "-$BUILD_SUBSHELL_PID" 2>/dev/null ||
+      kill -TERM "$BUILD_SUBSHELL_PID" 2>/dev/null || true
+    wait "$BUILD_SUBSHELL_PID" 2>/dev/null || true
+    BUILD_SUBSHELL_PID=""
+  fi
   rm -rf "$manifest_tmp"
   release_ws_lock
   return 0
@@ -9553,7 +9567,16 @@ NIXLAKE
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
     done
     finish_blaster_run "$ws"
-  ) || rc=$?
+  ) &
+  # DEF-G-10: give the build subshell its own process group so the runner's
+  # traps can signal its whole tree, then wait for it BEFORE ws_unlock —
+  # releasing the lock while the subshell still runs would let a second
+  # runner wipe the shared workspace mid-build.
+  set -m
+  BUILD_SUBSHELL_PID=$!
+  set +m
+  wait "$BUILD_SUBSHELL_PID" || rc=$?
+  BUILD_SUBSHELL_PID=""
   ws_unlock
   return "$rc"
 }
