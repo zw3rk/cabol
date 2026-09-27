@@ -16,9 +16,9 @@
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.pascard:63:1: error: [PASC-P5-E010] expected params
+- exit: 0
+- mechanical state: parsed-clean (post-fix re-parse)
+- diagnostic: name: OpshinExampleNftMintingPolicy
 - controller r1 gate fix (2026-09-27): dropped the `plutus v3` pragma line and moved `params Context`
   before `purpose minting` — the v3+mint-forms composition is not a grammar combination;
   the body now matches the accepted CU-020/CU-137 minting shell verbatim. Lane require lines unchanged;
