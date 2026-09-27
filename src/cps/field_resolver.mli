@@ -27,7 +27,16 @@ val position_chain_for_result :
   resolution_result ->
   int list option
 
-(** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX") *)
+(** DEF-B-12: true when [record] names a top-level LINKAGE record. *)
+val base_record_exists :
+  (string * loc * data_entry node list) list ->
+  string list ->
+  string ->
+  bool
+
+(** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX");
+    [None] when the base record is unknown OR the field chain does not
+    exist under it (DEF-B-12). *)
 val resolve_qualified_field :
   (string * loc * data_entry node list) list ->
   string list ->

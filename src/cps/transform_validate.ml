@@ -1213,11 +1213,34 @@ let transform_inspect ctx target tallying for_what =
       in
 
       let eq_step =
-        with_compare_term (fun cmp_var ->
-          TPrimApp (PEqualsData, [TVar cmp_var; mk_var item_var], k_eq))
+        (* DEF-B-08: the FOR item is a plain WS scalar held in its raw
+           encoding while the list elements are Plutus Data — comparing
+           it directly against EqualsData never matched. Lift it exactly
+           as the ALL path does (PBData for alphanumeric PICs, PIData
+           otherwise). LINKAGE sub-fields and SELECT UTXO-REFERENCE
+           bindings already hold Data and pass through. *)
+        if id_field_path = None && not project_input_ref then begin
+          let item_pic = Transform_expr.find_pic ctx id in
+          let pic_is_alphanumeric =
+            match item_pic with
+            | Some pic ->
+                String.contains pic 'X' || String.contains pic 'A'
+                || String.contains pic 'x' || String.contains pic 'a'
+            | None -> false
+          in
+          let lift = if pic_is_alphanumeric then PBData else PIData in
+          let item_data = fresh_var "item_data" in
+          bind_primop lift [mk_var item_var] item_data
+            (with_compare_term (fun cmp_var ->
+               TPrimApp (PEqualsData, [TVar cmp_var; TVar item_data], k_eq)))
+        end
+        else
+          with_compare_term (fun cmp_var ->
+            TPrimApp (PEqualsData, [TVar cmp_var; mk_var item_var], k_eq))
       in
 
-      let count_body =
+            (* DEF-B-09: freshen the fix-combinator self binder. *)
+let count_body =
         TLetCont (k_null, [is_null],
           TIf (TVar is_null,
             TVar acc_param,
@@ -1237,15 +1260,16 @@ let transform_inspect ctx target tallying for_what =
           TPrimApp (PNullList, [TVar lst_param], k_null))
       in
 
+      let self_v = fresh_var "self" in
       TLet (count_fn,
         TApp (mk_value (VBuiltin "fix"), [
           TApp (mk_value (VBuiltin "lambda"), [
-            TVar "self";
+            TVar self_v;
             TApp (mk_value (VBuiltin "lambda"), [
               TVar lst_param;
               TApp (mk_value (VBuiltin "lambda"), [
                 TVar acc_param;
-                TLet (count_fn, TVar "self", count_body)])])])]),
+                TLet (count_fn, TVar self_v, count_body)])])])]),
         with_iter_list ctx target (fun list_var ->
           TLet (tally_var,
             TApp (TApp (TVar count_fn, [TVar list_var]),
@@ -1440,6 +1464,7 @@ let transform_inspect ctx target tallying for_what =
       let new_acc = fresh_var "new_acc" in
       let needle_data = fresh_var "needle" in
 
+      let self_v = fresh_var "self" in
       let count_body needle_term =
         TLetCont (k_null, [is_null],
           TIf (TVar is_null,
@@ -1449,9 +1474,9 @@ let transform_inspect ctx target tallying for_what =
                 TLetCont (k_tail, [tail_val],
                   TIf (TVar is_eq,
                     TLetCont (k_inc, [new_acc],
-                      TApp (TVar "self", [TVar tail_val; TVar new_acc]),
+                      TApp (TVar self_v, [TVar tail_val; TVar new_acc]),
                       TPrimApp (PAdd, [TVar acc_param; mk_value (VInt 1)], k_inc)),
-                    TApp (TVar "self", [TVar tail_val; TVar acc_param])),
+                    TApp (TVar self_v, [TVar tail_val; TVar acc_param])),
                   TPrimApp (PTailList, [TVar lst_param], k_tail)),
                 TPrimApp (PEqualsData, [TVar head_val; needle_term], k_eq)),
               TPrimApp (PHeadList, [TVar lst_param], k_head))),
@@ -1461,7 +1486,7 @@ let transform_inspect ctx target tallying for_what =
       let build_fix needle_term =
         TLet (count_fn,
           TApp (mk_value (VBuiltin "fix"), [
-            TApp (mk_value (VBuiltin "lambda"), [mk_var "self";
+            TApp (mk_value (VBuiltin "lambda"), [mk_var self_v;
               TApp (mk_value (VBuiltin "lambda"), [mk_var lst_param;
                 TApp (mk_value (VBuiltin "lambda"), [mk_var acc_param;
                   count_body needle_term])])])]),
@@ -1488,6 +1513,8 @@ let transform_inspect ctx target tallying for_what =
 
     REPLACING LEADING: same as FIRST but only matches at position 0. *)
 let transform_inspect_replacing ctx target replacing search_op replacement_op =
+  (* DEF-B-09: freshen the fix-combinator self binder. *)
+  let self_v = fresh_var "self" in
   let target_var = lookup_var ctx target in
   let search_term =
     Transform_expr.transform_operand ctx search_op
@@ -1545,7 +1572,7 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
     match replacing with
     | ReplacingAll ->
         (* Continue scanning after replacement *)
-        TApp (TVar "self",
+        TApp (TVar self_v,
           [TVar new_pos_match; TVar new_result_match])
     | ReplacingFirst | ReplacingLeading ->
         (* Copy rest of source after the first replacement and return
@@ -1589,7 +1616,7 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
           TLetCont (k_curbyte, [cur_byte],
             TLetCont (k_append_nm, [new_result_nomatch],
               TLetCont (k_advance, [new_pos_nomatch],
-                TApp (TVar "self",
+                TApp (TVar self_v,
                   [TVar new_pos_nomatch; TVar new_result_nomatch]),
                 TPrimApp (PAdd, [TVar pos_param; mk_value (VInt 1)], k_advance)),
               TPrimApp (PAppendByteString,
@@ -1653,7 +1680,7 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
     TLetCont (k_patlen, [pat_len],
       TLet (replace_fn,
         TApp (mk_value (VBuiltin "fix"), [
-          TApp (mk_value (VBuiltin "lambda"), [mk_var "self";
+          TApp (mk_value (VBuiltin "lambda"), [mk_var self_v;
             TApp (mk_value (VBuiltin "lambda"), [mk_var pos_param;
               TApp (mk_value (VBuiltin "lambda"), [mk_var result_param;
                 guarded_body])])])]),

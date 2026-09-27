@@ -112,6 +112,35 @@ let position_chain_for_result linkage_records linkage_param_names result =
   | Some entries -> position_in_entries result.field_path entries
   | None -> None
 
+(** DEF-B-12: does [path] name a real subordinate chain under [entries]?
+    resolve_qualified_field used to build a path unconditionally, so a
+    typo'd leaf surfaced later as a confusing free-variable/access
+    failure instead of an unknown-field diagnostic. *)
+let rec path_exists path entries =
+  match path with
+  | [] -> true
+  | step :: rest ->
+      List.exists
+        (fun entry ->
+           match entry.node with
+           | DataDescription desc when same_ident desc.name step ->
+               path_exists rest desc.subordinates
+           | _ -> false)
+        entries
+
+(** True when [record] names a top-level LINKAGE record (used by callers
+    that need to distinguish "unknown record — try another route" from
+    "record exists but the field does not"). *)
+let base_record_exists linkage_records linkage_param_names record =
+  let rec go records params =
+    match (records, params) with
+    | (record_name, _, _) :: rest_records, _ :: rest_params ->
+        if same_ident record_name record then true
+        else go rest_records rest_params
+    | _ -> false
+  in
+  go linkage_records linkage_param_names
+
 (** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX") *)
 let resolve_qualified_field linkage_records linkage_param_names field_name qualifiers =
   (* For "TX-FEE OF TX-INFO OF SCRIPT-CTX":
@@ -122,22 +151,27 @@ let resolve_qualified_field linkage_records linkage_param_names field_name quali
   match List.rev qualifiers with
   | [] -> None
   | base_record :: path_rev ->
-      (* Find the base record *)
+      (* Find the base record (keeping its entries for the existence
+         check) *)
       let rec find_base records params =
         match (records, params) with
-        | (record_name, _, _) :: rest_records, param_name :: rest_params ->
+        | (record_name, _, entries) :: rest_records, param_name :: rest_params ->
             if same_ident record_name base_record then
-              Some param_name
+              Some (param_name, entries)
             else
               find_base rest_records rest_params
         | _ -> None
       in
       match find_base linkage_records linkage_param_names with
       | None -> None
-      | Some param_name ->
+      | Some (param_name, entries) ->
           (* Build the full path *)
           let full_path = List.rev path_rev @ [field_name] in
-          Some { param_name; field_path = full_path }
+          if path_exists full_path entries then
+            Some { param_name; field_path = full_path }
+          else
+            (* DEF-B-12: the record exists but the field chain does not. *)
+            None
 
 (** Info about a field that is a direct child of an OCCURS group *)
 type occurs_parent_info = {

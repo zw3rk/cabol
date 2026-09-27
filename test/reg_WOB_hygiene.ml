@@ -36,10 +36,56 @@ let test_b13_pic_length_cases _ =
          ~msg:(Printf.sprintf "DEF-B-13: pic_length %S" pic))
     cases
 
+(* ------------------------------------------------------------------ *)
+(* DEF-B-12                                                            *)
+(* ------------------------------------------------------------------ *)
+
+let b12_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. REG-WOB-HYG-B12.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+    MAIN-LOGIC.
+        IF NOPE OF SCRIPT-CONTEXT = 1
+            REJECT
+        END-IF.
+        ACCEPT.
+END CONTRACT REG-WOB-HYG-B12.
+|}
+
+(* Pre-fix resolve_qualified_field built the path unconditionally, so a
+   missing leaf sailed through to a confusing downstream free-variable
+   failure. The read path now raises a located FieldNotFound. *)
+let test_b12_unknown_qualified_field_is_located _ =
+  match Cabol_parser.Parse.parse_string
+          ~filename:"reg-wob-hygiene-b12.cabol" b12_source with
+  | Error err -> assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+      try
+        ignore (Cabol_cps.Transform.transform_program ast);
+        assert_failure
+          "B-12: unknown qualified field must raise FieldNotFound"
+      with
+      | Cabol_cps.Transform_error.Error (Cabol_cps.Transform_error.FieldNotFound msg)
+        when String.length msg >= 4
+             && String.sub msg 0 4 = "NOPE" -> ()
+      | e ->
+          assert_failure
+            ("B-12: expected FieldNotFound for NOPE, got "
+             ^ Printexc.to_string e))
+
 let suite =
   "reg-wob-hygiene" >::: [
     "B-13: pic_length is anchored, case-insensitive, counts trailing cats"
       >:: test_b13_pic_length_cases;
+    "B-12: unknown qualified field raises located FieldNotFound"
+      >:: test_b12_unknown_qualified_field_is_located;
   ]
 
 let () = run_test_tt_main suite

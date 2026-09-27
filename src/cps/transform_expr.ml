@@ -321,12 +321,16 @@ and transform_operand ctx = function
           let entry_v = fresh_var "mw_ev" in
           let is_eq = fresh_var "mw_iseq" in
           let tail_val = fresh_var "mw_tail" in
+          (* DEF-B-09: freshen the self binder and the zero constant
+             binder — literal names are capturable by user variables. *)
+          let self_v = fresh_var "self" in
+          let zero_v = fresh_var "zero" in
           let check_body =
             TLetCont (k_null, [null_result], TVar null_result,
               TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
                 TIf (
-                  TLet ("zero", mk_value (VInt 0),
-                    TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+                  TLet (zero_v, mk_value (VInt 0),
+                    TPrimApp (PEq, [TVar is_null; TVar zero_v], k_null)),
                   TError "MAP key not found",
                   TLetCont (k_head, [head_val],
                     TLetCont (k_kdata, [entry_k],
@@ -347,12 +351,12 @@ and transform_operand ctx = function
           let walker_fix =
             TApp (mk_value (VBuiltin "fix"), [
               TApp (mk_value (VBuiltin "lambda"), [
-                TVar "self";
+                TVar self_v;
                 TApp (mk_value (VBuiltin "lambda"), [
                   TVar lst_param;
                   TApp (mk_value (VBuiltin "lambda"), [
                     TVar key_param;
-                    TLet (walker_fn, TVar "self", check_body)])])])])
+                    TLet (walker_fn, TVar self_v, check_body)])])])])
           in
           (* The walker returns the matching SndPair as raw Data.
              Consumers (CondCompare, COMPUTE, MOVE) already apply
@@ -669,7 +673,8 @@ and transform_operand ctx = function
                   else body idx_term
                 in
                 let find_fn = fresh_var "idx_find" in
-                let self = "self" in
+                (* DEF-B-09: freshen the self binder. *)
+                let self = fresh_var "self" in
                 let lst_param = fresh_var "fnd_lst" in
                 let idx_param = fresh_var "fnd_idx" in
                 let zero_check = fresh_var "fnd_iz" in
@@ -688,12 +693,13 @@ and transform_operand ctx = function
                         (TApp (TApp (TVar self, [TVar tail_var]),
                           [TVar dec_var]))))
                 in
+                let zero_v = fresh_var "zero" in
                 let body_term =
-                  TLet ("zero", mk_value (VInt 0),
+                  TLet (zero_v, mk_value (VInt 0),
                     let k_eq = fresh_cont "fnd_iz" in
                     TLetCont (k_eq, [zero_check],
                       TIf (TVar zero_check, zero_branch, recurse_branch),
-                      TPrimApp (PEq, [TVar idx_param; TVar "zero"], k_eq)))
+                      TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
                 in
                 let zero_based_idx = fresh_var "fnd_zi" in
                 let cobol_one = fresh_var "fnd_cobol_one" in
@@ -734,10 +740,10 @@ and transform_operand ctx = function
            let record_has_field =
              List.exists (fun (entry : data_entry node) ->
                match entry.node with
-               | DataDescription d when d.name = record ->
+               | DataDescription d when same_ident d.name record ->
                    List.exists (fun (sub : data_entry node) ->
                      match sub.node with
-                     | DataDescription s -> s.name = field
+                     | DataDescription s -> same_ident s.name field
                      | ConditionName _ -> false
                    ) d.subordinates
                | _ -> false
@@ -745,6 +751,12 @@ and transform_operand ctx = function
            in
            if record_has_field then
              mk_var (Transform_perf.qualified_field_name record field)
+           else if Field_resolver.base_record_exists
+                        ctx.linkage_records ctx.linkage_param_names record then
+             (* DEF-B-12: the record exists but has no such field — a
+                located diagnostic instead of a confusing downstream
+                free-variable failure. *)
+             Error.raise (FieldNotFound (field ^ " OF " ^ record))
            else
              transform_identifier ctx field)
   | OpQualifiedMulti (field, records) -> (
@@ -1959,6 +1971,9 @@ and transform_arith_expr_body ctx expr =
     type-agnostically — works for List of B (bytestrings),
     List of I (integers), List of Constr (records), etc. *)
 let cond_contains_walker ctx list_id item_data =
+  (* DEF-B-09: freshen the self binder and the zero constant binder. *)
+  let self_v = fresh_var "self" in
+  let zero_v = fresh_var "zero" in
   let check_fn = fresh_var "check_contains" in
   let lst_param = fresh_var "lst" in
   let item_param = fresh_var "item" in
@@ -1978,8 +1993,8 @@ let cond_contains_walker ctx list_id item_data =
     TLetCont (k_null, [null_result], TVar null_result,
       TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
         TIf (
-          TLet ("zero", mk_value (VInt 0),
-            TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+          TLet (zero_v, mk_value (VInt 0),
+            TPrimApp (PEq, [TVar is_null; TVar zero_v], k_null)),
           mk_value (VBool false),
           TLetCont (k_head, [head_val],
             TLetCont (k_eq, [is_eq],
@@ -1994,12 +2009,12 @@ let cond_contains_walker ctx list_id item_data =
   let walker_fix =
     TApp (mk_value (VBuiltin "fix"), [
       TApp (mk_value (VBuiltin "lambda"), [
-        TVar "self";
+        TVar self_v;
         TApp (mk_value (VBuiltin "lambda"), [
           TVar lst_param;
           TApp (mk_value (VBuiltin "lambda"), [
             TVar item_param;
-            TLet (check_fn, TVar "self", check_body)])])])])
+            TLet (check_fn, TVar self_v, check_body)])])])])
   in
   Transform_v3_helpers.with_iter_list ctx list_id (fun list_var ->
     TLet (check_fn, walker_fix,
@@ -2220,11 +2235,15 @@ and transform_condition_body ctx cond =
       let item_term = lift_operand_to_data ctx item_op in
       cond_contains_walker ctx list_id item_term
   | CondIn (item_op, arr_id) ->
-      let k = fresh_cont "in" in
-      let in_result = fresh_var "in_result" in
-      TLetCont (k, [in_result], TVar in_result,
-        TPrimApp (PListContains,
-          [transform_identifier ctx arr_id; transform_operand ctx item_op], k))
+      (* DEF-B-06: this emitted PListContains with the args as
+         [list; elem] while the codegen's walker takes [elem; list],
+         and fed the raw operand without a Data lift even though
+         generate_list_contains compares with EqualsData — so the test
+         never matched and could fault. Match the CondContains path:
+         lift the item and reuse the shared walker (which also gets
+         FIELD-INDEX'd OCCURS navigation via with_iter_list for free). *)
+      let item_term = lift_operand_to_data ctx item_op in
+      cond_contains_walker ctx arr_id item_term
   | CondNot cond ->
       let inner = transform_condition ctx cond in
       let result = fresh_var "not_result" in

@@ -270,6 +270,16 @@ let collect_body_mutations ?(condition_values = []) stmts =
     | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
         let acc = List.fold_left collect acc at_end in
         List.fold_left collect acc stmts
+    | CallStmt { returning; _ } ->
+        (* DEF-B-07: a CALL's RETURNING variable is rebound inside the
+           loop body; without threading it, post-loop reads (and UNTIL
+           conditions) saw the stale pre-loop binding. *)
+        (match returning with Some r -> r :: acc | None -> acc)
+    | MoveCorresponding (_src_record, dest_record, _) ->
+        (* DEF-B-07: MOVE CORRESPONDING writes every same-named
+           subordinate of [dest_record]; the record name itself is the
+           destination the loop must thread. *)
+        dest_record :: acc
     | _ -> acc
   in
   List.sort_uniq String.compare (List.fold_left collect [] stmts)
@@ -391,6 +401,9 @@ let prepare_exit_flag ~on_exit body =
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
     ctx ~rest_stmts varying from by until body =
   let loop_var = fresh_var "loop" in
+  (* DEF-B-09: fix-combinator self-applications used the literal binder
+     "self", capturable by an exact-case user variable of that name. *)
+  let self_v = fresh_var "self" in
   let counter_var = lookup_var ctx varying in
   let from_term = Transform_expr.transform_operand ctx from.node in
   let by_term = Transform_expr.transform_operand ctx by.node in
@@ -398,7 +411,12 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values body
   in
-  let accumulators = List.filter (fun v -> v <> counter_var) mutated in
+  (* DEF-B-10: COBOL names are case-insensitive; the lexer preserves
+     case, so `PERFORM VARYING ws-i` must still exclude the `WS-I`
+     accumulator by spelling-insensitive comparison. *)
+  let same_name = String.uppercase_ascii in
+  let accumulators =
+    List.filter (fun v -> same_name v <> same_name counter_var) mutated in
 
   let inner_overrides =
     List.map (fun acc -> (acc, acc)) accumulators @ ctx.local_overrides
@@ -440,7 +458,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     TLet (counter_var,
       TLetCont (k_inc, [inc_result], TVar inc_result,
         TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
-      TApp (mk_var "self",
+      TApp (mk_var self_v,
         mk_var counter_var :: List.map mk_var all_accumulators))
   in
 
@@ -455,7 +473,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   TLet (loop_var,
     TApp (mk_value (VBuiltin "fix"), [
       TApp (mk_value (VBuiltin "lambda"), [
-        mk_var "self";
+        mk_var self_v;
         TApp (mk_value (VBuiltin "lambda"), [
           mk_var counter_var;
           wrapped_body
@@ -477,6 +495,8 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
 let transform_perform_until (transform_stmts : transform_stmts_fn)
     ctx ~rest_stmts until body =
   let loop_var = fresh_var "loop" in
+  (* DEF-B-09: freshen the fix-combinator self binder (see above). *)
+  let self_v = fresh_var "self" in
 
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values body
@@ -513,7 +533,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
 
   if all_accumulators = [] then begin
     let unit_var = fresh_var "u" in
-    let recursive_call = TApp (mk_var "self", [mk_value VUnit]) in
+    let recursive_call = TApp (mk_var self_v, [mk_value VUnit]) in
     let body_with_recurse = extend_body_with_recurse body_term recursive_call in
     let core_body = TIf (until_cond, rest_term, body_with_recurse) in
     let loop_body = wrap_with_exit_check core_body in
@@ -521,7 +541,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     TLet (loop_var,
       TApp (mk_value (VBuiltin "fix"), [
         TApp (mk_value (VBuiltin "lambda"), [
-          mk_var "self";
+          mk_var self_v;
           TApp (mk_value (VBuiltin "lambda"), [
             mk_var unit_var;
             loop_body
@@ -531,7 +551,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       TApp (mk_var loop_var, [mk_value VUnit]))
   end else begin
     let recursive_call =
-      TApp (mk_var "self", List.map mk_var all_accumulators) in
+      TApp (mk_var self_v, List.map mk_var all_accumulators) in
     let body_with_recurse = extend_body_with_recurse body_term recursive_call in
     let core_body = TIf (until_cond, rest_term, body_with_recurse) in
     let loop_body = wrap_with_exit_check core_body in
@@ -545,7 +565,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     TLet (loop_var,
       TApp (mk_value (VBuiltin "fix"), [
         TApp (mk_value (VBuiltin "lambda"), [
-          mk_var "self";
+          mk_var self_v;
           TApp (mk_value (VBuiltin "lambda"), [
             mk_var first_var;
             wrapped_body
@@ -591,7 +611,12 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     collect_body_mutations ~condition_values:ctx.condition_values body
   in
   let accumulators =
-    List.filter (fun v -> v <> key_var && v <> value_var) mutated in
+    List.filter
+      (fun v ->
+         let u = String.uppercase_ascii v in
+         u <> String.uppercase_ascii key_var
+         && u <> String.uppercase_ascii value_var)
+      mutated in
   let inner_overrides =
     (key_var, key_var)
     :: (value_var, value_var)
@@ -642,8 +667,10 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     | Some op -> bind_primop op [TVar raw_v] value_var body
   in
 
+  (* DEF-B-09: freshen the fix-combinator self binder. *)
+  let self_v = fresh_var "self" in
   let recursive_call =
-    TApp (mk_var "self",
+    TApp (mk_var self_v,
       TVar "mtail" :: List.map mk_var accumulators)
   in
   let body_with_recurse = extend_body_with_recurse body_term recursive_call in
@@ -675,7 +702,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   let fix_term =
     TApp (mk_value (VBuiltin "fix"), [
       TApp (mk_value (VBuiltin "lambda"), [
-        mk_var "self";
+        mk_var self_v;
         TApp (mk_value (VBuiltin "lambda"), [
           mk_var lst_var;
           wrapped_body

@@ -204,7 +204,14 @@ let empty_context =
     The one argument is a record. {!Cabol_common.Linkage_role.of_records}
     reads its 05s as Constr fields. *)
 
-(** Look up a variable in context, falling back to the original name *)
+(** Look up a variable in context, falling back to the original name.
+    DEF-B-10: COBOL identifiers are case-insensitive and the lexer
+    preserves authored case, so the assoc must not depend on spelling. *)
 let lookup_var ctx id =
-  try List.assoc id ctx.vars
-  with Not_found -> id
+  match
+    List.find_opt
+      (fun (k, _) -> String.uppercase_ascii k = String.uppercase_ascii id)
+      ctx.vars
+  with
+  | Some (_, v) -> v
+  | None -> id
