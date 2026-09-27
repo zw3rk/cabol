@@ -4695,6 +4695,59 @@ let map_lookup_selected_value_membership_binding_inputs circuit =
          output_wire_id,
          map_selected_value_membership_binding_widths ))
 
+(* DEF-E-20: the proof-input slot plan for a wire must be computed exactly
+   once. The count side (num_inputs) and the allocation side
+   (initialize_wire) used to mirror these arms in two hand-written lists
+   that drifted: for a host call returning Bytes<N> consumed only via
+   byte-split receivers the count charged the chunked widths while the
+   allocator charged per-byte widths, so ctx.next_index was seeded low and
+   later allocations aliased live inputs. *)
+type wire_proof_input_plan =
+  | Wire_no_slots
+  | Wire_blocked of string
+  | Wire_widths of int list * string option
+
+let wire_proof_input_plan ~public circuit (wire : wire) : wire_proof_input_plan =
+  if vector_public_input_static_length_only circuit wire.wire_id then Wire_no_slots
+  else if fixed_bytes_public_input_byte_split_only circuit wire.wire_id then
+    (match bytes_width_of_type wire.typ with
+    | None -> Wire_blocked "official-irsource-byte-split-source-type-unsupported"
+    | Some width ->
+        Wire_widths
+          ( single_byte_field_widths width,
+            Some "public-input-byte-split" ))
+  else if vector_public_input_supported_collection_only circuit wire.wire_id then
+    (match wire_vector_field_byte_widths wire with
+    | Error reason -> Wire_blocked reason
+    | Ok widths -> Wire_widths (widths, None))
+  else if vector_public_input_return_only circuit wire.wire_id then
+    (match wire_vector_return_field_byte_widths wire with
+    | Error reason -> Wire_blocked reason
+    | Ok widths -> Wire_widths (widths, None))
+  else if map_shaped_type wire.typ then
+    (* MAP-OF boundaries are non-scalar proof objects. They must be
+       handled by map-lookup evidence lowering, not by scalar public-input
+       slots. *)
+    Wire_no_slots
+  else if public && field_public_input_native_only circuit wire.wire_id then
+    Wire_widths (native_field_identity_byte_widths, None)
+  else if raw_data_wire wire then
+    if raw_data_wire_is_data_constr_extraction_input circuit wire.wire_id then
+      Wire_no_slots
+    else Wire_blocked data_boundary_semantics_blocker
+  else
+    (match field_byte_widths_for_type wire.typ with
+    | Error reason -> Wire_blocked reason
+    | Ok widths -> Wire_widths (widths, None))
+
+let wire_proof_input_plan_widths ~public circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | None -> None
+  | Some wire -> (
+      match wire_proof_input_plan ~public circuit wire with
+      | Wire_widths (widths, _binding) -> Some widths
+      | Wire_no_slots | Wire_blocked _ -> None)
+
 let initialize_proof_inputs ctx circuit =
   let next_input_index = ref 0 in
   let public_input_indices = ref [] in
@@ -4709,66 +4762,19 @@ let initialize_proof_inputs ctx circuit =
   let initialize_wire ~binding_kind ~public wire_id =
     match wire_by_id circuit.wires wire_id with
     | None -> add_ir_source_blocker ctx "official-irsource-proof-input-unresolved"
-    | Some wire when vector_public_input_static_length_only circuit wire.wire_id ->
-        ()
-    | Some wire
-      when fixed_bytes_public_input_byte_split_only circuit wire.wire_id -> (
-        match bytes_width_of_type wire.typ with
-        | None ->
-            add_ir_source_blocker ctx
-              "official-irsource-byte-split-source-type-unsupported"
-        | Some width ->
-            let widths = single_byte_field_widths width in
-            let indices = allocate_input_indices widths in
-            set_wire_memory ctx ~binding_kind:"public-input-byte-split" circuit
-              wire_id widths indices;
-            emit_wire_constrain_bits ctx wire widths indices;
-            if public then
-              public_input_indices := !public_input_indices @ indices)
-    | Some wire
-      when vector_public_input_supported_collection_only circuit wire.wire_id -> (
-        match wire_vector_field_byte_widths wire with
-        | Error reason -> add_ir_source_blocker ctx reason
-        | Ok widths ->
-            let indices = allocate_input_indices widths in
-            set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
-            emit_wire_constrain_bits ctx wire widths indices;
-            if public then
-              public_input_indices := !public_input_indices @ indices)
-    | Some wire when vector_public_input_return_only circuit wire.wire_id -> (
-        match wire_vector_return_field_byte_widths wire with
-        | Error reason -> add_ir_source_blocker ctx reason
-        | Ok widths ->
-            let indices = allocate_input_indices widths in
-            set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
-            emit_wire_constrain_bits ctx wire widths indices;
-            if public then
-              public_input_indices := !public_input_indices @ indices)
-    | Some wire when map_shaped_type wire.typ ->
-        (* MAP-OF boundaries are non-scalar proof objects. They must be
-           handled by map-lookup evidence lowering, not by scalar public-input
-           slots. *)
-        ()
-    | Some wire
-      when public && field_public_input_native_only circuit wire.wire_id -> (
-        let widths = native_field_identity_byte_widths in
-        let indices = allocate_input_indices widths in
-        set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
-        emit_wire_constrain_bits ctx wire widths indices;
-        public_input_indices := !public_input_indices @ indices)
-    | Some wire when raw_data_wire wire ->
-        if raw_data_wire_is_data_constr_extraction_input circuit wire_id then
-          ()
-        else add_ir_source_blocker ctx data_boundary_semantics_blocker
     | Some wire -> (
-        match field_byte_widths_for_type wire.typ with
-          | Error reason -> add_ir_source_blocker ctx reason
-          | Ok widths ->
-              let indices = allocate_input_indices widths in
-              set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
-              emit_wire_constrain_bits ctx wire widths indices;
-              if public then
-                public_input_indices := !public_input_indices @ indices)
+        match wire_proof_input_plan ~public circuit wire with
+        | Wire_blocked reason -> add_ir_source_blocker ctx reason
+        | Wire_no_slots -> ()
+        | Wire_widths (widths, binding_override) ->
+            let binding_kind =
+              Option.value binding_override ~default:binding_kind
+            in
+            let indices = allocate_input_indices widths in
+            set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
+            emit_wire_constrain_bits ctx wire widths indices;
+            if public then
+              public_input_indices := !public_input_indices @ indices)
   in
   let initialize_witness_callback_return
       (_instruction_id, _callback_name, output_wire_id, _return_type, _widths) =
@@ -11468,39 +11474,14 @@ let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
     let proof_input_widths =
       ((circuit.public_input_wire_ids @ circuit.ledger_read_wire_ids)
       |> List.filter_map (fun wire_id ->
-             match wire_by_id circuit.wires wire_id with
-             | None -> None
-             | Some wire
-               when vector_public_input_static_length_only circuit wire.wire_id ->
-                 None
-             | Some wire
-               when fixed_bytes_public_input_byte_split_only circuit wire.wire_id
-               -> (
-                 match bytes_width_of_type wire.typ with
-                 | Some width -> Some (single_byte_field_widths width)
-                 | None -> None)
-             | Some wire
-               when vector_public_input_supported_collection_only circuit
-                      wire.wire_id -> (
-                 match wire_vector_field_byte_widths wire with
-                 | Ok widths -> Some widths
-                 | Error _ -> None)
-             | Some wire
-               when vector_public_input_return_only circuit wire.wire_id -> (
-                 match wire_vector_return_field_byte_widths wire with
-                 | Ok widths -> Some widths
-                 | Error _ -> None)
-             | Some wire when field_public_input_native_only circuit wire.wire_id
-               ->
-                 Some native_field_identity_byte_widths
-             | Some wire -> (
-                 match field_byte_widths_for_type wire.typ with
-                 | Ok widths -> Some widths
-                 | Error _ -> None)))
+             wire_proof_input_plan_widths ~public:true circuit wire_id))
       @ (witness_callback_return_inputs circuit
-        |> List.map
-             (fun (_instruction_id, _callback_name, _wire_id, _return_type, widths) ->
-               widths))
+        |> List.filter_map (fun (_instruction_id, _callback_name, wire_id,
+                                _return_type, _widths) ->
+               (* DEF-E-20: the slot plan, not the tuple's chunked widths,
+                  is authoritative — a byte-split-only Bytes<N> return
+                  allocates per-byte widths. *)
+               wire_proof_input_plan_widths ~public:false circuit wire_id))
       @ (data_constr_extraction_inputs circuit
         |> List.map
              (fun (_instruction_id, _function_name, _wire_id, _result_type, widths) ->
@@ -11544,14 +11525,38 @@ let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
     in
     let num_inputs = proof_input_widths |> List.concat |> List.length in
     let ctx = make_ir_source_context ~num_inputs ~search_index_compacts in
-    ignore (initialize_proof_inputs ctx circuit : int);
-    initialize_constants ctx circuit;
-    lower_ir_source_instructions ctx circuit circuit.instructions;
-    let source_shape_blockers =
-      filter_promoted_source_shape_blockers ctx source_shape_blockers
-    in
-    let blockers = unique_strings (source_shape_blockers @ ctx.blockers) in
-    if blockers <> [] then
+    (* DEF-E-20: the initializer returns the number of input slots it
+       actually allocated; it used to be ignored, so a count/alloc drift
+       seeded ctx.next_index low and aliased live inputs. Fail closed on
+       any disagreement instead of emitting a miswired circuit. *)
+    let allocated_inputs = initialize_proof_inputs ctx circuit in
+    if allocated_inputs <> num_inputs then
+      let count_mismatch_blocker =
+        Printf.sprintf
+          "official-irsource-proof-input-count-mismatch:declared=%d:allocated=%d"
+          num_inputs allocated_inputs
+      in
+      {
+        ir_source_ready = false;
+        ir_source_blockers =
+          unique_strings
+            (source_shape_blockers @ [ count_mismatch_blocker ]);
+        ir_source_json = None;
+        ir_source_text = "";
+        ir_source_map = None;
+        ir_source_path = None;
+        ir_source_map_path = None;
+        ir_source_instruction_count = 0;
+        ir_source_num_inputs = num_inputs;
+      }
+    else begin
+        initialize_constants ctx circuit;
+        lower_ir_source_instructions ctx circuit circuit.instructions;
+        let source_shape_blockers =
+          filter_promoted_source_shape_blockers ctx source_shape_blockers
+        in
+        let blockers = unique_strings (source_shape_blockers @ ctx.blockers) in
+        if blockers <> [] then
       {
         ir_source_ready = false;
         ir_source_blockers = blockers;
@@ -11620,6 +11625,7 @@ let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
         ir_source_instruction_count = List.length instructions;
         ir_source_num_inputs = num_inputs;
       }
+      end
 
 let official_ir_source_candidate_validation_json ~circuit result =
   `Assoc

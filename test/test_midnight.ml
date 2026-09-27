@@ -63476,6 +63476,174 @@ let test_defect_e19_source_controlled_widths_bounded _ =
     (Cabol_midnight.Backend.decimal_string_fits_uint_bits
        "9223372036854775807" 63)
 
+(* DEF-E-20: a witness-callback return consumed only via byte-split
+   receivers must charge per-byte widths, not the chunked tuple widths.
+   Pre-fix the count side used field_byte_widths_for_type (Bytes<64> ->
+   3 chunks) while the allocator used single-byte widths (64 slots), so
+   ctx.next_index was seeded at 3 and later allocations aliased live
+   inputs 3..63. Value-level: the emitted ir-source declares
+   num_inputs = 64 and its memory layout shows the full 64-slot binding. *)
+let test_defect_e20_witness_bytes64_split_only_num_inputs _ =
+  let source_ref instruction_id =
+    `Assoc
+      [ ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String "witness_bytes64_split");
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic") ]
+  in
+  let encoder_input =
+    `Assoc
+      [ ("contract", `String "WITNESS-BYTES64-SPLIT-IRSOURCE");
+        ( "circuits",
+          `List
+            [ `Assoc
+                [ ("sourceName", `String "WITNESS-BYTES64-SPLIT");
+                  ("compactName", `String "witness_bytes64_split");
+                  ("returnType", `String "Bytes<1>");
+                  ( "encoderInputValidation",
+                    `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                  ("publicInputWireIds", `List [ `String "wire-idx" ]);
+                  ("ledgerReadWireIds", `List []);
+                  ("ledgerWriteWireIds", `List []);
+                  ("witnessCallbackArgumentWireIds", `List []);
+                  ( "witnessCallbackReturnWireIds",
+                    `List [ `String "wire-secret" ] );
+                  ("witnessStorageWires", `List []);
+                  ("returnWireIds", `List [ `String "wire-byte" ]);
+                  ( "wires",
+                    `List
+                      [ `Assoc
+                          [ ("wireId", `String "wire-secret");
+                            ("sourceKind", `String "value");
+                            ("type", `String "Bytes<64>") ];
+                        `Assoc
+                          [ ("wireId", `String "wire-idx");
+                            ("sourceKind", `String "value");
+                            ("role", `String "public-input");
+                            ("type", `String "Uint<64>") ];
+                        `Assoc
+                          [ ("wireId", `String "wire-byte");
+                            ("sourceKind", `String "expression");
+                            ("type", `String "Bytes<1>");
+                            ("expressionId", `String "expr-index") ] ]);
+                  ( "instructions",
+                    `List
+                      [ `Assoc
+                          [ ("instructionId", `String "instr-hostcall");
+                            ("phase", `String "operation");
+                            ("wireOpcode", `String "wire.host-call");
+                            ("inputWireIds", `List []);
+                            ( "outputWireIds",
+                              `List [ `String "wire-secret" ] );
+                            ( "encoderPayload",
+                              `Assoc
+                                [ ("target", `String "GET-SECRET");
+                                  ("compactTarget", `String "get_secret");
+                                  ("argumentExpressionIds", `List []);
+                                  ( "argumentExpressionInputWireIds",
+                                    `List [] );
+                                  ("argumentTypes", `List []);
+                                  ( "returning",
+                                    `Assoc
+                                      [ ("type", `String "Bytes<64>") ] );
+                                  ( "returningValueOutputWireId",
+                                    `String "wire-secret" ) ] );
+                            ( "sourceInstructionRef",
+                              source_ref "instr-hostcall" ) ];
+                        `Assoc
+                          [ ("instructionId", `String "instr-index");
+                            ("phase", `String "expression");
+                            ("wireOpcode", `String "wire.expr.index-access");
+                            ( "inputWireIds",
+                              `List [ `String "wire-secret"; `String "wire-idx" ] );
+                            ( "outputWireIds",
+                              `List [ `String "wire-byte" ] );
+                            ("expressionId", `String "expr-index");
+                            ( "encoderPayload",
+                              `Assoc
+                                [ ("receiverInputWireId", `String "wire-secret");
+                                  ("indexInputWireId", `String "wire-idx");
+                                  ("receiverType", `String "Bytes<64>");
+                                  ("expressionType", `String "Bytes<1>");
+                                  ( "valueDependencyWireIds",
+                                    `List [ `String "wire-secret" ] );
+                                  ( "outputExpressionWireId",
+                                    `String "wire-byte" ) ] );
+                            ( "sourceInstructionRef",
+                              source_ref "instr-index" ) ];
+                        `Assoc
+                          [ ("instructionId", `String "instr-return");
+                            ("phase", `String "operation");
+                            ("wireOpcode", `String "wire.return");
+                            ("inputWireIds", `List [ `String "wire-byte" ]);
+                            ("outputWireIds", `List []);
+                            ( "encoderPayload",
+                              `Assoc
+                                [ ( "returnExpressionInputWireId",
+                                    `String "wire-byte" );
+                                  ("returnType", `String "Bytes<1>") ] );
+                            ( "sourceInstructionRef",
+                              source_ref "instr-return" ) ] ]) ] ]) ]
+  in
+  let model =
+    Cabol_midnight.Direct_zkir_emit.model_of_encoder_input encoder_input
+  in
+  let circuit =
+    match model.circuits with
+    | [ circuit ] -> circuit
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one irsource circuit, got %d"
+             (List.length rows))
+  in
+  let contract =
+    match model.contract with Some contract -> contract | None -> "<unknown>"
+  in
+  let result =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_json ~contract
+      circuit
+  in
+  assert_bool
+    (Printf.sprintf "E-20 witness Bytes<64> split-only circuit stays ready (%s)"
+       (String.concat " | " result.ir_source_blockers))
+    result.ir_source_ready;
+  let ir_json =
+    match result.ir_source_json with
+    | None -> assert_failure "E-20 expected the ir source json"
+    | Some json -> json
+  in
+  let num_inputs = json_int_field "num_inputs" ir_json in
+  assert_equal
+    ~msg:"E-20 num_inputs counts the 64 allocated per-byte slots plus the native index"
+    65 num_inputs;
+  let ir_map =
+    match result.ir_source_map with
+    | None -> assert_failure "E-20 expected the ir source map"
+    | Some map -> map
+  in
+  let memory_layout = json_list_field "memoryLayout" ir_map in
+  let witness_rows =
+    List.filter
+      (fun row ->
+        json_string_field_opt "bindingKind" row
+        = Some "public-input-byte-split")
+      memory_layout
+  in
+  assert_bool
+    "E-20 memory layout binds the witness return byte-split"
+    (witness_rows <> []);
+  let witness_indices =
+    witness_rows
+    |> List.concat_map (fun row ->
+           match json_field "fieldIndices" row with
+           | `List values -> values
+           | _ -> [])
+    |> List.length
+  in
+  assert_equal
+    ~msg:"E-20 witness return occupies all 64 input slots" 64
+    witness_indices
+
 let defect_remediation_e2_tests =
   [
     "E-14 verifier output verdicts come from the parse only"
@@ -63494,6 +63662,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e18_timeout_kills_process_group;
     "E-19 source controlled widths stay bounded"
     >:: test_defect_e19_source_controlled_widths_bounded;
+    "E-20 witness bytes64 split-only num_inputs match allocation"
+    >:: test_defect_e20_witness_bytes64_split_only_num_inputs;
   ]
 
 let suite =
