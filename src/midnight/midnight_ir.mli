@@ -1236,14 +1236,19 @@ val dynamic_loop_fixed_nonempty_bytes_operand :
   Cabol_common.Ast.loc ->
   Cabol_common.Ast.operand ->
   string -> (int * expression) option * diagnostic list
-val dynamic_loop_inspect_count_expression :
-  expression -> int -> expression -> int -> expression
+val dynamic_loop_inspect_count_statements :
+  privacy_env ->
+  Cabol_common.Ast.loc ->
+  expression -> int -> expression -> int -> statement list * expression
 val dynamic_loop_slice_expression : expression -> int -> int -> expression
 val dynamic_loop_bytes_concat_expression :
   string -> (expression * int) list -> expression
-val dynamic_loop_inspect_replacement_expression :
+val dynamic_loop_inspect_replacement_statements :
+  privacy_env ->
+  Cabol_common.Ast.loc ->
   Cabol_common.Ast.inspect_replacing ->
-  expression -> int -> expression -> int -> expression -> int -> expression
+  expression -> int -> expression -> int -> expression -> int ->
+  statement list * expression
 val lower_dynamic_loop_inspect_tallying :
   (Cabol_common.Ast.loc -> string -> diagnostic) ->
   privacy_env ->
@@ -1908,16 +1913,21 @@ val fixed_nonempty_bytes_of_operand :
   Cabol_common.Ast.loc ->
   Cabol_common.Ast.operand ->
   string -> (int * expression) option * diagnostic list
-val runtime_inspect_count_expression :
-  expression -> int -> expression -> int -> expression
+val runtime_inspect_count_statements :
+  privacy_env ->
+  Cabol_common.Ast.loc ->
+  expression -> int -> expression -> int -> statement list * expression
 val runtime_byte_piece : expression -> int -> string_piece
 val runtime_concat_expression :
   string -> (expression * int) list -> expression
 val runtime_string_pointer_expression :
   expression -> expression -> int -> string_piece list -> int -> expression
-val runtime_inspect_replacement_expression :
+val runtime_inspect_replacement_statements :
+  privacy_env ->
+  Cabol_common.Ast.loc ->
   Cabol_common.Ast.inspect_replacing ->
-  expression -> int -> expression -> int -> expression -> int -> expression
+  expression -> int -> expression -> int -> expression -> int ->
+  statement list * expression
 val lower_tallying_assignment :
   privacy_env ->
   declaration list ->

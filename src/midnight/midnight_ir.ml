@@ -435,7 +435,14 @@ let pic_width pic =
         Some n
       with _ -> None)
   | None ->
-      if len > 0 && (pic.[0] = 'X' || pic.[0] = '9') then Some 1 else None
+      (* DEF-E-04: a repeat run without parens ("PIC XXX", "PIC 999") counts
+         every repetition of the leading picture character, not just one. *)
+      if len > 0 && (pic.[0] = 'X' || pic.[0] = 'x' || pic.[0] = '9') then
+        let rec count idx =
+          if idx < len && pic.[idx] = pic.[0] then count (idx + 1) else idx
+        in
+        Some (count 0)
+      else None
 
 let compact_type_of_map_type = function
   | MapBytestring -> "Bytes<32>"
@@ -468,7 +475,7 @@ let compact_type_of_description (desc : data_description) =
       { picture = desc.picture; usage = desc.usage; compact_type = Printf.sprintf "Bytes<%d>" n }
   | _, Some ComputationalX ->
       { picture = desc.picture; usage = desc.usage; compact_type = "Field" }
-  | Some pic, _ when String.length pic > 0 && pic.[0] = 'X' ->
+  | Some pic, _ when String.length pic > 0 && Char.uppercase_ascii pic.[0] = 'X' ->
       let n = Option.value (pic_width pic) ~default:1 in
       { picture = desc.picture; usage = desc.usage; compact_type = Printf.sprintf "Bytes<%d>" n }
   | Some _, _ ->
@@ -886,6 +893,17 @@ let literal_to_compact ?expected_type lit =
 let integer_literal_from_string s =
   try Some (int_of_string s) with _ -> None
 
+(* DEF-E-07: an 88-level VALUE literal is compared against the condition
+   field's full fixed width; render it at the field's Compact type (pad to
+   the declared byte width, mirroring how MOVE pads string writes to the
+   target width) so both comparison operands agree. *)
+let condition_value_compact declarations (c : condition_binding) =
+  match find_decl_by_compact declarations c.field_compact_name with
+  | Some decl when bytes_width decl.value_type.compact_type <> None ->
+      literal_to_compact ~expected_type:decl.value_type.compact_type
+        c.condition_value
+  | _ -> literal_to_compact c.condition_value
+
 let normalized_intrinsic_name name =
   String.uppercase_ascii name |> String.map (function '_' -> '-' | ch -> ch)
 
@@ -1155,7 +1173,7 @@ let rec compact_of_condition declarations conditions = function
           | Some n -> Printf.sprintf "%s == %d" c.field_compact_name n
           | None ->
               Printf.sprintf "%s == %s" c.field_compact_name
-                (literal_to_compact c.condition_value))
+                (condition_value_compact declarations c))
       | None -> compact_name_of_identifier id)
   | CondQualified (cond_name, _field, _record) -> (
       match find_condition conditions cond_name with
@@ -1164,7 +1182,7 @@ let rec compact_of_condition declarations conditions = function
           | Some n -> Printf.sprintf "%s == %d" c.field_compact_name n
           | None ->
               Printf.sprintf "%s == %s" c.field_compact_name
-                (literal_to_compact c.condition_value))
+                (condition_value_compact declarations c))
       | None -> compact_name_of_identifier cond_name)
   | CondContains (list, item) ->
       Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier list)
@@ -1884,6 +1902,55 @@ let validate_map_declarations declarations =
            Some (map_storage_diagnostic decl.loc decl.source_name storage)
        | None, _ -> None)
 
+(* DEF-E-09: numeric pictures were silently typed Uint<64> regardless of
+   digit count; diagnose digit counts that can exceed the 64-bit unsigned
+   range (10^19 - 1 always fits, 10^20 - 1 never does). *)
+let numeric_picture_digit_count pic =
+  let len = String.length pic in
+  let digits_from idx =
+    let rec run j = if j < len && pic.[j] = '9' then run (j + 1) else j in
+    run idx - idx
+  in
+  let rec loop idx total =
+    if idx >= len then Some total
+    else
+      match pic.[idx] with
+      | 'S' when idx = 0 -> loop (idx + 1) total
+      | '9' ->
+          let digits = digits_from idx in
+          let after = idx + digits in
+          if after < len && pic.[after] = '(' then
+            match String.index_from pic after ')' with
+            | exception Not_found -> None
+            | close -> (
+                match
+                  int_of_string_opt (String.sub pic (after + 1) (close - after - 1))
+                with
+                | Some n -> loop (close + 1) (total + n)
+                | None -> None)
+          else loop after (total + digits)
+      | _ -> None
+  in
+  loop 0 0
+
+let validate_declaration_numeric_width declarations =
+  declarations
+  |> List.filter_map (fun (decl : declaration) ->
+       match decl.value_type.picture with
+       | Some pic when decl.value_type.compact_type = "Uint<64>" -> (
+           (* Only numeric pictures that silently typed as Uint<64> are
+              guarded; ZK-FIELD-ELEMENT (PIC 9(78) -> Field) and MAP-OF
+              declarations are intentional wide-number shapes. *)
+           match numeric_picture_digit_count pic with
+           | Some digits when digits > 19 ->
+               Some
+                 (diagnostic Error decl.loc "MIDNIGHT-TYPE-007"
+                    (Printf.sprintf
+                       "numeric picture %s for %s has %d digits, which can exceed the 64-bit unsigned range of Uint<64>. MIDNIGHT-ZKIR-V1 does not silently wrap numeric values."
+                       pic decl.source_name digits))
+           | _ -> None)
+       | _ -> None)
+
 type privacy_env = {
   private_values : (string, unit) Hashtbl.t;
   static_values : (string, string) Hashtbl.t;
@@ -1941,8 +2008,16 @@ let create_privacy_env declarations occurs_bindings =
            match kind_of_compact_type decl.value_type.compact_type with
            | KindUint ->
                Hashtbl.replace static_int_values decl.compact_name 0
-           | KindBytes _ ->
-               Hashtbl.replace static_values decl.compact_name ""
+           | KindBytes _ -> (
+               (* DEF-E-03: the runtime default for a no-VALUE WORKING bytes
+                  item is `pad(N, "")` — N zero bytes — so the static model
+                  must record the padded default, not the empty string, or
+                  static width accounting diverges from the runtime. *)
+               match bytes_width decl.value_type.compact_type with
+               | Some width ->
+                   Hashtbl.replace static_values decl.compact_name
+                     (String.make width '\000')
+               | None -> ())
            | KindField ->
                Hashtbl.replace static_int_values decl.compact_name 0
            | KindBool | KindUnknown -> ())
@@ -2162,6 +2237,18 @@ let string_width_diagnostic loc target_name expected actual =
     (Printf.sprintf
        "STRING result for %s requires exactly %d bytes, but the source widths add up to %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
        target_name expected actual)
+
+(* DEF-E-02: an undeclared STRING/UNSTRING target used to lower to nothing
+   (empty statements, no diagnostic), silently dropping the statement. The
+   dynamic-loop lowering already diagnosed this; these mirror it on the
+   static paths. *)
+let string_target_undeclared_diagnostic loc target_name =
+  diagnostic Error loc "MIDNIGHT-STRING-004"
+    (Printf.sprintf "STRING target %s is not declared" target_name)
+
+let unstring_target_undeclared_diagnostic loc target_name =
+  diagnostic Error loc "MIDNIGHT-UNSTRING-005"
+    (Printf.sprintf "UNSTRING target %s is not declared" target_name)
 
 let unstring_static_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-UNSTRING-001"
@@ -4544,6 +4631,44 @@ let dynamic_loop_runtime_string_piece_options env declarations loc
       dynamic_loop_runtime_string_dynamic_piece_options env declarations loc
         source delimiter
 
+(* DEF-E-01: the STRING delimiter combination enumeration is combinatorial
+   in the number of runtime-delimiter sources and unbounded without a cap.
+   The bounded variants below stop at `max_runtime_string_combinations`
+   complete combinations and report truncation so the lowering sites can
+   fail with a located diagnostic instead of emitting unbounded case
+   analysis. *)
+let max_runtime_string_combinations = 256
+
+exception String_combination_cap_exceeded
+
+let runtime_string_combination_cap_diagnostic loc statement =
+  diagnostic Error loc "MIDNIGHT-SIZE-002"
+    (Printf.sprintf
+       "STRING %s requires enumerating more runtime delimiter width combinations than the bounded lowering supports (%d). MIDNIGHT-ZKIR-V1 refuses rather than emitting unbounded case analysis."
+       statement max_runtime_string_combinations)
+
+let dynamic_loop_runtime_string_width_combinations_bounded cap target_width
+    options_by_source =
+  let count = ref 0 in
+  let rec loop remaining = function
+    | [] ->
+        if remaining = 0 then (
+          incr count;
+          if !count > cap then raise String_combination_cap_exceeded
+          else [ [] ])
+        else []
+    | options :: rest ->
+        options
+        |> List.concat_map (fun option ->
+             if option.dynamic_runtime_piece_width > remaining then []
+             else
+               loop (remaining - option.dynamic_runtime_piece_width) rest
+               |> List.map (fun combo -> option :: combo))
+  in
+  match loop target_width options_by_source with
+  | combos -> (combos, false)
+  | exception String_combination_cap_exceeded -> ([], true)
+
 let rec dynamic_loop_runtime_string_width_combinations target_width
     options_by_source =
   match options_by_source with
@@ -4658,9 +4783,14 @@ let dynamic_loop_runtime_string_combo_width combo =
        (fun total option -> total + option.dynamic_runtime_piece_width)
        0
 
-let dynamic_loop_runtime_string_combinations_up_to max_width options_by_source =
+let dynamic_loop_runtime_string_combinations_up_to_bounded cap max_width
+    options_by_source =
+  let count = ref 0 in
   let rec loop remaining = function
-    | [] -> [ [] ]
+    | [] ->
+        incr count;
+        if !count > cap then raise String_combination_cap_exceeded
+        else [ [] ]
     | options :: rest ->
         options
         |> List.concat_map (fun option ->
@@ -4669,7 +4799,14 @@ let dynamic_loop_runtime_string_combinations_up_to max_width options_by_source =
                loop (remaining - option.dynamic_runtime_piece_width) rest
                |> List.map (fun combo -> option :: combo))
   in
-  loop max_width options_by_source
+  match loop max_width options_by_source with
+  | combos -> (combos, false)
+  | exception String_combination_cap_exceeded -> ([], true)
+
+let dynamic_loop_runtime_string_combinations_up_to max_width options_by_source =
+  fst
+    (dynamic_loop_runtime_string_combinations_up_to_bounded
+       max_runtime_string_combinations max_width options_by_source)
 
 let dynamic_loop_runtime_string_delimiter_size_diagnostic loc sources target
     target_width =
@@ -4976,9 +5113,18 @@ let lower_dynamic_loop_string_pointer_statement loop_diagnostic env declarations
   match (target_width, option_lists, pointer, diagnostics) with
   | _, _, _, _ when diagnostics <> [] -> Some ([], diagnostics)
   | Some target_width, Some option_lists, Some pointer, [] ->
-      let combos =
-        dynamic_loop_runtime_string_combinations_up_to target_width option_lists
+      let combos, combos_truncated =
+        dynamic_loop_runtime_string_combinations_up_to_bounded
+          max_runtime_string_combinations target_width option_lists
       in
+      if combos_truncated then
+        Some
+          ( [],
+            [
+              runtime_string_combination_cap_diagnostic loc
+                (dynamic_loop_show_string_statement sources target);
+            ] )
+      else
       let valid_combos =
         dynamic_loop_string_pointer_valid_combos pointer target_width combos
       in
@@ -5073,11 +5219,18 @@ let lower_dynamic_loop_runtime_string_delimiter_statement loop_diagnostic env
     match (target_width, option_lists, string_pointer, diagnostics) with
     | _, _, _, _ when diagnostics <> [] -> Some ([], diagnostics)
     | Some target_width, Some option_lists, None, [] ->
-        let combos =
-          dynamic_loop_runtime_string_width_combinations target_width
-            option_lists
+        let combos, combos_truncated =
+          dynamic_loop_runtime_string_width_combinations_bounded
+            max_runtime_string_combinations target_width option_lists
         in
-        if combos = [] then
+        if combos_truncated then
+          Some
+            ( [],
+              [
+                runtime_string_combination_cap_diagnostic loc
+                  (dynamic_loop_show_string_statement sources target);
+              ] )
+        else if combos = [] then
           Some
             ( [],
               [
@@ -5895,27 +6048,79 @@ let dynamic_loop_fixed_nonempty_bytes_operand declarations loc op role =
                (Cabol_common.Ast_pp.show_operand op));
         ] )
 
-let dynamic_loop_inspect_count_expression target_expr target_width needle_expr
-    needle_width =
-  let rec count_from idx =
-    if idx + needle_width > target_width then "0"
-    else
-      let test =
-        Printf.sprintf "(slice<%d>(%s, %d) == %s)" needle_width
-          target_expr.compact idx needle_expr.compact
-      in
+(* DEF-E-01: dynamic-loop twin of runtime_inspect_count_statements —
+   small scans keep the inline expression; wider scans bind one temporary
+   per scan position (linear output). *)
+(* DEF-E-01: the runtime INSPECT lowering used to inline the recursive
+   partial result into BOTH ternary branches, so the emitted Compact text
+   doubled per byte position (~2^width) and a runtime INSPECT over a wide
+   target hung the compiler. Scan position counts within
+   `max_inline_inspect_positions` keep the original inline expression (it
+   stays small and keeps the direct-zkir emitter-ready shape); wider scans
+   bind each position's partial result to a fresh temporary and later
+   positions reference the temporaries, so the emitted source grows
+   linearly with the target width. *)
+let max_inline_inspect_positions = 8
+
+let dynamic_loop_inspect_count_statements env loc target_expr target_width
+    needle_expr needle_width =
+  let source_desc idx =
+    Printf.sprintf "INSPECT count of %s in %s at %d" needle_expr.source
+      target_expr.source idx
+  in
+  let last_start = target_width - needle_width in
+  if last_start < 0 then ([], expression (source_desc 0) "0")
+  else if last_start + 1 <= max_inline_inspect_positions then
+    let rec count_from idx =
+      if idx + needle_width > target_width then "0"
+      else
+        let test =
+          Printf.sprintf "(slice<%d>(%s, %d) == %s)" needle_width
+            target_expr.compact idx needle_expr.compact
+        in
+        let on_hit =
+          match count_from (idx + needle_width) with
+          | "0" -> "1"
+          | rest -> Printf.sprintf "(1 + %s)" rest
+        in
+        let on_miss = count_from (idx + 1) in
+        Printf.sprintf "(%s ? %s : %s)" test on_hit on_miss
+    in
+    ([], expression (source_desc 0) (count_from 0))
+  else
+    let temp_name idx =
+      fresh_loop_temp env (Printf.sprintf "inspect_count_%d" idx)
+    in
+    let ref_at idx =
+      if idx + needle_width > target_width then "0" else temp_name idx
+    in
+    let test_at idx =
+      Printf.sprintf "(slice<%d>(%s, %d) == %s)" needle_width
+        target_expr.compact idx needle_expr.compact
+    in
+    let binding idx =
       let on_hit =
-        match count_from (idx + needle_width) with
+        match ref_at (idx + needle_width) with
         | "0" -> "1"
         | rest -> Printf.sprintf "(1 + %s)" rest
       in
-      let on_miss = count_from (idx + 1) in
-      Printf.sprintf "(%s ? %s : %s)" test on_hit on_miss
-  in
-  expression
-    (Printf.sprintf "INSPECT count of %s in %s" needle_expr.source
-       target_expr.source)
-    (count_from 0)
+      let on_miss = ref_at (idx + 1) in
+      Assign
+        {
+          target = expression (source_desc idx) (temp_name idx);
+          source =
+            expression (source_desc idx)
+              (Printf.sprintf "(%s ? %s : %s)" (test_at idx) on_hit on_miss);
+          disclosure = false;
+          loc;
+        }
+    in
+    let rec loop idx acc =
+      if idx > last_start then acc
+      else loop (idx + 1) (binding idx :: acc)
+    in
+    let prelude = loop 0 [] in
+    (prelude, expression (source_desc 0) (ref_at 0))
 
 let dynamic_loop_slice_expression source_expr offset width =
   expression
@@ -5935,7 +6140,10 @@ let dynamic_loop_bytes_concat_expression source pieces =
       in
       expression source (Printf.sprintf "Bytes[%s]" compact)
 
-let dynamic_loop_inspect_replacement_expression replacing target_expr
+(* DEF-E-01: dynamic-loop twin of runtime_inspect_replacement_statements —
+   REPLACING ALL/FIRST bind one temporary per scan position (linear
+   output); REPLACING LEADING keeps the already-linear direct expression. *)
+let dynamic_loop_inspect_replacement_statements env loc replacing target_expr
     target_width search_expr search_width replacement_expr replacement_width =
   let slice_piece offset width =
     if width <= 0 then None
@@ -5956,44 +6164,52 @@ let dynamic_loop_inspect_replacement_expression replacing target_expr
          else_expr.compact)
   in
   let original_from idx = slice_piece idx (target_width - idx) in
-  let rec replace_all idx =
+  let mode_word = function `All -> "ALL" | `First -> "FIRST" in
+  let source_desc mode idx =
+    Printf.sprintf "INSPECT REPLACING %s from %d in %s" (mode_word mode) idx
+      target_expr.source
+  in
+  let temp_name idx =
+    fresh_loop_temp env (Printf.sprintf "inspect_repl_%d" idx)
+  in
+  let temp_ref idx =
+    ( expression (source_desc `All idx) (temp_name idx),
+      target_width - idx )
+  in
+  (* Reference to the partial replacement from position idx: a closed-form
+     original suffix once no further match can start, otherwise the temp. *)
+  let ref_at idx =
     if idx >= target_width then None
     else if idx + search_width > target_width then original_from idx
-    else
-      let source =
-        Printf.sprintf "INSPECT REPLACING ALL from %d in %s" idx
-          target_expr.source
-      in
-      let on_hit =
-        concat_opt source
-          [ Some replacement_piece; replace_all (idx + search_width) ]
-      in
-      let on_miss =
-        concat_opt source [ slice_piece idx 1; replace_all (idx + 1) ]
-      in
-      Some
-        ( ternary source (test_at idx) on_hit on_miss,
-          target_width - idx )
+    else Some (temp_ref idx)
   in
-  let rec replace_first idx =
-    if idx >= target_width then None
-    else if idx + search_width > target_width then original_from idx
-    else
-      let source =
-        Printf.sprintf "INSPECT REPLACING FIRST from %d in %s" idx
-          target_expr.source
-      in
-      let on_hit =
-        concat_opt source
-          [ Some replacement_piece; original_from (idx + search_width) ]
-      in
-      let on_miss =
-        concat_opt source [ slice_piece idx 1; replace_first (idx + 1) ]
-      in
-      Some
-        ( ternary source (test_at idx) on_hit on_miss,
-          target_width - idx )
+  let binding mode idx =
+    let source = source_desc mode idx in
+    let on_hit =
+      match mode with
+      | `All ->
+          concat_opt source
+            [ Some replacement_piece; ref_at (idx + search_width) ]
+      | `First ->
+          concat_opt source
+            [ Some replacement_piece; original_from (idx + search_width) ]
+    in
+    let on_miss =
+      concat_opt source [ slice_piece idx 1; ref_at (idx + 1) ]
+    in
+    Assign
+      {
+        target = expression source (temp_name idx);
+        source = ternary source (test_at idx) on_hit on_miss;
+        disclosure = false;
+        loc;
+      }
   in
+  let rec bind_positions mode idx acc =
+    if idx > target_width - search_width then acc
+    else bind_positions mode (idx + 1) (binding mode idx :: acc)
+  in
+  let last_start = target_width - search_width in
   let rec replace_leading idx =
     if idx >= target_width then None
     else if idx + search_width > target_width then original_from idx
@@ -6015,17 +6231,86 @@ let dynamic_loop_inspect_replacement_expression replacing target_expr
         ( ternary source (test_at idx) on_hit on_miss,
           target_width - idx )
   in
-  match
-    match replacing with
-    | ReplacingAll -> replace_all 0
-    | ReplacingFirst -> replace_first 0
-    | ReplacingLeading -> replace_leading 0
-  with
-  | Some (expr, _width) -> expr
-  | None ->
-      expression
-        (Printf.sprintf "empty replacement result for %s" target_expr.source)
-        "Bytes[]"
+  let empty_result =
+    expression
+      (Printf.sprintf "empty replacement result for %s" target_expr.source)
+      "Bytes[]"
+  in
+  (* Small scans keep the original inline expression: it stays small and
+     keeps the direct-zkir emitter-ready shape. *)
+  let rec inline_replace_all idx =
+    if idx >= target_width then None
+    else if idx + search_width > target_width then original_from idx
+    else
+      let source =
+        Printf.sprintf "INSPECT REPLACING ALL from %d in %s" idx
+          target_expr.source
+      in
+      let on_hit =
+        concat_opt source
+          [ Some replacement_piece; inline_replace_all (idx + search_width) ]
+      in
+      let on_miss =
+        concat_opt source [ slice_piece idx 1; inline_replace_all (idx + 1) ]
+      in
+      Some (ternary source (test_at idx) on_hit on_miss, target_width - idx)
+  in
+  let rec inline_replace_first idx =
+    if idx >= target_width then None
+    else if idx + search_width > target_width then original_from idx
+    else
+      let source =
+        Printf.sprintf "INSPECT REPLACING FIRST from %d in %s" idx
+          target_expr.source
+      in
+      let on_hit =
+        concat_opt source
+          [ Some replacement_piece; original_from (idx + search_width) ]
+      in
+      let on_miss =
+        concat_opt source [ slice_piece idx 1; inline_replace_first (idx + 1) ]
+      in
+      Some (ternary source (test_at idx) on_hit on_miss, target_width - idx)
+  in
+  match replacing with
+  | ReplacingAll when last_start + 1 <= max_inline_inspect_positions ->
+      let final =
+        match inline_replace_all 0 with
+        | Some (expr, _width) -> expr
+        | None -> empty_result
+      in
+      ([], final)
+  | ReplacingFirst when last_start + 1 <= max_inline_inspect_positions ->
+      let final =
+        match inline_replace_first 0 with
+        | Some (expr, _width) -> expr
+        | None -> empty_result
+      in
+      ([], final)
+  | ReplacingAll ->
+      let prelude =
+        if last_start < 0 then [] else bind_positions `All 0 []
+      in
+      let final =
+        match ref_at 0 with
+        | Some (expr, _width) -> expr
+        | None -> empty_result
+      in
+      (prelude, final)
+  | ReplacingFirst ->
+      let prelude =
+        if last_start < 0 then [] else bind_positions `First 0 []
+      in
+      let final =
+        match ref_at 0 with
+        | Some (expr, _width) -> expr
+        | None -> empty_result
+      in
+      (prelude, final)
+  | ReplacingLeading ->
+      let result = replace_leading 0 in
+      let final = match result with Some (expr, _width) -> expr | None -> empty_result in
+      ([], final)
 
 let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
     active target tallying for_what =
@@ -6304,11 +6589,9 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
   in
   match (target_fixed, needle_fixed, diagnostics) with
   | Some (target_width, target_expr), Some (needle_width, needle_expr), [] ->
-      let count_expr =
-        if needle_width > target_width then expression "INSPECT count" "0"
-        else
-          dynamic_loop_inspect_count_expression target_expr target_width
-            needle_expr needle_width
+      let count_prelude, count_expr =
+        dynamic_loop_inspect_count_statements env loc target_expr target_width
+          needle_expr needle_width
       in
       let source_private =
         operand_is_private env declarations target_operand
@@ -6318,8 +6601,11 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
         | None -> false
       in
       if source_private then mark_private env declarations tallying;
-      dynamic_loop_conditional_assign loop_diagnostic env declarations loc
-        active tallying_operand count_expr
+      let assign_stmts, assign_diags =
+        dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+          active tallying_operand count_expr
+      in
+      (count_prelude @ assign_stmts, assign_diags)
   | _ -> ([], diagnostics)
 
 let lower_dynamic_loop_inspect_replacing loop_diagnostic env declarations loc
@@ -6423,12 +6709,10 @@ let lower_dynamic_loop_inspect_replacing loop_diagnostic env declarations loc
       Some (search_width, search_expr),
       Some (replacement_width, replacement_expr),
       [] ) ->
-      let source =
-        if search_width > target_width then target_expr
-        else
-          dynamic_loop_inspect_replacement_expression replacing target_expr
-            target_width search_expr search_width replacement_expr
-            replacement_width
+      let replacement_prelude, source =
+        dynamic_loop_inspect_replacement_statements env loc replacing
+          target_expr target_width search_expr search_width replacement_expr
+          replacement_width
       in
       let source_private =
         operand_is_private env declarations target_operand
@@ -6436,8 +6720,11 @@ let lower_dynamic_loop_inspect_replacing loop_diagnostic env declarations loc
         || operand_is_private env declarations replacement
       in
       if source_private then mark_private env declarations target;
-      dynamic_loop_conditional_assign loop_diagnostic env declarations loc
-        active target_operand source
+      let assign_stmts, assign_diags =
+        dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+          active target_operand source
+      in
+      (replacement_prelude @ assign_stmts, assign_diags)
   | _ -> ([], diagnostics)
 
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
@@ -8247,7 +8534,7 @@ let rec compact_of_condition_static env declarations conditions = function
           | Some n -> Printf.sprintf "%s == %d" c.field_compact_name n
           | None ->
               Printf.sprintf "%s == %s" c.field_compact_name
-                (literal_to_compact c.condition_value))
+                (condition_value_compact declarations c))
       | None -> compact_name_of_identifier id)
   | CondQualified (cond_name, _field, _record) -> (
       match find_condition conditions cond_name with
@@ -8256,7 +8543,7 @@ let rec compact_of_condition_static env declarations conditions = function
           | Some n -> Printf.sprintf "%s == %d" c.field_compact_name n
           | None ->
               Printf.sprintf "%s == %s" c.field_compact_name
-                (literal_to_compact c.condition_value))
+                (condition_value_compact declarations c))
       | None -> compact_name_of_identifier cond_name)
   | CondContains (list, item) ->
       Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier list)
@@ -9741,7 +10028,7 @@ let target_width_for_unstring declarations loc target =
     | Some _, Some _ -> []
     | Some decl, None ->
         [ unstring_target_type_diagnostic loc target decl.value_type.compact_type ]
-    | None, _ -> []
+    | None, _ -> [ unstring_target_undeclared_diagnostic loc target ]
   in
   let disclosure_diags = disclosure_diagnostics loc target_decl false in
   (target_decl, target_width, diagnostics @ disclosure_diags)
@@ -10409,27 +10696,74 @@ let fixed_nonempty_bytes_of_operand declarations loc op role =
                (Cabol_common.Ast_pp.show_operand op));
         ] )
 
-let runtime_inspect_count_expression target_expr target_width needle_expr
-    needle_width =
-  let rec count_from idx =
-    if idx + needle_width > target_width then "0"
-    else
-      let test =
-        Printf.sprintf "(slice<%d>(%s, %d) == %s)" needle_width
-          target_expr.compact idx needle_expr.compact
-      in
+(* DEF-E-01: the runtime INSPECT lowering used to inline the recursive
+   partial result into BOTH ternary branches, so the emitted Compact text
+   doubled per byte position (~2^width) and a runtime INSPECT over a wide
+   target hung the compiler. Wider scans bind each position's partial
+   result to a fresh temporary and later positions reference the
+   temporaries, so the emitted source grows linearly with the target
+   width. *)
+let runtime_inspect_count_statements env loc target_expr target_width
+    needle_expr needle_width =
+  let source_desc idx =
+    Printf.sprintf "INSPECT count of %s in %s at %d" needle_expr.source
+      target_expr.source idx
+  in
+  let last_start = target_width - needle_width in
+  if last_start < 0 then ([], expression (source_desc 0) "0")
+  else if last_start + 1 <= max_inline_inspect_positions then
+    let rec count_from idx =
+      if idx + needle_width > target_width then "0"
+      else
+        let test =
+          Printf.sprintf "(slice<%d>(%s, %d) == %s)" needle_width
+            target_expr.compact idx needle_expr.compact
+        in
+        let on_hit =
+          match count_from (idx + needle_width) with
+          | "0" -> "1"
+          | rest -> Printf.sprintf "(1 + %s)" rest
+        in
+        let on_miss = count_from (idx + 1) in
+        Printf.sprintf "(%s ? %s : %s)" test on_hit on_miss
+    in
+    ([], expression (source_desc 0) (count_from 0))
+  else
+    let temp_name idx =
+      fresh_loop_temp env (Printf.sprintf "inspect_count_%d" idx)
+    in
+    let ref_at idx =
+      if idx + needle_width > target_width then "0" else temp_name idx
+    in
+    let test_at idx =
+      Printf.sprintf "(slice<%d>(%s, %d) == %s)" needle_width
+        target_expr.compact idx needle_expr.compact
+    in
+    let binding idx =
       let on_hit =
-        match count_from (idx + needle_width) with
+        match ref_at (idx + needle_width) with
         | "0" -> "1"
         | rest -> Printf.sprintf "(1 + %s)" rest
       in
-      let on_miss = count_from (idx + 1) in
-      Printf.sprintf "(%s ? %s : %s)" test on_hit on_miss
-  in
-  expression
-    (Printf.sprintf "INSPECT count of %s in %s" needle_expr.source
-       target_expr.source)
-    (count_from 0)
+      let on_miss = ref_at (idx + 1) in
+      Assign
+        {
+          target = expression (source_desc idx) (temp_name idx);
+          source =
+            expression (source_desc idx)
+              (Printf.sprintf "(%s ? %s : %s)" (test_at idx) on_hit on_miss);
+          disclosure = false;
+          loc;
+        }
+    in
+    let rec loop idx acc =
+      (* Push onto the accumulator while ascending so the statements come
+         out highest-position-first: position i references position i+1. *)
+      if idx > last_start then acc
+      else loop (idx + 1) (binding idx :: acc)
+    in
+    let prelude = loop 0 [] in
+    (prelude, expression (source_desc 0) (ref_at 0))
 
 let runtime_byte_piece expr width =
   {
@@ -10481,69 +10815,81 @@ let runtime_string_pointer_expression pointer_expr target_expr target_width
   in
   if max_start <= 1 then replacement else choose 1
 
-let runtime_inspect_replacement_expression replacing target_expr target_width
-    search_expr search_width replacement_expr replacement_width =
+(* DEF-E-01: REPLACING ALL/FIRST used to inline the recursive partial
+   replacement into BOTH ternary branches, doubling the emitted source per
+   byte position. REPLACING ALL/FIRST now bind one temporary per scan
+   position (linear output); REPLACING LEADING was already linear (its miss
+   branch is a closed-form suffix) and keeps the direct expression. *)
+let runtime_inspect_replacement_statements env loc replacing target_expr
+    target_width search_expr search_width replacement_expr replacement_width =
   let slice_piece offset width =
     if width <= 0 then None
     else Some (runtime_slice_expression target_expr offset width, width)
   in
   let replacement_piece = (replacement_expr, replacement_width) in
   let concat_opt source pieces =
-    let pieces =
-      pieces |> List.filter_map (fun x -> x)
-    in
+    let pieces = pieces |> List.filter_map (fun x -> x) in
     runtime_concat_expression source pieces
   in
   let test_at idx =
     Printf.sprintf "(slice<%d>(%s, %d) == %s)" search_width
       target_expr.compact idx search_expr.compact
   in
+  let original_from idx = slice_piece idx (target_width - idx) in
+  let mode_word = function `All -> "ALL" | `First -> "FIRST" in
+  let source_desc mode idx =
+    Printf.sprintf "INSPECT REPLACING %s from %d in %s" (mode_word mode) idx
+      target_expr.source
+  in
+  let temp_name idx =
+    fresh_loop_temp env (Printf.sprintf "inspect_repl_%d" idx)
+  in
+  let temp_ref idx =
+    ( expression (source_desc `All idx) (temp_name idx),
+      target_width - idx )
+  in
+  (* Reference to the partial replacement from position idx: a closed-form
+     original suffix once no further match can start, otherwise the temp. *)
+  let ref_at idx =
+    if idx >= target_width then None
+    else if idx + search_width > target_width then original_from idx
+    else Some (temp_ref idx)
+  in
   let ternary source test then_expr else_expr =
     expression source
       (Printf.sprintf "(%s ? %s : %s)" test then_expr.compact
          else_expr.compact)
   in
-  let original_from idx =
-    slice_piece idx (target_width - idx)
+  let binding mode idx =
+    let source = source_desc mode idx in
+    let on_hit =
+      match mode with
+      | `All ->
+          concat_opt source
+            [ Some replacement_piece; ref_at (idx + search_width) ]
+      | `First ->
+          concat_opt source
+            [ Some replacement_piece; original_from (idx + search_width) ]
+    in
+    let on_miss =
+      concat_opt source [ slice_piece idx 1; ref_at (idx + 1) ]
+    in
+    Assign
+      {
+        target = expression source (temp_name idx);
+        source = ternary source (test_at idx) on_hit on_miss;
+        disclosure = false;
+        loc;
+      }
   in
-  let rec replace_all idx =
-    if idx >= target_width then None
-    else if idx + search_width > target_width then original_from idx
-    else
-      let source =
-        Printf.sprintf "INSPECT REPLACING ALL from %d in %s" idx
-          target_expr.source
-      in
-      let on_hit =
-        concat_opt source
-          [ Some replacement_piece; replace_all (idx + search_width) ]
-      in
-      let on_miss =
-        concat_opt source [ slice_piece idx 1; replace_all (idx + 1) ]
-      in
-      Some
-        ( ternary source (test_at idx) on_hit on_miss,
-          target_width - idx )
+  let rec bind_positions mode idx acc =
+    if idx > target_width - search_width then acc
+    else bind_positions mode (idx + 1) (binding mode idx :: acc)
   in
-  let rec replace_first idx =
-    if idx >= target_width then None
-    else if idx + search_width > target_width then original_from idx
-    else
-      let source =
-        Printf.sprintf "INSPECT REPLACING FIRST from %d in %s" idx
-          target_expr.source
-      in
-      let on_hit =
-        concat_opt source
-          [ Some replacement_piece; original_from (idx + search_width) ]
-      in
-      let on_miss =
-        concat_opt source [ slice_piece idx 1; replace_first (idx + 1) ]
-      in
-      Some
-        ( ternary source (test_at idx) on_hit on_miss,
-          target_width - idx )
-  in
+  (* Pushing while ascending yields [pos 0 pushed first], i.e. the
+     statements come out highest-position-first: position i's statement
+     references the temporaries of positions i+1 and i+search_width. *)
+  let last_start = target_width - search_width in
   let rec replace_leading_runtime idx =
     if idx >= target_width then None
     else if idx + search_width > target_width then original_from idx
@@ -10568,18 +10914,103 @@ let runtime_inspect_replacement_expression replacing target_expr target_width
         ( ternary source (test_at idx) on_hit on_miss,
           target_width - idx )
   in
-  let result =
-    match replacing with
-    | ReplacingAll -> replace_all 0
-    | ReplacingFirst -> replace_first 0
-    | ReplacingLeading -> replace_leading_runtime 0
+  (* Small scans keep the original inline expression: it stays small and
+     keeps the direct-zkir emitter-ready shape. *)
+  let rec inline_replace_all idx =
+    if idx >= target_width then None
+    else if idx + search_width > target_width then original_from idx
+    else
+      let source =
+        Printf.sprintf "INSPECT REPLACING ALL from %d in %s" idx
+          target_expr.source
+      in
+      let on_hit =
+        concat_opt source
+          [ Some replacement_piece; inline_replace_all (idx + search_width) ]
+      in
+      let on_miss =
+        concat_opt source [ slice_piece idx 1; inline_replace_all (idx + 1) ]
+      in
+      Some
+        ( ternary source (test_at idx) on_hit on_miss,
+          target_width - idx )
   in
-  match result with
-  | Some (expr, _width) -> expr
-  | None ->
-      expression
-        (Printf.sprintf "empty replacement result for %s" target_expr.source)
-        "Bytes[]"
+  let rec inline_replace_first idx =
+    if idx >= target_width then None
+    else if idx + search_width > target_width then original_from idx
+    else
+      let source =
+        Printf.sprintf "INSPECT REPLACING FIRST from %d in %s" idx
+          target_expr.source
+      in
+      let on_hit =
+        concat_opt source
+          [ Some replacement_piece; original_from (idx + search_width) ]
+      in
+      let on_miss =
+        concat_opt source [ slice_piece idx 1; inline_replace_first (idx + 1) ]
+      in
+      Some
+        ( ternary source (test_at idx) on_hit on_miss,
+          target_width - idx )
+  in
+  let inline_empty_result =
+    expression
+      (Printf.sprintf "empty replacement result for %s" target_expr.source)
+      "Bytes[]"
+  in
+  match replacing with
+  | ReplacingAll when last_start + 1 <= max_inline_inspect_positions ->
+      let final =
+        match inline_replace_all 0 with
+        | Some (expr, _width) -> expr
+        | None -> inline_empty_result
+      in
+      ([], final)
+  | ReplacingFirst when last_start + 1 <= max_inline_inspect_positions ->
+      let final =
+        match inline_replace_first 0 with
+        | Some (expr, _width) -> expr
+        | None -> inline_empty_result
+      in
+      ([], final)
+  | ReplacingAll ->
+      let prelude =
+        if last_start < 0 then [] else bind_positions `All 0 []
+      in
+      let final =
+        match ref_at 0 with
+        | Some (expr, _width) -> expr
+        | None ->
+            expression
+              (Printf.sprintf "empty replacement result for %s" target_expr.source)
+              "Bytes[]"
+      in
+      (prelude, final)
+  | ReplacingFirst ->
+      let prelude =
+        if last_start < 0 then [] else bind_positions `First 0 []
+      in
+      let final =
+        match ref_at 0 with
+        | Some (expr, _width) -> expr
+        | None ->
+            expression
+              (Printf.sprintf "empty replacement result for %s" target_expr.source)
+              "Bytes[]"
+      in
+      (prelude, final)
+  | ReplacingLeading ->
+      let result = replace_leading_runtime 0 in
+      let final =
+        match result with
+        | Some (expr, _width) -> expr
+        | None ->
+            expression
+              (Printf.sprintf "empty replacement result for %s" target_expr.source)
+              "Bytes[]"
+      in
+      ([], final)
 
 let lower_tallying_assignment env declarations loc tallying source_expr
     source_private source_static_int =
@@ -10818,9 +11249,24 @@ let show_string_statement sources target =
 
 let lower_string_piece env declarations loc (op, delimiter) =
   let literal_piece = static_string_piece env declarations op delimiter in
+  let static_delimiter_is_empty =
+    match delimiter with
+    | Some (DelimitedBy delimiter) -> (
+        match static_literal_of_operand env declarations delimiter with
+        | Some lit -> String.length lit = 0
+        | None -> false)
+    | None | Some DelimitedSize -> false
+  in
   let delimiter_diags =
     match (delimiter, literal_piece) with
     | None, _ | Some DelimitedSize, _ -> []
+    | Some (DelimitedBy _), Some _ when static_delimiter_is_empty ->
+        (* DEF-E-08: the raw scanner treats an empty delimiter as a match at
+           position 0 and silently accepts; reject it exactly as the runtime
+           path rejects zero-width delimiters. *)
+        (match delimiter with
+        | Some (DelimitedBy d) -> [ string_delimiter_diagnostic loc d ]
+        | _ -> [])
     | Some (DelimitedBy _), Some _ -> []
     | Some (DelimitedBy delimiter), None -> [ string_delimiter_diagnostic loc delimiter ]
   in
@@ -11014,6 +11460,27 @@ let runtime_string_piece_options env declarations loc (source, delimiter) =
       runtime_string_dynamic_piece_options env declarations loc source delimiter
   | None | Some DelimitedSize | Some (DelimitedBy _) ->
       runtime_string_fixed_piece_options env declarations loc source delimiter
+
+let runtime_string_width_combinations_bounded cap target_width options_by_source =
+  let count = ref 0 in
+  let rec loop remaining = function
+    | [] ->
+        if remaining = 0 then (
+          incr count;
+          if !count > cap then raise String_combination_cap_exceeded
+          else [ [] ])
+        else []
+    | options :: rest ->
+        options
+        |> List.concat_map (fun option ->
+             if option.runtime_piece_width > remaining then []
+             else
+               loop (remaining - option.runtime_piece_width) rest
+               |> List.map (fun combo -> option :: combo))
+  in
+  match loop target_width options_by_source with
+  | combos -> (combos, false)
+  | exception String_combination_cap_exceeded -> ([], true)
 
 let rec runtime_string_width_combinations target_width options_by_source =
   match options_by_source with
@@ -11220,9 +11687,13 @@ let runtime_string_combo_width combo =
        (fun total option -> total + option.runtime_piece_width)
        0
 
-let runtime_string_combinations_up_to max_width options_by_source =
+let runtime_string_combinations_up_to_bounded cap max_width options_by_source =
+  let count = ref 0 in
   let rec loop remaining = function
-    | [] -> [ [] ]
+    | [] ->
+        incr count;
+        if !count > cap then raise String_combination_cap_exceeded
+        else [ [] ]
     | options :: rest ->
         options
         |> List.concat_map (fun option ->
@@ -11231,7 +11702,14 @@ let runtime_string_combinations_up_to max_width options_by_source =
                loop (remaining - option.runtime_piece_width) rest
                |> List.map (fun combo -> option :: combo))
   in
-  loop max_width options_by_source
+  match loop max_width options_by_source with
+  | combos -> (combos, false)
+  | exception String_combination_cap_exceeded -> ([], true)
+
+let runtime_string_combinations_up_to max_width options_by_source =
+  fst
+    (runtime_string_combinations_up_to_bounded max_runtime_string_combinations
+       max_width options_by_source)
 
 let runtime_string_pointer_rewrite_expression target_expr target_width
     replacement_expr replacement_width start =
@@ -11413,10 +11891,18 @@ let lower_runtime_string_delimiter_statement env declarations loc sources target
     match (target_width, option_lists, pointer_context) with
     | _, _, _ when diagnostics <> [] -> Some ([], diagnostics)
     | Some target_width, Some option_lists, None ->
-        let combos =
-          runtime_string_width_combinations target_width option_lists
+        let combos, combos_truncated =
+          runtime_string_width_combinations_bounded
+            max_runtime_string_combinations target_width option_lists
         in
-        if combos = [] then
+        if combos_truncated then
+          Some
+            ( [],
+              [
+                runtime_string_combination_cap_diagnostic loc
+                  (show_string_statement sources target);
+              ] )
+        else if combos = [] then
           Some
             ( [],
               [
@@ -11447,9 +11933,18 @@ let lower_runtime_string_delimiter_statement env declarations loc sources target
                 ],
               [] )
     | Some target_width, Some option_lists, Some pointer ->
-        let combos =
-          runtime_string_combinations_up_to target_width option_lists
+        let combos, combos_truncated =
+          runtime_string_combinations_up_to_bounded
+            max_runtime_string_combinations target_width option_lists
         in
+        if combos_truncated then
+          Some
+            ( [],
+              [
+                runtime_string_combination_cap_diagnostic loc
+                  (show_string_statement sources target);
+              ] )
+        else
         let valid_combos =
           runtime_string_pointer_valid_combos pointer target_width combos
         in
@@ -11744,7 +12239,7 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
     | Some _, Some _ -> []
     | Some decl, None ->
         [ string_target_type_diagnostic loc target decl.value_type.compact_type ]
-    | None, _ -> []
+    | None, _ -> [ string_target_undeclared_diagnostic loc target ]
   in
   match
     lower_runtime_string_delimiter_statement env declarations loc sources target
@@ -11929,7 +12424,7 @@ let lower_unstring_statement env declarations loc
                        unstring_target_type_diagnostic loc target
                          decl.value_type.compact_type;
                      ]
-                 | None, _ -> []
+                 | None, _ -> [ unstring_target_undeclared_diagnostic loc target ]
                in
                let width_diags =
                  match target_width with
@@ -12091,15 +12586,9 @@ let lower_inspect_tallying env declarations loc target tallying for_what =
           let target_expr =
             expression_of_operand declarations (OpIdentifier target)
           in
-          let count_expr =
-            if needle_width > target_width then
-              expression
-                (Printf.sprintf "INSPECT count of %s in %s"
-                   needle_expr.source target_expr.source)
-                "0"
-            else
-              runtime_inspect_count_expression target_expr target_width
-                needle_expr needle_width
+          let count_prelude, count_expr =
+            runtime_inspect_count_statements env loc target_expr target_width
+              needle_expr needle_width
           in
           let source_private =
             operand_is_private env declarations (OpIdentifier target)
@@ -12108,8 +12597,11 @@ let lower_inspect_tallying env declarations loc target tallying for_what =
             | Some op -> operand_is_private env declarations op
             | None -> false
           in
-          lower_tallying_assignment env declarations loc tallying count_expr
-            source_private None
+          let assign_stmts, assign_diags =
+            lower_tallying_assignment env declarations loc tallying count_expr
+              source_private None
+          in
+          (count_prelude @ assign_stmts, assign_diags)
       | _ -> ([], diagnostics))
 
 let lower_inspect_replacing env declarations loc target replacing search replacement =
@@ -12201,12 +12693,10 @@ let lower_inspect_replacing env declarations loc target replacing search replace
           let target_expr =
             expression_of_operand declarations (OpIdentifier target)
           in
-          let source =
-            if search_width > target_width then target_expr
-            else
-              runtime_inspect_replacement_expression replacing target_expr
-                target_width search_expr search_width replacement_expr
-                replacement_width
+          let replacement_prelude, source =
+            runtime_inspect_replacement_statements env loc replacing
+              target_expr target_width search_expr search_width
+              replacement_expr replacement_width
           in
           let source_private =
             operand_is_private env declarations (OpIdentifier target)
@@ -12219,15 +12709,16 @@ let lower_inspect_replacing env declarations loc target replacing search replace
             @ disclosure_diagnostics loc target_decl false
           in
           mark_assignment_privacy env source_private target_decl;
-          ( [
-              Assign
-                {
-                  target = target_expr;
-                  source;
-                  disclosure = false;
-                  loc;
-                };
-            ],
+          ( replacement_prelude
+            @ [
+                Assign
+                  {
+                    target = target_expr;
+                    source;
+                    disclosure = false;
+                    loc;
+                  };
+              ],
             assignment_diags )
       | _ -> ([], diagnostics))
 
@@ -12494,7 +12985,17 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         in
         let returning =
           Option.map
-            (fun id -> expression id (compact_name_of_identifier id))
+            (fun id ->
+              (* DEF-E-06: use the declaration's (possibly uniquified)
+                 compact name — assign_unique_compact_names renames
+                 duplicate-named declarations, so the raw source name can
+                 drift from the emitted declaration. *)
+              let compact =
+                match find_decl declarations id with
+                | Some d -> d.compact_name
+                | None -> compact_name_of_identifier id
+              in
+              expression id compact)
             c.returning
         in
         let returning_diagnostics =
@@ -13715,6 +14216,7 @@ let lower_program program =
     validate_declaration_initializers declarations
     @ validate_declaration_types declarations
     @ validate_map_declarations declarations
+    @ validate_declaration_numeric_width declarations
     @ validate_witness_signatures declarations circuits
     @ List.concat diagnostics
   in
