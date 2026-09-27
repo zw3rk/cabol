@@ -47,7 +47,7 @@ let rec string_of_data = function
 (** Serialize a UPLC constant to text format *)
 let rec string_of_constant = function
   | Integer n -> Printf.sprintf "(con integer %s)" (Z.to_string n)
-  | String s -> Printf.sprintf "(con string \"%s\")" (String.escaped s)
+  | String s -> Printf.sprintf "(con string \"%s\")" (Uplc_pp.string_literal s)
   | Unit -> "(con unit ())"
   | Bool b -> Printf.sprintf "(con bool %s)" (if b then "True" else "False")
   | ByteString bytes ->
@@ -399,7 +399,7 @@ let rec pp_term ctx term =
            emit ctx ")"
        | String s -> 
            emit ctx "(con string ";
-           emit ctx (Printf.sprintf "\"%s\"" (String.escaped s));
+           emit ctx (Printf.sprintf "\"%s\"" (Uplc_pp.string_literal s));
            emit ctx ")"
        | Unit -> 
            emit ctx "(con unit ())"

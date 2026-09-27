@@ -148,3 +148,8 @@
  (name reg_A8_missing_delay_warning)
  (modules reg_A8_missing_delay_warning)
  (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A9_string_literal_escapes)
+ (modules reg_A9_string_literal_escapes)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))

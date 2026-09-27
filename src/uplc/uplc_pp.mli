@@ -6,6 +6,13 @@ val hex_of_bytes : bytes -> string
 (** Encode a byte buffer as a lowercase hex string for use after a [#]
     prefix in UPLC textual byte literals. *)
 
+val string_literal : string -> string
+(** Encode a string for use between double quotes in a UPLC textual
+    string literal (DEF-A-09). Only grammar-defined escapes (backslash,
+    double quote, newline, carriage return, tab) are emitted; other
+    control characters raise [Failure] instead of escaping to the
+    [ddd] decimal forms the pluc parser rejects. *)
+
 val pp_name : Format.formatter -> name -> unit
 (** Pretty-print a name *)
 

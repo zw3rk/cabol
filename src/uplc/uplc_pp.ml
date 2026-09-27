@@ -13,6 +13,32 @@ let hex_of_bytes bytes =
   Bytes.iter (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c))) bytes;
   Buffer.contents buf
 
+(* DEF-A-09: OCaml's [String.escaped] emits [\ddd] decimal escapes (and
+   [\b]) for control characters, which the pluc textual-UPLC parser
+   rejects — the same failure mode [hex_of_bytes] documents for byte
+   literals. Emit only the escapes the textual grammar defines and fail
+   loudly on anything else, rather than silently emitting text the
+   chain-side parser refuses. *)
+let string_literal s =
+  let buf = Buffer.create (String.length s + 2) in
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string buf "\\\""
+      | '\\' -> Buffer.add_string buf "\\\\"
+      | '\n' -> Buffer.add_string buf "\\n"
+      | '\r' -> Buffer.add_string buf "\\r"
+      | '\t' -> Buffer.add_string buf "\\t"
+      | c when Char.code c < 0x20 || Char.code c = 0x7f ->
+          failwith
+            (Printf.sprintf
+               "uplc_pp: string literal contains control character 0x%02x \
+                that the textual UPLC grammar cannot represent"
+               (Char.code c))
+      | c -> Buffer.add_char buf c)
+    s;
+  Buffer.contents buf
+
 (** Pretty-print a name *)
 let pp_name ppf = function
   | name -> fprintf ppf "%s" (textual_name name)
@@ -53,7 +79,7 @@ let rec pp_constant ppf = function
   | Integer n -> fprintf ppf "(con integer %s)" (Z.to_string n)
   | ByteString bytes ->
       fprintf ppf "(con bytestring #%s)" (hex_of_bytes bytes)
-  | String s -> fprintf ppf "(con string \"%s\")" (String.escaped s)
+  | String s -> fprintf ppf "(con string \"%s\")" (string_literal s)
   | Unit -> fprintf ppf "(con unit ())"
   | Bool b -> fprintf ppf "(con bool %s)" (if b then "True" else "False")
   | Data d -> fprintf ppf "(con data %a)" pp_data d
