@@ -63351,6 +63351,55 @@ let test_defect_e16_trailing_slash_output_dir _ =
   assert_equal ~msg:"E-16 paths under a bare root slash strip cleanly"
     "bin/sh" (Cabol_midnight.Backend.relative_path ~root:"/" "/bin/sh")
 
+(* DEF-E-17: toolchain invocations redirected stdout/stderr into temp files
+   that were never deleted (two per compact/compactc run and one per version
+   probe — ~10 leaked files per compile), and the failed-toolchain report
+   carried only the exit code, discarding the tool's own stderr. *)
+let test_defect_e17_toolchain_temp_files_cleaned _ =
+  let old_tmp = Filename.get_temp_dir_name () in
+  let leak_dir = make_temp_dir "cabol_midnight_defect_e17_leaks" in
+  Filename.set_temp_dir_name leak_dir;
+  Fun.protect
+    (fun () ->
+      let run_dir = make_temp_dir "cabol_midnight_defect_e17_run" in
+      let exe = Filename.concat run_dir "fake-compact" in
+      write_executable exe "#!/bin/sh\necho compact boom >&2\nexit 3\n";
+      let report =
+        Cabol_midnight.Backend.run_compact_command ~exe
+          ~compact_file:(Filename.concat run_dir "contract.compact")
+          ~output_dir:(Filename.concat run_dir "out")
+          ~proof_circuits:[] ~contract_info_names:[]
+      in
+      let manifest_text = Yojson.Safe.pretty_to_string report.manifest in
+      assert_contains
+        "E-17 failing compact surfaces the tool's stderr in the report"
+        "compact boom" manifest_text;
+      assert_contains
+        "E-17 failing compact still names its exit code"
+        "failed with exit code 3" manifest_text;
+      let ok_exe = Filename.concat run_dir "fake-compact-ok" in
+      write_executable ok_exe "#!/bin/sh\nexit 0\n";
+      Cabol_midnight.Backend.run_compact_command ~exe:ok_exe
+        ~compact_file:(Filename.concat run_dir "contract.compact")
+        ~output_dir:(Filename.concat run_dir "out2")
+        ~proof_circuits:[] ~contract_info_names:[]
+      |> ignore;
+      Cabol_midnight.Backend.version_probe_json "/bin/true --version" |> ignore;
+      let leftovers =
+        Sys.readdir leak_dir
+        |> Array.to_list
+        |> List.filter (fun entry ->
+               String.length entry >= 19
+               && (String.sub entry 0 19 = "cabol-midnight-tool"
+                  ||
+                  (String.length entry >= 21
+                   && String.sub entry 0 21 = "cabol-zkir-validator-")))
+      in
+      assert_equal
+        ~msg:"E-17 no tool capture temp files leak into the temp directory"
+        [] leftovers)
+    ~finally:(fun () -> Filename.set_temp_dir_name old_tmp)
+
 let defect_remediation_e2_tests =
   [
     "E-14 verifier output verdicts come from the parse only"
@@ -63363,6 +63412,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e15_partial_promotion_rolls_back;
     "E-16 trailing slash output dir strips relative paths"
     >:: test_defect_e16_trailing_slash_output_dir;
+    "E-17 toolchain temp captures are deleted and stderr surfaces"
+    >:: test_defect_e17_toolchain_temp_files_cleaned;
   ]
 
 let suite =

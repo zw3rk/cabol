@@ -14819,6 +14819,21 @@ let toolchain_failure_diagnostic message =
   Midnight_ir.diagnostic Midnight_ir.Error dummy_loc "MIDNIGHT-TOOLCHAIN-FAILED"
     message
 
+(* DEF-E-17: the failed toolchain report used to carry only the exit code,
+   discarding the tool's own stderr. Append the (trimmed, bounded) stderr
+   so the operator sees why the toolchain refused. *)
+let tool_failure_message tool exit_code stderr =
+  let stderr = String.trim stderr in
+  let stderr =
+    if String.length stderr > 2000 then
+      String.sub stderr 0 2000 ^ "…"
+    else stderr
+  in
+  if stderr = "" then
+    Printf.sprintf "%s failed with exit code %d." tool exit_code
+  else
+    Printf.sprintf "%s failed with exit code %d: %s" tool exit_code stderr
+
 let process_exit_code = function
   | Unix.WEXITED code -> Some code
   | Unix.WSIGNALED _ | Unix.WSTOPPED _ -> None
@@ -14841,12 +14856,15 @@ let read_channel ic =
   Buffer.contents buffer
 
 let version_probe_json command =
-  (* M49: bounded — a hung version probe no longer wedges the run. *)
-  let code, out_path, _err_path =
+  (* M49: bounded — a hung version probe no longer wedges the run.
+     DEF-E-17: both capture files are read out and deleted; the stderr
+     side used to leak one temp file per probe. *)
+  let code, out_path, err_path =
     run_shell_command_bounded ~timeout_seconds:60 command
   in
   let output = read_file_if_exists out_path in
   remove_file_if_exists out_path;
+  remove_file_if_exists err_path;
   let status = Unix.WEXITED code in
   let value = String.trim output in
   `Assoc
@@ -15019,9 +15037,16 @@ let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits
   with
   | Some report -> report
   | None ->
-      let rc, _compact_out, _compact_err =
+      (* DEF-E-17: the tool's stdout/stderr capture files were abandoned in
+         the temp directory on every compile; read them and delete them, and
+         surface the tool's stderr in the failure report. *)
+      let rc, out_path, err_path =
         run_shell_command_bounded cmd
       in
+      let _captured_stdout = read_file_if_exists out_path in
+      let captured_stderr = read_file_if_exists err_path in
+      remove_file_if_exists out_path;
+      remove_file_if_exists err_path;
       if rc = 0 then
         let requires_proof_artifacts = proof_circuits <> [] in
         let message =
@@ -15034,7 +15059,7 @@ let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits
           ~success_diagnostic:compact_success_diagnostic
       else
         let message =
-          Printf.sprintf "compact compile failed with exit code %d." rc
+          tool_failure_message "compact compile" rc captured_stderr
         in
         failed_toolchain_report ~tool:"compact" ~command:cmd ~exit_code:rc
           ~output_dir ~version_probes message
@@ -15052,9 +15077,15 @@ let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits
   with
   | Some report -> report
   | None ->
-      let rc, _compact_out, _compact_err =
+      (* DEF-E-17: as with compact, capture files are read out and deleted
+         and the tool's stderr reaches the failure report. *)
+      let rc, out_path, err_path =
         run_shell_command_bounded cmd
       in
+      let _captured_stdout = read_file_if_exists out_path in
+      let captured_stderr = read_file_if_exists err_path in
+      remove_file_if_exists out_path;
+      remove_file_if_exists err_path;
       if rc = 0 then
         let requires_proof_artifacts = proof_circuits <> [] in
         let message =
@@ -15066,7 +15097,7 @@ let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits
           ~success_message:message
           ~success_diagnostic:compactc_success_diagnostic
       else
-        let message = Printf.sprintf "compactc failed with exit code %d." rc in
+        let message = tool_failure_message "compactc" rc captured_stderr in
         failed_toolchain_report ~tool:"compactc" ~command:cmd ~exit_code:rc
           ~output_dir ~version_probes message
 
