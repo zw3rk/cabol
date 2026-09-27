@@ -3,7 +3,14 @@
 open Cabol_common.Ast
 open Cabol_common.Ast_pp
 
-let test_file = "/Users/angerman/Projects/zw3rk/cabol/test_move_qual_array.cabol"
+(* DEF-G-15: take the file from the command line — the old hardcoded
+   developer path made the driver crash everywhere but one machine. *)
+let test_file =
+  match Sys.argv with
+  | [| _; file |] -> file
+  | _ ->
+      prerr_endline "usage: test_move_parse <file.cabol>";
+      exit 2
 
 let () =
   (* Read and parse file *)
