@@ -388,11 +388,22 @@ let usage_of_abi_string = function
   | Some "DATA" -> Some Data
   | _ -> None
 
+(* DEF-E-11: producers emit "byteLengthPolicy" on declaration boundary rows
+   and "returnByteLengthPolicy" on witness-return rows; the old unprefixed
+   "ByteLengthPolicy" / "returnusage" spellings matched nothing, so raw-data
+   witness returns lost their Data usage and were falsely rejected. *)
 let usage_of_abi_row ?(prefix = "") row =
-  match assoc_string (prefix ^ "ByteLengthPolicy") row with
+  let policy_name =
+    if String.equal prefix "" then "byteLengthPolicy"
+    else prefix ^ "ByteLengthPolicy"
+  in
+  let usage_name =
+    if String.equal prefix "" then "usage" else prefix ^ "Usage"
+  in
+  match assoc_string policy_name row with
   | Some "exact" -> Some OctetVector
   | Some _ -> None
-  | None -> usage_of_abi_string (assoc_string (prefix ^ "usage") row)
+  | None -> usage_of_abi_string (assoc_string usage_name row)
 
 let map_type_of_abi_string = function
   | "BYTESTRING" -> Some MapBytestring

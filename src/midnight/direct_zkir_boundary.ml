@@ -501,12 +501,18 @@ let host_call_json ir target compact_target args arg_types returning loc =
        ("returnType", `String return_type);
        ("returnExactByteLength", exact_byte_length_json return_type);
      ]
-    @ (boundary_fields
+     @ (boundary_fields
          ?usage:(Option.bind returning (expression_usage ir))
          return_type
       |> List.map (fun (name, value) ->
              ("return" ^ String.capitalize_ascii name, value)))
     @ [
+        (* DEF-E-11: witness-return rows must carry the return usage so the
+           input adapter can keep raw-data (USAGE DATA) Field returns. *)
+        ( "returnUsage",
+          match Option.bind returning (expression_usage ir) with
+          | None -> `Null
+          | Some usage -> `String (Cabol_common.Ast.string_of_usage usage) );
         ( "returning",
           match returning with
           | None -> `Null

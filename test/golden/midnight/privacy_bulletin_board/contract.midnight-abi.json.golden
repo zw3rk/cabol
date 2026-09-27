@@ -492,6 +492,7 @@
             "returnFieldPayloadRequired": false,
             "returnVectorElementType": null,
             "returnVectorElementKind": null,
+            "returnUsage": "OCTET-VECTOR",
             "returning": {
               "source": "SECRET-KEY",
               "compact": "secret_key",
@@ -552,6 +553,7 @@
               "returnFieldPayloadRequired": false,
               "returnVectorElementType": null,
               "returnVectorElementKind": null,
+              "returnUsage": "OCTET-VECTOR",
               "returning": {
                 "source": "SECRET-KEY",
                 "compact": "secret_key",
@@ -1100,6 +1102,7 @@
             "returnFieldPayloadRequired": false,
             "returnVectorElementType": null,
             "returnVectorElementKind": null,
+            "returnUsage": "OCTET-VECTOR",
             "returning": {
               "source": "SECRET-KEY",
               "compact": "secret_key",
@@ -1160,6 +1163,7 @@
               "returnFieldPayloadRequired": false,
               "returnVectorElementType": null,
               "returnVectorElementKind": null,
+              "returnUsage": "OCTET-VECTOR",
               "returning": {
                 "source": "SECRET-KEY",
                 "compact": "secret_key",
@@ -1656,6 +1660,7 @@
               "returnFieldPayloadRequired": false,
               "returnVectorElementType": null,
               "returnVectorElementKind": null,
+              "returnUsage": "OCTET-VECTOR",
               "returning": {
                 "source": "SECRET-KEY",
                 "compact": "secret_key",
@@ -1809,6 +1814,7 @@
               "returnFieldPayloadRequired": false,
               "returnVectorElementType": null,
               "returnVectorElementKind": null,
+              "returnUsage": "OCTET-VECTOR",
               "returning": {
                 "source": "SECRET-KEY",
                 "compact": "secret_key",
@@ -2092,6 +2098,7 @@
             "returnFieldPayloadRequired": false,
             "returnVectorElementType": null,
             "returnVectorElementKind": null,
+            "returnUsage": "OCTET-VECTOR",
             "returning": {
               "source": "SECRET-KEY",
               "compact": "secret_key",
@@ -2521,6 +2528,7 @@
                 "returnFieldPayloadRequired": false,
                 "returnVectorElementType": null,
                 "returnVectorElementKind": null,
+                "returnUsage": "OCTET-VECTOR",
                 "returning": {
                   "source": "SECRET-KEY",
                   "compact": "secret_key",
@@ -2891,6 +2899,7 @@
             "returnFieldPayloadRequired": false,
             "returnVectorElementType": null,
             "returnVectorElementKind": null,
+            "returnUsage": "OCTET-VECTOR",
             "returning": {
               "source": "SECRET-KEY",
               "compact": "secret_key",
@@ -3351,6 +3360,7 @@
                 "returnFieldPayloadRequired": false,
                 "returnVectorElementType": null,
                 "returnVectorElementKind": null,
+                "returnUsage": "OCTET-VECTOR",
                 "returning": {
                   "source": "SECRET-KEY",
                   "compact": "secret_key",
