@@ -9525,8 +9525,13 @@ NIXLAKE
   local rc=0
   ( cd "$ws"
     # Resolve the manifest (clone deps) exactly once per workspace.
+    # DEF-G-09: 'run_lake … && : > .deps-resolved' under set -e does NOT stop
+    # on run_lake failure (failure of a non-final AND-list command is
+    # ignored), so the build ran on with unresolved deps. Match the strict
+    # build loop below.
     if [ ! -f .deps-resolved ]; then
-      run_lake "update" "${LAKE_CMD[@]}" update && : > .deps-resolved
+      run_lake "update" "${LAKE_CMD[@]}" update || exit $?
+      : > .deps-resolved
     fi
     patch_optimize_product "$ws"
     patch_residual_bridges "$ws"
