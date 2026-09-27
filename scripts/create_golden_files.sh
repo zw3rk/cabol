@@ -17,7 +17,9 @@ for uplc_file in "$CONTRACTS_DIR"/*.uplc; do
     if [ -f "$uplc_file" ]; then
         base_name=$(basename "$uplc_file")
         cp "$uplc_file" "$GOLDEN_DIR/$base_name"
-        ((COUNT++))
+        # DEF-G-05: ((COUNT++)) post-increments from 0 → exit status 1, which
+        # set -e turns into a silent abort after the first file.
+        COUNT=$((COUNT + 1))
     fi
 done
 

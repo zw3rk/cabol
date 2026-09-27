@@ -34,14 +34,16 @@ for cabol_file in test/contracts/*.cabol; do
             mv "$uplc_file.tmp" "$uplc_file"
             rm -f "$uplc_file.err"
             echo "✓"
-            ((SUCCESS_COUNT++))
+            # DEF-G-05: ((COUNT++)) post-increments from 0 → exit status 1,
+            # which set -e turns into a silent abort after the first file.
+            SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
         else
             # Failure - save the error
             echo "✗"
             echo "  Error: $(head -n 1 "$uplc_file.err")"
             rm -f "$uplc_file.tmp"
             rm -f "$uplc_file.err"
-            ((FAIL_COUNT++))
+            FAIL_COUNT=$((FAIL_COUNT + 1))
         fi
     fi
 done
