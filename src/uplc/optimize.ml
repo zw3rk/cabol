@@ -193,24 +193,9 @@ let uplc_would_capture_name target replacement term =
 let subst_name_is_safe target replacement body =
   not (uplc_would_capture_name target replacement body)
 
-(** Builtins that abort the script when applied to out-of-domain
-    arguments (empty list, wrong Data tag, division by zero, malformed
-    key/point/length, out-of-range index, …). Moving an application of
-    one of these from an always-evaluated position to a conditionally-
-    evaluated one (under a Delay) — or vice versa — changes whether the
-    script aborts, so such terms are treated as non-total below. *)
-let builtin_may_fail = function
-  | DivideInteger | QuotientInteger | RemainderInteger | ModInteger
-  | ConsByteString | IndexByteString | IntegerToByteString
-  | TestBitByteString | WriteBitByteString | ReplicateByte
-  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
-  | VerifySchnorrSecp256k1Signature
-  | Bls12_381_G1_uncompress | Bls12_381_G2_uncompress
-  | Bls12_381_G1_hashToGroup | Bls12_381_G2_hashToGroup
-  | DecodeUtf8
-  | HeadList | TailList
-  | UnConstrData | UnMapData | UnListData | UnIData | UnBData -> true
-  | _ -> false
+(* DEF-A-04: single source of truth lives in [Builtin_domain]; [Cse]
+   re-exports the same table so the two analyses cannot drift. *)
+let builtin_may_fail = Builtin_domain.may_fail
 
 (** Conservatively total: no [Error] and no possibly-failing builtin
     anywhere in the term. A total term yields the same result whether

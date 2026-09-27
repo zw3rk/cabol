@@ -100,23 +100,12 @@ let rec is_pure = function
   | Force t -> is_pure t
   | Var _ | Constant _ | Builtin _ -> true
 
-(** Builtins that abort when applied to out-of-domain arguments. A
-    subterm applying one of these is not total: hoisting it to the
-    always-evaluated outermost scope could turn a conditional abort into
-    an unconditional one (a valid transaction wrongly rejected). Kept in
-    sync with [Optimize.builtin_may_fail]. *)
-let builtin_may_fail = function
-  | DivideInteger | QuotientInteger | RemainderInteger | ModInteger
-  | ConsByteString | IndexByteString | IntegerToByteString
-  | TestBitByteString | WriteBitByteString | ReplicateByte
-  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
-  | VerifySchnorrSecp256k1Signature
-  | Bls12_381_G1_uncompress | Bls12_381_G2_uncompress
-  | Bls12_381_G1_hashToGroup | Bls12_381_G2_hashToGroup
-  | DecodeUtf8
-  | HeadList | TailList
-  | UnConstrData | UnMapData | UnListData | UnIData | UnBData -> true
-  | _ -> false
+(* DEF-A-04: the may-fail table used to be duplicated here byte-for-byte,
+   linked to [Optimize.builtin_may_fail] only by a "kept in sync"
+   comment. Both modules now re-export the single source of truth in
+   [Builtin_domain] (a direct Cse -> Optimize edge would be a module
+   cycle — Optimize already calls Cse). *)
+let builtin_may_fail = Builtin_domain.may_fail
 
 (** Conservatively total: no possibly-failing builtin anywhere. A total
     term aborts on no input, so hoisting it to an always-evaluated scope

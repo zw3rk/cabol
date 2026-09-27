@@ -7,6 +7,7 @@
   uplc_pp
   codegen_textual
   list_helpers
+  builtin_domain
   position_tracker
   vlq_encoder
   source_map_v3_writer
