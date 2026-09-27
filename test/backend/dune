@@ -143,3 +143,8 @@
  (name reg_A7_compute_span_borrow)
  (modules reg_A7_compute_span_borrow)
  (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A8_missing_delay_warning)
+ (modules reg_A8_missing_delay_warning)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))

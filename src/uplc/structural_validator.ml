@@ -280,7 +280,11 @@ let validate_structure term =
     | ExcessiveBuiltinApplications _ -> Warning
     | MissingErrorHandler _ -> Warning
     | InvalidScottEncoding _ -> SevError
-    | MissingDelayInRecursion -> SevError
+    (* DEF-A-08 / decision D-3: demoted from SevError. The pattern
+       [\_. f (x x)] matches legal UPLC that merely looks like a Y
+       combinator application, so an error here rejects valid programs;
+       it is advisory only. *)
+    | MissingDelayInRecursion -> Warning
     | UnguardedRecursion _ -> SevError
     | UnreachableCode _ -> Warning
   in
