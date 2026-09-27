@@ -120,7 +120,25 @@ let substitute_paragraph_markers bodies term =
         let name = Option.get (perform_marker_name v) in
         (match resolve_marker name with
          | Some body ->
-             Utils.replace_terminal_unit (sub body) (sub rest)
+             let body' = sub body in
+             let rest' = sub rest in
+             if Utils.has_terminal_unit body' then
+               Utils.replace_terminal_unit body' rest'
+             else
+               (* DEF-B-01: the paragraph body ends in a term with no
+                  terminal VUnit — a PERFORM VARYING/UNTIL loop
+                  application (whose terminal is the TApp invocation,
+                  transform_perform.ml), a paragraph transitively ending
+                  in one, or a THalt. [replace_terminal_unit] returns
+                  such a body unchanged, which silently discarded
+                  [rest'] — every statement after [PERFORM P.] vanished
+                  from the program. Keep the TLet wrapper instead: the
+                  body still runs to completion, then [rest'] runs.
+                  (Mutations made inside the body's own statement list
+                  do not scope over [rest'] in this fallback — the same
+                  shadowing rule as [CpsPatterns.sequence] and the
+                  non-terminal statement wrapper in transform.ml.) *)
+             TLet (x, body', rest')
          | None -> TLet (x, TVar v, sub rest))
     | TVar v ->
         (match perform_marker_name v with
