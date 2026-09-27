@@ -67,7 +67,9 @@ def is_continued(line: str) -> bool:
         # logical command together so the full-block parse can reject it if the
         # quote never closes.
         return True
-    return bool(tokens) and tokens[-1] in {"&&", "||"}
+    # DEF-G-04: a trailing `|` (pipeline into the next line) also continues
+    # the logical command.
+    return bool(tokens) and tokens[-1] in {"&&", "||", "|"}
 
 
 def shell_units(command: str) -> list[tuple[str | None, list[str]]]:

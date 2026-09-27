@@ -379,10 +379,17 @@ def detect_model_vacuous(bank_num: str) -> bool:
 
 
 def strip_lean_comments(text: str) -> str:
-    """Remove block and line comments so doc markers cannot fake lifts."""
-    text = re.sub(r"/-.*?-/", "", text, flags=re.S)
-    text = re.sub(r"--[^\n]*", "", text)
-    return text
+    """Remove Lean line and NESTED block comments (DEF-G-04).
+
+    Reuses the nesting-aware stripper from check_blaster_axiom_allowlist.py:
+    the previous local regex copy (`/-.*?-/`) did not handle nested
+    `/- … /- … -/ … -/` blocks, so a comment closed early and its remaining
+    body could fake lifts/axioms.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from check_blaster_axiom_allowlist import strip_lean_comments as _strip
+
+    return _strip(text)
 
 
 def residual_def_is_true(text: str) -> bool:
@@ -591,7 +598,9 @@ def analyze_lift_source(raw: str) -> bool:
         # Real lift needs a constructive transfer (exact / simpa / apply / cases / …)
         # that depends on the pin hyp — not only `blaster`/`blasterProven`.
         body_core = re.sub(r"\bhave\s+\w+\s*[:=][\s\S]{0,200}?(?=\n\s*(?:have|exact|simpa|apply|blaster|rw|unfold|dsimp|intro|cases|match)\b)", "", body)
-        if re.search(r"\bblaster\b|\bblasterProven\b", body) and not re.search(
+        # DEF-G-04: search body_core (have-scaffolding stripped) — a blaster
+        # buried in a `have` side goal is still a decorative pin.
+        if re.search(r"\bblaster\b|\bblasterProven\b", body_core) and not re.search(
             r"\b(exact|simpa|apply|rw|cases|match|calc|refine|convert)\b", body
         ):
             continue

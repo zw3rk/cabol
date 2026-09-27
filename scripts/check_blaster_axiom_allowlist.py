@@ -31,7 +31,9 @@ NC_BLASTER_OK = re.compile(
     r"\bblaster\b(?:(?!\bblaster\b).)*?\(solve-result:\s*2\)",
     re.S,
 )
-SORRY = re.compile(r"^\s*(sorry|admit)\b", re.M)
+# DEF-G-04: no ^ anchor — term-mode `theorem t : P := sorry` and match-arm
+# sorries are indented arbitrarily or mid-line; word boundaries suffice.
+SORRY = re.compile(r"\b(sorry|admit)\b", re.M)
 AXIOM_DECL = re.compile(r"^\s*axiom\s+\w+", re.M)
 
 
@@ -186,6 +188,12 @@ def self_test() -> int:
         path.write_text("theorem t : True := by\n  sorry\n")
         if not check_file(path, forbid_all_blaster=True):
             print("FAIL self-test: expected sorry detection", file=sys.stderr)
+            return 1
+
+        # 4b) DEF-G-04: term-mode sorry (mid-line, not at line start) must fail
+        path.write_text("theorem t : True := sorry\n")
+        if not check_file(path, forbid_all_blaster=True):
+            print("FAIL self-test: expected term-mode sorry detection", file=sys.stderr)
             return 1
 
         # 5) Comment-only blaster must pass (strip comments)
