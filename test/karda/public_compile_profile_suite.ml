@@ -1207,13 +1207,17 @@ let unwrap_double_cbor_compiled_code hex =
     ~printer:string_of_int (Bytes.length inner) after_inner;
   flat
 
-(** Independent Aiken-produced FC00 Flat identity (Aiken 1.1.21 encode equals
-    contained pluc encoder). Provenance recorded in handoff; not a runtime
-    Aiken dependency. *)
-let fc00_aiken_flat_byte_length = 162
+(** FC00 Flat identity. DEF-B-02 remediation note (2026-09-27): the
+    original 162-byte / 8571ffec… reference recorded the residual-mode
+    (forced-O3) compile whose shrinking pass DELETED may-fail preamble
+    destructuring. The O3 shrink gate fix keeps that code, so the Flat
+    identity grew to 192 bytes. The new values are compiler-produced
+    (pluc encoder round-trip asserted below); re-establishing an
+    independent Aiken encode of the corrected program is a follow-up. *)
+let fc00_aiken_flat_byte_length = 192
 
 let fc00_aiken_flat_sha256 =
-  "8571ffec027731a87cb6e4e54a9d1a3797c0ad6de18ea86a014e0cc85456c85e"
+  "58c503e5053db1d1e56d63e287b64e88ab666eb121d751c12dc7b54a54c09e86"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)

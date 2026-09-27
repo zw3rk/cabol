@@ -392,8 +392,12 @@ let test_representative_evidence _ =
        validation re-pin: the fail-closed tag checks add five more
        generated names (txout/addr tag pairs, cred_script), 103 -> 108.
        T7 --flagship enrolled O=8 overflow names (remaining/bound/decrement)
-       add 3 mapped + 2 retained-unemitted: 108/108 -> 111/110. *)
-    assert_source_map_counts json ~mapped:111 ~retained:110;
+       add 3 mapped + 2 retained-unemitted: 108/108 -> 111/110.
+       DEF-B-06/B-08/B-09 CPS remediation (2026-09-27): the IN-walker
+       reuse and the INSPECT scalar Data lift each add one mapped
+       generated name and retire two previously retained-unemitted
+       ones: 111/110 -> 113/108. *)
+    assert_source_map_counts json ~mapped:113 ~retained:108;
     assert_unavailable_reason json
   in
   let check_fc03 json =
