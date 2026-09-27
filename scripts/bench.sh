@@ -111,8 +111,14 @@ while read -r slug cpu mem; do
     over_cpu=$(awk -v a="$abs_cpu" -v t="$THRESHOLD_PCT" 'BEGIN { print (a > t) }')
     over_mem=$(awk -v a="$abs_mem" -v t="$THRESHOLD_PCT" 'BEGIN { print (a > t) }')
     if [ "$over_cpu" = "1" ] || [ "$over_mem" = "1" ]; then
+      # DEF-G-08: decide per axis — an over-threshold delta is a REGRESSION
+      # only if that axis got WORSE. The old cpu-sign + directionless
+      # abs_mem test flagged double improvements as regressions.
       sign_cpu=$(awk -v d="$cpu_delta" 'BEGIN { print (d<0 ? -1 : 1) }')
-      if [ "$sign_cpu" = "1" ] || [ "$abs_mem" != "0" ]; then
+      sign_mem=$(awk -v d="$mem_delta" 'BEGIN { print (d<0 ? -1 : 1) }')
+      cpu_worse=$(awk -v a="$abs_cpu" -v t="$THRESHOLD_PCT" -v s="$sign_cpu" 'BEGIN { print (a > t && s == 1) }')
+      mem_worse=$(awk -v a="$abs_mem" -v t="$THRESHOLD_PCT" -v s="$sign_mem" 'BEGIN { print (a > t && s == 1) }')
+      if [ "$cpu_worse" = "1" ] || [ "$mem_worse" = "1" ]; then
         status="${RED}REGRESSION${NC}"
         REGRESSED=$((REGRESSED + 1))
       else
