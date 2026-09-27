@@ -549,7 +549,7 @@ def example_block(caption: str, language: str, rel: str) -> str:
     )
 
 
-def replace_example_stack(page: Path, blocks: list[str]) -> None:
+def render_example_stack(page: Path, blocks: list[str]) -> str:
     html = page.read_text(encoding="utf-8")
     start = html.find('<div class="example-stack">')
     if start < 0:
@@ -570,7 +570,7 @@ def replace_example_stack(page: Path, blocks: list[str]) -> None:
                         "Array / vector legs over ScriptContext")
     html = html.replace("TABLE / ROW / THRESHOLD surface is real; Constr-row recursive bulk and biloc B+I live primarily as package APIs.",
                         "Canonical array syntax binds tx.signatories, tx.validity, and datum fields. The tabular dialect is retired.")
-    page.write_text(html, encoding="utf-8")
+    return html
 
 
 def replace_index_sample(html: str, language: str, rel: str) -> str:
@@ -593,39 +593,63 @@ def replace_index_sample(html: str, language: str, rel: str) -> str:
     return updated
 
 
-def refresh_static_pages() -> None:
+def refresh_static_pages() -> list[tuple[Path, str]]:
     site = ROOT / "docs/family-site"
-    replace_example_stack(
-        site / "pascard.html",
-        [
-            example_block("claim", "pascard", "examples/pascard/canonical_claim_v2.pascard"),
-            example_block("threshold", "pascard", "examples/pascard/canonical_threshold_v2.pascard"),
-            example_block("vault", "pascard", "examples/pascard/canonical_recovery_vault.pascard"),
-        ],
+    # DEF-G-02: collect every page's new HTML first (sample loading can fail
+    # with SystemExit) and only then write, so a missing sample can no longer
+    # leave the site half-updated.
+    updates: list[tuple[Path, str]] = []
+    updates.append(
+        (
+            site / "pascard.html",
+            render_example_stack(
+                site / "pascard.html",
+                [
+                    example_block("claim", "pascard", "examples/pascard/canonical_claim_v2.pascard"),
+                    example_block("threshold", "pascard", "examples/pascard/canonical_threshold_v2.pascard"),
+                    example_block("vault", "pascard", "examples/pascard/canonical_recovery_vault.pascard"),
+                ],
+            ),
+        )
     )
-    replace_example_stack(
-        site / "adabasic.html",
-        [
-            example_block("fc01", "adabasic", "examples/adabasic/identity/vesting_fc01.abas"),
-            example_block("fc03", "adabasic", "examples/adabasic/identity/multisig_fc03.abas"),
-            example_block("fc05", "adabasic", "examples/adabasic/identity/recovery_vault_fc05.abas"),
-        ],
+    updates.append(
+        (
+            site / "adabasic.html",
+            render_example_stack(
+                site / "adabasic.html",
+                [
+                    example_block("fc01", "adabasic", "examples/adabasic/identity/vesting_fc01.abas"),
+                    example_block("fc03", "adabasic", "examples/adabasic/identity/multisig_fc03.abas"),
+                    example_block("fc05", "adabasic", "examples/adabasic/identity/recovery_vault_fc05.abas"),
+                ],
+            ),
+        )
     )
-    replace_example_stack(
-        site / "karda.html",
-        [
-            example_block("fc03", "karda", "examples/family/contracts/FC03-multisig-threshold/karda/port.karda"),
-            example_block("showcase", "karda", "examples/karda/array_showcase.karda"),
-            example_block("fc00", "karda", "examples/family/contracts/FC00-always-accept/karda/port.karda"),
-        ],
+    updates.append(
+        (
+            site / "karda.html",
+            render_example_stack(
+                site / "karda.html",
+                [
+                    example_block("fc03", "karda", "examples/family/contracts/FC03-multisig-threshold/karda/port.karda"),
+                    example_block("showcase", "karda", "examples/karda/vault_s3_cancel.karda"),
+                    example_block("fc00", "karda", "examples/family/contracts/FC00-always-accept/karda/port.karda"),
+                ],
+            ),
+        )
     )
-    replace_example_stack(
-        site / "cardalog.html",
-        [
-            example_block("fc03", "cardalog", "src/cardalog/fc03_live_plan.ml"),
-            example_block("fc01", "cardalog", "src/cardalog/fc01_live_plan.ml"),
-            example_block("fc05", "cardalog", "src/cardalog/fc05_dispatch_plan.ml"),
-        ],
+    updates.append(
+        (
+            site / "cardalog.html",
+            render_example_stack(
+                site / "cardalog.html",
+                [
+                    example_block("fc03", "cardalog", "src/cardalog/fc03_live_plan.ml"),
+                    example_block("fc01", "cardalog", "src/cardalog/fc01_live_plan.ml"),
+                    example_block("fc05", "cardalog", "src/cardalog/fc05_dispatch_plan.ml"),
+                ],
+            ),
+        )
     )
     index = site / "index.html"
     html = index.read_text(encoding="utf-8")
@@ -648,8 +672,8 @@ def refresh_static_pages() -> None:
             count=1,
             flags=re.S,
         )
-    index.write_text(html, encoding="utf-8")
-    print("updated language pages + index from tracked binding samples")
+    updates.append((index, html))
+    return updates
 
 
 def main() -> int:
@@ -658,13 +682,19 @@ def main() -> int:
         raise SystemExit("no family contracts found")
     html = DEST.read_text(encoding="utf-8")
     new_html = rewrite_html(html, contracts, source_files, date.today().isoformat())
-    DEST.write_text(new_html, encoding="utf-8")
     ported = sum(1 for c in contracts if c["status"] == "ported")
+    # DEF-G-02: compute every page (portfolio + language pages + index)
+    # before writing any of them — a late failure must not leave a
+    # half-updated site.
+    page_updates = refresh_static_pages()
+    DEST.write_text(new_html, encoding="utf-8")
+    for page, page_html in page_updates:
+        page.write_text(page_html, encoding="utf-8")
     print(
         f"wrote {DEST.relative_to(ROOT)}: {len(contracts)} contracts, "
         f"{source_files} samples, {ported}/{len(contracts)} five-port families"
     )
-    refresh_static_pages()
+    print("updated language pages + index from tracked binding samples")
     return 0
 
 
