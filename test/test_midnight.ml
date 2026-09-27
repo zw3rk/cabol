@@ -63269,6 +63269,56 @@ let defect_remediation_e1_tests =
     >:: test_defect_e13_compile_template_glued_placeholder_substituted;
   ]
 
+(* DEF-E-15: a promotion that fails part-way must roll back the circuits it
+   already promoted. Pre-fix, only the failing circuit's text artifact was
+   removed, so earlier circuits stayed in direct-zkir/official/ and the next
+   compile refused with official-irsource-promotion-destination-exists on
+   its own leftovers. *)
+let test_defect_e15_partial_promotion_rolls_back _ =
+  let out_dir = make_temp_dir "cabol_midnight_defect_e15_promotion" in
+  let candidate_dir = Filename.concat out_dir "direct-zkir/official-text" in
+  Unix.mkdir (Filename.concat out_dir "direct-zkir") 0o755;
+  Unix.mkdir candidate_dir 0o755;
+  let candidate name = Filename.concat candidate_dir name in
+  write_text_file (candidate "a.ir-source-v2.zkir") "circuit a text\n";
+  write_text_file (candidate "a.ir-source-v2.zkir.map.json") {|{"a":1}|};
+  write_text_file (candidate "b.ir-source-v2.zkir") "circuit b text\n";
+  (* Circuit b's candidate map is a directory: promotion preflight accepts it
+     (Sys.file_exists is true for directories) but the atomic copy fails when
+     reading it, after circuit a has already been promoted. *)
+  Unix.mkdir (candidate "b.ir-source-v2.zkir.map.json") 0o755;
+  let request () =
+    Cabol_midnight.Backend.official_serializer_promote_validated_ir_source
+      ~requested_official:true ~output_dir:out_dir
+      ~external_validation:
+        (`Assoc [ ("externalValidationSucceeded", `Bool true) ])
+      (`Assoc
+        [ ( "officialIrSourceJsonCandidateCircuits",
+            `List [ `String "a"; `String "b" ] ) ])
+  in
+  let first = request () in
+  assert_equal ~msg:"E-15 partial promotion reports promotion-failed"
+    "promotion-failed" first.promotion_status;
+  assert_contains
+    "E-15 partial promotion names the write failure"
+    "official-irsource-promotion-write-failed:"
+    (String.concat "\n" first.promotion_failures);
+  assert_equal
+    ~msg:"E-15 no official artifacts are left behind after the failure"
+    []
+    (Cabol_midnight.Backend.official_direct_existing_artifacts
+       ~output_dir:out_dir);
+  (* Repair circuit b and retry: the retry must not be wedged by its own
+     earlier leftovers. *)
+  Unix.rmdir (candidate "b.ir-source-v2.zkir.map.json");
+  write_text_file (candidate "b.ir-source-v2.zkir.map.json") {|{"b":2}|};
+  let second = request () in
+  assert_equal ~msg:"E-15 retry after rollback promotes successfully"
+    "promotion-succeeded" second.promotion_status;
+  assert_bool
+    "E-15 retry reports both circuits promoted"
+    (List.length second.promotion_promoted_paths = 4)
+
 let defect_remediation_e2_tests =
   [
     "E-14 verifier output verdicts come from the parse only"
@@ -63277,6 +63327,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e14_proof_output_verdicts;
     "E-14 replay input verdicts come from the parse only"
     >:: test_defect_e14_replay_input_verdicts;
+    "E-15 partial promotion rolls back promoted circuits"
+    >:: test_defect_e15_partial_promotion_rolls_back;
   ]
 
 let suite =

@@ -4382,6 +4382,12 @@ let official_serializer_promote_validated_ir_source ~requested_official
       no_promotion "promotion-failed" preflight_failures
         "CABOL could not promote official IrSource artifacts because promotion preflight failed."
     else
+      (* DEF-E-15: track every official artifact this promotion writes. The
+         per-circuit rollback in promote_one covers only the failing circuit;
+         without the full list, circuits promoted before the failure stay on
+         disk and wedge the next compile's preflight with
+         official-irsource-promotion-destination-exists. *)
+      let promoted_paths_ref = ref [] in
       let promote_one
           ( circuit,
             source_candidate,
@@ -4403,6 +4409,8 @@ let official_serializer_promote_validated_ir_source ~requested_official
             remove_file_if_exists full_text_zkir;
             raise exn
         in
+        promoted_paths_ref :=
+          full_text_zkir :: full_source_map_output :: !promoted_paths_ref;
         let text_digest = Digest.string text_content |> Digest.to_hex in
         let map_digest = Digest.string map_content |> Digest.to_hex in
         `Assoc
@@ -4474,6 +4482,9 @@ let official_serializer_promote_validated_ir_source ~requested_official
           promotion_json = json;
         }
       with exn ->
+        (* DEF-E-15: roll back every circuit promoted before the failure so a
+           retried compile is not blocked by its own preflight. *)
+        List.iter remove_file_if_exists !promoted_paths_ref;
         no_promotion "promotion-failed"
           [ "official-irsource-promotion-write-failed:" ^ Printexc.to_string exn ]
           "CABOL could not promote official IrSource artifacts because writing an official artifact failed."
