@@ -240,7 +240,13 @@ let rewrite_aliases env compact =
     if i >= len then ()
     else
       let ch = compact.[i] in
-      if ch = '"' then loop (copy_string i)
+      if ch = '"' then (
+        (* DEF-E-10: copy the opening quote, then copy the string body
+           verbatim (escape-aware) so identifiers inside string literals are
+           never alias-rewritten. copy_string returns the index just after
+           the closing quote. *)
+        Buffer.add_char buf '"';
+        loop (copy_string (i + 1)))
       else if is_ident_start ch then
         let j = ref (i + 1) in
         while !j < len && is_ident_char compact.[!j] do
