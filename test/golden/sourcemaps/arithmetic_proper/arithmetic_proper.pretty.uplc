@@ -36,49 +36,51 @@
                                                                               [(lam v3_shape_tag_equal_43_1944
                                                                                 (force [(force (builtin ifThenElse)) v3_shape_tag_equal_43_1944 (delay [(lam v3_si_fields_1945
                                                                                     [(lam v3_shape_tail_35_1946
-                                                                                      [(lam v3_shape_tail_36_1948
-                                                                                        [(lam v3_maybeDatum_1949
-                                                                                          [(lam v3_shape_is_null_37_1950
-                                                                                            (force [(force (builtin ifThenElse)) v3_shape_is_null_37_1950 (delay [(lam v3_md_pair_1951
-                                                                                                [(lam v3_md_tag_1952
-                                                                                                  [(lam v3_shape_tag_equal_30_1953
-                                                                                                    (force [(force (builtin ifThenElse)) v3_shape_tag_equal_30_1953 (delay [(lam v3_md_fields_1954
-                                                                                                        [(lam v3_shape_tail_25_1955
-                                                                                                          [(lam CALCULATION_DATUM_1956
-                                                                                                            [(lam v3_shape_is_null_26_1957
-                                                                                                              (force [(force (builtin ifThenElse)) v3_shape_is_null_26_1957 (delay (force [(force (builtin ifThenElse)) [(lam x_1_1958
-                                                                                                                    [(lam y_2_1970
-                                                                                                                      [(lam x_1_int_5_1971
-                                                                                                                        [(builtin lessThanInteger) x_1_int_5_1971 y_2_1970])
-                                                                                                                        [(builtin unIData) x_1_1958]])
-                                                                                                                      [(lam x_8_1959
-                                                                                                                        [(lam y_9_1967
-                                                                                                                          [(lam x_8_int_11_1968
-                                                                                                                            [(builtin addInteger) x_8_int_11_1968 y_9_1967])
-                                                                                                                            [(builtin unIData) x_8_1959]])
-                                                                                                                          [(lam x_14_1965
-                                                                                                                            [(builtin divideInteger) x_14_1965 (con integer 100)])
-                                                                                                                            [(lam x_18_1960
-                                                                                                                              [(lam y_19_1961
-                                                                                                                                [(lam x_18_int_21_1962
-                                                                                                                                  [(lam y_19_int_22_1963
-                                                                                                                                    [(builtin multiplyInteger) x_18_int_21_1962 y_19_int_22_1963])
-                                                                                                                                    [(builtin unIData) y_19_1961]])
-                                                                                                                                  [(builtin unIData) x_18_1960]])
-                                                                                                                                [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CALCULATION_DATUM_1956]]]]])
-                                                                                                                              [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CALCULATION_DATUM_1956]]]]]])
-                                                                                                                        [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CALCULATION_DATUM_1956]]]]])
-                                                                                                                    [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CALCULATION_REDEEMER_1917]]]] (delay (error)) (delay (con unit ()))])) (delay (error))]))
-                                                                                                              [(force (builtin nullList)) v3_shape_tail_25_1955]])
-                                                                                                            [(force (builtin headList)) v3_md_fields_1954]])
-                                                                                                          [(force (builtin tailList)) v3_md_fields_1954]])
-                                                                                                        [(force (force (builtin sndPair))) v3_md_pair_1951]]) (delay (error))]))
-                                                                                                    [(builtin equalsInteger) v3_md_tag_1952 (con integer 0)]])
-                                                                                                  [(force (force (builtin fstPair))) v3_md_pair_1951]])
-                                                                                                [(builtin unConstrData) v3_maybeDatum_1949]]) (delay (error))]))
-                                                                                            [(force (builtin nullList)) v3_shape_tail_36_1948]])
-                                                                                          [(force (builtin headList)) v3_shape_tail_35_1946]])
-                                                                                        [(force (builtin tailList)) v3_shape_tail_35_1946]])
+                                                                                      [(lam CURRENT_SPENDING_UTXO_1947
+                                                                                        [(lam v3_shape_tail_36_1948
+                                                                                          [(lam v3_maybeDatum_1949
+                                                                                            [(lam v3_shape_is_null_37_1950
+                                                                                              (force [(force (builtin ifThenElse)) v3_shape_is_null_37_1950 (delay [(lam v3_md_pair_1951
+                                                                                                  [(lam v3_md_tag_1952
+                                                                                                    [(lam v3_shape_tag_equal_30_1953
+                                                                                                      (force [(force (builtin ifThenElse)) v3_shape_tag_equal_30_1953 (delay [(lam v3_md_fields_1954
+                                                                                                          [(lam v3_shape_tail_25_1955
+                                                                                                            [(lam CALCULATION_DATUM_1956
+                                                                                                              [(lam v3_shape_is_null_26_1957
+                                                                                                                (force [(force (builtin ifThenElse)) v3_shape_is_null_26_1957 (delay (force [(force (builtin ifThenElse)) [(lam x_1_1958
+                                                                                                                      [(lam y_2_1970
+                                                                                                                        [(lam x_1_int_5_1971
+                                                                                                                          [(builtin lessThanInteger) x_1_int_5_1971 y_2_1970])
+                                                                                                                          [(builtin unIData) x_1_1958]])
+                                                                                                                        [(lam x_8_1959
+                                                                                                                          [(lam y_9_1967
+                                                                                                                            [(lam x_8_int_11_1968
+                                                                                                                              [(builtin addInteger) x_8_int_11_1968 y_9_1967])
+                                                                                                                              [(builtin unIData) x_8_1959]])
+                                                                                                                            [(lam x_14_1965
+                                                                                                                              [(builtin quotientInteger) x_14_1965 (con integer 100)])
+                                                                                                                              [(lam x_18_1960
+                                                                                                                                [(lam y_19_1961
+                                                                                                                                  [(lam x_18_int_21_1962
+                                                                                                                                    [(lam y_19_int_22_1963
+                                                                                                                                      [(builtin multiplyInteger) x_18_int_21_1962 y_19_int_22_1963])
+                                                                                                                                      [(builtin unIData) y_19_1961]])
+                                                                                                                                    [(builtin unIData) x_18_1960]])
+                                                                                                                                  [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CALCULATION_DATUM_1956]]]]])
+                                                                                                                                [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CALCULATION_DATUM_1956]]]]]])
+                                                                                                                          [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CALCULATION_DATUM_1956]]]]])
+                                                                                                                      [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CALCULATION_REDEEMER_1917]]]] (delay (error)) (delay (con unit ()))])) (delay (error))]))
+                                                                                                                [(force (builtin nullList)) v3_shape_tail_25_1955]])
+                                                                                                              [(force (builtin headList)) v3_md_fields_1954]])
+                                                                                                            [(force (builtin tailList)) v3_md_fields_1954]])
+                                                                                                          [(force (force (builtin sndPair))) v3_md_pair_1951]]) (delay (error))]))
+                                                                                                      [(builtin equalsInteger) v3_md_tag_1952 (con integer 0)]])
+                                                                                                    [(force (force (builtin fstPair))) v3_md_pair_1951]])
+                                                                                                  [(builtin unConstrData) v3_maybeDatum_1949]]) (delay (error))]))
+                                                                                              [(force (builtin nullList)) v3_shape_tail_36_1948]])
+                                                                                            [(force (builtin headList)) v3_shape_tail_35_1946]])
+                                                                                          [(force (builtin tailList)) v3_shape_tail_35_1946]])
+                                                                                        [(force (builtin headList)) v3_si_fields_1945]])
                                                                                       [(force (builtin tailList)) v3_si_fields_1945]])
                                                                                     [(force (force (builtin sndPair))) v3_si_pair_1942]]) (delay (error))]))
                                                                                 [(builtin equalsInteger) v3_si_tag_1943 (con integer 1)]])
