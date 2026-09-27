@@ -386,8 +386,16 @@ let rec eliminate_dead_bindings = function
         Apply (Lambda (name, body'), arg')
       else if contains_error arg' then
         Apply (Lambda (name, body'), arg')  (* Keep: arg has intentional error paths *)
+      else if not (is_total arg') then
+        (* DEF-A-03 / decision D-2: an arg with no literal [Error] node can
+           still fail at runtime (unConstrData on attacker-controlled Data,
+           headList [], divideInteger x 0 — anything hitting
+           [builtin_may_fail]). Dropping the binding would turn an
+           unconditional rejection into an acceptance. Keep unless the arg
+           is provably total. *)
+        Apply (Lambda (name, body'), arg')
       else
-        body'  (* x unused, arg has no error paths — safe to drop *)
+        body'  (* x unused, arg is total — safe to drop *)
   | Apply (f, x) ->
       Apply (eliminate_dead_bindings f, eliminate_dead_bindings x)
   | Lambda (name, body) ->

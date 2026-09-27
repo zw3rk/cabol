@@ -123,3 +123,8 @@
  (modules reg_A2_validate_forced_builtins)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser
             ounit2 str))
+
+(test
+ (name reg_A3_dead_binding_totality)
+ (modules reg_A3_dead_binding_totality)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))
