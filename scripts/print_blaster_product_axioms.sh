@@ -36,6 +36,10 @@ import CabolBlaster.Obligations
 -- Product final theorem
 #print axioms ${thm}
 LEAN
+  # DEF-G-06: capture the guarded subshell's exit status instead of letting
+  # errexit kill the script before the `lake env lean` fallback and the
+  # diagnostics can run.
+  local rc=0
   (
     cd "$workdir"
     set +e
@@ -43,8 +47,7 @@ LEAN
     rc=$?
     set -e
     exit $rc
-  ) >"$log" 2>&1
-  local rc=$?
+  ) >"$log" 2>&1 || rc=$?
   if ! grep -qE "depends on axioms" "$log"; then
     # try lake env lean path as fallback
     (
