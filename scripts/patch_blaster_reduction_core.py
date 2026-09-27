@@ -20,6 +20,16 @@ def die(msg: str) -> None:
 
 
 def write_utils(p: Path) -> None:
+    # DEF-G-03: this helper replaces the WHOLE file. That is only legitimate
+    # for a fresh/empty stub or a file already holding our own namespace
+    # (placement repair); refuse to clobber unrecognized content.
+    if p.is_file():
+        existing = p.read_text()
+        if existing.strip() and "tryCatchSome" not in existing:
+            die(
+                f"{p}: exists with unrecognized content (no tryCatchSome); "
+                "refusing to overwrite the whole file"
+            )
     p.write_text(
         """namespace PlutusCore.UPLC.BuiltinFunctions.Utils
 
@@ -47,10 +57,15 @@ end PlutusCore.UPLC.BuiltinFunctions.Utils
 def patch_list_lemmas(text: str) -> str:
     if "theorem headList_cons" in text and "headList (x :: xs)" in text:
         return text
-    if not text.rstrip().endswith("end PlutusCore.List"):
-        if "end PlutusCore.List" not in text:
-            die("List/Lemmas.lean: missing end")
-    idx = text.rfind("end PlutusCore.List")
+    # DEF-G-03: anchor on the exact 'end PlutusCore.List' LINE (a trailing
+    # 'end PlutusCore.List.Tail' must not match) and keep everything from the
+    # marker line on — the old text[:idx] + "end PlutusCore.List\n" form
+    # silently truncated any content that followed the last end marker.
+    marker = "\nend PlutusCore.List\n"
+    idx = text.rfind(marker)
+    if idx < 0:
+        die("List/Lemmas.lean: no 'end PlutusCore.List' line found")
+    insert_at = idx + 1  # the leading newline stays with the preceding text
     insert = """
 /-! ## CABOL residual bridges: PLC headList/tailList/nullList (not List.head?) -/
 
@@ -72,7 +87,7 @@ def patch_list_lemmas(text: str) -> str:
     nullList (x :: xs) = false := rfl
 
 """
-    return text[:idx] + insert + "end PlutusCore.List\n"
+    return text[:insert_at] + insert + text[insert_at:]
 
 
 def patch_cek(text: str) -> str:

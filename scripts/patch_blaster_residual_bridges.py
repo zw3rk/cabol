@@ -149,18 +149,20 @@ open CardanoLedgerApi.IsData.Class (IsData mkDataConstr)
 def patch_data_lemmas(text: str) -> str:
     if MARKER in text and "equalsData_true_iff" in text:
         return text
-    if not text.rstrip().endswith("end PlutusCore.Data"):
-        # allow trailing newline variants
-        if "end PlutusCore.Data" not in text:
-            die("Data/Lemmas.lean: missing end PlutusCore.Data")
-    # Insert before final end
-    idx = text.rfind("end PlutusCore.Data")
+    # DEF-G-03: anchor on the exact 'end PlutusCore.Data' LINE (a trailing
+    # 'end PlutusCore.Data.Extra' must not match), insert the bridges before
+    # it, and keep everything from the marker line on — the old
+    # text[:idx] + "\nend PlutusCore.Data\n" form silently truncated any
+    # content that followed the last end marker.
+    marker = "\nend PlutusCore.Data\n"
+    idx = text.rfind(marker)
     if idx < 0:
-        die("Data/Lemmas.lean: end marker not found")
+        die("Data/Lemmas.lean: no 'end PlutusCore.Data' line found")
+    insert_at = idx + 1  # the leading newline stays with the preceding text
     body = DATA_BRIDGE_APPEND
     # DATA_BRIDGE_APPEND includes its own end — strip outer end from insert
     body = body.replace("\nend PlutusCore.Data\n", "\n")
-    return text[:idx] + body + "\nend PlutusCore.Data\n"
+    return text[:insert_at] + body + text[insert_at:]
 
 
 def patch_isdata_class(text: str) -> str:
@@ -175,11 +177,14 @@ def patch_isdata_class(text: str) -> str:
             )
         else:
             text = "import PlutusCore.Data.Lemmas\n" + text
-    idx = text.rfind("end CardanoLedgerApi.IsData.Class")
+    # DEF-G-03: exact-line anchor + tail preservation (see patch_data_lemmas).
+    marker = "\nend CardanoLedgerApi.IsData.Class\n"
+    idx = text.rfind(marker)
     if idx < 0:
-        die("IsData/Class.lean: end marker not found")
+        die("IsData/Class.lean: no 'end CardanoLedgerApi.IsData.Class' line found")
+    insert_at = idx + 1
     body = ISDATA_INJ_APPEND.replace("\nend CardanoLedgerApi.IsData.Class\n", "\n")
-    return text[:idx] + body + "\nend CardanoLedgerApi.IsData.Class\n"
+    return text[:insert_at] + body + text[insert_at:]
 
 
 def patch_v3_contexts(text: str) -> str:
@@ -201,11 +206,19 @@ def patch_v3_contexts(text: str) -> str:
         die("V3/Contexts.lean: ScriptContext IsData instance anchor not found")
     # Only land the unConstrData composition bridge (no sorry injectivity theorem).
     if "import PlutusCore.Data.Lemmas" not in text:
-        text = text.replace(
+        # DEF-G-03: a silent no-op here landed a bridge whose import was
+        # missing — the file only failed later, in the Lean build.
+        patched = text.replace(
             "import PlutusCore\n",
             "import PlutusCore\nimport PlutusCore.Data.Lemmas\n",
             1,
         )
+        if patched == text:
+            die(
+                "V3/Contexts.lean: no 'import PlutusCore' line to anchor the "
+                "import PlutusCore.Data.Lemmas insertion; add the import manually"
+            )
+        text = patched
     bridge = f"""
 /-! ## {MARKER}: UnConstrData ∘ toData for ScriptContext -/
 
