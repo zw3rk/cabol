@@ -43746,8 +43746,8 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
       ~proof_circuits:[ "post_message"; "clear_message" ]
       ir
   in
-  assert_contains "mixed bulletin comparison stays byte-comparison ready"
-    {|"status": "ready-for-byte-comparison"|} mixed;
+  assert_contains "mixed bulletin comparison surfaces byte mismatch at top status"
+    {|"status": "byte-mismatch-present"|} mixed;
   assert_contains "mixed bulletin comparison keeps byte comparison available"
     {|"byteComparisonAvailable": true|} mixed;
   assert_contains "mixed bulletin comparison records a byte match"
@@ -63747,6 +63747,58 @@ END CONTRACT PLAN-UINT-ARITH-GENERIC.
     {|"allExpressionsSupported": true|}
     direct_plan
 
+(* DEF-E-22: the top-level comparison status derived only from
+   comparisonState (pipeline position), so a circuit whose byte comparison
+   had already run and FAILED still left the summary at
+   ready-for-byte-comparison. A recorded byte mismatch now takes
+   precedence: status byte-mismatch-present. *)
+let test_defect_e22_top_status_surfaces_byte_mismatch _ =
+  let program = parse_pure_hash_commitment () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let root = make_temp_dir "cabol_midnight_defect_e22_top_status" in
+  let out_dir = Filename.concat root "out" in
+  let managed_dir = Filename.concat root "managed" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:out_dir program
+  |> ignore;
+  let direct_artifact_text =
+    read_file
+      (Filename.concat out_dir "direct-zkir/raw-artifact/commit.zkir.experimental")
+  in
+  Unix.mkdir managed_dir 0o755;
+  Unix.mkdir (Filename.concat managed_dir "zkir") 0o755;
+  Unix.mkdir (Filename.concat managed_dir "keys") 0o755;
+  let render () =
+    Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~managed_reference_root:managed_dir
+      ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
+      ~proof_circuits:[ "commit" ] ir
+  in
+  write_text_file (Filename.concat managed_dir "zkir/commit.zkir")
+    direct_artifact_text;
+  write_text_file (Filename.concat managed_dir "zkir/commit.bzkir")
+    "fake-binary-zkir\n";
+  write_text_file (Filename.concat managed_dir "keys/commit.prover")
+    "fake-prover-key\n";
+  write_text_file (Filename.concat managed_dir "keys/commit.verifier")
+    "fake-verifier-key\n";
+  let matched = render () in
+  assert_contains "E-22 matching bytes stay ready-for-byte-comparison"
+    {|"status": "ready-for-byte-comparison"|} matched;
+  write_text_file (Filename.concat managed_dir "zkir/commit.zkir")
+    "different-managed-zkir\n";
+  let mismatched = render () in
+  assert_contains
+    "E-22 byte mismatch becomes the top-level status"
+    {|"status": "byte-mismatch-present"|} mismatched;
+  assert_contains
+    "E-22 the row still records its pipeline position"
+    {|"comparisonState": "ready-for-byte-comparison"|} mismatched;
+  assert_contains
+    "E-22 the row still records the mismatch verdict"
+    {|"comparisonResult": "byte-mismatch"|} mismatched
+
 let defect_remediation_e2_tests =
   [
     "E-14 verifier output verdicts come from the parse only"
@@ -63771,6 +63823,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e21_data_constr_plan_matches_emit;
     "E-21 plan reports generic uint arithmetic emit refusal"
     >:: test_defect_e21_plan_reports_generic_uint_arithmetic_refusal;
+    "E-22 top status surfaces byte mismatch"
+    >:: test_defect_e22_top_status_surfaces_byte_mismatch;
   ]
 
 let suite =

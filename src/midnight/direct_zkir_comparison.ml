@@ -1695,12 +1695,28 @@ let top_status circuit_rows eligible_names =
          | _ -> None)
          | _ -> None)
   in
+  (* DEF-E-22: the top-level status used to derive only from
+     comparisonState (pipeline position), so a circuit whose byte
+     comparison had already run and FAILED still left the summary at
+     ready-for-byte-comparison. A recorded byte mismatch is a verdict and
+     takes precedence over any pipeline position. *)
+  let has_byte_mismatch =
+    circuit_rows
+    |> List.exists (fun row ->
+           match row with
+           | `Assoc fields -> (
+               match List.assoc_opt "comparisonResult" fields with
+               | Some (`String "byte-mismatch") -> true
+               | _ -> false)
+           | _ -> false)
+  in
   let first_matching_state candidates =
     List.find_opt
       (fun status -> List.exists (String.equal status) states)
       candidates
   in
   if eligible_names = [] then "no-direct-eligible-circuits"
+  else if has_byte_mismatch then "byte-mismatch-present"
   else if List.exists (String.equal "ready-for-byte-comparison") states then
     "ready-for-byte-comparison"
   else if List.exists (String.equal "ready-for-runtime-comparison") states then
