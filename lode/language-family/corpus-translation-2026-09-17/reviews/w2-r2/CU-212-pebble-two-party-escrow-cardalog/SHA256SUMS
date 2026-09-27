@@ -1,0 +1,30 @@
+# SHA256SUMS — W2 round-2 (FINAL) senior re-review: CU-212-pebble-two-party-escrow x cardalog
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max
+# date: 2026-09-26; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f (verified: git cat-file -t -> commit)
+# repo HEAD at review time: 811403f2302c007aac0c33f40d6bf8dfb0af1e23  branch: integration/corpus-idiomatic-translation-20260917 (not switched)
+# verdict: ACCEPT   a6_confirmed: true   parse_clean_confirmed: false   coverage: accepted-pending-route
+# All hashes computed this session with: shasum -a 256 <path>
+#
+## revised artifact under review (NOT modified by this review; working-tree bytes == committed bytes == the ask's pin)
+ac62d1e7f31f98ab7ea52f1d91b123272d22dfdee0ae0d341b5d8e0d33592a2e  examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.clog
+## unit companions (audited as claims, none credited as proof — NOT modified)
+0bf78d0314c67faf4d2c67eef5c4d7a9b9be014b1b7a934e1154b9e332307060  examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/SOURCE.md
+64491fef7c3c7f25ecebd976e604324c355e182fdeaf5e380f1fdbe0bb37d26b  examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/LIMITATIONS.md
+3aca9b951bb43aa029b954695308241a64f1683ad5eba1b11989b3c5467ab34b  examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/VERIFICATION.md
+## corpus source of record + F-3 ground (READ ONLY, never executed, never written; 0 corpus files modified this session)
+01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/examples/two-party-escrow/src/index.pebble
+ae8a2c3d28781a1f255c9e22dc94525e00e03839547ffebd715f8498f429c78a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/packages/pebble/src/compiler/tir/program/stdScope/prelude/preludeTypesSrc.ts
+## ledger read (read only — F-2 verification) and substrate evidence (read only — recover-leg citation)
+a2c67859f3c6af263f4a4a829c9c01c6c63d2907dded5244e97065da944f98dc  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+a0990794b6fd7de32b80bde62bee928307c85739918962dc90b4c443b28cd27d  src/cardalog/residual_sc_narrowing.ml
+## locked exemplar / style authorities / rubric (read only)
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+## canonical FC example + precedent artifact re-spot-checked this session (read only)
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+116b4f2ac9c3c99740df97fbcd6d58e408cd0940c542fc65a7bebcb42e3777a2  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.clog
+## round-1 dossier (read in full; its artifact pin 2801c959... corresponds to commit 908fdbacc's bytes, the diff base)
+af1e3807c25f1ca5109355e8f83c3d5fbffa6dd84c330b7011011fa72ecfedab  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-212-pebble-two-party-escrow-cardalog/REVIEW.md
+dcfd15b82d90c2c75d4d31c1e7283bbe206c72f0841c10c96a303bc8e6aac64d  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-212-pebble-two-party-escrow-cardalog/SHA256SUMS

@@ -1,0 +1,14 @@
+874e3009c8684ad7ef84ce217e9a068a113f2d3e0fa845e83622054e332c7352  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.cabol
+8aa23a67616c97d461af9fc679bc3f8bd3c49be99cbe087d02a98b3214e4adb6  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/SOURCE.md
+1acf123b95866c973b3d0583722301cc5a02fac0d3ddd672445beb7efdc15643  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/LIMITATIONS.md
+e3bd8dcccf74425036152228aee92c0c3102ae7d1be4b69fbd0aa9b0b0837ff1  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/VERIFICATION.md
+90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Escrow.hs
+9e3da7bcb27794ea9ae0da12b3922b0ef0c31b3614298f4c812a20b4aab69b35  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+c5b9fd548254b83c7441fcbf7944fd46239d30b3c8c01fc3433c16460b48e1b6  examples/family/contracts/FC03-multisig-threshold/cabol/ref.cabol
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+35d078cf83ceb065d233460184263a7a758f7bf69766a49ba62531d8785ee3a2  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.cabol
+7604b6df4cbda39ee2f962730088eeac199cad4cfb74c649bdb82677bb4359d4  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-089-validity-range-handling-cabol/REVIEW.md
+d2a8a5ad77b52800804ee37ebaf5e764409befa096fc5ea62f1a1ebbf6248a35  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-138-plutus-apps-use-case-escrow-cabol/REVIEW.md

@@ -1,0 +1,17 @@
+c193e5ff0d20d2a3d0c355d21a274fd25d67c1f0e29ab698d672745027cd0985  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.cabol
+8980672abeb9841547ea5b79a0cb703bd6fa997fcd00d3122d87fd45b9e06c4b  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/SOURCE.md
+c09397ee6b7b240ea015b771b343e1e12989f06fc1c7af772e6721cb2e1f33d1  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/LIMITATIONS.md
+4c4d3f1a510e276b669dccc9eea2536778d52c87d6ca38bedbf528d3c1fb39bc  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md
+f9a6a00008af68cc596f7b50d10437e3913cb9619a000405c3ffa82b5f13ca1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+ba7ea0dd7013cdad9edc83e4b1ea7d3775d3eb995a46b3bf51a3f88f203aa237  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol
+dceeddf560f24addec3ca1472a347394384c07c4b7c2fd0b75eda64f55a425c1  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.cabol
+64cd4f159c6a2208e947283df21ffac1cc742f4f8b90a64d0d59907d40d88a73  src/cps/transform.ml
+a2c67859f3c6af263f4a4a829c9c01c6c63d2907dded5244e97065da944f98dc  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/bet/fullstack/scalus/BettingValidator.scala
+1ed25168a00144de8307c0aea573cf0078036be3f050e338d573491198c40db2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala

@@ -1,0 +1,8 @@
+0e61136840b06c77fee098b7c8b47e941ed37f63304b34d116caf788115272e9  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.karda
+c9362a711fd341c75381ffe30b30f0a5a5e4241e72ece91f93ecef8fddb16314  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/SOURCE.md
+ee93e74ec0dacc1832ef9544d5be513e4b0997e494d84e324bac5a781d4b87dc  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/LIMITATIONS.md
+002a9c32829480071d07c503c437197accf97ea30589381ac194937cd3a142d8  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/VERIFICATION.md
+e2b7fd91fd17c1ab0f85e146def6aaf11e111a909935bb18bdc47fb3cf13d105  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-012-cardano-foundation-template-crowdfund-sc-karda/REVIEW.md
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/crowdfund/fullstack/scalus/Crowdfunding.scala
