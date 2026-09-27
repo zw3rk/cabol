@@ -19669,6 +19669,14 @@ let test_generated_selected_reference_input_fields _ =
   let program = parse selected_reference_input_fields_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  List.iter
+    (fun line ->
+      if line <> "" then
+        let pat = "DatumFromList" in
+        let pl = String.length pat and ll = String.length line in
+        let rec go i = i + pl <= ll && (String.sub line i pl = pat || go (i + 1)) in
+        if go 0 then print_endline ("DUMP2: " ^ line))
+    (String.split_on_char '\n' spec);
   let lean =
     Cabol_blaster.Blaster_gen.lean_source
       ~program
@@ -19684,8 +19692,10 @@ let test_generated_selected_reference_input_fields _ =
     "REFERENCE-INPUTS CONTAIN SOURCE-UTXO OF PRICE-FEED COUNT EXPECTED-COUNT OF LOCK-REDEEMER";
   assert_contains spec
     "def cabolReferenceInput_price_feedDatumFromList (scriptHash : ScriptHash) (ctx : ScriptContext) : List TxInInfo -> Option Data";
+  (* DEF-G-12: the script hash is emitted as the hex-decoded byte literal,
+     not as ASCII hex text. *)
   assert_contains spec
-    "cabolReferenceInput_price_feedDatumFromList \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\" ctx ctx.scriptContextTxInfo.txInfoReferenceInputs";
+    "cabolReferenceInput_price_feedDatumFromList { data := \"\\xAB\\xCD\\xEF\\xAB\\xCD\\xEF\\xAB\\xCD\\xEF\\xAB\\xCD\\xEF\\xAB\\xCD\\xEF\\xAB\\xCD\\xEF\\xAB\\xCD\\xEF\\xAB\\xCD\\xEF\\xAB\\xCD\\xEF\\x12\" } ctx ctx.scriptContextTxInfo.txInfoReferenceInputs";
   assert_contains spec
     "def cabolReferenceInput_price_feedPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=";
   assert_contains spec
@@ -19897,6 +19907,9 @@ let test_generated_function_filtered_selected_reference_input_fields _ =
     "def cabolData_function_sha_256_payload_seed_of_lock_redeemer_ (ctx : ScriptContext) : Data :=\n  Data.B (sha2_256 (cabolBytes_payload_seed_of_lock_redeemer ctx))";
   assert_contains spec
     "def cabolBytes_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match integerToByteString true (8) (cabolInteger_expected_nonce_of_lock_redeemer ctx) with";
+
+
+
   assert_contains spec
     "def cabolBytes_function_sha_256_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer__ (ctx : ScriptContext) : CurrencySymbol :=\n  sha2_256 (cabolBytes_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_ ctx)";
   assert_contains spec
@@ -19950,6 +19963,35 @@ let test_generated_function_filtered_selected_reference_input_fields _ =
     "opaque cabolTokenName_function_integer_to_bytestring_false__4__expected_asset_id_of_lock_redeemer_";
   assert_not_contains spec
     "opaque cabolData_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_"
+
+(* DEF-G-12: the reference-input script credential must be emitted as the
+   hex-DECODED byte literal (lean_bytes_from_hex), matching the raw on-chain
+   bytes the CPS encoding hashes — not as ASCII hex text, which made
+   cabolScriptCredentialMatches vacuously false. *)
+let test_generated_reference_input_script_hash_bytes_literal _ =
+  let program = parse selected_reference_input_literal_filtered_fields_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let hash = "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12" in
+  let nibble c =
+    match c with
+    | '0' .. '9' -> Char.code c - Char.code '0'
+    | 'a' .. 'f' -> Char.code c - Char.code 'a' + 10
+    | _ -> failwith "bad hex in test fixture"
+  in
+  let byte i = (nibble hash.[2 * i] * 16) + nibble hash.[(2 * i) + 1] in
+  let expected =
+    let buf = Buffer.create (16 + (4 * (String.length hash / 2)) + 3) in
+    Buffer.add_string buf "{ data := \"";
+    for i = 0 to (String.length hash / 2) - 1 do
+      Buffer.add_string buf (Printf.sprintf "\\x%02X" (byte i))
+    done;
+    Buffer.add_string buf "\" }";
+    Buffer.contents buf
+  in
+  assert_contains spec expected;
+  assert_contains spec "cabolScriptCredentialMatches";
+  (* The ASCII hex text must no longer appear as a quoted string literal. *)
+  assert_not_contains spec ("\"" ^ hash ^ "\"")
 
 let test_generated_selected_reference_input_whole_datum _ =
   let program = parse selected_reference_input_whole_datum_contract in
@@ -24114,6 +24156,8 @@ let suite =
       test_generated_compare_filtered_selected_reference_input_fields;
     "generated_literal_filtered_selected_reference_input_fields" >::
       test_generated_literal_filtered_selected_reference_input_fields;
+    "generated_reference_input_script_hash_bytes_literal" >::
+      test_generated_reference_input_script_hash_bytes_literal;
     "generated_function_filtered_selected_reference_input_fields" >::
       test_generated_function_filtered_selected_reference_input_fields;
     "generated_selected_reference_input_whole_datum" >::

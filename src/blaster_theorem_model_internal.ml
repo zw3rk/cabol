@@ -2105,10 +2105,15 @@ let selected_reference_input_filter_placeholders program =
   |> add_function_argument_placeholders
 
 let lean_script_hash_target program name = function
-  | ScriptHashLiteral hash -> lean_string hash
+  (* DEF-G-12: a script credential compares against raw on-chain bytes, so
+     the hex text must be emitted as a decoded byte literal
+     (lean_bytes_from_hex), not as ASCII text via lean_string — the old
+     form made cabolScriptCredentialMatches vacuously false. Malformed hex
+     fails loudly in hex_byte_values. *)
+  | ScriptHashLiteral hash -> lean_bytes_from_hex hash
   | ScriptHashBinding binding ->
       (match find_selected_script_hash program binding with
-       | Some hash -> lean_string hash
+       | Some hash -> lean_bytes_from_hex hash
        | None ->
            failwith
              (Printf.sprintf
