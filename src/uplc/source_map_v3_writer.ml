@@ -32,14 +32,22 @@ let clean_path path =
 
 (** Convert mappings to VLQ segments with delta encoding and names *)
 let mappings_to_segments_with_names mappings name_index source_index =
-  (* Sort mappings by position *)
-  let sorted_mappings = List.sort (fun m1 m2 ->
-    let line_cmp = compare m1.generated_pos.line m2.generated_pos.line in
-    if line_cmp = 0 then
-      compare m1.generated_pos.column m2.generated_pos.column
-    else
-      line_cmp
-  ) mappings in
+  (* Sort mappings by position. DEF-A-06: the old key was (line, column)
+     only under [List.sort], an UNSTABLE sort — mappings with equal keys
+     could reorder depending on the input permutation. Tiebreak on the
+     full mapping identity (source location, then name) so the encoding
+     is a function of the mapping set, not of its order. *)
+  let sort_key m =
+    ( m.generated_pos.line,
+      m.generated_pos.column,
+      m.source_loc.Cabol_common.Ast.filename,
+      m.source_loc.Cabol_common.Ast.line_start,
+      m.source_loc.Cabol_common.Ast.col_start,
+      m.name )
+  in
+  let sorted_mappings =
+    List.stable_sort (fun m1 m2 -> compare (sort_key m1) (sort_key m2)) mappings
+  in
   
   (* Group by line *)
   let rec group_by_line mappings current_line acc_lines acc_line =
@@ -89,62 +97,83 @@ let mappings_to_segments_with_names mappings name_index source_index =
     prev_name_idx = 0;
   } in
   
-  (* Convert each line group to segments *)
-  List.map (fun line_mappings ->
-    (* Reset column for each new line *)
-    state.prev_gen_col <- 0;
-    
-    List.map (fun m ->
-      let gen_col_delta = m.generated_pos.column - state.prev_gen_col in
-      
-      (* Check if this is a termination mapping (dummy location) *)
-      if m.source_loc = Cabol_common.Ast.dummy_loc then begin
-        (* Termination mapping - only emit column delta *)
-        state.prev_gen_col <- m.generated_pos.column;
-        [gen_col_delta]
-      end else begin
-        (* Regular mapping *)
-        (* Look up source file index *)
-        let source_idx =
-          match List.assoc_opt m.source_loc.Cabol_common.Ast.filename source_index with
-          | Some idx -> idx
-          | None ->
-              (* M14: [Not_found -> 0] silently attributed the mapping to
-                 the wrong source file. Fail loudly instead. *)
-              invalid_arg
-                (Printf.sprintf
-                   "source_map_v3_writer: mapping references unknown source %S"
-                   m.source_loc.Cabol_common.Ast.filename)
-        in
-        let source_idx_delta = source_idx - state.prev_source_idx in
-        
-        (* Source position - convert to 0-based *)
-        let source_line = m.source_loc.Cabol_common.Ast.line_start - 1 in
-        let source_col = m.source_loc.Cabol_common.Ast.col_start in
-        let source_line_delta = source_line - state.prev_source_line in
-        let source_col_delta = source_col - state.prev_source_col in
-        
-        (* Check if we have a name *)
-        let segment = match m.name with
-          | Some n when List.mem_assoc n name_index ->
-              let name_idx = List.assoc n name_index in
-              let name_idx_delta = name_idx - state.prev_name_idx in
-              state.prev_name_idx <- name_idx;
-              [gen_col_delta; source_idx_delta; source_line_delta; source_col_delta; name_idx_delta]
-          | _ ->
-              [gen_col_delta; source_idx_delta; source_line_delta; source_col_delta]
-        in
-        
-        (* Update state *)
-        state.prev_gen_col <- m.generated_pos.column;
-        state.prev_source_idx <- source_idx;
-        state.prev_source_line <- source_line;
-        state.prev_source_col <- source_col;
-        
-        segment
-      end
-    ) line_mappings
-  ) line_groups
+  (* Convert each line group to segments. DEF-A-06: the mutable delta
+     state used to be threaded through nested [List.map] applications,
+     whose evaluation order is unspecified — an order change would
+     silently corrupt every delta. Thread it with explicit left folds
+     instead. *)
+  List.rev
+    (List.fold_left
+       (fun outer_acc line_mappings ->
+         (* Reset column for each new line *)
+         state.prev_gen_col <- 0;
+
+         let rev_line_segments =
+           List.fold_left
+             (fun inner_acc m ->
+               let gen_col_delta = m.generated_pos.column - state.prev_gen_col in
+
+               (* Check if this is a termination mapping (dummy location) *)
+               if m.source_loc = Cabol_common.Ast.dummy_loc then begin
+                 (* Termination mapping - only emit column delta *)
+                 state.prev_gen_col <- m.generated_pos.column;
+                 [gen_col_delta] :: inner_acc
+               end else begin
+                 (* Regular mapping *)
+                 (* Look up source file index *)
+                 let source_idx =
+                   match
+                     List.assoc_opt m.source_loc.Cabol_common.Ast.filename source_index
+                   with
+                   | Some idx -> idx
+                   | None ->
+                       (* M14: [Not_found -> 0] silently attributed the
+                          mapping to the wrong source file. Fail loudly
+                          instead. *)
+                       invalid_arg
+                         (Printf.sprintf
+                            "source_map_v3_writer: mapping references unknown source %S"
+                            m.source_loc.Cabol_common.Ast.filename)
+                 in
+                 let source_idx_delta = source_idx - state.prev_source_idx in
+
+                 (* Source position - convert to 0-based *)
+                 let source_line = m.source_loc.Cabol_common.Ast.line_start - 1 in
+                 let source_col = m.source_loc.Cabol_common.Ast.col_start in
+                 let source_line_delta = source_line - state.prev_source_line in
+                 let source_col_delta = source_col - state.prev_source_col in
+
+                 (* Check if we have a name *)
+                 let segment =
+                   match m.name with
+                   | Some n when List.mem_assoc n name_index ->
+                       let name_idx = List.assoc n name_index in
+                       let name_idx_delta = name_idx - state.prev_name_idx in
+                       state.prev_name_idx <- name_idx;
+                       [
+                         gen_col_delta; source_idx_delta; source_line_delta;
+                         source_col_delta; name_idx_delta;
+                       ]
+                   | _ ->
+                       [
+                         gen_col_delta; source_idx_delta; source_line_delta;
+                         source_col_delta;
+                       ]
+                 in
+
+                 (* Update state *)
+                 state.prev_gen_col <- m.generated_pos.column;
+                 state.prev_source_idx <- source_idx;
+                 state.prev_source_line <- source_line;
+                 state.prev_source_col <- source_col;
+
+                 segment :: inner_acc
+               end)
+             [] line_mappings
+         in
+
+         List.rev rev_line_segments :: outer_acc)
+       [] line_groups)
 
 (** Convert mappings to VLQ segments with delta encoding *)
 let generate ~input_file ~output_file ~mappings =

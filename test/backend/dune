@@ -133,3 +133,8 @@
  (name reg_A5_church_chain_guard)
  (modules reg_A5_church_chain_guard)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2 str))
+
+(test
+ (name reg_A6_sourcemap_determinism)
+ (modules reg_A6_sourcemap_determinism)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))
