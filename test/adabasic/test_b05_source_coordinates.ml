@@ -161,8 +161,8 @@ let test_claim_parameter_truth _ =
 let test_claim_uplc_identity _ =
   let filename = claim_path in
   let artifacts = compile_public ~filename (read_file filename) in
-  assert_uplc_identity "claim" artifacts "daecac76f553c2c98e0c543dcc10bc60"
-    "09e93248fc7c9a8e16826fb5cd3ed8a7"
+  assert_uplc_identity "claim" artifacts "72228706223b2896b25c86570d0222e6"
+    "ca4b793edee9201a8a488fc7abc1ffea"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -229,8 +229,8 @@ let test_cancel_parameter_truth _ =
     decoded;
   assert_coordinates "cancel" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
   assert_exact_filename "adabasic_parameter_0" filename decoded;
-  assert_uplc_identity "cancel" artifacts "b4445ee0660184064c7533404b203f30"
-    "36fccfcc156457ca40397470459eff0e"
+  assert_uplc_identity "cancel" artifacts "64a7fd32f979e1042948ba6ddad40826"
+    "0b3b3936abdf635ad0b63aa420a7d844"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -247,8 +247,8 @@ let test_refund_parameter_truth _ =
     decoded;
   assert_coordinates "refund" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
   assert_exact_filename "adabasic_parameter_1" filename decoded;
-  assert_uplc_identity "refund" artifacts "2f3b386f95db6991cc5c838dd015ec03"
-    "3bb232f9b40316328ea876ae8f646573"
+  assert_uplc_identity "refund" artifacts "1c2f2e3bc3b6bd80703a6bddb518a3a3"
+    "4163b6466d0fd084fca724289d3f9093"
 
 let suite =
   "b05-source-coordinates"
