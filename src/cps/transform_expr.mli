@@ -23,8 +23,22 @@ val field_access_from_result :
 type occurs_shape = OccursList | OccursMap | OccursMap2
 val classify_occurs_group :
   Transform_context.context -> string -> occurs_shape
+
+(** [generate_numeric_extraction base total_len offset length] extracts
+    the left-anchored digit window [offset, offset+length) of a
+    total_len-digit numeric base (DEF-B-03). *)
 val generate_numeric_extraction :
-  Cps_ast.term -> int -> int -> Cps_ast.term
+  Cps_ast.term -> int -> int -> int -> Cps_ast.term
+
+(** True when the identifier is registered as a REDEFINES of a base. *)
+val is_redefines_field : Transform_context.context -> string -> bool
+
+(** DEF-B-03: write path for numeric REDEFINES — splice [value_term]
+    into the base field's digits; [None] when the target is not a
+    REDEFINES field. *)
+val redefines_splice_write :
+  Transform_context.context ->
+  string -> Cps_ast.term -> Cps_ast.term option
 val find_pic :
   Transform_context.context ->
   string -> Cabol_common.Ast.picture_string option

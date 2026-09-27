@@ -2050,20 +2050,28 @@ and transform_stmt_body ctx stmt =
              | _ -> PUnIData)
         | _ -> PUnIData
       in
-      let bind_scalar id =
+      let bind_scalar id value =
+        (* DEF-B-03: a REDEFINES destination must splice into its base
+           field's digits — rebinding the shadow name is invisible to
+           the extraction reads. *)
+        match Transform_expr.redefines_splice_write ctx id value with
+        | Some splice -> splice
+        | None -> TLet (id, value, mk_value VUnit)
+      in
+      let bind_src id =
         if src_needs_unwrap then
           let unwrapped = Utils.fresh_var (id ^ "_uw") in
           let k = Utils.fresh_cont (id ^ "_unwrap") in
           TLetCont (k, [unwrapped],
-            TLet (id, TVar unwrapped, mk_value VUnit),
+            bind_scalar id (TVar unwrapped),
             TPrimApp (src_unwrap_primop, [src_term], k))
         else
-          TLet (id, src_term, mk_value VUnit)
+          bind_scalar id src_term
       in
       (* Handle different destination types *)
       (match dest with
        | OpIdentifier id ->
-           bind_scalar id
+           bind_src id
        | OpArrayAccess (arr, indices) ->
            (match indices with
             | [idx] ->
@@ -2096,6 +2104,18 @@ and transform_stmt_body ctx stmt =
   | AddStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       let add_body =
         match dest with
+        | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
+            (* DEF-B-03: ADD into a REDEFINES field splices the sum into
+               the base field's digits. *)
+            let current = Transform_expr.transform_identifier ctx id in
+            let src_val = Transform_expr.transform_operand ctx src.node in
+            let k = fresh_cont "add" in
+            let sum = fresh_var "add_result" in
+            (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
+             | Some splice ->
+                 TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
+             | None ->
+                 Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
         | OpIdentifier id ->
             Utils.CpsPatterns.binary_op_assign PAdd
               (Transform_expr.transform_identifier ctx id)
@@ -2132,6 +2152,18 @@ and transform_stmt_body ctx stmt =
   | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       let sub_body =
         match dest with
+        | OpIdentifier id when Transform_expr.is_redefines_field ctx id ->
+            (* DEF-B-03: SUBTRACT from a REDEFINES field splices the
+               difference into the base field's digits. *)
+            let current = Transform_expr.transform_identifier ctx id in
+            let src_val = Transform_expr.transform_operand ctx src.node in
+            let k = fresh_cont "sub" in
+            let diff = fresh_var "sub_result" in
+            (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
+             | Some splice ->
+                 TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
+             | None ->
+                 Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
         | OpIdentifier id ->
             Utils.CpsPatterns.binary_op_assign PSub
               (Transform_expr.transform_identifier ctx id)
@@ -2204,7 +2236,15 @@ and transform_stmt_body ctx stmt =
           extra_dests
           (mk_value VUnit)
       in
-      let compute_body = TLet (dest, expr_term, chain) in
+      let compute_body =
+        (* DEF-B-03: a REDEFINES destination splices the result into the
+           base field's digits. Multi-target COMPUTE keeps the legacy
+           shadow chain — the extras read [dest] directly, which the
+           splice path does not bind. *)
+        match extra_dests, Transform_expr.redefines_splice_write ctx dest expr_term with
+        | [], Some splice -> splice
+        | _ -> TLet (dest, expr_term, chain)
+      in
       wrap_size_error_handlers ctx compute_body not_on_size_error on_size_error
   | ValidateStmt vtype -> Transform_validate.transform_validate ctx vtype
   | AssertStmt atype -> Transform_validate.transform_assert ctx atype
@@ -4148,8 +4188,10 @@ let transform_data_division data_div =
   in
 
   let build_redefines_for_entries entries =
-    let field_map = Redefines_utils.build_field_map entries in
-    Redefines_utils.build_redefines_map field_map
+    (* DEF-B-03: also register the elementary subordinates of group
+       REDEFINES, so YEAR under `01 DATE-REC REDEFINES WS-DATE` extracts
+       from WS-DATE instead of reading a 0-initialized WS binding. *)
+    Redefines_utils.build_full_redefines_map entries
   in
 
   (* Process working storage entries to get variable names and initial values *)

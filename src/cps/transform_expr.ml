@@ -114,37 +114,74 @@ let classify_occurs_group ctx group_name =
 
 (** Generate extraction function for numeric REDEFINES.
     Simulates modulo arithmetic to extract specific digit ranges from
-    a composite numeric field (e.g., MONTH from YYYYMMDD). *)
-let rec generate_numeric_extraction base_term offset length =
-  if offset = 0 && length >= 8 then
+    a composite numeric field (e.g., MONTH from YYYYMMDD).
+
+    DEF-B-03: COBOL REDEFINES overlays from the LEFT of the base field.
+    The old code computed (n / 10^offset) mod 10^length — a RIGHT-
+    anchored window — so `YEAR REDEFINES DATE-FULL` (9(8), offset 0,
+    length 4) read the LAST 4 digits of 20241231 (1231) instead of the
+    first (2024). The window is now [offset, offset+length) digits from
+    the left of a total_len-digit field, i.e.
+      p = total_len - offset - length   (digits right of the window)
+      value = (n / 10^p) mod 10^length *)
+let pow10 k = int_of_float (10.0 ** float_of_int k)
+
+let generate_numeric_extraction base_term total_len offset length =
+  (* value = (n / 10^p) mod 10^length, with p = digits right of the
+     window. When the window starts at the left edge the mod is
+     redundant (n / 10^p keeps exactly the window). When it also ends
+     at the right edge the division is redundant too. A negative p
+     (window overruns the base) clamps to the whole field. *)
+  let right_digits = total_len - offset - length in
+  if offset <= 0 && right_digits <= 0 then
+    (* window covers the whole field *)
     base_term
-  else if offset = 0 then
-    let modulus = int_of_float (10.0 ** float_of_int length) in
+  else if offset <= 0 then
     let k_div = fresh_cont "div_cont" in
+    let div_result = fresh_var "div_res" in
+    TLetCont (
+      k_div, [div_result],
+      TVar div_result,
+      TPrimApp (PDiv, [base_term; mk_value (VInt (pow10 right_digits))],
+        k_div))
+  else
+    let p = max 0 right_digits in
+    let divisor = pow10 p in
+    let modulus = pow10 length in
+    let k_div = fresh_cont "div_cont" in
+    let k_quot = fresh_cont "quot_cont" in
     let k_mul = fresh_cont "mul_cont" in
     let k_sub = fresh_cont "sub_cont" in
     let div_result = fresh_var "div_res" in
+    let quot_result = fresh_var "quot_res" in
     let mul_result = fresh_var "mul_res" in
     let mod_result = fresh_var "mod_result" in
-    (* n - (n/modulus)*modulus *)
+    (* shifted = n / 10^p;
+       mod     = shifted - (shifted / 10^len) * 10^len
+       — mod by subtraction, each intermediate bound exactly once per
+       expansion (reg_C2). *)
     TLetCont (
       k_div, [div_result],
       TLetCont (
-        k_mul, [mul_result],
+        k_quot, [quot_result],
         TLetCont (
-          k_sub, [mod_result],
-          TVar mod_result,
-          TPrimApp (PSub, [base_term; TVar mul_result], k_sub)),
-        TPrimApp (PMul, [TVar div_result; mk_value (VInt modulus)], k_mul)),
-      TPrimApp (PDiv, [base_term; mk_value (VInt modulus)], k_div))
-  else
-    let shift_divisor = int_of_float (10.0 ** float_of_int offset) in
-    let k_shift = fresh_cont "shift_cont" in
-    let shifted = fresh_var "shifted" in
-    TLetCont (
-      k_shift, [shifted],
-      generate_numeric_extraction (TVar shifted) 0 length,
-      TPrimApp (PDiv, [base_term; mk_value (VInt shift_divisor)], k_shift))
+          k_mul, [mul_result],
+          TLetCont (
+            k_sub, [mod_result],
+            TVar mod_result,
+            TPrimApp (PSub, [TVar div_result; TVar mul_result], k_sub)),
+          TPrimApp (PMul, [TVar quot_result; mk_value (VInt modulus)],
+            k_mul)),
+        TPrimApp (PDiv, [TVar div_result; mk_value (VInt modulus)], k_quot)),
+      TPrimApp (PDiv, [base_term; mk_value (VInt divisor)], k_div))
+
+(** Total display width of a REDEFINES base field: from its PIC, or —
+    when the base has no PIC (unknown group layout) — the minimal
+    layout that keeps the authored window flush right. *)
+let redefines_base_total_len (info : Redefines_types.redefines_info) =
+  match info.base_pic with
+  | Some pic -> Redefines_utils.pic_length pic
+  | None -> info.offset + info.length
 
 (** Look up the PIC string for a top-level identifier across the
     WORKING-STORAGE and LINKAGE entries. Returns [None] when the
@@ -184,11 +221,14 @@ let rec transform_identifier ctx id =
   match List.assoc_opt id ctx.redefines with
   | Some (_base_field, redef_info) ->
       let base_term = transform_identifier ctx redef_info.base_field in
-      generate_numeric_extraction base_term redef_info.offset redef_info.length
+      generate_numeric_extraction base_term
+        (redefines_base_total_len redef_info)
+        redef_info.offset redef_info.length
   | None ->
       match Field_resolver.find_field_hierarchical ctx.linkage_records ctx.linkage_param_names id with
       | Some result -> field_access_from_result ctx result
       | None -> mk_var (lookup_var ctx id)
+
 
 (** Transform operand to CPS term *)
 and transform_operand ctx = function
@@ -1558,6 +1598,83 @@ let lift_operand_to_data ctx op =
     let primop = if bs then PBData else PIData in
     let lifted = fresh_var "lift" in
     bind_primop primop [raw] lifted (TVar lifted)
+
+(** True when [id] is registered as a REDEFINES of some base field. *)
+let is_redefines_field ctx id = List.mem_assoc id ctx.redefines
+
+(** DEF-B-03: numeric REDEFINES write path. Reads of a REDEFINES field
+    always extract from the base, so a plain TLet rebinding of the
+    shadow name would be invisible to every later read. Writes instead
+    splice the value into the base field's digits:
+      base' = high*10^q + value*10^p + low
+    where p digits sit strictly right of the window and q at-or-right
+    (left-anchored window of [length] digits at [offset] in a
+    total_len-digit base). Returns None when [id] is not a REDEFINES
+    field; numeric only — the extraction read path is numeric too. *)
+let redefines_splice_write ctx id value_term =
+  match List.assoc_opt id ctx.redefines with
+  | None -> None
+  | Some (base_field, info) ->
+      let total_len = redefines_base_total_len info in
+      let p = max 0 (total_len - info.offset - info.length) in
+      let q = max 0 (total_len - info.offset) in
+      let bind op args var body =
+        let k = fresh_cont "rw" in
+        TLetCont (k, [var], body, TPrimApp (op, args, k))
+      in
+      let base = transform_identifier ctx base_field in
+      let base_var = fresh_var "rw_base" in
+      let bind_base body =
+        TLet (base_var, base, body)
+      in
+      let base' = TVar base_var in
+      let low_digits k =
+        (* base mod 10^p = base - (base/10^p)*10^p; [k] receives the
+           variable holding the low digits. *)
+        let lp = fresh_var "rw_lp" in
+        let lows = fresh_var "rw_lows" in
+        let low = fresh_var "rw_low" in
+        bind PDiv [base'; mk_value (VInt (pow10 p))] lp
+          (bind PMul [TVar lp; mk_value (VInt (pow10 p))] lows
+            (bind PSub [base'; TVar lows] low (k low)))
+      in
+      if p = 0 && q = 0 then
+        (* the window is the whole base field *)
+        Some (TLet (base_field, value_term, mk_value VUnit))
+      else if q = 0 then
+        (* left-anchored window, digits remain to the right *)
+        let shifted = fresh_var "rw_shifted" in
+        let sum = fresh_var "rw_sum" in
+        Some (bind_base
+          (bind PMul [value_term; mk_value (VInt (pow10 p))] shifted
+            (low_digits (fun low ->
+               bind PAdd [TVar shifted; TVar low] sum
+                 (TLet (base_field, TVar sum, mk_value VUnit))))))
+      else begin
+        let high = fresh_var "rw_high" in
+        let scaled = fresh_var "rw_scaled" in
+        let shifted = fresh_var "rw_shifted" in
+        let s1 = fresh_var "rw_s1" in
+        let sum = fresh_var "rw_sum" in
+        let p_shift body =
+          if p = 0 then body
+          else
+            bind PMul [value_term; mk_value (VInt (pow10 p))] shifted body
+        in
+        let p_addend = if p = 0 then value_term else TVar shifted in
+        Some (bind_base
+          (p_shift
+            (bind PDiv [base'; mk_value (VInt (pow10 q))] high
+              (bind PMul [TVar high; mk_value (VInt (pow10 q))] scaled
+                (bind PAdd [TVar scaled; p_addend] s1
+                  (if p = 0 then
+                     (* s1 is already the complete new base *)
+                     TLet (base_field, TVar s1, mk_value VUnit)
+                   else
+                     low_digits (fun low ->
+                       bind PAdd [TVar s1; TVar low] sum
+                         (TLet (base_field, TVar sum, mk_value VUnit)))))))))
+      end
 
 (** Transform arithmetic expression.
     LINKAGE datum fields are Data in V3 — automatically applies UnIData

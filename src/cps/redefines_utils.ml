@@ -156,3 +156,81 @@ let build_redefines_map field_map =
          | None -> acc)
     | None -> acc
   ) [] field_map
+
+(** DEF-B-03: register the elementary subordinates of a group REDEFINES.
+
+    [build_redefines_map] only admits entries whose OWN redefines clause
+    is non-None, so in
+
+      01 WS-DATE PIC 9(8).
+      01 DATE-REC REDEFINES WS-DATE.
+         05 YEAR  PIC 9(4).
+         05 MONTH PIC 9(2).
+
+    YEAR/MONTH never entered the map and every read fell through to the
+    0-initialized WS binding. Note that build_field_map cannot supply
+    their offsets either: the parser nests subordinates under the group
+    (desc.subordinates), so the flat collector never sees them. This walk
+    therefore computes left-anchored digit offsets directly from the
+    subordinate PICs, relative to the redefines base. Leaves carrying
+    their own REDEFINES are skipped (the own map owns them); entries are
+    appended after the own map so direct entries keep priority. *)
+let build_group_redefines_map entries field_map =
+  let rec collect pos acc = function
+    | [] -> acc
+    | entry :: rest ->
+        (match entry.node with
+         | DataDescription desc ->
+             if desc.picture <> None && desc.redefines = None then
+               let len =
+                 pic_length (match desc.picture with Some p -> p | None -> "")
+               in
+               collect (pos + len) ((desc.name, pos, len) :: acc) rest
+             else if desc.picture = None && desc.redefines = None then
+               collect pos acc desc.subordinates
+             else
+               (* own REDEFINES leaf/group: build_redefines_map owns it *)
+               collect pos acc rest
+         | ConditionName _ -> collect pos acc rest)
+  in
+  let rec walk acc = function
+    | [] -> acc
+    | entry :: rest ->
+        (match entry.node with
+         | DataDescription desc ->
+             let acc =
+               match (desc.redefines, desc.picture) with
+               | Some base_name, None ->
+                   let base_info = List.assoc_opt base_name field_map in
+                   let leaves = collect 0 [] desc.subordinates in
+                   List.fold_left
+                     (fun acc (leaf_name, rel, len) ->
+                       if List.mem_assoc leaf_name acc then acc
+                       else
+                         let extraction_info :
+                             Redefines_types.redefines_info =
+                           {
+                             base_field = base_name;
+                             base_pic =
+                               (match base_info with
+                                | Some bi -> bi.pic
+                                | None -> None);
+                             redef_pic = None;
+                             offset = rel;
+                             length = len;
+                           }
+                         in
+                         (leaf_name, (base_name, extraction_info)) :: acc)
+                     acc leaves
+               | _ -> acc
+             in
+             walk acc rest
+         | ConditionName _ -> walk acc rest)
+  in
+  walk [] entries
+
+(** Combined map: entries with their own REDEFINES clause, plus the
+    elementary subordinates of REDEFINES groups (DEF-B-03). *)
+let build_full_redefines_map entries =
+  let field_map = build_field_map entries in
+  build_redefines_map field_map @ build_group_redefines_map entries field_map
