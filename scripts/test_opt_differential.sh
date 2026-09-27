@@ -41,21 +41,35 @@ fi
 # only the name + outcome remain.
 outcomes_at() {
   local lvl="$1"
+  local out rc=0
   # Run the suite directly — this script is expected to be invoked inside
   # `nix develop` (the make target ensures it). The suite still wraps each
   # compile in its own `nix develop -c`, which dominates runtime.
-  OPT_LEVEL="$lvl" bash scripts/test_pluc_integration.sh 2>/dev/null \
+  # DEF-G-01: capture the suite's exit code (pipefail would otherwise be
+  # masked by the trailing `git checkout ... || true`). A suite that dies
+  # early (missing pluc, compile failure) must fail the differential, not
+  # yield two empty outcome lists whose diff trivially agrees.
+  out=$(OPT_LEVEL="$lvl" bash scripts/test_pluc_integration.sh 2>&1 \
     | tee /dev/stderr \
     | sed 's/\x1b\[[0-9;]*m//g' \
     | grep -oE '^[[:space:]]*(PASS|FAIL) .*' \
-    | sed 's/^[[:space:]]*//; s/ (expected failure)//'
+    | sed 's/^[[:space:]]*//; s/ (expected failure)//') || rc=$?
   # Revert artifacts the suite regenerated at this opt level.
   git checkout -- test/golden examples >/dev/null 2>&1 || true
+  if [ "$rc" -ne 0 ]; then
+    echo "❌ pluc accept/reject suite failed at -O$lvl (exit $rc) or produced no outcomes — no differential evidence." >&2
+    return 1
+  fi
+  if [ -z "$out" ]; then
+    echo "❌ no PASS/FAIL outcomes captured at -O$lvl — no differential evidence." >&2
+    return 1
+  fi
+  printf '%s\n' "$out"
 }
 
 echo "Differential: running the pluc accept/reject suite at -O$LO and -O$HI..."
-lo=$(outcomes_at "$LO")
-hi=$(outcomes_at "$HI")
+lo=$(outcomes_at "$LO") || exit 1
+hi=$(outcomes_at "$HI") || exit 1
 
 echo "  -O$LO: $(printf '%s\n' "$lo" | grep -c '^PASS') pass / $(printf '%s\n' "$lo" | grep -c '^FAIL') fail"
 echo "  -O$HI: $(printf '%s\n' "$hi" | grep -c '^PASS') pass / $(printf '%s\n' "$hi" | grep -c '^FAIL') fail"
