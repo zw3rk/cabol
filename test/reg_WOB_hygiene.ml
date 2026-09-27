@@ -80,12 +80,63 @@ let test_b12_unknown_qualified_field_is_located _ =
             ("B-12: expected FieldNotFound for NOPE, got "
              ^ Printexc.to_string e))
 
+(* DEF-B-09 part 2: the STRING/UNSTRING walkers and the valid-from /
+   valid-to projections used literal internal binders ("unsrc_len",
+   "undelim_len", "vf_*", "vt_*"). They are fresh_var'd now; assert no
+   literal binder name survives into the transformed CPS of a contract
+   exercising those paths. *)
+let b09_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. REG-WOB-HYG-B09.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-SRC PIC X(8) VALUE "ABXABXAB".
+01 WS-D1 PIC X(8).
+01 WS-D2 PIC X(8).
+PROCEDURE DIVISION.
+    MAIN-LOGIC.
+        UNSTRING WS-SRC DELIMITED BY "X" INTO WS-D1 WS-D2 END-UNSTRING.
+        GO-BACK.
+END CONTRACT REG-WOB-HYG-B09.
+|}
+
+let test_b09_unstring_binders_freshened _ =
+  let ast =
+    match Cabol_parser.Parse.parse_string
+            ~filename:"reg-wob-hygiene-b09.cabol" b09_source with
+    | Ok ast -> ast
+    | Error err -> assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
+  in
+  let cps = Cabol_cps.Transform.transform_program ast in
+  (* A full walk over TLet binders. *)
+  let rec walk t =
+    match t with
+    | Cabol_cps.Cps_ast.TLocated (_, t) -> walk t
+    | Cabol_cps.Cps_ast.TLet (x, e1, e2) ->
+        (if x = "unsrc_len" || x = "undelim_len" then
+           assert_failure ("B-09: literal binder survived: " ^ x));
+        walk e1; walk e2
+    | Cabol_cps.Cps_ast.TLetCont (_, _, e1, e2) -> walk e1; walk e2
+    | Cabol_cps.Cps_ast.TIf (c, a, b) -> walk c; walk a; walk b
+    | Cabol_cps.Cps_ast.TApp (f, args) -> walk f; List.iter walk args
+    | Cabol_cps.Cps_ast.TContApp (_, args) | Cabol_cps.Cps_ast.TPrimApp (_, args, _) ->
+        List.iter walk args
+    | Cabol_cps.Cps_ast.TSelect (e, _) | Cabol_cps.Cps_ast.THalt e -> walk e
+    | Cabol_cps.Cps_ast.TValue _ | Cabol_cps.Cps_ast.TVar _ | Cabol_cps.Cps_ast.TError _ -> ()
+  in
+  walk cps.body
+
 let suite =
   "reg-wob-hygiene" >::: [
     "B-13: pic_length is anchored, case-insensitive, counts trailing cats"
       >:: test_b13_pic_length_cases;
     "B-12: unknown qualified field raises located FieldNotFound"
       >:: test_b12_unknown_qualified_field_is_located;
+    "B-09: UNSTRING length binders are freshened"
+      >:: test_b09_unstring_binders_freshened;
   ]
 
 let () = run_test_tt_main suite

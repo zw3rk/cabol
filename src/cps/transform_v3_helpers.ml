@@ -519,7 +519,8 @@ let with_iter_list ctx target k =
     [PIData] before passing in). *)
 let bind_pair_lookup pairs_var key_term match_var body_found body_default =
   let lookup_fn = fresh_var "lookup_fn" in
-  let self = "lookup_self" in
+  (* DEF-B-09: freshen the fix-combinator self binder. *)
+  let self = fresh_var "lookup_self" in
   let lst = fresh_var "lookup_lst" in
   let is_empty = fresh_var "lookup_empty" in
   let head_p = fresh_var "lookup_head_p" in
@@ -2140,47 +2141,76 @@ let bound_effective_endpoint ~bound_fields ~prefix ~value_var ~dir inner =
                 eff (inner eff),
               inner value_var))))))
 
-let valid_from_lookup ctx =
+let valid_from_lookup ctx =  (* DEF-B-09: freshen the internal vf_* binders. *)
+  let vf_ctx_fields = fresh_var "vf_ctx_fields" in
+  let vf_ctx_pair = fresh_var "vf_ctx_pair" in
+  let vf_ext_data = fresh_var "vf_ext_data" in
+  let vf_ext_fields = fresh_var "vf_ext_fields" in
+  let vf_ext_pair = fresh_var "vf_ext_pair" in
+  let vf_lb = fresh_var "vf_lb" in
+  let vf_lb_data = fresh_var "vf_lb_data" in
+  let vf_lb_fields = fresh_var "vf_lb_fields" in
+  let vf_lb_pair = fresh_var "vf_lb_pair" in
+  let vf_lb_value = fresh_var "vf_lb_value" in
+  let vf_val_data = fresh_var "vf_val_data" in
+  let vf_vr_data = fresh_var "vf_vr_data" in
+  let vf_vr_fields = fresh_var "vf_vr_fields" in
+  let vf_vr_pair = fresh_var "vf_vr_pair" in
   let txinfo = find_txinfo_var ctx in
   let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
-  bind_primop PUnConstrData [TVar txinfo] "vf_ctx_pair" (
-    bind_primop PSndPair [TVar "vf_ctx_pair"] "vf_ctx_fields" (
-      access_field_at "vf_ctx_fields" vr_idx "vf_vr_data" (
-        bind_primop PUnConstrData [TVar "vf_vr_data"] "vf_vr_pair" (
-          bind_primop PSndPair [TVar "vf_vr_pair"] "vf_vr_fields" (
-            bind_primop PHeadList [TVar "vf_vr_fields"] "vf_lb_data" (
-              bind_primop PUnConstrData [TVar "vf_lb_data"] "vf_lb_pair" (
-                bind_primop PSndPair [TVar "vf_lb_pair"] "vf_lb_fields" (
-                  bind_primop PHeadList [TVar "vf_lb_fields"] "vf_ext_data" (
-                    bind_primop PUnConstrData [TVar "vf_ext_data"] "vf_ext_pair" (
-                      bind_primop PSndPair [TVar "vf_ext_pair"] "vf_ext_fields" (
-                        bind_primop PHeadList [TVar "vf_ext_fields"] "vf_val_data" (
-                          bind_primop PUnIData [TVar "vf_val_data"] "vf_lb_value" (
+  bind_primop PUnConstrData [TVar txinfo] vf_ctx_pair (
+    bind_primop PSndPair [TVar vf_ctx_pair] vf_ctx_fields (
+      access_field_at vf_ctx_fields vr_idx vf_vr_data (
+        bind_primop PUnConstrData [TVar vf_vr_data] vf_vr_pair (
+          bind_primop PSndPair [TVar vf_vr_pair] vf_vr_fields (
+            bind_primop PHeadList [TVar vf_vr_fields] vf_lb_data (
+              bind_primop PUnConstrData [TVar vf_lb_data] vf_lb_pair (
+                bind_primop PSndPair [TVar vf_lb_pair] vf_lb_fields (
+                  bind_primop PHeadList [TVar vf_lb_fields] vf_ext_data (
+                    bind_primop PUnConstrData [TVar vf_ext_data] vf_ext_pair (
+                      bind_primop PSndPair [TVar vf_ext_pair] vf_ext_fields (
+                        bind_primop PHeadList [TVar vf_ext_fields] vf_val_data (
+                          bind_primop PUnIData [TVar vf_val_data] vf_lb_value (
                             bound_effective_endpoint
-                              ~bound_fields:"vf_lb_fields" ~prefix:"vf_lb"
-                              ~value_var:"vf_lb_value" ~dir:1
+                              ~bound_fields:vf_lb_fields ~prefix:vf_lb
+                              ~value_var:vf_lb_value ~dir:1
                               (fun vf_eff -> TVar vf_eff))))))))))))))
 
-let valid_to_lookup ctx =
+let valid_to_lookup ctx =  (* DEF-B-09: freshen the internal vt_* binders. *)
+  let vt_ctx_fields = fresh_var "vt_ctx_fields" in
+  let vt_ctx_pair = fresh_var "vt_ctx_pair" in
+  let vt_ext_data = fresh_var "vt_ext_data" in
+  let vt_ext_fields = fresh_var "vt_ext_fields" in
+  let vt_ext_pair = fresh_var "vt_ext_pair" in
+  let vt_ub = fresh_var "vt_ub" in
+  let vt_ub_data = fresh_var "vt_ub_data" in
+  let vt_ub_fields = fresh_var "vt_ub_fields" in
+  let vt_ub_pair = fresh_var "vt_ub_pair" in
+  let vt_ub_tail = fresh_var "vt_ub_tail" in
+  let vt_ub_value = fresh_var "vt_ub_value" in
+  let vt_val_data = fresh_var "vt_val_data" in
+  let vt_vr_data = fresh_var "vt_vr_data" in
+  let vt_vr_fields = fresh_var "vt_vr_fields" in
+  let vt_vr_pair = fresh_var "vt_vr_pair" in
   let txinfo = find_txinfo_var ctx in
   let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
-  bind_primop PUnConstrData [TVar txinfo] "vt_ctx_pair" (
-    bind_primop PSndPair [TVar "vt_ctx_pair"] "vt_ctx_fields" (
-      access_field_at "vt_ctx_fields" vr_idx "vt_vr_data" (
-        bind_primop PUnConstrData [TVar "vt_vr_data"] "vt_vr_pair" (
-          bind_primop PSndPair [TVar "vt_vr_pair"] "vt_vr_fields" (
-            bind_primop PTailList [TVar "vt_vr_fields"] "vt_ub_tail" (
-              bind_primop PHeadList [TVar "vt_ub_tail"] "vt_ub_data" (
-                bind_primop PUnConstrData [TVar "vt_ub_data"] "vt_ub_pair" (
-                  bind_primop PSndPair [TVar "vt_ub_pair"] "vt_ub_fields" (
-                    bind_primop PHeadList [TVar "vt_ub_fields"] "vt_ext_data" (
-                      bind_primop PUnConstrData [TVar "vt_ext_data"] "vt_ext_pair" (
-                        bind_primop PSndPair [TVar "vt_ext_pair"] "vt_ext_fields" (
-                          bind_primop PHeadList [TVar "vt_ext_fields"] "vt_val_data" (
-                            bind_primop PUnIData [TVar "vt_val_data"] "vt_ub_value" (
+  bind_primop PUnConstrData [TVar txinfo] vt_ctx_pair (
+    bind_primop PSndPair [TVar vt_ctx_pair] vt_ctx_fields (
+      access_field_at vt_ctx_fields vr_idx vt_vr_data (
+        bind_primop PUnConstrData [TVar vt_vr_data] vt_vr_pair (
+          bind_primop PSndPair [TVar vt_vr_pair] vt_vr_fields (
+            bind_primop PTailList [TVar vt_vr_fields] vt_ub_tail (
+              bind_primop PHeadList [TVar vt_ub_tail] vt_ub_data (
+                bind_primop PUnConstrData [TVar vt_ub_data] vt_ub_pair (
+                  bind_primop PSndPair [TVar vt_ub_pair] vt_ub_fields (
+                    bind_primop PHeadList [TVar vt_ub_fields] vt_ext_data (
+                      bind_primop PUnConstrData [TVar vt_ext_data] vt_ext_pair (
+                        bind_primop PSndPair [TVar vt_ext_pair] vt_ext_fields (
+                          bind_primop PHeadList [TVar vt_ext_fields] vt_val_data (
+                            bind_primop PUnIData [TVar vt_val_data] vt_ub_value (
                               bound_effective_endpoint
-                                ~bound_fields:"vt_ub_fields" ~prefix:"vt_ub"
-                                ~value_var:"vt_ub_value" ~dir:(-1)
+                                ~bound_fields:vt_ub_fields ~prefix:vt_ub
+                                ~value_var:vt_ub_value ~dir:(-1)
                                 (fun vt_eff -> TVar vt_eff)))))))))))))))
 
 (** {2 value-spent-of-asset lookup}

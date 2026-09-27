@@ -2352,11 +2352,14 @@ and transform_unstring_stmt ctx u =
 
       let src_var = fresh_var "unsrc" in
       let delim_var = fresh_var "undelim" in
+  (* DEF-B-09: freshen the literal length binders. *)
+  let unsrc_len = fresh_var "unsrc_len" in
+  let undelim_len = fresh_var "undelim_len" in
 
       TLet (src_var, source_term,
         TLet (delim_var, delim_term,
-          bind_primop PLengthOfByteString [TVar src_var] "unsrc_len" (
-            bind_primop PLengthOfByteString [TVar delim_var] "undelim_len" (
+          bind_primop PLengthOfByteString [TVar src_var] unsrc_len (
+            bind_primop PLengthOfByteString [TVar delim_var] undelim_len (
 
               (* Recursive find-delimiter function:
                  fix(λself. λpos.
@@ -2394,9 +2397,9 @@ and transform_unstring_stmt ctx u =
                               TPrimApp (PAdd, [TVar pos_param; mk_value (VInt 1)], k_inc))),
                           TPrimApp (PEqualsByteString, [TVar substr; TVar delim_var], k_eq)),
                         TPrimApp (PSliceByteString,
-                          [TVar pos_param; TVar "undelim_len"; TVar src_var], k_slice))),
-                    TPrimApp (PLt, [TVar "unsrc_len"; TVar end_pos], k_gt)),
-                  TPrimApp (PAdd, [TVar pos_param; TVar "undelim_len"], k_add))
+                          [TVar pos_param; TVar undelim_len; TVar src_var], k_slice))),
+                    TPrimApp (PLt, [TVar unsrc_len; TVar end_pos], k_gt)),
+                  TPrimApp (PAdd, [TVar pos_param; TVar undelim_len], k_add))
               in
 
               let find_defn =
@@ -2421,7 +2424,7 @@ and transform_unstring_stmt ctx u =
                         TLet (last_target, TVar rest_str, mk_value VUnit),
                         TPrimApp (PSliceByteString,
                           [TVar pos_var; TVar rest_len; TVar src_var], k_rslice)),
-                      TPrimApp (PSub, [TVar "unsrc_len"; TVar pos_var], k_sub))
+                      TPrimApp (PSub, [TVar unsrc_len; TVar pos_var], k_sub))
                 | target :: rest ->
                     (* Compute the delimiter position and dispatch on
                        whether it ran off the end. Targeting k_neg
@@ -2448,7 +2451,7 @@ and transform_unstring_stmt ctx u =
                               TLet (target, TVar part_str,
                                 TLetCont (k_npos, [next_pos],
                                   gen_splits next_pos rest,
-                                  TPrimApp (PAdd, [TVar dp; TVar "undelim_len"], k_npos))),
+                                  TPrimApp (PAdd, [TVar dp; TVar undelim_len], k_npos))),
                               TPrimApp (PSliceByteString,
                                 [TVar pos_var; TVar part_len; TVar src_var], k_pslice)),
                             TPrimApp (PSub, [TVar dp; TVar pos_var], k_plen))),

@@ -382,7 +382,8 @@ module ListUpdate = struct
       | _ -> idx_term
     in
     let update_fn = fresh_var "upd_at" in
-    let self = "self" in
+    (* DEF-B-09: freshen the fix-combinator self binder. *)
+    let self = fresh_var "self" in
     let lst_param = fresh_var "upd_lst" in
     let idx_param = fresh_var "upd_idx" in
     let new_data = fresh_var "upd_newd" in
@@ -412,12 +413,13 @@ module ListUpdate = struct
                     bind_primop PMkCons [TVar head_var; TVar recursed] r
                       (TVar r))))))
        in
+       let zero_v = fresh_var "zero" in
        let body_term =
-         TLet ("zero", mk_value (VInt 0),
+         TLet (zero_v, mk_value (VInt 0),
            let k_eq = fresh_cont "upd_iz" in
            TLetCont (k_eq, [zero_check],
              TIf (TVar zero_check, zero_branch, recurse_branch),
-             TPrimApp (PEq, [TVar idx_param; TVar "zero"], k_eq)))
+             TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
        in
        (* Build the fix-combinator: λself. λlst. λidx. body *)
        let zero_based_idx = fresh_var "upd_zi" in
