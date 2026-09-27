@@ -461,13 +461,24 @@ let rec generate_term_with_origin origin env = function
               apply_tail_n pos fields_list
             ) record_term position_chain
           else
-            (* ChurchEncoded: chain is always length 1, use flat access *)
-            let position = List.hd position_chain in
-            let rec extract_field n term =
-              if n = 0 then Apply (force_builtin FstPair, term)
-              else extract_field (n - 1) (Apply (force_builtin SndPair, term))
-            in
-            extract_field position record_term
+            (* ChurchEncoded: chain is always length 1, use flat access.
+               DEF-A-05: don't trust the invariant with [List.hd] — a
+               multi-level chain here would silently extract the wrong
+               field; fail loudly instead. *)
+            (match position_chain with
+             | [ position ] ->
+                 let rec extract_field n term =
+                   if n = 0 then Apply (force_builtin FstPair, term)
+                   else extract_field (n - 1) (Apply (force_builtin SndPair, term))
+                 in
+                 extract_field position record_term
+             | _ ->
+                 failwith
+                   (Printf.sprintf
+                      "codegen_textual: Church-encoded field access expects a \
+                       single-level position chain, got %d levels for field '%s'"
+                      (List.length position_chain)
+                      field))
       | None ->
           failwith (Printf.sprintf
             "Cannot resolve field '%s' — \
