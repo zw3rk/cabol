@@ -237,7 +237,9 @@ let rec optimize_array_accesses term =
   | TLocated (loc, term) -> TLocated (loc, optimize_array_accesses term)
   | TPrimApp (PListNth, [ arr; index ], k) -> (
       match view index with
-      | TValue (VInt idx) when idx >= 0 ->
+      | (* DEF-B-05: idx 0 sent [generate_access (idx-1)] into unbounded
+           recursion; expand only non-negative *1-based* results. *)
+      TValue (VInt idx) when idx >= 1 ->
           (* Constant array index - generate direct tail/head sequence *)
           stats.array_accesses_optimized <- stats.array_accesses_optimized + 1;
           let rec generate_access n lst =
