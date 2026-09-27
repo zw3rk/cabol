@@ -726,12 +726,16 @@ let rec replace_forced_builtins name_map = function
 
 (** Build the forced builtin prelude: wrap the body in let-bindings for
     each multiply-occurring forced builtin.
-    Profitability check (node count):
+    Profitability check (node count), per DEF-A-10 — the comment used to
+    claim a threshold of (N-1)*(w-1) > 3 while the code has always
+    implemented the conservative > 2 + w; the code is the intended
+    bound (it counts the full Apply+Lambda+definition overhead):
     - Replacing N copies of weight-w term with N Var refs + 1 binding
-      saves N*w - N*1 - (2 + w) = (N-1)*(w-1) - 3 nodes.
-    - Profitable when (N-1)*(w-1) > 3.
-    - Force(Builtin X)       w=2: need N > 4, i.e., 5+ occurrences
-    - Force(Force(Builtin X)) w=3: need N > 2.5, i.e., 3+ occurrences *)
+      costs 2 + w nodes (Lambda + Apply + the w-node definition) and
+      each of the N-1 additional references saves w - 1 nodes.
+    - Profitable when (N-1)*(w-1) > 2 + w.
+    - Force(Builtin X)        w=2: need N - 1 > 4, i.e., 6+ occurrences
+    - Force(Force(Builtin X)) w=3: need (N-1)*2 > 5, i.e., 4+ occurrences *)
 let share_forced_builtins term =
   let counts = collect_forced_builtins term in
   let candidates = BuiltinMap.filter (fun fb_term count ->
