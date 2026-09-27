@@ -1,0 +1,213 @@
+% unit-id: CU-147-plutus-apps-use-case-prism
+% corpus-row: CC-0147
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs
+% source-sha256: 56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0147-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Prism credential state machine (source StateMachine.hs): one on-chain
+% state UTXO per issued credential. The state datum (IDState, 36-40;
+% unstableMakeIsData, 118) is Active (Constr 0) or Revoked (Constr 1,
+% declaration order); the redeemer (IDAction, 42-46; unstableMakeIsData,
+% 119) is PresentCredential (Constr 0) or RevokeCredential (Constr 1).
+% The machine's value carries the credential token itself: UserCredential
+% (49-60, lifted at 115) holds the holder's payment key hash ucAddress
+% (51), the Credential (53; CredentialAuthority is a newtype over
+% PaymentPubKeyHash plus a TokenName, Credential.hs:35-49, same pinned
+% commit, read this session) and the token Value ucToken (55;
+% Credential.token = exactly one unit of the authority's policy under the
+% credential name, Credential.hs:66-73). The whole on-chain policy is the
+% transition function (62-77) compiled through StateMachine.mkValidator
+% (92) into a V2 typed spending validator (mkUntypedValidator
+% @ScriptContextV2, 93; V2.mkTypedValidator, 94) over the single state
+% UTXO; mkStateMachine Nothing (83) runs the machine WITHOUT a thread
+% token (contrast CU-135's Just threadToken), so the framework's own
+% checks reduce to the transition constraints plus the state/value
+% bookkeeping (pinned OnChain.hs, read this session: smCheck is the
+% trivial True at 94, and the S2 thread-token gate is vacuous for Nothing
+% via threadTokenValueInner = mempty at 73-75).
+%
+% purpose: spending - the only on-chain script this file defines is that
+% state-machine validator (87-94); the credential minting policy is a
+% different module and unit (Credential.policy, Credential.hs:52-63: the
+% authority signs, and the policy is re-used only as the token's currency
+% symbol). Any other script purpose is ordinary clause failure of the
+% spending_script head (LD-D1, CLG-03).
+%
+% PresentCredential leg (66-70), expressible subset, rung (a) (CLG-17):
+% the transition's only constraint is mustBeSignedBy ucAddress (68) -
+% spelled tx_signer/2 over the deployment-fixed holder (CLG-06). The
+% successor state stays Active with the value unchanged (69); the
+% framework enforces that write-back itself (OnChain.hs:136-144 - the S5
+% continuation output mustPayToTheScriptWithInlineDatum newData
+% valueWithToken), so the clause carries no additional goal for it, the
+% same framework-mechanics treatment as CU-135's state-movement prose.
+%
+% RevokeCredential leg (71-76), rung (b) fail-closed carrier (CLG-17 b;
+% the CU-016 paired-burn posture): the authority signature (73) is
+% expressible - tx_signer/2 over the deployment-fixed authority - but the
+% paired token destruction mustMintValue (inv ucToken) (74, "Destroy the
+% token") reads the transaction mint field, which has no attested
+% locked-surface relation (the CU-084 census sweep; the same gap recorded
+% at CU-014's revocations, CU-016's burns and CU-020's -1 burn). Accepting
+% a signature-only revoke would retire the credential in name while the
+% token stays live - and the token IS the access right
+% (Credential.tokenAccount, Credential.hs:75-79, feeds the TokenAccount
+% contract whose spend rule is whoever-owns-the-token, the CU-152
+% reading) - so the gapped conjunct is carried by
+% credential_token_burned/1, declared with no defining clauses: the
+% clause yields no solutions and rejects every Revoke context, including
+% the source's valid authority-signed token-burning revocations (LD-D1;
+% the CU-135 payout carrier shape).
+%
+% Final state (77, 84-85): the transition function returns Nothing for
+% every input not listed (77) and Revoked is final (isFinal Revoked =
+% True, 84-85; the framework fails the spend at OnChain.hs:129 "S6"), so
+% a Revoked state UTXO can never be spent. Spelled by the head matching
+% the active constructor only: a Revoked-state spend fails the head
+% match, ordinary clause failure (LD-D1; the CU-135 Finished treatment).
+% The credential_state_revoked constructor is declared for type
+% faithfulness, never matched by a head.
+%
+% Validator parameters (CLG-19.3): the locked surface has no
+% validator-parameter syntax (typedValidator applies credentialData at
+% 91 - one validator instance per credential, wired off-chain by
+% mkMachineClient, 104-113). Relocating ucAddress or the authority pkh
+% into the state datum would put the present/revoke authorization under
+% whoever writes the state datum - a policy change - so both are
+% deployment relations (credential_holder/1, credential_authority/1;
+% CLG-10 constant-fact pattern, values fixed at deployment, no
+% fabricated literal - the source fixes no value, they are function
+% arguments throughout; the CU-135 auction_end_time/1 / CU-138
+% escrow_deadline/1 treatment, clauseless today, hence no solutions).
+% credName and ucToken feed only the gapped burn carrier and have no
+% call site here (the CU-019 no-call-site convention, as applied at
+% CU-135's apOwner/apAsset).
+%
+% Net acceptance relation against the source (CLG-17): stronger than the
+% source - today both policy clauses consume relations that carry no
+% facts (credential_holder/1 and credential_authority/1 are clauseless
+% deployment relations; credential_token_burned/1 has no defining
+% clauses), so no clause yields a solution and every admissible context
+% is rejected, including every context the source accepts. Per leg, once
+% deployment values are filled: PresentCredential is neither weaker nor
+% stronger (the holder signature is its only transition constraint);
+% RevokeCredential stays fail-closed - it rejects even the source's
+% valid revocations - until the surface grows a mint relation for the
+% carrier.
+%
+% The source's remaining bodies - the client wiring machineClient
+% (96-102) and mkMachineClient (104-113) - are off-chain PAB logic with
+% no on-chain locked-surface counterpart (the CU-148 convention); the
+% two clauses below are the complete on-chain translation. The source
+% states no validity-interval constraint (a grep of the file for
+% mustValidateIn/Interval/validity returned nothing this session); none
+% is added.
+%
+% Datum module: credential_state_v1 mirrors the source state type -
+% credential_state_active = Constr 0 and credential_state_revoked =
+% Constr 1 (unstableMakeIsData ''IDState, 118, declaration order) - the
+% CU-135 auction_state_v1 convention, deliberately distinct from every
+% sibling datum module. The module shape is lane-declared pending
+% resolvable schema products (A6, CLG-15); a missing datum fails the
+% head match (LD-D1, CLG-03). Redeemer tag dispatch over
+% tx_redeemer_constr/1 is pre-lock attested (FC05/FC06 dispatch.clog)
+% and pending-route. Local helper declarations use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested). traversal_bound/2 is declared
+% because both clauses call tx_signer/2 (an unused bound is a located
+% error, LD-D2, CLG-13). Locked-form artifact: accepted-pending-route
+% per A6 - today's check route still rejects the locked fixture surface
+% (style guide read-first item 1, HARNESS.md baseline 2026-09-22); per
+% the work order this lane ran no builds, parsers, or compilers - the
+% controller verifies.
+
+:- module(cu147_plutus_apps_use_case_prism, [credential_transition/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(credential_state_v1).
+
+:- plutus(v3).
+:- export_validator(credential_transition/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Redeemer tags in source declaration order (unstableMakeIsData
+% ''IDAction, source line 119). Tag predicates are tests over a tag
+% integer: in and semidet; the selectors produce the redeemer's
+% constructor tag: out and semidet (LD-D3). The deployment relations
+% produce their deployment-fixed key hashes: out and semidet. The burn
+% carrier consumes the tx info: in and semidet, consistent with a
+% relation that yields no solutions (the CU-123 carrier).
+:- predicate(present_tag/1).
+:- argument(present_tag/1, 1, integer, in).
+:- determinism(present_tag/1, semidet).
+:- predicate(revoke_tag/1).
+:- argument(revoke_tag/1, 1, integer, in).
+:- determinism(revoke_tag/1, semidet).
+:- predicate(selected_present/1).
+:- argument(selected_present/1, 1, integer, out).
+:- determinism(selected_present/1, semidet).
+:- predicate(selected_revoke/1).
+:- argument(selected_revoke/1, 1, integer, out).
+:- determinism(selected_revoke/1, semidet).
+:- predicate(credential_holder/1).
+:- argument(credential_holder/1, 1, payment_key_hash, out).
+:- determinism(credential_holder/1, semidet).
+:- predicate(credential_authority/1).
+:- argument(credential_authority/1, 1, payment_key_hash, out).
+:- determinism(credential_authority/1, semidet).
+:- predicate(credential_token_burned/1).
+:- argument(credential_token_burned/1, 1, tx_info, in).
+:- determinism(credential_token_burned/1, semidet).
+
+present_tag(0).
+revoke_tag(1).
+
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09);
+% both actions have policy clauses, so both select.
+selected_present(Action) :-
+    tx_redeemer_constr(Action),
+    present_tag(Action).
+selected_revoke(Action) :-
+    tx_redeemer_constr(Action),
+    revoke_tag(Action).
+
+% PresentCredential (source lines 66-70), expressible subset: the holder
+% (deployment-fixed ucAddress) signs (68); the head matches the active
+% constructor only, so a Revoked-state present fails the head match
+% (77, 84-85) and the Active value write-back (69) is the framework's
+% own continuation check (see header). The clause yields no solution
+% while credential_holder/1 carries no deployment fact (CLG-19.3).
+credential_transition(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(credential_state_active)))
+) :-
+    selected_present(Action),
+    credential_holder(Holder),
+    tx_signer(TxInfo, Holder).
+
+% RevokeCredential (source lines 71-76), fail-closed: the authority
+% (deployment-fixed credAuthority) signs (73) and the paired token burn
+% (74) is carried by credential_token_burned/1, which has no defining
+% clauses (CLG-17 b), so this clause matches no admissible context and
+% the validator rejects every Revoke transaction (LD-D1; net relation
+% in the header).
+credential_transition(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(credential_state_active)))
+) :-
+    selected_revoke(Action),
+    credential_authority(Authority),
+    tx_signer(TxInfo, Authority),
+    credential_token_burned(TxInfo).

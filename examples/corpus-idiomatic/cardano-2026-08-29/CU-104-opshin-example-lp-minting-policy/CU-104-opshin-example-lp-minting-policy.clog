@@ -1,0 +1,89 @@
+% unit-id: CU-104-opshin-example-lp-minting-policy
+% corpus-row: CC-0104
+% source-repo: OpShin/opshin
+% source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+% source-path: examples/smart_contracts/lp_minting_policy.py
+% source-sha256: 5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d
+% license: MIT
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0104-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% OpShin LP minting policy (source lp_minting_policy.py): a parameterized
+% pure minting policy. validator(pool_nft_cs_raw: Anything, context)
+% (source lines 20-21) casts the applied parameter to pool_nft_cs:
+% PolicyId - the pool NFT currency symbol. The opshin two-argument
+% minting shape is applied parameter + context with no redeemer (cf. the
+% pinned snapshot's parameterized.py:10 "def validator(parameter: int,
+% ctx: ScriptContext)" and the context-only nft_minting_policy.py:10
+% "def validator(context: ScriptContext)"); no redeemer exists in this
+% source and none is added. Purpose gate (source lines 24-27):
+% own_symbol = purpose.policy_id under isinstance(purpose, Minting);
+% any other purpose hits assert False, "Invalid purpose". Body (source
+% lines 29-31): minted_names = tx.mint[own_symbol].keys(); for every
+% minted LP token name the policy asserts spends_pool_nft(tx.inputs,
+% pool_nft_cs, minted_lp_name) (source lines 11-17), i.e. some
+% transaction input's resolved output value must hold EXACTLY quantity 1
+% of the pool NFT under pool_nft_cs with THAT SAME token name (has_nft,
+% source lines 5-8: tx_in_info.resolved.value[pool_nft_cs][
+% pool_nft_tn] == 1). LP token issuance is thus tied to consuming the
+% pool UTxO whose NFT carries the minted name. No signer, deadline, or
+% spent datum is read.
+%
+% purpose is minting and is preserved.
+%
+% Locked-surface expressibility (CLG-15): every leg of the body rides on
+% context relations with no attested locked form - the minting-purpose
+% narrowing (a would-be minting_script/1 is unattested in every canonical
+% .clog - the CU-201/CU-084/CU-052/CU-095 recorded disposition), the tx
+% mint field (TxInfo field 4) and its per-policy token-name keys (source
+% line 29), the tx inputs field (field 0) with its per-input resolved
+% output value (source lines 11-17, 5-8), the exact quantity-1 equality,
+% and the universal quantification over the minted names (forall/2
+% excluded, CLG-15). No leg is expressible, so there is no expressible
+% subset beyond the entry declaration.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all - export_validator
+% declares the entry and NO clause is given, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the CU-017
+% inexpressible-leg pattern, the CU-052/CU-095 whole-policy precedents).
+% Because no clause exists, the unattested minting narrowing is never
+% approximated and the purpose is never swapped to spending_script (that
+% would fail-open under a purpose this validator never runs). Net
+% acceptance relation (CLG-17): strictly stronger than the source - every
+% context rejects where the source conditionally accepts an NFT-backed LP
+% mint (and the source's vacuous empty-minted-names accept, should a host
+% ever invoke it so, rejects too), and nothing is accepted where the
+% source rejects. Fail-closed is the faithful posture: accepting without
+% the gapped pool-NFT backing check would authorize unverified LP token
+% issuance against the policy.
+%
+% Parameters (CLG-19.3): pool_nft_cs (PolicyId) is the deployment-applied
+% validator parameter; every leg that would consume it is a recorded gap,
+% so it has no cardalog call site here - values are fixed at deployment
+% and no hex literal is fabricated (CLG-10, CLG-19.3; the CU-019
+% factory_marker_policy and CU-095 oracle_nft disposition).
+%
+% Skeleton notes (CLG-02): no datum module is imported because a minting
+% policy receives no spent datum and the source declares none (the
+% CU-084/CU-201/CU-095 precedent); no traversal_bound is declared because
+% no clause enumerates signatories - unused bounds are located errors
+% (LD-D2, CLG-13); no LD-D3 directives are declared because there are no
+% user-defined relations. The source has no signer or validity-interval
+% constraint; none is added. Locked-form artifact: accepted-pending-route
+% per A6 (the locked fixture itself fails today's check route;
+% HARNESS.md baseline 2026-09-22; the controller verifies the route).
+
+:- module(cu104_opshin_example_lp_minting_policy, [lp_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(lp_mint/1).
+
+% Reject-all posture (see header): lp_mint/1 is intentionally given no
+% clause - the exported entry has no solution in any context, and no
+% solution rejects (LD-D1). Nothing is invented to close the gapped legs
+% (CLG-15): the pool-NFT backing check is a recorded capability gap,
+% never a silent drop (A2).

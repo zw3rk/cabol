@@ -1,0 +1,67 @@
+/ unit-id: CU-108-opshin-example-nft-minting-policy
+/ corpus-row: CC-0108
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/nft_minting_policy.py
+/ source-sha256: 32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3
+/ license: MIT
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0108-karda
+/ reviewer: queued
+
+/ One-shot NFT minting policy (OpShin example, validator, lines 10-30),
+/ translated onto the locked Karda surface. The redeemer is itself a
+/ UTxO reference: initial_spend: TxOutRef = context.redeemer (line 17).
+/ The transaction must mint exactly one token under this policy --
+/ exactly one minted name (lines 18-21) of quantity exactly 1 (line
+/ 23) -- whose name is derived from that reference (lines 5-7 and
+/ 24-26): derive_nft_name asserts the output index is below 256 and
+/ concatenates the 32-byte transaction id with that single index byte.
+/ Finally the referenced UTxO must be consumed (lines 28-30), which
+/ makes the mint unrepeatable: once the UTxO is spent, no later
+/ transaction can satisfy the input check again. Any non-minting
+/ script purpose rejects (lines 12-15, assert False, so the file's
+/ actual script purpose stays minting).
+
+/ Mapping: the source's entire body is minting-endpoint logic, and the
+/ locked surface sanctions only the spendingValidator combinator (its
+/ frozen extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator; the adapter's
+/ spendingValidatorApply requires the Spending tag -- "Not a spending
+/ script"). No minting combinator exists to state this purpose, and
+/ registering a spendingValidator would swap the purpose the source
+/ declares and rejects everything but, so no entry is stated and
+/ nothing is exported -- the recorded CU-084/CU-201 disposition for
+/ minting-endpoint logic. The policy's decisions are therefore kept as
+/ their contract, not as code, and no weaker surrogate is written in
+/ their place. The surface expresses none of their prerequisites:
+/ tx.mint, the inputs with per-input out_ref, the script purpose /
+/ current policy hash, and redeemer access are not sanctioned locked-
+/ surface views (the documented views are e.g. tx[`validity;`from]);
+/ TxOutRef field access, TxOutRef equality, byte-array construction
+/ from an integer and byte-array concatenation have no attested
+/ locked forms, and byte-array literals have no frozen locked
+/ spelling.
+/
+/ PURPOSE (source lines 12-15): the script purpose is Minting and the
+/   policy's own symbol is its policy_id; any other purpose rejects.
+/ MINT-SHAPE (source lines 18-23): the transaction's mint under the
+/   own symbol holds exactly one entry, of quantity exactly 1;
+/   multi-name mints and burning reject. (The source's assert text
+/   "Minted ore than one NFT name" carries a typo, preserved here.)
+/ NAME-DERIVATION (source lines 5-7, 24-26): the minted name equals
+/   ref.id + bytes([ref.idx]) for the redeemer reference, with
+/   ref.idx < 256 asserted -- the name is the 33-byte concatenation.
+/ ONE-SHOT (source lines 28-30): at least one transaction input's
+/   out_ref equals the redeemer reference (any, i.e. at-least-one);
+/   consuming the reference makes the mint unrepeatable.
+/
+/ Under the locked guard idiom these decisions would become separate
+/ require guards with distinct messages carrying the source's own
+/ assert texts; that idiom is reachable only once the context views
+/ and byte-array forms above are themselves sanctioned. With no entry
+/ registered the artifact admits no transaction at all -- strictly
+/ stronger than the source, which admits only the one-shot mint
+/ transaction shape.

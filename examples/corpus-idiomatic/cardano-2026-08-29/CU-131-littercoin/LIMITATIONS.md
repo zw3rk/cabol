@@ -1,0 +1,85 @@
+# LIMITATIONS — CU-131-littercoin
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Whole-Value equality corners: source == legs on value_locked_by(vHash) (LCV1/LCV7/LCV20) and on tx.minted (LCV3/LCV8/LCV16) are spelled per-asset; extra assets in the continuing output or extra minted/burned assets pass here and fail in the source (fail-open).
+- Burn merchant payout shape LCV17/LCV18/LCV19 (count>=2 outputs to the redeemer pkh; exact values of its first two outputs) is inexpressible: no pubkey-keyed output census or output index exists (count-tx-outputs-at-address-with-lovelace-at-least compares full Address bytes, underivable from pkhBA on this surface); the arm fails closed keyed to exactly that gap (CBL-28(b)) - Burn accepts nothing, strictly stronger than the source.
+- Burn expressible subset kept before the fail-closed REJECT: value-paid-to-pubkey floors (merchant token total >= 1; merchant lovelace >= minAda + adaWithdraw), both implied by every source-accepted transaction.
+- read-output-datum-field-int asserts an inline OutputDatum but not the payload Constr tag: a non-Constr-0 payload carrying ints at fields 0/1 passes (fail-open corner); missing/non-inline datum rejects, matching the source else arms LCV4/LCV11/LCV22.
+- WS-OWN-HASH is the CBL-30(3) disclosed placeholder (VALUE SPACES) standing in for ctx.get_current_validator_hash; deployment must substitute the 28-byte hash or all arms reject (narrow fail-closed gap).
+- Burn redeemer tnBA binds at PIC X(32): token names longer than 32 bytes truncate at the bind (recorded bound; the deploy sample uses 3 bytes).
+- Source deployment constants LC_DATUM / VAL_*_REDEEMER (167-174) and the trace emission itself are non-policy scaffolding, not translated.
+- Net acceptance relation (CBL-28): AddAda/Mint equal to the source except the fail-open corners above (weaker there); Burn total reject (strictly stronger); spent-datum-required and unknown-redeemer paths match the source's rejects; non-spending purposes reject at the TAG 1 boundary.
+- Parse/compile verification not run by this lane (lane law forbids builds/parsers/compilers); only static checks (columns, header tokens, keyword balance, hex-vs-PIC widths) were executed.
+
+Lane uncertainties for the reviewer: WS-OWN-HASH placeholder resolution for spending validators at base 2c2700dc is unverified (CU-040's recorded wording); if unresolved, every arm rejects (censuses read 0). Helios struct->Constr 0 datum mapping follows accepted CU-210 precedent; the repo's own deploy/lc-datum-init.json writes the initial datum as a bare list {2000000,2} - the validator-side decode (Datum::from_data on the inline payload, 69) is read as Constr 0 [Int, Int]. Redeemer constructor order confirmed by deploy/redeemer-val-{add-ada,mint,burn}.json. The decode probe reads the FIRST output at the hash; under the census==1 gate it coincides with the source's .head. USAGE BYTE-STRING on WORKING-STORAGE items (vs LINKAGE) is unexercised by LOCK/FC but mirrors the WS PAYMENT-KEY-HASH precedent (CU-210). Parse/compile checks were not run here (lane law: no builds/parsers; controller verifies).
+
+## pascard
+
+- AddAda branch is documented fail-open: bare accept where the source demands the continuing-output gate, locked thread-token+ada value, 2-ada delta floor, and donation-rewards mint (LCV1-3, lcValidator.hl:79-81) — strictly weaker.
+- Continuing-output scan (tx.outputs_locked_by length==1 + inline-datum decode, :62-87/:90-115/:118-156) inexpressible (PAS-15(6)/(8)) — dropped on all three branches.
+- Value equalities at the validator address LCV1/LCV7/LCV20 (:79/:106/:152) dropped — no Value operations (PAS-15(12)) and no arithmetic (PAS-15(11)).
+- Minted-value equalities LCV3/LCV8/LCV16 (:81/:107/:148, with lcBurnVal = Value x lcDatumAmt * (-1) at :125) dropped — no minted-value comparison exists on this surface (PAS-11 DON'T).
+- Datum-delta arithmetic and floors LCV2/LCV6/LCV10/LCV13/LCV14/LCV15 (:80/:105/:109/:145/:146/:147) and the ada/lc ratio get_ratio (:7-9, consumed :126-127) dropped — no arithmetic operators (PAS-15(11)).
+- Burn redeemer payload {pkhBA, tnBA} (:15-18) has no carrier (PAS-15(3); PAS-13 forbids constructor payload binding) — merchant key hash and merchant token name dropped.
+- Merchant legs LCV17/LCV18/LCV19 (:130,149/:150/:151) dropped — no output scan by recipient and no value equality.
+- Constants without a surface carrier dropped: minAda 2,000,000 lovelace (:21-22) and the four 28-byte policy hashes TT_MPH/LC_MPH/REWARDS_MPH/MERCHANT_MPH (:25/:34/:42/:50) with the token-name byte strings — no PolicyId/AssetClass/ByteArray const forms (CU-035 precedent).
+- Trace labels LCV1-LCV23 dropped (no trace form; a failed require aborts silently).
+- LittercoinDatum record declared but unread in policy — it documents the datum wire ABI (field order adaAmount, lcAmount) only; disclosure, not silence.
+- Off-chain consts LC_DATUM / VAL_*_REDEEMER (:167-174) are deployment initialization scaffolding, not validator policy — not translated.
+- Net acceptance relation (PAS-19): strictly weaker than the source on every branch; no constraint is added anywhere, so no branch is stronger. Review sets the posture.
+
+Lane uncertainties for the reviewer: Program/type names (Littercoin, LittercoinDatum, LittercoinAction) derived from the unit slug per PAS-14 (CU-210 slug-derived precedent); a reviewer may prefer a different PascalCase derivation. The datum record is kept although no branch dereferences it — chosen to preserve the source datum wire ABI; CU-035 dropped its record only because its source never read the datum, so a reviewer could prefer dropping it here too. AddAda's bare accept sits at the PAS-19(b)-vs-(c) boundary: the source leg is not no-op-ish, so it is recorded as a fail-open deviation, not rung-(c) posture; review sets the posture. Parse gate NOT run — the ask forbids running parsers/compilers; the controller verifies.
+
+## adabasic
+
+- AddAda leg fail-closed REJECT (source LCV1-LCV5, lcValidator.hl:65-88): needs outputs_locked_by count/head (:62,66), inline output-datum discrimination (:67-84), value_locked_by == thread-token+ada (:79), rewards minted == adaDelta/1000000 (:72,81) — none on locked surface (ABA-08/13/20).
+- Mint leg fail-closed REJECT (LCV6-LCV12, :89-116): datum ada unchanged (:105), value continuity (:106), littercoin minted == datum delta (:107), owner signature (:108), 0<delta<outAda (:109) — same surface gaps.
+- Burn leg fail-closed REJECT (LCV13-LCV23, :117-160): minAda retention (:145), adaWithdraw == burnedLC x get_ratio (:7-9,126-128,146-147), negative mint (:125,148), merchant outputs count/index/value (:130,149-151), thread-token continuity (:152), owner signature (:153) — same gaps plus redeemer payload (merchPkh/tnBA) unbindable.
+- Owner-signature checks (:108,153) expressible only in kind: OWNER_PKH const (:54) has no locked constant-literal spelling (ABA-16/FAM-2); datum relocation would change the trust model (ABA-24(3)); a lone signer REQUIRE amid unverified mint/burn legs would manufacture acceptance — gap recorded, not spelled.
+- Hardcoded constants untranslated: TT_MPH (:25), LC_MPH (:34), REWARDS_MPH (:42), MERCHANT_MPH (:50), OWNER_PKH (:54), minAda/minAdaVal (:21-22) — no CONST spelling on the locked surface; token and owner identities unrepresented.
+- get_ratio datum method (:7-9) dropped: user-defined functions unattested (ABA-20); the stand-in schema carries only AdaAmount/LcAmount.
+- Burn redeemer payload pkhBA/tnBA (:16-17) unbound: redeemer binding beyond LD-A4's bare REDEEMER selection is unattested; CASE Burn selects the variant name only.
+- Boolean AND conjunction of each leg's conditions (:79-81,105-109,145-153) is unattested on the locked surface (ABA-20); moot here because every leg rejects.
+- Helios .trace("LCV*") diagnostic labels not reproduced; each REJECT names its leg and the CASE comments cite the LCV ids and source lines.
+- CASE ELSE REJECT "unsupported redeemer" is defensive totality (LD-A4); the source ABI admits only AddAda/Mint/Burn.
+- Off-chain consts LC_DATUM and VAL_*_REDEEMER (:167-174) untranslated (no const spelling; deployment conveniences, not on-chain policy).
+- Net acceptance relation: strictly stronger — the artifact rejects all three redeemer paths the source conditionally accepts; no accepting path exists.
+
+Lane uncertainties for the reviewer: 1) USES LittercoinDatumV1 is the campaign datum-module stand-in (fixture VestingDatumV1 pattern; CU-017/CU-107 precedent); no schema products resolve at base — resolvability is the controller's verification. 2) DIM of the stand-in flat-record schema assumes LD-A3's general typed-local form; the fixture shows only a flat-record decode. 3) CASE labels carry the source's Helios variant names under bare REDEEMER selection — the only sanctioned binding. 4) PoolState is decoded but unread: no surviving check touches only the input datum (every comparison involves the output datum or tx state); kept per CU-017 precedent so decode failure still rejects. 5) Parse route NOT run — the work order forbids lane builds/parsers; the controller verifies; locked-surface artifacts are expected accepted-pending-route at this base (style guide A5/A6).
+
+## karda
+
+- Redeemer dispatch (AddAda/Mint/Burn, lcValidator.hl:12-19,64) unexpressible: no redeemer reaches the locked policy (KRD-15(4)); arms recorded untranslated in comments — net acceptance strictly stronger (fail-closed, KRD-17(b)).
+- Burn redeemer fields pkhBA/tnBA (:16-18) have no carrier; per-spend choices KRD-19(3) datum relocation cannot carry.
+- All 23 LCV legs (:79-153) unexpressible — outputs/value traversal, tx.minted views, output inline-datum decode, Value/AssetClass/MintingPolicyHash construction (KRD-15(5)-(6)); body returns 0b and admits nothing.
+- Continuation-output shape gate (exactly-one outputs_locked_by + inline-datum switch, :60-67) unexpressible (KRD-15(5)); the Inline-datum decode path has no locked form.
+- Identity/byte-array constants TT_MPH, LC_MPH, REWARDS_MPH, MERCHANT_MPH, OWNER_PKH and the three UTF-8 token names (:25-55) have no locked literal spelling (KRD-12, KRD-15(1)); unrepresented, nothing fabricated.
+- OWNER_PKH not relocated to the datum (KRD-19(3)): the owner is one fixed protocol actor, and relocation would let output creators choose the authorizing key — instance/trust-model change; recorded gap.
+- get_ratio (:7-9) and the /1000000 scaling (:72): Helios Int division has no locked spelling and no surviving leg; no datum-module record.
+- Owner-signature legs LCV9/LCV21 (:108,:153) are shape-expressible (KRD-10 membership) but the key constant is unspellable and the leg is unsound redeemer-blind — omitted.
+- minAda/minAdaVal (:21-22) unrepresented: integer literals are allowed but every consumer leg is unexpressible.
+- .trace labels LCV1-LCV23 have no trace facility; preserved only as labels in the mapping comments where require messages would carry them.
+- LittercoinDatumV1 integer field spellings (adaAmount, lcAmount) owned by the module record — only PubKeyHash/POSIXTime field types are attested on the locked contract.
+- Trailing off-chain initializers LC_DATUM, VAL_ADD_ADA_REDEEMER, VAL_MINT_REDEEMER, VAL_BURN_REDEEMER (:167-174) unrepresented — instantiation/test data with no on-chain policy role.
+- Syntax route not run (ask forbids parsers/builds, L-4; style guide records the baseline route rejects the locked surface) — A6 accepted-pending-route; controller verifies at the integration gate.
+
+Lane uncertainties for the reviewer: Posture follows the CU-207/CU-210 precedents (Helios spending validators, multi-constructor redeemers, value/output-heavy legs): fail-closed 0b under spendingValidator, net relation strictly stronger. Uncertain whether the installed module set already carries LittercoinDatumV1; I followed the 'resolved from the installed module set' convention with the integer field spelling owned by the module record, since only PubKeyHash/POSIXTime are attested on the locked contract. The named syntax route was not run: the ask forbids parsers/builds and the style guide records the baseline route rejects the locked surface, so A6 accepted-pending-route applies (controller verifies). Sibling .abas/.pascard/.cabol files in the unit directory are other lanes' writes; I neither read nor modified them.
+
+## cardalog
+
+- No locked relation reads outputs locked by a validator hash: the shared precondition (exactly one continuation output, inline-datum decode, source lines 62-121) is the clauseless carrier single_own_inline_output/1.
+- No tx mint-field relation (TxInfo field 4): mint equalities LCV3/LCV8/LCV16 ride clauseless carriers.
+- No Value arithmetic (+, x(-1), /) on the locked surface: custody/mint/burn/withdrawal equalities ride own_value_custody/1, add_ada_rewards_minted/2, mint_littercoin_minted/3, burn_littercoin_burned/3.
+- No outputs-sent-to relation and no list indexing get(0)/get(1): merchant checks LCV17-LCV19 ride the clauseless burn_merchant_paid/3 carrier.
+- Redeemer-pattern clause heads are a recorded gap (CLG-15): the Burn payload {pkhBA, tnBA} stays inside burn_merchant_paid/3, disclosed rather than modeled as terms.
+- get_ratio's truncated integer division and the source's lcAmount=0 behavior are preserved as written inside the Burn carrier, not re-derived.
+- Net acceptance is strictly stronger than the source (reject-via-carriers, CLG-17 rung b); the three clauses become complete spellings only once value-flow relations exist as route products.
+- Tag dispatch over tx_redeemer_constr and datum schema module littercoin_datum_v1 are pending-route; artifact is accepted-pending-route per A6 - no builds, parsers, or compilers were run per the work order (controller verifies).
+- Policy hashes are plain string facts (no policy-hash constructor; pkh/1 would mistype them, CU-210 ruling) with no call sites; merchant token name is redeemer-carried, no literal fabricated.
+
+Lane uncertainties for the reviewer: Helios enum tag order (AddAda=0, Mint=1, Burn=2) rests on the campaign's recorded compiler finding (CU-210 header: @helios-lang/compiler 0.17.0-74 EnumStatement.js findEnumMember) plus this repo's own @hyperionbt/helios 0.12.12 lockfile read this session; I did not execute the compiler, and the work order forbids executing corpus code. Helios Bool::trace print-only semantics and truncated integer division likewise cite CU-210's findings, not a fresh run. Whether clauseless-carrier declarations and the datum-module import pass today's pre-lock check route is untested by design: locked-form artifacts are accepted-pending-route (A6) and the controller owns route verification.

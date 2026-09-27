@@ -1,0 +1,102 @@
+% unit-id: CU-092-mesh-gift-card
+% corpus-row: CC-0092
+% source-repo: MeshJS/mesh
+% source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+% source-path: packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
+% source-sha256: 59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9
+% license: Apache-2.0
+% purpose: minting+spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0092-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Mesh gift card (source oneshot.ak): a one-shot bearer-token pair of
+% parameterized validators. The minting validator gift_card(token_name,
+% utxo_ref) (oneshot.ak:30-50) guards issuance and destruction: its Action
+% redeemer is Mint = Constr 0, Burn = Constr 1 (declaration order,
+% oneshot.ak:25-28); it expects the policy's token map in the tx mint field
+% to hold exactly one (asset_name, amount) pair (expect [Pair(...)] over
+% assets.tokens(policy_id) |> dict.to_pairs(), oneshot.ak:33-36); the Mint
+% arm additionally requires the tx to consume the pinned utxo_ref
+% (expect Some(_input) = list.find(inputs, fn(input) { input.output_reference
+% == utxo_ref }), oneshot.ak:39-40 - the one-shot mint guard) and to mint
+% exactly amount == 1 with asset_name == token_name (oneshot.ak:41); the
+% Burn arm requires amount == -1 with the same name (oneshot.ak:43). The
+% spending validator redeem(token_name, policy_id) (oneshot.ak:10-23)
+% redeems the card: its spent datum _d: Option<Data> and redeemer _r are
+% ignored (oneshot.ak:11) and its only condition is the paired burn -
+% exactly one token under policy_id with amount == -1 and
+% asset_name == token_name (oneshot.ak:13-17). Both validators end in
+% else(_) { fail } (oneshot.ak:20-22, 47-49).
+%
+% Purpose coverage (the CU-005/CU-084/CU-050/CU-201 disposition):
+% export_validator/1 selects one entry and the locked head schema attests
+% only spending_script (fixture family_vesting_claim.clog:14), so this
+% translation states the spending endpoint redeem; a would-be
+% minting_script/1 is unattested in every canonical .clog, so no clause
+% accepts any minting-purpose context - fail-closed where the source
+% conditionally accepts (CLG-17(b)). The gift_card mint obligations stay
+% this header's contract, not code; its Action tag facts are not
+% instantiated (the CU-050 unmapped-validator pattern) because no clause
+% could consume them without accepting a minting purpose and thereby
+% opening an unguarded mint.
+%
+% Expressible subset - the redeem boundary head only. The tx mint field,
+% the tx inputs field, the assets.tokens(policy_id) token map, the
+% exactly-one-pair expect, ByteArray equality and OutputReference equality
+% have no attested locked-surface relations (the CU-201/CU-084/CU-097/
+% CU-050 recorded sweeps; a repo-wide .clog sweep this session shows only
+% signer/validity/output relations in use, never mint or inputs). The
+% paired-burn check is therefore the whole unexpressible body of redeem,
+% and the entry clause carries the spending-purpose boundary shape with
+% the datum left polymorphic (the CU-084 shape): _Datum is a named ignore
+% at the option position and matches both just(...) and nothing while its
+% enclosing schema still checks it (LD-D1, CLG-04, CLG-05).
+%
+% Net acceptance relation (CLG-17): weaker than the source on the spend
+% leg - a spending-purpose context over any datum is accepted with none of
+% the source's paired-burn guarantee - and strictly stronger on the mint
+% purposes, which the source conditionally accepts and this entry never
+% does (a minting context fails the spending_script head match - ordinary
+% clause failure is the rejection path, LD-D1). The mint leg takes the
+% fail-closed rung (CLG-17(b)) rather than a bare-accept clause, because
+% accepting any minting context without the one-shot and exact-amount
+% checks would authorize unverified token issuance.
+%
+% Parameters: redeem's token_name/policy_id (oneshot.ak:10) and
+% gift_card's token_name/utxo_ref (oneshot.ak:30) are Aiken script
+% parameters fixed at deployment; each feeds only an unexpressible check,
+% so none is relocated into a datum schema (the source datum is an ignored
+% Option<Data>; a fabricated schema would change the datum ABI) and no
+% constant fact is instantiated (the CU-019 factory_owner/1 alternative is
+% a consumed signer check, not applicable; no hex literal is fabricated,
+% CLG-19(3); the CU-050 records-not-instantiates pattern).
+%
+% Skeleton notes (CLG-02): no datum module is imported - the source
+% declares no datum type; no traversal_bound is declared because no clause
+% enumerates signatories, and unused bounds are located errors (LD-D2,
+% CLG-13). The source's mocktail test block (oneshot.ak:52-164) is host
+% test scaffolding, not on-chain policy, and is not translated. Both
+% source else(_) -> fail arms are the ordinary clause failure of the
+% spending_script head (LD-D1). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
+
+:- module(cu092_mesh_gift_card, [redeem/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(redeem/1).
+
+% The head exposes the complete outer V3 path the redeem validator
+% constrains: Spending purpose. The spent output reference, the ignored
+% redeemer, the TxInfo (whose mint and inputs fields the source reads with
+% no locked-surface relation) and the ignored Option<Data> datum are named
+% ignores, each checked by its enclosing schema (LD-D1, CLG-05). A
+% non-Spending purpose fails the head match (LD-D1), which is also where
+% the source's else(_) -> fail lands.
+redeem(
+    script_context(_TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef, _Datum))).

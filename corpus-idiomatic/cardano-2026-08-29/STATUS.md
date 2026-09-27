@@ -73,6 +73,27 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 - **W2 final tally: 120/120 accepted** — campaign total: **290/290 accepted** (56 parse-clean /
   234 accepted-pending-route), review-log 409 rows.
 
+## Stage 4 — W3 wave (T-19 authoring + controller r1 gate) — AUTHORED 2026-09-27
+
+- W3 selection: 24 units (tokens/NFTs/factories/mint-spend bundles; waves/W3-selection.md,
+  committed at T-19). 120 lanes dispatched (24 units × 5 languages) via the w3-authoring
+  workflow (dwfrun-85af129b, GLM-5.3-Flash, cap 8): **120/120 authored, 0 stopped,
+  120/120 lane-verified provenance**.
+- Controller r1 mechanical gate (2026-09-27, binaries snapshot-isolated from concurrent
+  substrate work): A1 header lint **120/120 pass** (12-key provenance blocks verified
+  against units.jsonl hashes); parse sweep `parse_state`: **96 parse-rejected-route-prelock**
+  (expected locked-form evidence, A6) + **24 parsed-clean** (all pascard route-register
+  shells). Digests for all 120 artifacts recorded in coverage.jsonl (410 rows total).
+- Two controller gate fixes (recorded per VERIFICATION.md + coverage `controller_fix`):
+  CU-108/CU-213 pascard combined the `plutus v3` pragma with FC04 mint forms — not a grammar
+  combination. Normalized to the accepted CU-020/CU-137 minting shell (pragma dropped,
+  params-before-purpose); lane require lines unchanged; re-parsed clean. Senior reviewers
+  re-review the final bytes fresh.
+- Unit docs assembled for all 24 units (SOURCE.md / LIMITATIONS.md / VERIFICATION.md) from
+  lane self-reports + gate output (staging/w3-self-reports.jsonl, staging/w3-gate.jsonl).
+- Next: W3 round-1 senior reviews on Kimi K3 (fresh context per review, reviewer never the
+  author), then L-5 revise loop if needed, round-2 final re-reviews, T-22-style wave gate.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five

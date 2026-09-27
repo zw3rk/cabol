@@ -1,0 +1,71 @@
+# LIMITATIONS — CU-137-plutus-apps-use-case-currency
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- C0 exact-equality leg (Currency.hs:97-99) not restated: no deployment-time map construct, no enumeration of a Data-held token map (CU-104/CU-108 gap class), value-of-mint-asset needs a per-name operand (transform.ml:2672) — only presence + foreign-ban necessary fragments spelled (guards 1-2).
+- C1 designated-output spend (Currency.hs:103-105) not restated: no spends-output CALL probe (src/cps/transform.ml dispatch table, base pin) and INSPECT input-outRef projection requires a SELECT UTXO-REFERENCE-bound constant (src/cps/transform_validate.ml:1184, the CU-020/CU-108 finding) — the parameterized ref is unspellable.
+- Fail-closed reject-all posture (CBL-28(b), the CU-104/CU-095/CU-052 shape): artifact accepts nothing — strictly stronger than the source; no ACCEPT path by policy; guards 1-2 are never sufficient.
+- Off-chain wallet code dropped as non-on-chain: mintContract (153-171), SimpleMPS (175-179), CurrencySchema (183-184), mintCurrency (187-193); its ref selection (getUnspentOutput, 161) is represented only by the declared placeholders.
+- k==0 deployment corner (mintContract haddock 148-152): the source accepts a mint-nothing tx; guard 1 rejects it — subsumed by total rejection, noted for exactness.
+- Amounts parameter (curAmounts, 64) declared as raw USAGE DATA with no initialization spelling — no map literal or map-holding PIC exists on the locked surface; deployment binding is a gap.
+- Cross-language posture differs from the unit's pascard cell (which pinned C1 to a placeholder outref and dropped C0, 'neither weaker nor stronger'); both cells preserve purpose=minting; controller reconciles per unit (CBL-29).
+- Source is Plutus V2 ScriptContext (Currency.hs:37,87); artifact declares the campaign's V3 16-field TxInfo surface — the standard family upgrade; the only read field (mint) is position 4 on both.
+- traceIfFalse "C0"/"C1" failure labels have no trace form on this surface; replaced by distinct REJECT BECAUSE literals (CBL-07).
+- Parse check not run (lanes never run parsers per the work order); locked-surface forms (USAGE DATA TAG, MAP-OF, PERFORM VARYING IN, CURRENT-POLICY-ID) are expected to be rejected by the pre-lock route per style-guide A6 — accepted-pending-route, controller verifies.
+
+Lane uncertainties for the reviewer: Posture judgment: CU-108 (same wave, reviewed shape) ACCEPTed after expressible census legs, while CU-104 rejected-all for the same fragment class; I followed CU-104 because CU-137 has no exactly-spellable source leg (both legs are parameterized) and a residual ACCEPT would authorize unlimited arbitrary minting. This makes the cabol cell's net relation differ from the unit's pascard cell (placeholder-pinned C1, dropped C0, 'neither weaker nor stronger') — disclosed for controller reconciliation. Whether declaring the amounts parameter as an unbound WS USAGE DATA item satisfies CBL-30(3)'s 'never leave the parameter undeclared' is a reviewer call — no map VALUE spelling exists on this surface. Parse check NOT run (lane law forbids parser runs; controller verifies); locked-surface forms are expected pending-route per style-guide A6.
+
+## pascard
+
+- C0 exact-mint leg (expected == txInfoMint, Currency.hs:92-99) inexpressible: Value ops are PAS-15(12), mint-field accessor is a PAS-11 DON'T — the artifact does not check minted amounts or token names (fail-open on this leg).
+- OneShotCurrency lifted parameter (Currency.hs:60-71,109-113) has no surface form: ref rendered as all-zero 64-hex txid + index 0 placeholder (PAS-21.3); a deployment must substitute the actual output reference or every mint rejects.
+- Net acceptance relation (PAS-19): neither weaker nor stronger than the source policy family — missing C0 weakens, C1 pinned to the placeholder reference strengthens.
+- MintsExactlyOne() intentionally omitted: source mints k token names with per-name amounts, k may be 0 (Currency.hs:148-152); a one-token count is a non-source leg that would overconstrain every k != 1 instance.
+- Off-chain half (mintContract, mintCurrency, 'Create native token' endpoint, Currency.hs:153-193) is wallet code with no on-chain form on this surface — untranslated.
+- traceIfFalse labels 'C0'/'C1' (Currency.hs:99,105) dropped — no trace form on this surface; rejection diagnostics are route-fixed.
+- mkCurrency/currencyValue helpers and the AssocMap amounts (Currency.hs:73-84) folded into the C0 gap: no function declarations (PAS-15(7)) or map types on this surface.
+- Parse gate not run: parser execution forbidden by the work order — controller verifies (route-register shell 2 artifact, expected to parse).
+
+Lane uncertainties for the reviewer: Placeholder posture: I kept leg C1 as an instantiation template with an all-zero 64-hex txid and index 0 — CU-019's 56-zero-const precedent adapted to AuthoritySpent's inline-literal form, which PAS-11 pins; the alternative (dropping C1 for a bare-accept shell) discards the policy's only expressible leg and was not taken, but senior review may prefer it. MintsExactlyOne: omitted because the source mints k>=0 token names with per-name amounts; review may prefer adding it to cover the single-token SimpleMPS instance, at the cost of overconstraining every k!=1 instance. Shell: FC04-exact shell 2 (no era clause) chosen over sanctioned shell 4; the work order pinned no shell. No txid-placeholder precedent exists in the accepted set; the all-zero form is my CU-019 analogy. Parse gate NOT run — parser execution is forbidden by the work order; the controller must run `dune exec pascard -- parse` on the artifact.
+
+## adabasic
+
+- Purpose gap: source is a Plutus V2 MINTING policy (curPolicy, Currency.hs:109-113); only SPENDING CONTEXT is sanctioned (ABA-20), so the artifact is a fail-closed record under the spending boundary and must not be deployed as a spending validator in its place.
+- Leg C0 inexpressible: no mint-value access, no ownCurrencySymbol projection, no Value.singleton construction, no value equality, no AssocMap iteration (recorded at artifact :39-48).
+- Leg C1 inexpressible: no transaction-input/spendsOutput access, no output-reference literals or field access (artifact :46-47).
+- Conjunction mintOK && txOutputSpent (Currency.hs:107) inexpressible: boolean AND/OR combinations unattested on the locked surface (ABA-20).
+- OneShotCurrency parameter (Currency.hs:60-67, lifted at :109-113) has no carrier: no parameter construct, no in-file record declarations, no USES schema module exists; ABA-24(3) datum relocation declined and disclosed (artifact :49-52).
+- Trace labels "C0"/"C1" (Currency.hs:99,105) have no carrier on this surface; preserved by name in comments only (artifact :53-54).
+- Off-chain wallet code (mintContract, mintCurrency, SimpleMPS/CurrencySchema, currencySymbol/currencyPolicyId/mintedValue helpers, Currency.hs:128-193) excluded from the on-chain artifact and recorded (artifact :55-57).
+- Net acceptance relation: artifact accepts nothing; source accepts exactly the one-shot mint satisfying C0 and C1 — the artifact is strictly stronger (reject-all posture, ABA-22).
+- Parse route not run by this lane (work-order interlock: no builds/parsers/compilers; controller verifies) — expect accepted-pending-route for the fixture's TARGET PlutusV3 spelling per checklist A5/A6.
+
+Lane uncertainties for the reviewer: Source hash verified this session (shasum -a 256 → 8583f217…, exact match to the ask). Three judgment calls a reviewer may revisit: (1) a single whole-policy REJECT (CU-104/CU-108 sibling register) rather than a per-leg C0/C1 REJECT ladder (CU-017) — the two legs are conjuncts of one jointly inexpressible policy; (2) ABA-24(3)'s datum-relocation default was declined for OneShotCurrency: no USES schema module exists, in-file record declarations are a locked-surface gap, and both legs stay inexpressible even relocated, so relocation would move trust without expressing policy; (3) the lane token w3-cu-0137-adabasic is written verbatim from the work order although ABA-24(2)'s register is wave-<slug>-adabasic (controller reconciliation, as with W2's O-2). Parse route not run — prohibited for this lane; controller owns verification (expect accepted-pending-route: TARGET PlutusV3 is the fixture's own spelling, A5/A6).
+
+## karda
+
+- No minting combinator on the locked surface (KRD-15(2)): no entry registered, nothing exported; net acceptance relation — this surface states no acceptance relation (no coverage), introducing no acceptance the source lacks (KRD-17).
+- C0 exact-minted-value equality (Currency.hs:92-99) inexpressible (mint view, current-policy hash, Value construction/equality all unsanctioned); kept as contract prose, never silenced.
+- C1 spendsOutput one-shot gate (Currency.hs:101-105) inexpressible (inputs traversal, per-input output-ref access unsanctioned); kept as contract prose.
+- No CU-084-style parameterized surrogate lambda: the source's checks are context-view equality/traversal, so any lambda would invent unsanctioned ops or state a weaker rule than the source (deliberate, per reviewed CU-201 precedent).
+- Trace labels 'C0'/'C1' preserved in prose only; the two-require guard mapping is recorded as unreachable (no trace facility on this surface).
+- Off-chain wallet code (mintedValue/currencySymbol/currencyPolicyId, mintContract, 'Create native token' endpoint, Currency.hs:129-193) untranslated — not on-chain policy.
+
+Lane uncertainties for the reviewer: Route check NOT run: the ask prohibits running parsers/compilers; the controller verifies. Per the style guide's Verification note the base-commit route rejects locked forms anyway, so the expected disposition is accepted-pending-route (A6); a code-free file should fail like CU-201 with 'karda vector: empty' — a structural rejection, not surface-baseline. Sibling cells (.pascard/.abas) registered spending validators over placeholder refs; karda's reviewed law (CU-201 ACCEPT) treats that as a purpose swap, so this cell exports nothing — per-language postures differ by lane law; controller reconciles per unit. Header reviewer stays 'queued' per KRD-19(1); senior review pending.
+
+## cardalog
+
+- Minting-purpose narrowing (would-be minting_script/1; V3 MintingScript = Constr 0 [CurrencySymbol]) is unattested on the locked surface — recorded gap, never approximated in code.
+- Leg C0 (Currency.hs:92-99): TxInfo mint field (field 4) exposes no locked relation, and whole-mint equality against the parameter amounts fold (:73-77) has no value/map equality construct — inexpressible.
+- Leg C1 (Currency.hs:103-105): tx inputs (field 0) with TxOutRef equality (V2.spendsOutput) exposes no locked relation; the pre-lock FC04 authority_spent/2 residual fact has no locked counterpart — inexpressible.
+- Whole-policy posture CLG-17 rung (b): reject-all (export_validator declared, no clause); net acceptance relation strictly stronger than the source.
+- Parameters curRefTransactionOutput (TxId,Integer) and curAmounts (Map TokenName Integer) are compile-time-applied (liftCode :113): no cardalog call site exists, values fixed at deployment, no literal fabricated (CLG-19.3/CLG-10).
+- Off-chain remainder (Currency.hs:129-193: mintedValue/currencySymbol/currencyPolicyId, CurrencyError, mintContract, SimpleMPS/CurrencySchema, mintCurrency endpoint) is Contract-monad/PAB tx-builder logic with no on-chain locked-surface counterpart — outside the on-chain subject, not translated.
+- traceIfFalse diagnostics "C0"/"C1" (:99, :105) have no emission channel on this surface; they are named in header prose only.
+- Accepted-pending-route per A6: today's check route rejects the locked fixture surface itself (HARNESS.md baseline 2026-09-22); the controller verifies the route.
+
+Lane uncertainties for the reviewer: The functor spelling minting_script/1 is inferred from the authority's V3 wire fact (MintingScript = Constr 0 [CurrencySymbol]) and sibling dispositions, not attested on the locked surface — the artifact deliberately never writes it in code. currencyValue's empty-map edge (fold of [] = zero value, i.e. minted must equal zero) is subsumed under the same inexpressible C0 leg; no separate disposition taken. Module/entry names follow the CU-104/CU-108 sibling convention and CLG-02/CLG-14; entry selection is independent of the atom. Check route NOT run: the ask prohibits running parsers/compilers (controller verifies) — checks run here were shasum -a 256 (exact match to 8583f217…3d28) and grep-based structural checks (token order, comment discipline, directive set).

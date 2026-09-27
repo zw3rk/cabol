@@ -1,0 +1,75 @@
+# LIMITATIONS — CU-108-opshin-example-nft-minting-policy
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Token-name derivation (source:5-7,24-26) ref.id + bytes([ref.idx]) has no locked-surface spelling - CALL registry has cons-bytestring (prepend) but no bytestring append or slice (src/cps/transform.ml dispatch table); name-match leg not restated.
+- Minted quantity == 1 (source:23) inexpressible: value-of-mint-asset takes a name operand and the single minted name cannot be enumerated (CU-023/CU-040/CU-020 recorded gap class); only the single-name census is spelled.
+- Initial-spend membership (source:28-30) inexpressible: INSPECT TALLYING projects input outRefs only for SELECT UTXO-REFERENCE constants (src/cps/transform_validate.ml project_input_ref); the seed is redeemer-supplied - not restated.
+- derive_nft_name helper not inlined: no user-defined FUNCTION/parameterized subroutine on the locked surface (CBL-25); its idx<256 assert IS spelled as guard 1.
+- Guard-order deviation: idx<256 checked before the mint census; source evaluates it during derivation - both reject, only the diagnostic order differs.
+- Source reason-literal 'Minted ore than one NFT name' (typo 'ore') rendered as campaign-style distinct uppercase literals; message text is not policy.
+- Net acceptance relation (CBL-28, also in banner): WEAKER than source - any single-name, any-quantity mint under the policy passes without consuming the redeemer-named input.
+
+Lane uncertainties for the reviewer: Parse/compile not run (lane interlock; controller verifies). Spelling precedents verified in-repo: qualified-OF integer IF (CU-012:299, CU-210:227), ANY ASSET census (CU-201:115-117), typed TxOutRef children (LOCK:33-37). Posture judgment: followed same-wave CU-020's CBL-28(a) treatment of the identical three gap classes (its banner cites the same project_input_ref finding) instead of a CBL-28(b) fail-closed tail; a senior reviewer may prefer fail-closed since accepting without the three legs authorizes unverified minting - the weaker net relation is disclosed either way. The idx<256 guard runs before the census; the source evaluates it during derivation - both orders reject, only the diagnostic differs. Other-language files in the unit dir are sibling lanes' artifacts; untouched.
+
+## pascard
+
+- Redeemer operand initial_spend: TxOutRef (nft_minting_policy.py:17) has no surface form (PAS-13 predicate-only redeemer; PAS-15(10) no TxOutRef nominal type); unconsumed - acceptance identical for every redeemer value.
+- No datum exists on a minting endpoint to relocate the redeemer parameter to (PAS-21(3)); nothing fabricated.
+- derive_nft_name (:5-7): ref.id + bytes([ref.idx]) with assert idx < 256 untranslatable - no function declarations (PAS-15(7)), no byte concatenation or arithmetic (PAS-15(11)).
+- Minted-name == derived-name equality (:24-26) dropped - no computed-byte-string comparison form on the surface.
+- Spent-anchor leg (:28-30) dropped: AuthoritySpent accepts only a frozen compile-time (tx_id, index) literal (v2_teaching_core.ml:209; residual_sc_fragment.ml:1905-1921); reusing it would pin a concrete anchor the source never pins (the CU-104 objection).
+- Net acceptance relation vs source: weaker - every source-accepted mint passes; source-rejected mints whose token name is not the derived anchor name or whose anchor UTxO is not spent also pass; no leg stronger (PAS-19).
+- isinstance-Minting-or-assert-False leg (:11-15) rendered structurally by `purpose minting`; message-less, since no reject channel exists (PAS-15(4)).
+- All five source failure messages dropped: 'Invalid purpose'; 'Minted ore than one NFT name' [sic]; 'Minted one NFT'; 'Minted NFT name does not match derived name'; 'Initial spent is not spent' (PAS-15(4)).
+- Intentional deviation: `require Context.Tx.MintsExactlyOne();` emitted as an exact rendering of :18-23, so the artifact is not bare-accept like sibling CU-104; the dropped legs make it weaker, never stronger.
+- Parse gate not run (forbidden for this lane): `dune exec pascard -- parse <file>` left to the controller; reported as not run.
+
+Lane uncertainties for the reviewer: Parse gate `dune exec pascard -- parse` NOT run (this lane is forbidden to run parsers/compilers; controller verifies). Shell 4 is the pilot-parse-accepted arrangement, byte-consistent with CU-201:31-39, CU-084:48-54 and sibling CU-104:57-63, so route-parse is expected but unverified here. One judgment call: I emitted `MintsExactlyOne()` rather than CU-104's bare accept because its enrolled backend semantics equal the source's :18-23 legs exactly (contrast CU-084's header, which non-reuses the same guards where source semantics diverge) - senior review adjudicates. Source failure messages quoted verbatim in the header with [sic] for the 'ore than one' typo. Phase 8 authority read via HTML-to-text extraction; purpose-preservation and ScriptContext wire-fact passages read in full, boilerplate/CSS portions not line-read.
+
+## adabasic
+
+- Purpose: source is MINTING; locked surface sanctions only SPENDING CONTEXT (ABA-20, LD-A3), so the artifact is a fail-closed record, not a deployable policy; net acceptance relation: this validator accepts nothing, which is stronger than the source (reject-all, ABA-22).
+- Mint leg (exactly one token-name entry under own_symbol) inexpressible: no mint-value access, map indexing by policy id, or length/iteration on this surface.
+- Amount==1 leg inexpressible: no minted-quantity comparison.
+- Name-derivation leg inexpressible: derive_nft_name needs helper functions, TxOutRef field projection (ref.id, ref.idx), bytestring concatenation, and index-to-byte construction - all unsanctioned (ABA-20); the ref.idx < 256 guard and 'Invalid purpose' assert are subsumed by the reject-all.
+- One-shot spend leg (initial_spend equals some input's out_ref) inexpressible: no transaction-input access, scan, or TxOutRef equality.
+- Redeemer (raw TxOutRef) unbound: only LD-A4's variant SELECT CASE REDEEMER is sanctioned; not relocated into a datum because using it would still need the missing mint, input, and bytestring machinery (ABA-24(3), CU-104 pattern).
+- No USES/DIM: the source defines no datum schema (redeemer-only policy).
+- REJECT message text is campaign-authored, not a source string; source assert messages are recorded descriptively in the comment block.
+- Parse route (dune exec adabasic -- parse) NOT run per ask (controller verifies); conformance is by checklist against fixture/authority forms.
+
+Lane uncertainties for the reviewer: Posture and layout follow same-repo same-wave precedent CU-104 (.abas, untracked in git, so its review outcome is not visible to me) and pilot CU-201 (.abas): single REJECT for a single-body policy, comment block inside the validator, header immediately before CONTRACT. Cosmetic divergence exists among siblings: CU-095 places its record block above CONTRACT and CU-201/CU-095 have a blank line after the header. Parse route not run: the ask forbids running any parser/compiler (controller verifies), and per the style guide the pre-lock route rejects locked-surface artifacts anyway (A5/A6 accepted-pending-route). The source's typo 'Minted ore than one NFT name' is described rather than quoted; not load-bearing.
+
+## karda
+
+- No minting combinator exists on the locked surface (KRD-15(2)): the source's entire policy is minting-endpoint logic and cannot be stated; no entry is registered and nothing is exported (KRD-17 no-export posture, CU-084/CU-201 disposition).
+- Net acceptance relation: the artifact admits NO transaction - strictly stronger than the source, which admits exactly the one-shot mint transaction shape.
+- Purpose preserved as minting; a spendingValidator registration was rejected as a purpose swap (source asserts Minting and assert False on every other purpose, lines 12-15).
+- All five policy decisions kept as contract-not-code comments (PURPOSE, MINT-SHAPE, NAME-DERIVATION, ONE-SHOT, redeemer-as-TxOutRef); no weaker surrogate lambda written (CU-201 precedent).
+- tx.mint, tx.inputs/per-input out_ref, script purpose/current policy hash, and redeemer inspection are unsanctioned views (KRD-15(6), KRD-06); only documented views like tx[`validity;`from] exist.
+- derive_nft_name's byte-array construction bytes([ref.idx]) and concatenation ref.id + ... (lines 5-7) are unattested on the surface; byte-array/identity literals have no frozen spelling (KRD-12, KRD-15(1)).
+- TxOutRef field access (.id/.idx) and TxOutRef equality (lines 28-30) are unattested on the locked surface.
+- No parameter relocation applies (KRD-19(3)): the source takes no validator parameter to relocate, so no amount==1 helper over relocated parameters was fabricated.
+- Syntax check NOT run - prohibited by this ask (no parsers/compilers; controller verifies); A6 accepted-pending-route applies at the integration gate.
+- Source assert-message typo 'Minted ore than one NFT name' (line 19) preserved verbatim in the MINT-SHAPE comment.
+
+Lane uncertainties for the reviewer: Disposition rests on the Phase 8 frozen extension list and the CU-084/CU-201 pilot precedents; if a minting combinator is later sanctioned, the four contract comments translate directly into require guards. minted_names[0] is read as 'the single mint-map entry' (len==1 asserted first, so Python dict ordering is not semantic). No syntax route was run: the ask forbids running parsers/compilers (controller verifies), and the style guide's verification note records the base-commit route rejects locked forms regardless (A6 accepted-pending-route at the integration gate).
+
+## cardalog
+
+- Whole policy inexpressible on the locked surface: minting-purpose narrowing (would-be minting_script/1) unattested — the purpose gate is not spelled; purpose preserved as metadata only (CLG-15, CLG-17 rung (b)).
+- Redeemer is policy-bearing TxOutRef payload (source line 17); redeemer-pattern clause heads unattested — initial_spend cannot bind (CLG-15).
+- TxInfo mint field (field 4) and its per-policy token entries (source line 18) expose no locked relation — len==1 (line 19) and amount==1 (line 23) checks unexpressible; count/2 is pre-lock only (CLG-11).
+- Token-name derivation ref.id + bytes([ref.idx]) with the idx<256 bound (source lines 5-7) needs byte concatenation and integer-to-byte conversion — no construct exists on the surface.
+- Provenance-consumption check initial_spend ∈ inputs' out_ref (source lines 28-30) unexpressible; pre-lock FC04 authority_spent/2 has no locked counterpart and no dead fact was fabricated (CLG-10).
+- Posture is reject-all (export_validator with no clause): net acceptance relation strictly stronger than the source — stated in the artifact header per CLG-17; the source conditionally accepts, the artifact never accepts.
+- accepted-pending-route per A6: not compiled or checked by any route (ask forbids running builds/parsers); the controller owns route verification and no semantic-equivalence claim is made.
+- assert diagnostic strings (source lines 19/23 typo 'ore', lines 15/26/30) are off-chain error text with no on-chain counterpart; the source typo is quoted in the header, not carried as code.
+- Scope note: unrelated modified files visible in the shared worktree (lode/, src/blaster_model_internal.ml, test/test_blaster_theorem.ml) are not this lane's writes — this lane's footprint is exactly the one artifact file.
+
+Lane uncertainties for the reviewer: Provenance: I ran shasum -a 256 on the local source this session; output equals the pinned hash. I ran no parser/compiler/check route (the ask forbids it; the controller verifies), so locked-surface legality is argued from the style guide, the locked fixture, the Phase 8 authority, and sibling precedents read this session (CU-104, CU-112, CU-201, CU-084, CU-095 cardalog headers) — not machine-checked. Posture: binding CLG-17 rung (b) reject-all follows CU-104/CU-095; CU-201's pre-CLG-17 fail-open _ScriptInfo posture was rejected with reasons recorded in the header — a reviewer preferring that reading for one-shot-mint rows is a posture call above this lane. opshin's ref.id byte-width is taken from the source's own typing; I did not read opshin/prelude.py.

@@ -1,0 +1,89 @@
+/ unit-id: CU-137-plutus-apps-use-case-currency
+/ corpus-row: CC-0137
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/Currency.hs
+/ source-sha256: 8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28
+/ license: Apache-2.0
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0137-karda
+/ reviewer: queued
+
+/ One-shot custom currency (plutus-apps use case "Currency", module doc
+/ Currency.hs:14-15), translated onto the locked Karda surface. The source's
+/ entire on-chain part is a Plutus V2 minting policy: curPolicy
+/ (Currency.hs:109-113) builds mkMintingPolicyScript around checkPolicy,
+/ parameterized by a lifted OneShotCurrency record (PlutusTx.makeLift, line 71)
+/ holding a reference transaction output (curRefTransactionOutput, a TxId and
+/ output index, lines 61-63) and an association map of token name to amount
+/ (curAmounts, lines 64-66). checkPolicy (lines 86-107) is the whole policy
+/ body, and it has exactly two conjuncts:
+/
+/ C0 (lines 92-99, trace label "C0"): the pending transaction's minted value
+/ (txInfoMint, line 92) equals exactly the expected value expected =
+/ currencyValue ownSymbol c (line 93), which folds Value.singleton over the
+/ parameter amounts under the policy's own symbol (ownCurrencySymbol, line 90;
+/ currencyValue, lines 73-77). Equality is whole-value equality: any deviation
+/ in token names or quantities under this policy rejects.
+/
+/ C1 (lines 101-105, trace label "C1"): spendsOutput txinfo refHash refIdx --
+/ the pending transaction spends the output designated by the parameter
+/ (refHash, refIdx). That authority reference is what makes the currency
+/ one-shot: once the output is spent, no later transaction can satisfy the
+/ input check again, so no more units of the currency can ever be minted
+/ (module doc lines 14-15 "created exactly once"; mintContract doc lines
+/ 148-152 "no more units of the currency can be minted afterwards").
+/
+/ The conjunction is mintOK && txOutputSpent (line 107); both must hold.
+/
+/ Mapping: the source's entire body is minting-endpoint logic, and the locked
+/ surface sanctions only the spendingValidator combinator (its frozen extension
+/ list is exactly module, imports:, constrType, cast, spendingValidator,
+/ exportValidator). No minting combinator exists to state this purpose, and
+/ registering a spendingValidator would swap the purpose the source declares,
+/ so no entry is stated and nothing is exported -- the disposition recorded for
+/ minting-endpoint logic by this campaign's CU-201 karda cell and reviewed
+/ ACCEPT (pilot round 1). Both conjuncts are therefore kept as their contract,
+/ not as code, and no weaker surrogate is written in their place:
+/
+/ C0 needs the tx mint view, the current-policy hash (the source's
+/ ownCurrencySymbol), Value construction from the amounts map, and whole-Value
+/ equality. The sanctioned TxInfo checked views cover the validity bounds only
+/ (for example tx[`validity;`from]); no mint field, no policy-hash projection,
+/ and no Value construction or comparison is attested on this surface, and
+/ byte-string token-name spellings have no frozen locked form.
+/
+/ C1 needs a transaction-inputs traversal with per-input output-reference
+/ access compared against the parameter (TxId, index) pair. Ledger traversal
+/ views are attested only on the pre-lock route, not in the locked contract,
+/ and TxInfo views beyond the documented ones are unsanctioned guesses.
+/
+/ A CU-084-style unregistered pure lambda was considered and not written:
+/ CU-084 could express its decision because its own source distilled the check
+/ to a non-empty decision over quantities passed as a parameter; here both
+/ checks are equalities and traversals over context views, so any lambda would
+/ either invent unsanctioned operations or state a weaker surrogate rule. The
+/ OneShotCurrency contents arrive as parameters in the source itself (liftCode,
+/ line 113), so no identity literal is needed for them -- but this surface has
+/ no construct that can receive a minting-policy parameter at all.
+/
+/ Under the locked guard idiom the two conjuncts would become separate require
+/ guards with distinct messages carrying the source's own trace labels, "C0"
+/ and "C1"; the surface has no trace facility, and that idiom is reachable
+/ only once the conjuncts themselves are expressible.
+/
+/ The file's remainder is off-chain wallet code with no on-chain counterpart on
+/ this surface: mintedValue, currencySymbol, and currencyPolicyId (lines
+/ 129-136); the mintContract transaction builder (lines 153-171: pick an
+/ unspent output, spend it as a public-key input, mint the expected value,
+/ await confirmation); and the "Create native token" endpoint over SimpleMPS
+/ (lines 175-193). None of it is on-chain policy, so none of it is translated.
+/
+/ Net acceptance relation: with no entry registered, this surface states no
+/ acceptance relation for the row -- nothing is exported, so nothing here
+/ admits any transaction the source's policy would judge. The source's rule
+/ (mint exactly the parameter amounts, exactly when the designated output is
+/ spent) is recorded as contract prose above, not enforced; the disposition
+/ forgoes all coverage rather than stating a rule the source does not make.

@@ -1,0 +1,110 @@
+/ unit-id: CU-116-muesliswap-on-chain-token-verification
+/ corpus-row: CC-0116
+/ source-repo: MuesliSwapTeam/onchain-token-verification
+/ source-commit: 2714c9955eff7b6f08110949bbdf08b142bffeb7
+/ source-path: onchain_token_verification/contracts/token_trust.py
+/ source-sha256: cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf
+/ license: unknown
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0116-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ MuesliSwap on-chain token verification (token_trust.py), translated
+/ onto the locked Karda surface. A third-party token verification
+/ registry: a Registration datum [subject: Token, signer: PubKeyHash,
+/ metadata: Union[CIP68Datum, Nothing]] (:5-9) is locked at the
+/ contract address, a factory token named b"trusted" (TOKENNAME, :12)
+/ is minted under the same policy, and the validator enforces that
+/ every trusted token returns to the contract and every relock
+/ carries an authorized successor registration -- the source's own
+/ comment (:29-31): tokens not sent back to the contract need to be
+/ burned.
+/
+/ Dual-purpose source: one validator body dispatches on the script
+/ purpose -- Minting (:17-19, own_addr = own_address of the policy id,
+/ util.py:9-11), Spending (:20-25, own_addr = the spent utxo's
+/ address, pid = its payment-credential hash, util.py:4-6), else
+/ assert False "Wrong purpose" (:26-27). Purpose preservation: this
+/ artifact renders the Spending leg -- the leg carrying this
+/ surface's only expressible policy content, the designated-signer
+/ gate (:21-23) -- and drops the minting leg as the recorded
+/ alternative: the frozen extension list has no minting combinator
+/ (KRD-15(2)), and the minting arm's own_address mapping itself needs
+/ the policy-id/address views this surface does not sanction.
+/
+/ Expressed subset: the spending arm's assert datum.signer in
+/ ctx.tx_info.signatories (:21-23) becomes the require guard below,
+/ keeping the source's assert message; the spendingValidator
+/ combinator states the spending purpose at the call site, owns the
+/ raw ABI, the required-Just datum, and the spent output reference
+/ (the source's resolve_spent_utxo, :24), and converts the Boolean
+/ result to Unit. The source takes NoRedeemer (:15): no redeemer
+/ reaches the policy. A non-spending invocation never reaches a
+/ spending entry, holding the assert-False else arm (:26-27)
+/ structurally.
+/
+/ Dropped legs, every one below the surface, recorded not silenced:
+/ the shared per-output scan for utxo in ctx.tx_info.outputs (:28) --
+/ no sanctioned outputs traversal view (KRD-15(5)); the
+/ trusted-token-stays-home check utxo.value.get(pid, ...).get(
+/ TOKENNAME, 0) > 0 with utxo.address == own_addr (:32-33; minted and
+/ existing trusted tokens must return to the contract address or be
+/ burned) -- per-output value lookups keyed by the policy id and
+/ token name plus address equality (KRD-15(6)), and b"trusted" has no
+/ frozen byte-array literal spelling (KRD-12, KRD-15(1)); the
+/ own-address output inspection (:35-45) -- the SomeOutputDatumHash /
+/ SomeOutputDatum dispatch with the ctx.tx_info.data hash lookup
+/ (:39-41) and the outputs-need-a-datum assert (:44-45); and the
+/ successor gate out_datum.signer in ctx.tx_info.signatories or in
+/ ctx.tx_info.mint.keys() (:46-48) -- no dyadic or and no mint view
+/ (KRD-15(6)). TOKENNAME = b"trusted" (:12) is recorded here, not
+/ instantiated: its only uses are dropped legs (the CU-201/CU-035
+/ precedent).
+/
+/ Datum module: RegistrationDatumV1 (the locked module form, resolved
+/ from the installed module set like the fixture's VestingDatumV1)
+/ declares Registration as constrType tag 0 with the three fields in
+/ source order: subject, signer, metadata. signer is the exact
+/ 28-byte payment-key hash (PlutusV3.PubKeyHash, the sanctioned
+/ spelling); subject (a policy-id + token-name struct) and metadata
+/ (Union[CIP68Datum, Nothing], imported from the repo's cip68 module,
+/ token_trust.py:1) have no sanctioned locked-surface type spelling
+/ (KRD-12, KRD-15(1)), so the module owns that structure; the gap is
+/ recorded. All three fields are kept in source order so the
+/ combinator's exact-tag/arity decode accepts source-shaped datums;
+/ only signer is read -- subject and metadata ride the datum shape
+/ unread. The required-Just datum ABI matches the source's spending
+/ arm, which likewise demands the Registration datum.
+/
+/ Posture (KRD-17): the signer guard is fail closed. Net acceptance
+/ relation vs the source: neither weaker nor stronger. Weaker on the
+/ spending path -- every artifact-accepted spend satisfies the
+/ source's signer gate, but source-rejected spends pass here (e.g.
+/ trusted tokens delivered outside the contract address, or outputs
+/ to the contract whose successor registration names a signer that
+/ neither signed nor mints), since the whole output loop is
+/ unexpressible. Stronger on the minting path -- the source's minting
+/ arm can accept; nothing is registered for minting here, so minting
+/ transactions under this policy reject.
+
+imports:`PlutusV3`RegistrationDatumV1;
+
+/ Pure business logic receives checked TxInfo and Registration values.
+tokenTrustLogic:{[tx;datum]
+  / Designated-signer gate (opshin assert, :21-23): the registered
+  / signer's key hash must be among the transaction signatories.
+  require["Designated signer is not present in signatories";(datum`signer) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  RegistrationDatumV1.Registration;
+  tokenTrustLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

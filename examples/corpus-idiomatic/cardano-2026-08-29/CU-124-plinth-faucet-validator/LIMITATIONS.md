@@ -1,0 +1,88 @@
+# LIMITATIONS — CU-124-plinth-faucet-validator
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Datum relocation: FaucetParams accessTokenSymbol/faucetTokenSymbol moved into the spending datum (fields 2-3) per CBL-30(3) — instance/trust-model change; the source-encoded two-field datum now rejects at the boundary decode.
+- Leg 1 approximated pairwise: value-spent-of-asset(symbol, redeemer-name) replaces symbols(valueSpent) containing the symbol; stronger — an input carrying only a different name under the access symbol passes the source leg but rejects here unless the named pair also moves; never weaker (pairwise total > 0 implies symbol present).
+- WS-OWN-HASH is the CBL-30(3) disclosed placeholder for the script's own hash (no self-hash binding on this surface); unresolved, the census reads 0 and every arm rejects (fail-closed).
+- Conservation input side folds over every spent input at the script hash (sum-input-value-at-script) instead of exactly findOwnInput; a second script input carrying the faucet token makes the relation neither uniformly weaker nor stronger (disclosed corner).
+- read-output-datum-field-* probes read the FIRST output at the placeholder hash — exact only under the census=1 gate, which the source's getContinuingOutputs check imposes identically.
+- checkDatum is field-wise over the four relocated fields (source FaucetDatum Eq is field-wise over two); X(28) symbol compares via EQUALS-BYTES inherit CU-123's width corner — a non-28-byte symbol compares on the PIC width.
+- findOwnInput's defensive "faucet input missing" arm is not restated — unreachable for a spending validator; the SPENDING-INFO TAG 1 boundary already guarantees the own input.
+- No signature check added: the source requires none (senderPkh is only a payment target; the author's own edge-case note flags this); signatories stays an opaque FILLER (A2).
+- No time policy exists in the source; validity range remains FILLER and no VALIDATE TIME-RANGE is emitted (policy preservation, A2).
+
+Lane uncertainties for the reviewer: data-equals (src/cps/transform.ml:3601) is in the shipped dispatch table but not yet exercised by a queued/accepted corpus artifact (CU-123 left its TokenName unchecked); I use it for exact unbounded-TokenName equality. Mixed WHEN CONSTR bind targets (PIC X(28) + USAGE DATA) compose FC05's binds with CU-123's USAGE-DATA target idiom — flagged for review. The redeemer decodes mid-procedure (EVALUATE MATCHING) rather than at the boundary; net reject direction equals the source's unsafeFromBuiltinData abort. Git commands were forbidden, so transform.ml is verified as-read: its line 3569 matches CU-035's base-pin citation exactly, but I did not hash the pinned blob. I ran no parser/compiler (controller-owned); locked-surface forms are expected accepted-pending-route per A6.
+
+## pascard
+
+- Whole source policy below the expressive subset: artifact is a bare accept, documented fail-open (PAS-19(c)); net acceptance relation unconditionally strictly weaker than the source; posture review-set.
+- inputHasAccessToken (FaucetValidator.hs:122-126) dropped: no value-symbol enumeration/membership form (PAS-15(6)/(12)); AuthoritySpent refused (would pin a concrete policy-and-index input the source never pins, CU-104/CU-113 precedent).
+- outputHasAccessToken (:131-132) dropped: token-quantity floor to a recipient unexpressible; only evidenced recipient form ValuePaidToAtLeast is a lovelace floor (PAS-12) and would fabricate an unstated lovelace condition; recipient is a redeemer payload (PAS-15(3)).
+- outputHasFaucetToken (:134-135) dropped: same gaps as the access-token output leg.
+- faucetContractGetsRemainingTokens (:148-157) dropped: subtraction and equality unevidenced (only >= evidenced, PAS-15(11)) over per-token value lookups (PAS-15(12)).
+- Own-input/own-output resolution and exactly-one-continuing-output check (:137-146) dropped: no output enumeration (PAS-15(6)/(8)).
+- checkDatum inline-datum continuity plus record equality (:159-169, Eq instance :99-101) dropped: no output-datum inspection, inline-vs-hash discrimination, or record equality (PAS-15(8) family; CU-012/CU-207 record).
+- Spending-datum presence requirement ('No datum found', :182-186) unenforceable: no datum-consuming predicate survives, so no datum guard lowers.
+- Datum ABI not carried: shell 4 states no record; faucetTokenName: TokenName untypeable (PAS-15(10)); withdrawalAmount: Integer unconsumable without invented policy (0-field vs the source's 2-field datum).
+- Redeemer ABI unbound: single-constructor record payload (senderPkh, accessTokenName) cannot bind (PAS-15(3)/PAS-13); no dispatch formable without fabricating constructors (PAS-18; CU-207 record); source decode failures (unsafeFromBuiltinData, :188-190) pass here.
+- FaucetParams (:82-85, applied via unsafeApplyCode :194-197) remain unconsumed: PAS-21(3) datum relocation declined per CU-113 precedent (no consuming leg; relocation would fabricate unread fields and shift trust to datum configuration); no CurrencySymbol const/field form; no symbol value fabricated.
+- traceIfFalse failure labels (:171-175) dropped: no reject channel (PAS-07/PAS-15(4)).
+- Eq deriving, makeLift/makeIsDataSchemaIndexed, blueprint and compile wrappers (:34-112, :178-197) untranslated as encoding/compilation plumbing, not policy.
+- Parse gate not run (work order forbids parser execution); controller verifies. Expected route: script-argument surface via the plutus v3 token (product_compile.ml has_plutus, :503-541).
+
+Lane uncertainties for the reviewer: Parser conclusions come from reading src/pascard, not execution (the work order forbids running parsers; the controller's parse gate decides). Reading parser.mly:2199 and :897-907, shell 4's bare `params Context` is a Bare_param and never enters the record surface whose PASC-E2306 (:1106-1125) demands a Context read, so the bare-accept body should parse; shell 3 was rejected because its typed `params ... of Record` form requires a Context read no faithful leg can supply. CU-207's header claims a kept-but-unread withdrawalAmount field while its body carries no record; I followed the body-honest form and recorded the datum ABI as not carried at all. The CU-124 CABOL sibling expresses more legs on a richer surface; the unit policy story (spending, no signer invented, Constr-0 redeemer) is consistent; cross-language acceptance differences are the controller's per-unit reconciliation (PAS-20).
+
+## adabasic
+
+- Whole policy fails closed (ABA-22 rung b): net acceptance relation — artifact accepts nothing, source accepts well-formed five-leg withdrawals, so the artifact is strictly stronger on every (datum, redeemer, transaction) triple.
+- Spent-value currency-symbol scan (symbols/valueSpent, :122-126) unenforceable: no value access, no list iteration (ABA-13, ABA-08).
+- Access-token return payment to redeemer's sender (valuePaidTo/valueOf >= 1, :128-132) unenforceable: no value/payment predicates (ABA-20).
+- Faucet-token payout >= withdrawalAmount (:134-135) unenforceable: same value-predicate gap; withdrawalAmount is decoded but unreadable in policy.
+- Remaining-balance leg (input faucet tokens - withdrawalAmount == continuing output's, :154-157) unenforceable: no own-input/continuing-output access, no value arithmetic.
+- Exactly-one continuing output and findOwnInput legs, traceError "faucet input missing" / "expected exactly one faucet output" (:137-146), unenforceable: no context input/output fields (ABA-08).
+- Datum-immutability leg "Cannot change datum" (:159-169) unenforceable: no datum-of-output access, no datum equality.
+- Redeemer payload (senderPkh, accessTokenName) unreadable: bare SELECT CASE selection is the only sanctioned redeemer access (ABA-20), so the recipient is unverifiable.
+- Lifted params accessTokenSymbol/faucetTokenSymbol relocate nowhere (consumed only by inexpressible legs; no currency-symbol literal spelling exists, ABA-16/FAM-2) — they remain compile-time lifted as in source (trust model unchanged).
+- CASE ELSE covers redeemer decode failure (:188-190); unreachable for the source's own constructor.
+- USES FaucetDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at base), per CU-123/CU-207.
+- Parse route (dune exec adabasic -- parse) not run — forbidden by the ask; controller verifies per checklist A5/A6 (accepted-pending-route path).
+
+Lane uncertainties for the reviewer: CASE FaucetRedeemer names the source's single record constructor (type and constructor share the name in Haskell, :105); sanction rests on the CU-207 precedent (CASE Withdraw for a single record redeemer), not on fixture/authority text — reviewer should confirm. The DIM decode leg is kept although no datum field is readable afterward; CU-123/CU-207 set that precedent. Parse route not run: the ask forbids parser/build execution, so locked-surface acceptance is review-gated (A5/A6); per the style guide the route at base 2c2700dcc rejects locked fixtures anyway.
+
+## karda
+
+- Leg 1 inputHasAccessToken (FaucetValidator.hs:122-126): symbols-of-valueSpent input aggregation is an unsanctioned traversal view (KRD-15(5)-(6)); recorded untranslated, no carrier.
+- Leg 2 outputHasAccessToken (:128-132): valuePaidTo payee-keyed scanning and per-asset valueOf unsanctioned, and redeemer-carried senderPkh/accessTokenName have no locked-policy carrier (KRD-15(4)); recorded untranslated.
+- Leg 3 outputHasFaucetToken (:134-135): same traversal gaps plus carrierless parameter faucetTokenSymbol; recorded untranslated.
+- Own-input/own-output machinery (:137-146): findOwnInput/getContinuingOutputs continuation inspection unsanctioned (KRD-15(5)); both traceError messages preserved verbatim in comments.
+- Leg 5 faucet conservation (:148-157): continuation value reads and per-asset quantity arithmetic unsanctioned; exact integer-equality semantics recorded untranslated.
+- Leg 6 checkDatum (:159-169 with Eq :99-101): continuing-output inline-datum decode and decoded-datum equality unsanctioned; inline-only, decode-failure-rejects, and fieldwise-equality semantics recorded untranslated.
+- Posture KRD-17(b): body is 0b fail-closed; net acceptance relation strictly stronger - rejects every transaction, accepts nothing the source accepts and nothing it rejects.
+- FaucetParams (:82-85) not relocated into the datum record - deviation from the KRD-19(3) default on the CU-006/CU-123 disposition (every consumer sits in inexpressible legs; no placeholder literals exist, KRD-12).
+- FaucetRedeemer (:105-108): per-withdrawal transaction choices, so no relocation applies and no carrier exists in the locked [tx;datum] policy ABI (KRD-15(4), CU-207 disposition).
+- FaucetDatumV1 field spellings beyond the fixture-attested PubKeyHash/POSIXTime (integer amount, byte-array token name) are the product datum library's implementation contract (CU-164/CU-207 precedent) - recorded gap.
+- Source host plumbing (makeLift/makeIsDataSchemaIndexed :89-112, untyped wrapper :178-192, unsafeApplyCode instantiation :194-197) is replaced by the combinator and export registration, not translated.
+- Source states no signature or validity-range condition (authorization is token possession), so no KRD-16 helper pin arises and, unlike CU-164, no directly expressible leg exists - no require guard is stated.
+
+Lane uncertainties for the reviewer: FaucetDatumV1 module resolution follows the accepted CU-207 artifact, which records the identical withdrawalAmount/faucetTokenName constrType shape; if the controller installs per-unit W3 modules, shapes still match. KRD-19(3)'s datum-relocation default was declined on the CU-006/CU-123 disposition (relocation buys no enforceable check here); a controller preferring strict default application would need the datum record reshaped. Syntax route not run: the ask forbids parsers/compilers and the style guide's verification note records the base-commit route rejects locked forms (A6 accepted-pending-route); verification defers to the wave integration gate.
+
+## cardalog
+
+- inputHasAccessToken (FaucetValidator.hs:122-126, symbols/valueSpent/elem) inexpressible: no tx-inputs relation and no value algebra on the locked surface (CLG-15); carried by the clauseless carrier (fail-closed).
+- outputHasAccessToken (:128-132, valuePaidTo/valueOf >= 1) inexpressible: redeemer payload senderPkh/accessTokenName cannot be bound (no redeemer-pattern head, CLG-15) and payee token-quantity has no attested relation (pre-lock tx_output/2 is lovelace-shaped).
+- outputHasFaucetToken (:134-135) inexpressible: same payee/token-quantity gap even though the datum fields bind in the head.
+- ownOutput exactly-one-continuing-output (:143-146) inexpressible: no continuing-outputs enumeration relation exists.
+- faucetContractGetsRemainingTokens (:148-157) inexpressible: input-minus-output token-balance arithmetic is beyond ground comparisons (wave census; CU-164 sweep).
+- checkDatum output-datum equality (:159-169) inexpressible: no output inline-datum read relation (CU-107 gap).
+- ownInput findOwnInput (:137-140) not separately spelled: the spending head's schema-checked _TxOutRef carries the purpose reference; the source's 'faucet input missing' path is unreachable for spending contexts.
+- Parameters accessTokenSymbol/faucetTokenSymbol have no call site (CLG-19.3 deployment-fixed; datum relocation refused as policy-changing; no hex literal fabricated).
+- traceIfFalse/traceError message strings (:139, :146, :171-175, :186) dropped as off-chain diagnostics; rejection preserved via head mismatch/carrier failure.
+- Accepted-pending-route per A6: locked forms not verifiable by today's check route; the lane ran no builds/parsers/compilers (controller verifies).
+- Datum module faucet_datum_v1 named per the sibling convention; not a resolvable product library at the base commit.
+
+Lane uncertainties for the reviewer: Posture choice: CU-164 (clause + clauseless carrier) vs CU-113 (no clause at all) - both reject-all. I took CU-164, the closest structural sibling (Plinth spending validator, gapped value legs), because CU-124's purpose and datum-presence gate ARE faithfully expressible, preserving more source structure than a clauseless file; net acceptance relation (CLG-17): stronger than the source - every context rejected. faucet_datum_v1 follows the sibling <datum>_v1 convention but is not a resolvable product at the base commit (accepted-pending-route, A6). Per the work order this lane ran no builds, parsers, or compilers - the controller verifies; the A6 route check was not run by this lane. Static self-checks run: header token order, foreign-syntax scan (none), paren balance 18/18.

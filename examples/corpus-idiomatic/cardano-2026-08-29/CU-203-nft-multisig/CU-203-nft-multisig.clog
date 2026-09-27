@@ -1,0 +1,118 @@
+% unit-id: CU-203-nft-multisig
+% corpus-row: CC-0203
+% source-repo: lley154/helios-examples
+% source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+% source-path: nft-multisig/pages/index.tsx
+% source-sha256: a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758
+% license: MIT
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0203-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% NFT multisig mint - the Helios `minting nft` policy embedded at source
+% lines 168-196, compiled and attached as the tx witness at lines 201-204:
+% a one-shot, three-of-three multisig-gated single-NFT mint. Policy
+% constants are baked into the script text at mint time: TX_ID and the
+% output index come from the picked wallet UTXO (lines 170-172) and form
+% outputId = TxOutputId(txId, idx); BUYER and SELLER are derived from the
+% mint form's bech32 addresses (lines 142-143); ADMIN is the fixed
+% b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682 (line 144); the
+% token name is the form's `name`, UTF-8-encoded into the asset class
+% (lines 181-184). The conjunctive policy body (lines 177-196): NFT1 the
+% tx mints exactly Value(assetclass(current policy hash, name), 1)
+% (line 188); NFT2 some tx input spends outputId (lines 189-191); NFT3,
+% NFT4, NFT5 the tx is signed by BUYER, SELLER, and ADMIN (lines 192-194).
+% main never reads the redeemer. The surrounding Next.js flow (wallet
+% UTXO pick, min-Ada output, collateral, CIP-721 metadata, buyer/seller/
+% back-end signing, submission; lines 130-307) is off-chain tx
+% construction and adds no further on-chain policy leg.
+%
+% purpose is minting and is preserved.
+%
+% Locked-surface expressibility (CLG-15; disposition mirrors the recorded
+% CU-201/CU-084/CU-095 minting rows): 1. Purpose - the minting-purpose
+% narrowing (a would-be minting_script/1; V3 MintingScript = Constr 0
+% [CurrencySymbol]) is unattested in every canonical .clog, so the
+% ScriptInfo position is a checked named ignore _ScriptInfo and the head
+% matches every well-formed V3 purpose - strictly wider than the source's
+% minting-only gate. The purpose is never silently swapped to
+% spending_script, which would invert the gate. 2. NFT1 - no
+% locked-surface relation exposes the tx mint field (TxInfo field 4) or
+% Value/AssetClass construction and equality, so the exact-one (own
+% policy hash, "name") check is unexpressible; the `name` parameter feeds
+% only that gapped leg and has no cardalog call site here. 3. NFT2 - no
+% locked-surface relation exposes the tx inputs field (field 0) or
+% TxOutputId equality, so the outputId consumption check is unexpressible
+% (the pre-lock FC04 residual fact authority_spent/2, port.clog:3, has no
+% locked counterpart; no dead fact is fabricated here).
+%
+% Posture (CLG-17, rung (a)): expressible-subset faithful translation.
+% Unlike CU-108, expressible legs exist here - the three signer tests -
+% so the entry carries them as guarded clauses instead of reject-all.
+% BUYER and SELLER are mint-time parameters with no locked construct: a
+% minting policy receives no spent datum, so CLG-19.3 datum relocation is
+% impossible and the disclosed-placeholder alternative applies - the
+% clauseless deployment relations buyer/1 and seller/1 (the CU-019
+% factory_owner/1 precedent; values fixed at mint time, no fabricated hex
+% literals), so as written the entry has no solution and rejects every
+% context until the deployment keys are supplied. ADMIN is a source
+% constant, so it is the LD-D4 typed fact admin/1 with its real 56-hex
+% literal. Net acceptance relation (CLG-17): weaker than the source -
+% every source-accepted mint is signed by all three keys (NFT3-NFT5) and
+% satisfies the clause, while a signer-satisfied context that mints a
+% different value shape, skips the provenance input, or runs under a
+% non-minting purpose is also accepted (once the deployment keys are
+% supplied); no source-accepted mint is rejected.
+%
+% Skeleton notes (CLG-02): no datum module is imported - a minting policy
+% receives no spent datum and the source declares none (the
+% CU-104/CU-201/CU-084 precedent); the traversal bound is declared because
+% the clause enumerates signatories through tx_signer/2 (CLG-13, fixture
+% line 7); LD-D3 directives declare the three user-defined signer-test
+% relations, each in/semidet (CLG-12). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22; the controller verifies the
+% route).
+
+:- module(cu203_nft_multisig, [nft_multisig_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(nft_multisig_mint/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Signer-test relations consume a key: in and semidet (LD-D3).
+:- predicate(admin/1).
+:- argument(admin/1, 1, payment_key_hash, in).
+:- determinism(admin/1, semidet).
+:- predicate(buyer/1).
+:- argument(buyer/1, 1, payment_key_hash, in).
+:- determinism(buyer/1, semidet).
+:- predicate(seller/1).
+:- argument(seller/1, 1, payment_key_hash, in).
+:- determinism(seller/1, semidet).
+
+% ADMIN is fixed in the source (line 144); pkh/1 validates the 56-hex
+% literal and stores the decoded 28-byte value (LD-D4). buyer/1 and
+% seller/1 are intentionally clauseless deployment relations (see header):
+% no hex literal is fabricated for them.
+admin(pkh('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682')).
+
+% The head exposes the complete outer V3 path: the three script_context
+% fields are schema-checked; TxInfo grounds the signer relations, the
+% never-read redeemer rides as the named ignore _Redeemer (CLG-05), and
+% _ScriptInfo stands in for the unattested minting-purpose narrowing (see
+% header).
+nft_multisig_mint(
+    script_context(TxInfo,
+                   _Redeemer,
+                   _ScriptInfo)
+) :-
+    tx_signer(TxInfo, Buyer),
+    buyer(Buyer),
+    tx_signer(TxInfo, Seller),
+    seller(Seller),
+    tx_signer(TxInfo, Admin),
+    admin(Admin).

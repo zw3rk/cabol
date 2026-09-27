@@ -1,0 +1,132 @@
+% unit-id: CU-107-opshin-example-nft-marketplace-validator
+% corpus-row: CC-0107
+% source-repo: OpShin/opshin
+% source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+% source-path: examples/smart_contracts/nft_marketplace_validator.py
+% source-sha256: fe7c23baefdea5f90a5f935f8f0c64d47d0ede1591c01f334d353fbab30d31e4
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0107-cardalog
+% reviewer: queued
+%
+% OpShin NFT marketplace validator (source nft_marketplace_validator.py,
+% a spending validator per the isinstance-Spending branch lines 32-35): a
+% listed UTxO carries the NftMarketplaceDatum tuple (line 11; opshin
+% encodes a Tuple as Constr 0 over its fields) of price Value, seller
+% Address, and cancel_key PubKeyHash, and its redeemer is a plain integer
+% (line 7): Buy = 0 (line 8), Cancel = 1 (line 9).
+%
+% assert isinstance(purpose, Spending) with the else "Invalid purpose"
+% (source lines 32-35) becomes the spending_script head: any other
+% script purpose is ordinary clause failure (CLG-03). own_datum_unsafe
+% (source line 37) raises when no datum is attached, so a Nothing datum
+% fails the just(...) head match (CLG-03; the CU-112 mapping).
+% purpose.tx_out_ref (source line 33) is the named ignore _TxOutRef,
+% checked completely by the schema (CLG-04, CLG-05); its on-chain use -
+% the has_valid_payment own_input argument at line 42 - feeds only the
+% gapped check below.
+%
+% has_valid_payment (source lines 14-26, applied to the Buy leg at line
+% 42) scans tx.outputs for one output to the datum address whose whole
+% Value equals the datum price as Data (line 20), carries an inline
+% datum (SomeOutputDatum, line 22), and whose inline datum payload
+% equals the own input's TxOutRef coerced to Data (own_input_data, line
+% 17, compared at lines 22-24). Output enumeration, whole-Address
+% equality, Value Data equality, inline-datum presence and opaque-Data
+% equality have no attested locked-surface relation (the
+% CU-094/CU-105/CU-106 precedent), so the whole payment precondition is
+% a recorded capability gap (CLG-15), never a silent drop: Price and
+% Address feed only that gapped check and stay named ignores (CLG-05).
+%
+% Cancel (source lines 43-45) is the expressible leg: cancel_key in
+% tx.signatories (line 44) is the imported tx_signer/2 relation
+% (CLG-06), with cancel_key typed as a payment key hash by its only
+% on-chain use (the CU-112/CU-105 precedent). The Address field performs
+% no payment-key reduction in the source (unlike CU-094's
+% address_pub_key), so the datum module types it as an address (the
+% CU-105 precedent); Price is a full multi-asset Value, not a
+% lovelace-only integer (unlike the CU-094/CU-105 lovelace prices). The
+% imported datum module nft_marketplace_datum_v1 carries
+% NftMarketplaceDatum in the sibling <datum>_v1 convention
+% (listing_datum_v1, payment_channel_datum_v1); datum schema modules are
+% not yet resolvable products at the base commit (accepted-pending-route,
+% A6, CLG-15).
+%
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09)
+% with tag facts in source-constant order (Buy = 0, line 8; Cancel = 1,
+% line 9) over tx_redeemer_constr; pending-route on the locked surface
+% (CLG-15). The source redeemer is an integer Data (line 7), not a
+% constructor: the attested dispatch relation spells constructor tags,
+% and the integer tag values 0/1 coincide with the source constants -
+% the constr spelling is a recorded surface mismatch, not a semantic
+% swap. The final else ("Invalid redeemer", source lines 46-47) rejects:
+% only the 0 and 1 tag facts exist, so any other redeemer selects no
+% clause and both clauses fail - ordinary clause failure is the
+% rejection path (LD-D1).
+%
+% Net acceptance relation (CLG-17): weaker than the source - the Buy leg
+% is a strict superset (a Buy-tagged spend of any present, well-formed
+% NftMarketplaceDatum is accepted with none of the payment guarantees of
+% has_valid_payment), the Cancel leg is equal to the source (cancel_key
+% must sign), and non-Spending purposes, missing datums and non-0/1
+% redeemers reject in both.
+%
+% The head exposes the complete outer V3 path used by this validator;
+% the clauses dispatch on the Buy/Cancel redeemer tag.
+
+:- module(cu107_opshin_example_nft_marketplace_validator, [nft_marketplace/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(nft_marketplace_datum_v1).
+
+:- plutus(v3).
+:- export_validator(nft_marketplace/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts and selectors are local relations: tag facts are signer-style
+% tests (in and semidet), selectors produce the matched tag (LD-D3).
+:- predicate(buy_tag/1).
+:- argument(buy_tag/1, 1, integer, in).
+:- determinism(buy_tag/1, semidet).
+:- predicate(cancel_tag/1).
+:- argument(cancel_tag/1, 1, integer, in).
+:- determinism(cancel_tag/1, semidet).
+:- predicate(selected_buy/1).
+:- argument(selected_buy/1, 1, integer, out).
+:- determinism(selected_buy/1, semidet).
+:- predicate(selected_cancel/1).
+:- argument(selected_cancel/1, 1, integer, out).
+:- determinism(selected_cancel/1, semidet).
+
+buy_tag(0).
+cancel_tag(1).
+
+selected_buy(Action) :- tx_redeemer_constr(Action), buy_tag(Action).
+selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).
+
+% Buy (source lines 41-42): the present, well-formed NftMarketplaceDatum
+% and the Buy tag are the whole expressible subset; has_valid_payment
+% (lines 14-26) is the recorded gap above, so the clause demands only
+% what the head schema already checks.
+nft_marketplace(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(nft_marketplace_datum(_Price, _Address,
+                                                   _CancelKey))))
+) :-
+    selected_buy(Action).
+
+% Cancel (source lines 43-45): the cancel key's payment key signs.
+nft_marketplace(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(nft_marketplace_datum(_Price, _Address,
+                                                   CancelKey))))
+) :-
+    selected_cancel(Action),
+    tx_signer(TxInfo, CancelKey).

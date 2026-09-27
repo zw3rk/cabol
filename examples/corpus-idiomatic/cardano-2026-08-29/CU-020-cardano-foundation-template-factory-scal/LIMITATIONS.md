@@ -1,0 +1,87 @@
+# LIMITATIONS — CU-020-cardano-foundation-template-factory-scal
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Seed-consumed uniqueness (SeedUtxoMustBeConsumed, Factory.scala:96) not restated: no outRef-membership spelling (INSPECT FOR projects outRefs only for SELECT UTXO-REFERENCE-bound names; the seed is redeemer-supplied) — net weaker: duplicate products possible.
+- Token-name derivation blake2b_256(serialiseData(seedUtxo)) (62-63, checked 106) not restated: blake2b is shipped but serialiseData has no shipped CALL spelling (CBL-25) — WrongTokenName leg dropped; computeTokenName helper inlined per CBL-25 (no user-defined functions).
+- Minted quantity === 1 (107) not restated: the single minted name is not enumerable (per-(policy,name) quantity probes only, CU-023/CU-040 gap class) — Create accepts any quantity of the single name.
+- Burn quantity === -1 (154) not restated (same enumeration gap): Destroy cannot distinguish a -1 burn from a +1 mint of the single name.
+- Product output's NFT leg quantityOf(policyId, expectedTokenName) === 1 (114) not restated: needs the uncomputable token name (value-of-output-asset takes a name operand).
+- validateSpend spending validator (172-191) dropped — CBL-29 subject choice: creator-signed (179) and product-NFT-burned-at--1 (181-190) legs unrendered; spending invocations reject at the MINTING-INFO TAG 0 boundary decode (LD-C3).
+- spendingScriptHash parameter (82, 92) -> WS-PRODUCT-HASH disclosed placeholder (CBL-30(3)); unresolved placeholder rejects every arm (fail-closed deployment corner, counted as the artifact's only strengthening).
+- Redeemer decode checks constructor tags only; payload arity beyond the bound fields is unasserted (a malformed Destroy-with-payload would enter the Destroy arm where the source's decoder rejects).
+- Parse gate not run by this lane (ask forbids parsers/builds) — controller must run it and record the A6 diagnostic (expected exit 1 at artifact:163, the first locked TAG form).
+
+Lane uncertainties for the reviewer: Parse gate NOT run (ask forbids parsers/builds; controller owns verification). Expected A6 outcome: exit 1 at the first locked TAG line (artifact:163), mirroring LOCK's 10:36 diagnostic. Every form is authority-pinned: LOCK; reviewed artifacts CU-201 (r2 ACCEPT: minting boundary, INSPECT ANY ASSET, MAP-OF, CURRENT-POLICY-ID), CU-019 (r2 ACCEPT: factory posture, bare EVALUATE MATCHING), CU-013/CU-016/CU-023 (W3 probe idiom, placeholder, subject disclosure), CU-011/CU-017 (zero-bind arms); parser.mly:1625/1633-1641; transform.ml CALL dispatch table read this session. Controller should reconcile CU-020's subject choice (minting rendered, spending dropped) across its five languages per CBL-29. PIC 9(2) census counter follows CU-201/CBL-21; >99-name mints untested.
+
+## pascard
+
+- Seed-consumption check (Factory.scala:96) dropped: seedUtxo is a redeemer payload with no binding form (PAS-15(3)/PAS-13) and no input-membership predicate; AuthoritySpent would need a fabricated pinned literal.
+- Token-name derivation blake2b_256(serialiseData(seedUtxo)) (Factory.scala:62-63) dropped: blake2b/serialiseData unevidenced (PAS-13) — the one-shot global-uniqueness mechanism is unrendered and the minted token name is unpinned.
+- Product-output-at-spendingScriptHash-with-NFT check (Factory.scala:110-116) dropped: no output scan (PAS-12/PAS-15(6)), no address/value introspection (PAS-15(11)/(12)); spendingScriptHash parameter unrepresentable.
+- Inline-datum ProductDatum decode + tag match + creator signature (Factory.scala:121-126) dropped: minted-output datum unreachable from a minting policy; tag: ByteString has no evidenced field type (PAS-15(10)); tag redeemer payload unbindable (PAS-13).
+- ProductDatum declared nowhere: a minting policy has no spent datum to bind; the datum ABI (tag: ByteString, creator: PubKeyHash) is unrendered.
+- FactoryAction enum and Create/Destroy case dispatch dropped: case is canonical-Spending-only (PASC-P5-E013; the minting teaching route rejects V2_case, v2_teaching_core.ml:232) — the artifact discriminates no redeemer shape and accepts every redeemer label where the source fails unknown labels.
+- Destroy exactly-one-burn leg (Factory.scala:150-154) unrendered: no burn/quantity predicate (PAS-11); MintsExactlyOne demands qty +1 and would reject all source-valid burns — Destroy posture is fail-closed except a Destroy-labeled tx minting exactly one token, which passes here and fails in source (the one fail-open corner).
+- validateSpend (spending leg) dropped entirely as the disclosed purpose alternative (I-6/PAS-01; CU-005/CU-006/CU-008 pattern): its creator-sign check has no route form outside the exact [beneficiary, deadline] teaching shortcut (v2_teaching_core.ml:484-489) and its token/burn checks have no value or mint forms.
+- validateDestroy's cross-purpose authorization note (Destroy is effectively gated by the spending validator's creator check) has no rendering once the spending leg is dropped.
+- Source error-message strings (Factory.scala:193-204) dropped: a failed require aborts silently; no reject channel (PAS-07).
+- Net acceptance relation vs the source minting policy: neither weaker nor stronger — weaker on Create evidence (arbitrary-name qty-1 mint passes without seed/name/output/datum/creator evidence) and on redeemer labels; stronger on Destroy (all source-valid burns rejected; disclosed liveness loss); all source-valid Creates pass.
+- No parse/check run by this lane (forbidden by the ask): artifact is accepted-pending-controller-verification, A6 treatment applies.
+
+Lane uncertainties for the reviewer: Parse/check NOT run (lane law; controller verifies). Expectation is route-clean: the body is a strict statement-subset of FC04 (params / purpose minting / MintsExactlyOne / accept), and I verified by reading — never executing — that Mint_one lowers under Minting with no datum legs (v2_teaching_core.ml:707-712; residual_sc_fragment.ml:1793-1797). The purpose choice is a judgment call grounded in the file's docstrings and the spending leg's nil expressibility; a reviewer could instead prefer a CU-019-style spending artifact with a 56-zero placeholder creator — rejected here as fabricating the creator identity. Program name is slug-exact PascalCase (AuctionScal/LotteryScal convention); CU-042 restored 'Scalus', so CardanoFoundationTemplateFactoryScalus is a defensible rename for the controller. Header 'minting/spending' follows CU-008's rendered/dropped order.
+
+## adabasic
+
+- Minting policy (validateCreate/validateDestroy, Factory.scala:88-127,145-155) has no boundary: only SPENDING CONTEXT is sanctioned (ABA-20 row 1); owed policy recorded in comments, not executable
+- Seed-UTxO-consumed one-shot check (:96) inexpressible: no transaction-input access on locked surface
+- Token-name derivation blake2b_256(serialiseData(seedUtxo)) (:62-63) inexpressible: no crypto/serialisation builtins or Data spelling
+- Mint-map inspection (exactly one token, quantity +1/-1) (:102-107,150-154) inexpressible: no mint access and no iteration (ABA-13/ABA-20)
+- Product-output scan at spendingScriptHash with NFT qty 1 and inline datum (:110-116,121-126) inexpressible: no output/value/output-datum access
+- Redeemer payload binding Create(tag,seedUtxo) unattested beyond SELECT CASE selection (ABA-20); moot here since the minting side is unwritable and the spending entry takes no redeemer
+- Spending-side burn leg (:182-190) inexpressible (own-input token extraction + mint quantityOf): entry fails closed after the live signer REQUIRE; net acceptance relation: artifact accepts no spends, strictly stronger than source
+- Factory policy id and spending script hash are validator parameters with no locked spelling and no safe datum relocation (datum must not name its own authorization policy, ABA-24(3)) — recorded gap
+- USES ProductDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at base 2c2700dc)
+- Validator named ProductSpend for source validateSpend; names carry no ABI meaning (LD-A3)
+- Source error constants (CreatorMustSign, ProductNFTMustBeBurned, ...) rendered as one REJECT message; diagnostics only
+- Parser/compile verification not run per ask (controller owns it); artifact uses only fixture/authority forms (ABA-01..24, LD-A3/LD-A4)
+
+Lane uncertainties for the reviewer: (1) purpose header recorded 'spending/minting' (ask's example form, CU-037 precedent) since the source defines both a minting policy and a spending validator; CU-006 used bare 'spending' for its mixed source — controller may want one convention across the unit's languages. (2) The creator-sign leg is kept as a live REQUIRE before the unconditional REJECT, following the newer W2 CU-006:107-114 precedent (expressible legs live, net relation stated); the W1 CU-037:46-51 precedent dropped it. Net acceptance is reject-all either way. (3) A parallel karda lane wrote its own .karda into the shared unit directory; I touched only the .abas. (4) Parser route not run (ask forbids running parsers); locked-surface forms expect accepted-pending-route per style guide.
+
+## karda
+
+- Minting endpoint unexpressible: no minting combinator on the locked surface (KRD-15(2)); FactoryAction dispatch, validateCreate (Factory.scala:88-127), validateDestroy (:145-155), computeTokenName (:62-63) kept as contract-in-comments, no entry registered (CU-084/CU-201 disposition) — artifact covers only the source's spending endpoint.
+- computeTokenName's blake2b_256(serialiseData(...)) has no sanctioned builtin/hash view on the locked surface (KRD-15(5) class) — recorded inside the minting-endpoint gap.
+- validateSpend conjunct 2 (spent product UTxO holds exactly one factory token under factoryPolicyId) dropped: no sanctioned TxInfo view exposes inputs/values (KRD-15(5)); kept as contract-in-comment, no weaker surrogate.
+- validateSpend conjunct 3 (that token burned with quantity -1 via tx.mint.quantityOf) dropped: no sanctioned mint view (KRD-15(6)); kept as contract-in-comment.
+- Net acceptance relation: strictly weaker than source — accepts every creator-signed spend of a Just ProductDatum input regardless of factory-NFT holding/burning; every source-accepted spend is accepted (KRD-17 disclosure, stated in-header).
+- factoryPolicyId (source validator parameter of validateSpend) not relocated into the datum (KRD-19(3) default declined): relocation would change the ProductDatum shape validateCreate enforces on product outputs while its consuming legs stay inexpressible; no fabricated policy-id literal (KRD-12/KRD-15(1)).
+- tag field (source ByteString) has no byte-string type name in the artifact layer: imported ProductDatumV1 module owns the field's byte spelling (CU-040 pattern); the module file itself is library-layer, not written by this lane.
+- No syntax/route check run (ask forbids parsers/compilers; controller verifies) — artifact is locked-surface per fixture forms, A6 accepted-pending-route.
+
+Lane uncertainties for the reviewer: purpose token: source file carries BOTH endpoints (minting policy + spend validator); recorded spending for the rendered/exported endpoint, matching twin CU-019 karda — controller may reconcile across the unit's languages. ProductDatumV1's internal constrType spelling is library-layer implementation contract (only its shape is documented in-header); the controller's datum-module set may pin the byte-string spelling differently — outside this lane's one-artifact scope. Required-Just datum equivalence is inferred from validateSpend's required datum parameter and validateCreate's inline-datum enforcement; FactoryExample.scala (the split's 'variant' file) was not in the pinned scope and was not read. dune exec karda -- check NOT run: the ask forbids parsers/compilers, and the style-guide verification note records the campaign base route rejects the locked surface anyway — controller-owned A6 verification.
+
+## cardalog
+
+- Minting policy (validateCreate/validateDestroy) has no locked purpose entry: spending_script/2 is the only attested purpose constructor (fixture; CU-201) — no-export posture (CLG-17); that script accepts nothing here.
+- validateCreate seed-consumed check tx.inputs.exists(_.outRef === seedUtxo) (Factory.scala:96) untranslated: no attested inputs-membership relation.
+- validateCreate token-name derivation blake2b_256(serialiseData(seedUtxo)) (Factory.scala:62-63,99) untranslated: no hash/serialisation relation (pkh/1 validates without hashing; sha256_eq/2 is pre-lock FC06, wrong family).
+- validateCreate exactly-one-mint under the policy with expected name, qty 1 (Factory.scala:102-107) untranslated: no attested mint relation.
+- validateCreate product-output search at spendingScriptHash with NFT qty 1 (Factory.scala:110-116) untranslated: no output-enumeration/script-credential relation.
+- validateCreate inline-datum decode + tag match (Factory.scala:121-124) untranslated: continuing-output datum unreachable.
+- validateCreate creator-signs (Factory.scala:125) untranslated as written: tx_signer/2 is attested but its operand (creator from the gapped output-datum decode) is unreachable.
+- validateDestroy exactly-one-burn qty -1 (Factory.scala:150-154) untranslated: no mint relation.
+- validateSpend own-input exactly-one-factory-token extraction (Factory.scala:182-186) untranslated: no own-input value relation.
+- validateSpend burn qty -1 of the extracted token name (Factory.scala:189-190) untranslated: no mint relation.
+- factoryPolicyId/spendingScriptHash validator parameters have no locked spelling; they feed only gapped checks so they have no call site and no literal is fabricated (CU-019 precedent, CLG-19.3).
+- Create redeemer payload (tag, seedUtxo) unbindable: no redeemer-pattern head on the locked surface (CLG-15); only the Constr tags are preserved as facts.
+- Source require/fail message strings (Factory.scala:193-204) have no message channel; failures are ordinary clause failure (LD-D1).
+- Net acceptance (CLG-17): the spending entry is weaker than the source's spending validator (strict superset — dropped own-input/burn checks only widen, nothing strengthened); the minting policy is absent (accepts nothing — strictly stronger on that script).
+- LD-D3 directive declarations (:- predicate/argument/determinism) used for the local tag relations: authority-sanctioned supplemental forms not yet fixture-attested (CLG-12); pending-route with the artifact.
+- Whole artifact accepted-pending-route (A6): today's check route rejects even the byte-locked fixture; no parser/build run by this lane (lane law; controller verifies).
+
+Lane uncertainties for the reviewer: 1. The spend-validator wiring is outside the pinned file: validateSpend takes datum: ProductDatum directly, so the artifact requires a present, decoded datum via just(...); whether the real wiring demands inline vs checksum OutputDatum is unknowable from this file. 2. The spending validator's own redeemer shape is not in view; the source never reads it, so it rides as _Redeemer either way. 3. Scalus enum ToData constructor numbering assumed declaration-order (Create=Constr 0, Destroy=Constr 1) per the CU-018/CU-006 precedent. 4. product_datum_v1 is a named-but-unbuilt convention import (CU-018/CU-019 precedent); its tag field type (opaque bytes) is unresolvable at the base commit. 5. No parser/check run by this lane (lane law) — expect accepted-pending-route per A6, like the byte-locked fixture itself.

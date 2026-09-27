@@ -1,0 +1,201 @@
+% unit-id: CU-014-cardano-foundation-template-decentralize
+% corpus-row: CC-0014
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: decentralized-identity/fullstack/DecentralizedIdentityValidator.scala
+% source-sha256: 8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57
+% license: MIT
+% purpose: minting+spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0014-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Decentralized identity (SSI) validator (Cardano Foundation template,
+% Scalus): one DataParameterizedValidator serving both purposes,
+% parameterized by the one-shot seed TxOutRef. The spending half derives
+% the policy id from its own script credential (source lines 264-268), so
+% identity tokens live at the script's own address; the minting half
+% receives that policy id as its third argument (line 84). Token names
+% under the policy are prefixed: identity "i" ++ uniqueId, delegation
+% "d" ++ blake2b_224(identityTn ++ delegatePkh), attribute "a" ++
+% blake2b_224(identityTn ++ key) (lines 68-80); the source documents
+% delegation and attribute tokens as non-transferable - they must remain
+% at the script address or be burned (lines 59-61). Datums:
+% IdentityDatum[ownerPkh] (line 16), DelegationDatum[identityTokenName,
+% delegatePkh, validFrom, validUntil, delegateType] (lines 19-26),
+% AttributeDatum[identityTokenName, key, value] (lines 29-34).
+%
+% Redeemer tags follow source declaration order. MintAction (lines
+% 38-43): CreateIdentity = Constr 0, AddDelegate = Constr 1,
+% PublishAttribute = Constr 2, Burn = Constr 3. SpendAction (lines
+% 45-49): TransferOwnership = Constr 0, RevokeDelegate = Constr 1,
+% RevokeAttribute = Constr 2. The two tag spaces overlap, so the tag
+% alone never discriminates the legs - the script purpose does, in the
+% source and in the head schema below.
+%
+% Purpose coverage: the source is genuinely dual-purpose (mint at lines
+% 84-253, spend at lines 257-346), so the header keeps minting+spending
+% (A9, never swapped; CU-061/CU-084 precedent). export_validator/1
+% selects one entry and the locked head schema attests only
+% spending_script (fixture family_vesting_claim.clog:14); a minting
+% purpose constructor (a would-be minting_script/1) is unattested in
+% every canonical .clog (CU-005/CU-037/CU-061 precedent). The CU-201
+% _ScriptInfo stand-in was NOT taken here: because the two redeemer tag
+% spaces overlap, a _ScriptInfo head would match spending contexts too
+% and accept tag-0..2 spends under the mint legs' guard-free policies -
+% widening the very spending gate the expressible clause below carries.
+% Each mint leg therefore takes ladder rung (b) fail-closed (CLG-17):
+% its tag fact is kept and no clause selects it, so no minting-purpose
+% context is accepted at all.
+%
+% TransferOwnership (lines 271-307) - the expressible subset, rung (a):
+% the source requires the spent datum present and IdentityDatum-shaped
+% (d.getOrFail("Datum required").to[IdentityDatum], line 273) - spelled
+% just(identity_datum(Owner)) in the head; and the current owner signs
+% (signatories.exists(_ === datum.ownerPkh), lines 280-283) - spelled
+% tx_signer(TxInfo, Owner) (CLG-06). Inexpressible, recorded (CLG-15),
+% never silent: the "i"-prefix token scan over the spent input's value
+% (findTokenWithPrefix, lines 276-277; no value/token-map relation), the
+% new owner's countersignature (newOwnerPkh rides in the redeemer
+% payload, lines 285-289; no redeemer-payload relation, so the redeemer
+% stays the named ignore _Redeemer - CU-019/CU-061 treatment), the
+% return-to-script-address output at redeemer index identityOutIndex
+% holding the token (lines 292-301; no output/address/index relation),
+% and the updated inline datum ownerPkh === newOwnerPkh (lines 303-307).
+%
+% RevokeDelegate (lines 309-326) / RevokeAttribute (lines 328-344) -
+% rung (b) fail-closed. Every guard is unreachable: the revoking owner is
+% located through a reference input holding exactly one identity token
+% (findIdentityOwner, lines 370-384; no reference-input relation), the
+% burned token name comes from an input-value prefix scan (lines 311,
+% 330), and the burn check quantityOf === -1 (lines 322-326, 340-344)
+% reads the unexposed tx mint field (TxInfo field 4; CU-084 census). A
+% clause carrying only the datum shape and the tag would accept unsigned
+% revocations and token burns - exactly the transitions the owner-
+% signature rule exists to prevent (CU-061 reasoning; CU-025 structure) -
+% so their tag facts are kept and no clause selects them. The would-be
+% spending heads are spending_script(_TxOutRef, just(delegation_datum(
+% IdentityTokenName, DelegatePkh, ValidFrom, ValidUntil, DelegateType)))
+% and spending_script(_TxOutRef, just(attribute_datum(IdentityTokenName,
+% Key, Value))).
+%
+% Mint legs - rung (b) fail-closed; no clause accepts any minting-purpose
+% context (see purpose coverage above). CreateIdentity (lines 87-116):
+% the one-shot seed check requires the validator parameter
+% (param.to[TxOutRef], lines 89-91) and input indexing
+% (tx.inputs.at(seedIndex)) - no parameter construct (CLG-19.3) and no
+% input relation; the identity output's script-credential, inline-datum,
+% quantity === 1 and tokens.size === 1 checks (lines 94-116) have no
+% output-shape or mint-field relation. AddDelegate (lines 118-171): the
+% owner signature reads a REFERENCE-input datum (lines 120-129) -
+% unreachable; the delegation mint/output checks are value/mint gapped;
+% the source intentionally allows self-delegation (lines 152-155) and no
+% disequality is invented. PublishAttribute (lines 173-244): the delegate
+% signature reads a reference-input datum (lines 175-202) - unreachable;
+% the validity fences compare the tx validity range against validFrom/
+% validUntil carried by that same unreachable datum (lines 204-211): the
+% validFrom fence (txStartTime >= validFrom, lines 205-206) is the
+% tx_validity_start/2 comparison shape but its bound is unreachable, and
+% the validUntil fence (finite txEndTime <= validUntil, lines 208-211)
+% has no upper-bound validity relation at all (CU-013 precedent; the
+% CLG-16 mirror reading is unspellable). Burn (lines 246-251): "all
+% quantities under the policy negative" needs the unexposed mint field
+% and a universal (forall/2 excluded, CLG-15).
+%
+% Validator parameter: the seed TxOutRef feeds only the gapped
+% CreateIdentity checks, so it has no cardalog call site here and no
+% deployment fact is fabricated (CU-019 marker-policy treatment;
+% CLG-19.3).
+%
+% Datum modules: one per source datum type - identity_datum_v1 carries
+% IdentityDatum at arity 1 (used by the expressible head);
+% delegation_datum_v1 and attribute_datum_v1 carry the DelegationDatum
+% (arity 5) and AttributeDatum (arity 3) shapes, whose decodes are
+% reachable only through the gapped would-be heads above - imported-but-
+% unused-in-head is the CU-019/CU-061 datum-module treatment; the
+% multi-module import extrapolates the attested params+datum pairs
+% (vesting_datum_v1 + vesting_params_v1) to same-kind datum modules.
+%
+% Net acceptance relation (CLG-17): neither weaker nor stronger than the
+% source. Wider on the transfer leg: an owner-signed tag-0 spend of an
+% IdentityDatum-shaped spent datum is accepted without the countersig-
+% nature, token-carry, return-output, and datum-update checks the source
+% also requires. Narrower elsewhere: all four mint legs and both revoke
+% legs accept nothing where the source conditionally accepts.
+%
+% Tag dispatch follows the FC05/FC06 pre-lock idiom (CLG-08, CLG-09);
+% tx_redeemer_constr/1 is pre-lock, pending-route on the locked surface
+% (CLG-15). The source states no validity-interval constraint on any
+% expressible leg; none is added. Datum schema modules are named
+% locked-surface imports but not yet resolvable products at the base
+% commit (CLG-15 last row). Locked-form artifact: accepted-pending-route
+% per A6 (the locked fixture itself fails today's check route; HARNESS.md
+% baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
+
+:- module(cu014_cardano_foundation_template_decentralize, [identity/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(identity_datum_v1).
+:- use_module(delegation_datum_v1).
+:- use_module(attribute_datum_v1).
+
+:- plutus(v3).
+:- export_validator(identity/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag predicates are tests over a tag integer: in and semidet (LD-D3);
+% the selector produces the redeemer's constructor tag: out and semidet.
+:- predicate(create_identity_tag/1).
+:- argument(create_identity_tag/1, 1, integer, in).
+:- determinism(create_identity_tag/1, semidet).
+:- predicate(add_delegate_tag/1).
+:- argument(add_delegate_tag/1, 1, integer, in).
+:- determinism(add_delegate_tag/1, semidet).
+:- predicate(publish_attribute_tag/1).
+:- argument(publish_attribute_tag/1, 1, integer, in).
+:- determinism(publish_attribute_tag/1, semidet).
+:- predicate(burn_tag/1).
+:- argument(burn_tag/1, 1, integer, in).
+:- determinism(burn_tag/1, semidet).
+:- predicate(transfer_ownership_tag/1).
+:- argument(transfer_ownership_tag/1, 1, integer, in).
+:- determinism(transfer_ownership_tag/1, semidet).
+:- predicate(revoke_delegate_tag/1).
+:- argument(revoke_delegate_tag/1, 1, integer, in).
+:- determinism(revoke_delegate_tag/1, semidet).
+:- predicate(revoke_attribute_tag/1).
+:- argument(revoke_attribute_tag/1, 1, integer, in).
+:- determinism(revoke_attribute_tag/1, semidet).
+:- predicate(selected_transfer_ownership/1).
+:- argument(selected_transfer_ownership/1, 1, integer, out).
+:- determinism(selected_transfer_ownership/1, semidet).
+
+% Redeemer tags in source declaration order. The mint-leg facts
+% (create_identity_tag/1 .. burn_tag/1) and the revoke facts are the
+% CLG-17 tag-fact ladder: kept for their wire positions, no clause
+% selects them (header rulings above).
+create_identity_tag(0).
+add_delegate_tag(1).
+publish_attribute_tag(2).
+burn_tag(3).
+transfer_ownership_tag(0).
+revoke_delegate_tag(1).
+revoke_attribute_tag(2).
+
+selected_transfer_ownership(Action) :-
+    tx_redeemer_constr(Action),
+    transfer_ownership_tag(Action).
+
+% TransferOwnership - the expressible leg (source lines 271-307). The
+% head exposes the complete outer V3 path used by this validator; the
+% redeemer payload (newOwnerPkh, identityOutIndex) and the spent output
+% reference stay named schema-checked ignores (CLG-04, CLG-05).
+identity(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(identity_datum(Owner))))
+) :-
+    selected_transfer_ownership(Action),
+    tx_signer(TxInfo, Owner).

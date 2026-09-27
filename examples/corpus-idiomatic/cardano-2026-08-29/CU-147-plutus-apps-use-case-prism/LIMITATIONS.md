@@ -1,0 +1,73 @@
+# LIMITATIONS — CU-147-plutus-apps-use-case-prism
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Present-leg continuity (OnChain S5: continuing output at script address with inline datum Active and conserved value, OnChain.hs:127-139) inexpressible - output and whole-Value introspection gaps (CBL-25); arm is weaker than source.
+- Revoke-leg burn (mustMintValue inv ucToken, StateMachine.hs:74) inexpressible - mint-field introspection, whole-Value equality, and the token's cross-script policy id (hash of the authority's own policy, Credential.hs:39-56) all unexpressible; arm is weaker than source.
+- credName/ucToken validator parameters are not declared on the surface; their only use is the inexpressible burn leg (CU-013 unused-parameter precedent), disclosed in banner.
+- Final-state zero-value check (OnChain S3) subsumed by the reject-all Revoked arm - no acceptance change.
+- CBL-30(3) default datum relocation rejected: it would re-pick the authorizing identities per output datum (trust-model change); disclosed-placeholder spelling used instead.
+- Net acceptance relation: strict superset of the source's acceptances (both live arms weaker); missing datum, Revoked state, unknown action/state, and non-spending purposes reject exactly as the source.
+- Off-chain client halves (machineClient/mkMachineClient, StateMachine.hs:96-113) not translated - off-chain code, out of scope.
+
+Lane uncertainties for the reviewer: Datum encoding assumption: the stored datum is the raw IDState enum (OnChain.hs:98-100 DatumType=s), dispatched at Constr 0/1; if a deployment path instead persisted a State wrapper the payload dispatch would shift one level - flagged for review. Two surface compositions follow same-wave precedents but were flagged there too: OPTIONAL on a plain USAGE DATA item without TAG plus EVALUATE MATCHING under IS NOT OMITTED dominance (CU-014:131-136,183), and VALIDATE SIGNATURE OF over a WS VALUE SPACES placeholder (CU-084/CU-011 spelling feeding CU-014-style signature gates). Constructor numbering follows unstableMakeIsData declaration order (StateMachine.hs:118-119), reasoned from source, not re-derived by any tool. No parser/build checks were run per the ask; parse verification is controller-owned (locked forms expected rejected pre-route, A6).
+
+## pascard
+
+- Validator parameter UserCredential relocated to the spending datum record (PAS-21.3): per-credential deployment configuration became per-output datum configuration — instance/trust-model change, disclosed in header.
+- State-machine structure dropped (no state-machine, continuing-output, or state-datum form; PAS-15(3)): IDState Active/Revoked, thread token, isFinal Revoked check (StateMachine.hs:83-85), and the state/value frames of both transitions (StateMachine.hs:69,75) have no counterpart — the artifact is a flat redeemer-dispatched spend policy, not a state machine.
+- RevokeCredential burn mustMintValue (inv ucToken) (StateMachine.hs:74, a -1 of the authority's singleton, Credential.hs:66-73) is inexpressible under the spending purpose (PAS-15(11)/(12); CU-084 precedent that FC04 mint forms are minting-only): branch carries the authority signature only.
+- Net acceptance relation: strictly weaker than the source on the RevokeCredential leg (a revoke that does not burn the credential token passes here, fails in the source); faithful on PresentCredential (signature is that transition's only constraint, StateMachine.hs:68).
+- ucToken (Value) and credName (TokenName) dropped — no Value or string/byte-array datum field types on this surface (PAS-15(10)/(12)) — so the datum does not pin which credential token the account carries.
+- Redeemer ABI preserved in source order (PresentCredential=Constr 0, RevokeCredential=Constr 1, PAS-18); source catch-all rejection (StateMachine.hs:77) maps to the surface's implicit failed-require reject, no default branch spelled (none evidenced, PAS-06).
+- Parse gate not run by this lane (ask forbids running parsers); shell-1 route-register forms match the CU-005 r1-ACCEPT artifact and are expected to parse — controller to verify.
+- Only StateMachine.hs translated per unit scope; sibling Credential.hs mint policy (validateMint: authority signature over mint/destroy, Credential.hs:52-63) is out of this unit's pinned source path and was not rendered.
+
+Lane uncertainties for the reviewer: Purpose attribution: the unit's file is the state-machine spending validator, so purpose: spending; the Prism system's minting policy lives in sibling Credential.hs — if the controller's row intent covers that file too, it needs its own lane/unit, not a purpose swap here. Shell 1 (CU-005-accepted precedent) chosen over shell 2 because no work order pinned one; both are sanctioned. The parse gate was not run — the ask forbids lanes from running parsers/builds; the controller must verify parsing. The signers being datum-configured means a misconfigured output datum could name an arbitrary holder/authority; that trust-model shift is inherent to the sanctioned parameter relocation and is disclosed in the header.
+
+## adabasic
+
+- Mint-field inspection unexpressible: RevokeCredential's mustMintValue (inv ucToken) burn (StateMachine.hs:74) is not checkable; the arm fails closed after the authority-signature gate (ABA-22 rung b) - artifact rejects every source-valid revoke (stronger on Revoke).
+- State-machine continuation-output framing unexpressible: PresentCredential accepts without proof the spend re-locks State Active with the unchanged value (:69) - no output/value access (ABA-08/ABA-20); weaker on Present (holder-signed UTxO-closure spends accepted).
+- IDState Active/Revoked variant flattened away (no in-file type declarations, ABA-20): the source's reject-everything-from-Revoked leg (:77,:84-85) is covered structurally (no accepted Revoke means no post-revocation UTxO), not enforced.
+- Validator parameter relocation (ABA-24(3)): ucAddress (:51-52) and the unwrapped credAuthority key hash (:73) move from compile-time applied constants into the decoded datum - checked parties are now datum-named (trust-model change disclosed in header notes).
+- ucToken / Credential.token (Credential.hs:66-73) not carried into the datum: the token value has no locked-surface type and feeds only gapped legs (CU-154 pattern).
+- Companion minting policy (Credential.hs:52-63) is out of unit scope (source-path is StateMachine.hs) and only SPENDING CONTEXT is sanctioned (ABA-20); it appears as context, not rendered policy.
+- Off-chain client plumbing machineClient/mkMachineClient (:96-113) and makeLift/unstableMakeIsData (:115-119) are not translated (no on-chain counterpart).
+- Parse route not run per the ask (no parsers/compilers): locked-surface conformance verified by fixture/authority tracing plus byte-level greps only; route verdict is controller-owned (accepted-pending-route posture, A5/A6).
+
+Lane uncertainties for the reviewer: Rung-(a) acceptance of PresentCredential follows CU-138's Refund precedent (fully expressible arm accepts); the unexpressed remainder is the state-machine runner's generic continuation-output framing, disclosed as a weakness of the Present leg rather than failing the arm closed - a reviewer could instead demand rung (b) since a holder-signed spend could close the UTxO without re-locking. The payload-free Active/Revoked variant is flattened away, so the source's reject-everything-from-Revoked leg is covered structurally, not enforced; the net relation 'neither weaker nor stronger' is stated in the artifact header for the controller's LIMITATIONS section (ABA-22). USES IDStateV1 reuses the sibling stand-in-schema convention ('no schema products resolve at this base'); I did not independently re-verify that claim this session. Parse route not run (forbidden by the ask; controller-owned).
+
+## karda
+
+- No redeemer carrier: IDAction Present|Revoke dispatch (:42-44) unexpressible (KRD-15(4)); one redeemer-blind body serves both actions.
+- State datum State IDState (Active|Revoked enum plus Value payload, :36-38, :64) has no attested constrType spelling; the Active premise and Revoked-final guard (:77, :84-85) are unexpressible.
+- Burn leg mustMintValue (inv ucToken) (:74) unexpressible — no tx-mint view (KRD-15(6)) and no Value type on this surface.
+- Continuation legs — preserved (:69) or emptied (:75) state value and the new-state output — unexpressible; no output/value traversal views (KRD-15(5)).
+- Posture fail-closed (KRD-17(b)): body is constant 0b; net acceptance relation strictly stronger — rejects every transaction, including all source-admissible spends.
+- UserCredential parameter relocated into PrismDatumV1.PrismDatum (holder, authority: PubKeyHash) — disclosed instance/trust-model change; the per-parameter script address of typedValidator (:87-94) does not survive.
+- credName (TokenName) and ucToken (Value) omitted from the record — no byte-array or multi-asset-Value types attested; token identity is not configurable.
+- Datum reshaping: the artifact requires a Just PrismDatum on the spent UTxO where the source carried the machine state (combinator boundary, KRD-15(3)).
+- Off-chain client machineClient/mkMachineClient (:96-113) has no representation — the locked surface expresses on-chain validators only.
+- The separate Prism.Credential minting policy (minting purpose, different file) is outside this row and not translated.
+- Syntax route not run here — forbidden by the work order; the base-commit route rejects locked forms anyway (A6 accepted-pending-route; controller re-verifies at the wave gate).
+
+Lane uncertainties for the reviewer: Three reviewer-facing calls: (1) fail-closed vs. spelling a signature residue — each candidate (holder-only, authority-only, both-signed) admits transactions the source refuses under the attached redeemer because the burn and continuation legs are unexpressible, so KRD-17(b) was taken per the CU-138 sibling disposition for the same source family; a reviewer could prefer rung (a) with a holder gate, at the cost of a false-accept class. (2) The datum module name PrismDatumV1 and the parameter-relocation shape follow KRD-19(3) and the CU-148/CU-154 precedents; module files resolve from the installed module set (asserted by 26 sibling artifacts; no module files exist in-repo). (3) The .abas/.cabol/.clog/.pascard files sharing the unit directory are sibling language lanes' artifacts, untouched by this lane.
+
+## cardalog
+
+- mustMintValue (inv ucToken) token burn (source:74) has no locked-surface relation (TxInfo mint field unexposed; CU-084/CU-014/CU-016/CU-020 sweeps) — carried by clauseless carrier credential_token_burned/1; the RevokeCredential leg is permanently fail-closed (CLG-17 b).
+- Validator parameters have no locked construct (CLG-19.3): ucAddress/credAuthority become clauseless deployment relations credential_holder/1 and credential_authority/1 (values fixed at deployment, no literals fabricated) — instance/trust-model disclosure: per-credential compile-time constants move to deployment configuration.
+- credName/ucToken have no cardalog call site (they feed only the gapped burn) — no deployment fact fabricated (CU-019 no-call-site convention).
+- State-machine continuation/value write-back (pinned OnChain.hs S3/S5) has no per-clause counterpart — framework mechanics described in header prose only.
+- tx_redeemer_constr/1 tag dispatch is pre-lock attested (FC05/FC06 dispatch.clog), pending-route on the locked surface.
+- LD-D3 directive forms (:- predicate/argument/determinism) are authority-sanctioned supplemental forms, not fixture-attested.
+- Datum module credential_state_v1 is lane-declared; schema modules are not resolvable products at the base commit — artifact is accepted-pending-route (A6).
+- Net acceptance relation (header, CLG-17): stronger than the source today — all clauses yield no solutions; per leg once deployment values are filled, PresentCredential is neither weaker nor stronger, RevokeCredential stays fail-closed.
+- No builds, parsers, or compilers were run by this lane (work order); self-checks were read-only greps plus a paren/terminator scan — the controller verifies.
+
+Lane uncertainties for the reviewer: Constructor indices 0/1 for IDState/IDAction assume unstableMakeIsData declaration order (source:118-119); the derivation is not executable here (no builds per work order) — the same assumption was recorded and accepted at CU-135/CU-138. Framework internals (OnChain.hs mkValidator/smCheck/mkStateMachine) were read from the same pinned commit for header accuracy; the pinned unit remains StateMachine.hs only. The 'payment_key_hash' type atom in :argument directives is attested by the CLG-12 sanctioned example and wave usage (CU-014/CU-138), not by today's check route — accepted-pending-route.

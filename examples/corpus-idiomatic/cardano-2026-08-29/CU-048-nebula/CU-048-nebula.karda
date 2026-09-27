@@ -1,0 +1,150 @@
+/ unit-id: CU-048-nebula
+/ corpus-row: CC-0048
+/ source-repo: spacebudz/nebula
+/ source-commit: 4226eae252f35288e2f082ebff72e1573f72f7e1
+/ source-path: contract/src/nebula/validators/nebula.ak
+/ source-sha256: 090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0048-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Nebula NFT marketplace escrow (spacebudz/nebula, validator spend,
+/ nebula.ak:10-57), translated onto the locked Karda surface. The
+/ script output escrows a sale; the datum is the source's TradeDatum,
+/ a two-constructor sum Listing(ListingDetails) or Bid(BiddingDetails)
+/ (nebula/types.ak:71-74): a Listing carries the owner Address, the
+/ requested_lovelace price and an optional private_listing Address
+/ (types.ak:16-20), a Bid the owner Address and a requested_option
+/ BidOption (types.ak:22-25). The redeemer TradeAction picks Sell, Buy
+/ or Cancel (types.ak:76-80). Sell (nebula.ak:21-31) requires a Bid
+/ datum, takes the price from the lovelace of the spent output
+/ (nebula.ak:23), demands the royalty fee settle (paid_fee) and then
+/ the protocol beneficiary (paid_protocol) and the bidder's requested
+/ value (paid_buyer). Buy (nebula.ak:32-47) requires a Listing datum,
+/ takes the price from requested_lovelace (nebula.ak:34), demands the
+/ royalty fee settle and keeps the remainder (paid_fee), optionally
+/ requires the private-listing address to sign (tx_signed_by_address,
+/ nebula.ak:37-40), and demands the protocol beneficiary and the
+/ seller's remainder (paid_protocol, paid_seller). Cancel
+/ (nebula.ak:48-54) requires the signature of the datum owner,
+/ whichever variant the datum carries. Every payment leg tags its
+/ payee output with a PaymentDatum carrying the spent input's output
+/ reference (nebula.ak:16-18, utils.ak:91-107). The sibling modules
+/ nebula/utils.ak, nebula/validation.ak, nebula/types.ak and
+/ nebula/constants.ak are part of the same snapshot commit.
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, the spent-output
+/ identification (the source's get_own_input, utils.ak:14-22, and the
+/ PaymentDatum output_reference tagging built from it) and the
+/ required-Just decode of the spent datum. The locked policy receives
+/ only the checked TxInfo and the decoded datum; no redeemer reaches
+/ it (KRD-15(4)), so the Sell, Buy and Cancel dispatch is invisible
+/ here, and this artifact states the Cancel decision path: the
+/ source's whole Cancel arm is the signer check
+/ tx_signed_by_address(tx, owner) (nebula.ak:48-54), whose
+/ verification-key arm is membership of the owner's key hash in
+/ tx.extra_signatories (utils.ak:45-46) - spelled as membership over
+/ the documented complete tx`signatories view, traversed with no cap
+/ (KRD-10; the CU-047, CU-094 and CU-105 sibling disposition).
+/ Posture (KRD-17(a)): expressible-subset faithful translation; the
+/ dropped legs are recorded, not approximated.
+
+/ Soundness of the redeemer-blind guard: the source's Cancel arm
+/ carries no other condition, so every transaction this artifact
+/ admits - the datum owner's payment key signing - is source-
+/ admissible via the Cancel redeemer. Net acceptance relation against
+/ the source: strictly stronger, the artifact's acceptance set is a
+/ strict subset of the source's. The artifact rejects source-
+/ admissible spends it must: a Cancel by a script-credential owner,
+/ which the source serves through an input spent from a script of the
+/ same hash (utils.ak:47 and signed_with_input, utils.ak:51-66 - an
+/ inputs traversal with no locked-surface form, KRD-15(5), and the
+/ source's own split, utils.ak:44-48, treats the two credentials as
+/ different mechanisms, so membership of a key hash cannot render the
+/ script arm); an owner-unsigned Cancel; and owner-unsigned Sells and
+/ Buys, whose source arms check payments only - the stated guard adds
+/ an owner-signature veto to those paths the source does not have
+/ (the CU-047 disclosed-veto pattern). It admits nothing the source
+/ rejects.
+
+/ Dropped legs, recorded not silenced (all outside the locked
+/ contract, KRD-15(5)): the Sell arm's price leg
+/ value.lovelace_of(own_input.output.value) (nebula.ak:23, an
+/ own-input value view); the Buy arm's private-listing signer leg
+/ (nebula.ak:37-40) - expressible in itself, but gated on the datum's
+/ Option dispatch and conjunct with inexpressible payment legs, and
+/ stated redeemer-blind it would fabricate a veto the source's Cancel
+/ and Sell arms do not carry, so it is dropped with its arm; and the
+/ payment machinery shared by Sell and Buy: paid_fee's reference-input
+/ scan for the royalty token and RoyaltyInfo decode
+/ (validation.ak:76-102), the per-recipient fee recursion with the
+/ price*10/fee rate and the min/max fee clamps (validation.ak:18-55),
+/ paid_protocol's output scan for the protocol key
+/ (validation.ak:57-74), paid_buyer's three SpecificValue /
+/ policy-constraint / metadata-traits bid cases (validation.ak:168-258,
+/ with the CIP-0067 label checks, constants.ak:1-8), and paid_seller's
+/ output scan (validation.ak:332-341) - all output, reference-input,
+/ value and byte-array/dict traversals with no sanctioned view. The
+/ PaymentDatum tagging every payment output must carry
+/ (utils.ak:91-107) rides on the same traversals. The source carries
+/ no validity-range leg, so no time fence is mapped (KRD-16 n/a).
+
+/ Validator parameters: the locked combinator takes none
+/ (KRD-19(3)). protocol_key (Option<PublicKeyHash>) and royalty_token
+/ (RoyaltyToken, types.ak:66-69) have no locked construct - no Option
+/ spelling, and the royalty machinery is a dropped traversal - and
+/ their only consumers sit in those dropped legs, so relocation into
+/ the datum record would reshape an already variant-narrowed datum
+/ while buying no enforceable check; the parameter record is a
+/ recorded gap - not relocated and not left an unresolved symbol (the
+/ CU-020 and CU-016 sibling disposition).
+
+/ TradeDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1; named for the source's
+/ own datum type) declares TradeDatum as constrType tag 0 with the
+/ single field owner of type PubKeyHash - the one field common to both
+/ source variants and the only one the stated guard reads
+/ (types.ak:17, types.ak:23). The source's two-constructor sum Listing
+/ and Bid has no single-tag constrType spelling; the module owns the
+/ Listing and Bid tag distinction, and the variant payloads
+/ requested_lovelace, private_listing and requested_option are dropped
+/ with the Sell and Buy legs they feed (the CU-135 two-constructor
+/ precedent). owner is narrowed from the source's full Address to the
+/ 28-byte payment-key hash the signer check consumes (the CU-094
+/ seller narrowing); listings and bids whose owner address carries a
+/ script payment credential - which the source can serve via the
+/ same-script-input arm above - are unrepresentable as datums here,
+/ and the gap is recorded in the lane limitations.
+
+imports:`PlutusV3`TradeDatumV1;
+
+/ Pure business logic receives checked TxInfo and TradeDatum values.
+/ This artifact is the Cancel decision path of the source; the Sell
+/ and Buy paths have no expressible leg on this surface.
+cancelLogic:{[tx;datum]
+  / Cancel: tx_signed_by_address(tx, owner) - the owner's payment key
+  / signs (nebula.ak:48-54, utils.ak:45-46).
+  require["only the listing or bid owner may cancel";(datum`owner) in tx`signatories];
+  / Sell (nebula.ak:21-31) and Buy (nebula.ak:32-47) conjuncts - the
+  / royalty fee settle, the protocol beneficiary, the bidder's
+  / requested value or the seller's remainder, and the private-listing
+  / signer leg - are output, reference-input, value and metadata
+  / traversals with no locked-surface form (recorded gaps); no
+  / surrogate stands in.
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the spent-output identification the source
+/ performs via get_own_input (utils.ak:14-22).
+compiledValidator:PlutusV3.spendingValidator[
+  TradeDatumV1.TradeDatum;
+  cancelLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

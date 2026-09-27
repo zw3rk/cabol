@@ -1,0 +1,276 @@
+      * unit-id: CU-020-cardano-foundation-template-factory-scal
+      * corpus-row: CC-0020
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: factory/fullstack/scalus/Factory.scala
+      * source-sha256: 610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846
+      * license: MIT
+      * purpose: minting+spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0020-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-020-FACTORY.
+       AUTHOR. "W3-CU-0020-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus
+      * factory template (Factory.scala): a minting policy acts as
+      * the factory — "creating a product" mints exactly one unique
+      * NFT whose name is blake2b_256(serialiseData(seedUtxo)) for
+      * a one-shot seed UTxO consumed by the minting tx, and locks
+      * a product UTxO carrying an inline ProductDatum at the
+      * spending validator's address; "destroying a product" burns
+      * the NFT (docstring 37-49).
+      *
+      * Subject choice (CBL-29): the source object carries the
+      * minting policy (validateCreate 88-127, validateDestroy
+      * 145-155) and the companion spending validator
+      * (validateSpend 172-191). One LINKAGE boundary declares
+      * exactly one ScriptInfo constructor (LD-C3: MINTING-INFO
+      * TAG 0 is the one purpose declaration; no SCRIPT-PURPOSE on
+      * the locked tagged LINKAGE, CBL-04), so the spending
+      * validator cannot share this entry and is the dropped
+      * alternative: the minting side is the row's strongest
+      * on-chain policy (five create checks plus the burn-shape
+      * check, vs the spend side's two legs), and a spending
+      * invocation rejects at the boundary decode. The spend side's
+      * legs — creator-signed (179) and the product NFT burned at
+      * -1 (181-190) — are recorded here, not silenced.
+      *
+      * Datum (ProductDatum, Constr 0, 21-25; it lives in the
+      * product OUTPUT at the spending address and is read back
+      * through probes — it is not this policy's own datum):
+      * field 0 tag (variable-length bytes), field 1 creator
+      * (PubKeyHash). Redeemer (FactoryAction, Scalus case order):
+      * Create {tag, seedUtxo} = Constr 0 [bytes, TxOutRef];
+      * Destroy = Constr 1 [].
+      *
+      * The source's policyId parameter ("this minting policy's
+      * hash", 81, 91) is spelled CURRENT-POLICY-ID: compiler-bound
+      * from the MintingScript payload (Constr 0 [CurrencySymbol]).
+      * The spendingScriptHash parameter (82, 92) has no locked
+      * construct, and datum relocation would change the policy
+      * (the spending address is factory-fixed, not per-product
+      * config), so it takes the WS-PRODUCT-HASH disclosed
+      * placeholder (CBL-30(3); the CU-023 WS-POLICY-ID idiom);
+      * unresolved, the census and read probes find nothing and
+      * every arm rejects (fail closed).
+      *
+      * Expressibility basis (CBL-25; the CU-013/CU-016 probe
+      * idiom): the shipped V3 ScriptContext probe CALL table
+      * (src/cps/transform.ml dispatch table at the base pin) is
+      * the expressible side; every source leg with a probe
+      * spelling is translated (CBL-28(a)).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - Seed-consumed uniqueness (SeedUtxoMustBeConsumed, 96):
+      *     the one-shot guarantee has no spelling. INSPECT TALLYING
+      *     FOR <utxo> projects input outRefs only for SELECT
+      *     UTXO-REFERENCE-bound names (transform_validate.ml
+      *     InspectIdentifier: project_input_ref), and the seed is
+      *     redeemer-supplied; no outRef-membership probe exists.
+      *     Not restated.
+      *   - Token-name derivation (computeTokenName, 62-63; checked
+      *     at 106): CALL "blake2b" is shipped, but the
+      *     serialiseData leg has no shipped CALL spelling (GRAMMAR
+      *     section 6 lists SERIALISE-DATA; the base-pin dispatch
+      *     table has no serialise-data entry — a CBL-25 gap), so
+      *     the expected name is not computable and WrongTokenName
+      *     (106) is not restated. The parameterized helper is
+      *     inlined per CBL-25 (no user-defined FUNCTIONs).
+      *   - Minted/burned quantity legs (quantity === 1 at 107;
+      *     quantity === -1 at 154): value-of-mint-asset needs a
+      *     name operand and the single minted name cannot be
+      *     enumerated (the probes read per-(policy, name)
+      *     quantities only — the CU-023/CU-040 recorded gap
+      *     class), so only the single-name census is spelled. The
+      *     Destroy arm therefore cannot distinguish a -1 burn from
+      *     a +1 mint of that single name.
+      *   - The product output's NFT leg (quantityOf(policyId,
+      *     expectedTokenName) === 1, 114) needs the uncomputable
+      *     token name (value-of-output-asset takes a name
+      *     operand); not restated.
+      *   - Redeemer decode: the arms check constructor tags;
+      *     payload arity beyond the bound fields is not
+      *     re-asserted, so a malformed Destroy-with-payload would
+      *     enter the Destroy arm where the source's decoder
+      *     rejects it.
+      *
+      * Net acceptance relation (CBL-28): weaker than the source on
+      * the uniqueness, token-name binding, quantity, and
+      * product-NFT legs above — a create tx minting any quantity
+      * of any single name under the policy, without consuming a
+      * seed, passes where the source rejects it, and a
+      * Destroy-labelled +1 mint passes the burn census. Exact on
+      * redeemer arm selection, the NoTokensMinted direction, the
+      * exactly-one-token-name census in both arms, product-output
+      * existence at the spending script credential (find = at
+      * least one; the probe keys on the payment credential exactly
+      * as the source's credential equality, 110-115), the
+      * inline-datum requirement (the read probes fail closed on a
+      * hash-locked datum, restating MissingInlineDatum 126), the
+      * datum-tag match (124), and the creator signature taken from
+      * the product datum — order-independent by the source's own
+      * authorization note (118-120). Stronger only on the
+      * placeholder-unresolved corner (every arm rejects). Total on
+      * the spending validator (dropped subject; boundary decode,
+      * LD-C3).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    The spending validator's script hash (validateCreate
+      *    parameter spendingScriptHash, 82, 92): the address where
+      *    product UTxOs must be locked. Disclosed placeholder
+      *    (CBL-30(3)); VALUE SPACES defers initialization to
+      *    deployment (the compiler rejects a VALUE literal
+      *    narrower than the PIC X(28) width, CU-084 round-1
+      *    #151).
+       01 WS-PRODUCT-SCRIPT.
+          05 WS-PRODUCT-HASH    PIC X(28) VALUE SPACES.
+      *    Census counters: minted/burned token names under this
+      *    policy (102-105, 150-153) and outputs at the spending
+      *    script (111-116).
+       01 WS-CENSUS.
+          05 WS-ASSET-COUNT     PIC 9(2) VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    The product output's inline datum (121-126): tag
+      *    (field 0, variable-length bytes, opaque) and creator
+      *    (field 1, PubKeyHash).
+       01 WS-PRODUCT-STATE.
+          05 WS-OUT-TAG         USAGE DATA.
+          05 WS-OUT-CREATOR     PIC X(28).
+      *    Scratch: data-equals 1/0 probe.
+       01 WS-SCRATCH.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind target (FC05 idiom): Create {tag,
+      *    seedUtxo}. CR-SEED is kept for shape — its only
+      *    consumers (the seed census and the token-name hash) are
+      *    recorded gaps (banner).
+       01 WS-BIND-CREATE.
+          05 CR-TAG             USAGE DATA.
+          05 CR-SEED            USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (seed census; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (product probes)
+             03 FILLER         USAGE DATA. *> fee
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * FactoryAction = Constr 0 Create {tag, seedUtxo} |
+      *   Constr 1 Destroy
+          02 REDEEMER          USAGE DATA.
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on this
+      * group is the one purpose declaration (LD-C3) and binds the
+      * policy's own currency symbol as CURRENT-POLICY-ID.
+          02 MINTING-INFO      USAGE DATA TAG 0.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-FACTORY.
+      *
+      *    Create (Constr 0) and Destroy (Constr 1) carry the
+      *    policy; any other shape fails the source's enum decode
+      *    (33-35).
+      *
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (CR-TAG, CR-SEED)
+                   PERFORM VALIDATE-CREATE
+               WHEN CONSTR 1 ()
+                   PERFORM VALIDATE-DESTROY
+               WHEN OTHER
+                   REJECT BECAUSE "UNRECOGNISED FACTORY ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       VALIDATE-CREATE.
+      *
+      *    1. The seed UTxO must be consumed (96) — the one-shot
+      *       uniqueness guarantee; no outRef-membership spelling
+      *       (banner gap 1). Not restated.
+      *    2. The mint carries exactly one token name under this
+      *       policy (102-105: get + single-entry match).
+      *    3. That name must equal
+      *       blake2b_256(serialiseData(seedUtxo)) (99, 106) and
+      *       its quantity must be 1 (107) — no serialise-data
+      *       spelling and no name enumeration (banner gaps 2-3).
+      *       Not restated.
+      *    4. A product output exists at the spending script's
+      *       credential (110-116; find = at least one).
+      *    5. That output's inline datum tag matches the
+      *       redeemer's tag (121-124).
+      *    6. The product's own creator — taken from the product
+      *       datum, not the first signatory, so the check is
+      *       order-independent (118-120, 125) — has signed.
+      *
+           INSPECT MINT-VALUE
+               TALLYING WS-ASSET-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID.
+           IF WS-ASSET-COUNT IS LESS THAN 1
+               REJECT BECAUSE "NO TOKENS MINTED UNDER THIS POLICY"
+           END-IF
+           IF WS-ASSET-COUNT IS GREATER THAN 1
+               REJECT BECAUSE "MUST MINT EXACTLY ONE TOKEN"
+           END-IF
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-PRODUCT-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "MISSING PRODUCT OUTPUT"
+           END-IF
+      *
+      *    The read probes fail closed on a missing output and on
+      *    a non-inline datum (restating MissingInlineDatum, 126).
+      *
+           CALL "read-output-datum-field-data"
+              USING WS-PRODUCT-HASH 0 RETURNING WS-OUT-TAG
+           CALL "read-output-datum-field-bytes"
+              USING WS-PRODUCT-HASH 1 RETURNING WS-OUT-CREATOR
+      *
+           CALL "data-equals"
+              USING WS-OUT-TAG CR-TAG RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "PRODUCT DATUM TAG DOES NOT MATCH"
+           END-IF
+      *
+           VALIDATE SIGNATURE OF WS-OUT-CREATOR.
+      *
+       VALIDATE-DESTROY.
+      *
+      *    Exactly one token name burned under this policy
+      *    (150-153); the -1 quantity leg (154) is banner gap 3.
+      *
+           INSPECT MINT-VALUE
+               TALLYING WS-ASSET-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID.
+           IF WS-ASSET-COUNT IS LESS THAN 1
+               REJECT BECAUSE "NO TOKENS MINTED UNDER THIS POLICY"
+           END-IF
+           IF WS-ASSET-COUNT IS GREATER THAN 1
+               REJECT BECAUSE "MUST BURN EXACTLY ONE TOKEN"
+           END-IF.
+      *
+       END CONTRACT CU-020-FACTORY.

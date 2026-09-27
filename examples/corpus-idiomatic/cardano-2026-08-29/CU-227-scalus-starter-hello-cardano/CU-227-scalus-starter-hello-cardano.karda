@@ -1,0 +1,91 @@
+/ unit-id: CU-227-scalus-starter-hello-cardano
+/ corpus-row: CC-0227
+/ source-repo: scalus3/scalus-starter
+/ source-commit: 8b2a87ea971a12155c55b54ef99d6a785b64e420
+/ source-path: src/main/scala/starter/MintingPolicy.scala
+/ source-sha256: 73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a
+/ license: unknown
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0227-karda
+/ reviewer: queued
+
+/ Hello-Cardano starter minting policy (Scalus starter,
+/ MintingPolicy.scala), translated onto the locked Karda surface. The
+/ source is a parameterized minting policy: deployment bakes in a
+/ MintingConfig of adminPubKeyHash and tokenName (source lines 24-28,
+/ unique per deployment, each giving its own policy id), the ledger
+/ entry mint(param, redeemer, policyId, tx) decodes param to that
+/ config and discards the redeemer (source lines 114-122), and
+/ mintingPolicy (source lines 73-98) then gates every mint and burn
+/ of the policy's own tokens.
+
+/ Mapping: the source's entire body is minting-endpoint logic, and the
+/ locked surface sanctions only the spendingValidator combinator (its
+/ frozen extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator -- authority lines 1266-1270).
+/ No minting combinator exists to state this purpose, and registering
+/ a spendingValidator would swap the purpose the source declares, so
+/ no entry is stated and nothing is exported -- the recorded
+/ CU-084/CU-201 disposition for minting-endpoint logic (this wave's
+/ CU-104, CU-108, CU-137 karda artifacts take the same posture). The
+/ policy's legs are kept as their contract, not as code, and no
+/ weaker surrogate is written in their place:
+
+/ SINGLE-TOKEN (source lines 81-94): the tokens minted or burnt under
+/ this policy's own id (tx.mint.tokens(ownPolicyId)) must match
+/ exactly one (tokName, amount) pair -- the Cons(pair, Nil) arm. Zero
+/ pairs (the transaction mints and burns nothing under this policy)
+/ and two-or-more pairs both fail with "Multiple tokens found" (the
+/ source's catch-all arm). Needs the tx mint view keyed by the own
+/ policy id, an exactly-one shape match over a list of pairs, and
+/ pair projection; none is a sanctioned locked view (the documented
+/ TxInfo views cover validity start, authority lines 978-982, and
+/ signatory membership, authority lines 970-972).
+
+/ TOKEN-NAME (source line 87): the single pair's token name must equal
+/ the configured tokenName, else "Token name not found" (the source's
+/ own label for the mismatch). Needs the minted name out of the pair
+/ and the configured TokenName bytes; byte-array literals have no
+/ frozen locked spelling.
+
+/ MINT-DEADLINE (source lines 50 and 88-92): only when amount > 0 --
+/ minting; burning (negative amount) is exempt at any time -- the
+/ transaction validity range must have a finite upper bound
+/ (validRange.to.finiteOrFail, "Must have finite upper bound") and
+/ that bound must be <= mintDeadline = PosixTime 1893456000000
+/ (exactly 2030-01-01 00:00:00 UTC), else "Minting deadline passed".
+/ The deadline is a policy constant baked into the script, never read
+/ from a datum. The locked surface documents only the effective
+/ finite LOWER validity bound view tx[`validity;`from] (authority
+/ lines 978-982); no upper-bound view exists, so neither half of the
+/ check can be stated. The constant itself is spellable as an
+/ arbitrary-precision integer literal and is preserved here in the
+/ contract, inert: no guard on this surface can consume it.
+
+/ ADMIN-SIGNER (source line 97): the transaction must be signed by
+/ the configured adminPubKeyHash, else "Not signed by admin".
+/ Signatory membership is the sanctioned idiom ((key) in
+/ tx`signatories, locked fixture line 4, authority lines 970-972),
+/ but the compared value is the deployment parameter and no entry
+/ exists to state the guard in.
+
+/ ENTRY-PARAMS (source lines 24-28 and 114-122): the two config
+/ parameters have no locked destination. The surface has no frozen
+/ identity-literal spelling for the admin PubKeyHash (an open
+/ decision, authority lines 191-193) and no byte-literal spelling for
+/ tokenName; the datum-module relocation default has no datum module
+/ to live in on a minting path with no combinator, and placeholder
+/ key literals are forbidden, so both remain named contract
+/ parameters only. The redeemer is discarded by the source itself
+/ ("unused here", source line 117).
+
+/ Net acceptance relation: this artifact registers no entry, so it
+/ deploys nothing and accepts nothing. The source's relation --
+/ accept iff the mint value carries exactly one (name, amount) pair
+/ under the policy's own id, that name equals the configured
+/ tokenName, a positive amount additionally proves a finite validity
+/ upper bound at or before PosixTime 1893456000000, and the admin
+/ key signed -- is preserved above as stated contract, neither
+/ weakened into a surrogate nor restated as a spending validator.

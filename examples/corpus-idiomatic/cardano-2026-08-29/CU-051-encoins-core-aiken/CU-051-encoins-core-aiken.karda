@@ -1,0 +1,121 @@
+/ unit-id: CU-051-encoins-core-aiken
+/ corpus-row: CC-0051
+/ source-repo: encryptedcoins/encoins-core-aiken
+/ source-commit: 76f05275cf4bf9aae78916ce74a4f9826acabe0a
+/ source-path: validators/encoins.ak
+/ source-sha256: a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb
+/ license: MIT
+/ purpose: minting/spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0051-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ ENCOINS core (encryptedcoins/encoins-core-aiken, validators/encoins.ak),
+/ translated onto the locked Karda surface. One source file hosts two
+/ endpoints, and the purpose token names both, primary first. The mint
+/ endpoint encoinsPolicyCheck (encoins.ak:65-166) is the file's primary
+/ policy: a minting validator - a two-argument endpoint whose
+/ expect Mint(encoinsSymb) = context.purpose (encoins.ak:73) both proves
+/ the purpose is Mint and binds encoinsSymb to the policy's own symbol
+/ for the body to use (encoins.ak:84-85). The spend endpoint
+/ ledgerValidatorCheck (encoins.ak:172-184) is the second half: a
+/ spending validator whose datum and redeemer are both the source's
+/ Void (encoins.ak:173-175) and whose parameter record carries the
+/ policyId (encoins.ak:168-170). The sibling module
+/ encoins_core_aiken/value_extra.ak is part of the same snapshot commit.
+
+/ Mint endpoint, kept as contract, not as code. Its validator parameter
+/ par (encoins.ak:21-22) is the pair (beacon, verifierPKH): the beacon
+/ token as a Value and the verifier's ed25519 public key hash as a
+/ ByteArray. Its redeemer (encoins.ak:25-38) is (TxParams,
+/ EncoinsInputOnChain, ProofHash, ProofSignature): the ledger address,
+/ the change address and the signed fees; the user's ADA amount v with
+/ the per-input pairs of a byte array and a deposit amount; the proof
+/ hash; the signature. The imposed conjunction (encoins.ak:164) demands
+/ all seven conditions:
+/
+/ cond0 (encoins.ak:84-85): the tokens minted under encoinsSymb equal
+/   the redeemer's inputs list exactly, and the transaction mints under
+/   exactly this one policy and no other.
+/ cond1 (encoins.ak:40-43,88): the verifier's ed25519 signature over
+/   sha2_256 of the serialised (params, input, proofHash) triple -
+/   everything but the signature itself.
+/ cond2 (encoins.ak:91-100): some reference input sits at the ledger
+/   address and holds at least the beacon value - the output's value
+/   merged with the negated beacon stays entrywise nonnegative
+/   (value_extra.ak:11-13).
+/ cond3, wallet mode (encoins.ak:102-127): the merged value of the
+/   ledger outputs - outputs at the ledger address carrying an inline
+/   Void datum (encoins.ak:117-124) - equals the merged value of the
+/   ledger inputs - spent inputs at the ledger address holding at least
+/   a minAdaTxOutInLedger of 4000000 lovelace (encoins.ak:16,102-115) -
+/   plus the user's val, where val is v * 1000000 lovelace
+/   (encoins.ak:77).
+/ cond4, ledger mode (encoins.ak:129-130): the same equality with the
+/   minted value and the deposits added - deposits are the sum of the
+/   redeemer inputs' deposit amounts (encoins.ak:79-80), each worth one
+/   4000000-lovelace minimum, as valDeposits.
+/ cond5 (encoins.ak:45-63,132): the ledger outputs are well-formed -
+/   the first carries at most 2 assets and at least a
+/   minMaxAdaTxOutInLedger of 1000000000 lovelace (encoins.ak:18), and
+/   each following one exactly 2 assets and exactly 4000000 lovelace.
+/ cond6 (encoins.ak:134-151): the protocol take - val, the absolute
+/   fees and the ledger-mode deposits (encoins.ak:134-142) - is
+/   nonnegative in lovelace, or some output at the change address
+/   covers it: the output's value merged with the take stays entrywise
+/   nonnegative, i.e. the output holds at least the negated take
+/   (encoins.ak:143-151, value_extra.ak:11-13).
+/ cond7 (encoins.ak:153-161): every minted asset's quantity has
+/   absolute value exactly 1.
+
+/ Spend endpoint, kept as contract, not as code. Its whole body
+/ (encoins.ak:178-182) is has_key(info.redeemers, Mint(policyId)): the
+/ ledger UTxO may only be consumed by a transaction that also carries a
+/ Mint redeemer for that policy, i.e. spending the ledger state is
+/ gated on the mint endpoint running in the same transaction. The
+/ ledger outputs the mint endpoint checks carry InlineDatum(Void)
+/ (encoins.ak:120), the datum-less ledger state the spend endpoint
+/ ignores.
+
+/ Posture (KRD-17): the whole policy is inexpressible and no entry is
+/ stated or exported. The mint endpoint has no locked statement: the
+/ frozen extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator and exportValidator (KRD-15(2)), and registering a
+/ spendingValidator would swap the purpose the source declares - the
+/ recorded CU-084/CU-201 disposition. The spend endpoint's purpose is
+/ expressible in principle, but its datum is the source's Void, a
+/ no-constructor type with no attested constrType spelling (every
+/ locked datum module declares named fields; KRD-14, KRD-15(3)), and
+/ its sole check needs the TxInfo redeemers view, ScriptPurpose value
+/ construction of Mint(policyId), and a dict has_key operation, all
+/ outside the sanctioned surface (KRD-15(6); the CU-084
+/ ScriptPurpose-construction gap). So no entry is stated or exported
+/ for it either.
+
+/ No surrogate stands in any leg's place (the CU-201 rule): every leg
+/ depends on mint inspection, Value algebra (merge, negate,
+/ from_lovelace, lovelace_of, flatten, policies, tokens, add), redeemer
+/ access - the redeemer never reaches a locked policy (KRD-15(4)) - or
+/ the crypto and hash primitives verify_ed25519_signature, sha2_256 and
+/ serialise_data, none of which the locked surface sanctions. No
+/ fragment is extracted: unlike the CU-084 library function whose
+/ amounts arrived as a source-faithful parameter, every quantity here
+/ is read from the transaction's mint field or the redeemer, so a
+/ standalone restatement would be decoration. The source carries no
+/ validity-range leg, so no time fence is mapped (KRD-16 n/a).
+
+/ Validator parameters (KRD-19(3)): the mint endpoint's beacon (a
+/ Value) and verifierPKH (a ByteArray identity) and the spend
+/ endpoint's policyId have no locked construct - no Value spelling and
+/ no frozen byte-array or key-hash literal (KRD-12) - and their only
+/ consumers sit in the inexpressible legs. There is no datum module
+/ here to relocate them into, so they are recorded gaps - not
+/ relocated and not left unresolved symbols (the CU-048 disposition).
+
+/ Net acceptance relation against the source (KRD-17): strictly
+/ stronger, vacuously. This artifact registers no entry and admits no
+/ transaction, so its stated acceptance set is empty - a strict subset
+/ of the source's, which admits the wallet- and ledger-mode mint/spend
+/ pairs meeting the seven conditions and the redeemers gate. It accepts
+/ nothing the source accepts and nothing the source rejects.

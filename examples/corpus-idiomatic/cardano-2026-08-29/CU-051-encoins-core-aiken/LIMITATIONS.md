@@ -1,0 +1,95 @@
+# LIMITATIONS — CU-051-encoins-core-aiken
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Spending ledgerValidatorCheck (source 172-184) is the dropped subject: one LINKAGE purpose per artifact (LD-C3); its has_key(redeemers, Mint(policyId)) leg has no locked spelling either (CBL-25)
+- cond0's actual == inputs leg (85) not restated: no list iteration/length intrinsic and no structural list equality (CBL-25); minted token names cannot be enumerated (the CU-023/CU-040 gap class)
+- cond1 (88) not restated: serialise_data of the composite (params, input, proofHash) triple has no shipped CALL spelling (CU-020 adjudication; GRAMMAR §6 catalogue-only) and verifierPKH is an undeclarable script parameter; VALIDATE SIGNATURE would be a semantic swap (tx signatories vs raw-payload signature) and is not used
+- cond2 (92-100) not restated: no reference-input value probes, no whole-Address equality, and the beacon is an undeclarable Value parameter (CBL-25)
+- cond3/cond4 (127, 130) not restated: no value merge/construction/equality spelling; ledgerAddr undeclarable
+- cond5 (132, helpers 45-63) not restated: no per-output asset census or exact-lovelace probe
+- cond6 (134-151) not restated: value construction/arithmetic unavailable; changeAddr undeclarable
+- cond7 (154-161) not restated: per-asset quantity enumeration gap (no inner-map or list iteration)
+- Validator parameters par = (beacon, verifierPKH) not declared (CBL-30(3)): a minting policy has no datum to relocate to, and the placeholder route was skipped because their only consumers are recorded gaps (CU-048 precedent)
+- Redeemer addresses and assets-list pair elements carried opaque: no whole-Address spelling and no exact PIC for arbitrary-length ByteArray asset names (CBL-25)
+- Net acceptance relation: the artifact accepts nothing — strictly stronger than the source (reject-all, CBL-28(b), CU-001 shape); the census legs and the redeemer boundary shape are exact restatements
+- Deep-typed LINKAGE REDEEMER (TAG 0 with children) is a first-instance form for the campaign (prior artifacts kept the redeemer opaque); justified by LD-C3's atomic boundary check
+- Locked-surface forms are expected to be rejected by today's pre-lock route (plan §8 A6, accepted-pending-route); the controller owns the route check
+
+Lane uncertainties for the reviewer: Aiken tuple-to-Constr 0 Data encoding is assumed for the redeemer's alias-of-tuple types (37-38, 75); it underlies the LINKAGE shape and was checked against Aiken's documented Data encoding, not executed. The deep-typed LINKAGE REDEEMER (TAG 0 with children) is a first-instance form for this campaign (prior artifacts kept the redeemer opaque); justified by LD-C3's atomic boundary check but unexercised by LOCK/FC. Condition 1's non-restatement follows the CU-020 serialise-data adjudication (base-pin CALL-table basis); I verified the FUNCTION route does catalogue SERIALISE-DATA/VERIFY-ED25519-SIGNATURE (transform_expr.ml 1061/852, fixture bank_11) and CONSTR-DATA/LIST-DATA nesting exists (blaster fixture), so a reviewer could re-judge cond1 expressible with a deployment placeholder for verifierPKH — net acceptance would be unchanged (reject-all either way). Parser acceptance was not run (lane law forbids it); route status is the controller's.
+
+## pascard
+
+- Sibling spending validator ledgerValidatorCheck (encoins.ak:168-184) untranslated - one-artifact lane law (I-6) forbids a second program (PAS-01); its only policy has_key(rdmrs, Mint(policyId)) (:180-182) has no redeemer-list/purpose-membership form (PAS-13/PAS-11), so a rendering would be a bare fail-open accept; dropped as the disclosed alternative (PAS-20, CU-020 precedent).
+- cond0's actual == inputs (minted list equals redeemer-declared list, :84-85) dropped: no list equality or redeemer-payload binding (PAS-13, PAS-15(11)).
+- cond1 substituted, not translated: verify_ed25519_signature(verifierPKH, hashRedeemer(red), sig) (:88) has no signature or serialise form (PAS-13); stand-in Context.Tx.SignedBy(verifier) is weaker (tx witness, not the redeemer-bound ed25519 over sha2_256(serialise_data((params,input,proofHash))), :40-43) yet also demands evidence the source does not (tx witness).
+- verifierPKH validator parameter (:21-22, no source literal anywhere in the file) relocated to the typed 56-zero placeholder const verifier (PAS-21(3)); ByteArray nominally coarsened to PaymentKeyHash (PAS-15(10)) - an instance/trust-model change.
+- Beacon Value parameter (EncoinsPolicyParams, :21-22) unmapped: no Value type or validator-parameterization form (PAS-15(12)).
+- cond2 (a reference input at the Ledger address holds the beacon, :91-100) dropped: no reference-input access, address comparison, or Value arithmetic (PAS-15(11)/(12)).
+- cond3/cond4 Wallet/Ledger-mode conservation (:103-130) dropped: no input/output scanning (PAS-12), no merge/negate/from_lovelace/value-equality forms (PAS-15(11)/(12)); the deposits fold (:79) and ADA multiplier (:77-78) are loops/arithmetic (PAS-15(6)/(11)).
+- cond5 ledger output-shape recursion (:45-63, :132) dropped: functions/recursion (PAS-15(7)).
+- cond6 fees-and-deposits payment to the change address (:135-151) dropped: redeemer payload feesWithSign unbindable (PAS-13), abs/arithmetic (PAS-15(11)), if/else arm (PAS-15(5)), no output scan (PAS-12).
+- Own-policy symbol equality expect Mint(encoinsSymb) = context.purpose (:73) and policies(vMint) == [encoinsSymb] (:85) dropped: no OwnPolicyId form (PAS-11) and no parameterization; own-symbol confinement survives only via MintsExactlyOne's own-policy reading.
+- cond7 batch arm (N tokens each |1|, :154-161) tightened to exactly one token at quantity 1 (MintsExactlyOne): stronger, liveness loss for every source-valid burn and multi-asset mint (disclosed).
+- Redeemer EncoinsRedeemerOnChain 4-tuple (:37-38) unbindable: no redeemer declaration/dispatch, acceptance is redeemer-independent (PAS-13); not an enum, so PAS-18 does not apply.
+- Source constants minAdaTxOutInLedger=4000000 and minMaxAdaTxOutInLedger=1000000000 (:16,:18) recorded in the header, not instantiated - the dropped legs are their only uses (CU-048 precedent).
+- Source error strings dropped: a failed require aborts silently (no reject channel, PAS-07).
+- Net acceptance relation vs the source minting policy on the artifact's re-spelled evidence: neither weaker nor stronger - weaker corners (a single +1 mint with verifier tx witness passes without list-match/beacon/conservation/output-shape/fee evidence; any redeemer value accepted) and stronger corners (burns and multi-asset mints rejected; tx-level verifier witness demanded) are spelled in the artifact header.
+
+Lane uncertainties for the reviewer: 1) At the pinned commit the policy body references encoinsSymb (:73,:85) though that name is declared only as the sibling validator's parameter (:172); I read it as the policy's own id by intent and could not compile the Aiken source to confirm (corpus execution is out of lane scope). The sibling cardalog artifact (same unit dir, pre-existing) resolves it the same way ('bound from the purpose'). 2) MintsExactlyOne's exact route semantics are attested by the accepted CU-020 artifact (one token at quantity 1 under the own symbol), but whether it also constrains other policies' mints is route-internal; no compiler was run (lane law: the controller verifies). 3) The SignedBy-for-ed25519 stand-in is a PAS-19(b) judgment: it demands tx-witness evidence the source does not demand while failing to bind evidence to the redeemer contents; the alternative (leave cond1 unmapped, bare fail-open) was rejected as authorizing unverified issuance.
+
+## adabasic
+
+- Minting-policy leg unrendered: only SPENDING CONTEXT is sanctioned (ABA-20); heading encoinsPolicyCheck (encoins.ak:65-165) as a spending validator would swap its purpose, so it is carried by the artifact header only.
+- cond0 (minted token list equals redeemer deposit list and no other policy mints; encoins.ak:84-85) inexpressible: no tx mint-field or value access on the locked surface.
+- cond1 (ed25519 verifier signature over sha2_256(serialise_data(...)); encoins.ak:40-43,88) inexpressible: no crypto/serialisation predicates (SHA2_256_EQ is pre-lock only, ABA-20).
+- cond2 (some reference input at ledgerAddr holds the beacon; encoins.ak:91-100) inexpressible: no reference-input or value merge/negate projection.
+- cond3/cond4 Wallet/Ledger-mode balance equalities (encoins.ak:127,130) inexpressible: no input/output value inspection, value merge/equality, or arithmetic (v*1000000, abs, deposits*minAda).
+- cond5 (per-output lovelace/asset-count ladder via recursive checkLedgerOuputValue1/2; encoins.ak:18,45-63,132) inexpressible: no iteration and no functions on the locked surface (ABA-13, ABA-20).
+- cond6 (protocol skim covered by a changeAddr output; encoins.ak:134-151) inexpressible: no output-address or lovelace predicates (OUTPUT_PAID_TO family is pre-lock, ABA-20).
+- cond7 (every minted/burnt quantity abs==1; encoins.ak:154-161) inexpressible: no mint-value enumeration or arithmetic.
+- Ledger leg's sole condition has_key(info.redeemers, Mint(policyId)) (encoins.ak:178-182) inexpressible: locked context exposes only Signers/ValidityStart/Datum (ABA-08); rendered fail-closed REJECT (ABA-22 rung b) since accepting would authorize unverified ledger-UTxO spends.
+- Net acceptance relation vs source: strictly stronger — the artifact accepts nothing; the source conditionally accepts verifier-signed, correctly balanced ENCOINS operations and their paired ledger spends.
+- Validator parameters (beacon: Value, verifierPKH: ByteArray, policyId: PolicyId) have no locked parameter form (ABA-24.3); used only inside gapped conditions, so recorded in the header, not datum-relocated, with no key/policy literal fabricated (ABA-16, FAM-2).
+- Void datum/redeemer ignored: no USES module or DIM declared (no Void schema exists, ABA-03; CU-084 datum-agnostic convention).
+- Source constants minAdaTxOutInLedger=4000000 and minMaxAdaTxOutInLedger=1000000000 (encoins.ak:16,18) unrepresented (no CONST spelling, FAM-2 open decision); consumed only by gapped conditions.
+- Helper encoins_core_aiken/value_extra.isNonnegativeValue (encoins.ak:14) lies outside the pinned source path; its non-negativity checks are covered by the value-inspection gaps above.
+- No parser/build run per the work order (controller verifies): locked-surface artifact is accepted-pending-route pending the controller's route check.
+
+Lane uncertainties for the reviewer: Reviewer token written verbatim from the ask ('queued (a senior review is pending; you never self-accept)'); sibling CU-048 carries only 'queued' — controller may normalize. purpose is 'minting+spending', matching the cardalog sibling for this unit and the ask's 'spending/minting' example for a two-purpose file. Header keys are lowercase exactly as the ask lists them (ABA-02's PascalCase keys are convention, not syntax; sibling artifacts use lowercase). The minting leg is dropped, not mis-purposed — the cardalog sibling made the identical disposition; no locked heading exists under which a second validator could be rendered. No parse route or build was run (work order forbids); route acceptance is the controller's check.
+
+## karda
+
+- Mint endpoint encoinsPolicyCheck (encoins.ak:65-166) has no locked statement: no minting combinator exists (KRD-15(2)); no entry stated or exported (CU-084/CU-201 disposition); cond0-cond7 and the encoins.ak:164 conjunction are kept as contract-not-code header comments.
+- Spend endpoint ledgerValidatorCheck (encoins.ak:172-184) has no locked statement either: its datum is the source's Void (no attested zero-field constrType spelling; KRD-14/KRD-15(3)) and its sole check needs the TxInfo redeemers view, ScriptPurpose value construction of Mint(policyId), and dict has_key (KRD-15(6)).
+- Net acceptance relation against the source: strictly stronger, vacuously — the artifact registers no entry and admits nothing, so its stated acceptance set is empty, a strict subset of the source's.
+- Validator parameters par (beacon Value, verifierPKH ByteArray) and policyId are recorded gaps (KRD-19(3)): no Value spelling and no frozen byte-array/key-hash literal (KRD-12); not relocated (no datum module exists here) and not left unresolved symbols.
+- No expressible fragment extracted: every leg depends on unsanctioned mint inspection, Value algebra (merge/negate/from_lovelace/lovelace_of/flatten/policies/tokens/add), redeemer access (KRD-15(4)), or the primitives verify_ed25519_signature/sha2_256/serialise_data; a standalone restatement would be decoration (CU-201 rule).
+- KRD-16 n/a: the source carries no validity-range leg, so no time fence is mapped.
+- Syntax route not run (ask forbids running parsers/compilers; controller verifies). In-session checks run: shasum -a 256 (source hash matched exactly), grep/head/wc shape checks (header token order OK; every content line a q slash comment).
+- No semantic-equivalence claim: policy decisions are preserved as documentation; the artifact's on-chain behavior is absence of an entry, per the stated net relation.
+
+Lane uncertainties for the reviewer: Aiken `expect Mint(encoinsSymb) = context.purpose` (encoins.ak:73) is read as the standard purpose pattern-binding of the policy's own symbol — no other binding of encoinsSymb exists in the first validator block, so a free-variable reading would not compile; verified against Aiken idiom, not a compiler (none run, per ask). Purpose-token order: I wrote `minting/spending` primary-first (the spend endpoint merely gates on the mint); all 10 attested dual-purpose karda artifacts happen to read `spending/minting` — order there follows each file's primary. Sibling clog lane wrote `minting+spending` (plus separator); controller reconciles the unit convention. isNonnegativeValue semantics taken from sibling value_extra.ak:11-13 in the same snapshot. Syntax route not run: ask forbids parsers/compilers; artifact is comments-only so there is no executable surface to check; the route rejects the locked surface at base commit anyway (style-guide verification note).
+
+## cardalog
+
+- Minting policy (source lines 65-165) has no clause and no entry: the Mint purpose has no locked head constructor (would-be minting_script/1) and a spending_script head would swap the purpose — leg carried header-only (CU-201/CU-084 disposition).
+- cond0 (minted tokens == redeemer deposit list, single-policy mint; lines 84-85) inexpressible: no tx mint-field relation, no token-list equality.
+- cond1 (verifier ed25519 signature over sha2_256(serialise(redeemer payload)); lines 40-43, 88) inexpressible: no crypto or hash-of-serialisation relation, no redeemer-payload head (CLG-15).
+- cond2 (reference input at ledgerAddr holding beacon; lines 91-100) inexpressible: no reference-input, output-address, or Value relations; beacon parameter has no expressible use.
+- cond3/cond4 (Wallet/Ledger value balance at the ledger address; lines 102-130) inexpressible: no input/output value relations at a script address, no Value merge/negate; amounts ride the unreadable redeemer.
+- cond5 (produced ledger value shapes: 1000000000/4000000 lovelace and 2-asset bounds; lines 18, 45-63, 132) inexpressible: no output-value or asset-count relations.
+- cond6 (protocol skim covered by mint or a changeAddr output; lines 134-151) inexpressible: redeemer amounts, multiplication, and the change-address output scan are all unattested.
+- cond7 (every minted quantity abs == 1; lines 154-161) inexpressible: no mint-field relation.
+- Ledger gate body has_key(redeemers, Mint(policyId)) (lines 178-182) inexpressible: no tx redeemers-list relation (the CU-084 recorded gap); spelled as declared clauseless ledger_mint_redeemer_present/1 — net fail-closed.
+- Deviation (disclosed): reject-all spelled as entry clause + LD-D3-declared clauseless helper rather than zero-clause export or no-export; net acceptance unchanged — accepts nothing.
+- Parameters beacon: Value, verifierPKH: ByteArray (ed25519 key, not a 28-byte PKH so pkh/1 cannot carry it), policyId: PolicyId have no locked form and no expressible call site — recorded, not relocated, not instantiated, no fabricated literals (CLG-19.3).
+- Net acceptance relation (CLG-17): strictly STRONGER than the source — the artifact accepts nothing where the source conditionally accepts verifier-signed, correctly balanced operations and their paired ledger spends.
+- Helper module encoins_core_aiken/value_extra (isNonnegativeValue, line 14) is outside the pinned source path; its checks fall inside the recorded value-relation gaps (not translated).
+- Accepted-pending-route per A6: the locked surface fails today's check route (HARNESS.md baseline 2026-09-22); lane ran no builds/parsers/compilers — the controller verifies.
+
+Lane uncertainties for the reviewer: The reject-all spelling is this unit's judgment call: CLG-17 sanctions "reject-all as the entry relation ... no satisfying clause" and "no-export", but no accepted cardalog artifact exports an entry whose body always fails via a declared clauseless helper. I chose the helper: the entry keeps its schema-checked clause head (CLG-03), the missing condition is named and LD-D3-declared, and an always-failing body is ordinary Prolog failure — no new syntax. A reviewer preferring a bare no-clause export or no-export can delete clause+helper without changing net acceptance (still accepts nothing). Today's check route rejects all locked forms (A6 accepted-pending-route), so neither spelling is machine-verified; per the work order this lane ran no builds, parsers, or compilers — the controller verifies. Aiken Void datums on-chain are Constr 0 []; the head leaves the datum polymorphic (_Datum), matching CU-084.

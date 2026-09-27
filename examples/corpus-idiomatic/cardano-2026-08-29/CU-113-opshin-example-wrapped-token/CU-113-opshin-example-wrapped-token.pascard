@@ -1,0 +1,86 @@
+(** Family CU-113 OpShin wrapped token: a parameterized dual-purpose
+    validator (wrapped_token.py:67-72; compile-time parameters
+    token_policy_id: bytes, token_name: bytes, wrapping_factor: int plus
+    ctx, --force-three-params) whose single invariant spans the spend and
+    mint endpoints: the quantity of b"w" + token_name minted under the
+    own policy must equal the change in base tokens held at the own
+    contract address times the wrapping factor, i.e.
+    (all_locked - all_unlocked) * wrapping_factor == all_minted
+    (:96-98). Wrap transactions mint (locked change positive); unwrap
+    transactions burn through the same equation (locked change negative).
+    Purpose stays as built: the source's own compilation command is
+    `opshin build spending ... --force-three-params` (:60-66), so this
+    artifact renders the Spending leg and never swaps the purpose.
+
+    Expressible subset - the spending boundary alone. The source's
+    purpose dispatch (:73-84) narrows structurally: the declared
+    `purpose spending` clause is this surface's form of the
+    isinstance-Spending arm (:78-82), a non-spending invocation never
+    reaches a purpose-spending program, and the own_spent_utxo
+    resolution (the input at purpose.tx_out_ref, :24-30) is the spending
+    boundary itself; the isinstance-else assert False "Incorrect purpose
+    given" (:83-84) is held structurally the same way.
+
+    The wrapping invariant - the whole policy - is wholly below the
+    expressive subset: the per-input and per-output token-quantity scans
+    all_tokens_unlocked_from_contract_address (:11-21) and
+    all_tokens_locked_at_contract_address (:46-57) (PAS-15(6) collection
+    iteration; PAS-15(7) helper functions), the value and mint
+    dictionary lookups value[...][...] and
+    mint[own_pid][b"w" + token_name] (:18, :52, :92) (PAS-15(12) Value
+    operations; PAS-11 forbids invented mint accessors and OwnPolicyId),
+    the arithmetic (all_locked - all_unlocked) * wrapping_factor
+    (:96-98) and the b"w" + token_name wrapped-name construction (:92)
+    (PAS-15(11): only >= is evidenced), the inline-datum assertion
+    txo.datum == SomeOutputDatum(b"") (:54-56) (PAS-15(8) Option/Some;
+    no output-datum access form), the credential inspection and address
+    construction own_policy_id / own_address (:33-43) (no credential or
+    Address form; PAS-15(10)), and the print diagnostics (:93-95)
+    (PAS-15(14) forbids I/O). Assert message strings are dropped (no
+    reject channel, PAS-07). The evidenced mint guards are deliberately
+    not reused: MintsExactlyOne() would fabricate a quantity condition
+    the source never states (wrap mints are arbitrarily large, unwrap
+    burns are negative mints) and AuthoritySpent pins a concrete (txid,
+    index) the source never pins (CU-104 precedent). The three
+    parameters have no surface form to relocate to: the invariant they
+    feed is inexpressible, so no datum field or const could consume them
+    - per PAS-21(3) nothing is fabricated; they remain unconsumed and no
+    policy id, token name, or factor constant is invented.
+
+    Posture: bare accept, documented fail-open (PAS-19(c), the CU-084
+    and CU-104 precedents) - a recorded deviation, not a silence. Net
+    acceptance relation vs the source: weaker. Every source-accepted
+    spending transaction is accepted (the artifact adds no constraint)
+    and non-spending invocations never reach the program, but
+    source-rejected spending transactions pass here: wrapped mints and
+    burns of the wrong amount against the locked-token change, locked
+    outputs without the inline empty-bytes datum, and pubkey-credential
+    contract addresses (source own_policy_id raises, :33-39). The
+    source's dual-purpose design - the same script also validates
+    minting invocations, own_pid = purpose.policy_id (:74-77) - cannot
+    be carried in one file (PAS-01: one program per file; PAS-17: one
+    purpose clause), so the constrained minting leg is the dropped
+    alternative and this artifact is the spending compilation the source
+    documents. The source has no signers, deadlines, or redeemer; none
+    is added.
+
+    unit-id: CU-113-opshin-example-wrapped-token
+    corpus-row: CC-0113
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/wrapped_token.py
+    source-sha256: e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0113-pascard
+    reviewer: queued (a senior review is pending; you never self-accept *)
+
+program OpshinExampleWrappedToken;
+plutus v3
+purpose spending
+params Context
+begin
+  accept
+end.

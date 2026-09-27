@@ -1,0 +1,62 @@
+' unit-id: CU-035-cardano-foundation-template-token-transf
+' corpus-row: CC-0035
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: token-transfer/onchain/aiken/validators/token-transfer.ak
+' source-sha256: b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0035-adabasic
+' reviewer: queued
+
+CONTRACT FamilyTokenTransfer
+TARGET PlutusV3
+USES TokenTransferDatumV1
+
+VALIDATOR TokenTransfer
+    SPENDING CONTEXT Ctx
+    DIM TransferDatum AS TokenTransferDatum = Ctx.Datum
+
+    ' Single-asset receiver script (token-transfer.ak). The Aiken
+    ' validator is parameterised on (receiver, policy, assetName) so
+    ' each script address corresponds to one specific token; the
+    ' locked surface has no validator-parameter construct (ABA-20),
+    ' so all three travel in the decoded datum instead (ABA-24
+    ' relocation; instance/trust-model change: parameter selection
+    ' moves to output-datum configuration).
+    '
+    ' Source spend policy: when the spent UTxO holds a token of the
+    ' expected policy, only the receiver may spend it, no output
+    ' leaving the script address may carry foreign policies or
+    ' unexpected asset names of the policy (anti-batching), and the
+    ' spent UTxO must actually hold the target asset name; UTxOs
+    ' lacking the expected policy are spendable by anyone (dust
+    ' escape hatch).
+    '
+    ' The locked surface exposes no value inspection and no iteration
+    ' (ABA-13; ABA-20: value/payment predicates are pre-lock only),
+    ' so the asset-presence test, the target-asset-name check, and
+    ' the anti-batching scan over the outputs are inexpressible here.
+    ' The Policy and AssetName datum fields record the instance
+    ' configuration, but no policy statement can consult them.
+    '
+    ' Posture (ABA-22): the receiver-signature leg is faithful and
+    ' made unconditional. This is fail-closed on the source's
+    ' anyone-may-spend dust arm, because accepting without a
+    ' signature would also admit unsigned spends of target-asset
+    ' UTxOs. Net acceptance relation against the source: neither
+    ' weaker nor stronger. Weaker on the dropped anti-batching leg;
+    ' stronger on the dust arm, and stronger on the required
+    ' well-formed datum (the source ignores its datum, so requiring
+    ' a well-formed one is a recorded tightening, as in CU-029).
+    '
+    ' The source ignores its redeemer, so no CASE is needed, and the
+    ' catch-all else(_) fail for non-spend purposes rejects at the
+    ' SPENDING purpose constraint above.
+    REQUIRE TransferDatum.Receiver IN Ctx.Signers
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

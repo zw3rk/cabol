@@ -1,0 +1,98 @@
+# LIMITATIONS — CU-014-cardano-foundation-template-decentralize
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Mint purpose dropped at the LINKAGE boundary (LD-C3, one ScriptInfo constructor): all four MintAction arms (CreateIdentity/AddDelegate/PublishAttribute/Burn, source 84-253) are not restated; minting invocations reject at boundary decode.
+- One-shot seed TxOutRef validator parameter (source 88-91) inexpressible — no validator-parameter construct; unused by the spending arm.
+- policyId derivation from the spent input's script credential (source 264-268) inexpressible — no address/credential introspection.
+- findTokenWithPrefix value/token-name prefix scan (source 353-367) inexpressible; the 'i'-token-on-input leg of TransferOwnership is not restated.
+- TransferOwnership output legs (source 292-307): script-address return, quantity-1 token continuity, and new inline datum ownerPkh = newOwnerPkh inexpressible — arm is weaker than source (net relation stated in banner per CBL-28).
+- RevokeDelegate fail-closed (CBL-28b): owner authority via findIdentityOwner reference-input scan (source 315, 370-384) and burn -1 (source 323-326) inexpressible; arm rejects all — stronger than source.
+- RevokeAttribute fail-closed (CBL-28b): same reference-input authority and burn -1 (source 333-344) inexpressible; arm rejects all — stronger than source.
+- Delegation validity window (getValidityStartTime >= validFrom, finite raw upper <= validUntil, source 205-211) dropped with the mint arm; CBL-27 readings pinned in banner (IS AT OR AFTER / IS BEFORE families) with scalus snapshot citations.
+- blake2b_224 delegation/attribute token-name derivation (source 76, 80) dropped with the mint arm; no CALL spelling invented.
+- Self-delegation intentionally allowed by source (source 152-155) — policy intent documented in banner, dropped with the mint arm.
+- Delegation/attribute datum shapes (Constr 0; 5 and 3 fields) declared only in the banner — no attested LINKAGE spelling types a redeemer-selected three-way datum payload; dispatched via EVALUATE MATCHING binds.
+
+Lane uncertainties for the reviewer: 1) WHEN CONSTR bind arity strictness unverified: a delegation datum (Constr 0, 5 fields) meeting arm 0's 1-field bind either rejects at unwrap (matching the source's decode failure) or binds field 0 and proceeds — flagged in the banner for the reviewer. 2) SPEND-DATUM composes OPTIONAL with plain USAGE DATA (no TAG): LOCK composes TAG 0 + OPTIONAL and LD-C3 calls OPTIONAL an independent clause, but the tagless form is not attested verbatim — flagged for review. 3) VALIDATE SIGNATURE uses the FC05 bare form on WS bind targets (the locked qualified form needs an OF-chain to a LINKAGE field). 4) Redeemer field 0 assumed to decode as 28 bytes into PIC X(28). 5) Parse gate NOT run (lane law: no parsers/builds; controller owns the gate).
+
+## pascard
+
+- Minting-policy half entirely unmapped (CreateIdentity one-shot seed spend of the parameterized TxOutRef, AddDelegate, PublishAttribute, Burn): single-purpose artifact keeps the spending redeemer ABI; disclosed alternative subject per PAS-20 — a reviewer could prefer the minting half
+- blake2b_224 token-name derivation and the i/d/a prefix scheme inexpressible: only evidenced hash form is the redeemer Sha256 predicate (PAS-13 DON'T names blake2b); no byte-string concatenation or prefix scan (PAS-15(11))
+- TransferOwnership new-owner countersignature (redeemer payload newOwnerPkh) dropped: no redeemer payload binding (PAS-13); leg strictly weaker — accepts owner-signed transfers the source rejects
+- TransferOwnership i-token-carry check on the spent input (findTokenWithPrefix) inexpressible: no value/token inspection (PAS-15(12)) or collection iteration (PAS-15(6))
+- TransferOwnership return-to-script-address output check at redeemer index identityOutIndex inexpressible: manual output scans forbidden (PAS-12), address/credential inspection unexercised (PAS-15(10)); the identity token need not stay script-locked
+- TransferOwnership updated-inline-datum check (newDatum.ownerPkh === newOwnerPkh) inexpressible: continuing-output datum inspection unexpressible (PAS-12/PAS-15(8))
+- RevokeDelegate/RevokeAttribute branches are bare accept, documented fail-open: identity-owner signature located via reference inputs (findIdentityOwner) and the exact -1 burn are both inexpressible; a revoke spend need not burn, so the delegation/attribute token survives and the UTXO moves freely
+- DelegationDatum (5 fields) and AttributeDatum (3 fields) undeclarable: ByteString-dominated field types not evidenced (PAS-04/PAS-15(10)); one datum record per program renders only IdentityDatum
+- Datum field rename ownerPkh -> owner (camelCase to lowercase, PAS-14): wire shape unchanged, single field at Constr-0 position 0, no ABI shift
+- Delegation validity window (tx range within validFrom/validUntil, source :204-211) unmapped with the minting half; additionally no validity upper-bound form is evidenced on this surface (lower-bound StartsAtOrAfter/StartsAfter only)
+- Source signatories.exists membership rendered as SignedBy, the surface's only evidenced signer form (PAS-08); non-transferability of delegation/attribute tokens (script-address-only holding) not restatable on this surface
+- Off-chain fullstack driver code and Scalus derives/imports untranslated: no host-language code (A7)
+- Net acceptance relation vs the source: strictly weaker on every branch — every source-accepted identity-datum spend is accepted, plus owner-signed transfers without countersignature/token/return checks and all revoke spends
+- Parse gate not run by this lane (forbidden by the ask; controller-owned verification): shell-1 route-register forms expected to parse, unverified here
+
+Lane uncertainties for the reviewer: Parse gate not executed: the ask forbids parsers/builds (controller verifies); the artifact uses only PAS-17 shell-1 route-register forms the style guide expects to parse. Purpose choice disclosed: source has both purposes; kept spending following CU-005/CU-006 (same repo, same dual-purpose DataParameterizedValidator shape), and the parallel adabasic sibling artifact already in this unit directory also declares purpose: spending (read-only check). Program name derived mechanically from the unit slug per PAS-14/CU-006 precedent; the ask pinned no name. Revoke branches never touch Datum, so they impose no datum shape check — strictly fail-open, no accidental fail-closure. An .abas artifact from the sibling lane pre-exists in the directory; untouched per interlock I-6.
+
+## adabasic
+
+- Mint entry unrenderable (ABA-20: only SPENDING CONTEXT sanctioned): mint() (:84-253) with CreateIdentity (:87-116), AddDelegate (:118-171), PublishAttribute (:173-244) and Burn (:246-251) has no artifact.
+- PublishAttribute's delegation window (:204-211) also needs the finite validity upper bound (:208-210); full-interval access has no locked spelling (ABA-20) — doubly inexpressible beyond the purpose gap.
+- Token-name construction "i"/"d"/"a" ++ blake2b_224 (:68-80) needs bytestring concatenation and a crypto builtin — both unattested (ABA-20).
+- TransferOwnership new-owner signature (:285-289) inexpressible: redeemer payload binding beyond LD-A4 constructor selection is unattested (ABA-20).
+- TransferOwnership remaining legs — token lookup (:276-277), output-at-index (:292), own-address (:293-296), returned-token quantity (:298-301), inline new datum (:303-305), datum-reflects-new-owner (:307) — need output/value/iteration access (ABA-13/ABA-20); arm fails closed after the one kept leg (ABA-22 rung b).
+- RevokeDelegate legs — token lookup (:311), reference-input owner scan (:315, :370-384), owner signature (:317-320), exact -1 burn (:323-326) — all inexpressible; REJECT fail-closed.
+- RevokeAttribute legs (:330, :333, :341-344) same shape as RevokeDelegate; REJECT fail-closed.
+- findTokenWithPrefix (:353-367) and findIdentityOwner (:370-384) need map/list iteration and value access (ABA-13).
+- Three datum shapes share one script address; the single sanctioned typed decode spells IdentityDatum, so delegation-/attribute-datum runs reject at the DIM (instance/trust-model disclosure, CU-012 pattern).
+- USES IdentityDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at this base); DelegationDatum/AttributeDatum exist in comments only.
+- Net acceptance relation: the artifact accepts no spends; the source accepts well-formed owner+new-owner-signed transfers and owner-signed revocations with reference inputs and exact burns — the artifact is strictly stronger (fail-closed).
+- No ABA-21 helper mapping was needed: the rendered spend entry has no validity-range comparison; the source's only fences ride the unrendered mint entry.
+
+Lane uncertainties for the reviewer: purpose: records 'spending' — the rendered entry — while the source is a combined minting+spending DataParameterizedValidator; the mint entry is disclosed as a capability gap (CU-012 precedent for the same repo's combined Scalus validators). DIM-forces-IdentityDatum follows CU-012's multi-datum disclosure; a DIM-less reject-all ladder was considered and rejected because it would drop the datum-presence/shape check the source enforces. The parse route (dune exec adabasic -- parse) was NOT run: the work order forbids parsers/builds; verification is controller-owned, and the A5/A6 accepted-pending-route protocol applies to any locked form the pre-lock route rejects. Reviewer is queued; nothing here is self-accepted.
+
+## karda
+
+- Minting endpoint mint() (:84-253) wholly unmapped: no minting combinator sanctioned (KRD-15(2)); kept as contract-not-code per the CU-084/CU-201 disposition; artifact purpose stays the source's spending endpoint.
+- DataParameterizedValidator seed-TxOutRef parameter (:89-91) unmapped with the mint endpoint (only mint reads it; no KRD-19(3) datum relocation arises).
+- SpendAction dispatch (:45-49, :270) unreachable: locked policy ABI is [tx;datum] only, no redeemer view (KRD-15(4)); TransferOwnership/RevokeDelegate/RevokeAttribute arms cannot be selected.
+- TransferOwnership new-owner countersignature (:285-289) inexpressible: newOwnerPkh is redeemer payload.
+- TransferOwnership token-return legs (:292-307) inexpressible: output-at-index, value quantityOf and output inline-datum decode are unsanctioned views (KRD-15(5)/(6)).
+- findTokenWithPrefix 'i'/'d'/'a' token-name recovery (:353-367) inexpressible: no Value-to-token-map traversal view.
+- findIdentityOwner reference-input owner lookup (:370-384) inexpressible: no referenceInputs view (KRD-15(6)).
+- Exact -1 burn checks (:322-326, :340-344) and Burn's all-quantities-negative rule (:246-251) inexpressible: no tx.mint view.
+- Delegation validity window (:204-211) rides the unmapped mint endpoint; the finite-upper-bound fence has no sanctioned TxInfo view even as spelling; the >= lower fence would keep >= under KRD-16 were it reachable.
+- blake2b_224 delegation/attribute token-name derivation (:76, :80) has no sanctioned view.
+- DelegationDatum (:19-26) and AttributeDatum (:29-34) have no attested constrType spelling for their ByteString fields — named in comments only; such runs reject at the datum boundary (combinator fixes one datum type).
+- Posture KRD-17(b) fail-closed: policy body 0b admits nothing; net acceptance relation against the source is strictly stronger (accepts nothing the source accepts, nothing it rejects).
+- Syntax route not run (ask forbids builds/parsers; controller verifies): accepted-pending-route class per the style guide verification note.
+
+Lane uncertainties for the reviewer: 1. Datum-module stand-in: imports:`PlutusV3`IdentityDatumV1; follows the fixture VestingDatumV1 / twin CU-013 IdentityDatumV1 pattern (no module products resolve at base commit); note CU-013's IdentityDatum has two fields (owner, delegates) while this unit's has one (ownerPkh) — controller should reconcile per-unit module bodies at integration. 2. A reviewer could prefer no-export (CU-201) over exporting an IdentityDatum-typed reject-all entry; I followed the unit siblings (PasCard, AdaBasic) and twin CU-013, which all export a spending entry typed by the identity datum. 3. PasCard's header disclosed the minting half as an alternative row subject; I kept spending (as both siblings did) since it is the expressible endpoint. 4. Syntax route not run (ask forbids builds/parsers; controller verifies); artifact is accepted-pending-route class per the style guide verification note.
+
+## cardalog
+
+- No minting-purpose head constructor is attested, so all four mint legs fail-closed (CLG-17(b)): source conditionally accepts them, artifact accepts none (stronger on those legs).
+- CreateIdentity one-shot seed check (source 89-91) requires the validator TxOutRef parameter (CLG-19.3: no call site, no deployment fact fabricated) and tx-inputs indexing — no relation for either.
+- CreateIdentity output checks (script credential, inline datum, quantity===1, tokens.size===1, source 94-116) — no output-shape or mint-field relation.
+- AddDelegate owner signature (source 126-129) reads a reference-input datum — no reference-input relation; leg fail-closed.
+- AddDelegate delegation mint/output checks (source 136-171) — value/mint-field gapped.
+- PublishAttribute delegate signature and delegation-token-holding check (source 175-202) — reference-input/value gapped; leg fail-closed.
+- PublishAttribute validity fences (source 204-211): validFrom bound unreachable (rides in the ref-input datum); validUntil fence has no upper-bound validity relation (CLG-16 mirror reading unspellable).
+- Burn forall-negative mint check (source 246-251) — unexposed tx mint field plus forall/2 excluded (CLG-15).
+- RevokeDelegate/RevokeAttribute fail-closed: findIdentityOwner reference-input lookup (source 370-384), input prefix scan (311/330), burn===-1 (322-326/340-344) all gapped; a shape+tag clause would accept unsigned revocations.
+- TransferOwnership: new-owner countersignature (source 285-289) rides in redeemer payload — no redeemer-payload relation.
+- TransferOwnership: i-prefix token scan on the spent input (source 276-277) — no value/token-map relation.
+- TransferOwnership: return-to-script output at identityOutIndex holding the token (source 292-301) — no output/address/index relation.
+- TransferOwnership: new inline datum ownerPkh===newOwnerPkh (source 303-307) — output datum unreachable.
+- Token-name builders ("i"/"d"/"a" ++ blake2b_224, source 68-80) have no Horn spelling — not translated as code, only cited.
+- tx_redeemer_constr/1 tag dispatch is pre-lock surface — pending-route (CLG-15).
+- Datum schema modules are named locked-surface imports but not resolvable products at the base commit — accepted-pending-route per A6.
+- Three same-kind datum-module imports extrapolate the attested datum+params two-module pattern — unattested as a triple, disclosed in header.
+- Net acceptance relation is neither weaker nor stronger than the source (wider on the transfer leg, narrower on the five gapped legs) — stated in header per CLG-17; no semantic-equivalence claimed.
+
+Lane uncertainties for the reviewer: 1. purpose token divergence: the pascard/abas siblings of this unit wrote "purpose: spending" with the minting half unmapped; I kept "minting+spending" per the four cardalog dual-purpose precedents — the controller may want to reconcile the unit's purpose tokens across languages. 2. Posture: I ruled fail-closed for the mint legs rather than CU-201's _ScriptInfo widening, because the overlapping tag spaces would let _ScriptInfo heads accept spending contexts under guard-free mint policies; the reasoning is in the header for the reviewer to confirm or overturn. 3. The three-datum-module import extrapolates the attested two-module (datum+params) pattern; a triple import is unattested. 4. The locked-surface check route was NOT run (lanes may not build/parse; controller verifies) — artifact is accepted-pending-route per A6; my checks were grep-level only.
