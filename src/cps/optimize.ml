@@ -299,8 +299,17 @@ let sub_no_overflow n1 n2 =
   let r = n1 - n2 in
   if (n2 > 0 && r > n1) || (n2 < 0 && r < n1) then None else Some r
 
+(* DEF-B-11: [min_int * -1] wraps back to [min_int] and the quotient
+   check below divides by -1 again — which also wraps — so the check
+   spuriously passes and the fold bakes a wrong constant (on some
+   targets [min_int / -1] raises instead). Identity operands keep
+   folding; every other [min_int] product defers to the runtime
+   bigint primop. *)
 let mul_no_overflow n1 n2 =
   if n1 = 0 || n2 = 0 then Some 0
+  else if n1 = 1 then Some n2
+  else if n2 = 1 then Some n1
+  else if n1 = min_int || n2 = min_int then None
   else
     let r = n1 * n2 in
     if r / n2 = n1 then Some r else None
@@ -333,8 +342,14 @@ let rec fold_constants term =
               comment claiming UPLC's [divideInteger] shares this rounding
               was wrong — [divideInteger] floors — which is exactly why
               [PDiv] no longer lowers to it. *)
-           stats.constants_folded <- stats.constants_folded + 1;
-           TContApp (k, [TValue (VInt (n1 / n2))])
+           (* DEF-B-11: [min_int / -1] overflows native [int] (wrap or
+              hardware trap depending on target); leave it to the
+              runtime bigint. *)
+           if n1 = min_int && n2 = -1 then TPrimApp (op, args', k)
+           else begin
+             stats.constants_folded <- stats.constants_folded + 1;
+             TContApp (k, [TValue (VInt (n1 / n2))])
+           end
        | _ -> TPrimApp (op, args', k))
   | TLet (x, t1, t2) ->
       TLet (x, fold_constants t1, fold_constants t2)

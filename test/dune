@@ -93,6 +93,14 @@
     (run %{test})))))
 
 (test
+ (name reg_WOB_optimizer_parity)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_WOB_optimizer_parity)
+ (action
+  (run %{test})))
+
+(test
  (name test_error_ranges)
  (libraries cabol_parser ounit2 str)
  (modules test_error_ranges))
@@ -337,3 +345,11 @@
   (setenv CABOL_OX_D03_CLI %{dep:../src/cabol.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+(test
+ (name scratch_wob_debug)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules scratch_wob_debug)
+ (action
+  (run %{test})))
