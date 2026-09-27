@@ -5513,6 +5513,31 @@ let official_fake_tool_lifecycle_disabled_json =
 let official_proof_tool_default_compile_command =
   "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
 
+(* DEF-E-13: template validation is substring-based (it accepts templates
+   like `--text=<official-zkir-text>`), so substitution must also replace
+   the placeholders everywhere in the template body — whole-token-only
+   substitution let glued placeholders survive verbatim into the shell
+   command where `<` and `>` are redirection metacharacters. *)
+let replace_global ~needle ~replacement text =
+  let needle_len = String.length needle in
+  let text_len = String.length text in
+  if needle_len = 0 then text
+  else
+    let buf = Buffer.create text_len in
+    let rec loop i =
+      if i >= text_len then ()
+      else if
+        i + needle_len <= text_len && String.sub text i needle_len = needle
+      then (
+        Buffer.add_string buf replacement;
+        loop (i + needle_len))
+      else (
+        Buffer.add_char buf text.[i];
+        loop (i + 1))
+    in
+    loop 0;
+    Buffer.contents buf
+
 (* Substitute the verified pin template (or the canonical default) with the
    per-circuit paths. The first token of the template names the tool binary;
    execution always uses the configured command path. *)
@@ -5528,16 +5553,20 @@ let official_proof_tool_compile_command ~template ~tool_command
         (Filename.quote text_zkir) (Filename.quote prover_key)
         (Filename.quote verifier_key)
   | _first :: rest ->
-      let substituted =
-        rest
-        |> List.map (function
-             | "<official-zkir-text>" -> Filename.quote text_zkir
-             | "<prover-key-output>" -> Filename.quote prover_key
-             | "<verifier-key-output>" -> Filename.quote verifier_key
-             | token -> token)
-        |> String.concat " "
+      let body = String.concat " " rest in
+      let body =
+        replace_global ~needle:"<official-zkir-text>"
+          ~replacement:(Filename.quote text_zkir) body
       in
-      Printf.sprintf "%s %s" (Filename.quote tool_command) substituted
+      let body =
+        replace_global ~needle:"<prover-key-output>"
+          ~replacement:(Filename.quote prover_key) body
+      in
+      let body =
+        replace_global ~needle:"<verifier-key-output>"
+          ~replacement:(Filename.quote verifier_key) body
+      in
+      Printf.sprintf "%s %s" (Filename.quote tool_command) body
 
 let json_append fields = function
   | `Assoc base -> `Assoc (base @ fields)
@@ -10566,12 +10595,48 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                    (Printexc.to_string exn))
               ()
 
-let official_proof_runner_command ~runner_command ~midnight_abi
-    ~proof_artifacts ~replay_input ~proof_output ~verification_output =
-  Printf.sprintf "%s prove-and-verify %s %s %s %s %s"
-    (Filename.quote runner_command) (Filename.quote midnight_abi)
-    (Filename.quote proof_artifacts) (Filename.quote replay_input)
-    (Filename.quote proof_output) (Filename.quote verification_output)
+let official_proof_runner_default_prove_and_verify_command =
+  "zkir prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+
+(* DEF-E-12: the proof-runner pin template is validated (it must name
+   `prove-and-verify` and carry the five path placeholders), so execution
+   must substitute that verified template — mirroring
+   official_proof_tool_compile_command — instead of always issuing the
+   hard-coded argv. The first token of the template names the runner
+   binary; execution always uses the configured command path. Placeholders
+   are substituted globally so glued spellings like
+   `--abi=<contract.midnight-abi.json>` cannot survive verbatim (DEF-E-13). *)
+let official_proof_runner_command ~prove_and_verify_template ~runner_command
+    ~midnight_abi ~proof_artifacts ~replay_input ~proof_output
+    ~verification_output =
+  let template =
+    match prove_and_verify_template with
+    | Some template when String.trim template <> "" ->
+        template
+    | _ -> official_proof_runner_default_prove_and_verify_command
+  in
+  let substitute placeholder quoted_path body =
+    replace_global ~needle:placeholder ~replacement:quoted_path body
+  in
+  match String.split_on_char ' ' template |> List.filter (fun t -> t <> "") with
+  | [] ->
+      Printf.sprintf "%s prove-and-verify %s %s %s %s %s"
+        (Filename.quote runner_command) (Filename.quote midnight_abi)
+        (Filename.quote proof_artifacts) (Filename.quote replay_input)
+        (Filename.quote proof_output) (Filename.quote verification_output)
+  | _first :: rest ->
+      let body =
+        String.concat " " rest
+        |> substitute "<contract.midnight-abi.json>"
+             (Filename.quote midnight_abi)
+        |> substitute "<contract.proof-artifacts.json>"
+             (Filename.quote proof_artifacts)
+        |> substitute "<replay-input.json>" (Filename.quote replay_input)
+        |> substitute "<proof-output.json>" (Filename.quote proof_output)
+        |> substitute "<verification-output.json>"
+             (Filename.quote verification_output)
+      in
+      Printf.sprintf "%s %s" (Filename.quote runner_command) body
 
 let verifier_result_json ~status ?expected_circuit ?actual_circuit
     ?circuit_matches_replay ?success_field ?success ?contract_reject_code
@@ -12344,12 +12409,18 @@ let official_proof_runner_contract_result ?proof_artifacts_file
 	                      let midnight_abi_path =
 	                        Filename.concat output_dir midnight_abi_artifact_name
 	                      in
-	                      let command_text =
-	                        official_proof_runner_command ~runner_command:command
-	                          ~midnight_abi:midnight_abi_path
-	                          ~proof_artifacts ~replay_input
-	                          ~proof_output ~verification_output
-	                      in
+		                      let command_text =
+		                        official_proof_runner_command
+		                          ~prove_and_verify_template:
+		                            (Option.bind
+		                               official_proof_runner_config.runner_contract_pin
+		                               (fun pin ->
+		                                 pin.proof_runner_prove_and_verify_command))
+		                          ~runner_command:command
+		                          ~midnight_abi:midnight_abi_path
+		                          ~proof_artifacts ~replay_input
+		                          ~proof_output ~verification_output
+		                      in
 	                      let invocation =
 	                        run_captured_shell_command command_text
 	                      in

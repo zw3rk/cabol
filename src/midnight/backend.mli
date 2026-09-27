@@ -2295,6 +2295,7 @@ val official_replay_input_validation_json :
   proof_artifacts_file:string ->
   replay_input_path:string option -> official_replay_input_validation_result
 val official_proof_runner_command :
+  prove_and_verify_template:string option ->
   runner_command:string ->
   midnight_abi:string ->
   proof_artifacts:string ->
