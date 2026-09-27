@@ -96,14 +96,15 @@ val expression_boundary_json :
 val expression_references_names :
   (string, 'a) Hashtbl.t ->
   Midnight_ir.expression -> string list
-val expr_read_reasons : 'a -> 'b -> 'c list
+(* Witness-storage reads are intentionally direct-eligible: they cross no
+   boundary, so no reason is ever produced (DEF-E-25). *)
+val expr_read_reasons : Midnight_ir.expression -> string list
 val host_call_return_reasons :
   (string, 'a) Hashtbl.t ->
   (string, 'b) Hashtbl.t ->
   Midnight_ir.expression option -> string list
 val assignment_target_reasons :
   (string, 'a) Hashtbl.t ->
-  'b ->
   disclosure:bool -> Midnight_ir.expression -> string list
 val map_insert_target_reasons :
   ('a, 'b) Hashtbl.t -> disclosure:bool -> 'a -> string list

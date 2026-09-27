@@ -233,8 +233,13 @@ let expression_references_names names expr =
   |> List.filter (fun name -> Hashtbl.mem names name)
   |> unique_strings
 
-let expr_read_reasons _witness_names _expr =
-  []
+(* DEF-E-25: witness-storage reads are intentionally direct-eligible.
+   Witness values are circuit-local — reading one crosses no boundary (cf.
+   host_call_return_reasons, where a witness reference is the eligible
+   outcome). The former stub kept an unused witness_names parameter that
+   implied an unimplemented check; the parameter is gone and the intent is
+   documented instead. *)
+let expr_read_reasons _expr = []
 
 let host_call_return_reasons ledger_names witness_names = function
   | None -> [ "witness-callback" ]
@@ -245,7 +250,10 @@ let host_call_return_reasons ledger_names witness_names = function
       else if witness_refs <> [] then []
       else [ "witness-callback" ]
 
-let assignment_target_reasons ledger_names _witness_names ~disclosure target =
+(* DEF-E-25: as with reads, writing a witness-storage target crosses no
+   boundary — only ledger targets and disclosure matter here — so the
+   unused witness_names parameter is dropped. *)
+let assignment_target_reasons ledger_names ~disclosure target =
   let ledger_refs = expression_references_names ledger_names target in
   if ledger_refs = [] then
     if disclosure then [ "disclosure-boundary" ] else []
@@ -260,14 +268,14 @@ let map_insert_target_reasons ledger_names ~disclosure map_name =
 
 let rec direct_ineligibility_reasons ledger_names witness_names = function
   | Assign { target; source; disclosure; _ } ->
-      assignment_target_reasons ledger_names witness_names ~disclosure target
-      @ expr_read_reasons witness_names source
+      assignment_target_reasons ledger_names ~disclosure target
+      @ expr_read_reasons source
   | MapInsert { map_name; key; value; disclosure; _ } ->
       map_insert_target_reasons ledger_names ~disclosure map_name
-      @ expr_read_reasons witness_names key
-      @ expr_read_reasons witness_names value
+      @ expr_read_reasons key
+      @ expr_read_reasons value
   | If { condition; then_body; else_body; _ } ->
-      expr_read_reasons witness_names condition
+      expr_read_reasons condition
       @ (then_body
         |> List.concat_map
              (direct_ineligibility_reasons ledger_names witness_names))
@@ -275,10 +283,10 @@ let rec direct_ineligibility_reasons ledger_names witness_names = function
         |> List.concat_map
              (direct_ineligibility_reasons ledger_names witness_names))
   | HostCall { args; returning; _ } ->
-      (args |> List.concat_map (expr_read_reasons witness_names))
+      (args |> List.concat_map expr_read_reasons)
       @ host_call_return_reasons ledger_names witness_names returning
-  | Display { message; _ } -> expr_read_reasons witness_names message
-  | Return { value; _ } -> expr_read_reasons witness_names value
+  | Display { message; _ } -> expr_read_reasons message
+  | Return { value; _ } -> expr_read_reasons value
   | Reject _ -> []
   | ExitCircuit _ -> []
 

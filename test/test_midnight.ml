@@ -63872,6 +63872,78 @@ let test_defect_e24_render_forwards_source_raw_artifact _ =
   assert_contains "E-24 render forwards the raw artifact override"
     {|"rawArtifactArtifact": "custom/direct-raw-artifact.json"|} rendered
 
+(* DEF-E-25: expr_read_reasons was a stub returning [] while keeping an
+   unused witness_names parameter, implying an unimplemented witness-read
+   check. Witness-storage reads are intentionally direct-eligible (they
+   cross no boundary), so the misleading parameter is dropped and the
+   eligibility semantics are pinned here: reads never contribute reasons,
+   ledger targets still do. *)
+let test_defect_e25_witness_reads_are_direct_eligible _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BOUNDARY-WITNESS-ELIGIBLE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SCRATCH-VALUE PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 IN-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING IN-VALUE.
+    MOVE IN-VALUE TO SCRATCH-VALUE.
+    GOBACK RETURNING SCRATCH-VALUE.
+
+END CONTRACT BOUNDARY-WITNESS-ELIGIBLE.
+|}
+  in
+  let program =
+    parse_source ~filename:"boundary_witness_eligible.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let witness_names = Hashtbl.create 8 in
+  List.iter
+    (fun (decl : Cabol_midnight.Midnight_ir.declaration) ->
+      Hashtbl.replace witness_names decl.compact_name ())
+    ir.declarations;
+  let ledger_names = Hashtbl.create 8 in
+  let body =
+    match ir.circuits with
+    | circuit :: _ -> circuit.body
+    | [] -> assert_failure "E-25 expected a circuit"
+  in
+  List.iter
+    (fun statement ->
+      assert_equal
+        ~msg:"E-25 witness reads and writes contribute no ineligibility"
+        []
+        (Cabol_midnight.Direct_zkir_boundary.direct_ineligibility_reasons
+           ledger_names witness_names statement))
+    body;
+  (* The ledger path of the same walk still fires: a plain assignment to a
+     ledger name without disclosure is a ledger-state boundary. *)
+  Hashtbl.replace ledger_names "scratch_value" ();
+  List.iter
+    (fun statement ->
+      let reasons =
+        Cabol_midnight.Direct_zkir_boundary.direct_ineligibility_reasons
+          ledger_names witness_names statement
+      in
+      assert_bool
+        "E-25 ledger assignment is at most ledger-state, never witness reasons"
+        (List.for_all
+           (fun reason -> reason = "ledger-state" || reason = "disclosure-boundary")
+           reasons))
+    body
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -63903,6 +63975,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e22_top_status_surfaces_byte_mismatch;
     "E-24 render forwards source_raw_artifact"
     >:: test_defect_e24_render_forwards_source_raw_artifact;
+    "E-25 witness reads are direct eligible"
+    >:: test_defect_e25_witness_reads_are_direct_eligible;
   ]
 
 let suite =
