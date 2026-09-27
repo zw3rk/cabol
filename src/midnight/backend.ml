@@ -10340,8 +10340,32 @@ let official_replay_input_validation_json ~requested_official ~output_dir
             ~message:"The configured proof-runner replay input file is empty."
             ()
         else
-          try
-            let replay_json = Yojson.Safe.from_file path in
+          (* DEF-E-14: only the JSON parse itself may downgrade this row to
+             "invalid-json" (M53 law, cf. official_replay_input_expansion):
+             an internal bug inside the validation body must propagate
+             instead of masquerading as a malformed replay input. *)
+          (match
+             (try Ok (Yojson.Safe.from_file path) with
+             | Yojson.Json_error msg -> Error msg
+             | Sys_error msg -> Error msg)
+           with
+           | Error msg ->
+               not_valid ~status:"invalid-json" ~circuit:None
+                 ~top_level_shape_status:"replay-top-level-unparseable"
+                 ~replay_json:
+                   (`Assoc
+                     [
+                       ( "topLevelShapeStatus",
+                         `String "replay-top-level-unparseable" );
+                       ("payloadRedacted", `Bool true);
+                     ])
+                 ~failures:[ "official-proof-runner-replay-input-invalid-json" ]
+                 ~message:
+                   (Printf.sprintf
+                      "The configured proof-runner replay input file is not valid JSON: %s"
+                      msg)
+                 ()
+           | Ok replay_json ->
             match replay_json with
             | `Assoc _ ->
             let circuit = assoc_string "circuit" replay_json in
@@ -10577,23 +10601,7 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                     [ "official-proof-runner-replay-top-level-not-object" ]
                   ~message:
                     "The configured proof-runner replay input JSON must be an object."
-                  ()
-          with exn ->
-            not_valid ~status:"invalid-json" ~circuit:None
-              ~top_level_shape_status:"replay-top-level-unparseable"
-              ~replay_json:
-                (`Assoc
-                  [
-                    ( "topLevelShapeStatus",
-                      `String "replay-top-level-unparseable" );
-                    ("payloadRedacted", `Bool true);
-                  ])
-              ~failures:[ "official-proof-runner-replay-input-invalid-json" ]
-              ~message:
-                (Printf.sprintf
-                   "The configured proof-runner replay input file is not valid JSON: %s"
-                   (Printexc.to_string exn))
-              ()
+                  ())
 
 let official_proof_runner_default_prove_and_verify_command =
   "zkir prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
@@ -10745,8 +10753,21 @@ let verifier_result_from_output ~expected_circuit ~verification_output
         ~failure_codes:verification_output_file_failures (),
       [] )
   else
-    try
-      let verification_json = Yojson.Safe.from_file verification_output in
+    (* DEF-E-14: only the JSON parse may downgrade to an invalid-json verdict;
+       internal bugs in the schema walk must propagate, not be swallowed. *)
+    (match
+       (try Ok (Yojson.Safe.from_file verification_output) with
+       | Yojson.Json_error msg -> Error msg
+       | Sys_error msg -> Error msg)
+     with
+    | Error _msg ->
+        let failure_codes =
+          [ "official-proof-runner-verification-output-invalid-json" ]
+        in
+        ( verifier_result_json ~status:"schema-invalid" ~expected_circuit
+            ~failure_codes (),
+          failure_codes )
+    | Ok verification_json ->
       (match verification_json with
       | `Assoc _ ->
           let success_field, success, success_failures =
@@ -10809,14 +10830,7 @@ let verifier_result_from_output ~expected_circuit ~verification_output
           in
           ( verifier_result_json ~status:"schema-invalid" ~expected_circuit
               ~failure_codes (),
-            failure_codes ))
-    with _ ->
-      let failure_codes =
-        [ "official-proof-runner-verification-output-invalid-json" ]
-      in
-      ( verifier_result_json ~status:"schema-invalid" ~expected_circuit
-          ~failure_codes (),
-        failure_codes )
+            failure_codes )))
 
 let proof_output_failure ~section ~name code =
   Printf.sprintf "%s:proof-output:%s:%s" code section name
@@ -11653,8 +11667,22 @@ let proof_output_validation_json ~expected_circuit ~output_contract
         ~failures:(duplicate_expected_failures @ path_sensitive_expected_failures) (),
       duplicate_expected_failures @ path_sensitive_expected_failures )
   else
-    try
-      let proof_output_json = Yojson.Safe.from_file proof_output in
+    (* DEF-E-14: only the JSON parse may downgrade to proof-output-invalid-json;
+       an internal bug in the schema walk propagates (M53 law). *)
+    (match
+       (try Ok (Yojson.Safe.from_file proof_output) with
+       | Yojson.Json_error msg -> Error msg
+       | Sys_error msg -> Error msg)
+     with
+    | Error _msg ->
+        let failures =
+          [
+            proof_output_section_failure "proofOutput"
+              "official-proof-runner-proof-output-invalid-json";
+          ]
+        in
+        (base_fields ~status:"proof-output-invalid-json" ~failures (), failures)
+    | Ok proof_output_json ->
       (match proof_output_json with
       | `Assoc _ ->
           let actual_circuit = json_string_opt "circuit" proof_output_json in
@@ -11756,15 +11784,7 @@ let proof_output_validation_json ~expected_circuit ~output_contract
             ]
           in
           ( base_fields ~status:"proof-output-schema-invalid" ~failures (),
-            failures ))
-    with _ ->
-      let failures =
-        [
-          proof_output_section_failure "proofOutput"
-            "official-proof-runner-proof-output-invalid-json";
-        ]
-      in
-      (base_fields ~status:"proof-output-invalid-json" ~failures (), failures)
+            failures )))
 
 let official_proof_runner_contract_result ?proof_artifacts_file
     ?preflight_version_probe_result ~requested_official ~output_dir

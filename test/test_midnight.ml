@@ -63075,6 +63075,166 @@ let test_defect_e13_compile_template_glued_placeholder_substituted _ =
        command)
     (count_sub "<official-zkir-text>" command = 0)
 
+(* DEF-E-14: the "invalid-json" verdict must come only from the JSON parse
+   itself. Pre-fix, the whole validation body shared one `with exn ->`/`with _`
+   catch with the parse, so an internal bug in the schema walk was misreported
+   as a malformed artifact (the M53 law that hardened
+   official_replay_input_expansion to Yojson.Json_error/Sys_error only).
+   Value-level: these pin the verdict classification of the three exported
+   validators against crafted artifact files — unparseable JSON is reported
+   invalid-json, parseable-but-schema-invalid input is reported by its own
+   schema code (never invalid-json), and a readable valid artifact is
+   accepted. (A crafted input that raises a non-IO/non-JSON exception through
+   the body does not exist: every body helper is total — verified by scan —
+   so the misreporting only ever manifested for genuine internal bugs.) *)
+let test_defect_e14_verifier_output_verdicts _ =
+  let dir = make_temp_dir "cabol_midnight_defect_e14_verifier" in
+  let path name = Filename.concat dir name in
+  write_text_file (path "invalid.json") "{ not json";
+  write_text_file (path "array.json") "[]\n";
+  write_text_file (path "valid.json")
+    {|{"circuit":"commit","success":true}|};
+  let invalid_json, invalid_failures =
+    Cabol_midnight.Backend.verifier_result_from_output ~expected_circuit:"commit"
+      ~verification_output:(path "invalid.json")
+      ~verification_output_file_failures:[]
+  in
+  assert_equal ~msg:"E-14 invalid verifier json reports the invalid-json code"
+    [ "official-proof-runner-verification-output-invalid-json" ]
+    invalid_failures;
+  assert_contains
+    "E-14 invalid verifier json reports schema-invalid status"
+    {|"status": "schema-invalid"|}
+    (Yojson.Safe.pretty_to_string invalid_json);
+  let not_object_json, not_object_failures =
+    Cabol_midnight.Backend.verifier_result_from_output ~expected_circuit:"commit"
+      ~verification_output:(path "array.json")
+      ~verification_output_file_failures:[]
+  in
+  assert_equal ~msg:"E-14 non-object verifier json reports the not-object code"
+    [ "official-proof-runner-verification-output-not-object" ]
+    not_object_failures;
+  assert_bool
+    "E-14 non-object verifier json is not misreported as invalid-json"
+    (not
+       (List.mem "official-proof-runner-verification-output-invalid-json"
+          not_object_failures));
+  assert_contains
+    "E-14 non-object verifier json reports schema-invalid status"
+    {|"status": "schema-invalid"|}
+    (Yojson.Safe.pretty_to_string not_object_json);
+  let accepted_json, accepted_failures =
+    Cabol_midnight.Backend.verifier_result_from_output ~expected_circuit:"commit"
+      ~verification_output:(path "valid.json")
+      ~verification_output_file_failures:[]
+  in
+  assert_equal ~msg:"E-14 valid verifier output is accepted" [] accepted_failures;
+  assert_contains "E-14 valid verifier output reports accepted status"
+    {|"status": "accepted"|}
+    (Yojson.Safe.pretty_to_string accepted_json);
+  (* The unreadable-input cause of the invalid-json verdict is Sys_error
+     (a directory cannot be parsed); post-fix the narrow Sys_error arm still
+     classifies it as invalid-json rather than losing the verdict. *)
+  let sys_error_json, sys_error_failures =
+    Cabol_midnight.Backend.verifier_result_from_output ~expected_circuit:"commit"
+      ~verification_output:dir ~verification_output_file_failures:[]
+  in
+  assert_equal ~msg:"E-14 unreadable verifier input reports invalid-json"
+    [ "official-proof-runner-verification-output-invalid-json" ]
+    sys_error_failures;
+  assert_contains
+    "E-14 unreadable verifier input reports schema-invalid status"
+    {|"status": "schema-invalid"|}
+    (Yojson.Safe.pretty_to_string sys_error_json)
+
+let test_defect_e14_proof_output_verdicts _ =
+  let dir = make_temp_dir "cabol_midnight_defect_e14_proof_output" in
+  let validate label content =
+    let proof_output = Filename.concat dir (label ^ ".json") in
+    write_text_file proof_output content;
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"commit" ~output_contract:(`Assoc [])
+      ~proof_output ~proof_output_file_failures:[]
+  in
+  let invalid_json, invalid_failures =
+    validate "invalid" "{ not json"
+  in
+  assert_contains
+    "E-14 invalid proof output json reports proof-output-invalid-json status"
+    {|"status": "proof-output-invalid-json"|}
+    (Yojson.Safe.pretty_to_string invalid_json);
+  assert_equal
+    ~msg:"E-14 invalid proof output json reports the invalid-json failure"
+    [ "official-proof-runner-proof-output-invalid-json:proof-output:proofOutput" ]
+    invalid_failures;
+  let not_object_json, not_object_failures = validate "array" "[]\n" in
+  assert_contains
+    "E-14 non-object proof output reports proof-output-schema-invalid status"
+    {|"status": "proof-output-schema-invalid"|}
+    (Yojson.Safe.pretty_to_string not_object_json);
+  assert_equal
+    ~msg:"E-14 non-object proof output reports the not-object failure"
+    [ "official-proof-runner-proof-output-not-object:proof-output:proofOutput" ]
+    not_object_failures;
+  assert_bool
+    "E-14 non-object proof output is not misreported as invalid-json"
+    (not
+       (List.mem
+          "official-proof-runner-proof-output-invalid-json:proof-output:proofOutput"
+          not_object_failures));
+  let valid_json, valid_failures =
+    validate "valid" {|{"circuit":"commit"}|}
+  in
+  assert_contains "E-14 parseable proof output walks the schema (valid status)"
+    {|"status": "proof-output-valid"|}
+    (Yojson.Safe.pretty_to_string valid_json);
+  assert_equal ~msg:"E-14 minimal proof output has no failures" [] valid_failures
+
+let test_defect_e14_replay_input_verdicts _ =
+  let dir = make_temp_dir "cabol_midnight_defect_e14_replay" in
+  let validate label content =
+    let replay_path = Filename.concat dir (label ^ ".json") in
+    write_text_file replay_path content;
+    let result =
+      Cabol_midnight.Backend.official_replay_input_validation_json
+        ~requested_official:true ~output_dir:dir ~midnight_abi:(`Assoc [])
+        ~proof_artifacts_file:(Filename.concat dir "proof-artifacts.json")
+        ~replay_input_path:(Some replay_path)
+    in
+    result
+  in
+  let invalid = validate "invalid" "{ not json" in
+  assert_equal ~msg:"E-14 invalid replay json reports invalid-json status"
+    "invalid-json" invalid.replay_input_status;
+  assert_bool
+    "E-14 invalid replay json is rejected" (not invalid.replay_input_valid);
+  assert_contains
+    "E-14 invalid replay json reports the invalid-json failure"
+    "official-proof-runner-replay-input-invalid-json"
+    (String.concat "\n" invalid.replay_input_failures);
+  let not_object = validate "array" "[]\n" in
+  assert_equal
+    ~msg:"E-14 non-object replay json reports replay-input-validation-failed"
+    "replay-input-validation-failed" not_object.replay_input_status;
+  assert_contains
+    "E-14 non-object replay json reports the top-level failure"
+    "official-proof-runner-replay-top-level-not-object"
+    (String.concat "\n" not_object.replay_input_failures);
+  assert_bool
+    "E-14 non-object replay json is not misreported as invalid-json"
+    (not_object.replay_input_status <> "invalid-json");
+  let mismatched = validate "mismatched" {|{"format":"other","version":9}|} in
+  assert_equal
+    ~msg:"E-14 parseable mismatched replay json reports schema-failed status"
+    "replay-input-validation-failed" mismatched.replay_input_status;
+  assert_bool
+    "E-14 parseable mismatched replay json is not misreported as invalid-json"
+    (mismatched.replay_input_status <> "invalid-json");
+  assert_contains
+    "E-14 parseable mismatched replay json reports format mismatch"
+    "official-proof-runner-replay-format-mismatch"
+    (String.concat "\n" mismatched.replay_input_failures)
+
 let defect_remediation_e1_tests =
   [
     "E-01 runtime inspect tallying lowers linearly"
@@ -63109,10 +63269,21 @@ let defect_remediation_e1_tests =
     >:: test_defect_e13_compile_template_glued_placeholder_substituted;
   ]
 
+let defect_remediation_e2_tests =
+  [
+    "E-14 verifier output verdicts come from the parse only"
+    >:: test_defect_e14_verifier_output_verdicts;
+    "E-14 proof output verdicts come from the parse only"
+    >:: test_defect_e14_proof_output_verdicts;
+    "E-14 replay input verdicts come from the parse only"
+    >:: test_defect_e14_replay_input_verdicts;
+  ]
+
 let suite =
   "Midnight backend"
   >::: [
          "defect remediation packet 2026-09-27 (WO-E1)" >::: defect_remediation_e1_tests;
+         "defect remediation packet 2026-09-27 (WO-E2)" >::: defect_remediation_e2_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
