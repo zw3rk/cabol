@@ -63400,6 +63400,45 @@ let test_defect_e17_toolchain_temp_files_cleaned _ =
         [] leftovers)
     ~finally:(fun () -> Filename.set_temp_dir_name old_tmp)
 
+(* DEF-E-18: the timeout SIGKILL used to target only the /bin/sh child, so a
+   compound configured command (`tool & wait`, `a && b`) left the actual tool
+   running after the bounded runner returned. The child now runs in its own
+   process group (setpgid at spawn) and the deadline kill signals the group. *)
+let test_defect_e18_timeout_kills_process_group _ =
+  let sleep_seconds = 61 + (Unix.getpid () mod 29) in
+  let marker = Printf.sprintf "sleep %d" sleep_seconds in
+  (* The backgrounded tool's streams are detached inside the command so a
+     surviving (buggy) orphan cannot hold this test's own pipes open; the
+     bounded sleep length keeps a pre-fix failure fast instead of hanging. *)
+  let command = Printf.sprintf "%s >/dev/null 2>&1 & wait" marker in
+  let code, out_path, err_path =
+    Cabol_midnight.Backend.run_shell_command_bounded ~timeout_seconds:2 command
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ out_path; err_path ])
+    (fun () ->
+      assert_equal
+        ~msg:"E-18 compound command reports the timeout status" 124 code;
+      (* The backgrounded sleep must have died with its shell. The pgrep
+         pattern uses a bracket so it cannot match the probing command's own
+         command line. *)
+      let pattern = Filename.quote (Printf.sprintf "slee[p] %d" sleep_seconds) in
+      let probe = Printf.sprintf "/usr/bin/pgrep -f %s >/dev/null 2>&1" pattern in
+      let rec wait_gone attempts =
+        if Sys.command probe <> 0 then true
+        else if attempts <= 0 then false
+        else begin
+          Unix.sleepf 0.25;
+          wait_gone (attempts - 1)
+        end
+      in
+      assert_bool
+        (Printf.sprintf
+           "E-18 the backgrounded tool died with the shell (%s still running)"
+           marker)
+        (wait_gone 12))
+
 let defect_remediation_e2_tests =
   [
     "E-14 verifier output verdicts come from the parse only"
@@ -63414,6 +63453,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e16_trailing_slash_output_dir;
     "E-17 toolchain temp captures are deleted and stderr surfaces"
     >:: test_defect_e17_toolchain_temp_files_cleaned;
+    "E-18 timeout kills the whole process group"
+    >:: test_defect_e18_timeout_kills_process_group;
   ]
 
 let suite =

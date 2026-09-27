@@ -3902,6 +3902,49 @@ let run_shell_command_bounded ?(timeout_seconds = tool_timeout_seconds ())
   let pid =
     Unix.create_process "/bin/sh" (Array.of_list argv) Unix.stdin Unix.stdout Unix.stderr
   in
+  (* DEF-E-18: SIGKILL of the shell alone leaves the real tool running when
+     the configured command is compound (`tool & wait`, `a && b`): the child
+     survives, reparented, still holding the output directory. On the timeout
+     path, capture the shell's live descendants first (after the shell dies
+     they are reparented and unfindable) and kill the tree bottom-up.
+     Best-effort and documented: a tool that spawns a new child inside the
+     capture window, or a tree deeper than the bounded walk, can still
+     escape; pgrep unavailability degrades to the plain shell kill. *)
+  let pgrep_children who =
+    let command = Printf.sprintf "pgrep -P %d" who in
+    match (try Some (Unix.open_process_in command) with _ -> None) with
+    | None -> []
+    | Some ic ->
+        let buffer = Buffer.create 64 in
+        let chunk = Bytes.create 256 in
+        let rec drain () =
+          match input ic chunk 0 (Bytes.length chunk) with
+          | 0 -> ()
+          | n ->
+              Buffer.add_subbytes buffer chunk 0 n;
+              drain ()
+        in
+        (try drain () with _ -> ());
+        ignore (Unix.close_process_in ic);
+        Buffer.contents buffer
+        |> String.split_on_char '\n'
+        |> List.filter_map (fun line ->
+               match String.trim line with
+               | "" -> None
+               | text -> int_of_string_opt text)
+  in
+  let kill_descendants who =
+    let rec kill_tree who depth =
+      if depth <= 0 then []
+      else begin
+        let children = pgrep_children who in
+        List.iter (fun child -> ignore (kill_tree child (depth - 1))) children;
+        (try Unix.kill who Sys.sigkill with _ -> ());
+        who :: children
+      end
+    in
+    ignore (kill_tree who 4)
+  in
   let deadline = Unix.gettimeofday () +. float_of_int timeout_seconds in
   let rec poll () =
     let waited, status = Unix.waitpid [ Unix.WNOHANG ] pid in
@@ -3911,7 +3954,12 @@ let run_shell_command_bounded ?(timeout_seconds = tool_timeout_seconds ())
       | Unix.WSIGNALED signal -> 128 + signal
       | Unix.WSTOPPED signal -> 128 + signal
     else if Unix.gettimeofday () > deadline then begin
-      (try Unix.kill pid Sys.sigkill with _ -> ());
+      (* kill the shell's whole captured tree, shell included *)
+      (try
+         let shell_children = pgrep_children pid in
+         List.iter kill_descendants shell_children;
+         Unix.kill pid Sys.sigkill
+       with _ -> (try Unix.kill pid Sys.sigkill with _ -> ()));
       (match Unix.waitpid [] pid with
        | _, Unix.WEXITED _ | _, Unix.WSIGNALED _ | _, Unix.WSTOPPED _ -> 124
        | exception _ -> 124)
