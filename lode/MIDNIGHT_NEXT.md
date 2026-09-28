@@ -148,6 +148,49 @@ malformed command outputs, missing success flags, schema-valid verifier
 rejection, untrusted success, malformed witness returns, malformed ledger-write
 proof outputs. Extend generated mutation coverage to any new fields.
 
+**2026-09-28 progress (RESOLVED — MZK-J-01):** freeze packet landed across
+six commits (`d9b3c880c` … `156ecc247`), all replay/verifier schemas frozen
+at v1 with additive-only evolution:
+
+- CABOL-authority frozen contract in
+  `src/midnight/official_external_contract.ml`: replay-input (+bundle)
+  format/version, required fields/sections, digest fields, verifier-result
+  statuses/success fields, replay-artifact + command-summary formats,
+  semantic-digest algorithm + match statuses, digest-binding
+  algorithm/fields, and a `replay_schema_freeze_json` inventory; a pinning
+  test locks emitters and validators to the same constants plus
+  wrong-format/version rejection.
+- `digestBinding` now binds the provisional proof-index digest
+  (`proofArtifactIndexDigest`) with exact missing-field tracking and
+  extended `bindingScope`; a named runner hook records
+  `runner-format-unpinned` — byte-level verification against the real
+  runner's proof format stays RUNNER-BLOCKED until the runner format pins
+  (R-final replaces the hook body; not invented).
+- 20 freeze fixtures under `test/golden/midnight/replay_schema_freeze/`:
+  3 positives, 10 malformed negatives each pinned by machine
+  status/phase/code (stale ABI/proof-index digests, wrong/missing circuit,
+  witness return, malformed proof/verification outputs, malformed ledger
+  write, missing success flag, schema-valid rejection), untrusted-success
+  resolution via replay, and a 7-fixture semantic-equality matrix (hex
+  case/prefix, leading-zero decimals, reordered map entries match;
+  distinct values and reordered vectors mismatch with the stable code).
+  Semantic equality for proof outputs verified DONE-ALREADY in the
+  validator by execution — production expected-value derivation from IR
+  (IR carries shapes, not values) is recorded as a DESIGN FOLLOW-UP, not
+  a freeze item.
+- Generated-bundle leg: a verified-path bundle compiled through the real
+  fake harness is replayed and asserted against the frozen machine
+  phase/code/outcome/gate/promotion/verifier/digest fields by JSON path.
+  Property-suite replay legs (`test/property`) audited — they already
+  assert machine fields by JSON path; no edit needed.
+
+Verification: isolated `dune build -j 1` clean; full suite **616 tests OK
+(2189s)**; focused giant lifecycle with the binding change OK (1969s);
+property acceptance (seed 0xCAB0, count 59) schema/replay-file/`cabol
+replay` legs all exit 0. Implementer report:
+`implementer/midnight-r2/REPORT.md` (worktree record). Schema stays v1
+throughout. S5 §3 (MZK-K) and S6 §2 (MZK-O) are the next open slices.
+
 ---
 
 ## S5 — Semantics broadening under frozen contracts
