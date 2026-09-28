@@ -66443,6 +66443,546 @@ let midnight_mzk_n_machine_schema_tests =
     "MZK-N size-002 combination cap" >:: test_midnight_mzk_n_size_002;
   ]
 
+let mzk_n_abi_for_family family =
+  let program = parse_midnight_golden family (family ^ ".cabol") in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:(family ^ " golden lowers cleanly") [] ir.diagnostics;
+  Cabol_midnight.Backend.midnight_abi_json
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ir
+
+let mzk_n_validate_replay ~label ~midnight_abi replay_text =
+  let dir = make_temp_dir ("cabol_midnight_mzk_n_" ^ label) in
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let replay_path = Filename.concat dir "replay-input.json" in
+  write_text_file replay_path replay_text;
+  Cabol_midnight.Backend.official_replay_input_validation_json
+    ~requested_official:true ~output_dir:dir ~midnight_abi
+    ~proof_artifacts_file ~replay_input_path:(Some replay_path)
+
+let mzk_n_replay_skeleton ~contract ~circuit ~entries ~snapshots ~witnesses
+    ?(target = "MIDNIGHT-ZKIR-V1")
+    ?(backend_mode = "official-direct-zkir") ?(format = "cabol-midnight-replay-input")
+    ?(version = 1) ?(derived = "") () =
+  let derived_section =
+    if derived = "" then ""
+    else Printf.sprintf ",\n  \"derivedProofInputs\": [%s]" derived
+  in
+  Printf.sprintf
+    "{\n\
+    \  \"format\": \"%s\",\n\
+    \  \"version\": %d,\n\
+    \  \"target\": \"%s\",\n\
+    \  \"contract\": \"%s\",\n\
+    \  \"backendMode\": \"%s\",\n\
+    \  \"circuit\": \"%s\",\n\
+    \  \"entryArguments\": [%s],\n\
+    \  \"ledgerSnapshots\": [%s],\n\
+    \  \"witnessReturns\": [%s]%s\n\
+     }\n"
+    format version target contract backend_mode circuit entries snapshots
+    witnesses derived_section
+
+let mzk_n_assert_failure_machine_row label code result =
+  let rows =
+    json_list_field "machineDiagnostics" result.Cabol_midnight.Backend.replay_input_json
+  in
+  let row = find_json_with_string_field label "code" code rows in
+  assert_json_string_path (label ^ " target") [ "target" ] "MIDNIGHT-ZKIR-V1"
+    row;
+  assert_bool (label ^ " phase present")
+    (match json_field "phase" row with
+    | `String phase -> String.trim phase <> ""
+    | _ -> false);
+  assert_json_string_path (label ^ " layer") [ "layer" ]
+    "official-proof-runner-replay-input-validation" row;
+  assert_bool (label ^ " location present")
+    (match json_field "location" row with `Assoc _ -> true | _ -> false);
+  row
+
+let test_midnight_mzk_n_replay_file _ =
+  let midnight_abi = mzk_n_abi_for_family "scalar_public_return" in
+  let dir = make_temp_dir "cabol_midnight_mzk_n_replay_file" in
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let validate path =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi
+      ~proof_artifacts_file ~replay_input_path:path
+  in
+  let missing =
+    validate (Some (Filename.concat dir "does-not-exist.json"))
+  in
+  assert_bool "missing replay file is invalid" (not missing.Cabol_midnight.Backend.replay_input_valid);
+  assert_equal ~msg:"missing replay file status" "missing-file"
+    missing.Cabol_midnight.Backend.replay_input_status;
+  assert_bool "missing replay file names code"
+    (List.mem "official-proof-runner-replay-input-file-missing"
+       missing.Cabol_midnight.Backend.replay_input_failures);
+  ignore
+    (mzk_n_assert_failure_machine_row "missing replay file machine row"
+       "official-proof-runner-replay-input-file-missing" missing);
+  let empty_path = Filename.concat dir "empty.json" in
+  write_text_file empty_path "";
+  let empty = validate (Some empty_path) in
+  assert_bool "empty replay file is invalid" (not empty.Cabol_midnight.Backend.replay_input_valid);
+  assert_equal ~msg:"empty replay file status" "empty-file"
+    empty.Cabol_midnight.Backend.replay_input_status;
+  assert_bool "empty replay file names code"
+    (List.mem "official-proof-runner-replay-input-file-empty"
+       empty.Cabol_midnight.Backend.replay_input_failures);
+  ignore
+    (mzk_n_assert_failure_machine_row "empty replay file machine row"
+       "official-proof-runner-replay-input-file-empty" empty)
+
+let test_midnight_mzk_n_replay_bundle _ =
+  let dir = make_temp_dir "cabol_midnight_mzk_n_replay_bundle" in
+  let expand label bundle_text =
+    let path = Filename.concat dir (label ^ ".json") in
+    write_text_file path bundle_text;
+    Cabol_midnight.Backend.official_replay_input_expansion ~output_dir:dir
+      path
+  in
+  let bundle ~replays ?(version = 1) ?(target = "MIDNIGHT-ZKIR-V1")
+      ?(backend_mode = "official-direct-zkir") () =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input-bundle\",\n\
+      \  \"version\": %d,\n\
+      \  \"target\": \"%s\",\n\
+      \  \"backendMode\": \"%s\",\n\
+      \  %s\n\
+       }\n"
+      version target backend_mode replays
+  in
+  let check label bundle_text expected_code =
+    let result = expand label bundle_text in
+    assert_equal ~msg:(label ^ " expansion status")
+      "replay-bundle-validation-failed"
+      result.Cabol_midnight.Backend.replay_input_expansion_status;
+    assert_bool (label ^ " names " ^ expected_code)
+      (List.exists
+         (fun failure ->
+           String.starts_with ~prefix:expected_code failure)
+         result.Cabol_midnight.Backend.replay_input_expansion_failures);
+    assert_bool (label ^ " is a bundle")
+      result.Cabol_midnight.Backend.replay_input_expansion_is_bundle
+  in
+  check "replays_missing" (bundle ~replays:"\"contract\": \"X\"" ())
+    "official-proof-runner-replay-bundle-replays-missing";
+  check "replays_not_array" (bundle ~replays:"\"replays\": {}" ())
+    "official-proof-runner-replay-bundle-replays-not-array";
+  check "replays_empty" (bundle ~replays:"\"replays\": []" ())
+    "official-proof-runner-replay-bundle-replays-empty";
+  check "row_not_object" (bundle ~replays:"\"replays\": [42]" ())
+    "official-proof-runner-replay-bundle-row-not-object";
+  check "version_mismatch"
+    (bundle ~version:99 ~replays:"\"replays\": []" ())
+    "official-proof-runner-replay-bundle-version-mismatch";
+  check "target_mismatch"
+    (bundle ~target:"WRONG" ~replays:"\"replays\": []" ())
+    "official-proof-runner-replay-bundle-target-mismatch";
+  check "backend_mode_mismatch"
+    (bundle ~backend_mode:"compact-managed-zkir" ~replays:"\"replays\": []" ())
+    "official-proof-runner-replay-bundle-backend-mode-mismatch"
+
+let test_midnight_mzk_n_replay_identity _ =
+  let midnight_abi = mzk_n_abi_for_family "scalar_public_return" in
+  let entry =
+    "{ \"compactName\": \"input_value\", \"value\": { \"integer\": \"7\" } }"
+  in
+  let check label replay_text expected_code =
+    let result =
+      mzk_n_validate_replay ~label ~midnight_abi replay_text
+    in
+    assert_bool (label ^ " is invalid")
+      (not result.Cabol_midnight.Backend.replay_input_valid);
+    assert_bool (label ^ " names " ^ expected_code)
+      (List.exists
+         (fun failure -> String.starts_with ~prefix:expected_code failure)
+         result.Cabol_midnight.Backend.replay_input_failures);
+    ignore (mzk_n_assert_failure_machine_row label expected_code result)
+  in
+  check "target_mismatch"
+    (mzk_n_replay_skeleton ~contract:"SCALAR-PUBLIC-RETURN" ~circuit:"identity"
+       ~target:"WRONG-TARGET" ~entries:entry ~snapshots:"" ~witnesses:"" ())
+    "official-proof-runner-replay-target-mismatch";
+  check "backend_mode_mismatch"
+    (mzk_n_replay_skeleton ~contract:"SCALAR-PUBLIC-RETURN" ~circuit:"identity"
+       ~backend_mode:"compact-managed-zkir" ~entries:entry ~snapshots:""
+       ~witnesses:"" ())
+    "official-proof-runner-replay-backend-mode-mismatch";
+  check "contract_mismatch"
+    (mzk_n_replay_skeleton ~contract:"WRONG-CONTRACT" ~circuit:"identity"
+       ~entries:entry ~snapshots:"" ~witnesses:"" ())
+    "official-proof-runner-replay-contract-mismatch";
+  check "ambiguous_value_payload"
+    (mzk_n_replay_skeleton ~contract:"SCALAR-PUBLIC-RETURN" ~circuit:"identity"
+       ~entries:
+         "{ \"compactName\": \"input_value\", \"value\": { \"integer\": \"7\", \
+          \"bytesHex\": \"00\" } }"
+       ~snapshots:"" ~witnesses:"" ())
+    "official-proof-runner-replay-ambiguous-value-payload";
+  let abi_without_contract =
+    match midnight_abi with
+    | `Assoc fields ->
+        `Assoc (List.remove_assoc "contract" fields)
+    | json -> json
+  in
+  let missing_contract =
+    mzk_n_validate_replay ~label:"abi_contract_missing"
+      ~midnight_abi:abi_without_contract
+      (mzk_n_replay_skeleton ~contract:"SCALAR-PUBLIC-RETURN"
+         ~circuit:"identity" ~entries:entry ~snapshots:"" ~witnesses:"" ())
+  in
+  assert_bool "abi-contract-missing is invalid"
+    (not missing_contract.Cabol_midnight.Backend.replay_input_valid);
+  assert_bool "abi-contract-missing names code"
+    (List.mem "official-proof-runner-replay-abi-contract-missing"
+       missing_contract.Cabol_midnight.Backend.replay_input_failures)
+
+let rec mzk_n_null_field field = function
+  | `Assoc fields ->
+      `Assoc
+        (List.map
+           (fun (name, value) ->
+             if String.equal name field then (name, `Null)
+             else (name, mzk_n_null_field field value))
+           fields)
+  | `List items -> `List (List.map (mzk_n_null_field field) items)
+  | json -> json
+
+let test_midnight_mzk_n_replay_shape _ =
+  let hash_abi = mzk_n_abi_for_family "pure_hash_commitment" in
+  (* Vector-kind boundaries come from linkage OCCURS (golden
+     vector_boundary is bytes-kind); mirror the PURE-VECTOR-INDEX probe. *)
+  let vector_program =
+    parse_source ~filename:"mzk_n_pure_vector_index.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-VECTOR-INDEX-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-KEY PIC X(32) USAGE IS OCTET-VECTOR.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS INPUT-IDX.
+    MOVE ALLOWED-KEYS(INPUT-IDX) TO SELECTED-KEY.
+    GOBACK RETURNING SELECTED-KEY.
+
+END CONTRACT PURE-VECTOR-INDEX-OFFICIAL.
+|}
+  in
+  let vector_ir = Cabol_midnight.Midnight_ir.lower_program vector_program in
+  assert_equal [] vector_ir.diagnostics;
+  let vector_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir vector_ir
+  in
+  let check ~label ~midnight_abi replay_text expected_code =
+    let result = mzk_n_validate_replay ~label ~midnight_abi replay_text in
+    assert_bool (label ^ " is invalid")
+      (not result.Cabol_midnight.Backend.replay_input_valid);
+    assert_bool (label ^ " names " ^ expected_code)
+      (List.exists
+         (fun failure -> String.starts_with ~prefix:expected_code failure)
+         result.Cabol_midnight.Backend.replay_input_failures);
+    ignore (mzk_n_assert_failure_machine_row label expected_code result)
+  in
+  check ~label:"bytes_hex_invalid" ~midnight_abi:hash_abi
+    (mzk_n_replay_skeleton ~contract:"PURE-HASH-COMMITMENT" ~circuit:"commit"
+       ~entries:
+         "{ \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \
+          \"zz\" } }"
+       ~snapshots:"" ~witnesses:"" ())
+    "official-proof-runner-replay-bytes-hex-invalid";
+  check ~label:"bytes_hex_odd" ~midnight_abi:hash_abi
+    (mzk_n_replay_skeleton ~contract:"PURE-HASH-COMMITMENT" ~circuit:"commit"
+       ~entries:
+         "{ \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \
+          \"abc\" } }"
+       ~snapshots:"" ~witnesses:"" ())
+    "official-proof-runner-replay-bytes-hex-odd-length";
+  let idx_entry =
+    "{ \"compactName\": \"input_idx\", \"value\": { \"integer\": \"2\" } }"
+  in
+  check ~label:"vector_elements_invalid" ~midnight_abi:vector_abi
+    (mzk_n_replay_skeleton ~contract:"PURE-VECTOR-INDEX-OFFICIAL"
+       ~circuit:"run"
+       ~entries:
+         (Printf.sprintf
+            "%s, { \"compactName\": \"allowed_keys\", \"value\": { \
+             \"vectorElements\": {} } }"
+            idx_entry)
+       ~snapshots:"" ~witnesses:"" ())
+    "official-proof-runner-replay-vector-elements-invalid";
+  check ~label:"missing_vector_elements" ~midnight_abi:vector_abi
+    (mzk_n_replay_skeleton ~contract:"PURE-VECTOR-INDEX-OFFICIAL"
+       ~circuit:"run"
+       ~entries:
+         (Printf.sprintf
+            "%s, { \"compactName\": \"allowed_keys\", \"value\": {} }"
+            idx_entry)
+       ~snapshots:"" ~witnesses:"" ())
+    "official-proof-runner-replay-missing-vector-elements";
+  let vector_abi_without_element =
+    mzk_n_null_field "vectorElementType" vector_abi
+  in
+  check ~label:"vector_boundary_missing"
+    ~midnight_abi:vector_abi_without_element
+    (mzk_n_replay_skeleton ~contract:"PURE-VECTOR-INDEX-OFFICIAL"
+       ~circuit:"run"
+       ~entries:
+         (Printf.sprintf
+            "%s, { \"compactName\": \"allowed_keys\", \"value\": { \
+             \"vectorElements\": [] } }"
+            idx_entry)
+       ~snapshots:"" ~witnesses:"" ())
+    "official-proof-runner-replay-vector-boundary-missing"
+
+let test_midnight_mzk_n_replay_map_entry _ =
+  let program = parse_ledger_map_lookup_program () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let key_entry =
+    Printf.sprintf
+      "{ \"compactName\": \"account_key\", \"value\": { \"bytesHex\": \"%s\" } }"
+      key_hex
+  in
+  let check ~label ~snapshots expected_code =
+    let result =
+      mzk_n_validate_replay ~label ~midnight_abi
+        (mzk_n_replay_skeleton ~contract:"LEDGER-MAP-LOOKUP"
+           ~circuit:"lookup_balance" ~entries:key_entry ~snapshots
+           ~witnesses:"" ())
+    in
+    assert_bool (label ^ " is invalid")
+      (not result.Cabol_midnight.Backend.replay_input_valid);
+    assert_bool (label ^ " names " ^ expected_code)
+      (List.exists
+         (fun failure -> String.starts_with ~prefix:expected_code failure)
+         result.Cabol_midnight.Backend.replay_input_failures);
+    ignore (mzk_n_assert_failure_machine_row label expected_code result)
+  in
+  check ~label:"map_entries_invalid"
+    ~snapshots:"{ \"compactName\": \"balances\", \"value\": { \"mapEntries\": {} } }"
+    "official-proof-runner-replay-map-entries-invalid";
+  check ~label:"map_entry_invalid"
+    ~snapshots:
+      "{ \"compactName\": \"balances\", \"value\": { \"mapEntries\": [42] } }"
+    "official-proof-runner-replay-map-entry-invalid";
+  check ~label:"missing_map_key"
+    ~snapshots:
+      "{ \"compactName\": \"balances\", \"value\": { \"mapEntries\": [ { \
+       \"value\": { \"integer\": \"10\" } } ] } }"
+    "official-proof-runner-replay-missing-map-key";
+  check ~label:"missing_map_value"
+    ~snapshots:
+      (Printf.sprintf
+         "{ \"compactName\": \"balances\", \"value\": { \"mapEntries\": [ { \
+          \"key\": { \"bytesHex\": \"%s\" } } ] } }"
+         key_hex)
+    "official-proof-runner-replay-missing-map-value";
+  let abi_without_map_boundary = mzk_n_null_field "mapBoundary" midnight_abi in
+  let boundary_result =
+    mzk_n_validate_replay ~label:"map_boundary_missing"
+      ~midnight_abi:abi_without_map_boundary
+      (mzk_n_replay_skeleton ~contract:"LEDGER-MAP-LOOKUP"
+         ~circuit:"lookup_balance" ~entries:key_entry
+         ~snapshots:
+           "{ \"compactName\": \"balances\", \"value\": { \"mapEntries\": [] } }"
+         ~witnesses:"" ())
+  in
+  assert_bool "map-boundary-missing names code"
+    (List.exists
+       (fun failure ->
+         String.starts_with ~prefix:"official-proof-runner-replay-map-boundary-missing"
+           failure)
+       boundary_result.Cabol_midnight.Backend.replay_input_failures)
+
+let test_midnight_mzk_n_replay_map_selected _ =
+  let program = parse_ledger_map_lookup_program () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let key_entry =
+    Printf.sprintf
+      "{ \"compactName\": \"account_key\", \"value\": { \"bytesHex\": \"%s\" } }"
+      key_hex
+  in
+  let good_snapshot =
+    Printf.sprintf
+      "{ \"compactName\": \"balances\", \"value\": { \"mapEntries\": [ { \
+       \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } } ] } }"
+      key_hex
+  in
+  let check ~label ?(entries = key_entry) ~snapshots expected_codes =
+    let result =
+      mzk_n_validate_replay ~label ~midnight_abi
+        (mzk_n_replay_skeleton ~contract:"LEDGER-MAP-LOOKUP"
+           ~circuit:"lookup_balance" ~entries ~snapshots ~witnesses:"" ())
+    in
+    assert_bool (label ^ " is invalid")
+      (not result.Cabol_midnight.Backend.replay_input_valid);
+    List.iter
+      (fun expected_code ->
+        assert_bool (label ^ " names " ^ expected_code)
+          (List.exists
+             (fun failure ->
+               String.starts_with ~prefix:expected_code failure)
+             result.Cabol_midnight.Backend.replay_input_failures);
+        ignore (mzk_n_assert_failure_machine_row label expected_code result))
+      expected_codes
+  in
+  check ~label:"selected_key_not_found" ~entries:"" ~snapshots:good_snapshot
+    [
+      "official-proof-runner-replay-map-lookup-selected-key-not-found";
+      "official-proof-runner-replay-map-lookup-selected-key-not-materialized";
+    ];
+  check ~label:"snapshot_not_found" ~snapshots:""
+    [ "official-proof-runner-replay-map-lookup-snapshot-not-found" ];
+  let material_result =
+    mzk_n_validate_replay ~label:"material_mismatch" ~midnight_abi
+      (mzk_n_replay_skeleton ~contract:"LEDGER-MAP-LOOKUP"
+         ~circuit:"lookup_balance" ~entries:key_entry ~snapshots:good_snapshot
+         ~witnesses:""
+         ~derived:
+           "{ \"derivationKind\": \
+            \"map-lookup-selected-entry-commitment\", \"mapName\": \
+            \"balances\", \"selectedEntryCommitmentMaterialDigest\": \
+            \"deadbeef\" }"
+         ())
+  in
+  assert_bool "material_mismatch names code"
+    (List.exists
+       (fun failure ->
+         String.starts_with ~prefix:"official-proof-runner-replay-map-lookup-selected-entry-material-mismatch"
+           failure)
+       material_result.Cabol_midnight.Backend.replay_input_failures);
+  (* ABI-driven arms: fail closed with named codes on malformed adapter
+     contracts (selected-key/value boundary readers return None). *)
+  let abi_without_map_boundary =
+    let rec remove_ledger_row = function
+      | `Assoc fields ->
+          `Assoc
+            (List.map
+               (fun (name, value) ->
+                 if String.equal name "ledgerSnapshots" then
+                   match value with
+                   | `List rows ->
+                       ( name,
+                         `List
+                           (List.filter
+                              (fun row ->
+                                match row with
+                                | `Assoc rfields -> (
+                                    match List.assoc_opt "compactName" rfields with
+                                    | Some (`String compact) ->
+                                        not
+                                          (String.equal compact "balances")
+                                    | _ -> true)
+                                | _ -> true)
+                              rows) )
+                   | _ -> (name, value)
+                 else (name, remove_ledger_row value))
+               fields)
+    | `List items -> `List (List.map remove_ledger_row items)
+    | json -> json
+    in
+    remove_ledger_row midnight_abi
+  in
+  let boundary_result =
+    mzk_n_validate_replay ~label:"map_boundary_not_found"
+      ~midnight_abi:abi_without_map_boundary
+      (mzk_n_replay_skeleton ~contract:"LEDGER-MAP-LOOKUP"
+         ~circuit:"lookup_balance" ~entries:key_entry
+         ~snapshots:good_snapshot ~witnesses:"" ())
+  in
+  assert_bool "map-boundary-not-found names code"
+    (List.exists
+       (fun failure ->
+         String.starts_with ~prefix:"official-proof-runner-replay-map-lookup-boundary-not-found"
+           failure)
+       boundary_result.Cabol_midnight.Backend.replay_input_failures);
+  let abi_without_selected_key =
+    mzk_n_null_field "selectedKey" midnight_abi
+  in
+  let key_boundary_result =
+    mzk_n_validate_replay ~label:"selected_key_boundary_missing"
+      ~midnight_abi:abi_without_selected_key
+      (mzk_n_replay_skeleton ~contract:"LEDGER-MAP-LOOKUP"
+         ~circuit:"lookup_balance" ~entries:key_entry
+         ~snapshots:good_snapshot ~witnesses:"" ())
+  in
+  assert_bool "selected-key-boundary-missing names code"
+    (List.exists
+       (fun failure ->
+         String.starts_with ~prefix:"official-proof-runner-replay-map-lookup-selected-key-boundary-missing"
+           failure)
+       key_boundary_result.Cabol_midnight.Backend.replay_input_failures)
+
+let midnight_mzk_n_replay_tests =
+  [
+    "MZK-N replay file missing/empty" >:: test_midnight_mzk_n_replay_file;
+    "MZK-N replay bundle shapes" >:: test_midnight_mzk_n_replay_bundle;
+    "MZK-N replay identity mismatches" >:: test_midnight_mzk_n_replay_identity;
+    "MZK-N replay value shapes" >:: test_midnight_mzk_n_replay_shape;
+    "MZK-N replay map entry shapes" >:: test_midnight_mzk_n_replay_map_entry;
+    "MZK-N replay map selected entry" >:: test_midnight_mzk_n_replay_map_selected;
+    "MZK-N DEBUG emission sweep" >:: (fun _ ->
+      let program = parse_pure_hash_commitment () in
+      let compile mode label =
+        let dir = Filename.concat "/tmp/musr5" ("sweep_" ^ label) in
+        (try Unix.mkdir dir 0o755 with Unix.Unix_error _ -> ());
+        let result =
+          Cabol_midnight.Backend.compile_to_directory ~backend_mode:mode
+            ~output_dir:dir program
+        in
+        ignore result;
+        Printf.printf "DEBUG-SWEEP %s done\n%!" label
+      in
+      let _ = compile Cabol_midnight.Backend.Compact_managed_zkir "compact" in
+      let _ =
+        compile Cabol_midnight.Backend.Official_direct_zkir "official"
+      in
+      let bulletin = parse_bulletin_board () in
+      let bdir = Filename.concat "/tmp/musr5" "sweep_bulletin" in
+      (try Unix.mkdir bdir 0o755 with Unix.Unix_error _ -> ());
+      ignore
+        (Cabol_midnight.Backend.compile_to_directory
+           ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
+           ~output_dir:bdir bulletin);
+      Printf.printf "DEBUG-SWEEP bulletin done\n%!";
+      ());
+  ]
+
 let midnight_undeclared_reference_tests =
   [
     "MZK-O S1 goback returning undeclared is rejected"
@@ -66513,6 +67053,8 @@ let suite =
          >::: midnight_failure_surface_inventory_tests;
          "machine failure schema pins (MZK-N)"
          >::: midnight_mzk_n_machine_schema_tests;
+         "machine failure replay pins (MZK-N)"
+         >::: midnight_mzk_n_replay_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
