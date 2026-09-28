@@ -53,6 +53,11 @@ module RelCore : module type of Relcore
 (** The residual SC reference model (facts + W8/W11 surface model). *)
 module Residual_sc : module type of Residual_sc
 
+(** The typed family port portfolio. Exported (DEF-K-01, defect packet
+    2026-09-27) so the lane regression tests can observe the helper-DAG
+    unfold seam directly; its surface is fixed by [family_ports.mli]. *)
+module Family_ports : module type of Family_ports
+
 (** The W8…W11 line-oriented policy/explain surface the [cardalog] CLI
     drives (parse, cardano-policy legs, narrowing-header routing). *)
 module Surface : module type of Surface

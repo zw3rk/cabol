@@ -5,6 +5,7 @@
 module Facts = Facts
 module RelCore = Relcore
 module Residual_sc = Residual_sc
+module Family_ports = Family_ports
 module Surface = Surface
 module Syntax = Syntax
 module Nongoal = Nongoal
