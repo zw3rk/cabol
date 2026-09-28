@@ -31,15 +31,35 @@ let tag_index (types : type_decl list) (tag : string) : int option =
 
 (** Constr-style: rewrite [when Claim] patterns that parsed as [Var "Claim"]
     into [Int tag_index] so nested [If (Eq (scrut, Int n), …)] residual-matches
-    without TSelect / Data Constr. Same for enum tags. *)
+    without TSelect / Data Constr. Same for enum tags. [Eq] and [Ne] treat the
+    tag operand symmetrically (it may appear on either side), and both
+    operands are rewritten recursively even when a tag fires. *)
 let resolve_tag_patterns (p : program) : program =
   let rec rw_expr = function
-    | Eq (scrut, Var name) as e -> (
-        match tag_index p.types name with
-        | Some i -> Eq (scrut, Int i)
-        | None -> e)
-    | Eq (a, b) -> Eq (rw_expr a, rw_expr b)
-    | Ne (a, b) -> Ne (rw_expr a, rw_expr b)
+    | Eq (a, b) -> (
+        let tag_side side other =
+          match side with
+          | Var name -> (
+              match tag_index p.types name with
+              | Some i -> Some (Eq (rw_expr other, Int i))
+              | None -> None)
+          | _ -> None
+        in
+        match (tag_side a b, tag_side b a) with
+        | Some e, _ | None, Some e -> e
+        | None, None -> Eq (rw_expr a, rw_expr b))
+    | Ne (a, b) -> (
+        let tag_side side other =
+          match side with
+          | Var name -> (
+              match tag_index p.types name with
+              | Some i -> Some (Ne (rw_expr other, Int i))
+              | None -> None)
+          | _ -> None
+        in
+        match (tag_side a b, tag_side b a) with
+        | Some e, _ | None, Some e -> e
+        | None, None -> Ne (rw_expr a, rw_expr b))
     | Lt (a, b) -> Lt (rw_expr a, rw_expr b)
     | Le (a, b) -> Le (rw_expr a, rw_expr b)
     | Add (a, b) -> Add (rw_expr a, rw_expr b)

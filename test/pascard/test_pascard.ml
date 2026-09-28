@@ -969,6 +969,41 @@ let test_effective_purpose_from_program _ =
     None
     (Pascard.effective_purpose ~purpose:None none_prog)
 
+(* DEF-H-07: source-wins purpose precedence — a program that declares a
+   purpose keeps it even when an explicit API override names another one. *)
+let test_defect_r1_effective_purpose_source_wins _ =
+  let prog =
+    Pascard_fixtures.always_accept_ast
+      ~purpose:(Some Cabol_kernel.Script_context.Minting) ()
+  in
+  assert_equal ~printer:purpose_printer ~msg:"declared purpose beats override"
+    (Some Cabol_kernel.Script_context.Minting)
+    (Pascard.effective_purpose
+       ~purpose:(Some Cabol_kernel.Script_context.Spending) prog);
+  let none_prog = Pascard_fixtures.always_accept_ast () in
+  assert_equal ~printer:purpose_printer ~msg:"override applies when undeclared"
+    (Some Cabol_kernel.Script_context.Certifying)
+    (Pascard.effective_purpose
+       ~purpose:(Some Cabol_kernel.Script_context.Certifying) none_prog)
+
+(* DEF-H-05: fixture decode returns Error (not Z.Overflow) for Integer Data
+   outside the host integer range. *)
+let test_defect_r1_host_codec_int_range _ =
+  let module U = Cabol_uplc.Uplc_ast in
+  let schema =
+    { Pascard.Ast.schema_name = "HugeInt";
+      Pascard.Ast.schema_version = 1;
+      Pascard.Ast.fields = [ ("n", "Integer") ] }
+  in
+  let huge = Z.shift_left Z.one 64 in
+  (match Pascard.Host_codec.decode schema (U.Constr (Z.zero, [ U.I huge ])) with
+   | Ok _ -> assert_failure "expected a range Error for huge Integer Data"
+   | Error _ -> ());
+  (match Pascard.Host_codec.decode schema (U.Constr (Z.zero, [ U.I Z.one ])) with
+   | Ok [ ("n", Pascard.Host_codec.VInt 1) ] -> ()
+   | _ -> assert_failure "in-range Integer Data must still decode")
+
+
 let rec stmt_ends_accept = function
   | Pascard.Ast.Accept -> true
   | Pascard.Ast.Seq (_, t) -> stmt_ends_accept t
@@ -4946,6 +4981,159 @@ let test_definite_assignment_fun_formal _ =
   | Ok p ->
       assert_artifacts_ok ~label:"DA fun formal"
         (Pascard.compile_program p)
+
+(* DEF-H-02: Case definite assignment checks every arm from the incoming
+   assigned set and intersects the arm outputs — an assignment made in one
+   arm must not leak into a sibling arm's check (the old fold checked arm 2
+   against arm 1's output and over-accepted until a confusing lower error). *)
+let test_defect_r1_case_da_arm_intersection _ =
+  let open Pascard.Ast in
+  let case_body =
+    Case
+      {
+        scrut = Var "r";
+        arms =
+          [ (Int 0, Let ("x", Int 1, Accept));
+            ( Int 1,
+              Seq
+                ( Require (Eq (Var "x", Int 1), "x assigned only in arm 1"),
+                  Accept ) ) ];
+        default = Accept;
+      }
+  in
+  match Pascard_legacy_regression.Parse.of_string "program DA\nparams r\naccept\n" with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let p = { p with body = case_body } in
+      (match Pascard.Lower.to_cps p with
+       | Ok _ -> assert_failure "lower accepted the arm-local assignment leak"
+       | Error msg ->
+           (* [Lower.to_cps] runs [Assign.check_program] first: the failure
+              must be the DA diagnostic, not the lower backstop's
+              "PasCard lower: unbound variable". *)
+           assert_bool "lower surfaces the DA diagnostic, not a lower error"
+             (contains_substr msg "definite-assignment"))
+
+(* DEF-H-03: duplicate-declaration diagnostics no longer stop after the
+   first hit — every duplicate occurrence is reported (sets, records,
+   action constructors, case arms). *)
+let test_defect_r1_duplicate_diagnostics_recurse _ =
+  let errors_matching ~needle diags =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
+        && contains_substr d.Cabol_backend.Diagnostic.message needle)
+      diags
+  in
+  let check ~label ~needle ~expected diags =
+    assert_equal
+      ~msg:(label ^ ": every duplicate occurrence reported")
+      ~printer:string_of_int expected
+      (List.length (errors_matching ~needle diags))
+  in
+  (* Duplicate bounded-set type (PASC-P5-E001). *)
+  let dup_sets =
+    Cabol_pascard.Canonical_v2.check_source
+      {|program DupSets;
+params Context
+type ASet = set of PaymentKeyHash max 1;
+type ASet = set of PaymentKeyHash max 1;
+type ASet = set of PaymentKeyHash max 1;
+const a: ASet = set("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3");
+begin
+  accept
+end.|}
+  in
+  check dup_sets ~label:"duplicate bounded-set type"
+    ~needle:"duplicate bounded-set type" ~expected:2;
+  (* Duplicate record type (PASC-P5-E001). *)
+  let dup_records =
+    Cabol_pascard.Canonical_v2.check_source
+      {|program DupRecords;
+params Context
+type D record
+  x: Integer;
+end;
+type D record
+  x: Integer;
+end;
+type D record
+  x: Integer;
+end;
+begin
+  accept
+end.|}
+  in
+  check dup_records ~label:"duplicate record type" ~needle:"duplicate record type"
+    ~expected:2;
+  (* Duplicate action constructors (PASC-P5-E015): three [Claim] spell two
+     duplicate occurrences. *)
+  let dup_constructors =
+    Cabol_pascard.Canonical_v2.check_source
+      {|program DupConstructors;
+params Context
+purpose minting
+type RecoveryAction = (Claim, Claim, Claim, Cancel);
+begin
+  accept
+end.|}
+  in
+  check dup_constructors ~label:"duplicate action constructor"
+    ~needle:"duplicate action constructor" ~expected:2;
+  (* Duplicate case arms (PASC-P5-E021): three [Claim] arms. *)
+  let dup_arms =
+    Cabol_pascard.Canonical_v2.check_source
+      {|program DupArms;
+params Context
+purpose spending
+type RecoveryAction = (Claim, Cancel);
+begin
+  case Context.Redeemer of
+  Claim: begin accept end;
+  Claim: begin accept end;
+  Claim: begin accept end;
+  Cancel: begin accept end
+  end
+end.|}
+  in
+  check dup_arms ~label:"duplicate case arm" ~needle:"duplicate case arm"
+    ~expected:2
+
+(* DEF-H-04: resolve_tag_patterns rewrites tag operands symmetrically —
+   [Ne] comparisons and a tag literal on either side both rewrite to the
+   constructor index, and the other operand is still rewritten. Before the
+   fix [if-ne tag Claim] left [Claim] as an unbound Var and refused. *)
+let test_defect_r1_tag_pattern_ne_and_left_var _ =
+  (* The if is the final statement (its arms are terminal after the parser's
+     trailing-accept ensure): [if-ne tag Refund] rejects the Claim tag and
+     accepts the Refund tag. *)
+  let build ~tag ~lhs ~rhs =
+    Printf.sprintf
+      "program E\nparams ctx\ntype Act variant Claim Refund\nlet tag = %s\n\
+       if-ne %s %s\nreject nr\nelse\naccept\nend-if\n" tag lhs rhs
+  in
+  (* Tag operand on the right of [<>] (the previously supported Eq shape). *)
+  (match Pascard_legacy_regression.Parse.menhir_of_string (build ~tag:"0" ~lhs:"tag" ~rhs:"Refund") with
+   | Error m -> assert_failure ("tag <> Refund should compile: " ^ m)
+   | Ok p ->
+       assert_artifacts_ok ~label:"tag <> Refund compiles"
+         (Pascard.compile_program p);
+       assert_bool "tag=Claim <> Refund is true → reject"
+         (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p)));
+  (* Tag operand on the LEFT of [<>]. *)
+  (match Pascard_legacy_regression.Parse.menhir_of_string (build ~tag:"0" ~lhs:"Refund" ~rhs:"tag") with
+   | Error m -> assert_failure ("Refund <> tag should compile: " ^ m)
+   | Ok p ->
+       assert_artifacts_ok ~label:"Refund <> tag compiles"
+         (Pascard.compile_program p);
+       assert_bool "Refund <> tag=Claim is true → reject"
+         (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p)));
+  (* Value discriminator: the matching tag takes the accept branch. *)
+  match Pascard_legacy_regression.Parse.menhir_of_string (build ~tag:"1" ~lhs:"tag" ~rhs:"Refund") with
+  | Error m -> assert_failure ("tag=1 <> Refund should compile: " ^ m)
+  | Ok p ->
+      assert_bool "tag=Refund <> Refund is false → accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p))
 
 (** PASC-2: pure function + add + call (host + compile). *)
 let test_function_add_call _ =
@@ -11259,6 +11447,10 @@ let suite =
          "parse unknown purpose → Error" >:: test_parse_purpose_unknown;
          "effective_purpose from program / override"
          >:: test_effective_purpose_from_program;
+         "DEF-H-07 effective_purpose source-wins"
+         >:: test_defect_r1_effective_purpose_source_wins;
+         "DEF-H-05 host codec integer range Error"
+         >:: test_defect_r1_host_codec_int_range;
          "fixture require_chain.pascard parse+compile"
          >:: test_fixture_require_chain;
          "fixture purpose_minting.pascard parse+compile"
@@ -11627,6 +11819,9 @@ let suite =
          "m8: all six ScriptInfo variants narrow and gate"
          >:: test_narrowing_all_six_purposes;
          "PASC-2: DA unbound Var" >:: test_definite_assignment_unbound;
+         "DEF-H-02 case arm DA intersection" >:: test_defect_r1_case_da_arm_intersection;
+         "DEF-H-03 duplicate diagnostics recurse" >:: test_defect_r1_duplicate_diagnostics_recurse;
+         "DEF-H-04 tag patterns Ne/left-Var symmetric" >:: test_defect_r1_tag_pattern_ne_and_left_var;
          "PASC-2: DA let binds" >:: test_definite_assignment_let_ok;
          "PASC-2: DA if branch use" >:: test_definite_assignment_if_both_branches;
          "PASC-2: DA function formal" >:: test_definite_assignment_fun_formal;
