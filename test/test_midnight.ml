@@ -65525,9 +65525,43 @@ ENTRY-POINT RUN USING LIMIT-VALUE.
 END CONTRACT PROBE-DYN-UNTIL.
 |}
 
+(* MZK-O R7: the end-to-end unlowered-token path is now exercised by the
+   dyn-if deferral witness (plain dynamic UNTIL lowers since R7); the
+   positive until leg below pins the lowered side. *)
+let dynamic_if_defer_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-DYN-IF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 COUNTER PIC 9 VALUE 0.
+01 ACCUM PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LIMIT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT-VALUE.
+    PERFORM UNTIL COUNTER > LIMIT-VALUE
+        IF COUNTER > 0
+            ADD 1 TO ACCUM
+        END-IF
+        ADD 1 TO COUNTER
+    END-PERFORM.
+    GOBACK RETURNING ACCUM.
+
+END CONTRACT PROBE-DYN-IF.
+|}
+
 let test_midnight_unlowered_tokens_end_to_end _ =
   let program =
-    parse_source ~filename:"dynamic_until_unlowered.cabol" dynamic_until_source
+    parse_source ~filename:"dynamic_if_defer_unlowered.cabol"
+      dynamic_if_defer_source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
@@ -65604,16 +65638,16 @@ let test_midnight_site1_all_plan_ops_matched _ =
       ("display", "draft.display");
     ]
 
-(* MZK-O Item 3: S2/S3 stay DEFER-NAMED (direct-path temp/loop
-   materialization needs a pipeline loop construct + official-subset
-   decisions — not genuinely small; erroring would break the
-   compact-primary workflow). Pin the deferral preconditions: named
-   plan-level code, blocked circuits, encoder gated, compact path
-   unaffected, and no false UNDECLARED-001 on synthesized temps. *)
+(* MZK-O Item 3 (R7 split): the REMAINING S2 subshape (dynamic
+   if/evaluate/matching conditions) stays DEFER-NAMED; plain
+   __perform_* temps lowered in R7. Pin the deferral preconditions on
+   the dyn-if witness: named plan-level code, blocked circuits,
+   encoder gated, compact path unaffected, and no false
+   UNDECLARED-001 on synthesized temps. *)
 
 let test_midnight_s2_dynamic_loop_deferral_pinned _ =
   let program =
-    parse_source ~filename:"dynamic_until_deferred.cabol" dynamic_until_source
+    parse_source ~filename:"dynamic_if_deferred.cabol" dynamic_if_defer_source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal ~msg:"synthesized loop temps are not user references" 0
@@ -65629,6 +65663,41 @@ let test_midnight_s2_dynamic_loop_deferral_pinned _ =
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "compact path still renders loop temps" "__perform_active_"
     compact
+
+(* MZK-O R7 positive leg: plain dynamic UNTIL (the old deferral
+   witness) now lowers end-to-end with no deferral codes, no unlowered
+   tokens, and the encoder ungated. *)
+
+let test_midnight_s2_perform_temps_lower_end_to_end _ =
+  let program =
+    parse_source ~filename:"dynamic_until_lowered.cabol" dynamic_until_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "plan blocks no circuit for lowered loop"
+    {|"emitterBlockedCircuits": []|} plan;
+  assert_not_contains "plan emits no unsupported-shape code"
+    "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE" plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_not_contains "draft emits no unlowered token" ".unlowered"
+    direct_draft;
+  assert_not_contains "draft emits no parametrized fallback"
+    "draft.expr.unsupported." direct_draft;
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "wire ungates the encoder for lowered loop"
+    {|"readyForEncoder": true|} direct_wire_program;
+  assert_not_contains "wire emits no unlowered token" ".unlowered"
+    direct_wire_program;
+  let direct_raw_encoder =
+    Cabol_midnight.Direct_zkir_raw_encoder.render ir
+  in
+  assert_not_contains "encoder emits no parametrized fallback"
+    "encode.unsupported." direct_raw_encoder;
+  let emitter = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_not_contains "emitter emits no parametrized payload kind"
+    {|"payloadKind": "unsupported:|} emitter
 
 let inspect_dynamic_needle_source =
   {|
@@ -69900,6 +69969,8 @@ let midnight_unlowered_token_tests =
     >:: test_midnight_site1_all_plan_ops_matched;
     "MZK-O S2 dynamic loop deferral pinned"
     >:: test_midnight_s2_dynamic_loop_deferral_pinned;
+    "MZK-O R7 S2 perform temps lower end to end"
+    >:: test_midnight_s2_perform_temps_lower_end_to_end;
     "MZK-O S3 inspect no temps at head"
     >:: test_midnight_s3_inspect_no_temps_at_head;
   ]
