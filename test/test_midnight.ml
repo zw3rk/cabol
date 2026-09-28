@@ -64103,6 +64103,52 @@ END CONTRACT WITNESS-SIGNATURE-CONSISTENT.
   assert_equal ~msg:"E-27 consistent signatures keep one declaration"
     [ ("get_value", [], "Bytes<4>") ] declarations
 
+(* DEF-E-28: skippedCount counted only unsupported files WITHOUT errors,
+   so an unreadable/malformed file (Unsupported kind WITH an error) was
+   counted as invalid but not skipped, and
+   supportedCount + skippedFileCount no longer summed to totalFileCount.
+   Skipped now counts by artifact kind regardless of errors. *)
+let test_defect_e28_skipped_counts_include_erroring_unsupported _ =
+  let root = make_temp_dir "cabol_midnight_defect_e28_replay" in
+  let input_dir = Filename.concat root "replays" in
+  Unix.mkdir input_dir 0o755;
+  (* An unsupported file with no errors: well-formed JSON that is simply
+     not a replay artifact. *)
+  write_text_file (Filename.concat input_dir "other.json") {|{"foo":1}|};
+  (* A file that is both unsupported (unparseable) and erroring. *)
+  write_text_file (Filename.concat input_dir "broken.json") "{ not json";
+  let result = Cabol_midnight.Replay_file.replay_path input_dir in
+  let summary = Cabol_midnight.Replay_file.to_yojson result in
+  let summary_text = Yojson.Safe.pretty_to_string summary in
+  assert_contains "E-28 summary reports failed status" {|"status": "failed"|}
+    summary_text;
+  let int_field name = json_int_field name summary in
+  assert_equal ~msg:"E-28 two input files" 2 (int_field "totalFileCount");
+  assert_equal ~msg:"E-28 no supported file" 0 (int_field "supportedCount");
+  assert_equal
+    ~msg:"E-28 skipped counts both unsupported files including the erroring one"
+    2 (int_field "skippedJsonCount");
+  assert_equal ~msg:"E-28 skippedFileCount agrees" 2
+    (int_field "skippedFileCount");
+  assert_equal ~msg:"E-28 unsupportedFileCount agrees" 2
+    (int_field "unsupportedFileCount");
+  assert_equal ~msg:"E-28 the erroring file is still counted invalid" 1
+    (int_field "invalidFileCount");
+  assert_equal
+    ~msg:"E-28 supported plus skipped partitions the total"
+    (int_field "totalFileCount")
+    (int_field "supportedCount" + int_field "skippedFileCount");
+  let broken_row =
+    List.find
+      (fun row ->
+        json_string_field_opt "path" row
+        |> Option.value ~default:""
+        |> String.ends_with ~suffix:"broken.json")
+      (json_list_field "files" summary)
+  in
+  assert_contains "E-28 the broken file row keeps its error"
+    {|"status": "invalid-json"|} (Yojson.Safe.pretty_to_string broken_row)
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -64140,6 +64186,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e26_compact_string_escaping;
     "E-27 witness signature conflict is rejected"
     >:: test_defect_e27_witness_signature_conflict_is_rejected;
+    "E-28 skipped counts include erroring unsupported files"
+    >:: test_defect_e28_skipped_counts_include_erroring_unsupported;
   ]
 
 let suite =

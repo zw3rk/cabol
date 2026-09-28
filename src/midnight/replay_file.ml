@@ -5434,11 +5434,15 @@ let replay_path input_path =
         if file.errors <> [] then count + 1 else count)
       0 results
   in
+  (* DEF-E-28: unsupported files that also carry errors (unreadable or
+     malformed JSON) used to be excluded from skipped_count, so
+     supportedCount + skippedFileCount no longer summed to totalFileCount
+     and the summary under-reported what was skipped. Count by artifact
+     kind regardless of errors; invalidCount still tracks the error side. *)
   let skipped_count =
     List.fold_left
       (fun count file ->
-        if file.artifact_kind = Unsupported && file.errors = [] then count + 1
-        else count)
+        if file.artifact_kind = Unsupported then count + 1 else count)
       0 results
   in
   {
