@@ -90,6 +90,86 @@ type circuit = {
   structural_blockers : string list;
 }
 
+(* MZK-O S2 perf: the dependency walks below run once per deferred
+   instruction during IrSource blocker classification, and each walk
+   re-scanned the instruction list per wire with no memoization. Past a
+   few hundred wires (dynamic PERFORM unrolling) that turns cubic and
+   compiles never finish. Tables are built once per physical circuit and
+   walk results memoized per wire. Wire/circuit records are immutable, so
+   physical identity is a sound cache key; every fresh circuit misses
+   exactly once. Memoized results are exact on acyclic graphs (the
+   [seen] guard never fires, so results are path-independent); on a
+   cyclic graph both the old and new walk terminate with the same
+   false-on-revisit bias. *)
+type dependency_tables = {
+  producers_by_wire : (string, instruction list) Hashtbl.t;
+  consumers_by_wire : (string, instruction list) Hashtbl.t;
+  wires_by_id : (string, wire) Hashtbl.t;
+  depends_on_raw_data_wire : (string, bool) Hashtbl.t;
+  depends_on_raw_data_identity : (string, bool) Hashtbl.t;
+  uint_policy_blockers : (string, string list) Hashtbl.t;
+}
+
+let dependency_tables_cache : (circuit * dependency_tables) option ref =
+  ref None
+
+let dependency_tables (circuit : circuit) =
+  match !dependency_tables_cache with
+  | Some (cached_circuit, tables) when cached_circuit == circuit -> tables
+  | _ ->
+      (* Reverse iteration + cons keeps each bucket in circuit order,
+         matching the old List.filter. *)
+      let producers_by_wire = Hashtbl.create 64 in
+      let consumers_by_wire = Hashtbl.create 64 in
+      List.rev circuit.instructions
+      |> List.iter (fun (instruction : instruction) ->
+             instruction.output_wire_ids
+             |> List.iter (fun wire_id ->
+                    let existing =
+                      Hashtbl.find_opt producers_by_wire wire_id
+                      |> Option.value ~default:[]
+                    in
+                    Hashtbl.replace producers_by_wire wire_id
+                      (instruction :: existing));
+             instruction.input_wire_ids
+             |> List.iter (fun wire_id ->
+                    let existing =
+                      Hashtbl.find_opt consumers_by_wire wire_id
+                      |> Option.value ~default:[]
+                    in
+                    Hashtbl.replace consumers_by_wire wire_id
+                      (instruction :: existing)));
+      let wires_by_id = Hashtbl.create 64 in
+      circuit.wires
+      |> List.iter (fun (wire : wire) ->
+             (* First-wins: matches wire_by_id (List.find_opt) exactly. *)
+             if not (Hashtbl.mem wires_by_id wire.wire_id) then
+               Hashtbl.add wires_by_id wire.wire_id wire);
+      let tables =
+        {
+          producers_by_wire;
+          consumers_by_wire;
+          wires_by_id;
+          depends_on_raw_data_wire = Hashtbl.create 64;
+          depends_on_raw_data_identity = Hashtbl.create 64;
+          uint_policy_blockers = Hashtbl.create 64;
+        }
+      in
+      dependency_tables_cache := Some (circuit, tables);
+      tables
+
+let wire_producers circuit wire_id =
+  Hashtbl.find_opt (dependency_tables circuit).producers_by_wire wire_id
+  |> Option.value ~default:[]
+
+let first_producer_for_wire circuit wire_id =
+  match
+    Hashtbl.find_opt (dependency_tables circuit).producers_by_wire wire_id
+  with
+  | Some (producer :: _) -> Some producer
+  | Some [] | None -> None
+
+
 type model = {
   contract : string option;
   source_encoder_input : string;
@@ -1183,7 +1263,7 @@ let sequential_assignment_target_for_wire instruction wire_id =
 let sequential_internal_assignment_duplicate_output_wire circuit wire_id =
   if boundary_wire_id circuit wire_id then false
   else
-    let producers = instruction_outputs_wire circuit.instructions wire_id in
+    let producers = wire_producers circuit wire_id in
     match producers with
     | [] | [ _ ] -> false
     | _ ->
@@ -2578,9 +2658,8 @@ let vector_typed_wire circuit wire_id =
   | None -> false
 
 let wire_consumers circuit wire_id =
-  circuit.instructions
-  |> List.filter (fun (instruction : instruction) ->
-         List.mem wire_id instruction.input_wire_ids)
+  Hashtbl.find_opt (dependency_tables circuit).consumers_by_wire wire_id
+  |> Option.value ~default:[]
 
 let includes_call_static_vector_receiver instruction receiver_wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
@@ -3047,17 +3126,17 @@ let identity_source_and_output instruction =
   | _ -> None
 
 let fixed_bytes_wire_type_equals circuit wire_id typ =
-  match wire_by_id circuit.wires wire_id with
+  match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
   | Some wire -> wire.typ = Some typ
   | None -> false
 
 let field_typed_wire circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
   | Some wire -> wire.typ = Some "Field"
   | None -> false
 
 let boolean_typed_wire circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
   | Some wire -> wire.typ = Some "Boolean"
   | None -> false
 
@@ -3065,12 +3144,12 @@ let raw_data_wire (wire : wire) =
   wire.typ = Some "Field" && wire.usage = Some "DATA"
 
 let raw_data_wire_id circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
   | Some wire -> raw_data_wire wire
   | None -> false
 
 let native_field_identity_source_wire circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
   | Some wire ->
       wire.typ = Some "Field" && wire.usage = Some "COMPUTATIONAL-X"
   | None -> false
@@ -3081,40 +3160,71 @@ let field_identity_receiver instruction wire_id =
       String.equal identity_type "Field" && String.equal source_wire_id wire_id
   | _ -> false
 
-let wire_producers circuit wire_id =
-  circuit.instructions
-  |> List.filter (fun (instruction : instruction) ->
-         List.mem wire_id instruction.output_wire_ids)
+let wire_by_id_tables tables id = Hashtbl.find_opt tables.wires_by_id id
 
-let rec wire_depends_on_raw_data_wire circuit seen wire_id =
+let raw_data_wire_id_tables tables wire_id =
+  match wire_by_id_tables tables wire_id with
+  | Some wire -> raw_data_wire wire
+  | None -> false
+
+let rec wire_depends_on_raw_data_wire_tables tables seen wire_id =
   if List.mem wire_id seen then false
-  else if raw_data_wire_id circuit wire_id then true
   else
-    let seen = wire_id :: seen in
-    wire_producers circuit wire_id
-    |> List.exists (fun instruction ->
-           List.exists
-             (wire_depends_on_raw_data_wire circuit seen)
-             instruction.input_wire_ids)
+    match Hashtbl.find_opt tables.depends_on_raw_data_wire wire_id with
+    | Some result -> result
+    | None ->
+        let result =
+          if raw_data_wire_id_tables tables wire_id then true
+          else
+            let seen = wire_id :: seen in
+            Hashtbl.find_opt tables.producers_by_wire wire_id
+            |> Option.value ~default:[]
+            |> List.exists (fun instruction ->
+                   List.exists
+                     (wire_depends_on_raw_data_wire_tables tables seen)
+                     instruction.input_wire_ids)
+        in
+        Hashtbl.add tables.depends_on_raw_data_wire wire_id result;
+        result
 
-let raw_data_identity_instruction circuit instruction =
+let wire_depends_on_raw_data_wire circuit seen wire_id =
+  wire_depends_on_raw_data_wire_tables (dependency_tables circuit) seen
+    wire_id
+
+let raw_data_identity_instruction_tables tables instruction =
   match identity_source_and_output instruction with
   | Some (identity_type, source_wire_id, output_wire_id) ->
       String.equal identity_type "Field"
-      && (wire_depends_on_raw_data_wire circuit [] source_wire_id
-         || raw_data_wire_id circuit output_wire_id)
+      && (wire_depends_on_raw_data_wire_tables tables [] source_wire_id
+         || raw_data_wire_id_tables tables output_wire_id)
   | None -> false
 
-let rec wire_depends_on_raw_data_identity circuit seen wire_id =
+let raw_data_identity_instruction circuit instruction =
+  raw_data_identity_instruction_tables (dependency_tables circuit)
+    instruction
+
+let rec wire_depends_on_raw_data_identity_tables tables seen wire_id =
   if List.mem wire_id seen then false
   else
-    let seen = wire_id :: seen in
-    wire_producers circuit wire_id
-    |> List.exists (fun instruction ->
-           raw_data_identity_instruction circuit instruction
-           || List.exists
-                (wire_depends_on_raw_data_identity circuit seen)
-                instruction.input_wire_ids)
+    match Hashtbl.find_opt tables.depends_on_raw_data_identity wire_id with
+    | Some result -> result
+    | None ->
+        let seen = wire_id :: seen in
+        let result =
+          Hashtbl.find_opt tables.producers_by_wire wire_id
+          |> Option.value ~default:[]
+          |> List.exists (fun instruction ->
+                 raw_data_identity_instruction_tables tables instruction
+                 || List.exists
+                      (wire_depends_on_raw_data_identity_tables tables seen)
+                      instruction.input_wire_ids)
+        in
+        Hashtbl.add tables.depends_on_raw_data_identity wire_id result;
+        result
+
+let wire_depends_on_raw_data_identity circuit seen wire_id =
+  wire_depends_on_raw_data_identity_tables (dependency_tables circuit) seen
+    wire_id
 
 let instruction_depends_on_raw_data_identity circuit instruction =
   raw_data_identity_instruction circuit instruction
@@ -3123,23 +3233,24 @@ let instruction_depends_on_raw_data_identity circuit instruction =
        instruction.input_wire_ids
 
 let raw_data_boundary_instruction circuit instruction =
+  let tables = dependency_tables circuit in
   match instruction.opcode with
   | Wire_return ->
       instruction.input_wire_ids
-      |> List.exists (wire_depends_on_raw_data_wire circuit [])
+      |> List.exists (wire_depends_on_raw_data_wire_tables tables [])
   | Wire_assign ->
       let writes_raw_ledger =
         instruction.output_wire_ids
         |> List.exists (fun wire_id ->
                List.mem wire_id circuit.ledger_write_wire_ids
-               && raw_data_wire_id circuit wire_id)
+               && raw_data_wire_id_tables tables wire_id)
       in
       writes_raw_ledger
       || (instruction.input_wire_ids
-         |> List.exists (wire_depends_on_raw_data_wire circuit []))
+         |> List.exists (wire_depends_on_raw_data_wire_tables tables []))
   | _ ->
       instruction.input_wire_ids
-      |> List.exists (wire_depends_on_raw_data_wire circuit [])
+      |> List.exists (wire_depends_on_raw_data_wire_tables tables [])
 
 let field_conditional_branch_receiver circuit instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
@@ -4094,7 +4205,7 @@ let wire_widths ctx circuit wire_id =
   match Hashtbl.find_opt ctx.wire_widths wire_id with
   | Some widths -> Ok widths
   | None -> (
-      match wire_by_id circuit.wires wire_id with
+      match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
       | None -> Error "official-irsource-wire-unresolved"
       | Some wire -> field_byte_widths_for_type wire.typ)
 
@@ -5306,12 +5417,7 @@ let lower_conditional_instruction ctx circuit instruction =
           | Ok condition_index, Ok then_indices, Ok else_indices,
             Ok expected_widths, Ok then_widths, Ok else_widths,
             Ok output_widths ->
-              let instruction_for_output wire_id =
-                List.find_opt
-                  (fun (candidate : instruction) ->
-                    List.mem wire_id candidate.output_wire_ids)
-                  circuit.instructions
-              in
+              let instruction_for_output = first_producer_for_wire circuit in
               let rec constant_bytes seen wire_id typ =
                 if List.mem wire_id seen then
                   Error "official-irsource-conditional-constant-cycle"
@@ -5934,7 +6040,7 @@ let wire_consumers_all_index_access circuit wire_id =
         consumers
 
 let uint_literal_wire_value circuit wire_id =
-  instruction_outputs_wire circuit.instructions wire_id
+  wire_producers circuit wire_id
   |> List.find_map (fun instruction ->
          match (instruction.opcode, instruction.encoder_payload) with
          | Expr_uint_literal, Some payload -> (
@@ -5946,7 +6052,7 @@ let uint_literal_wire_value circuit wire_id =
          | _ -> None)
 
 let uint_literal_wire_digits circuit wire_id =
-  instruction_outputs_wire circuit.instructions wire_id
+  wire_producers circuit wire_id
   |> List.find_map (fun instruction ->
          match (instruction.opcode, instruction.encoder_payload) with
          | Expr_uint_literal, Some payload ->
@@ -5980,7 +6086,7 @@ let binary_subtract_one_index_adapter circuit instruction payload
   && wire_consumers_all_index_access circuit output_wire_id
 
 let index_access_one_based_source_wire circuit index_wire_id =
-  instruction_outputs_wire circuit.instructions index_wire_id
+  wire_producers circuit index_wire_id
   |> List.find_map (fun instruction ->
          match
            ( instruction.opcode,
@@ -6525,14 +6631,11 @@ let emit_bytes_binding ?source_instruction ctx circuit ~binding_kind
       set_wire_byte_constant ctx output_wire_id bytes
 
 let literal_instruction_for_output circuit wire_id =
-  List.find_opt
-    (fun (instruction : instruction) ->
-      List.mem wire_id instruction.output_wire_ids
-      &&
-      match instruction.opcode with
-      | Expr_bytes_literal | Expr_pad_bytes_literal -> true
-      | _ -> false)
-    circuit.instructions
+  wire_producers circuit wire_id
+  |> List.find_opt (fun (instruction : instruction) ->
+         match instruction.opcode with
+         | Expr_bytes_literal | Expr_pad_bytes_literal -> true
+         | _ -> false)
 
 let string_literal_payload_value payload =
   match assoc "literalValue" payload with
@@ -6541,12 +6644,7 @@ let string_literal_payload_value payload =
   | None -> Error "official-irsource-literal-value-missing"
 
 let compile_time_fixed_bytes_for_wire ctx circuit wire_id typ =
-  let instruction_for_output wire_id =
-    List.find_opt
-      (fun (instruction : instruction) ->
-        List.mem wire_id instruction.output_wire_ids)
-      circuit.instructions
-  in
+  let instruction_for_output = first_producer_for_wire circuit in
   let rec resolve seen wire_id typ =
     if List.mem wire_id seen then
       Error "official-irsource-bytes-concat-constant-unsupported"
@@ -9453,9 +9551,7 @@ let branch_working_expression_dependency_wire_ids circuit seed_wire_id =
         if List.mem wire_id seen then loop seen rest
         else
           let producer_inputs =
-            circuit.instructions
-            |> List.find_opt (fun instruction ->
-                   List.mem wire_id instruction.output_wire_ids)
+            first_producer_for_wire circuit wire_id
             |> Option.map (fun instruction -> instruction.input_wire_ids)
             |> Option.value ~default:[]
           in
@@ -10336,22 +10432,39 @@ let uint_arithmetic_policy_instruction_blocker circuit instruction =
       | _ -> None)
   | _ -> None
 
-let rec wire_uint_arithmetic_policy_blockers circuit seen wire_id =
+let rec wire_uint_arithmetic_policy_blockers_tables tables circuit seen
+    wire_id =
   if List.mem wire_id seen then []
   else
-    let seen = wire_id :: seen in
-    wire_producers circuit wire_id
-    |> List.concat_map (fun instruction ->
-           let own =
-             match uint_arithmetic_policy_instruction_blocker circuit instruction with
-             | Some blocker -> [ blocker ]
-             | None -> []
-           in
-           own
-           @ (instruction.input_wire_ids
-             |> List.concat_map
-                  (wire_uint_arithmetic_policy_blockers circuit seen)))
-    |> unique_strings
+    match Hashtbl.find_opt tables.uint_policy_blockers wire_id with
+    | Some blockers -> blockers
+    | None ->
+        let seen = wire_id :: seen in
+        let blockers =
+          Hashtbl.find_opt tables.producers_by_wire wire_id
+          |> Option.value ~default:[]
+          |> List.concat_map (fun instruction ->
+                 let own =
+                   match
+                     uint_arithmetic_policy_instruction_blocker circuit
+                       instruction
+                   with
+                   | Some blocker -> [ blocker ]
+                   | None -> []
+                 in
+                 own
+                 @ (instruction.input_wire_ids
+                   |> List.concat_map
+                        (wire_uint_arithmetic_policy_blockers_tables tables
+                           circuit seen)))
+          |> unique_strings
+        in
+        Hashtbl.add tables.uint_policy_blockers wire_id blockers;
+        blockers
+
+let wire_uint_arithmetic_policy_blockers circuit seen wire_id =
+  wire_uint_arithmetic_policy_blockers_tables (dependency_tables circuit)
+    circuit seen wire_id
 
 let instruction_uint_arithmetic_policy_blockers circuit instruction =
   let own =
@@ -10470,10 +10583,9 @@ let filter_promoted_source_shape_blockers ctx blockers =
               blocker))
 
 let expression_producer_for_wire circuit wire_id =
-  circuit.instructions
+  wire_producers circuit wire_id
   |> List.find_opt (fun instruction ->
-         expression_instruction instruction
-         && List.mem wire_id instruction.output_wire_ids)
+         expression_instruction instruction)
 
 let operation_expression_input_wire_ids circuit instruction =
   let rec collect seen (instruction : instruction) =
@@ -12394,7 +12506,8 @@ let official_ir_source_source_shape_blockers_by_circuit (ir : Midnight_ir.t) =
     ir.Midnight_ir.synthetic_values
     |> List.filter_map (fun value ->
            match value.Midnight_ir.synthetic_kind with
-           | Midnight_ir.OccursIndex -> Some value.Midnight_ir.synthetic_compact_name)
+           | Midnight_ir.OccursIndex -> Some value.Midnight_ir.synthetic_compact_name
+           | Midnight_ir.LoopTemp -> None)
   in
   ir.Midnight_ir.circuits
   |> List.map (fun (circuit : Midnight_ir.circuit) ->
@@ -12419,7 +12532,8 @@ let official_text_json
     |> List.filter_map (fun value ->
            match value.Midnight_ir.synthetic_kind with
            | Midnight_ir.OccursIndex ->
-               Some value.Midnight_ir.synthetic_compact_name)
+               Some value.Midnight_ir.synthetic_compact_name
+           | Midnight_ir.LoopTemp -> None)
   in
   let source_shape_blockers_for_circuit circuit =
     match circuit.compact_name with

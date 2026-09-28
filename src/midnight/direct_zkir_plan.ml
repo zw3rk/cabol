@@ -114,7 +114,7 @@ let uint_literal_json literal =
   | Some value -> `Int value
   | None -> `Intlit literal.literal_text
 
-let synthetic_occurs_index_entries (ir : t) =
+let compute_occurs_index_pairs (ir : t) =
   let seen = Hashtbl.create 16 in
   let add source_name =
     let compact_name = compact_name_of_identifier source_name in
@@ -139,7 +139,8 @@ let synthetic_occurs_index_entries (ir : t) =
     ir.synthetic_values
     |> List.filter_map (fun (value : synthetic_value) ->
            match value.synthetic_kind with
-           | OccursIndex -> add value.synthetic_source_name)
+           | OccursIndex -> add value.synthetic_source_name
+  | LoopTemp -> None)
   in
   declaration_entries @ source_search_entries
 
@@ -237,6 +238,78 @@ let synthetic_occurs_snapshot_entries_for_circuit ir (circuit : circuit) =
            Hashtbl.add seen name ();
            occurs_snapshot_entry_for_name ir name))
 
+(* MZK-O S2/S3: loop/inspect temporaries minted by fresh_loop_temp and
+   registered in ir.synthetic_values with kind LoopTemp. Declared here as
+   working-storage synthetic values so temp references classify as
+   "reference", temp targets get exact types, and type hints propagate
+   from the registered target types. *)
+let compute_loop_temp_entries (ir : t) =
+  (* Counters restart per entry point, so two circuits can mint the same
+     temp name; dedup first-wins to match the table lookup below. A
+     same-name/different-type collision mis-types at worst, which the
+     plan's type-equality checks turn into a named deferral, never a
+     silent lowering. *)
+  let seen = Hashtbl.create 32 in
+  ir.synthetic_values
+  |> List.filter_map (fun (value : synthetic_value) ->
+         match value.synthetic_kind with
+         | LoopTemp
+           when not (Hashtbl.mem seen value.synthetic_compact_name) ->
+             Hashtbl.add seen value.synthetic_compact_name ();
+             Some
+               {
+                 synthetic_entry_source_name = value.synthetic_source_name;
+                 synthetic_entry_compact_name = value.synthetic_compact_name;
+                 synthetic_entry_type = value.synthetic_type;
+                 synthetic_entry_storage =
+                   storage_to_string value.synthetic_storage;
+                 synthetic_entry_kind = "loop-temp";
+               }
+         | LoopTemp | OccursIndex -> None)
+
+(* MZK-O S2/S3 perf: the builders above run in the expression-
+   classification hot loop (expression_type / is_known_value_name) and
+   each rebuild scans the whole synthetic_values list. With hundreds of
+   registered loop temps a fresh rebuild per lookup turns planning
+   quadratic (dynamic VARYING probes never finished). Cache the tables
+   per physical IR; IRs are immutable after lowering, so physical
+   identity is a sound cache key, and every fresh compile misses exactly
+   once. *)
+type synthetic_entry_tables = {
+  occurs_index_pairs : (string * string) list;
+  loop_temp_entries : synthetic_value_entry list;
+  loop_temp_by_compact : (string, synthetic_value_entry) Hashtbl.t;
+}
+
+let synthetic_entry_tables_cache : (t * synthetic_entry_tables) option ref =
+  ref None
+
+let synthetic_entry_tables (ir : t) =
+  match !synthetic_entry_tables_cache with
+  | Some (cached_ir, tables) when cached_ir == ir -> tables
+  | _ ->
+      let loop_temp_entries = compute_loop_temp_entries ir in
+      let loop_temp_by_compact = Hashtbl.create (max 16 (List.length loop_temp_entries)) in
+      loop_temp_entries
+      |> List.iter (fun entry ->
+             Hashtbl.replace loop_temp_by_compact
+               entry.synthetic_entry_compact_name entry);
+      let tables =
+        {
+          occurs_index_pairs = compute_occurs_index_pairs ir;
+          loop_temp_entries;
+          loop_temp_by_compact;
+        }
+      in
+      synthetic_entry_tables_cache := Some (ir, tables);
+      tables
+
+let synthetic_occurs_index_entries ir =
+  (synthetic_entry_tables ir).occurs_index_pairs
+
+let synthetic_loop_temp_entries ir =
+  (synthetic_entry_tables ir).loop_temp_entries
+
 let synthetic_value_entry_by_compact ir name =
   match
     synthetic_occurs_index_entries ir
@@ -244,7 +317,10 @@ let synthetic_value_entry_by_compact ir name =
            String.equal compact_name name)
   with
   | Some entry -> Some (synthetic_occurs_index_value_entry entry)
-  | None -> occurs_snapshot_entry_for_name ir name
+  | None -> (
+      match Hashtbl.find_opt (synthetic_entry_tables ir).loop_temp_by_compact name with
+      | Some entry -> Some entry
+      | None -> occurs_snapshot_entry_for_name ir name)
 
 let is_known_value_name ir name =
   Option.is_some (find_decl_by_compact ir name)
@@ -1671,6 +1747,9 @@ let known_value_names ir circuit =
   |> List.iter (fun (_source_name, compact_name) ->
          Hashtbl.replace names compact_name ());
   synthetic_occurs_snapshot_entries_for_circuit ir circuit
+  |> List.iter (fun entry ->
+         Hashtbl.replace names entry.synthetic_entry_compact_name ());
+  synthetic_loop_temp_entries ir
   |> List.iter (fun entry ->
          Hashtbl.replace names entry.synthetic_entry_compact_name ());
   circuit.public_args
@@ -3353,6 +3432,7 @@ let value_table_json ir (circuit : circuit) =
     (synthetic_occurs_index_entries ir
     |> List.map synthetic_occurs_index_value_entry)
     @ synthetic_occurs_snapshot_entries_for_circuit ir circuit
+    @ synthetic_loop_temp_entries ir
   in
   let synthetic_values =
     let seen = Hashtbl.copy declared_names in
