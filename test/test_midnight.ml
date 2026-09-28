@@ -65004,6 +65004,112 @@ let test_midnight_replay_schema_freeze_semantic_equality _ =
   assert_bool "freeze vector element order is significant"
     (vector_fp [ "1"; "2" ] <> vector_fp [ "2"; "1" ])
 
+(* MZK-J-01 generated replay (test_midnight-driven leg): generate a
+   verified-path bundle through a real compile with the fake verified
+   harness, replay the produced artifact, and assert the frozen machine
+   phase/code/outcome/gate fields — never human text. *)
+let test_midnight_replay_schema_freeze_generated_replay _ =
+  let dir = make_temp_dir "cabol_midnight_freeze_generated" in
+  let serializer = Filename.concat dir "fake-midnight-zkir-serializer" in
+  let proof_tool = Filename.concat dir "fake-midnight-proof-tool" in
+  let runner = Filename.concat dir "fake-midnight-proof-runner" in
+  write_executable serializer Midnight_test_support.serializer_script;
+  write_executable proof_tool Midnight_test_support.proof_tool_script;
+  write_executable runner
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n";
+  let replay_input_path =
+    Filename.concat dir "contract.midnight-replay-input.json"
+  in
+  write_text_file replay_input_path
+    (read_file (freeze_fixture_path "replay.valid.json"));
+  let serializer_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:serializer ~version_arg:"--fake-version" ()
+  in
+  let proof_config =
+    Cabol_midnight.Backend.make_official_proof_tool_config
+      ~command:proof_tool ~version_arg:"--fake-version"
+      ~contract_pin:
+        (Midnight_test_support.verified_official_proof_tool_pin ())
+      ()
+  in
+  let runner_config =
+    Cabol_midnight.Backend.make_official_proof_runner_config
+      ~command:runner ~version_arg:"--fake-version" ~replay_input_path
+      ~contract_verified:false
+      ~contract_pin:
+        (Midnight_test_support.verified_official_proof_runner_pin ())
+      ()
+  in
+  let program =
+    parse_midnight_golden "pure_hash_commitment" "pure_hash_commitment.cabol"
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:
+        (Midnight_test_support.verified_official_serializer_pin ())
+      ~official_serializer_tool_config:serializer_config
+      ~official_proof_tool_config:proof_config
+      ~official_proof_runner_config:runner_config ~output_dir:dir program
+  in
+  assert_bool "freeze generated bundle promotes official success"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let artifact_path =
+    Filename.concat dir
+      Cabol_midnight.Backend.official_proof_runner_replay_artifact_name
+  in
+  let artifact = Yojson.Safe.from_file artifact_path in
+  (* Frozen envelope + machine phase/code/outcome/gate — no human text. *)
+  assert_json_string_path "freeze generated artifact format" [ "format" ]
+    Cabol_midnight.Official_external_contract
+    .proof_runner_replay_artifact_schema_format
+    artifact;
+  assert_json_string_path "freeze generated machine phase"
+    [ "machineStatus"; "phase" ] "verification" artifact;
+  assert_json_string_path "freeze generated machine code"
+    [ "machineStatus"; "code" ]
+    "proof-runner-prove-and-verify-succeeded-verified" artifact;
+  assert_json_string_path "freeze generated machine outcome"
+    [ "machineStatus"; "outcome" ] "success-verified" artifact;
+  assert_json_string_path "freeze generated gate"
+    [ "machineStatus"; "officialSuccessGateStatus" ]
+    "proof-runner-success-trusted" artifact;
+  assert_json_string_path "freeze generated promotion"
+    [ "machineStatus"; "officialSuccessPromotionStatus" ]
+    "promoted-official-direct-zkir" artifact;
+  assert_json_bool_path "freeze generated bundle promotes zkir"
+    [ "officialZkir" ] true artifact;
+  assert_json_string_path "freeze generated verifier status"
+    [ "verifierResult"; "status" ] "accepted" artifact;
+  assert_json_bool_path "freeze generated binding complete"
+    [ "digestBinding"; "complete" ] true artifact;
+  assert_json_string_path "freeze generated runner hook"
+    [ "digestBinding"; "runnerFormatBinding"; "status" ]
+    "runner-format-unpinned" artifact;
+  (* The replay leg resolves the generated bundle by machine validation. *)
+  let replay = Cabol_midnight.Replay_file.replay_path artifact_path in
+  assert_bool "freeze generated bundle replays clean"
+    (not (Cabol_midnight.Replay_file.has_errors replay));
+  let row =
+    match replay.files with
+    | [ file ] -> file
+    | _ -> assert_failure "freeze generated replay has no single file"
+  in
+  assert_equal ~msg:"freeze generated replay has no errors" [] row.errors;
+  assert_equal ~msg:"freeze generated replay status" "valid" row.status
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -65059,6 +65165,8 @@ let midnight_replay_schema_freeze_tests =
     >:: test_midnight_replay_schema_freeze_fixtures;
     "MZK-J-01 semantic equality for proof outputs"
     >:: test_midnight_replay_schema_freeze_semantic_equality;
+    "MZK-J-01 generated replay asserts frozen phase/code"
+    >:: test_midnight_replay_schema_freeze_generated_replay;
   ]
 
 let suite =
