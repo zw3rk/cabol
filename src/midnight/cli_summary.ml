@@ -139,18 +139,25 @@ let manifest_string_list name json =
   | _ -> []
 
 (* Proof circuits come from the backend-computed manifest list when the
-   manifest parses (even when empty: no proof circuits is a truthful
-   answer); only an unparsable manifest falls back to IR circuit names.
-   Statuses are live reads, so fallback rows can only report absence,
-   never invented presence. *)
+   manifest parses (present-but-empty is truthful: no proof circuits);
+   only an unparsable manifest -- or a manifest without the field --
+   falls back to IR circuit names. Statuses are live reads, so
+   fallback rows can only report absence, never invented presence. *)
 let proof_circuit_names result parsed_manifest =
+  let ir_names =
+    lazy
+      (let ir = result.Backend.ir in
+       List.map
+         (fun (circuit : Midnight_ir.circuit) ->
+           circuit.Midnight_ir.compact_name)
+         ir.Midnight_ir.circuits)
+  in
   match parsed_manifest with
-  | Ok manifest -> manifest_string_list "proofCircuits" manifest
-  | Error _ ->
-      let ir = result.Backend.ir in
-      List.map
-        (fun (circuit : Midnight_ir.circuit) -> circuit.Midnight_ir.compact_name)
-        ir.Midnight_ir.circuits
+  | Ok manifest -> (
+      match field "proofCircuits" manifest with
+      | `Null -> Lazy.force ir_names
+      | _ -> manifest_string_list "proofCircuits" manifest)
+  | Error _ -> Lazy.force ir_names
 
 let official_proof_circuit_artifacts result parsed_manifest =
   let output_dir = result.Backend.output_dir in

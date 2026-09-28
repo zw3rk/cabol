@@ -2656,6 +2656,92 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
   assert_json_bool_path "CLI summary map evidence membership semantics unbound"
     [ "membershipProofBound" ] false map_evidence_row
 
+(* MZK-Q Item 2: the CLI summary carries the artifact-staleness shape
+   (same pin pattern as assert_artifact_staleness_summary) and its
+   statuses are live reads: deleting or corrupting an artifact after
+   compile flips the summary without recompiling. *)
+
+let test_midnight_cli_summary_staleness_shape _ =
+  let program = parse_bulletin_board () in
+  let dir = make_temp_dir "cabol_midnight_cli_summary_staleness_test" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "backend result should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let summary = Cabol_midnight.Cli_summary.summary_json result in
+  assert_json_string_path "CLI summary staleness shape format"
+    [ "artifactStalenessSummary"; "format" ]
+    "cabol-midnight-artifact-staleness-summary" summary;
+  assert_json_string_path "CLI summary staleness shape target"
+    [ "artifactStalenessSummary"; "target" ] "MIDNIGHT-ZKIR-V1" summary;
+  assert_json_int_path "CLI summary staleness shape family count"
+    [ "artifactStalenessSummary"; "familyCount" ] 3 summary;
+  assert_json_bool_path "CLI summary staleness shape no confirmed stale"
+    [ "artifactStalenessSummary"; "confirmedStaleArtifactsPresent" ] false
+    summary;
+  assert_json_int_path "CLI summary staleness shape confirmed stale count"
+    [ "artifactStalenessSummary"; "confirmedStaleArtifactCount" ] 0 summary;
+  assert_json_bool_path "CLI summary staleness shape no stale or potential"
+    [ "artifactStalenessSummary"; "staleOrPotentiallyStaleArtifactsPresent" ]
+    false summary;
+  assert_json_string_path "CLI summary staleness shape compact family"
+    [ "artifactStalenessSummary"; "compactManagedArtifacts"; "family" ]
+    "compact-managed-artifacts" summary;
+  assert_json_string_path "CLI summary staleness shape candidate family"
+    [ "artifactStalenessSummary"; "candidateDirectArtifacts"; "family" ]
+    "candidate-direct-artifacts" summary;
+  assert_json_string_path "CLI summary staleness shape candidate detection"
+    [
+      "artifactStalenessSummary";
+      "candidateDirectArtifacts";
+      "staleDetectionStatus";
+    ]
+    "digest-bound-current-content" summary;
+  assert_json_string_path "CLI summary staleness shape official family"
+    [ "artifactStalenessSummary"; "officialDirectArtifacts"; "family" ]
+    "official-direct-artifacts" summary
+
+let test_midnight_cli_summary_reports_stale_state_live _ =
+  let program = parse_bulletin_board () in
+  let dir = make_temp_dir "cabol_midnight_cli_summary_live_stale_test" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "backend result should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let before = Cabol_midnight.Cli_summary.summary_json result in
+  assert_json_bool_path "CLI summary plan present before removal"
+    [ "artifactStatus"; "directZkirPlan"; "present" ] true before;
+  let abi_digest_before =
+    json_path [ "artifactStatus"; "midnightAbi"; "contentDigest" ] before
+  in
+  assert_bool "CLI summary ABI has a digest before corruption"
+    (match abi_digest_before with `String _ -> true | _ -> false);
+  Sys.remove (Filename.concat dir "contract.direct-zkir-plan.json");
+  write_text_file
+    (Filename.concat dir Cabol_midnight.Backend.midnight_abi_artifact_name)
+    "{corrupted-after-compile";
+  let after = Cabol_midnight.Cli_summary.summary_json result in
+  assert_json_bool_path "CLI summary plan absent after removal"
+    [ "artifactStatus"; "directZkirPlan"; "present" ] false after;
+  assert_bool "CLI summary removed plan has null digest"
+    (match json_path [ "artifactStatus"; "directZkirPlan"; "contentDigest" ] after
+     with
+    | `Null -> true
+    | _ -> false);
+  let abi_digest_after =
+    json_path [ "artifactStatus"; "midnightAbi"; "contentDigest" ] after
+  in
+  assert_bool "CLI summary ABI digest changes after corruption"
+    (match (abi_digest_before, abi_digest_after) with
+    | `String before, `String after -> not (String.equal before after)
+    | _ -> false);
+  assert_json_bool_path "CLI summary untouched manifest stays present"
+    [ "artifactStatus"; "manifest"; "present" ] true after
+
 let test_midnight_backend_mode_selection_is_explicit _ =
   let program = parse_pure_hash_commitment () in
   let empty_proof_tool_config =
@@ -70027,6 +70113,10 @@ let suite =
          >:: test_midnight_cli_summary_projects_artifact_navigation;
          "CLI summary projects map lookup evidence"
          >:: test_midnight_cli_summary_projects_map_lookup_evidence;
+         "CLI summary staleness shape"
+         >:: test_midnight_cli_summary_staleness_shape;
+         "CLI summary reports stale state live"
+         >:: test_midnight_cli_summary_reports_stale_state_live;
          "backend mode selection is explicit"
          >:: test_midnight_backend_mode_selection_is_explicit;
          "official direct artifact lifecycle flags stale outputs"
