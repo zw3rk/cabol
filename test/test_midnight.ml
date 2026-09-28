@@ -54374,7 +54374,7 @@ END CONTRACT STRING-POINTER-DYNAMIC-TARGET.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "partial pointer write lands in the zero-padded target"
-    "Bytes[...pad(1, \"\\000\"), ...pad(2, \"AB\"), ...pad(1, \"\\000\")]"
+    "Bytes[...pad(1, \"\\x00\"), ...pad(2, \"AB\"), ...pad(1, \"\\x00\")]"
     compact
 
 let test_midnight_string_pointer_after_runtime_move_lowers_full_width _ =
@@ -62689,7 +62689,7 @@ END CONTRACT UNINITIALIZED-BYTES-WIDTH-DEFECT.
   assert_lowered_without_diagnostics "E-03 uninitialized bytes width" ir;
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "E-03 static model supplies the padded zero default"
-    {|pad(2, "\000\000")|}
+    {|pad(2, "\x00\x00")|}
     compact
 
 (* DEF-E-04: a repeat run without parens counts every repetition. *)
@@ -64219,6 +64219,95 @@ END CONTRACT NESTED-RETURN-NONUNIT.
   assert_contains "E-29 non-unit branch-only return still renders the return"
     "return in_value;" choose_compact
 
+(* DEF-E-30: the compiler emitted contract.midnight-proof-runner-replay.json
+   in every backend mode, but the envelope labels its backend mode and the
+   replay validator only accepts "official-direct-zkir" — so a default-mode
+   compile produced an artifact `cabol replay` always refused with a schema
+   error. The artifact is now emitted only in official-direct mode; the
+   machine summary stays embedded in the manifest and proof index. *)
+let test_defect_e30_replay_artifact_only_when_replay_valid _ =
+  let replay_name =
+    Cabol_midnight.Backend.official_proof_runner_replay_artifact_name
+  in
+  let program = parse_bulletin_board () in
+  (* Default (compact-managed) mode: no replay artifact, and replay over the
+     produced tree no longer trips on the compiler's own output. *)
+  let dir = make_temp_dir "cabol_midnight_defect_e30_default" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "E-30 default compile should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  assert_bool "E-30 default compile emits no replay artifact"
+    (not (Sys.file_exists (Filename.concat dir replay_name)));
+  let manifest =
+    Yojson.Safe.from_string
+      (read_file (Filename.concat dir "contract.midnight-artifacts.json"))
+  in
+  assert_json_bool_path "E-30 manifest reports replay artifact absent"
+    [ "officialDirectProofRunnerReplayArtifactStatus"; "present" ]
+    false manifest;
+  assert_json_string_path "E-30 manifest keeps embedded machine summary"
+    [ "officialDirectProofRunnerMachine"; "artifact" ]
+    replay_name manifest;
+  let replay = Cabol_midnight.Replay_file.replay_path dir in
+  let replay_text =
+    Yojson.Safe.to_string (Cabol_midnight.Replay_file.to_yojson replay)
+  in
+  assert_not_contains "E-30 replay over default tree has no backendMode refusal"
+    "backendMode" replay_text;
+  assert_bool "E-30 replay over default tree is consistent"
+    (not (Cabol_midnight.Replay_file.has_errors replay));
+  (* Experimental-direct-handoff mode: likewise no replay artifact. *)
+  let experimental_dir =
+    make_temp_dir "cabol_midnight_defect_e30_experimental"
+  in
+  let experimental_result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~backend_mode:Cabol_midnight.Backend.Experimental_direct_handoff
+      ~output_dir:experimental_dir program
+  in
+  assert_bool "E-30 experimental compile should not have errors"
+    (not (Cabol_midnight.Backend.has_errors experimental_result));
+  assert_bool "E-30 experimental compile emits no replay artifact"
+    (not (Sys.file_exists (Filename.concat experimental_dir replay_name)));
+  (* A stale bundle from an earlier official-mode compile into the same
+     directory is removed, so replay never validates leftover content. *)
+  let stale_dir = make_temp_dir "cabol_midnight_defect_e30_stale" in
+  write_text_file
+    (Filename.concat stale_dir replay_name)
+    {|{"format": "cabol-official-proof-runner-replay-artifact"}|};
+  let stale_result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:stale_dir program
+  in
+  assert_bool "E-30 recompile over stale bundle should not have errors"
+    (not (Cabol_midnight.Backend.has_errors stale_result));
+  assert_bool "E-30 default compile removes a stale replay bundle"
+    (not (Sys.file_exists (Filename.concat stale_dir replay_name)));
+  (* Official-direct mode (via API): the artifact is still emitted and the
+     replay validation path for it is unchanged. *)
+  let official_dir = make_temp_dir "cabol_midnight_defect_e30_official" in
+  let _official_result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~output_dir:official_dir program
+  in
+  let official_replay_file = Filename.concat official_dir replay_name in
+  assert_bool "E-30 official compile still emits the replay artifact"
+    (Sys.file_exists official_replay_file);
+  let official_replay_artifact =
+    Yojson.Safe.from_string (read_file official_replay_file)
+  in
+  assert_json_string_path "E-30 official replay artifact labels its mode"
+    [ "backendMode" ] "official-direct-zkir" official_replay_artifact;
+  let official_replay =
+    Cabol_midnight.Replay_file.replay_path official_replay_file
+  in
+  assert_bool "E-30 official replay artifact still validates"
+    (not (Cabol_midnight.Replay_file.has_errors official_replay))
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -64260,6 +64349,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e28_skipped_counts_include_erroring_unsupported;
     "E-29 nested exit is detected"
     >:: test_defect_e29_nested_exit_is_detected;
+    "E-30 replay artifact only when replay-valid"
+    >:: test_defect_e30_replay_artifact_only_when_replay_valid;
   ]
 
 let suite =
