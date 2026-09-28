@@ -66066,10 +66066,381 @@ let test_midnight_failure_surface_inventory_closed _ =
       "comparison-terminal-states";
     ]
 
+let test_midnight_mzk_n_diagnostics_machine_rows _ =
+  let program =
+    parse_source ~filename:"missing_disclosure.cabol" missing_disclosure_source
+  in
+  let dir = make_temp_dir "cabol_midnight_mzk_n_machine_rows" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~output_dir:dir program
+  in
+  assert_bool "machine-rows probe has errors"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" result.diagnostics;
+  let diagnostics_json =
+    read_file (Filename.concat dir "diagnostics.json") |> Yojson.Safe.from_string
+  in
+  let rows = json_list_field "machineDiagnostics" diagnostics_json in
+  assert_json_int_path "diagnostics machine row count"
+    [ "machineDiagnosticCount" ] 1 diagnostics_json;
+  let row = only_json "diagnostics single machine row" rows in
+  assert_json_string_path "diagnostics row target" [ "target" ]
+    "MIDNIGHT-ZKIR-V1" row;
+  assert_json_string_path "diagnostics row phase" [ "phase" ] "compile" row;
+  assert_json_string_path "diagnostics row failure phase" [ "failurePhase" ]
+    "compile" row;
+  assert_json_string_path "diagnostics row layer" [ "layer" ]
+    "midnight-diagnostics" row;
+  assert_json_string_path "diagnostics row severity" [ "severity" ] "error" row;
+  assert_json_string_path "diagnostics row code" [ "code" ]
+    "MIDNIGHT-DISCLOSURE-001" row;
+  assert_json_string_path "diagnostics row location kind" [ "locationKind" ]
+    "source" row;
+  assert_json_string_path "diagnostics row artifact path"
+    [ "location"; "artifactPath" ] "diagnostics.json" row;
+  assert_json_string_path "diagnostics row redaction" [ "redactionStatus" ]
+    "public-metadata-only" row;
+  assert_bool "diagnostics row keeps source location"
+    (match json_field "sourceLocation" row with `Assoc _ -> true | _ -> false);
+  assert_bool "diagnostics row keeps human message"
+    (match json_field "humanMessage" row with
+    | `String message -> String.trim message <> ""
+    | _ -> false);
+  let codes =
+    List.filter_map
+      (fun row -> json_string_field_opt "code" row)
+      rows
+  in
+  assert_bool "info toolchain skip is not a machine row"
+    (not (List.mem "MIDNIGHT-TOOLCHAIN-SKIPPED" codes))
+
+let test_midnight_mzk_n_witness_003 _ =
+  let program = parse_bulletin_board () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let phased =
+    Cabol_midnight.Input_adapter.validate_witness_return_with_phase ir
+      ~callback_name:"NO-SUCH-CALLBACK" Cabol_midnight.Input_adapter.Unit
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Proof_setup
+    "MIDNIGHT-WITNESS-003" phased;
+  let rows =
+    List.map Cabol_midnight.Input_adapter.phased_diagnostic_to_yojson phased
+  in
+  let row = only_json "witness-003 single machine row" rows in
+  assert_json_string_path "witness-003 code" [ "diagnostic"; "code" ]
+    "MIDNIGHT-WITNESS-003" row;
+  assert_json_string_path "witness-003 phase" [ "phase" ] "proof-setup" row
+
+let test_midnight_mzk_n_cli_summary_machine_paths _ =
+  let program = parse_pure_hash_commitment () in
+  let dir = make_temp_dir "cabol_midnight_mzk_n_cli_summary" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~output_dir:dir program
+  in
+  let summary = Cabol_midnight.Cli_summary.summary_json result in
+  assert_json_string_path "summary format" [ "format" ]
+    "cabol-midnight-cli-summary" summary;
+  assert_json_int_path "summary version" [ "version" ] 1 summary;
+  assert_json_string_path "summary target" [ "target" ] "MIDNIGHT-ZKIR-V1"
+    summary;
+  assert_json_string_path "summary output dir" [ "outputDir" ] dir summary;
+  assert_json_string_path "summary machine summary field"
+    [ "officialDirectProofRunnerReplay"; "machineSummaryField" ]
+    "officialDirectProofRunnerMachine" summary;
+  assert_json_string_path "summary machine status path"
+    [ "artifactNavigation"; "machineStatusPath" ]
+    "officialDirectProofRunnerMachine.machineStatus" summary;
+  let corrupt = { result with Cabol_midnight.Backend.artifact_manifest = "{invalid" } in
+  let corrupt_summary = Cabol_midnight.Cli_summary.summary_json corrupt in
+  assert_json_string_path "corrupt summary format" [ "format" ]
+    "cabol-midnight-cli-summary" corrupt_summary;
+  assert_json_string_path "corrupt summary status" [ "manifestParseStatus" ]
+    "invalid-json" corrupt_summary;
+  assert_bool "corrupt summary keeps parse error"
+    (match json_field "manifestParseError" corrupt_summary with
+    | `String message -> String.trim message <> ""
+    | _ -> false)
+
+let test_midnight_mzk_n_toolchain_missing _ =
+  (* PATH is always set, so narrowing it restores exactly (OUnit rejects
+     env changes across a test, and OCaml has no unsetenv for the
+     CABOL_* vars). Skip when ambient toolchain overrides are set. *)
+  skip_if
+    (List.exists
+       (fun name -> Sys.getenv_opt name <> None)
+       [
+         "CABOL_MIDNIGHT_COMPACT";
+         "CABOL_MIDNIGHT_COMPACTC";
+         "CABOL_MIDNIGHT_SKIP_COMPACT";
+       ])
+    "ambient compact toolchain overrides are set";
+  let empty_dir = make_temp_dir "cabol_midnight_mzk_n_empty_path" in
+  let saved_path = Sys.getenv "PATH" in
+  Fun.protect
+    ~finally:(fun () -> Unix.putenv "PATH" saved_path)
+    (fun () ->
+      Unix.putenv "PATH" empty_dir;
+      let report =
+        Cabol_midnight.Backend.run_toolchain ~compact_tool:None
+          ~compactc_tool:None ~compact_file:"missing.compact"
+          ~output_dir:empty_dir ~proof_circuits:[ "commit" ]
+          ~contract_info_names:[ "MISSING" ]
+      in
+      assert_json_string_path "missing toolchain status" [ "status" ] "missing"
+        report.Cabol_midnight.Backend.manifest;
+      (match report.Cabol_midnight.Backend.diagnostic with
+      | None -> assert_failure "missing toolchain keeps a diagnostic"
+      | Some diagnostic ->
+          assert_equal ~msg:"missing toolchain diagnostic code"
+            "MIDNIGHT-TOOLCHAIN-MISSING"
+            diagnostic.Cabol_midnight.Midnight_ir.code;
+          assert_equal ~msg:"missing toolchain diagnostic is a warning"
+            Cabol_midnight.Midnight_ir.Warning
+            diagnostic.Cabol_midnight.Midnight_ir.severity;
+          assert_equal ~msg:"missing toolchain maps to external-tool phase"
+            "external-tool"
+            (Cabol_midnight.Backend.diagnostic_machine_phase diagnostic)))
+
 let midnight_failure_surface_inventory_tests =
   [
     "MZK-N failure surface inventory is closed"
     >:: test_midnight_failure_surface_inventory_closed;
+  ]
+
+let test_midnight_mzk_n_disclosure_002 _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSURE-NON-LEDGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LOCAL-VAL PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 1 TO LOCAL-VAL WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSURE-NON-LEDGER.
+|}
+  in
+  let program = parse_source ~filename:"disclosure_non_ledger.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-002" ir.diagnostics
+
+let test_midnight_mzk_n_perform_003 _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-THRU-REVERSED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM SECOND-STEP THRU FIRST-STEP.
+    EXIT-CIRCUIT.
+
+FIRST-STEP.
+    MOVE 1 TO CURRENT-COUNT WITH DISCLOSURE.
+
+SECOND-STEP.
+    MOVE 2 TO CURRENT-COUNT WITH DISCLOSURE.
+
+END CONTRACT PERFORM-THRU-REVERSED.
+|}
+  in
+  let program = parse_source ~filename:"perform_thru_reversed.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-003" ir.diagnostics
+
+let test_midnight_mzk_n_unstring_001 _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-NON-BYTES-SOURCE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 COUNT-V PIC 9 VALUE 12.
+01 D1 PIC X(1).
+01 T1 PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    UNSTRING COUNT-V DELIMITED BY D1 INTO T1 END-UNSTRING.
+    GOBACK RETURNING T1.
+
+END CONTRACT UNSTRING-NON-BYTES-SOURCE.
+|}
+  in
+  let program = parse_source ~filename:"unstring_non_bytes_source.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-UNSTRING-001" ir.diagnostics
+
+let test_midnight_mzk_n_string_002 _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-GROUP-SOURCE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 GRP.
+   05 PART-A PIC X(2).
+   05 PART-B PIC X(2).
+01 TGT PIC X(8).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING GRP DELIMITED BY SIZE INTO TGT END-STRING.
+    GOBACK RETURNING TGT.
+
+END CONTRACT STRING-GROUP-SOURCE.
+|}
+  in
+  let program = parse_source ~filename:"string_group_source.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-STRING-002" ir.diagnostics
+
+let test_midnight_mzk_n_search_002 _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-LINKAGE-NO-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 LINK-TBLS.
+   05 LNUMS PIC 9 OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LNUMS.
+    SEARCH LNUMS VARYING LIDX
+        WHEN LNUMS(LIDX) = 5
+            MOVE 1 TO OUT-VALUE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-LINKAGE-NO-VALUES.
+|}
+  in
+  let program =
+    parse_source ~filename:"search_linkage_no_values.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SEARCH-002" ir.diagnostics
+
+let test_midnight_mzk_n_array_001 _ =
+  (* OCCURS with an unmaterializable VALUE (wrong-width literal): no
+     occurrence has a static local value. *)
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ARRAY-BAD-VALUE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 CODES PIC X(2) OCCURS 3 TIMES VALUE "TOOLONG".
+01 OUT-V PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE CODES(1) TO OUT-V.
+    GOBACK RETURNING OUT-V.
+
+END CONTRACT ARRAY-BAD-VALUE.
+|}
+  in
+  let program = parse_source ~filename:"array_bad_value.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+
+let test_midnight_mzk_n_size_002 _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-COMBINATION-CAP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SRC-A PIC X(10).
+01 SRC-B PIC X(10).
+01 SRC-C PIC X(10).
+01 TGT PIC X(40).
+01 PTR PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 DVAR PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DVAR.
+    STRING SRC-A DELIMITED BY DVAR
+           SRC-B DELIMITED BY DVAR
+           SRC-C DELIMITED BY DVAR
+        INTO TGT
+        WITH POINTER PTR
+    END-STRING.
+    GOBACK RETURNING TGT.
+
+END CONTRACT STRING-COMBINATION-CAP.
+|}
+  in
+  let program = parse_source ~filename:"string_combination_cap.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-002" ir.diagnostics
+
+let midnight_mzk_n_machine_schema_tests =
+  [
+    "MZK-N diagnostics machine rows by JSON path"
+    >:: test_midnight_mzk_n_diagnostics_machine_rows;
+    "MZK-N witness-003 unknown callback" >:: test_midnight_mzk_n_witness_003;
+    "MZK-N cli summary machine paths"
+    >:: test_midnight_mzk_n_cli_summary_machine_paths;
+    "MZK-N toolchain missing hermetic" >:: test_midnight_mzk_n_toolchain_missing;
+    "MZK-N disclosure-002 non-ledger" >:: test_midnight_mzk_n_disclosure_002;
+    "MZK-N perform-003 reversed thru" >:: test_midnight_mzk_n_perform_003;
+    "MZK-N unstring-001 non-bytes source" >:: test_midnight_mzk_n_unstring_001;
+    "MZK-N string-002 unknown width" >:: test_midnight_mzk_n_string_002;
+    "MZK-N search-002 unmaterialized" >:: test_midnight_mzk_n_search_002;
+    "MZK-N array-001 dynamic no values" >:: test_midnight_mzk_n_array_001;
+    "MZK-N size-002 combination cap" >:: test_midnight_mzk_n_size_002;
   ]
 
 let midnight_undeclared_reference_tests =
@@ -66140,6 +66511,8 @@ let suite =
          >::: midnight_map_blocked_state_tests;
          "machine failure surface inventory (MZK-N)"
          >::: midnight_failure_surface_inventory_tests;
+         "machine failure schema pins (MZK-N)"
+         >::: midnight_mzk_n_machine_schema_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
