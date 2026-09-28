@@ -67545,6 +67545,93 @@ let test_midnight_mzk_n_candidate_inputs _ =
     (List.mem "candidate-input-serializer-contract-not-pinned"
        pin_report.Cabol_midnight.Backend.candidate_input_failures)
 
+let test_midnight_mzk_n_promotion_failures _ =
+  let promote ~label ~circuits ~validation setup =
+    let dir = make_temp_dir ("cabol_midnight_mzk_n_promote_" ^ label) in
+    setup dir;
+    let official_text =
+      `Assoc
+        [ ("officialIrSourceJsonCandidateCircuits", `List (List.map (fun c -> `String c) circuits)) ]
+    in
+    Cabol_midnight.Backend.official_serializer_promote_validated_ir_source
+      ~requested_official:true ~output_dir:dir
+      ~external_validation:validation official_text
+  in
+  let validation_ok =
+    `Assoc
+      [
+        ("externalValidationSucceeded", `Bool true);
+        ("invoked", `Bool true);
+        ("failures", `List []);
+      ]
+  in
+  let validation_failed =
+    `Assoc
+      [
+        ("externalValidationSucceeded", `Bool false);
+        ("invoked", `Bool true);
+        ("failures", `List [ `String "external-check-failed" ]);
+      ]
+  in
+  let rec mkdir_p path =
+    if not (Sys.file_exists path) then (
+      mkdir_p (Filename.dirname path);
+      Unix.mkdir path 0o755)
+  in
+  let check label promotion expected_status expected_code =
+    assert_bool (label ^ " did not succeed")
+      (not promotion.Cabol_midnight.Backend.promotion_succeeded);
+    assert_equal ~msg:(label ^ " status") expected_status
+      promotion.Cabol_midnight.Backend.promotion_status;
+    assert_bool (label ^ " names " ^ expected_code)
+      (List.exists
+         (fun failure -> String.starts_with ~prefix:expected_code failure)
+         promotion.Cabol_midnight.Backend.promotion_failures)
+  in
+  check "no-candidate-circuits"
+    (promote ~label:"no_circuits" ~circuits:[] ~validation:validation_ok
+       (fun _ -> ()))
+    "promotion-failed"
+    "official-irsource-promotion-no-candidate-circuits";
+  check "external-validation-not-succeeded"
+    (promote ~label:"external_failed" ~circuits:[ "commit" ]
+       ~validation:validation_failed (fun _ -> ()))
+    "external-validation-not-succeeded"
+    "official-irsource-promotion-external-validation-not-succeeded";
+  check "missing-candidate"
+    (promote ~label:"missing_candidate" ~circuits:[ "commit" ]
+       ~validation:validation_ok (fun _ -> ()))
+    "promotion-failed"
+    "official-irsource-promotion-missing-candidate";
+  let candidate_rel =
+    Cabol_midnight.Backend.official_ir_source_candidate_path "commit"
+  in
+  check "missing-candidate-map"
+    (promote ~label:"missing_map" ~circuits:[ "commit" ]
+       ~validation:validation_ok (fun dir ->
+           let full = Filename.concat dir candidate_rel in
+           mkdir_p (Filename.dirname full);
+           write_text_file full "candidate\n"))
+    "promotion-failed"
+    "official-irsource-promotion-missing-candidate-map";
+  let zkir_rel = Cabol_midnight.Backend.official_direct_artifact_path "commit" "zkir" in
+  check "destination-exists"
+    (promote ~label:"dest_exists" ~circuits:[ "commit" ]
+       ~validation:validation_ok (fun dir ->
+           let src = Filename.concat dir candidate_rel in
+           mkdir_p (Filename.dirname src);
+           write_text_file src "candidate\n";
+           let map_rel =
+             Cabol_midnight.Backend.official_ir_source_candidate_map_path
+               "commit"
+           in
+           write_text_file (Filename.concat dir map_rel) "map\n";
+           let dest = Filename.concat dir zkir_rel in
+           mkdir_p (Filename.dirname dest);
+           write_text_file dest "already-promoted\n"))
+    "promotion-failed"
+    "official-irsource-promotion-destination-exists"
+
 let midnight_mzk_n_tool_lifecycle_tests =
   [
     "MZK-N proof tool lifecycle failures"
@@ -67554,6 +67641,8 @@ let midnight_mzk_n_tool_lifecycle_tests =
     "MZK-N proof tool text not promoted"
     >:: test_midnight_mzk_n_proof_tool_not_promoted;
     "MZK-N serializer candidate inputs" >:: test_midnight_mzk_n_candidate_inputs;
+    "MZK-N IR source promotion failures"
+    >:: test_midnight_mzk_n_promotion_failures;
   ]
 
 let midnight_mzk_n_replay_tests =
