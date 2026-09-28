@@ -1,0 +1,84 @@
+# LIMITATIONS — CU-087-utxo-indexer
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- validation_logic (source :40,:117, caller-supplied fn) not rendered - no user-defined functions (CBL-25); CU-086 validator_function treatment
+- outputs[out1] existence (:39,:114) not rendered - no by-index output access in the shipped probe registry (CU-061 recorded the same gap)
+- i == in1 position match (:38) not rendered - needs input enumeration; same CU-061 gap
+- one_to_one_with_redeemer (:68-132) not rendered: redeemer filtering by stake credential (:81-100), qualifying-redeemer-per-pair count (:109), inputs[in1] credential expect (:113-116) - dropped alternative disclosed (CBL-29)
+- indices parameter relocated to the redeemer (deviation from CBL-30(3) datum default; disclosed - action payload, the repo example's own carrier)
+- spending_script_hash instantiated as WS-OWN-HASH VALUE SPACES placeholder; unresolved -> census 0, only empty-index/zero-input tx accepts (disclosed)
+- source's single combined guard (i==in1 && in1>in0 && out1>out0, one message) restated as its two conjuncts sharing the source's literal; position conjunct gapped
+- pair int fields assumed Data Integer via data-constr-field-int (runtime error otherwise) - matches source Pair<Int,Int>
+- non-list redeemer root rejected implicitly (nil-tag check + HEAD-LIST runtime error), no explicit top-level tag check - CU-213 idiom
+
+Lane uncertainties for the reviewer: Parse not run: the ask forbids parsers/builds (controller verifies). Locked-surface forms used are all attested (LOCK, FC03/CU-011/CU-061/CU-213/CU-010/CU-050/CU-136/CU-040), but two spellings are flagged in-banner as grammar-legal yet not canonical-set-exercised: the variable-census PERFORM VARYING bound and MOVE REDEEMER TO WS-PAIRS. Probe semantics (census counts ScriptCredential inputs at a hash) rest on transform.ml docstrings, the CU-040-F-1 basis CU-011 records. Sibling karda cell renders both helpers; cabol renders helper 1 only (helper 2 needs redeemer-list traversal/by-index input access, absent from the shipped CALL registry) - per-language capability difference for controller reconciliation. As shipped (placeholder unresolved) only the empty-index/zero-census transaction accepts.
+
+## pascard
+
+- No library/module form (PAS-15(1)): the two helper functions cannot ship as callables; rendered as one entry program, modular structure dropped.
+- No function declarations or higher-order values (PAS-15(7)): validation_logic and the spend_redeemer_coercer/stake_credential_extractor callbacks are undeclarable; their per-pair policy legs dropped.
+- No loops, collection iteration, or tx inputs/outputs/redeemers accessor (PAS-15(6)): the per-input walk and list.at positional lookups (source :26-53, :101-129) dropped.
+- No address/credential read or equality (only >= comparison evidenced, PAS-15(11)): payment_credential == Script(spending_script_hash) (:34) and stake-credential equality (:91, :115-116) dropped.
+- No ScriptPurpose inspection: the Spend(_)-only redeemer filter (:87) dropped.
+- No Option/Some partial lookups (PAS-15(8)): expect Some(x) = list.at(i) (:39, :113-114) dropped.
+- No arithmetic/equality/boolean operator surface (PAS-15(11)): i+1, ==, && ascending-index discipline (:38, :112) dropped.
+- Generic Pairs<Int,Int> index-plan parameter and generic type parameter a undeclarable (PAS-15(9), PAS-04); source declares no datum/redeemer, so PAS-21(3) relocation has nothing to relocate.
+- Posture: bare accept fails OPEN where both helpers reject; net acceptance strictly weaker (strict superset) vs any consumer spending validator; no acceptance relation vs the module itself; review sets posture (PAS-19).
+- All five source abort messages dropped — no reject channel exists (PAS-15(4)).
+- Parse gate not run by this lane (forbidden); controller owns parse verification.
+- No semantic-equivalence claim made or testable; fidelity limited to purpose preservation and documented policy.
+
+Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids builds/parsers; the controller owns `dune exec pascard -- parse`; the shell-4 clause order is byte-identical to parse-verified precedents CU-084:48-54 and CU-086:51-57. Purpose attribution: the module declares no validator; `purpose: spending` follows the helpers' documented use ("performing spending validation", Spend-redeemer traversal) and the CU-084/CU-086 precedent; the AdaBasic sibling artifact (landed mid-task, same subject and precedent) confirms PAS-20 cross-language consistency so far. A reviewer could instead read the row as contract-free under PAS-20, but the helpers' spending role is the module's only on-chain content. Reviewer queued; final posture (documented fail-open vs another rung) is the senior review's call per PAS-19.
+
+## adabasic
+
+- Whole policy inexpressible: no iteration or fold on the locked surface (ABA-13) - the input/index walk that is the pattern's core is unrenderable.
+- No list values, indexed lookup (list.at), or list destructuring - the expect-Some lookups at paired indices (:39, :113-114) are unspellable.
+- Functions and higher-order callbacks (validation_logic, spend_redeemer_coercer_and_stake_credential_extractor) are gaps (ABA-20) - the delegated per-UTxO policy is unrepresentable.
+- No context projection for inputs, outputs, addresses, payment credentials, script purposes, or redeemers - sanctioned context is Ctx.Signers/Ctx.ValidityStart only (ABA-08).
+- ScriptHash values and Script(...) credential construction have no AdaBasic construct; script-hash constants have no sanctioned literal spelling (FAM-2 open decision, ABA-16).
+- Redeemer access limited to bare SELECT CASE REDEEMER selection (ABA-12/ABA-20) - the Spend-purpose test and Data coercion of variant two are unspellable.
+- Pairs<Int,Int> and Pairs<ScriptPurpose,Redeemer> types and the generic parameter a are unexpressible (ABA-20).
+- Posture: fail-closed reject-all (ABA-22(b)); net acceptance relation: strictly stronger (accepts no transactions) than any validator embedding either source helper.
+- No USES/DIM: source defines no datum schema (datum-agnostic helpers); a stand-in module would fabricate a construct (ABA-03), CU-084/CU-086 same-repo precedent.
+- purpose: spending is a disclosed row-subject decision (source library declares no validator); the withdraw-0 rewarding coupling of variant two is disclosed in comments, never swapped.
+- Subject choice (ABA-23): rendered the spending-validator integration point the helpers document; the row contains no separate alternative on-chain subject.
+- Parse route not run by this lane (ask forbids parsers/compilers); accepted-pending-route per A5/A6 - controller verifies.
+
+Lane uncertainties for the reviewer: Lane id written verbatim as the ask pins it (w4-cu-0087-adabasic); ABA-24(2) prescribes wave-<unit-slug>-adabasic - flagged for controller normalization (CU-086 had the same tension). The purpose token is a disclosed row-subject decision, not a read-off: the library declares no validator; sibling-language lanes may justify minting or rewarding readings differently - controller reconciles per ABA-23. Parse route NOT run (ask forbids parsers/compilers); accepted-pending-route per A5/A6 rests on controller verification at the campaign base. All cited source line numbers were checked against the read source file. No escalation needed; hash verification passed first try.
+
+## karda
+
+- No-export posture: no entry registered (source declares no validator/datum; a spendingValidator registration would fabricate an entry and a required-Just datum, KRD-15(3), CU-084/CU-086 same-repo disposition), so the artifact accepts nothing and rejects nothing — against the source module neither weaker nor stronger as a policy (relation stated in the artifact)
+- The fold walk (list_extra.foldl4, four accumulators + CPS return, source:26-32,101-107) is inexpressible — no loops, folds, or early return on the locked surface (control flow is guard-clause require, KRD-07); kept as contract comments, not code
+- Transaction inputs/outputs and payment-credential equality against Script(spending_script_hash) (source:25,34,113-116) — no sanctioned TxInfo view exposes inputs, output addresses, or credentials (KRD-15(5)-(6)); kept as contract
+- Positional list.at + expect Some lookups (source:39,113-114) are unattested on the locked surface; kept as contract
+- Redeemer-map traversal, Spend(_) purpose dispatch, and stake-credential equality (source:79-99) — redeemer inspection is pre-lock-route-only (KRD-15(6)); kept as contract
+- Higher-order callbacks validation_logic and the coercer returning (a, Credential) (source:23,75-77) — function-valued parameters, tuples, generics (Pairs<Int,Int>) and Data are outside the locked set; kept as contract
+- fail @"..." aborts and the leftover emptiness checks (source:36,43,46,54,109,120,124,130) — no fail form exists and no list count is sanctioned; kept as contract
+- Parameter relocation (recorded deviation): the five indices and the position counter arrive by parameter in the two projections, as in CU-084's amounts and CU-089's resolved bounds — they are produced by the inexpressible fold, so the projections state the per-pair decision, not the walk
+- spending_script_hash and stake_script_hash parameters have no declarable form here: no identity-literal spelling (KRD-12, open decision) and no datum-module constrType record to relocate into (source declares no datum, KRD-19(3)); carried by contract comments only
+- Library plumbing imports (aiken/collection/list, aiken/crypto, aiken_scott_utils, cardano/address, cardano/transaction) are untranslated — they are not policy
+- Syntax route not run (barred by the lane ask; controller verifies); artifact is offered as accepted-pending-route per A6
+
+Lane uncertainties for the reviewer: aiken_scott_utils (keyan-m/aiken-scott-utils v1.4.0, pinned in the source's aiken.lock) is not vendored in the corpus checkout, so foldl4's accumulator timing is derived from the source's own callback (i seeded 0, source:31; next_i=i+1 advanced in both branches, source:33,41,50), making i the current input's position in the inputs list; if foldl4 increments before each call the position leg shifts one tick — flagged for the reviewer, not resolved here. Scalar & is attested on the pre-lock FC route (FC01-FC06 karda) but no locked-form artifact chains three conjuncts (locked kernels CU-084/CU-089 used single comparisons). The syntax route (dune exec karda -- check) was NOT run — barred by this lane's ask (no parsers/compilers; controller verifies per A6 accepted-pending-route; the style guide records the base route rejects locked forms anyway). Sibling postures differ per language: abas fail-closed REJECT (strictly stronger), pascard bare-accept (strictly weaker); karda took the CU-086 no-export posture.
+
+## cardalog
+
+- Whole body of both source helpers is below the locked expressive subset: transaction-level inputs/outputs/redeemers enumeration with positional list.at access (source :39,:113-114) has no attested locked-surface relation — not rendered (CLG-15).
+- Payment-credential equality Script(spending_script_hash) (source :25,:34) and the per-spent-input credential expect (:115-116) read address internals with no attested relation — not rendered.
+- ScriptPurpose Spend(_) filtering with stake-credential matching (source :80-98) has no redeemer-access relation on the locked surface — not rendered.
+- Higher-order validation_logic and spend_redeemer_coercer_and_stake_credential_extractor callbacks (source :23,:40,:75-77,:88-90) have no Horn spelling (call/1 excluded, CLG-15) — not rendered (CU-086's recorded disposition for validator_function).
+- Caller-supplied indices (generic Pairs<Int,Int>, source :19,:69) and the ascending-pair discipline i==in1 && in1>in0 && out1>out0 (source :38,:112) have no declarable form and no ground bindings to compare — not rendered.
+- Completeness aborts (more script UTxOs than pairs :36, leftover pairs :54, too many indices :109, leftover redeemers :130) have no countable relation over inputs/redeemers — not rendered.
+- Net acceptance (CLG-17): against any consumer validator built on these helpers the entry accepts a strict superset — strictly weaker, no leg stronger; against the library module itself no acceptance relation exists to compare — recorded deviation, not silence.
+- Parameters spending_script_hash, stake_script_hash, indices, redeemers, coercer, validation_logic are recorded, not relocated to a datum (datum-agnostic library, no expressible call site) and no constant fabricated (CLG-10/CLG-19).
+- Entry named one_to_one/1 after the source section heading 'One-to-One' (:7); neither helper is individually exported — no library/module-of-functions form exists on the surface.
+- Locked-form artifact declared accepted-pending-route per A6; the route check was not run in-lane (compiler runs out of lane scope) — controller verifies.
+
+Lane uncertainties for the reviewer: Posture: the bare-accept boundary shell follows the accepted same-repo library precedents (CU-084/086/089 cardalog, read this session) and matches this unit's pascard/abas siblings; the CLG-17 rung-(b) fail-closed alternative (no satisfying clause) was considered but would diverge from the unit's cross-language posture — controller reconciles if it disagrees. Entry name one_to_one/1 derives from the source section heading, not a function name; flagged for senior review. Pre-lock relations (tx_redeemer_constr/1, tx_output/2) were deliberately not used to partially spell the redeemer/output legs: idiom-only, and none reaches transaction-level redeemers or positional access. Locked-form status: today's check route rejects locked forms (HARNESS.md baseline 2026-09-22); per lane constraints I ran no compiler/parser, so A6 accepted-pending-route is asserted, not exercised — the controller verifies.

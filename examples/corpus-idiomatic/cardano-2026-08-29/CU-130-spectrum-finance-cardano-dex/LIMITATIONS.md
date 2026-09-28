@@ -1,0 +1,92 @@
+# LIMITATIONS — CU-130-spectrum-finance-cardano-dex
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- selfIdentity (PPool.hs 198, 206): dynamic list indexing has no probe; all reads census-pinned; a mis-pointed selfIx accepts where the source rejects (weaker; guards nothing further once reads are pinned)
+- noMoreTokens (249-256): pValueLength has no value-entry-count probe; leg not restated on Deposit/Redeem/Swap (weaker: value reshuffles pass here)
+- ChangeStakingPool (275, 177-184) + action catch-all (87): no list-head probe for stakeAdminPolicy; arm rejects all action values (fail-closed CBL-28(b); stronger vs the empty-policy runtime error, weaker on authorized changes)
+- successor identification (164-175, 261): census == 1 + NFT fold == 1 replaces the whole-outputs scan; multi-pool-output txs and off-address successors reject (stronger, CU-110/CU-056 disclosure)
+- input identification: census == 1 replaces redeemer-index keying; extra script inputs reject (stronger)
+- input NFT unchecked on both sides (faithful to the source, which keys self by index)
+- parameter relocation (CBL-30(3)): config read from the spent UTxO's inline datum; a present well-shaped inline datum now preconditions every arm including Destroy, and malformed-but-consistent config pairs reject at the decode (stronger; instance/trust-model change)
+- confPreserved (246) pinned field-wise (5 data-equals + 2 int compares) — exact for the 7-field record; successor probes enforce the INLINE wrapper, matching the source's POutputDatum pmatch direction (238-239)
+- arithmetic width: S9(18) COMP-5 per CBL-22; maxLqCap = 2^63-1 is a 19-digit MOVE literal and near-ceiling pools exceed the picture where the source's unbounded ints stay exact
+- not run by this lane: parser/build checks (the ask forbids compiler runs); parse status on the pre-lock route not reproduced — verification is controller-owned
+
+Lane uncertainties for the reviewer: 1) The source's shared tlet bindings (217-233) precede the action pmatch; under strict Plutarch plet they may force findPoolOutput even for ChangeStakingPool (DCE-dependent). The artifact follows the policy-level per-arm `valid` reading; that arm rejects regardless, so no acceptance consequence. 2) The MOVE 9223372036854775807 literal (19 digits into S9(18) COMP-5) and near-ceiling lq0 behavior were not executed by this lane — controller verifies parse/arithmetic. 3) I considered and rejected a selfIx == TX-INDEX check as incomparable (inputs list position is not the outRef index component in general); the census substitution was chosen instead. 4) Sibling CU-130 languages went bare-accept; unit-level reconciliation is controller-owned.
+
+## pascard
+
+- Whole per-branch pool policy inexpressible: reserve/mint readings need Value operations (PAS-15(12)); artifact adds no value constraint (net relation vs source: weaker).
+- Integer arithmetic and equality/<= comparisons (liquidity = maxLqCap - negLq :156, dx/dy/dlq :231-233, swap bounds :267-273, deposit/redeem bounds :278, lqBound floor :247, destroy lq0<=burnLqInitial :215) below the surface - only >= is evidenced (PAS-15(11)).
+- findPoolOutput successor scan with early return (:165-175) and selfIx input indexing (:198) need loops/functions/partial lookups (PAS-15(6)/(7)/(8)).
+- Datum/address/token-set-size preservation equalities (:246,:256,:261) have no equality operator on this surface (PAS-15(11)).
+- No datum record declared: PoolConfig fields are asset classes / a currency-symbol list / integers; evidenced datum field types are PaymentKeyHash and Integer only, no nested-record or list form (PAS-04/PAS-15(10)); config-preservation leg drops with the policy.
+- Constants maxLqCap (0x7fffffffffffffff), burnLqInitial (1000), feeDen (1000), stake-change token name '746e' feed only inexpressible legs - described in header, not declared (PAS-21(3), no fabricated constants).
+- Redeemer wire-shape deviation: source 2-field record (action:int, selfIx:int) -> artifact bare Constr 0..4 preserving source action order (PAS-18); source-ABI record does not decode into the declared enum; fail direction set by senior review.
+- Source action decode defaults every integer outside 0..3 to ChangeStakingPool (pmatch' PPool.hs:77-89); artifact rejects those values (stricter on that sub-domain; net relation still weaker).
+- Posture: bare accept in every branch, documented fail-open (PAS-19(c), CU-084/CU-104/CU-110 precedent); net acceptance relation vs source: weaker.
+- selfIx indirection of selfIdentity dropped; only the structural own-input binding of the purpose clause is kept.
+- Assert/error message strings have no counterpart (no reject channel, PAS-07).
+- Parse gate (dune exec pascard -- parse) NOT run - ask forbids parsers/builds for this lane; artifact mirrors CU-110's accepted PAS-17 shell-2 clause order and is expected to be route-clean, controller verifies.
+
+Lane uncertainties for the reviewer: Redeemer wire shape: the source redeemer is a two-field Constr record (action:int, selfIx:int); the artifact binds bare constructors to Constr 0..4 by action order, so a source-ABI record does not decode into the declared enum - recorded ABI deviation whose fail direction is set by senior review (CU-110's precedent wording). The source's action decode defaults every integer outside 0..3 to ChangeStakingPool (pmatch' :77-89); the artifact rejects those values, so it is stricter on that sub-domain while weaker overall - a reviewer could weigh that differently. Constant values (maxLqCap, burnLqInitial, feeDen, '746e') were read from PConstants.hs/PApi.hs in the same pinned checkout and appear only in the header narrative. Parse gate not run (ask forbids parsers/builds; controller verifies).
+
+## adabasic
+
+- All five action legs fail closed (ABA-22(b)); net relation: this validator accepts nothing -- strictly stronger than the source, which accepts verified pool transitions; it must not be deployed in the source's place.
+- selfIx redeemer field and pelemAt self-input selection (PPool.hs:188-206) dropped: no redeemer field access beyond variant selection (ABA-20), no transaction-input access (ABA-08); SPENDING CONTEXT binds the actually-spent UTxO instead.
+- Source's total action pmatch (any int outside 0..3 dispatches to ChangeStakingPool, PPool.hs:77-89) rendered as CASE ELSE REJECT -- same net acceptance since every leg rejects, but branch/message mapping differs; disclosed in-file.
+- readPoolState negative-LQ decode (liquidity = maxLqCap 0x7fffffffffffffff minus poolLq amount, PPool.hs:153-156; Contracts/Pool.hs:68) unexpressible: no value lookup or arithmetic on this surface.
+- Destroy threshold lq0 <= burnLqInitial = 1000 (PPool.hs:214-215; Contracts/Pool.hs:72) unenforceable: operand is a value read, and no constant-literal spelling exists (ABA-16, FAM-2).
+- Successor continuity unexpressible: findPoolOutput NFT==1 output scan (:165-175), config-datum equality (:235-246), script-address equality (:258-261), value token-count equality (:249-256), swapAllowed lqBound <= reservesX*2 (:247) -- no output scan (ABA-13), no datum/address/value comparison.
+- Swap fee'd constant-product invariant (feeNum from config, feeDen=1000 per PApi.hs:42, dlq==0; PPool.hs:263-274) unexpressible: arithmetic and even boolean conjunction (AND/OR) are unattested gaps (ABA-20).
+- ChangeStakingPool mint check (exactly one token under head(stakeAdminPolicy), token name 746e; PPool.hs:177-184, :275; PConstants.hs:32-39) unexpressible: no mint or list access.
+- Deposit/Redeem proportional-share inequalities dlq*rx0 <= dx*lq0 and dlq*ry0 <= dy*lq0 (PPool.hs:276-279) unexpressible: no arithmetic over readable operands.
+- USES PoolConfigDatumV1 is a campaign datum-module stand-in (no schema products resolve at this base); PoolConfig maps directly to the spent datum slot, so no ABA-24(3) parameter relocation was needed.
+- VERIFICATION.md/LIMITATIONS.md/SOURCE.md not written by this lane (controller-owned per the ask); parse route not run by the lane (forbidden by the ask) -- reported as not run.
+
+Lane uncertainties for the reviewer: Datum-slot assumption: I map the source's first argument (PoolConfig) to the spent UTxO's datum per the Plutarch three-argument spending-validator signature; this is corroborated by the source structure (PTryFrom PData, PPool.hs:58) but not by a deployment document in the pinned repo. The parse route was not run by this lane (ask forbids running parsers/builds; controller verifies per checklist A5/A6) -- only fixture/authority-form conformance was checked by hand against ABA-01..ABA-24. Reviewer is queued; the CASE ELSE vs source-fall-through branch mapping (limitation 3) and the direct config-datum decode are the two points most worth senior-review attention. A sibling CU-130 .pascard exists in the unit directory from another lane; this lane wrote only the .abas.
+
+## karda
+
+- Five-arm redeemer dispatch (Deposit/Redeem/Swap/Destroy/ChangeStakingPool, PPool.hs:60-75, 262-279) has no locked construct (KRD-15(4)/(6)); no arm is enforced — all kept as contract comments.
+- Self-identity leg (198-206) unstated: needs redeemer selfIx, the inputs view, and the purpose's own outRef; the locked SpendingScript cast deliberately ignores the output reference.
+- readPoolState (141-162): reservesX/reservesY/liquidity come from per-asset-class value-of over input/output values; no value view exists — contract comments only.
+- findPoolOutput successor scan (164-175), including its 'Pool output not found' failure: no outputs traversal — contract comments only.
+- Destroy arm (215): lq0 <= burnLqInitial=1000 (Contracts/Pool.hs:72); operand is an input-value read — contract comment only.
+- Swap arm (263-274): feeNum/feeDen=1000 constant-product legs and dlq==0; operands are value reads — contract comments only.
+- ChangeStakingPool arm (177-184, 275): mint holds exactly 1 of [head stakeAdminPolicy, token name 0x746e] (PConstants.hs:32-39); no tx-mint view or byte-literal spelling — contract comment only.
+- Deposit/Redeem arm (276-279): dlq*rx0<=dx*lq0 and dlq*ry0<=dy*lq0; operands are value reads — contract comments only.
+- Shared legs confPreserved/noMoreTokens/scriptPreserved/swapAllowed (246-261): output-datum equality, value-length equality, address equality, and lqBound-vs-value — all unsanctioned views; contract comments only.
+- Net acceptance relation: strictly weaker than the source — the artifact admits no spend (0b fail-closed, KRD-17(b)) while the source admits self-identified, successor-preserving deposit/redeem/swap/destroy/stake-change transitions.
+- Datum module PoolConfigV1 stand-in: only PubKeyHash/POSIXTime field spellings are attested on the locked contract; asset-class and currency-symbol-list spellings are owned by the module record and the gap is recorded.
+- Syntax route not run (ask forbids parsers/compilers; route rejects the locked surface at this base commit per the style-guide verification note) — accepted-pending-route per A6.
+
+Lane uncertainties for the reviewer: PoolConfigV1 is referenced, not present in the repo — the installed-module-set stand-in convention (CU-103's PoolStateV1 precedent); module provisioning is controller-owned. pelemAt's out-of-range error semantics are unrecorded; the artifact describes it only as positional indexing. The syntax route was NOT run: the ask forbids running parsers/compilers, and the campaign's route rejects the locked surface at this base commit anyway (style-guide verification note) — verification posture is accepted-pending-route (A6), re-verified at the wave integration gate. The sibling .abas/.clog/.pascard files in the unit directory belong to other language lanes; I did not read or modify them. Checks I ran this session: shasum -a 256 on the source (matched d938ba79…a63391) and grep-based self-checks for header tokens, forbidden constructs, and ASCII purity.
+
+## cardalog
+
+- Whole-policy reject-all posture (CLG-17 rung b): no entry clause; net acceptance relation strictly stronger than the source — nothing accepted anywhere the source conditionally accepts.
+- Redeemer payload matching ({action, selfIx} record, PPool.hs:91-100, 188-191) unexpressible: redeemer-pattern clause heads unattested (CLG-15).
+- Index-based input read pelemAt selfIx + selfIdentity purpose-ref equality (PPool.hs:198-207) unexpressible: no tx-input relation (CU-026/CU-113).
+- Successor-output scan for exactly 1 pool NFT (findPoolOutput, PPool.hs:165-175, 221) unexpressible: no script-output relation (FC05 dispatch.clog:22 idiom; CU-113).
+- Per-asset value reads assetClassValueOf in readPoolState (PPool.hs:153-156) unexpressible: no value algebra (CU-050/CU-026).
+- pValueLength equality noMoreTokens (PPool.hs:252-256) unexpressible: no value-size construct.
+- Liquidity decode maxLqCap - negLq and delta arithmetic dx/dy/dlq (PPool.hs:156, 231-233) unexpressible: no arithmetic construction beyond ground comparisons (CU-025/CU-026/CU-205).
+- Destroy locked-floor bound lq0 <= burnLqInitial (PPool.hs:215) unexpressible: consumes the gapped liquidity decode.
+- swapAllowed lqBound <= rx0*2 (PPool.hs:247) unexpressible: arithmetic.
+- Swap fee inequality, two-branch, with dxf/dyf fee scaling and the dlq == 0 conjunct (PPool.hs:263-274) unexpressible: arithmetic.
+- Deposit/redeem proportionality dlq*rx0 <= dx*lq0 && dlq*ry0 <= dy*lq0 (PPool.hs:278) unexpressible: arithmetic.
+- confPreserved output-datum equality via POutputDatum unwraps (PPool.hs:235-246) unexpressible: no output-datum relation (CU-018/CU-050).
+- scriptPreserved address equality (PPool.hs:258-261) unexpressible: addresses unexposed on this surface.
+- Stake-change mint check (PPool.hs:177-184, 275) unexpressible: tx mint field unexposed (CU-084/CU-104/CU-108/CU-113 disposition).
+- Applied parameter PoolConfig (PPool.hs:34-48) not relocated: deployment-fixed disclosure, no hex literal fabricated (CLG-10, CLG-19.3); source constants maxLqCap/burnLqInitial/feeDen/'746e' recorded in header facts-free.
+- Accepted-pending-route per A6: locked forms uncheckable by today's pre-lock route (HARNESS.md baseline 2026-09-22); controller verifies.
+- No datum module imported (no clause references datum shape; CU-104/CU-113 skeleton precedent); no traversal_bound (source reads no signatories or validity interval).
+
+Lane uncertainties for the reviewer: Posture follows the same-day W4 sibling precedents CU-103/CU-110 (same AMM family, reviewer queued, not yet accepted) rather than an accepted reviewed artifact; the controller reconciles per unit. The ChangeStakingPool arm deliberately carries no confPreserved/scriptPreserved conjunct in the source itself (migration is its purpose; only the findPoolOutput preamble binds it) — stated as the source states it. Source module constants (maxLqCap 0x7fffffffffffffff, burnLqInitial 1000, feeDen 1000, token name 746e) were read from sibling files of the pinned checkout (Contracts/Pool.hs:68,72; PApi.hs:42; PConstants.hs:34) — same commit, but only PPool.hs itself was hash-verified (shasum -a 256 matched d938ba79...63391 this session). The check route was not run (forbidden for this lane); the controller verifies.

@@ -1,0 +1,85 @@
+# LIMITATIONS — CU-085-merkleized-validator
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Pure-library row with no script entrypoint: rendered as the consumer-side spending boundary (CBL-29); the withdrawal-side wrappers (.ak 104-121) are the disclosed dropped subject — their fn(a)->b parameters are uninstantiated generics.
+- delegated_compute's returned result has no acceptance effect at the boundary and no value-returning function form exists (CBL-25); only its two expects are rendered.
+- Higher-order coercers (fn(Data) -> a) render as the LINKAGE typed decode plus raw-Data comparison; data-equals is stronger than the source's post-coercion equality when a caller's coercer projects a subfield (fail-closed corner).
+- Withdrawal-redeemer arity split (ComputationRedeemer 2 fields vs ValidationRedeemer 1) is not probeable on opaque Data (CBL-25); only the shared Constr 0 tag is checked — a short redeemer passes where the source's expect rejects (fail-open corner).
+- Redeemers pair elements carry no TAG clause, and opaque Constr positions are arity-unchecked: a non-Constr-0 pair element or an over-long purpose Constr passes the field-0 reads where the source's structural equality rejects (narrow fail-open corners); the deep purpose checks still gate.
+- WS-DELEGATED-INDEX PIC 9(4) caps the redeemer index at 9999 (source unbounded); higher indices truncate (extreme corner; deliberate widening of the FC03 PIC 9(2) exemplar, disclosed).
+- Out-of-range indices fault the subscript at run time — same accept/reject verdict as the source's expect None, differing only in failure mode (runtime error vs expect).
+- staking_validator relocates to a deployment-time VALUE SPACES placeholder rather than the datum: datum relocation would let the datum owner retarget the delegation (trust-model change) — CBL-30(3) alternative, CU-084 spelling.
+- redeemer_index and function_input instantiate as spend-redeemer field and datum payload per the repo's example deployment; the example's [x, second_integer] list assembly has no locked construction form (no Data list builder, CBL-25), so the input is carried whole in the datum.
+- The spend redeemer shape (ExampleSpendRedeemer = TAG 0, two INTEGERs) and the Option<Int>-shaped datum are instantiation shapes drawn from validators/examples/merkelized-validator.ak (same repo, same commit), not from the pinned file, which defines no spend boundary.
+- Not parsed or compiled: the ask forbids parser/compiler runs; the artifact was verified by construction against the style guide, LOCK, Phase 8 LD-C3/LD-C4, and accepted prior-wave artifacts only — the controller's locked-route check is pending.
+
+Lane uncertainties for the reviewer: The pinned file is a generic library, so every datum/redeemer shape in the artifact is an instantiation choice — pinned to the repo's own validators/examples/merkelized-validator.ak at the same commit and disclosed in the banner. Parser acceptance of the wrapped `03 DELEGATED-REDEEMERS / OCCURS DYNAMIC.` entry and of a subscripted LINKAGE child whose OCCURS group sits under TX-INFO is grounded in attested forms (LOCK:20-22, CU-011 WALLETS group-occurs, CU-138/CU-032 subscripts-in-CALL) but was NOT executed — the ask forbids parser/compiler runs; the controller's parse check is the gate. Boundary-decode semantics for untagged OCCURS element children (tag unchecked, two positions checked) are inferred from LD-C3's ordered-children law rather than a shipped fixture. Mechanism grounding: transform_expr.ml:373-549 (find_occurs_parent direct-child requirement, 1-based dynamic subscript, overrun fault) and transform.ml:2893-3033 (data-constr-*/data-equals CALL signatures) were read, not run.
+
+## pascard
+
+- Source is a lib/ module with no validator: rendered as one bare-accept entry program skeleton (no module form, PAS-15(1)); exactly one file authored, so the pattern's spending+withdrawal two-script coupling is not rendered as two artifacts.
+- No purpose clause written: source declares no purpose; the delegated-to script is withdrawal/rewarding, unspellable here (PAS-15(13)); dropped alternative `purpose spending` (CU-084/086 reading, taken by the sibling AdaBasic lane) disclosed in header — controller reconciles (PAS-20).
+- Generic redeemer records ComputationRedeemer<a,b>/ValidationRedeemer<a> not declared — generics barred (PAS-04), concrete field types would be fabricated (PAS-15(3),(10)); no redeemer ABI carried (CU-086 precedent).
+- Positional redeemer-table lookup list.at(redeemer_index) under expect Some (utils.ak:23) inexpressible (PAS-15(6),(8)).
+- ScriptPurpose construction/equality Withdraw(Script(withdraw_script_hash)) == rdmr_pair.1st (utils.ak:24) inexpressible — no purpose-inspection form; only >= evidenced (PAS-15(11)).
+- Pairs<ScriptPurpose, Redeemer> argument type not declarable (PAS-15(9)).
+- Caller-supplied coercer/computation/validation callbacks (fn(Data) -> a, fn(a) -> b) undeclarable (PAS-15(7)); the wrapped function/validation bodies are callback parameters not present in the source file.
+- Input-identity and result checks (source :73, :98, :110) need an equality operator — only >= is evidenced (PAS-15(11)).
+- Posture: bare accept, documented fail-open (PAS-19(c), CU-084 precedent); net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any consumer validator.
+- utils.ak dependency's fuzzers/off-chain test scaffolding lie outside the pinned source path and are not translated; its get_withdraw_scripts_redeemer_at lookup legs are covered in the header analysis.
+- Doc-comment summation example ([1,2,3,4,5] -> 15, source :26-36) is illustrative prose, not policy — not translated.
+- Parse gate not run (lane law bars parsers/compilers); route-register shell 1 expected to parse per the style guide — controller verifies.
+- Source has no signers, deadlines, amounts, hash literals, or mint logic; none added (A7).
+
+Lane uncertainties for the reviewer: Purpose/subject judgment: the source declares no validator or purpose; I followed the CU-089 same-repo precedent (purpose none, clauseless shell) because exports split 2/2 between consumer-side helpers (characteristically spending validators) and withdrawal-side wrappers, and `rewarding` is unspellable (PAS-15(13)). The parallel AdaBasic lane's sibling artifact (CU-085-merkleized-validator.abas, written during this ask, not touched by me) chose `purpose spending` with the same no-policy body — both readings are precedented (CU-084/086 vs CU-089); per PAS-20 the controller reconciles subjects per unit, and my header records the dropped spending alternative with its reason. Parse gate not run (lane law: no parsers/compilers in this lane); shell-1 forms are route-register and expected to parse.
+
+## adabasic
+
+- Source is a lib module, not a validator: artifact renders the spending-side integration point as vehicle — source states no script purpose of its own (disclosed in header purpose token and comment block)
+- Withdrawal ("computation staking") half of the coupling has no boundary: only SPENDING CONTEXT is sanctioned (ABA-20), so computation_withdrawal_wrapper/validation_withdrawal_wrapper endpoints are unwritable
+- No redeemers-list access or indexed pair lookup: get_withdraw_scripts_redeemer_at (utils.ak:18-26), including its expect-Some index-range failure, is inexpressible (locked context exposes no redeemers, ABA-08)
+- No script-purpose value or equality test and no Withdraw(Script(hash)) spelling: the purpose-match leg of the pattern is inexpressible
+- No functions/higher-order callbacks: the delegated computation, input/output coercers and validations are caller-supplied and unrepresentable (ABA-20 FUNCTION row)
+- No generic types: ComputationRedeemer<a,b> (:37-40) and ValidationRedeemer<a> (:45-47) are unrepresentable; in-file type declarations are a locked-surface gap (ABA-20)
+- Record-typed redeemer access beyond bare SELECT CASE REDEEMER is unattested, so input_arg/result payloads are unreadable; no SELECT CASE was fabricated since the redeemer types are records, not constructor sums
+- No USES schema declared: source is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03; CU-086 posture)
+- Fail-closed posture (ABA-22 rung b): net acceptance relation is accepts-nothing — strictly stronger (accepts strictly fewer transactions) than any validator embedding the source helpers; not deployable in the source's place
+- Parse route not run by this lane (work order forbids parsers/builds): `dune exec adabasic -- parse <artifact>` and the accepted-pending-route determination remain with the controller
+
+Lane uncertainties for the reviewer: The module is named "merkelized" but contains no merkle/hash logic — only withdrawal-redeemer delegation; I rendered the pinned module as-is and invented no merkle-proof machinery. The redeemer_index indirection implies a caller-agreed redeemer ordering; unrepresentable here, disclosed only. Whether the source's equality operator would be spellable is moot (nothing is accessible to compare) and unverified — no accepted locked-surface artifact citing `==` was surveyed. Parse verification (`dune exec adabasic -- parse`) was NOT run: the work order forbids this lane from running parsers/builds; the controller owns route verification and the A5/A6 accepted-pending-route decision. Reviewer token left `queued` per ABA-24(1); senior review pending.
+
+## karda
+
+- No validator-skeleton counterpart: source declares no entry/datum/identity literals, so no imports:, no combinator, no exportValidator — no-export posture (KRD-17), per CU-084/CU-086/CU-089 disposition.
+- Withdrawal-redeemer fetch (redeemers pair-list traversal, positional indexing with expect-failure, Withdraw(Script(hash)) purpose check; utils.ak:18-26) kept as contract: no sanctioned TxInfo redeemers view (KRD-15(6)); views beyond documented ones are unsanctioned guesses (KRD-06).
+- Generic redeemer records ComputationRedeemer<a,b>/ValidationRedeemer<a> undeclarable — no inline or generic type declarations; datum types come only from imported constrType modules (KRD-14).
+- First-class function parameters (input_data_coercer, output_data_coercer, function, validation callbacks) unspellable — coercion/computation legs kept as contract (CU-086 precedent: no function-valued parameters, no expect).
+- validation_withdrawal_wrapper (source:116-121) rendered not at all — its entire body is the callback application, no expressible residue.
+- delegated_compute's declared-result return (source:76) is value plumbing with no policy content, unrendered.
+- Both rendered equality kernels take relocated parameters (fetched-and-coerced withdrawal input, computed result arrive by parameter) — parameter-relocation deviation per CU-084 amounts / CU-089 resolved-bounds precedent.
+- Merkle machinery absent from pinned source (grep -ic merkle -> 0 in file; lib+validators content search -> none at dab05940) — none added; net acceptance relation: neither weaker nor stronger as a policy (source defines no endpoint of its own; no surrogate replaces the fetch protocol or callbacks).
+- Purpose recorded 'none (library module)' per CU-089 precedent — diverges from the parallel AdaBasic sibling's 'spending' record; needs controller reconciliation across the unit's languages (KRD-18).
+- dune karda syntax route not run (lane-forbidden; controller verifies) — artifact is accepted-pending-route per A6, the base-commit route rejecting the locked surface per the style guide's verification note.
+
+Lane uncertainties for the reviewer: Purpose record: I wrote 'none (library module -- no validator or script purpose in source)' following CU-089, the only karda precedent for a purposeless lib (same repo+commit); the parallel AdaBasic sibling wrote 'spending (...the pattern's delegated leg is a withdrawal staking validator)' — divergent purpose records for one unit need controller reconciliation (KRD-18). The dune karda syntax route was NOT run (lane-forbidden; the style guide's verification note records the base-commit route rejects the locked surface anyway, so the artifact is accepted-pending-route per A6). The 'no merkle machinery in source' claim rests on my case-insensitive greps of the pinned file (0 hits) and the repo lib+validators trees at dab05940 (no files).
+
+## cardalog
+
+- Delegating-half body wholly gapped: transaction-level redeemers list.at lookup at redeemer_index (utils.ak:23) has no attested relation (TxInfo field 9 unexposed, the CU-084 record).
+- Withdraw(Script(hash)) purpose equality (utils.ak:24) gapped: no withdrawal/rewarding purpose constructor in the locked head schema (a would-be withdraw_script/1).
+- input_data_coercer/output_data_coercer and function/validation callbacks inexpressible: higher-order, call/1 excluded (CLG-15).
+- Redeemer payload binding (input_arg/result) has no attested clause-head pattern (CLG-15).
+- Withdrawal (wrapper) half not rendered at all: no attested purpose constructor carries it and its bodies are callback applications — acceptance widened accordingly (recorded, never silent).
+- delegated_compute's result return dropped as non-policy (Horn predicate is boolean); entry named delegated_validation/1.
+- Net acceptance relation (CLG-17): strictly WEAKER than the source's delegating gate — the entry accepts every well-formed spending-purpose context, where the source additionally required a Withdraw-purpose redeemer at the given index for the given staking validator hash with input_arg equal to the delegating input.
+- Source parameters (staking_validator, function_input, coercers, redeemer_index, function/validation) recorded, not relocated to a datum and no literal fabricated (CLG-19.3, CLG-10 — no expressible call site).
+- Illustrative docstring prose (the [1,2,3,4,5]→15 summation example, source :26-36) not translated — documentation, not policy.
+- Accepted-pending-route per A6: locked-form artifact; the check route was not run by this lane (controller verifies).
+- No datum module imported: the library is datum-agnostic; _Datum is a named ignore whose enclosing schema still checks the position (LD-D1) — disclosed skeleton note, not a policy change.
+
+Lane uncertainties for the reviewer: Purpose token spelled 'spending+withdrawal' (the CU-084/CU-086 coupling form for this repo's library rows, whose sources reference a purpose); the concurrently written sibling lanes diverge — abas 'spending (...)', karda 'none (library...)' with no export, pascard renders the skeleton alone. Subjects agree (delegating/spending side or nothing); token reconciliation is CLG-18 controller business. Reviewer stays queued (never self-accept). I did not run the check route (lanes prohibited; accepted-pending-route per A6, HARNESS.md baseline 2026-09-22). Posture choice (spending shell + recorded widening, not CU-055 reject-all) rests on the same-repo CU-084/CU-086 precedent: the module imposes no concrete policy of its own — all gate values are caller parameters. If the controller prefers rung (b) for this row, the edit is dropping the one fact clause.

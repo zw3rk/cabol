@@ -1,0 +1,96 @@
+# LIMITATIONS — CU-225-hydrozoa
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- SEC multisig authentication (source 267-333: head peer-length + pairwise ed25519 over serialiseData(sec); coil sparse quorum) inexpressible — no list walk, length, or serialise-data on the surface; Vote arm ends in unconditional REJECT after the expressible prefix (fail-closed, CBL-28(b)): accepts nothing the source conditionally accepts.
+- Tally linked-list contraction (per-input key/link ordering source 438-443, maxVote 633-650, residual-ADA floor 512-526, continuing output datum 517-548) needs per-input attribution; read-input-datum-field-* reaches only the first input at a hash — Tally arm ends in unconditional REJECT (fail-closed).
+- No reference-script probe: the no-attached-reference-script output legs (source 353-355, 530-532, 621-623) are unenforced (weaker on all three).
+- Treasury beacon VALUE legs (single headMp entry, CIP-67 prefix 01349900, qty 1, full name == sec.headId; source 229-243, 558-572) have no reference/spent-input value scan; replaced by holder-address census + datum-field reads (disclosed substitution).
+- One-box bound spelled per name: co-spent boxes rejected by own-address census (stronger: also rejects foreign-head boxes the source admits), treasury by beacon-name value-spent==0 and treasury-address census, regime utxo by head-multisig-address census; a co-spent input carrying some OTHER headMp-named token is missed (weaker).
+- disputeId extraction inverted: keyed from the regime datum with value-spent-of-asset(headMp, disputeId) >= 1 on the box (quantity-agnostic); input-asset-name reads do not exist (source 174 onlyNonAdaAsset).
+- Abstain's continuing-output token preservation (source 614-616) unenforceable — no regime reference and no SEC in that arm to key the token name; only the ADA equality is spelled (weaker on the token leg).
+- Treasury/regime located by first reference input at a pinned script hash carrying an inline datum, not token-keyed find; a foreign inline-datum UTxO parked ahead at those addresses would be misread (both directions disclosed).
+- Unresolved-datum requirement spelled by the int unwrap of field 1 (deadlineVoting); a Resolved datum carries bytes there and aborts — an encoding-level, fail-closed substitute for the tag match (source 246-252, 575-579).
+- tx-valid-from/to return effective endpoints (open bounds shifted 1 ms inward): one-tick fail-open versus the source's raw-bound comparisons on Vote's upper bound (source 261-265) and Tally's lower bound (498-505); non-finite bounds abort (matches the source's Finite-bound fail direction).
+- Output-datum payload fields are read positionally without a constr-tag check (VoteDatum is single-constructor; the voteStatus sub-shapes ARE tag-checked by EVALUATE MATCHING).
+- Deployment placeholders (CBL-30(3)): WS-OWN-HASH, WS-HEAD-POLICY, WS-TREASURY-SCRIPT, WS-HEAD-MULTISIG-SCRIPT (VALUE SPACES); unresolved placeholders fail closed. headId/commitment fixed widths X(32)/X(48) disclosed.
+- Net acceptance relation (CBL-28): Vote and Tally strictly stronger (accept nothing); Resolve exact on its three legs modulo the disclosed substitutions (stronger when several treasury UTxOs are spent); Abstain exact on phase/signature/census/ADA/datum legs, weaker on the recorded gaps, stronger on the ==1 continuing-output census.
+
+Lane uncertainties for the reviewer: 1) WS-HEAD-MULTISIG-SCRIPT pins the regime utxo's holder as the head multisig native-script address, taken from the off-chain fallback (RuleBasedRegimeUtxo.scala 18-19,79); the on-chain source locates the regime only by HRWT token, so the address pin is my deployment-constant reading of off-chain practice. 2) WS-HEAD-POLICY as a per-head deployment constant assumes Hydrozoa deploys one script set per head (the source discovers headMp from the box value at runtime); if cross-head sharing is intended this is an instance narrowing — disclosed in banner and limitations. 3) Commitment pinned X(48) (compressed G1, VoteState.scala 97-98) and headId X(32) (canonical token-name width) — fixed-width disclosures, fail-closed on divergence. 4) The CIP-67 beacon prefix 01349900 appears only in banner/comments; its enforcement legs are gapped, never approximated in code.
+
+## pascard
+
+- voteStatus variant (AwaitingVote/Voted/Abstain) flattened to record fields - no variant datum form (PAS-15(3)); no guard distinguishes Reserved from Open boxes
+- Voted payload dropped: KZG commitment is a ByteString with no evidenced field type (PAS-15(10)); versionMinor Integer not lifted (no guard could read it)
+- VoteRedeemer payloads (sec, headMultisig, coilMultisig) unreachable - redeemer operands ride only predicate checks (PAS-13); SEC commitment/version evidence entirely absent
+- Nested TallyRedeemer Continuing/Removed dropped - the Tally branch cannot pick the continuing input; nested positions 0/1 unrenderable, no outer ABI shift
+- Vote/Tally/Resolve fail closed on the 56-zero const nobody (PAS-19(b)) - rejects all source-admitted steps on those redeemers: disclosed liveness loss
+- Abstain residual fail-open: AwaitingVote discrimination, single-box bound (:591-601), and output value/address/ref-script/datum checks (:614-631) dropped - weaker than source within peer-signed abstentions
+- No reference-input accessor: treasury beacon identity, take(4) == hex"01349900" CIP-67 test, Unresolved treasury datum headMp match, and regime disputeId match all unrenderable (PAS-15(6)/(12))
+- verifyEd25519Signature + serialiseData head/coil multisig walkers (:270-333) unrenderable - no signature builtin, list type, loop, or function form (PAS-15(6)/(7))
+- Vote validity upper bound <= deadlineVoting (:261-265) unrenderable - no upper-bound endpoint method on this surface (CU-007 recorded gap)
+- Tally validity start >= deadlineVoting (:498-505) dropped though in the StartsAtOrAfter family - deadline lives in the treasury reference datum; cross-UTxO state, not relocated (not a PAS-21(3) parameter)
+- Input scans unrenderable: single-box token bound (:178-186, :448-456, :591-601) and exactly-two-inputs tally scan (:405-428) - no transaction-input accessor
+- Continuing-output bundles unrenderable: residual-ADA arithmetic max(0, removed-fee) (:512-515), value/address equality, reference-script absence, output-datum content and maxVote precedence (:343-376, :517-532, :535-548, :633-650) - no output scan, Value ops, or output-datum read (PAS-12, PAS-15(11)/(12))
+- key and link declared but never dereferenced - their only source uses are the dropped cross-UTxO and output-datum comparisons (CU-007 never-dereferenced precedent)
+- maxVote precedence helper Voted > AwaitingVote > Abstain with versionMinor tiebreak (:633-650) dropped with the output-datum read it feeds; > comparison itself outside the evidenced operator surface
+- Companion object compiledPlutusV3Program/script hash/address(n) (:654-671) not translated - host compilation and addressing, not on-chain policy (A7, PAS-15(14))
+- Parse gate not run per the ask (no parser/builds); route-register shell 2 is expected to parse but the controller owns verification
+
+Lane uncertainties for the reviewer: Whether Vote should keep SignedBy(Datum.peer) beside the fail-close placeholder: the source applies that demand only to AwaitingVote boxes, so its unconditional placement documents the Reserved leg rather than enforcing a state distinction; with nobody present it cannot change acceptance. Second, Tally's deadlineVoting lower fence reads inclusive (deadlineVoting <= fromTime, :498-505, the StartsAtOrAfter family per PAS-16) and could be datum-relocated, but I refused: it is cross-UTxO treasury state, not a validator parameter, and a copied field nothing binds would be client-trusted - a reviewer may prefer relocation with disclosure. Third, the flattened peer field's content for Open-phase boxes (whose source datum carries no peer) is undefined by the flattening; a reviewer could prefer a narrower record. Parse gate not run: the ask forbids running the parser; the controller owns it.
+
+## adabasic
+
+- All four redeemer legs fail closed: every leg needs reference inputs, input/output/value inspection, iteration, ed25519 crypto, byte-string prefix tests, value arithmetic, or datum-in-context access — none spellable on the locked surface (ABA-13/ABA-20); net relation: artifact accepts nothing, strictly stronger than source.
+- No USES/DIM: VoteStatus constructor payloads cannot be carried by a stand-in record, so datum fields key/link/voteStatus are unobservable (CU-142/CU-145 precedent; ABA-03/ABA-20).
+- Redeemer payload binding limited to top-level constructor selection: Vote's commitment block and both multisig lists, and Tally's nested Continuing/Removed sub-variants, are unselectable — both tally roles collapse into one REJECT message.
+- Vote validity upper bound (deadlineVoting in the treasury reference datum) and Tally lower bound inexpressible: full validity interval named-but-unspelled (ABA-20, CU-089 precedent) and the deadline lives in an unreachable reference input; Ctx.ValidityStart deliberately unused rather than inventing a restated policy.
+- Signer rungs (AwaitingVote peer :189-191, Abstain peer :604-610) dropped, not re-spelled: their keys sit in payloads this surface cannot decode; a substituted unconditional REQUIRE would misstate the source policy.
+- maxVote precedence (Voted > AwaitingVote > Abstain, Voted pairs by higher versionMinor), key/link linked-list ordering, single-ballot-box token bounds, beacon-singleton identity and no-reference-script output rules are recorded as provenance text only, not executable checks.
+- Companion RuleBasedTreasuryValidator module (cip67BeaconTokenPrefix, findRegimeReference) is outside the row's source file: disclosed in the header comments, not translated.
+- Parser route not run per ask (no builds/parsers/compilers); locked-surface verification is the controller's checklist A5/A6 step, not executed in this lane.
+
+Lane uncertainties for the reviewer: StandaloneEvacuationCommitmentOnchain field names are inferred from this file's own reads only (headId :242, versionMajor :337, versionMinor :196/:364, commitment :368); its defining module lies outside the pinned source path. The two imported helpers (cip67BeaconTokenPrefix, findRegimeReference, :7) live in RuleBasedTreasuryValidator, also outside the row's file; described only as used here. Parser route NOT run: the ask forbids running parsers/compilers (controller verifies); the artifact uses only fixture/authority forms (LD-A4 SELECT CASE/REJECT; ABA-05 termination via REJECT). Reviewer-facing question: Tally's nested Continuing/Removed sub-variants were deliberately not spelled as nested CASE (payload binding beyond LD-A4's bare REDEEMER is unattested); if the review reads LD-A4 as sanctioning nested selection, the single Tally REJECT could be split.
+
+## karda
+
+- No redeemer carrier on the locked surface (KRD-15(4)/(6)): the four DisputeRedeemer arms Vote/Tally/Resolve/Abstain (source :30-34, dispatched :165-166) never reach the policy; one redeemer-blind body serves all arms.
+- The four arms contradict redeemer-blind (Vote :178-186 single-box vs Tally :405-434 two ballot inputs and Resolve :558-572 spent headMp-bearing treasury; Vote :361-372 Voted-output vs Abstain :626-629; Vote :261-265 upper fence vs Tally :498-505 lower fence on the same deadlineVoting; Abstain :604-610 peer signature vs Vote-from-Voted :192-198 none) - posture KRD-17(b) fail-closed, body 0b.
+- Net acceptance relation: strictly stronger - the artifact rejects every transaction; it accepts nothing the source accepts and nothing it rejects.
+- Input/reference-input/output traversal (ownRef identification :170, co-spend filters :178-186/:448-456, uniqueness counts :343-347/:517-526, address matches) unsanctioned (KRD-15(5)/(6)).
+- Whole-Value algebra (onlyNonAdaAsset :174, containsCurrencySymbol, getLovelace, value sums/equality :512-526) unsanctioned (KRD-15(5)).
+- ed25519 verification over serialiseData - head multisig :270-289 and sparse position-aligned coil quorum :301-333 - has no locked spelling (no crypto primitive).
+- Validity upper bound (Vote :261-265) is not a documented view; Tally's inclusive lower fence (:498-505) is unreachable - its deadline lives in the treasury reference datum.
+- CIP-67 beacon/regime prefixes (01349900/012be4e0, RuleBasedTreasuryScript.scala:135/:138) and token-name take(4) tests (:221/:239/:475/:567) need byte literals and take - none attested (KRD-12).
+- Constructor dispatch on VoteStatus (phase ladder :188-206, maxVote :633-650) and RuleBasedTreasuryDatum (Unresolved checks :246-252/:485-490/:575-579) is pre-lock route only (KRD-15(4)); branching unsanctioned (KRD-07), so maxVote stays header contract.
+- Integer arithmetic (residualAda = max(0, removed ADA - tx.fee), :512-515) unattested on the locked set.
+- AwaitingVote signer membership (:191/:610) expressible in form but the peer key is a VoteStatus constructor payload with no module carrier and the leg is arm-specific - unsound redeemer-blind (CU-145 reasoning), deliberately not spelled.
+- Reference-script-absent output checks (:353-355/:530-532/:621-623) and other-utxo inline-datum decodes (treasury :246-252/:485-490/:575-584, regime :256-257/:493-496) have no carrier.
+- Datum module VoteDatumV1 record owns unattested field spellings (bare integers key/link, nested-sum field voteStatus) per the CU-144 convention; the module owns the VoteStatus tag distinction (declaration order VoteState.scala:84-87).
+- Companion object DisputeResolutionScript (:654-671, compile/address machinery) and log traces (:158/:167/:379/:551/:587) are build/trace machinery, not translated as policy.
+- Syntax check not run - the ask forbids running parsers/compilers (controller verifies); per the style guide's verification note the check route rejects the locked surface at the base commit anyway (A6 accepted-pending-route).
+
+Lane uncertainties for the reviewer: Hash verified: shasum -a 256 on the pinned source file printed ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878, matching the ask. VoteDatumV1 is named per the CU-142/CU-145 convention ('resolved from the installed module set like the fixture's VestingDatumV1'); no module file exists in-tree (repo search found only .karda artifacts referencing such modules), so module resolution is a product-library contract this lane could not verify. Bare-integer and nested-sum constrType field spellings are unattested (only PubKeyHash/POSIXTime attested); the record owns them per the CU-144 convention. maxVote is kept as header contract rather than a CU-088-style relocated-parameter projection because faithful rendering needs constructor dispatch and branching; a reviewer may prefer the projection form. Syntax check not run: the ask forbids running parsers/compilers (controller verifies; the check route rejects the locked surface at base anyway, A6 accepted-pending-route).
+
+## cardalog
+
+- Whole-surface: artifact is accepted-pending-route (A6) - the locked fixture itself fails today's check route (HARNESS.md baseline 2026-09-22); no check/parse run in-lane (work order forbids builds/parsers; controller verifies).
+- No redeemer-pattern clause heads on the locked surface (CLG-15): VoteRedeemer payload - StandaloneEvacuationCommitmentOnchain headId/versionMajor/versionMinor/commitment, headMultisig, coilMultisig - and the TallyRedeemer Continuing/Removed role choice are unreachable; recorded, not translated.
+- Value/token scans (onlyNonAdaAsset, containsCurrencySymbol, single-ballot-box bounds; source 174-186, 405-434, 448-456, 558-572, 591-601) have no attested relation - carried, no-clause.
+- Reference-input reads (treasury CIP-67-4937 beacon 214-243/468-492, regime HRWT datum 256-257/493-496) have no attested relation - carried.
+- Inline-datum decode of non-spent inputs/outputs (treasury Unresolved datum; output VoteDatum equality checks 343-376, 535-548, 625-631) - head patterns reach only the spent datum - carried.
+- ed25519 verification + serialiseData head/coil multisig (270-333) - no construct on this surface - carried.
+- Vote deadlineVoting upper fence (261-265): upper-bound validity view unattested AND bound lives in the unreachable treasury reference datum - not approximated (CU-145 Pay-leg record).
+- Tally deadlineVoting lower fence (498-505): spellable inclusive family per CLG-16 but its bound is unreachable - no fence spelled, carried.
+- Residual-Ada/fee arithmetic and combined-token output equality (512-526) - no value-arithmetic/equality relation - carried.
+- maxVote precedence (633-650) folded into the tally carrier's recorded policy; its only call site (537) is itself gapped.
+- Address-equality checks (349, 408, 519, 617) and reference-script rejections (353-355, 530-532, 621-623) - no attested relations - carried.
+- Posture (CLG-17b): all six clauses fail-closed via no-clause carriers; net acceptance relation STRONGER than source - nothing is accepted anywhere, including every context the source accepts; the two expressible signer fences are spelled but non-accepting (CU-145 Cancel-leg hybrid).
+- Datum module vote_state_v1 is a lane-declared stand-in - no resolvable schema products at the campaign base commit (A6).
+- Validator takes no deployment parameters and none were relocated (CLG-19.3): identity arrives via regime/treasury reference datums at runtime; beacon prefixes consumed only in gapped scans, so no constant fabricated.
+
+Lane uncertainties for the reviewer: Constructor indices (Vote=0..Abstain=3; AwaitingVote=0/Voted=1/Abstain=2; Continuing=0/Removed=1) follow scalus derived ToData declaration order - the convention CU-008 recorded for scalus sources; not executed in-lane (work order forbids compiler runs). Source is a scalus PlutusV3 validator, so derived order is the natural encoding, but the controller/route owns confirmation. The Abstain output check uses find (first match) vs Vote's filter+uniqueness; both ride carriers, disclosed in the header. findRegimeReference/RuleBasedTreasuryScript.scala was read only to ground beacon prefixes (hex"01349900", hex"012be4e0") and helper semantics - that file is another row's target. Check-route behavior of the locked surface untested in-lane (controller verifies per A6).

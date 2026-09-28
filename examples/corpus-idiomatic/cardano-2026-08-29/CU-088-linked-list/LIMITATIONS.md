@@ -1,0 +1,93 @@
+# LIMITATIONS — CU-088-linked-list
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Mint-side structural helpers (init 519, deinit 575, insert_ascending 648, insert_descending 676, append_unordered 720, prepend_unordered 829, remove 913, fold_from_root 1067) not rendered: paired minting policy at a different ScriptInfo constructor (LD-C3); the structural arm is deliberately only the source's spend-side gate (source 36-40).
+- Exact-input scanners (validate_singular_authentic_input 1552, validate_dual_authentic_inputs 1627, whole ledger-order folds) inexpressible (CBL-25 list-length gap); inputs slot carried FILLER; census/sum probes are address-keyed proxies — stricter on non-list UTxOs at the credential, blind to list assets at other credentials.
+- Higher-order reader architecture (ElementEval/RootEval/NodeEval, run_*_with 219-237/407-443) inexpressible (CBL-25 user functions); constants inlined as deployment placeholders.
+- Node-namespace legs (bytearray.take/drop prefix membership 1296-1298, node-key derivations) unverifiable — asset names unreadable on this surface; Node branch renders role + link preservation only.
+- Asset-name equality element<->continuation (1268) proxied by (policy, root-key) custody sums on the Root branch; unverifiable for nodes.
+- Full-address equality including staking credential (1969) unverifiable: probes match the payment credential only (CU-053 disclosure).
+- Singleton value-authentication legs on input (1249-1252) and continuation output (1261-1264): exactly ADA + one policy NFT and reference-script rejection (1484, doc 59-61) have no probe; inline-datum leg enforced fail-closed by read probes; root branch pins the root-key quantity at 1.
+- Application callbacks (root_validator 523/578, additional_validations 653/918/1072/1223) and the Lovelace/data transitions they police not restated (CBL-25 parameterized subroutines); library imposes no delta policy (169-177).
+- one_to_one output-index selection (1217-1218) replaced by census==1 first-at-script pinning: stronger (multi-update txs with several list outputs at the credential reject) and not generalizable.
+- Redeemer shape AddOrRemove=Constr 0 [] | UpdateData=Constr 1 [] is an artifact instantiation; source helpers take no redeemer.
+- get_*_info readers (1343/1396/1425) not restated (conveniences, no fixed policy beyond rendered legs); linked_list/advanced module out of row scope; root/node namespace disjointness (50-52, 88-92) inherited as a soft deployment precondition as in source.
+- Net acceptance (CBL-28): placeholders resolved -> exact on rendered fixed legs, weaker on the gaps above, stronger on census pinning; WS-LIST-SCRIPT or WS-ROOT-KEY unresolved -> affected legs reject (fail-closed); only WS-LIST-POLICY unresolved -> structural arm still rejects but node-branch updates lose the no-mint gate.
+- Parse/compile not run — prohibited by the work order (controller verifies); locked-surface LINKAGE forms are expected to be rejected by today's pre-lock route per the style guide's A6 caveat.
+
+Lane uncertainties for the reviewer: Redeemer shape is an artifact instantiation (source helpers take no redeemer; usage guideline 33-35 mandates the two-branch split) — a reviewer may prefer a different shape. one_to_one's output-index selection is replaced by census==1 first-at-script pinning (disclosed stronger); dropping the census instead would be weaker — a review call. Root/Node Constr tags follow Aiken declaration order and Some/None follow the Phase 8 wire facts; not re-derived from a corpus twin. INSPECT-on-mint with a WS policy identifier and EVALUATE MATCHING inside a PERFORMed paragraph are attested in accepted-pending-review W3 artifacts (CU-092, CU-213) but not compiler-run here: the work order forbids parse/compile, so route acceptance is unverified (A6 caveat applies to the locked LINKAGE forms).
+
+## pascard
+
+- PAS-15(1): no library/module form — 13 exported helpers plus internal scanners render as one bare-accept entry program; helper boundaries unrepresentable (CU-085 subject choice, PAS-20).
+- PAS-15(7): helper functions and all higher-order callbacks (root_validator, additional_validations, ElementEval/RootEval/NodeEval reader aliases, the six *Validation callback types) inexpressible.
+- PAS-04/PAS-15(3)/(10): generic Element<root_data,node_data>/ElementData Root-Node variants and GenericElement aliases undeclarable; no datum record declared (payload generic, link Option — no expressible scalar field).
+- PAS-15(8): Link = Option<NodeKey> successor pointers inexpressible; the link-preservation/splice discipline of every structural operation renders nowhere.
+- PAS-15(6): scanners' list.foldr walks, take/drop, dict reads and the exact-one/exact-two authentic-input claims inexpressible; no evidenced accessor exposes tx inputs/outputs/mint value.
+- PAS-15(12)+PAS-11: mint inspection (is_only_mint_under_policy quantities +1/-1) and the spend-gate non-empty-mint check (assets.tokens |> dict.is_empty) inexpressible; invented mint accessors barred.
+- PAS-15(11): equality on asset names/addresses/data, byte-array ordering in key_fits_between, bytearray.take/drop/length/concat, and negation outside the operator surface (only >= evidenced).
+- Address{payment_credential} destructuring, Credential/Script-hash equality, and builtin.un_map_data/un_b_data/i_data decoders have no evidenced surface form.
+- init's nonce_validated one-time-authorization parameter has no expressible form and no datum-field landing place; not fabricated (A7).
+- No policy id, root key, node prefix, or namespace-disjointness literals exist in the source (all parameters) — none fabricated; PAS-21(3) relocation has no landing place.
+- Posture: bare accept, documented fail-open (PAS-19(c)) — strictly weaker (strict superset) vs any consumer spend script/minting policy; neither stronger nor weaker vs the module itself; recorded deviation, not a silence.
+- Purpose: no purpose clause written (clauseless shell 1, CU-085 rationale); header token spending/minting discloses the source's spend/mint split — no purpose swap.
+- singular_utxo_indexer dependency (:102) is CU-087's unit, outside the pinned source path — not translated here.
+- Parse gate not run (lane-forbidden); shell 1 is route-register per PAS-17(1) and expected to parse — controller verifies.
+
+Lane uncertainties for the reviewer: Purpose token: I recorded 'spending/minting' (census-established combined token, CU-061 precedent) with CU-085's clauseless-library treatment, because the module's exports span both consumer purposes by its own design; a reviewer could prefer CU-085's plain 'none' or CU-084's 'spending' (its two spend-side helpers) — the header states the full rationale. CU-085/CU-087 are same-wave W4 siblings (reviewer queued), not accepted prior-wave artifacts; where this artifact goes beyond accepted W1/pilot precedent (CU-084/086/061) it follows CU-085's written rationale, which itself cites the accepted units. Parse gate not run (lanes are forbidden to run parsers; controller verifies): shell 1 is a route-register shell expected to parse per the style guide's parse-gate note.
+
+## adabasic
+
+- Minting-policy half unrenderable: only SPENDING CONTEXT sanctioned (ABA-20); the source's authentication boundary (init/deinit/insert/remove/fold mint branches) has no endpoint here — spend side rendered, mint side disclosed, no swap.
+- Whole policy inexpressible on this surface -> fail-closed single REJECT (ABA-22(b)); net acceptance relation: artifact accepts no spends, strictly stronger than any correctly wired spend script embedding the module's helpers.
+- No iteration/fold (ABA-13): validate_singular_authentic_input (:1552) and validate_dual_authentic_inputs (:1627) ledger-order scans unspellable.
+- No functions/parameters/higher-order callbacks/generic types (ABA-20): root_validator, additional_validations and info continuations, and Element<a,b>/ElementEval readers unrepresentable.
+- No context projections beyond Ctx.Signers/Ctx.ValidityStart (ABA-08): inputs, outputs, mint value, addresses, credentials, output references, contextual datums unspellable.
+- No bytearray/asset-name/Option/Data-constructor values: node-namespace take/drop, key_fits_between ordering, Link decode, Root/Node datum match unspellable; SELECT CASE REDEEMER not applicable (source inspects no redeemer) (ABA-12).
+- No constant-literal spelling for list policy id, root key, node prefix (FAM-2 open decision, ABA-16).
+- No USES module: source defines no concrete application datum schema (Element is generic in raw Data) — follows CU-084/CU-086/CU-087 same-repo precedent (ABA-03).
+- No semantic-equivalence claim made; non-goals honored (no compiler changes, no new language features).
+- Parse route not executed (interlock: controller verifies); locked-surface artifact is accepted-pending-route per checklist A5/A6.
+
+Lane uncertainties for the reviewer: Parse route NOT run — the ask forbids running parsers/builds; the controller owns verification. Per the style guide the pre-lock route rejects the locked surface anyway, so verification is accepted-pending-route (A5/A6). The `purpose:` token uses CU-087's same-repo library spelling because the source declares no validator and carries both spend and mint halves; if the controller prefers a different token value for the dual-purpose disclosure, the header line is one edit. Sibling-language consistency for CU-088 is unknown to this lane (no other CU-088 artifact existed when I wrote); ABA-23 reconciliation is controller-owned. All cited line numbers were mechanically verified against the source this session.
+
+## karda
+
+- No imports, no combinator, no export: library declares no endpoint; artifact registers no entry and admits nothing on-chain (KRD-15(2)/(3); CU-084/085/086/087 disposition)
+- Input-list scanners validate_singular_authentic_input (1552-1605) and validate_dual_authentic_inputs (1627-1806), raw Value decoding (1492-1513), and element authentication (1473-1489) kept as contract: no folds/early return (KRD-07), no input/mint/value/address views (KRD-15(5)-(6))
+- Exact mint/burn quantities via imported internal is_only_mint_under_policy (sites 548-554, 594-600, 979-984, 1130-1135, 1989-1995) kept as contract: helper not defined in this file, no mint view
+- Ordered-insert key ordering (rules 626-627; internal key_fits_between at 1850-1855, 1883-1888) kept as contract: Option bounds need construction/comparison and None-dispatch, no branching (KRD-07)
+- Node-namespace membership and key extraction (bytearray.take/drop at 783, 962-967, 1017, 1117-1121, 1174, 1298, 1377, 1446-1447, 1984-1986) kept as contract: no byte-array take/drop attested
+- Terminality and Some-link naming legs (link == None / == Some(key): 557, 606, 755, 758, 987, 1142, 1998) kept as contract: no None/Some spelling on this surface
+- Generic Element/ElementData datums and Root/Node constructor dispatch kept as contract: no generic constrType (CU-086 disposition), in-policy dispatch pre-lock (KRD-15(4)), no expect
+- Callbacks, reader aliases, finalizers (219-354, 407-443) kept as contract: no function-valued parameters or generics
+- Ledger-derived values (quantities, links, names, addresses, credentials, data) relocated to parameters — recorded deviation per CU-084's amounts precedent; config constants parameterize exactly as the source's own reader API does
+- Lovelace deltas (958, 1154, 1271, 1980) not rendered: source imposes no policy on them (172-177); plumbing into dropped callbacks
+- init's nonce_validated leg (526) not rendered: caller-supplied Bool parameter, no policy content of its own
+- Docstring usage guideline and design constraints (22-92) not translated: prose wiring preconditions, not policy
+- Syntax check not run (ask forbids parsers/compilers; controller verifies; A6 accepted-pending-route at wave gate)
+
+Lane uncertainties for the reviewer: Scalar & conjunction over per-leg bindings follows the CU-087 sibling artifact's pinning (same repo/commit/wave, written today); KRD-15's sanctioned list names only +/&/ reductions, so if review strikes CU-087's usage my five conjunctive projections need re-spelling. Purpose value: chose the corpus-dominant dual form spending/minting (13 artifacts) with in-comment disclosure over CU-085's 'none (library module)' because the source's own guideline assigns both halves (lines 32-40) — CU-087's disclose-the-consumer-purpose reasoning; flag if the controller wants uniformity. Syntax check NOT run: the ask forbids running parsers, and the base-commit route rejects the locked surface (karda.md verification note), so A6 accepted-pending-route applies at the wave integration gate.
+
+## cardalog
+
+- Minting half (init/deinit/insert_ascending/insert_descending/append_unordered/prepend_unordered/remove/fold_from_root) has no attested purpose head constructor (would-be minting_script/1) — unrenderable on the locked surface; recorded, never approximated (CLG-15).
+- Ledger-order transaction-inputs scan with the exact-one/exact-two authentic-input state machine (validate_singular_authentic_input / validate_dual_authentic_inputs, source lines 1552-1806) — no attested inputs relation on the locked surface.
+- Raw aiken/builtin value/datum decodes (un_map_data/un_b_data/un_i_data/i_data/head_list/tail_list/b_data) — no relations; the clause-head datum pattern is the only attested decode.
+- Tx mint field reads: is_only_mint_under_policy (internal import), assets.tokens + dict.is_empty, mint quantity +1/-1 equalities — the tx mint field exposes no locked relation.
+- Output-side authentication of caller-selected outputs incl. the no-reference-script expect (authenticate_element_utxo_and_get_info, source lines 1473-1489) — no outputs relation.
+- Address/payment-credential equalities (full-address continuation, shared node credential) — address internals no attested relation reaches.
+- bytearray.take/drop node-namespace membership and key_fits_between ordering — no bytes-slice or bytes-ordering construct on the surface.
+- Option-typed link equalities (Some(node_key)/None continuations) — no Element schema module to import (library generic over raw Data) and no option relation.
+- Higher-order callbacks (root_validator/additional_validations/info_validations) and reader closures (ElementEval/RootEval/NodeEval + run_*_with finalizers) — no Horn spelling (call/1 excluded).
+- Net acceptance: the entry is strictly weaker than the source spend gates (accepts every well-formed spending-purpose context); against the library itself there is no acceptance relation to compare — recorded per CLG-17, not a fail-closed claim.
+- Parameters (list_nft_policy_id, root_key, node_key_prefix(_length), nonce_validated, outrefs/indices, tx_mint, selected outputs, callbacks) not relocated to a datum (datum-agnostic library — CLG-19.3 default inapplicable) and no constants fabricated (the source pins none concretely).
+- Arity change: 2-9-argument source helpers map onto the one ground context argument of export_validator/1 — nominal, not semantic (LD-D1).
+- Accepted-pending-route per A6: locked-form artifact; today's check route rejects the locked surface (HARNESS.md baseline 2026-09-22); route not exercised in-lane — the controller verifies.
+
+Lane uncertainties for the reviewer: Entry name linked_list/1 is my choice within CLG-03/CLG-14 (the atom is free): the two spend-side gates are equal-rank per usage guideline item 3, so neither source function name was picked; controller may reconcile with sibling lanes under CLG-18 — no pascard/adabasic/karda CU-088 sibling artifacts existed at authoring time (directory was empty), so cross-language consistency is unverified from my side. CU-087-utxo-indexer, cited as the sibling shell posture, is same-wave and reviewer-queued, not yet accepted; CU-084 (pilot, accepted precedent) is the primary recorded disposition followed. The check route was deliberately not exercised — the ask forbids running builds/parsers/compilers and the controller verifies; accepted-pending-route status rests on the style guide's recorded HARNESS.md 2026-09-22 baseline, not a fresh run.

@@ -149,6 +149,29 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 - Campaign after W3: 410/410 artifacts accepted or accepted-pending-route across 82 units.
   Next per the plan ladder: W4 (AMM/lending) selection then authoring on the user's go.
 
+## Stage 5 — W4 wave (T-19 authoring + controller r1 gate) — AUTHORED 2026-09-28
+
+- W4 selection: 18 units (AMM/lending/stablecoin/protocol state machines; waves/W4-selection.md,
+  committed 70c2e9d3b — 16 W4-tagged rows + 2 note-justified slides CU-056/CU-132). 90 lanes
+  dispatched via the w4-authoring workflow (dwfrun-612171b4, GLM-5.3-Flash, in parallel with the
+  defect-remediation workers; disjoint write paths): **90/90 authored, 0 stopped, 90/90 lane
+  provenance verification**.
+- Controller r1 mechanical gate (fresh binary snapshot): A1 header lint **90/90 pass** first try;
+  parse sweep: **72 parse-rejected-route-prelock** (expected A6 evidence) + **18 parsed-clean**
+  (pascard route-register shells) after 3 grammar defects were repaired by fresh fix lanes
+  (dwfrun-cde4c036): CU-146 second enum removed (the grammar admits exactly one action type),
+  CU-150 invented bare `require Datum.x >= 0` requirements removed and the legs re-recorded as
+  dropped fail-open gaps (the requirement verbs are a closed set — verified in
+  src/pascard/surface_bridge.ml), CU-153 reserved-word constructor `Add` renamed `AddLiquidity`
+  (lexer keyword table; wire tag 4 unchanged). Re-gated parsed-clean; fix-lane LIMITATIONS
+  sections applied.
+- Unit docs assembled for all 18 units; coverage now **500 rows** (410 + 90, state
+  authored-pending-review). Notable lane-flagged controller items: multi-language purpose-token
+  divergence on library-module units (CU-085/087: none vs spending) — reviewer/controller
+  reconciliation per CLG-18/KRD-18/PAS-20; four-validator files (CU-055/056) recorded compound
+  purpose tokens.
+- Next: W4 round-1 senior reviews on GLM-5.3 (90 cells), then revise loop / r2 / T-22-style gate.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five

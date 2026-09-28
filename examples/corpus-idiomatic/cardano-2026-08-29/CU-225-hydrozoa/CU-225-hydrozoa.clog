@@ -1,0 +1,331 @@
+% unit-id: CU-225-hydrozoa
+% corpus-row: CC-0225
+% source-repo: cardano-hydrozoa/hydrozoa
+% source-commit: c75b9d7c06272020edd5bc61e95e7de64da0456d
+% source-path: cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala
+% source-sha256: ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0225-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Hydrozoa dispute resolution (source DisputeResolutionScript.scala): the
+% L1 validator of Hydrozoa's rule-based L2 dispute protocol - a linked
+% list of ballot-box UTxOs, one VoteDatum per peer plus the key=0 root
+% (VoteState.scala:33-47, 53-59), each holding the head's vote token,
+% spent through the four-way DisputeRedeemer (source lines 30-34):
+% Vote (166-376) casts or ratchets one box's status, Tally (378-548)
+% contracts two adjacent boxes pairwise, Resolve (550-584) consumes a
+% box against a spent unresolved treasury, Abstain (586-631) flips a
+% reserved box to Abstain. Identity rides tokens, not parameters: headMp
+% and disputeId are the only non-ADA asset of each box (174), the
+% treasury reference input is located by a CIP-67-4937 beacon under
+% headMp (214-243; prefix hex"01349900", RuleBasedTreasuryScript.scala:135),
+% and the regime reference input - disputeId, headPeers, coilPeers,
+% coilQuorum - by the HRWT beacon through the imported findRegimeReference
+% helper (RuleBasedTreasuryScript.scala:145-162; RegimeState.scala:21-26).
+% Those two reference datums and the sibling treasury validator are other
+% files' policy; this row translates only the dispute validator.
+%
+% purpose is spending and is not swapped: the only on-chain script in the
+% file is @Compile object DisputeResolutionValidator whose entry is
+% override def spend (26-27, 151-156); the DisputeResolutionScript
+% companion (654-671) is compile/address plumbing. Any other script
+% purpose is ordinary clause failure of the spending_script head (LD-D1,
+% CLG-03).
+%
+% Datum (VoteState.scala:53-59, 84-87, scalus derived declaration
+% order): VoteDatum(key, link, voteStatus) with VoteStatus
+% AwaitingVote(peer) = Constr 0, Voted(kzgCommitment, versionMinor) =
+% Constr 1, Abstain = Constr 2. The imported datum module vote_state_v1
+% mirrors the source types in source field order (lane-declared pending
+% resolvable schema products, A6/CLG-15; the CU-145 convention). The
+% peer field binds bare in head patterns exactly as the locked fixture
+% binds Beneficiary (fixture:15,18); the entry parse `d.to[VoteDatum]`
+% (161-163) runs before redeemer dispatch and fails on a missing or
+% malformed datum, so every clause heads just(vote_datum(...)) - a
+% Nothing or non-VoteDatum datum is ordinary clause failure, the
+% source's own rejection path.
+%
+% Redeemer (30-56, derived declaration order): Vote(VoteRedeemer) =
+% Constr 0, Tally(TallyRedeemer) = Constr 1, Resolve = Constr 2, Abstain
+% = Constr 3. Tag dispatch follows the FC05/FC06 idiom over
+% tx_redeemer_constr/1 (pending-route on the locked surface; CLG-08,
+% CLG-09; the CU-145/CU-008 convention). The payload is unreachable - no
+% redeemer-pattern clause head exists (CLG-15; the CU-138/CU-142/CU-145
+% record): VoteRedeemer's StandaloneEvacuationCommitmentOnchain(headId,
+% versionMajor, versionMinor, commitment) (VoteState.scala:112-117) and
+% its headMultisig / coilMultisig ed25519 signature lists (39-43), and
+% TallyRedeemer's Continuing/Removed role choice (51-53) are recorded
+% capability gaps, never silenced.
+%
+% Legs:
+% - Vote from AwaitingVote (188-191), the Reserved-phase one-shot: the
+%   expressible subset is the named peer's signature (191), spelled
+%   tx_signer(TxInfo, Peer) over the head-bound datum field (CLG-06,
+%   the fixture:18 idiom). The gapped remainder rides the no-clause
+%   carrier vote_multisig_and_continuation_verified/1: the
+%   single-ballot-box token bound (178-186), the treasury beacon
+%   reference input and its headId equality (214-243), the Unresolved
+%   treasury datum headMp match (246-252), the regime disputeId match
+%   (256-257), the deadlineVoting upper fence (261-265 - an upper-bound
+%   validity view, unattested on the locked surface, whose bound also
+%   lives in the unreachable treasury reference datum; not approximated,
+%   the CU-145 Pay-leg record), the head-multisig ed25519 verification
+%   of the serialised SEC (270-289), the coil quorum count (301-333),
+%   the versionMajor match (336-339), and the continuing output checks -
+%   exactly one same-value output at the same address, no reference
+%   script, Voted(commitment, versionMinor) matching the redeemer,
+%   key/link preserved (343-376).
+% - Vote from Voted (192-198) and from Abstain (199-205), the
+%   open-phase ratchet: both guards compare the SEC's versionMinor -
+%   redeemer payload, unreachable - against the datum's prevVersionMinor
+%   or the implicit 0. The shared no-clause carrier
+%   vote_ratchet_monotonic_verified/1 carries the ratchet (foundation
+%   I8); the common carrier above carries the rest; neither clause can
+%   accept.
+% - Tally (378-548), pairwise linked-list contraction: everything rides
+%   the no-clause carrier tally_contraction_verified/1 - the two
+%   same-address voting inputs matched on their single non-ADA asset
+%   (405-434), the removed.key > continuing.key = continuing.link
+%   ordering across two inputs' datums (438-443), the no-other-input
+%   policy bound (448-456), the treasury beacon reference and
+%   Unresolved datum (468-492), the regime disputeId match (493-496),
+%   the deadlineVoting lower fence (498-505 - the spellable inclusive
+%   family per CLG-16, but its bound lives in the unreachable treasury
+%   reference datum, so no fence is spelled), the residual-Ada/fee
+%   arithmetic with the combined-token single output (512-526), no
+%   reference script (530-532), the maxVote precedence Voted >
+%   AwaitingVote > Abstain with Voted compared by versionMinor
+%   (535-542, 633-650), and the link-inheritance/key-preservation
+%   (545-548). Which input continues is the TallyRedeemer payload
+%   (415-428) - unreachable.
+% - Resolve (550-584): the treasury must be a spent input holding the
+%   beacon (558-572) with an Unresolved datum matching headMp
+%   (575-584) - input value and inline-datum reads no attested relation
+%   reaches; the no-clause carrier resolve_treasury_verified/1 carries
+%   the leg.
+% - Abstain (586-631): the expressible subset is the AwaitingVote state
+%   gate (604-607, the head pattern) plus the owning peer's signature
+%   (610, tx_signer). The no-clause carrier
+%   abstain_continuation_verified/1 carries the single-box token bound
+%   (593-601), the continuing output with the same value and address
+%   (614-617), the no-reference-script rejection (621-623), and the
+%   output datum flipped to Abstain with key/link preserved (625-631).
+%
+% Posture and net acceptance relation (CLG-17): every leg is fail-closed
+% (rung b) - each policy clause ends in a carrier with no defining
+% clauses, so no clause yields a solution and every admissible context
+% is rejected. Net relation against the source: stronger - nothing is
+% accepted anywhere, including every context the source accepts; no
+% context is accepted that the source rejects. The expressible signer
+% fences are still spelled because they are the legs' own permission
+% gates, not the acceptance condition (the CU-145 Cancel-leg hybrid):
+% accepting on them alone would authorize unverified state transitions -
+% a box ratcheted with no SEC multisig, a ballot box's value drained
+% with no continuation check, a tally with no key/link ordering.
+%
+% Validator parameters (CLG-19): the source takes none - all identity
+% (disputeId, headPeers, coilPeers, coilQuorum, deadlineVoting,
+% versionMajor) arrives via the regime and treasury reference datums at
+% runtime, and the CIP-67 beacon prefixes
+% (RuleBasedTreasuryScript.scala:135,139) are consumed only inside
+% gapped value scans - no datum relocation, no deployment relation, no
+% fabricated literal (the CU-145 no-call-site posture).
+%
+% Skeleton notes (CLG-02): datum module vote_state_v1 is the
+% lane-declared stand-in for VoteState (A6, CLG-15); the traversal_bound
+% line is kept because tx_signer/2 is reachable in two clauses
+% (fixture:7, CLG-13); local helpers use the LD-D3 Prolog-shaped
+% directive forms (CLG-12) - tag tests in/semidet, selectors
+% out/semidet, carriers in/semidet with no defining clauses, so they
+% yield no solutions. maxVote (633-650) is folded into the tally
+% carrier's recorded policy - its only call site is the gapped
+% output-datum check (537). Locked-form artifact: accepted-pending-route
+% per A6 - today's check route still rejects the locked fixture surface
+% (style guide read-first item 1, HARNESS.md baseline 2026-09-22); per
+% the work order this lane ran no builds, parsers, or compilers - the
+% controller verifies.
+
+:- module(cu225_hydrozoa_dispute_resolution, [dispute_resolution_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vote_state_v1).
+
+:- plutus(v3).
+:- export_validator(dispute_resolution_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% DisputeRedeemer constructor tags, scalus derived declaration order
+% (source lines 30-34): Vote = 0, Tally = 1, Resolve = 2, Abstain = 3.
+:- predicate(vote_tag/1).
+:- argument(vote_tag/1, 1, integer, in).
+:- determinism(vote_tag/1, semidet).
+:- predicate(tally_tag/1).
+:- argument(tally_tag/1, 1, integer, in).
+:- determinism(tally_tag/1, semidet).
+:- predicate(resolve_tag/1).
+:- argument(resolve_tag/1, 1, integer, in).
+:- determinism(resolve_tag/1, semidet).
+:- predicate(abstain_tag/1).
+:- argument(abstain_tag/1, 1, integer, in).
+:- determinism(abstain_tag/1, semidet).
+:- predicate(selected_vote/1).
+:- argument(selected_vote/1, 1, integer, out).
+:- determinism(selected_vote/1, semidet).
+:- predicate(selected_tally/1).
+:- argument(selected_tally/1, 1, integer, out).
+:- determinism(selected_tally/1, semidet).
+:- predicate(selected_resolve/1).
+:- argument(selected_resolve/1, 1, integer, out).
+:- determinism(selected_resolve/1, semidet).
+:- predicate(selected_abstain/1).
+:- argument(selected_abstain/1, 1, integer, out).
+:- determinism(selected_abstain/1, semidet).
+% The five carriers stand for the gapped leg remainders recorded in the
+% header; they consume the tx info (in) and have no defining clauses, so
+% they yield no solutions (the CU-145 carrier framing, CLG-17 b).
+:- predicate(vote_multisig_and_continuation_verified/1).
+:- argument(vote_multisig_and_continuation_verified/1, 1, tx_info, in).
+:- determinism(vote_multisig_and_continuation_verified/1, semidet).
+:- predicate(vote_ratchet_monotonic_verified/1).
+:- argument(vote_ratchet_monotonic_verified/1, 1, tx_info, in).
+:- determinism(vote_ratchet_monotonic_verified/1, semidet).
+:- predicate(tally_contraction_verified/1).
+:- argument(tally_contraction_verified/1, 1, tx_info, in).
+:- determinism(tally_contraction_verified/1, semidet).
+:- predicate(resolve_treasury_verified/1).
+:- argument(resolve_treasury_verified/1, 1, tx_info, in).
+:- determinism(resolve_treasury_verified/1, semidet).
+:- predicate(abstain_continuation_verified/1).
+:- argument(abstain_continuation_verified/1, 1, tx_info, in).
+:- determinism(abstain_continuation_verified/1, semidet).
+
+vote_tag(0).
+tally_tag(1).
+resolve_tag(2).
+abstain_tag(3).
+
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
+selected_vote(Action) :-
+    tx_redeemer_constr(Action),
+    vote_tag(Action).
+
+selected_tally(Action) :-
+    tx_redeemer_constr(Action),
+    tally_tag(Action).
+
+selected_resolve(Action) :-
+    tx_redeemer_constr(Action),
+    resolve_tag(Action).
+
+selected_abstain(Action) :-
+    tx_redeemer_constr(Action),
+    abstain_tag(Action).
+
+% Vote (source 166-376) from AwaitingVote (188-191), fail-closed: the
+% Reserved-phase peer signature (191) is spelled; the single-box token
+% bound, the treasury beacon chain, the regime match, the deadline
+% fence, the head/coil multisig, the versionMajor match and the
+% continuing-output checks ride the no-clause carrier, so this clause
+% yields no solutions (see header; net relation there).
+dispute_resolution_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vote_datum(_Key,
+                                        _Link,
+                                        vote_status_awaiting_vote(Peer)))))
+) :-
+    selected_vote(Action),
+    tx_signer(TxInfo, Peer),
+    vote_multisig_and_continuation_verified(TxInfo).
+
+% Vote from Voted (192-198), fail-closed: the ratchet requires the SEC's
+% versionMinor (redeemer payload, unreachable) to strictly exceed the
+% datum's prevVersionMinor; the guard rides the no-clause ratchet
+% carrier, so this clause yields no solutions (see header).
+dispute_resolution_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vote_datum(_Key,
+                                        _Link,
+                                        vote_status_voted(_Commitment,
+                                                          _PrevVersionMinor)))))
+) :-
+    selected_vote(Action),
+    vote_ratchet_monotonic_verified(TxInfo),
+    vote_multisig_and_continuation_verified(TxInfo).
+
+% Vote from Abstain (199-205), fail-closed: the ratchet's implicit prior
+% versionMinor is 0 and the required versionMinor > 0 is again redeemer
+% payload; the same two carriers apply, so this clause yields no
+% solutions (see header).
+dispute_resolution_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vote_datum(_Key,
+                                        _Link,
+                                        vote_status_abstain))))
+) :-
+    selected_vote(Action),
+    vote_ratchet_monotonic_verified(TxInfo),
+    vote_multisig_and_continuation_verified(TxInfo).
+
+% Tally (source 378-548), fail-closed: the pairwise contraction - two
+% voting inputs matched on token, key/link ordering across their datums,
+% the treasury/regime references, the deadline fence, the residual-Ada
+% settlement, the maxVote continuation and the key/link inheritance -
+% rides the no-clause carrier, so this clause yields no solutions (see
+% header). The spent box's key/link/voteStatus are named ignores: the
+% checks that would consume them read the other input's datum and the
+% output datum, which no attested relation reaches (the schema validates
+% every position completely, LD-D1, CLG-05).
+dispute_resolution_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vote_datum(_Key, _Link, _VoteStatus))))
+) :-
+    selected_tally(Action),
+    tally_contraction_verified(TxInfo).
+
+% Resolve (source 550-584), fail-closed: the spent treasury beacon input
+% and its Unresolved headMp match ride the no-clause carrier, so this
+% clause yields no solutions (see header). The spent box's own datum is
+% only entry-parsed in this branch (161-163), never read - the head
+% pattern carries that parse policy.
+dispute_resolution_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vote_datum(_Key, _Link, _VoteStatus))))
+) :-
+    selected_resolve(Action),
+    resolve_treasury_verified(TxInfo).
+
+% Abstain (source 586-631), fail-closed: the AwaitingVote state gate
+% (604-607) is the head pattern and the owning peer's signature (610) is
+% spelled; the single-box token bound, the continuing output and the
+% Abstain-flip output datum ride the no-clause carrier, so this clause
+% yields no solutions (see header).
+dispute_resolution_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vote_datum(_Key,
+                                        _Link,
+                                        vote_status_awaiting_vote(Peer)))))
+) :-
+    selected_abstain(Action),
+    tx_signer(TxInfo, Peer),
+    abstain_continuation_verified(TxInfo).

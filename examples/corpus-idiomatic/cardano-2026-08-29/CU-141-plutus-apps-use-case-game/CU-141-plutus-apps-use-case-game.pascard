@@ -1,0 +1,72 @@
+(**
+   Guessing game (plutus-apps use case, the Alonzo version) under the
+   locked PasCard surface, spending purpose, shell 1 of style-guide
+   PAS-17 (the CU-135/CU-149 sibling shape in the same source family).
+   The source validator is mkValidator _ hs cs _ = isGoodGuess hs cs
+   (Game/Alonzo.hs:120-121) with isGoodGuess (HashedString actual)
+   (ClearString guess') = actual == sha2_256 guess' (Alonzo.hs:125):
+   the spend of the game output is admitted iff sha2_256 of the
+   ClearString guess in redeemer position equals the HashedString
+   digest in datum position (typed datum HashedString, redeemer
+   ClearString, Alonzo.hs:96-99). That single policy renders here as
+   Context.Redeemer.Sha256(Datum.secret_hash) (the FC06 idiom,
+   PAS-13): the digest lives in the datum field secret_hash, the
+   guess rides the redeemer payload, and the hash family is
+   preserved (the source's sha2_256 IS SHA-256), so the relation is
+   the source's own, not a substitute. The source datum HashedString
+   is a newtype over BuiltinByteString (Alonzo.hs:82-83), i.e. a bare
+   on-chain bytestring; this surface spells datums only as records,
+   so the digest is wrapped as the one-field record GameDatum, typed
+   PaymentKeyHash - the only evidenced byte-bearing field type (FC06
+   hashlock precedent; CU-024 makes the same choice for sha2_256
+   digests) - a nominal wire-shape coarsening at equal policy. The
+   source redeemer ClearString (Alonzo.hs:87-88) is likewise a bare
+   bytestring and stays an unconstrained payload consumed only
+   through the Sha256 predicate; no case dispatch is written because
+   the source redeemer is a single payload, not an enum (FC02
+   precedent, PAS-18 has no constructor order to preserve). GameParam
+   (gameParamPayeePkh, gameParamStartTime, Alonzo.hs:72-77) is not
+   translated: the source validator ignores it and documents it as
+   script-address parameterization only (Alonzo.hs:115-118); it has
+   no form on this surface, and relocating it into the datum
+   (PAS-21(3)) would add fields absent from the source's
+   single-field datum ABI for zero policy content - dropped with
+   nothing invented, no key hash or start-time literal written. The
+   source carries no signature, validity-interval, value, output, or
+   mint constraint; none is added. The off-chain endpoints lock and
+   guess (the LockArgs/GuessArgs arguments, the yieldUnbalancedTx
+   balancing and submission, the fundsAtAddressGeq wait, and the
+   hashString/clearString client helpers, Alonzo.hs:135-186), the
+   datum-decode helpers findSecretWordValue/secretWordValue
+   (Alonzo.hs:188-197), the recursive contract endpoint loop
+   (Alonzo.hs:199-202), and the covIdx coverage helper
+   (Alonzo.hs:129-131) are wallet/PAB host effects and client
+   plumbing, not on-chain policy: none is translated (no
+   procedures-as-effects, PAS-15(14); no host-language code, A7).
+   Net acceptance relation against the source: neither weaker nor
+   stronger - the single source leg is the whole artifact policy,
+   spelled in the same hash family and the same operand positions.
+
+   unit-id: CU-141-plutus-apps-use-case-game
+   corpus-row: CC-0141
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs
+   source-sha256: 7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0141-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+*)
+
+program PlutusAppsUseCaseGame;
+params Context
+type GameDatum record
+  secret_hash: PaymentKeyHash;
+end;
+begin
+  require Context.Redeemer.Sha256(Datum.secret_hash);
+  accept
+end.

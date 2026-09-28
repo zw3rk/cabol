@@ -1,0 +1,89 @@
+# LIMITATIONS — CU-157-anastasia-yield-farming
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Whole-Value strict-less ownInput.value < ownOutput.value (YieldFarming.hs:172) has no locked spelling; AddRewards restates only the lovelace subset and then fails closed (CBL-28(b)) - the AddRewards branch accepts nothing.
+- pcountOfUniqueTokens <= 5 (YieldFarming.hs:37-47,172) not restated: no Value-map enumeration or list-length intrinsic on the locked surface (CBL-25); rides the AddRewards fail-closed tail.
+- ownIndex/authTokenIndex (145,164,169,173) are redeemer-driven and every indexed read intrinsic takes integer literals (transform.ml dispatch); indexes are bound but never validated (CU-103 index-plumbing posture).
+- correctIdx (171) is boundary-subsumed via SPENDING-REF; own input/output selection replaced by census pinning - stronger: a second farm input or output at the script rejects where the source indexes past it.
+- Batcher auth approximated as value-spent-of-asset == 1 across ALL spent inputs - a strict subset of the source's exists-an-index reading (a tx spending two batcher tokens can pass the source, rejects here).
+- Inline-only decode: hash-witnessed farm datums reject 'SPENDING DATUM IS REQUIRED' where the source's PTryFrom decode accepts - weaker.
+- Hash==hash OutputDatum continuation corner (153,172) accepts in the source, rejects here because the continuity probes assert inline datums - weaker.
+- Harvest accepts a continuation datum with extra trailing fields when the three probed fields match; the source's whole-datum equality rejects - weaker corner (input-datum arity IS pinned exactly at the boundary decode).
+- batcherCS/batcherTN validator parameters (183-189) relocate to WS placeholders substituted at deployment (CBL-30(3)); datum relocation was rejected as policy-changing; unresolved placeholders fail closed.
+- WS-OWN-HASH (this validator's own script hash) is a deployment placeholder; unresolved, the censuses read 0 and every arm rejects (fail-closed).
+- Staking credential of the owner address ignored - exact (the source reads only the payment credential), disclosed.
+- lpCS/lpTN are dead fields in the source logic (only datum.owner is read, 146-147); kept opaque and still probed for datum continuity.
+- Rejection precedence differs from the source's && fold order (diagnostic only; acceptance unchanged, CU-103 idiom).
+- S9(18) COMP-5 guards vs the source's unbounded ints (compare-only legs; beyond-18-digit quantities out-of-spec, recorded).
+- Parse/build not run by this lane (forbidden; controller verifies) - textual self-checks only: token order, columns, EVALUATE/IF balance, PERFORM targets, CALL spellings vs the shipped dispatch table.
+
+Lane uncertainties for the reviewer: Parser conformance NOT run: the ask forbids builds/parsers for this lane; the controller verifies. Per style-guide A6 the locked-surface lines (USAGE DATA TAG, OPTIONAL, typed usages) are expected to be rejected by the pre-lock route, like all W4 siblings. Exact-arity enforcement of the LINKAGE decode was read from transform_v3_helpers.ml validate_exact_list (lines 26-36), not exercised. value-spent-of-asset folding all spent inputs and read-output-datum-field-* probing the FIRST output at the script hash are read from the transform.ml doc comments (2758-2762, 3273-3278), not executed; census == 1 makes that output THE farm output. The lovelace-implies-value-order argument assumes both Value maps carry the ada entry (disclosed in banner). Reviewer token left 'queued' per CBL-30(1).
+
+## pascard
+
+- Validator parameters batcherCS/batcherTN (PAsData PCurrencySymbol/PTokenName, :183-189) have no surface form (no parameterized validators; CU-152 finding); dropped, neither fabricated as hex literals nor misrepresented as PaymentKeyHash (PAS-21(3)).
+- Redeemer payloads ownIndex/authIndex dropped — no constructor-payload form (PAS-13/PAS-15(3)); redeemer-carried index selection is inexpressible.
+- HarvestRewards correctOutput (:144-145,:153) dropped — no output-by-index accessor and no cross-output address/datum equality form (PAS-12/PAS-15(6)/(8)); branch is residual fail-open on exactly this gap, a recorded weakening vs source-Harvest(1) tags bounded by the source's own Terminate class.
+- AddRewards branch fully fail-closed on the 56-zero nobody placeholder (PAS-19(b); CU-103/CU-106 mechanism): correctIdx TxOutRef equality (:164,:171), hasAuth valueOf==1 of (batcherCS,batcherTN) (:173), datum equality, strict value growth input<output, and countOfUniqueTokens<=5 (:172,:37-47) are all inexpressible (PAS-15(11)/(12)) — disclosed liveness loss for reward adds; net relation per branch stated in the header (Terminate equal on the surface's datum domain, Harvest weaker by the dropped continuation, AddRewards strictly stronger).
+- Datum owner coarsened Address -> PaymentKeyHash (CU-145 precedent); the source's PScriptCredential->perror leg (:133,:152) has no carrier on the surface's datum domain — semantics coincide for every datum the surface can carry.
+- Datum fields lpCS/lpTN dropped: no declarable field type (PAS-15(10)) and never read on-chain (grep-verified: bound :146, zero dereferences) — no policy operand lost, nothing fabricated.
+- No reject channel on this surface: assert/perror failure strings dropped (PAS-07/PAS-15(4)); a failed require aborts.
+- Dead source helper pheadSingleton (:124-127, defined never used) and never-read txInfo validRange/referenceInputs binding (:161) not translated; the source states no validity fence and none was invented (PAS-10).
+- Parse gate not run by this lane (ask forbids running parsers/builds); artifact uses route-register shell 2 (PAS-17(2), CU-103/CU-106/CU-145 arrangement) and is expected to parse — controller verifies.
+
+Lane uncertainties for the reviewer: Harvest posture is a judgment call: I kept rung PAS-19(a) (expressible owner-signature leg plus recorded residual fail-open) per the CU-145 Cancel precedent, rather than full fail-closed; a reviewer could prefer (b) since harvest-without-continuation admits owner-signed drains — though that class coincides with the class the source's own Terminate branch admits for the same signer (terminate's only demand is the signature, :129-134). The lpCS/lpTN drop rests on my grep-verified finding that the validator never dereferences them (field-bound at :146, never read); no CurrencySymbol/TokenName field type is declarable anyway (PAS-15(10)). Parse gate not run — forbidden to this lane; shell 2 is route-register so the artifact is expected to parse; controller verifies.
+
+## adabasic
+
+- Validator parameters batcherCS/batcherTN: no locked-surface construct; not relocated into the datum (ABA-24) since every consuming leg is inexpressible and no CONST spelling exists (ABA-16/FAM-2) — per-instance parameterization dropped, disclosed in artifact
+- Address->credential projection (PPubKeyCredential/PScriptCredential match, :133,:150-152) unexpressible; Owner kept Address-typed; Terminate/Harvest signer legs fail closed
+- Transaction input/output access, redeemer-indexed lookup (inputs[ownIndex], outputs[ownIndex], inputs[authTokenIndex]) and the ptryOwnInput scan unexpressible (ABA-08/ABA-13)
+- Out-ref projection from the script purpose (correctIdx, :171) unexpressible
+- Value predicates unexpressible: pvalueOf batcher token ==1 (:173), strict Value ordering (:172), pcountOfUniqueTokens <= 5 (:37-47,:172)
+- Raw input/output datum equality (:153,:172) unexpressible
+- Redeemer payload fields ownIndex/authIndex not bindable — bare SELECT CASE variant selection only (ABA-20)
+- Net acceptance relation: artifact accepts nothing; strictly stronger than the source (fail-closed, ABA-22 rung b); must not be deployed in the source's place
+- Source dead code pheadSingleton (:124-127) carries no policy and is not translated
+
+Lane uncertainties for the reviewer: Disclosed judgment call: Owner is kept Address-typed rather than flattened to PaymentKeyHash, because the source pattern-matches the address's credential and fails on script credentials (:133, :150-152); CU-147's key-hash flattening precedent applied only to a genuinely PaymentPubKeyHash-typed source field (Prism StateMachine.hs:51 ucAddress :: PaymentPubKeyHash, verified). A reviewer preferring maximal expression could flatten, at the cost of dropping the script-credential-rejects leg and changing the datum shape. lpCS/lpTN are decoded but never read by any source branch; kept in the stand-in schema for faithfulness. Parse route (dune exec adabasic -- parse) NOT run by this lane per lane law (controller owns verification); every form used is fixture/authority-sanctioned (LD-A3/LD-A4) and matches same-wave precedent CU-110 (textually checked only).
+
+## karda
+
+- Redeemer dispatch (Terminate 0 / HarvestRewards 1 / AddRewards 2, source :80-91, :177-182) has no locked carrier (KRD-15(4)); the three legs survive as comments only.
+- Redeemer-carried ownIndex/authTokenIndex input/output selection (source :145, :164, :169) unexpressible — no TxInfo indexing view (KRD-15(5)/(6)).
+- Raw-datum equality between spent input and continuing output (source :153, :172) unexpressible on this surface.
+- Whole-Value strict-increase check (source :172, PValue #<) unexpressible — no Value view or ordering.
+- pcountOfUniqueTokens <=5 distinct-asset cap (source :37-47, :172) unexpressible — no whole-value counting view.
+- Batcher-token auth hasAuth==1 (source :173) unexpressible — no per-asset value lookup; tx-input value reads are unsanctioned (KRD-15(6)).
+- Net acceptance relation: strictly stronger — the artifact rejects every spend (KRD-17(b) fail-closed, 0b) and admits nothing the source admits.
+- Validator parameters batcherCS/batcherTN relocated into the datum module record (KRD-19(3)): instance/trust-model change — batcher selection moves to output-datum configuration; the deployment-fixed batcher identity does not survive.
+- Datum field spellings owner (Address), lpCS/lpTN (CurrencySymbol/TokenName), and the two relocated batcher fields are unattested on the locked contract (only PubKeyHash/POSIXTime attested); module-owned spellings, recorded gaps (CU-110 module convention).
+- Datums whose owner address carries a script payment credential are representable in the source (AddRewards never reads owner) and carry only a module-owned Address record here; no expressible leg distinguishes them, so no acceptance turns on it.
+- Wrapper punsafeCoerce plumbing (:186-188) replaced by the combinator's required-Just decode (KRD-15(3)); malformed datums reject at decode instead of at field projection (:133/:150) — boundary deviation, no acceptance change.
+- pheadSingleton (source :124-127) is a helper unused by the validator body, no policy content — not translated.
+- lpCS/lpTN are carried in the source datum but never consumed by validation (:146-147); declared for datum-shape fidelity only.
+- No syntax route run: the campaign base-commit karda route rejects the locked surface (style-guide verification note); artifact follows accepted-pending-route (A6) pending the controller's integration gate.
+
+Lane uncertainties for the reviewer: Posture: the owner-signature conjunct is the only leg content near the sanctioned surface; I read CU-142's criterion (a redeemer-blind rule must hold for every redeemer) as barring it, since an owner-signed tx carrying the AddRewards redeemer without batcher auth is source-refused — hence 0b rather than a partial signer rule. The unit's .abas sibling also fails closed per-arm. Parameter relocation followed KRD-19(3)'s default plus CU-154 (used parameters) over CU-142's unused-at-boundary exception, since hasAuth consumes the batcher identity; controller reconciles per unit. The datum module itself is controller-owned (described in comments, not authored here). No parse/check route was run: per the style guide's verification note the base-commit karda route rejects locked forms, so the artifact stands accepted-pending-route (A6) for the controller's integration gate; I ran no substitute check.
+
+## cardalog
+
+- HarvestRewards leg weakened: the continuing-output equality (ownOutput.address == ownInput.address with byte-identical datum, outputs[ownIndex]; src 144-145,153) has no locked-surface relation; the clause checks only the owner signature — bounded by the Terminate class (owner signature is Terminate's only demand, src 129-134), a recorded weakening vs source-Harvest(1) tags, never a silence
+- AddRewards leg fail-closed: every conjunct gapped (input-by-index + outRef equality src 164,171; batcher token pvalueOf==1 src 173; datum/address equality, strict value growth, unique-token count <= 5 src 172) — two no-clause carriers; strictly stronger than the source, a disclosed liveness loss for depositors
+- Redeemer payloads ownIndex/authIndex unbindable: no redeemer-pattern clause heads on the locked surface (CLG-15); tag-only dispatch
+- Validator parameters batcherCS/batcherTN (src 183-184) have no locked construct; not relocated into the datum (would change the byte-compared datum contract), no deployment relation declared, no hex literal fabricated (CLG-19.3 no-expressible-consumer posture)
+- Owner Address coarsened to payment_key_hash in the datum module (CU-017 Address convention); the PScriptCredential -> perror leg (src 133,150-152) has no separate carrier
+- pcountOfUniqueTokens (src 37-47, per-symbol token-name count sum over the value map) untranslatable: no aggregate over value internals on the locked surface (count/2 is pre-lock and walks helper relations only, CLG-11 caveat)
+- Tag dispatch over tx_redeemer_constr/1 is pre-lock idiom pending-route on the locked surface (CLG-15); LD-D3 predicate/argument/determinism directives are authority-sanctioned supplemental, not fixture-attested (CLG-12); artifact is accepted-pending-route per A6 — no parse/check was run (forbidden for this lane)
+- lpCS/lpTN datum fields are never dereferenced on-chain (field-bound src 146 only); kept as named ignores and shape-only datum-module fields (CLG-05)
+- pheadSingleton (src 124-127) is defined but never called — dead source code, not translated
+- No validity fence exists in the source (validRange bound at src 161, never read); none added, no CLG-16 time-fence mapping applies
+- ptryOwnInput (src 109-117) not translated: every call site sits in a gapped leg
+- Net acceptance relation vs source: mixed — Terminate equal on the surface's datum domain, HarvestRewards weaker (bounded by the Terminate class), AddRewards strictly stronger (rejects all); neither uniformly weaker nor uniformly stronger
+
+Lane uncertainties for the reviewer: Harvest posture: this lane took CLG-17(a) — signer-only clause, the ladder default, matching the PasCard sibling; the AdaBasic sibling failed closed ALL legs because its surface lacks the address-credential projection, which cardalog has via the CU-017 datum-typing convention — the controller reconciles cross-language (CLG-18). The datum module and tx_redeemer_constr/1 are pending-route (A6/CLG-15); today's check route rejects the locked surface, and this lane was forbidden to run builds/parsers, so no parse was runnable — the controller verifies the route. Source reads the datum via punsafeCoerce on the raw V3 datum argument; rendered as the just(...) envelope per sibling convention (missing/malformed datum rejects at the head). Net acceptance relation is stated per-leg in the header; no semantic-equivalence claim is made.

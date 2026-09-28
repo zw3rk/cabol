@@ -1,0 +1,91 @@
+# LIMITATIONS — CU-110-opshin-example-pool-validator
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Own-output identification is address-keyed (output census == 1 + NFT fold) vs the source's NFT-keyed scan over all outputs (51-56); pool state parked at another address rejects here where the source accepts (stronger).
+- Multi-pool-output transactions reject (census == 1) where the source takes the first NFT-holding output (stronger).
+- Own-input identification pinned by input census == 1; a donation UTxO at the pool address rejects where the source ignores it (stronger, the CU-106 fail-closed direction).
+- Input datum resolved from the INLINE datum only; resolve_datum_unsafe (68-70) also accepts witness (hash) datums, so hash-datum pools reject (weaker).
+- Reference-script rejection (99-100) has no probe in the shipped CALL table; leg not restated (fail-open corner).
+- Missing-asset corners: quantity_of_asset (18-19) raises on a missing entry (source rejects); the custody folds read 0 and the legs continue (fail-open in degenerate states).
+- S9(18) COMP-5 arithmetic ceiling vs the source's unbounded ints: fee_den^2*a*b and out_minted^2 can exceed 18 digits on large pools (out-of-spec beyond the ceiling).
+- LP-TOKEN typed PIC X(28) BYTE-STRING: decode enforces exactly 28 bytes (exact for V3 ScriptHash policy ids; CU-106 disclosure shape); token names capped at PIC X(32) (ledger maximum).
+- WS-OWN-HASH is a disclosed deployment placeholder (CBL-30(3)); unresolved it reads 0 and every transaction rejects (fail-closed, total).
+- get_diff/check_swap have no parameterized subroutines on this surface (CBL-25): get_diff inlined twice, check_split rendered as named paragraphs.
+- Malformed AssetClass pairs fail the destructure probe (UnConstrData evaluation error) and reject (fail-closed decode).
+- Net acceptance relation (CBL-28, stated in banner): with WS-OWN-HASH resolved, exact on the rendered legs, weaker on the witness-datum/reference-script/missing-asset corners, stronger on the census pinnings and LP-token typing, total while unresolved - neither uniformly weaker nor stronger than the source.
+
+Lane uncertainties for the reviewer: Lane law: no parser/build run (controller verifies). Static checks executed this ask: shasum -a 256 on the source matched the pin exactly; header tokens exact and ordered; zero tabs; divisions in order; IF/END-IF 19/19, EVALUATE 1/1; 18 REJECT literals all distinct; all 24 CALL names present in the dispatch table read at src/cps/transform.ml:3610-3643; the two >72-col lines (sha256 pin, reviewer token) byte-match accepted precedents (CU-104:6, CU-088:12). Spellings verified against compiler sources + grammar but not present verbatim in an accepted artifact, so a reviewer may want a parse confirmation: qualified LINKAGE operands inside CALL USING/COMPUTE/MOVE (lift_operand_to_data handles OpQualified, transform_expr.ml:1781-1821; parser.mly generic operand rule), and MOVE 0 TO. Runtime arithmetic-width behavior beyond the 18-digit ceiling is unverified by construction.
+
+## pascard
+
+- Own-input pool-NFT quantity == 1 (:98) dropped: no own-input Value access or quantity lookup (PAS-15(12),(11)) - fail-open
+- find_own_output output scan (:51-56,:73) dropped: loops/functions/partial lookups (PAS-15(6)/(7)/(8)) - fail-open
+- All own-output readings die with the scan: in/out reserve amounts (:76-80), NoScriptHash check (:99-100), inline-datum requirement + 6-field destructuring (:82-96) - fail-open
+- tx.mint LP-quantity read (:74) dropped: no mint accessor; MintsExactlyOne/AuthoritySpent would fabricate conditions the source never states (PAS-11; CU-104/CU-113 precedent) - fail-open
+- Datum-continuity equalities token_a/b, pool_nft, lp_token, swap_fee (:101-105) dropped: need output-datum access plus an equality operator (PAS-15(11)) - fail-open
+- Deposit/Withdraw accumulator continuity and new_minted_lp > 0 / < 0 (:107-118) dropped: mint read + arithmetic - fail-open
+- Invariant out_minted_lp_tokens^2 <= out_a_amount * out_b_amount (:110-118) dropped: multiplication unexercised (PAS-15(11)) - fail-open
+- check_swap fee invariant with clamped get_diff (:29-48,:119-128) dropped: +,-,*,if/else (PAS-15(5),(11)); const fee_den=1000 (:36) not declared - it feeds only inexpressible arithmetic
+- Datum ABI uncarried: no datum record declared (AssetClass/PolicyId/TokenName not declarable, PAS-15(10); CU-016 convention); the source's resolve_datum_unsafe + 6-field destructure datum boundary also drops
+- Redeemer ABI deviation: source data Integer -> declared Constr enum; source-ABI int redeemers do not decode; order preserved per PAS-18
+- Assert message strings ("Invalid purpose", "Missing own output", etc.) dropped: no reject channel (PAS-07/PAS-15(4))
+- Net acceptance relation vs source: weaker - every branch bare accept, documented fail-open (PAS-19(c)); sibling LP mint policy is CC-0104, not this artifact
+
+Lane uncertainties for the reviewer: Three items await the senior review: (1) the redeemer Integer->Constr wire-shape deviation - fail direction set by review per the CU-107 wording; (2) posture PAS-19(c) bare-accept-in-every-branch - I chose it on the CU-084/CU-104/CU-016 precedents since no rung-(b) guard is expressible, but PAS-19 says review sets the posture when the whole policy is inexpressible; (3) I declined a coarsened 6-field datum record (e.g. PolicyId spelled PaymentKeyHash) because no field is consumed by any expressible guard and TokenName has no plausible evidenced type - a reviewer could prefer the record for its arity boundary check despite the nominal coarsenings. Parse gate not run: the ask forbids running parsers; controller verifies.
+
+## adabasic
+
+- find_own_output needs output iteration/access (:51-56, :73) — no loop or output projection on the locked surface (ABA-08/ABA-13); 'Missing own output' unenforceable.
+- Output inline datum read (SomeOutputDatum, 6-field out_* unpack, :82-96) inexpressible — no output-datum access.
+- Value quantity lookups quantity_of_asset/quantity_of on input and output values (:18-26, :76-80) inexpressible — no value inspection.
+- Mint LP delta quantity_of(tx.mint, lp_token, pool_nft.name) (:74) inexpressible — no mint-value access.
+- Own-input holds-exactly-1-pool-NFT assert (:98) inexpressible (needs value access).
+- NoScriptHash reference-script assert on own output (:99-100) inexpressible — no reference-script projection.
+- Five unchanged-field datum equalities token_a/token_b/pool_nft/lp_token/swap_fee (:101-105) inexpressible — need output datum plus datum equality.
+- All leg arithmetic unspellable (CU-010 posture): LP-supply equality and out_lp^2 <= out_a*out_b (:107-118); check_swap fee invariant with get_diff max(0,new-old) and fee_den=1000 (:29-48, :122-128) — operands unreadable regardless.
+- Raw-int redeemer: CASE labels are name stand-ins for 0/1/2; no integer CASE-label or redeemer-value comparison spelling exists (ABA-20 redeemer row).
+- USES PoolDatumV1 / DIM type PoolDatum is a campaign datum-module stand-in for the source's anonymous 6-tuple; AssetClass nested (PolicyId, TokenName) pair disclosed in comments only — no in-file TYPE (ABA-20).
+- Net relation: artifact accepts nothing — strictly stronger than the source (fail-closed, ABA-22 rung b); not deployable in the source's place.
+- Non-Spending purpose rejection (assert 'Invalid purpose', :64-65) mapped to the SPENDING CONTEXT boundary rather than a body statement (CU-112 mapping).
+- CASE ELSE message 'invalid redeemer' mirrors the source assert 'Invalid redeemer' modulo case (CU-010/CU-017 house style).
+- Names CONTRACT FamilyOpshinPool / VALIDATOR Pool are house-style stand-ins for the source's module-level validator(); names carry no ABI (LD-A3/ABA-17).
+- Parse route dune exec adabasic -- parse NOT run (lanes forbidden); artifact is inspection-verified only — route check and accepted-pending-route protocol are controller-owned.
+
+Lane uncertainties for the reviewer: Structural template CU-010 (W4, same day) is reviewer-queued, not yet ACCEPTed; this artifact follows its conventions (expressible shell, per-leg fail-closed, schema stand-in note, net-relation paragraph), which themselves trace to accepted CU-104/CU-112/CU-017/CU-013 — if review revises CU-010's conventions, this artifact inherits the same revisions. Whether integer arithmetic is spellable on the locked surface is untested here and moot: every leg's operands are unreadable regardless. No sibling-language CU-110 artifacts exist yet, so cross-language unit consistency is the controller's reconciliation. The parse route (dune exec adabasic -- parse) was NOT run — lanes are forbidden to build/parse; verification is by inspection, route check controller-owned.
+
+## karda
+
+- Redeemer dispatch (swap 0 / deposit 1 / withdraw 2, source 13-15, 107-130 incl. "Invalid redeemer") inexpressible — no redeemer reaches the locked policy (KRD-15(4),(6)); legs kept as contract comments.
+- tx mint view new_minted_lp (source 74) inexpressible (KRD-15(6)); kept as contract.
+- Input/output/value traversal, pool-output inline-datum (82-88) and NoScriptHash (99-100) checks, and the datum-continuity asserts (98-105) inexpressible (KRD-15(5)); kept as contract.
+- check_swap/get_diff constant-product fee formula (source 29-48, 122-128) needs scalar * and -, unattested on this surface (corpus code record: comparisons, scalar + at CU-039:9, +/ &/ reductions), and its operands are unreachable from [tx;datum]; kept as contract, not approximated.
+- Posture fail-closed: poolLogic returns 0b, admits no spend — strictly weaker than the source, which admits invariant-satisfying swap/deposit/withdraw spends; purpose preserved (KRD-17 rung b).
+- Datum rendered as named constrType record PoolDatum (module PoolDatumV1) instead of the source's anonymous 6-tuple; byte-string/nested-record field spellings unattested (only PubKeyHash/POSIXTime attested) — owned by the module record (CU-019/CU-103/CU-144 convention), declared for datum-shape fidelity only.
+- Source admits datum-hash-attached inputs via resolve_datum_unsafe (prelude.py:81-83); the locked combinator's required-Just decode nuance is boundary-owned — recorded.
+- No require guard is stated: the source has no signer or validity leg, and every conjunct is inexpressible — a surrogate condition would state a rule the source does not make.
+
+Lane uncertainties for the reviewer: Provenance verified: shasum -a 256 on the local source returned 8fa5826a…41c7, matching the ask. Parser check NOT run — forbidden by the ask (no parsers/compilers) and the route rejects the locked surface at the base commit (style-guide verification note); controller verifies at the wave gate. opshin's exact on-chain CBOR encoding of the bare 6-tuple datum (TupleType, type_impls.py:1042) vs my named constrType record is not claimed — shape fidelity disclosed only. Whether the locked adapter's required-Just decode covers the datum-hash-plus-tx.datums resolution the source's resolve_datum_unsafe admits (prelude.py:81-83) is adapter-owned; recorded as nuance, not asserted. The CU-103 sibling artifact (same repo/wave) appeared mid-ask from a parallel lane; I matched its conventions, both reviews pending.
+
+## cardalog
+
+- Integer-redeemer dispatch (source :13-15,:67,:107-130): no attested relation reads an integer redeemer (tx_redeemer_constr/1 narrows constructor tags only) - tag facts record the constants, nothing selects them.
+- find_own_output scan for the output holding exactly 1 pool NFT (source :51-56,:73): script-output enumeration with per-asset quantities has no attested relation.
+- tx.mint read under lp_token with the pool NFT's token name (source :74): the mint field is unexposed on this surface (CU-084/CU-104/CU-108/CU-113 recorded disposition).
+- Reserve quantity reads over input/output values (source :76-80,:98): the value algebra has no form (CU-050/CU-026).
+- Inline output-datum requirement SomeOutputDatum + 6-field decode (source :82-96): output datums have no attested relations (CU-018/CU-050 recorded sweeps).
+- NoScriptHash reference-script-absence check on the pool output (source :99-100): reference scripts are unexposed on this surface.
+- Parameter-preservation equalities token_a/token_b/pool_nft/lp_token/swap_fee between input and output datums (source :101-105): depend on the gapped output-datum decode.
+- LP continuity minted_lp_tokens + new_minted_lp == out_minted_lp_tokens with new_minted_lp > 0 (deposit) / < 0 (withdraw) (source :107-118): arithmetic construction plus the mint read are unattested.
+- CPMM k bound out_minted_lp_tokens^2 <= out_a_amount * out_b_amount (source :110-112,:116-118): multiplication of variables is beyond attested ground comparisons (CU-025/CU-026/CU-205 wave census).
+- check_swap fee inequality with fee_den=1000 and get_diff=max(0, new-old) (source :29-33,:36,:39-48): conditional max and fee arithmetic are unattested.
+- Whole-policy posture is reject-all (CLG-17 rung (b)); net acceptance relation strictly stronger than the source; the spending-shell clause (purpose+datum head only) was refused as fail-open (CU-103 :90-95 / CU-113 precedent).
+- No datum module imported (no clause references the datum shape, CU-104/CU-113 skeleton precedent); the 6-tuple datum contract is header prose only.
+- quantity_of_asset's direct dict indexing (source :19) faults on a missing key while quantity_of defaults to 0 (source :22-26); both recorded as gaps - no behavioral choice made on this surface.
+- No check route run by this lane (instructions forbid builds/parsers); artifact is accepted-pending-route per A6 (the locked fixture itself fails today's check route; HARNESS.md baseline 2026-09-22); the controller verifies.
+
+Lane uncertainties for the reviewer: opshin declares the redeemer a plain int; the facts carry the source constants 0/1/2 verbatim. If a reviewer reads opshin's compiled int redeemer as constructor-indexed data, the pre-lock tx_redeemer_constr/1 narrowing would become spellable - but no selected_* relation is defined under the reject-all posture, so the posture is unchanged. resolve_datum_unsafe (:68-71) also resolves datum hashes from other inputs, a shape the locked just(...) head cannot capture; moot here since no clause exists - the header's datum contract is prose, not a claimed head pattern. fee_den=1000 (:36) lives only in the header census because no arithmetic is written. Sibling lanes (.abas/.pascard, same unit) rendered the purpose gate and redeemer case dispatch as their expressible subset; cardalog's locked surface attests no redeemer narrowing, so per-language postures legitimately differ.

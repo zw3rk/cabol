@@ -1,0 +1,135 @@
+(**
+   Guessing-game state machine (plutus-apps use case, GameStateMachine) under
+   the locked PasCard surface, shell 1 of style-guide PAS-17 (clauseless route
+   register; the CU-141 sibling shape in the same source family - the datum
+   record plus the redeemer enum in the CU-017/FC05 arrangement). The source
+   pairs two on-chain components: a spending state-machine validator
+   (mkValidator = SM.mkValidator . machine, GameStateMachine.hs:229-234) whose
+   transition function (GameStateMachine.hs:192-219) carries the entire
+   policy, and a forwarding minting policy over it (GameStateMachine.hs:240-241)
+   that adds no policy content of its own - the guess token's mint/burn is
+   authorized exactly when the spending validator approves the same tx. The
+   transition policy is what this single-program artifact renders (one program
+   per file, PAS-01); note the source itself evaluates the transition's
+   TxConstraints inside the spending validator, so the mint check rendered
+   here sits in a spend-side program in the source's own shape too.
+
+   Datum: the source state GameState is a three-constructor variant
+   Initialised mph tn s / Locked mph tn s / Finished (GameStateMachine.hs:156-165).
+   This surface spells datums only as records (PAS-15(3); the CU-017 variant
+   collapse), so the state is flattened to the one-field record GameDatum
+   secret_hash: PaymentKeyHash - the current secret digest, the only datum
+   content any expressible guard consumes (the Guess leg's checkGuess,
+   GameStateMachine.hs:176-177,207). PaymentKeyHash is the only evidenced
+   byte-bearing field type (FC06 hashlock precedent; CU-141 and CU-024 make
+   the same choice for sha2_256 digests) - a nominal wire-shape coarsening at
+   equal policy for the expressed leg. The discriminant (Initialised/Locked/
+   Finished), the mph/tn identity pair, and the thread value are dropped with
+   the state-threading policy they feed (below); no stage Integer encoding is
+   invented because the source discriminant is a constructor tag, not an
+   integer, and no evidenced form could compare it anyway (PAS-15(11)).
+
+   Redeemer ABI: type GameInput = (MintToken, Guess) preserves the source
+   declaration order (GameStateMachine.hs:180-187) - MintToken binds Constr 0,
+   Guess binds Constr 1 (PAS-18). Guess carries four payloads (recipient
+   Address, theGuess ClearString, nextSecret HashedString, takenOut Value);
+   the redeemer carries operands only through predicate checks on this surface
+   (PAS-13), and the only evidenced predicate channel is Sha256, which
+   consumes the guess; recipient, nextSecret and takenOut have no channel.
+
+   Expressed subset - the two legs the transition makes expressible:
+   (1) the (Initialised, MintToken) leg mints exactly 1 of the guess token
+   (Constraints.mustMintCurrency mph tn 1, GameStateMachine.hs:198-205) and
+   renders as Context.Tx.MintsExactlyOne(), the FC04 idiom in the CU-095
+   mapping (the own-policy singleton quantity-1 guard; the policy identity is
+   the script's own, never supplied);
+   (2) the (Locked, Guess) leg's checkGuess
+   (HashedString actual) (ClearString gss) = actual == sha2_256 gss
+   (GameStateMachine.hs:176-177) renders as Context.Redeemer.Sha256(Datum.secret_hash)
+   (the FC06/CU-141 idiom): the digest lives in the datum field, the guess
+   rides the redeemer payload, and the hash family is preserved (the source's
+   sha2_256 IS SHA-256), so the relation is the source's own.
+
+   Recorded capability gaps (never silenced): the MintToken leg's
+   Initialised-state gate and its Locked-continuation (same secret, same
+   value, GameStateMachine.hs:201-205) have no continuing-output datum check
+   or state-discriminator form (PAS-12 bars output scans, PAS-15(3)/(11) bar
+   variant datums and comparisons); the Guess leg's
+   mustPayToAddress guessTokenRecipient (token mph tn)
+   (GameStateMachine.hs:208) is doubly unreachable - the recipient is a
+   redeemer payload with no channel (PAS-13) and the payment amount is the
+   policy-symbol singleton token mpsSymbol tn 1 (GameStateMachine.hs:152-153)
+   with no Value.Singleton or token-identity form (PAS-15(12); the token name
+   literal "guess", GameStateMachine.hs:251, has no surface form either); the
+   same leg's mustMintCurrency mph tn 0 (GameStateMachine.hs:209) has no
+   zero-mint form and MintsExactlyOne would twist, not translate, the branch
+   (the CU-092/CU-095 wording); the value continuation
+   newValue = oldValue - takenOut and the Ada.isZero Finished/Locked relock
+   with nextSecret (GameStateMachine.hs:210-217) need arithmetic and Value
+   operations (PAS-15(11)/(12)); isFinal (GameStateMachine.hs:225-227) and the
+   Eq GameState instance (GameStateMachine.hs:167-172) have no terminal-state
+   or state-equality form; the state machine's own thread-token/input-shape
+   checks have no input accessor (the CU-087/CU-088 precedent); and the
+   forwarding minting policy (GameStateMachine.hs:240-241) has no second
+   program to live in (PAS-01) and no independent policy to render. The
+   unexpressed legs are recorded fail-open absences (PAS-19); posture for the
+   uncovered remainder is set by senior review.
+
+   GameParam (gameParamPayeePkh, gameParamStartTime, GameStateMachine.hs:72-77)
+   is not translated: the source validator ignores it and documents it as
+   script-address parameterization only (GameStateMachine.hs:189-190); it has
+   no form on this surface, and relocating it into the datum (PAS-21(3)) would
+   add fields absent from the source's policy-relevant datum content for zero
+   policy - dropped with nothing invented, no address or start-time literal
+   written (A7). The off-chain endpoints lock and guess (the LockArgs/
+   GuessArgs arguments, the SecretArgument/escape_sha2_256 secret handling,
+   the runInitialise/runStep machine stepping, and the selectList endpoint
+   loop, GameStateMachine.hs:145-146,247-263), the GuessToken wrapper, and the
+   covIdx coverage helper (GameStateMachine.hs:265-266) are wallet/PAB host
+   effects and client plumbing, not on-chain policy: none is translated (no
+   procedures-as-effects, PAS-15(14); no host-language code, A7). The source
+   carries no signature, validity-interval, or deadline constraint; none is
+   added.
+
+   Net acceptance relation against the source, on the artifact's redeemer ABI:
+   strictly weaker on both branches - the artifact accepts a strict superset.
+   Every source-accepted MintToken tx mints exactly the own-policy singleton
+   and so satisfies MintsExactlyOne; every source-accepted Guess tx hashes the
+   guess to the current secret digest and so satisfies the Sha256 check. The
+   artifact additionally accepts MintToken txs from the wrong state or without
+   the Locked continuation, and Guess txs with a correct guess that skip the
+   token payment, re-mint, or extract arbitrary value; it rejects nothing the
+   source accepts.
+
+   unit-id: CU-142-plutus-apps-use-case-game-state-machine
+   corpus-row: CC-0142
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
+   source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
+   license: Apache-2.0
+   purpose: spending/minting (the source pairs a spending state-machine validator with a forwarding minting policy over it; the transition policy - the source's only on-chain policy - lives in the spending validator rendered by this single-program artifact, and the source evaluates the transition's mint constraints there too; the forwarder adds no policy of its own)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0142-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+*)
+
+program PlutusAppsUseCaseGameStateMachine;
+params Context
+type GameDatum record
+  secret_hash: PaymentKeyHash;
+end;
+type GameInput = (MintToken, Guess);
+begin
+  case Context.Redeemer of
+  MintToken: begin
+    require Context.Tx.MintsExactlyOne();
+    accept
+  end;
+  Guess: begin
+    require Context.Redeemer.Sha256(Datum.secret_hash);
+    accept
+  end
+  end
+end.

@@ -1,0 +1,127 @@
+' unit-id: CU-146-plutus-apps-use-case-ping-pong
+' corpus-row: CC-0146
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/PingPong.hs
+' source-sha256: 8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0146-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' Ping-pong state machine (plutus-apps use case; module doc
+' PingPong.hs:17: a state machine with two states and two roles
+' that take turns). The on-chain entry is the state-machine
+' runner mkValidator (:102-104) over machine (:97-100): datum
+' PingPongState = Pinged | Ponged | Stopped (:53), redeemer
+' Input = Ping | Pong | Stop (:62), transition (:89-94) as the
+' step function, and isFinal Stopped (:99-100). The machine is
+' built with no thread token (SM.mkStateMachine Nothing, :98),
+' so the file defines no minting policy at all; its only script
+' purpose is the spending of the state UTXO, and the artifact
+' preserves that purpose as spending.
+'
+' transition (:89-94) is a three-arm table: (_, Stop) closes the
+' machine to Stopped with an emptied value (:91); (Pinged, Pong)
+' keeps the value and moves to Ponged (:92); (Ponged, Ping)
+' keeps it and moves back to Pinged (:93); every other pair is
+' Nothing (:94). The runner semantics live in the same pinned
+' commit's state-machine library
+' (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs,
+' mkValidator :114-141): a Nothing step rejects ("S6", :140); a
+' non-final step must pay a script output carrying inline datum
+' newData with the preserved value ("S5", :132-139); a final
+' step checks only that the new value is zero ("S3", :130) and
+' that the (here empty) extra constraints hold ("S4", :131).
+' The built-in smCheck is constant True (OnChain.hs:94) and the
+' thread-token check is constant True under the Nothing token
+' (plutus-contract/src/Plutus/Contract/StateMachine/
+' ThreadToken.hs:98), so the source validator accepts every
+' Stop-redeemer spend of the state UTXO, from any state,
+' unconditionally.
+'
+' Leg postures (ABA-22). The Stop leg is expressible in full:
+' the source arm matches any state and its runner checks are
+' constant True, so constructor selection plus ACCEPT
+' reproduces the arm exactly -- rung (a), the
+' expressible-subset default. The two turn legs are
+' inexpressible, rung (b) fail-closed. Their gates need the
+' old-state datum discrimination: PingPongState is a
+' three-constructor enum, no schema module for it resolves at
+' this base, in-file type declarations are pre-lock only
+' (ABA-20), a stand-in record cannot carry constructor
+' discrimination (CU-141/CU-142 same-repo precedent), and
+' SELECT CASE is sanctioned on REDEEMER only (ABA-20). Their
+' effects need the continuing output, its inline datum and the
+' value-preservation test (the "S5" runner check); none of that
+' is exposed on the locked surface (ABA-08, ABA-20 value
+' predicates), and accepting a turn would authorize an
+' unverified state transition.
+'
+' No signer or time constraint exists in the source transition,
+' so none is added -- a Ctx.Signers or Ctx.ValidityStart gate
+' would strengthen the policy (CU-142 same-repo precedent). The
+' datum is not decoded: the leg postures above are decided on
+' the redeemer alone, so the artifact has no USES and no DIM,
+' and the source's typed datum decode (a datum that does not
+' decode as a PingPongState never reaches the step table) is
+' structurally invisible here; on the Stop leg this is the one
+' class where the artifact accepts what the source rejects
+' (recorded gap, ABA-20).
+'
+' The off-chain half -- the initialise/ping/pong/stop endpoints
+' (:119-120, :139-140, :145-146, :148-149), the wait branch of
+' the combined service loop (:154-163), the turn-waiting run
+' drivers runPing/runPong (:122-137, :142-143),
+' runWaitForUpdate (:151-152), and the scripted drives
+' simplePingPongAuto / simplePingPong (:165-174, :176-181) with
+' their 1- and 2-lovelace initial lock values (:120, :168) --
+' is client and compile plumbing with no on-chain counterpart
+' on this surface.
+'
+' Net acceptance relation: the artifact accepts exactly the
+' Stop-redeemer spends of the state UTXO (any datum state, no
+' datum decode) and nothing else. The source additionally
+' accepts the two turn legs when the transaction re-locks the
+' preserved value under the new state's inline datum, and it
+' rejects Stop-redeemer spends whose datum fails to decode as a
+' PingPongState. Overall the artifact is neither weaker nor
+' stronger than the source: it matches the source on the Stop
+' leg up to the invisible decode class, and it is strictly
+' stronger (rejects more) on the two turn legs. The artifact
+' must not be deployed in the source's place.
+
+CONTRACT FamilyPlutusAppsPingPong
+TARGET PlutusV3
+
+VALIDATOR PingPong
+    SPENDING CONTEXT Ctx
+
+    SELECT CASE REDEEMER
+        CASE Ping
+            ' The (Ponged, Ping) leg (PingPong.hs:93) needs the
+            ' old-state datum discrimination and the re-locked
+            ' inline-datum output with the preserved value; both
+            ' are unspellable here (see the provenance notes).
+            REJECT "ping transition cannot be verified"
+        CASE Pong
+            ' The (Pinged, Pong) leg (:92) needs the same
+            ' discrimination and the same re-lock checks (see
+            ' the provenance notes).
+            REJECT "pong transition cannot be verified"
+        CASE Stop
+            ' The (_, Stop) leg (:91) matches any state and the
+            ' source's final-step checks are constant True, so
+            ' the faithful translation of this leg is the bare
+            ' accept (see the provenance notes).
+            ACCEPT
+        CASE ELSE
+            ' Input has no other constructors (PingPong.hs:62);
+            ' this covers the redeemer-shape class the typed
+            ' decode rejects before the step table runs.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

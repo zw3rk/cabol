@@ -1,0 +1,157 @@
+% unit-id: CU-103-opshin-example-liquidity-pool
+% corpus-row: CC-0103
+% source-repo: OpShin/opshin
+% source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+% source-path: examples/smart_contracts/liquidity_pool.py
+% source-sha256: 5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0103-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% OpShin liquidity pool (source liquidity_pool.py): an AMM pool SPENDING
+% validator that demonstrates onchain-based contract upgradeability, which
+% the source itself marks not-for-production (source lines 2-3, 613).
+% Purpose gate: get_spending_purpose (source lines 604-607, called at 615)
+% asserts isinstance(purpose, Spending); any other purpose hits assert
+% False. The spent datum, read via own_datum_unsafe + check_integrity
+% (source lines 618-619), is PoolState (CONSTR_ID 0, source lines 182-187):
+% ImmutablePoolParams(token_a, token_b, pool_nft, pool_lp_token; CONSTR 0,
+% source lines 164-169) + UpgradeablePoolParams(fee: Fraction, auth_nft,
+% license_policy_id, last_applied_proposal_id; CONSTR 0, source lines
+% 173-178) + global_liquidity_tokens: int + spent_for: Union[TxOutRef,
+% Nothing]. The redeemer is the four-constructor union PoolAction
+% (source line 323): SwapAsset CONSTR 1 (source lines 288-294), AddLiquidity
+% CONSTR 2 (298-303), RemoveLiquidity CONSTR 3 (307-312), PoolUpgrade
+% CONSTR 4 (316-322). Preamble: own input selected by redeemer index and
+% asserted equal to the purpose's out_ref (source lines 620-623); own
+% output selected by redeemer index (source line 625); dispatch at source
+% lines 626-643.
+%
+% purpose is spending and is preserved; it is not swapped.
+%
+% Body census. AddLiquidity/RemoveLiquidity (check_change_liquidity,
+% source lines 348-437): x*y=k liquidity math (theorem 2, source line 362)
+% with Fraction multiply/floor/ceil (source lines 137-149, 372-398), an
+% exactly-n LP mint check (source lines 35-43, 404-409), an output value
+% >= add_value(previous, deposits) check (source lines 24-32, 121-134,
+% 411-424), unchanged address and an output-datum equality with the
+% rebuilt PoolState (source lines 427-437). SwapAsset (check_swap, source
+% lines 440-524): constant-product math with the datum fee fraction
+% (source lines 453-489), exactly-nothing LP mint (source lines 46-55,
+% 492-496), same value/address/datum checks (source lines 498-524).
+% PoolUpgrade (check_upgrade, source lines 527-595): exactly-nothing LP
+% mint (538-542), the tally via winning_tally_result - the source's own
+% DUMMY ("Dummy implementation, replace with actual tally logic", source
+% lines 203-221, called at 544-551) - integrity on the payload (553),
+% optional old-pool-nft match (556-562), new params or preserved params
+% with advanced proposal id (565-578), new address or preserved (579-584),
+% output-datum equality (585-592) and value non-decrease (593-595).
+% AddLiquidity/RemoveLiquidity/SwapAsset are additionally gated by
+% check_valid_license_present (source lines 627-638, 333-345): the input
+% at license_input_index must carry a license NFT under
+% license_policy_id whose token name's bytes[16:32] decode big-endian to
+% an expiry after the whole validity range (license_validity_from_name
+% source lines 326-330; before_ext assert source lines 343-345).
+%
+% Locked-surface expressibility (CLG-15) - every leg rides on unattested
+% forms. 1. Redeemer payload matching (pool_input_index, pool_output_index,
+% license_input_index, amounts): redeemer-pattern clause heads are
+% unattested - the locked fixture ignores the redeemer (_Redeemer,
+% fixture:13; CLG-15 row). 2. Index-based input read + out_ref==purpose
+% check (source lines 620-623) and the license-input read (339-341): no
+% attested relation reads tx inputs (the repo-wide census; CU-026/CU-113).
+% 3. Index-based output read (source line 625): no relation exposes
+% script outputs (pre-lock tx_output/2 yields only a payment-key-hash
+% payee and a lovelace integer, FC05 dispatch.clog:22 idiom; CU-113).
+% 4. License expiry decode: byte slicing + big-endian decode of the token
+% name has no construct (the CU-108 name-derivation gap), and the
+% before_ext comparison needs the validity range's UPPER bound vs a finite
+% time - no attested relation exposes it (only tx_validity_start/2 is
+% locked, CLG-07). 5. LP mint checks: the tx mint field is unexposed
+% (the CU-084/CU-104/CU-108/CU-113 recorded disposition). 6. Liquidity and
+% swap math: fraction multiplication/division/floor/ceil and the x*y=k
+% invariant need arithmetic construction beyond ground comparisons
+% (unattested; the CU-025/CU-026/CU-205 wave census). 7. Value algebra
+% add_value/check_greater_or_equal_value: the value algebra has no form
+% (CU-050/CU-026). 8. Unchanged-address and output-datum equalities:
+% addresses and output datums have no attested relations (the CU-018/
+% CU-050 recorded sweeps). 9. check_integrity (opshin.std.integrity) on
+% redeemer and datum has no locked counterpart. No leg is expressible, so
+% there is no expressible subset beyond the entry declaration.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all with the tag-fact
+% ladder - export_validator declares the entry, the four PoolAction tag
+% facts carry the source constructor ids, and NO clause satisfies the
+% entry, so no admissible context matches (a solution accepts, no solution
+% rejects, LD-D1; the CU-017 RecipientDeposit leg pattern and the CU-104/
+% CU-113 whole-policy precedents). The spending-shell clause (purpose+
+% datum head alone) is refused exactly as CU-113 refused it: it would
+% accept every spending context carrying a well-formed PoolState datum
+% and authorize unverified swaps, unbacked LP mint/burn and arbitrary
+% "upgrades"; rung (c) fail-open is reserved for no-op-ish source accepts,
+% which this policy is not. Net acceptance relation (CLG-17): strictly
+% stronger than the source - every context rejects where the source
+% conditionally accepts a license-gated liquidity change, a constant-
+% product swap, or a tally-justified upgrade (including the source's own
+% dummy-tally upgrade accept), and nothing is accepted where the source
+% rejects. Fail-closed is the faithful posture: accepting without the
+% license, mint and invariant checks would authorize unverified pool
+% drainage.
+%
+% Parameters (CLG-19.3): the source validator takes no applied parameter
+% (validator(context) - source line 610); pool identity (token_a, token_b,
+% pool_nft, pool_lp_token, fee, auth_nft, license_policy_id) lives in the
+% spent datum, so there is no deployment parameter to relocate and no
+% constant fact to fix - no hex literal is fabricated (CLG-10).
+%
+% Skeleton notes (CLG-02): no datum module is imported because no clause
+% references the datum shape (the CU-104/CU-113 skeleton precedent); the
+% PoolState contract is recorded in this header as the datum contract.
+% No traversal_bound is declared because no clause enumerates signatories
+% - unused bounds are located errors (LD-D2, CLG-13); the source reads no
+% signatories at all, and none is added. The LD-D3 predicate/argument/
+% determinism declarations carry the tag facts (the CU-017 pattern);
+% they are authority-sanctioned supplemental forms, not fixture-attested
+% (CLG-12). Locked-form artifact: accepted-pending-route per A6 (the
+% locked fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22; the controller verifies the route).
+
+:- module(cu103_opshin_example_liquidity_pool, [liquidity_pool/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(liquidity_pool/1).
+
+% PoolAction tag-fact ladder (CLG-17 reject-all form; LD-D3 declarations
+% in the CU-017 pattern). The facts carry the source CONSTR_IDs - SwapAsset
+% 1 (liquidity_pool.py:289), AddLiquidity 2 (:299), RemoveLiquidity 3
+% (:308), PoolUpgrade 4 (:319) - and nothing selects them: no selected_*
+% relation is defined and no entry clause exists.
+:- predicate(swap_asset_tag/1).
+:- argument(swap_asset_tag/1, 1, integer, in).
+:- determinism(swap_asset_tag/1, semidet).
+:- predicate(add_liquidity_tag/1).
+:- argument(add_liquidity_tag/1, 1, integer, in).
+:- determinism(add_liquidity_tag/1, semidet).
+:- predicate(remove_liquidity_tag/1).
+:- argument(remove_liquidity_tag/1, 1, integer, in).
+:- determinism(remove_liquidity_tag/1, semidet).
+:- predicate(pool_upgrade_tag/1).
+:- argument(pool_upgrade_tag/1, 1, integer, in).
+:- determinism(pool_upgrade_tag/1, semidet).
+
+swap_asset_tag(1).
+add_liquidity_tag(2).
+remove_liquidity_tag(3).
+pool_upgrade_tag(4).
+
+% Reject-all posture (see header): liquidity_pool/1 is intentionally given
+% no clause - the exported entry has no solution in any context, and no
+% solution rejects (LD-D1). Nothing is invented to close the gapped legs
+% (CLG-15): the license gate, the index-based input/output reads, the LP
+% mint checks, the fraction and value algebra, the integrity checks and
+% the output datum/address equalities are recorded capability gaps, never
+% silent drops (A2).
