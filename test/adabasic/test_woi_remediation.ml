@@ -278,6 +278,100 @@ let test_i07_clean_map_for_still_parses _ =
   | Ok _ -> ()
   | Error e -> assert_failure e
 
+(* ------------------------------------------------------------------ *)
+(* DEF-I-08 — the test-support evaluator's short-circuit AND/OR handed
+   the right operand's value straight through without the Boolean
+   re-validation the left operand gets. The packet's fix mirrors the
+   eager Boolean check onto the right arm. The shape is LATENT: both
+   public entries (evaluate_validator / _with_context) preflight the
+   core and statically refuse inconsistent logical operand types before
+   the evaluator runs, so no public-API test can fail on the old code —
+   what the public path guarantees (and what these tests pin) is the
+   fail-closed refusal with the preflight message, plus unchanged
+   behavior for Boolean right arms. *)
+
+let i08_span =
+  { Syntax.start = { filename = "woi-i08"; line = 1; column = 0 };
+    stop = { filename = "woi-i08"; line = 1; column = 0 } }
+
+let i08_expr node typ : Basic_core.expr =
+  { Basic_core.node; typ; span = i08_span }
+
+let i08_bool b = i08_expr (Basic_core.Bool b) Basic_core.Boolean
+let i08_int n = i08_expr (Basic_core.Int (Z.of_int n)) Basic_core.Integer
+
+let i08_binary op l r =
+  i08_expr (Basic_core.Binary (op, l, r)) Basic_core.Boolean
+
+let i08_contract_with condition =
+  let statement node id : Basic_core.statement =
+    { Basic_core.id; span = i08_span; node }
+  in
+  { Basic_core.name = "WOI08";
+    Basic_core.target = Basic_core.PlutusV3;
+    Basic_core.type_declarations = [];
+    Basic_core.functions = [];
+    Basic_core.validators =
+      [ { Basic_core.name = "v";
+          Basic_core.purpose = Basic_core.Spending;
+          Basic_core.parameters = [];
+          Basic_core.context = None;
+          Basic_core.body =
+            [ statement (Basic_core.Require condition) 0;
+              statement Basic_core.Accept 1 ];
+          Basic_core.span = i08_span } ];
+    Basic_core.span = i08_span }
+
+let test_i08_inconsistent_and_is_refused_by_preflight _ =
+  match
+    Basic_eval.evaluate_validator
+      (i08_contract_with
+         (i08_binary Basic_core.And (i08_bool true) (i08_int 5)))
+      ~validator:"v" []
+  with
+  | Error error ->
+      assert_equal "binary expression type is inconsistent"
+        error.Basic_eval.message
+        ~msg:"preflight must refuse the inconsistent AND before evaluation"
+        ~printer:(fun s -> s)
+  | Ok execution ->
+      assert_failure
+        (Printf.sprintf "inconsistent AND must be refused; got decision %s"
+           (match execution.Basic_eval.decision with
+            | Basic_eval.Accepted -> "Accepted"
+            | Basic_eval.Rejected m -> "Rejected " ^ m))
+
+let test_i08_inconsistent_or_is_refused_by_preflight _ =
+  match
+    Basic_eval.evaluate_validator
+      (i08_contract_with
+         (i08_binary Basic_core.Or (i08_bool false) (i08_int 5)))
+      ~validator:"v" []
+  with
+  | Error error ->
+      assert_equal "binary expression type is inconsistent"
+        error.Basic_eval.message
+        ~msg:"preflight must refuse the inconsistent OR before evaluation"
+        ~printer:(fun s -> s)
+  | Ok execution ->
+      assert_failure
+        (Printf.sprintf "inconsistent OR must be refused; got decision %s"
+           (match execution.Basic_eval.decision with
+            | Basic_eval.Accepted -> "Accepted"
+            | Basic_eval.Rejected m -> "Rejected " ^ m))
+
+let test_i08_boolean_right_still_evaluates _ =
+  match
+    Basic_eval.evaluate_validator
+      (i08_contract_with
+         (i08_binary Basic_core.And (i08_bool true) (i08_bool true)))
+      ~validator:"v" []
+  with
+  | Ok { Basic_eval.decision = Basic_eval.Accepted; _ } -> ()
+  | Ok { Basic_eval.decision = Basic_eval.Rejected m; _ } ->
+      assert_failure ("expected acceptance, got rejection: " ^ m)
+  | Error error -> assert_failure (Basic_eval.error_to_string error)
+
 let suite =
   "woi_remediation"
   >::: [ "DEF-I-01: typo'd REMQIRE is a located error, not a dropped line"
@@ -317,6 +411,12 @@ let suite =
          "DEF-I-07: clean FOR RESIDUAL still parses"
          >:: test_i07_clean_for_residual_still_parses;
          "DEF-I-07: clean FOR EACH RESIDUAL (map) still parses"
-         >:: test_i07_clean_map_for_still_parses ]
+         >:: test_i07_clean_map_for_still_parses;
+         "DEF-I-08: inconsistent AND arm is refused by preflight"
+         >:: test_i08_inconsistent_and_is_refused_by_preflight;
+         "DEF-I-08: inconsistent OR arm is refused by preflight"
+         >:: test_i08_inconsistent_or_is_refused_by_preflight;
+         "DEF-I-08: Boolean right arm still evaluates"
+         >:: test_i08_boolean_right_still_evaluates ]
 
 let () = run_test_tt_main suite

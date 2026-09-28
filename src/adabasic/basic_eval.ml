@@ -439,14 +439,29 @@ let execute ?context declarations function_index (validator : Basic_core.validat
             (match expression depth environment trace left with
             | Error error -> Error error
             | Ok (Boolean false, trace) -> finish (Boolean false) trace
-            | Ok (Boolean true, trace) -> expression depth environment trace right
+            | Ok (Boolean true, trace) -> (
+                (* DEF-I-08: the short-circuit path handed the right operand's
+                   value straight through unvalidated; mirror the left
+                   operand's Boolean check so a non-Boolean right arm is a
+                   malformed-core error, not an Integer result. *)
+                match expression depth environment trace right with
+                | Error error -> Error error
+                | Ok (Boolean value, trace) -> finish (Boolean value) trace
+                | Ok (_, trace) ->
+                    fail trace e.span malformed_core "AND operand was not Boolean")
             | Ok (_, trace) ->
                 fail trace e.span malformed_core "AND operand was not Boolean")
         | Basic_core.Binary (Basic_core.Or, left, right) ->
             (match expression depth environment trace left with
             | Error error -> Error error
             | Ok (Boolean true, trace) -> finish (Boolean true) trace
-            | Ok (Boolean false, trace) -> expression depth environment trace right
+            | Ok (Boolean false, trace) -> (
+                (* DEF-I-08: same right-operand re-validation as AND. *)
+                match expression depth environment trace right with
+                | Error error -> Error error
+                | Ok (Boolean value, trace) -> finish (Boolean value) trace
+                | Ok (_, trace) ->
+                    fail trace e.span malformed_core "OR operand was not Boolean")
             | Ok (_, trace) ->
                 fail trace e.span malformed_core "OR operand was not Boolean")
         | Basic_core.Binary (operator, left, right) ->
