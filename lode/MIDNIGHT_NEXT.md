@@ -217,6 +217,39 @@ Ordered by dependency and evidence risk:
    lower membership/non-membership plus selected-value binding into IrSource,
    keeping duplicate-key and boundary rejection fail-closed before
    proof-runner invocation.
+
+   **2026-09-28 progress (DECISION TAKEN — ABSENT):** evidence-complete
+   upstream audit of the pinned tree (`midnightntwrk/midnight-ledger` @
+   `b3551952593f44e82308ca4802bfb849453ea199`, fetched 2026-09-28, 1178
+   files, crate `midnight-zkir` 2.1.0 confirmed; bundle
+   `implementer/midnight-r4/upstream/` + `AUDIT.md`, rerunnable grep set).
+   The 26-variant `Instruction` enum (`zkir/src/ir.rs:204-444`, fully read)
+   has no map/Merkle/membership/non-membership/proof-path/root-binding
+   operation; zero vocabulary hits in `zkir/`, `zkir-v3`,
+   `zkir-precompiles`, `zkir-wasm` (even out-of-pin zkir-v3's enum has
+   none). Merkle machinery exists only outside circuits (transient-crypto
+   offchain lib, onchain-VM `Member` state op / `BoundedMerkleTree`,
+   ledger UTXO/nullifier construction checks) — none is an in-circuit
+   IrSource binding, so none qualifies. **Decision: ABSENT.** No lowering
+   implemented; promotion stays blocked. Blocked state verified at HEAD
+   across 15 map surfaces (audit table in
+   `implementer/midnight-r4/REPORT.md`: every lookup adds ≥2 semantic
+   blockers → `ir_source_ready=false`; `membershipProofBound` /
+   `selectedValueMembershipBindingBound` hardcoded false; duplicate-key
+   rejection fail-closed at boundary (`MIDNIGHT-INPUT-004`), replay
+   adapter, and proof-output layers; validation precedes runner invocation
+   structurally; no whole-map scalarization path exists — a lookup lowers
+   to exactly one `map.lookup(key)` instruction) and pinned by 5 new
+   registered tests (`34f71c784`, suite 633 → 638 OK, 1848s). **Upstream-
+   watch record (filed):** watch `midnight-ledger` `zkir/` (and `zkir-v3/`
+   upon any retarget decision) for new `Instruction` variants or
+   proof-witness schemas binding (map-root, key, value) or proving
+   non-membership in-circuit; offchain Merkle use and onchain-VM state ops
+   do not qualify. Rerun procedure: `implementer/midnight-r4/AUDIT.md`
+   §Rerun. Decision-flip condition: such an instruction/schema lands in a
+   pinned tree — then MZK-K moves to a controller-designed lowering round.
+   Until then the named blockers and the
+   `fail-closed-until-official-map-membership-semantics` policy stand.
 4. **Closed-semantics IrSource broadening (row 2):** one operation at a time,
    only where IrSource semantics are explicit; keep
    `externalValidationImplemented:false` per shape until the real serializer
