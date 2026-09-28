@@ -101,16 +101,14 @@ but candidates:
 - Workspace symbols / workspace-wide rename.
 - Incremental document sync (currently full-content).
 - VSCode-side wiring of `cabol.compileToUplc` / `cabol.compileToMidnight`
-  to side-by-side views. UPLC previews can consume the returned source
-  map for click-through navigation; Midnight previews can show Compact,
-  Midnight IR diagnostics, the standalone Midnight ABI, and the
-  `midnightPreviewSummary` artifact-navigation surface plus a preview-only
-  proof-runner machine summary and paths for the later manifest/proof-index artifacts and the
-  CABOL-owned direct-ZKIR plan/boundary/
-  draft/encoder-input/raw-preview/raw-preview-map/raw-preview-program/
-  raw-encoder/raw-encoder-program/raw-text-candidate/
-  raw-text-candidate-map/raw-artifact/raw-artifact-map/comparison artifacts
-  before filesystem artifact generation. Midnight comparison previews use
+  to side-by-side views: **DONE** (`editors/vscode/src/uplcView.ts`,
+  `editors/vscode/src/midnightView.ts`). UPLC previews consume the
+  returned source map for click-through navigation; the Midnight view
+  scans midnight-ir `"location"` spans for click-through (option (b) —
+  no VLQ on this target) and quick-picks across the full returned
+  artifact set (Compact, Midnight ABI, `midnightPreviewSummary`,
+  proof plan, every direct-ZKIR stage, machine diagnostics).
+  Midnight comparison previews use
   in-memory sidecar content for direct sidecar digest checks, then wait
   for managed Compact runtime/ZKIR references when those references have
   not been generated.
