@@ -233,8 +233,12 @@ evidence. **S7 does NOT close while `g-comparison-fixtures` is BLOCKED**
   test/golden/midnight/mzk_p_replay/<family>.json`;
   `make test-midnight-unlowered-guard`; `make test-midnight-cli-tokens`.
 - **Known gaps:** MZK-K ABSENT (no official map membership schema upstream;
-  blocked-state pinned, upstream-watch filed); MZK-Q deferred (needs
-  v3/ledger-8); official tool-required suites absent (no audited binaries);
+  blocked-state pinned, upstream-watch filed); MZK-Q midnight-owned half
+  DONE 2026-09-29 (R8: full official-artifact navigation + truthful stale
+  state in `--midnight-summary-json`; VSCode `midnightView.ts` controller
+  half pending; matrix string "MZK-Q deferred: needs v3/ledger-8" is stale
+  and queued for a hygiene update); official tool-required suites absent
+  (no audited binaries);
   Compact/direct comparison fixtures absent; MZK-P NEEDS-PROPERTY —
   broader map read-modify scenarios and shrink integration (6 families),
   both deferred with written prescriptions (owner: property-harness owner,

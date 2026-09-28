@@ -1517,8 +1517,26 @@ toolchain dependency).
   drained per pass over ~8600 ≈ 19 min; needs topological/worklist
   lowering — architecture follow-up, controller-owned). Gate: 698
   tests, 697 pass, 0 errors, 0 failures, 1 INCONCLUSIVE (group-27
-  lifecycle 600s timeout; controller solo rerun per convention).
+  lifecycle 600s timeout; controller solo rerun OK 1216s per convention).
   Report: `implementer/midnight-r7/REPORT.md`.
+- **R8 — MZK-Q midnight-owned half (CLI machine summary)**:
+  commits `99f8f44cb` (`cli_summary` broadened to the full
+  official-artifact navigation list — direct-ZKIR family, midnight-ir,
+  compact, official-text/zkir/keys, live sha256 statuses, manifest
+  handoff projection, per-circuit candidate statuses,
+  `officialProofCircuitArtifacts` — additive v1), `d9e45e8f4`
+  (stale-state truthfulness; absent vs present-empty `proofCircuits`),
+  `2abec5576` (navigation pins + `MIDNIGHT-SUMMARY-001` CLI leg +
+  machine-tokens script leg 6), `da8c11bf5` (lifecycle group→31).
+  **Source-map decision (controller): NO dedicated Midnight
+  `--source-map`** — VLQ fits single-text artifacts; Midnight's ~20 JSON
+  artifacts join name-keyed rows to IR spans; the emitter-lineMappings
+  gap closes LSP-side by reading `contract.midnight-ir.json` directly
+  (option b of the R8 proposal). `MIDNIGHT-SOURCEMAP-SKIP` stands.
+  Remaining controller half: VSCode `midnightView.ts`. Gate: 702 tests,
+  701 pass, 0 errors, 0 failures, 1 INCONCLUSIVE (group-31 lifecycle;
+  controller solo rerun per convention). Report:
+  `implementer/midnight-r8/REPORT.md`.
 
 ### Open-Only Step-by-Step TODO
 

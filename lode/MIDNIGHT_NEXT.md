@@ -379,6 +379,28 @@ Ordered by dependency and evidence risk:
    (`src/lsp/README.md:103-116`); decide whether Midnight needs a dedicated
    `--source-map` (spans currently live in `contract.midnight-ir.json`).
 
+   **2026-09-29 progress (MIDNIGHT-OWNED HALF DONE — MZK-Q R8):** commits
+   `99f8f44cb` (cli_summary broadening: artifact_navigation gains the full
+   direct-ZKIR family + midnight-ir/compact/official-text/zkir/keys
+   directories, live sha256 statuses, manifest handoff projection +
+   per-circuit candidate statuses + `officialProofCircuitArtifacts` —
+   additive v1), `d9e45e8f4` (stale-state truthfulness: absent vs
+   present-empty `proofCircuits` distinguished; live remove/corrupt leg),
+   `2abec5576` (navigation pins: 16 paths + 13 live statuses;
+   `MIDNIGHT-SUMMARY-001` CLI leg; machine-tokens script leg 6 — PASS,
+   6 legs), `da8c11bf5` (lifecycle group→31 string fix). **Source-map
+   DECISION (controller): NO dedicated Midnight `--source-map`** — VLQ
+   fits single-text artifacts; Midnight's ~20 JSON artifacts join
+   name-keyed rows (circuit/wireId/valueName/expressionId, now
+   machine-navigated) to IR spans; the emitter-lineMappings gap closes
+   LSP-side by reading `contract.midnight-ir.json` directly (option b).
+   `MIDNIGHT-SOURCEMAP-SKIP` stands. Gate: **702 tests, 701 pass, 0
+   errors, 0 failures, 1 INCONCLUSIVE** (group-31 lifecycle 600s;
+   controller solo rerun per convention). Remaining controller half:
+   VSCode `midnightView.ts` consuming the LSP `cabol.compileToMidnight`
+   surface with click-through via midnight-ir.json spans. Report:
+   `implementer/midnight-r8/REPORT.md`.
+
 ---
 
 ## S7 — Full-support release gate (MZK-R)
