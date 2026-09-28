@@ -640,8 +640,11 @@ val compile_smoke :
 
 
 
-(** Resolve purpose stamp: explicit [~purpose] wins; else
-    [Some (Option.value prog.purpose ~default:Spending)]. *)
+(** Resolve purpose stamp (DEF-H-07, source-wins like the v2 routes): a
+    program that declares a purpose keeps it; [~purpose] applies only when
+    the program declares none. Omitting [~purpose] on a purpose-less
+    program yields [Some Spending]; an explicit [~purpose:None] yields
+    [None]. *)
 val effective_purpose :
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   Ast.program ->

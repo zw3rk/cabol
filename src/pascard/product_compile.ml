@@ -167,14 +167,23 @@ let compile_smoke ?config () : Compile.compile_outcome =
 (* Host-AST fixtures (Gate 3 deepen)                                          *)
 (* -------------------------------------------------------------------------- *)
 
+(** DEF-H-07: source-wins purpose precedence, matching the v2 convention
+    ([V2_teaching_core.effective_purpose] / [Canonical_v2]): a program that
+    declares a purpose keeps it regardless of any [~purpose] override; the
+    override applies only when the program declares none. Omitting [~purpose]
+    on a purpose-less program still defaults to [Some Spending], and an
+    explicit [~purpose:None] still means "no purpose". *)
 let effective_purpose ?purpose (prog : Ast.program) :
     Cabol_kernel.Script_context.purpose option =
-  match purpose with
-  | Some override -> override
-  | None ->
-      Some
-        (Option.value prog.purpose
-           ~default:Cabol_kernel.Script_context.Spending)
+  match prog.purpose with
+  | Some declared -> Some declared
+  | None -> (
+      match purpose with
+      | None -> Some Cabol_kernel.Script_context.Spending
+      (* Match [Some] explicitly so the optional keeps its declared
+         [?purpose : purpose option] shape (passed [~purpose:None] must
+         stay distinguishable from an omitted override). *)
+      | Some override -> override)
 
 let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
     (plan : Lower.cardano_plan) : Compile.compile_outcome =
