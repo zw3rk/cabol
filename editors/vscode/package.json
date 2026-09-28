@@ -47,6 +47,16 @@
         "command": "cabol.showGeneratedUplc",
         "title": "CABOL: Show Generated UPLC",
         "icon": "$(zap)"
+      },
+      {
+        "command": "cabol.showGeneratedMidnight",
+        "title": "CABOL: Show Generated Midnight",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "cabol.showGeneratedMidnightArtifact",
+        "title": "CABOL: Show Generated Midnight Artifact…",
+        "icon": "$(list-tree)"
       }
     ],
     "menus": {
@@ -55,11 +65,24 @@
           "command": "cabol.showGeneratedUplc",
           "when": "editorLangId == cabol",
           "group": "navigation"
+        },
+        {
+          "command": "cabol.showGeneratedMidnight",
+          "when": "editorLangId == cabol",
+          "group": "navigation"
         }
       ],
       "commandPalette": [
         {
           "command": "cabol.showGeneratedUplc",
+          "when": "editorLangId == cabol"
+        },
+        {
+          "command": "cabol.showGeneratedMidnight",
+          "when": "editorLangId == cabol"
+        },
+        {
+          "command": "cabol.showGeneratedMidnightArtifact",
           "when": "editorLangId == cabol"
         }
       ]
@@ -82,6 +105,11 @@
           "type": "boolean",
           "default": false,
           "description": "When a UPLC side-view is open, moving the cursor in the CABOL source reveals the first UPLC token that maps back to that source line."
+        },
+        "cabol.midnightView.sourceToMidnightSync": {
+          "type": "boolean",
+          "default": false,
+          "description": "When a Midnight IR side-view is open, moving the cursor in the CABOL source reveals the first midnight-ir location that maps back to that source line."
         },
         "cabol.inlayHints.pic": {
           "type": "boolean",

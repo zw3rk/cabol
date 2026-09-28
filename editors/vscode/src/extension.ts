@@ -7,6 +7,7 @@ import {
     TransportKind
 } from 'vscode-languageclient/node';
 import { registerUplcView } from './uplcView';
+import { registerMidnightView } from './midnightView';
 
 let client: LanguageClient;
 let statusBarItem: vscode.StatusBarItem;
@@ -137,6 +138,10 @@ export async function activate(context: vscode.ExtensionContext) {
         // successful LSP start because all of it relies on the
         // workspace/executeCommand round-trip.
         registerUplcView(context, client, outputChannel);
+        // Same wiring for the Midnight target: virtual-document
+        // provider over the compileToMidnight artifact set, with
+        // click-through driven by midnight-ir "location" spans.
+        registerMidnightView(context, client, outputChannel);
     } catch (error) {
         outputChannel.appendLine(`Failed to start CABOL Language Server: ${error}`);
         statusBarItem.text = '$(error) CABOL LSP: Failed';
