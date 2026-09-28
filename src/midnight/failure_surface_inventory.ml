@@ -305,11 +305,13 @@ let entries =
       json_path =
         "replay artifact machineDiagnostics[] + manifest failurePhase";
       status = Pin_added;
-      pin = Some "mzk-n replay identity pins";
+      pin = Some "mzk-n replay identity pins (1b)";
       gap_owner = None;
       evidence =
-        "Same machine path as replay-shape; zero pins. Pin set drives \
-         each via crafted replay JSON; undrivable codes named in report.";
+        "Same machine path as replay-shape. All pinned in R5 1b except \
+         duplicate-covered-circuit, which appears only in the \
+         proof_runner_prefixed_failure_kinds classification table \
+         (backend.ml:13058) and is never constructed.";
     };
     {
       id = "input-adapter-replay-map-selected";
@@ -335,12 +337,16 @@ let entries =
         "replay artifact machineDiagnostics[] + manifest \
          failurePhase/failures";
       status = Pin_added;
-      pin = Some "mzk-n replay map-selected pins";
+      pin = Some "mzk-n replay map-selected pins (1b)";
       gap_owner = None;
       evidence =
-        "Same machine path; zero pins (R4 pinned the duplicate-key and \
-         boundary-mismatch neighbors). Pin set drives each via crafted \
-         map replay snapshots; undrivable codes named in report.";
+        "Same machine path; R4 pinned the duplicate-key and \
+         boundary-mismatch neighbors, R5 1b the rest except three \
+         unreachable arms (see REPORT): selected-key-unfingerprintable \
+         (valid ABI key kinds always fingerprint; fits-check implies \
+         normalization), selected-value-missing (map validation \
+         requires value; matching gated on zero map failures), \
+         selected-entry-invalid (matcher only returns Assoc rows).";
     };
     {
       id = "proof-setup-lifecycle-core";
@@ -582,7 +588,9 @@ let entries =
         "emitter JSON blockers[] + ir_source_ready=false + \
          candidateBlockedCircuitCount";
       status = Pin_added;
-      pin = Some "mzk-n emitter blocker guard (1h)";
+      pin =
+        Some
+          "mzk-n emitter blocker guard (1h) + wire validation codes (1i)";
       gap_owner = None;
       evidence =
         "Reachably-triggered members (uint-arithmetic, branch-arm, \
@@ -598,7 +606,10 @@ let entries =
          public-input/vector/ledger/witness-); row Ready=false iff \
          blockers non-empty; internalShapeReady tracks Ready; \
          candidateBlocked/Ready/Circuit + ir-source ready counts \
-         resolve to the row flags.";
+         resolve to the row flags. R5 1i additionally pins every \
+         listed wire/shape code individually via circuit_validation_json \
+         (issueReasons[] + per-issue reason/category/field) and \
+         structural_blockers (return-wire-missing).";
     };
     {
       id = "emitter-text-promotion";

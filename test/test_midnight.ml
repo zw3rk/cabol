@@ -68615,6 +68615,119 @@ let test_midnight_mzk_n_emitter_blocker_guard _ =
         (count "candidateCircuitCount"))
     corpus
 
+
+let test_midnight_mzk_n_wire_validation_codes _ =
+  let open Cabol_midnight.Direct_zkir_emit in
+  let plain_wire id =
+    {
+      wire_id = id;
+      source_kind = Value;
+      role = Some Working;
+      typ = None;
+      usage = None;
+      value_name = None;
+      source_name = None;
+      occurs_count = None;
+      vector_element_type = None;
+      expression_id = None;
+      constant_value = None;
+    }
+  in
+  let base_circuit =
+    {
+      source_name = Some "probe";
+      compact_name = Some "probe";
+      return_type = None;
+      ready_for_raw_encoder = true;
+      public_input_wire_ids = [];
+      ledger_read_wire_ids = [];
+      ledger_write_wire_ids = [];
+      witness_callback_argument_wire_ids = [];
+      witness_callback_return_wire_ids = [];
+      witness_storage_wire_ids = [];
+      return_wire_ids = [];
+      wires = [];
+      instructions = [];
+      structural_blockers = [];
+    }
+  in
+  let assert_issue label ~reason ~field json =
+    assert_json_string_list_contains_path
+      (label ^ " reason")
+      [ "issueReasons" ] reason json;
+    let issues = json_list_field "issues" json in
+    let row = find_json_with_string_field label "reason" reason issues in
+    assert_json_string_path (label ^ " category") [ "category" ]
+      "malformed-typed-model" row;
+    assert_json_string_path (label ^ " field") [ "field" ] field row
+  in
+  (* Six dangling boundary references in one circuit. *)
+  let dangling =
+    {
+      base_circuit with
+      public_input_wire_ids = [ "missing-public" ];
+      ledger_read_wire_ids = [ "missing-read" ];
+      ledger_write_wire_ids = [ "missing-write" ];
+      witness_callback_argument_wire_ids = [ "missing-arg" ];
+      witness_callback_return_wire_ids = [ "missing-ret" ];
+      witness_storage_wire_ids = [ "missing-storage" ];
+      return_wire_ids = [ "missing-return" ];
+    }
+  in
+  let dangling_json = circuit_validation_json dangling in
+  assert_json_bool_path "dangling typed model" [ "typedModelValid" ] false
+    dangling_json;
+  assert_issue "public-input-unresolved"
+    ~reason:"official-public-input-wire-unresolved"
+    ~field:"publicInputWireIds" dangling_json;
+  assert_issue "ledger-read-unresolved"
+    ~reason:"official-ledger-read-wire-unresolved" ~field:"ledgerReadWireIds"
+    dangling_json;
+  assert_issue "ledger-write-unresolved"
+    ~reason:"official-ledger-write-wire-unresolved"
+    ~field:"ledgerWriteWireIds" dangling_json;
+  assert_issue "witness-arg-unresolved"
+    ~reason:"official-witness-callback-argument-wire-unresolved"
+    ~field:"witnessCallbackArgumentWireIds" dangling_json;
+  assert_issue "witness-ret-unresolved"
+    ~reason:"official-witness-callback-return-wire-unresolved"
+    ~field:"witnessCallbackReturnWireIds" dangling_json;
+  assert_issue "witness-storage-unresolved"
+    ~reason:"official-witness-storage-wire-unresolved"
+    ~field:"witnessStorageWires" dangling_json;
+  assert_issue "return-unresolved" ~reason:"official-return-wire-unresolved"
+    ~field:"returnWireIds" dangling_json;
+  (* Public-input role mismatch: declared wire with a working role. *)
+  let role_mismatch =
+    {
+      base_circuit with
+      public_input_wire_ids = [ "w1" ];
+      wires = [ plain_wire "w1" ];
+    }
+  in
+  let role_json = circuit_validation_json role_mismatch in
+  assert_issue "public-input-role" ~reason:"official-public-input-role-mismatch"
+    ~field:"publicInputWireIds" role_json;
+  (* Vector metadata mismatch: type says Uint, metadata says Bytes. *)
+  let vector_wire =
+    {
+      (plain_wire "v1") with
+      typ = Some "Vector<Uint<64>>";
+      vector_element_type = Some "Bytes<32>";
+    }
+  in
+  let vector_mismatch = { base_circuit with wires = [ vector_wire ] } in
+  let vector_json = circuit_validation_json vector_mismatch in
+  assert_issue "vector-element-type"
+    ~reason:"official-vector-element-type-mismatch"
+    ~field:"vectorElementType" vector_json;
+  (* Return-wire missing: non-unit return type with no return wires. *)
+  let missing_return_blockers =
+    structural_blockers (`Assoc [ ("returnType", `String "Uint<64>") ]) [] []
+  in
+  assert_bool "return-wire-missing named"
+    (List.mem "official-return-wire-missing" missing_return_blockers)
+
 let midnight_mzk_n_tool_lifecycle_tests =
   [
     "MZK-N proof tool lifecycle failures"
@@ -68632,6 +68745,7 @@ let midnight_mzk_n_tool_lifecycle_tests =
     >:: test_midnight_mzk_n_serializer_blocked_candidates;
     "MZK-N proof tool strategies" >:: test_midnight_mzk_n_proof_tool_strategies;
     "MZK-N emitter blocker guard" >:: test_midnight_mzk_n_emitter_blocker_guard;
+    "MZK-N wire validation codes" >:: test_midnight_mzk_n_wire_validation_codes;
   ]
 
 let midnight_mzk_n_replay_tests =
