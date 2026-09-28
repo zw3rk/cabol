@@ -11,7 +11,7 @@
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/CU-157-anastasia-yield-farming.cabol:242:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/CU-
+- diagnostic: ...cabol:242:36: Syntax error — " 242 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0." (locked LINKAGE form; A6 expected evidence). Post-revise location: 242:36 (was 235:36 pre-revise; exit 1 / parse-rejected-route-prelock unchanged)
 
 ## pascard
 
