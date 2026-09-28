@@ -16493,13 +16493,23 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
   write_file diagnostics_file
     (diagnostics_json ~contract_name:final_ir.Midnight_ir.contract_name
        ~backend_mode diagnostics);
-  let official_proof_runner_replay_artifact_text =
-    official_proof_runner_replay_artifact
-      ~contract_name:ir.Midnight_ir.contract_name ~backend_mode
-      ~output_dir ~official_direct_success official_proof_runner_contract
-  in
-  write_file proof_runner_replay_artifact_file
-    official_proof_runner_replay_artifact_text;
+  (* DEF-E-30: the replay envelope labels its ("backendMode", <mode>) and the
+     replay validator only accepts "official-direct-zkir", so emitting the
+     file in non-official modes produced an artifact `cabol replay` always
+     refused. It is written only when the mode can yield a replay-valid
+     bundle. The machine summary stays embedded in the manifest and proof
+     index in every mode (their artifact-status entries report present:false
+     here); a stale bundle from an earlier official-mode compile into the
+     same directory is removed so replay never validates leftover content. *)
+  (if backend_mode = Official_direct_zkir then
+     let official_proof_runner_replay_artifact_text =
+       official_proof_runner_replay_artifact
+         ~contract_name:ir.Midnight_ir.contract_name ~backend_mode
+         ~output_dir ~official_direct_success official_proof_runner_contract
+     in
+     write_file proof_runner_replay_artifact_file
+       official_proof_runner_replay_artifact_text
+   else remove_file_if_exists proof_runner_replay_artifact_file);
   let direct_zkir_comparison =
     render_direct_zkir_comparison final_toolchain
   in
