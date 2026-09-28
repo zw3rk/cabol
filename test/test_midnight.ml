@@ -66832,6 +66832,7 @@ let test_midnight_mzk_p_gap_inventory_closure _ =
       ("mzk-p-shrink", Inventory.Needs_property);
     ]
 
+
 let midnight_mzk_p_gap_tests =
   [
     "MZK-P gap inventory closure" >:: test_midnight_mzk_p_gap_inventory_closure;
@@ -68816,6 +68817,301 @@ let midnight_mzk_n_tool_lifecycle_tests =
     "MZK-N wire validation codes" >:: test_midnight_mzk_n_wire_validation_codes;
   ]
 
+let mzk_p_abi_boundary label abi circuit section name =
+  let contracts = json_list_field "circuits" (json_field "inputAdapterContract" abi) in
+  let circuit_row = find_json_with_string_field label "compactName" circuit contracts in
+  find_json_with_string_field label "compactName" name
+    (json_list_field section circuit_row)
+
+let mzk_p_generated_value label = function
+  | Ok value -> value
+  | Error errors ->
+      assert_failure
+        (label ^ " generates a replay value: " ^ String.concat "; " errors)
+
+let test_midnight_mzk_p_abi_boolean_vector_values _ =
+  let program =
+    parse_source ~filename:"pure_boolean_vector_includes_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAGS  PIC BOOLEAN OCCURS 3 TIMES.
+   05 NEEDLE PIC BOOLEAN.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAGS NEEDLE.
+    IF FLAGS CONTAINS NEEDLE
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL.
+|}
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"boolean vector program lowers cleanly" [] ir.diagnostics;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let flags_boundary =
+    mzk_p_abi_boundary "flags" midnight_abi "run" "entryArguments" "flags"
+  in
+  let needle_boundary =
+    mzk_p_abi_boundary "needle" midnight_abi "run" "entryArguments" "needle"
+  in
+  assert_json_string_path "flags boundary kind" [ "boundaryKind" ] "vector"
+    flags_boundary;
+  assert_json_string_path "needle boundary kind" [ "boundaryKind" ] "boolean"
+    needle_boundary;
+  let flags_value =
+    mzk_p_generated_value "flags"
+      (Cabol_midnight.Replay_file.replay_value_for_abi_boundary "mzk-p flags"
+         flags_boundary)
+  in
+  let needle_value =
+    mzk_p_generated_value "needle"
+      (Cabol_midnight.Replay_file.replay_value_for_abi_boundary "mzk-p needle"
+         needle_boundary)
+  in
+  let entry name value =
+    Printf.sprintf {|{ "compactName": "%s", "value": %s }|} name
+      (Yojson.Safe.to_string value)
+  in
+  let bundle =
+    mzk_n_replay_skeleton ~contract:"PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL"
+      ~circuit:"run"
+      ~entries:(entry "flags" flags_value ^ ", " ^ entry "needle" needle_value)
+      ~snapshots:"" ~witnesses:"" ()
+  in
+  let validation =
+    mzk_n_validate_replay ~label:"boolean_vector_values"
+      ~midnight_abi bundle
+  in
+  assert_bool "generated boolean/vector replay input validates"
+    validation.Cabol_midnight.Backend.replay_input_valid;
+  assert_equal ~msg:"generated boolean/vector replay has no failures" []
+    validation.Cabol_midnight.Backend.replay_input_failures;
+  assert_json_string_path "generated replay validity" [ "replayInputValid" ]
+    "true"
+    (`Assoc
+      [
+        ( "replayInputValid",
+          `String
+            (string_of_bool
+               validation.Cabol_midnight.Backend.replay_input_valid) );
+      ]);
+  let diagnostics =
+    json_list_field "machineDiagnostics"
+      validation.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_equal ~msg:"generated boolean/vector replay emits no diagnostics" []
+    diagnostics;
+  let needle_false =
+    mzk_p_generated_value "needle-false"
+      (Cabol_midnight.Replay_file.replay_value_for_abi_boundary
+         ~boolean_value:false "mzk-p needle" needle_boundary)
+  in
+  assert_json_bool_path "generated false needle" [ "boolean" ] false
+    needle_false;
+  let bundle_false =
+    mzk_n_replay_skeleton ~contract:"PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL"
+      ~circuit:"run"
+      ~entries:
+        (entry "flags" flags_value ^ ", " ^ entry "needle" needle_false)
+      ~snapshots:"" ~witnesses:"" ()
+  in
+  let validation_false =
+    mzk_n_validate_replay ~label:"boolean_vector_values_false"
+      ~midnight_abi bundle_false
+  in
+  assert_bool "generated false-needle replay input validates"
+    validation_false.Cabol_midnight.Backend.replay_input_valid
+
+let test_midnight_mzk_p_abi_wrong_domain_values _ =
+  let includes = parse_source ~filename:"mzk_p_includes.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAGS  PIC BOOLEAN OCCURS 3 TIMES.
+   05 NEEDLE PIC BOOLEAN.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAGS NEEDLE.
+    IF FLAGS CONTAINS NEEDLE
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL.
+|}
+  in
+  let includes_ir = Cabol_midnight.Midnight_ir.lower_program includes in
+  let includes_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir includes_ir
+  in
+  let lookup = parse_ledger_map_lookup_program () in
+  let lookup_ir = Cabol_midnight.Midnight_ir.lower_program lookup in
+  let lookup_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir lookup_ir
+  in
+  let entry name value =
+    Printf.sprintf {|{ "compactName": "%s", "value": %s }|} name
+      (Yojson.Safe.to_string value)
+  in
+  let check_wrong_domain ~label ~abi ~contract ~circuit ~section ~name
+      ~entries ~snapshots code =
+    let boundary = mzk_p_abi_boundary label abi circuit section name in
+    let wrong =
+      mzk_p_generated_value label
+        (Cabol_midnight.Replay_file.replay_wrong_domain_value_for_abi_boundary
+           label boundary)
+    in
+    let row = entry name wrong in
+    let bundle =
+      mzk_n_replay_skeleton ~contract ~circuit
+        ~entries:(if entries then row else "")
+        ~snapshots:(if snapshots then row else "")
+        ~witnesses:"" ()
+    in
+    let validation =
+      mzk_n_validate_replay ~label:("wrong_domain_" ^ label) ~midnight_abi:abi
+        bundle
+    in
+    assert_bool (label ^ " wrong-domain input is rejected")
+      (not validation.Cabol_midnight.Backend.replay_input_valid);
+    ignore (mzk_n_assert_failure_machine_row label code validation)
+  in
+  check_wrong_domain ~label:"vector" ~abi:includes_abi
+    ~contract:"PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL" ~circuit:"run"
+    ~section:"entryArguments" ~name:"flags" ~entries:true ~snapshots:false
+    "official-proof-runner-replay-missing-vector-elements";
+  check_wrong_domain ~label:"boolean" ~abi:includes_abi
+    ~contract:"PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL" ~circuit:"run"
+    ~section:"entryArguments" ~name:"needle" ~entries:true ~snapshots:false
+    "official-proof-runner-replay-missing-boolean";
+  check_wrong_domain ~label:"map" ~abi:lookup_abi ~contract:"LEDGER-MAP-LOOKUP"
+    ~circuit:"lookup_balance" ~section:"ledgerSnapshots" ~name:"balances"
+    ~entries:false ~snapshots:true
+    "official-proof-runner-replay-missing-map-entries"
+
+let test_midnight_mzk_p_abi_proof_output_values _ =
+  let boolean_row =
+    `Assoc
+      [
+        ("compactName", `String "flag");
+        ( "value",
+          Cabol_midnight.Replay_file.proof_output_replay_value_boolean true );
+      ]
+  in
+  let vector_row =
+    `Assoc
+      [
+        ("compactName", `String "flags");
+        ( "value",
+          Cabol_midnight.Replay_file.proof_output_replay_value_vector_elements
+            [
+              Cabol_midnight.Replay_file.proof_output_replay_value_boolean true;
+              Cabol_midnight.Replay_file.proof_output_replay_value_boolean false;
+            ] );
+      ]
+  in
+  let contract =
+    `Assoc
+      [
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("compactName", `String "commit");
+                  ( "ledgerWrites",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("compactName", `String "flag");
+                            ("boundaryKind", `String "boolean");
+                            ("compactType", `String "Boolean");
+                          ];
+                        `Assoc
+                          [
+                            ("compactName", `String "flags");
+                            ("boundaryKind", `String "vector");
+                            ("compactType", `String "Vector<Boolean>");
+                            ("occursCount", `Int 2);
+                            ("vectorElementType", `String "Boolean");
+                          ];
+                      ] );
+                  ("mapLedgerWrites", `List []);
+                  ("duplicateLedgerWriteTargets", `List []);
+                  ("returnValuePresent", `Bool false);
+                  ("returnValue", `Null);
+                ];
+            ] );
+      ]
+  in
+  let dir = make_temp_dir "cabol_midnight_mzk_p_proof_output" in
+  let proof_output = Filename.concat dir "commit.proof.json" in
+  write_text_file proof_output
+    (Yojson.Safe.to_string
+       (`Assoc
+         [
+           ("circuit", `String "commit");
+           ("proof", `String "fake-proof");
+           ("ledgerWrites", `List [ boolean_row; vector_row ]);
+         ]));
+  let json, failures =
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"commit" ~output_contract:contract ~proof_output
+      ~proof_output_file_failures:[]
+  in
+  assert_equal ~msg:"generated proof-output values validate" [] failures;
+  assert_json_string_path "generated proof-output status" [ "status" ]
+    "proof-output-valid" json;
+  let unit_boundary =
+    `Assoc
+      [
+        ("compactName", `String "return_value");
+        ("boundaryKind", `String "unit");
+        ("compactType", `String "[]");
+      ]
+  in
+  let unit_value =
+    mzk_p_generated_value "unit"
+      (Cabol_midnight.Replay_file.replay_value_for_abi_boundary "mzk-p unit"
+         unit_boundary)
+  in
+  assert_json_string_path "generated unit value" [ "unit" ] "unit" unit_value
+
+let midnight_mzk_p_abi_tests =
+  [
+    "MZK-P ABI boolean/vector entry values"
+    >:: test_midnight_mzk_p_abi_boolean_vector_values;
+    "MZK-P ABI wrong-domain values" >:: test_midnight_mzk_p_abi_wrong_domain_values;
+    "MZK-P ABI proof-output values" >:: test_midnight_mzk_p_abi_proof_output_values;
+  ]
+
 let midnight_mzk_n_replay_tests =
   [
     "MZK-N replay file missing/empty" >:: test_midnight_mzk_n_replay_file;
@@ -68903,6 +69199,8 @@ let suite =
          >::: midnight_mzk_n_tool_lifecycle_tests;
          "generated replay broadening inventory (MZK-P)"
          >::: midnight_mzk_p_gap_tests;
+         "generated ABI value legs (MZK-P)"
+         >::: midnight_mzk_p_abi_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"

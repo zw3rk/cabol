@@ -403,15 +403,19 @@ val replay_value_for_abi_boundary :
   string ->
   ?bytes_hex:String.t ->
   ?integer:String.t ->
+  ?boolean_value:bool ->
   ?duplicate_map_key:bool ->
   ?selected_map_value_wrong_domain:bool ->
   ?omit_selected_map_value:bool ->
   ([> `Assoc of (string * 'a) list | `Int of int | `String of string ] as 'a) ->
   ([> `Assoc of
         (string *
-         [> `List of [> `Assoc of (string * 'b) list ] list
+         [> `Bool of bool
+          | `List of [> `Assoc of (string * 'b) list ] list
           | `String of String.t ])
-        list ]
+        list
+      | `Bool of bool
+      | `String of String.t ]
    as 'b, string list)
   Stdlib.result
 val map_lookup_fail_closed_replay_input_for :
@@ -600,6 +604,10 @@ val proof_output_replay_value_integer :
   'a -> [> `Assoc of (string * [> `String of 'a ]) list ]
 val proof_output_replay_value_integer_number :
   'a -> [> `Assoc of (string * [> `Int of 'a ]) list ]
+val proof_output_replay_value_boolean :
+  bool -> [> `Assoc of (string * [> `Bool of bool ]) list ]
+val proof_output_replay_value_vector_elements :
+  'a list -> [> `Assoc of (string * [> `List of 'a list ]) list ]
 val replay_find_proof_output_contract_circuit :
   string ->
   ([> `Assoc of (string * 'a) list

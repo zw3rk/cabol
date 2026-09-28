@@ -897,10 +897,47 @@ let replay_wrong_domain_value_for_abi_boundary label boundary =
               `String (String.concat "" (List.init 32 (fun _ -> "75"))) );
           ])
   | Ok "boolean" -> Ok (`Assoc [ ("integer", `String "1") ])
+  | Ok "vector" | Ok "map" -> Ok (`Assoc [ ("integer", `String "10") ])
+  | Ok "unit" ->
+      Error [ label ^ " unit ABI boundary has no wrong-domain value" ]
   | Ok kind -> Error [ label ^ " unsupported ABI boundary kind " ^ kind ]
 
+let replay_vector_element_values label ?bytes_hex ~integer ~boolean_value count
+    element_type =
+  let element_boundary kind =
+    `Assoc
+      ([ ("boundaryKind", `String kind); ("compactType", `String element_type) ]
+      @
+      match Backend.bytes_length_of_compact_type element_type with
+      | Some width -> [ ("exactByteLength", `Int width) ]
+      | None -> [])
+  in
+  let element_result =
+    match Backend.boundary_kind element_type with
+    | "bytes" ->
+        let bytes_hex =
+          replay_exact_bytes_for_boundary
+            (element_boundary "bytes")
+            (Option.value bytes_hex
+               ~default:(String.concat "" (List.init 32 (fun _ -> "41"))))
+        in
+        Ok (`Assoc [ ("bytesHex", `String bytes_hex) ])
+    | "uint" | "field" -> Ok (`Assoc [ ("integer", `String integer) ])
+    | "boolean" -> Ok (`Assoc [ ("boolean", `Bool boolean_value) ])
+    | kind ->
+        Error
+          [
+            label ^ " unsupported ABI vector element kind " ^ kind ^ " ("
+            ^ element_type ^ ")";
+          ]
+  in
+  match element_result with
+  | Error _ as error -> error
+  | Ok element -> Ok (List.init count (fun _ -> element))
+
 let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
-    ?(duplicate_map_key = false) ?(selected_map_value_wrong_domain = false)
+    ?(boolean_value = true) ?(duplicate_map_key = false)
+    ?(selected_map_value_wrong_domain = false)
     ?(omit_selected_map_value = false) boundary =
   match replay_boundary_kind_value label boundary with
   | Error errors -> Error errors
@@ -913,6 +950,26 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
       Ok (`Assoc [ ("bytesHex", `String bytes_hex) ])
   | Ok "uint" | Ok "field" ->
       Ok (`Assoc [ ("integer", `String integer) ])
+  | Ok "boolean" -> Ok (`Assoc [ ("boolean", `Bool boolean_value) ])
+  | Ok "vector" -> (
+      match
+        ( int_path boundary [ "occursCount" ],
+          string_path boundary [ "vectorElementType" ] )
+      with
+      | Some count, Some element_type when count >= 0 -> (
+          match
+            replay_vector_element_values label ?bytes_hex ~integer
+              ~boolean_value count element_type
+          with
+          | Ok elements -> Ok (`Assoc [ ("vectorElements", `List elements) ])
+          | Error _ as error -> error)
+      | _ ->
+          Error
+            [
+              label
+              ^ " ABI vector boundary missing occursCount/vectorElementType";
+            ])
+  | Ok "unit" -> Ok (`Assoc [ ("unit", `String "unit") ])
   | Ok "map" -> (
       match json_path boundary [ "mapBoundary" ] with
       | None -> Error [ label ^ " ABI map boundary missing mapBoundary" ]
@@ -2925,6 +2982,12 @@ let proof_output_replay_value_integer integer =
 
 let proof_output_replay_value_integer_number integer =
   `Assoc [ ("integer", `Int integer) ]
+
+let proof_output_replay_value_boolean value =
+  `Assoc [ ("boolean", `Bool value) ]
+
+let proof_output_replay_value_vector_elements elements =
+  `Assoc [ ("vectorElements", `List elements) ]
 
 let replay_find_proof_output_contract_circuit label output_contract
     circuit_name =
