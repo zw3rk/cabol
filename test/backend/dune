@@ -153,3 +153,20 @@
  (name reg_A9_string_literal_escapes)
  (modules reg_A9_string_literal_escapes)
  (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+; DEF-D-04: [tails_to] is module-internal, so reg_D4 compiles a copy of
+; residual_sc_fragment.ml (with its Purpose_gate_names injection, as the
+; backend library's preprocessor does) and tests the helper directly.
+(rule
+ (target residual_sc_fragment_testable.ml)
+ (deps
+  ../../src/backend/residual_sc_fragment.ml
+  ../../src/backend/purpose_gate_names.ml)
+ (action
+  (bash
+   "printf '%s\\n' 'module Purpose_gate_names = struct' > %{target} && cat %{dep:../../src/backend/purpose_gate_names.ml} >> %{target} && printf '\\n%s\\n' 'end' >> %{target} && printf '%s\\n%s\\n%s\\n' 'module Cps_builder = Cabol_backend.Cps_builder' 'module Purpose_gate = Cabol_backend.Purpose_gate' 'module Backend_input = Cabol_backend.Backend_input' >> %{target} && cat %{dep:../../src/backend/residual_sc_fragment.ml} >> %{target}")))
+
+(test
+ (name reg_D4_tails_to_guard)
+ (modules reg_D4_tails_to_guard residual_sc_fragment_testable)
+ (libraries cabol.backend cabol.cps cabol.common ounit2))

@@ -377,6 +377,26 @@ let bind_downstream_name b ~(role : string) ~(index : int) (site : site) =
 let add_site b (site : site) =
   add_evidence b ~name:site.stable_name ~loc:site.loc ~use_site:false
 
+(** DEF-D-02: claim an ad-hoc derived binder name for [b].
+
+    Some builders derive mechanical step binders from an already generated
+    name (a [_m<N>] / [_s<N>] suffix) instead of going through [fresh]. The
+    derived string must still respect the builder's tables: if the
+    downstream term or prior evidence already uses it, the derived binder
+    would silently capture that reference, so the claim refuses with the
+    ordinary duplicate-name error. Claimed names are then reserved so later
+    [fresh] / [fresh_private] allocations avoid them. Derived binders are
+    projections of an already-recorded site, so no extra source-map evidence
+    is recorded. *)
+let claim_generated b name =
+  if Hashtbl.mem b.used name || Hashtbl.mem b.reserved name then
+    (* [duplicate_name] is already the wrapped [Error _] result. *)
+    duplicate_name name
+  else (
+    Hashtbl.add b.reserved name ();
+    Hashtbl.replace b.used name ();
+    Ok ())
+
 let builder ?(expected_owner = None) ~(scope : scope) ~(context_var : string)
     ~(success : fragment) (sites : site list) =
   let* () = validate_scope scope in
@@ -1847,7 +1867,18 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
              [ Cps_builder.bool sp false ] bound ))
       (Cps_builder.prim sp C.PUnMapData [ v sp mint_data ] map_k)
   in
-  (* TxInfo field 4 is the mint Value. *)
+  (* TxInfo field 4 is the mint Value. The step binders [tails] derives
+     below are <mint_k>_m<N> / <mint_data>_m<N>; claim each through the
+     builder before building so a downstream match is a duplicate-name
+     error rather than a silent capture (DEF-D-02). *)
+  let rec claim_mint_steps index =
+    if index < 1 then Ok ()
+    else
+      let* () = claim_generated b (Printf.sprintf "%s_m%d" mint_k index) in
+      let* () = claim_generated b (Printf.sprintf "%s_m%d" mint_data index) in
+      claim_mint_steps (index - 1)
+  in
+  let* () = claim_mint_steps P.TxInfo.mint in
   let project_mint =
     let rec tails current index body =
       if index = 0 then body
@@ -2211,17 +2242,29 @@ let redeemer_hash_is ~scope ~context_var ~digest ~site ~reject ~success =
            guard_reject = reject; guard_purpose = Guard_spending;
            map_generated_names = false })
 (* Emit [count] PTailList steps from [from_var], binding the final list to
-   [var] via [k], then continue with [body]. *)
-let tails_to sp ~from_var ~count ~k ~var body =
+   [var] via [k], then continue with [body]. The intermediate step binders
+   are derived from [k]/[var] by a [_s<N>] suffix; [b] routes each derived
+   name through the builder's used/reserved tables so a downstream match is
+   a duplicate-name error rather than a silent capture (DEF-D-02).
+   [count < 1] would make the walk recurse on [index - 1] forever, so it is
+   an internal invariant break (DEF-D-04): the sole caller passes the
+   canonical P.TxInfo.valid_range index. *)
+let tails_to b sp ~from_var ~count ~k ~var body =
+  if count < 1 then invalid_arg "tails_to";
   let rec walk current index =
     if index = 0 then
-      Cps_builder.letcont sp k [ var ] body
-        (Cps_builder.prim sp C.PTailList [ v sp current ] k)
+      Ok
+        (Cps_builder.letcont sp k [ var ] body
+           (Cps_builder.prim sp C.PTailList [ v sp current ] k))
     else
       let step_k = Printf.sprintf "%s_s%d" k index in
       let step = Printf.sprintf "%s_s%d" var index in
-      Cps_builder.letcont sp step_k [ step ] (walk step (index - 1))
-        (Cps_builder.prim sp C.PTailList [ v sp current ] step_k)
+      let* () = claim_generated b step_k in
+      let* () = claim_generated b step in
+      let* rest = walk step (index - 1) in
+      Ok
+        (Cps_builder.letcont sp step_k [ step ] rest
+           (Cps_builder.prim sp C.PTailList [ v sp current ] step_k))
   in
   walk from_var (count - 1)
 
@@ -3318,6 +3361,12 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     in
     let reserved = Hashtbl.create 2 in
     Hashtbl.add reserved context_var ();
+    (* DEF-D-01: reserve every name either branch body references, exactly
+       as [builder] reserves its downstream before minting names. A
+       dispatcher binder generated over an unreserved branch-body name would
+       silently capture that reference instead of failing as a duplicate. *)
+    reserve_term_names reserved first_branch.body;
+    reserve_term_names reserved second_branch.body;
     let b =
       { scope;
         context_var;
@@ -4764,19 +4813,22 @@ let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
       validity_compare_k = v_compare_k;
       validity_private = v_private }
   in
+  let* tails_valid_range =
+    tails_to b sp ~from_var:ti_fields ~count:P.TxInfo.valid_range
+      ~k:at7_k ~var:at7
+      (Cps_builder.letcont sp vr_k [ vr ]
+         (validity_starts_core ~strict:false ~sp
+            ~deadline_term:(v sp deadline) ~reject ~success
+            ~valid_range_data:vr validity_names)
+         (Cps_builder.prim sp C.PHeadList [ v sp at7 ] vr_k))
+  in
   let project_lower =
     Cps_builder.letcont sp ti_k [ ti ]
       (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
          (Cps_builder.letcont sp ti_snd_k [ ti_fields ]
             (* tails count is P.TxInfo.valid_range, not a raw 7: a divergent
                literal would silently read the wrong TxInfo field. *)
-            (tails_to sp ~from_var:ti_fields ~count:P.TxInfo.valid_range
-               ~k:at7_k ~var:at7
-               (Cps_builder.letcont sp vr_k [ vr ]
-                  (validity_starts_core ~strict:false ~sp
-                     ~deadline_term:(v sp deadline) ~reject ~success
-                     ~valid_range_data:vr validity_names)
-                  (Cps_builder.prim sp C.PHeadList [ v sp at7 ] vr_k)))
+            tails_valid_range
             (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
          (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
       (Cps_builder.prim sp C.PHeadList [ v sp fields ] ti_k)

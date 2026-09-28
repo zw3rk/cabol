@@ -1597,6 +1597,104 @@ let test_dispatch_validation _ =
       C.TIf (C.TValue (C.VBool true), C.TVar "ok",
              C.TSelect (C.TVar "ctx", "second")) ]
 
+(* DEF-D-01: the dispatcher must reserve every name its branch bodies
+   reference before minting binder names, exactly like [builder] reserves
+   its downstream. The trap plants a FREE variable in a branch body whose
+   name equals the first [a4g_*] binder the dispatcher generates for that
+   projection site: unreserved, the generated binder silently captures the
+   reference; reserved, the build fails as a duplicate name. *)
+let test_dispatch_reserves_branch_body_names _ =
+  let sc = scope () in
+  let branch_done =
+    get (F.unit_success ~scope:sc ~site:(site "reserve-inner-done" 160))
+  in
+  let outer_done =
+    get (F.unit_success ~scope:sc ~site:(site "reserve-outer-done" 165))
+  in
+  let projection_site = site "reserve-projection" 161 in
+  let trap =
+    Printf.sprintf "a4g_%s_%s_%s_%d" (encoded_name "adabasic-a4g-s1")
+      (encoded_name "reserve-projection")
+      (encoded_name "redeemer_context_unconstr_k") 0
+  in
+  let branch =
+    get
+      (F.validity_starts_after_bound ~scope:sc ~context_var:"ctx"
+         ~deadline_var:trap ~site:(site "reserve-branch" 162)
+         ~reject:"too early" ~success:branch_done)
+  in
+  match
+    F.dispatch_redeemer_int ~scope:sc ~context_var:"ctx" ~projection_site
+      ~first_tag:0 ~first_branch_site:(site "outer-first" 172)
+      ~first_branch:branch ~second_tag:1
+      ~second_branch_site:(site "outer-second" 173) ~second_branch:outer_done
+      ~dispatch_site:(site "outer-dispatch" 174) ~reject:"outer reject"
+  with
+  | Error e -> assert_equal "A4G-E-DUPLICATE-NAME" (F.error_code e)
+  | Ok _ ->
+      assert_failure
+        "dispatcher generated a binder that captures a branch-body name"
+
+(* DEF-D-02: ad-hoc derived binders must go through the builder's
+   used/reserved tables. Both traps plant a downstream body that references
+   the exact string a derived binder will use, via
+   [validity_starts_after_bound ~deadline_var] (which emits that name as a
+   free [TVar]); before the fix both routes compiled with the derived
+   binder silently capturing the reference. *)
+let test_mint_claims_derived_names _ =
+  let sc = scope () in
+  let done_f =
+    get (F.unit_success ~scope:sc ~site:(site "mint-claim-done" 180))
+  in
+  let mint_site = site "mint-claim" 181 in
+  let fresh role =
+    Printf.sprintf "a4g_%s_%s_%s_%d" (encoded_name "adabasic-a4g-s1")
+      (encoded_name "mint-claim") (encoded_name ("mint1_" ^ role)) 0
+  in
+  (* [project_mint] derives its step binders as <mint_k>_m<N> /
+     <mint_data>_m<N> for N in 1..P.TxInfo.mint. *)
+  let trap = fresh "mint_data" ^ "_m1" in
+  let downstream =
+    get
+      (F.validity_starts_after_bound ~scope:sc ~context_var:"ctx"
+         ~deadline_var:trap ~site:(site "mint-claim-deadline" 182)
+         ~reject:"too early" ~success:done_f)
+  in
+  match
+    F.minting_exactly_one_token ?max_policies:None ~scope:sc
+      ~context_var:"ctx" ~site:mint_site ~reject:"mint shape"
+      ~success:downstream
+  with
+  | Error e -> assert_equal "A4G-E-DUPLICATE-NAME" (F.error_code e)
+  | Ok _ -> assert_failure "derived mint binder captured a downstream name"
+
+let test_datum_deadline_claims_derived_names _ =
+  let sc = scope () in
+  let done_f =
+    get (F.unit_success ~scope:sc ~site:(site "dd-claim-done" 190))
+  in
+  let dd_site = site "dd-claim" 191 in
+  let fresh role =
+    Printf.sprintf "a4g_%s_%s_%s_%d" (encoded_name "adabasic-a4g-s1")
+      (encoded_name "dd-claim") (encoded_name ("datum_deadline_" ^ role)) 0
+  in
+  (* [tails_to] derives its step binders as <k>_s<N> / <var>_s<N> for
+     N in 1..count-1 with k/var the at7 pair. *)
+  let trap = fresh "at7_k" ^ "_s1" in
+  let downstream =
+    get
+      (F.validity_starts_after_bound ~scope:sc ~context_var:"ctx"
+         ~deadline_var:trap ~site:(site "dd-claim-deadline" 192)
+         ~reject:"too early" ~success:done_f)
+  in
+  match
+    F.validity_lower_at_least_datum_deadline ~scope:sc ~context_var:"ctx"
+      ~site:dd_site ~reject:"deadline shape" ~success:downstream
+  with
+  | Error e -> assert_equal "A4G-E-DUPLICATE-NAME" (F.error_code e)
+  | Ok _ ->
+      assert_failure "derived tails_to binder captured a downstream name"
+
 let test_dispatch_shape_and_determinism _ =
   let sc = scope () in
   let first = get (F.unit_success ~scope:sc ~site:(site "shape-first-body" 110)) in
@@ -5595,6 +5693,11 @@ let suite =
          "paid boundaries" >:: test_paid_boundaries;
          "paid shape and ordering" >:: test_paid_shape_and_order;
          "redeemer dispatch validation" >:: test_dispatch_validation;
+         "dispatch reserves branch-body names" >::
+         test_dispatch_reserves_branch_body_names;
+         "mint claims derived names" >:: test_mint_claims_derived_names;
+         "datum-deadline claims derived names" >::
+         test_datum_deadline_claims_derived_names;
          "redeemer dispatch shape and determinism"
          >:: test_dispatch_shape_and_determinism;
          "redeemer dispatch live semantics and evidence"
