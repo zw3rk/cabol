@@ -176,6 +176,64 @@ work (per-commit MZK-* history in git log):
 - Working-storage and witness `MAP-OF` declarations remain diagnostics until
   local/default map values and private map ABI semantics are specified.
 
+## Midnight/ZKIR S7 readiness record (transcribed 2026-09-29)
+
+Machine-checkable source: `src/midnight/mzkr_readiness_inventory.ml`
+(`state_data`; pinned in-suite, zero unknowns). Readiness matrix: 12 GREEN /
+6 BLOCKED / 5 CONTROLLER rows; all S2–S6 slices GREEN with commit/gate
+evidence. **S7 does NOT close while `g-comparison-fixtures` is BLOCKED**
+(gated on managed-zkir reference toolchain availability, owner controller).
+
+- **Supported source shapes** (golden families):
+  `disclosed_scalar_ledger_write`, `field_public_return`,
+  `ledger_group_leaf_read`, `ledger_read_abi`, `map_insert_abi`,
+  `privacy_bulletin_board`, `pure_hash_commitment`, `scalar_public_return`,
+  `vector_boundary`. Blocked: map-lookup-selected-value membership (MZK-K
+  ABSENT), map read-modify output promotion
+  (`blocked-map-output-semantics-not-lowered`). Deferred: S5-undeclared
+  `LENGTH OF` (DEFER-NAMED).
+- **Commands:** `cabol compile [--midnight-summary-json] FILE`
+  (`COMPILER-TARGET MIDNIGHT-ZKIR-V1`); `cabol replay [--replay-json] PATH`
+  (invalid-profile / proof-runner / direct-comparison artifacts).
+- **Artifact names:** `contract.midnight-ir.json`,
+  `contract.midnight-abi.json`, `contract.compact`,
+  `contract.direct-zkir-plan.json`, `contract.direct-zkir-draft.json`,
+  `contract.direct-zkir-wire-program.json`,
+  `contract.direct-zkir-encoder-input.json`,
+  `contract.direct-zkir-official-emitter.json`,
+  `contract.direct-zkir-official-emitter.map.json`,
+  `contract.direct-zkir-official-text.json`,
+  `contract.direct-zkir-raw-preview.json`,
+  `contract.direct-zkir-raw-encoder.json`,
+  `contract.direct-zkir-raw-text.json`,
+  `contract.direct-zkir-comparison.json`, `contract.proof-artifacts.json`,
+  `contract.midnight-artifacts.json`.
+- **Tool versions:** `@midnight-ntwrk/ledger-v8@8.0.3` (ref
+  `ledger-8:b3551952593f44e82308ca4802bfb849453ea199`);
+  `midnight-zkir@2.1.0`; serializer contract `midnight-zkir-ir-json-v2`
+  (`midnight-zkir-2.1.0-ledger-8-b355195`); proof-tool contract
+  `midnight-zkir-proof-artifact-compile-v1`; proof-runner contract
+  `midnight-zkir-proof-runner-replay-v1` (`ledger-v8-8.0.3-zkir-2.1.0`);
+  binaries `zkir` (serializer + proof tool) and `midnight-proof-runner`;
+  IrSource format `serde-json-ir-source-v2-generic`; instruction set
+  `ir-source-v2.1`.
+- **Verification commands:** `dune build --build-dir=_build_midnight -j 1
+  test/test_midnight.exe src/cabol.exe`;
+  `_build_midnight/default/test/test_midnight.exe` (sequential OUnit; the
+  lifecycle group needs ~1300s, no shorter timeout — matrix string says
+  group-22, renumbered group 26 at R6); `bash
+  scripts/test/midnight_unlowered_guard.sh`;
+  `_build_midnight/default/src/cabol.exe replay
+  test/golden/midnight/mzk_p_replay/<family>.json`;
+  `make test-midnight-unlowered-guard`; `make test-midnight-cli-tokens`.
+- **Known gaps:** MZK-K ABSENT (no official map membership schema upstream;
+  blocked-state pinned, upstream-watch filed); MZK-Q deferred (needs
+  v3/ledger-8); official tool-required suites absent (no audited binaries);
+  Compact/direct comparison fixtures absent; MZK-P NEEDS-PROPERTY —
+  broader map read-modify scenarios and shrink integration (6 families),
+  both deferred with written prescriptions (owner: property-harness owner,
+  controller to assign).
+
 ## Feature Status Legend
 
 - **DONE** — Fully implemented and tested
