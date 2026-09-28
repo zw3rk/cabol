@@ -3,6 +3,11 @@
 type error = { code : string; message : string }
 val string_of_error : error -> string
 
+val checked_expr_text : Typed.checked_expr -> string
+(** Rendered text of one checked expression, as an audit row's [text] field
+    spells it. Exported for the lane's regression suite; [operation_rows]
+    owns the row shape that embeds it. *)
+
 type source_granularity = Named_language | Coarse_program
 type fusion_status = Not_applied
 type duplicate_policy = Duplicate_rejected | Multiplicity_preserved | Not_applicable

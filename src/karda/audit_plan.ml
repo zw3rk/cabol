@@ -112,7 +112,10 @@ let rec checked_expr_text (checked : T.checked_expr) =
       "(" ^ checked_expr_text left ^ " & " ^ checked_expr_text right ^ ")"
   | T.Checked_boolean_or (left, right) ->
       "(" ^ checked_expr_text left ^ " | " ^ checked_expr_text right ^ ")"
-  | T.Checked_lookup (key, source, default) ->
+  | T.Checked_lookup (source, key, default) ->
+      (* Constructor order is (source, key, default) — DEF-J-08: the pattern
+         used to bind the first two swapped, rendering lookup(source,key)
+         as lookup(key,source) in audit rows. *)
       "lookup(" ^ checked_expr_text source ^ "," ^ checked_expr_text key ^ ","
       ^ (match default with None -> "none" | Some value -> checked_expr_text value)
       ^ ")"
