@@ -11,6 +11,18 @@
        (glob_files ../../examples/cardalog/*.clog))
  (package cabol))
 
+; WO-K defect remediation regressions (packet 2026-09-27): K-01 helper-DAG
+; alpha-renaming, K-02 line-surface string escapes, K-03 negative literal
+; refusals, K-04 public route leg order, K-05 nits.
+(test
+ (name test_cardalog_defect_r1)
+ (modules test_cardalog_defect_r1)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (test
        (name test_checked)
        (libraries cabol.cardalog ounit2 str)
