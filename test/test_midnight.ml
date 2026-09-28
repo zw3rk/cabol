@@ -67877,6 +67877,188 @@ let midnight_mzk_o_r7_tests =
             "__inspect_repl_" );
   ]
 
+(* MZK-O R9: synthetic IrSource circuits driving
+   lower_ir_source_instructions directly (dependency-driven worklist +
+   cycle diagnosis). *)
+
+let mzk_o_r9_wire wire_id =
+  let open Cabol_midnight.Direct_zkir_emit in
+  ({
+     wire_id;
+     source_kind = Value;
+     role = None;
+     typ = Some "Field";
+     usage = None;
+     value_name = None;
+     source_name = None;
+     occurs_count = None;
+     vector_element_type = None;
+     expression_id = None;
+     constant_value = None;
+   } : Cabol_midnight.Direct_zkir_emit.wire)
+
+let mzk_o_r9_assign_instruction ~id ~source_wire ~target_wire =
+  let open Cabol_midnight.Direct_zkir_emit in
+  let payload =
+    `Assoc
+      [
+        ("sourceExpressionInputWireId", `String source_wire);
+        ("targetValueOutputWireId", `String target_wire);
+      ]
+  in
+  ({
+     instruction_id = id;
+     operation_id = None;
+     operation_kind = None;
+     phase = None;
+     opcode = Wire_assign;
+     raw_opcode = "assign";
+     input_wire_ids = [ source_wire ];
+     output_wire_ids = [ target_wire ];
+     expression_id = None;
+     expression_kind = None;
+     payload_present = true;
+     encoder_payload = Some payload;
+     source_instruction_ref = None;
+   } : Cabol_midnight.Direct_zkir_emit.instruction)
+
+let mzk_o_r9_circuit ~wires ~instructions =
+  ({
+     source_name = None;
+     compact_name = None;
+     return_type = None;
+     ready_for_raw_encoder = false;
+     public_input_wire_ids = [];
+     ledger_read_wire_ids = [];
+     ledger_write_wire_ids = [];
+     witness_callback_argument_wire_ids = [];
+     witness_callback_return_wire_ids = [];
+     witness_storage_wire_ids = [];
+     return_wire_ids = [];
+     wires;
+     instructions;
+     structural_blockers = [];
+   } : Cabol_midnight.Direct_zkir_emit.circuit)
+
+let test_midnight_mzk_o_r9_dependency_cycle_two_node _ =
+  let open Cabol_midnight.Direct_zkir_emit in
+  let wires = List.map mzk_o_r9_wire [ "wa"; "wb"; "w0"; "wc" ] in
+  let instructions =
+    [
+      (* Progress preamble: lowers on wave one so the cycle reaches a
+         second (fixpoint) wave, exercising the skip path on cycles. *)
+      mzk_o_r9_assign_instruction ~id:"ip" ~source_wire:"w0"
+        ~target_wire:"wc";
+      mzk_o_r9_assign_instruction ~id:"ix" ~source_wire:"wb"
+        ~target_wire:"wa";
+      mzk_o_r9_assign_instruction ~id:"iy" ~source_wire:"wa"
+        ~target_wire:"wb";
+    ]
+  in
+  let circuit = mzk_o_r9_circuit ~wires ~instructions in
+  let ctx = make_ir_source_context ~num_inputs:1 ~search_index_compacts:[] in
+  set_wire_memory ctx ~binding_kind:"test-seed" circuit "w0" [ 8 ] [ 0 ];
+  lower_ir_source_instructions ctx circuit instructions;
+  assert_equal ~msg:"two-node cycle reports the cycle blocker"
+    [ "official-irsource-dependency-cycle" ]
+    ctx.blockers;
+  assert_equal ~msg:"two-node cycle attempts each instruction once" 3
+    ctx.ir_source_attempt_count;
+  assert_equal ~msg:"two-node cycle skips both on the fixpoint wave" 2
+    ctx.ir_source_skip_count
+
+let test_midnight_mzk_o_r9_dependency_cycle_self_loop _ =
+  let open Cabol_midnight.Direct_zkir_emit in
+  let wires = List.map mzk_o_r9_wire [ "wa" ] in
+  let instructions =
+    [
+      mzk_o_r9_assign_instruction ~id:"ix" ~source_wire:"wa"
+        ~target_wire:"wa";
+    ]
+  in
+  let circuit = mzk_o_r9_circuit ~wires ~instructions in
+  let ctx = make_ir_source_context ~num_inputs:1 ~search_index_compacts:[] in
+  lower_ir_source_instructions ctx circuit instructions;
+  assert_equal ~msg:"self-loop reports the cycle blocker"
+    [ "official-irsource-dependency-cycle" ]
+    ctx.blockers;
+  (* No progress on wave one: the fixpoint classifies immediately with
+     no second wave (same single pass the old retry loop ran). *)
+  assert_equal ~msg:"self-loop attempts once" 1 ctx.ir_source_attempt_count;
+  assert_equal ~msg:"self-loop never re-attempts" 0 ctx.ir_source_skip_count
+
+let test_midnight_mzk_o_r9_chain_without_cycle_keeps_legacy_blocker _ =
+  let open Cabol_midnight.Direct_zkir_emit in
+  let wires = List.map mzk_o_r9_wire [ "wa"; "wb" ] in
+  let instructions =
+    [
+      mzk_o_r9_assign_instruction ~id:"ix" ~source_wire:"wb"
+        ~target_wire:"wa";
+      mzk_o_r9_assign_instruction ~id:"iy" ~source_wire:"w_missing"
+        ~target_wire:"wb";
+    ]
+  in
+  let circuit = mzk_o_r9_circuit ~wires ~instructions in
+  let ctx = make_ir_source_context ~num_inputs:1 ~search_index_compacts:[] in
+  lower_ir_source_instructions ctx circuit instructions;
+  assert_bool "acyclic stall reports no cycle"
+    (not (List.mem "official-irsource-dependency-cycle" ctx.blockers));
+  assert_bool "acyclic stall keeps the legacy unbound blocker"
+    (List.mem "official-irsource-wire-memory-unbound" ctx.blockers)
+
+let test_midnight_mzk_o_r9_reverse_chain_attempts_linear _ =
+  let open Cabol_midnight.Direct_zkir_emit in
+  let n = 2000 in
+  let wire_ids = List.init (n + 1) (fun i -> Printf.sprintf "w%d" i) in
+  let wires = List.map mzk_o_r9_wire wire_ids in
+  (* Consumer-first order: the old rescan-everything loop needs N waves
+     of ~N attempts; the worklist lowers one per wave after the first. *)
+  let instructions =
+    List.init n (fun i ->
+        mzk_o_r9_assign_instruction ~id:(Printf.sprintf "i%d" i)
+          ~source_wire:(Printf.sprintf "w%d" (i + 1))
+          ~target_wire:(Printf.sprintf "w%d" i))
+  in
+  let circuit = mzk_o_r9_circuit ~wires ~instructions in
+  let ctx = make_ir_source_context ~num_inputs:1 ~search_index_compacts:[] in
+  set_wire_memory ctx ~binding_kind:"test-seed" circuit
+    (Printf.sprintf "w%d" n)
+    [ 8 ] [ 0 ];
+  lower_ir_source_instructions ctx circuit instructions;
+  assert_equal ~msg:"reverse chain lowers cleanly" [] ctx.blockers;
+  assert_bool
+    (Printf.sprintf "reverse chain attempts stay linear (got %d)"
+       ctx.ir_source_attempt_count)
+    (ctx.ir_source_attempt_count <= (3 * n));
+  assert_bool "reverse chain skips deferred work"
+    (ctx.ir_source_skip_count > 0);
+  List.iter
+    (fun wire_id ->
+      assert_bool
+        ("reverse chain binds " ^ wire_id)
+        (Hashtbl.mem ctx.wire_indices wire_id))
+    wire_ids
+
+let test_midnight_mzk_o_r9_cycle_code_derives_machine_diagnostic _ =
+  assert_equal ~msg:"cycle blocker derives the stable machine code"
+    "MIDNIGHT-DIRECT-OFFICIAL-IRSOURCE-DEPENDENCY-CYCLE"
+    (Cabol_midnight.Direct_zkir_plan.diagnostic_code_of_unsupported_reason
+       "official-irsource-dependency-cycle")
+
+let midnight_mzk_o_r9_tests =
+  [
+    "R9 dependency cycle two-node"
+    >:: test_midnight_mzk_o_r9_dependency_cycle_two_node;
+    "R9 dependency cycle self-loop"
+    >:: test_midnight_mzk_o_r9_dependency_cycle_self_loop;
+    "R9 chain without cycle keeps legacy blocker"
+    >:: test_midnight_mzk_o_r9_chain_without_cycle_keeps_legacy_blocker;
+    "R9 reverse chain attempts linear"
+    >:: test_midnight_mzk_o_r9_reverse_chain_attempts_linear;
+    "R9 cycle code derives machine diagnostic"
+    >:: test_midnight_mzk_o_r9_cycle_code_derives_machine_diagnostic;
+  ]
+
 let midnight_mzk_p_gap_tests =
   [
     "MZK-P gap inventory closure" >:: test_midnight_mzk_p_gap_inventory_closure;
@@ -71513,6 +71695,8 @@ let suite =
          >:: test_midnight_nested_exit_perform_dynamic_if_is_diagnostic;
          "exit perform outside loop is diagnostic"
          >:: test_midnight_exit_perform_outside_loop_is_diagnostic;
+         "irsource worklist lowering (MZK-O R9)"
+         >::: midnight_mzk_o_r9_tests;
        ]
 
 let () = run_test_tt_main suite

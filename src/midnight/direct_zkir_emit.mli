@@ -931,6 +931,11 @@ type ir_source_emit_context = {
   mutable working_branch_search_selection_lowered : bool;
   mutable working_branch_unlowered_mutable_selection_seen : bool;
   mutable blockers : string list;
+  wire_epochs : (string, int) Hashtbl.t;
+  mutable skipped_epoch : int;
+  mutable touched_rev : string list;
+  mutable ir_source_attempt_count : int;
+  mutable ir_source_skip_count : int;
 }
 exception Ir_source_deferred
 val make_ir_source_context :

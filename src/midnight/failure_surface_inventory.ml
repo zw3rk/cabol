@@ -612,6 +612,31 @@ let entries =
          structural_blockers (return-wire-missing).";
     };
     {
+      id = "emitter-dependency-cycle";
+      surface = Emitter_unsupported;
+      failure =
+        "IrSource instructions mutually waiting on unbound wires at the \
+         lowering fixpoint (genuine dependency cycle)";
+      codes =
+        [
+          "official-irsource-dependency-cycle";
+          "MIDNIGHT-DIRECT-OFFICIAL-IRSOURCE-DEPENDENCY-CYCLE";
+        ];
+      json_path = "emitter JSON blockers[] + ir_source_ready=false";
+      status = Pin_added;
+      pin = Some "R9 dependency cycle two-node";
+      gap_owner = None;
+      evidence =
+        "R9: Tarjan SCC over the witnessed-wait graph (edge X->Y iff \
+         X's last attempt read an output wire of Y while unbound and \
+         it is still unbound); on-cycle members get the cycle token \
+         instead of the legacy wire-memory-unbound fallback. Pin \
+         drives a synthetic two-node cycle end to end (exact blocker \
+         + attempt/skip counts); self-loop, acyclic-legacy and \
+         reverse-chain-linear-attempts legs in the same R9 group; \
+         machine code via diagnostic_code_of_unsupported_reason.";
+    };
+    {
       id = "emitter-text-promotion";
       surface = Emitter_unsupported;
       failure =

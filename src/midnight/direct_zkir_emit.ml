@@ -4108,6 +4108,16 @@ type ir_source_emit_context = {
   mutable working_branch_search_selection_lowered : bool;
   mutable working_branch_unlowered_mutable_selection_seen : bool;
   mutable blockers : string list;
+  (* MZK-O R9: dependency-driven worklist state. [wire_epochs] bumps on
+     every per-wire fact write (indices/uint-range/byte-constant);
+     [skipped_epoch] bumps on every effective skip-mark; [touched_rev]
+     accumulates the wires read since the last clear. All internal;
+     no schema surface. *)
+  wire_epochs : (string, int) Hashtbl.t;
+  mutable skipped_epoch : int;
+  mutable touched_rev : string list;
+  mutable ir_source_attempt_count : int;
+  mutable ir_source_skip_count : int;
 }
 
 exception Ir_source_deferred
@@ -4132,7 +4142,23 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     working_branch_search_selection_lowered = false;
     working_branch_unlowered_mutable_selection_seen = false;
     blockers = [];
+    wire_epochs = Hashtbl.create 32;
+    skipped_epoch = 0;
+    touched_rev = [];
+    ir_source_attempt_count = 0;
+    ir_source_skip_count = 0;
   }
+
+let bump_wire_epoch ctx wire_id =
+  let epoch =
+    match Hashtbl.find_opt ctx.wire_epochs wire_id with
+    | None -> 1
+    | Some epoch -> epoch + 1
+  in
+  Hashtbl.replace ctx.wire_epochs wire_id epoch
+
+let record_wire_touch ctx wire_id =
+  ctx.touched_rev <- wire_id :: ctx.touched_rev
 
 let add_ir_source_blocker ctx reason =
   if not (List.mem reason ctx.blockers) then
@@ -4143,8 +4169,9 @@ let add_ir_source_blocker_or_defer ctx = function
   | reason -> add_ir_source_blocker ctx reason
 
 let mark_operation_skipped ctx operation_id =
-  if not (List.mem operation_id ctx.skipped_operation_ids) then
-    ctx.skipped_operation_ids <- ctx.skipped_operation_ids @ [ operation_id ]
+  if not (List.mem operation_id ctx.skipped_operation_ids) then (
+    ctx.skipped_operation_ids <- ctx.skipped_operation_ids @ [ operation_id ];
+    ctx.skipped_epoch <- ctx.skipped_epoch + 1)
 
 let instruction_skipped ctx (instruction : instruction) =
   match instruction.operation_id with
@@ -4173,6 +4200,7 @@ let wire_layout_json ~binding_kind (wire : wire) widths indices =
     ]
 
 let set_wire_memory ctx ~binding_kind circuit wire_id widths indices =
+  bump_wire_epoch ctx wire_id;
   Hashtbl.replace ctx.wire_indices wire_id indices;
   Hashtbl.replace ctx.wire_widths wire_id widths;
   match wire_by_id circuit.wires wire_id with
@@ -4183,25 +4211,32 @@ let set_wire_memory ctx ~binding_kind circuit wire_id widths indices =
         :: ctx.memory_layout_rev
 
 let set_wire_uint_range ctx wire_id range =
+  bump_wire_epoch ctx wire_id;
   Hashtbl.replace ctx.wire_uint_ranges wire_id range
 
 let set_wire_uint_exact ctx wire_id value =
   set_wire_uint_range ctx wire_id (uint_range_exact value)
 
-let wire_uint_range ctx wire_id = Hashtbl.find_opt ctx.wire_uint_ranges wire_id
+let wire_uint_range ctx wire_id =
+  record_wire_touch ctx wire_id;
+  Hashtbl.find_opt ctx.wire_uint_ranges wire_id
 
 let set_wire_byte_constant ctx wire_id bytes =
+  bump_wire_epoch ctx wire_id;
   Hashtbl.replace ctx.wire_byte_constants wire_id bytes
 
 let wire_byte_constant ctx wire_id =
+  record_wire_touch ctx wire_id;
   Hashtbl.find_opt ctx.wire_byte_constants wire_id
 
 let wire_memory ctx wire_id =
+  record_wire_touch ctx wire_id;
   match Hashtbl.find_opt ctx.wire_indices wire_id with
   | Some indices -> Ok indices
   | None -> Error "official-irsource-wire-memory-unbound"
 
 let wire_widths ctx circuit wire_id =
+  record_wire_touch ctx wire_id;
   match Hashtbl.find_opt ctx.wire_widths wire_id with
   | Some widths -> Ok widths
   | None -> (
@@ -10690,6 +10725,133 @@ let requires_operation_scoped_expression_lowering circuit =
   && has_opcode Expr_conditional)
   || branch_reject_guard_has_uint_range_refinement circuit
 
+(* MZK-O R9: stable token for instructions stuck on a genuine dependency
+   cycle. Machine code: MIDNIGHT-DIRECT-OFFICIAL-IRSOURCE-DEPENDENCY-CYCLE
+   via diagnostic_code_of_unsupported_reason. *)
+let ir_source_dependency_cycle_blocker = "official-irsource-dependency-cycle"
+
+(* MZK-O R9: deferral snapshot. [touched_epochs] records every wire the
+   last attempt read with its fact epoch then; [skipped_epoch] records
+   the skip-set generation. *)
+type ir_source_defer_snapshot = {
+  touched_epochs : (string * int option) list;
+  skipped_epoch : int;
+}
+
+(* MZK-O R9: Tarjan SCC over the witnessed-wait graph. An edge X -> Y
+   exists iff X's last attempt read an output wire of Y while unbound
+   and that wire is still unbound. Returns the ids of instructions on
+   a dependency cycle (nontrivial SCC members + self-loops). Every
+   edge is a witnessed wait, so a reported cycle is genuine; anything
+   missed falls through to the legacy classification below. *)
+let dependency_cycle_members ctx deferred =
+  let outputs_by_wire : (string, string list) Hashtbl.t = Hashtbl.create 16 in
+  List.iter
+    (fun ((instruction : instruction), _) ->
+      List.iter
+        (fun wire_id ->
+          let producers =
+            Hashtbl.find_opt outputs_by_wire wire_id
+            |> Option.value ~default:[]
+          in
+          if not (List.mem instruction.instruction_id producers) then
+            Hashtbl.replace outputs_by_wire wire_id
+              (instruction.instruction_id :: producers))
+        instruction.output_wire_ids)
+    deferred;
+  let successors : (string, string list) Hashtbl.t = Hashtbl.create 16 in
+  List.iter
+    (fun ((instruction : instruction), snapshot) ->
+      let touched =
+        match snapshot with
+        | None -> []
+        | Some snapshot ->
+            List.map fst snapshot.touched_epochs |> unique_strings
+      in
+      let waited =
+        touched
+        |> List.filter (fun wire_id ->
+               not (Hashtbl.mem ctx.wire_indices wire_id))
+        |> List.concat_map (fun wire_id ->
+               Hashtbl.find_opt outputs_by_wire wire_id
+               |> Option.value ~default:[])
+        |> unique_strings
+      in
+      Hashtbl.replace successors instruction.instruction_id waited)
+    deferred;
+  let index_of = Hashtbl.create 16 in
+  let lowlink = Hashtbl.create 16 in
+  let on_stack = Hashtbl.create 16 in
+  let stack = ref [] in
+  let next_index = ref 0 in
+  let members = ref [] in
+  let rec strongconnect vertex =
+    Hashtbl.replace index_of vertex !next_index;
+    Hashtbl.replace lowlink vertex !next_index;
+    next_index := !next_index + 1;
+    stack := vertex :: !stack;
+    Hashtbl.replace on_stack vertex true;
+    let succs =
+      Hashtbl.find_opt successors vertex |> Option.value ~default:[]
+    in
+    List.iter
+      (fun successor ->
+        if not (Hashtbl.mem index_of successor) then (
+          strongconnect successor;
+          Hashtbl.replace lowlink vertex
+            (min (Hashtbl.find lowlink vertex)
+               (Hashtbl.find lowlink successor)))
+        else if Hashtbl.find_opt on_stack successor = Some true then
+          Hashtbl.replace lowlink vertex
+            (min (Hashtbl.find lowlink vertex)
+               (Hashtbl.find index_of successor)))
+      succs;
+    if Hashtbl.find lowlink vertex = Hashtbl.find index_of vertex then (
+      let component = ref [] in
+      let draining = ref true in
+      while !draining do
+        match !stack with
+        | [] -> draining := false
+        | head :: rest ->
+            stack := rest;
+            Hashtbl.replace on_stack head false;
+            component := head :: !component;
+            if String.equal head vertex then draining := false
+      done;
+      match !component with
+      | [ single ] ->
+          let self_loop =
+            List.mem single
+              (Hashtbl.find_opt successors single |> Option.value ~default:[])
+          in
+          if self_loop then members := single :: !members
+      | _ :: _ -> members := !component @ !members
+      | [] -> ())
+  in
+  List.iter
+    (fun ((instruction : instruction), _) ->
+      if not (Hashtbl.mem index_of instruction.instruction_id) then
+        strongconnect instruction.instruction_id)
+    deferred;
+  !members
+
+let classify_deferred_ir_source_instruction ctx circuit on_cycle
+    (instruction : instruction) =
+  if List.mem instruction.instruction_id on_cycle then
+    add_ir_source_blocker ctx ir_source_dependency_cycle_blocker
+  else if instruction_depends_on_raw_data_identity circuit instruction then
+    add_ir_source_blocker ctx data_identity_semantics_blocker
+  else if raw_data_boundary_instruction circuit instruction then
+    add_ir_source_blocker ctx data_boundary_semantics_blocker
+  else
+    match instruction_uint_arithmetic_policy_blockers circuit instruction with
+    | blocker :: rest ->
+        List.iter (add_ir_source_blocker ctx) (blocker :: rest)
+    | [] ->
+        if return_depends_on_map_lookup circuit instruction then
+          add_ir_source_blocker ctx "official-irsource-map-lookup-output-unbound"
+        else add_ir_source_blocker ctx "official-irsource-wire-memory-unbound"
+
 let lower_ir_source_instructions ctx circuit instructions =
   let operation_scoped =
     requires_operation_scoped_expression_lowering circuit
@@ -10701,46 +10863,76 @@ let lower_ir_source_instructions ctx circuit instructions =
   in
   (* DEF-E-23: one producer-dedupe table for every retry pass. *)
   let lowered = Hashtbl.create 16 in
+  (* MZK-O R9: dependency-driven worklist replacing the rescan-everything
+     retry loop. Each wave scans the remaining instructions in original
+     order; an instruction is skipped iff its deferral snapshot is fresh
+     (every wire its last attempt read has an unchanged fact epoch, the
+     skip set is unchanged, and the attempt read at least one wire). A
+     skipped attempt is an effect-free replay of its last attempt (same
+     path, same deferral, same idempotent side effects), so the success
+     order, emission, producer-memo evolution and blockers are identical
+     to the old loop while deferred instructions cost one cheap epoch
+     check per wave instead of a full lowering attempt. Termination: a
+     wave continues only on emission progress, else the fixpoint is
+     classified (with genuine dependency cycles diagnosed above). *)
+  let attempt instruction =
+    if operation_scoped then
+      lower_ir_source_operation ~lowered ctx circuit instruction
+    else lower_ir_source_instruction ctx circuit instruction
+  in
+  let snapshot_fresh snapshot =
+    match snapshot with
+    | None -> false
+    | Some snapshot ->
+        snapshot.touched_epochs <> []
+        && snapshot.skipped_epoch = ctx.skipped_epoch
+        && List.for_all
+             (fun (wire_id, epoch) ->
+               Hashtbl.find_opt ctx.wire_epochs wire_id = epoch)
+             snapshot.touched_epochs
+  in
+  let take_attempt instruction =
+    ctx.touched_rev <- [];
+    ctx.ir_source_attempt_count <- ctx.ir_source_attempt_count + 1;
+    try
+      attempt instruction;
+      None
+    with Ir_source_deferred ->
+      let touched_epochs =
+        unique_strings ctx.touched_rev
+        |> List.map (fun wire_id ->
+               (wire_id, Hashtbl.find_opt ctx.wire_epochs wire_id))
+      in
+      Some { touched_epochs; skipped_epoch = ctx.skipped_epoch }
+  in
   let rec loop remaining =
     match remaining with
     | [] -> ()
     | _ ->
         let before_sequence = ctx.sequence in
         let deferred =
-          remaining
-          |> List.filter (fun instruction ->
-                 try
-                   (if operation_scoped then
-                      lower_ir_source_operation ~lowered ctx circuit instruction
-                    else lower_ir_source_instruction ctx circuit instruction);
-                   false
-                 with Ir_source_deferred -> true)
+          List.filter_map
+            (fun (instruction, snapshot) ->
+              if snapshot_fresh snapshot then (
+                ctx.ir_source_skip_count <- ctx.ir_source_skip_count + 1;
+                Some (instruction, snapshot))
+              else
+                match take_attempt instruction with
+                | None -> None
+                | Some snapshot -> Some (instruction, Some snapshot))
+            remaining
         in
         if deferred = [] then ()
         else if ctx.sequence > before_sequence then loop deferred
         else
+          let on_cycle = dependency_cycle_members ctx deferred in
           List.iter
-            (fun (instruction : instruction) ->
-              if instruction_depends_on_raw_data_identity circuit instruction then
-                add_ir_source_blocker ctx data_identity_semantics_blocker
-              else if raw_data_boundary_instruction circuit instruction then
-                add_ir_source_blocker ctx data_boundary_semantics_blocker
-              else
-                match
-                  instruction_uint_arithmetic_policy_blockers circuit instruction
-                with
-                | blocker :: rest ->
-                    List.iter (add_ir_source_blocker ctx) (blocker :: rest)
-                | [] ->
-                    if return_depends_on_map_lookup circuit instruction then
-                      add_ir_source_blocker ctx
-                        "official-irsource-map-lookup-output-unbound"
-                    else
-                      add_ir_source_blocker ctx
-                        "official-irsource-wire-memory-unbound")
+            (fun (instruction, _) ->
+              classify_deferred_ir_source_instruction ctx circuit on_cycle
+                instruction)
             deferred
   in
-  loop instructions
+  loop (List.map (fun instruction -> (instruction, None)) instructions)
 
 let role_json = function
   | None -> `Null
