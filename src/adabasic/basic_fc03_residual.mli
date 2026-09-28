@@ -41,6 +41,15 @@ type evidence = private {
   sizes : sizes;
 }
 
+type policy = { signer_a : bytes; signer_b : bytes; signer_c : bytes }
+
+(** The exact-parameter shape check behind [compile_source]: FC03 requires
+    exactly the three distinct policy identities as declared parameters.
+    Exposed for the DEF-I-04 regression — the empty-parameter arm must
+    return a located error, never raise. *)
+val configured_parameters :
+  Basic_core.binding list -> policy -> (unit, error) result
+
 type compiled
 
 type measurement = private {

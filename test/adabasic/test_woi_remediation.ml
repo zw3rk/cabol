@@ -152,6 +152,25 @@ let test_i03_normal_cost_line_still_parses _ =
   assert_equal (Some 200) costs.Residual.mem
     ~printer:(function None -> "None" | Some n -> "Some " ^ string_of_int n)
 
+(* ------------------------------------------------------------------ *)
+(* DEF-I-04 — the FC03 parameter-shape catch-all reported
+   "FC03 parameters are incomplete" at (List.hd parameters).span, which
+   raised Failure "hd" when a validator declared no parameters at all.
+   The empty arm now returns a span-free located error. *)
+
+let test_i04_empty_parameters_is_an_error_not_an_exception _ =
+  let policy =
+    { Basic_fc03_residual.signer_a = Bytes.make 28 'a';
+      signer_b = Bytes.make 28 'b';
+      signer_c = Bytes.make 28 'c' }
+  in
+  match Basic_fc03_residual.configured_parameters [] policy with
+  | Error e ->
+      assert_equal Basic_fc03_residual.parameter_error e.Syntax.code
+        ~msg:"empty parameters must be the parameter-code error"
+        ~printer:(fun s -> s)
+  | Ok () -> assert_failure "empty FC03 parameters must be an error"
+
 let suite =
   "woi_remediation"
   >::: [ "DEF-I-01: typo'd REMQIRE is a located error, not a dropped line"
@@ -171,6 +190,8 @@ let suite =
          "DEF-I-03: overflowing pluc cost field parses as None, not raises"
          >:: test_i03_overflow_cost_field_is_none;
          "DEF-I-03: normal pluc cost line still parses"
-         >:: test_i03_normal_cost_line_still_parses ]
+         >:: test_i03_normal_cost_line_still_parses;
+         "DEF-I-04: empty FC03 parameters are an error, not Failure \"hd\""
+         >:: test_i04_empty_parameters_is_an_error_not_an_exception ]
 
 let () = run_test_tt_main suite
