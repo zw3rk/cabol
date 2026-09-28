@@ -1431,6 +1431,71 @@ The Phase-1 freeze packet above is **reviewed and declared frozen** as of
   promotion, Compact/direct semantic comparison, and full generated
   property replay files.
 
+### Completion-campaign journal (2026-09-27..29): freeze, inventories, machine vocabulary, readiness matrix
+
+The slice plan `lode/MIDNIGHT_NEXT.md` drove six bounded implementation
+rounds (R1–R6, implementer: muse; controller: architecture/review/gates).
+Every round was ACL-scoped to `src/midnight/`, `test/test_midnight.ml`,
+`test/golden/midnight/`, `examples/midnight/`, `scripts/test/`; schemas
+stayed v1 additive; all gates serialized under `-j 1` with sequential
+OUnit. Closure entries live in `lode/MIDNIGHT_NEXT.md`; this journal
+mirrors them into the design doc.
+
+- **R1 — vocabulary + v1 fail-closed contract** (`6649a3129`,
+  `3ecc30b8d`): stable machine failure vocabulary and the v1
+  replay/proof/verification fail-closed contract pinned in-suite.
+- **R2 — MZK-J-01 schema freeze (closes S4, `e39afa3f2`)**: commits
+  `d9b3c880c`, `fc73cb714`, `f0fa219c1`, `d79c7c456`, `fe8ff093a`,
+  `156ecc247`. Suite 616 OK.
+- **R3 — MZK-O lowerer inventory (closes S6 §2, `ddcedb385`)**: commits
+  `722d56eba`, `7889afc04`, `6b53be4f8`, `b53118b03`, `cabe84572`. Ten
+  shapes classified: S1/S4/S5 → `MIDNIGHT-UNDECLARED-001`; S2/S3
+  DEFER-NAMED (designed feature round); SITE-1 unreachable (guard-pinned);
+  SITE-2..5 generic producer strings replaced with fixed `*.unlowered`
+  tokens. `scripts/test/midnight_unlowered_guard.sh` sweeps 29 sources;
+  wired as `make test-midnight-unlowered-guard` + CI step (`88bba6f2c`).
+  Suite 633 OK.
+- **R4 — MZK-K decision (closes S5 §3, `753a8e21e`)**: commit
+  `34f71c784`. Verdict **ABSENT** — no official map membership schema in
+  the pinned ledger-v8 tree (`b3551952…`, 1178 files fetched, evidence in
+  `implementer/midnight-r4/`); blocked state pinned on 15 surfaces;
+  upstream-watch filed.
+- **R5 — MZK-N machine failure schema (closes S6 §1, `7368cbe06`)**:
+  commits `2d732d6a4`, `f651986c7`, `f5f975e0b`, `bfee4e7d2`, `0ad19ff3f`,
+  `c47132189`, `3ac2547ae`, `54517ffa2`, `e3a9414ef`, `825564517`. 23-row
+  inventory (`failure_surface_inventory.ml`): 14 PIN-ADDED, 7 COVERED,
+  2 GAP closed by controller prescriptions — G1 CLI machine-token gate
+  (`e5a54f638`, `make test-midnight-cli-tokens`, 5 legs), G2 parser
+  diagnostics emit `error: [<code>] file:line:col` (`e069d0643`), G3
+  structured LSP compile errors via `Compile_helper.error_to_machine_json`
+  (`666cbb893`); G6 guard CI wiring (`88bba6f2c`). Suite 669 with the
+  group-26 lifecycle test INCONCLUSIVE under host load (OUnit 600s);
+  controller solo rerun OK (1290s) per the recorded convention.
+- **R6 — MZK-P property broadening + MZK-R readiness inventory**
+  (MIDNIGHT_NEXT closure `493c119a7`): commits `e828ad8d7` (gap
+  inventory), `df3c555c1` (ABI boundary legs in `replay_file.ml/.mli`),
+  `0a07e1ecf` (standalone exact-replay legs + 9 goldens under
+  `test/golden/midnight/mzk_p_replay/`), `0b4ac8eeb`
+  (`mzkr_readiness_inventory.ml`). **MZK-P RESOLVED with named
+  deferrals:** ABI-driven boundary values and standalone exact-replay are
+  DONE; P1 (map read-modify-write under property) and P2 (shrink
+  integration) DEFERRED with written prescriptions — both need a
+  map-state model / shrinker in the property harness, surfaces that do
+  not exist at HEAD (owner: property-harness owner, controller to
+  assign). **MZK-R READINESS INVENTORIED:** machine-checkable matrix, 12
+  GREEN / 6 BLOCKED / 5 CONTROLLER rows, zero unknowns; all S2–S6 slices
+  GREEN with commit/gate evidence; comparison fixtures BLOCKED (S5 §1
+  MZK-L.1 tail — gated on managed-zkir reference toolchain availability);
+  STATE.md transcription CONTROLLER. S7 does not close until the BLOCKED
+  row resolves. Suite 685 (684 pass + group-26 INCONCLUSIVE under load,
+  controller rerun per convention). Report:
+  `implementer/midnight-r6/REPORT.md`.
+
+Open after R6: **MZK-Q** (CLI summaries + LSP preview navigation — S6 §4,
+still open), S2/S3 loop-temp feature round (designed, not a gap), P1/P2
+property-harness work, and the S7 comparison-fixture row (external
+toolchain dependency).
+
 ### Open-Only Step-by-Step TODO
 
 This is the filtered remaining-work list. It intentionally omits closed
