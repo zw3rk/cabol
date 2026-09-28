@@ -68045,6 +68045,48 @@ let test_midnight_mzk_o_r9_cycle_code_derives_machine_diagnostic _ =
     (Cabol_midnight.Direct_zkir_plan.diagnostic_code_of_unsupported_reason
        "official-irsource-dependency-cycle")
 
+(* MZK-O R9 Item 2: parenthesized atoms resolve through the decl +
+   synthetic lookups exactly like their bare name. *)
+let test_midnight_mzk_o_r9_paren_atom_resolves _ =
+  let tally_ir, _ = r7_plan_of_golden "r7_inspect_tally" in
+  let module Plan = Cabol_midnight.Direct_zkir_plan in
+  let decl_name =
+    match tally_ir.declarations with
+    | [] -> assert_failure "tally IR declares nothing"
+    | (decl : Cabol_midnight.Midnight_ir.declaration) :: _ ->
+        decl.compact_name
+  in
+  let bare_type =
+    Plan.expression_type tally_ir (Plan.compact_expr decl_name)
+  in
+  let paren_type =
+    Plan.expression_type tally_ir
+      (Plan.compact_expr ("(" ^ decl_name ^ ")"))
+  in
+  assert_equal ~msg:"paren decl types as bare decl" bare_type paren_type;
+  assert_bool "paren decl is known"
+    (Plan.is_known_value_name tally_ir ("(" ^ decl_name ^ ")"));
+  assert_bool "bare decl stays known"
+    (Plan.is_known_value_name tally_ir decl_name);
+  let temps = r7_loop_temps_of_ir tally_ir in
+  (match temps with
+  | [] -> assert_failure "tally IR mints no loop temps"
+  | (temp : Cabol_midnight.Midnight_ir.synthetic_value) :: _ ->
+      let name = temp.synthetic_compact_name in
+      let bare_synth =
+        Plan.expression_type tally_ir (Plan.compact_expr name)
+      in
+      let paren_synth =
+        Plan.expression_type tally_ir (Plan.compact_expr ("(" ^ name ^ ")"))
+      in
+      assert_equal ~msg:"paren synthetic types as bare synthetic" bare_synth
+        paren_synth;
+      assert_equal ~msg:"count temp is Uint<64>" "Uint<64>" paren_synth;
+      assert_bool "paren synthetic is known"
+        (Plan.is_known_value_name tally_ir ("(" ^ name ^ ")")));
+  assert_bool "unknown atom stays unknown"
+    (not (Plan.is_known_value_name tally_ir "(__no_such_atom_xyz)"))
+
 let midnight_mzk_o_r9_tests =
   [
     "R9 dependency cycle two-node"
@@ -68057,6 +68099,7 @@ let midnight_mzk_o_r9_tests =
     >:: test_midnight_mzk_o_r9_reverse_chain_attempts_linear;
     "R9 cycle code derives machine diagnostic"
     >:: test_midnight_mzk_o_r9_cycle_code_derives_machine_diagnostic;
+    "R9 paren atom resolves" >:: test_midnight_mzk_o_r9_paren_atom_resolves;
   ]
 
 let midnight_mzk_p_gap_tests =

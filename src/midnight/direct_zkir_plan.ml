@@ -1,5 +1,51 @@
 open Midnight_ir
 
+(* MZK-O R9: the balanced-paren strip chain lives at the top (moved
+   verbatim from below) so the atomic decl/synthetic lookups can
+   strip-and-retry on parenthesized atoms. *)
+let trim = String.trim
+
+let strip_wrapping left right text =
+  let text = trim text in
+  let len = String.length text in
+  if len >= 2 && text.[0] = left && text.[len - 1] = right then
+    Some (String.sub text 1 (len - 2))
+  else None
+
+let find_matching_paren text open_idx =
+  let len = String.length text in
+  let rec loop i depth in_string escaped =
+    if i >= len then None
+    else
+      let ch = text.[i] in
+      if in_string then
+        if escaped then loop (i + 1) depth true false
+        else if ch = '\\' then loop (i + 1) depth true true
+        else if ch = '"' then loop (i + 1) depth false false
+        else loop (i + 1) depth true false
+      else
+        match ch with
+        | '"' -> loop (i + 1) depth true false
+        | '(' -> loop (i + 1) (depth + 1) false false
+        | ')' ->
+            let depth = depth - 1 in
+            if depth = 0 then Some i else loop (i + 1) depth false false
+        | _ -> loop (i + 1) depth false false
+  in
+  if open_idx < len && text.[open_idx] = '(' then
+    loop open_idx 0 false false
+  else None
+
+let rec strip_balanced_outer_parens text =
+  let text = trim text in
+  match strip_wrapping '(' ')' text with
+  | None -> text
+  | Some inner -> (
+      match find_matching_paren text 0 with
+      | Some idx when idx = String.length text - 1 ->
+          strip_balanced_outer_parens inner
+      | _ -> text)
+
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
 
@@ -20,10 +66,25 @@ let names_for_storage storage (ir : t) =
            Hashtbl.replace names decl.compact_name ());
   names
 
+(* MZK-O R9: parenthesized atoms. The Compact producer wraps some
+   operands in redundant parens (dynamic_loop_and emits
+   (__active && (__cond))); the decl/synthetic tables are keyed by bare
+   name, so both atomic lookups strip one layer of balanced outer
+   parens and retry before reporting a miss. *)
 let find_decl_by_compact (ir : t) name : declaration option =
-  List.find_opt
-    (fun (decl : declaration) -> String.equal decl.compact_name name)
-    ir.declarations
+  match
+    List.find_opt
+      (fun (decl : declaration) -> String.equal decl.compact_name name)
+      ir.declarations
+  with
+  | Some _ as hit -> hit
+  | None -> (
+      let stripped = strip_balanced_outer_parens name in
+      if String.equal stripped name then None
+      else
+        List.find_opt
+          (fun (decl : declaration) -> String.equal decl.compact_name stripped)
+          ir.declarations)
 
 let string_starts_with text prefix =
   let text_len = String.length text in
@@ -311,16 +372,26 @@ let synthetic_loop_temp_entries ir =
   (synthetic_entry_tables ir).loop_temp_entries
 
 let synthetic_value_entry_by_compact ir name =
-  match
-    synthetic_occurs_index_entries ir
-    |> List.find_opt (fun (_source_name, compact_name) ->
-           String.equal compact_name name)
-  with
-  | Some entry -> Some (synthetic_occurs_index_value_entry entry)
+  let find name =
+    match
+      synthetic_occurs_index_entries ir
+      |> List.find_opt (fun (_source_name, compact_name) ->
+             String.equal compact_name name)
+    with
+    | Some entry -> Some (synthetic_occurs_index_value_entry entry)
+    | None -> (
+        match
+          Hashtbl.find_opt (synthetic_entry_tables ir).loop_temp_by_compact
+            name
+        with
+        | Some entry -> Some entry
+        | None -> occurs_snapshot_entry_for_name ir name)
+  in
+  match find name with
+  | Some _ as hit -> hit
   | None -> (
-      match Hashtbl.find_opt (synthetic_entry_tables ir).loop_temp_by_compact name with
-      | Some entry -> Some entry
-      | None -> occurs_snapshot_entry_for_name ir name)
+      let stripped = strip_balanced_outer_parens name in
+      if String.equal stripped name then None else find stripped)
 
 let is_known_value_name ir name =
   Option.is_some (find_decl_by_compact ir name)
@@ -583,15 +654,6 @@ let parse_pad_bytes compact =
     | None -> None
   else None
 
-let trim = String.trim
-
-let strip_wrapping left right text =
-  let text = trim text in
-  let len = String.length text in
-  if len >= 2 && text.[0] = left && text.[len - 1] = right then
-    Some (String.sub text 1 (len - 2))
-  else None
-
 let split_top_level_commas text =
   let len = String.length text in
   let pieces = ref [] in
@@ -730,30 +792,6 @@ let parse_persistent_hash compact =
           Some (type_args, arg_values)
   else None
 
-let find_matching_paren text open_idx =
-  let len = String.length text in
-  let rec loop i depth in_string escaped =
-    if i >= len then None
-    else
-      let ch = text.[i] in
-      if in_string then
-        if escaped then loop (i + 1) depth true false
-        else if ch = '\\' then loop (i + 1) depth true true
-        else if ch = '"' then loop (i + 1) depth false false
-        else loop (i + 1) depth true false
-      else
-        match ch with
-        | '"' -> loop (i + 1) depth true false
-        | '(' -> loop (i + 1) (depth + 1) false false
-        | ')' ->
-            let depth = depth - 1 in
-            if depth = 0 then Some i else loop (i + 1) depth false false
-        | _ -> loop (i + 1) depth false false
-  in
-  if open_idx < len && text.[open_idx] = '(' then
-    loop open_idx 0 false false
-  else None
-
 let find_matching_bracket text open_idx =
   let len = String.length text in
   let rec loop i depth in_string escaped =
@@ -777,16 +815,6 @@ let find_matching_bracket text open_idx =
   if open_idx < len && text.[open_idx] = '[' then
     loop open_idx 0 false false
   else None
-
-let rec strip_balanced_outer_parens text =
-  let text = trim text in
-  match strip_wrapping '(' ')' text with
-  | None -> text
-  | Some inner -> (
-      match find_matching_paren text 0 with
-      | Some idx when idx = String.length text - 1 ->
-          strip_balanced_outer_parens inner
-      | _ -> text)
 
 let parse_compact_call compact =
   let compact = strip_balanced_outer_parens compact in
