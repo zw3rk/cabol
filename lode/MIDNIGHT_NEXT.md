@@ -394,12 +394,39 @@ Ordered by dependency and evidence risk:
    name-keyed rows (circuit/wireId/valueName/expressionId, now
    machine-navigated) to IR spans; the emitter-lineMappings gap closes
    LSP-side by reading `contract.midnight-ir.json` directly (option b).
-   `MIDNIGHT-SOURCEMAP-SKIP` stands. Gate: **702 tests, 701 pass, 0
-   errors, 0 failures, 1 INCONCLUSIVE** (group-31 lifecycle 600s;
-   controller solo rerun per convention). Remaining controller half:
-   VSCode `midnightView.ts` consuming the LSP `cabol.compileToMidnight`
-   surface with click-through via midnight-ir.json spans. Report:
-   `implementer/midnight-r8/REPORT.md`.
+   `MIDNIGHT-SOURCEMAP-SKIP` stands. Gate: **702 tests, 702 pass**
+   (group-31 lifecycle 600s INCONCLUSIVE in-suite; controller solo
+   rerun per convention OK in 1286s — Ran: 702, OK, Skip: 701,
+   EXIT=0). Report: `implementer/midnight-r8/REPORT.md`.
+
+   **2026-09-29 MZK-Q DONE (controller half landed):** commit `aa838abc9`
+   adds `editors/vscode/src/midnightView.ts` (+ extension.ts wiring,
+   package.json commands/menus/configuration), a faithful mirror of
+   `uplcView.ts` for the Midnight target: `cabol.showGeneratedMidnight`
+   opens the midnight-ir JSON beside the source via
+   `workspace/executeCommand cabol.compileToMidnight`;
+   `cabol.showGeneratedMidnightArtifact` quick-picks any of the ~26
+   returned artifacts (ABI, preview summary, proof plan, every
+   direct-ZKIR stage, machine diagnostics; multi-file sets rendered as
+   banner-separated virtual documents) — the client-side counterpart of
+   the R8 `artifactNavigation` block. Click-through implements option
+   (b): no VLQ; the view scans midnight-ir JSON text for `"location"`
+   objects and treats each as a navigation segment under the same
+   closest-preceding lookup rule as the UPLC source map (span lines
+   1-based / columns 0-based, verified against goldens; extraction
+   smoke-tested on `contract.midnight-ir.json.golden`: 28 spans,
+   nondecreasing gen order, exact offset math). IR→source sync always
+   on; source→IR opt-in via `cabol.midnightView.sourceToMidnightSync`;
+   hover shows file:line:col + source line; save/close/rename
+   lifecycle mirrors the UPLC view; a client-side
+   `cabol.compileToMidnight` forwarder makes the server's
+   Show-generated-Midnight code lens resolve. Verified: `tsc -p .`
+   clean, `out/midnightView.js` emitted. **MZK-Q is fully closed**
+   (both halves). Hygiene queued for a mus round: the
+   `mzkr_readiness_inventory.ml` matrix string still reads "MZK-Q
+   deferred: needs v3/ledger-8" — stale, flip to the R8+aa838abc9
+   evidence; plus name-based OUnit group references to end the
+   per-round group-index drift.
 
 ---
 
