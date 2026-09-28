@@ -68,11 +68,83 @@ let i01_rem_src =
 let test_i01_rem_spellings_still_comment _ =
   assert_compiles "REM / REM<space> still comments" i01_rem_src
 
+(* ------------------------------------------------------------------ *)
+(* DEF-I-02 — negative VALUE_PAID_TO / TX_LOWER_BOUND literals were
+   accepted at parse time in both residual routes and flowed unguarded
+   into the >= comparisons, making the on-chain check trivially true.
+   Both routes now refuse with a located parse error. *)
+
+let i02_legs_negative_paid =
+  "PROGRAM WO-I02-NegPaid\n\
+   REQUIRE VALUE_PAID_TO alice >= -5\n\
+   ACCEPT\n"
+
+let i02_legs_negative_deadline =
+  "PROGRAM WO-I02-NegDeadline\n\
+   REQUIRE TX_LOWER_BOUND >= -1000\n\
+   ACCEPT\n"
+
+let test_i02_legs_negative_paid_is_an_error _ =
+  assert_error_mentions "negative VALUE_PAID_TO is refused" i02_legs_negative_paid
+    "must not be negative"
+
+let test_i02_legs_negative_deadline_is_an_error _ =
+  assert_error_mentions "negative TX_LOWER_BOUND is refused"
+    i02_legs_negative_deadline "must not be negative"
+
+let i02_record_negative_deadline =
+  "PLUTUS V3\n\
+   PURPOSE SPENDING\n\
+   DATUM TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME\n\
+   CONTEXT AS SCRIPTCONTEXT OF VestingDatum\n\
+   REDEEMER IGNORED\n\
+   REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary\n\
+   REQUIRE TX_LOWER_BOUND >= -1000\n\
+   ACCEPT\n"
+
+let i02_record_positive_deadline =
+  "PLUTUS V3\n\
+   PURPOSE SPENDING\n\
+   DATUM TYPE VestingDatum beneficiary AS KEYHASH\n\
+   CONTEXT AS SCRIPTCONTEXT OF VestingDatum\n\
+   REDEEMER IGNORED\n\
+   REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary\n\
+   REQUIRE TX_LOWER_BOUND >= 1000\n\
+   ACCEPT\n"
+
+let test_i02_record_negative_deadline_is_an_error _ =
+  assert_error_mentions "record-route negative TX_LOWER_BOUND is refused"
+    i02_record_negative_deadline "must not be negative"
+
+let i02_positive_src =
+  "PROGRAM WO-I02-Positive\n\
+   REQUIRE HAS_SIGNER alice\n\
+   REQUIRE TX_LOWER_BOUND >= 1000\n\
+   REQUIRE VALUE_PAID_TO alice >= 40\n\
+   ACCEPT\n"
+
+let test_i02_nonnegative_literals_still_compile _ =
+  assert_compiles "non-negative thresholds still compile" i02_positive_src
+
+let test_i02_record_nonnegative_literal_still_compiles _ =
+  assert_compiles "record-route literal deadline >= 0 still compiles"
+    i02_record_positive_deadline
+
 let suite =
   "woi_remediation"
   >::: [ "DEF-I-01: typo'd REMQIRE is a located error, not a dropped line"
          >:: test_i01_typo_remqire_is_an_error;
          "DEF-I-01: REM and REM-space lines still comment"
-         >:: test_i01_rem_spellings_still_comment ]
+         >:: test_i01_rem_spellings_still_comment;
+         "DEF-I-02: legs route rejects negative VALUE_PAID_TO"
+         >:: test_i02_legs_negative_paid_is_an_error;
+         "DEF-I-02: legs route rejects negative TX_LOWER_BOUND"
+         >:: test_i02_legs_negative_deadline_is_an_error;
+         "DEF-I-02: record route rejects negative TX_LOWER_BOUND"
+         >:: test_i02_record_negative_deadline_is_an_error;
+         "DEF-I-02: non-negative thresholds still compile"
+         >:: test_i02_nonnegative_literals_still_compile;
+         "DEF-I-02: record route literal deadline >= 0 still compiles"
+         >:: test_i02_record_nonnegative_literal_still_compiles ]
 
 let () = run_test_tt_main suite
