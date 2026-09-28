@@ -19,7 +19,10 @@
    - Replace_named: generic fallback string replaced by a fixed named
      token + structured fields (Item 2 site closures).
    - Prove_unreachable: structurally unreachable; pinned by the
-     grep-guard test, no code change. *)
+     grep-guard test, no code change.
+   - Implemented: wired end-to-end in R7; the entry is kept as the
+     record with probe/artifact evidence (behavior describes the R3
+     shape as observed then). *)
 
 type behavior =
   | Silent_fallback of string
@@ -33,6 +36,7 @@ type action =
   | Defer_named
   | Replace_named
   | Prove_unreachable
+  | Implemented
 
 type entry = {
   id : string;
@@ -101,23 +105,54 @@ let entries =
          error, generic strings in 8 artifacts";
     };
     {
-      id = "S2-dynamic-loop-temps";
+      id = "S2-perform-temps";
       family = "bounded dynamic loops";
       construct =
-        "fresh temporaries __perform_active/_index/_from/_step_N and \
-         __dynamic_if_condition_N";
+        "fresh temporaries __perform_active/_index/_from/_step_N";
       arises_in =
         "lower_dynamic_perform_* via fresh_loop_temp / \
          dynamic_loop_temp_assign (midnight_ir.ml)";
       behavior =
         Silent_fallback "draft.expr.unsupported.compact-expression";
+      action = Implemented;
+      code_or_token = "loop-temp";
+      evidence =
+        "R7: registered as LoopTemp synthetic values with exact types \
+         and declared in plan circuit values (syntheticKind loop-temp). \
+         Probe r7_dyn_until (R3 p14 verbatim): exit 0, \
+         emitterBlockedCircuits=[], 512 Boolean temps, zero unlowered \
+         downstream, Compact byte-identical to R3. Probe \
+         r7_dyn_varying (dynamic FROM/BY): exit 0, blocked=[], 1026 \
+         temps (514 Uint<64> + 512 Boolean). Required per-IR plan \
+         tables + per-circuit emit indexes (unindexed walks never \
+         finished). Pinned by R7 projection goldens.";
+    };
+    {
+      id = "S2-dynamic-loop-temps";
+      family = "bounded dynamic loops";
+      construct =
+        "fresh temporaries __dynamic_if_condition_N, \
+         __dynamic_evaluate_condition_N, __dynamic_matching_condition_N \
+         (IF/EVALUATE/MATCHING inside dynamic loop bodies; the \
+         __perform_* subset is now S2-perform-temps)";
+      arises_in =
+        "lower_dynamic_loop_body via dynamic_loop_temp_assign \
+         (midnight_ir.ml); operands wrapped as (__temp) by \
+         dynamic_loop_and";
+      behavior =
+        Silent_fallback "draft.expr.unsupported.compact-expression";
       action = Defer_named;
       code_or_token = "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE";
       evidence =
-        "probe p14 (PERFORM UNTIL, dynamic bound): exit 0, no lowerer \
-         diagnostic, plan marks emitterBlockedCircuits + named code; \
-         compact path renders temps correctly; direct wiring of loop \
-         temps deferred (needs synthetic-value plumbing)";
+        "R7 split (controller-authorized): probe r7_dyn_if_defer exits \
+         0 in 89s with emitterBlockedCircuits=[run] + named codes \
+         (BINARY-BOOLEAN-OPERAND-TYPE + COMPACT-EXPRESSION-SHAPE); \
+         1536 temps ARE declared and all assign ops are supported, but \
+         parenthesized-atom operands (__temp) do not classify, and \
+         full wiring additionally needs IrSource retry-loop \
+         convergence work (measured ~6 instrs/pass over 8600). \
+         Follow-up, not silent: pinned by the R7 deferral projection \
+         golden + named-code test.";
     };
     {
       id = "S3-inspect-temps";
@@ -128,12 +163,18 @@ let entries =
         "lower_inspect_* dynamic-needle paths via fresh_loop_temp";
       behavior =
         Silent_fallback "draft.expr.unsupported.compact-expression";
-      action = Defer_named;
-      code_or_token = "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE";
+      action = Implemented;
+      code_or_token = "loop-temp";
       evidence =
-        "same mechanism as S2; untriggered by probes (dynamic-needle \
-         INSPECT lowers without temps at HEAD); covered by the same \
-         plan-level named diagnostic + blocked-circuit record when hit";
+        "R7: trigger found — scan positions (target_width - \
+         needle_width + 1) > max_inline_inspect_positions (8); R3 p16 \
+         stayed inline at 4. Same LoopTemp registration as S2 + \
+         per-position name memoization (refs previously dangled). \
+         Probe r7_inspect_tally: 12 Uint<64> temps, blocked=[]. Probe \
+         r7_inspect_replacing: 12 temps Bytes<12..1>, blocked=[]. \
+         Dynamic-loop twins wire at plan level (R7 in-process tests); \
+         their full emit pipeline shares the S2 dyn-if retry-loop \
+         follow-up. Pinned by R7 projection goldens.";
     };
     {
       id = "SITE-1-draft-op";

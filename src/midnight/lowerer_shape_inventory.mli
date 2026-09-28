@@ -11,6 +11,7 @@ type action =
   | Defer_named
   | Replace_named
   | Prove_unreachable
+  | Implemented
 
 type entry = {
   id : string;

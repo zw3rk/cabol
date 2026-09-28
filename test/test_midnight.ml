@@ -65141,6 +65141,7 @@ let test_midnight_lowerer_shape_inventory_closed _ =
         | Inventory.Defer_named -> "defer-named"
         | Inventory.Replace_named -> "replace-named"
         | Inventory.Prove_unreachable -> "prove-unreachable"
+        | Inventory.Implemented -> "implemented"
       in
       assert_bool
         ("inventory " ^ entry.id ^ " is never unknown")
@@ -65158,6 +65159,10 @@ let test_midnight_lowerer_shape_inventory_closed _ =
              (not (String.contains token '<'))
              && not (String.contains token '>')
              && not (String.contains token ':'))
+      | Inventory.Implemented ->
+          assert_equal
+            ~msg:("inventory " ^ entry.id ^ " records loop-temp wiring")
+            "loop-temp" entry.code_or_token
       | Inventory.Implement_now | Inventory.Prove_unreachable -> ());
       match entry.behavior with
       | Inventory.Silent_fallback generic | Inventory.Defensive_branch generic
@@ -65189,6 +65194,16 @@ let test_midnight_lowerer_shape_inventory_closed _ =
     (Option.map
        (fun (entry : Inventory.entry) -> entry.action)
        (Inventory.find "S2-dynamic-loop-temps"));
+  assert_equal ~msg:"S2 perform subset is implemented"
+    (Some Inventory.Implemented)
+    (Option.map
+       (fun (entry : Inventory.entry) -> entry.action)
+       (Inventory.find "S2-perform-temps"));
+  assert_equal ~msg:"S3 is implemented"
+    (Some Inventory.Implemented)
+    (Option.map
+       (fun (entry : Inventory.entry) -> entry.action)
+       (Inventory.find "S3-inspect-temps"));
   assert_equal ~msg:"S4 is v1-reject"
     (Some Inventory.V1_reject)
     (Option.map
