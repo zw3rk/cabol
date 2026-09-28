@@ -65655,6 +65655,274 @@ let test_midnight_s3_inspect_no_temps_at_head _ =
   assert_contains "wire stays ready at head" {|"readyForEncoder": true|}
     wire_program
 
+(* MZK-K (S5 §3) blocked-state pins: with no official map membership
+   schema upstream, every map-lookup path that could reach proof
+   semantics stays fail-closed behind named diagnostics. *)
+
+let test_midnight_map_lookup_emitter_stays_not_ready _ =
+  let program = parse_ledger_map_lookup_program () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "good map lookup keeps irsource not ready"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "good map lookup emits no irsource json"
+    {|"officialIrSourceJsonCandidate": null|} official_text;
+  assert_contains "good map lookup names membership blocker"
+    "official-irsource-map-lookup-membership-proof-constraints-not-lowered"
+    official_text;
+  assert_contains "good map lookup names binding blocker"
+    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
+    official_text;
+  let official_text_json = Yojson.Safe.from_string official_text in
+  let map_lookup_instruction_count =
+    match official_text_json with
+    | `Assoc top -> (
+        match List.assoc_opt "circuits" top with
+        | Some (`List circuits) ->
+            List.fold_left
+              (fun acc circuit ->
+                match circuit with
+                | `Assoc cfields -> (
+                    match List.assoc_opt "officialTextAst" cfields with
+                    | Some (`Assoc ast) -> (
+                        match List.assoc_opt "instructions" ast with
+                        | Some (`List instrs) ->
+                            acc
+                            + List.length
+                                (List.filter
+                                   (fun instr ->
+                                     match instr with
+                                     | `Assoc ifields ->
+                                         List.assoc_opt "wireOpcode" ifields
+                                         = Some
+                                             (`String "wire.expr.map-lookup")
+                                     | _ -> false)
+                                   instrs)
+                        | _ -> acc)
+                    | _ -> acc)
+                | _ -> acc)
+              0 circuits
+        | _ -> assert_failure "official text circuits not a list")
+    | _ -> assert_failure "official text not an object"
+  in
+  assert_equal ~msg:"single map-lookup instruction (no per-entry unroll)" 1
+    map_lookup_instruction_count
+
+let test_midnight_map_replay_rejects_duplicate_keys _ =
+  let ir =
+    parse_ledger_map_lookup_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+    |> Yojson.Safe.from_string
+  in
+  let dir = make_temp_dir "cabol_midnight_map_replay_duplicate_keys" in
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let duplicate_snapshots =
+    Printf.sprintf
+      "[\n\
+      \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+      \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } },\n\
+      \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"20\" } }\n\
+      \    ] } }\n\
+      \  ]"
+      key_hex key_hex
+  in
+  let replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"LEDGER-MAP-LOOKUP\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"lookup_balance\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"account_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": %s,\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      key_hex duplicate_snapshots
+  in
+  let replay_input_path =
+    Filename.concat dir "contract.midnight-map-duplicate-keys-replay-input.json"
+  in
+  write_text_file replay_input_path replay_input;
+  let validation =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+  in
+  assert_bool "duplicate map keys fail replay validation"
+    (not validation.Cabol_midnight.Backend.replay_input_valid);
+  assert_contains "duplicate map keys record named replay failure"
+    "official-proof-runner-replay-duplicate-map-key"
+    (String.concat "\n"
+       validation.Cabol_midnight.Backend.replay_input_failures)
+
+let test_midnight_map_replay_failure_blocks_runner_invocation _ =
+  let ir =
+    parse_ledger_map_lookup_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+    |> Yojson.Safe.from_string
+  in
+  let dir = make_temp_dir "cabol_midnight_map_runner_blocked" in
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let duplicate_snapshots =
+    Printf.sprintf
+      "[ { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+      \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } },\n\
+      \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"20\" } }\n\
+      \    ] } } ]"
+      key_hex key_hex
+  in
+  let replay_input_path =
+    Filename.concat dir "contract.midnight-map-blocked-replay-input.json"
+  in
+  write_text_file replay_input_path
+    (Printf.sprintf
+       "{ \"format\": \"cabol-midnight-replay-input\", \"version\": 1, \
+        \"target\": \"MIDNIGHT-ZKIR-V1\", \"contract\": \"LEDGER-MAP-LOOKUP\", \
+        \"backendMode\": \"official-direct-zkir\", \"circuit\": \
+        \"lookup_balance\", \"entryArguments\": [ { \"compactName\": \
+        \"account_key\", \"value\": { \"bytesHex\": \"%s\" } } ], \
+        \"ledgerSnapshots\": %s, \"witnessReturns\": [] }"
+       key_hex duplicate_snapshots);
+  let fake_runner = Filename.concat dir "fake-midnight-proof-runner" in
+  write_executable fake_runner "#!/bin/sh\nprintf 'fake-runner 1.0\\n'\n";
+  let runner_config =
+    Cabol_midnight.Backend.make_official_proof_runner_config
+      ~command:fake_runner ~version_arg:"--fake-version"
+      ~replay_input_path
+      ~contract_pin:(verified_official_proof_runner_pin ()) ()
+  in
+  let successful_lifecycle
+      : Cabol_midnight.Backend.official_proof_tool_lifecycle_result =
+    {
+      proof_lifecycle_status = "test-successful-lifecycle";
+      proof_lifecycle_contract_status = "test-contract";
+      proof_lifecycle_generation_strategy = "test-strategy";
+      proof_lifecycle_version_probe_status = "test-probe";
+      proof_lifecycle_invocation_status = "test-invoked";
+      proof_lifecycle_artifact_validation_status = "test-validated";
+      proof_lifecycle_tool_version = Some "test-1.0";
+      proof_lifecycle_invoked = true;
+      proof_lifecycle_succeeded = true;
+      proof_lifecycle_generated_paths = [];
+      proof_lifecycle_trusted_paths = [];
+      proof_lifecycle_failures = [];
+      proof_lifecycle_json = `Assoc [];
+    }
+  in
+  let result =
+    Cabol_midnight.Backend.official_proof_runner_contract_result
+      ~requested_official:true ~output_dir:dir
+      ~official_proof_runner_config:runner_config
+      ~official_proof_tool_lifecycle:(Some successful_lifecycle)
+      ~midnight_abi ~proof_artifacts_file ()
+  in
+  assert_equal ~msg:"map replay failure blocks runner with named status"
+    "proof-runner-replay-input-validation-failed"
+    result.Cabol_midnight.Backend.proof_runner_status;
+  assert_bool "map replay failure leaves runner uninvoked"
+    (not result.Cabol_midnight.Backend.proof_runner_invoked);
+  assert_bool "map replay failure records duplicate-key failure"
+    (List.exists
+       (fun (failure : string) ->
+         try
+           ignore
+             (Str.search_forward
+                (Str.regexp_string
+                   "official-proof-runner-replay-duplicate-map-key")
+                failure 0);
+           true
+         with Not_found -> false)
+       result.Cabol_midnight.Backend.proof_runner_failures)
+
+let map_iteration_binds_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ITERATION-BINDS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING ACCOUNT-KEY, BALANCE-VALUE IN BALANCES
+        DISPLAY BALANCE-VALUE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ITERATION-BINDS.
+|}
+
+let test_midnight_map_iteration_binds_not_flagged_undeclared _ =
+  let program =
+    parse_source ~filename:"map_iteration_binds.cabol" map_iteration_binds_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-MAP-004" ir.diagnostics;
+  assert_equal ~msg:"map iteration binds are scoped, not undeclared refs" 0
+    (diagnostic_count "MIDNIGHT-UNDECLARED-001" ir.diagnostics)
+
+let undeclared_map_base_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNDECLARED-MAP-BASE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT PIC 9.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    MOVE NO-SUCH-MAP(ACCOUNT-KEY) TO RESULT.
+    GOBACK RETURNING RESULT.
+
+END CONTRACT UNDECLARED-MAP-BASE.
+|}
+
+let test_midnight_undeclared_map_base_rejected _ =
+  let program =
+    parse_source ~filename:"undeclared_map_base.cabol" undeclared_map_base_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-UNDECLARED-001" ir.diagnostics
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -65757,6 +66025,20 @@ let midnight_unlowered_token_tests =
     >:: test_midnight_s3_inspect_no_temps_at_head;
   ]
 
+let midnight_map_blocked_state_tests =
+  [
+    "MZK-K map lookup emitter stays not ready"
+    >:: test_midnight_map_lookup_emitter_stays_not_ready;
+    "MZK-K map replay rejects duplicate keys"
+    >:: test_midnight_map_replay_rejects_duplicate_keys;
+    "MZK-K map replay failure blocks runner invocation"
+    >:: test_midnight_map_replay_failure_blocks_runner_invocation;
+    "MZK-K map iteration binds not flagged undeclared"
+    >:: test_midnight_map_iteration_binds_not_flagged_undeclared;
+    "MZK-K undeclared map base rejected"
+    >:: test_midnight_undeclared_map_base_rejected;
+  ]
+
 let suite =
   "Midnight backend"
   >::: [
@@ -65770,6 +66052,8 @@ let suite =
          >::: midnight_undeclared_reference_tests;
          "unlowered tokens replace generic fallbacks (MZK-O SITE-2..5)"
          >::: midnight_unlowered_token_tests;
+         "map membership stays blocked (MZK-K)"
+         >::: midnight_map_blocked_state_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
