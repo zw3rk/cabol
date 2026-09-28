@@ -23,6 +23,10 @@ jobs:
         # family_driver D1/D2/D3 are (test) stanzas; they run here (H9).
         run: nix develop -c dune build @runtest --force -j 1
 
+      - name: Midnight unlowered-emission guard
+        # MZK-O: no retired generic fallback token may survive in official Midnight emission.
+        run: nix develop -c make test-midnight-unlowered-guard
+
       - name: Golden UPLC recompile and diff
         # H6: test/golden/*.uplc is not covered by sourcemap goldens.
         run: nix develop -c make test-golden-uplc

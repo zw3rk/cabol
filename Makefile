@@ -240,6 +240,11 @@ endif
 	@dune build src/midnight_audit/
 	@dune exec src/midnight_audit/midnight_official_audit.exe -- test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol "$(MIDNIGHT_AUDIT_OUT)" "$(CABOL_MIDNIGHT_OFFICIAL_ZKIR)" || echo "audit exit=$$? (1 = fail-closed, expected while the proof-runner gate is unavailable)"
 
+.PHONY: test-midnight-unlowered-guard
+test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
+	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe
+	@bash scripts/test/midnight_unlowered_guard.sh
+
 test-property-midnight: ## Run Midnight artifact/privacy property checks and retain replay files
 	@echo "Running Midnight property profile..."
 	@echo "Writing replay artifacts to $(PROPERTY_REPLAY_DIR)"
