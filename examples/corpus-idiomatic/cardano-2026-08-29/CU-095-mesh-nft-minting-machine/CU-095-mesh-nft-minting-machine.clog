@@ -46,7 +46,9 @@
 % canonical .clog (the CU-005/CU-084/CU-016/CU-050/CU-201/CU-052 recorded
 % disposition), and giving the entry a spending_script head would swap the
 % purpose and fail-open under a purpose this validator never runs - so the
-% ScriptInfo position stays a checked named ignore (the CU-201 spelling).
+% entry declares no purpose-bearing head at all: no clause exists, hence
+% no ScriptInfo position appears; the purpose is preserved in this header
+% and never swapped to spending_script (the CU-052 disposition).
 %
 % Locked-surface expressibility (CLG-15): the whole mint body rides on
 % context relations with no attested locked form - the tx-input value scan

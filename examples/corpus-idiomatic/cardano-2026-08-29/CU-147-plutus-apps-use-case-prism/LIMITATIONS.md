@@ -67,7 +67,8 @@ Lane uncertainties for the reviewer: Three reviewer-facing calls: (1) fail-close
 - tx_redeemer_constr/1 tag dispatch is pre-lock attested (FC05/FC06 dispatch.clog), pending-route on the locked surface.
 - LD-D3 directive forms (:- predicate/argument/determinism) are authority-sanctioned supplemental forms, not fixture-attested.
 - Datum module credential_state_v1 is lane-declared; schema modules are not resolvable products at the base commit — artifact is accepted-pending-route (A6).
-- Net acceptance relation (header, CLG-17): stronger than the source today — all clauses yield no solutions; per leg once deployment values are filled, PresentCredential is neither weaker nor stronger, RevokeCredential stays fail-closed.
+- Net acceptance relation (header, CLG-17): stronger than the source today — all clauses yield no solutions; per leg, PresentCredential is weaker once deployment values are filled (the framework's S5 continuation re-lock, OnChain.hs:137-139, is the recorded framework-mechanics gap — a holder-signed present-tagged spend that does not re-lock Active passes here and fails in the source), RevokeCredential stays fail-closed.
 - No builds, parsers, or compilers were run by this lane (work order); self-checks were read-only greps plus a paren/terminator scan — the controller verifies.
 
 Lane uncertainties for the reviewer: Constructor indices 0/1 for IDState/IDAction assume unstableMakeIsData declaration order (source:118-119); the derivation is not executable here (no builds per work order) — the same assumption was recorded and accepted at CU-135/CU-138. Framework internals (OnChain.hs mkValidator/smCheck/mkStateMachine) were read from the same pinned commit for header accuracy; the pinned unit remains StateMachine.hs only. The 'payment_key_hash' type atom in :argument directives is attested by the CLG-12 sanctioned example and wave usage (CU-014/CU-138), not by today's check route — accepted-pending-route.
+

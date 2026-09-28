@@ -63,11 +63,13 @@
       * datum read below is an address-keyed proxy for the
       * token-keyed filter. Unpinned (VALUE SPACES), every census
       * reads 0 and every datum probe errors, so all three arms
-      * reject until deployment pins it (CBL-28b). Because
-      * inputs and outputs are both keyed to the one pinned
-      * address, collect_node_ios's requirement that all node
-      * outputs share the first node input's address (96-107) is
-      * subsumed, and strengthened, by construction. The probes
+      * reject until deployment pins it (CBL-28b). The probes
+      * match the payment (script) credential only, so
+      * collect_node_ios's requirement that all node outputs
+      * share the first node input's full address (96-107:
+      * payment + staking credential) is neither subsumed nor
+      * strengthened: staking-credential divergence among node
+      * IOs is unverifiable (weaker). The probes
       * address the FIRST input / output at the address: together
       * with the source's own count checks the unique covering
       * input, the single Remove output and the Init output
@@ -111,10 +113,15 @@
       * merge equality reachable through the first node input
       * and the first node output (62-74, 119-130).
       *
-      * Net acceptance relation (CBL-28): weaker than the source
-      * on the recorded gaps above, and stronger on the
-      * address-pinning proxy (inputs and outputs must both sit
-      * at the deployment-pinned node address, where the source
+      * Net acceptance relation (CBL-28): weaker than the
+      * source on the recorded gaps above, on staking
+      * credential uniformity (unverifiable here), and on
+      * node IOs at foreign addresses (invisible to the
+      * census; the source counts them by token presence
+      * and its exact-N checks reject); stronger on
+      * payment-credential pinning (inputs and outputs
+      * must both sit at the deployment-pinned node
+      * address, where the source
       * only requires internal consistency); exact on redeemer
       * arm selection, the manager gates, the mint/burn
       * quantities by token name, the key length, the origin

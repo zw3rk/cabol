@@ -13,12 +13,15 @@ deviation — never a silent simplification.
 - New-state constructor tag/arity not re-verified beyond the inline assert and the existence of fields 0/1
 - Delegates declared ONE opaque Data value (not CU-011-style record-element OCCURS DYNAMIC) so the TransferOwner equality leg spells through data-equals; element shapes are not boundary-checked (the source forces them only lazily inside has_delegate, itself a gap)
 - Address keying: source filters outputs by the spent input's address (:57-58); artifact keys all probes on WS-OWN-HASH disclosed placeholder = this validator's own script hash (CBL-30(3)); fail-closed when unresolved
+- Continuing-output and value probes key on the payment credential only: the source's :57-58 full-address equality additionally pins the staking credential, which these probes do not compare (CU-008 recorded gap) — weaker on that corner
 - Strengthening corners: ==1 input census rejects when several identity UTxOs are spent in one tx (source validates each spend independently); 28-byte PAYMENT-KEY-HASH owner typing is stronger than Aiken's erased ByteArray
 - Value-preservation leg hoisted from each arm (:80,:95,:107) into the common CHECK-STATE-CELL — conjunct reorder only, same conjunction
 - Source's redundant datum re-derivation (datum_opt param never read, :41; find_input re-decode, :50-55) folded into the one SPENDING-INFO OPTIONAL boundary decode — same on-chain value
 - Aiken test block (:114-202) not translated — house form; no corpus artifact carries source tests
+- Net acceptance relation (CBL-28): weaker than the source on the membership/length legs (one owner-signed tx may add/remove several delegates, insert duplicates, or strip the whole list where the source rejects each), on native-token pinning, on the input-side inline requirement, and on staking-credential equality (the probes are payment-credential-keyed where the source's :57-58 filter pins the full address); stronger than the source when several identity UTxOs are spent in one tx (the ==1 census rejects; the source validates each spend), at the 28-byte owner typing, and at the unresolved WS-OWN-HASH placeholder (probes read 0, every arm rejects — fail-closed); exact on owner signature and census cardinalities (payment-credential-keyed), lovelace preservation, the owner-rotation and owner-unchanged legs, delegates preservation, self-delegation refusal, the strict expiry fence, and the datum-less/unknown-action/non-spending reject paths
 
 Lane uncertainties for the reviewer: Parser not run (lane-forbidden): locked forms are expected to be rejected by today's pre-lock route (style-guide A6); controller verifies. IS BEFORE strictness rests on CBL-27's pinned vodka/cocktail valid_before mirror plus CU-005:127-128/CU-012:271-272/CU-111:185-186; I did not locate the pinned cocktail library source to re-derive it. data-equals on a read-output-datum-field-data result vs a declared-USAGE-DATA datum child: both halves attested (CU-123, CU-008) but not as one verbatim composition. WS-NEW-OWNER PIC X(28) fill behavior for probe results (exact fill vs truncate) unverified from compiler source (CU-123 records the same), mitigated by the EQUALS-BYTES idiom. All WHEN CONSTR clauses bind every field of their constructor.
+
 
 ## pascard
 
@@ -44,7 +47,7 @@ Lane uncertainties for the reviewer: Program name CardanoFoundationTemplateDecen
 - New-state typed decode (:67-68) and every comparison against it — new_state.owner/delegates (:78-79, :89, :104-105) — inexpressible (no output-datum access); dropped.
 - Redeemer payload field access (new_owner, delegate, expires; :75-76, :86, :100) unattested beyond bare SELECT CASE variant selection (ABA-20); all payload-dependent legs dropped.
 - Delegate-list membership and length-delta legs (has_delegate :37; :90-92, :104-106) inexpressible — no iteration or counting on the locked surface (ABA-13); dropped.
-- Value-preservation legs input_value == output_value (:80, :96, :107) inexpressible — no value predicates on the locked surface (ABA-20); dropped.
+- Value-preservation legs input_value == output_value (:80, :95, :107) inexpressible — no value predicates on the locked surface (ABA-20); dropped.
 - valid_before(validity_range, expires) (:94) inexpressible — needs the redeemer's expires field AND the validity upper bound (no sanctioned spelling, ABA-20); when an upper-bound spelling exists, ABA-21 pins vodka valid_before as strict '<' on the effective upper bound.
 - Source's and{} conjunction structure has no locked form (boolean combinations unattested, ABA-20); rendered as independent REQUIRE/REJECT control flow instead.
 - Source requires inline datums on spent input and continuing output (:54, :67); the DIM constrains presence+decode only, not inline-vs-hashed — residual difference, no acceptance impact (artifact accepts nothing).
@@ -55,6 +58,7 @@ Lane uncertainties for the reviewer: Program name CardanoFoundationTemplateDecen
 - Source Aiken tests (identity.ak:114-202) not translated — test drivers, not on-chain policy (campaign scope).
 
 Lane uncertainties for the reviewer: Parse gate NOT run: the work order forbids running parsers/builds (controller verifies), so accepted-pending-route evidence (A5/A6) is not reproduced by this lane; per the style guide the pre-lock route rejects the locked TARGET spelling. USES IdentityDatumV1 is a campaign datum-module stand-in — no schema products resolve at this base (same premise the CU-094 reviewer verified by grep for its module); the controller owns the schema registry. The source additionally requires INLINE datums on the spent input and continuing output (:54, :67); the DIM requires presence+decode but cannot distinguish inline from hashed — disclosed, no acceptance impact since the artifact accepts nothing. Reviewer token left 'queued' per ABA-24(1); review provider per current CLAUDE.md substitution law.
+
 
 ## karda
 

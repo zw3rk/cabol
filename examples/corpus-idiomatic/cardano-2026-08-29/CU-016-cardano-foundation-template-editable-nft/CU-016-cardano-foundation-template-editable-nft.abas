@@ -85,7 +85,7 @@ VALIDATOR EditableNft
     ' Decode the spent reference NFT's inline datum once; a missing or
     ' malformed datum rejects here, as the source's
     ' getOrFail(DatumRequired) does (:125).
-    DIM RefNftState AS ReferenceNftDatumV1 = Ctx.Datum
+    DIM RefNftState AS ReferenceNftDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE Spend

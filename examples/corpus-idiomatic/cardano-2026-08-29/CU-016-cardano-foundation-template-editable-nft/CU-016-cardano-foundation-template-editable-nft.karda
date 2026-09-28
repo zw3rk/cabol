@@ -104,7 +104,7 @@
 / tag 0 with fields tokenId, data, isSealed in that order. tokenId
 / and data are byte strings (the source's ByteString fields, the
 / token id and the editable payload respectively); isSealed mirrors
-/ the source's Boolean (true = Constr 0, false = Constr 1), which
+/ the source's Boolean (true = Constr 1, false = Constr 0), which
 / has no single-tag constrType spelling - the module owns that
 / field's spelling, and the policy reads no datum field (the CU-006
 / highestBidder precedent; the gap is recorded).

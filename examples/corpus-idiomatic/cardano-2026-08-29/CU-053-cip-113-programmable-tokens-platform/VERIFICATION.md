@@ -10,8 +10,8 @@
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.cabol:179:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-053-c
+- mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.cabol:186:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-053-c
 
 ## pascard
 

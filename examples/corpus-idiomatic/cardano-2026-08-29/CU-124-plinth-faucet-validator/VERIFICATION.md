@@ -10,7 +10,7 @@
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
+- mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/CU-124-plinth-faucet-validator.cabol:164:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/CU-
 
 ## pascard

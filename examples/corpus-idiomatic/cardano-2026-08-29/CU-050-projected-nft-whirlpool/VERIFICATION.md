@@ -10,22 +10,22 @@
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.cabol:266:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-
+- mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.cabol:273:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-
 
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
 - exit: 0
-- mechanical state: parsed-clean
+- mechanical state: parsed-clean (re-gated post w3-r1-revise 2026-09-28)
 - diagnostic: name: ProjectedNftWhirlpool
 
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.abas:123:1: [ABAS-E2101] TARGET requires a dotted target name
+- mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.abas:125:1: [ABAS-E2101] TARGET requires a dotted target name
 
 ## karda
 

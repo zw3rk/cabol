@@ -65,17 +65,18 @@ Lane uncertainties for the reviewer: Helper sources are absent from the corpus s
 
 ## cardalog
 
-- Minting purpose has no locked head constructor (would-be minting_script/1): ScriptInfo kept a checked named ignore, never swapped to spending_script (CU-201/CU-052 disposition)
+- Minting purpose has no locked head constructor (would-be minting_script/1): the entry cannot state its purpose structurally - no clause exists under the CLG-17(b) reject-all posture, so no ScriptInfo position appears; purpose preserved in header, never swapped to spending_script (CU-201/CU-052 disposition)
 - inputs_with_policy exact-one oracle-input scan has no locked relation - gapped (CLG-15)
 - InlineDatum read of a foreign input's output datum has no locked relation - gapped
 - Foreign-input OracleDatum (oracle.ak:21-25) decode has no datum-schema mechanism for non-spent datums - gapped
 - Asset-name construction collection_name ++ " (" ++ decimal-bytes(count) ++ ")" needs byte concat + int-to-bytes - no surface form - gapped
 - Tx mint field unexposed (CU-084/CU-201 recorded gap): only_minted_token and check_policy_only_burn both inexpressible - gapped
 - Posture CLG-17(b) reject-all: net acceptance strictly stronger than source - rejects all contexts where source conditionally accepts the oracle-authenticated mint or policy-scoped burn; nothing accepted where source rejects
-- Parameters collection_name (ByteArray) and oracle_nft (PolicyId) relocated per CLG-19.3: no call site, no literals fabricated
+- Parameters collection_name (ByteArray) and oracle_nft (PolicyId) documented per CLG-19.3 as deployment-fixed values with no call site and no fabricated literal (the CU-052 phrasing)
 - Tag facts use LD-D3 directive declarations (CLG-12 authority-sanctioned supplemental forms, unattested in canonical .clog)
 - No datum module imported and no traversal_bound declared (no clause consumes a datum schema or enumerates signatories; unused bounds are located errors, LD-D2)
 - Accepted-pending-route per A6: check route not run by this lane (prohibited; controller verifies) - locked fixture itself fails today's route per HARNESS.md baseline 2026-09-22
 - Vodka helper semantics reconstructed from tests inside the hashed source; upstream sidan-lab/vodka bodies unavailable locally
 
 Lane uncertainties for the reviewer: Vodka/mocktail helper bodies (sidan-lab/vodka 0.1.1-beta per aiken.toml/aiken.lock) are not vendored in the corpus body, so helper semantics were reconstructed from the pinned tests inside the hashed source only. Pinned: only_minted_token constrains the whole mint field (fail_mint_with_mix: extra mint under a different policy fails, lines 89-111); check_policy_only_burn requires every asset under the policy negative (lines 113-160). NOT pinned and not claimed: cross-policy behavior of check_policy_only_burn (success_burn_with_other_minting, lines 125-135, reuses mock_policy_id(1) for both entries); exact body of convert_int_to_bytes (decimal-digit reading inferred from success_mint vs fail_mint_with_incorrect_name, lines 43-87). RMint/RBurn indices 0/1 follow Aiken declaration order; no test pins the numeric indices directly.
+

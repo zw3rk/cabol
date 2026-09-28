@@ -83,7 +83,7 @@
       * Recorded surface limits (CBL-26; unit limitations, not
       * silenced):
       *   - The Aiken test module (52-164, the mocktail harness
-      *     and its seven tests) is test harness, not on-chain
+      *     and its six tests) is test harness, not on-chain
       *     policy; not translated.
       *   - The name/amount conjunction (41, 43) is spelled as
       *     the single-name census plus value-of-mint-asset over

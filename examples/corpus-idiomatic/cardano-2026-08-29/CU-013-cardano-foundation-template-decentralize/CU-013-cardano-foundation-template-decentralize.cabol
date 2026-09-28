@@ -68,6 +68,11 @@
       * CU-084 r2 disclosed-placeholder spelling (CBL-30(3)) defers
       * initialization to deployment; unresolved, the censuses
       * read 0 and every arm rejects — fail-closed.
+      * Continuing-output and value probes key on the payment
+      * credential only: the source's :57-58 full-address
+      * equality additionally pins the staking credential, which
+      * these probes do not compare (CU-008 recorded gap) —
+      * weaker on that corner.
       *
       * Time fence: AddDelegate's valid_before(validity_range,
       * expires) (94) is the cocktail/vodka helper — STRICT on the
@@ -104,15 +109,16 @@
       * or remove several delegates, insert duplicates, or strip
       * the whole list where the source rejects each), on
       * native-token pinning, and on the input-side inline
-      * requirement; exact on owner signature, both censuses,
-      * lovelace preservation, the owner-rotation and
-      * owner-unchanged legs, delegates preservation,
-      * self-delegation, and the strict expiry fence; stronger
-      * only when several identity UTxOs are spent in one tx (the
-      * ==1 census rejects; the source validates each spend) and
-      * at the 28-byte owner typing. Datum-less spends, unknown
-      * actions, and non-spending purposes reject exactly as the
-      * source (TAG 1 is the one purpose declaration, LD-C3/CBL-04).
+      * requirement; exact on owner signature and census
+      * cardinalities (payment-credential-keyed), lovelace
+      * preservation, the owner-rotation and owner-unchanged
+      * legs, delegates preservation, self-delegation, and the
+      * strict expiry fence; stronger only when several identity
+      * UTxOs are spent in one tx (the ==1 census rejects; the
+      * source validates each spend) and at the 28-byte owner
+      * typing. Datum-less spends, unknown actions, and
+      * non-spending purposes reject exactly as the source (TAG 1
+      * is the one purpose declaration, LD-C3/CBL-04).
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.

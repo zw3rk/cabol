@@ -122,13 +122,25 @@
       * script-credential output is not the redeemer-named
       * continuation.
       * Sealed branch (155-157): the source compares the whole
-      * newDatum; the LINKAGE pins Constr 0 with arity 3, so
-      * pinning all three fields with data-equals is the same
-      * predicate. Unsealed branch (158-160): only tokenId is
-      * pinned. The branch condition spells the Scalus
-      * Boolean as its Constr tag (true = 1, ToData.scala:25);
-      * a tag outside {0, 1} rejects, matching the source's
-      * decode of isSealed as Boolean.
+      * newDatum. The LINKAGE pins the spending datum's shape
+      * at the boundary decode, so three-field data-equals is
+      * whole-datum equality for the spending datum; the
+      * continuation datum is probe-read, and the read probes
+      * check only the inline-OutputDatum tag, not the
+      * continuation's own Constr tag or arity
+      * (src/cps/transform_v3_helpers.ml:4644-4657; no
+      * whole-datum read probe exists in the base-pin dispatch
+      * table). Recorded slack: sealed accepts a re-tagged or
+      * wider-arity continuation whose three read fields match;
+      * unsealed pins field 0 with no shape/arity/type check
+      * on the remaining fields; the source rejects all of
+      * these at .to[ReferenceNftDatum]
+      * (EditableNftValidator.scala:150-151). Unsealed branch
+      * (158-160): only tokenId is pinned. The branch condition
+      * spells the Scalus Boolean as its Constr tag
+      * (true = 1, ToData.scala:25); a tag outside {0, 1}
+      * rejects, matching the source's decode of isSealed as
+      * Boolean.
       *
       * Net acceptance relation (CBL-28): weaker than the
       * source on the token-quantity legs above, on redeemer
@@ -147,11 +159,12 @@
       * exact on datum presence (IS OMITTED rejects the
       * Nothing the source's getOrFail rejects), on the datum
       * payload shape (boundary decode vs .to[ReferenceNftDatum]),
-      * on redeemer arm selection, on the continuation's
-      * inline-datum requirement at the matched script output,
-      * and on the sealed/unsealed immutability predicates
-      * themselves; total on the minting purpose (boundary
-      * decode, LD-C3).
+      * on redeemer arm selection, and on the continuation's
+      * inline-datum requirement at the matched script output;
+      * on the sealed/unsealed immutability predicates exact
+      * up to the continuation datum's Constr tag and arity,
+      * which the field-read probes do not pin (slack above);
+      * total on the minting purpose (boundary decode, LD-C3).
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -277,8 +290,10 @@
                              RETURNING WS-SEAL-TAG
                        IF WS-SEAL-TAG IS EQUAL TO 1
       *    Sealed: the entire datum is immutable (155-157).
-      *    The LINKAGE pins Constr 0 arity 3, so pinning
-      *    all three fields is whole-datum equality.
+      *    Whole-datum equality holds for the spending datum
+      *    (the LINKAGE pins its shape at the boundary
+      *    decode); the continuation's Constr tag and arity
+      *    are unpinned by the field-read probes (banner).
                            CALL "data-equals"
                               USING WS-NEW-TOKEN-ID
                                  TOKEN-ID OF REF-NFT-DATUM

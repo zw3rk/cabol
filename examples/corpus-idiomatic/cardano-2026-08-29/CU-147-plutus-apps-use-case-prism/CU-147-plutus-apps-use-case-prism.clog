@@ -68,7 +68,7 @@
 %
 % Final state (77, 84-85): the transition function returns Nothing for
 % every input not listed (77) and Revoked is final (isFinal Revoked =
-% True, 84-85; the framework fails the spend at OnChain.hs:129 "S6"), so
+% True, 84-85; the framework fails the spend at OnChain.hs:140 "S6"), so
 % a Revoked state UTXO can never be spent. Spelled by the head matching
 % the active constructor only: a Revoked-state spend fails the head
 % match, ordinary clause failure (LD-D1; the CU-135 Finished treatment).
@@ -96,11 +96,14 @@
 % deployment relations; credential_token_burned/1 has no defining
 % clauses), so no clause yields a solution and every admissible context
 % is rejected, including every context the source accepts. Per leg, once
-% deployment values are filled: PresentCredential is neither weaker nor
-% stronger (the holder signature is its only transition constraint);
-% RevokeCredential stays fail-closed - it rejects even the source's
-% valid revocations - until the surface grows a mint relation for the
-% carrier.
+% deployment values are filled: PresentCredential is weaker (the holder
+% signature is the transition's only expressible constraint; the
+% framework's S5 continuation re-lock — OnChain.hs:137-139 — is the
+% recorded framework-mechanics gap, so a holder-signed present-tagged
+% spend that does not re-lock Active passes here and fails in the
+% source); RevokeCredential stays fail-closed — it rejects even the
+% source's valid revocations — until the surface grows a mint relation
+% for the carrier.
 %
 % The source's remaining bodies - the client wiring machineClient
 % (96-102) and mkMachineClient (104-113) - are off-chain PAB logic with

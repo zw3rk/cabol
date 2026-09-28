@@ -54,6 +54,7 @@ Lane uncertainties for the reviewer: 1) VALIDATE TIME-RANGE … IS BEFORE is gra
 
 Lane uncertainties for the reviewer: Revise round 1 (pilot review F-1/F-2/F-3) removed the draft's two judged forms: strict `From > Expiration` (`>` is outside the published comparison-operator set, Greater_equal | Less_equal) replaced by pre-lock tx_validity_strict_after/1, and `HighestBidder = ""` (no unification goal form in the goal grammar; `""` is not a PaymentKeyHash spelling per FAM-2/LD-D4) deleted with the two END clauses merged into one fail-closed clause. Remaining judged forms: (1) tx_redeemer_constr dispatch is pre-lock attested only, composed here with the locked skeleton; ambient m8-style mode. (2) tx_validity_strict_after/1 is pre-lock attested only (FC06 dispatch.clog:11,24). (3) LD-D3 directive block and `integer` type atom: authority-sanctioned, canonical-unattested. (4) auction_datum_v1/auction_datum/6 follow the fixture:3 import pattern; product schema library unresolvable at base commit. Whole artifact is an A6 accepted-pending-route candidate; parse gate not run by lane (L-4, controller verifies).
 
+
 ## karda
 
 - Mint purpose (START: one script output, seller signed, highest_bid >= 0, expiration in future via upper bound, auction asset present) untranslated: the locked surface sanctions exactly one purpose combinator, spendingValidator; no minting combinator exists (KRD-15 item 2); header purpose preserves spending/minting.
@@ -70,6 +71,7 @@ Lane uncertainties for the reviewer: Revise round 1 (pilot review F-1/F-2/F-3) r
 - Artifact's reduced guard set accepts post-expiration spends that violate END's traversal guards and rejects seller-unsigned with-bids settlements the source accepts; WITHDRAW's always-fail is not expressible without dispatch.
 
 Lane uncertainties for the reviewer: AuctionDatumV1 does not exist in the product library; I followed the fixture's import convention (fixture imports VestingDatumV1). The controller must own the module (seller, highest_bidder: PubKeyHash; highest_bid: Int; expiration: POSIXTime; asset_policy, asset_name: ByteArray) or re-pin the import name. Boundary: for an open lower bound t the locked view's documented t+1 normalization accepts t==expiration where the source's raw-bound > rejects; closed bounds match exactly. Reviewer may prefer dropping the seller-signature guard (it narrows the with-bids settlement, which needs no signature in the source); kept as the spend handler's only expressible authorization, path-coherent with the no-bid reclaim. Parse gate not run (L-4; lanes do not run builds/parsers; expect A6 accepted-pending-route per HARNESS.md baseline evidence).
+
 
 ## pascard
 

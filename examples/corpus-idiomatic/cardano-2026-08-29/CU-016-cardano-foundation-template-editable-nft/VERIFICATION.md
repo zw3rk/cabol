@@ -10,8 +10,8 @@
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.cabol:195:36: examples/corpus-idiomatic/cardano-2026-08-29/
+- mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.cabol:208:36: examples/corpus-idiomatic/cardano-2026-08-29/
 
 ## pascard
 
@@ -24,14 +24,14 @@
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
+- mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.abas:80:1: [ABAS-E2101] TARGET requires a dotted target nam
 
 ## karda
 
 - command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
+- mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
 - diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
 
 ## cardalog

@@ -9,11 +9,12 @@ deviation — never a silent simplification.
 - redeem spending validator (oneshot.ak 10-23) is the dropped alternative under the LD-C3 one-purpose boundary; spending invocations reject at the boundary decode; its leg (-1 burn + name match over the mint restricted to the passed policy, 13-17) is recorded in the banner, not rendered, so the full redeem flow (spend + burn in one tx) cannot complete through this artifact alone
 - token_name validator parameter relocated to WS-CARD-NAME PIC X(32) VALUE SPACES disclosed placeholder (CBL-30(3)); variable-length ByteArray has no PIC on the locked surface (CBL-25); exact-bytes deployment required; unresolved placeholder makes every arm reject (fail-closed)
 - utxo_ref validator parameter resolves in the SELECT ... UTXO-REFERENCE literal, which carries the TO_BE_FILLED_BY_COMPILER placeholder — placeholder-in-literal spelling unattested verbatim in prior artifacts, disclosed as CBL-30(3) analogue and flagged for review
-- Aiken test module (oneshot.ak 52-164, mocktail harness, seven tests) is not translated: test harness, not on-chain policy
+- Aiken test module (oneshot.ak 52-164, mocktail harness, six tests) is not translated: test harness, not on-chain policy
 - INSPECT TALLYING FOR MINT-AUTH-UTXO one-shot census is the FC04/CU-201 locked-surface idiom; DEPLOYMENT.md GAP-H8 records a TxInInfo/TxOutRef tally mismatch on the pre-locked route (locked-surface idiom taken as attested by CU-201:137-141)
 - name+amount conjunction (41, 43) spelled as single-name census plus value-of-mint-asset over the parameterized name — exact for the source's destructured single entry; minting under other policies unconstrained in both source (assets.tokens filter) and artifact
 
 Lane uncertainties for the reviewer: Three items flagged for the controller/reviewer. (1) The UTXO-REFERENCE placeholder literal "TO_BE_FILLED_BY_COMPILER" is the CBL-30(3) analogue in a literal position — no prior artifact places a placeholder inside SELECT ... UTXO-REFERENCE; if the compiler parses the literal at compile time it will reject until deployment fills it (fail-closed, disclosed). (2) WS-CARD-NAME PIC X(32): token names are variable-length bytes with no variable-length PIC (CBL-25); deployment must fill exact bytes, and a shorter name space-padded may mismatch the probe comparison (CU-201:126 padding note) — unresolved placeholder reads 0 and rejects all arms. (3) I could not run the parser/compiler (ask forbids it; controller verifies) — all conformance checks were static (columns, tokens, arity, attested-spelling survey).
+
 
 ## pascard
 

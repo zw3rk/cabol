@@ -75,10 +75,9 @@
       * Expressibility basis: the shipped V3 ScriptContext
       * probe CALL table (src/cps/transform.ml dispatch table
       * at the base pin) carries sum-output-value-at-script,
-      * sum-input-value-at-script, value-of-mint-asset,
-      * read-output-datum-field-bytes and cons-bytestring;
-      * every restated leg uses shipped spellings only
-      * (CBL-28(a)).
+      * sum-input-value-at-script, value-of-mint-asset and
+      * cons-bytestring; every restated leg uses shipped
+      * spellings only (CBL-28(a)).
       *
       * Recorded gaps on the locked surface (CBL-26; unit
       * limitations, never silenced):
@@ -92,16 +91,24 @@
       *     or input at the same script credential but
       *     carrying a staking credential counts here where
       *     the source excludes it (fail-open corner).
-      *   - Inline-datum enforcement (54-56): the source
-      *     asserts EVERY output at the script address; the
-      *     artifact checks only the FIRST output at the
-      *     credential (read-output-datum-field-bytes), only
-      *     when the locked census is positive, and the probe
-      *     does not re-assert the payload's Constr tag — a
-      *     non-Constr-0 inline datum with an empty first
-      *     field, or a script output carrying no base token
-      *     with a wrong datum while nothing is locked, passes
-      *     here and fails in the source (fail-open corner).
+      *   - Inline-datum enforcement (54-56): inexpressible,
+      *     fail-open — the datum is not enforced at all.
+      *     The source's expected datum SomeOutputDatum(b"")
+      *     carries the RAW empty bytestring as its payload
+      *     (api_v3.py: Datum = BuiltinData; SomeOutputDatum
+      *     CONSTR_ID 2 wraps it), not a Constr. Every
+      *     shipped datum probe (read-*-datum-field-*)
+      *     asserts the inline wrapper then unconstructs the
+      *     PAYLOAD to index a field, so on b"" it
+      *     evaluation-errors: probed here, every correct
+      *     wrap would be rejected (fail closed on the
+      *     source's main flow) while a wrong Constr payload
+      *     with an empty first field would pass. No shipped
+      *     spelling reads an inline datum's raw bytes
+      *     (CBL-25: Data introspection beyond the catalogue
+      *     is a gap), so the leg is removed (CBL-26/
+      *     CBL-28(a)); the source's every-output assertion
+      *     is simply absent here.
       *   - Zero-factor guard: the artifact rejects whenever
       *     the wrapping factor placeholder is unresolved
       *     (zero); the source compiled with factor 0 would
@@ -110,6 +117,13 @@
       *     unconfigured artifact (CBL-28(b)); exact for every
       *     nonzero-factor deployment; a strengthening only in
       *     that degenerate corner.
+      *   - Unresolved policy-id/name placeholders: unlike
+      *     the factor, they are not runtime-guarded. With
+      *     both unresolved the censuses read 0/0, so the
+      *     expected mint is 0 and any mint of a
+      *     differently-named asset passes the invariant
+      *     (fail-open until deployment fills all three
+      *     placeholders).
       *   - Diagnostic prints (93-95) dropped: non-policy
       *     logging.
       *
@@ -117,11 +131,12 @@
       * subject the invariant arithmetic, the wrapped-name
       * derivation and the identity binding are exact for
       * same-credential, no-staking-credential censuses;
-      * weaker than the source on the datum and
-      * staking-credential corners above (it accepts some
-      * transactions the source rejects); stronger in the
-      * unresolved-zero-factor corner. Total (reject-all) on
-      * the spending subject.
+      * weaker than the source on the staking-credential
+      * corner above and on the inline-datum enforcement,
+      * which is absent here (it accepts some transactions
+      * the source rejects); stronger in the
+      * unresolved-zero-factor corner. Total (reject-all)
+      * on the spending subject.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -148,11 +163,6 @@
           05 WS-MINTED          PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-NET-LOCKED      PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-EXPECTED-MINT   PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    First script output's inline-datum payload (54-56);
-      *    width is documentation, only emptiness is tested.
-       01 WS-DATUM-CHECK.
-          05 WS-FIRST-DATUM     PIC X(32).
-          05 WS-DATUM-LEN       PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -230,28 +240,9 @@
                REJECT BECAUSE "WRAPPED MINT DOES NOT MATCH NET LOCK"
            END-IF
       *
-      *    5. Inline-datum enforcement (54-56): expressible
-      *       subset — when base tokens remain locked at the
-      *       script address, the first output at the
-      *       credential must carry an inline datum whose
-      *       first field is empty bytes. The probe itself
-      *       rejects a missing or non-inline datum, and the
-      *       gate guarantees it finds an output (a positive
-      *       census implies one), so a pure unlock (no script
-      *       output) is not over-rejected; see the banner for
-      *       the every-output gap.
-      *
-           IF WS-LOCKED IS GREATER THAN ZERO
-               CALL "read-output-datum-field-bytes"
-                  USING CURRENT-POLICY-ID 0
-                     RETURNING WS-FIRST-DATUM
-               MOVE FUNCTION LENGTH-BYTES(WS-FIRST-DATUM)
-                   TO WS-DATUM-LEN
-               IF WS-DATUM-LEN IS NOT EQUAL TO 0
-                   REJECT BECAUSE
-                       "SCRIPT OUTPUT DATUM MUST BE EMPTY BYTES"
-               END-IF
-           END-IF
+      *    5. Inline-datum enforcement (54-56): inexpressible
+      *       on this surface — the leg is not evaluated; see
+      *       the banner gap bullet.
       *
            ACCEPT.
       *

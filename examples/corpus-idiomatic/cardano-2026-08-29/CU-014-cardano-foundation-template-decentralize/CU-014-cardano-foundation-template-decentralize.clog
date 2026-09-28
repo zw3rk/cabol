@@ -114,8 +114,9 @@
 % (arity 5) and AttributeDatum (arity 3) shapes, whose decodes are
 % reachable only through the gapped would-be heads above - imported-but-
 % unused-in-head is the CU-019/CU-061 datum-module treatment; the
-% multi-module import extrapolates the attested params+datum pairs
-% (vesting_datum_v1 + vesting_params_v1) to same-kind datum modules.
+% multi-module import extrapolates the attested one-schema-module-per-
+% file skeleton (fixture:2-3; CU-019's imported-but-unused factory_datum_v1)
+% to three same-kind datum modules.
 %
 % Net acceptance relation (CLG-17): neither weaker nor stronger than the
 % source. Wider on the transfer leg: an owner-signed tag-0 spend of an

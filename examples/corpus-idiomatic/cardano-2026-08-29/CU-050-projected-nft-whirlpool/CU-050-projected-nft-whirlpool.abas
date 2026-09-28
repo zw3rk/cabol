@@ -114,10 +114,12 @@
 '
 ' Schema note: USES HololockerStateV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products resolve
-' at this base). It names the source's own datum type State (:18-24):
-' owner Owner (PKH(ByteArray) | NFT(PolicyId, AssetName) |
-' Receipt(AssetName), :44-53), status Status (Locked | Unlocking
-' { out_ref, for_how_long }, :28-40).
+' at this base). The DIM type token is the module's inner type
+' HololockerState (module-minus-V1, the fixture's normative spelling),
+' which names the source's own datum type State (:18-24): owner Owner
+' (PKH(ByteArray) | NFT(PolicyId, AssetName) | Receipt(AssetName),
+' :44-53), status Status (Locked | Unlocking { out_ref, for_how_long },
+' :28-40).
 
 CONTRACT FamilyHololocker
 TARGET PlutusV3
@@ -129,7 +131,7 @@ VALIDATOR Hololocker
     ' (hololocker.ak:85, :107); a missing or malformed datum rejects
     ' here before any policy statement, as the failed decode does in
     ' the source.
-    DIM LockState AS HololockerStateV1 = Ctx.Datum
+    DIM LockState AS HololockerState = Ctx.Datum
 
     ' Every policy leg -- owner-arm resolution, the Locked-to-
     ' Unlocking transition with its output and value conservation

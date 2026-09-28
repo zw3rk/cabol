@@ -23,11 +23,14 @@ VALIDATOR MintLp
     ' "Invalid purpose" otherwise. It then enumerates the token names
     ' present in the mint under its own symbol
     ' (tx.mint[own_symbol].keys(); burns included) and requires, for
-    ' every such LP token name, that some transaction input's resolved
-    ' value holds exactly one token of (pool_nft_cs, that same name):
-    ' has_nft checks value[pool_nft_cs][minted_lp_name] == 1, so each
-    ' LP token -- minted or burned -- is backed by spending the pool
-    ' UTxO that carries the pool NFT of the same name.
+    ' every such LP token name, that the per-input has_nft probe pass:
+    ' has_nft checks value[pool_nft_cs][minted_lp_name] == 1; a
+    ' missing value entry raises (opshin compiles dict indexing to a
+    ' KeyError trace error -- opshin/compiler.py:1083-1106 at the
+    ' pinned commit), so the scan demands the entry on every input
+    ' probed before the first exact-one match: the pool NFT must be
+    ' carried from the first scanned input (inputs after the ==1
+    ' match are never probed).
     '
     ' None of that policy is expressible on this surface. Only the
     ' SPENDING CONTEXT boundary exists here; the minting purpose is

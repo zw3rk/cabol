@@ -118,6 +118,22 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   then r2 re-reviews of the 25 cells (24 revised + CU-108 pascard dossier completion) on
   GLM-5.3, then the T-22-style wave gate.
 
+## Stage 4 — W3 revise round 1 (L-5) — COMPLETE 2026-09-28
+
+- 24/24 revise lanes settled, 0 failures (dwfrun-cfa45748, GLM-5.3-Flash, script gate ACCEPT):
+  every r1 correction applied with its premise re-derived against the pinned source; 4 items
+  unapplied by lanes as controller-scoped/optional (CU-050 pascard-side claim — resolved by that
+  unit's own pascard revise; CU-050 optional quirk note; CU-124 campaign-wide probe-convention
+  note — carried to the wave-gate retrospective; CU-227 optional citation).
+- Controller applied 21 LIMITATIONS section replacements; re-gated all 24 changed artifacts
+  (fresh binary snapshot): 23 parse-rejected-route-prelock + CU-050 pascard parsed-clean;
+  coverage digests/diagnostics/revision updated; VERIFICATION.md refreshed per cell.
+- Notable substantive fixes: CU-020/051 cabol dropped-leg premises corrected and the legs spelled
+  (SERIALISE-DATA/blake2b; ed25519 chain), CU-131 cabol datum wire corrected to the Helios
+  bare-list encoding (reject-all), CU-213 cabol redeemers re-pinned to the repo's own offchain
+  ABI (all Constr 0), CU-213 karda `==` -> `=`, Adabasic DIM type tokens fixed (CU-016/050).
+- Next: r2 re-reviews of the 24 revised cells + CU-108 pascard dossier completion, on GLM-5.3.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five

@@ -78,9 +78,9 @@
 
 / Posture (KRD-17(b)): fail closed. The two expressible legs are
 / stated below; the 0b result rejects every spend of the root. Every
-/ source-admissible commit syncs at least one leaf CID into the
-/ continuation and repins the image URI -- exactly the state
-/ transition this artifact cannot verify -- so no weaker posture
+/ source-admissible commit either syncs leaf CIDs or must reproduce
+/ the root datum verbatim -- a continuation this surface cannot
+/ verify either -- so no weaker posture
 / admits only verified transitions. Net acceptance relation against
 / the source: strictly stronger -- this artifact rejects every
 / commit; it accepts nothing the source accepts and nothing it
@@ -111,7 +111,7 @@ commitLogic:{[tx;datum]
   / masterpiece.pebble:154, :244 -- the root version is pinned to 1
   / at genesis and on every continuing root; transposed here onto
   / the spent datum (see the mapping above).
-  require["root version must be 1";(datum`version)==1];
+  require["root version must be 1";(datum`version)=1];
   / masterpiece.pebble:176-249 -- the CID sync, whole-image CID
   / recomputation, and CIP-68 metadata pinning need output,
   / reference-input, value, map, and byte views this surface does

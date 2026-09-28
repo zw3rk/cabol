@@ -56,13 +56,24 @@
       * (the spending address is factory-fixed, not per-product
       * config), so it takes the WS-PRODUCT-HASH disclosed
       * placeholder (CBL-30(3); the CU-023 WS-POLICY-ID idiom);
-      * unresolved, the census and read probes find nothing and
-      * every arm rejects (fail closed).
+      * unresolved, the Create arm rejects everything (the output
+      * census and read probes keyed on the placeholder find
+      * nothing — fail closed), while the Destroy arm never
+      * touches WS-PRODUCT-HASH: it consults only the mint census
+      * keyed on the compiler-bound CURRENT-POLICY-ID, so the
+      * placeholder cannot affect it and a Destroy-labelled
+      * single-name mint or burn still passes (that arm stays
+      * weaker than the source on the 154 quantity leg).
       *
       * Expressibility basis (CBL-25; the CU-013/CU-016 probe
       * idiom): the shipped V3 ScriptContext probe CALL table
-      * (src/cps/transform.ml dispatch table at the base pin) is
-      * the expressible side; every source leg with a probe
+      * (src/cps/transform.ml dispatch table at the base pin),
+      * plus the shipped FUNCTION surface where it supplies a
+      * source primitive (FUNCTION SERIALISE-DATA lowers to
+      * PSerialiseData, transform_expr.ml; listed in GRAMMAR
+      * section 6; exercised by
+      * test/contracts/serialise_data_function_test.cabol), is
+      * the expressible side; every source leg with a shipped
       * spelling is translated (CBL-28(a)).
       *
       * Recorded gaps on the locked surface (CBL-26; unit
@@ -74,26 +85,24 @@
       *     InspectIdentifier: project_input_ref), and the seed is
       *     redeemer-supplied; no outRef-membership probe exists.
       *     Not restated.
-      *   - Token-name derivation (computeTokenName, 62-63; checked
-      *     at 106): CALL "blake2b" is shipped, but the
-      *     serialiseData leg has no shipped CALL spelling (GRAMMAR
-      *     section 6 lists SERIALISE-DATA; the base-pin dispatch
-      *     table has no serialise-data entry — a CBL-25 gap), so
-      *     the expected name is not computable and WrongTokenName
-      *     (106) is not restated. The parameterized helper is
-      *     inlined per CBL-25 (no user-defined FUNCTIONs).
-      *   - Minted/burned quantity legs (quantity === 1 at 107;
-      *     quantity === -1 at 154): value-of-mint-asset needs a
-      *     name operand and the single minted name cannot be
-      *     enumerated (the probes read per-(policy, name)
-      *     quantities only — the CU-023/CU-040 recorded gap
-      *     class), so only the single-name census is spelled. The
-      *     Destroy arm therefore cannot distinguish a -1 burn from
-      *     a +1 mint of that single name.
+      *   - Destroy burn-quantity leg (quantity === -1, 154):
+      *     Constr 1 (Destroy) carries no seed, so the expected
+      *     token name is not derivable in this arm and
+      *     value-of-mint-asset (which needs a name operand)
+      *     cannot target the burned name; only the single-name
+      *     census (150-153) is spelled. The Destroy arm therefore
+      *     cannot distinguish a -1 burn from a +1 mint of that
+      *     single name. Not restated.
       *   - The product output's NFT leg (quantityOf(policyId,
-      *     expectedTokenName) === 1, 114) needs the uncomputable
-      *     token name (value-of-output-asset takes a name
-      *     operand); not restated.
+      *     expectedTokenName) === 1 inside the find predicate,
+      *     114): the expected name is computed, but the shipped
+      *     per-output probe addresses an output by compile-time
+      *     integer-literal index (value-of-output-asset
+      *     N policy name, transform.ml), and no spelling returns
+      *     the product output's index or iterates outputs with
+      *     (index, policy, name) probes, so the per-output
+      *     quantity cannot be probed where the source's find
+      *     checks it. Not restated.
       *   - Redeemer decode: the arms check constructor tags;
       *     payload arity beyond the bound fields is not
       *     re-asserted, so a malformed Destroy-with-payload would
@@ -101,23 +110,28 @@
       *     rejects it.
       *
       * Net acceptance relation (CBL-28): weaker than the source on
-      * the uniqueness, token-name binding, quantity, and
-      * product-NFT legs above — a create tx minting any quantity
-      * of any single name under the policy, without consuming a
-      * seed, passes where the source rejects it, and a
-      * Destroy-labelled +1 mint passes the burn census. Exact on
-      * redeemer arm selection, the NoTokensMinted direction, the
-      * exactly-one-token-name census in both arms, product-output
-      * existence at the spending script credential (find = at
-      * least one; the probe keys on the payment credential exactly
-      * as the source's credential equality, 110-115), the
-      * inline-datum requirement (the read probes fail closed on a
-      * hash-locked datum, restating MissingInlineDatum 126), the
-      * datum-tag match (124), and the creator signature taken from
-      * the product datum — order-independent by the source's own
-      * authorization note (118-120). Stronger only on the
-      * placeholder-unresolved corner (every arm rejects). Total on
-      * the spending validator (dropped subject; boundary decode,
+      * the uniqueness, product-NFT, and Destroy-quantity legs
+      * above — a create tx minting exactly (expectedTokenName, 1)
+      * without consuming a seed passes where the source rejects
+      * it (96); a product output at the spending credential
+      * without the NFT passes the output probes (114); and a
+      * Destroy-labelled +1 mint passes the burn census (154).
+      * Exact on redeemer arm selection, the NoTokensMinted
+      * direction, the exactly-one-token-name census in both arms,
+      * the minted (name, quantity) pair being (expectedTokenName,
+      * 1) in Create (106-107), product-output existence at the
+      * spending script credential (find = at least one; the probe
+      * keys on the payment credential exactly as the source's
+      * credential equality, 110-115), the inline-datum requirement
+      * (the read probes fail closed on a hash-locked datum,
+      * restating MissingInlineDatum 126), the datum-tag match
+      * (124), and the creator signature taken from the product
+      * datum — order-independent by the source's own
+      * authorization note (118-120). Stronger only on the Create
+      * arm's placeholder-unresolved corner (Create rejects
+      * everything; Destroy never touches the placeholder, is
+      * unaffected, and stays weaker on 154). Total on the
+      * spending validator (dropped subject; boundary decode,
       * LD-C3).
       *
        ENVIRONMENT DIVISION.
@@ -150,10 +164,19 @@
       *    Scratch: data-equals 1/0 probe.
        01 WS-SCRATCH.
           05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Expected token name (computeTokenName, 62-63, 99):
+      *    serialised seed bytes (PIC X(64), the
+      *    serialise_data_function_test target convention), the
+      *    blake2b digest (PIC X(32), CBL-22), and the minted
+      *    quantity probe result (106-107).
+       01 WS-EXPECTED-NAME.
+          05 WS-SEED-BYTES      PIC X(64).
+          05 WS-EXPECT-NAME     PIC X(32).
+          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
       *    Per-arm bind target (FC05 idiom): Create {tag,
-      *    seedUtxo}. CR-SEED is kept for shape — its only
-      *    consumers (the seed census and the token-name hash) are
-      *    recorded gaps (banner).
+      *    seedUtxo}. CR-SEED feeds the expected-token-name hash
+      *    (serialise leg); the seed-consumed census remains its
+      *    one recorded gap (banner gap 1).
        01 WS-BIND-CREATE.
           05 CR-TAG             USAGE DATA.
           05 CR-SEED            USAGE DATA.
@@ -215,9 +238,11 @@
       *       policy (102-105: get + single-entry match).
       *    3. That name must equal
       *       blake2b_256(serialiseData(seedUtxo)) (99, 106) and
-      *       its quantity must be 1 (107) — no serialise-data
-      *       spelling and no name enumeration (banner gaps 2-3).
-      *       Not restated.
+      *       its quantity must be 1 (107): the expected name is
+      *       computed (FUNCTION SERIALISE-DATA + CALL "blake2b")
+      *       and value-of-mint-asset must return 1 for it —
+      *       with step 2's census that conjunction is exactly
+      *       the single minted (name, quantity) pair.
       *    4. A product output exists at the spending script's
       *       credential (110-116; find = at least one).
       *    5. That output's inline datum tag matches the
@@ -233,6 +258,33 @@
                REJECT BECAUSE "NO TOKENS MINTED UNDER THIS POLICY"
            END-IF
            IF WS-ASSET-COUNT IS GREATER THAN 1
+               REJECT BECAUSE "MUST MINT EXACTLY ONE TOKEN"
+           END-IF
+      *
+      *    Expected token name (99: computeTokenName, inlined per
+      *    CBL-25 — no user-defined FUNCTIONs) and the minted
+      *    quantity leg (106-107): with the census pinning a
+      *    single minted name, value-of-mint-asset returning 1
+      *    for the computed name means the single minted
+      *    (name, quantity) pair is (expectedTokenName, 1).
+      *
+           MOVE FUNCTION SERIALISE-DATA(CR-SEED)
+              TO WS-SEED-BYTES
+           CALL "blake2b"
+              USING WS-SEED-BYTES
+                 RETURNING WS-EXPECT-NAME
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-EXPECT-NAME
+                 RETURNING WS-MINT-QTY
+      *    Quantity 0: the single minted name is not the expected
+      *    one (WrongTokenName, 106). Any other quantity but 1:
+      *    the name matches with the wrong quantity
+      *    (MustMintExactlyOneToken, 107 — the source reuses the
+      *    census literal).
+           IF WS-MINT-QTY IS EQUAL TO 0
+               REJECT BECAUSE "TOKEN NAME DOES NOT MATCH EXPECTED HASH"
+           END-IF
+           IF WS-MINT-QTY IS NOT EQUAL TO 1
                REJECT BECAUSE "MUST MINT EXACTLY ONE TOKEN"
            END-IF
       *
@@ -261,7 +313,7 @@
        VALIDATE-DESTROY.
       *
       *    Exactly one token name burned under this policy
-      *    (150-153); the -1 quantity leg (154) is banner gap 3.
+      *    (150-153); the -1 quantity leg (154) is banner gap 2.
       *
            INSPECT MINT-VALUE
                TALLYING WS-ASSET-COUNT FOR ANY ASSET
