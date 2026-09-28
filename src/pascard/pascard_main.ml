@@ -490,8 +490,12 @@ let cmd_check path ~family_diagnostic =
 
 let cmd_eval path ctx_args =
   match read_file path with Error msg -> prerr_endline msg; 2 | Ok _ -> (
-    let signers = ref ["ben"] and validity = ref 2000 in
-    let rec parse = function [] -> Ok () | "--tx-signer"::k::rest when String.length k > 0 -> signers:=!signers@[k]; parse rest
+    (* DEF-H-08: the ["ben"] default applies only when no --tx-signer was
+       given; the first --tx-signer replaces it (append must not leave the
+       default as a permanent signatory). *)
+    let signers = ref None and validity = ref 2000 in
+    let rec parse = function [] -> Ok () | "--tx-signer"::k::rest when String.length k > 0 ->
+        signers := Some ((Option.value !signers ~default:[]) @ [k]); parse rest
       | "--tx-validity-lower"::n::rest -> (match int_of_string_opt n with None->Error "pascard eval: --tx-validity-lower expects an integer" | Some v->validity:=v; parse rest)
       | "--tx-signer"::_ | "--tx-validity-lower"::_ -> Error "pascard eval: flag requires a value"
       | flag::_ -> Error (Printf.sprintf "pascard eval: unknown flag %S" flag) in
@@ -499,7 +503,9 @@ let cmd_eval path ctx_args =
       let out = Pascard.compile_file path in
       if Diagnostic.has_error out.diagnostics then (print_diagnostics out.diagnostics; 1)
       else match out.artifacts with None -> prerr_endline "pascard eval: compile failed"; 1 | Some arts -> (
-        let data = Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:!signers ~validity_lower:!validity ~output_addrs:[]
+        let data = Cabol_kernel.Sc_fixture.to_script_context_data
+            ~signatories:(Option.value !signers ~default:["ben"])
+            ~validity_lower:!validity ~output_addrs:[]
           (Cabol_kernel.Sc_fixture.Spending {tx_id="pascard-eval"; out_index=0; redeemer_int=0; deadline_posix_ms=1000; lovelace_have=100; lovelace_need=40; datum_beneficiary="ben"}) in
         let ev = Eval.evaluate_validator_with_data arts data in
         Printf.printf "eval: %s (fixture=teaching-spending)\n" (Eval.string_of_outcome ev);
@@ -512,6 +518,25 @@ let cmd_cost path =
     else match Pascard.pluc_costs (Option.get out.artifacts).uplc_text with
     | None -> prerr_endline "pascard cost: pluc not on PATH or evaluation failed"; 1
     | Some (cpu,mem) -> let arts = Option.get out.artifacts in Printf.printf "cost: cpu=%d mem=%d (mode=%s stamp=%s)\n" cpu mem (mode_label arts) (mode_stamp arts); 0)
+
+(** DEF-H-08: true when [flag] occurs in [args] at a flag position — i.e.
+    never as the value of a value-taking flag. Value-taking flags of both
+    compile grammars consume the token that follows them. *)
+let occurs_at_flag_position (flag : string) (args : string list) =
+  let takes_value = function
+    | "-o" | "--source" | "--out" | "--compact-out" | "--map" | "--fingerprint"
+    | "--blueprint" ->
+        true
+    | _ -> false
+  in
+  let rec loop expect_value = function
+    | [] -> false
+    | token :: rest ->
+        if expect_value then loop false rest
+        else if String.equal token flag then true
+        else loop (takes_value token) rest
+  in
+  loop false args
 
 (** Parse [compile FILE [-o OUT] [--source-map] [--cost-report] [--blueprint]]. *)
 let parse_compile_args (args : string list) :
@@ -661,7 +686,10 @@ let main () =
   | _ :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "cost" :: _ -> prerr_endline "Usage: pascard cost FILE.pascard"; 1
   | _ :: "compile" :: rest ->
-      if List.mem "--source" rest then
+      (* DEF-H-08: route the public profile by flag position — ["--source"]
+         must appear as a flag, never as another flag's value. Both compile
+         grammars' value-taking flags consume the following token. *)
+      if occurs_at_flag_position "--source" rest then
         (match parse_public_compile_args rest with
         | Error msg ->
             prerr_endline msg;

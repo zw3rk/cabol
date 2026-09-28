@@ -1062,6 +1062,65 @@ let test_v2_cli_matrix _ =
       assert_equal "pascard compile: duplicate --source-map\n"
         (result_stderr duplicate))
 
+(* DEF-H-08 (eval signers): the ["ben"] default applies only when no
+   --tx-signer is given; the first --tx-signer replaces it. The old append
+   left [ben] as a permanent signatory, making SignedBy(ben) wrongly accept
+   an alice-only transaction. *)
+let test_defect_r1_eval_signer_default_replaced _ =
+  let source_path = Filename.temp_file "pascard_eval_signer_" ".pascard" in
+  write_text source_path
+    "program EvalSigner;\nparams Context\npurpose spending\nbegin\n  require \
+     Context.Tx.SignedBy(ben);\n  accept\nend.\n";
+  Fun.protect ~finally:(fun () -> try Sys.remove source_path with _ -> ())
+    (fun () ->
+      (* Default untouched: ben is the signatory, SignedBy(ben) accepts. *)
+      assert_equal ~msg:"eval default signer accepts SignedBy(ben)" 0
+        (result_exit_code (cli_result [ "eval"; source_path ]));
+      (* First --tx-signer replaces the default: alice-only tx rejects. *)
+      let alice_only = cli_result [ "eval"; source_path; "--tx-signer"; "alice" ] in
+      assert_equal ~msg:"eval --tx-signer alice must not carry default ben" 1
+        (result_exit_code alice_only);
+      (* ben still works when named explicitly. *)
+      assert_equal ~msg:"eval --tx-signer ben accepts" 0
+        (result_exit_code (cli_result [ "eval"; source_path; "--tx-signer"; "ben" ])))
+
+(* DEF-H-08 (compile routing): ["--source"] dispatches the public profile only
+   at a flag position — a "--source" token consumed as another flag's value
+   must stay on the plain compile route. *)
+let test_defect_r1_compile_source_flag_position _ =
+  let source =
+    Filename.concat (v2_project_root ())
+      "examples/pascard/canonical_threshold_v2.pascard"
+  in
+  let cwd = Sys.getcwd () in
+  let stray_output = Filename.concat cwd "--source" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove stray_output with _ -> ())
+    (fun () ->
+      (* "-o --source" consumes the token as the output path value; the plain
+         route compiles to a file literally named "--source". The old
+         List.mem misrouted this to the public profile (unknown flag). *)
+      let result = cli_result [ "compile"; "-o"; "--source"; source ] in
+      assert_equal ~msg:"--source as -o value stays on the plain route" 0
+        (result_exit_code result);
+      assert_bool "plain route wrote the -o value output"
+        (Sys.file_exists stray_output));
+  (* A real public-profile invocation still routes through --source. *)
+  let out = Filename.temp_file "pascard_public_profile_" ".uplc" in
+  let map = out ^ ".map" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ out; map ])
+    (fun () ->
+      let public =
+        cli_result
+          [ "compile"; "--source"; source; "--out"; out; "--compact-out";
+            out ^ ".compact"; "--map"; map; "--fingerprint"; out ^ ".fp";
+            "--blueprint"; out ^ ".json"; "--family-diagnostic" ]
+      in
+      assert_equal ~msg:"public profile --source still routed" 0
+        (result_exit_code public))
+
 let () =
   run_test_tt_main
     ("threshold-v2" >:::
@@ -1081,4 +1140,8 @@ let () =
        "FC01 roundtrip and keyword fidelity" >:: test_roundtrip_fc01_and_keyword_fidelity;
        "v2 default and internal v1 purpose" >:: test_v2_default_and_v1_internal_purpose;
        "v2 size and cost envelopes" >:: test_v2_size_and_cost_envelopes;
-       "v2 CLI matrix" >:: test_v2_cli_matrix ])
+       "v2 CLI matrix" >:: test_v2_cli_matrix;
+       "DEF-H-08 eval signer default replaced"
+       >:: test_defect_r1_eval_signer_default_replaced;
+       "DEF-H-08 compile --source routes by flag position"
+       >:: test_defect_r1_compile_source_flag_position ])
