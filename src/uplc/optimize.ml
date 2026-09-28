@@ -740,7 +740,7 @@ let share_forced_builtins term =
   let counts = collect_forced_builtins term in
   let candidates = BuiltinMap.filter (fun fb_term count ->
     let w = term_weight fb_term in
-    (* (count-1)*(w-1) > 3 — the Apply+Lambda+defn overhead is 2+w nodes,
+    (* (count-1)*(w-1) > 2 + w — the Apply+Lambda+defn overhead is 2+w nodes,
        each of the count-1 additional references saves w-1 nodes *)
     (count - 1) * (w - 1) > 2 + w
   ) counts in
