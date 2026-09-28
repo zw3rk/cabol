@@ -318,3 +318,8 @@ val try_typed_residual :
 
 val try_compile :
   filename:string -> string -> Cabol_backend.Compile.compile_outcome option
+
+(* DEF-K-01 (defect packet 2026-09-27) test seam: unfold a finite acyclic
+   non-recursive helper DAG, or [None] when no helper admits unfolding. Used
+   by the lane regression tests to observe the spliced variables directly. *)
+val unfold_helper_dag : Checked.program -> Checked.program option

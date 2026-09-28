@@ -4113,10 +4113,18 @@ let test_surface_integer_overflow_is_located _ =
   (* Sanity: the same sources reject through the CLI entry without a
      Fatal error (compile_with_context covered above; explain shares
      the parse). A normal negative literal still parses (COLUMN guards
-     it separately; THRESHOLD accepts negatives by design). *)
-  (try ignore (Surface.compile "THRESHOLD -5.\nFACT payment(10).\n")
-     with Invalid_argument msg ->
-     assert_failure ("negative THRESHOLD must still parse: " ^ msg))
+     it separately). DEF-K-03 (defect packet 2026-09-27) tightened
+     THRESHOLD: a negative threshold is trivially true on-chain and is
+     now refused at parse time like COLUMN, where it used to be accepted
+     by design. *)
+  (match Surface.parse "THRESHOLD -5.\n" with
+  | Ok _ ->
+    assert_failure "negative THRESHOLD must be refused (DEF-K-03)"
+  | Error error ->
+    assert_bool "negative THRESHOLD refusal names non-negative"
+      (contains_substr
+         (String.lowercase_ascii (Surface.parse_error_message error))
+         "non-negative"))
 
 
 (** {1 W9 — surface residual NAF stand-in (FORBID directive)} *)

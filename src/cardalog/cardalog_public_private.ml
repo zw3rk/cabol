@@ -101,24 +101,42 @@ let node_source_map_locs (locs : Cabol_backend.Backend_input.source_map_locs) =
 
 let map_variable_origin ~name ~origin (program : Cabol_cps.Cps_ast.program) =
   let open Cabol_cps.Cps_ast in
-  let rec walk current = function
-    | TLocated (loc, term) -> TLocated (loc, walk (Some loc) term)
-    | TVar variable when variable = name ->
+  (* DEF-K-05 (defect packet 2026-09-27): the walk used to attribute every
+     textual occurrence of [name], including occurrences under an inner
+     TLet/TLetCont binder that re-binds the same identifier. Those uses belong
+     to the inner binder, so the walk tracks shadowing and stops attributing
+     below a re-binding (sourcemap attribution only). *)
+  let rec walk shadowed current = function
+    | TLocated (loc, term) -> TLocated (loc, walk shadowed (Some loc) term)
+    | TVar variable when variable = name && not shadowed ->
         (match origin current with
         | Some loc -> TLocated (loc, TVar variable)
         | None -> TVar variable)
     | (TVar _ | TValue _ | TError _) as term -> term
-    | TLet (v, value, body) -> TLet (v, walk current value, walk current body)
+    | TLet (v, value, body) ->
+        TLet
+          ( v,
+            walk shadowed current value,
+            walk (shadowed || String.equal v name) current body )
     | TLetCont (k, ps, body, rest) ->
-        TLetCont (k, ps, walk current body, walk current rest)
-    | TApp (fn, args) -> TApp (walk current fn, List.map (walk current) args)
-    | TContApp (k, args) -> TContApp (k, List.map (walk current) args)
-    | TIf (c, yes, no) -> TIf (walk current c, walk current yes, walk current no)
-    | TPrimApp (op, args, k) -> TPrimApp (op, List.map (walk current) args, k)
-    | TSelect (body, field) -> TSelect (walk current body, field)
-    | THalt term -> THalt (walk current term)
+        let body_shadowed =
+          shadowed || List.exists (fun p -> String.equal p name) ps
+        in
+        TLetCont (k, ps, walk body_shadowed current body, walk shadowed current rest)
+    | TApp (fn, args) ->
+        TApp (walk shadowed current fn, List.map (walk shadowed current) args)
+    | TContApp (k, args) ->
+        TContApp (k, List.map (walk shadowed current) args)
+    | TIf (c, yes, no) ->
+        TIf
+          (walk shadowed current c, walk shadowed current yes,
+           walk shadowed current no)
+    | TPrimApp (op, args, k) ->
+        TPrimApp (op, List.map (walk shadowed current) args, k)
+    | TSelect (body, field) -> TSelect (walk shadowed current body, field)
+    | THalt term -> THalt (walk shadowed current term)
   in
-  { program with body = walk None program.body }
+  { program with body = walk false None program.body }
 
 (** Exact installed-profile lowering for the line-oriented production cells.
     This remains private so the compatibility Surface interface does not grow.
@@ -166,8 +184,21 @@ let compile_cardano_program_public ~filename ~source ~output_file
       | Error e -> Error (e, line)
     in
     let build =
-      match cardano with
-      | [ (Always_accept, line) ] ->
+      (* DEF-K-04 (defect packet 2026-09-27): the public route used to match
+          the leg list in a FIXED source order, so FC02 with the signer line
+          first (or FC04 with the mint leg first) was refused as
+          CLOG-LC2-E-SHAPE even though the canonical route is
+          order-insensitive. Match legs by kind instead, and keep the exact
+          per-leg line attribution via the located leg. The arity guards keep
+          the old exact-shape behavior: FC00 is the sole leg, FC02 is exactly
+          message+signer, FC04 is exactly authority+mints_one. *)
+      let find_leg predicate =
+        List.find_map
+          (fun (leg, line) -> if predicate leg then Some (leg, line) else None)
+          cardano
+      in
+      match find_leg (function Always_accept -> true | _ -> false) with
+      | Some (Always_accept, line) when List.length cardano = 1 ->
           Some
             (
           let ( let* ) = Result.bind in
@@ -187,9 +218,15 @@ let compile_cardano_program_public ~filename ~source ~output_file
           Ok
             ("CardaLog-public-FC00", Cabol_kernel.Script_context.Spending,
              fragment, line))
-      | [ (Redeemer_message message, message_line);
-          (Signed_by signer, signer_line) ] ->
-          Some
+      | _ -> (
+          match
+            ( find_leg (function Redeemer_message _ -> true | _ -> false),
+              find_leg (function Signed_by _ -> true | _ -> false) )
+          with
+          | Some (Redeemer_message message, message_line),
+            Some (Signed_by signer, signer_line)
+            when List.length cardano = 2 ->
+              Some
             (
           let ( let* ) = Result.bind in
           let* signer_bytes =
@@ -231,9 +268,15 @@ let compile_cardano_program_public ~filename ~source ~output_file
           Ok
             ("CardaLog-public-FC02", Cabol_kernel.Script_context.Spending,
              fragment, message_line))
-      | [ (Authority (tx_id, index), authority_line);
-          (Mints_one, mint_line) ] ->
-          Some
+          | _ -> (
+              match
+                ( find_leg (function Authority _ -> true | _ -> false),
+                  find_leg (function Mints_one -> true | _ -> false) )
+              with
+              | (Some (Authority (tx_id, index), authority_line),
+                Some (Mints_one, mint_line))
+                when List.length cardano = 2 ->
+                  Some
             (
           let ( let* ) = Result.bind in
           let* scope =
@@ -262,7 +305,7 @@ let compile_cardano_program_public ~filename ~source ~output_file
           Ok
             ("CardaLog-public-FC04", Cabol_kernel.Script_context.Minting,
              fragment, authority_line))
-      | _ -> None
+              | _ -> None))
     in
     match build with
     | None -> None

@@ -138,6 +138,58 @@ let relcore_baseline_interface text =
     (not (contains_text ~needle:approved_relcore_max_outputs_label stripped));
   stripped
 
+(** WO-K approved interface delta (DEF-K-01, defect packet 2026-09-27): the
+    helper-DAG unfold seam exported through [family_ports.mli] so the lane
+    regression tests can observe spliced variables, plus the DEF-K-02
+    [unescape_line_string] helper on the line surface. The facade module
+    alias in [cardalog.mli] is stripped by exact text below. Strip exactly
+    these approved additions before comparing the pre-WO-K baseline digests;
+    do not replace the whole digests. *)
+(* As reprinted by [ocamlc -i]: the type is fully qualified and wrapped; the
+   trailing newline is part of the stripped addition. *)
+let approved_family_ports_unfold_val =
+  "val unfold_helper_dag :\n\
+  \  Cabol_cardalog.Checked.program -> Cabol_cardalog.Checked.program option\n"
+
+let approved_surface_unescape_val = "val unescape_line_string : string -> string\n"
+
+let approved_cardalog_mli_addition =
+  {|(** The typed family port portfolio. Exported (DEF-K-01, defect packet
+    2026-09-27) so the lane regression tests can observe the helper-DAG
+    unfold seam directly; its surface is fixed by [family_ports.mli]. *)
+module Family_ports : module type of Family_ports
+
+|}
+
+(* [cabol_cardalog.ml] needs no strip: the generated facade wrapper aliases
+   every public module (including Family_ports) at the baseline, so its
+   inferred interface is unchanged by the seam export. *)
+let wo_k_inferred_baseline_strip source_filename interface =
+  match source_filename with
+  | "family_ports.ml" ->
+      let stripped =
+        remove_once
+          ~lost_message:
+            "installed family_ports interface lost the approved unfold seam"
+          ~needle:approved_family_ports_unfold_val interface
+      in
+      assert_bool
+        "family_ports gained unfold-helper lines beyond the approved seam"
+        (not (contains_text ~needle:"val unfold_helper_dag" stripped));
+      stripped
+  | "surface.ml" ->
+      let stripped =
+        remove_once
+          ~lost_message:
+            "installed surface interface lost the approved unescape helper"
+          ~needle:approved_surface_unescape_val interface
+      in
+      assert_bool
+        "surface gained unescape lines beyond the approved helper"
+        (not (contains_text ~needle:"val unescape_line_string" stripped));
+      stripped
+  | _ -> interface
+
 let baseline_interfaces =
   [ ("bounded_auth_cps.mli", "64c5f2fc9a10c6d243e292539c4d6454");
     ("bounded_auth_plan.mli", "d9863f224156881010c892b8f16c81ee");
@@ -296,7 +348,7 @@ let test_complete_installed_cmi_interfaces _ =
       let baseline_interface =
         if String.equal source_filename "relcore.ml" then
           relcore_baseline_interface interface
-        else interface
+        else wo_k_inferred_baseline_strip source_filename interface
       in
       assert_equal ~msg:(source_filename ^ " inferred interface digest")
         expected_digest
@@ -354,6 +406,12 @@ let test_exact_public_api_delta _ =
       let baseline_text =
         if String.equal filename "cardalog_tooling.mli" then
           remove_once ~needle:approved_tooling_addition text
+        else if String.equal filename "cardalog.mli" then
+          remove_once
+            ~lost_message:
+              "installed cardalog interface lost the approved Family_ports \
+               seam"
+            ~needle:approved_cardalog_mli_addition text
         else text
       in
       assert_equal ~msg:(filename ^ " baseline interface digest")

@@ -3373,23 +3373,83 @@ let env_find name env =
   in
   loop env
 
-let subst_term env (term : Checked.term) =
-  match term.source with
-  | Syntax.Variable name -> (
-      match env_find name env with
-      | Some replacement -> replacement
-      | None -> term)
-  | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _
-  | Syntax.Compound _ ->
-      term
+(* DEF-K-01 (defect packet 2026-09-27): the helper-DAG inliner used to splice
+   helper bodies without alpha-renaming. Two calls of one helper then shared
+   the same body-local (existential) names, a caller variable colliding with a
+   helper local was captured, and substitution skipped Compound arguments so
+   head variables nested inside compounds survived free. Splices now freshen
+   every helper-local, per splice, to a name containing '#' — a character the
+   CardaLog lexer never produces in an identifier, so a freshened local can
+   never collide with a caller variable or with another splice's local — and
+   substitution recurses into compound arguments. Head parameters are still
+   substituted with the caller's argument terms ([env]). *)
+
+let syntax_term_vars acc (term : Syntax.term) =
+  let rec walk acc = function
+    | Syntax.Variable name -> name :: acc
+    | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ -> acc
+    | Syntax.Compound { arguments; _ } ->
+        List.fold_left
+          (fun acc (arg : Syntax.term Syntax.located) -> walk acc arg.node)
+          acc arguments
+  in
+  walk acc term
+
+let checked_term_vars acc (term : Checked.term) =
+  syntax_term_vars acc term.source
+
+let aggregate_terms = function
+  | None -> []
+  | Some (Checked.Count c) -> [ c.result ]
+  | Some (Checked.Sum s) -> [ s.value; s.result ]
+
+let comparison_terms = function
+  | None -> []
+  | Some (c : Checked.comparison) -> [ c.left; c.right ]
+
+let goal_terms (goal : Checked.goal) =
+  goal.atom.arguments
+  @ aggregate_terms goal.aggregate
+  @ comparison_terms goal.comparison
+
+let rule_vars (rule : Checked.rule) =
+  sorted_unique
+    (List.fold_left checked_term_vars []
+       (rule.head.arguments @ List.concat_map goal_terms rule.body))
+
+let subst_term ~(env : (string * Checked.term) list)
+    ~(fresh : (string * string) list) (term : Checked.term) =
+  let rec walk_syntax (sterm : Syntax.term) =
+    match sterm with
+    | Syntax.Variable name -> (
+        match env_find name env with
+        | Some replacement -> replacement.source
+        | None -> (
+            match List.assoc_opt name fresh with
+            | Some fresh_name -> Syntax.Variable fresh_name
+            | None -> sterm))
+    | Syntax.Compound { name; arguments } ->
+        Syntax.Compound
+          {
+            name;
+            arguments =
+              List.map
+                (fun (arg : Syntax.term Syntax.located) ->
+                  { arg with node = walk_syntax arg.node })
+                arguments;
+          }
+    | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ ->
+        sterm
+  in
+  { term with source = walk_syntax term.source }
 
 let located_term (term : Checked.term) : Syntax.term Syntax.located =
   { Syntax.node = term.source; span = term.span }
 
-let subst_aggregate env = function
+let subst_aggregate ~env ~fresh = function
   | None -> None
   | Some (Checked.Count c) ->
-      let result = subst_term env c.result in
+      let result = subst_term ~env ~fresh c.result in
       Some
         (Checked.Count
            {
@@ -3402,8 +3462,8 @@ let subst_aggregate env = function
                | other -> other);
            })
   | Some (Checked.Sum s) ->
-      let value = subst_term env s.value in
-      let result = subst_term env s.result in
+      let value = subst_term ~env ~fresh s.value in
+      let result = subst_term ~env ~fresh s.result in
       Some
         (Checked.Sum
            {
@@ -3422,11 +3482,11 @@ let subst_aggregate env = function
                | other -> other);
            })
 
-let subst_comparison env = function
+let subst_comparison ~env ~fresh = function
   | None -> None
   | Some (c : Checked.comparison) ->
-      let left = subst_term env c.left in
-      let right = subst_term env c.right in
+      let left = subst_term ~env ~fresh c.left in
+      let right = subst_term ~env ~fresh c.right in
       Some
         {
           c with
@@ -3440,8 +3500,8 @@ let subst_comparison env = function
             };
         }
 
-let subst_atom env (atom : Checked.atom) =
-  let arguments = List.map (subst_term env) atom.arguments in
+let subst_atom ~env ~fresh (atom : Checked.atom) =
+  let arguments = List.map (subst_term ~env ~fresh) atom.arguments in
   {
     atom with
     arguments;
@@ -3449,8 +3509,17 @@ let subst_atom env (atom : Checked.atom) =
       { atom.source with arguments = List.map located_term arguments };
   }
 
-let subst_goal env (goal : Checked.goal) =
-  let atom = subst_atom env goal.atom in
+(* Helper-body goals keep the binding states computed inside the helper, so a
+   freshened local must be renamed in those states too — otherwise the port
+   matchers would see binding states naming a variable that no longer occurs
+   in the spliced goal. *)
+let rename_binding_state ~fresh names =
+  List.map
+    (fun name -> Option.value (List.assoc_opt name fresh) ~default:name)
+    names
+
+let subst_goal ~env ~fresh (goal : Checked.goal) =
+  let atom = subst_atom ~env ~fresh goal.atom in
   {
     goal with
     atom;
@@ -3459,8 +3528,10 @@ let subst_goal env (goal : Checked.goal) =
         goal.source with
         atom = { Syntax.node = atom.source; span = atom.span };
       };
-    aggregate = subst_aggregate env goal.aggregate;
-    comparison = subst_comparison env goal.comparison;
+    aggregate = subst_aggregate ~env ~fresh goal.aggregate;
+    comparison = subst_comparison ~env ~fresh goal.comparison;
+    binding_before = rename_binding_state ~fresh goal.binding_before;
+    binding_after = rename_binding_state ~fresh goal.binding_after;
   }
 
 let env_of_helper_call (helper : Checked.rule) (call : Checked.atom) =
@@ -3494,20 +3565,54 @@ let uses_as_relation pred (goal : Checked.goal) =
   | Some _ when String.equal goal.atom.predicate pred -> true
   | _ -> false
 
-let splice_helper ~helper body =
+let splice_helper ~helper ~rule body =
   let helper_name = head_name helper in
-  let rec loop acc saw = function
+  let helper_head_names =
+    List.filter_map
+      (fun (arg : Checked.term) ->
+        match arg.source with
+        | Syntax.Variable name -> Some name
+        | _ -> None)
+      helper.head.arguments
+  in
+  (* Body-local (existential) variables of the helper: everything the helper
+     mentions that is not one of its head parameters. These are the names a
+     splice must freshen so two calls of one helper never share locals and a
+     caller variable can never capture a spliced local. *)
+  let helper_local_names =
+    List.filter
+      (fun name -> not (List.mem name helper_head_names))
+      (rule_vars helper)
+  in
+  (* Names a freshened local must avoid: every caller variable (head and body)
+     plus every helper variable, plus fresh names already minted for earlier
+     splices of this helper into the same rule. *)
+  let taken0 = rule_vars rule @ rule_vars helper in
+  let fresh_local taken name =
+    let rec loop k =
+      let candidate = Printf.sprintf "%s#%d" name k in
+      if List.mem candidate taken then loop (k + 1) else candidate
+    in
+    loop 1
+  in
+  let rec loop acc taken saw = function
     | [] -> if saw then Some (List.rev acc) else None
     | goal :: rest when plain_atom_call helper_name goal -> (
         match env_of_helper_call helper goal.atom with
         | None -> None
         | Some env ->
-            let inlined = List.map (subst_goal env) helper.body in
-            loop (List.rev_append inlined acc) true rest)
+            let fresh =
+              List.map
+                (fun name -> (name, fresh_local taken name))
+                helper_local_names
+            in
+            let taken = List.map snd fresh @ taken in
+            let inlined = List.map (subst_goal ~env ~fresh) helper.body in
+            loop (List.rev_append inlined acc) taken true rest)
     | goal :: _rest when uses_as_relation helper_name goal -> None
-    | goal :: rest -> loop (goal :: acc) saw rest
+    | goal :: rest -> loop (goal :: acc) taken saw rest
   in
-  loop [] false body
+  loop [] taken0 false body
 
 let unfold_helper_into_callers (checked : Checked.program)
     (helper : Checked.rule) =
@@ -3527,7 +3632,7 @@ let unfold_helper_into_callers (checked : Checked.program)
         | Checked.Rule rule ->
             if List.exists (uses_as_relation helper_name) rule.body then None
             else if List.exists (plain_atom_call helper_name) rule.body then (
-              match splice_helper ~helper rule.body with
+              match splice_helper ~helper ~rule rule.body with
               | None -> None
               | Some body ->
                   let rule = { rule with body } in

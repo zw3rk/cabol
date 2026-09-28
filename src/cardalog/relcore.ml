@@ -2226,7 +2226,11 @@ let parse_pluc_cost (line : string) : pluc_cost =
         let start = !j in
         while !j < len && line.[!j] >= '0' && line.[!j] <= '9' do incr j done;
         if !j > start then
-          Some (int_of_string (String.sub line start (!j - start)))
+          (* DEF-K-05 (defect packet 2026-09-27): the digit run comes from
+             pluc output; a corrupted or adversarially long run used to raise
+             Failure from int_of_string. Parse it defensively — an
+             out-of-range cost reads as missing cost data, not a crash. *)
+          int_of_string_opt (String.sub line start (!j - start))
         else None
       end
       else scan (i + 1)
