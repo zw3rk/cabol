@@ -130,6 +130,28 @@ let test_i02_record_nonnegative_literal_still_compiles _ =
   assert_compiles "record-route literal deadline >= 0 still compiles"
     i02_record_positive_deadline
 
+(* ------------------------------------------------------------------ *)
+(* DEF-I-03 — parse_pluc_cost read the digit run after "cpu:" / "mem:"
+   with an unguarded int_of_string, so a >=19-digit cost field raised
+   Failure out of a function whose documented contract is "None when the
+   line does not match". It now falls back to None. *)
+
+let test_i03_overflow_cost_field_is_none _ =
+  let costs = Residual.parse_pluc_cost "({cpu: 99999999999999999999 | mem: 200})" in
+  assert_equal None costs.Residual.cpu
+    ~msg:"overflowing cpu field must parse as None, not raise"
+    ~printer:(function None -> "None" | Some n -> "Some " ^ string_of_int n);
+  assert_equal (Some 200) costs.Residual.mem
+    ~msg:"the mem field must still parse"
+    ~printer:(function None -> "None" | Some n -> "Some " ^ string_of_int n)
+
+let test_i03_normal_cost_line_still_parses _ =
+  let costs = Residual.parse_pluc_cost "({cpu: 16100 | mem: 200})" in
+  assert_equal (Some 16100) costs.Residual.cpu
+    ~printer:(function None -> "None" | Some n -> "Some " ^ string_of_int n);
+  assert_equal (Some 200) costs.Residual.mem
+    ~printer:(function None -> "None" | Some n -> "Some " ^ string_of_int n)
+
 let suite =
   "woi_remediation"
   >::: [ "DEF-I-01: typo'd REMQIRE is a located error, not a dropped line"
@@ -145,6 +167,10 @@ let suite =
          "DEF-I-02: non-negative thresholds still compile"
          >:: test_i02_nonnegative_literals_still_compile;
          "DEF-I-02: record route literal deadline >= 0 still compiles"
-         >:: test_i02_record_nonnegative_literal_still_compiles ]
+         >:: test_i02_record_nonnegative_literal_still_compiles;
+         "DEF-I-03: overflowing pluc cost field parses as None, not raises"
+         >:: test_i03_overflow_cost_field_is_none;
+         "DEF-I-03: normal pluc cost line still parses"
+         >:: test_i03_normal_cost_line_still_parses ]
 
 let () = run_test_tt_main suite

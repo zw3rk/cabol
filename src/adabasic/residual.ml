@@ -1279,7 +1279,10 @@ let parse_pluc_cost (line : string) : pluc_cost =
         while !j < len && (line.[!j] = ' ' || line.[!j] = '\t') do incr j done;
         let start = !j in
         while !j < len && line.[!j] >= '0' && line.[!j] <= '9' do incr j done;
-        if !j > start then Some (int_of_string (String.sub line start (!j - start)))
+        (* DEF-I-03: a >=19-digit pluc cost field overflows OCaml's int and
+           [int_of_string] would raise [Failure], escaping the documented
+           [pluc_cost] contract (None = unparsable, never an exception). *)
+        if !j > start then int_of_string_opt (String.sub line start (!j - start))
         else None
       end
       else scan (i + 1)
