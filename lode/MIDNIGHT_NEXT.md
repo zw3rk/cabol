@@ -264,6 +264,39 @@ Ordered by dependency and evidence risk:
    emitter-unsupported, external-tool, stale-artifact, comparison. CLI/LSP/
    manifests/replay/properties must assert structured fields without scraping
    prose.
+
+   **2026-09-29 progress (RESOLVED — MZK-N):** row-per-failure-class
+   inventory (`src/midnight/failure_surface_inventory.ml`, OUnit-pinned
+   closure) across 9 surfaces / 23 rows, closed over 10 commits
+   (`2d732d6a4` … `825564517`). 14 rows PIN-ADDED this round (30 failure
+   pins across diagnostics/CLI/toolchain/IR codes, replay
+   file/bundle/shape/identity/map, proof-tool lifecycle, serializer
+   candidate inputs, IR-source promotion statuses, all 15 comparison
+   terminal-state rows, runner output-shape + lifecycle codes,
+   serializer/text/strategy/emitter gating, wire-validation codes); 7
+   rows COVERED pre-existing; undrivable codes recorded with reachability
+   proofs (exhaustive-match fallthroughs, classification-table-only rows,
+   fingerprint-gated map paths). The only 2 GAPs are out-of-ACL with
+   controller prescriptions: **G1** CLI pre-check tokens
+   (`MIDNIGHT-OUTPUT-001`/`MIDNIGHT-SERIALIZER-PIN-001`/
+   `MIDNIGHT-SUMMARY-001` — add a CLI integration test asserting exit 1 +
+   token, `src/cabol.ml`), **G2** parse errors (carry `[diagnostic_code]`
+   into `Parse.print_error` + CLI test), **G3** LSP `errors[]` leg (extend
+   `compile_error_json` with structured code/file/line/column; stops two
+   prose-scraping tests). G4 property legs and G5 dispatch scripts
+   audited NONE-FOUND (already structured / nonexistent); G6 Makefile/CI
+   wiring of `midnight_unlowered_guard.sh` prescribed (one make target +
+   one CI step). G1–G3 + G6 are controller closeout items. Open-question
+   dispositions (controller): family-row guard-only coverage for unlisted
+   defensive fallthroughs ACCEPTED; `MIDNIGHT-SUMMARY-001` folded into G1;
+   classification-table-only entries KEPT as documented-never-constructed;
+   real-tool pin via contract calls SUFFICIENT (fail-closed by design
+   pending audited runner evidence). Gate: two suite runs 669 tried / 0
+   errors / 0 failures; the pre-existing group-22 lifecycle test timed
+   out under host load 120–265 (observed progressing, poll-sleep bound)
+   and was preserved INCONCLUSIVE per resource-control law; controller
+   rerun after contention dropped (load ~35–60): **OK in 1290s, exit 0**
+   — gate fully green. Report: `implementer/midnight-r5/REPORT.md`.
 2. **MZK-O:** inventory every remaining lowerer shape (maps, bounded dynamic
    loops, dynamic string/table/search, branch/state merges, private control
    flow, nested exits) and implement, v1-reject, or defer behind a named
