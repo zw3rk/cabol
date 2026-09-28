@@ -1015,9 +1015,6 @@ let parse_legacy_compile_args (args : string list) :
   let missing_value flag =
     Error (Printf.sprintf "karda compile: %s requires an argument" flag)
   in
-  (* Same guard the newer parsers apply: a flag-looking token is a missing
-     value, not a path (DEF-J-04: the legacy [-o] used to swallow it). *)
-  let is_flag value = String.length value > 0 && value.[0] = '-' in
   let parse_mode value =
     match String.lowercase_ascii value with
     | "residual" -> Ok (Some Cabol_backend.Backend_artifacts.Residual)
@@ -1054,8 +1051,7 @@ let parse_legacy_compile_args (args : string list) :
                          "karda compile: --beneficiary, --minimum, and --deadline \
                           must be supplied together")))
     | "-o" :: out_path :: rest ->
-        if is_flag out_path then missing_value "-o"
-        else if out <> None then Error "karda compile: duplicate -o"
+        if out <> None then Error "karda compile: duplicate -o"
         else loop path (Some out_path) map_output beneficiary minimum deadline mode rest
     | "-o" :: [] -> Error "karda compile: -o requires an argument"
     | "--map-output" :: [] -> missing_value "--map-output"
