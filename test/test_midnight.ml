@@ -65110,6 +65110,86 @@ let test_midnight_replay_schema_freeze_generated_replay _ =
   assert_equal ~msg:"freeze generated replay has no errors" [] row.errors;
   assert_equal ~msg:"freeze generated replay status" "valid" row.status
 
+(* MZK-O (S6 §2) inventory: every remaining lowerer/emitter shape has
+   exactly one closed classification; zero shapes classified unknown. *)
+let test_midnight_lowerer_shape_inventory_closed _ =
+  let module Inventory = Cabol_midnight.Lowerer_shape_inventory in
+  let entries = Inventory.entries in
+  assert_bool "inventory is non-empty" (entries <> []);
+  let ids = List.map (fun (entry : Inventory.entry) -> entry.id) entries in
+  assert_equal ~msg:"inventory ids unique"
+    (List.sort_uniq String.compare ids)
+    (List.sort String.compare ids);
+  List.iter
+    (fun (entry : Inventory.entry) ->
+      assert_bool
+        ("inventory " ^ entry.id ^ " has a family")
+        (String.trim entry.family <> "");
+      assert_bool
+        ("inventory " ^ entry.id ^ " has a construct")
+        (String.trim entry.construct <> "");
+      assert_bool
+        ("inventory " ^ entry.id ^ " has a code or token")
+        (String.trim entry.code_or_token <> "");
+      assert_bool
+        ("inventory " ^ entry.id ^ " has evidence")
+        (String.trim entry.evidence <> "");
+      let action_name =
+        match entry.action with
+        | Inventory.Implement_now -> "implement-now"
+        | Inventory.V1_reject -> "v1-reject"
+        | Inventory.Defer_named -> "defer-named"
+        | Inventory.Replace_named -> "replace-named"
+        | Inventory.Prove_unreachable -> "prove-unreachable"
+      in
+      assert_bool
+        ("inventory " ^ entry.id ^ " is never unknown")
+        (not (String.equal action_name "unknown"));
+      (match entry.action with
+      | Inventory.V1_reject | Inventory.Defer_named ->
+          assert_bool
+            ("inventory " ^ entry.id ^ " pins a diagnostic code")
+            (let code = entry.code_or_token in
+             String.starts_with ~prefix:"MIDNIGHT-" code)
+      | Inventory.Replace_named ->
+          assert_bool
+            ("inventory " ^ entry.id ^ " pins a fixed token")
+            (let token = entry.code_or_token in
+             (not (String.contains token '<'))
+             && not (String.contains token '>')
+             && not (String.contains token ':'))
+      | Inventory.Implement_now | Inventory.Prove_unreachable -> ());
+      match entry.behavior with
+      | Inventory.Silent_fallback generic | Inventory.Defensive_branch generic
+        ->
+          assert_bool
+            ("inventory " ^ entry.id ^ " names its generic string")
+            (String.trim generic <> ""))
+    entries;
+  (* The five Item-2 sites are all inventoried. *)
+  List.iter
+    (fun id ->
+      assert_bool
+        ("inventory covers " ^ id)
+        (Option.is_some (Inventory.find id)))
+    [
+      "SITE-1-draft-op";
+      "SITE-2-draft-expr-kind";
+      "SITE-3-wire-opcode";
+      "SITE-4-encoder-opcode";
+      "SITE-5-emit-payload-kind";
+    ];
+  assert_equal ~msg:"S1 is v1-reject"
+    (Some Inventory.V1_reject)
+    (Option.map
+       (fun (entry : Inventory.entry) -> entry.action)
+       (Inventory.find "S1-unknown-reference"));
+  assert_equal ~msg:"S2 is defer-named"
+    (Some Inventory.Defer_named)
+    (Option.map
+       (fun (entry : Inventory.entry) -> entry.action)
+       (Inventory.find "S2-dynamic-loop-temps"))
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -65169,6 +65249,12 @@ let midnight_replay_schema_freeze_tests =
     >:: test_midnight_replay_schema_freeze_generated_replay;
   ]
 
+let midnight_lowerer_shape_inventory_tests =
+  [
+    "MZK-O lowerer/emitter shape inventory is closed"
+    >:: test_midnight_lowerer_shape_inventory_closed;
+  ]
+
 let suite =
   "Midnight backend"
   >::: [
@@ -65176,6 +65262,8 @@ let suite =
          "defect remediation packet 2026-09-27 (WO-E2)" >::: defect_remediation_e2_tests;
          "replay/verifier schema freeze (MZK-J-01)"
          >::: midnight_replay_schema_freeze_tests;
+         "lowerer/emitter shape inventory (MZK-O)"
+         >::: midnight_lowerer_shape_inventory_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"

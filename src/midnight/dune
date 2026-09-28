@@ -21,6 +21,7 @@
   backend
   input_adapter
   replay_file
+  lowerer_shape_inventory
   cli_summary))
 
 ; M51/M52: fake-tool lifecycle constructors and shared fake official-tool
