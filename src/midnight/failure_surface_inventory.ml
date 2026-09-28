@@ -375,30 +375,38 @@ let entries =
          text-promotion gating, availability";
       codes =
         [
-          "official-proof-tool-missing-input";
-          "official-proof-tool-empty-input";
-          "official-proof-tool-missing-or-empty-input";
-          "official-proof-tool-input-preflight-failed";
+          "official-proof-tool-missing-input:<path>";
+          "official-proof-tool-empty-input:<path>";
+          "official-proof-tool-missing-or-empty-input (classification-table only; never constructed)";
+          "delegated-official-proof-tool-input-preflight-failed (generationStrategy)";
           "official-proof-tool-invocation-failed";
-          "official-proof-tool-output-validation-failed";
+          "delegated-official-proof-tool-output-validation-failed (generationStrategy)";
           "official-proof-tool-version-probe-empty-output";
-          "official-proof-tool-invalid-contract-pin";
+          "delegated-official-proof-tool-invalid-contract-pin (generationStrategy)";
           "official-proof-tool-contract-pin-not-verified";
           "official-proof-tool-official-text-not-promoted";
-          "official-proof-tool-unavailable-after-text-promotion";
+          "delegated-official-proof-tool-unavailable-after-text-promotion (generationStrategy)";
           "official-proof-tool-not-configured";
           "official-proof-tool-unavailable";
         ];
       json_path =
-        "contract.proof-artifacts.json machineStatus (phase/code/status) + \
-         machineDiagnostics[] + lifecycle status fields";
+        "lifecycle{status/generationStrategy/failures[]} + \
+         contract.proof-artifacts.json machineStatus (phase/code/status)";
       status = Pin_added;
-      pin = Some "mzk-n proof-tool lifecycle pins";
+      pin =
+        Some
+          "mzk-n proof-tool lifecycle + probe/invoke + not-promoted (1c) + \
+           strategies (1h)";
       gap_owner = None;
       evidence =
-        "Same machine path as lifecycle-core; the listed codes had zero \
-         pins. Pin set drives each via the fake-tool harness; undrivable \
-         codes named in report.";
+        "R5-Item-1 correction: the four preflight/invalid/output/ \
+         unavailable codes exist only with the delegated- prefix as \
+         generationStrategy values (backend.ml:5949/5975/5999/6224); \
+         missing-or-empty-input appears only in the \
+         proof_runner_prefixed_failure_kinds classification table \
+         (backend.ml:13063) and is never constructed. All reachable \
+         codes + strategies pinned by JSON path (1c lifecycle legs; \
+         1h strategy legs).";
     };
     {
       id = "proof-setup-serializer";
@@ -408,30 +416,42 @@ let entries =
          validation command, version probes";
       codes =
         [
-          "official-serializer-candidate-input-validation-failed";
-          "official-serializer-candidate-inputs-invalid";
-          "official-serializer-invocation-failed";
-          "official-serializer-missing-output";
-          "official-serializer-empty-output";
+          "fake-official-serializer-candidate-input-validation-failed (defensive, undrivable)";
+          "fake-official-serializer-candidate-inputs-invalid";
+          "fake-official-serializer-invocation-failed (defensive, undrivable)";
+          "fake-official-serializer-missing-output:<path>";
+          "fake-official-serializer-empty-output:<path>";
           "official-serializer-pin-not-verified";
-          "official-serializer-validation-command-failed";
-          "official-serializer-validation-command-nonzero-exit";
-          "official-serializer-version-probe-empty-output";
-          "official-serializer-version-probe-failed";
-          "official-serializer-version-probe-nonzero-exit";
+          "fake-official-serializer-validation-command-failed (defensive, undrivable)";
+          "fake-official-serializer-validation-command-nonzero-exit";
+          "fake-official-serializer-version-probe-empty-output";
+          "fake-official-serializer-version-probe-failed (defensive, undrivable)";
+          "fake-official-serializer-version-probe-nonzero-exit";
+          "fake-official-serializer-version-incompatible";
           "official-serializer-tool-unavailable";
         ];
       json_path =
-        "official-direct proof-artifact machine fields + \
-         serializerContractStatus/toolVersionProbeStatus";
+        "manifest officialDirectSerializerToolContract{} + \
+         fakeSerializerLifecycle{status/failures[]/versionProbeStatus/invocationStatus} \
+         + candidateInputValidationStatus + blockers[]";
       status = Pin_added;
-      pin = Some "mzk-n serializer lifecycle pins";
+      pin =
+        Some
+          "mzk-n serializer text gating + blocked candidates + fake-lifecycle \
+           cases (pre-existing nonzero/incompatible/missing/empty/tool pins)";
       gap_owner = None;
       evidence =
-        "Stale-output + pin-validation neighbors already pinned via fake \
-         serializer (line ~21656); the listed codes had zero pins. Pin \
-         set drives each via the fake-serializer harness; undrivable \
-         codes named in report.";
+        "R5-Item-1 correction: the harness constructs fake- prefixed \
+         codes (backend.ml:3700-3786), not the unprefixed spellings \
+         first listed. Pinned: version-probe-nonzero-exit, \
+         version-incompatible, invocation-nonzero-exit, missing-output, \
+         empty-output, validation-command-nonzero-exit (pre-existing \
+         fake-lifecycle cases); version-probe-empty-output + \
+         candidate-inputs-invalid + pin-not-verified (R5 1h). The \
+         four bare -failed codes sit behind exhaustive-match \
+         fallthrough arms (| _ ->) whose enumerated statuses cover \
+         every value the status computation produces; no public \
+         entry point reaches them (undrivable, see REPORT).";
     };
     {
       id = "proof-generation-lifecycle-core";
@@ -482,12 +502,15 @@ let entries =
       json_path =
         "replay/proof artifact machine fields + verification outputs";
       status = Pin_added;
-      pin = Some "mzk-n runner output pins";
+      pin = Some "mzk-n runner output shapes + runner lifecycle (1g)";
       gap_owner = None;
       evidence =
-        "Machine path via runner output validators + machine rows; zero \
-         pins. Pin set drives each via crafted runner outputs; undrivable \
-         codes named in report.";
+        "All 15 pinned by JSON path in R5 1g: 10 output-shape codes \
+         via proof_output_validation_json (status + failures[]), 5 \
+         lifecycle codes via official_proof_runner_contract_result \
+         (status + failures[] + invoked flags). Digest-unavailable \
+         needs an unfingerprinted boundary kind (value-validation \
+         fallthrough [] + fingerprint None).";
     };
     {
       id = "verifier-reject";
@@ -559,7 +582,7 @@ let entries =
         "emitter JSON blockers[] + ir_source_ready=false + \
          candidateBlockedCircuitCount";
       status = Pin_added;
-      pin = Some "mzk-n emitter blocker guard pin";
+      pin = Some "mzk-n emitter blocker guard (1h)";
       gap_owner = None;
       evidence =
         "Reachably-triggered members (uint-arithmetic, branch-arm, \
@@ -568,9 +591,14 @@ let entries =
          includes-call, ...) already pinned individually 1-9x each. The \
          remainder are defensive fallthroughs (| None -> Error, \
          match-fallthrough) on shapes upstream validation precludes; no \
-         public entry point produces them. Pin: corpus sweep asserting \
-         every emitted blocker is a stable token resolving through \
-         ready=false + counts (no prose, no unknown token).";
+         public entry point produces them. R5 1h guard sweeps 11 \
+         corpus programs (9 goldens + map-lookup + bulletin inline): \
+         every emitted blocker is a whitespace-free stable token under \
+         a known family prefix (official-irsource/wire/return/ \
+         public-input/vector/ledger/witness-); row Ready=false iff \
+         blockers non-empty; internalShapeReady tracks Ready; \
+         candidateBlocked/Ready/Circuit + ir-source ready counts \
+         resolve to the row flags.";
     };
     {
       id = "emitter-text-promotion";
@@ -582,20 +610,28 @@ let entries =
         [
           "official-text-candidate-not-ready";
           "official-text-ast-not-ready";
-          "official-text-not-promoted";
-          "official-text-promotion-failed";
+          "not-run-official-text-not-promoted (status; contains official-text-not-promoted)";
+          "official-text-promotion-failed (status + invocationStatus)";
           "official-proof-tool-official-text-not-promoted";
         ];
       json_path =
-        "promotion lifecycle statuses + proof-tool blockers + \
-         not-run-official-text-not-promoted";
+        "readiness{status/blockers[]} + serializer \
+         contract{status/invocationStatus} + proof-tool lifecycle \
+         {status/failures[]} + proof-artifacts machineStatus";
       status = Pin_added;
-      pin = Some "mzk-n text promotion pins";
+      pin =
+        Some
+          "mzk-n serializer text gating (candidate/ast/promotion-failed) + \
+           proof-tool not-promoted (1c)";
       gap_owner = None;
       evidence =
-        "Constructed backend.ml:4799/4827/5925/5932/15582/15585; zero \
-         pins. Pin set drives each via promotion-gated lifecycle configs; \
-         undrivable codes named in report.";
+        "Constructed backend.ml:4799/4827 (serializer status), \
+         5925/5932 (proof-tool not-run + failure), 15582/15585 \
+         (readiness blockers). All five pinned by JSON path in R5 \
+         (1c not-promoted pair; 1h candidate/ast/promotion-failed). \
+         official-text-not-promoted has no standalone construction \
+         site; it is pinned as the status substring \
+         not-run-official-text-not-promoted.";
     };
     {
       id = "external-tool-discovery-probe";
@@ -698,16 +734,16 @@ let entries =
          comparisonResult/comparisonKind/machineDiagnostics[] \
          (phase=comparison, code, location digests) + summary counts";
       status = Pin_added;
-      pin = Some "mzk-n comparison state pins";
+      pin = Some "mzk-n comparison terminal states (1f)";
       gap_owner = None;
       evidence =
         "Machine path comparison_machine_diagnostics maps every terminal \
-         state to a code (comparison.ml:536). Previously pinned: \
-         BYTE-MISMATCH 3x, MANAGED-ZKIR-REFERENCE-MISSING 2x, \
-         MANAGED-RUNTIME-REFERENCE-MISSING 1x; the other 12 codes + \
-         skipped-ineligible state had zero pins. Pin set renders each \
-         terminal state via Direct_zkir_comparison.render and asserts \
-         state + code + location by JSON path.";
+         state to a code (comparison.ml:536). Previously pinned via \
+         render: BYTE-MISMATCH 3x, MANAGED-ZKIR-REFERENCE-MISSING 2x, \
+         MANAGED-RUNTIME-REFERENCE-MISSING 1x. R5 1f pins all 15 \
+         (state,result)->code rows + the 2 quiet success pairs by \
+         JSON path (target/backendMode/phase/layer/code/location/ \
+         redactionStatus/humanMessage).";
     };
     {
       id = "comparison-summary-counts";

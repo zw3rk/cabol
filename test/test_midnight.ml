@@ -68200,6 +68200,421 @@ END CONTRACT VECTOR-REPLAY-VALIDATION.
   assert_bool "empty proof output records invocation"
     empty.Cabol_midnight.Backend.proof_runner_invoked
 
+
+let test_midnight_mzk_n_serializer_text_gating _ =
+  (* Readiness blockers: candidate + AST not ready. *)
+  let unready =
+    Cabol_midnight.Backend.official_direct_backend_readiness_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir (`Assoc [])
+  in
+  assert_json_string_path "readiness unready status" [ "status" ]
+    "blocked-before-official-text-candidate" unready;
+  assert_json_string_list_contains_path
+    "readiness candidate blocker"
+    [ "blockers" ] "official-text-candidate-not-ready" unready;
+  assert_json_string_list_contains_path "readiness ast blocker" [ "blockers" ]
+    "official-text-ast-not-ready" unready;
+  let ready_text =
+    `Assoc
+      [
+        ("officialTextCandidateEmitted", `Bool true);
+        ("officialTextAstBuiltCount", `Int 1);
+      ]
+  in
+  let ready =
+    Cabol_midnight.Backend.official_direct_backend_readiness_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ready_text
+  in
+  assert_json_string_path "readiness ready status" [ "status" ]
+    "blocked-after-official-text-candidate" ready;
+  let ready_blockers =
+    json_list_field "blockers" ready
+    |> List.filter_map (function `String value -> Some value | _ -> None)
+  in
+  assert_bool "ready text drops candidate blocker"
+    (not (List.mem "official-text-candidate-not-ready" ready_blockers));
+  assert_bool "ready text drops ast blocker"
+    (not (List.mem "official-text-ast-not-ready" ready_blockers));
+  (* Serializer contract gating over a real official text + ABI. *)
+  let program = parse_pure_hash_commitment () in
+  let dir = make_temp_dir "cabol_midnight_mzk_n_serializer_gating" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~output_dir:dir program
+  in
+  assert_bool "gating baseline compiles"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let official_text =
+    read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+    |> Yojson.Safe.from_string
+  in
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir result.ir
+  in
+  let tool_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:"true" ()
+  in
+  let contract_for ~promotion text =
+    let contract_dir =
+      make_temp_dir "cabol_midnight_mzk_n_serializer_contract"
+    in
+    Cabol_midnight.Backend.official_serializer_tool_contract_json
+      ~requested_official:true
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~expected_contract:"PURE-HASH-COMMITMENT" ~output_dir:contract_dir
+      ~official_serializer_tool_config:tool_config ~midnight_abi
+      ~external_validation:(`Assoc []) ~promotion text
+  in
+  let no_promotion =
+    {
+      Cabol_midnight.Backend.promotion_status = "not-requested";
+      promotion_invoked = false;
+      promotion_succeeded = false;
+      promotion_promoted_paths = [];
+      promotion_failures = [];
+      promotion_json = `Assoc [];
+    }
+  in
+  (* Pin unverified (baseline official text): blocked + blocker code. *)
+  let unpinned = contract_for ~promotion:no_promotion official_text in
+  assert_json_string_path "unpinned serializer status" [ "status" ]
+    "blocked-serializer-pin-not-verified" unpinned;
+  assert_json_string_path "unpinned serializer invocation"
+    [ "invocationStatus" ] "not-invoked-pin-not-verified" unpinned;
+  assert_json_string_list_contains_path
+    "unpinned serializer blocker"
+    [ "blockers" ] "official-serializer-pin-not-verified" unpinned;
+  (* Pin verified + contract pinned + promotion invoked-but-failed. *)
+  let pinned_text =
+    `Assoc
+      (mzk_n_assoc_set official_text "serializerPinVerifiedOfficial"
+         (`Bool true))
+  in
+  let pinned_contract =
+    `Assoc [ ("officialSerializerToolContractPinned", `Bool true) ]
+  in
+  let pinned_text =
+    `Assoc
+      (mzk_n_assoc_set pinned_text "officialSerializerContract" pinned_contract)
+  in
+  let failed_promotion =
+    {
+      Cabol_midnight.Backend.promotion_status = "promotion-failed";
+      promotion_invoked = true;
+      promotion_succeeded = false;
+      promotion_promoted_paths = [];
+      promotion_failures = [ "official-irsource-promotion-failed" ];
+      promotion_json = `Assoc [];
+    }
+  in
+  let promotion_failed =
+    contract_for ~promotion:failed_promotion pinned_text
+  in
+  assert_json_string_path "promotion-failed serializer status" [ "status" ]
+    "official-text-promotion-failed" promotion_failed;
+  assert_json_string_path "promotion-failed serializer invocation"
+    [ "invocationStatus" ] "official-text-promotion-failed" promotion_failed;
+  (* Fake-serializer version probe with empty output. *)
+  run_fake_official_serializer_lifecycle_case "mzk_n_version_probe_empty"
+    (Midnight_test_support.make_official_fake_serializer_lifecycle
+       ~version_stdout:"" ~outputs:(official_fake_serializer_outputs ()) ())
+    [
+      {|"status": "fake-serializer-lifecycle-failed"|};
+      {|"toolVersionProbeStatus": "fake-version-probe-failed-empty-output"|};
+      {|"toolInvocationStatus": "not-invoked-version-probe-failed"|};
+      {|"fake-official-serializer-version-probe-empty-output"|};
+    ]
+
+
+let test_midnight_mzk_n_serializer_blocked_candidates _ =
+  (* A map-blocked program never produces a ready official-text candidate;
+     the fake-serializer lifecycle records the invalid candidate report. *)
+  let program = parse_ledger_map_lookup_program () in
+  let dir = make_temp_dir "cabol_midnight_mzk_n_serializer_blocked" in
+  let fake_serializer = Filename.concat dir "fake-midnight-zkir-serializer" in
+  write_executable fake_serializer
+    "#!/bin/sh\nprintf 'fake serializer should not run\\n'\n";
+  let config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:fake_serializer ~version_arg:"--fake-version"
+      ~fake_lifecycle:
+        (Midnight_test_support.make_official_fake_serializer_lifecycle
+           ~outputs:(official_fake_serializer_outputs ()) ())
+      ()
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:(verified_official_serializer_pin ())
+      ~official_serializer_tool_config:config ~output_dir:dir program
+  in
+  assert_bool "blocked program stays fail closed"
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file (Filename.concat dir "contract.midnight-artifacts.json")
+    |> Yojson.Safe.from_string
+  in
+  let section = "officialDirectSerializerToolContract" in
+  assert_json_string_path "blocked candidate report status"
+    [ section; "candidateInputValidationStatus" ]
+    "candidate-inputs-invalid" manifest;
+  assert_json_string_path "blocked candidate lifecycle status"
+    [ section; "fakeSerializerLifecycle"; "status" ]
+    "fake-serializer-lifecycle-failed" manifest;
+  assert_json_string_path "blocked candidate input status"
+    [ section; "fakeSerializerLifecycle"; "candidateInputValidationStatus" ]
+    "fake-candidate-input-validation-failed" manifest;
+  assert_json_string_list_contains_path
+    "blocked candidate input failure"
+    [ section; "fakeSerializerLifecycle"; "failures" ]
+    "fake-official-serializer-candidate-inputs-invalid" manifest
+
+
+let test_midnight_mzk_n_proof_tool_strategies _ =
+  let promotion = mzk_n_succeeded_promotion () in
+  let assert_strategy label ~status ~strategy ~failure result =
+    assert_equal ~msg:(label ^ " status") status
+      result.Cabol_midnight.Backend.proof_lifecycle_status;
+    assert_json_string_path (label ^ " generation strategy")
+      [ "generationStrategy" ] strategy
+      result.Cabol_midnight.Backend.proof_lifecycle_json;
+    assert_bool (label ^ " names " ^ failure)
+      (List.exists
+         (fun (existing : string) ->
+           String.starts_with ~prefix:failure existing)
+         result.Cabol_midnight.Backend.proof_lifecycle_failures)
+  in
+  (* Invalid contract pin blocks before tool matching. *)
+  let bad_pin =
+    Cabol_midnight.Backend.make_official_proof_tool_pin
+      ~pin_kind:"not-an-official-proof-tool-pin-kind" ~contract_name:""
+      ~contract_version:"" ~authority:"" ()
+  in
+  let invalid_config =
+    mzk_n_proof_tool_config ~command:"true" ~contract_pin:bad_pin ()
+  in
+  let invalid_dir, invalid =
+    mzk_n_run_proof_tool_lifecycle ~label:"strategy_invalid_pin"
+      ~config:invalid_config ~promotion ~proof_circuits:[] ()
+  in
+  ignore invalid_dir;
+  assert_strategy "invalid-pin" ~status:"proof-tool-contract-pin-invalid"
+    ~strategy:"delegated-official-proof-tool-invalid-contract-pin"
+    ~failure:"official-proof-tool-contract-pin-invalid" invalid;
+  (* Missing tool resolves the after-promotion unavailability strategy. *)
+  let missing_config =
+    mzk_n_proof_tool_config ~command:"/nonexistent-mzk-n-tool" ()
+  in
+  let _, missing =
+    mzk_n_run_proof_tool_lifecycle ~label:"strategy_missing"
+      ~config:missing_config ~promotion ~proof_circuits:[] ()
+  in
+  assert_strategy "tool-missing" ~status:"tool-missing"
+    ~strategy:"delegated-official-proof-tool-unavailable-after-text-promotion"
+    ~failure:"official-proof-tool-unavailable" missing;
+  (* Missing inputs resolve the input-preflight strategy. *)
+  let true_config = mzk_n_proof_tool_config ~command:"true" () in
+  let _, preflight =
+    mzk_n_run_proof_tool_lifecycle ~label:"strategy_preflight"
+      ~config:true_config ~promotion ~proof_circuits:[ "commit" ] ()
+  in
+  assert_strategy "input-preflight" ~status:"input-preflight-failed"
+    ~strategy:"delegated-official-proof-tool-input-preflight-failed"
+    ~failure:"official-proof-tool-missing-input" preflight;
+  (* Invoked tool with empty outputs resolves output-validation-failed. *)
+  let out_dir = make_temp_dir "cabol_midnight_mzk_n_strategy_output" in
+  let zkir_rel =
+    Cabol_midnight.Backend.official_direct_artifact_path "commit" "zkir"
+  in
+  let zkir_full = Filename.concat out_dir zkir_rel in
+  let rec mkdir_p path =
+    if not (Sys.file_exists path) then (
+      mkdir_p (Filename.dirname path);
+      Unix.mkdir path 0o755)
+  in
+  mkdir_p (Filename.dirname zkir_full);
+  write_text_file zkir_full "candidate-zkir\n";
+  let empty_tool =
+    mzk_n_write_tool_script out_dir "tool-empty-output"
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+      \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
+      \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+      \  bzkir=\"${2%.zkir}.bzkir\"\n\
+      \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
+      \  : > \"$bzkir\"\n\
+      \  : > \"$3\"\n\
+      \  : > \"$4\"\n\
+      \  exit 0\n\
+       fi\n\
+       exit 31\n"
+  in
+  let out_promotion = mzk_n_succeeded_promotion ~paths:[ zkir_rel ] () in
+  let out_config =
+    mzk_n_proof_tool_config ~command:empty_tool ~version_arg:"--fake-version" ()
+  in
+  let out_result =
+    Cabol_midnight.Backend.official_external_proof_tool_lifecycle
+      ~requested_official:true ~output_dir:out_dir
+      ~official_proof_tool_config:out_config
+      ~official_serializer_promotion:out_promotion ~proof_circuits:[ "commit" ]
+      mzk_n_lifecycle_official_text
+  in
+  assert_strategy "output-validation" ~status:"external-proof-tool-lifecycle-failed"
+    ~strategy:"delegated-official-proof-tool-output-validation-failed"
+    ~failure:"official-proof-tool-empty-output" out_result
+
+
+let test_midnight_mzk_n_emitter_blocker_guard _ =
+  let families =
+    [
+      "disclosed_scalar_ledger_write";
+      "field_public_return";
+      "ledger_group_leaf_read";
+      "ledger_read_abi";
+      "map_insert_abi";
+      "privacy_bulletin_board";
+      "pure_hash_commitment";
+      "scalar_public_return";
+      "vector_boundary";
+    ]
+  in
+  let corpus =
+    List.map
+      (fun family ->
+        ( family,
+          fun () -> parse_midnight_golden family (family ^ ".cabol") ))
+      families
+    @ [
+        ("ledger-map-lookup-inline", parse_ledger_map_lookup_program);
+        ("bulletin-board-inline", parse_bulletin_board);
+      ]
+  in
+  let stable_prefixes =
+    [
+      "official-irsource-";
+      "official-wire-";
+      "official-return-";
+      "official-public-input-";
+      "official-vector-";
+      "official-ledger-";
+      "official-witness-";
+    ]
+  in
+  let is_stable_token blocker =
+    (not (String.contains blocker ' '))
+    && (not (String.contains blocker '\t'))
+    && (not (String.contains blocker '\n'))
+    && List.exists
+         (fun prefix -> String.starts_with ~prefix blocker)
+         stable_prefixes
+  in
+  let string_list label field json =
+    json_list_field field json
+    |> List.map (function
+         | `String value -> value
+         | value ->
+             assert_failure
+               (Printf.sprintf "%s expected string list field %s, got %s"
+                  label field
+                  (Yojson.Safe.to_string value)))
+  in
+  List.iter
+    (fun (label, parse) ->
+      let program = parse () in
+      let dir =
+        make_temp_dir ("cabol_midnight_mzk_n_emitter_guard_" ^ label)
+      in
+      ignore
+        (Cabol_midnight.Backend.compile_to_directory ~output_dir:dir program);
+      let official_text =
+        read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+        |> Yojson.Safe.from_string
+      in
+      let rows = json_list_field "circuits" official_text in
+      assert_bool (label ^ " emits circuit rows") (rows <> []);
+      let candidate_blocked_rows =
+        List.filter
+          (fun row ->
+            match json_field "officialTextCandidateReady" row with
+            | `Bool value -> not value
+            | _ ->
+                assert_failure
+                  (label ^ " row carries candidate ready flag"))
+          rows
+      in
+      let blocked_rows =
+        List.filter
+          (fun row ->
+            let blockers =
+              string_list
+                (label ^ " blockers")
+                "officialIrSourceJsonCandidateBlockers" row
+            in
+            List.iter
+              (fun blocker ->
+                assert_bool
+                  (Printf.sprintf "%s blocker is a stable token: %s" label
+                     blocker)
+                  (is_stable_token blocker))
+              blockers;
+            let ready =
+              match json_field "officialIrSourceJsonCandidateReady" row with
+              | `Bool value -> value
+              | _ ->
+                  assert_failure
+                    (label ^ " row carries ir-source ready flag")
+            in
+            let internal_ready =
+              match
+                json_path
+                  [
+                    "officialIrSourceJsonCandidateValidation";
+                    "internalShapeReady";
+                  ]
+                  row
+              with
+              | `Bool value -> value
+              | _ ->
+                  assert_failure
+                    (label ^ " row carries internal shape flag")
+            in
+            assert_equal
+              ~msg:(label ^ " ready flag matches blocker presence")
+              (blockers = []) ready;
+            assert_equal
+              ~msg:(label ^ " internal shape matches ready flag")
+              ready internal_ready;
+            blockers <> [])
+          rows
+      in
+      let contract = json_field "officialSerializerContract" official_text in
+      let count field =
+        match json_field field contract with
+        | `Int value -> value
+        | _ -> assert_failure (label ^ " contract carries " ^ field)
+      in
+      assert_equal
+        ~msg:(label ^ " blocked count resolves")
+        (List.length candidate_blocked_rows)
+        (count "candidateBlockedCircuitCount");
+      assert_equal
+        ~msg:(label ^ " ready count resolves")
+        (List.length rows - List.length candidate_blocked_rows)
+        (count "candidateReadyCircuitCount");
+      assert_equal
+        ~msg:(label ^ " ir-source ready count resolves")
+        (List.length rows - List.length blocked_rows)
+        (count "officialIrSourceJsonCandidateReadyCircuitCount");
+      assert_equal
+        ~msg:(label ^ " circuit count resolves")
+        (List.length rows)
+        (count "candidateCircuitCount"))
+    corpus
+
 let midnight_mzk_n_tool_lifecycle_tests =
   [
     "MZK-N proof tool lifecycle failures"
@@ -68212,6 +68627,11 @@ let midnight_mzk_n_tool_lifecycle_tests =
     "MZK-N IR source promotion failures"
     >:: test_midnight_mzk_n_promotion_failures;
     "MZK-N runner lifecycle failures" >:: test_midnight_mzk_n_runner_lifecycle;
+    "MZK-N serializer text gating" >:: test_midnight_mzk_n_serializer_text_gating;
+    "MZK-N serializer blocked candidates"
+    >:: test_midnight_mzk_n_serializer_blocked_candidates;
+    "MZK-N proof tool strategies" >:: test_midnight_mzk_n_proof_tool_strategies;
+    "MZK-N emitter blocker guard" >:: test_midnight_mzk_n_emitter_blocker_guard;
   ]
 
 let midnight_mzk_n_replay_tests =
