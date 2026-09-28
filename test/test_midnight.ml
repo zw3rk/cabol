@@ -64308,6 +64308,103 @@ let test_defect_e30_replay_artifact_only_when_replay_valid _ =
   assert_bool "E-30 official replay artifact still validates"
     (not (Cabol_midnight.Replay_file.has_errors official_replay))
 
+(* MZK-J-01 (S4 freeze): the frozen replay-input + verifier-output schema
+   contract. Constants in Official_external_contract must stay in lockstep
+   with what the Backend validators enforce; the emitters reference the same
+   constants, and these assertions pin the validator side to them. *)
+let test_midnight_replay_schema_freeze_contract _ =
+  let module Contract = Cabol_midnight.Official_external_contract in
+  let module Backend = Cabol_midnight.Backend in
+  assert_equal ~msg:"freeze authority is cabol" "cabol"
+    Contract.replay_schema_authority;
+  assert_equal ~msg:"freeze schema version stays 1" 1
+    Contract.replay_schema_version;
+  assert_equal ~msg:"freeze semantic algorithm pins Backend's"
+    Backend.semantic_value_digest_algorithm
+    Contract.semantic_value_digest_algorithm;
+  assert_equal ~msg:"freeze required sections pin Backend's"
+    Backend.replay_required_sections
+    Contract.replay_input_required_sections;
+  assert_equal ~msg:"freeze replay-input version stays 1" 1
+    Contract.replay_input_schema_version;
+  assert_equal ~msg:"freeze verifier-result version stays 1" 1
+    Contract.verifier_result_schema_version;
+  let freeze = Contract.replay_schema_freeze_json in
+  assert_json_string_path "freeze record format" [ "format" ]
+    "cabol-replay-schema-freeze-v1" freeze;
+  assert_json_int_path "freeze record version" [ "version" ] 1 freeze;
+  assert_json_string_path "freeze record authority" [ "authority" ] "cabol"
+    freeze;
+  (* Validator side: the frozen format/version are enforced, not advisory. *)
+  let program = parse_pure_hash_commitment () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let abi_json =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ir
+  in
+  let out_dir = make_temp_dir "cabol_midnight_schema_freeze" in
+  let proof_artifacts_file =
+    Filename.concat out_dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let validate_replay label content =
+    let path = Filename.concat out_dir (label ^ ".json") in
+    write_text_file path content;
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:out_dir ~midnight_abi:abi_json
+      ~proof_artifacts_file ~replay_input_path:(Some path)
+  in
+  let replay_input ~format ~version =
+    Printf.sprintf
+      {|{"format": %s, "version": %d, "target": "MIDNIGHT-ZKIR-V1", "contract": "PURE-HASH-COMMITMENT", "backendMode": "official-direct-zkir", "circuit": "commit", "entryArguments": [], "ledgerSnapshots": [], "witnessReturns": []}|}
+      format version
+  in
+  let wrong_format =
+    validate_replay "wrong_format" (replay_input ~format:{|"nope"|} ~version:1)
+  in
+  assert_bool "freeze wrong replay format is rejected"
+    (not wrong_format.replay_input_valid);
+  assert_contains "freeze wrong replay format pins the machine code"
+    "official-proof-runner-replay-format-mismatch"
+    (String.concat "\n" wrong_format.replay_input_failures);
+  let wrong_version =
+    validate_replay "wrong_version"
+      (replay_input
+         ~format:(Printf.sprintf {|"%s"|} Contract.replay_input_schema_format)
+         ~version:2)
+  in
+  assert_bool "freeze wrong replay version is rejected"
+    (not wrong_version.replay_input_valid);
+  assert_contains "freeze wrong replay version pins the machine code"
+    "official-proof-runner-replay-version-mismatch"
+    (String.concat "\n" wrong_version.replay_input_failures);
+  (* The frozen verifier-result envelope is what the emitter writes. *)
+  let verification_path = Filename.concat out_dir "commit.verification.json" in
+  write_text_file verification_path
+    {|{"circuit": "commit", "verified": true}|};
+  let verifier_result, verifier_failures =
+    Cabol_midnight.Backend.verifier_result_from_output
+      ~expected_circuit:"commit" ~verification_output:verification_path
+      ~verification_output_file_failures:[]
+  in
+  assert_equal ~msg:"freeze verifier accept has no failures" []
+    verifier_failures;
+  assert_json_string_path "freeze verifier result format" [ "format" ]
+    Contract.verifier_result_schema_format verifier_result;
+  assert_json_int_path "freeze verifier result version" [ "version" ]
+    Contract.verifier_result_schema_version verifier_result;
+  assert_json_string_path "freeze verifier accept status" [ "status" ]
+    "accepted" verifier_result;
+  (* The frozen command-summary envelope is what the emitter writes. *)
+  let summary =
+    Cabol_midnight.Backend.command_summary_json ~kind:"version-probe" `Null
+  in
+  assert_json_string_path "freeze command summary format" [ "format" ]
+    Contract.command_summary_schema_format summary;
+  assert_json_int_path "freeze command summary version" [ "version" ]
+    Contract.command_summary_schema_version summary
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -64353,11 +64450,19 @@ let defect_remediation_e2_tests =
     >:: test_defect_e30_replay_artifact_only_when_replay_valid;
   ]
 
+let midnight_replay_schema_freeze_tests =
+  [
+    "MZK-J-01 frozen replay/verifier schema contract"
+    >:: test_midnight_replay_schema_freeze_contract;
+  ]
+
 let suite =
   "Midnight backend"
   >::: [
          "defect remediation packet 2026-09-27 (WO-E1)" >::: defect_remediation_e1_tests;
          "defect remediation packet 2026-09-27 (WO-E2)" >::: defect_remediation_e2_tests;
+         "replay/verifier schema freeze (MZK-J-01)"
+         >::: midnight_replay_schema_freeze_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
