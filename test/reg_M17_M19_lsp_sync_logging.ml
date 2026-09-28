@@ -39,8 +39,10 @@ let test_m19_multiple_changes_all_applied _ =
   let out =
     Cabol_lsp.Document_manager.apply_content_changes "old\n" changes
   in
+  (* DEF-F-13: apply_content_changes now returns [None] when a ranged
+     change is out of range; these are all in range, so [Some]. *)
   assert_equal ~msg:"M19: the LAST change must win (all applied in order)"
-    "final\n" out
+    (Some "final\n") out
 
 let test_m19_incremental_then_full _ =
   let changes =
@@ -53,11 +55,11 @@ let test_m19_incremental_then_full _ =
     Cabol_lsp.Document_manager.apply_content_changes "happy\n" changes
   in
   assert_equal ~msg:"incremental then full collapses to the full text"
-    "replaced entirely\n" out
+    (Some "replaced entirely\n") out
 
 let test_m19_empty_change_list_is_identity _ =
   let out = Cabol_lsp.Document_manager.apply_content_changes "same\n" [] in
-  assert_equal "same\n" out
+  assert_equal (Some "same\n") out
 
 let test_m17_knob_gates_logging _ =
   (* Pure knob mapping — no environment mutation (OUnit env guard). *)

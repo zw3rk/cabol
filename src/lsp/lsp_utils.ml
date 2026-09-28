@@ -39,17 +39,12 @@ let extract_symbols (prog : program) =
     add_symbol para.node.name SymbolKind.Function para.loc
   in
   
-  (* Extract from select statement *)
-  let extract_select_stmt = function
-    | SelectScript (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
-    | SelectKeyHash (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
-    | SelectBytes (name, _, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
-    | SelectData (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
-    | SelectAddress (name, _, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
-    | SelectUtxo (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
-    | SelectReferenceInput (name, _, _) ->
-        add_symbol name SymbolKind.Variable (dummy_loc)
-  in
+  (* DEF-F-12: select-statement symbols used to be registered at
+     [dummy_loc], so every definition/reference/hover response for one
+     leaked line = -1 and an empty URI (range_of_loc turns line_start 0
+     into LSP line -1). The select AST carries no location to attach, so
+     the symbols are omitted rather than fabricated. *)
+  let extract_select_stmt _ = () in
   
   (* Extract from divisions *)
   let id_div = prog.identification in
@@ -331,13 +326,18 @@ let find_definition (prog : program) (symbol_name : string) : Cabol_common.Ast.l
   | Some sym ->
       (match sym.definition_loc with
        | Location.{ uri; range } ->
-           (* Convert back to AST loc - this is a bit hacky *)
-           Some { 
+           (* Convert back to AST loc. [range_of_loc] subtracts 1 from
+              lines (CABOL lines are 1-based) but passes columns through
+              unchanged (CABOL columns are 0-based), so the exact inverse
+              adds 1 to lines only — DEF-F-14: the old code added 1 to
+              columns too, shifting every round-tripped column right by
+              one. *)
+           Some {
              filename = DocumentUri.to_path uri;
              line_start = range.start.line + 1;
              line_end = range.end_.line + 1;
-             col_start = range.start.character + 1;
-             col_end = range.end_.character + 1;
+             col_start = range.start.character;
+             col_end = range.end_.character;
            })
   | None -> None
 

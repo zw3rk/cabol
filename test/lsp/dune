@@ -51,7 +51,9 @@
   test_pretty_sourcemap
   test_workspace_symbols
   test_settings_toggle
-  test_workspace_cache)
+  test_workspace_cache
+  test_document_sync
+  test_symbol_locations)
  (modules
   test_diagnostics_parity
   test_compile_helper
@@ -62,7 +64,9 @@
   test_pretty_sourcemap
   test_workspace_symbols
   test_settings_toggle
-  test_workspace_cache)
+  test_workspace_cache
+  test_document_sync
+  test_symbol_locations)
  (libraries
   cabol.lsp
   cabol.parser

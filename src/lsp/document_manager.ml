@@ -8,45 +8,73 @@ open Lsp.Types
    the others. Changes are now applied left to right, each relative to
    the result of the previous one, per the LSP spec. The server
    advertises Full sync, so a well-behaved client sends one full-content
-   change; incremental (ranged) shapes are still honored defensively. *)
-let apply_one_change (content : string) (change : TextDocumentContentChangeEvent.t) : string =
+   change; incremental (ranged) shapes are still honored defensively.
+   DEF-F-13: a ranged change was applied with no validation at all — a
+   line beyond EOF silently mis-offset the edit and a character beyond
+   EOL raised Invalid_argument (which linol then swallowed, dropping the
+   change). Ranges are now validated against the document; an
+   out-of-range (or inverted) range rejects the change: the caller keeps
+   the previous content and logs — never silent divergence. (UTF-16
+   column→byte conversion is only required if ranged sync is ever
+   advertised; Full sync remains the declared mode.) *)
+let apply_one_change
+    (content : string)
+    (change : TextDocumentContentChangeEvent.t) : string option =
   match change.range with
-  | None -> change.text  (* Full document update *)
+  | None -> Some change.text  (* Full document update *)
   | Some range ->
-      (* Incremental update - convert to line/character positions *)
       let lines = String.split_on_char '\n' content in
       let lines_array = Array.of_list lines in
+      let line_count = Array.length lines_array in
+      let valid_pos (p : Position.t) =
+        p.line >= 0 && p.line < line_count
+        && p.character >= 0
+        && p.character <= String.length lines_array.(p.line)
+      in
+      if not (valid_pos range.start && valid_pos range.end_) then None
+      else begin
+        (* Convert content to a mutable buffer for editing *)
+        let buffer = Buffer.create (String.length content) in
 
-      (* Convert content to a mutable buffer for editing *)
-      let buffer = Buffer.create (String.length content) in
+        (* Calculate absolute position from range *)
+        let start_offset = ref 0 in
+        let end_offset = ref 0 in
 
-      (* Calculate absolute position from range *)
-      let start_offset = ref 0 in
-      let end_offset = ref 0 in
+        Array.iteri (fun line_idx line ->
+          let line_len = String.length line + 1 in (* +1 for newline *)
 
-      Array.iteri (fun line_idx line ->
-        let line_len = String.length line + 1 in (* +1 for newline *)
+          if line_idx < range.start.line then
+            start_offset := !start_offset + line_len
+          else if line_idx = range.start.line then
+            start_offset := !start_offset + range.start.character;
 
-        if line_idx < range.start.line then
-          start_offset := !start_offset + line_len
-        else if line_idx = range.start.line then
-          start_offset := !start_offset + range.start.character;
+          if line_idx < range.end_.line then
+            end_offset := !end_offset + line_len
+          else if line_idx = range.end_.line then
+            end_offset := !end_offset + range.end_.character;
+        ) lines_array;
 
-        if line_idx < range.end_.line then
-          end_offset := !end_offset + line_len
-        else if line_idx = range.end_.line then
-          end_offset := !end_offset + range.end_.character;
-      ) lines_array;
+        if !end_offset < !start_offset then None
+        else begin
+          (* Apply the change *)
+          Buffer.add_substring buffer content 0 !start_offset;
+          Buffer.add_string buffer change.text;
+          Buffer.add_substring buffer content !end_offset
+            (String.length content - !end_offset);
 
-      (* Apply the change *)
-      Buffer.add_substring buffer content 0 !start_offset;
-      Buffer.add_string buffer change.text;
-      Buffer.add_substring buffer content !end_offset (String.length content - !end_offset);
+          Some (Buffer.contents buffer)
+        end
+      end
 
-      Buffer.contents buffer
-
-let apply_content_changes (content : string) (changes : TextDocumentContentChangeEvent.t list) : string =
-  List.fold_left apply_one_change content changes
+let apply_content_changes
+    (content : string)
+    (changes : TextDocumentContentChangeEvent.t list) : string option =
+  List.fold_left
+    (fun acc change ->
+       match acc with
+       | None -> None  (* a rejected range invalidates the sequence *)
+       | Some c -> apply_one_change c change)
+    (Some content) changes
 
 (* Analyze document and update state *)
 let analyze_and_update_state state uri content =
@@ -109,8 +137,20 @@ let on_document_change state params =
   match Lsp_state.get_document state uri with
   | None -> None  (* Document not tracked *)
   | Some doc ->
-      (* Apply content changes *)
-      let new_content = apply_content_changes doc.content params.contentChanges in
+      (* Apply content changes; a rejected (out-of-range) change keeps
+         the previous content — DEF-F-13: log it, never diverge
+         silently. *)
+      let new_content =
+        match apply_content_changes doc.content params.contentChanges with
+        | Some c -> c
+        | None ->
+            Lsp_logger.log
+              (Printf.sprintf
+                 "didChange for %s carried an out-of-range range; keeping \
+                  the previous document content"
+                 (DocumentUri.to_path uri));
+            doc.content
+      in
       
       (* Update document *)
       (* Will be updated in analyze_and_update_state *)

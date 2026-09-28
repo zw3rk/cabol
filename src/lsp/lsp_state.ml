@@ -34,10 +34,6 @@ let workspace_root state = state.workspace_root
 let set_settings state s = state.settings <- s
 let settings state = state.settings
 
-(* Set initialization options *)
-let set_initialization_options state opts =
-  { state with initialization_options = Some opts }
-
 (* Get a document *)
 let get_document state uri =
   Hashtbl.find_opt state.documents uri
@@ -93,7 +89,14 @@ let find_definition state uri symbol_name =
   | None -> None
   | Some sym_table ->
       match Hashtbl.find_opt sym_table symbol_name with
-      | Some sym -> Some sym.definition_loc
+      | Some sym ->
+          (* DEF-F-12: never surface a dummy location as a definition —
+             range_of_loc maps a 0-line AST loc to LSP line -1, which a
+             client renders as junk. Return null instead. *)
+          let { Location.range; _ } = sym.definition_loc in
+          let { Range.start; _ } = range in
+          if start.Position.line < 0 then None
+          else Some sym.definition_loc
       | None -> None
 
 (* Find references *)

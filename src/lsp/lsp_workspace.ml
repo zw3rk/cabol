@@ -78,7 +78,11 @@ let parse_symbols path =
      those files (see the comment above). The old [exception Failure _]
      arm is gone — parse_file no longer raises. *)
   | Ok prog ->
-    let uri = DocumentUri.t_of_yojson (`String ("file://" ^ path)) in
+    (* DEF-F-14: the raw `"file://" ^ path` concat emitted unencoded
+       URIs (a space or non-ASCII byte in a path is invalid in a
+       document URI); [of_path] percent-encodes like the rest of the
+       server. *)
+    let uri = DocumentUri.of_path path in
     Lsp_utils.extract_symbols prog
     |> List.map (fun (s : Lsp_types.symbol_info) ->
       SymbolInformation.create
