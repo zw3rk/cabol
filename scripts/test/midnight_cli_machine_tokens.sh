@@ -83,9 +83,34 @@ else
     || fail "leg5 missing bracketed diagnostic-code token with location"
 fi
 
+# Leg 6 (MZK-Q, additive): --midnight-summary-json on a midnight target
+# must exit 0 and navigate every official-artifact family.
+if "$cabol" compile "$midnight_src" -o "$work/out6" --midnight-summary-json \
+      >"$work/l6.out" 2>"$work/l6.err"; then
+  for token in \
+      '"directZkirPlan":"contract.direct-zkir-plan.json"' \
+      '"directZkirBoundary":"contract.direct-zkir-boundary.json"' \
+      '"directZkirOfficialEmitterMap":"contract.direct-zkir-official-emitter.map.json"' \
+      '"officialTextDirectory":"direct-zkir/official-text/"' \
+      '"zkirDirectory":"zkir/"' \
+      '"keysDirectory":"keys/"' \
+      '"officialProofCircuitArtifacts":[' \
+      '"directZkirHandoffStatus":{' \
+      '"officialTextCandidateFileStatus":[' ; do
+    grep -q -F "$token" "$work/l6.out" \
+      || fail "leg6 missing navigation token: $token"
+  done
+  grep -q '"zkir/post_message.zkir"' "$work/l6.out" \
+    || fail "leg6 missing per-circuit zkir navigation"
+  grep -q '"keys/post_message.prover"' "$work/l6.out" \
+    || fail "leg6 missing per-circuit prover-key navigation"
+else
+  fail "leg6 --midnight-summary-json on midnight target failed (exit $?)"
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "GUARD RESULT: FAIL ($failures failures)" >&2
   exit 1
 fi
-echo "GUARD RESULT: PASS (5 legs: OUTPUT-001, SERIALIZER-PIN-001, SUMMARY-001, diagnostic tokens, parse-error code token)"
+echo "GUARD RESULT: PASS (6 legs: OUTPUT-001, SERIALIZER-PIN-001, SUMMARY-001, diagnostic tokens, parse-error code token, summary navigation)"
 exit 0

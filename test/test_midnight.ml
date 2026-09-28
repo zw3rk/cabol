@@ -2742,6 +2742,151 @@ let test_midnight_cli_summary_reports_stale_state_live _ =
   assert_json_bool_path "CLI summary untouched manifest stays present"
     [ "artifactStatus"; "manifest"; "present" ] true after
 
+(* MZK-Q Item 3: every navigation family is present with live statuses;
+   per-circuit proof/text rows navigate exact paths truthfully. *)
+
+let test_midnight_cli_summary_navigation_families _ =
+  let program = parse_bulletin_board () in
+  let dir = make_temp_dir "cabol_midnight_cli_summary_nav_test" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "backend result should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let summary = Cabol_midnight.Cli_summary.summary_json result in
+  let navigation =
+    [
+      ("directZkirPlan", "contract.direct-zkir-plan.json");
+      ("directZkirBoundary", "contract.direct-zkir-boundary.json");
+      ("directZkirDraft", "contract.direct-zkir-draft.json");
+      ("directZkirWireProgram", "contract.direct-zkir-wire-program.json");
+      ("directZkirEncoderInput", "contract.direct-zkir-encoder-input.json");
+      ("directZkirOfficialEmitter", "contract.direct-zkir-official-emitter.json");
+      ( "directZkirOfficialEmitterMap",
+        "contract.direct-zkir-official-emitter.map.json" );
+      ("directZkirRawPreview", "contract.direct-zkir-raw-preview.json");
+      ("directZkirRawEncoder", "contract.direct-zkir-raw-encoder.json");
+      ("directZkirRawText", "contract.direct-zkir-raw-text.json");
+      ("directZkirRawArtifact", "contract.direct-zkir-raw-artifact.json");
+      ("midnightIr", "contract.midnight-ir.json");
+      ("contractCompact", "contract.compact");
+      ("officialTextDirectory", "direct-zkir/official-text/");
+      ("zkirDirectory", "zkir/");
+      ("keysDirectory", "keys/");
+    ]
+  in
+  List.iter
+    (fun (key, path) ->
+      assert_json_string_path
+        ("CLI summary navigation " ^ key)
+        [ "artifactNavigation"; key ]
+        path summary)
+    navigation;
+  List.iter
+    (fun key ->
+      assert_json_bool_path
+        ("CLI summary status present " ^ key)
+        [ "artifactStatus"; key; "present" ]
+        true summary)
+    [
+      "directZkirPlan";
+      "directZkirBoundary";
+      "directZkirDraft";
+      "directZkirWireProgram";
+      "directZkirEncoderInput";
+      "directZkirOfficialEmitter";
+      "directZkirOfficialEmitterMap";
+      "directZkirRawPreview";
+      "directZkirRawEncoder";
+      "directZkirRawText";
+      "directZkirRawArtifact";
+      "midnightIr";
+      "contractCompact";
+    ];
+  assert_json_string_path "CLI summary handoff status format"
+    [ "directZkirHandoffStatus"; "format" ]
+    "cabol-direct-zkir-handoff-manifest-summary" summary;
+  let text_rows =
+    json_list_field "officialTextCandidateFileStatus" summary
+  in
+  assert_equal ~msg:"CLI summary two text candidate rows" 2
+    (List.length text_rows);
+  let first_text =
+    match text_rows with
+    | first :: _ -> first
+    | [] -> assert_failure "CLI summary no text candidate rows"
+  in
+  assert_json_string_path "CLI summary text candidate circuit" [ "circuit" ]
+    "post_message" first_text;
+  assert_json_bool_path "CLI summary text candidate present"
+    [ "candidate"; "present" ] true first_text;
+  assert_json_bool_path "CLI summary text candidate map present"
+    [ "map"; "present" ] true first_text;
+  let circuit_rows = json_list_field "officialProofCircuitArtifacts" summary in
+  assert_equal ~msg:"CLI summary two proof circuit rows" 2
+    (List.length circuit_rows);
+  let first_circuit =
+    match circuit_rows with
+    | first :: _ -> first
+    | [] -> assert_failure "CLI summary no proof circuit rows"
+  in
+  assert_json_string_path "CLI summary proof circuit name" [ "circuit" ]
+    "post_message" first_circuit;
+  assert_json_string_path "CLI summary proof circuit zkir path"
+    [ "zkir"; "path" ] "zkir/post_message.zkir" first_circuit;
+  assert_json_bool_path "CLI summary proof circuit zkir absent truthfully"
+    [ "zkir"; "present" ] false first_circuit;
+  assert_json_string_path "CLI summary proof circuit bzkir path"
+    [ "bzkir"; "path" ] "zkir/post_message.bzkir" first_circuit;
+  assert_json_string_path "CLI summary proof circuit prover key path"
+    [ "proverKey"; "path" ] "keys/post_message.prover" first_circuit;
+  assert_json_string_path "CLI summary proof circuit verifier key path"
+    [ "verifierKey"; "path" ] "keys/post_message.verifier" first_circuit
+
+(* MZK-Q Item 3 fail-closed leg: --midnight-summary-json on a
+   non-midnight target keeps MIDNIGHT-SUMMARY-001 (same contract as
+   machine-tokens leg 3, exercised through the built CLI). *)
+
+let test_midnight_cli_summary_non_midnight_target_keeps_summary_001 _ =
+  let cabol_bin =
+    match Sys.getenv_opt "CABOL_BIN" with
+    | Some path when Sys.file_exists path -> Some path
+    | _ ->
+        let candidate =
+          project_file "_build_midnight/default/src/cabol.exe"
+        in
+        if Sys.file_exists candidate then Some candidate else None
+  in
+  skip_if (cabol_bin = None) "built cabol.exe is not available";
+  let cabol_bin = Option.get cabol_bin in
+  let uplc_src = project_file "examples/defi-staking-example.cabol" in
+  skip_if
+    (not (Sys.file_exists uplc_src))
+    "defi-staking-example.cabol is not available";
+  let command =
+    Printf.sprintf "%s compile %s --midnight-summary-json"
+      (Filename.quote cabol_bin) (Filename.quote uplc_src)
+  in
+  let code, out_path, err_path =
+    Cabol_midnight.Backend.run_shell_command_bounded ~timeout_seconds:120
+      command
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter
+        (fun path -> try Sys.remove path with _ -> ())
+        [ out_path; err_path ])
+    (fun () ->
+      assert_equal ~msg:"SUMMARY-001 exits 1" 1 code;
+      let err = read_file err_path in
+      assert_bool "SUMMARY-001 token on stderr"
+        (let re = Str.regexp_string "[MIDNIGHT-SUMMARY-001]" in
+         try
+           ignore (Str.search_forward re err 0);
+           true
+         with Not_found -> false))
+
 let test_midnight_backend_mode_selection_is_explicit _ =
   let program = parse_pure_hash_commitment () in
   let empty_proof_tool_config =
@@ -70117,6 +70262,10 @@ let suite =
          >:: test_midnight_cli_summary_staleness_shape;
          "CLI summary reports stale state live"
          >:: test_midnight_cli_summary_reports_stale_state_live;
+         "CLI summary navigation families"
+         >:: test_midnight_cli_summary_navigation_families;
+         "CLI summary non-midnight target keeps SUMMARY-001"
+         >:: test_midnight_cli_summary_non_midnight_target_keeps_summary_001;
          "backend mode selection is explicit"
          >:: test_midnight_backend_mode_selection_is_explicit;
          "official direct artifact lifecycle flags stale outputs"
