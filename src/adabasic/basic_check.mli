@@ -28,6 +28,9 @@ val invalid_for_each_body : string
 val unsupported_surface : string
 val missing_terminal : string
 val unreachable_statement : string
+(* DEF-I-05: a CASE literal that repeats an earlier arm — the first match
+   wins in the evaluator, so the repeated arm is dead code. *)
+val duplicate_case_literal : string
 val duplicate_function : string
 val function_name_collision : string
 val duplicate_function_parameter : string

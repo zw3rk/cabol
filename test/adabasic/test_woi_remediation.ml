@@ -171,6 +171,64 @@ let test_i04_empty_parameters_is_an_error_not_an_exception _ =
         ~printer:(fun s -> s)
   | Ok () -> assert_failure "empty FC03 parameters must be an error"
 
+(* ------------------------------------------------------------------ *)
+(* DEF-I-05 — SELECT CASE arms with the same literal were never
+   diagnosed: the evaluator picks the first match, so every repeated
+   literal arm was silently dead. check_cases now rejects a literal that
+   repeats an earlier arm (ABAS-E2252). The code string is pinned
+   literally so this test stays runnable against pre-fix sources. *)
+
+let i05_duplicate_case_src =
+  "CONTRACT WOI05Dup\n\
+   TARGET Cardano.PlutusV3\n\
+   VALIDATOR Check SPENDING\n\
+   PARAMETER Choice AS Integer\n\
+   SELECT CASE Choice\n\
+   CASE 1\n\
+   REQUIRE 1 = 1\n\
+   CASE 1\n\
+   REQUIRE 2 = 2\n\
+   CASE ELSE\n\
+   REQUIRE 3 = 3\n\
+   END SELECT\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let i05_distinct_case_src =
+  "CONTRACT WOI05Distinct\n\
+   TARGET Cardano.PlutusV3\n\
+   VALIDATOR Check SPENDING\n\
+   PARAMETER Choice AS Integer\n\
+   SELECT CASE Choice\n\
+   CASE 1\n\
+   REQUIRE 1 = 1\n\
+   CASE 2\n\
+   REQUIRE 2 = 2\n\
+   CASE ELSE\n\
+   REQUIRE 3 = 3\n\
+   END SELECT\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let test_i05_duplicate_case_literal_is_an_error _ =
+  match
+    Basic_check.check_source ~filename:"woi-i05-dup.abas" i05_duplicate_case_src
+  with
+  | Error e ->
+      assert_equal "ABAS-E2252" e.Syntax.code
+        ~msg:"duplicate CASE literal must be ABAS-E2252"
+        ~printer:(fun s -> s)
+  | Ok _ -> assert_failure "duplicate CASE literals must be refused"
+
+let test_i05_distinct_case_literals_still_check _ =
+  match
+    Basic_check.check_source ~filename:"woi-i05-ok.abas" i05_distinct_case_src
+  with
+  | Ok _ -> ()
+  | Error e -> assert_failure (Basic_check.error_to_string e)
+
 let suite =
   "woi_remediation"
   >::: [ "DEF-I-01: typo'd REMQIRE is a located error, not a dropped line"
@@ -192,6 +250,10 @@ let suite =
          "DEF-I-03: normal pluc cost line still parses"
          >:: test_i03_normal_cost_line_still_parses;
          "DEF-I-04: empty FC03 parameters are an error, not Failure \"hd\""
-         >:: test_i04_empty_parameters_is_an_error_not_an_exception ]
+         >:: test_i04_empty_parameters_is_an_error_not_an_exception;
+         "DEF-I-05: duplicate CASE literal is refused (ABAS-E2252)"
+         >:: test_i05_duplicate_case_literal_is_an_error;
+         "DEF-I-05: distinct CASE literals still check"
+         >:: test_i05_distinct_case_literals_still_check ]
 
 let () = run_test_tt_main suite
