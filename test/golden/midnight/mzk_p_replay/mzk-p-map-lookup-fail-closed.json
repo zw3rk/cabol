@@ -1,0 +1,86 @@
+{
+  "format": "cabol-generated-invalid-profile-replay",
+  "version": 1,
+  "requiresRandomGenerator": false,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "backendMode": "official-direct-zkir",
+  "family": "map-lookup-fail-closed",
+  "payloadKind": "map-lookup-fail-closed",
+  "replayKind": "input-adapter",
+  "expectedFailure": {
+    "failureId": "mzk-p:failure:official-proof-runner-replay-map-lookup-key-not-found",
+    "phase": "input-adapter",
+    "code": "official-proof-runner-replay-map-lookup-key-not-found",
+    "sourceConstruct": "mapLookupEvidence.balances",
+    "privateDataMustBeRedacted": true
+  },
+  "diagnosticRoundtrip": {
+    "schema": "stable-machine-diagnostic-v1",
+    "status": "captured",
+    "assertionSurface": "phase-code-location",
+    "humanMessageAsserted": false,
+    "observedDiagnosticCount": 1
+  },
+  "redaction": {
+    "privateDataMustBeRedacted": true,
+    "privatePayloadsRedacted": true
+  },
+  "boundaryPayloads": [],
+  "machineDiagnostics": [
+    {
+      "phase": "input-adapter",
+      "layer": "input-adapter",
+      "code": "official-proof-runner-replay-map-lookup-key-not-found",
+      "locationKind": "map-lookup-fail-closed",
+      "location": {
+        "kind": "map-lookup-fail-closed",
+        "abiFixture": "ledger-map-lookup",
+        "contractName": "LEDGER-MAP-LOOKUP",
+        "circuitName": "lookup_balance",
+        "mapName": "balances",
+        "selectedKeyCompactName": "account_key",
+        "caseName": "missing-selected-key"
+      },
+      "sourceConstruct": "mapLookupEvidence.balances",
+      "sourceConstructPresent": false
+    }
+  ],
+  "payload": {
+    "abiFixture": "ledger-map-lookup",
+    "contractName": "LEDGER-MAP-LOOKUP",
+    "circuitName": "lookup_balance",
+    "mapName": "balances",
+    "caseName": "missing-selected-key",
+    "selectedKeyCompactName": "account_key",
+    "failClosedReplayInputArtifact": {
+      "name": "map-lookup-missing-selected-key-replay-input",
+      "byteLength": 933,
+      "nonEmpty": true,
+      "contentDigest": "af56d160eadaf279366f6a8999ca4d941b5117083bdefbd4ff2411ffc4dd3db9",
+      "digestAlgorithm": "sha256"
+    }
+  },
+  "artifactDigests": {
+    "replayPayload": {
+      "name": "replay-payload",
+      "byteLength": 425,
+      "nonEmpty": true,
+      "contentDigest": "29b31c6db2ffb5e5919d2da6ad46445da8714477aaebb34fc43b53198814be3d",
+      "digestAlgorithm": "sha256"
+    },
+    "midnightAbi": {
+      "name": "ledger-map-lookup.midnight-abi.json",
+      "byteLength": 25811,
+      "nonEmpty": true,
+      "contentDigest": "8409c1b6a1dd89e4fac83ad74c0f3a59d4d6871c7fb4e3518f54aa5ae60b9fb7",
+      "digestAlgorithm": "sha256"
+    },
+    "officialDirectMapLookupEvidence": {
+      "name": "ledger-map-lookup.official-direct-map-evidence.json",
+      "byteLength": 51201,
+      "nonEmpty": true,
+      "contentDigest": "b344e5ec9bbcb7cb4218e8f7d0d26b78ba3a2c05669965bcebd02fed84b434bb",
+      "digestAlgorithm": "sha256"
+    }
+  }
+}

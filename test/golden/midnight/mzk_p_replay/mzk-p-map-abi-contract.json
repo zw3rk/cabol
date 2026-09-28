@@ -1,0 +1,92 @@
+{
+  "format": "cabol-generated-invalid-profile-replay",
+  "version": 1,
+  "requiresRandomGenerator": false,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "backendMode": "official-direct-zkir",
+  "family": "map-abi-contract",
+  "payloadKind": "map-abi-contract",
+  "replayKind": "input-adapter",
+  "expectedFailure": {
+    "failureId": "mzk-p:failure:official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing",
+    "phase": "input-adapter",
+    "code": "official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing",
+    "sourceConstruct": "mapLookupEvidence.mapSnapshotCommitment",
+    "privateDataMustBeRedacted": true
+  },
+  "diagnosticRoundtrip": {
+    "schema": "stable-machine-diagnostic-v1",
+    "status": "captured",
+    "assertionSurface": "phase-code-location",
+    "humanMessageAsserted": false,
+    "observedDiagnosticCount": 1
+  },
+  "redaction": {
+    "privateDataMustBeRedacted": true,
+    "privatePayloadsRedacted": true
+  },
+  "boundaryPayloads": [],
+  "machineDiagnostics": [
+    {
+      "phase": "input-adapter",
+      "layer": "input-adapter",
+      "code": "official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing",
+      "locationKind": "map-abi-contract",
+      "location": {
+        "kind": "map-abi-contract",
+        "abiFixture": "ledger-map-lookup",
+        "contractName": "LEDGER-MAP-LOOKUP",
+        "circuitName": "lookup_balance",
+        "mapName": "balances",
+        "contractField": "mapSnapshotCommitment",
+        "nestedField": "",
+        "mutationKind": "missing"
+      },
+      "sourceConstruct": "mapLookupEvidence.mapSnapshotCommitment",
+      "sourceConstructPresent": false
+    }
+  ],
+  "payload": {
+    "fixtureId": "mzk-p:map-abi-contract:missing-snapshot-commitment-contract",
+    "caseName": "missing-snapshot-commitment-contract",
+    "abiFixture": "ledger-map-lookup",
+    "contractName": "LEDGER-MAP-LOOKUP",
+    "circuitName": "lookup_balance",
+    "mapName": "balances",
+    "contractField": "mapSnapshotCommitment",
+    "nestedField": "",
+    "mutationKind": "missing",
+    "validReplayInputArtifact": {
+      "name": "map-proof-abi-valid-replay-input-template",
+      "byteLength": 933,
+      "nonEmpty": true,
+      "contentDigest": "8d81ff56d8052f6792501ad42ae2aa182ca6580573bb10a3fea7acb084dcca7e",
+      "digestAlgorithm": "sha256"
+    },
+    "expectedRedactedStatusField": "mapSnapshotCommitmentStatus",
+    "expectedRedactedStatus": "blocked-map-snapshot-commitment-contract-missing"
+  },
+  "artifactDigests": {
+    "replayPayload": {
+      "name": "replay-payload",
+      "byteLength": 686,
+      "nonEmpty": true,
+      "contentDigest": "5cdb47d9baefb1285d24a11e5148983e65d735bfaf002745ee3dd64de8f664cf",
+      "digestAlgorithm": "sha256"
+    },
+    "midnightAbi": {
+      "name": "ledger-map-lookup.midnight-abi.json",
+      "byteLength": 25811,
+      "nonEmpty": true,
+      "contentDigest": "8409c1b6a1dd89e4fac83ad74c0f3a59d4d6871c7fb4e3518f54aa5ae60b9fb7",
+      "digestAlgorithm": "sha256"
+    },
+    "officialDirectMapLookupEvidence": {
+      "name": "ledger-map-lookup.official-direct-map-evidence.json",
+      "byteLength": 51201,
+      "nonEmpty": true,
+      "contentDigest": "b344e5ec9bbcb7cb4218e8f7d0d26b78ba3a2c05669965bcebd02fed84b434bb",
+      "digestAlgorithm": "sha256"
+    }
+  }
+}

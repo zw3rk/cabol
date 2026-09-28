@@ -95,15 +95,19 @@ let entries =
       bullet = Standalone_replay;
       finding =
         "Standalone replay (replay_path + cabol replay) validates 5 \
-         artifact formats with exact-replay runners for 6 of 7 \
-         invalid-profile payload families; the program family \
-         (Invalid_program_payload) has no exact-replay runner.";
+         artifact formats with exact-replay runners for all 7 \
+         invalid-profile payloadKinds, but test_midnight.ml has zero \
+         exact-replay legs: the runners are exercised only from \
+         test/property files.";
       shipped_evidence =
         "Replay_file.replay_path dispatches Generated_invalid_profile, \
          Proof_runner_wrapper/raw, Direct_comparison_wrapper/raw \
-         (replay_file.ml:classify); exact runners \
-         generated_{scenario,map_abi_contract,map_proof_spoof,map_lookup_fail_closed,map_proof_output,direct_emitter}_replay; \
-         file-level pins in test_midnight.ml (replay_path call sites).";
+         (replay_file.ml:classify); payloadKind dispatch covers \
+         source/scenario/map-abi-contract/map-proof-spoof/ \
+         map-lookup-fail-closed/map-proof-output/direct-emitter \
+         (replay_file.ml:4110-4176); property side writes + replays \
+         files (test_generated_properties.ml:17798/22365); \
+         test_midnight.ml replay_path pins cover counts/schema only.";
       classification = Implementable;
       pin = None;
       prescription = None;

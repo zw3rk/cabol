@@ -66833,6 +66833,173 @@ let test_midnight_mzk_p_gap_inventory_closure _ =
     ]
 
 
+
+
+let mzk_p_replay_golden_file name =
+  project_file (Filename.concat "test/golden/midnight/mzk_p_replay" name)
+
+let mzk_p_assert_exact_replay label golden ~code ~phase ~payload_kind =
+  let path = mzk_p_replay_golden_file golden in
+  let file =
+    read_file path |> Yojson.Safe.from_string
+  in
+  assert_json_string_path (label ^ " golden failure code")
+    [ "expectedFailure"; "code" ] code file;
+  assert_json_string_path (label ^ " golden failure phase")
+    [ "expectedFailure"; "phase" ] phase file;
+  assert_json_string_path (label ^ " golden payload kind") [ "payloadKind" ]
+    payload_kind file;
+  let rows = json_list_field "machineDiagnostics" file in
+  let row = only_json (label ^ " single golden row") rows in
+  assert_json_string_path (label ^ " golden row code") [ "code" ] code row;
+  assert_json_string_path (label ^ " golden row phase") [ "phase" ] phase row;
+  let summary =
+    Cabol_midnight.Replay_file.replay_path path
+    |> Cabol_midnight.Replay_file.to_string
+    |> Yojson.Safe.from_string
+  in
+  assert_json_string_path (label ^ " replay status") [ "status" ] "ok"
+    summary;
+  assert_json_int_path (label ^ " exact count") [ "exactReplayCount" ] 1
+    summary;
+  assert_json_int_path (label ^ " invalid count") [ "invalidCount" ] 0
+    summary;
+  let files = json_list_field "files" summary in
+  let file_row = only_json (label ^ " single replayed file") files in
+  assert_json_string_path (label ^ " file status") [ "status" ] "valid"
+    file_row;
+  assert_json_string_path (label ^ " file kind") [ "artifactKind" ]
+    "generated-invalid-profile" file_row;
+  assert_json_bool_path (label ^ " file exact") [ "exactReplay" ] true
+    file_row;
+  assert_json_int_path (label ^ " file diagnostics")
+    [ "machineDiagnosticCount" ] 1 file_row
+
+let test_midnight_mzk_p_replay_source_parser _ =
+  mzk_p_assert_exact_replay "source-parser" "mzk-p-source-parser.json"
+    ~code:"CABOL-SYNTAX-ERROR" ~phase:"compile" ~payload_kind:"source"
+
+let test_midnight_mzk_p_replay_source_lowerer _ =
+  mzk_p_assert_exact_replay "source-lowerer" "mzk-p-source-lowerer.json"
+    ~code:"MIDNIGHT-UNSTRING-001" ~phase:"compile" ~payload_kind:"source"
+
+let test_midnight_mzk_p_replay_source_validation _ =
+  mzk_p_assert_exact_replay "source-validation"
+    "mzk-p-source-validation.json" ~code:"STMT001" ~phase:"compile"
+    ~payload_kind:"source"
+
+let test_midnight_mzk_p_replay_scenario _ =
+  mzk_p_assert_exact_replay "scenario" "mzk-p-scenario.json"
+    ~code:"MIDNIGHT-SIZE-001" ~phase:"input-adapter"
+    ~payload_kind:"scenario"
+
+let test_midnight_mzk_p_replay_map_abi_contract _ =
+  mzk_p_assert_exact_replay "map-abi-contract" "mzk-p-map-abi-contract.json"
+    ~code:"official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing"
+    ~phase:"input-adapter" ~payload_kind:"map-abi-contract"
+
+let test_midnight_mzk_p_replay_map_proof_spoof _ =
+  mzk_p_assert_exact_replay "map-proof-spoof" "mzk-p-map-proof-spoof.json"
+    ~code:"official-proof-runner-replay-map-lookup-proof-semantic-section-not-allowed"
+    ~phase:"input-adapter" ~payload_kind:"map-proof-spoof"
+
+let test_midnight_mzk_p_replay_map_lookup_fail_closed _ =
+  mzk_p_assert_exact_replay "map-lookup-fail-closed"
+    "mzk-p-map-lookup-fail-closed.json"
+    ~code:"official-proof-runner-replay-map-lookup-key-not-found"
+    ~phase:"input-adapter" ~payload_kind:"map-lookup-fail-closed"
+
+let test_midnight_mzk_p_replay_map_proof_output _ =
+  mzk_p_assert_exact_replay "map-proof-output" "mzk-p-map-proof-output.json"
+    ~code:"official-proof-runner-output-missing-map-ledger-write"
+    ~phase:"proof-output" ~payload_kind:"map-proof-output"
+
+let test_midnight_mzk_p_replay_direct_emitter _ =
+  mzk_p_assert_exact_replay "direct-emitter" "mzk-p-direct-emitter.json"
+    ~code:"official-public-input-wire-unresolved"
+    ~phase:"artifact-lifecycle" ~payload_kind:"direct-emitter"
+
+let test_midnight_mzk_p_replay_tampered _ =
+  let golden =
+    read_file (mzk_p_replay_golden_file "mzk-p-scenario.json")
+    |> Yojson.Safe.from_string
+  in
+  let assoc_set key value = function
+    | `Assoc fields ->
+        `Assoc
+          ((key, value)
+          :: List.filter (fun (field, _) -> not (String.equal field key)) fields)
+    | json -> json
+  in
+  let replay_summary label json =
+    let dir = make_temp_dir ("cabol_midnight_mzk_p_tamper_" ^ label) in
+    let path = Filename.concat dir "tampered.json" in
+    write_text_file path (Yojson.Safe.to_string json);
+    Cabol_midnight.Replay_file.replay_path path
+    |> Cabol_midnight.Replay_file.to_string
+    |> Yojson.Safe.from_string
+  in
+  let assert_invalid label ~error_needle summary =
+    assert_json_string_path (label ^ " replay status") [ "status" ] "failed"
+      summary;
+    assert_json_int_path (label ^ " exact count") [ "exactReplayCount" ] 0
+      summary;
+    let files = json_list_field "files" summary in
+    let file_row = only_json (label ^ " single replayed file") files in
+    assert_json_string_path (label ^ " file status") [ "status" ] "invalid"
+      file_row;
+    assert_json_bool_path (label ^ " file exact") [ "exactReplay" ] false
+      file_row;
+    let errors =
+      json_list_field "errors" file_row
+      |> List.filter_map (function `String value -> Some value | _ -> None)
+      |> String.concat "\n"
+    in
+    assert_bool (label ^ " names " ^ error_needle)
+      (try
+         ignore (Str.search_forward (Str.regexp_string error_needle) errors 0);
+         true
+       with Not_found -> false)
+  in
+  (* Wrong expected code: regeneration disagrees. *)
+  let wrong_code =
+    assoc_set "expectedFailure"
+      (assoc_set "code" (`String "MIDNIGHT-SIZE-999")
+         (json_field "expectedFailure" golden))
+      golden
+  in
+  assert_invalid "code" ~error_needle:"MIDNIGHT-SIZE-001"
+    (replay_summary "code" wrong_code);
+  (* Corrupt payload digest: integrity check fires. *)
+  let corrupt_digest =
+    assoc_set "artifactDigests"
+      (assoc_set "replayPayload"
+         (assoc_set "contentDigest" (`String (String.make 64 '0'))
+            (json_path [ "artifactDigests"; "replayPayload" ] golden))
+         (json_field "artifactDigests" golden))
+      golden
+  in
+  assert_invalid "digest" ~error_needle:"replayPayload"
+    (replay_summary "digest" corrupt_digest)
+
+let midnight_mzk_p_replay_tests =
+  [
+    "MZK-P replay source parser" >:: test_midnight_mzk_p_replay_source_parser;
+    "MZK-P replay source lowerer" >:: test_midnight_mzk_p_replay_source_lowerer;
+    "MZK-P replay source validation"
+    >:: test_midnight_mzk_p_replay_source_validation;
+    "MZK-P replay scenario" >:: test_midnight_mzk_p_replay_scenario;
+    "MZK-P replay map abi contract"
+    >:: test_midnight_mzk_p_replay_map_abi_contract;
+    "MZK-P replay map proof spoof" >:: test_midnight_mzk_p_replay_map_proof_spoof;
+    "MZK-P replay map lookup fail closed"
+    >:: test_midnight_mzk_p_replay_map_lookup_fail_closed;
+    "MZK-P replay map proof output"
+    >:: test_midnight_mzk_p_replay_map_proof_output;
+    "MZK-P replay direct emitter" >:: test_midnight_mzk_p_replay_direct_emitter;
+    "MZK-P replay tampered" >:: test_midnight_mzk_p_replay_tampered;
+  ]
+
 let midnight_mzk_p_gap_tests =
   [
     "MZK-P gap inventory closure" >:: test_midnight_mzk_p_gap_inventory_closure;
@@ -69201,6 +69368,8 @@ let suite =
          >::: midnight_mzk_p_gap_tests;
          "generated ABI value legs (MZK-P)"
          >::: midnight_mzk_p_abi_tests;
+         "generated standalone replay legs (MZK-P)"
+         >::: midnight_mzk_p_replay_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"

@@ -1,0 +1,84 @@
+{
+  "format": "cabol-generated-invalid-profile-replay",
+  "version": 1,
+  "requiresRandomGenerator": false,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "backendMode": "official-direct-zkir",
+  "family": "direct-emitter",
+  "payloadKind": "direct-emitter",
+  "replayKind": "artifact-lifecycle",
+  "expectedFailure": {
+    "failureId": "mzk-p:failure:official-public-input-wire-unresolved",
+    "phase": "artifact-lifecycle",
+    "code": "official-public-input-wire-unresolved",
+    "sourceConstruct": "contract.direct-zkir-encoder-input.json:publicInputWireIds",
+    "privateDataMustBeRedacted": false
+  },
+  "diagnosticRoundtrip": {
+    "schema": "stable-machine-diagnostic-v1",
+    "status": "captured",
+    "assertionSurface": "phase-code-location",
+    "humanMessageAsserted": false,
+    "observedDiagnosticCount": 1
+  },
+  "redaction": {
+    "privateDataMustBeRedacted": true,
+    "privatePayloadsRedacted": true
+  },
+  "boundaryPayloads": [],
+  "machineDiagnostics": [
+    {
+      "phase": "artifact-lifecycle",
+      "layer": "direct-emitter",
+      "code": "official-public-input-wire-unresolved",
+      "locationKind": "artifact-json",
+      "location": {
+        "kind": "artifact-json",
+        "artifact": "mzk-p-direct-emitter.json",
+        "contractName": "MZK-P-DIRECT-EMITTER",
+        "circuitName": "bad",
+        "caseName": "public-input-wire-unresolved",
+        "jsonPointer": "/officialEmitterValidation/issueReasons"
+      },
+      "sourceConstruct": "contract.direct-zkir-encoder-input.json:publicInputWireIds",
+      "sourceConstructPresent": false
+    }
+  ],
+  "payload": {
+    "fixtureId": "mzk-p:direct-emitter:public-input-wire-unresolved",
+    "caseName": "public-input-wire-unresolved",
+    "contractName": "MZK-P-DIRECT-EMITTER",
+    "circuitName": "bad",
+    "sourceEncoderInput": "mzk-p-direct-emitter.json",
+    "encoderInput": {
+      "contract": "MZK-P-DIRECT-EMITTER",
+      "circuits": [
+        {
+          "compactName": "bad",
+          "publicInputWireIds": [ "wire-missing" ],
+          "wires": [],
+          "instructions": []
+        }
+      ]
+    },
+    "expectedStatus": "blocked-by-malformed-typed-model",
+    "expectedValidationStatus": "blocked-by-malformed-typed-model",
+    "expectedIssueReasons": [ "official-public-input-wire-unresolved" ]
+  },
+  "artifactDigests": {
+    "replayPayload": {
+      "name": "replay-payload",
+      "byteLength": 546,
+      "nonEmpty": true,
+      "contentDigest": "b1cbad61d40992fce93d28aa24be240613ca3981e6d9d8f099461357e25b1381",
+      "digestAlgorithm": "sha256"
+    },
+    "directEmitterEncoderInput": {
+      "name": "mzk-p-direct-emitter.json",
+      "byteLength": 137,
+      "nonEmpty": true,
+      "contentDigest": "76f3d6c89afc6ef8909c5b0e9350fc77643756dd4daa32e9e8fb52927cbbaca7",
+      "digestAlgorithm": "sha256"
+    }
+  }
+}
