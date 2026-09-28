@@ -739,7 +739,7 @@ let parse_record_surface lines =
                            variables are not allowed";
                         None)
                      else Some (Datum_type { name; fields }))
-        with _ ->
+        with Not_found | Invalid_argument _ | Failure _ ->
           fail lineno "residual SC surface: malformed datum_type declaration";
           None)
   in
@@ -849,7 +849,7 @@ let parse_record_surface lines =
                     (expected redeemer(_), redeemer(V::bytes), or \
                     redeemer(label(Var)::kind, ...))";
                  None)
-        with _ ->
+        with Not_found | Invalid_argument _ | Failure _ ->
           fail lineno "residual SC surface: malformed redeemer declaration";
           None)
   in
@@ -862,7 +862,7 @@ let parse_record_surface lines =
       let raw = String.trim (String.sub body (i + 1) (j - i - 1)) in
       if quote_count raw = 0 && is_datum_var_token raw then Ok (`Var raw)
       else Ok (`Lit (strip_q raw))
-    with _ -> Error "malformed"
+    with Not_found | Invalid_argument _ | Failure _ -> Error "malformed"
   in
   List.iter
     (fun (lineno, line) ->
@@ -980,7 +980,7 @@ let parse_record_surface lines =
                           legs := Valid_bound v :: !legs)
                     | Ok (`Lit s) -> (
                         match int_of_string_opt s with
-                        | Some d ->
+                        | Some d when d >= 0 ->
                             if !has_validity then
                               fail lineno
                                 "residual SC surface: duplicate \
@@ -989,6 +989,13 @@ let parse_record_surface lines =
                               has_validity := true;
                               validity_line := lineno;
                               legs := Valid d :: !legs)
+                        | Some _ ->
+                            (* DEF-K-03 (defect packet 2026-09-27): a negative
+                               deadline slot is trivially true on-chain;
+                               refuse at the line like the canonical route. *)
+                            fail lineno
+                              "residual SC surface: tx_lower_bound must be \
+                               non-negative"
                         | None ->
                             fail lineno
                               (Printf.sprintf
@@ -1059,7 +1066,7 @@ let parse_record_surface lines =
                           fail lineno
                             "residual SC surface: authority_spent expects \
                              (<tx-id>, <index>)"
-                    with _ ->
+                    with Not_found | Invalid_argument _ | Failure _ ->
                       fail lineno
                         "residual SC surface: malformed authority_spent"))
               else if
@@ -1391,7 +1398,8 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                  else if duplicate_strings vars then
                    malformed "duplicate datum variables are not allowed"
                  else Ok fields)
-        with _ -> malformed "malformed datum declaration")
+        with Not_found | Invalid_argument _ | Failure _ ->
+          malformed "malformed datum declaration")
   in
   List.iter
     (fun (lineno, line) ->
@@ -1448,7 +1456,7 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                         Some
                           "residual SC surface: authority_spent expects \
                            (<tx-id>, <index>)"
-              with _ ->
+              with Not_found | Invalid_argument _ | Failure _ ->
                 err := Some "residual SC surface: malformed authority_spent"))
         else if starts_with_ci line "datum(" then (
           hit := true;
@@ -1510,7 +1518,7 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                         Some
                           "residual SC surface: tx_redeemer_sha256 expects an \
                            even-length hex digest"
-              with _ ->
+              with Not_found | Invalid_argument _ | Failure _ ->
                 err := Some "residual SC surface: malformed tx_redeemer_sha256"))
         else if String.starts_with ~prefix:"tx_redeemer_message(" low then (
           match statement_body line with
@@ -1534,7 +1542,7 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                       Some
                         "residual SC surface: tx_redeemer_message expects a \
                          quoted message"
-              with _ ->
+              with Not_found | Invalid_argument _ | Failure _ ->
                 err := Some "residual SC surface: malformed tx_redeemer_message"))
         else if String.starts_with ~prefix:"tx_signed_by(" low then (
           match statement_body line with
@@ -1553,7 +1561,7 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                   bound_uses := (raw, lineno, true) :: !bound_uses;
                   legs := Signer_bound raw :: !legs)
                 else legs := Signer (strip_q raw) :: !legs
-              with _ ->
+              with Not_found | Invalid_argument _ | Failure _ ->
                 err := Some "residual SC surface: malformed tx_signed_by"))
         else if String.starts_with ~prefix:"tx_lower_bound(" low then (
           match statement_body line with
@@ -1585,7 +1593,7 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                     legs := Valid_bound n :: !legs))
                 else
                   match int_of_string_opt n with
-                  | Some d ->
+                  | Some d when d >= 0 ->
                       if !has_validity then
                         err :=
                           Some
@@ -1595,12 +1603,20 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                         hit := true;
                         has_validity := true;
                         legs := Valid d :: !legs)
+                  | Some _ ->
+                      (* DEF-K-03: a negative deadline slot is trivially true
+                         on-chain; refuse at the line like the canonical
+                         route. *)
+                      err :=
+                        Some
+                          "residual SC surface: tx_lower_bound must be \
+                           non-negative"
                   | None ->
                       err :=
                         Some
                           (Printf.sprintf
                              "residual SC surface: invalid tx_lower_bound %S" n)
-              with _ ->
+              with Not_found | Invalid_argument _ | Failure _ ->
                 err := Some "residual SC surface: malformed tx_lower_bound"))
         else if String.starts_with ~prefix:"tx_paid_to(" low then (
           match statement_body line with
@@ -1618,7 +1634,7 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                 match String.split_on_char ',' inner with
                 | [ a; n ] -> (
                     match int_of_string_opt (String.trim n) with
-                    | Some need ->
+                    | Some need when need >= 0 ->
                         if !datum_seen then
                           err := Some (datum_mix "tx_paid_to")
                         else if !has_paid then
@@ -1630,13 +1646,22 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                           hit := true;
                           has_paid := true;
                           legs := Paid (strip_q (String.trim a), need) :: !legs)
+                    | Some _ ->
+                        (* DEF-K-03 (defect packet 2026-09-27): a negative
+                           lovelace need is trivially true on-chain; refuse at
+                           the line like the canonical route. *)
+                        err :=
+                          Some
+                            "residual SC surface: tx_paid_to amount must be \
+                             non-negative"
                     | None ->
                         err :=
                           Some
                             (Printf.sprintf
                                "residual SC surface: invalid tx_paid_to need %S" n))
                 | _ -> err := Some "residual SC surface: malformed tx_paid_to"
-              with _ -> err := Some "residual SC surface: malformed tx_paid_to"))
+              with Not_found | Invalid_argument _ | Failure _ ->
+                err := Some "residual SC surface: malformed tx_paid_to"))
         else
           (* Every substantive line must belong to the residual route once
              residual intent has been detected, regardless of source order. *)

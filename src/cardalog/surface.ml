@@ -302,7 +302,13 @@ let parse_fact ~line ~raw (after : string) : (stmt, parse_error) result =
 let parse_threshold ~line ~raw (after : string) : (stmt, parse_error) result =
   let s = String.trim after in
   match parse_int_literal s with
-  | Ok n -> Ok (Threshold { value = n; line })
+  | Ok n ->
+    (* DEF-K-03 (defect packet 2026-09-27): a negative threshold is trivially
+       true on-chain; mirror COLUMN's non-negative guard. *)
+    if n < 0 then
+      err ~line ~raw
+        (Printf.sprintf "THRESHOLD: value must be non-negative, found %d" n)
+    else Ok (Threshold { value = n; line })
   | Error bad -> err ~line ~raw (int_literal_error ~what:"THRESHOLD" bad s)
 
 let parse_predicate ~line ~raw (after : string) : (stmt, parse_error) result =
@@ -513,6 +519,47 @@ let parse_goal ~line ~raw (after : string) : (stmt, parse_error) result =
           | Error e -> Error e
           | Ok args -> Ok (Goal { pred; args; line })
 
+(* DEF-K-02 (defect packet 2026-09-27): line-surface string arguments used to
+   be unquoted verbatim, so a redeemer message written with an escaped inner
+   quote baked the 3-byte sequence [a \ "], while the typed-grammar lexer
+   (Syntax.lex) unescapes the same source to the 2-byte message [a"]. The
+   typed lexer's exact escape set is processed here: backslash-quote,
+   backslash-backslash, backslash-n, backslash-r, backslash-t. Any other
+   backslash sequence is kept verbatim — the line surface never validated
+   escapes, and rejecting them here would be a new refusal class on this
+   compatibility surface. *)
+let unescape_line_string raw =
+  let n = String.length raw in
+  let buf = Buffer.create n in
+  let rec loop i =
+    if i >= n then ()
+    else if raw.[i] = '\\' && i + 1 < n then (
+      match raw.[i + 1] with
+      | '"' ->
+          Buffer.add_char buf '"';
+          loop (i + 2)
+      | '\\' ->
+          Buffer.add_char buf '\\';
+          loop (i + 2)
+      | 'n' ->
+          Buffer.add_char buf '\n';
+          loop (i + 2)
+      | 'r' ->
+          Buffer.add_char buf '\r';
+          loop (i + 2)
+      | 't' ->
+          Buffer.add_char buf '\t';
+          loop (i + 2)
+      | _ ->
+          Buffer.add_char buf raw.[i];
+          loop (i + 1))
+    else (
+      Buffer.add_char buf raw.[i];
+      loop (i + 1))
+  in
+  loop 0;
+  Buffer.contents buf
+
 (** Parse one non-blank, non-comment line into a statement.
 
     [raw] is the original line text (for error messages); [trimmed] is its
@@ -545,12 +592,22 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
       if n >= 2 && a.[0] = '(' && a.[n - 1] = ')' then
         (* Split on commas OUTSIDE quotes. A naive split breaks
            `tx_redeemer_message("Hello, World!")` into two arguments at the
-           comma inside the message, which is exactly the FC02 port. *)
+           comma inside the message, which is exactly the FC02 port.
+           DEF-K-02 (defect packet 2026-09-27): the quote state used to toggle
+           on EVERY '"', including an escaped one, so `("a\"")` ended the
+           string mid-literal. A backslash inside a quoted argument now
+           escapes the next character; outside quotes the backslash keeps its
+           historical junk-token behavior. *)
         let inner = String.sub a 1 (n - 2) in
         let parts = ref [] and buf = Buffer.create 32 and quoted = ref false in
+        let escaped = ref false in
         String.iter
           (fun c ->
-            if c = '"' then (quoted := not !quoted; Buffer.add_char buf c)
+            if !escaped then (Buffer.add_char buf c; escaped := false)
+            else if c = '\\' && !quoted then (
+              Buffer.add_char buf c;
+              escaped := true)
+            else if c = '"' then (quoted := not !quoted; Buffer.add_char buf c)
             else if c = ',' && not !quoted then (
               parts := Buffer.contents buf :: !parts;
               Buffer.clear buf)
@@ -562,7 +619,8 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     in
     let unquote a =
       let n = String.length a in
-      if n >= 2 && a.[0] = '"' && a.[n - 1] = '"' then String.sub a 1 (n - 2)
+      if n >= 2 && a.[0] = '"' && a.[n - 1] = '"' then
+        unescape_line_string (String.sub a 1 (n - 2))
       else a
     in
     let cardano predicate = Ok (Cardano { predicate; line }) in
@@ -576,8 +634,18 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
         | _ -> err ~line ~raw "tx_signed_by expects one signer name")
     | "tx_lower_bound" -> (
         match policy_args () with
-        | Some [ n ] when int_of_string_opt n <> None ->
-            cardano (Clog_lower_bound (int_of_string n))
+        | Some [ n ] when int_of_string_opt n <> None -> (
+            (* DEF-K-03 (defect packet 2026-09-27): a negative deadline slot
+               is trivially true on-chain. The codebase already refuses
+               negative indices at parse time elsewhere (authority_spent
+               below, COLUMN above); mirror that here instead of baking
+               (con integer -N) into the UPLC. *)
+            match int_of_string_opt n with
+            | Some slot when slot >= 0 -> cardano (Clog_lower_bound slot)
+            | Some _ ->
+                err ~line ~raw "tx_lower_bound: slot must be non-negative"
+            | None ->
+                err ~line ~raw "tx_lower_bound expects an integer slot")
         | _ ->
             (* `tx_lower_bound(datum_deadline)` is the FC01 datum-projected
                form; the canonical route does not build it yet, so leave it to
@@ -585,8 +653,15 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
             err ~line ~raw "tx_lower_bound expects an integer slot")
     | "tx_paid_to" -> (
         match policy_args () with
-        | Some [ addr; n ] when addr <> "" && int_of_string_opt n <> None ->
-            cardano (Clog_paid_to (unquote addr, int_of_string n))
+        | Some [ addr; n ] when addr <> "" && int_of_string_opt n <> None -> (
+            (* DEF-K-03: a negative lovelace amount is trivially true
+               on-chain; refuse at parse time like tx_lower_bound. *)
+            match int_of_string_opt n with
+            | Some amount when amount >= 0 ->
+                cardano (Clog_paid_to (unquote addr, amount))
+            | Some _ ->
+                err ~line ~raw "tx_paid_to: lovelace amount must be non-negative"
+            | None -> err ~line ~raw "tx_paid_to expects (address, lovelace)")
         | _ -> err ~line ~raw "tx_paid_to expects (address, lovelace)")
     | "tx_signer_count" -> (
         match policy_args () with
