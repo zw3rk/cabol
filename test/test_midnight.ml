@@ -64405,6 +64405,68 @@ let test_midnight_replay_schema_freeze_contract _ =
   assert_json_int_path "freeze command summary version" [ "version" ]
     Contract.command_summary_schema_version summary
 
+(* MZK-J-01 digest binding: every digest computable without the real runner
+   is wired into digestBinding — replay-input, provisional proof-index,
+   trusted artifacts, proof/verifier outputs — with exact missing fields on
+   blocked paths and a runner-format hook left for R-final. *)
+let test_midnight_replay_schema_freeze_digest_binding _ =
+  let module Backend = Cabol_midnight.Backend in
+  let dir = make_temp_dir "cabol_midnight_freeze_binding" in
+  let replay_input = Filename.concat dir "replay-input.json" in
+  write_text_file replay_input {|{"format": "cabol-midnight-replay-input"}|};
+  let proof_index = Filename.concat dir "contract.proof-artifacts.json" in
+  write_text_file proof_index {|{"format": "cabol-midnight-proof-artifacts"}|};
+  let trusted = Filename.concat dir "commit.bzkir" in
+  write_text_file trusted "fake-bzkir";
+  let expected_index_digest = Backend.sha256_hex {|{"format": "cabol-midnight-proof-artifacts"}|} in
+  let runner_json =
+    `Assoc
+      [
+        ("replayInputPath", `String replay_input);
+        ("trustedOfficialProofArtifacts", `List [ `String "commit.bzkir" ]);
+        ( "proofOutput",
+          `Assoc [ ("contentDigest", `String (Backend.sha256_hex "proof")) ] );
+        ( "verificationOutput",
+          `Assoc
+            [ ("contentDigest", `String (Backend.sha256_hex "verification")) ]
+        );
+      ]
+  in
+  let binding = Backend.official_proof_runner_digest_binding ~output_dir:dir runner_json in
+  assert_equal ~msg:"freeze binding is complete when all digests present" []
+    binding.proof_runner_digest_missing_fields;
+  assert_bool "freeze binding complete:true"
+    binding.proof_runner_digest_complete;
+  assert_equal ~msg:"freeze binding carries the proof-index digest"
+    (Some expected_index_digest)
+    binding.proof_runner_digest_proof_artifact_index;
+  assert_equal ~msg:"freeze binding status records trusted digests"
+    "trusted-proof-artifact-digests-recorded"
+    binding.proof_runner_digest_status;
+  (* Blocked path: nothing on disk, no outputs — exact missing fields. *)
+  let empty_dir = make_temp_dir "cabol_midnight_freeze_binding_empty" in
+  let blocked =
+    Backend.official_proof_runner_digest_binding ~output_dir:empty_dir
+      (`Assoc [ ("trustedOfficialProofArtifacts", `List []) ])
+  in
+  assert_bool "freeze blocked binding is not complete"
+    (not blocked.proof_runner_digest_complete);
+  assert_equal ~msg:"freeze blocked binding pins exact missing fields"
+    [
+      "replayInputDigest";
+      "proofArtifactIndexDigest";
+      "trustedOfficialProofArtifacts";
+      "proofOutputDigest";
+      "verificationOutputDigest";
+    ]
+    blocked.proof_runner_digest_missing_fields;
+  (* R-final hook: runner-format byte verification stays explicitly unpinned. *)
+  let hook = Backend.runner_format_binding_json () in
+  assert_json_string_path "freeze runner hook status" [ "status" ]
+    "runner-format-unpinned" hook;
+  assert_json_bool_path "freeze runner hook unverified" [ "verified" ] false
+    hook
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -64454,6 +64516,8 @@ let midnight_replay_schema_freeze_tests =
   [
     "MZK-J-01 frozen replay/verifier schema contract"
     >:: test_midnight_replay_schema_freeze_contract;
+    "MZK-J-01 digest binding completeness"
+    >:: test_midnight_replay_schema_freeze_digest_binding;
   ]
 
 let suite =
