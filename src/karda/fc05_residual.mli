@@ -42,6 +42,13 @@ val input : artifact -> Cabol_backend.Backend_input.t
 val outcome : artifact -> Cabol_backend.Compile.compile_outcome
 val string_of_error : error -> string
 
+val checked_bound : checked_plan -> string -> Typed.bound
+(** Bound declared for the named flagship array binding ("credentials" or
+    "signers"). Any other name raises [Invalid_argument]: the FC05 plan
+    always declares exactly these two, so a miss is a broken internal
+    invariant, never a defaultable case (DEF-J-09 seam, exported for the
+    lane's regression suite). *)
+
 val eval_reference : checked_plan -> fixture ->
   (Reference.program_result, error) result
 val eval_array_ir : checked_plan -> fixture ->
