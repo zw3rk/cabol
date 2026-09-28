@@ -156,11 +156,19 @@ let is_valid_authorized_token raw normalized =
   && normalized <> ""
   && (raw <> normalized || not (is_operator_token normalized))
 
+(* DEF-I-01: [REM] comments out a line only as its first WORD — REM followed
+   by a space or end-of-line — matching the lexer's [rem_comment_start]
+   (syntax.ml) and the sibling noise predicates (surface.ml legacy scanner,
+   adabasic_canonical_cli.ml). The previous bare "REM" prefix also swallowed
+   typo'd keywords (REMQIRE …), silently deleting requirement lines and so
+   compiling a weaker validator than the source states. *)
 let is_noise s =
   let t = String.trim s in
   t = ""
   || (String.length t > 0 && t.[0] = '\'')
-  || String.starts_with ~prefix:"REM" (String.uppercase_ascii t)
+  ||
+  let upper = String.uppercase_ascii t in
+  String.starts_with ~prefix:"REM " upper || upper = "REM"
 
 let line_tokens line =
   line |> String.split_on_char ' ' |> List.map String.trim
