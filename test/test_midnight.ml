@@ -65988,6 +65988,90 @@ let midnight_lowerer_shape_inventory_tests =
     >:: test_midnight_lowerer_shape_inventory_closed;
   ]
 
+let test_midnight_failure_surface_inventory_closed _ =
+  let module Inventory = Cabol_midnight.Failure_surface_inventory in
+  let entries = Inventory.entries in
+  assert_bool "failure inventory is non-empty" (entries <> []);
+  let ids = List.map (fun (entry : Inventory.entry) -> entry.id) entries in
+  assert_equal ~msg:"failure inventory ids unique"
+    (List.sort_uniq String.compare ids)
+    (List.sort String.compare ids);
+  let surfaces =
+    List.sort_uniq String.compare
+      (List.map
+         (fun (entry : Inventory.entry) ->
+           Inventory.surface_name entry.surface)
+         entries)
+  in
+  assert_equal ~msg:"failure inventory covers all nine surfaces"
+    [
+      "comparison";
+      "compile";
+      "emitter-unsupported";
+      "external-tool";
+      "input-adapter";
+      "proof-generation";
+      "proof-setup";
+      "stale-artifact";
+      "verifier-reject";
+    ]
+    surfaces;
+  List.iter
+    (fun (entry : Inventory.entry) ->
+      assert_bool
+        ("failure inventory " ^ entry.id ^ " has a failure class")
+        (String.trim entry.failure <> "");
+      assert_bool
+        ("failure inventory " ^ entry.id ^ " names codes")
+        (entry.codes <> []);
+      assert_bool
+        ("failure inventory " ^ entry.id ^ " names a JSON path")
+        (String.trim entry.json_path <> "");
+      assert_bool
+        ("failure inventory " ^ entry.id ^ " has evidence")
+        (String.trim entry.evidence <> "");
+      (match entry.status with
+      | Inventory.Gap ->
+          assert_bool
+            ("failure inventory gap " ^ entry.id ^ " names an out-of-ACL owner")
+            (Option.is_some entry.gap_owner)
+      | Inventory.Pin_added ->
+          assert_bool
+            ("failure inventory pin-added " ^ entry.id ^ " names its pin")
+            (Option.is_some entry.pin)
+      | Inventory.Covered -> ()))
+    entries;
+  assert_equal ~msg:"failure inventory has zero in-ACL gaps" []
+    (List.map
+       (fun (entry : Inventory.entry) -> entry.id)
+       Inventory.in_acl_gaps);
+  assert_equal ~msg:"failure inventory pin-added rows all name pins" []
+    (List.map
+       (fun (entry : Inventory.entry) -> entry.id)
+       Inventory.pin_added_without_pin);
+  List.iter
+    (fun id ->
+      assert_bool
+        ("failure inventory covers " ^ id)
+        (Option.is_some (Inventory.find id)))
+    [
+      "compile-ir-diagnostics";
+      "input-adapter-replay-shape";
+      "proof-setup-lifecycle-rest";
+      "proof-generation-runner-output";
+      "verifier-reject";
+      "emitter-wire-blockers";
+      "external-tool-toolchain";
+      "stale-artifact";
+      "comparison-terminal-states";
+    ]
+
+let midnight_failure_surface_inventory_tests =
+  [
+    "MZK-N failure surface inventory is closed"
+    >:: test_midnight_failure_surface_inventory_closed;
+  ]
+
 let midnight_undeclared_reference_tests =
   [
     "MZK-O S1 goback returning undeclared is rejected"
@@ -66054,6 +66138,8 @@ let suite =
          >::: midnight_unlowered_token_tests;
          "map membership stays blocked (MZK-K)"
          >::: midnight_map_blocked_state_tests;
+         "machine failure surface inventory (MZK-N)"
+         >::: midnight_failure_surface_inventory_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
