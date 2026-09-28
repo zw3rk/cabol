@@ -80,7 +80,18 @@ let validate_data_entry collector entry =
                "Empty PICTURE clause"
            else if is_midnight_boolean_picture pic then
              ()
-           else if not (Str.string_match (Str.regexp "[9XSV()0-9]+") pic 0) then
+           else if
+             (* DEF-C-12: this sanity class must match the lexer's
+                [pic_string] (lexer.mll) — the old [9XSV()0-9] class
+                rejected edit/format characters the lexer accepts
+                (A Z P + - , . $ B C D R * / and lowercase), and the
+                unanchored prefix match hid trailing junk. Anchored ($) so
+                every character must be a picture character. *)
+             not
+               (Str.string_match
+                  (Str.regexp "[Ss9XxAaVvZzPp+,.$Bb0CcDdRr*()/0-9-]+$")
+                  pic 0)
+           then
              ErrorCollector.add_warning collector entry.loc "DATA004"
                (Printf.sprintf "Unusual PICTURE clause: %s" pic)
        | None when desc.usage = Some Data -> ()
@@ -152,12 +163,18 @@ let rec validate_statement collector stmt =
       Option.iter (List.iter (validate_statement collector)) on_size_error;
       Option.iter (List.iter (validate_statement collector)) not_on_size_error;
       let rec check_div_zero = function
-        | AEBinary (_, Divide, right) ->
+        | AEBinary (left, Divide, right) ->
             (match right.node with
              | AEOperand (OpInteger 0) ->
                  ErrorCollector.add_error collector stmt.loc "STMT002"
                    "Division by zero"
-             | _ -> ())
+             | _ -> ());
+            (* DEF-C-03: a Divide whose divisor is not a literal zero
+               previously stopped here, so a nested literal division in
+               either operand — e.g. COMPUTE X = (1 / 0) / Y — passed the
+               lint. Recurse into both operands. *)
+            check_div_zero left.node;
+            check_div_zero right.node
         | AEBinary (left, _, right) ->
             check_div_zero left.node;
             check_div_zero right.node
@@ -242,6 +259,20 @@ let rec iter_statement f stmt =
   | PerformStmt (PerformUntil { body; _ })
   | PerformStmt (PerformVaryingMap { body; _ }) ->
       List.iter (iter_statement f) body
+  | SearchStmt search -> (
+      (* DEF-C-04: SEARCH bodies were skipped, so TARGET013
+         (Cardano-only statements under MIDNIGHT-ZKIR-V1) escaped when
+         the offending statement sat inside a SEARCH WHEN/AT END arm.
+         Mirror validate_statement's SearchStmt coverage. *)
+      match search with
+      | SearchBasic { when_clauses = wcs; at_end; _ } ->
+          List.iter
+            (fun (_cond, stmts) -> List.iter (iter_statement f) stmts)
+            wcs;
+          List.iter (iter_statement f) at_end
+      | SearchAll { at_end; when_clause = _cond, stmts; _ } ->
+          List.iter (iter_statement f) stmts;
+          List.iter (iter_statement f) at_end)
   | ComputeStmt { on_size_error; not_on_size_error; _ }
   | AddStmt { on_size_error; not_on_size_error; _ }
   | SubtractStmt { on_size_error; not_on_size_error; _ } ->
@@ -323,6 +354,42 @@ let rec statement_has_midnight_only stmt =
   | PerformStmt (PerformUntil { body; _ })
   | PerformStmt (PerformVaryingMap { body; _ }) ->
       List.exists statement_has_midnight_only body
+  | SearchStmt search -> (
+      (* DEF-C-04: SEARCH WHEN/AT END bodies were skipped, so a
+         Midnight-only statement inside a SEARCH escaped TARGET004 under
+         COMPILER-TARGET. CARDANO-UPLC-V3. *)
+      match search with
+      | SearchBasic { when_clauses = wcs; at_end; _ } ->
+          List.exists
+            (fun (_cond, stmts) ->
+              List.exists statement_has_midnight_only stmts)
+            wcs
+          || List.exists statement_has_midnight_only at_end
+      | SearchAll { at_end; when_clause = _cond, stmts; _ } ->
+          List.exists statement_has_midnight_only stmts
+          || List.exists statement_has_midnight_only at_end)
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ } ->
+      (* DEF-C-04: size-error handler lists were skipped by this walker
+         too, so a Midnight-only statement in a handler escaped
+         TARGET004. (The disclosure=true cases above are matched first.) *)
+      Option.value
+        (Option.map (List.exists statement_has_midnight_only) on_size_error)
+        ~default:false
+      || Option.value
+           (Option.map
+              (List.exists statement_has_midnight_only)
+              not_on_size_error)
+           ~default:false
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      Option.value
+        (Option.map (List.exists statement_has_midnight_only) on_size_error)
+        ~default:false
+      || Option.value
+           (Option.map
+              (List.exists statement_has_midnight_only)
+              not_on_size_error)
+           ~default:false
   | _ -> false
 
 let cardano_only_statement_message stmt =

@@ -364,7 +364,12 @@ CONFIGURATION SECTION.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 WS_COUNTER PIC 9 VALUE 0.
-01 DISPLAY-VALUE PIC ZZZ VALUE 0.
+* DEF-C-12: the DATA004 sanity class is aligned with the lexer's
+* pic_string, so edit pictures like ZZZ are lexer-legal and no longer
+* warn. Q(3) -- via the IDENTIFIER ( n ) picture form -- is genuinely
+* outside the picture character class and keeps this compatibility
+* fixture carrying its deliberate DATA004 warning.
+01 DISPLAY-VALUE PIC Q(3) VALUE 0.
 
 LINKAGE SECTION.
 01 ARG-A.

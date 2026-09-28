@@ -404,3 +404,29 @@
  (name reg_C11_usage_expansion)
  (libraries cabol.parser cabol.common ounit2)
  (modules reg_C11_usage_expansion))
+
+; DEF-C-03: division-by-zero lint recurses into both Divide operands.
+(test
+ (name reg_C03_divzero_lint)
+ (libraries cabol.parser cabol.common cabol.validation ounit2)
+ (modules reg_C03_divzero_lint))
+
+; DEF-C-04: TARGET004/TARGET013 walkers cover SEARCH bodies and
+; size-error handler lists.
+(test
+ (name reg_C04_target_walkers)
+ (libraries cabol.parser cabol.common cabol.validation ounit2)
+ (modules reg_C04_target_walkers))
+
+; DEF-C-05: type checker recurses into PERFORM VARYING map bodies,
+; EVALUATE MATCHING arms, and SEARCH clauses.
+(test
+ (name reg_C05_typecheck_recursion)
+ (libraries cabol.parser cabol.common cabol.validation ounit2)
+ (modules reg_C05_typecheck_recursion))
+
+; DEF-C-12: PIC sanity check aligned with the lexer's pic_string class.
+(test
+ (name reg_C12_pic_sanity)
+ (libraries cabol.parser cabol.common cabol.validation ounit2)
+ (modules reg_C12_pic_sanity))

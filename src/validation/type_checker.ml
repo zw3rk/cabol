@@ -253,8 +253,31 @@ let rec check_statement (ctx : check_context) (tbl : sym_table)
       Option.iter (List.iter (check_statement ctx tbl)) when_other
 
   | PerformStmt (PerformVarying { body; _ })
-  | PerformStmt (PerformUntil { body; _ }) ->
+  | PerformStmt (PerformUntil { body; _ })
+  | PerformStmt (PerformVaryingMap { body; _ }) ->
+      (* DEF-C-05: the PERFORM VARYING (map) body was skipped, so type
+         mismatches inside FOR EACH loops never surfaced on the
+         require_type_safe routes. *)
       List.iter (check_statement ctx tbl) body
+
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      (* DEF-C-05: EVALUATE MATCHING arms were skipped. *)
+      List.iter
+        (fun arm -> List.iter (check_statement ctx tbl) arm.arm_stmts)
+        arms;
+      Option.iter (List.iter (check_statement ctx tbl)) when_other
+
+  | SearchStmt search -> (
+      (* DEF-C-05: SEARCH WHEN/AT END bodies were skipped. *)
+      match search with
+      | SearchBasic { when_clauses = wcs; at_end; _ } ->
+          List.iter
+            (fun (_cond, stmts) -> List.iter (check_statement ctx tbl) stmts)
+            wcs;
+          List.iter (check_statement ctx tbl) at_end
+      | SearchAll { at_end; when_clause = _cond, stmts; _ } ->
+          List.iter (check_statement ctx tbl) stmts;
+          List.iter (check_statement ctx tbl) at_end)
 
   | _ -> ()
 
