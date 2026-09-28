@@ -1,0 +1,13 @@
+b34414e598f97f9974354bc728d42d71bf93bb0e43d2cf3da3de7198c0868106  examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.clog
+72769d6066edf10b744221341938a92dceb7c4c45c01d4ba5ef000344f64618a  examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/SOURCE.md
+b7a05737cf00055417ae0cee4ec74cce2f8ed60e04f2bfc0e6199a2e414ae6d9  examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/LIMITATIONS.md
+7b8be81f7a905b9005c02ac863078c111f752350982ea2997d78369f2f1710bf  examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+dc3ba0b941a8a7a63c6d39b3f2c4a570cbbfcb265a1b16807c870402b1e76dab  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.clog
+99e185c81838a9fb6e9944e4f679f5701d55bc4c1d1b0e2f73ff1b4f572ce15c  examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.clog
+59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/MeshJS/mesh/bb18f6138413/packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
+062a5f136e8245e1b515fee07655eaa72a9cb332b7e951f36a88338a776e2fba  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/MeshJS/mesh/bb18f6138413/LICENSE.md
+33ef406ac7142ca9fa0d90b215e7ea3779dc22206602c1f534cb320ba902935a  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r1/CU-092-mesh-gift-card-cardalog/REVIEW.md

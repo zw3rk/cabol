@@ -23,7 +23,7 @@ provenance; each lane re-verified independently (120/120 provenance_ok).
 ## pascard
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard
-- Purpose (header): spending (source is a dual
+- Purpose (header): spending
 - Provenance verified by lane: yes
 
 ## adabasic

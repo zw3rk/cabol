@@ -1,0 +1,9 @@
+# SHA256SUMS — CU-124-plinth-faucet-validator x cabol, W3 r1 review (GLM-5.3)
+08145706580ce6676dcd0b7667edc0ffb169fe45e585f417a11732f30d746466  CU-124-plinth-faucet-validator.cabol
+07ab1e30d0803737b4e0e36e620d88a0455451377b99cfc977fcdb517be4d45f  SOURCE.md
+5a4298c9a072db9f45db9e2e59a3e6484ea61a4af707bfb5108343120cec8824  LIMITATIONS.md
+6e16fc70a756672783710d31f2712fcbf96cf7a8711eb374cb17da9922a5f38f  VERIFICATION.md
+1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229  FaucetValidator.hs (corpus source of record, read-only)
+# Artifact + companions hashed in examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/;
+# corpus source at /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/cardano-plinth-examples/3ee4607dc51b/src/FaucetValidator.hs
+# Artifact sha256 matches the ask; source sha256 matches the corpus row expectation.

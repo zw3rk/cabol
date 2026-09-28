@@ -1,0 +1,26 @@
+# SHA256SUMS — W3 round-1 senior review, cell CU-014-cardano-foundation-template-decentralize x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; date 2026-09-27
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f (git cat-file -e OK); repo HEAD at review: 656482477e3b8da2562fcee760d5842fe5e52742 (branch integration/corpus-idiomatic-translation-20260917)
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl and w3-gate.jsonl are pinned as READ ONLY (audited for header<->ledger and gate consistency per ABA-24(2)/A5); integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (VERDICT: ACCEPT, coverage accepted-pending-route) ---
+a965ad73e3ca3b6af135a67d708c4bccc68f902b53244ea84f1580fb98f7665c  examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.abas
+# --- corpus source of record (READ ONLY; never executed; read IN FULL, 385 lines; hash matches the expected value, the artifact header, and SOURCE.md) ---
+8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/decentralized-identity/fullstack/DecentralizedIdentityValidator.scala
+# --- unit companions as reviewed at HEAD (claims under audit; none credited as proof) ---
+8678d08eabea017ace1efa9d13ed16a24e4226d157526b6f93d50dd4828f52c8  examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/SOURCE.md
+c9da355a2b2b245e65052fc84223414562416d489f907c5b7295c8a57318d5b5  examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/LIMITATIONS.md
+2aa250aa89f4d57fc222075313370e1bd117db46d7c2140c8d0fcf9cfd32b578  examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/VERIFICATION.md
+# --- style authorities (fixture hash matches the style guide's recorded sha256 964b9604...; adabasic.md and REVIEW-RUBRIC.md byte-identical to the w2-r2 dossier pins) ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+# lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html consulted by tag-stripped text extraction (LD-A3/LD-A4/FAM-2 quoted in REVIEW.md section 8 item 9); not re-hashed (HTML authority read via extraction, consistent with prior dossier practice of citing it by path).
+# --- accepted precedent audited (read in full; w2-r2 verdict ACCEPT accepted-pending-route; same repo, same pin, same DataParameterizedValidator shape; conventions cited by the artifact verified against it) ---
+4df2902ef7072236eb886cd2cc1addc0bbbffb138ff52e1607ff14d2945d3f60  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.abas
+# --- campaign ledgers as read (READ ONLY; CU-014 adabasic rows: lane w3-cu-0014-adabasic, parse_exit 1, diagnostic :80:1 [ABAS-E2101] truncated at 80 cols, a1_ok/provenance_ok true) ---
+2200ded9ac99980d8b54d1c0cbe7cabda80d80937f6e64dc4372368b361a0a25  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+ad6fc4282e0d7cb1440fdd18084bd04b90e73a11cb86c2619cbb1ad3b787c53b  corpus-idiomatic/cardano-2026-08-29/staging/w3-gate.jsonl
+# --- this dossier ---
+4323a1412c398e5d5903cf6e9cc6222f3b0e95a550771fe4ec690a39898ced34  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r1/CU-014-cardano-foundation-template-decentralize-adabasic/REVIEW.md

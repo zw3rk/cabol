@@ -1,0 +1,5 @@
+5b8b844d93a55a6170fe0fd03d195fa9fad148a3b63cedd3a7fe55d10ee094ed  examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.cabol
+f03c7439811633f3804f436ddc5d7f25ceefabe50d56eacec34460f44dbecd79  examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/SOURCE.md
+866726eb46e3776ebbcd2004560ac1336067c23e6d43745086c3a01adbf0a432  examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/LIMITATIONS.md
+00f533c6f96a91da0a0582f81a1deb4239423b43f8a8e339021ca45ace4af1de  examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/VERIFICATION.md
+cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf  repositories/MuesliSwapTeam/onchain-token-verification/2714c9955eff/onchain_token_verification/contracts/token_trust.py (corpus root: /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29)

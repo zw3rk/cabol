@@ -1,0 +1,7 @@
+9b7b7fcd69ee0faf763109ba664cfa5957169a77093187c428633140ab01a3e6  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r1/CU-124-plinth-faucet-validator-cardalog/REVIEW.md
+68c76d9dfd86690a3e13b48b2e9adf5ead45de8aca2335e0c66c011c7c6f7b99  examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/CU-124-plinth-faucet-validator.clog
+07ab1e30d0803737b4e0e36e620d88a0455451377b99cfc977fcdb517be4d45f  examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/SOURCE.md
+5a4298c9a072db9f45db9e2e59a3e6484ea61a4af707bfb5108343120cec8824  examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/LIMITATIONS.md
+6e16fc70a756672783710d31f2712fcbf96cf7a8711eb374cb17da9922a5f38f  examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/VERIFICATION.md
+1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229  CORPUS/repositories/lley154/cardano-plinth-examples/3ee4607dc51b/src/FaucetValidator.hs
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog

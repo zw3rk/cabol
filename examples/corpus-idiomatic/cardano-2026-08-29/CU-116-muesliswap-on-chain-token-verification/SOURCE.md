@@ -23,7 +23,7 @@ provenance; each lane re-verified independently (120/120 provenance_ok).
 ## pascard
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.pascard
-- Purpose (header): MuesliSwap on
+- Purpose (header): spending/minting
 - Provenance verified by lane: yes
 
 ## adabasic

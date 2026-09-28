@@ -1,0 +1,3 @@
+a4f7645b4f890f27a6744513008ead41f65e7df9f4b886026d6260c62f004134  examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.abas
+b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/token-transfer/onchain/aiken/validators/token-transfer.ak
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas

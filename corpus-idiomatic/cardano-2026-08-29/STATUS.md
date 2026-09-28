@@ -94,6 +94,30 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 - Next: W3 round-1 senior reviews on Kimi K3 (fresh context per review, reviewer never the
   author), then L-5 revise loop if needed, round-2 final re-reviews, T-22-style wave gate.
 
+## Stage 4 — W3 round-1 senior reviews (T-21) — COMPLETE 2026-09-28
+
+- 120/120 reviews settled, 0 reviewer failures: **96 ACCEPT / 24 REVISE / 0 REJECT** (verdict
+  board + per-cell dossiers under reviews/w3-r1/). Mixed provenance per the 4th substitution
+  (CLAUDE.md 2026-09-28): 29 cells on moonshot-kimi/k3 (CU-013/014/016/020/035 ×5 + CU-048 ×4)
+  before the Kimi allowance was exhausted; remaining 91 cells on GLM-5.3 per the user's
+  direction. Every dossier records its actual reviewer; never misstated.
+- Coverage states after r1: 34 accepted + 62 accepted-pending-route + 24 revise-needed
+  (410 rows). Reviewer-noted controller-companion defects fixed during integration: 3 truncated
+  SOURCE.md purpose lines (CU-113/116/213 pascard — assembly-script glob bug), CU-108 pascard
+  LIMITATIONS stale pre-fix shell sentence, CU-020 pascard LIMITATIONS citation :232→:233.
+- Known gap: the CU-108 pascard reviewer returned ACCEPT (one non-blocking advisory) but wrote
+  no dossier; the verdict is in the run record and the dossier completion is folded into the
+  r2 pass.
+- REVISE drivers are mostly documentation-accuracy (citation slips, miscounted legs, stale
+  sentences), plus a handful of substantive fidelity findings (CU-013 cabol address-equality,
+  CU-020 cabol serialiseData capability premise, CU-051 cabol signature premise, CU-131 cabol
+  Helios datum shape, CU-213 cabol redeemer tags, CU-213 karda unsanctioned `==`, CU-016 karda
+  inverted Boolean encoding) and the recurring Adabasic DIM-typed-by-module-name idiomaticity
+  finding (CU-016/050) and CLG-12 LD-D3 LIMITATIONS-note omissions (CU-147/213/227 cardalog).
+- Next: w3-revise-r1 (fresh lanes, one per REVISE cell, corrections from the pinned dossiers),
+  then r2 re-reviews of the 25 cells (24 revised + CU-108 pascard dossier completion) on
+  GLM-5.3, then the T-22-style wave gate.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five

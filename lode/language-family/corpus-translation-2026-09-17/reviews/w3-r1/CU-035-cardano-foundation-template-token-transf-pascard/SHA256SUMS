@@ -1,0 +1,15 @@
+cf1b65b9eca6c18e4b56626f02034a538d4326e9d4d1678d375c151600b53aa2  examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.pascard
+44aafac1fb63963f9ebe746270d31e94f7bb56a9f0464ac1271641838735d0cc  examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/SOURCE.md
+1c5a7c4eb853598f84176f7583f2ab1b31e149da6971ef25bb3548089f5d9f61  examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/LIMITATIONS.md
+cb3d56989c2ea296cc5dab43331278b2057c3d009589cc370ea1226f53c18b8e  examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/VERIFICATION.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+5f6d79a0ae45bbba9f175eee84cacf7b8c6e81f26446de46e3108366d739fffd  examples/family/contracts/FC02-hello-owner/pascard/port.pascard
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+95b3207c0025a7d311d5848fdf0bd85665a0acd75ee0002d70e7a88dc7285766  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard
+cefcdc21c2a07a8ae7a1436e8313ec7937b78b996d6f3c11e15ad9635e79b64c  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard
+b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/token-transfer/onchain/aiken/validators/token-transfer.ak
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl

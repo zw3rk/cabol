@@ -1,0 +1,16 @@
+a3ee0f1cec5eb6eeb18c80dd24148f18e84497b0f5fe1fe659ad08d6988c27cb  examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.pascard
+260d6e0f0712bfe6d0cdb5f53372b7fb25caa4938f07e74874f2a2fe68121e8f  examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/SOURCE.md
+06de9099123526e2d1fc548ccc56d9b8eb9c265aa26b0a12b9a0f15ec699a74c  examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/LIMITATIONS.md
+3d70bf02e293fdf70659405a5934ea1fc2addc2a39fe2e158999fd4ebf316c5b  examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/VERIFICATION.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f  examples/family/contracts/FC00-always-accept/pascard/port.pascard
+2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208  examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard
+f74644ff19f0664c2139ed1ed80f78ffc05bb3820c153852db9d34d6bc496aa8  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard
+ecf528ee4c2b0e90ca1caf4ce8174c5f2c0a36e19938224bc32ada266f47d2db  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard
+5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/lp_minting_policy.py
+85ab9e9e0cf3b2b1238e5ac4ed0374be865d123510958878375445dbcc99291f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/LICENSE.txt
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl
+ad6fc4282e0d7cb1440fdd18084bd04b90e73a11cb86c2619cbb1ad3b787c53b  corpus-idiomatic/cardano-2026-08-29/staging/w3-gate.jsonl

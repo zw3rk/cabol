@@ -23,7 +23,7 @@ provenance; each lane re-verified independently (120/120 provenance_ok).
 ## pascard
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.pascard
-- Purpose (header): Source is a four
+- Purpose (header): minting
 - Provenance verified by lane: yes
 - Controller r1 gate fix: route-shell normalization (see VERIFICATION.md)
 

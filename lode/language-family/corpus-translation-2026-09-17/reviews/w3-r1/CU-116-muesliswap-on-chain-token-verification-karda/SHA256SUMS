@@ -1,0 +1,7 @@
+329fa6155be8ed4e20922fc155fe29dadf8c3eb6448ae9f8c183a97604e72543  examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.karda
+cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf  ../cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/MuesliSwapTeam/onchain-token-verification/2714c9955eff/onchain_token_verification/contracts/token_trust.py
+f03c7439811633f3804f436ddc5d7f25ceefabe50d56eacec34460f44dbecd79  examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/SOURCE.md
+866726eb46e3776ebbcd2004560ac1336067c23e6d43745086c3a01adbf0a432  examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/LIMITATIONS.md
+00f533c6f96a91da0a0582f81a1deb4239423b43f8a8e339021ca45ace4af1de  examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5b0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html

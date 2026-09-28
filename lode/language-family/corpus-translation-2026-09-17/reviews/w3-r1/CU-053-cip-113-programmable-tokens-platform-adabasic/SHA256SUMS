@@ -1,0 +1,39 @@
+# SHA256SUMS — W3 round-1 senior review, cell CU-053-cip-113-programmable-tokens-platform x adabasic
+# reviewer: model GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context, reasoning max — review provider per the user's 2026-09-28 direction after the Kimi allowance was exhausted (fallback law: CLAUDE.md, packet section 2); dispatch date 2026-09-27 (session ran 2026-09-28 host time)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 57449e0d3d593febc0ac1da489f616cb3fc1544f
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl / units.jsonl / review-log.jsonl pinned as READ ONLY (audited for header<->ledger consistency per ABA-24(2) and the W1/W2 precedent); integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT; a6_confirmed true; recommended recording: accepted-pending-route) ---
+a40c27f52459e589dc9d3bcf2ff302a0bc07a5de26b0d14c397efa3b56a6e5b8  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.abas
+# --- corpus source of record (READ ONLY; never executed; read in full, 146 lines; hash matches dispatch + artifact header :6 + SOURCE.md + units.jsonl) ---
+77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+# --- helper modules cited by the artifact banner (READ ONLY; read in full for the line-citation audit; sit outside the pinned source path, disclosed in-banner and in LIMITATIONS) ---
+74072e533a6d836e7ac85d81ec827fe507c4d9998b0445af70299359489b1c3e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/lib/linked_list.ak
+7b57ba6eb775c46635686e0a590857611be7aa0d94600893b4fee78b9fd1f3a9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/lib/types.ak
+ba918de69a4c60785ca444f4881e6808349ad353f268952ce8eee48830ebe342  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/lib/utils.ak
+a0e0fb260b2d8e774bfdd9dc871a993e29ad6eb93e741e274588cd6341c70d8e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/aiken.toml
+# --- unit siblings (out of review scope; hashed only for SHA256SUMS integrity) ---
+8a0fabe45bef45e07c0e5e8b8e59d47eed77e806796eb889131c116da25d3558  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.cabol
+c7f4803514c7d186fc2857f0860e1987b5cd20df7954a3425b998f04d876cff9  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.pascard
+c08bfc20da903d45ce53bbc7a4b9c0c343e69b8cb48fbd32a9b89586bd2cbdf5  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.karda
+430e2ebb7f75b810458e5798e4a67ce2e0f0106c8679a9c16538349d7f8aebbb  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.clog
+# --- unit companions as reviewed (audited, not credited as proof) ---
+703a04a0a61901acb8853e23cf99c9d3ddb10171c7fce43d27c82b4b9babedc3  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/SOURCE.md
+e2c779ba7515e4554931445a498a47742ab2476d6ae10a71b8fca188dda05705  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/LIMITATIONS.md
+7c48954b28f6db6990c56395a5d732a2af8994c5481285c1fd2d9252880ba757  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited (CU-201 accepted pilot minting fail-closed record — the direct structural precedent; CU-017 accepted pilot per-leg reject ladder; CU-052 same-wave sibling, same convention) ---
+2fbfe9adc4cf2a7b73a9e6e9caf4918cfb83831d41ffca9f0d27e863ba08be49  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.abas
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+567f17c23fc64fb0261ee6f1b7508533b62c20067a05c06d696a1863e987eb3c  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.abas
+# --- campaign ledgers and wave selection as read (READ ONLY) ---
+2200ded9ac99980d8b54d1c0cbe7cabda80d80937f6e64dc4372368b361a0a25  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+3a57f3ec6af0e9a7b5d425531f404810ef726ebce4452fe01b685702bc0333a5  lode/language-family/corpus-translation-2026-09-17/waves/W3-selection.md
+# --- this dossier ---
+80f1d9b136b35e35c737c564d49279fbd32af965c7f3ef4148cdf5d03474be3c  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r1/CU-053-cip-113-programmable-tokens-platform-adabasic/REVIEW.md

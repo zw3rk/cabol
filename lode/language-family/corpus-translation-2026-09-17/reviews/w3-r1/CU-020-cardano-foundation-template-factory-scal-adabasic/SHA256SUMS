@@ -1,0 +1,9 @@
+55e24c3edb876e71ad893d40fd5ffba8323a975e6a31e90f49e39a562c293806  examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.abas
+e8047ed045c5c2e7df6e5ee94df92634ca49ff2e1f7dc445dec4f3d243a7a9bc  examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/SOURCE.md
+5046bf8b3899121e5fb1a24a11e3f45a74da99543578d16aa9d356ac8eebb494  examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/LIMITATIONS.md
+ffcc54405d4b53b761fdcd698709f43d9f8a2a3505837237fa2e6aef34257fff  examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/VERIFICATION.md
+610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/factory/fullstack/scalus/Factory.scala
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+c42f4d1b988c2d81069f76248d0599d8bc7ed3d988a43bbbe6a7dee961257165  examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.abas
+80c839bb5b1329da0bef630a9b5b62825e68d3746e137fbc526525f2b8d86f76  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.abas
+5746e59c07fb0c3811759f08d50fa840e6d3fa6333fe2e43b90d506499b525c5  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.abas

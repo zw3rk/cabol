@@ -1,0 +1,9 @@
+# SHA256SUMS — CU-014-cardano-foundation-template-decentralize × cabol (W3 review round 1)
+# Reviewer: moonshot-kimi/k3, 2026-09-27. Hashes computed this session with `shasum -a 256`
+# from /Users/angerman/Projects/zw3rk/cabol; they pin exactly the bytes this review scored.
+
+97d826df708e777d7a8bb2d25b35ac1371d9717b12c5b7e0df034bc2981685dd  examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.cabol
+8678d08eabea017ace1efa9d13ed16a24e4226d157526b6f93d50dd4828f52c8  examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/SOURCE.md
+c9da355a2b2b245e65052fc84223414562416d489f907c5b7295c8a57318d5b5  examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/LIMITATIONS.md
+2aa250aa89f4d57fc222075313370e1bd117db46d7c2140c8d0fcf9cfd32b578  examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/VERIFICATION.md
+8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57  corpus-source: repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/decentralized-identity/fullstack/DecentralizedIdentityValidator.scala (read in full)

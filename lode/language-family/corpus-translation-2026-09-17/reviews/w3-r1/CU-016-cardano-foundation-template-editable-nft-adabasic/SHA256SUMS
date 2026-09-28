@@ -1,0 +1,27 @@
+# SHA256SUMS — W3 round-1 senior review, cell CU-016-cardano-foundation-template-editable-nft x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; date 2026-09-27
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: ccb998320
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger files (coverage.jsonl et al.) are pinned as READ; integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict REVISE; the correction is a one-token edit at line 88, so a corrected re-gate will change this hash) ---
+e6088df8b791b761ad52f7fddb028a4e773fa1318137d8c5edf35fd5f350b8c9  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md) ---
+bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/editable-nft/fullstack/scalus/EditableNftValidator.scala
+# --- unit companions as reviewed ---
+37830599eeedae3412ab43025bd11107650c4cd1e24817e0cca81ee3a3bbb0c2  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/SOURCE.md
+ab3195283477a02cbf56709f1312dcf7d7802de842f5337fa38e474f956133ae  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/LIMITATIONS.md
+bab52be8c703c566497b5e1984a51b44bf551596c5e0f8310dc80494dff320ba  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent/sibling artifacts cited (CU-017 accepted-pilot ABA-22 exemplar; CU-012 W2 purpose-token precedent; CU-050 W3 sibling, not precedent) ---
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+4df2902ef7072236eb886cd2cc1addc0bbbffb138ff52e1607ff14d2945d3f60  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.abas
+e78a453ddb8e120daaad821a3740c67ca315ea858a76fd6097b641547336ae15  examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.abas
+# --- campaign ledger as read (READ ONLY) ---
+2200ded9ac99980d8b54d1c0cbe7cabda80d80937f6e64dc4372368b361a0a25  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+# --- this dossier ---
+e7d05f2bd3aa589443ea5aec59c04fa37dc2b3a0d16c5c50df5648590a23a317  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r1/CU-016-cardano-foundation-template-editable-nft-adabasic/REVIEW.md
