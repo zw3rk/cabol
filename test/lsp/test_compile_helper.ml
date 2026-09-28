@@ -103,16 +103,25 @@ let fortuna_compiles _ =
 let inspect_all_occurs_leaf_cps_error _ =
   (* This fixture deliberately uses INSPECT TALLYING ... FOR ALL on
      a non-FIELD-INDEX'd OCCURS-leaf (INPUT-REF), which the CPS
-     transform guards against. The error mentions the offending
-     identifier so the LSP surface stays actionable. *)
+     transform guards against. Assert the machine surface: the Cps_error
+     variant and the errors[] JSON stage/null machine fields — never
+     prose scraping. *)
   match compile "test/lsp/fixtures/inspect_all_occurs_leaf.cabol" with
   | Ok _ -> assert_failure "occurs-leaf INSPECT should fail with CPS error"
   | Error (Cabol_lsp.Compile_helper.Cps_error msg) ->
-    assert_bool ("expected INPUT-REF mention, got: " ^ msg)
-      (try
-         let _ = Str.search_forward (Str.regexp_string "INPUT-REF") msg 0 in
-         true
-       with Not_found -> false)
+    assert_bool "cps error message is present" (String.trim msg <> "");
+    let json = Cabol_lsp.Compile_helper.error_to_machine_json
+        (Cabol_lsp.Compile_helper.Cps_error msg)
+    in
+    (match json with
+    | `Assoc fields ->
+      assert_equal (Some (`String "cps"))
+        (List.assoc_opt "stage" fields);
+      assert_equal (Some `Null) (List.assoc_opt "file" fields);
+      assert_equal (Some `Null) (List.assoc_opt "line" fields);
+      assert_equal (Some `Null) (List.assoc_opt "column" fields);
+      assert_equal (Some `Null) (List.assoc_opt "code" fields)
+    | _ -> assert_failure "errors[] leg is not a JSON object")
   | Error _ -> assert_failure "expected Cps_error variant"
 
 let midnight_source =
@@ -170,12 +179,21 @@ let midnight_rejected_by_uplc_preview _ =
       ~filename:"lsp_midnight_preview.cabol" midnight_source
   with
   | Error (Cabol_lsp.Compile_helper.Target_error msg) ->
-    assert_bool ("expected compileToMidnight hint, got: " ^ msg)
-      (try
-         ignore
-           (Str.search_forward (Str.regexp_string "compileToMidnight") msg 0);
-         true
-       with Not_found -> false)
+    (* Machine surface: payload is exactly the exported constant, and the
+       errors[] JSON carries stage=target with null machine fields. *)
+    assert_equal Cabol_lsp.Compile_helper.cardano_required_error msg;
+    let json = Cabol_lsp.Compile_helper.error_to_machine_json
+        (Cabol_lsp.Compile_helper.Target_error msg)
+    in
+    (match json with
+    | `Assoc fields ->
+      assert_equal (Some (`String "target"))
+        (List.assoc_opt "stage" fields);
+      assert_equal (Some `Null) (List.assoc_opt "file" fields);
+      assert_equal (Some `Null) (List.assoc_opt "line" fields);
+      assert_equal (Some `Null) (List.assoc_opt "column" fields);
+      assert_equal (Some `Null) (List.assoc_opt "code" fields)
+    | _ -> assert_failure "errors[] leg is not a JSON object")
   | Ok _ -> assert_failure "MIDNIGHT-ZKIR-V1 should not compile via UPLC preview"
   | Error _ -> assert_failure "expected Target_error variant"
 

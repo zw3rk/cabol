@@ -67,6 +67,32 @@ let cardano_required_error =
 let midnight_required_error =
   "cabol.compileToMidnight requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1; use cabol.compileToUplc for CARDANO-UPLC-V3 documents."
 
+let error_to_machine_json err =
+  let null_machine =
+    [ "file", `Null; "line", `Null; "column", `Null; "code", `Null ]
+  in
+  let kind, msg, machine =
+    match err with
+    | Parse_error pe ->
+        ( "parse",
+          Printf.sprintf "%s:%d:%d %s" pe.Cabol_parser.Parse.filename
+            pe.Cabol_parser.Parse.line pe.Cabol_parser.Parse.column
+            pe.Cabol_parser.Parse.message,
+          [
+            "file", `String pe.Cabol_parser.Parse.filename;
+            "line", `Int pe.Cabol_parser.Parse.line;
+            "column", `Int pe.Cabol_parser.Parse.column;
+            "code",
+              (match pe.Cabol_parser.Parse.diagnostic_code with
+              | Some code -> `String code
+              | None -> `Null);
+          ] )
+    | Target_error m -> ("target", m, null_machine)
+    | Cps_error m -> ("cps", m, null_machine)
+    | Codegen_error m -> ("codegen", m, null_machine)
+  in
+  `Assoc ([ "stage", `String kind; "message", `String msg ] @ machine)
+
 (* M23 seam: the LSP Midnight preview documents hand-build a degenerate
    variant of the Backend's manifest vocabulary, and their byte shape is
    pinned by test/lsp/test_compile_helper.ml (field names, status strings,

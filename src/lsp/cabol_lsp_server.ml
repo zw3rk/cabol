@@ -1009,21 +1009,7 @@ class cabol_lsp_server =
         command args =
       try
         Lsp_logger.log (Printf.sprintf "on_req_execute_command: %s" command);
-        let compile_error_json err =
-          let kind, msg = match err with
-            | Compile_helper.Parse_error pe ->
-              "parse",
-              Printf.sprintf "%s:%d:%d %s" pe.filename pe.line pe.column
-                pe.message
-            | Compile_helper.Target_error m -> "target", m
-            | Compile_helper.Cps_error m -> "cps", m
-            | Compile_helper.Codegen_error m -> "codegen", m
-          in
-          `Assoc [
-            "stage", `String kind;
-            "message", `String msg;
-          ]
-        in
+        let compile_error_json = Compile_helper.error_to_machine_json in
         match command, args with
         | "cabol.compileToUplc", Some (`String uri :: _) ->
           let doc_uri = DocumentUri.t_of_yojson (`String uri) in

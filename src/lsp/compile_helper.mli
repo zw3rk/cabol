@@ -44,6 +44,16 @@ type error =
   | Cps_error of string
   | Codegen_error of string
 
+(** The Target_error payload produced when a MIDNIGHT-ZKIR-V1 document is
+    compiled through the UPLC path; names the Midnight command to use. *)
+val cardano_required_error : string
+
+(** Machine-shaped JSON rendering of an [error] for the LSP errors[] leg
+    (MZK-N G3): [stage] + [message] always present, plus structured
+    [file]/[line]/[column]/[code] fields — populated for [Parse_error],
+    [null] otherwise. Consumers assert fields, never prose. *)
+val error_to_machine_json : error -> Yojson.Safe.t
+
 (** Compile the given source content as if it were [filename]. Returns
     the textual UPLC plus the Source Map V3 JSON, or an [error] tagging
     which stage failed. Always uses O1; no validator chain (the LSP
