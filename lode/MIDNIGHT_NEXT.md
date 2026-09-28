@@ -331,6 +331,21 @@ Ordered by dependency and evidence risk:
 3. **MZK-P:** broaden generated property replay — ABI-driven value/output
    generation, broader map read-modify scenarios, standalone replay, shrink
    integration.
+   **2026-09-29 progress (RESOLVED with named deferrals — MZK-P):** R6
+   commits `e828ad8d7` (gap inventory), `df3c555c1` (ABI legs in
+   `replay_file.ml/.mli`), `0a07e1ecf` (standalone exact-replay legs + 9
+   goldens under `test/golden/midnight/mzk_p_replay/`), `0b4ac8eeb`
+   (readiness inventory). **ABI-driven boundary values DONE:**
+   `Replay_file.replay_value_for_abi_boundary` plus wrong-domain positive
+   legs. **Standalone exact-replay DONE:** `replay_path` legs replay
+   committed artifacts byte-exactly, 9 goldens pinned. **P1 (broader map
+   read-modify-write under property)** and **P2 (shrink integration)**
+   DEFERRED with written prescriptions: both need a map-state model /
+   shrinker in the property harness — surfaces that do not exist at HEAD;
+   owner recorded as property-harness owner (controller to assign). Suite:
+   685 tests, 684 pass, 0 errors, 0 failures, 1 INCONCLUSIVE (group-26
+   lifecycle, 600s OUnit timeout at load ~51; controller rerun per R5
+   convention). Report: `implementer/midnight-r6/REPORT.md`.
 4. **MZK-Q:** CLI summaries + LSP preview navigation for official artifacts
    (text, `.bzkir`, keys, maps, ABI, proof index, replay, stale state);
    VSCode-side wiring for `cabol.compileToMidnight` views
@@ -346,6 +361,17 @@ suites plus Compact/direct comparison fixtures. `lode/STATE.md` then records
 exact supported source shapes, commands, artifact names, tool versions,
 verification commands, and known gaps. Only then does the design-doc checklist
 demote to a maintenance checklist.
+
+**2026-09-29 progress (READINESS INVENTORIED — MZK-R):** machine-checkable
+matrix `src/midnight/mzkr_readiness_inventory.ml` (pinned in-suite, zero
+unknowns, 12 GREEN / 6 BLOCKED / 5 CONTROLLER rows): all S2–S6 slices GREEN
+with commit/gate evidence; baseline guard and tool-required suite rows
+GREEN; **comparison fixtures BLOCKED** (S5 §1 MZK-L.1 tail — gated on
+managed-zkir reference toolchain availability, owner controller);
+**STATE.md transcription CONTROLLER** (the matrix carries the data:
+supported shapes, commands, artifact names, tool versions, verification
+commands, known gaps). S7 itself does NOT close until the BLOCKED row
+resolves; the STATE.md transcription is part of controller closeout.
 
 ---
 
