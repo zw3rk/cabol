@@ -328,7 +328,8 @@ let cmd_format path =
 (** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
     When [~blueprint], emit one [Adabasic.blueprint_stub_json] line on stdout
     after the UPLC (A5). When [~blueprint] and compile produced no artifacts,
-    emit a one-line error marker (mirrors PasCard [cmd_compile]).
+    emit a one-line error marker naming the first Error diagnostic (DEF-I-06;
+    mirrors PasCard [cmd_compile]).
 
     W5-008: prints a [mode=<host-fold|residual|fixture-residual>] label on the
     summary line, read from the artifact's stamped [residual_mode] — not from a
@@ -367,8 +368,32 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
           with
           | Some bp -> print_endline bp
           | None ->
+              (* DEF-I-06: no artifacts means the compile failed above. The
+                 human diagnostics go to stderr, so this stdout line is what
+                 a --blueprint consumer sees — name the first Error
+                 diagnostic instead of the misleading bare "no artifacts". *)
+              let error_summary =
+                match
+                  List.find_opt
+                    (fun (d : Diagnostic.t) -> Diagnostic.has_error [ d ])
+                    out.diagnostics
+                with
+                | Some d ->
+                    let at =
+                      match d.Diagnostic.primary with
+                      | Some loc ->
+                          Printf.sprintf "%s:%d:%d: " loc.Diagnostic.filename
+                            loc.Diagnostic.line_start loc.Diagnostic.col_start
+                      | None -> ""
+                    in
+                    Printf.sprintf "compile failed: %s[%s] %s" at
+                      d.Diagnostic.code d.Diagnostic.message
+                | None -> "no artifacts"
+              in
               print_endline
-                {|{"ok":false,"adabasicStub":true,"error":"no artifacts"}|}
+                (Printf.sprintf
+                   {|{"ok":false,"adabasicStub":true,"error":"%s"}|}
+                   (Adabasic.json_escape error_summary))
       in
       if Diagnostic.has_error out.diagnostics then (
         if family_diagnostic then (

@@ -30,6 +30,10 @@ let invalid_for_each_body = "ABAS-E2236"
 let unsupported_surface = "ABAS-E2210"
 let missing_terminal = "ABAS-E2211"
 let unreachable_statement = "ABAS-E2212"
+(* DEF-I-05: two CASE arms with the same literal can never both run — the
+   evaluator picks the first match (basic_eval), so every later duplicate is
+   silently dead. Reported at the duplicate arm. *)
+let duplicate_case_literal = "ABAS-E2252"
 let duplicate_function = "ABAS-E2223"
 let function_name_collision = "ABAS-E2224"
 let duplicate_function_parameter = "ABAS-E2225"
@@ -1293,7 +1297,21 @@ and check_cases resolver
     ?(functions : function_environment = String_map.empty) environment assigned
     maybe_assigned next_id scrutinee
     (cases : Syntax_ast.case_arm list) =
-  let rec loop next_id checked reversed_flows = function
+  (* DEF-I-05: CASE literals must be distinct — the evaluator picks the first
+     matching arm (basic_eval), so a repeated literal makes every later arm
+     with that value silently dead. Pattern literals here are Int, Bool, or
+     an enum constructor (literal_expr); equal values compare equal. *)
+  let same_literal (a : Basic_core.expr) (b : Basic_core.expr) =
+    match a.Basic_core.node, b.Basic_core.node with
+    | Basic_core.Int x, Basic_core.Int y -> Z.equal x y
+    | Basic_core.Time x, Basic_core.Time y -> Z.equal x y
+    | Basic_core.Bool x, Basic_core.Bool y -> Bool.equal x y
+    | Basic_core.Enum_constructor x, Basic_core.Enum_constructor y ->
+        String.equal (key x.Basic_core.enum_name) (key y.Basic_core.enum_name)
+        && String.equal (key x.Basic_core.name) (key y.Basic_core.name)
+    | _ -> false
+  in
+  let rec loop next_id seen checked reversed_flows = function
     | [] -> Ok (List.rev checked, List.rev reversed_flows, next_id)
     | (arm : Syntax_ast.case_arm) :: rest ->
         (match
@@ -1308,6 +1326,10 @@ and check_cases resolver
                  (Printf.sprintf "CASE pattern type %s does not match %s"
                     (Basic_core.typ_name pattern.typ)
                     (Basic_core.typ_name scrutinee.typ))
+             else if List.exists (same_literal pattern) seen then
+               error_at arm.span duplicate_case_literal
+                 "CASE literal repeats an earlier CASE arm; the repeated arm \
+                  can never run (the first match wins)"
              else
                (match
                   check_items resolver ~functions environment String_set.empty assigned
@@ -1319,10 +1341,10 @@ and check_cases resolver
                       { Basic_core.pattern; body = flow.statements;
                         span = arm.span }
                     in
-                    loop flow.next_id (checked_case :: checked)
+                    loop flow.next_id (pattern :: seen) (checked_case :: checked)
                       (flow :: reversed_flows) rest))
   in
-  loop next_id [] [] cases
+  loop next_id [] [] [] cases
 let source_validator (program : Syntax_ast.program) =
   match program.validators with
   | _ :: _ -> program.validators

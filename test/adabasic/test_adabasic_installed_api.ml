@@ -103,7 +103,10 @@ let baseline_interfaces =
     ("basic_core.mli", "5aa61a9f11ace1fef62a842bd1a435e8");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
-    ("basic_fc03_residual.mli", "28910c190bd7ba41070446b400ab1182");
+    (* DEF-I-04 regression: configured_parameters and the policy type are
+       now exported so the previously-raising empty-parameter arm can be
+       called directly. Additive only; digest updated 2026-09-28. *)
+    ("basic_fc03_residual.mli", "190bc42ea026534b024864825aa86946");
     ("basic_fc05_residual.mli", "b5d69f1f0461c597ff302627f9274a55");
     ("basic_fc06_residual.mli", "bf9a33ef5a184b18fe53cf9c526d5859");
     ("basic_function_graph.mli", "72198c7b6105c6c0899d4ec35cdc6339");

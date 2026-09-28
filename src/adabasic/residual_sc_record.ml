@@ -253,6 +253,11 @@ let parse_record_program (lines : (int * string) list) :
     match classify_projection token with
     | Proj_literal -> (
         match int_of_string_opt token with
+        | Some literal when literal < 0 ->
+            (* DEF-I-02: a negative lower bound is trivially true on chain;
+               reject at parse time, matching the legs route. *)
+            fail line
+              (Printf.sprintf "TX_LOWER_BOUND %S must not be negative" token)
         | Some literal -> emit (Record_deadline_literal literal)
         | None -> fail line (Printf.sprintf "invalid TX_LOWER_BOUND %S" token))
     | Proj_bare_record ->

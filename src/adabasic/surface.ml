@@ -412,7 +412,10 @@ let parse_require ~(line_no : int) (line : string) =
 let parse_accept_or_reject ~line_no line : (stmt, parse_error) result =
   let ul = String.uppercase_ascii line in
   if ul = "ACCEPT" then Ok Accept
-  else if String.starts_with ~prefix:"REJECT" ul then
+  else if ul = "REJECT" || String.starts_with ~prefix:"REJECT " ul then
+    (* DEF-I-07: whole-token REJECT. The old bare prefix also accepted
+       REJECTION — and then took "ION" (String.sub line 7) as the rejection
+       message; REJECT is a keyword, not any word that starts with it. *)
     let msg =
       if String.length line <= 6 then "reject"
       else String.sub line 7 (String.length line - 7) |> trim
@@ -822,7 +825,7 @@ let parse_residual_for line : ((stmt -> stmt), string) result =
     | _ :: rest -> drop_ge rest
   in
   match drop_ge toks with
-  | threshold_tok :: _ -> (
+  | [ threshold_tok ] -> (
       match parse_int threshold_tok with
       | Error _ ->
           Error
@@ -859,6 +862,12 @@ let parse_residual_for line : ((stmt -> stmt), string) result =
               Error
                 "expected: FOR [EACH] RESIDUAL i = lo TO hi >= N (need >= and \
                  int range)"))
+  (* DEF-I-07: exact token count — tokens after the threshold used to be
+     silently dropped ([threshold_tok :: _] never inspected the tail). *)
+  | _ :: _ ->
+      Error
+        "FOR [EACH] RESIDUAL i = lo TO hi >= N: unexpected tokens after the \
+         threshold"
   | [] -> Error "FOR RESIDUAL i = lo TO hi >= N: missing threshold"
 
 (** Parse a list literal body between [ and ]: [1, 2, 3] → [1;2;3].
@@ -1194,7 +1203,7 @@ let parse_residual_map_for line : ((stmt -> stmt), string) result =
     | _ :: rest -> drop_ge rest
   in
   match drop_ge toks with
-  | thr_tok :: _ -> (
+  | [ thr_tok ] -> (
       match parse_int thr_tok with
       | Error _ ->
           Error
@@ -1215,6 +1224,11 @@ let parse_residual_map_for line : ((stmt -> stmt), string) result =
           | _ ->
               Error
                 "expected: FOR EACH RESIDUAL v IN map >= N (need IN and >=)"))
+  (* DEF-I-07: exact token count — tokens after the threshold used to be
+     silently dropped ([thr_tok :: _] never inspected the tail). *)
+  | _ :: _ ->
+      Error
+        "FOR EACH RESIDUAL v IN map >= N: unexpected tokens after the threshold"
   | [] -> Error "FOR EACH RESIDUAL v IN map >= N: missing threshold"
 
 (* ========================================================================== *)

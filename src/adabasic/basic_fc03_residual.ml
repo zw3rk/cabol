@@ -289,7 +289,14 @@ let configured_parameters (parameters : Core.binding list) (policy : policy) =
       else if Bytes.equal policy.signer_b policy.signer_c then
         error_at c.span parameter_error "SignerC duplicates SignerB policy identity"
       else Ok ()
-  | _ -> error_at (List.hd parameters).span parameter_error "FC03 parameters are incomplete"
+  | parameter :: _ ->
+      error_at parameter.span parameter_error "FC03 parameters are incomplete"
+  | [] ->
+      (* DEF-I-04: no parameter binding to borrow a span from. The old
+         catch-all called List.hd here and raised Failure "hd" when the
+         validator declared no parameters at all. *)
+      error_at (fallback_span "") parameter_error
+        "FC03 parameters are incomplete"
 
 let checked_plan ~filename ~source contract policy =
   let* validator = exact_validator contract in

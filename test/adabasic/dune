@@ -3,10 +3,10 @@
 (tests
  (names test_adabasic test_basic_eval test_signer_present test_bounded_for_each
   test_a4g_fc05_syntax_core test_a4g_fc05_reference
-  test_ox_f05_mandatory_end_if)
+  test_ox_f05_mandatory_end_if test_woi_remediation)
  (modules test_adabasic test_basic_eval test_signer_present test_bounded_for_each
   test_a4g_fc05_syntax_core test_a4g_fc05_reference
-  test_ox_f05_mandatory_end_if)
+  test_ox_f05_mandatory_end_if test_woi_remediation)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
@@ -814,5 +814,25 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (deps ../../src/adabasic/adabasic_main.exe)
  (action
   (setenv ADABASIC_RT_A1_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(rule
+ (targets woi_i06_cli_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\n"))))
+
+(test
+ (name test_woi_i06_cli)
+ (modules test_woi_i06_cli woi_i06_cli_paths)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_WOI_I06_CLI %{dep:../../src/adabasic/adabasic_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))

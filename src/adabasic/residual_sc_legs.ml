@@ -156,11 +156,19 @@ let is_valid_authorized_token raw normalized =
   && normalized <> ""
   && (raw <> normalized || not (is_operator_token normalized))
 
+(* DEF-I-01: [REM] comments out a line only as its first WORD — REM followed
+   by a space or end-of-line — matching the lexer's [rem_comment_start]
+   (syntax.ml) and the sibling noise predicates (surface.ml legacy scanner,
+   adabasic_canonical_cli.ml). The previous bare "REM" prefix also swallowed
+   typo'd keywords (REMQIRE …), silently deleting requirement lines and so
+   compiling a weaker validator than the source states. *)
 let is_noise s =
   let t = String.trim s in
   t = ""
   || (String.length t > 0 && t.[0] = '\'')
-  || String.starts_with ~prefix:"REM" (String.uppercase_ascii t)
+  ||
+  let upper = String.uppercase_ascii t in
+  String.starts_with ~prefix:"REM " upper || upper = "REM"
 
 let line_tokens line =
   line |> String.split_on_char ' ' |> List.map String.trim
@@ -878,6 +886,17 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                         legs := Deadline_from_datum (field, lineno) :: !legs)
               | _ -> (
                   match int_of_string_opt n with
+                  | Some d when d < 0 ->
+                      (* DEF-I-02: a negative lower bound is trivially true on
+                         chain (validity lower bounds are non-negative), so it
+                         must be a parse error — the same fail-closed shape as
+                         SIGNER_COUNT <= 0 — not a silently weaker validator. *)
+                      err :=
+                        Some
+                          (Printf.sprintf
+                             "residual SC surface: TX_LOWER_BOUND must not be \
+                              negative (got %S)"
+                             n)
                   | Some d -> legs := Valid d :: !legs
                   | None ->
                       err :=
@@ -919,6 +938,16 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
               else (
                 paid_seen := true;
                 match int_of_string_opt n with
+                | Some need when need < 0 ->
+                    (* DEF-I-02: a negative lovelace minimum is trivially
+                       satisfied by every output; reject at parse time instead
+                       of emitting an always-true check. *)
+                    err :=
+                      Some
+                        (Printf.sprintf
+                           "residual SC surface: VALUE_PAID_TO must not be \
+                            negative (got %S)"
+                           n)
                 | Some need -> legs := Paid (strip_q addr, need) :: !legs
                 | None ->
                     err :=
