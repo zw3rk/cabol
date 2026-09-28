@@ -700,7 +700,8 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           in
           add ~related:previous.S.name.S.span "PASC-P5-E001"
             decl.S.name.S.span
-            (Printf.sprintf "duplicate bounded-set type %S" decl.S.name.S.spelling)
+            (Printf.sprintf "duplicate bounded-set type %S" decl.S.name.S.spelling);
+          duplicate_sets seen rest
         else duplicate_sets (key decl.S.name.S.spelling :: seen) rest
   in
   duplicate_sets [] program.S.sets;
@@ -717,7 +718,8 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           in
           add ~related:previous.S.name.S.span "PASC-P5-E001"
             decl.S.name.S.span
-            (Printf.sprintf "duplicate record type %S" decl.S.name.S.spelling)
+            (Printf.sprintf "duplicate record type %S" decl.S.name.S.spelling);
+          duplicate_records seen rest
         else duplicate_records (key decl.S.name.S.spelling :: seen) rest
   in
   duplicate_records [] program.S.records;
@@ -884,9 +886,10 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     let rec loop seen = function
       | [] -> ()
       | (label : S.ident) :: rest ->
-          if List.mem (key label.S.spelling) seen then
+          if List.mem (key label.S.spelling) seen then (
             add "PASC-P5-E015" label.S.span
-              (Printf.sprintf "duplicate action constructor %S" label.S.spelling)
+              (Printf.sprintf "duplicate action constructor %S" label.S.spelling);
+            loop seen rest)
           else loop (key label.S.spelling :: seen) rest
     in
     loop [] decl.S.constructors
@@ -1569,9 +1572,10 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         let rec duplicate_arm_labels seen = function
           | [] -> ()
           | (arm : S.v2_case_arm) :: rest ->
-              if List.mem (key arm.S.label.S.spelling) seen then
+              if List.mem (key arm.S.label.S.spelling) seen then (
                 add "PASC-P5-E021" arm.S.label.S.span
-                  (Printf.sprintf "duplicate case arm %S" arm.S.label.S.spelling)
+                  (Printf.sprintf "duplicate case arm %S" arm.S.label.S.spelling);
+                duplicate_arm_labels seen rest)
               else duplicate_arm_labels (key arm.S.label.S.spelling :: seen) rest
         in
         duplicate_arm_labels [] arms;

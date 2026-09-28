@@ -1008,6 +1008,76 @@ let test_capability_ledger_is_exported _ =
 
 (* —— E. Product examples still compile on the singular v2 route —— *)
 
+(* DEF-H-09: hexadecimal PubKeyHash spellings — digit-led hex (~62% of
+   keyhashes) fails the identifier first-char rule — are quoted in the
+   adapter's generated source and the compiled vault compares against the
+   decoded 28-byte keyhash. *)
+let test_defect_r1_hex_pkh_specialization _ =
+  let module Vault = Cabol_pascard.Recovery_vault in
+  let beneficiary_hex =
+    "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15" in
+  let custodian_hex =
+    "b0f00a11b0f00a11b0f00a11b0f00a11b0f00a11b0f00a11b0f00a11" in
+  let bytes_of hex =
+    match Cabol_backend.Residual_line_dsl.decode_hex hex with
+    | Some bytes -> Bytes.to_string bytes
+    | None -> assert_failure ("bad test hex: " ^ hex)
+  in
+  let spec : Vault.specialization =
+    { beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string beneficiary_hex;
+      custodian = Cabol_kernel.Types.Pub_key_hash.of_string custodian_hex;
+      deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
+      minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
+  in
+  let source =
+    match Vault.canonical_source spec with
+    | Ok source -> source
+    | Error message -> assert_failure ("canonical hex source: " ^ message)
+  in
+  assert_bool "digit-led hex spelling is quoted in the generated source"
+    (contains ~needle:(Printf.sprintf "SignedBy(\"%s\")" beneficiary_hex) source);
+  let compiled =
+    match Vault.compile_source ~path:"public-v2-recovery-hex.pascard" spec with
+    | Ok compiled -> compiled
+    | Error message -> assert_failure ("hex specialization compiles: " ^ message)
+  in
+  let data ~signers ~lower ~outputs ~redeemer =
+    Fx.to_script_context_data ~signatories:signers ~validity_lower:lower
+      ~output_addrs:outputs
+      (Fx.Spending
+         { tx_id = "ox-e01-hex";
+           out_index = 0;
+           redeemer_int = redeemer;
+           deadline_posix_ms = 0;
+           lovelace_have = 0;
+           lovelace_need = 0;
+           datum_beneficiary = "" })
+  in
+  let expect_unit label = function
+    | Eval.Success (Eval.VConst U.Unit) -> ()
+    | Eval.Failure message -> assert_failure (label ^ ": " ^ message)
+    | Eval.Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
+    | Eval.Success _ -> assert_failure (label ^ ": non-unit success")
+  in
+  (* Claim: the decoded beneficiary keyhash signs, is paid, deadline met. *)
+  expect_unit "hex-beneficiary claim"
+    (Vault.evaluate compiled
+       (data ~signers:[ bytes_of beneficiary_hex ] ~lower:1000
+          ~outputs:[ (bytes_of beneficiary_hex, 40) ] ~redeemer:0));
+  (* The identifier spelling is NOT the keyhash: must reject. *)
+  (match Vault.evaluate compiled
+     (data ~signers:[ "beneficiary" ] ~lower:1000
+        ~outputs:[ ("beneficiary", 40) ] ~redeemer:0) with
+   | Eval.Failure _ -> ()
+   | Eval.Success _ -> assert_failure "identifier signer accepted the hex vault"
+   | Eval.Unsupported message ->
+       assert_failure ("unexpected unsupported: " ^ message));
+  (* Cancel: the decoded custodian keyhash signs. *)
+  expect_unit "hex-custodian cancel"
+    (Vault.evaluate compiled
+       (data ~signers:[ bytes_of custodian_hex ] ~lower:0
+          ~outputs:[ ("not-claim", 0) ] ~redeemer:1))
+
 let test_product_examples_compile_file _ =
   List.iter
     (fun name ->
@@ -1129,6 +1199,8 @@ let suite =
          >:: test_public_cmis_cannot_compile_legacy;
          "recovery_vault_is_current_v2_adapter"
          >:: test_recovery_vault_is_current_v2_adapter;
+         "DEF-H-09 hex pkh specialization"
+         >:: test_defect_r1_hex_pkh_specialization;
          "capability_ledger_is_exported" >:: test_capability_ledger_is_exported;
          "product_examples_compile_file" >:: test_product_examples_compile_file;
          "public_compile_source_and_file_agree_on_fc00"

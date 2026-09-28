@@ -115,35 +115,38 @@ let rec check_stmt ~(funs : fun_decl list) (assigned : S.t) (s : stmt) :
       match check_expr assigned scrut with
       | Error m -> Error m
       | Ok () -> (
-          (* Each arm is checked with [assigned] extended by [When_arm] field
-             binds (operand patterns are read-only, checked for free vars).
-             The result set is the intersection across arms + default. *)
-          let check_arm (acc : (S.t, string) result) (pat, body) =
-            match acc with
+          (* Each arm is checked from the incoming [assigned] set extended by
+             that arm's [When_arm] field binds (operand patterns are
+             read-only, checked for free vars) — never from a previous
+             arm's output. The result set is the intersection of every
+             arm's output and the default's output, mirroring [If]. *)
+          let arm_result (pat, body) =
+            let assigned_pat =
+              match pat with
+              | When_arm { pat_binds; _ } ->
+                  Ok
+                    (List.fold_left
+                       (fun s (n, _) -> S.add n s)
+                       assigned pat_binds)
+              | other ->
+                  (* Operand pattern: a read (check free vars) but adds no
+                     binds. *)
+                  (match check_expr assigned other with
+                   | Error m -> Error m
+                   | Ok () -> Ok assigned)
+            in
+            match assigned_pat with
             | Error m -> Error m
-            | Ok a0 -> (
-                let assigned_pat =
-                  match pat with
-                  | When_arm { pat_binds; _ } ->
-                      Ok
-                        (List.fold_left
-                           (fun s (n, _) -> S.add n s)
-                           a0 pat_binds)
-                  | other ->
-                      (* Operand pattern: a read (check free vars) but adds no
-                         binds. *)
-                      (match check_expr a0 other with
-                       | Error m -> Error m
-                       | Ok () -> Ok a0)
-                in
-                match assigned_pat with
-                | Error m -> Error m
-                | Ok a1 -> (
-                    match check_stmt ~funs a1 body with
-                    | Error m -> Error m
-                    | Ok a2 -> Ok a2))
+            | Ok a1 -> check_stmt ~funs a1 body
           in
-          match List.fold_left check_arm (Ok assigned) arms with
+          let rec fold_arms acc = function
+            | [] -> Ok acc
+            | arm :: rest -> (
+                match arm_result arm with
+                | Error m -> Error m
+                | Ok out -> fold_arms (S.inter acc out) rest)
+          in
+          match fold_arms assigned arms with
           | Error m -> Error m
           | Ok arms_set -> (
               match check_stmt ~funs assigned default with

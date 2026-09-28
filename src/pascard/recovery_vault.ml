@@ -72,6 +72,54 @@ let valid_identifier value =
   let is_rest c = is_first c || (c >= '0' && c <= '9') || c = '-' in
   String.length value > 0 && is_first value.[0] && String.for_all is_rest value
 
+let hex_alphabet value =
+  String.for_all
+    (function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false)
+    value
+
+(** Same hex-shape gate the v2 surface applies to PaymentKeyHash spellings
+    (surface_resolve [pkh_hex_shaped]). *)
+let pkh_hex_shaped value =
+  let len = String.length value in
+  hex_alphabet value && len >= 54 && len <= 58
+
+(** DEF-H-09: a real PubKeyHash spelling is hexadecimal. The v2 surface
+    resolves quoted hex keyhash literals ([decode_quoted_pkh]) and
+    deliberately refuses unquoted hex-shaped identifiers — including
+    letter-led ones that [valid_identifier] would accept — so the
+    hex-shape check must come first and quote every hex-shaped spelling;
+    only non-hex teaching labels stay raw. *)
+let pkh_source_spelling (what : string) (value : string) :
+    (string, string) result =
+  if pkh_hex_shaped value then Ok ("\"" ^ value ^ "\"")
+  else if valid_identifier value then Ok value
+  else
+    Error (Printf.sprintf "%s is not a valid PasCard identifier spelling" what)
+
+(** The v2 surface resolves a quoted 56-hex literal to its decoded 28 bytes
+    ([Residual_line_dsl.normalize_source_keyhash]); mirror that so the FC05
+    specialization round-trip compares the same domain. *)
+let normalize_pkh (value : string) : string =
+  if String.length value = 56 && hex_alphabet value then
+    match Cabol_backend.Residual_line_dsl.decode_hex value with
+    | Some bytes -> Bytes.to_string bytes
+    | None -> value
+  else value
+
+let specializations_agree (a : specialization) (b : specialization) =
+  String.equal
+    (normalize_pkh (Cabol_kernel.Types.Pub_key_hash.to_string a.beneficiary))
+    (normalize_pkh (Cabol_kernel.Types.Pub_key_hash.to_string b.beneficiary))
+  && String.equal
+       (normalize_pkh (Cabol_kernel.Types.Pub_key_hash.to_string a.custodian))
+       (normalize_pkh (Cabol_kernel.Types.Pub_key_hash.to_string b.custodian))
+  && Z.equal
+       (Cabol_kernel.Types.Posix_time.to_z a.deadline)
+       (Cabol_kernel.Types.Posix_time.to_z b.deadline)
+  && Z.equal
+       (Cabol_kernel.Types.Lovelace.to_z a.minimum_payout)
+       (Cabol_kernel.Types.Lovelace.to_z b.minimum_payout)
+
 let z_nonnegative label value =
   if Z.sign value < 0 then Error (label ^ " must be non-negative")
   else if not (Z.fits_int value) then
@@ -87,13 +135,10 @@ let canonical_source (specialization : specialization) =
   in
   let deadline = Cabol_kernel.Types.Posix_time.to_z specialization.deadline in
   let payout = Cabol_kernel.Types.Lovelace.to_z specialization.minimum_payout in
-  if not (valid_identifier beneficiary) then
-    Error "beneficiary is not a valid PasCard identifier spelling"
-  else if not (valid_identifier custodian) then
-    Error "custodian is not a valid PasCard identifier spelling"
-  else
-    let* () = z_nonnegative "deadline" deadline in
-    let* () = z_nonnegative "minimum_payout" payout in
+  let* beneficiary = pkh_source_spelling "beneficiary" beneficiary in
+  let* custodian = pkh_source_spelling "custodian" custodian in
+  let* () = z_nonnegative "deadline" deadline in
+  let* () = z_nonnegative "minimum_payout" payout in
     Ok
       (Printf.sprintf
          "program CanonicalRecoveryVault;\nparams Context\npurpose spending\n\
@@ -208,7 +253,7 @@ let checked_plan ~path source =
 let build ?(path = "<canonical-recovery-vault>") specialization =
   let* source = canonical_source specialization in
   let* plan = checked_plan ~path source in
-  if plan.specialization = specialization then Ok plan
+  if specializations_agree plan.specialization specialization then Ok plan
   else Error "FC05 specialization did not round-trip through the current v2 route"
 
 let format plan =
