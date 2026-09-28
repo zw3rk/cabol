@@ -61,7 +61,8 @@ let encode_value ~(typ : string) (v : field_value) : (U.data, string) result =
   | KBool, VBool bl -> Ok (encode_bool bl)
   | KInt, VBool bl -> Ok (i (if bl then 1 else 0))
   | KBytes, VInt n ->
-      (* Allow packing small ints as single-byte for fixture convenience. *)
+      (* Fixture convenience: pack the int as its decimal-ASCII byte string
+         (the exact inverse of the [KInt, U.B] decode branch below). *)
       Ok (b (string_of_int n))
   | KInt, VBytes s -> (
       match int_of_string_opt s with
@@ -86,7 +87,9 @@ let decode_value ~(typ : string) (d : U.data) : (field_value, string) result =
   match k with
   | KInt -> (
       match d with
-      | U.I z -> Ok (VInt (Z.to_int z))
+      | U.I z ->
+          if Z.fits_int z then Ok (VInt (Z.to_int z))
+          else Error "Integer Data is outside the host integer range"
       | U.B by -> (
           match int_of_string_opt (Bytes.to_string by) with
           | Some n -> Ok (VInt n)
