@@ -235,6 +235,33 @@ Ordered by dependency and evidence risk:
    loops, dynamic string/table/search, branch/state merges, private control
    flow, nested exits) and implement, v1-reject, or defer behind a named
    diagnostic; official emission keeps no unexplained generic fallback.
+
+   **2026-09-28 progress (RESOLVED — MZK-O):** machine-checkable inventory
+   (`src/midnight/lowerer_shape_inventory.ml`, OUnit-pinned: every shape
+   exactly one closed action, zero unknown) across five commits
+   (`722d56eba` … `cabe84572`). 10 shapes classified by 19 probe programs +
+   corpus sweep: **S1/S4/S5** (undeclared reference in value positions,
+   condition positions, `LENGTH OF`) now fail closed with
+   `MIDNIGHT-UNDECLARED-001` via a whole-program source walk (exit 1,
+   toolchain skipped — was exit 0 + silent generics); **S2/S3** (dynamic
+   loop temps, inspect temps) stay DEFER-NAMED behind the plan-level named
+   code `MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE` +
+   `emitterBlockedCircuits` (preconditions pinned; full temp wiring through
+   the plan/draft/wire/encoder pipeline is a designed feature round, not a
+   gap fix); **SITE-1** (`draft.unsupported.<op>`) proved unreachable
+   (single plan writer, 8 static op literals, all matched — guard-pinned);
+   **SITE-2..5** generic producer strings replaced with fixed tokens
+   (`draft.expr.unlowered`, `wire.unlowered`, `encode.unlowered`,
+   `unlowered`) carrying the displaced value in pre-existing adjacent
+   fields. `scripts/test/midnight_unlowered_guard.sh` sweeps 29 sources
+   and fails on any retired token; guard also pinned in-suite. Mid-round
+   false positive (`IF FLAG` on declared boolean data) caught by the suite
+   and fixed to either-namespace matching. Full gate: **633 tests OK
+   (1561s)**; lifecycle OK (1595s, slow not hung — 1s tool-poll
+   granularity). Report: `implementer/midnight-r3/REPORT.md`. Note: a
+   same-named draft WO file in that directory was never dispatched and is
+   annotated SUPERSEDED; the live dispatch governed. CI wiring of the
+   guard script deferred to closeout (suite pin already enforces it).
 3. **MZK-P:** broaden generated property replay — ABI-driven value/output
    generation, broader map read-modify scenarios, standalone replay, shrink
    integration.
