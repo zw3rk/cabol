@@ -143,14 +143,14 @@
       *     (288-306, 336-348) — are not restated; the sum probes
       *     return 0 for absent lovelace, so a zero-ADA pair
       *     passes where the source's patterns reject.
-       *   - Whole-datum equality (output.datum == output_datum,
-       *     259) is spelled as per-field pins (owner, status tag,
-       *     out_ref, for_how_long); extra datum fields beyond
-       *     State's two are not pinned, and the output datum's
-       *     root Constr tag (State = Constr 0) is unpinned — the
-       *     read probe extracts fields without a root-tag check,
-       *     so the tag-0 pin exists only on the input-side
-       *     boundary decode (WHIRLPOOL-DATUM USAGE DATA TAG 0).
+      *   - Whole-datum equality (output.datum == output_datum,
+      *     259) is spelled as per-field pins (owner, status tag,
+      *     out_ref, for_how_long); extra datum fields beyond
+      *     State's two are not pinned, and the output datum's
+      *     root Constr tag (State = Constr 0) is unpinned — the
+      *     read probe extracts fields without a root-tag check,
+      *     so the tag-0 pin exists only on the input-side
+      *     boundary decode (WHIRLPOOL-DATUM USAGE DATA TAG 0).
       *   - Owner/status/redeemer payload shapes are opaque Data
       *     destructured with data-constr-* probes; arity is
       *     enforced de facto by the field walks (TError on short
@@ -177,19 +177,19 @@
       * Net acceptance relation (CBL-28): weaker than the source on
       * native-token conservation, on the dict-shape ADA-present
       * corners, on ADA pooling with extra script outputs, on the
-       * NFT input-identity half, on the stake-credential half of
-       * the full-withdraw address leg, on datum fields beyond
-       * State's two, and by one tick on open validity bounds;
-       * stronger on
+      * NFT input-identity half, on the stake-credential half of
+      * the full-withdraw address leg, on datum fields beyond
+      * State's two, and by one tick on open validity bounds;
+      * stronger on
       * the input census and on the Unlocking output's first
       * position; exact on datum presence (IS OMITTED rejects the
       * Nothing the typed State decode rejects), on owner-arm
       * selection and each owner's authentication leg, on the
       * receipt policy := script credential, on the burn/mint
       * quantity pins (== -1 / == +1 exactly), on the Unlocking
-       * datum's out_ref/for_how_long/owner pins, on the
-       * payment-credential half of the full-withdraw address leg
-       * and on the ADA leg, and on the claim time
+      * datum's out_ref/for_how_long/owner pins, on the
+      * payment-credential half of the full-withdraw address leg
+      * and on the ADA leg, and on the claim time
       * fence modulo the open-bound tick; total on the partial arm
       * (rejects all; the source accepts well-formed ones) — a
       * liveness loss taken fail-closed (CBL-28b) because the
