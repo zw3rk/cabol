@@ -162,8 +162,13 @@ let pic_is_alpha pic = String.contains pic 'X' || String.contains pic 'A'
 
 let primitive_schema ?title pic =
   let data_type =
-    if pic_is_digit pic then "integer"
-    else if pic_is_alpha pic then "bytes"
+    (* DEF-C-02: check the alphabetic indicators (X/A) FIRST. The old
+       digit-first order read the repeat-count digit of a parenthesised
+       size — e.g. the "29" in "X(29)" — as a numeric picture and emitted
+       {"dataType":"integer"} for a bytestring field. The sibling
+       Type_checker.classify_pic checks X/A first for the same reason. *)
+    if pic_is_alpha pic then "bytes"
+    else if pic_is_digit pic then "integer"
     else "bytes"  (* sensible default — alphanumeric coverage *)
   in
   let base = [ "dataType", J_str data_type ] in

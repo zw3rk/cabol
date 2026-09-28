@@ -30,17 +30,25 @@ let expand_data_description desc =
   match desc.usage with
   | Some (Blockchain bt) ->
       let (picture, usage_opt) = blockchain_to_picture_and_usage bt in
-      { desc with 
+      { desc with
         picture = Some picture;
         usage = usage_opt
       }
   | _ -> desc
 
-(** Expand all blockchain types in a data entry *)
-let expand_data_entry entry =
+(** Expand all blockchain types in a data entry. DEF-C-11: recurse into
+    subordinates — a nested "05 X USAGE PKH …" used to keep its
+    blockchain usage unexpanded, so downstream PIC-width/VALUE checks
+    that only run on expanded entries silently skipped it. *)
+let rec expand_data_entry entry =
   match entry.node with
   | DataDescription desc ->
-      { entry with node = DataDescription (expand_data_description desc) }
+      let desc = expand_data_description desc in
+      { entry with
+        node =
+          DataDescription
+            { desc with subordinates = List.map expand_data_entry desc.subordinates }
+      }
   | ConditionName _ -> entry
 
 (** Expand blockchain types in working storage *)

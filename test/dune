@@ -392,3 +392,15 @@
  (name reg_C07_lexer_columns)
  (libraries cabol.parser cabol.common ounit2)
  (modules reg_C07_lexer_columns))
+
+; DEF-C-02: CIP-57 blueprint PIC category — X/A checked before 9.
+(test
+ (name reg_C02_cip57_pic)
+ (libraries cabol.common ounit2)
+ (modules reg_C02_cip57_pic))
+
+; DEF-C-11: expand_data_entry recurses into subordinates.
+(test
+ (name reg_C11_usage_expansion)
+ (libraries cabol.parser cabol.common ounit2)
+ (modules reg_C11_usage_expansion))
