@@ -772,7 +772,10 @@ let payload_kind = function
   | Expr_bytes_literal -> "bytes-literal"
   | Expr_pad_bytes_literal -> "pad-bytes-literal"
   | Expr_uint_literal -> "uint-literal"
-  | Unsupported_opcode value -> "unsupported:" ^ value
+  (* MZK-O SITE-5: fixed token; the value is preserved in the adjacent
+     wireOpcode field and the official-wire-opcode-unknown:<value>
+     scope blocker. *)
+  | Unsupported_opcode _ -> "unlowered"
 
 let required_payload_fields = function
   | Expr_reference ->

@@ -748,8 +748,8 @@ let test_midnight_direct_wire_program_validation_statuses _ =
   let unsupported_opcode_row =
     `Assoc
       [
-        ("wireOpcode", `String "wire.unsupported:draft.future-op");
-        ("draftOpcode", `String "draft.future-op");
+        ("wireOpcode", `String "wire.unlowered");
+        ("draftOpcode", `String "draft.expr.unlowered");
       ]
   in
   let unknown_wire_row =
@@ -823,8 +823,8 @@ let test_midnight_direct_wire_program_validation_statuses _ =
         `Assoc
           [
             ("sourceInstructionId", `String "expr-instr-0001");
-            ("wireOpcode", `String "wire.unsupported:draft.future-op");
-            ("draftOpcode", `String "draft.future-op");
+            ("wireOpcode", `String "wire.unlowered");
+            ("draftOpcode", `String "draft.expr.unlowered");
             ( "inputWireIds",
               `List [ `String "wire-unknown:missing_value" ] );
             ("outputWireIds", `List []);
@@ -65201,8 +65201,8 @@ let test_midnight_lowerer_shape_inventory_closed _ =
        (Inventory.find "S5-undeclared-length-of"))
 
 (* MZK-O S1/S4/S5: undeclared references fail closed with
-   MIDNIGHT-UNDECLARED-001 instead of degrading to generic
-   draft.expr.unsupported.* fallbacks with exit 0. *)
+   MIDNIGHT-UNDECLARED-001 instead of degrading to generic unlowered-token
+   fallbacks with exit 0. *)
 
 let undeclared_goback_returning_source =
   {|
@@ -65400,6 +65400,148 @@ let test_midnight_declared_references_not_flagged _ =
     0
     (diagnostic_count "MIDNIGHT-UNDECLARED-001" ir.diagnostics)
 
+(* MZK-O SITE-2..5: generic fallback strings are replaced by fixed named
+   tokens; the varying detail stays in structured fields. *)
+
+let test_midnight_site2_draft_expr_token _ =
+  let open Cabol_midnight.Direct_zkir_draft in
+  assert_equal ~msg:"unhandled kind maps to fixed token" "draft.expr.unlowered"
+    (opcode_for_expression_kind "compact-expression");
+  assert_equal ~msg:"missing kind maps to fixed token" "draft.expr.unlowered"
+    (opcode_for_expression_kind "<missing>");
+  assert_equal ~msg:"handled kind keeps typed opcode" "draft.expr.reference"
+    (opcode_for_expression_kind "reference")
+
+let test_midnight_site3_wire_token_and_detector _ =
+  let open Cabol_midnight.Direct_zkir_wire_program in
+  assert_equal ~msg:"unhandled draft opcode maps to fixed token"
+    "wire.unlowered"
+    (wire_opcode_of_draft_opcode "draft.expr.unlowered");
+  assert_equal ~msg:"future draft opcode maps to fixed token" "wire.unlowered"
+    (wire_opcode_of_draft_opcode "draft.future-op");
+  assert_equal ~msg:"handled opcode keeps typed mapping" "wire.assign"
+    (wire_opcode_of_draft_opcode "draft.assign-expression");
+  let detected =
+    unsupported_opcode_rows
+      [
+        `Assoc
+          [
+            ("sourceInstructionId", `String "expr-instr-0001");
+            ("wireOpcode", `String "wire.unlowered");
+            ("draftOpcode", `String "draft.expr.unlowered");
+          ];
+      ]
+  in
+  assert_equal ~msg:"detector fires on exact token" 1 (List.length detected);
+  let legacy_ignored =
+    unsupported_opcode_rows
+      [
+        `Assoc
+          [
+            ("sourceInstructionId", `String "expr-instr-0001");
+            ("wireOpcode", `String "wire.unsupported:draft.future-op");
+            ("draftOpcode", `String "draft.future-op");
+          ];
+      ]
+  in
+  assert_equal ~msg:"retired prefix no longer detected" 0
+    (List.length legacy_ignored)
+
+let test_midnight_site4_encoder_token _ =
+  let open Cabol_midnight.Direct_zkir_raw_encoder in
+  assert_equal ~msg:"unhandled preview maps to fixed token" "encode.unlowered"
+    (encoder_opcode "bogus-preview");
+  assert_equal ~msg:"missing preview maps to fixed token" "encode.unlowered"
+    (encoder_opcode "<missing>");
+  assert_equal ~msg:"handled preview keeps typed opcode" "encode.assign"
+    (encoder_opcode "assign");
+  let rows =
+    unsupported_encoder_opcode_rows
+      [
+        `Assoc
+          [
+            ("instructionId", `String "instr-0001");
+            ("previewOpcode", `String "bogus-preview");
+          ];
+        `Assoc [ ("instructionId", `String "instr-0002") ];
+      ]
+  in
+  assert_equal ~msg:"both rows reported" 2 (List.length rows);
+  List.iter
+    (fun row ->
+      assert_equal ~msg:"row encoder opcode is fixed token"
+        (Some "encode.unlowered")
+        (assoc_string "encoderOpcode" row))
+    rows
+
+let test_midnight_site5_payload_kind_token _ =
+  let open Cabol_midnight.Direct_zkir_emit in
+  assert_equal ~msg:"unsupported opcode maps to fixed kind" "unlowered"
+    (payload_kind (Unsupported_opcode "wire.unlowered"));
+  assert_equal ~msg:"handled opcode keeps kind" "assign"
+    (payload_kind Wire_assign);
+  assert_equal ~msg:"scope blocker still carries the value"
+    (Some "official-wire-opcode-unknown:wire.unlowered")
+    (opcode_scope_blocker (Unsupported_opcode "wire.unlowered"))
+
+let dynamic_until_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-DYN-UNTIL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 COUNTER PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LIMIT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT-VALUE.
+    PERFORM UNTIL COUNTER > LIMIT-VALUE
+        ADD 1 TO COUNTER
+    END-PERFORM.
+    GOBACK RETURNING COUNTER.
+
+END CONTRACT PROBE-DYN-UNTIL.
+|}
+
+let test_midnight_unlowered_tokens_end_to_end _ =
+  let program =
+    parse_source ~filename:"dynamic_until_unlowered.cabol" dynamic_until_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "draft emits fixed unlowered token"
+    {|"opcode": "draft.expr.unlowered"|} direct_draft;
+  assert_not_contains "draft emits no parametrized fallback"
+    "draft.expr.unsupported." direct_draft;
+  assert_contains "draft preserves kind in expressionKind"
+    {|"expressionKind": "compact-expression"|} direct_draft;
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "wire emits fixed unlowered token"
+    {|"wireOpcode": "wire.unlowered"|} direct_wire_program;
+  assert_not_contains "wire emits no parametrized fallback" "wire.unsupported:"
+    direct_wire_program;
+  assert_contains "wire keeps named failure code"
+    "direct-wire-unsupported-draft-opcode" direct_wire_program;
+  assert_contains "wire keeps draft opcode detail"
+    {|"draftOpcode": "draft.expr.unlowered"|} direct_wire_program;
+  let direct_raw_encoder =
+    Cabol_midnight.Direct_zkir_raw_encoder.render ir
+  in
+  assert_not_contains "encoder emits no parametrized fallback"
+    "encode.unsupported." direct_raw_encoder;
+  let emitter = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_not_contains "emitter emits no parametrized payload kind"
+    {|"payloadKind": "unsupported:|} emitter
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -65483,6 +65625,17 @@ let midnight_undeclared_reference_tests =
     >:: test_midnight_declared_references_not_flagged;
   ]
 
+let midnight_unlowered_token_tests =
+  [
+    "MZK-O SITE-2 draft expr token" >:: test_midnight_site2_draft_expr_token;
+    "MZK-O SITE-3 wire token and detector"
+    >:: test_midnight_site3_wire_token_and_detector;
+    "MZK-O SITE-4 encoder token" >:: test_midnight_site4_encoder_token;
+    "MZK-O SITE-5 payload kind token" >:: test_midnight_site5_payload_kind_token;
+    "MZK-O unlowered tokens end to end"
+    >:: test_midnight_unlowered_tokens_end_to_end;
+  ]
+
 let suite =
   "Midnight backend"
   >::: [
@@ -65494,6 +65647,8 @@ let suite =
          >::: midnight_lowerer_shape_inventory_tests;
          "undeclared references fail closed (MZK-O S1/S4/S5)"
          >::: midnight_undeclared_reference_tests;
+         "unlowered tokens replace generic fallbacks (MZK-O SITE-2..5)"
+         >::: midnight_unlowered_token_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"

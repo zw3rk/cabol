@@ -161,8 +161,9 @@ let entries =
       action = Replace_named;
       code_or_token = "draft.expr.unlowered";
       evidence =
-        "probes p01/p14 reach it; replacement carries unloweredKind + \
-         plan emitterSupport reasons/codes";
+        "probes p01/p14 reach it; kind preserved in the pre-existing \
+         expressionKind field (forwarded end-to-end), plan reasons/codes \
+         in emitterSupport";
     };
     {
       id = "SITE-3-wire-opcode";
@@ -191,7 +192,8 @@ let entries =
       code_or_token = "encode.unlowered";
       evidence =
         "reached via SITE-3 passthrough preview rows; existing \
-         supported-list detector kept; rows carry unloweredPreviewOpcode";
+         supported-list detector kept; preview preserved in the \
+         pre-existing previewOpcode field";
     };
     {
       id = "SITE-5-emit-payload-kind";

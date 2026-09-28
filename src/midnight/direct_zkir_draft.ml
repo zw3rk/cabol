@@ -165,7 +165,9 @@ let opcode_for_expression_kind = function
   | "bytes-literal" -> "draft.expr.bytes-literal"
   | "pad-bytes-literal" -> "draft.expr.pad-bytes-literal"
   | "uint-literal" -> "draft.expr.uint-literal"
-  | kind -> "draft.expr.unsupported." ^ kind
+  (* MZK-O SITE-2: fixed token; the kind is preserved in the row's
+     expressionKind field and the plan reasons in emitterSupport. *)
+  | _ -> "draft.expr.unlowered"
 
 let value_wire_json idx value =
   let id = wire_id idx in

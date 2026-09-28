@@ -79,7 +79,9 @@ let wire_opcode_of_draft_opcode = function
   | "draft.expr.bytes-literal" -> "wire.expr.bytes-literal"
   | "draft.expr.pad-bytes-literal" -> "wire.expr.pad-bytes-literal"
   | "draft.expr.uint-literal" -> "wire.expr.uint-literal"
-  | opcode -> "wire.unsupported:" ^ opcode
+  (* MZK-O SITE-3: fixed token; the draft opcode is preserved in the row's
+     draftOpcode field and the kind in expressionKind. *)
+  | _ -> "wire.unlowered"
 
 let wire_table_refs_by_role role wire_table =
   wire_table
@@ -209,7 +211,9 @@ let unsupported_opcode_rows instructions =
   instructions
   |> List.filter_map (fun instr ->
          match assoc_string "wireOpcode" instr with
-         | Some opcode when starts_with ~prefix:"wire.unsupported:" opcode ->
+         (* MZK-O SITE-3: exact token match; the producer emits only the
+            fixed wire.unlowered token for unlowered instructions. *)
+         | Some opcode when String.equal opcode "wire.unlowered" ->
              Some
                (`Assoc
                  [

@@ -84,9 +84,11 @@ let supported_preview_opcode = function
       true
   | _ -> false
 
+(* MZK-O SITE-4: fixed token; the preview opcode is preserved in the
+   row's previewOpcode field. *)
 let encoder_opcode preview_opcode =
   if supported_preview_opcode preview_opcode then "encode." ^ preview_opcode
-  else "encode.unsupported." ^ preview_opcode
+  else "encode.unlowered"
 
 let wire_opcode_of_preview_opcode preview_opcode = "wire." ^ preview_opcode
 
@@ -195,7 +197,7 @@ let unsupported_encoder_opcode_rows encoder_rows =
                  [
                    ("instructionId", `String (row_instruction_id row));
                    ("previewOpcode", `Null);
-                   ("encoderOpcode", `String "encode.unsupported.<missing>");
+                   ("encoderOpcode", `String "encode.unlowered");
                  ]))
 
 let missing_encoder_payload_field_rows encoder_rows =
