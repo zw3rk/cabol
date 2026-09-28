@@ -5,12 +5,13 @@
     - J-01/J-02 through the public vector parser and the compiled UPLC bytes;
     - J-03 through the private narrowing_impl / script_argument_impl CMIs
       (the test_ox_single_route_internal include pattern);
-    - J-04 through the shipped CLI binary;
     - J-05 through the exported Constr_dispatch.build_fragment;
     - J-06 through the exported fixture_data precondition;
     - J-07 through Reference.eval_checked_expr axis-cardinality behavior;
     - J-08 through the exported Audit_plan checked-expression text;
-    - J-09 through the exported Fc05_residual.checked_bound seam. *)
+    - J-09 through the exported Fc05_residual.checked_bound seam.
+    J-04 is withdrawn (NOT-REPRODUCED, misdiagnosed) — see the J-04 section
+    below and the revert(karda) DEF-J-04 commit. *)
 
 open OUnit2
 open Cabol_backend
@@ -168,67 +169,16 @@ let test_j03_field_index_raises_on_unannounced_field _ =
         (contains ~sub:"ghost" message)
   | exception exn -> assert_failure ("J-03: unexpected " ^ Printexc.to_string exn)
 
-(** {1 J-04 — legacy -o refuses a flag-like value} *)
+(** {1 J-04 — withdrawn, not patched}
 
-let cli =
-  match Sys.getenv_opt "KARDA_WO_J_CLI" with
-  | Some path -> path
-  | None -> assert_failure "KARDA_WO_J_CLI is not set"
-
-let run_cli args =
-  let stdout_path = Filename.temp_file "karda-woj-" ".stdout" in
-  let stderr_path = Filename.temp_file "karda-woj-" ".stderr" in
-  let command =
-    String.concat " " (List.map Filename.quote (cli :: args))
-    ^ " >" ^ Filename.quote stdout_path
-    ^ " 2>" ^ Filename.quote stderr_path
-  in
-  let exit_code = Sys.command command in
-  let read path =
-    let ic = open_in_bin path in
-    Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
-        really_input_string ic (in_channel_length ic))
-  in
-  let out = read stdout_path in
-  let err = read stderr_path in
-  Sys.remove stdout_path;
-  Sys.remove stderr_path;
-  (exit_code, out, err)
-
-let write_temp_source () =
-  let path = Filename.temp_file "karda-woj-" ".karda" in
-  let oc = open_out_bin path in
-  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
-      output_string oc "ASSERT \"ben\" IN SIGNERS\n");
-  path
-
-let test_j04_legacy_o_rejects_flag_like_value _ =
-  let source = write_temp_source () in
-  let exit_code, out, err =
-    run_cli [ "compile"; source; "-o"; "--not-a-path" ]
-  in
-  Sys.remove source;
-  (* The pre-fix binary swallowed --not-a-path as the output path and
-     compiled happily; it must instead refuse like the newer parsers. *)
-  assert_bool
-    (Printf.sprintf
-       "J-04: -o must refuse a flag-like value (exit=%d, out=%s, err=%s)"
-       exit_code out err)
-    (exit_code <> 0
-    && contains ~sub:"karda compile: -o requires an argument" (out ^ "\n" ^ err))
-
-let test_j04_legacy_o_still_takes_paths _ =
-  let source = write_temp_source () in
-  let output = source ^ ".uplc" in
-  let exit_code, out, err = run_cli [ "compile"; source; "-o"; output ] in
-  let compiled = Sys.file_exists output in
-  if compiled then Sys.remove output;
-  Sys.remove source;
-  assert_bool
-    (Printf.sprintf
-       "J-04: a real path is still accepted (exit=%d, out=%s, err=%s)"
-       exit_code out err)
-    (exit_code = 0 && compiled)
+    DEF-J-04 is NOT-REPRODUCED as a defect (misdiagnosed): the legacy -o
+    takes a PATH, which may legitimately begin with a dash, the legacy
+    grammar pins the original CLI byte-for-byte, and the dash-path
+    capability is pinned end-to-end by test_k1f_fc05_cli.ml
+    (test_legacy_token_compatibility compiles to a file named --x;
+    test_fc03_flagship_output_compatibility pins -o --flagship as a
+    filename). The fix was applied, red/green-verified, then reverted —
+    see the revert(karda) DEF-J-04 commit for the full evidence. *)
 
 (** {1 J-05 — an op referencing an unbound field is a typed internal error} *)
 
@@ -448,9 +398,6 @@ let () =
         >:: test_j02_redeemer_is_unescaped_bytes;
         "J-02 compiled bytes are canonical" >:: test_j02_compile_canonical_bytes;
         "J-03 field invariants raise" >:: test_j03_field_index_raises_on_unannounced_field;
-        "J-04 legacy -o refuses flag-like value"
-        >:: test_j04_legacy_o_rejects_flag_like_value;
-        "J-04 legacy -o still takes paths" >:: test_j04_legacy_o_still_takes_paths;
         "J-05 unbound redeemer binder is a typed error"
         >:: test_j05_unbound_redeemer_binder_is_typed_error;
         "J-06 fixture_data asserts its precondition"
