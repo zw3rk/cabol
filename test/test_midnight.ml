@@ -67341,6 +67341,210 @@ let test_midnight_mzk_n_proof_tool_not_promoted _ =
     ~machine_code:"blocked-before-artifact-generation"
     "official-proof-tool-official-text-not-promoted" result
 
+let mzk_n_assoc_set assoc key value =
+  (key, value)
+  :: List.remove_assoc key
+       (match assoc with `Assoc fields -> fields | _ -> [])
+
+let mzk_n_assoc_remove assoc key =
+  `Assoc
+    (List.remove_assoc key
+       (match assoc with `Assoc fields -> fields | _ -> []))
+
+let test_midnight_mzk_n_candidate_inputs _ =
+  let program = parse_pure_hash_commitment () in
+  let dir = make_temp_dir "cabol_midnight_mzk_n_candidate_inputs" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~output_dir:dir program
+  in
+  assert_bool "candidate baseline compiles"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let official_text =
+    read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+    |> Yojson.Safe.from_string
+  in
+  let compact_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir result.ir
+  in
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir result.ir
+  in
+  (* ABI backend-mode mismatch is itself a pinned base failure. *)
+  let mismatched =
+    Cabol_midnight.Backend.official_serializer_candidate_input_report_json
+      ~requested_official:true
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~expected_contract:"PURE-HASH-COMMITMENT" ~serializer_pin_verified:true
+      ~serializer_contract_pinned:true ~planned_circuits:[ "commit" ]
+      ~midnight_abi:compact_abi official_text
+  in
+  assert_bool "abi backend mismatch is not ready"
+    (not mismatched.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_bool "abi backend mismatch named"
+    (List.mem "candidate-input-abi-backend-mode-mismatch"
+       mismatched.Cabol_midnight.Backend.candidate_input_failures);
+  let base_rows =
+    match official_text with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List rows) -> rows
+        | _ -> assert_failure "candidate baseline has circuit rows")
+    | _ -> assert_failure "candidate baseline is an object"
+  in
+  let base_row =
+    find_json_with_string_field "candidate baseline commit row" "compactName"
+      "commit" base_rows
+  in
+  let report_for ?(pin_verified = true) ?(contract_pinned = true) rows =
+    let text =
+      `Assoc (mzk_n_assoc_set official_text "circuits" (`List rows))
+    in
+    Cabol_midnight.Backend.official_serializer_candidate_input_report_json
+      ~requested_official:true
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~expected_contract:"PURE-HASH-COMMITMENT"
+      ~serializer_pin_verified:pin_verified
+      ~serializer_contract_pinned:contract_pinned
+      ~planned_circuits:[ "commit" ] ~midnight_abi text
+  in
+  let baseline = report_for [ base_row ] in
+  assert_bool "candidate baseline is ready"
+    baseline.Cabol_midnight.Backend.candidate_inputs_ready;
+  assert_equal ~msg:"candidate baseline status" "candidate-inputs-ready"
+    baseline.Cabol_midnight.Backend.candidate_input_status;
+  let check ?pin_verified ?contract_pinned label mutate expected_code =
+    let row = mutate base_row in
+    let report = report_for ?pin_verified ?contract_pinned [ row ] in
+    assert_bool (label ^ " is not ready")
+      (not report.Cabol_midnight.Backend.candidate_inputs_ready);
+    assert_equal ~msg:(label ^ " status") "candidate-inputs-invalid"
+      report.Cabol_midnight.Backend.candidate_input_status;
+    assert_bool (label ^ " names " ^ expected_code)
+      (List.mem expected_code
+         report.Cabol_midnight.Backend.candidate_input_failures)
+  in
+  let set field value row = `Assoc (mzk_n_assoc_set row field value) in
+  let remove field row = mzk_n_assoc_remove row field in
+  let nested_set outer field value row =
+    match row with
+    | `Assoc fields -> (
+        match List.assoc_opt outer fields with
+        | Some (`Assoc _ as inner) ->
+            `Assoc (mzk_n_assoc_set row outer (`Assoc (mzk_n_assoc_set inner field value)))
+        | _ -> assert_failure ("candidate nested " ^ outer ^ " missing"))
+    | _ -> assert_failure "candidate row is an object"
+  in
+  let code suffix = "candidate-input-" ^ suffix ^ ":commit" in
+  check "row-missing" (fun _ -> `Assoc [ ("compactName", `String "other") ])
+    (code "circuit-row-missing");
+  check "not-ready" (set "officialTextCandidateReady" (`Bool false))
+    (code "circuit-not-ready");
+  check "ast-not-built" (set "officialTextAstBuilt" (`Bool false))
+    (code "ast-not-built");
+  check "candidate-path-mismatch"
+    (set "officialTextCandidatePath" (`String "wrong"))
+    (code "candidate-path-mismatch");
+  check "map-path-mismatch"
+    (set "officialTextCandidateMapPath" (`String "wrong"))
+    (code "map-path-mismatch");
+  check "candidate-text-empty" (set "officialTextCandidateByteLength" (`Int 0))
+    (code "candidate-text-empty");
+  check "candidate-byte-length-mismatch"
+    (set "officialTextCandidateByteLength" (`Int 1))
+    (code "candidate-byte-length-mismatch");
+  check "candidate-line-count-mismatch"
+    (set "officialTextCandidateLineCount" (`Int 1))
+    (code "candidate-line-count-mismatch");
+  check "candidate-text-missing" (remove "officialTextCandidateText")
+    (code "candidate-text-missing");
+  check "candidate-digest-missing" (remove "officialTextCandidateDigest")
+    (code "candidate-digest-missing");
+  check "candidate-digest-algorithm-mismatch"
+    (set "digestAlgorithm" (`String "sha256"))
+    (code "candidate-digest-algorithm-mismatch");
+  check "candidate-digest-mismatch"
+    (set "officialTextCandidateDigest" (`String (String.make 32 '0')))
+    (code "candidate-digest-mismatch");
+  check "ast-digest-missing" (remove "officialTextAstDigest")
+    (code "ast-digest-missing");
+  check "ast-shape-invalid"
+    (nested_set "officialTextAst" "target" (`String "WRONG"))
+    (code "ast-shape-invalid");
+  check "validation-not-ready"
+    (nested_set "officialTextCandidateValidation" "typedModelValid"
+       (`Bool false))
+    (code "validation-not-ready");
+  check "source-map-invalid"
+    (nested_set "officialTextCandidateMap" "circuit" (`String "WRONG"))
+    (code "source-map-invalid");
+  check "source-map-line-count-mismatch"
+    (nested_set "officialTextCandidateMap" "lineCount" (`Int 9999))
+    (code "source-map-line-count-mismatch");
+  check "source-map-line-mapping-count-mismatch"
+    (nested_set "officialTextCandidateMap" "lineMappings" (`List []))
+    (code "source-map-line-mapping-count-mismatch");
+  check "source-map-line-sequence-mismatch"
+    (nested_set "officialTextCandidateMap" "lineMappings"
+       (`List [ `Assoc [ ("line", `Int 1) ]; `Assoc [ ("line", `Int 3) ] ]))
+    (code "source-map-line-sequence-mismatch");
+  check "irsource-not-ready"
+    (set "officialIrSourceJsonCandidateReady" (`Bool false))
+    (code "irsource-not-ready");
+  check "irsource-version-mismatch"
+    (set "officialIrSourceJsonVersion" (`String "9.9"))
+    (code "irsource-version-mismatch");
+  check "irsource-format-mismatch"
+    (set "officialIrSourceJsonFormat" (`String "wrong"))
+    (code "irsource-format-mismatch");
+  check "irsource-path-mismatch"
+    (set "officialIrSourceJsonCandidatePath" (`String "wrong"))
+    (code "irsource-path-mismatch");
+  check "irsource-map-path-mismatch"
+    (set "officialIrSourceJsonCandidateMapPath" (`String "wrong"))
+    (code "irsource-map-path-mismatch");
+  check "irsource-text-missing" (remove "officialIrSourceJsonCandidateText")
+    (code "irsource-text-missing");
+  check "irsource-text-empty"
+    (set "officialIrSourceJsonCandidateText" (`String ""))
+    (code "irsource-text-empty");
+  check "irsource-digest-missing"
+    (remove "officialIrSourceJsonCandidateDigest")
+    (code "irsource-digest-missing");
+  check "irsource-digest-algorithm-mismatch"
+    (set "officialIrSourceJsonCandidateDigestAlgorithm" (`String "sha256"))
+    (code "irsource-digest-algorithm-mismatch");
+  check "irsource-digest-mismatch"
+    (set "officialIrSourceJsonCandidateDigest" (`String (String.make 32 '0')))
+    (code "irsource-digest-mismatch");
+  check "irsource-validation-not-ready"
+    (nested_set "officialIrSourceJsonCandidateValidation" "internalShapeReady"
+       (`Bool false))
+    (code "irsource-validation-not-ready");
+  check "irsource-json-shape-invalid"
+    (set "officialIrSourceJsonCandidate"
+       (`Assoc [ ("version", `Assoc [ ("major", `Int 9) ]) ]))
+    (code "irsource-json-shape-invalid");
+  check "irsource-map-invalid"
+    (nested_set "officialIrSourceJsonCandidateMap" "format"
+       (`String "wrong"))
+    (code "irsource-map-invalid");
+  check "source-digest-missing" (remove "officialTextCandidateDigest")
+    (code "source-digest-missing");
+  (* Pin-level base failures (no row mutation). *)
+  let pin_report =
+    report_for ~pin_verified:false ~contract_pinned:false [ base_row ]
+  in
+  assert_bool "unpinned candidates are not ready"
+    (not pin_report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_bool "pin-not-verified named"
+    (List.mem "candidate-input-serializer-pin-not-verified"
+       pin_report.Cabol_midnight.Backend.candidate_input_failures);
+  assert_bool "contract-not-pinned named"
+    (List.mem "candidate-input-serializer-contract-not-pinned"
+       pin_report.Cabol_midnight.Backend.candidate_input_failures)
+
 let midnight_mzk_n_tool_lifecycle_tests =
   [
     "MZK-N proof tool lifecycle failures"
@@ -67349,6 +67553,7 @@ let midnight_mzk_n_tool_lifecycle_tests =
     >:: test_midnight_mzk_n_proof_tool_probe_invoke;
     "MZK-N proof tool text not promoted"
     >:: test_midnight_mzk_n_proof_tool_not_promoted;
+    "MZK-N serializer candidate inputs" >:: test_midnight_mzk_n_candidate_inputs;
   ]
 
 let midnight_mzk_n_replay_tests =
