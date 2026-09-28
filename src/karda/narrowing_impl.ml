@@ -2162,7 +2162,15 @@ let loc_of_span path (span : S.span) : Cabol_common.Ast.loc =
 
 let field_index (record : record_decl) (name : string) : int =
   let rec loop i = function
-    | [] -> 0 (* unreachable: the field was declared and checked *)
+    | [] ->
+        (* Unreachable when the invariants hold: the field was declared and
+           checked before lowering. Raise instead of silently reading
+           field 0 (DEF-J-03). *)
+        invalid_arg
+          (Printf.sprintf
+             "karda narrowing: field %S is not declared on the record \
+              (internal invariant broken)"
+             name)
     | f :: rest -> if String.equal f.name name then i else loop (i + 1) rest
   in
   loop 0 record.fields

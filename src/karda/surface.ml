@@ -109,13 +109,18 @@ let is_comment (s : string) : bool =
     canonical syntax and must be legal vector-leg syntax too; the vector
     scanner used to keep the marker and its text as tokens and reject the leg
     as malformed. A [%] inside a quoted value ([REDEEMER-IS "50% off"]) is
-    content, not a comment. *)
+    content, not a comment. Like the canonical lexer, the scan is
+    escape-aware: a backslash inside a string escapes the next character
+    (the canonical escaped-quote and escaped-backslash forms), so a message
+    with an escaped quote still ends before the comment, and an escaped
+    backslash cannot leave the string open for a marker to cut. *)
 let strip_line_comment (line : string) : string =
   let n = String.length line in
   let rec scan index quoted =
     if index >= n then line
     else
       match line.[index] with
+      | '\\' when quoted && index + 1 < n -> scan (index + 2) quoted
       | '"' -> scan (index + 1) (not quoted)
       | '%' when not quoted -> String.sub line 0 index
       | '/' when not quoted && index + 1 < n && line.[index + 1] = '/' ->
@@ -123,6 +128,27 @@ let strip_line_comment (line : string) : string =
       | _ -> scan (index + 1) quoted
   in
   scan 0 false
+
+(** Unescape a vector-leg quoted value with the canonical lexer's table
+    (syntax.ml): the escaped quote and the escaped backslash only. Returns
+    [None] on any other backslash escape, or a trailing backslash, so the
+    vector route refuses the same sources the canonical lexer refuses
+    instead of baking raw escape bytes into the contract. *)
+let unescape_quoted (content : string) : string option =
+  let n = String.length content in
+  let buffer = Buffer.create n in
+  let rec loop index =
+    if index >= n then Some (Buffer.contents buffer)
+    else
+      match content.[index] with
+      | '\\' when index + 1 >= n -> None
+      | '\\' ->
+          (match content.[index + 1] with
+           | '"' | '\\' as c -> Buffer.add_char buffer c; loop (index + 2)
+           | _ -> None)
+      | c -> Buffer.add_char buffer c; loop (index + 1)
+  in
+  loop 0
 
 (** Split a line into whitespace-separated tokens (spaces and tabs). *)
 let tokenize (line : string) : string list =
@@ -592,15 +618,24 @@ let parse_vector_sc_legs_unguarded (src : string) : vector_scan =
             else
               (* The message is a quoted string that may contain spaces, so it
                  is taken from the raw line rather than from whitespace
-                 tokens. *)
+                 tokens. The content unescapes with the canonical lexer's
+                 table so both routes record the same bytes for the same
+                 source (DEF-J-02: the vector route used to keep the raw
+                 escape bytes). *)
               let after =
                 trim
                   (String.sub line 11 (String.length line - 11))
               in
               let n = String.length after in
               if n >= 2 && after.[0] = '"' && after.[n - 1] = '"' then begin
-                note_builder ~token:"REDEEMER-IS" vl;
-                redeemer_message := Some (String.sub after 1 (n - 2))
+                match unescape_quoted (String.sub after 1 (n - 2)) with
+                | Some message ->
+                    note_builder ~token:"REDEEMER-IS" vl;
+                    redeemer_message := Some message
+                | None ->
+                    parser_refuse
+                      "karda vector REDEEMER-IS: only \\\" and \\\\ escapes \
+                       are supported inside a quoted message"
               end else
                 parser_refuse
                   "karda vector REDEEMER-IS: expected `REDEEMER-IS \

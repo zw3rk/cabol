@@ -57,7 +57,13 @@ let lower_source ~output_guard_id ~signer_guard_id ~output_source ~signer_source
   Fc05.lower_source ~output_guard_id ~signer_guard_id ~output_source ~signer_source
     ~output_maximum ~signer_maximum source
 
-let checked_bound (checked : checked_plan) name fallback =
+(* The FC05 flagship plan always declares the [credentials] and [signers]
+   bindings, and [name] is always one of those two literals, so a miss is a
+   broken internal invariant. Raise instead of fabricating a bound
+   (DEF-J-09): the callers used to disagree — the fixture paths fabricated
+   [Dynamic { maximum = Z.zero }] (rejecting every fixture) while the
+   reference environment fabricated [T.Unbounded] (bounding nothing). *)
+let checked_bound (checked : checked_plan) name =
   let values = normalized checked in
   let value_for binding_name = List.find_map
           (function
@@ -70,17 +76,15 @@ let checked_bound (checked : checked_plan) name fallback =
     | "signers" ->
         (match value_for "beneficiary_signed" with
          | Some (T.Scalar T.Boolean) ->
-             (match List.find_map
-                      (function
-                       | T.Checked_binding binding
-                         when binding.source_binding.S.node.S.name.S.node
-                              = "beneficiary_signed" ->
-                           (match binding.value.form with
-                            | T.Checked_membership (_, right) -> Some right.typ
-                            | _ -> None)
-                       | _ -> None) values with
-              | Some typ -> Some typ
-              | None -> None)
+             List.find_map
+               (function
+                | T.Checked_binding binding
+                  when binding.source_binding.S.node.S.name.S.node
+                       = "beneficiary_signed" ->
+                    (match binding.value.form with
+                     | T.Checked_membership (_, right) -> Some right.typ
+                     | _ -> None)
+                | _ -> None) values
          | _ -> None)
     | _ -> value_for name
   in
@@ -88,7 +92,12 @@ let checked_bound (checked : checked_plan) name fallback =
   | Some (T.Option_array (_, shape)) -> shape.T.bound
   | Some (T.Shaped_array (_, shape)) -> shape.T.bound
   | Some (T.Array (_, _)) -> T.Unbounded
-  | _ -> fallback
+  | _ ->
+      invalid_arg
+        (Printf.sprintf
+           "karda fc05: the checked plan has no %S array binding (internal \
+            invariant broken)"
+           name)
 
 let maximum_of_bound = function
   | T.Static value | T.Dynamic { maximum = value; _ } -> Some value
@@ -114,8 +123,7 @@ let encode_action_tag span = function
            action)
 
 let prepare_outputs checked fixture =
-  let bound = checked_bound checked "credentials" (T.Dynamic {
-      guard_id = "fc05-output"; source = "tx.outputs length"; maximum = Z.zero }) in
+  let bound = checked_bound checked "credentials" in
   let maximum = maximum_of_bound bound in
   let count = List.length fixture.outputs in
   match maximum with
@@ -154,8 +162,7 @@ let prepare_outputs checked fixture =
       loop [] fixture.outputs
 
 let prepare_signers checked fixture =
-  let bound = checked_bound checked "signers" (T.Dynamic {
-      guard_id = "fc05-signer"; source = "tx.signatories length"; maximum = Z.zero }) in
+  let bound = checked_bound checked "signers" in
   let maximum = maximum_of_bound bound in
   let count = List.length fixture.signers in
   match maximum with
@@ -196,8 +203,8 @@ let prepare_scalars checked fixture =
     | Error error, _, _ | _, Error error, _ | _, _, Error error -> Error error
 
 let reference_environment checked fixture =
-  let output_bound = checked_bound checked "credentials" T.Unbounded in
-  let signer_bound = checked_bound checked "signers" T.Unbounded in
+  let output_bound = checked_bound checked "credentials" in
+  let signer_bound = checked_bound checked "signers" in
   let addresses = List.map (fun row -> R.Address row.address) fixture.outputs in
   let values = List.map (fun row -> R.Value row.value) fixture.outputs in
   let signers = List.map (fun signer -> R.Payment_key_hash signer) fixture.signers in

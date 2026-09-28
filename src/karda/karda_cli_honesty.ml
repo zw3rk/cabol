@@ -286,13 +286,23 @@ let classify_route ?fc01_specialization ?fc05_specialization (src : string) :
                     ("the source does not parse as a Karda program; "
                     ^ "eval and cost have no truthful teaching fixture for it"))))
 
+(** The [ScriptContext] fixture bytes for a classified route. Precondition:
+    [route] is not [Unsupported _] — every caller routes that verdict to the
+    exit-3 honesty machinery first ([cmd_eval] / [cmd_cost]), and
+    [pluc_apply] guards it internally. The [invalid_arg] below asserts the
+    precondition; it is an internal contract check, not a user-reachable
+    error path (DEF-J-06). *)
 let fixture_data = function
   | Teaching_vector -> teaching_vector_context ()
   | Teaching_vector_source data -> data
   | Teaching_fc03 -> teaching_fc03_context ()
   | Teaching_fc01 spec -> teaching_fc01_context spec
   | Teaching_fc05 spec -> teaching_fc05_context spec
-  | Unsupported _ -> invalid_arg "karda_cli_honesty.fixture_data: unsupported route"
+  | Unsupported _ ->
+      invalid_arg
+        "karda_cli_honesty.fixture_data: route is Unsupported; callers must \
+         route Unsupported to the exit-3 honesty machinery before asking for \
+         a fixture (internal precondition)"
 
 let honesty_stamp = function
   | Teaching_vector -> "[FIXTURE-RESIDUAL]"

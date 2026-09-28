@@ -69,6 +69,21 @@ let ( let* ) = Result.bind
 
 let unit_success ~scope ~site = F.unit_success ~scope ~site
 
+(* The binder maps are built from the very [field] values the ops carry
+   ([bind_redeemer_fields] / [bind_datum_fields] / [datum_fields_used]), so
+   every op index must resolve. A miss means a caller assembled an arm whose
+   op references a field the arm never binds: name the side and index
+   instead of the bare [Not_found] a [List.assoc] would raise (DEF-J-05). *)
+let binder_of ~role ~index binders =
+  match List.assoc_opt index binders with
+  | Some var -> var
+  | None ->
+      invalid_arg
+        (Printf.sprintf
+           "karda constr-dispatch: op references %s field index %d that the \
+            arm does not bind (internal plan invariant broken)"
+           role index)
+
 let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
   function
   | [] -> Ok success
@@ -77,7 +92,7 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
         lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
           rest
       in
-      let pkh_var = List.assoc field.index datum_binders in
+      let pkh_var = binder_of ~role:"datum" ~index:field.index datum_binders in
       E.signer_present_bound ~bounds:E.bounds
         ~overflow_site:{ site with stable_name = site.stable_name ^ "-overflow" }
         ~overflow_reject:"tx.signatories length exceeds the enrolled bound" ~scope ~context_var ~pkh_var ~site ~reject
@@ -87,7 +102,9 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
         lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
           rest
       in
-      let deadline_var = List.assoc field.index datum_binders in
+      let deadline_var =
+        binder_of ~role:"datum" ~index:field.index datum_binders
+      in
       F.validity_starts_at_or_after_bound ~scope ~context_var ~deadline_var
         ~site ~reject ~success:inner
   | Validity_gt { field; site; reject } :: rest ->
@@ -95,7 +112,9 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
         lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
           rest
       in
-      let deadline_var = List.assoc field.index datum_binders in
+      let deadline_var =
+        binder_of ~role:"datum" ~index:field.index datum_binders
+      in
       F.validity_starts_after_bound ~scope ~context_var ~deadline_var ~site
         ~reject ~success:inner
   | Paid_bound { beneficiary; minimum; site; reject } :: rest ->
@@ -103,8 +122,12 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
         lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
           rest
       in
-      let beneficiary_var = List.assoc beneficiary.index datum_binders in
-      let minimum_var = List.assoc minimum.index datum_binders in
+      let beneficiary_var =
+        binder_of ~role:"datum" ~index:beneficiary.index datum_binders
+      in
+      let minimum_var =
+        binder_of ~role:"datum" ~index:minimum.index datum_binders
+      in
       let role suffix : F.site =
         { site with stable_name = site.stable_name ^ "-" ^ suffix }
       in
@@ -121,8 +144,12 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
         lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
           rest
       in
-      let preimage_var = List.assoc preimage.index redeemer_binders in
-      let digest_var = List.assoc digest.index datum_binders in
+      let preimage_var =
+        binder_of ~role:"redeemer" ~index:preimage.index redeemer_binders
+      in
+      let digest_var =
+        binder_of ~role:"datum" ~index:digest.index datum_binders
+      in
       F.sha2_256_bound_equals ~scope ~context_var ~preimage_var ~digest_var
         ~site ~reject ~success:inner
 

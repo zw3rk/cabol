@@ -411,3 +411,17 @@
   (chdir %{workspace_root}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; WO-J defect-remediation regressions (DEF-REMEDIATION-PACKET-2026-09-27):
+; J-03 reads the private narrowing_impl / script_argument_impl CMIs via the
+; in-tree include path (the L39/test_ox_single_route_internal pattern).
+(test
+ (name test_wo_j_remediation)
+ (modules test_wo_j_remediation)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith unix ounit2)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
