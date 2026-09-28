@@ -1,0 +1,11 @@
+# SHA256SUMS — CU-087-utxo-indexer × cabol, W4 round-2 review (2026-09-28)
+# All hashes computed this session with shasum -a 256 from /Users/angerman/Projects/zw3rk/cabol
+
+# Artifact under review (matches ask pin)
+40e09db48d34ae84d6870928221a110f3809917b3a040b4806f1d6a01cdd96c5  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.cabol
+
+# Corpus source of record (matches ask pin / SOURCE.md)
+1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/multi-utxo-indexer.ak
+
+# Parse binary used for the class-6 gate reproduction (see REVIEW.md O-6)
+5b285fbf6d38eede59b548f343b54eae2d6cd9ed614ffe068ef77aea494eb724  _build/install/default/bin/cabol

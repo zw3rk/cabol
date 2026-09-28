@@ -172,6 +172,26 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   purpose tokens.
 - Next: W4 round-1 senior reviews on GLM-5.3 (90 cells), then revise loop / r2 / T-22-style gate.
 
+## Stage 5 — W4 wave (T-19..T-22) — COMPLETE 2026-09-29
+
+- Reviews: r1 72 ACCEPT / 18 REVISE / 0 REJECT (90 dossiers, GLM-5.3 throughout); revise r1
+  18/18 lanes applied every correction; r2 FINAL 18 ACCEPT / 1 REVISE / 0 REJECT over 19 targets
+  (18 revised + CU-130 karda post-acceptance controller-fix verification — ACCEPT). The single
+  r2 REVISE (CU-157 cabol, F-4': controller-owned VERIFICATION diagnostic truncation) was the
+  L-5 escalation: controller restored the full record live from the parser; focused GLM-5.3
+  confirmation ACCEPTed with deterministic evidence (dossier reviews/w4-r2-confirmation/).
+- Notable r1 findings the revise round fixed: CU-085 cabol spurious StakingHash wire level,
+  CU-088 cabol Maybe-Datum misbind (CU-213 peel style), CU-153 cabol Amount newtype wrapper,
+  CU-087 karda out-of-register & chains, CU-142 pascard out-of-register mint form, three
+  inverted net-acceptance directions (CU-056/087/110 karda) — plus CU-130 karda's own missed
+  inversion, caught by the controller in the revise unapplied list and verified at r2.
+- T-22-style wave gate PASSED (2026-09-29): 90/90 rows — digests match current bytes, parse
+  exits reproduce (72 route-prelock + 18 parsed-clean... final: 62 accepted-pending-route +
+  28 accepted), reconciliation clean; lane census w4-* 90/90.
+- Campaign after W4: 500/500 artifacts accepted or accepted-pending-route across 100 units.
+  Next per the plan ladder: W5 (governance/voting/oracle/advanced crypto) selection then
+  authoring on the user's go.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
