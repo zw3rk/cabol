@@ -35,6 +35,44 @@ let artifact_statuses ~output_dir =
       ( "officialDirectText",
         Backend.artifact_sha256_status_json ~output_dir
           "contract.direct-zkir-official-text.json" );
+      ( "directZkirPlan",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-plan.json" );
+      ( "directZkirBoundary",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-boundary.json" );
+      ( "directZkirDraft",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-draft.json" );
+      ( "directZkirWireProgram",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-wire-program.json" );
+      ( "directZkirEncoderInput",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-encoder-input.json" );
+      ( "directZkirOfficialEmitter",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-official-emitter.json" );
+      ( "directZkirOfficialEmitterMap",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-official-emitter.map.json" );
+      ( "directZkirRawPreview",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-raw-preview.json" );
+      ( "directZkirRawEncoder",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-raw-encoder.json" );
+      ( "directZkirRawText",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-raw-text.json" );
+      ( "directZkirRawArtifact",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-raw-artifact.json" );
+      ( "midnightIr",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.midnight-ir.json" );
+      ( "contractCompact",
+        Backend.artifact_sha256_status_json ~output_dir "contract.compact" );
     ]
 
 let artifact_navigation =
@@ -48,7 +86,23 @@ let artifact_navigation =
       ("directZkirComparison", `String "contract.direct-zkir-comparison.json");
       ("diagnostics", `String "diagnostics.json");
       ("officialDirectText", `String "contract.direct-zkir-official-text.json");
+      ("directZkirPlan", `String "contract.direct-zkir-plan.json");
+      ("directZkirBoundary", `String "contract.direct-zkir-boundary.json");
+      ("directZkirDraft", `String "contract.direct-zkir-draft.json");
+      ("directZkirWireProgram", `String "contract.direct-zkir-wire-program.json");
+      ("directZkirEncoderInput", `String "contract.direct-zkir-encoder-input.json");
+      ("directZkirOfficialEmitter", `String "contract.direct-zkir-official-emitter.json");
+      ("directZkirOfficialEmitterMap", `String "contract.direct-zkir-official-emitter.map.json");
+      ("directZkirRawPreview", `String "contract.direct-zkir-raw-preview.json");
+      ("directZkirRawEncoder", `String "contract.direct-zkir-raw-encoder.json");
+      ("directZkirRawText", `String "contract.direct-zkir-raw-text.json");
+      ("directZkirRawArtifact", `String "contract.direct-zkir-raw-artifact.json");
+      ("midnightIr", `String "contract.midnight-ir.json");
+      ("contractCompact", `String "contract.compact");
       ("officialProofArtifactDirectory", `String "direct-zkir/official/");
+      ("officialTextDirectory", `String "direct-zkir/official-text/");
+      ("zkirDirectory", `String "zkir/");
+      ("keysDirectory", `String "keys/");
       ("rawPreviewDirectory", `String "direct-zkir/raw-preview/");
       ("rawEncoderDirectory", `String "direct-zkir/raw-encoder/");
       ("rawTextCandidateDirectory", `String "direct-zkir/raw-text/");
@@ -78,9 +132,35 @@ let artifact_navigation =
       );
     ]
 
+let manifest_string_list name json =
+  match field name json with
+  | `List rows ->
+      List.filter_map (function `String value -> Some value | _ -> None) rows
+  | _ -> []
+
+(* Proof circuits come from the backend-computed manifest list when the
+   manifest parses (even when empty: no proof circuits is a truthful
+   answer); only an unparsable manifest falls back to IR circuit names.
+   Statuses are live reads, so fallback rows can only report absence,
+   never invented presence. *)
+let proof_circuit_names result parsed_manifest =
+  match parsed_manifest with
+  | Ok manifest -> manifest_string_list "proofCircuits" manifest
+  | Error _ ->
+      let ir = result.Backend.ir in
+      List.map
+        (fun (circuit : Midnight_ir.circuit) -> circuit.Midnight_ir.compact_name)
+        ir.Midnight_ir.circuits
+
+let official_proof_circuit_artifacts result parsed_manifest =
+  let output_dir = result.Backend.output_dir in
+  Backend.proof_artifact_statuses_json ~output_dir
+    (proof_circuit_names result parsed_manifest)
+
 let summary_json (result : Backend.compile_result) =
   let output_dir = result.output_dir in
-  match parse_manifest result with
+  let parsed_manifest = parse_manifest result in
+  match parsed_manifest with
   | Error msg ->
       `Assoc
         [
@@ -92,6 +172,8 @@ let summary_json (result : Backend.compile_result) =
           ("manifestParseError", `String msg);
           ("artifactStatus", artifact_statuses ~output_dir);
           ("artifactNavigation", artifact_navigation);
+          ( "officialProofCircuitArtifacts",
+            official_proof_circuit_artifacts result parsed_manifest );
         ]
   | Ok manifest ->
       `Assoc
@@ -160,6 +242,22 @@ let summary_json (result : Backend.compile_result) =
             field "officialDirectProofRunnerMachine" manifest );
           ( "directZkirComparisonStatus",
             field "directZkirComparisonStatus" manifest );
+          ( "directZkirHandoffStatus",
+            field "directZkirHandoffStatus" manifest );
+          ( "officialTextCandidateFileStatus",
+            field "directZkirOfficialTextCandidateFileStatus" manifest );
+          ( "officialIrSourceCandidateFileStatus",
+            field "directZkirOfficialIrSourceCandidateFileStatus" manifest );
+          ( "rawTextCandidateFileStatus",
+            field "directZkirRawTextCandidateFileStatus" manifest );
+          ( "rawPreviewFileStatus",
+            field "directZkirRawPreviewFileStatus" manifest );
+          ( "rawEncoderFileStatus",
+            field "directZkirRawEncoderFileStatus" manifest );
+          ( "rawArtifactFileStatus",
+            field "directZkirRawArtifactFileStatus" manifest );
+          ( "officialProofCircuitArtifacts",
+            official_proof_circuit_artifacts result parsed_manifest );
           ( "redactionPolicy",
             `Assoc
               [
