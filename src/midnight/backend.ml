@@ -10223,7 +10223,8 @@ let replay_bundle_member_with_defaults bundle_json member_json =
         if has_field name then fields else (name, value) :: fields
       in
       fields
-      |> add_if_missing "format" (`String "cabol-midnight-replay-input")
+      |> add_if_missing "format"
+             (`String Official_external_contract.replay_input_schema_format)
       |> add_if_missing "version" (field_or_null "version" bundle_json)
       |> add_if_missing "target" (field_or_null "target" bundle_json)
       |> add_if_missing "contract" (field_or_null "contract" bundle_json)
@@ -10761,8 +10762,8 @@ let verifier_result_json ~status ?expected_circuit ?actual_circuit
   in
   `Assoc
     [
-      ("format", `String "cabol-official-proof-runner-verifier-result");
-      ("version", `Int 1);
+      ("format", `String Official_external_contract.verifier_result_schema_format);
+      ("version", `Int Official_external_contract.verifier_result_schema_version);
       ("status", `String status);
       ("expectedCircuit", option_string_json expected_circuit);
       ("actualCircuit", option_string_json actual_circuit);
@@ -12926,8 +12927,10 @@ let command_summary_json ~kind ?(plan = `Null) json =
   let absent =
     `Assoc
       [
-        ("format", `String "cabol-command-summary");
-        ("version", `Int 1);
+        ( "format",
+          `String Official_external_contract.command_summary_schema_format );
+        ( "version",
+          `Int Official_external_contract.command_summary_schema_version );
         ("kind", `String kind);
         ("present", `Bool plan_present);
         ("planPresent", `Bool plan_present);
@@ -12959,8 +12962,11 @@ let command_summary_json ~kind ?(plan = `Null) json =
   | `Assoc _ ->
       `Assoc
         [
-          ("format", `String "cabol-command-summary");
-          ("version", `Int 1);
+          ( "format",
+            `String Official_external_contract.command_summary_schema_format
+          );
+          ( "version",
+            `Int Official_external_contract.command_summary_schema_version );
           ("kind", `String kind);
           ("present", `Bool true);
           ("planPresent", `Bool plan_present);
@@ -13515,17 +13521,29 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   in
   `Assoc
     [
-      ("format", `String "cabol-official-proof-runner-replay-artifact");
-      ("version", `Int 1);
+      ( "format",
+        `String
+          Official_external_contract.proof_runner_replay_artifact_schema_format
+      );
+      ( "version",
+        `Int
+          Official_external_contract.proof_runner_replay_artifact_schema_version
+      );
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ( "schemaContract",
         `Assoc
           [
             ( "schemaName",
-              `String "cabol-official-proof-runner-replay-artifact" );
-            ("schemaVersion", `Int 1);
+              `String
+                Official_external_contract
+                .proof_runner_replay_artifact_schema_format );
+            ( "schemaVersion",
+              `Int
+                Official_external_contract
+                .proof_runner_replay_artifact_schema_version );
             ("stability", `String "stable-for-property-replay-v1");
-            ("digestAlgorithm", `String "sha256");
+            ( "digestAlgorithm",
+              `String Official_external_contract.digest_binding_algorithm );
             ( "requiredTopLevelFields",
               string_list_json
                 [
@@ -13686,7 +13704,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
               verification_output_digest );
             ( "trustedOfficialProofArtifacts",
               `List trusted_official_proof_artifact_statuses );
-            ("digestAlgorithm", `String "sha256");
+            ( "digestAlgorithm",
+              `String Official_external_contract.digest_binding_algorithm );
             ( "bindingScope",
               `String
                 "replay-input-current-official-proof-artifacts-proof-output-verification-output" );

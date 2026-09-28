@@ -85,3 +85,27 @@ val decision_json :
              list
          | `String of string ])
        list ]
+
+(** MZK-J-01 (S4 freeze): versioned replay-input + verifier-output schema
+    contract. CABOL-defined (authority ["cabol"]). *)
+val replay_schema_authority : string
+val replay_schema_version : int
+val replay_input_schema_format : string
+val replay_input_bundle_schema_format : string
+val replay_input_schema_version : int
+val replay_input_required_top_level_fields : string list
+val replay_input_required_sections : string list
+val replay_input_digest_fields : string list
+val verifier_result_schema_format : string
+val verifier_result_schema_version : int
+val verifier_result_statuses : string list
+val verifier_success_fields : string list
+val proof_runner_replay_artifact_schema_format : string
+val proof_runner_replay_artifact_schema_version : int
+val command_summary_schema_format : string
+val command_summary_schema_version : int
+val semantic_value_digest_algorithm : string
+val semantic_value_digest_match_statuses : string list
+val digest_binding_algorithm : string
+val digest_binding_fields : string list
+val replay_schema_freeze_json : Yojson.Safe.t

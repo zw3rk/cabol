@@ -241,3 +241,127 @@ let decision_json =
             "Node 2.0.0 alpha release notes mention ledger 9 / zkir 2.2.0 as a pre-release runtime line.";
           ] );
     ]
+
+(* MZK-J-01 (S4 freeze): versioned replay-input + verifier-output schema
+   contract. Unlike the selected external contracts above, these schemas are
+   CABOL-defined (authority "cabol"); the constants mirror the shape the
+   Backend/Replay_file validators enforce, and the freeze fixtures prove the
+   lockstep. Any field change bumps the corresponding *_schema_version to 2
+   and keeps version 1 readable. *)
+let replay_schema_authority = "cabol"
+
+let replay_schema_version = 1
+
+let replay_input_schema_format = "cabol-midnight-replay-input"
+
+let replay_input_bundle_schema_format = "cabol-midnight-replay-input-bundle"
+
+let replay_input_schema_version = 1
+
+let replay_input_required_top_level_fields =
+  [ "format"; "version"; "target"; "contract"; "backendMode"; "circuit" ]
+
+let replay_input_required_sections =
+  [ "entryArguments"; "ledgerSnapshots"; "witnessReturns" ]
+
+let replay_input_digest_fields =
+  [ "midnightAbiDigest"; "proofArtifactIndexDigest" ]
+
+let verifier_result_schema_format =
+  "cabol-official-proof-runner-verifier-result"
+
+let verifier_result_schema_version = 1
+
+let verifier_result_statuses =
+  [ "accepted"; "rejected"; "schema-invalid"; "contract-rejected"; "not-run" ]
+
+let verifier_success_fields = [ "verified"; "success" ]
+
+let proof_runner_replay_artifact_schema_format =
+  "cabol-official-proof-runner-replay-artifact"
+
+let proof_runner_replay_artifact_schema_version = 1
+
+let command_summary_schema_format = "cabol-command-summary"
+
+let command_summary_schema_version = 1
+
+(* Must stay equal to Backend.semantic_value_digest_algorithm; pinned by the
+   freeze test (this module sits below Backend, so the string is repeated
+   rather than referenced). *)
+let semantic_value_digest_algorithm =
+  "sha256-normalized-proof-output-value-fingerprint-v1"
+
+let semantic_value_digest_match_statuses =
+  [
+    "not-required";
+    "algorithm-missing";
+    "algorithm-unsupported";
+    "observed-unavailable";
+    "matched";
+    "mismatched";
+  ]
+
+let digest_binding_algorithm = "sha256"
+
+let digest_binding_fields =
+  [
+    "replayInputDigest";
+    "trustedOfficialProofArtifacts";
+    "proofOutputDigest";
+    "verificationOutputDigest";
+  ]
+
+let replay_schema_freeze_json =
+  `Assoc
+    [
+      ("format", `String "cabol-replay-schema-freeze-v1");
+      ("version", `Int replay_schema_version);
+      ("authority", `String replay_schema_authority);
+      ("target", `String target);
+      ( "replayInput",
+        `Assoc
+          [
+            ("format", `String replay_input_schema_format);
+            ("bundleFormat", `String replay_input_bundle_schema_format);
+            ("version", `Int replay_input_schema_version);
+            ( "requiredTopLevelFields",
+              string_list_json replay_input_required_top_level_fields );
+            ("requiredSections", string_list_json replay_input_required_sections);
+            ("digestFields", string_list_json replay_input_digest_fields);
+          ] );
+      ( "verifierResult",
+        `Assoc
+          [
+            ("format", `String verifier_result_schema_format);
+            ("version", `Int verifier_result_schema_version);
+            ("statuses", string_list_json verifier_result_statuses);
+            ("successFields", string_list_json verifier_success_fields);
+          ] );
+      ( "proofRunnerReplayArtifact",
+        `Assoc
+          [
+            ( "format",
+              `String proof_runner_replay_artifact_schema_format );
+            ("version", `Int proof_runner_replay_artifact_schema_version);
+          ] );
+      ( "commandSummary",
+        `Assoc
+          [
+            ("format", `String command_summary_schema_format);
+            ("version", `Int command_summary_schema_version);
+          ] );
+      ( "semanticValueDigest",
+        `Assoc
+          [
+            ("algorithm", `String semantic_value_digest_algorithm);
+            ( "matchStatuses",
+              string_list_json semantic_value_digest_match_statuses );
+          ] );
+      ( "digestBinding",
+        `Assoc
+          [
+            ("algorithm", `String digest_binding_algorithm);
+            ("fields", string_list_json digest_binding_fields);
+          ] );
+    ]
