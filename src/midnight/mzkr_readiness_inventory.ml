@@ -90,7 +90,7 @@ let slices =
       status = Green;
       evidence =
         "Closed 7368cbe06 (docs): 10 R5 commits, 9-surface inventory, 31 \
-         MZK-N tests; gate green after group-22 lifecycle rerun (1290s, \
+         MZK-N tests; gate green after group-26 lifecycle rerun (1290s, \
          exit 0).";
     };
     {
@@ -263,7 +263,7 @@ let state_data =
           "dune build --build-dir=_build_midnight -j 1 \
            test/test_midnight.exe src/cabol.exe";
           "_build_midnight/default/test/test_midnight.exe (sequential \
-           OUnit; group-22 lifecycle needs ~1300s, no shorter timeout)";
+           OUnit; group-26 lifecycle needs ~1300s, no shorter timeout)";
           "bash scripts/test/midnight_unlowered_guard.sh";
           "_build_midnight/default/src/cabol.exe replay \
            test/golden/midnight/mzk_p_replay/<family>.json";
