@@ -66948,6 +66948,409 @@ let test_midnight_mzk_n_replay_map_selected _ =
            failure)
        key_boundary_result.Cabol_midnight.Backend.replay_input_failures)
 
+let mzk_n_succeeded_promotion ?(paths = []) () =
+  {
+    Cabol_midnight.Backend.promotion_status = "promotion-succeeded";
+    promotion_invoked = true;
+    promotion_succeeded = true;
+    promotion_promoted_paths = paths;
+    promotion_failures = [];
+    promotion_json = `Assoc [];
+  }
+
+let mzk_n_lifecycle_official_text =
+  `Assoc
+    [
+      ("officialTextCandidateEmitted", `Bool true);
+      ("officialTextCandidateCircuits", `List [ `String "commit" ]);
+    ]
+
+let mzk_n_proof_tool_config ?command ?version_arg ?contract_pin () =
+  Cabol_midnight.Backend.make_official_proof_tool_config ?command ?version_arg
+    ?contract_pin ()
+
+let mzk_n_run_proof_tool_lifecycle ?(compatible_version_prefix = None) ~label
+    ~config ~promotion ~proof_circuits () =
+  let dir = make_temp_dir ("cabol_midnight_mzk_n_toollifecycle_" ^ label) in
+  let result =
+    match compatible_version_prefix with
+    | None ->
+        Cabol_midnight.Backend.official_external_proof_tool_lifecycle
+          ~requested_official:true ~output_dir:dir
+          ~official_proof_tool_config:config
+          ~official_serializer_promotion:promotion ~proof_circuits
+          mzk_n_lifecycle_official_text
+    | Some prefix ->
+        Cabol_midnight.Backend.official_external_proof_tool_lifecycle
+          ~compatible_version_prefix:prefix ~requested_official:true
+          ~output_dir:dir ~official_proof_tool_config:config
+          ~official_serializer_promotion:promotion ~proof_circuits
+          mzk_n_lifecycle_official_text
+  in
+  (dir, result)
+
+let mzk_n_write_tool_script dir name body =
+  let path = Filename.concat dir name in
+  write_executable path body;
+  path
+
+let mzk_n_proof_probe_ok =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+  \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
+  \  exit 0\n\
+   fi\n\
+   printf 'unexpected: %s\\n' \"$1\" >&2\n\
+   exit 31\n"
+
+let mzk_n_proof_compile_ok =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+  \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
+  \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+  \  bzkir=\"${2%.zkir}.bzkir\"\n\
+  \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
+  \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
+  \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
+  \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
+  \  exit 0\n\
+   fi\n\
+   exit 31\n"
+
+let mzk_n_json_string_list_field label field json =
+  json_list_field field json
+  |> List.map (function
+       | `String value -> value
+       | value ->
+           assert_failure
+             (Printf.sprintf "%s expected string list field %s, got %s" label
+                field
+                (Yojson.Safe.to_string value)))
+
+let mzk_n_assert_lifecycle_failure ~dir ~config ~promotion ~proof_circuits
+    ~status ~machine_code label expected_code result =
+  assert_bool (label ^ " lifecycle failed")
+    (not result.Cabol_midnight.Backend.proof_lifecycle_succeeded);
+  assert_equal ~msg:(label ^ " lifecycle status") status
+    result.Cabol_midnight.Backend.proof_lifecycle_status;
+  assert_bool (label ^ " names " ^ expected_code)
+    (List.exists
+       (fun failure -> String.starts_with ~prefix:expected_code failure)
+       result.Cabol_midnight.Backend.proof_lifecycle_failures);
+  (* The lifecycle JSON carries failures[] + statuses; the proof-artifacts
+     JSON resolves them to the uniform machineStatus. Assert both legs. *)
+  let artifacts =
+    Cabol_midnight.Backend.official_direct_proof_artifacts_json
+      ~official_proof_tool_lifecycle:result ~output_dir:dir
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_proof_tool_config:config
+      ~official_serializer_promotion:promotion ~proof_circuits
+      mzk_n_lifecycle_official_text
+  in
+  assert_bool (label ^ " artifacts carry the failure")
+    (List.exists
+       (fun failure -> String.starts_with ~prefix:expected_code failure)
+       (mzk_n_json_string_list_field "blockers" "blockers" artifacts));
+  assert_json_string_path (label ^ " machine code")
+    [ "machineStatus"; "code" ]
+    machine_code artifacts;
+  assert_json_string_path (label ^ " machine phase")
+    [ "machineStatus"; "phase" ]
+    "artifact-lifecycle" artifacts
+
+let test_midnight_mzk_n_proof_tool_lifecycle _ =
+  let promotion = mzk_n_succeeded_promotion () in
+  (* Not configured: no command. *)
+  let no_command = mzk_n_proof_tool_config () in
+  let not_configured_dir, not_configured =
+    mzk_n_run_proof_tool_lifecycle ~label:"not_configured" ~config:no_command
+      ~promotion ~proof_circuits:[] ()
+  in
+  mzk_n_assert_lifecycle_failure ~dir:not_configured_dir ~config:no_command
+    ~promotion:promotion ~proof_circuits:[]
+    ~status:"tool-not-configured"
+    ~machine_code:"official-text-promoted-binary-key-lifecycle-blocked"
+    "proof-tool-not-configured" "official-proof-tool-not-configured"
+    not_configured;
+  (* Unavailable: command missing on disk. *)
+  let bad_command =
+    mzk_n_proof_tool_config ~command:"/nonexistent-mzk-n-tool" ()
+  in
+  let unavailable_dir, unavailable =
+    mzk_n_run_proof_tool_lifecycle ~label:"unavailable" ~config:bad_command
+      ~promotion ~proof_circuits:[] ()
+  in
+  mzk_n_assert_lifecycle_failure ~dir:unavailable_dir ~config:bad_command
+    ~promotion:promotion ~proof_circuits:[] "proof-tool-unavailable"
+    ~status:"tool-missing"
+    ~machine_code:"official-text-promoted-binary-key-lifecycle-blocked"
+    "official-proof-tool-unavailable" unavailable;
+  (* Missing / empty text inputs (no promoted files on disk). *)
+  let true_command = mzk_n_proof_tool_config ~command:"true" () in
+  let missing_dir, missing_input =
+    mzk_n_run_proof_tool_lifecycle ~label:"missing_input" ~config:true_command
+      ~promotion ~proof_circuits:[ "commit" ] ()
+  in
+  mzk_n_assert_lifecycle_failure ~dir:missing_dir ~config:true_command
+    ~promotion:promotion ~proof_circuits:[ "commit" ]
+    ~status:"input-preflight-failed"
+    ~machine_code:"official-text-promoted-binary-key-lifecycle-blocked"
+    "proof-tool-missing-input" "official-proof-tool-missing-input"
+    missing_input;
+  assert_equal ~msg:"missing input preflight status" "input-preflight-failed"
+    missing_input.Cabol_midnight.Backend.proof_lifecycle_status;
+  let empty_dir =
+    make_temp_dir "cabol_midnight_mzk_n_toollifecycle_empty_input"
+  in
+  let zkir_rel =
+    Cabol_midnight.Backend.official_direct_artifact_path "commit" "zkir"
+  in
+  let zkir_full = Filename.concat empty_dir zkir_rel in
+  let rec mkdir_p path =
+    if not (Sys.file_exists path) then (
+      mkdir_p (Filename.dirname path);
+      Unix.mkdir path 0o755)
+  in
+  mkdir_p (Filename.dirname zkir_full);
+  write_text_file zkir_full "";
+  let empty_promotion = mzk_n_succeeded_promotion ~paths:[ zkir_rel ] () in
+  let empty_result =
+    Cabol_midnight.Backend.official_external_proof_tool_lifecycle
+      ~requested_official:true ~output_dir:empty_dir
+      ~official_proof_tool_config:(mzk_n_proof_tool_config ~command:"true" ())
+      ~official_serializer_promotion:empty_promotion
+      ~proof_circuits:[ "commit" ] mzk_n_lifecycle_official_text
+  in
+  mzk_n_assert_lifecycle_failure ~dir:empty_dir ~config:true_command
+    ~promotion:empty_promotion ~proof_circuits:[ "commit" ]
+    ~status:"input-preflight-failed"
+    ~machine_code:"official-text-promoted-binary-key-lifecycle-blocked"
+    "proof-tool-empty-input" "official-proof-tool-empty-input" empty_result;
+  (* Stale pre-existing outputs block before invocation. *)
+  let stale_dir = make_temp_dir "cabol_midnight_mzk_n_toollifecycle_stale" in
+  let stale_rel =
+    Cabol_midnight.Backend.official_direct_artifact_path "commit" "bzkir"
+  in
+  let stale_full = Filename.concat stale_dir stale_rel in
+  mkdir_p (Filename.dirname stale_full);
+  write_text_file stale_full "stale-bytes\n";
+  let stale_result =
+    Cabol_midnight.Backend.official_external_proof_tool_lifecycle
+      ~requested_official:true ~output_dir:stale_dir
+      ~official_proof_tool_config:(mzk_n_proof_tool_config ~command:"true" ())
+      ~official_serializer_promotion:promotion ~proof_circuits:[ "commit" ]
+      mzk_n_lifecycle_official_text
+  in
+  mzk_n_assert_lifecycle_failure ~dir:stale_dir ~config:true_command
+    ~promotion:promotion ~proof_circuits:[ "commit" ]
+    ~status:"stale-official-artifacts-present"
+    ~machine_code:"stale-official-artifacts-present"
+    "proof-tool-stale-output" "stale-official-artifacts-present" stale_result
+
+let test_midnight_mzk_n_proof_tool_probe_invoke _ =
+  (* Every probe case pre-creates the promoted text input; list it so the
+     stale guard does not fire before the probed stage. *)
+  let promotion =
+    mzk_n_succeeded_promotion
+      ~paths:
+        [ Cabol_midnight.Backend.official_direct_artifact_path "commit" "zkir" ]
+      ()
+  in
+  let with_input label f =
+    let dir = make_temp_dir ("cabol_midnight_mzk_n_probe_" ^ label) in
+    let zkir_rel =
+      Cabol_midnight.Backend.official_direct_artifact_path "commit" "zkir"
+    in
+    let zkir_full = Filename.concat dir zkir_rel in
+    let rec mkdir_p path =
+      if not (Sys.file_exists path) then (
+        mkdir_p (Filename.dirname path);
+        Unix.mkdir path 0o755)
+    in
+    mkdir_p (Filename.dirname zkir_full);
+    write_text_file zkir_full "candidate-zkir\n";
+    let script = mzk_n_write_tool_script dir in
+    f dir script
+  in
+  let run ~dir ~config =
+    Cabol_midnight.Backend.official_external_proof_tool_lifecycle
+      ~requested_official:true ~output_dir:dir
+      ~official_proof_tool_config:config
+      ~official_serializer_promotion:promotion ~proof_circuits:[ "commit" ]
+      mzk_n_lifecycle_official_text
+  in
+  with_input "probe_empty" (fun dir script ->
+      let tool =
+        script "tool-empty-probe"
+          "#!/bin/sh\nif [ \"$1\" = \"--fake-version\" ]; then exit 0; fi\nexit 31\n"
+      in
+      let config =
+        mzk_n_proof_tool_config ~command:tool ~version_arg:"--fake-version" ()
+      in
+      let result = run ~dir ~config in
+      mzk_n_assert_lifecycle_failure ~dir ~config ~promotion:promotion
+        ~proof_circuits:[ "commit" ] "proof-tool-probe-empty"
+    ~status:"external-proof-tool-lifecycle-failed"
+    ~machine_code:"external-proof-tool-lifecycle-failed"
+        "official-proof-tool-version-probe-empty-output" result);
+  with_input "probe_failed" (fun dir script ->
+      let tool =
+        script "tool-failing-probe"
+          "#!/bin/sh\nif [ \"$1\" = \"--fake-version\" ]; then exit 42; fi\nexit 31\n"
+      in
+      let config =
+        mzk_n_proof_tool_config ~command:tool ~version_arg:"--fake-version" ()
+      in
+      let result = run ~dir ~config in
+      mzk_n_assert_lifecycle_failure ~dir ~config ~promotion:promotion
+        ~proof_circuits:[ "commit" ] "proof-tool-probe-failed"
+    ~status:"external-proof-tool-lifecycle-failed"
+    ~machine_code:"external-proof-tool-lifecycle-failed"
+        "official-proof-tool-version-probe-failed" result);
+  with_input "probe_incompatible" (fun dir script ->
+      let tool =
+        script "tool-wrong-version"
+          "#!/bin/sh\nif [ \"$1\" = \"--fake-version\" ]; then printf 'other-tool 9.9\\n'; exit 0; fi\nexit 31\n"
+      in
+      let config =
+        mzk_n_proof_tool_config ~command:tool ~version_arg:"--fake-version" ()
+      in
+      let result =
+        Cabol_midnight.Backend.official_external_proof_tool_lifecycle
+          ~compatible_version_prefix:"fake-midnight-proof-tool"
+          ~requested_official:true ~output_dir:dir
+          ~official_proof_tool_config:config
+          ~official_serializer_promotion:promotion ~proof_circuits:[ "commit" ]
+          mzk_n_lifecycle_official_text
+      in
+      mzk_n_assert_lifecycle_failure ~dir ~config ~promotion:promotion
+        ~proof_circuits:[ "commit" ] "proof-tool-probe-incompatible"
+    ~status:"external-proof-tool-lifecycle-failed"
+    ~machine_code:"external-proof-tool-lifecycle-failed"
+        "official-proof-tool-version-incompatible" result);
+  with_input "invoke_failed" (fun dir script ->
+      let tool = script "tool-invoke-fail" mzk_n_proof_probe_ok in
+      let config =
+        mzk_n_proof_tool_config ~command:tool ~version_arg:"--fake-version" ()
+      in
+      let result = run ~dir ~config in
+      mzk_n_assert_lifecycle_failure ~dir ~config ~promotion:promotion
+        ~proof_circuits:[ "commit" ] "proof-tool-invoke-failed"
+    ~status:"external-proof-tool-lifecycle-failed"
+    ~machine_code:"external-proof-tool-lifecycle-failed"
+        "official-proof-tool-invocation-failed" result);
+  with_input "empty_output" (fun dir script ->
+      let tool =
+        script "tool-empty-output"
+          "#!/bin/sh\n\
+           if [ \"$1\" = \"--fake-version\" ]; then\n\
+          \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
+          \  exit 0\n\
+           fi\n\
+           if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
+          \  bzkir=\"${2%.zkir}.bzkir\"\n\
+          \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
+          \  : > \"$bzkir\"\n\
+          \  : > \"$3\"\n\
+          \  : > \"$4\"\n\
+          \  exit 0\n\
+           fi\n\
+           exit 31\n"
+      in
+      let config =
+        mzk_n_proof_tool_config ~command:tool ~version_arg:"--fake-version" ()
+      in
+      let result = run ~dir ~config in
+      mzk_n_assert_lifecycle_failure ~dir ~config ~promotion:promotion
+        ~proof_circuits:[ "commit" ] "proof-tool-empty-output"
+    ~status:"external-proof-tool-lifecycle-failed"
+    ~machine_code:"external-proof-tool-lifecycle-failed"
+        "official-proof-tool-empty-output" result);
+  with_input "success_unverified_pin" (fun dir script ->
+      let tool = script "tool-success" mzk_n_proof_compile_ok in
+      let unverified_pin =
+        Cabol_midnight.Backend.make_official_proof_tool_pin
+          ~pin_kind:"official-proof-tool-command-contract"
+          ~contract_name:
+            Cabol_midnight.Official_external_contract
+            .selected_proof_tool_contract
+          ~contract_version:
+            Cabol_midnight.Official_external_contract
+            .selected_proof_contract_version
+          ~authority:"midnight-official"
+          ~source_uri:
+            ("https://github.com/midnightntwrk/midnight-ledger/tree/"
+           ^ "b3551952593f44e82308ca4802bfb849453ea199/zkir")
+          ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+          ~source_repository_ref:
+            "ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+          ~binary_tool_name:"zkir"
+          ~version_probe_command:"zkir --version"
+          ~compile_command:
+            "zkir compile <official-zkir-text> <prover-key-output> \
+             <verifier-key-output>"
+          ~supported_cli_subcommands:[ "compile" ]
+          ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+          ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+          ~verified_official:false ()
+      in
+      let config =
+        mzk_n_proof_tool_config ~command:tool ~version_arg:"--fake-version"
+          ~contract_pin:unverified_pin ()
+      in
+      let result = run ~dir ~config in
+      mzk_n_assert_lifecycle_failure ~dir ~config ~promotion
+        ~proof_circuits:[ "commit" ]
+        ~status:"external-proof-artifacts-generated-untrusted"
+        ~machine_code:"external-proof-artifacts-generated-untrusted"
+        "proof-tool-pin-not-verified"
+        "official-proof-tool-contract-pin-not-verified" result;
+      mzk_n_assert_lifecycle_failure ~dir ~config ~promotion
+        ~proof_circuits:[ "commit" ]
+        ~status:"external-proof-artifacts-generated-untrusted"
+        ~machine_code:"external-proof-artifacts-generated-untrusted"
+        "proof-tool-pin-unverified"
+        "official-proof-tool-contract-pin-unverified" result)
+
+let test_midnight_mzk_n_proof_tool_not_promoted _ =
+  let no_promotion =
+    {
+      Cabol_midnight.Backend.promotion_status =
+        "not-run-official-text-not-promoted";
+      promotion_invoked = false;
+      promotion_succeeded = false;
+      promotion_promoted_paths = [];
+      promotion_failures =
+        [ "official-proof-tool-official-text-not-promoted" ];
+      promotion_json = `Assoc [];
+    }
+  in
+  let config = mzk_n_proof_tool_config ~command:"true" () in
+  let dir, result =
+    mzk_n_run_proof_tool_lifecycle ~label:"not_promoted" ~config
+      ~promotion:no_promotion ~proof_circuits:[ "commit" ] ()
+  in
+  assert_equal ~msg:"not-promoted lifecycle status"
+    "not-run-official-text-not-promoted"
+    result.Cabol_midnight.Backend.proof_lifecycle_status;
+  mzk_n_assert_lifecycle_failure ~dir ~config ~promotion:no_promotion
+    ~proof_circuits:[ "commit" ] "proof-tool-not-promoted"
+    ~status:"not-run-official-text-not-promoted"
+    ~machine_code:"blocked-before-artifact-generation"
+    "official-proof-tool-official-text-not-promoted" result
+
+let midnight_mzk_n_tool_lifecycle_tests =
+  [
+    "MZK-N proof tool lifecycle failures"
+    >:: test_midnight_mzk_n_proof_tool_lifecycle;
+    "MZK-N proof tool probe and invocation"
+    >:: test_midnight_mzk_n_proof_tool_probe_invoke;
+    "MZK-N proof tool text not promoted"
+    >:: test_midnight_mzk_n_proof_tool_not_promoted;
+  ]
+
 let midnight_mzk_n_replay_tests =
   [
     "MZK-N replay file missing/empty" >:: test_midnight_mzk_n_replay_file;
@@ -67055,6 +67458,8 @@ let suite =
          >::: midnight_mzk_n_machine_schema_tests;
          "machine failure replay pins (MZK-N)"
          >::: midnight_mzk_n_replay_tests;
+         "machine failure tool lifecycle pins (MZK-N)"
+         >::: midnight_mzk_n_tool_lifecycle_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
