@@ -65542,6 +65542,53 @@ let test_midnight_unlowered_tokens_end_to_end _ =
   assert_not_contains "emitter emits no parametrized payload kind"
     {|"payloadKind": "unsupported:|} emitter
 
+(* MZK-O Item 2c: in-suite grep-guard. The retired parametrized producer
+   expressions must never reappear in src/midnight (SITE-1's
+   draft.unsupported arm is intentionally kept and therefore excluded
+   here; it is pinned by the 8-op test below plus the artifact sweep in
+   scripts/test/midnight_unlowered_guard.sh). *)
+
+let test_midnight_no_parametrized_fallback_producers _ =
+  let read_midnight file = read_file (project_file ("src/midnight/" ^ file)) in
+  let draft = read_midnight "direct_zkir_draft.ml" in
+  assert_not_contains "SITE-2 producer is gone" {|"draft.expr.unsupported." ^|}
+    draft;
+  let wire_program = read_midnight "direct_zkir_wire_program.ml" in
+  assert_not_contains "SITE-3 producer is gone" {|"wire.unsupported:" ^|}
+    wire_program;
+  assert_not_contains "SITE-3 prefix detector is gone"
+    {|~prefix:"wire.unsupported:"|} wire_program;
+  let raw_encoder = read_midnight "direct_zkir_raw_encoder.ml" in
+  assert_not_contains "SITE-4 producer is gone" {|"encode.unsupported." ^|}
+    raw_encoder;
+  assert_not_contains "SITE-4 missing branch is gone"
+    "encode.unsupported.<missing>" raw_encoder;
+  let emit = read_midnight "direct_zkir_emit.ml" in
+  assert_not_contains "SITE-5 producer is gone" {|"unsupported:" ^|} emit
+
+(* MZK-O SITE-1 pin (draft side): every op the plan can emit is matched
+   explicitly, so the draft.unsupported fallthrough is unreachable. The
+   plan side (exactly these 8 static literals, single writer) is verified
+   by review and by the artifact sweep, which fails on any
+   draft.unsupported output. *)
+
+let test_midnight_site1_all_plan_ops_matched _ =
+  let open Cabol_midnight.Direct_zkir_draft in
+  List.iter
+    (fun (plan_op, draft_opcode) ->
+      assert_equal ~msg:("plan op " ^ plan_op ^ " is matched") draft_opcode
+        (opcode_for_operation plan_op))
+    [
+      ("assign", "draft.assign-expression");
+      ("if", "draft.branch");
+      ("return", "draft.return-expression");
+      ("return-unit", "draft.return-unit");
+      ("map-insert", "draft.map-insert");
+      ("host-call", "draft.host-call");
+      ("reject", "draft.reject");
+      ("display", "draft.display");
+    ]
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -65634,6 +65681,10 @@ let midnight_unlowered_token_tests =
     "MZK-O SITE-5 payload kind token" >:: test_midnight_site5_payload_kind_token;
     "MZK-O unlowered tokens end to end"
     >:: test_midnight_unlowered_tokens_end_to_end;
+    "MZK-O no parametrized fallback producers"
+    >:: test_midnight_no_parametrized_fallback_producers;
+    "MZK-O SITE-1 all plan ops matched"
+    >:: test_midnight_site1_all_plan_ops_matched;
   ]
 
 let suite =
