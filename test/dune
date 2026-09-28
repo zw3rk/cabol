@@ -430,3 +430,16 @@
  (name reg_C12_pic_sanity)
  (libraries cabol.parser cabol.common cabol.validation ounit2)
  (modules reg_C12_pic_sanity))
+
+; DEF-C-06/C-08/C-09: COPY failures are located Error results, never
+; raises; dotted copybook names expand cleanly.
+(test
+ (name reg_C06_copy_diagnostics)
+ (libraries cabol.parser cabol.preprocessor ounit2)
+ (modules reg_C06_copy_diagnostics))
+
+; DEF-C-13: processed-text cache dropped (stale-key hazard).
+(test
+ (name reg_C13_processed_cache)
+ (libraries cabol.preprocessor unix ounit2)
+ (modules reg_C13_processed_cache))

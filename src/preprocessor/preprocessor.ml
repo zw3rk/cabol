@@ -16,9 +16,16 @@ exception CopyFileNotFound of string
 exception InvalidReplacingClause of string
 exception CircularCopy of string list
 
-(** Regular expression for matching COPY statements *)
-let copy_stmt_re = Str.regexp 
-  "\\(^\\|\n\\)[ \t]*COPY[ \t]+\\([^ \t.\n]+\\)\\([ \t\n]+\\(REPLACING\\|SUPPRESSING\\)[^.]*\\)?\\."
+(** Regular expression for matching COPY statements.
+    DEF-C-09: the name group admits ONE dotted extension
+    ("[^\t\n .]+\.[^\t\n .]+"), so "COPY foo.cpy." consumes the whole
+    statement instead of matching "COPY foo." and leaving a stray
+    "cpy." in the text (which could then parse as a paragraph label).
+    Group layout: 1 = (^|\n), 2 = name (optional group 3 = ".ext"),
+    4 = REPLACING/SUPPRESSING clause. [Str] has no non-capturing
+    groups, which is why the clause moved from group 3 to group 4. *)
+let copy_stmt_re = Str.regexp
+  "\\(^\\|\n\\)[ \t]*COPY[ \t]+\\([^ \t.\n]+\\(\\.[^ \t.\n]+\\)?\\)\\([ \t\n]+\\(REPLACING\\|SUPPRESSING\\)[^.]*\\)?\\."
 
 (** Regular expression for REPLACING clause pairs *)
 let replacing_pair_re = Str.regexp 
@@ -106,8 +113,9 @@ let extract_copy_stmts content =
       let filename = Str.matched_group 2 content in  (* Group 2 is filename *)
       let (replacing, suppressing) = 
         try
-          (* Try to get the REPLACING/SUPPRESSING clause *)
-          let clause = Str.matched_group 3 content in
+          (* Try to get the REPLACING/SUPPRESSING clause (group 4 since
+             DEF-C-09 added the optional dotted-extension group 3) *)
+          let clause = Str.matched_group 4 content in
           (* Check if it's REPLACING or SUPPRESSING *)
           if Str.string_match (Str.regexp ".*REPLACING") clause 0 then
             (* Extract just the REPLACING part *)
@@ -445,9 +453,11 @@ and expand_copy_located ~copy_dirs ~seen stmt =
      old [Str.global_replace] path interpreted [\1]-style backreference
      templates in the replacement. [Str.quote]ed literal patterns never
      have groups, so those templates were already broken.
-   - Nested copybook expansions are no longer memoized in
-     [processed_cache]; the top-level result still is (below), and
-     copybook reads stay cached. Output text is unchanged. *)
+   - Nested copybook expansions are no longer memoized; DEF-C-13
+     removed the top-level processed-text cache as well (its
+     (content, seen) key could not account for copybook edits or
+     different --copy-dirs, so it could return stale expansions).
+     Copybook reads stay mtime-cached. Output text is unchanged. *)
 
 let plain_origin_text = source_text ~filename:"<preprocessor-string>"
 
@@ -467,16 +477,12 @@ let preprocess_content_uncached ~copy_dirs ~seen content =
   (preprocess_located_content ~copy_dirs ~seen (plain_origin_text content)).text
 
 (** Preprocess content by expanding all COPY statements and processing
-    REPLACE directives *)
+    REPLACE directives. DEF-C-13: no processed-text memo — the expansion
+    depends on the resolved copybooks' on-disk contents (cwd, --copy-dirs,
+    edits), which no cheap key can capture; copybook READS stay
+    mtime-cached in [Preprocessor_cache]. *)
 let preprocess_content ~copy_dirs ~seen content =
-  (* Check cache first *)
-  match Preprocessor_cache.get_processed cache content seen with
-  | Some result -> result
-  | None ->
-      (* Not in cache, process normally *)
-      let result = preprocess_content_uncached ~copy_dirs ~seen content in
-      Preprocessor_cache.store_processed cache content seen result;
-      result
+  preprocess_content_uncached ~copy_dirs ~seen content
 
 (** Main preprocessing functions *)
 let preprocess_string ~copy_dirs content =

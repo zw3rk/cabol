@@ -265,6 +265,48 @@ let parse_file_raw filename =
         message = "File error: " ^ msg;
       }
 
+(* DEF-C-06/C-08: the preprocessor signals COPY problems with typed
+   exceptions that carry no position. [parse_file] owes its callers an
+   [Error] result (see parse.mli), never a raise, so convert each
+   exception into a located diagnostic with a stable CABOL-COPY-* code.
+   The location is best-effort: the first occurrence of the copybook
+   reference in the source when one can be found, otherwise the start of
+   the file (safe for the renderer once DEF-C-01's column clamp is in
+   place). *)
+let locate_copy_stmt filename content needle =
+  let line_at offset =
+    let line = ref 1 and bol = ref 0 in
+    String.iteri
+      (fun i c ->
+        if i < offset && c = '\n' then begin
+          incr line;
+          bol := i + 1
+        end)
+      content;
+    (!line, !bol)
+  in
+  try
+    let offset = Str.search_forward (Str.regexp_string needle) content 0 in
+    let line, bol = line_at offset in
+    {
+      Lexing.pos_fname = filename;
+      pos_lnum = line;
+      pos_bol = bol;
+      pos_cnum = max bol offset;
+    }
+  with Not_found -> {
+        Lexing.pos_fname = filename;
+        pos_lnum = 1;
+        pos_bol = 0;
+        pos_cnum = 0;
+      }
+
+let copy_error_result filename content diagnostic_code needle message =
+  let pos = locate_copy_stmt filename content needle in
+  (* [Result.Error]: the stdlib result constructor — [Ok]/[Error] bare
+     resolve to the custom [parse_result] variant in this module. *)
+  Result.Error (make_error ~diagnostic_code filename pos message)
+
 (** Parse a file containing CABOL source code (with preprocessing) *)
 let parse_file ?(copy_dirs = []) filename =
   try
@@ -272,25 +314,49 @@ let parse_file ?(copy_dirs = []) filename =
     let channel = open_in filename in
     let content = really_input_string channel (in_channel_length channel) in
     close_in channel;
-    
-    (* Preprocess to expand COPY statements *)
+
+    (* Preprocess to expand COPY statements. DEF-C-06/C-08: COPY
+       resolution and REPLACING/SUPPRESSING failures become located
+       [Error] diagnostics with CABOL-COPY-* codes instead of escaping
+       as [Failure] — parse_file's contract is a [parse_result], and
+       every handler above (CLI, LSP indexer) keys off that result. *)
     let preprocessed =
-      try
-        Preprocessor.preprocess_file_with_origins ~copy_dirs ~filename ~content
+      match
+        Preprocessor.preprocess_file_with_origins ~copy_dirs ~filename
+          ~content
       with
-      | Preprocessor.CopyFileNotFound name ->
-          raise (Failure (Printf.sprintf "Copybook not found: %s" name))
-      | Preprocessor.CircularCopy files ->
-          raise (Failure (Printf.sprintf "Circular COPY dependency: %s" 
-                    (String.concat " -> " files)))
+      | preprocessed -> Result.Ok preprocessed
+      | exception Preprocessor.CopyFileNotFound name ->
+          copy_error_result filename content "CABOL-COPY-NOT-FOUND"
+            ("COPY " ^ name)
+            (Printf.sprintf "Copybook not found: %s" name)
+      | exception Preprocessor.CircularCopy files ->
+          copy_error_result filename content "CABOL-COPY-CIRCULAR" "COPY "
+            (Printf.sprintf "Circular COPY dependency: %s"
+               (String.concat " -> " files))
+      | exception Preprocessor.InvalidReplacingClause message ->
+          let name =
+            try
+              ignore
+                (Str.search_forward
+                   (Str.regexp "COPY \\([^ ]+\\) declares")
+                   message 0);
+              Some (Str.matched_group 1 message)
+            with Not_found -> None
+          in
+          copy_error_result filename content "CABOL-COPY-REPLACING"
+            (match name with Some n -> "COPY " ^ n | None -> "COPY ")
+            message
     in
-    
-    (* Parse preprocessed content *)
-    let result = parse_preprocessed preprocessed in
-    (* Expand blockchain types after parsing *)
-    match result with
-    | Ok program -> Ok (Type_expansion.expand_program program)
-    | Error _ as e -> e
+    match preprocessed with
+    | Result.Error e -> Error e
+    | Result.Ok preprocessed ->
+        (* Parse preprocessed content *)
+        let result = parse_preprocessed preprocessed in
+        (* Expand blockchain types after parsing *)
+        match result with
+        | Ok program -> Ok (Type_expansion.expand_program program)
+        | Error _ as e -> e
   with Sys_error msg ->
     Error
       {

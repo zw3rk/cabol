@@ -72,9 +72,11 @@ let parse_symbols path =
      when opened in the editor), not taint the whole search. *)
   match Cabol_parser.Parse.parse_file path with
   | Error _ -> []
-  (* parse_file converts COPY resolution failures to [Failure]; a
-     workspace indexer skips those files (see the comment above). *)
-  | exception Failure _ -> []
+  (* DEF-C-06: COPY resolution / REPLACING failures now arrive as typed
+     CABOL-COPY-* [Error] diagnostics instead of an escaping [Failure],
+     so the [Error _] arm above covers them; a workspace indexer skips
+     those files (see the comment above). The old [exception Failure _]
+     arm is gone — parse_file no longer raises. *)
   | Ok prog ->
     let uri = DocumentUri.t_of_yojson (`String ("file://" ^ path)) in
     Lsp_utils.extract_symbols prog
