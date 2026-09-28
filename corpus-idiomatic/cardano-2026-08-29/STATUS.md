@@ -192,6 +192,30 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   Next per the plan ladder: W5 (governance/voting/oracle/advanced crypto) selection then
   authoring on the user's go.
 
+## Defect remediation campaign (packet 2026-09-27) — COMPLETE 2026-09-29
+
+- Workers: 128/130 defects fixed across 12 WOs (substrate G/A/B/E1/E2/C/D/F in the main
+  checkout; FE lanes H/I/J/K in per-task worktrees on family/<lane>-defect-r1). 2 closed
+  not-fixed: WO-G's one NOT-REPRODUCED; DEF-J-04 withdrawn as misdiagnosed.
+- Reviews (GLM-5.3, 12 fresh reviewers, dossiers in lode/critical-review/defect-remediation-r1/):
+  9 ACCEPT / 3 REVISE / 0 REJECT. Revise round: 3/3 lanes applied the pinned corrections
+  (commits c95fb502a, 949170c25, 4e4088781); focused confirmation ACCEPT with per-site byte
+  evidence (revise-confirmation/).
+- FE merges: all four ACCEPTed lanes merged into the integration branch (28538d13d, ec1ebac78,
+  090d1dedd, c61890699); post-merge combined `dune build -j 1` clean.
+- **User decision items** (packet rule 5 breaking changes): (1) DEF-J-04 — karda legacy `-o`
+  flag grammar is byte-pinned by test_k1f_fc05_cli.ml; "fixing" the dash-leading-path handling
+  breaks both pins; keep-compatible (current state) or change the pinned grammar is the user's
+  call. (2) WO-H DEF-H-07 — pascard host-codec int-range precedence change, review-ACCEPTed as
+  packet-sanctioned; recorded here for visibility.
+- **Recorded follow-ups (non-blocking)**: DEF-B-05 residual — the newly-compiling
+  OpQualifiedArray form exposes a broken IF-compare consumer unwrap (transform_expr.ml
+  is_linkage_field_expr has no OpQualifiedArray case); WO-G dossier finding 4 — DEF-G-13
+  acceptance needs a lake-parse leg requiring a built Blaster lake workdir; packet DEF-E-30/31
+  added by WO-G's probe remain unassigned; E-18 test-comment drift; packet DEF-D-03 miscitation.
+- The 2026-08-06 regression law held: every FE fix ran in per-task worktrees; controller never
+  implemented FE; merges are controller-owned.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
