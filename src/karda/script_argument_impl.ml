@@ -850,7 +850,15 @@ let field_of (fields : field list) (name : string) : field option =
 
 let field_index (fields : field list) (name : string) : int =
   let rec loop i = function
-    | [] -> 0 (* unreachable: the projection was declared and checked *)
+    | [] ->
+        (* Unreachable when the invariants hold: the projection was declared
+           and checked before lowering. Raise instead of silently reading
+           field 0 (DEF-J-03). *)
+        invalid_arg
+          (Printf.sprintf
+             "karda script-argument: field %S is not declared \
+              (internal invariant broken)"
+             name)
     | (f : field) :: rest ->
         if String.equal f.name name then i else loop (i + 1) rest
   in
@@ -1205,8 +1213,14 @@ and compile_after_checks ~path ~get:_ ~field_public_span ~field_native_span
     | Some f -> f
     | None ->
         (* Unreachable: check_reads refused undeclared reads, and the typed
-           check refused the rest. The default keeps this total. *)
-        { name = field; element = Ele_payment_key_hash; line = 1; column = 1 }
+           check refused the rest. Raise instead of fabricating a field so a
+           broken invariant cannot silently lower the wrong column
+           (DEF-J-03). *)
+        invalid_arg
+          (Printf.sprintf
+             "karda script-argument: field %S is not declared \
+              (internal invariant broken)"
+             field)
   in
   let datum_field field = declared_field datum_fields field in
   let redeemer_field field = declared_field redeemer_fields field in
