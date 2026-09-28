@@ -53,14 +53,14 @@ let cps_command filename copy_dirs =
 
 let write_output output_dest content =
   match output_dest with
-  | Stdout -> 
+  | Stdout ->
       print_string content
   | File filename ->
-      (* Create parent directory if needed *)
-      let dir = Filename.dirname filename in
-      if not (Sys.file_exists dir) then
-        Sys.mkdir dir 0o755;
-      
+      (* Create parent directories if needed (DEF-F-08: recursive mkdir —
+         [Sys.mkdir] only created one level, so -o build/nested/out.uplc
+         crashed with an uncaught Sys_error). *)
+      Cli_support.ensure_dir (Filename.dirname filename);
+
       (* Write file *)
       let oc = open_out filename in
       output_string oc content;
@@ -115,6 +115,14 @@ let pluc_flat_encode uplc_text =
     failwith (Printf.sprintf
       "pluc --output-format flat failed (exit %d). \
        Ensure pluc is on PATH (e.g. via `nix develop`)." rc);
+  (* DEF-F-10: a pluc run can exit 0 while writing nothing (shell-level
+     success with a dead pluc wrapper, full disk, ...). The empty byte
+     string used to be CBOR-wrapped into a plausible-looking artifact;
+     treat it as the failure it is. *)
+  if Bytes.length bytes = 0 then
+    failwith
+      "pluc --output-format flat produced no output (exit 0, empty file). \
+       Ensure the pluc on PATH is functional.";
   bytes
 
 let maybe_generate_blaster opts program uplc_text =
@@ -312,25 +320,15 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
 let compile_command (opts : Cli_args.compile_options) =
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
-      (* Run semantic validation before compilation *)
+      (* Run semantic validation before compilation (DEF-F-09: the
+         hand-rolled printer dropped the file/line/column that
+         [Cli_support.print_validation_errors] keeps, so
+         `cabol compile` diagnostics could not be located). *)
       (match Cabol_validation.Validator.validate_program program with
        | Cabol_validation.Validator.Valid -> ()
        | Cabol_validation.Validator.Invalid errors ->
-           let has_errors = ref false in
-           List.iter
-             (fun (err : Cabol_validation.Validator.validation_error) ->
-               let severity_str =
-                 match err.severity with
-                 | Cabol_validation.Validator.Error ->
-                     has_errors := true;
-                     "error"
-                 | Cabol_validation.Validator.Warning -> "warning"
-                 | Cabol_validation.Validator.Info -> "info"
-               in
-               Printf.eprintf "%s: [%s] %s\n" severity_str err.code
-                 err.message)
-             errors;
-           if !has_errors then exit 1);
+           if Cli_support.print_validation_errors opts.input_file errors then
+             exit 1);
 
       require_type_safe program;
 
@@ -427,7 +425,10 @@ let watch_command (opts : Cli_args.watch_options) =
       Buffer.add_string batch_args " --midnight-official-serializer-pin ";
       Buffer.add_string batch_args (Filename.quote path));
   List.iter (fun dir ->
-    Buffer.add_string batch_args " --copy-dir ";
+    (* DEF-F-02: this used to emit `--copy-dir`, a flag the batch parser
+       has never registered (its specs are -I / --copy-path), so every
+       watch re-run died in Arg.parse with "unknown option". *)
+    Buffer.add_string batch_args " --copy-path ";
     Buffer.add_string batch_args (Filename.quote dir)
   ) opts.copy_dirs;
   let batch_cmd = Buffer.contents batch_args in
@@ -453,21 +454,14 @@ let run_command (opts : Cli_args.run_options) =
       Parse.print_error err;
       exit 1
   | Ok program ->
-      (* Semantic validation *)
+      (* Semantic validation (DEF-F-09: shared located printer, as in
+         compile_command). *)
       require_cardano_target "cabol run" program;
       (match Cabol_validation.Validator.validate_program program with
        | Cabol_validation.Validator.Valid -> ()
        | Cabol_validation.Validator.Invalid errors ->
-           let has_errors = ref false in
-           List.iter (fun (err : Cabol_validation.Validator.validation_error) ->
-             let severity_str = match err.severity with
-               | Cabol_validation.Validator.Error -> has_errors := true; "error"
-               | Cabol_validation.Validator.Warning -> "warning"
-               | Cabol_validation.Validator.Info -> "info"
-             in
-             Printf.eprintf "%s: [%s] %s\n" severity_str err.code err.message
-           ) errors;
-           if !has_errors then exit 1);
+           if Cli_support.print_validation_errors opts.input_file errors then
+             exit 1);
 
       require_type_safe program;
 
@@ -590,11 +584,32 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
         Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
           field_info final_prog.params final_prog.body
       in
+      (* DEF-F-07: blueprint skipped the structural UPLC checks that
+         run_command applies pre- and post-optimization, so a structural
+         defect (e.g. a free variable an optimizer bug unmasked) would
+         flow into the emitted blueprint unflagged. Mirror run_command. *)
+      let structural_result = Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
+      if structural_result.errors <> [] then begin
+        Printf.eprintf "UPLC structural errors:\n";
+        List.iter (fun err ->
+          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
+        ) structural_result.errors;
+        exit 1
+      end;
       let optimized_term =
         Cabol_uplc.Optimize.optimize_at_level opts.optimization_level
           uplc_prog.Cabol_uplc.Uplc_ast.term
       in
       let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
+      let post_opt_result =
+        Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
+      if post_opt_result.errors <> [] then begin
+        Printf.eprintf "UPLC structural errors after optimization (compiler bug):\n";
+        List.iter (fun err ->
+          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
+        ) post_opt_result.errors;
+        exit 1
+      end;
       let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
       (* Round-trip through pluc to get flat bytes, then CBOR-wrap. *)
       let flat = pluc_flat_encode uplc_text in
@@ -682,7 +697,17 @@ let normalize_source_url url =
     else
       url
   in
-  strip_suffix url ".git"
+  let url = strip_suffix url ".git" in
+  (* DEF-F-11: normalization could emit a non-URL (e.g. `git@:path` from
+     a malformed remote, or a caller-supplied plain word), which then
+     flowed into the CIP-0171 manifest as sourceUrl. Validate the shape;
+     the manifest field must be an actual URL. *)
+  if has_prefix url "https://" || has_prefix url "http://" then url
+  else
+    failwith
+      (Printf.sprintf
+         "CIP-0171 sourceUrl %S is not an http(s) URL after normalization; \
+          pass a valid --source-url URL" url)
 
 let default_source_path input_file =
   let input_path =
@@ -780,6 +805,14 @@ let main () =
   with
   | Failure msg ->
       Printf.eprintf "Error: %s\n" msg;
+      exit 1
+  (* DEF-F-08: a missing file, unwritable path, or failed mkdir used to
+     escape as a raw unhandled Sys_error/Unix_error crash. *)
+  | Sys_error msg ->
+      Printf.eprintf "Error: %s\n" msg;
+      exit 1
+  | Unix.Unix_error (err, fn, arg) ->
+      Printf.eprintf "Error: %s: %s: %s\n" fn (Unix.error_message err) arg;
       exit 1
   | Arg.Bad msg ->
       Printf.eprintf "%s" msg;
