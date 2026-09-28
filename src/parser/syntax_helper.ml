@@ -160,11 +160,13 @@ let format_syntax_error filename pos _message source_line =
   (* Error location *)
   Buffer.add_string buffer (Printf.sprintf "%s:%d:%d: Syntax error\n" filename line column);
   
-  (* Source line with error pointer *)
+  (* Source line with error pointer. DEF-C-01: clamp the caret offset —
+     a column-0 diagnostic computes [column - 1 = -1] and crashes
+     [String.make] with Invalid_argument instead of rendering. *)
   if source_line <> "" then begin
     Buffer.add_string buffer (Printf.sprintf "\n%4d | %s\n" line source_line);
     Buffer.add_string buffer "     | ";
-    Buffer.add_string buffer (String.make (column - 1) ' ');
+    Buffer.add_string buffer (String.make (max 0 (column - 1)) ' ');
     Buffer.add_string buffer "^\n";
   end;
   

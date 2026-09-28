@@ -118,11 +118,16 @@ rule token = parse
   | newline       { update_loc lexbuf; token lexbuf }
   
   (* COBOL-style comment lines - asterisk at beginning of line *)
-  | '*' { 
-      (* Check if this * is in the comment area (allowing indentation) *)
-      let col = lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol in
+  | '*' {
+      (* Check if this * is in the comment area (allowing indentation).
+         DEF-C-10: measure [lex_start_p] — where the '*' BEGINS — not
+         [lex_curr_p] (the position AFTER the match): with the latter a
+         '*' starting at column 19 ended at column 20, failed the
+         [< 20] check, and lexed as MULTIPLY. Same starting-position
+         semantics as the level-number rules below. *)
+      let col = lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol in
       (* In CABOL, we're more lenient - any * within first 20 columns is a comment *)
-      if col < 20 then comment lexbuf else MULTIPLY 
+      if col < 20 then comment lexbuf else MULTIPLY
     }
   
   (* Level numbers — recognized only when they START before column 20
@@ -170,8 +175,8 @@ rule token = parse
 
      Only lex_curr_pos is adjusted on push-back — the resulting
      positional drift of subsequent token positions by len(digits)
-     is the same trade-off [pic_clause] already accepts for its
-     period push-back. *)
+     is accepted here, while [pic_clause]'s period push-back
+     (DEF-C-07) rewinds both lex_curr_pos and pos_cnum. *)
   | '-' (integer as i)? {
       match i with
       | None -> MINUS
@@ -440,13 +445,21 @@ rule token = parse
 and pic_clause = parse
   | whitespace    { pic_clause lexbuf }  (* Skip whitespace *)
   | boolean_pic   { PICTURE_STRING "BOOLEAN" }
-  | pic_string as ps { 
+  | pic_string as ps {
       (* Check if the picture string ends with a period that should be a separate token *)
       let len = String.length ps in
       if len > 0 && ps.[len-1] = '.' && len > 1 then begin
-        (* Push back the period *)
+        (* Push back the period. DEF-C-07: rewind BOTH lex_curr_pos (byte
+           index in the buffer) and lex_curr_p.pos_cnum (line-relative
+           column), matching the signed-literal push-back at the '-'
+           rule — rewinding only lex_curr_pos made every subsequent
+           same-line token report a +1 column drift. *)
         let actual_pic = String.sub ps 0 (len-1) in
         lexbuf.lex_curr_pos <- lexbuf.lex_curr_pos - 1;
+        lexbuf.lex_curr_p <-
+          { lexbuf.lex_curr_p with
+            pos_cnum = lexbuf.lex_curr_p.pos_cnum - 1
+          };
         PICTURE_STRING actual_pic
       end else
         PICTURE_STRING ps

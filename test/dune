@@ -378,3 +378,17 @@
     (run %{test})))))
 
 
+
+
+; DEF-C-01: error printers survive column-0 diagnostics (caret block).
+(test
+ (name reg_C01_column0_error)
+ (libraries cabol.parser ounit2)
+ (modules reg_C01_column0_error))
+
+; DEF-C-07/C-10: lexer column fixes (PIC push-back pos_cnum, '*' comment
+;   area measured at lex_start_p).
+(test
+ (name reg_C07_lexer_columns)
+ (libraries cabol.parser cabol.common ounit2)
+ (modules reg_C07_lexer_columns))

@@ -48,16 +48,21 @@ let format_error_with_context err =
       (* Line number and source *)
       Buffer.add_string lines (Printf.sprintf "%4d | %s\n" err.line source_line);
 
-      (* Caret pointing to error column *)
+      (* Caret pointing to error column. DEF-C-01: a diagnostic at
+         column 0 (e.g. a token starting at the very beginning of a
+         line) would compute [column - 1 = -1] and crash [String.make]
+         with Invalid_argument before the curated message could render;
+         clamp the caret offset to 0 instead. *)
+      let caret_pad = max 0 (err.column - 1) in
       Buffer.add_string lines "     | ";
-      Buffer.add_string lines (spaces (err.column - 1));
+      Buffer.add_string lines (spaces caret_pad);
       Buffer.add_string lines "^\n";
 
       (* Help text if available *)
       (match err.message with
       | "Syntax error" ->
           Buffer.add_string lines "     | ";
-          Buffer.add_string lines (spaces (err.column - 1));
+          Buffer.add_string lines (spaces caret_pad);
           Buffer.add_string lines "Expected: statement or end of block\n"
       | msg
         when try
@@ -65,7 +70,7 @@ let format_error_with_context err =
                true
              with Not_found -> false ->
           Buffer.add_string lines "     | ";
-          Buffer.add_string lines (spaces (err.column - 1));
+          Buffer.add_string lines (spaces caret_pad);
           Buffer.add_string lines
             "Undefined identifier - check spelling and declaration\n"
       | _ -> ());
