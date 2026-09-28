@@ -64149,6 +64149,76 @@ let test_defect_e28_skipped_counts_include_erroring_unsupported _ =
   assert_contains "E-28 the broken file row keeps its error"
     {|"status": "invalid-json"|} (Yojson.Safe.pretty_to_string broken_row)
 
+(* DEF-E-29: exit detection scanned only the top level of the circuit
+   body, so a Return/ExitCircuit nested inside an If went unseen and a
+   unit circuit already carrying its exit inside a branch still got the
+   redundant compensating return [] appended. Nested exits are detected
+   recursively now; non-unit choose-style circuits (which legitimately
+   rely on branch-only returns — the replay-schema property pipeline
+   generates them) render exactly as before. *)
+let test_defect_e29_nested_exit_is_detected _ =
+  let unit_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-EXIT-UNIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 IN-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING IN-VALUE.
+    IF IN-VALUE EQUAL 1
+        EXIT-CIRCUIT
+    END-IF.
+
+END CONTRACT NESTED-EXIT-UNIT.
+|}
+  in
+  let program = parse_source ~filename:"nested_exit_unit.cabol" unit_source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_equal
+    ~msg:"E-29 unit circuit with nested-only exit has no redundant trailing return"
+    1 (count_sub "return [];" compact);
+  (* Non-unit choose-style circuit: branch-only returns render unchanged
+     (no rejection — pinning the property-pipeline counterexample). *)
+  let choose_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-RETURN-NONUNIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 IN-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING IN-VALUE.
+    IF IN-VALUE EQUAL 1
+        GOBACK RETURNING IN-VALUE
+    END-IF.
+
+END CONTRACT NESTED-RETURN-NONUNIT.
+|}
+  in
+  let choose_program =
+    parse_source ~filename:"nested_return_nonunit.cabol" choose_source
+  in
+  let choose_ir = Cabol_midnight.Midnight_ir.lower_program choose_program in
+  let choose_compact = Cabol_midnight.Compact_gen.render choose_ir in
+  assert_contains "E-29 non-unit branch-only return still renders the return"
+    "return in_value;" choose_compact
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -64188,6 +64258,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e27_witness_signature_conflict_is_rejected;
     "E-28 skipped counts include erroring unsupported files"
     >:: test_defect_e28_skipped_counts_include_erroring_unsupported;
+    "E-29 nested exit is detected"
+    >:: test_defect_e29_nested_exit_is_detected;
   ]
 
 let suite =

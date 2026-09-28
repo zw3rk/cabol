@@ -511,11 +511,23 @@ let render_circuit (ir : t) (circuit : circuit) =
     |> String.concat ", "
   in
   let body = render_statements ir env 1 circuit.body in
-  let has_exit =
-    List.exists
-      (function ExitCircuit _ | Return _ -> true | _ -> false)
-      circuit.body
+  (* DEF-E-29: exit detection used to scan only the top level of the body,
+     so a Return/ExitCircuit nested inside an If went unseen and the
+     circuit was treated as exit-less (for unit circuits that meant a
+     redundant compensating return [] appended after an exit already
+     existed inside a branch). Detect nested exits recursively. The
+     compensating append stays for genuinely exit-less unit circuits, and
+     non-unit circuits render exactly as before — the generated
+     choose-style circuits rely on branch-only returns (refusing them
+     breaks the replay-schema property pipeline). *)
+  let rec has_exit_statement = function
+    | ExitCircuit _ | Return _ -> true
+    | If { then_body; else_body; _ } ->
+        List.exists has_exit_statement then_body
+        || List.exists has_exit_statement else_body
+    | Assign _ | MapInsert _ | HostCall _ | Display _ | Reject _ -> false
   in
+  let has_exit = List.exists has_exit_statement circuit.body in
   let circuit_keyword =
     if circuit_is_pure ir circuit then "export pure circuit"
     else "export circuit"
