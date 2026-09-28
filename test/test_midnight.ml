@@ -65589,6 +65589,72 @@ let test_midnight_site1_all_plan_ops_matched _ =
       ("display", "draft.display");
     ]
 
+(* MZK-O Item 3: S2/S3 stay DEFER-NAMED (direct-path temp/loop
+   materialization needs a pipeline loop construct + official-subset
+   decisions — not genuinely small; erroring would break the
+   compact-primary workflow). Pin the deferral preconditions: named
+   plan-level code, blocked circuits, encoder gated, compact path
+   unaffected, and no false UNDECLARED-001 on synthesized temps. *)
+
+let test_midnight_s2_dynamic_loop_deferral_pinned _ =
+  let program =
+    parse_source ~filename:"dynamic_until_deferred.cabol" dynamic_until_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"synthesized loop temps are not user references" 0
+    (diagnostic_count "MIDNIGHT-UNDECLARED-001" ir.diagnostics);
+  let plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "plan reports named unsupported-shape code"
+    "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE" plan;
+  assert_contains "plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "run" ]|} plan;
+  let wire_program = Cabol_midnight.Direct_zkir_wire_program.render ir in
+  assert_contains "wire gates the encoder" {|"readyForEncoder": false|}
+    wire_program;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "compact path still renders loop temps" "__perform_active_"
+    compact
+
+let inspect_dynamic_needle_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-INSPECT-DYN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TARGET-TEXT PIC X(4) VALUE "ABAB".
+01 HIT-COUNT PIC 9.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NEEDLE-TEXT PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NEEDLE-TEXT.
+    INSPECT TARGET-TEXT TALLYING HIT-COUNT FOR ALL NEEDLE-TEXT.
+    GOBACK RETURNING HIT-COUNT.
+
+END CONTRACT PROBE-INSPECT-DYN.
+|}
+
+let test_midnight_s3_inspect_no_temps_at_head _ =
+  let program =
+    parse_source ~filename:"inspect_dynamic_needle.cabol"
+      inspect_dynamic_needle_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"no undeclared diagnostics on dynamic-needle inspect" 0
+    (diagnostic_count "MIDNIGHT-UNDECLARED-001" ir.diagnostics);
+  let plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "no circuit blocked at head" {|"emitterBlockedCircuits": []|}
+    plan;
+  let wire_program = Cabol_midnight.Direct_zkir_wire_program.render ir in
+  assert_contains "wire stays ready at head" {|"readyForEncoder": true|}
+    wire_program
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -65685,6 +65751,10 @@ let midnight_unlowered_token_tests =
     >:: test_midnight_no_parametrized_fallback_producers;
     "MZK-O SITE-1 all plan ops matched"
     >:: test_midnight_site1_all_plan_ops_matched;
+    "MZK-O S2 dynamic loop deferral pinned"
+    >:: test_midnight_s2_dynamic_loop_deferral_pinned;
+    "MZK-O S3 inspect no temps at head"
+    >:: test_midnight_s3_inspect_no_temps_at_head;
   ]
 
 let suite =
