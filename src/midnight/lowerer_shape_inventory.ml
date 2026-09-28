@@ -1,5 +1,6 @@
 (* MZK-O (S6 §2): inventory of every remaining lowerer/emitter shape that
-   can still reach a fallback or silent generic path in official emission.
+   can still reach a fallback or silent generic path in official emission
+   (S1-S5 reference shapes + SITE-1..5 fallback sites).
 
    Scope note: shapes already handled (lowered with clean semantics, or
    rejected with a named MIDNIGHT-*/MIDNIGHT-DIRECT-*/direct-wire-*/official-
@@ -49,19 +50,55 @@ let entries =
     {
       id = "S1-unknown-reference";
       family = "references";
-      construct = "identifier/qualified/array operand with no declaration";
+      construct =
+        "identifier/qualified/array operand with no declaration, in any \
+         value position (sources, targets, indices, call args, evaluate \
+         subjects, COMPUTE/SET/PERFORM names, CALL ... RETURNING)";
       arises_in =
         "compact_of_operand None-fallbacks (OpIdentifier, OpQualified, \
-         OpQualifiedMulti, OpArrayAccess, OpQualifiedArray), CallStmt \
-         returning fallback";
+         OpQualifiedMulti, OpArrayAccess, OpQualifiedArray) and bare \
+         identifier targets that become OpIdentifier assignments; \
+         lower_assignment catch-all is silent";
       behavior =
         Silent_fallback "draft.expr.unsupported.compact-expression";
       action = V1_reject;
       code_or_token = "MIDNIGHT-UNDECLARED-001";
       evidence =
         "probe p01 (GOBACK RETURNING NO-SUCH-THING): exit 0, no error, \
-         generic strings in 8 artifacts; plan blocks with \
+         generic strings in 8 artifacts; probe p17 (CALL RETURNING \
+         undeclared): same; plan blocks with \
          MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE";
+    };
+    {
+      id = "S4-undeclared-condition";
+      family = "references";
+      construct =
+        "condition-name reference in neither namespace (not a level-88, \
+         not declared data; boolean-data truthiness stays legal)";
+      arises_in =
+        "compact_of_condition CondIdentifier/CondQualified None-fallbacks; \
+         lower_set_condition None-fallback (silent assignment)";
+      behavior =
+        Silent_fallback "draft.expr.unsupported.compact-expression";
+      action = V1_reject;
+      code_or_token = "MIDNIGHT-UNDECLARED-001";
+      evidence =
+        "probe p18 (IF NO-SUCH-CONDITION): exit 0, no error, generic \
+         strings in 8 artifacts";
+    };
+    {
+      id = "S5-undeclared-length-of";
+      family = "references";
+      construct = "LENGTH OF identifier with no declaration";
+      arises_in =
+        "compact_of_arithmetic_expr AELengthOf (pure guess, no lookup)";
+      behavior =
+        Silent_fallback "draft.expr.unsupported.compact-expression";
+      action = V1_reject;
+      code_or_token = "MIDNIGHT-UNDECLARED-001";
+      evidence =
+        "probe p19 (COMPUTE x = LENGTH OF NO-SUCH-THING): exit 0, no \
+         error, generic strings in 8 artifacts";
     };
     {
       id = "S2-dynamic-loop-temps";

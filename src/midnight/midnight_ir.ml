@@ -662,6 +662,17 @@ let find_occurs_binding_in bindings table_name =
   |> List.find_opt (fun binding ->
        String.equal (normalized_name binding.occurs_name) key)
 
+(* MZK-O S1/S4/S5: shared with the undeclared-reference validation pass so
+   SEARCH index names are scoped precisely per search. *)
+let index_name_for_search occurs_bindings table_name explicit =
+  match explicit with
+  | Some name -> Some name
+  | None -> (
+      match find_occurs_binding_in occurs_bindings table_name with
+      | Some { occurs_indexed_by = Some name; _ } -> Some name
+      | Some _ -> Some (table_name ^ "-IDX")
+      | None -> None)
+
 let collect_synthetic_search_indexes program occurs_bindings =
   let seen = Hashtbl.create 16 in
   let add loc name =
@@ -680,15 +691,7 @@ let collect_synthetic_search_indexes program occurs_bindings =
         };
       ])
   in
-  let index_name_for_search table_name explicit =
-    match explicit with
-    | Some name -> Some name
-    | None -> (
-        match find_occurs_binding_in occurs_bindings table_name with
-        | Some { occurs_indexed_by = Some name; _ } -> Some name
-        | Some _ -> Some (table_name ^ "-IDX")
-        | None -> None)
-  in
+  let index_name_for_search_here = index_name_for_search occurs_bindings in
   let rec collect_stmt stmt =
     match stmt.node with
     | IfStmt { then_stmts; else_stmts; _ } ->
@@ -731,13 +734,13 @@ let collect_synthetic_search_indexes program occurs_bindings =
         collect_stmts body
   and collect_search loc = function
     | SearchBasic { table_name; varying; at_end; when_clauses } ->
-        (match index_name_for_search table_name varying with
+        (match index_name_for_search_here table_name varying with
         | Some index_name -> add loc index_name
         | None -> [])
         @ collect_stmts at_end
         @ List.concat_map (fun (_, stmts) -> collect_stmts stmts) when_clauses
     | SearchAll { table_name; at_end; when_clause = (_condition, stmts) } ->
-        (match index_name_for_search table_name None with
+        (match index_name_for_search_here table_name None with
         | Some index_name -> add loc index_name
         | None -> [])
         @ collect_stmts at_end @ collect_stmts stmts
@@ -14220,6 +14223,332 @@ let validate_witness_signatures declarations circuits =
                      (String.concat ", " arg_types)
                      return_type)))
 
+(* MZK-O S1/S4/S5: fail-closed rejection of undeclared references.
+
+   compact_of_operand / compact_of_condition silently guess a Compact name
+   for undeclared identifiers; downstream the plan cannot resolve the guess
+   and the draft/wire/encoder chain degrades to generic
+   draft.expr.unsupported.* fallbacks with exit 0. V1 rejects every
+   reference position that has no declaration and no dedicated diagnostic:
+   - S1: data operands in any value position (including assignment targets,
+     indices, call args, evaluate subjects, returning ids). Value positions
+     require DATA declarations: a level-88 name used as a value cannot
+     resolve either.
+   - S4: condition-name positions (IF/WHEN/EVALUATE conditions, SET
+     condition-names). The lowerer accepts a level-88 condition OR a
+     declared data item (boolean truthiness) here, so the check accepts
+     either namespace and rejects only names in neither.
+   - S5: LENGTH OF identifiers (data namespace).
+   Positions with dedicated undeclared diagnostics (ENTRY USING, STRING /
+   UNSTRING / INSPECT targets and needles, SEARCH tables, MOVE
+   CORRESPONDING groups, PERFORM paragraphs, VALIDATE/ASSERT bodies) are
+   intentionally skipped here. SEARCH index names and map-iteration binds
+   are scoped, not references. *)
+
+let undeclared_reference_diagnostic loc name =
+  diagnostic Error loc "MIDNIGHT-UNDECLARED-001"
+    (Printf.sprintf
+       "Reference %s is not declared in DATA DIVISION. MIDNIGHT-ZKIR-V1 does \
+        not guess undeclared names: declare it or fix the spelling."
+       name)
+
+let undeclared_condition_diagnostic loc name =
+  diagnostic Error loc "MIDNIGHT-UNDECLARED-001"
+    (Printf.sprintf
+       "Condition-name %s is neither a declared level-88 condition nor a \
+        declared data item. MIDNIGHT-ZKIR-V1 does not guess undeclared \
+        names: declare it or fix the spelling."
+       name)
+
+let undeclared_condition_as_value_diagnostic loc name =
+  diagnostic Error loc "MIDNIGHT-UNDECLARED-001"
+    (Printf.sprintf
+       "Reference %s names a level-88 condition, which cannot be read or \
+        assigned as a data item. Use it in a condition or SET it."
+       name)
+
+let bound_mem bound name =
+  List.exists (fun bound_name -> same_identifier bound_name name) bound
+
+let undeclared_data_id_diagnostics declarations conditions loc name =
+  match find_decl declarations name with
+  | Some _ -> []
+  | None -> (
+      match find_condition conditions name with
+      | Some _ -> [ undeclared_condition_as_value_diagnostic loc name ]
+      | None -> [ undeclared_reference_diagnostic loc name ])
+
+let undeclared_condition_id_diagnostics ~declarations ~conditions ~bound loc
+    name =
+  if bound_mem bound name then []
+  else
+    match find_condition conditions name with
+    | Some _ -> []
+    | None -> (
+        match find_decl declarations name with
+        | Some _ -> []
+        | None -> [ undeclared_condition_diagnostic loc name ])
+
+let rec undeclared_operand_diagnostics ~declarations ~conditions ~bound loc =
+  function
+  | OpIdentifier id
+    when (not (figurative_low_values_identifier id))
+         && not (bound_mem bound id) -> (
+      match decl_of_operand declarations (OpIdentifier id) with
+      | Some _ -> []
+      | None -> (
+          match find_condition conditions id with
+          | Some _ -> [ undeclared_condition_as_value_diagnostic loc id ]
+          | None -> [ undeclared_reference_diagnostic loc id ]))
+  | OpIdentifier _ -> []
+  | (OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _ | OpQualifiedArray _)
+    as op ->
+      let base_diags =
+        match decl_of_operand declarations op with
+        | Some _ -> []
+        | None ->
+            [
+              undeclared_reference_diagnostic loc
+                (Cabol_common.Ast_pp.show_operand op);
+            ]
+      in
+      let index_diags =
+        match op with
+        | OpArrayAccess (_, indices) | OpQualifiedArray (_, _, indices) ->
+            List.concat_map
+              (undeclared_operand_diagnostics ~declarations ~conditions ~bound
+                 loc)
+              indices
+        | _ -> []
+      in
+      base_diags @ index_diags
+  | OpFunctionCall (_fname, args) ->
+      List.concat_map
+        (undeclared_operand_diagnostics ~declarations ~conditions ~bound loc)
+        args
+  | OpLiteral _ | OpInteger _ | OpBool _ -> []
+
+let rec undeclared_arithmetic_diagnostics ~declarations ~conditions ~bound
+    expr =
+  match expr.node with
+  | AEOperand op ->
+      undeclared_operand_diagnostics ~declarations ~conditions ~bound expr.loc
+        op
+  | AEBinary (left, _op, right) ->
+      undeclared_arithmetic_diagnostics ~declarations ~conditions ~bound left
+      @ undeclared_arithmetic_diagnostics ~declarations ~conditions ~bound
+          right
+  | AELengthOf id ->
+      if bound_mem bound id then []
+      else undeclared_data_id_diagnostics declarations conditions expr.loc id
+
+let rec undeclared_condition_diagnostics ~declarations ~conditions ~bound
+    condition =
+  let operand_here =
+    undeclared_operand_diagnostics ~declarations ~conditions ~bound
+  in
+  let arithmetic_here = undeclared_arithmetic_diagnostics ~declarations ~conditions ~bound in
+  let condition_id_here =
+    undeclared_condition_id_diagnostics ~declarations ~conditions ~bound
+  in
+  let data_id_here = undeclared_data_id_diagnostics declarations conditions in
+  match condition.node with
+  | CondCompare (left, _op, right) ->
+      arithmetic_here left @ arithmetic_here right
+  | CondIdentifier (id, _var) -> condition_id_here condition.loc id
+  | CondQualified (cond_name, _field, _record) ->
+      condition_id_here condition.loc cond_name
+  | CondContains (list, item) ->
+      data_id_here condition.loc list @ data_id_here condition.loc item
+  | CondContainsOp (list, op) ->
+      data_id_here condition.loc list @ operand_here condition.loc op
+  | CondIn (op, arr) ->
+      operand_here condition.loc op @ data_id_here condition.loc arr
+  | CondNot c ->
+      undeclared_condition_diagnostics ~declarations ~conditions ~bound c
+  | CondAnd (a, b) | CondOr (a, b) ->
+      undeclared_condition_diagnostics ~declarations ~conditions ~bound a
+      @ undeclared_condition_diagnostics ~declarations ~conditions ~bound b
+  | CondTrue | CondFalse -> []
+
+let undeclared_value_or_condition_diagnostics ~declarations ~conditions ~bound
+    value =
+  let operand_here =
+    undeclared_operand_diagnostics ~declarations ~conditions ~bound
+  in
+  match value.node with
+  | ValueCond op -> operand_here value.loc op
+  | RangeCond (low, high) ->
+      operand_here value.loc low @ operand_here value.loc high
+  | Condition condition ->
+      undeclared_condition_diagnostics ~declarations ~conditions ~bound
+        condition
+
+let rec undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+    ~bound stmts =
+  List.concat_map
+    (undeclared_statement_diagnostics ~declarations ~conditions ~occurs
+       ~bound)
+    stmts
+
+and undeclared_statement_diagnostics ~declarations ~conditions ~occurs ~bound
+    stmt =
+  let recurse = undeclared_statements_diagnostics ~declarations ~conditions ~occurs in
+  let recurse_opt = function
+    | None -> []
+    | Some stmts -> recurse ~bound stmts
+  in
+  let operand_here =
+    undeclared_operand_diagnostics ~declarations ~conditions ~bound
+  in
+  let condition_here =
+    undeclared_condition_diagnostics ~declarations ~conditions ~bound
+  in
+  let data_id_here = undeclared_data_id_diagnostics declarations conditions in
+  let condition_id_here =
+    undeclared_condition_id_diagnostics ~declarations ~conditions ~bound
+  in
+  match stmt.node with
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      condition_here condition
+      @ recurse ~bound then_stmts
+      @ recurse_opt else_stmts
+  | EvaluateStmt { expr; when_clauses; when_other; _ } ->
+      operand_here stmt.loc (evaluate_subject_operand expr)
+      @ List.concat_map
+          (fun (value, body) ->
+            undeclared_value_or_condition_diagnostics ~declarations
+              ~conditions ~bound value
+            @ recurse ~bound body)
+          when_clauses
+      @ recurse_opt when_other
+  | EvaluateMatchingStmt { scrutinee; arms; when_other; _ } ->
+      data_id_here stmt.loc scrutinee
+      @ List.concat_map
+          (fun arm ->
+            List.concat_map
+              (fun bind ->
+                if String.equal bind "_" then []
+                else data_id_here stmt.loc bind)
+              arm.arm_binds
+            @ recurse ~bound arm.arm_stmts)
+          arms
+      @ recurse_opt when_other
+  | PerformStmt perform ->
+      undeclared_perform_diagnostics ~declarations ~conditions ~occurs ~bound
+        stmt.loc perform
+  | MoveStmt (source, target) | MoveDisclosureStmt (source, target) ->
+      operand_here source.loc source.node @ operand_here stmt.loc target
+  | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
+      operand_here source.loc source.node
+      @ operand_here stmt.loc dest
+      @ recurse_opt on_size_error
+      @ recurse_opt not_on_size_error
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+      List.concat_map (data_id_here stmt.loc) (dest :: extra_dests)
+      @ undeclared_arithmetic_diagnostics ~declarations ~conditions ~bound expr
+      @ recurse_opt on_size_error
+      @ recurse_opt not_on_size_error
+  | InspectStmt _ -> []
+  | InspectReplacingStmt { search; replacement; _ } ->
+      operand_here stmt.loc search @ operand_here stmt.loc replacement
+  | DisplayStmt op | GobackStmt (Some op) -> operand_here stmt.loc op
+  | StringStmt { sources; _ } ->
+      List.concat_map
+        (fun (source, delimiter) ->
+          operand_here stmt.loc source
+          @
+          match delimiter with
+          | None | Some DelimitedSize -> []
+          | Some (DelimitedBy op) -> operand_here stmt.loc op)
+        sources
+  | UnstringStmt { source; delimiters; _ } ->
+      operand_here stmt.loc source
+      @ List.concat_map (operand_here stmt.loc) delimiters
+  | SetStmt (SetIndex (id, value)) ->
+      data_id_here stmt.loc id @ operand_here stmt.loc value
+  | SetStmt (SetCondition (id, _bool_val)) ->
+      condition_id_here stmt.loc id
+  | SearchStmt search ->
+      undeclared_search_diagnostics ~declarations ~conditions ~occurs ~bound
+        search
+  | CallStmt { using_params; returning; _ } ->
+      List.concat_map (operand_here stmt.loc) using_params
+      @
+      (match returning with
+      | None -> []
+      | Some id -> data_id_here stmt.loc id)
+  | MoveCorresponding _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
+  | RejectTransactionStmt _ | AcceptStmt | GobackStmt None | ExitCircuitStmt
+  | ExitPerformStmt | ContinueStmt ->
+      []
+
+and undeclared_perform_diagnostics ~declarations ~conditions ~occurs ~bound loc
+    = function
+  | PerformParagraph _ | PerformThru _ -> []
+  | PerformVarying { varying; from; by; until; body } ->
+      undeclared_data_id_diagnostics declarations conditions loc varying
+      @ undeclared_operand_diagnostics ~declarations ~conditions ~bound
+          from.loc from.node
+      @ undeclared_operand_diagnostics ~declarations ~conditions ~bound by.loc
+          by.node
+      @ undeclared_condition_diagnostics ~declarations ~conditions ~bound until
+      @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+          ~bound body
+  | PerformUntil { until; body } ->
+      undeclared_condition_diagnostics ~declarations ~conditions ~bound until
+      @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+          ~bound body
+  | PerformVaryingMap { key_var; value_var; body; _ } ->
+      let bound = key_var :: value_var :: bound in
+      undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+        ~bound body
+
+and undeclared_search_diagnostics ~declarations ~conditions ~occurs ~bound =
+  function
+  | SearchBasic { table_name; varying; at_end; when_clauses } ->
+      let body_bound =
+        match index_name_for_search occurs table_name varying with
+        | Some index_name -> index_name :: bound
+        | None -> bound
+      in
+      List.concat_map
+        (fun (condition, body) ->
+          undeclared_condition_diagnostics ~declarations ~conditions
+            ~bound:body_bound condition
+          @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+              ~bound:body_bound body)
+        when_clauses
+      @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+          ~bound at_end
+  | SearchAll { table_name; at_end; when_clause = condition, body } ->
+      let body_bound =
+        match index_name_for_search occurs table_name None with
+        | Some index_name -> index_name :: bound
+        | None -> bound
+      in
+      undeclared_condition_diagnostics ~declarations ~conditions
+        ~bound:body_bound condition
+      @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+          ~bound:body_bound body
+      @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+          ~bound at_end
+
+let validate_program_declared_references program declarations conditions
+    occurs_bindings =
+  let entries =
+    program.procedure.node.entry_points
+    |> List.concat_map (fun entry -> List.concat entry.node.entry_sentences)
+  in
+  let paragraphs =
+    program.procedure.node.paragraphs
+    |> List.concat_map (fun paragraph ->
+           List.concat paragraph.node.sentences)
+  in
+  undeclared_statements_diagnostics ~declarations ~conditions
+    ~occurs:occurs_bindings ~bound:[] (entries @ paragraphs)
+
 let lower_program program =
   let declarations, conditions = collect_program_declarations program in
   let occurs_bindings = collect_occurs_bindings program in
@@ -14236,6 +14565,8 @@ let lower_program program =
     @ validate_map_declarations declarations
     @ validate_declaration_numeric_width declarations
     @ validate_witness_signatures declarations circuits
+    @ validate_program_declared_references program declarations conditions
+        occurs_bindings
     @ List.concat diagnostics
   in
   {

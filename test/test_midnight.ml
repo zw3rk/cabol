@@ -65188,7 +65188,217 @@ let test_midnight_lowerer_shape_inventory_closed _ =
     (Some Inventory.Defer_named)
     (Option.map
        (fun (entry : Inventory.entry) -> entry.action)
-       (Inventory.find "S2-dynamic-loop-temps"))
+       (Inventory.find "S2-dynamic-loop-temps"));
+  assert_equal ~msg:"S4 is v1-reject"
+    (Some Inventory.V1_reject)
+    (Option.map
+       (fun (entry : Inventory.entry) -> entry.action)
+       (Inventory.find "S4-undeclared-condition"));
+  assert_equal ~msg:"S5 is v1-reject"
+    (Some Inventory.V1_reject)
+    (Option.map
+       (fun (entry : Inventory.entry) -> entry.action)
+       (Inventory.find "S5-undeclared-length-of"))
+
+(* MZK-O S1/S4/S5: undeclared references fail closed with
+   MIDNIGHT-UNDECLARED-001 instead of degrading to generic
+   draft.expr.unsupported.* fallbacks with exit 0. *)
+
+let undeclared_goback_returning_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-UNDECLARED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-VALUE.
+    GOBACK RETURNING NO-SUCH-THING.
+
+END CONTRACT PROBE-UNDECLARED.
+|}
+
+let undeclared_call_returning_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-CALL-RET-UNDECL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOUBLED PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "GET-SECRET-AMOUNT" RETURNING NO-SUCH-THING.
+    GOBACK RETURNING DOUBLED.
+
+END CONTRACT PROBE-CALL-RET-UNDECL.
+|}
+
+let undeclared_move_target_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-MOVE-UNDECL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 KNOWN-VALUE PIC 9 VALUE 1.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE KNOWN-VALUE TO NO-SUCH-TARGET.
+    GOBACK RETURNING KNOWN-VALUE.
+
+END CONTRACT PROBE-MOVE-UNDECL.
+|}
+
+let undeclared_condition_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-COND-UNDECL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FLAG-VALUE PIC 9.
+01 OUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF NO-SUCH-CONDITION
+        MOVE 1 TO OUT-VALUE
+    ELSE
+        MOVE 0 TO OUT-VALUE
+    END-IF.
+    GOBACK RETURNING OUT-VALUE.
+
+END CONTRACT PROBE-COND-UNDECL.
+|}
+
+let undeclared_length_of_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-LENGTH-UNDECL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    COMPUTE OUT-VALUE = LENGTH OF NO-SUCH-THING.
+    GOBACK RETURNING OUT-VALUE.
+
+END CONTRACT PROBE-LENGTH-UNDECL.
+|}
+
+let declared_references_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-DECLARED-OK.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LOCAL-STATUS PIC 9 VALUE 0.
+   88 STATUS-READY VALUE 1.
+01 BUFFER-VALUE PIC X(8).
+01 OUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SET STATUS-READY TO TRUE.
+    IF STATUS-READY
+        MOVE LOCAL-STATUS TO OUT-VALUE
+    ELSE
+        MOVE 0 TO OUT-VALUE
+    END-IF.
+    COMPUTE OUT-VALUE = LENGTH OF BUFFER-VALUE.
+    GOBACK RETURNING OUT-VALUE.
+
+END CONTRACT PROBE-DECLARED-OK.
+|}
+
+let assert_undeclared_rejected label filename source =
+  let program = parse_source ~filename source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-UNDECLARED-001" ir.diagnostics;
+  assert_bool (label ^ " reports an Error-severity diagnostic")
+    (List.exists
+       (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) ->
+         String.equal diag.code "MIDNIGHT-UNDECLARED-001"
+         && diag.severity = Cabol_midnight.Midnight_ir.Error)
+       ir.diagnostics)
+
+let test_midnight_undeclared_goback_returning_rejected _ =
+  assert_undeclared_rejected "goback returning" "undeclared_goback.cabol"
+    undeclared_goback_returning_source
+
+let test_midnight_undeclared_call_returning_rejected _ =
+  assert_undeclared_rejected "call returning" "undeclared_call_ret.cabol"
+    undeclared_call_returning_source
+
+let test_midnight_undeclared_move_target_rejected _ =
+  assert_undeclared_rejected "move target" "undeclared_move_target.cabol"
+    undeclared_move_target_source
+
+let test_midnight_undeclared_condition_rejected _ =
+  assert_undeclared_rejected "condition name" "undeclared_condition.cabol"
+    undeclared_condition_source
+
+let test_midnight_undeclared_length_of_rejected _ =
+  assert_undeclared_rejected "length of" "undeclared_length_of.cabol"
+    undeclared_length_of_source
+
+let test_midnight_undeclared_backend_fails_closed _ =
+  let program =
+    parse_source ~filename:"undeclared_goback.cabol"
+      undeclared_goback_returning_source
+  in
+  let dir = make_temp_dir "cabol_midnight_undeclared_test" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~output_dir:dir program
+  in
+  assert_bool "backend result should have errors"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-UNDECLARED-001" result.diagnostics;
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-SKIPPED" result.diagnostics
+
+let test_midnight_declared_references_not_flagged _ =
+  let program =
+    parse_source ~filename:"declared_references_ok.cabol"
+      declared_references_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"declared references produce no MIDNIGHT-UNDECLARED-001"
+    0
+    (diagnostic_count "MIDNIGHT-UNDECLARED-001" ir.diagnostics)
 
 let defect_remediation_e2_tests =
   [
@@ -65255,6 +65465,24 @@ let midnight_lowerer_shape_inventory_tests =
     >:: test_midnight_lowerer_shape_inventory_closed;
   ]
 
+let midnight_undeclared_reference_tests =
+  [
+    "MZK-O S1 goback returning undeclared is rejected"
+    >:: test_midnight_undeclared_goback_returning_rejected;
+    "MZK-O S1 call returning undeclared is rejected"
+    >:: test_midnight_undeclared_call_returning_rejected;
+    "MZK-O S1 move target undeclared is rejected"
+    >:: test_midnight_undeclared_move_target_rejected;
+    "MZK-O S4 condition-name undeclared is rejected"
+    >:: test_midnight_undeclared_condition_rejected;
+    "MZK-O S5 length-of undeclared is rejected"
+    >:: test_midnight_undeclared_length_of_rejected;
+    "MZK-O S1 backend fails closed on undeclared"
+    >:: test_midnight_undeclared_backend_fails_closed;
+    "MZK-O declared references are not flagged"
+    >:: test_midnight_declared_references_not_flagged;
+  ]
+
 let suite =
   "Midnight backend"
   >::: [
@@ -65264,6 +65492,8 @@ let suite =
          >::: midnight_replay_schema_freeze_tests;
          "lowerer/emitter shape inventory (MZK-O)"
          >::: midnight_lowerer_shape_inventory_tests;
+         "undeclared references fail closed (MZK-O S1/S4/S5)"
+         >::: midnight_undeclared_reference_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
