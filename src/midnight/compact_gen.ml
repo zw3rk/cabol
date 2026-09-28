@@ -124,19 +124,50 @@ let type_of_expression ir expr =
           | None -> "Field"))
 
 let witness_declarations ir =
-  ir.circuits
-  |> List.concat_map (fun c -> List.concat_map witness_calls_of_statement c.body)
-  |> unique_by (fun (compact_target, _, _, _) -> compact_target)
-  |> List.map (fun (compact_target, _args, arg_types, returning) ->
-       let return_type =
-         match returning with
-         | Some r -> (
-             match find_decl_by_compact ir r.compact with
-             | Some d -> d.value_type.compact_type
-             | None -> "Field")
-         | None -> "[]"
-       in
-       (compact_target, arg_types, return_type))
+  let resolve_return_type returning =
+    match returning with
+    | Some r -> (
+        match find_decl_by_compact ir r.compact with
+        | Some d -> d.value_type.compact_type
+        | None -> "Field")
+    | None -> "[]"
+  in
+  let calls =
+    ir.circuits
+    |> List.concat_map (fun c -> List.concat_map witness_calls_of_statement c.body)
+    |> List.map (fun (compact_target, _args, arg_types, returning) ->
+           (compact_target, arg_types, resolve_return_type returning))
+  in
+  (* DEF-E-27: uniqueness used to key on the compact target only, keeping
+     the FIRST call site's signature even when another site passed
+     different argument types or received a different return type — the
+     rendered witness declaration then misdescribed those calls. Keep the
+     first signature per target and refuse conflicting ones with a
+     diagnostic instead of silently rendering a wrong one. *)
+  let signatures = Hashtbl.create 16 in
+  let order = ref [] in
+  List.iter
+    (fun ((compact_target, arg_types, return_type) as signature) ->
+      match Hashtbl.find_opt signatures compact_target with
+      | None ->
+          Hashtbl.replace signatures compact_target signature;
+          order := compact_target :: !order
+      | Some (_target, prev_arg_types, prev_return_type) ->
+          if
+            prev_arg_types <> arg_types || prev_return_type <> return_type
+          then
+            failwith
+              (Printf.sprintf
+                 "MIDNIGHT-WITNESS-SIGNATURE-CONFLICT: witness %s is called with conflicting signatures: (%s) : %s vs (%s) : %s"
+                 compact_target
+                 (String.concat ", " prev_arg_types)
+                 prev_return_type
+                 (String.concat ", " arg_types)
+                 return_type)
+          else ())
+    calls;
+  List.rev !order
+  |> List.map (fun compact_target -> Hashtbl.find signatures compact_target)
 
 let render_ledger_declaration (decl : declaration) =
   line 0

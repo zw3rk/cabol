@@ -64007,6 +64007,102 @@ END CONTRACT ESCAPE-COMPACT-LITERAL.
   assert_contains "E-26 reject message keeps quote escaped"
     {|assert(false, "ESC-001: SAY \"HI\"");|} compact
 
+(* DEF-E-27: witness_declarations deduped call sites by compact target
+   only, so when the same witness callback was called with conflicting
+   signatures the rendered declaration silently kept the FIRST call's
+   signature. Conflicting signatures are now rejected with a
+   MIDNIGHT-WITNESS-SIGNATURE-CONFLICT diagnostic. *)
+let test_defect_e27_witness_signature_conflict_is_rejected _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WITNESS-SIGNATURE-CONFLICT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 TEXT-VALUE PIC X(4).
+01 NUM-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "GET-VALUE" RETURNING TEXT-VALUE.
+    CALL "GET-VALUE" RETURNING NUM-VALUE.
+    EXIT-CIRCUIT.
+
+END CONTRACT WITNESS-SIGNATURE-CONFLICT.
+|}
+  in
+  let program =
+    parse_source ~filename:"witness_signature_conflict.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_contains
+    "E-27 the source lowering already diagnoses the conflict"
+    "MIDNIGHT-WITNESS-001: Witness callback GET-VALUE is called with incompatible signatures: previously (): Bytes<4>, now (): Uint<64>"
+    (String.concat "\n"
+       (List.map
+          (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
+            d.code ^ ": " ^ d.message)
+          ir.diagnostics));
+  (* The Compact-level guard covers circuits that reach rendering without
+     passing the source-level check (synthetic / hand-built models): it
+     refuses the conflicting signatures instead of silently rendering the
+     first call's signature. *)
+  (match
+     try
+       Cabol_midnight.Compact_gen.witness_declarations
+         { ir with diagnostics = [] }
+       |> ignore;
+       None
+     with Failure msg -> Some msg
+   with
+   | None ->
+       assert_failure "E-27 conflicting witness signatures were not rejected"
+   | Some msg ->
+       assert_bool
+         (Printf.sprintf "E-27 conflicting signatures rejected with diagnostic (%s)"
+            msg)
+         (String.starts_with ~prefix:"MIDNIGHT-WITNESS-SIGNATURE-CONFLICT" msg));
+  (* Consistent signatures across call sites still collapse to one
+     declaration. *)
+  let consistent =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WITNESS-SIGNATURE-CONSISTENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 TEXT-VALUE PIC X(4).
+01 OTHER-TEXT PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "GET-VALUE" RETURNING TEXT-VALUE.
+    CALL "GET-VALUE" RETURNING OTHER-TEXT.
+    EXIT-CIRCUIT.
+
+END CONTRACT WITNESS-SIGNATURE-CONSISTENT.
+|}
+  in
+  let consistent_program =
+    parse_source ~filename:"witness_signature_consistent.cabol" consistent
+  in
+  let consistent_ir =
+    Cabol_midnight.Midnight_ir.lower_program consistent_program
+  in
+  assert_equal [] consistent_ir.diagnostics;
+  let declarations = Cabol_midnight.Compact_gen.witness_declarations consistent_ir in
+  assert_equal ~msg:"E-27 consistent signatures keep one declaration"
+    [ ("get_value", [], "Bytes<4>") ] declarations
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -64042,6 +64138,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e25_witness_reads_are_direct_eligible;
     "E-26 compact string escaping"
     >:: test_defect_e26_compact_string_escaping;
+    "E-27 witness signature conflict is rejected"
+    >:: test_defect_e27_witness_signature_conflict_is_rejected;
   ]
 
 let suite =
