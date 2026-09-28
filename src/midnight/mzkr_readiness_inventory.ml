@@ -192,6 +192,11 @@ let state_data =
           "golden:map_insert_abi";
           "golden:privacy_bulletin_board";
           "golden:pure_hash_commitment";
+          "golden:r7_dyn_if_defer";
+          "golden:r7_dyn_until";
+          "golden:r7_dyn_varying";
+          "golden:r7_inspect_replacing";
+          "golden:r7_inspect_tally";
           "golden:scalar_public_return";
           "golden:vector_boundary";
           "blocked:map-lookup-selected-value-membership (MZK-K ABSENT)";

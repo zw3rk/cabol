@@ -1,0 +1,91 @@
+{
+  "format": "midnight-direct-zkir-plan-projection",
+  "version": 1,
+  "contract": "r7_inspect_replacing",
+  "blockedCircuits": [],
+  "readyCircuits": [ "run" ],
+  "circuits": [
+    {
+      "compactName": "run",
+      "allOperationsSupported": true,
+      "allExpressionsSupported": true,
+      "unsupportedReasons": [],
+      "diagnosticCodes": [],
+      "valueCount": 14,
+      "syntheticValues": [
+        {
+          "compactName": "__inspect_repl_1_1",
+          "type": "Bytes<11>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_0_2",
+          "type": "Bytes<12>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_2_3",
+          "type": "Bytes<10>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_3_4",
+          "type": "Bytes<9>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_4_5",
+          "type": "Bytes<8>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_5_6",
+          "type": "Bytes<7>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_6_7",
+          "type": "Bytes<6>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_7_8",
+          "type": "Bytes<5>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_8_9",
+          "type": "Bytes<4>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_9_10",
+          "type": "Bytes<3>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_10_11",
+          "type": "Bytes<2>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_repl_11_12",
+          "type": "Bytes<1>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        }
+      ]
+    }
+  ]
+}

@@ -67190,6 +67190,393 @@ let midnight_mzk_r_readiness_tests =
     "MZK-R readiness live pins" >:: test_midnight_mzk_r_live_pins;
   ]
 
+(* MZK-O R7: dynamic loop-temp + inspect-temp wiring through the direct
+   pipeline. Full plan JSON for 512-unrolled loops is megabytes, so the
+   goldens pin a projection: readiness + the complete declared
+   synthetic-values table. *)
+
+let r7_projection_golden_file = "contract.direct-zkir-plan.projection.json.golden"
+
+let r7_json_field name = function
+  | `Assoc fields -> List.assoc_opt name fields
+  | _ -> None
+
+let r7_json_string_list = function
+  | `List rows ->
+      List.filter_map (function `String s -> Some s | _ -> None) rows
+  | _ -> []
+
+let r7_plan_projection ~contract plan_string =
+  let plan = Yojson.Safe.from_string plan_string in
+  let circuits =
+    match r7_json_field "circuits" plan with
+    | Some (`List rows) -> rows
+    | _ -> assert_failure "r7 projection: plan has no circuits list"
+  in
+  let project_value value =
+    let field name =
+      match r7_json_field name value with
+      | Some (`String s) -> s
+      | _ -> assert_failure ("r7 projection: value lacks " ^ name)
+    in
+    `Assoc
+      [
+        ("compactName", `String (field "compactName"));
+        ("type", `String (field "type"));
+        ("storage", `String (field "storage"));
+        ("syntheticKind", `String (field "syntheticKind"));
+      ]
+  in
+  let project_circuit row =
+    let values =
+      match r7_json_field "values" row with
+      | Some (`List rows) -> rows
+      | _ -> assert_failure "r7 projection: circuit has no values list"
+    in
+    let readiness =
+      match r7_json_field "emitterReadiness" row with
+      | Some (`Assoc _ as readiness) -> readiness
+      | _ -> assert_failure "r7 projection: circuit has no emitterReadiness"
+    in
+    let readiness_field name =
+      match r7_json_field name readiness with
+      | Some value -> value
+      | None -> assert_failure ("r7 projection: readiness lacks " ^ name)
+    in
+    let synthetic_values =
+      List.filter
+        (fun value ->
+          match r7_json_field "synthetic" value with
+          | Some (`Bool true) -> true
+          | _ -> false)
+        values
+    in
+    `Assoc
+      [
+        ( "compactName",
+          (match r7_json_field "compactName" row with
+          | Some (`String s) -> `String s
+          | _ -> assert_failure "r7 projection: circuit lacks compactName") );
+        ("allOperationsSupported", readiness_field "allOperationsSupported");
+        ("allExpressionsSupported", readiness_field "allExpressionsSupported");
+        ("unsupportedReasons", readiness_field "unsupportedReasons");
+        ("diagnosticCodes", readiness_field "diagnosticCodes");
+        ("valueCount", `Int (List.length values));
+        ("syntheticValues", `List (List.map project_value synthetic_values));
+      ]
+  in
+  let top_field name =
+    match r7_json_field name plan with
+    | Some value -> value
+    | None -> assert_failure ("r7 projection: plan lacks " ^ name)
+  in
+  Yojson.Safe.pretty_to_string
+    (`Assoc
+      [
+        ("format", `String "midnight-direct-zkir-plan-projection");
+        ("version", `Int 1);
+        ("contract", `String contract);
+        ("blockedCircuits", top_field "emitterBlockedCircuits");
+        ("readyCircuits", top_field "emitterReadyCircuits");
+        ("circuits", `List (List.map project_circuit circuits));
+      ])
+  ^ "\n"
+
+let r7_plan_of_golden name =
+  let program = parse_midnight_golden name (name ^ ".cabol") in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:(name ^ " lowers without diagnostics") [] ir.diagnostics;
+  (ir, Cabol_midnight.Direct_zkir_plan.render ir)
+
+let assert_r7_plan_projection_matches name _ =
+  let dir = midnight_golden_dir name in
+  let _ir, plan = r7_plan_of_golden name in
+  let actual = r7_plan_projection ~contract:name plan in
+  let golden_path =
+    project_file (Filename.concat dir r7_projection_golden_file)
+  in
+  (* Opt-in regeneration, same convention as the ABI goldens:
+     CABOL_MIDNIGHT_R7_GOLDEN_WRITE=1 refreshes before comparing.
+     Review any diff before committing. *)
+  if Sys.getenv_opt "CABOL_MIDNIGHT_R7_GOLDEN_WRITE" = Some "1" then
+    write_text_file golden_path actual;
+  assert_equal ~msg:(name ^ " plan projection matches golden")
+    (read_file golden_path) actual
+
+let test_midnight_r7_dyn_until_projection =
+  assert_r7_plan_projection_matches "r7_dyn_until"
+
+let test_midnight_r7_dyn_varying_projection =
+  assert_r7_plan_projection_matches "r7_dyn_varying"
+
+let test_midnight_r7_dyn_if_defer_projection =
+  assert_r7_plan_projection_matches "r7_dyn_if_defer"
+
+let test_midnight_r7_inspect_tally_projection =
+  assert_r7_plan_projection_matches "r7_inspect_tally"
+
+let test_midnight_r7_inspect_replacing_projection =
+  assert_r7_plan_projection_matches "r7_inspect_replacing"
+
+let r7_plan_codes_and_blocked plan_string =
+  let plan = Yojson.Safe.from_string plan_string in
+  let blocked =
+    match r7_json_field "emitterBlockedCircuits" plan with
+    | Some value -> r7_json_string_list value
+    | None -> assert_failure "r7: plan lacks emitterBlockedCircuits"
+  in
+  let codes =
+    match r7_json_field "circuits" plan with
+    | Some (`List [ row ]) -> (
+        match r7_json_field "emitterReadiness" row with
+        | Some readiness -> (
+            match r7_json_field "diagnosticCodes" readiness with
+            | Some value -> r7_json_string_list value
+            | None -> assert_failure "r7: readiness lacks diagnosticCodes")
+        | None -> assert_failure "r7: circuit lacks emitterReadiness")
+    | _ -> assert_failure "r7: expected single-circuit plan"
+  in
+  (blocked, codes)
+
+let test_midnight_r7_perform_temps_lower_no_deferral _ =
+  List.iter
+    (fun name ->
+      let _ir, plan = r7_plan_of_golden name in
+      let blocked, codes = r7_plan_codes_and_blocked plan in
+      assert_equal ~msg:(name ^ " blocks no circuit") [] blocked;
+      assert_equal ~msg:(name ^ " emits no diagnostic codes") [] codes)
+    [ "r7_dyn_until"; "r7_dyn_varying" ]
+
+let test_midnight_r7_inspect_probes_lower_no_deferral _ =
+  List.iter
+    (fun name ->
+      let _ir, plan = r7_plan_of_golden name in
+      let blocked, codes = r7_plan_codes_and_blocked plan in
+      assert_equal ~msg:(name ^ " blocks no circuit") [] blocked;
+      assert_equal ~msg:(name ^ " emits no diagnostic codes") [] codes)
+    [ "r7_inspect_tally"; "r7_inspect_replacing" ]
+
+let test_midnight_r7_dyn_if_defer_pins_named_code _ =
+  let _ir, plan = r7_plan_of_golden "r7_dyn_if_defer" in
+  let blocked, codes = r7_plan_codes_and_blocked plan in
+  assert_equal ~msg:"dyn-if defers its circuit" [ "run" ] blocked;
+  assert_bool "dyn-if pins compact-expression-shape deferral"
+    (List.mem "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE" codes)
+
+let r7_loop_temps_of_ir (ir : Cabol_midnight.Midnight_ir.t) =
+  List.filter
+    (fun (value : Cabol_midnight.Midnight_ir.synthetic_value) ->
+      value.synthetic_kind = Cabol_midnight.Midnight_ir.LoopTemp)
+    ir.synthetic_values
+
+let test_midnight_r7_loop_temp_types_exact _ =
+  let tally_ir, _ = r7_plan_of_golden "r7_inspect_tally" in
+  let tally_temps = r7_loop_temps_of_ir tally_ir in
+  assert_equal ~msg:"tally mints 12 count temps" 12 (List.length tally_temps);
+  List.iter
+    (fun (value : Cabol_midnight.Midnight_ir.synthetic_value) ->
+      assert_equal ~msg:"count temp is Uint<64>" "Uint<64>"
+        value.synthetic_type)
+    tally_temps;
+  let repl_ir, _ = r7_plan_of_golden "r7_inspect_replacing" in
+  let repl_temps = r7_loop_temps_of_ir repl_ir in
+  assert_equal ~msg:"replacing mints 12 repl temps" 12
+    (List.length repl_temps);
+  let widths =
+    List.sort String.compare
+      (List.map
+         (fun (value : Cabol_midnight.Midnight_ir.synthetic_value) ->
+           value.synthetic_type)
+         repl_temps)
+  in
+  assert_equal ~msg:"repl temp widths are exactly Bytes<12..1>"
+    (List.sort String.compare
+       [
+         "Bytes<12>";
+         "Bytes<11>";
+         "Bytes<10>";
+         "Bytes<9>";
+         "Bytes<8>";
+         "Bytes<7>";
+         "Bytes<6>";
+         "Bytes<5>";
+         "Bytes<4>";
+         "Bytes<3>";
+         "Bytes<2>";
+         "Bytes<1>";
+       ])
+    widths;
+  let varying_ir, _ = r7_plan_of_golden "r7_dyn_varying" in
+  let varying_temps = r7_loop_temps_of_ir varying_ir in
+  assert_equal ~msg:"varying mints 1026 temps" 1026
+    (List.length varying_temps);
+  let booleans, uirts =
+    List.partition
+      (fun (value : Cabol_midnight.Midnight_ir.synthetic_value) ->
+        String.starts_with ~prefix:"__perform_active_"
+          value.synthetic_compact_name)
+      varying_temps
+  in
+  assert_equal ~msg:"varying actives are 512" 512 (List.length booleans);
+  List.iter
+    (fun (value : Cabol_midnight.Midnight_ir.synthetic_value) ->
+      assert_equal ~msg:"active temp is Boolean" "Boolean"
+        value.synthetic_type)
+    booleans;
+  List.iter
+    (fun (value : Cabol_midnight.Midnight_ir.synthetic_value) ->
+      assert_equal ~msg:"from/step/index temp is Uint<64>" "Uint<64>"
+        value.synthetic_type)
+    uirts
+
+let r7_all_regex_matches re text =
+  let acc = ref [] in
+  let pos = ref 0 in
+  (try
+     while true do
+       ignore (Str.search_forward re text !pos);
+       acc := Str.matched_string text :: !acc;
+       pos := Str.match_end ()
+     done
+   with Not_found -> ());
+  List.rev !acc
+
+let r7_all_regex_groups re text =
+  let acc = ref [] in
+  let pos = ref 0 in
+  (try
+     while true do
+       ignore (Str.search_forward re text !pos);
+       acc := Str.matched_group 1 text :: !acc;
+       pos := Str.match_end ()
+     done
+   with Not_found -> ());
+  List.rev !acc
+
+let test_midnight_r7_inspect_temps_bound_once _ =
+  let tally_ir, _ = r7_plan_of_golden "r7_inspect_tally" in
+  let compact = Cabol_midnight.Compact_gen.render tally_ir in
+  let bound =
+    r7_all_regex_groups (Str.regexp {|const \([A-Za-z0-9_]+\) =|}) compact
+    |> List.filter (String.starts_with ~prefix:"__inspect_count_")
+    |> List.sort_uniq String.compare
+  in
+  assert_equal ~msg:"tally binds 12 count temps" 12 (List.length bound);
+  let refs =
+    r7_all_regex_matches (Str.regexp {|__inspect_count_[0-9]+_[0-9]+|}) compact
+    |> List.sort_uniq String.compare
+  in
+  let dangling =
+    List.filter (fun temp -> not (List.mem temp bound)) refs
+  in
+  assert_equal ~msg:"no dangling inspect temp reference" [] dangling
+
+let r7_dynloop_tally_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-INSPECT-DYNLOOP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TARGET-TEXT PIC X(12) VALUE "ABABABABABAB".
+01 HIT-COUNT PIC 9 VALUE 0.
+01 COUNTER PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NEEDLE-TEXT PIC X(1).
+   05 LIMIT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NEEDLE-TEXT LIMIT-VALUE.
+    PERFORM UNTIL COUNTER > LIMIT-VALUE
+        INSPECT TARGET-TEXT TALLYING HIT-COUNT FOR ALL NEEDLE-TEXT
+        ADD 1 TO COUNTER
+    END-PERFORM.
+    GOBACK RETURNING HIT-COUNT.
+
+END CONTRACT PROBE-INSPECT-DYNLOOP.
+|}
+
+let r7_dynloop_replacing_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-INSPECT-REPL-DYNLOOP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TARGET-TEXT PIC X(12) VALUE "ABABABABABAB".
+01 COUNTER PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SEARCH-TEXT PIC X(1).
+   05 LIMIT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SEARCH-TEXT LIMIT-VALUE.
+    PERFORM UNTIL COUNTER > LIMIT-VALUE
+        INSPECT TARGET-TEXT REPLACING ALL SEARCH-TEXT BY "Z"
+        ADD 1 TO COUNTER
+    END-PERFORM.
+    GOBACK RETURNING TARGET-TEXT.
+
+END CONTRACT PROBE-INSPECT-REPL-DYNLOOP.
+|}
+
+(* NOTE: plan-level only, deliberately not in examples/ or golden dirs:
+   the full emit pipeline over 512 unrolled inspect preludes hits the
+   IrSource retry-loop convergence follow-up (same class as dyn-if);
+   the plan itself must still wire. *)
+let test_midnight_r7_dynloop_twin_wires (name, source, temp_prefix) _ =
+  let program = parse_source ~filename:(name ^ ".cabol") source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:(name ^ " lowers without diagnostics") [] ir.diagnostics;
+  let plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  let blocked, codes = r7_plan_codes_and_blocked plan in
+  assert_equal ~msg:(name ^ " twin blocks no circuit") [] blocked;
+  assert_equal ~msg:(name ^ " twin emits no diagnostic codes") [] codes;
+  let temps = r7_loop_temps_of_ir ir in
+  assert_bool
+    (name ^ " twin declares " ^ temp_prefix ^ " temps")
+    (List.exists
+       (fun (value : Cabol_midnight.Midnight_ir.synthetic_value) ->
+         String.starts_with ~prefix:temp_prefix value.synthetic_compact_name)
+       temps)
+
+let midnight_mzk_o_r7_tests =
+  [
+    "R7 until plan projection" >:: test_midnight_r7_dyn_until_projection;
+    "R7 varying plan projection" >:: test_midnight_r7_dyn_varying_projection;
+    "R7 dyn-if deferral projection"
+    >:: test_midnight_r7_dyn_if_defer_projection;
+    "R7 tally plan projection" >:: test_midnight_r7_inspect_tally_projection;
+    "R7 replacing plan projection"
+    >:: test_midnight_r7_inspect_replacing_projection;
+    "R7 perform temps lower without deferral"
+    >:: test_midnight_r7_perform_temps_lower_no_deferral;
+    "R7 inspect probes lower without deferral"
+    >:: test_midnight_r7_inspect_probes_lower_no_deferral;
+    "R7 dyn-if pins named deferral code"
+    >:: test_midnight_r7_dyn_if_defer_pins_named_code;
+    "R7 loop temp types exact" >:: test_midnight_r7_loop_temp_types_exact;
+    "R7 inspect temps bound once" >:: test_midnight_r7_inspect_temps_bound_once;
+    "R7 dynloop tally twin wires"
+    >:: test_midnight_r7_dynloop_twin_wires
+          ("r7_dynloop_tally", r7_dynloop_tally_source, "__inspect_count_");
+    "R7 dynloop replacing twin wires"
+    >:: test_midnight_r7_dynloop_twin_wires
+          ( "r7_dynloop_replacing",
+            r7_dynloop_replacing_source,
+            "__inspect_repl_" );
+  ]
+
 let midnight_mzk_p_gap_tests =
   [
     "MZK-P gap inventory closure" >:: test_midnight_mzk_p_gap_inventory_closure;
@@ -69562,6 +69949,7 @@ let suite =
          >::: midnight_mzk_p_replay_tests;
          "S7 readiness inventory (MZK-R)"
          >::: midnight_mzk_r_readiness_tests;
+         "loop temp wiring (MZK-O R7)" >::: midnight_mzk_o_r7_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
