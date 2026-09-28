@@ -2915,6 +2915,7 @@ val official_proof_runner_machine_summary_json :
        list ]
 type official_proof_runner_digest_binding = {
   proof_runner_digest_replay_input : string option;
+  proof_runner_digest_proof_artifact_index : string option;
   proof_runner_digest_trusted_artifacts : string list;
   proof_runner_digest_trusted_artifact_statuses : Yojson.Safe.t list;
   proof_runner_digest_trusted_artifact_digest_count : int;
@@ -2943,6 +2944,9 @@ val official_proof_runner_digest_binding :
          | `String of string ])
        list ] ->
   official_proof_runner_digest_binding
+type runner_format_binding_status = Runner_format_unpinned
+val runner_format_binding_status : runner_format_binding_status
+val runner_format_binding_json : unit -> Yojson.Safe.t
 val official_proof_runner_replay_artifact_json :
   contract_name:String.t ->
   backend_mode:backend_mode ->

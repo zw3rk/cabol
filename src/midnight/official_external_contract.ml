@@ -307,6 +307,7 @@ let digest_binding_algorithm = "sha256"
 let digest_binding_fields =
   [
     "replayInputDigest";
+    "proofArtifactIndexDigest";
     "trustedOfficialProofArtifacts";
     "proofOutputDigest";
     "verificationOutputDigest";

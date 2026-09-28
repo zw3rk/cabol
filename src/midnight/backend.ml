@@ -13301,6 +13301,7 @@ let official_proof_runner_machine_summary_json ~contract_name ~backend_mode
 
 type official_proof_runner_digest_binding = {
   proof_runner_digest_replay_input : string option;
+  proof_runner_digest_proof_artifact_index : string option;
   proof_runner_digest_trusted_artifacts : string list;
   proof_runner_digest_trusted_artifact_statuses : Yojson.Safe.t list;
   proof_runner_digest_trusted_artifact_digest_count : int;
@@ -13310,6 +13311,25 @@ type official_proof_runner_digest_binding = {
   proof_runner_digest_missing_fields : string list;
   proof_runner_digest_complete : bool;
 }
+
+(* MZK-J-01 digest-binding hook for R-final: byte-level verification of
+   .bzkir/key/proof bytes against the real runner format lives here once
+   that format is pinned. Until then the binding records digests without
+   claiming runner-format verification (do not invent the format). *)
+type runner_format_binding_status = Runner_format_unpinned
+
+let runner_format_binding_status = Runner_format_unpinned
+
+let runner_format_binding_json () =
+  match runner_format_binding_status with
+  | Runner_format_unpinned ->
+      `Assoc
+        [
+          ("status", `String "runner-format-unpinned");
+          ("verified", `Bool false);
+          ( "policy",
+            `String "record-digests-without-runner-format-verification" );
+        ]
 
 let official_proof_runner_digest_value_from_status = function
   | `Assoc _ as status -> field_or_null "contentDigest" status
@@ -13346,6 +13366,14 @@ let official_proof_runner_digest_binding ~output_dir runner_json =
   let replay_input_digest =
     Option.bind (json_string_opt "replayInputPath" runner_json)
       absolute_file_sha256_digest
+  in
+  (* MZK-J-01: bind the provisional proof-artifact index digest — the same
+     file the replay-input digest check validates against, read with the
+     same timing as artifactDigests.preReplayProofArtifactIndex (absent
+     when the replay flow never wrote it; staleness across reused output
+     dirs stays with artifactStalenessSummary, as for that field). *)
+  let proof_artifact_index_digest =
+    artifact_sha256_digest ~output_dir "contract.proof-artifacts.json"
   in
   let trusted_artifacts =
     string_list_field "trustedOfficialProofArtifacts" runner_json
@@ -13387,6 +13415,8 @@ let official_proof_runner_digest_binding ~output_dir runner_json =
     let missing = ref [] in
     let add field = missing := field :: !missing in
     if Option.is_none replay_input_digest then add "replayInputDigest";
+    (if Option.is_none proof_artifact_index_digest then
+       add "proofArtifactIndexDigest");
     if trusted_artifacts = [] then add "trustedOfficialProofArtifacts"
     else if trusted_artifact_digest_count <> List.length trusted_artifacts then
       add "trustedOfficialProofArtifacts.contentDigest";
@@ -13402,6 +13432,7 @@ let official_proof_runner_digest_binding ~output_dir runner_json =
   in
   {
     proof_runner_digest_replay_input = replay_input_digest;
+    proof_runner_digest_proof_artifact_index = proof_artifact_index_digest;
     proof_runner_digest_trusted_artifacts = trusted_artifacts;
     proof_runner_digest_trusted_artifact_statuses = trusted_artifact_statuses;
     proof_runner_digest_trusted_artifact_digest_count =
@@ -13465,6 +13496,9 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   in
   let replay_input_digest =
     digest_binding.proof_runner_digest_replay_input
+  in
+  let proof_artifact_index_digest =
+    digest_binding.proof_runner_digest_proof_artifact_index
   in
   let trusted_official_proof_artifacts =
     digest_binding.proof_runner_digest_trusted_artifacts
@@ -13699,6 +13733,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
               `Int trusted_official_proof_artifact_digest_count );
             ( "replayInputDigest",
               option_string_json replay_input_digest );
+            ( "proofArtifactIndexDigest",
+              option_string_json proof_artifact_index_digest );
             ("proofOutputDigest", proof_output_digest);
             ( "verificationOutputDigest",
               verification_output_digest );
@@ -13706,9 +13742,11 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
               `List trusted_official_proof_artifact_statuses );
             ( "digestAlgorithm",
               `String Official_external_contract.digest_binding_algorithm );
+            ( "runnerFormatBinding",
+              runner_format_binding_json () );
             ( "bindingScope",
               `String
-                "replay-input-current-official-proof-artifacts-proof-output-verification-output" );
+                "replay-input-proof-artifact-index-current-official-proof-artifacts-proof-output-verification-output" );
           ] );
       ( "commandSummaries",
         `Assoc
