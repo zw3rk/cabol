@@ -115,7 +115,7 @@ let success_term sp (on_success : Cps_ast.term option) : Cps_ast.term =
       Interval = Constr 0 [LowerBound, UpperBound]
       Bound    = Constr 0 [Extended, Closure]
       Extended = Finite (Constr 1 [POSIXTime]) | NegInf | PosInf
-      Closure  = True (Constr 0 []) | False (Constr 1 [])
+      Closure  = False (Constr 0 []) | True (Constr 1 [])
 
     Closure is honored with the kernel interval.ml effective-endpoint
     semantics: an open (strict) lower bound t starts at t+1, so the

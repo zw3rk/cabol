@@ -52,7 +52,9 @@ type primop =
   | PEncodeUtf8      (* String -> ByteString *)
   | PDecodeUtf8      (* ByteString -> String *)
   (* Data dispatch / sequencing / list primitives (H5 exposure). *)
-  | PChooseData      (* Data -> a -> a -> a -> a -> a -> a -> a (6 branches) *)
+  | PChooseData      (* in-tree: Data + 6 branch thunks (constr, map, list,
+                        int, bytestring, string); the on-chain Plutus
+                        chooseData is the scrutinee + 5 branches. *)
   | PChooseUnit      (* Unit -> a -> a *)
   | PMkNilPairData   (* Unit -> List (Pair Data Data) *)
   (* List operations *)

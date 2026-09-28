@@ -4536,7 +4536,7 @@ let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
        Bound       = Constr 0 [Extended, Closure]
        Extended    = NegInf (Constr 0 []) | Finite (Constr 1 [POSIXTime])
                    | PosInf (Constr 2 [])
-       Closure     = True (Constr 0 []) | False (Constr 1 [])
+       Closure     = False (Constr 0 []) | True (Constr 1 [])
 
      Only a Finite lower bound is decidable here: NegInf starts before any
      deadline (reject) and PosInf is a degenerate interval, so both fail

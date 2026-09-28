@@ -133,8 +133,12 @@ let builtin_arity = function
   | Uplc_ast.MkCons -> 2
   | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList -> 1
   (* Data *)
-  (* H5: chooseData takes the scrutinee plus SIX branch thunks (constr,
-     map, list, int, bytestring, string) — 7 arguments total. The
+  (* H5: the on-chain Plutus builtin is chooseData :: Data -> a -> a -> a ->
+     a -> a — the scrutinee plus FIVE branch thunks (constr, map, list,
+     int, bytestring), arity 6 (mkApp6 in the plutus-core benchmarks; the
+     last polymorphic [a] in the PlutusTx signature is the result type).
+     The 7-argument shape here is the in-tree emission convention: this
+     backend emits an extra, currently unreachable, string branch, and the
      builtin applies the selected thunk to unit itself. *)
   | Uplc_ast.ChooseData -> 7
   | Uplc_ast.ConstrData -> 2
@@ -847,8 +851,10 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | VConst (Uplc_ast.Data (Uplc_ast.I _)) -> Ok i
       | VConst (Uplc_ast.Data (Uplc_ast.B _)) -> Ok by
       (* NOTE: this backend's Data model has no String variant, so the
-         string branch is unreachable from a Data scrutinee today; it is
-         still accepted at arity 7 to match Plutus chooseData. *)
+         string branch is unreachable from a Data scrutinee today. Plutus
+         chooseData itself takes only five branches (constr, map, list,
+         int, bytestring); the sixth is this backend's emission convention,
+         accepted at arity 7 to match the code this compiler emits. *)
       | _ -> Error (Step_fail "chooseData: non-Data scrutinee"))
   | _ ->
       (* Unreachable for the builtins implemented above; arity support is

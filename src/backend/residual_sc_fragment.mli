@@ -235,15 +235,6 @@ val validity_lower_at_least_datum_deadline :
   success:fragment ->
   (fragment, error) result
 
-(** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
-    context is [Constr [txInfo; redeemer; purpose]], so this fragment performs
-    one outer [UnConstrData], [SndPair], [TailList], [HeadList], and [UnIData]
-    path, then compares the resulting integer against exactly two compile-time
-    tags.  (The selected branch may independently project the context.)
-    Both branches are peers: their evidence and generated names are retained
-    in projection/first/second/dispatch order, and duplicate names are errors.
-    The branch bodies are required to use the same [scope] and satisfy the
-    [No_fields] invariant. *)
 (** {1 Binding a field of the spending datum}
 
     Every leg above takes its comparison operand as a constant, which is why a
@@ -543,6 +534,15 @@ val validity_starts_after_bound :
   success:fragment ->
   (fragment, error) result
 
+(** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
+    context is [Constr [txInfo; redeemer; purpose]], so this fragment performs
+    one outer [UnConstrData], [SndPair], [TailList], [HeadList], and [UnIData]
+    path, then compares the resulting integer against exactly two compile-time
+    tags.  (The selected branch may independently project the context.)
+    Both branches are peers: their evidence and generated names are retained
+    in projection/first/second/dispatch order, and duplicate names are errors.
+    The branch bodies are required to use the same [scope] and satisfy the
+    [No_fields] invariant. *)
 val dispatch_redeemer_int :
   scope:scope ->
   context_var:string ->

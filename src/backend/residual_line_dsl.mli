@@ -110,7 +110,7 @@ type fe = {
         (** The dialect's spelling of a leg, for diagnostics. *)
 }
 
-(** The S2 refusal: a minting leg ([Leg_mint] / [Leg_authority]) cannot be
+(** The S2 refusal: a minting leg ([Leg_mint]) cannot be
     mixed with [offending] — it claims the Minting purpose while every
     spending leg gates Spending. The structured routes have always refused
     this ("minting predicates compose with each other only"); this message
