@@ -1,0 +1,6 @@
+1eeea50188d358546bf74959f239174d431844a9b7fbf65122cee4b5be9a3271  cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.karda
+58c5cccebc7e831d981e10dd2e5ba1066dffd03280cf409ad1eb5ea56c534a84  cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/SOURCE.md
+4daddc812e18e70463e9076a97a2b773ef6e8d4d8d018003df28d15c16fc34f4  cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/LIMITATIONS.md
+e208d0190b66a45818d9a0174f3c52ebaf0e597f50b19ee769f40a6661c0e542  cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/VERIFICATION.md
+249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4  cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/merkelized-validator.ak
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  cabol/test/family/locked_fc01/family_vesting_claim.karda

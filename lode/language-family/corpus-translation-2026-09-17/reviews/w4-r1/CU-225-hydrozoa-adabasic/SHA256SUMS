@@ -1,0 +1,9 @@
+# Pins of everything reviewed or reproduced this session (paths relative to this dossier).
+
+a69b46bd52c6da7c9c1fef5f0ccc3ada8dbc5f756be278a7495abd2fbb2ec95b  examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.abas
+ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-hydrozoa/hydrozoa/c75b9d7c0627/cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+98c9b58833232d807357a7fb896c11629fc4d4b839c64b334bb19b0d2ade19bd  examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/SOURCE.md
+2099713ae9a10e425ae1c9c78ec79800cea530fec9949a9c96608cebfffde7d6  examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/LIMITATIONS.md
+7d41cd32083136c617783b80f2fe7ec8c3eb02ada712bc2443aac67f3eb92d74  examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/VERIFICATION.md
+7ebc38c88a4f8a64f8de31e356b9fccb3152a7bfbda761f3d712d770805bfb36  lode/language-family/corpus-translation-2026-09-17/reviews/w4-r1/CU-225-hydrozoa-adabasic/REVIEW.md

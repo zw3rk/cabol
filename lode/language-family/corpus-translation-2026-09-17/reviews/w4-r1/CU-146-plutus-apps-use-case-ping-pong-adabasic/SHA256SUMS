@@ -1,0 +1,31 @@
+# SHA256SUMS — W4 round-1 senior review, cell CU-146-plutus-apps-use-case-ping-pong x adabasic
+# reviewer: model GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context, reasoning max — review provider per the user's 2026-09-28 direction after the Kimi allowance was exhausted (fourth substitution, CLAUDE.md); date 2026-09-28
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 7d4a1a0eedadd3c476945d047f3411ad75abdfea
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Campaign ledgers were NOT read or touched by this review (see REVIEW.md "What I did NOT check").
+#
+# --- artifact under review (verdict ACCEPT; a6_confirmed true; recommended recording: accepted-pending-route) ---
+99c000dc9e4c6ae9495514a67406f02bf603df0c50d7c960fa69c58d01ff064c  examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.abas
+# --- corpus source of record (READ ONLY; never executed; read in full, 187 lines; hash matches dispatch + artifact header :6 + SOURCE.md) ---
+8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/PingPong.hs
+# --- pinned library sources the fidelity chain rests on (READ ONLY; read in full or in the cited spans) ---
+# (OnChain.hs and ThreadToken.hs verified for the Stop-leg constant-True chain; Constraints V2/TxConstraints for checkScriptContext mempty)
+# --- unit siblings (out of review scope; hashed to corroborate SOURCE.md's per-language rows) ---
+37a67fb7940b476782e5d7f38e731e8b51e04e226c0475b8491466c3f115f187  examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.cabol
+6d5697505f2800de61ad23429ff6082b439a8b3fc59abe210e2dd1f0c0cdd430  examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.pascard
+541b1da2d95f62a5628f2ccc8562c753aa287a4306afb8bf64740b4ea2889764  examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.karda
+147052105f3e3dfe494f74a5b2e274cbffeb5883f08074ee13919fbfa61284fc  examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.clog
+# --- unit companions as reviewed (audited, not credited as proof) ---
+8e4a65681777c7d4759daea2864cc84c01d64e9ec13c6ca85589019b5aeec894  examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/SOURCE.md
+1f751d70028ba3b7a6aaa3990054bcb4e52b44c519ce503996d243de1e1e75e5  examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/LIMITATIONS.md
+a3aae8cb351eeef6ec9692ba72ceaddd66219eb99a83bc0bb8f34d4eff96636a  examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts consulted (CU-017: accepted r1 reject-ladder idiom; CU-142: closest same-repo W4 sibling, concurrent/unreviewed — cited by the artifact, read in full) ---
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+a0992e2103efb1097e65e0b82d7f9c8b7e7d4f2740745a588af677a867f3cb6f  examples/corpus-idiomatic/cardano-2026-08-29/CU-142-plutus-apps-use-case-game-state-machine/CU-142-plutus-apps-use-case-game-state-machine.abas
+# --- this dossier ---
+e7ca4d9932dbafd3c1abfc87861964c95d6d522a5ce53b33a37dcee716cb7f5a  lode/language-family/corpus-translation-2026-09-17/reviews/w4-r1/CU-146-plutus-apps-use-case-ping-pong-adabasic/REVIEW.md

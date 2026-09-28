@@ -1,0 +1,5 @@
+c83399f5a2dc677d16dcea289fc7345b588502819937727a272fbab7de3751cf  examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard
+58c5cccebc7e831d981e10dd2e5ba1066dffd03280cf409ad1eb5ea56c534a84  examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/SOURCE.md
+4daddc812e18e70463e9076a97a2b773ef6e8d4d8d018003df28d15c16fc34f4  examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/LIMITATIONS.md
+e208d0190b66a45818d9a0174f3c52ebaf0e597f50b19ee769f40a6661c0e542  examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/VERIFICATION.md
+249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4  repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/merkelized-validator.ak (corpus root: /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29)

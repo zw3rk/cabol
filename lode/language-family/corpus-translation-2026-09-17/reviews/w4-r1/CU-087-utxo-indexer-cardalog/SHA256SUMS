@@ -1,0 +1,8 @@
+e523789f4ace1e086818858272a14d21a676a495b407048989aeefa8a20a9ffc  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.clog
+225603ec6084b804a89f0ac707636e9d9877708c8b2fb1254e33edafa9666b11  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/SOURCE.md
+6a465714ae9270e9115d26dc387ca2dfa1987d24074b73631f293d8416e47061  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/LIMITATIONS.md
+20c20dff0bc8c26eab3f92e10d5d39fafd73cd37556c83f5c5e77b8dc06db732  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/multi-utxo-indexer.ak

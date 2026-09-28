@@ -1,0 +1,8 @@
+337b69099f4e78984512ef84028f566e6b326f7e3185e3593871dd6e01eb7190  REVIEW.md
+5020eed43ebe2b322623af26ff9a11d5ef55ce79de95ffa127d93095eaa65e8f  ../../../../../../examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.cabol
+e29c16783b714bd1ee08fabfdf6dbc5dd1589b3be87e8546b029627995bbefe5  ../../../../../../examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/SOURCE.md
+805b5e58b223548678f92f907676030bd5f58b5a275abc2e95e59e73d0348c65  ../../../../../../examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/LIMITATIONS.md
+944358719381ae77bfcc53e476b17b72715b2acf5e0f4cf3eda8d869474a48b5  ../../../../../../examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/VERIFICATION.md
+4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
+5a124a1f9e93635b4500dfcacfcbaf1eea41f79a6d7ed074e04d6dcb41dfced8  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Uniswap/Pool.hs
+82b798da72a5f8165b2163003a54737da652e0564166667a2245e5c1e10e3f91  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Uniswap/Types.hs
