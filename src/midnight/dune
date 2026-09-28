@@ -23,6 +23,7 @@
   replay_file
   lowerer_shape_inventory
   failure_surface_inventory
+  mzkp_gap_inventory
   cli_summary))
 
 ; M51/M52: fake-tool lifecycle constructors and shared fake official-tool

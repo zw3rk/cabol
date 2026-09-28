@@ -1,0 +1,154 @@
+(** MZK-P (S6 §3): generated-property-replay broadening gap inventory.
+
+    One row per S6 §3 bullet. Each bullet carries exactly one
+    classification:
+
+    - Shipped: the broadening already exists at HEAD with pin evidence
+      (the pin names a registered test).
+    - Implementable: achievable as test_midnight.ml-driven generated legs
+      in the R2 item-6 pattern (real fake-harness compile → replay →
+      machine-field assertions by JSON path), plus small additive
+      Replay_file arms where the generator is the gap.
+    - Needs_property: genuinely requires test/property edits
+      (Generated_model scenarios/shrinkers, renderer, property legs);
+      the row records the out-of-ACL prescription instead of a
+      workaround.
+
+    Ledger evidence: lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md row 10
+    (MZK-P shipped + remaining vectors) and §R requirements ledger. *)
+
+type bullet =
+  | Abi_values
+  | Map_read_modify
+  | Standalone_replay
+  | Shrink
+
+type classification = Shipped | Implementable | Needs_property
+
+type entry = {
+  id : string;
+  bullet : bullet;
+  finding : string;
+  shipped_evidence : string;
+  classification : classification;
+  pin : string option;
+  prescription : string option;
+}
+
+let bullet_name = function
+  | Abi_values -> "abi-driven-value-output-generation"
+  | Map_read_modify -> "map-read-modify-scenarios"
+  | Standalone_replay -> "standalone-replay"
+  | Shrink -> "shrink-integration"
+
+let bullets = [ Abi_values; Map_read_modify; Standalone_replay; Shrink ]
+
+let entries =
+  [
+    {
+      id = "mzk-p-abi-values";
+      bullet = Abi_values;
+      finding =
+        "ABI-driven replay value generation covers bytes/uint/field/map \
+         boundaries; boolean/vector/unit boundaries have no generator \
+         arm. Proof-output value constructors cover bytes/integer only.";
+      shipped_evidence =
+        "Replay_file.replay_value_for_abi_boundary \
+         (replay_file.ml:replay_value_for_abi_boundary) drives \
+         bytes/uint/field/map from ABI boundaries incl. \
+         duplicate-map-key/selected-value mutations; \
+         proof_output_replay_value_bytes_hex/integer feed generated \
+         proof-output construction; consumed by \
+         test_generated_properties.ml (map shapes, ABI preflights).";
+      classification = Implementable;
+      pin = None;
+      prescription = None;
+    };
+    {
+      id = "mzk-p-map-read-modify";
+      bullet = Map_read_modify;
+      finding =
+        "Map write scenarios cover assign×boundary-combos plus \
+         add/subtract read-modify blocked preflights; broader \
+         read-modify families (further boundary combos, conditional \
+         and multi-key writes, evidence-bound old values) need new \
+         model scenarios, and read-modify output promotion stays \
+         blocked (blocked-map-output-semantics-not-lowered).";
+      shipped_evidence =
+        "Generated_model.generated_map_write_proof_output_cases \
+         (generated_model.ml:16860+): assign/add/subtract incl. \
+         add-uint-key and subtract-field-key combos; read-modify legs \
+         assert blocked semantics + policy statuses.";
+      classification = Needs_property;
+      pin = None;
+      prescription =
+        Some
+          "test/property-owned: add Generated_model map-write cases \
+           (missing boundary combos, conditional/multi-key writes), \
+           renderer support, and property legs asserting blocked \
+           semantics machine rows; read-modify output promotion itself \
+           needs upstream membership-ish evidence (MZK-K-adjacent) and \
+           stays blocked.";
+    };
+    {
+      id = "mzk-p-standalone-replay";
+      bullet = Standalone_replay;
+      finding =
+        "Standalone replay (replay_path + cabol replay) validates 5 \
+         artifact formats with exact-replay runners for 6 of 7 \
+         invalid-profile payload families; the program family \
+         (Invalid_program_payload) has no exact-replay runner.";
+      shipped_evidence =
+        "Replay_file.replay_path dispatches Generated_invalid_profile, \
+         Proof_runner_wrapper/raw, Direct_comparison_wrapper/raw \
+         (replay_file.ml:classify); exact runners \
+         generated_{scenario,map_abi_contract,map_proof_spoof,map_lookup_fail_closed,map_proof_output,direct_emitter}_replay; \
+         file-level pins in test_midnight.ml (replay_path call sites).";
+      classification = Implementable;
+      pin = None;
+      prescription = None;
+    };
+    {
+      id = "mzk-p-shrink";
+      bullet = Shrink;
+      finding =
+        "Invalid-profile shrinkers exist only for Invalid_scenario_payload; \
+         the other 6 payload families are identity, and no minimized \
+         failure is replayed from disk.";
+      shipped_evidence =
+        "Generated_model.shrink_invalid_profile_case + \
+         shrink_scenario_input/value shrink bytes-duplicate scenarios \
+         (generated_model.ml:17755-17873); consumed only for shrink-result \
+         metadata validation (test_generated_properties.ml:15413,22454); \
+         zero shrink support in Replay_file.";
+      classification = Needs_property;
+      pin = None;
+      prescription =
+        Some
+          "test/property-owned: implement shrinkers for the 6 identity \
+           payload families over model types, render minimized cases to \
+           invalid-profile replay files via Generated_renderer, and add \
+           property legs asserting minimized failures exact-replay from \
+           disk (preserved target/backend/phase/code/source span/ABI \
+           artifact/direct digest/redaction).";
+    };
+  ]
+
+let find id = List.find_opt (fun entry -> String.equal entry.id id) entries
+
+let bullets_covered =
+  List.sort_uniq compare (List.map (fun entry -> entry.bullet) entries)
+
+let unclassified =
+  List.filter (fun bullet -> not (List.mem bullet bullets_covered)) bullets
+
+let shipped_without_pin =
+  List.filter
+    (fun entry -> entry.classification = Shipped && entry.pin = None)
+    entries
+
+let needs_property_without_prescription =
+  List.filter
+    (fun entry ->
+      entry.classification = Needs_property && entry.prescription = None)
+    entries

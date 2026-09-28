@@ -66769,6 +66769,74 @@ let test_midnight_mzk_n_runner_output_shapes _ =
     "official-proof-runner-output-semantic-value-digest-unavailable:proof-output:ledgerWrites:current_value"
     unavailable_json
 
+
+let test_midnight_mzk_p_gap_inventory_closure _ =
+  let module Inventory = Cabol_midnight.Mzkp_gap_inventory in
+  let entries = Inventory.entries in
+  let bullets =
+    List.sort_uniq String.compare
+      (List.map
+         (fun (entry : Inventory.entry) -> Inventory.bullet_name entry.bullet)
+         entries)
+  in
+  assert_equal ~msg:"mzk-p inventory covers all four bullets"
+    [
+      "abi-driven-value-output-generation";
+      "map-read-modify-scenarios";
+      "shrink-integration";
+      "standalone-replay";
+    ]
+    bullets;
+  assert_equal ~msg:"mzk-p inventory leaves zero bullets unclassified" []
+    (List.map Inventory.bullet_name Inventory.unclassified);
+  List.iter
+    (fun (entry : Inventory.entry) ->
+      assert_bool
+        ("mzk-p inventory " ^ entry.id ^ " states its finding")
+        (String.trim entry.finding <> "");
+      assert_bool
+        ("mzk-p inventory " ^ entry.id ^ " cites shipped evidence")
+        (String.trim entry.shipped_evidence <> "");
+      (match entry.classification with
+      | Inventory.Shipped ->
+          assert_bool
+            ("mzk-p inventory shipped " ^ entry.id ^ " names its pin")
+            (Option.is_some entry.pin)
+      | Inventory.Implementable -> ()
+      | Inventory.Needs_property ->
+          assert_bool
+            ("mzk-p inventory needs-property " ^ entry.id
+           ^ " records its prescription")
+            (Option.is_some entry.prescription)))
+    entries;
+  assert_equal ~msg:"mzk-p inventory shipped rows all name pins" []
+    (List.map
+       (fun (entry : Inventory.entry) -> entry.id)
+       Inventory.shipped_without_pin);
+  assert_equal ~msg:"mzk-p inventory needs-property rows all prescribe" []
+    (List.map
+       (fun (entry : Inventory.entry) -> entry.id)
+       Inventory.needs_property_without_prescription);
+  List.iter
+    (fun (id, classification) ->
+      match Inventory.find id with
+      | None -> assert_failure ("mzk-p inventory covers " ^ id)
+      | Some entry ->
+          assert_equal
+            ~msg:("mzk-p inventory classifies " ^ id)
+            classification entry.classification)
+    [
+      ("mzk-p-abi-values", Inventory.Implementable);
+      ("mzk-p-map-read-modify", Inventory.Needs_property);
+      ("mzk-p-standalone-replay", Inventory.Implementable);
+      ("mzk-p-shrink", Inventory.Needs_property);
+    ]
+
+let midnight_mzk_p_gap_tests =
+  [
+    "MZK-P gap inventory closure" >:: test_midnight_mzk_p_gap_inventory_closure;
+  ]
+
 let midnight_mzk_n_machine_schema_tests =
   [
     "MZK-N diagnostics machine rows by JSON path"
@@ -68833,6 +68901,8 @@ let suite =
          >::: midnight_mzk_n_replay_tests;
          "machine failure tool lifecycle pins (MZK-N)"
          >::: midnight_mzk_n_tool_lifecycle_tests;
+         "generated replay broadening inventory (MZK-P)"
+         >::: midnight_mzk_p_gap_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
