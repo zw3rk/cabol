@@ -1,0 +1,7 @@
+{
+  "circuit": "set_counter",
+  "proof": "fake-proof",
+  "ledgerWrites": [
+    { "compactName": "counter", "value": { "integer": "99999999999999999999999" } }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "format": "cabol-midnight-replay-input",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "PURE-HASH-COMMITMENT",
+  "backendMode": "official-direct-zkir",
+  "entryArguments": [],
+  "ledgerSnapshots": [],
+  "witnessReturns": []
+}

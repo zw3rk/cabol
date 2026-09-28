@@ -64467,6 +64467,543 @@ let test_midnight_replay_schema_freeze_digest_binding _ =
   assert_json_bool_path "freeze runner hook unverified" [ "verified" ] false
     hook
 
+(* MZK-J-01 freeze fixtures: positive golden family plus malformed
+   negatives under test/golden/midnight/replay_schema_freeze/, each
+   resolved by machine status/phase/code (S3 9+9 pattern). *)
+let freeze_fixture_dir = midnight_golden_dir "replay_schema_freeze"
+
+let freeze_fixture_path name =
+  project_file (Filename.concat freeze_fixture_dir name)
+
+let freeze_family_abi family =
+  let program = parse_midnight_golden family (family ^ ".cabol") in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  Cabol_midnight.Backend.midnight_abi_json
+    ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+
+let freeze_output_contract family =
+  let _, _, _, _, contract =
+    Cabol_midnight.Backend.official_proof_runner_output_contract_json
+      (freeze_family_abi family)
+  in
+  contract
+
+let test_midnight_replay_schema_freeze_fixtures _ =
+  let out_dir = make_temp_dir "cabol_midnight_freeze_fixtures" in
+  let proof_artifacts_file =
+    Filename.concat out_dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let validate_replay family fixture =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:out_dir
+      ~midnight_abi:(freeze_family_abi family)
+      ~proof_artifacts_file
+      ~replay_input_path:(Some (freeze_fixture_path fixture))
+  in
+  (* Positive: the frozen valid replay input validates. *)
+  let valid = validate_replay "pure_hash_commitment" "replay.valid.json" in
+  assert_bool "freeze valid replay input is accepted" valid.replay_input_valid;
+  assert_equal ~msg:"freeze valid replay status" "replay-input-valid"
+    valid.replay_input_status;
+  (* Replay-input negatives: (fixture, family, pinned machine code). *)
+  let replay_negatives =
+    [
+      ( "replay.stale-abi-digest.json",
+        "pure_hash_commitment",
+        "official-proof-runner-replay-abi-digest-mismatch" );
+      ( "replay.stale-proof-index-digest.json",
+        "pure_hash_commitment",
+        "official-proof-runner-replay-proof-artifact-digest-mismatch" );
+      ( "replay.wrong-circuit.json",
+        "pure_hash_commitment",
+        "official-proof-runner-replay-circuit-not-in-abi" );
+      ( "replay.missing-circuit.json",
+        "pure_hash_commitment",
+        "official-proof-runner-replay-circuit-missing" );
+      ( "replay.malformed-witness-return.json",
+        "privacy_bulletin_board",
+        "official-proof-runner-replay-bytes-wrong-exact-width:proof-setup:witnessReturns:get_local_witness" );
+    ]
+  in
+  List.iter
+    (fun (fixture, family, expected_code) ->
+      let result = validate_replay family fixture in
+      assert_bool
+        ("freeze " ^ fixture ^ " is rejected")
+        (not result.replay_input_valid);
+      assert_contains
+        ("freeze " ^ fixture ^ " pins " ^ expected_code)
+        expected_code
+        (String.concat "\n" result.replay_input_failures))
+    replay_negatives;
+  (* Proof-output positives/negatives through real family contracts. *)
+  let validate_proof family circuit fixture =
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:circuit
+      ~output_contract:(freeze_output_contract family)
+      ~proof_output:(freeze_fixture_path fixture)
+      ~proof_output_file_failures:[]
+  in
+  let valid_proof_json, valid_proof_failures =
+    validate_proof "pure_hash_commitment" "commit" "proof.commit.valid.json"
+  in
+  assert_equal ~msg:"freeze valid proof output has no failures" []
+    valid_proof_failures;
+  assert_json_string_path "freeze valid proof output status" [ "status" ]
+    "proof-output-valid" valid_proof_json;
+  let malformed_json, malformed_failures =
+    validate_proof "pure_hash_commitment" "commit" "proof.commit.malformed.json"
+  in
+  assert_bool "freeze malformed proof output fails"
+    (malformed_failures <> []);
+  assert_json_string_path "freeze malformed proof output status" [ "status" ]
+    "proof-output-invalid-json" malformed_json;
+  assert_contains "freeze malformed proof output pins the machine code"
+    "official-proof-runner-proof-output-invalid-json:proof-output:proofOutput"
+    (String.concat "\n" malformed_failures);
+  let bad_ledger_json, bad_ledger_failures =
+    validate_proof "disclosed_scalar_ledger_write" "set_counter"
+      "proof.set-counter.malformed-ledger-write.json"
+  in
+  assert_bool "freeze malformed ledger write fails"
+    (bad_ledger_failures <> []);
+  assert_contains "freeze malformed ledger write pins the machine code"
+    "official-proof-runner-output-integer-out-of-range:proof-output:ledgerWrites:counter"
+    (String.concat "\n" bad_ledger_failures);
+  ignore bad_ledger_json;
+  (* Verification-output positives/negatives. *)
+  let validate_verification fixture =
+    Cabol_midnight.Backend.verifier_result_from_output
+      ~expected_circuit:"commit"
+      ~verification_output:(freeze_fixture_path fixture)
+      ~verification_output_file_failures:[]
+  in
+  let accepted_json, accepted_failures =
+    validate_verification "verification.commit.valid.json"
+  in
+  assert_equal ~msg:"freeze valid verification has no failures" []
+    accepted_failures;
+  assert_json_string_path "freeze verification accept status" [ "status" ]
+    "accepted" accepted_json;
+  let missing_flag_json, missing_flag_failures =
+    validate_verification "verification.missing-success-flag.json"
+  in
+  assert_bool "freeze missing success flag fails"
+    (missing_flag_failures <> []);
+  assert_json_string_path "freeze missing success flag status" [ "status" ]
+    "schema-invalid" missing_flag_json;
+  assert_contains "freeze missing success flag pins the machine code"
+    "official-proof-runner-verification-success-flag-missing"
+    (String.concat "\n" missing_flag_failures);
+  let rejected_json, rejected_failures =
+    validate_verification "verification.rejected.json"
+  in
+  assert_json_string_path "freeze verifier rejection status" [ "status" ]
+    "rejected" rejected_json;
+  assert_contains "freeze verifier rejection pins the machine code"
+    "official-proof-runner-verifier-rejected"
+    (String.concat "\n" rejected_failures);
+  let malformed_v_json, malformed_v_failures =
+    validate_verification "verification.malformed.json"
+  in
+  assert_bool "freeze malformed verification output fails"
+    (malformed_v_failures <> []);
+  assert_json_string_path "freeze malformed verification status" [ "status" ]
+    "schema-invalid" malformed_v_json;
+  assert_contains "freeze malformed verification pins the machine code"
+    "official-proof-runner-verification-output-invalid-json"
+    (String.concat "\n" malformed_v_failures);
+  (* Untrusted success: schema-valid, machine-distinct from verified
+     success. Built by status surgery on a real official-mode artifact so
+     every other frozen field stays genuine, then resolved by replay. *)
+  let untrusted_dir = make_temp_dir "cabol_midnight_freeze_untrusted" in
+  let untrusted_program =
+    parse_midnight_golden "pure_hash_commitment" "pure_hash_commitment.cabol"
+  in
+  let _untrusted_result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~output_dir:untrusted_dir untrusted_program
+  in
+  let untrusted_artifact_path =
+    Filename.concat untrusted_dir
+      Cabol_midnight.Backend.official_proof_runner_replay_artifact_name
+  in
+  assert_bool "freeze official compile emits the replay artifact"
+    (Sys.file_exists untrusted_artifact_path);
+  let rec freeze_set_path path value json =
+    match path, json with
+    | [], _ -> value
+    | key :: rest, `Assoc fields ->
+        let current =
+          Option.value (List.assoc_opt key fields) ~default:`Null
+        in
+        `Assoc
+          ((key, freeze_set_path rest value current)
+          :: List.remove_assoc key fields)
+    | _, other -> other
+  in
+  let untrusted_status = "proof-runner-prove-and-verify-succeeded-untrusted" in
+  let untrusted_gate = "blocked-unverified-proof-runner-contract" in
+  let untrusted_artifact =
+    Yojson.Safe.from_file untrusted_artifact_path
+    |> freeze_set_path [ "status" ] (`String untrusted_status)
+    |> freeze_set_path [ "machineStatus"; "status" ]
+         (`String untrusted_status)
+    |> freeze_set_path [ "machineStatus"; "phase" ]
+         (`String "verification")
+    |> freeze_set_path [ "machineStatus"; "code" ]
+         (`String untrusted_status)
+    |> freeze_set_path [ "machineStatus"; "outcome" ]
+         (`String "success-untrusted")
+    |> freeze_set_path [ "propertyReplay"; "assertStatus" ]
+         (`String untrusted_status)
+    |> freeze_set_path [ "propertyReplay"; "assertPhase" ]
+         (`String "verification")
+    |> freeze_set_path [ "propertyReplay"; "assertCode" ]
+         (`String untrusted_status)
+    |> freeze_set_path [ "propertyReplay"; "assertOutcome" ]
+         (`String "success-untrusted")
+    |> freeze_set_path [ "proofRunnerSucceeded" ] (`Bool true)
+    |> freeze_set_path [ "machineStatus"; "proofRunnerSucceeded" ]
+         (`Bool true)
+    |> freeze_set_path [ "officialSuccessGateStatus" ]
+         (`String untrusted_gate)
+    |> freeze_set_path [ "machineStatus"; "officialSuccessGateStatus" ]
+         (`String untrusted_gate)
+    |> freeze_set_path [ "officialSuccessPromotionStatus" ]
+         (`String untrusted_gate)
+    |> freeze_set_path [ "machineStatus"; "officialSuccessPromotionStatus" ]
+         (`String untrusted_gate)
+  in
+  let untrusted_path =
+    Filename.concat out_dir "untrusted-success.proof-runner-replay.json"
+  in
+  write_text_file untrusted_path
+    (Yojson.Safe.pretty_to_string untrusted_artifact);
+  let untrusted_replay =
+    Cabol_midnight.Replay_file.replay_path untrusted_path
+  in
+  assert_bool "freeze untrusted success is schema-valid"
+    (not (Cabol_midnight.Replay_file.has_errors untrusted_replay));
+  let untrusted_text =
+    Yojson.Safe.pretty_to_string
+      (Cabol_midnight.Replay_file.to_yojson untrusted_replay)
+  in
+  assert_contains "freeze untrusted success resolves by machine outcome"
+    {|"status": "valid"|} untrusted_text;
+  let untrusted_row =
+    match untrusted_replay.files with
+    | [ file ] -> file
+    | _ -> assert_failure "freeze untrusted replay has no single file"
+  in
+  assert_equal ~msg:"freeze untrusted success has no errors" []
+    untrusted_row.errors;
+  assert_bool "freeze untrusted success is generic (not exact) replay"
+    (not untrusted_row.exact_replay)
+
+let freeze_assoc_set key value = function
+  | `Assoc fields -> `Assoc ((key, value) :: List.remove_assoc key fields)
+  | other -> other
+
+let freeze_with_expected_digest fingerprint boundary =
+  let digest =
+    Cabol_midnight.Backend.semantic_value_digest fingerprint
+  in
+  let algorithm =
+    Cabol_midnight.Backend.semantic_value_digest_algorithm
+  in
+  boundary
+  |> freeze_assoc_set "expectedSemanticValueDigest" (`String digest)
+  |> freeze_assoc_set "expectedSemanticValueDigestAlgorithm"
+       (`String algorithm)
+
+(* MZK-J-01 semantic equality: proof-output returnValue/ledger-write/
+   map-write payloads compare by normalized fingerprint through the
+   redacted SHA-256 semantic digest path. Equivalent-but-distinct
+   encodings (hex case/prefix, leading-zero decimals, reordered map
+   entries) match; distinct values mismatch with the stable code. *)
+let test_midnight_replay_schema_freeze_semantic_equality _ =
+  let algorithm =
+    Cabol_midnight.Backend.semantic_value_digest_algorithm
+  in
+  assert_equal ~msg:"freeze semantic algorithm pins the contract"
+    Cabol_midnight.Official_external_contract.semantic_value_digest_algorithm
+    algorithm;
+  let secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let only_circuit contract =
+    match contract with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List [ circuit ]) -> circuit
+        | _ -> assert_failure "freeze contract has no single circuit")
+    | _ -> assert_failure "freeze contract is not an object"
+  in
+  let with_circuit contract circuit =
+    freeze_assoc_set "circuits" (`List [ circuit ]) contract
+  in
+  let circuit_field circuit name =
+    match circuit with
+    | `Assoc fields -> (
+        match List.assoc_opt name fields with
+        | Some value -> value
+        | None -> assert_failure ("freeze circuit lacks " ^ name))
+    | _ -> assert_failure "freeze circuit is not an object"
+  in
+  let validate circuit_name contract fixture =
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:circuit_name ~output_contract:contract
+      ~proof_output:(freeze_fixture_path fixture)
+      ~proof_output_file_failures:[]
+  in
+  (* returnValue/bytes (pure-hash real contract): 0x-prefixed uppercase
+     matches the lowercase digest; all-f differs. *)
+  let commit_contract = freeze_output_contract "pure_hash_commitment" in
+  let commit_circuit = only_circuit commit_contract in
+  let commit_return = circuit_field commit_circuit "returnValue" in
+  let commit_boundary =
+    match commit_return with
+    | `Assoc fields -> (
+        match List.assoc_opt "boundary" fields with
+        | Some (`Assoc _ as boundary) -> boundary
+        | _ -> assert_failure "freeze return lacks boundary")
+    | _ -> assert_failure "freeze return is not an object"
+  in
+  let commit_contract_with_expected =
+    with_circuit commit_contract
+      (freeze_assoc_set "returnValue"
+         (freeze_assoc_set "boundary"
+            (freeze_with_expected_digest ("bytes:" ^ secret_hex)
+               commit_boundary)
+            commit_return)
+         commit_circuit)
+  in
+  let equiv_json, equiv_failures =
+    validate "commit" commit_contract_with_expected
+      "proof.commit.equivalent-bytes.json"
+  in
+  assert_equal ~msg:"freeze equivalent bytes encoding matches" []
+    equiv_failures;
+  assert_contains "freeze equivalent bytes records matched status"
+    {|"semanticValueDigestMatchStatus": "matched"|}
+    (Yojson.Safe.pretty_to_string equiv_json);
+  let distinct_json, distinct_failures =
+    validate "commit" commit_contract_with_expected
+      "proof.commit.distinct-bytes.json"
+  in
+  assert_bool "freeze distinct bytes mismatch" (distinct_failures <> []);
+  assert_contains "freeze distinct bytes pins the mismatch code"
+    "official-proof-runner-output-semantic-value-mismatch:proof-output:returnValue:returnValue"
+    (String.concat "\n" distinct_failures);
+  assert_contains "freeze distinct bytes records mismatched status"
+    {|"semanticValueDigestMatchStatus": "mismatched"|}
+    (Yojson.Safe.pretty_to_string distinct_json);
+  (* ledgerWrite/uint (disclosed real contract): "007" matches uint:7. *)
+  let disclosed_contract =
+    freeze_output_contract "disclosed_scalar_ledger_write"
+  in
+  let disclosed_circuit = only_circuit disclosed_contract in
+  let disclosed_writes =
+    match circuit_field disclosed_circuit "ledgerWrites" with
+    | `List rows -> rows
+    | _ -> assert_failure "freeze ledgerWrites is not a list"
+  in
+  let disclosed_contract_with_expected =
+    with_circuit disclosed_contract
+      (freeze_assoc_set "ledgerWrites"
+         (`List
+            (List.map (freeze_with_expected_digest "uint:7") disclosed_writes))
+         disclosed_circuit)
+  in
+  let uint_equiv_json, uint_equiv_failures =
+    validate "set_counter" disclosed_contract_with_expected
+      "proof.set-counter.equivalent-uint.json"
+  in
+  assert_equal ~msg:"freeze leading-zero uint matches" [] uint_equiv_failures;
+  assert_contains "freeze leading-zero uint records matched status"
+    {|"semanticValueDigestMatchStatus": "matched"|}
+    (Yojson.Safe.pretty_to_string uint_equiv_json);
+  let uint_distinct_json, uint_distinct_failures =
+    validate "set_counter" disclosed_contract_with_expected
+      "proof.set-counter.distinct-uint.json"
+  in
+  assert_bool "freeze distinct uint mismatches" (uint_distinct_failures <> []);
+  assert_contains "freeze distinct uint pins the mismatch code"
+    "official-proof-runner-output-semantic-value-mismatch:proof-output:ledgerWrites:counter"
+    (String.concat "\n" uint_distinct_failures);
+  ignore uint_distinct_json;
+  (* returnValue/field (field real contract): "007" matches field:7. *)
+  let field_contract = freeze_output_contract "field_public_return" in
+  let field_circuit = only_circuit field_contract in
+  let field_return = circuit_field field_circuit "returnValue" in
+  let field_boundary =
+    match field_return with
+    | `Assoc fields -> (
+        match List.assoc_opt "boundary" fields with
+        | Some (`Assoc _ as boundary) -> boundary
+        | _ -> assert_failure "freeze field return lacks boundary")
+    | _ -> assert_failure "freeze field return is not an object"
+  in
+  let field_contract_with_expected =
+    with_circuit field_contract
+      (freeze_assoc_set "returnValue"
+         (freeze_assoc_set "boundary"
+            (freeze_with_expected_digest "field:7" field_boundary)
+            field_return)
+         field_circuit)
+  in
+  let field_equiv_json, field_equiv_failures =
+    validate "run" field_contract_with_expected
+      "proof.run.equivalent-field.json"
+  in
+  assert_equal ~msg:"freeze leading-zero field matches" []
+    field_equiv_failures;
+  assert_contains "freeze leading-zero field records matched status"
+    {|"semanticValueDigestMatchStatus": "matched"|}
+    (Yojson.Safe.pretty_to_string field_equiv_json);
+  (* mapLedgerWrites key+value (map real contract): 0X-prefixed uppercase
+     key and "005" value match; value 6 mismatches. *)
+  let map_contract = freeze_output_contract "map_insert_abi" in
+  let map_circuit = only_circuit map_contract in
+  let map_writes =
+    match circuit_field map_circuit "mapLedgerWrites" with
+    | `List rows -> rows
+    | _ -> assert_failure "freeze mapLedgerWrites is not a list"
+  in
+  let map_row_with_expected row =
+    let key_expected =
+      match row with
+      | `Assoc fields -> (
+          match List.assoc_opt "key" fields with
+          | Some (`Assoc _ as key) ->
+              freeze_with_expected_digest ("bytes:" ^ secret_hex) key
+          | _ -> assert_failure "freeze map row lacks key")
+      | _ -> assert_failure "freeze map row is not an object"
+    in
+    let value_expected =
+      match row with
+      | `Assoc fields -> (
+          match List.assoc_opt "value" fields with
+          | Some (`Assoc _ as value) ->
+              freeze_with_expected_digest "uint:5" value
+          | _ -> assert_failure "freeze map row lacks value")
+      | _ -> assert_failure "freeze map row is not an object"
+    in
+    row
+    |> freeze_assoc_set "key" key_expected
+    |> freeze_assoc_set "value" value_expected
+  in
+  let map_contract_with_expected =
+    with_circuit map_contract
+      (freeze_assoc_set "mapLedgerWrites"
+         (`List (List.map map_row_with_expected map_writes))
+         map_circuit)
+  in
+  let map_equiv_json, map_equiv_failures =
+    validate "update_balance" map_contract_with_expected
+      "proof.update-balance.equivalent-map.json"
+  in
+  assert_equal ~msg:"freeze equivalent map key/value match" []
+    map_equiv_failures;
+  let map_equiv_text = Yojson.Safe.pretty_to_string map_equiv_json in
+  assert_contains "freeze equivalent map key records matched status"
+    {|"keySemanticValueDigestMatchStatus": "matched"|} map_equiv_text;
+  assert_contains "freeze equivalent map value records matched status"
+    {|"valueSemanticValueDigestMatchStatus": "matched"|} map_equiv_text;
+  let map_distinct_json, map_distinct_failures =
+    validate "update_balance" map_contract_with_expected
+      "proof.update-balance.distinct-map.json"
+  in
+  assert_bool "freeze distinct map value mismatches"
+    (map_distinct_failures <> []);
+  assert_contains "freeze distinct map value pins the mismatch code"
+    "official-proof-runner-output-semantic-value-mismatch:proof-output:mapLedgerWrites:ledger-write-event:balances:1.value"
+    (String.concat "\n" map_distinct_failures);
+  ignore map_distinct_json;
+  (* Reordered map entries are the same normalized value (entries sort);
+     reordered vector elements are not (order is significant). *)
+  let balances_row =
+    match freeze_family_abi "map_insert_abi" with
+    | `Assoc _ as abi -> (
+        let proof_plan =
+          match Yojson.Safe.Util.member "proofPlan" abi with
+          | `Assoc _ as plan -> plan
+          | _ -> assert_failure "freeze ABI lacks proofPlan"
+        in
+        match Yojson.Safe.Util.member "circuits" proof_plan with
+        | `List [ circuit ] -> (
+            match
+              Yojson.Safe.Util.member "localProofOutputs" circuit
+              |> Yojson.Safe.Util.member "ledgerWrites"
+            with
+            | `List (row :: _) -> row
+            | _ -> assert_failure "freeze ABI lacks balances row")
+        | _ -> assert_failure "freeze ABI circuit shape")
+    | _ -> assert_failure "freeze ABI is not an object"
+  in
+  let map_entry key value =
+    `Assoc
+      [
+        ("key", `Assoc [ ("bytesHex", `String key) ]);
+        ("value", `Assoc [ ("integer", `String value) ]);
+      ]
+  in
+  let key_a =
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  in
+  let key_b =
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  in
+  let map_payload entries =
+    `Assoc [ ("mapEntries", `List entries) ]
+  in
+  let order_ab =
+    map_payload [ map_entry key_a "1"; map_entry key_b "2" ]
+  in
+  let order_ba =
+    map_payload [ map_entry key_b "2"; map_entry key_a "1" ]
+  in
+  let fingerprint_ab =
+    Cabol_midnight.Backend.replay_value_fingerprint balances_row order_ab
+  in
+  let fingerprint_ba =
+    Cabol_midnight.Backend.replay_value_fingerprint balances_row order_ba
+  in
+  assert_bool "freeze reordered map entries share a fingerprint"
+    (Option.is_some fingerprint_ab);
+  assert_equal ~msg:"freeze map entry order is insignificant" fingerprint_ab
+    fingerprint_ba;
+  let vector_boundary =
+    `Assoc
+      [
+        ("boundaryKind", `String "vector");
+        ("compactType", `String "Vector<Uint<64>>");
+        ("vectorElementType", `String "Uint<64>");
+      ]
+  in
+  let vector_payload elements =
+    `Assoc
+      [
+        ( "vectorElements",
+          `List
+            (List.map
+               (fun value -> `Assoc [ ("integer", `String value) ])
+               elements) );
+      ]
+  in
+  let vector_fp order =
+    Cabol_midnight.Backend.replay_value_fingerprint vector_boundary
+      (vector_payload order)
+  in
+  assert_bool "freeze vector fingerprints exist"
+    (Option.is_some (vector_fp [ "1"; "2" ]));
+  assert_bool "freeze vector element order is significant"
+    (vector_fp [ "1"; "2" ] <> vector_fp [ "2"; "1" ])
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -64518,6 +65055,10 @@ let midnight_replay_schema_freeze_tests =
     >:: test_midnight_replay_schema_freeze_contract;
     "MZK-J-01 digest binding completeness"
     >:: test_midnight_replay_schema_freeze_digest_binding;
+    "MZK-J-01 freeze fixtures resolve by machine phase/code"
+    >:: test_midnight_replay_schema_freeze_fixtures;
+    "MZK-J-01 semantic equality for proof outputs"
+    >:: test_midnight_replay_schema_freeze_semantic_equality;
   ]
 
 let suite =
