@@ -32,7 +32,10 @@ type batch_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
-  parallel : bool;         (* Run compilations in parallel *)
+  (* DEF-F-06 / decision D-4: the old `parallel` field is removed — the
+     --parallel flag was accepted but nothing ever read it (no reader of
+     batch_options.parallel existed), a dead promise. See the ROADMAP
+     deferred-todo entry before re-introducing real parallelism. *)
   midnight_backend : Cabol_midnight.Backend.backend_mode;
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
@@ -115,7 +118,6 @@ let parse_args () =
   let copy_dirs = ref [] in
   let validate = ref false in
   let verbose = ref false in
-  let parallel = ref false in
   let watch_dirs = ref [] in
   let output_dir = ref "" in
   let _input_pattern = ref "" in
@@ -188,8 +190,6 @@ let parse_args () =
      " Enable verbose output");
     ("--verbose", Arg.Set verbose,
      " Enable verbose output");
-    ("--parallel", Arg.Set parallel,
-     " Run batch compilations in parallel");
     ("--watch", Arg.String (fun s -> watch_dirs := s :: !watch_dirs),
      "DIR Watch directory for changes");
     ("--output-dir", Arg.String (fun s -> output_dir := s),
@@ -404,7 +404,6 @@ let parse_args () =
         copy_dirs = List.rev !copy_dirs;
         validate = !validate;
         verbose = !verbose;
-        parallel = !parallel;
         midnight_backend = !midnight_backend;
         midnight_managed_reference_root = !midnight_managed_reference_root;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;

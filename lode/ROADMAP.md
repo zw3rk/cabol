@@ -5012,6 +5012,15 @@ dependencies.
 
 ### Deferred todo list
 
+- **Batch `--parallel` (decision D-4, DEF-F-06).** Removed 2026-09-28:
+  the flag was accepted by the CLI but nothing ever read
+  `batch_options.parallel`, so `cabol batch --parallel` silently
+  promised concurrency it never delivered. Re-implement only as real
+  parallel batch compilation (worker pool over the discovered file
+  list, per-file exit-code honesty preserved, output-collision check
+  kept up front), and only with measured wall-clock value on this
+  host — the controller scheduling law (`dune build -j 1`, serialized
+  heavyweight gates) still governs when it may run.
 - **DAO treasury workflow follow-ups.** The current product slice
   connects treasury-withdrawal proposal creation, token-gated DRep
   voting, and proposal-coupled treasury execution, with a shell

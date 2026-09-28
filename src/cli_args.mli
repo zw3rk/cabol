@@ -32,7 +32,8 @@ type batch_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
-  parallel : bool;         (* Run compilations in parallel *)
+  (* DEF-F-06 / decision D-4: the unimplemented `parallel` field is
+     removed; --parallel is no longer accepted. *)
   midnight_backend : Cabol_midnight.Backend.backend_mode;
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
