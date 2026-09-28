@@ -229,6 +229,55 @@ let test_i05_distinct_case_literals_still_check _ =
   | Ok _ -> ()
   | Error e -> assert_failure (Basic_check.error_to_string e)
 
+(* ------------------------------------------------------------------ *)
+(* DEF-I-07 — the retired legacy line parser (still exposed via
+   Adabasic.Surface): parse_accept_or_reject matched any word starting
+   with "REJECT" (so REJECTION parsed as Reject "ION"), and the FOR
+   RESIDUAL / FOR EACH RESIDUAL threshold parsers dropped every token
+   after the threshold. REJECT is now whole-token and the threshold must
+   be the final token. *)
+
+let test_i07_rejection_is_not_reject _ =
+  match Surface.parse_accept_or_reject ~line_no:1 "REJECTION" with
+  | Error _ -> ()
+  | Ok (Reject msg) ->
+      assert_failure
+        (Printf.sprintf "REJECTION must not parse as REJECT (got message %S)"
+           msg)
+  | Ok _ -> assert_failure "REJECTION must not parse as a statement"
+
+let test_i07_reject_still_parses_with_message _ =
+  match Surface.parse_accept_or_reject ~line_no:1 "REJECT later" with
+  | Ok (Reject msg) -> assert_equal "later" msg ~printer:(fun s -> s)
+  | Ok _ -> assert_failure "REJECT later did not parse as a REJECT"
+  | Error e -> assert_failure e.Surface.message
+
+let test_i07_bare_reject_still_parses _ =
+  match Surface.parse_accept_or_reject ~line_no:1 "REJECT" with
+  | Ok (Reject msg) -> assert_equal "reject" msg ~printer:(fun s -> s)
+  | Ok _ -> assert_failure "bare REJECT did not parse as a REJECT"
+  | Error e -> assert_failure e.Surface.message
+
+let test_i07_for_residual_trailing_tokens_refused _ =
+  match Surface.parse_residual_for "FOR RESIDUAL i = 1 TO 10 >= 5 extra" with
+  | Error _ -> ()
+  | Ok _ -> assert_failure "tokens after the threshold must be refused"
+
+let test_i07_map_for_trailing_tokens_refused _ =
+  match Surface.parse_residual_map_for "FOR EACH RESIDUAL v IN m >= 100 junk" with
+  | Error _ -> ()
+  | Ok _ -> assert_failure "tokens after the threshold must be refused"
+
+let test_i07_clean_for_residual_still_parses _ =
+  match Surface.parse_residual_for "FOR RESIDUAL i = 1 TO 10 >= 5" with
+  | Ok _ -> ()
+  | Error e -> assert_failure e
+
+let test_i07_clean_map_for_still_parses _ =
+  match Surface.parse_residual_map_for "FOR EACH RESIDUAL v IN m >= 100" with
+  | Ok _ -> ()
+  | Error e -> assert_failure e
+
 let suite =
   "woi_remediation"
   >::: [ "DEF-I-01: typo'd REMQIRE is a located error, not a dropped line"
@@ -254,6 +303,20 @@ let suite =
          "DEF-I-05: duplicate CASE literal is refused (ABAS-E2252)"
          >:: test_i05_duplicate_case_literal_is_an_error;
          "DEF-I-05: distinct CASE literals still check"
-         >:: test_i05_distinct_case_literals_still_check ]
+         >:: test_i05_distinct_case_literals_still_check;
+         "DEF-I-07: REJECTION is not REJECT"
+         >:: test_i07_rejection_is_not_reject;
+         "DEF-I-07: REJECT <msg> still parses"
+         >:: test_i07_reject_still_parses_with_message;
+         "DEF-I-07: bare REJECT still parses"
+         >:: test_i07_bare_reject_still_parses;
+         "DEF-I-07: FOR RESIDUAL trailing tokens refused"
+         >:: test_i07_for_residual_trailing_tokens_refused;
+         "DEF-I-07: FOR EACH RESIDUAL (map) trailing tokens refused"
+         >:: test_i07_map_for_trailing_tokens_refused;
+         "DEF-I-07: clean FOR RESIDUAL still parses"
+         >:: test_i07_clean_for_residual_still_parses;
+         "DEF-I-07: clean FOR EACH RESIDUAL (map) still parses"
+         >:: test_i07_clean_map_for_still_parses ]
 
 let () = run_test_tt_main suite
