@@ -878,6 +878,24 @@ let find_condition conditions name =
 
 let expression source compact = { source; compact }
 
+(* DEF-E-26: one escaper for Compact string-literal bodies. OCaml's
+   String.escaped emits \ddd decimal and other escapes the Compact grammar
+   does not define; Compact literals only need backslash, quote and control
+   / non-ASCII bytes (hex) escaped. *)
+let compact_string_escaped text =
+  let buf = Buffer.create (String.length text) in
+  String.iter
+    (fun ch ->
+      let code = Char.code ch in
+      if code < 32 || code > 126 then Buffer.add_string buf (Printf.sprintf "\\x%02x" code)
+      else
+        match ch with
+        | '\\' -> Buffer.add_string buf "\\\\"
+        | '"' -> Buffer.add_string buf "\\\""
+        | ch -> Buffer.add_char buf ch)
+    text;
+  Buffer.contents buf
+
 let literal_to_compact ?expected_type lit =
   match expected_type with
   | Some typ when String.length typ >= 5 && String.sub typ 0 5 = "Bytes" ->
@@ -887,8 +905,8 @@ let literal_to_compact ?expected_type lit =
            let close_idx = String.index typ '>' in
            String.sub typ (open_idx + 1) (close_idx - open_idx - 1)
          with _ -> "32")
-        (String.escaped lit)
-  | _ -> Printf.sprintf "\"%s\"" (String.escaped lit)
+        (compact_string_escaped lit)
+  | _ -> Printf.sprintf "\"%s\"" (compact_string_escaped lit)
 
 let integer_literal_from_string s =
   try Some (int_of_string s) with _ -> None

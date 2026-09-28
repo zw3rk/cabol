@@ -60,7 +60,9 @@ let rhs_for_target (ir : t) target source =
               Printf.sprintf "pad(%s, \"\")" width
           | _, compact -> (
               match quoted_string_payload compact with
-              | Some payload -> Printf.sprintf "pad(%s, \"%s\")" width payload
+              | Some payload ->
+                  Printf.sprintf "pad(%s, \"%s\")" width
+                    (compact_string_escaped payload)
               | None -> source.compact)))
   | None -> source.compact
 
@@ -431,7 +433,9 @@ and render_statement ir env depth stmt =
         ^ line depth (Printf.sprintf "if (%s) {" condition.compact)
         ^ then_text ^ else_text ^ line depth "}"
     | Reject { code; reason; _ } ->
-        let msg = render_reject_message code reason |> String.escaped in
+        let msg =
+          render_reject_message code reason |> compact_string_escaped
+        in
         line depth (Printf.sprintf "assert(false, \"%s\");" msg)
     | HostCall { compact_target; args; returning; _ } ->
         let defaults =

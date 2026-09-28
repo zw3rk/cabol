@@ -63944,6 +63944,69 @@ END CONTRACT BOUNDARY-WITNESS-ELIGIBLE.
            reasons))
     body
 
+(* DEF-E-26: Compact string emission used OCaml String.escaped (\ddd,
+   \xHH, ...) and spliced quoted payloads raw, so literals containing
+   quotes/backslashes produced malformed Compact and reject messages used
+   escapes the Compact grammar does not define. One shared Compact escaper
+   (backslash, quote, control/non-ASCII as hex) now serves all three
+   sites. *)
+let test_defect_e26_compact_string_escaping _ =
+  let literal =
+    Cabol_midnight.Midnight_ir.literal_to_compact ~expected_type:"Bytes<4>"
+      {|a"b|}
+  in
+  assert_equal ~msg:"E-26 embedded quote is escaped once in pad payload"
+    {|pad(4, "a\"b")|} literal;
+  let backslash =
+    Cabol_midnight.Midnight_ir.literal_to_compact {|x\y|}
+  in
+  assert_equal ~msg:"E-26 backslash is escaped in plain string literal"
+    {|"x\\y"|} backslash;
+  let high_byte =
+    Cabol_midnight.Midnight_ir.compact_string_escaped
+      (String.init 3 (fun i -> Char.chr (65 + i)))
+  in
+  assert_equal ~msg:"E-26 printable ASCII passes through" "ABC" high_byte;
+  assert_equal ~msg:"E-26 non-ASCII byte becomes hex escape" {|\xe9|}
+    (Cabol_midnight.Midnight_ir.compact_string_escaped
+       (String.make 1 (Char.chr 233)));
+  (* End to end: a doubled-quote COBOL literal reaches the Compact circuit
+     with exactly one level of escaping, not spliced raw. *)
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ESCAPE-COMPACT-LITERAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 MSG PIC X(8) VALUE "A\"B".
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE "x\\y" TO MSG.
+    REJECT-TRANSACTION
+        BECAUSE "SAY \"HI\""
+        CODE "ESC-001".
+    EXIT-CIRCUIT.
+
+END CONTRACT ESCAPE-COMPACT-LITERAL.
+|}
+  in
+  let program = parse_source ~filename:"escape_compact_literal.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "E-26 VALUE literal keeps quote escaped in pad payload"
+    {|pad(8, "A\"B")|} compact;
+  assert_contains "E-26 MOVE literal backslash is re-escaped for Compact"
+    {|pad(8, "x\\y")|} compact;
+  assert_contains "E-26 reject message keeps quote escaped"
+    {|assert(false, "ESC-001: SAY \"HI\"");|} compact
+
 let defect_remediation_e2_tests =
   [
     "E-23 retry pass does not re-emit producers"
@@ -63977,6 +64040,8 @@ let defect_remediation_e2_tests =
     >:: test_defect_e24_render_forwards_source_raw_artifact;
     "E-25 witness reads are direct eligible"
     >:: test_defect_e25_witness_reads_are_direct_eligible;
+    "E-26 compact string escaping"
+    >:: test_defect_e26_compact_string_escaping;
   ]
 
 let suite =

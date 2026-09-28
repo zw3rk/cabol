@@ -273,6 +273,9 @@ val declaration_is_occurs : declaration -> bool
 val find_condition :
   condition_binding list -> String.t -> condition_binding option
 val expression : string -> string -> expression
+(* DEF-E-26: escape a body for a Compact double-quoted string literal
+   (backslash, quote, control and non-ASCII bytes as hex). *)
+val compact_string_escaped : string -> string
 val literal_to_compact : ?expected_type:string -> string -> string
 val integer_literal_from_string : string -> int option
 val normalized_intrinsic_name : string -> string
