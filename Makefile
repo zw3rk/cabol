@@ -245,6 +245,11 @@ test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe
 	@bash scripts/test/midnight_unlowered_guard.sh
 
+.PHONY: test-midnight-cli-tokens
+test-midnight-cli-tokens: ## Assert midnight CLI failure pre-checks exit 1 with stable machine tokens (MZK-N G1)
+	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe
+	@bash scripts/test/midnight_cli_machine_tokens.sh
+
 test-property-midnight: ## Run Midnight artifact/privacy property checks and retain replay files
 	@echo "Running Midnight property profile..."
 	@echo "Writing replay artifacts to $(PROPERTY_REPLAY_DIR)"
