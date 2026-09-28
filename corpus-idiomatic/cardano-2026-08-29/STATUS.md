@@ -134,6 +134,21 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   ABI (all Constr 0), CU-213 karda `==` -> `=`, Adabasic DIM type tokens fixed (CU-016/050).
 - Next: r2 re-reviews of the 24 revised cells + CU-108 pascard dossier completion, on GLM-5.3.
 
+## Stage 4 — W3 wave (T-19..T-22) — COMPLETE 2026-09-28
+
+- Reviews: r1 96 ACCEPT / 24 REVISE / 0 REJECT (29 cells Kimi K3 before allowance exhaustion,
+  91 GLM-5.3 per the 4th substitution); revise r1 24/24 lanes applied every correction; r2 FINAL
+  24 ACCEPT / 1 REVISE / 0 REJECT over 25 targets (24 revised + CU-108 pascard r1-dossier
+  completion). The single r2 REVISE (CU-050 cabol, revision-introduced column-8 comment
+  indicators) was the L-5 escalation: controller applied the prescribed 15-line fix, focused
+  GLM-5.3 confirmation ACCEPTed with deterministic evidence (dossier reviews/w3-r2-confirmation/).
+- T-22-style wave gate PASSED (2026-09-28): 120/120 rows — sha256 digests match current bytes,
+  parse exits reproduce (96 route-prelock + 24 parsed-clean... final: 85 accepted-pending-route
+  + 35 accepted), reconciliation clean; 9 pascard coverage lanes backfilled from artifact
+  headers (deep-banner lint backfill gap, same genus as purpose_header).
+- Campaign after W3: 410/410 artifacts accepted or accepted-pending-route across 82 units.
+  Next per the plan ladder: W4 (AMM/lending) selection then authoring on the user's go.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
