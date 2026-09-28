@@ -394,6 +394,11 @@ let format_error (err : parse_error) : string =
 
 (** Print error to stderr *)
 let print_error (err : parse_error) : unit =
+  (match err.diagnostic_code with
+   | Some code ->
+       Printf.eprintf "error: [%s] %s:%d:%d\n%!" code err.filename err.line
+         err.column
+   | None -> ());
   let error_info =
     Error_report.
       {

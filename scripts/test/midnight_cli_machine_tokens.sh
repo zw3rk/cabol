@@ -10,7 +10,7 @@ failures=0
 fail() { echo "GUARD-FAIL: $*" >&2; failures=$((failures + 1)); }
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
-cabol="$repo_root/_build_midnight/default/src/cabol.exe"
+cabol="${CABOL_BIN:-$repo_root/_build_midnight/default/src/cabol.exe}"
 midnight_src="examples/midnight/privacy_bulletin_board.cabol"
 uplc_src="examples/defi-staking-example.cabol"
 
@@ -70,9 +70,22 @@ else
   fail "leg4 baseline midnight compile failed (exit $?)"
 fi
 
+# Leg 5 (G2): a parse error must fail exit 1 and carry a bracketed
+# diagnostic-code token with file:line:col on stderr.
+printf 'IDENTIFICATION DIVISION.\nCONTRACT-ID. Broken.\nPROCEDURE DIVISION.\nENTRY "main" USING (PUBLIC X).\n    GOBACK RETURNING NO-SUCH-THING.\n' \
+  >"$work/broken.cabol"
+if "$cabol" compile "$work/broken.cabol" >"$work/l5.out" 2>"$work/l5.err"; then
+  fail "leg5 parse error exited 0 (want exit 1)"
+else
+  ec=$?
+  [ "$ec" -eq 1 ] || fail "leg5 exit $ec (want 1)"
+  grep -qE 'error: \[[A-Z0-9-]+\] .+:[0-9]+:[0-9]+' "$work/l5.err" \
+    || fail "leg5 missing bracketed diagnostic-code token with location"
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "GUARD RESULT: FAIL ($failures failures)" >&2
   exit 1
 fi
-echo "GUARD RESULT: PASS (4 legs: OUTPUT-001, SERIALIZER-PIN-001, SUMMARY-001, diagnostic tokens)"
+echo "GUARD RESULT: PASS (5 legs: OUTPUT-001, SERIALIZER-PIN-001, SUMMARY-001, diagnostic tokens, parse-error code token)"
 exit 0
