@@ -1492,9 +1492,33 @@ mirrors them into the design doc.
   `implementer/midnight-r6/REPORT.md`.
 
 Open after R6: **MZK-Q** (CLI summaries + LSP preview navigation — S6 §4,
-still open), S2/S3 loop-temp feature round (designed, not a gap), P1/P2
+still open), S2/S3 loop-temp feature round (designed, not a gap — **closed
+by R7 below**), P1/P2
 property-harness work, and the S7 comparison-fixture row (external
 toolchain dependency).
+
+- **R7 — S2/S3 loop-temp/inspect-temp wiring (MZK-O feature round)**:
+  commits `07a04f04f` (LoopTemp registration in midnight_ir), `c52a8ff59`
+  (plan/emit wiring), `82bcd93a7` (S3 trigger probes), `9c9dd08d2`
+  (inventory flip), `15fde4ba0` (12 tests + 5 `golden:r7_*` projection
+  families), `04dc10580` + `aa3b2111e` (lifecycle group-index drift
+  fixes), `3fcf7f43f` (pre-R7 deferral pins retargeted to the dyn-if
+  witness + positive until leg). **S2 perform temps and S3 inspect temps
+  IMPLEMENTED** end-to-end (plan declares registered temps with a per-IR
+  tables cache; emit indexes wire/instruction tables and memoizes
+  dependency walks — the naive paths were quadratic/cubic, dynamic
+  VARYING previously never finished, now exit 0 ~108s). S3's R3
+  "untriggerable" verdict explained: dynamic-needle INSPECT only
+  synthesizes temps above 8 scan positions; R3 probes stayed ≤4. **S2
+  `__dynamic_*_condition_*` stays DEFER-NAMED** (controller-authorized
+  split): parenthesized-atom operand parsing (classifier fix verified
+  then reverted — the paren shape is pinned by the Compact reference
+  path) stacked on IrSource retry-loop convergence (~6 instructions
+  drained per pass over ~8600 ≈ 19 min; needs topological/worklist
+  lowering — architecture follow-up, controller-owned). Gate: 698
+  tests, 697 pass, 0 errors, 0 failures, 1 INCONCLUSIVE (group-27
+  lifecycle 600s timeout; controller solo rerun per convention).
+  Report: `implementer/midnight-r7/REPORT.md`.
 
 ### Open-Only Step-by-Step TODO
 

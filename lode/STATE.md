@@ -188,10 +188,15 @@ evidence. **S7 does NOT close while `g-comparison-fixtures` is BLOCKED**
   `disclosed_scalar_ledger_write`, `field_public_return`,
   `ledger_group_leaf_read`, `ledger_read_abi`, `map_insert_abi`,
   `privacy_bulletin_board`, `pure_hash_commitment`, `scalar_public_return`,
-  `vector_boundary`. Blocked: map-lookup-selected-value membership (MZK-K
+  `vector_boundary`. R7 loop-temp families (2026-09-29):
+  `r7_dyn_if_defer` (named deferral witness), `r7_dyn_until`,
+  `r7_dyn_varying`, `r7_inspect_replacing`, `r7_inspect_tally`.
+  Blocked: map-lookup-selected-value membership (MZK-K
   ABSENT), map read-modify output promotion
   (`blocked-map-output-semantics-not-lowered`). Deferred: S5-undeclared
-  `LENGTH OF` (DEFER-NAMED).
+  `LENGTH OF` (DEFER-NAMED); S2 `__dynamic_*_condition_*` subshape
+  (parenthesized-atom + IrSource retry-loop convergence — needs
+  topological lowering, controller-owned follow-up).
 - **Commands:** `cabol compile [--midnight-summary-json] FILE`
   (`COMPILER-TARGET MIDNIGHT-ZKIR-V1`); `cabol replay [--replay-json] PATH`
   (invalid-profile / proof-runner / direct-comparison artifacts).
@@ -220,8 +225,9 @@ evidence. **S7 does NOT close while `g-comparison-fixtures` is BLOCKED**
 - **Verification commands:** `dune build --build-dir=_build_midnight -j 1
   test/test_midnight.exe src/cabol.exe`;
   `_build_midnight/default/test/test_midnight.exe` (sequential OUnit; the
-  lifecycle group needs ~1300s, no shorter timeout — matrix string says
-  group-22, renumbered group 26 at R6); `bash
+  lifecycle group needs ~1300s, no shorter timeout — positional group
+  index: 22 at R5, 26 at R6, 27 at R7; matrix string tracks the current
+  index, name-based reference is a follow-up); `bash
   scripts/test/midnight_unlowered_guard.sh`;
   `_build_midnight/default/src/cabol.exe replay
   test/golden/midnight/mzk_p_replay/<family>.json`;

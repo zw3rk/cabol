@@ -328,6 +328,33 @@ Ordered by dependency and evidence risk:
    same-named draft WO file in that directory was never dispatched and is
    annotated SUPERSEDED; the live dispatch governed. CI wiring of the
    guard script deferred to closeout (suite pin already enforces it).
+
+   **2026-09-29 progress (S2/S3 WIRED — MZK-O R7 feature round):** the
+   designed temp-wiring round landed across 8 commits (`07a04f04f`,
+   `c52a8ff59`, `82bcd93a7`, `9c9dd08d2`, `15fde4ba0`, `04dc10580`,
+   `3fcf7f43f`, `aa3b2111e`). **S2 perform temps IMPLEMENTED:** synthetic
+   temps registered with exact Compact types (`LoopTemp` kind,
+   `env.loop_temps`, additive `ir.synthetic_values`); plan declares them
+   (per-IR tables cache — rebuild-per-lookup was quadratic); emit
+   indexes wire/instruction tables + memoizes dependency walks (was
+   cubic — dynamic VARYING never finished, now exit 0 ~108s).
+   `r7_dyn_until` / `r7_dyn_varying` lower end-to-end (blocked=[],
+   zero codes). **S3 inspect temps IMPLEMENTED:** trigger found
+   (dynamic-needle INSPECT with scan positions > 8; R3 probes stayed
+   ≤4); `r7_inspect_tally` (12 count temps) / `r7_inspect_replacing`
+   (12 repl temps, exact descending widths) lower clean. **S2
+   `__dynamic_*_condition_*` subshape stays DEFER-NAMED** (controller-
+   authorized split): two stacked root causes profiled —
+   parenthesized-atom operands (classifier fix verified then reverted,
+   producer shape is Compact-pinned) and IrSource retry-loop
+   convergence (~6 instructions drained/pass over ~8600 ≈ 19 min;
+   needs topological/worklist lowering — architecture follow-up,
+   controller-owned). Inventory: 2 `Implemented` rows added, dyn-if
+   row narrowed with split evidence; 5 `golden:r7_*` projection
+   families; guard PASS (39 sources). Full gate: **698 tests, 697
+   pass, 0 errors, 0 failures, 1 INCONCLUSIVE** (group-27 lifecycle
+   600s timeout; controller solo rerun per convention). Report:
+   `implementer/midnight-r7/REPORT.md`.
 3. **MZK-P:** broaden generated property replay — ABI-driven value/output
    generation, broader map read-modify scenarios, standalone replay, shrink
    integration.
