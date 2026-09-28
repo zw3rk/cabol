@@ -66545,6 +66545,230 @@ let test_midnight_mzk_n_comparison_terminal_states _ =
         [] rows)
     quiet
 
+
+let test_midnight_mzk_n_runner_output_shapes _ =
+  let key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let digest_algorithm =
+    Cabol_midnight.Backend.semantic_value_digest_algorithm
+  in
+  let uint7_digest = Cabol_midnight.Backend.semantic_value_digest "uint:7" in
+  let uint_boundary ?digest compact_name =
+    `Assoc
+      ([
+         ("compactName", `String compact_name);
+         ("boundaryKind", `String "uint");
+         ("compactType", `String "Uint<64>");
+       ]
+      @
+      match digest with
+      | None -> []
+      | Some expected ->
+          [
+            ("expectedSemanticValueDigest", `String expected);
+            ("expectedSemanticValueDigestAlgorithm", `String digest_algorithm);
+          ])
+  in
+  let key_boundary =
+    `Assoc
+      [
+        ("compactName", `String "account_key");
+        ("boundaryKind", `String "bytes");
+        ("compactType", `String "Bytes<32>");
+        ("exactByteLength", `Int 32);
+      ]
+  in
+  let value_boundary = uint_boundary "new_balance" in
+  let map_write event_id =
+    `Assoc
+      [
+        ("writeEventId", `String event_id);
+        ("compactName", `String "balances");
+        ("mapName", `String "balances");
+        ("key", key_boundary);
+        ("value", value_boundary);
+      ]
+  in
+  let circuit_row ~name ~ledger_writes ~map_writes ~return_present ~return_value
+      =
+    `Assoc
+      [
+        ("compactName", `String name);
+        ("ledgerWrites", `List ledger_writes);
+        ("mapLedgerWrites", `List map_writes);
+        ("duplicateLedgerWriteTargets", `List []);
+        ("returnValuePresent", `Bool return_present);
+        ("returnValue", return_value);
+      ]
+  in
+  let ledger_contract =
+    `Assoc
+      [
+        ( "circuits",
+          `List
+            [
+              circuit_row ~name:"commit"
+                ~ledger_writes:[ uint_boundary ~digest:uint7_digest "current_value" ]
+                ~map_writes:[] ~return_present:false ~return_value:`Null;
+            ] );
+      ]
+  in
+  let map_contract =
+    `Assoc
+      [
+        ( "circuits",
+          `List
+            [
+              circuit_row ~name:"set_balance" ~ledger_writes:[]
+                ~map_writes:[ map_write "ledger-write-event:balances:1" ]
+                ~return_present:false ~return_value:`Null;
+            ] );
+      ]
+  in
+  let return_contract =
+    `Assoc
+      [
+        ( "circuits",
+          `List
+            [
+              circuit_row ~name:"commit" ~ledger_writes:[] ~map_writes:[]
+                ~return_present:true
+                ~return_value:(uint_boundary "return_value");
+            ] );
+      ]
+  in
+  (* Unfingerprinted boundary kind: passes value validation (fallthrough [])
+     but yields no semantic fingerprint, so the observed digest is
+     unavailable. *)
+  let unfingerprinted_contract =
+    `Assoc
+      [
+        ( "circuits",
+          `List
+            [
+              circuit_row ~name:"commit"
+                ~ledger_writes:
+                  [
+                    `Assoc
+                      [
+                        ("compactName", `String "current_value");
+                        ("boundaryKind", `String "data");
+                        ("compactType", `String "Data");
+                        ("expectedSemanticValueDigest", `String uint7_digest);
+                        ( "expectedSemanticValueDigestAlgorithm",
+                          `String digest_algorithm );
+                      ];
+                  ]
+                ~map_writes:[] ~return_present:false ~return_value:`Null;
+            ] );
+      ]
+  in
+  let validate label ~circuit ~contract proof_output_text =
+    let dir = make_temp_dir ("cabol_midnight_mzk_n_runner_" ^ label) in
+    let proof_output = Filename.concat dir (circuit ^ ".proof.json") in
+    write_text_file proof_output proof_output_text;
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:circuit ~output_contract:contract ~proof_output
+      ~proof_output_file_failures:[]
+  in
+  let assert_schema_invalid label code json =
+    assert_json_string_path (label ^ " status") [ "status" ]
+      "proof-output-schema-invalid" json;
+    assert_json_string_list_contains_path
+      (label ^ " failure")
+      [ "failures" ] code json
+  in
+  (* ledger-writes-missing: contract expects rows, output omits the section. *)
+  let missing_json, _ =
+    validate "ledger_missing" ~circuit:"commit" ~contract:ledger_contract
+      {|{"circuit":"commit","proof":"fake-proof"}|}
+  in
+  assert_schema_invalid "ledger-writes-missing"
+    "official-proof-runner-output-ledger-writes-missing:proof-output:ledgerWrites"
+    missing_json;
+  (* ledger-writes-not-array. *)
+  let not_array_json, _ =
+    validate "ledger_not_array" ~circuit:"commit" ~contract:ledger_contract
+      {|{"circuit":"commit","proof":"fake-proof","ledgerWrites":"nope"}|}
+  in
+  assert_schema_invalid "ledger-writes-not-array"
+    "official-proof-runner-output-ledger-writes-not-array:proof-output:ledgerWrites"
+    not_array_json;
+  (* map-ledger-writes-not-array. *)
+  let map_not_array_json, _ =
+    validate "map_not_array" ~circuit:"set_balance" ~contract:map_contract
+      {|{"circuit":"set_balance","proof":"fake-proof","mapLedgerWrites":42}|}
+  in
+  assert_schema_invalid "map-ledger-writes-not-array"
+    "official-proof-runner-output-map-ledger-writes-not-array:proof-output:mapLedgerWrites"
+    map_not_array_json;
+  (* missing-map-key: output row carries value but a null key. *)
+  let missing_key_json, _ =
+    validate "map_missing_key" ~circuit:"set_balance" ~contract:map_contract
+      {|{"circuit":"set_balance","proof":"fake-proof","mapLedgerWrites":[{"writeEventId":"ledger-write-event:balances:1","compactName":"balances","key":null,"value":{"integer":"7"}}]}|}
+  in
+  assert_schema_invalid "missing-map-key"
+    "official-proof-runner-output-missing-map-key:proof-output:mapLedgerWrites:ledger-write-event:balances:1.key"
+    missing_key_json;
+  (* missing-map-value: output row carries key but no value. *)
+  let missing_value_json, _ =
+    validate "map_missing_value" ~circuit:"set_balance" ~contract:map_contract
+      (Printf.sprintf
+         {|{"circuit":"set_balance","proof":"fake-proof","mapLedgerWrites":[{"writeEventId":"ledger-write-event:balances:1","compactName":"balances","key":{"bytesHex":"%s"}}]}|}
+         key_hex)
+  in
+  assert_schema_invalid "missing-map-value"
+    "official-proof-runner-output-missing-map-value:proof-output:mapLedgerWrites:ledger-write-event:balances:1.value"
+    missing_value_json;
+  (* missing-map-ledger-write: expected event absent from outputs. *)
+  let missing_write_json, _ =
+    validate "map_missing_write" ~circuit:"set_balance" ~contract:map_contract
+      (Printf.sprintf
+         {|{"circuit":"set_balance","proof":"fake-proof","mapLedgerWrites":[{"writeEventId":"ledger-write-event:balances:2","compactName":"balances","key":{"bytesHex":"%s"},"value":{"integer":"9"}}]}|}
+         key_hex)
+  in
+  assert_schema_invalid "missing-map-ledger-write"
+    "official-proof-runner-output-missing-map-ledger-write:proof-output:mapLedgerWrites:ledger-write-event:balances:1"
+    missing_write_json;
+  (* return-value-not-object: expected boundary, scalar observed. *)
+  let return_scalar_json, _ =
+    validate "return_scalar" ~circuit:"commit" ~contract:return_contract
+      {|{"circuit":"commit","proof":"fake-proof","returnValue":"scalar"}|}
+  in
+  assert_schema_invalid "return-value-not-object"
+    "official-proof-runner-output-return-value-not-object:proof-output:returnValue:returnValue"
+    return_scalar_json;
+  (* row-missing-write-event-id: map row without an event id. *)
+  let missing_event_json, _ =
+    validate "map_missing_event" ~circuit:"set_balance" ~contract:map_contract
+      (Printf.sprintf
+         {|{"circuit":"set_balance","proof":"fake-proof","mapLedgerWrites":[{"compactName":"balances","key":{"bytesHex":"%s"},"value":{"integer":"7"}}]}|}
+         key_hex)
+  in
+  assert_schema_invalid "row-missing-write-event-id"
+    "official-proof-runner-output-row-missing-write-event-id:proof-output:mapLedgerWrites:balances"
+    missing_event_json;
+  (* row-invalid-write-event-id: blank event id. *)
+  let invalid_event_json, _ =
+    validate "map_invalid_event" ~circuit:"set_balance" ~contract:map_contract
+      (Printf.sprintf
+         {|{"circuit":"set_balance","proof":"fake-proof","mapLedgerWrites":[{"writeEventId":"  ","compactName":"balances","key":{"bytesHex":"%s"},"value":{"integer":"7"}}]}|}
+         key_hex)
+  in
+  assert_schema_invalid "row-invalid-write-event-id"
+    "official-proof-runner-output-row-invalid-write-event-id:proof-output:mapLedgerWrites:balances"
+    invalid_event_json;
+  (* semantic-value-digest-unavailable: expected digest, unfingerprinted kind. *)
+  let unavailable_json, _ =
+    validate "digest_unavailable" ~circuit:"commit"
+      ~contract:unfingerprinted_contract
+      {|{"circuit":"commit","proof":"fake-proof","ledgerWrites":[{"compactName":"current_value","value":{"dataHex":"00"}}]}|}
+  in
+  assert_schema_invalid "semantic-value-digest-unavailable"
+    "official-proof-runner-output-semantic-value-digest-unavailable:proof-output:ledgerWrites:current_value"
+    unavailable_json
+
 let midnight_mzk_n_machine_schema_tests =
   [
     "MZK-N diagnostics machine rows by JSON path"
@@ -67753,6 +67977,229 @@ let test_midnight_mzk_n_promotion_failures _ =
     "promotion-failed"
     "official-irsource-promotion-destination-exists"
 
+
+let test_midnight_mzk_n_runner_lifecycle _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. VECTOR-REPLAY-VALIDATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-LENGTH PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS.
+    COMPUTE OUT-LENGTH = LENGTH OF ALLOWED-KEYS.
+    GOBACK RETURNING OUT-LENGTH.
+
+END CONTRACT VECTOR-REPLAY-VALIDATION.
+|}
+  in
+  let program = parse_source ~filename:"vector_replay.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+    |> Yojson.Safe.from_string
+  in
+  let succeeded_lifecycle
+      : Cabol_midnight.Backend.official_proof_tool_lifecycle_result =
+    {
+      proof_lifecycle_status = "test-succeeded";
+      proof_lifecycle_contract_status = "test-contract";
+      proof_lifecycle_generation_strategy = "test-strategy";
+      proof_lifecycle_version_probe_status = "test-probe";
+      proof_lifecycle_invocation_status = "test-invoked";
+      proof_lifecycle_artifact_validation_status = "test-validated";
+      proof_lifecycle_tool_version = Some "test-1.0";
+      proof_lifecycle_invoked = true;
+      proof_lifecycle_succeeded = true;
+      proof_lifecycle_generated_paths = [];
+      proof_lifecycle_trusted_paths = [];
+      proof_lifecycle_failures = [];
+      proof_lifecycle_json = `Assoc [];
+    }
+  in
+  let assert_runner_failure label ~status ~failure result =
+    assert_equal ~msg:(label ^ " status") status
+      result.Cabol_midnight.Backend.proof_runner_status;
+    assert_json_string_path (label ^ " json status") [ "status" ] status
+      result.Cabol_midnight.Backend.proof_runner_json;
+    assert_json_string_list_contains_path
+      (label ^ " json failure")
+      [ "failures" ] failure
+      result.Cabol_midnight.Backend.proof_runner_json;
+    assert_bool
+      (label ^ " records failure")
+      (List.mem failure result.Cabol_midnight.Backend.proof_runner_failures)
+  in
+  (* proof-artifacts-not-ready: no lifecycle result. *)
+  let not_ready_dir = make_temp_dir "cabol_midnight_mzk_n_runner_not_ready" in
+  let not_ready_config =
+    Cabol_midnight.Backend.make_official_proof_runner_config
+      ~contract_pin:(verified_official_proof_runner_pin ()) ()
+  in
+  let not_ready =
+    Cabol_midnight.Backend.official_proof_runner_contract_result
+      ~requested_official:true ~output_dir:not_ready_dir
+      ~official_proof_runner_config:not_ready_config
+      ~official_proof_tool_lifecycle:None ~midnight_abi ()
+  in
+  assert_runner_failure "proof-artifacts-not-ready"
+    ~status:"blocked-before-proof-artifacts"
+    ~failure:"official-proof-runner-proof-artifacts-not-ready" not_ready;
+  (* unavailable: configured command missing on disk. *)
+  let unavailable_dir =
+    make_temp_dir "cabol_midnight_mzk_n_runner_unavailable"
+  in
+  let unavailable_config =
+    Cabol_midnight.Backend.make_official_proof_runner_config
+      ~command:"/nonexistent-mzk-n-proof-runner"
+      ~contract_pin:(verified_official_proof_runner_pin ()) ()
+  in
+  let unavailable =
+    Cabol_midnight.Backend.official_proof_runner_contract_result
+      ~requested_official:true ~output_dir:unavailable_dir
+      ~official_proof_runner_config:unavailable_config
+      ~official_proof_tool_lifecycle:(Some succeeded_lifecycle)
+      ~midnight_abi ()
+  in
+  assert_runner_failure "proof-runner-unavailable"
+    ~status:"proof-runner-tool-missing"
+    ~failure:"official-proof-runner-unavailable" unavailable;
+  (* proof-artifact-index-not-written: version probe ok, replay input set, no
+     index file argument. *)
+  let index_dir = make_temp_dir "cabol_midnight_mzk_n_runner_index" in
+  let version_runner = Filename.concat index_dir "fake-runner" in
+  write_executable version_runner
+    "#!/bin/sh\nprintf 'fake-midnight-proof-runner 1.0\\n'\n";
+  let dummy_replay = Filename.concat index_dir "replay-input.json" in
+  write_text_file dummy_replay "{}\n";
+  let index_config =
+    Cabol_midnight.Backend.make_official_proof_runner_config
+      ~command:version_runner ~version_arg:"--fake-version"
+      ~replay_input_path:dummy_replay
+      ~contract_pin:(verified_official_proof_runner_pin ()) ()
+  in
+  let index_missing =
+    Cabol_midnight.Backend.official_proof_runner_contract_result
+      ~requested_official:true ~output_dir:index_dir
+      ~official_proof_runner_config:index_config
+      ~official_proof_tool_lifecycle:(Some succeeded_lifecycle)
+      ~midnight_abi ()
+  in
+  assert_runner_failure "proof-artifact-index-not-written"
+    ~status:"proof-runner-contract-ready-proof-index-required"
+    ~failure:"official-proof-runner-proof-artifact-index-not-written"
+    index_missing;
+  (* stale-output / empty-proof-output share a valid replay setup. *)
+  let hex32 ch = String.make 64 ch in
+  let valid_bundle =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"VECTOR-REPLAY-VALIDATION\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [ { \"compactName\": \"allowed_keys\",        \"value\": { \"vectorElements\": [ { \"bytesHex\": \"%s\" },        { \"bytesHex\": \"%s\" }, { \"bytesHex\": \"%s\" } ] } } ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      (hex32 'a') (hex32 'b') (hex32 'c')
+  in
+  let setup_valid_replay label =
+    let dir = make_temp_dir ("cabol_midnight_mzk_n_runner_" ^ label) in
+    let proof_artifacts_file =
+      Filename.concat dir "contract.proof-artifacts.json"
+    in
+    write_text_file proof_artifacts_file "{}\n";
+    write_text_file
+      (Filename.concat dir "contract.midnight-abi.json")
+      (Yojson.Safe.to_string midnight_abi);
+    let replay_input_path = Filename.concat dir "replay-input.json" in
+    write_text_file replay_input_path valid_bundle;
+    (dir, proof_artifacts_file, replay_input_path)
+  in
+  let mkdir_p path =
+    let rec go target =
+      if not (Sys.file_exists target) then (
+        go (Filename.dirname target);
+        Unix.mkdir target 0o755)
+    in
+    go path
+  in
+  (* stale-output: pre-existing proof output blocks before invocation. *)
+  let stale_dir, stale_artifacts, stale_replay =
+    setup_valid_replay "stale"
+  in
+  let stale_runner = Filename.concat stale_dir "fake-runner" in
+  write_executable stale_runner
+    "#!/bin/sh\nprintf 'fake-midnight-proof-runner 1.0\\n'\n";
+  let stale_config =
+    Cabol_midnight.Backend.make_official_proof_runner_config
+      ~command:stale_runner ~version_arg:"--fake-version"
+      ~replay_input_path:stale_replay
+      ~contract_pin:(verified_official_proof_runner_pin ()) ()
+  in
+  let stale_rel =
+    Cabol_midnight.Backend.official_direct_artifact_path "run" "proof.json"
+  in
+  let stale_full = Filename.concat stale_dir stale_rel in
+  mkdir_p (Filename.dirname stale_full);
+  write_text_file stale_full "stale-proof\n";
+  let stale =
+    Cabol_midnight.Backend.official_proof_runner_contract_result
+      ~requested_official:true ~output_dir:stale_dir
+      ~official_proof_runner_config:stale_config
+      ~official_proof_tool_lifecycle:(Some succeeded_lifecycle)
+      ~midnight_abi ~proof_artifacts_file:stale_artifacts ()
+  in
+  assert_runner_failure "stale-output" ~status:"proof-runner-output-stale"
+    ~failure:("official-proof-runner-stale-output:" ^ stale_rel)
+    stale;
+  assert_bool "stale output leaves runner uninvoked"
+    (not stale.Cabol_midnight.Backend.proof_runner_invoked);
+  (* empty-proof-output: invoked runner writes an empty proof file. *)
+  let empty_dir, empty_artifacts, empty_replay =
+    setup_valid_replay "empty"
+  in
+  let empty_runner = Filename.concat empty_dir "fake-runner" in
+  write_executable empty_runner
+    "#!/bin/sh\nif [ \"$1\" = \"--fake-version\" ]; then\n  printf      'fake-midnight-proof-runner 1.0\\n'\n  exit 0\nfi\nif [ \"$1\" =      \"prove-and-verify\" ]; then\n  mkdir -p \"$(dirname \"$5\")\"      \"$(dirname \"$6\")\"\n  : > \"$5\"\n  printf      '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n  exit      0\nfi\nexit 41\n";
+  let empty_config =
+    Cabol_midnight.Backend.make_official_proof_runner_config
+      ~command:empty_runner ~version_arg:"--fake-version"
+      ~replay_input_path:empty_replay
+      ~contract_pin:(verified_official_proof_runner_pin ()) ()
+  in
+  let empty_rel =
+    Cabol_midnight.Backend.official_direct_artifact_path "run" "proof.json"
+  in
+  let empty =
+    Cabol_midnight.Backend.official_proof_runner_contract_result
+      ~requested_official:true ~output_dir:empty_dir
+      ~official_proof_runner_config:empty_config
+      ~official_proof_tool_lifecycle:(Some succeeded_lifecycle)
+      ~midnight_abi ~proof_artifacts_file:empty_artifacts ()
+  in
+  assert_runner_failure "empty-proof-output"
+    ~status:"proof-runner-output-validation-failed"
+    ~failure:("official-proof-runner-empty-proof-output:" ^ empty_rel)
+    empty;
+  assert_bool "empty proof output records invocation"
+    empty.Cabol_midnight.Backend.proof_runner_invoked
+
 let midnight_mzk_n_tool_lifecycle_tests =
   [
     "MZK-N proof tool lifecycle failures"
@@ -67764,6 +68211,7 @@ let midnight_mzk_n_tool_lifecycle_tests =
     "MZK-N serializer candidate inputs" >:: test_midnight_mzk_n_candidate_inputs;
     "MZK-N IR source promotion failures"
     >:: test_midnight_mzk_n_promotion_failures;
+    "MZK-N runner lifecycle failures" >:: test_midnight_mzk_n_runner_lifecycle;
   ]
 
 let midnight_mzk_n_replay_tests =
@@ -67774,31 +68222,7 @@ let midnight_mzk_n_replay_tests =
     "MZK-N replay value shapes" >:: test_midnight_mzk_n_replay_shape;
     "MZK-N replay map entry shapes" >:: test_midnight_mzk_n_replay_map_entry;
     "MZK-N replay map selected entry" >:: test_midnight_mzk_n_replay_map_selected;
-    "MZK-N DEBUG emission sweep" >:: (fun _ ->
-      let program = parse_pure_hash_commitment () in
-      let compile mode label =
-        let dir = Filename.concat "/tmp/musr5" ("sweep_" ^ label) in
-        (try Unix.mkdir dir 0o755 with Unix.Unix_error _ -> ());
-        let result =
-          Cabol_midnight.Backend.compile_to_directory ~backend_mode:mode
-            ~output_dir:dir program
-        in
-        ignore result;
-        Printf.printf "DEBUG-SWEEP %s done\n%!" label
-      in
-      let _ = compile Cabol_midnight.Backend.Compact_managed_zkir "compact" in
-      let _ =
-        compile Cabol_midnight.Backend.Official_direct_zkir "official"
-      in
-      let bulletin = parse_bulletin_board () in
-      let bdir = Filename.concat "/tmp/musr5" "sweep_bulletin" in
-      (try Unix.mkdir bdir 0o755 with Unix.Unix_error _ -> ());
-      ignore
-        (Cabol_midnight.Backend.compile_to_directory
-           ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
-           ~output_dir:bdir bulletin);
-      Printf.printf "DEBUG-SWEEP bulletin done\n%!";
-      ());
+    "MZK-N runner output shapes" >:: test_midnight_mzk_n_runner_output_shapes;
   ]
 
 let midnight_undeclared_reference_tests =
