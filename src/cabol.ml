@@ -587,7 +587,16 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
       (* DEF-F-07: blueprint skipped the structural UPLC checks that
          run_command applies pre- and post-optimization, so a structural
          defect (e.g. a free variable an optimizer bug unmasked) would
-         flow into the emitted blueprint unflagged. Mirror run_command. *)
+         flow into the emitted blueprint unflagged. Mirror run_command.
+         Recorded justification (r1 review, finding 2): there is no
+         fail-before regression test for this gate because no legal
+         CABOL source can reach it carrying a structural defect — that
+         takes a live codegen/optimizer bug, the very defect class the
+         gate exists to catch — and blueprint_command lives in the
+         `cabol` executable (src/dune), whose modules test stanzas
+         cannot link. The gate's decision is pinned at unit level by
+         test/test_negative.ml
+         (test_blueprint_validation_path_rejects_invalid_uplc). *)
       let structural_result = Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
       if structural_result.errors <> [] then begin
         Printf.eprintf "UPLC structural errors:\n";

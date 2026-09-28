@@ -184,12 +184,25 @@ let with_temp_tree name files (body : string -> string -> unit) =
   in
   let out_dir = Filename.concat root "out" in
   let rec remove_tree path =
-    (* Best-effort recursive remove; failures (missing/readonly) ignored. *)
+    (* Best-effort recursive remove; failures (missing/readonly) ignored.
+       Symlinks are unlinked, never descended through: the DEF-F-05
+       cycle fixture is a "." symlink to this very tree, and following
+       it recursed to PATH_MAX (ENAMETOOLONG, swallowed by the Sys_error
+       catch) and left the cycle behind — poisoning dune's workspace
+       scan for the next invocation. *)
     (try
        Array.iter (fun e ->
            let p = Filename.concat path e in
-           if Sys.is_directory p then remove_tree p
-           else try Sys.remove p with Sys_error _ -> ())
+           match
+             (try Some (Unix.lstat p) with
+              | Unix.Unix_error _ | Sys_error _ -> None)
+           with
+           | Some { Unix.st_kind = Unix.S_LNK; _ } ->
+               (try Sys.remove p with Sys_error _ -> ())
+           | Some _ ->
+               if Sys.is_directory p then remove_tree p
+               else (try Sys.remove p with Sys_error _ -> ())
+           | None -> ())
          (Sys.readdir path)
      with Sys_error _ -> ());
     try Unix.rmdir path with Unix.Unix_error _ -> ()
@@ -340,6 +353,78 @@ let test_batch_duplicate_basenames_rejected _ =
         (contains_substring output "BATCH-COLLISION-001");
       assert_bool "collision error must name the colliding input"
         (contains_substring output "good.cabol"))
+
+(* DEF-F-05: find_files tracked no visited directories, so a symlink
+   cycle — a subdirectory that is a "." symlink to the tree root —
+   re-walked the root once per level, collecting good.cabol at every
+   level (fail-before, executed against the pin's find_files: "Found 32
+   files to compile" — macOS aborts the walk at its 32-symlink ELOOP
+   bound). The walk must visit the tree once: exactly one discovered
+   file, one clean compile, and a single output (the DEF-F-04 collision
+   guard exits 1 on any rediscovered duplicate). *)
+let test_batch_symlink_cycle_terminates _ =
+  with_temp_tree "symlink-cycle" [ ("good.cabol", good_contract "BATCH-CYCLE") ]
+    (fun root _out_dir ->
+      let cycle = Filename.concat root "cycle" in
+      (try Unix.symlink "." cycle
+       with
+       | Unix.Unix_error (Unix.EOPNOTSUPP, _, _)
+       | Unix.Unix_error (Unix.ENOSYS, _, _) ->
+           skip_if true "symlinks not supported on this platform");
+      let code, output =
+        run_cli ~cwd:root [ "batch"; "."; "--output-dir"; "out" ]
+      in
+      assert_bool
+        (Printf.sprintf
+           "batch with a symlink cycle must terminate cleanly, got %d\n%s"
+           code output)
+        (code = 0);
+      assert_bool
+        (Printf.sprintf
+           "cycle walk must discover good.cabol exactly once, got:\n%s" output)
+        (contains_substring output "Found 1 files to compile");
+      let out = Filename.concat root "out" in
+      assert_bool "cycle batch must still compile good.cabol"
+        (out_contains_file out "good.uplc");
+      assert_bool
+        (Printf.sprintf "cycle must not duplicate outputs, got: %s\n%s"
+           (String.concat ", " (out_files out))
+           output)
+        (out_files out = [ "good.uplc" ]))
+
+(* DEF-F-05: an unreadable directory used to vanish silently
+   ([with Sys_error _ -> []]), hiding files without a trace. The walk
+   must emit the [BATCH-DIR-UNREADABLE] warning and still compile the
+   readable contracts. Skipped as root (root ignores file modes); the
+   mode is restored in a finally so the fixture tree stays removable. *)
+let test_batch_unreadable_dir_warns _ =
+  if Unix.getuid () = 0 then
+    skip_if true "running as root: file modes are not enforced"
+  else
+    with_temp_tree "unreadable-dir"
+      [ ("good.cabol", good_contract "BATCH-LOCK");
+        ("locked/keep.cabol", good_contract "BATCH-LOCK-KEEP") ]
+      (fun root _out_dir ->
+        let locked = Filename.concat root "locked" in
+        Unix.chmod locked 0o000;
+        Fun.protect
+          ~finally:(fun () ->
+            try Unix.chmod locked 0o755 with Unix.Unix_error _ -> ())
+          (fun () ->
+            let code, output =
+              run_cli ~cwd:root [ "batch"; "."; "--output-dir"; "out" ]
+            in
+            assert_bool
+              (Printf.sprintf
+                 "unreadable dir must not fail the batch, got %d\n%s" code
+                 output)
+              (code = 0);
+            assert_bool
+              (Printf.sprintf "batch must warn BATCH-DIR-UNREADABLE, got:\n%s"
+                 output)
+              (contains_substring output "BATCH-DIR-UNREADABLE");
+            assert_bool "unreadable sibling must not block good.cabol"
+              (out_contains_file (Filename.concat root "out") "good.uplc")))
 
 (* DEF-F-08: batch --output-dir through two missing levels used to die
    in Unix.mkdir (single level) with an uncaught Sys_error. *)
@@ -529,6 +614,10 @@ let suite =
     >:: test_batch_non_cabol_path_rejected;
     "duplicate basenames rejected (DEF-F-04)"
     >:: test_batch_duplicate_basenames_rejected;
+    "symlink cycle terminates (DEF-F-05)"
+    >:: test_batch_symlink_cycle_terminates;
+    "unreadable directory warns (DEF-F-05)"
+    >:: test_batch_unreadable_dir_warns;
     "nested batch output dir (DEF-F-08)" >:: test_batch_nested_output_dir;
     "nested compile output file (DEF-F-08)"
     >:: test_compile_nested_output_file;

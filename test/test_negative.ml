@@ -1553,6 +1553,45 @@ MAIN.
 END CONTRACT bad-current-spending-utxo-order.
 |}
 
+(* DEF-F-07: `cabol blueprint` now gates on the structural UPLC
+   validator (pre- and post-optimization), mirroring run_command. The
+   gate's validation path is
+   [Cabol_uplc.Structural_validator.validate_program_structure]; this
+   test drives it on a hand-built structurally-invalid UPLC program and
+   pins the exact decision blueprint_command and run_command exit 1 on
+   ([errors <> []], i.e. SevError — warnings never fail the gate).
+   There is deliberately no CLI-level fail-before test here: see the
+   recorded justification at blueprint_command's DEF-F-07 comment in
+   src/cabol.ml (a legal source cannot reach the gate without a live
+   codegen/optimizer bug, and the CLI wrapper is not linkable from test
+   stanzas). *)
+let test_blueprint_validation_path_rejects_invalid_uplc _ =
+  let open Cabol_uplc.Uplc_ast in
+  let open Cabol_uplc.Structural_validator in
+  (* Λk. ghost_42 — the body references an unbound name; FreeVariable
+     is classified SevError, the class the blueprint/run gates exit on. *)
+  let invalid =
+    mk_program (Lambda (Name ("k_1", 1), Var (Name ("ghost_42", 42))))
+  in
+  let result = validate_program_structure invalid in
+  assert_bool
+    "free-variable program must yield SevError issues, not pass"
+    (result.errors <> []);
+  assert_bool
+    "the reported error must be the unbound ghost_42"
+    (List.exists
+       (function
+         | FreeVariable name -> name = Name ("ghost_42", 42)
+         | _ -> false)
+       result.errors);
+  (* A term with no SevError issue must pass the gate: Λk. Error has no
+     free variables (its unused binder is a Warning — warnings do not
+     fail blueprint/run). *)
+  let clean = mk_program (Lambda (Name ("k_1", 1), Error)) in
+  let result = validate_program_structure clean in
+  assert_bool "warning-only term must carry no SevError issues"
+    (result.errors = [])
+
 let suite =
   "Negative Tests" >::: [
     (* Parse error tests *)
@@ -1642,6 +1681,8 @@ let suite =
       test_inputs_at_script_asset_metric_rejected;
     "current spending utxo ordering rejected" >::
       test_current_spending_utxo_ordering_rejected;
+    "blueprint validation path rejects invalid UPLC (DEF-F-07)" >::
+      test_blueprint_validation_path_rejects_invalid_uplc;
   ]
 
 let () =

@@ -84,7 +84,8 @@ cabol watch --watch src/contracts/ --output-dir out/
 ```bash
 cabol batch --output-dir out/ test/contracts/
 # Compiles every *.cabol under the input path into out/.
-# --parallel enables concurrent compilation.
+# Concurrent batch compilation is not available (deferred; see
+# lode/ROADMAP.md, "Batch --parallel").
 ```
 
 ## Other Commands
@@ -134,7 +135,6 @@ Options:
   --copy-path DIR          Add DIR to copybook search path
   --validate               Run validation checks on the contract
   -v, --verbose            Enable verbose output
-  --parallel               Run batch compilations in parallel
   --watch DIR              Watch directory for changes
   --output-dir DIR         Output directory for batch/watch modes
   --source-url URL         CIP-0171 source repository URL
