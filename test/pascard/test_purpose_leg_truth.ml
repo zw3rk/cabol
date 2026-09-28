@@ -1639,6 +1639,156 @@ end.|};
   in
   assert_equal ~msg:"CLI left no stage/bak temps" [] leftover_stage_or_bak
 
+(* —— 8c. DEF-H-01 (decision D-6): datum shortcut indices resolve from the
+   declared record, not hardcoded 0/1 —— *)
+
+let datum_swapped_record_source =
+  {|program DatumSwapped;
+params Context
+purpose spending
+type VestingDatum record
+  deadline: Integer;
+  beneficiary: PaymentKeyHash;
+end;
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.|}
+
+let datum_extra_field_source =
+  {|program DatumExtraField;
+params Context
+purpose spending
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  extra: Integer;
+  deadline: Integer;
+end;
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.|}
+
+module U = Cabol_uplc.Uplc_ast
+
+(** Rebuild the spending ScriptContext with a datum whose fields are laid out
+    exactly as [fields] (the fixture helper always encodes
+    [Constr 0 [B beneficiary; I deadline]]). *)
+let datum_ctx_with_fields fields ~signatories ~validity_lower =
+  let base =
+    Fx.to_script_context_data ~signatories ~validity_lower
+      ~output_addrs:[ (pkh_ben, 40) ]
+      (Fx.Spending
+         {
+           tx_id = "datum-indices";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 1000;
+           lovelace_have = 100;
+           lovelace_need = 0;
+           datum_beneficiary = pkh_ben;
+         })
+  in
+  match base with
+  | U.Constr
+      ( ctx_tag,
+        [ txinfo; redeemer;
+          U.Constr (si_tag, [ out_ref; U.Constr (_just_tag, [ _ ]) ]) ] ) ->
+      U.Constr
+        ( ctx_tag,
+          [
+            txinfo;
+            redeemer;
+            U.Constr
+              ( si_tag,
+                [ out_ref; U.Constr (Z.zero, [ U.Constr (Z.zero, fields) ]) ] );
+          ] )
+  | _ -> assert_failure "fixture: expected spending ScriptContext shape"
+
+let test_datum_swapped_record_reads_declared_indices _ =
+  let arts = arts_of ~label:"datum swapped record" datum_swapped_record_source in
+  (* Record order (deadline; beneficiary): field 0 is the Integer deadline,
+     field 1 the PaymentKeyHash beneficiary. *)
+  let fields deadline beneficiary =
+    [ U.I (Z.of_int deadline); U.B (Bytes.of_string beneficiary) ]
+  in
+  assert_unit ~label:"swapped record accepts the intended datum shape" arts
+    (datum_ctx_with_fields (fields 1000 pkh_ben) ~signatories:[ pkh_ben ]
+       ~validity_lower:1000);
+  assert_fail ~label:"swapped record rejects wrong beneficiary bytes" arts
+    (datum_ctx_with_fields (fields 1000 pkh_alice) ~signatories:[ pkh_ben ]
+       ~validity_lower:1000);
+  assert_fail ~label:"swapped record rejects before the real deadline" arts
+    (datum_ctx_with_fields (fields 2000 pkh_ben) ~signatories:[ pkh_ben ]
+       ~validity_lower:1000)
+
+let test_datum_extra_field_reads_real_deadline _ =
+  let arts = arts_of ~label:"datum extra field" datum_extra_field_source in
+  (* 3-field record: deadline lives at index 2; the middle [extra] field must
+     never be read as the deadline (the old hardcode read index 1 → fail-open
+     whenever extra satisfied the validity gate). *)
+  let fields deadline extra beneficiary =
+    [
+      U.B (Bytes.of_string beneficiary);
+      U.I (Z.of_int extra);
+      U.I (Z.of_int deadline);
+    ]
+  in
+  assert_fail ~label:"extra field never substitutes for the deadline" arts
+    (datum_ctx_with_fields (fields 1000 500 pkh_ben) ~signatories:[ pkh_ben ]
+       ~validity_lower:500);
+  assert_unit ~label:"real deadline field gates acceptance" arts
+    (datum_ctx_with_fields (fields 1000 500 pkh_ben) ~signatories:[ pkh_ben ]
+       ~validity_lower:1000);
+  assert_fail ~label:"wrong signer still rejected with extra field" arts
+    (datum_ctx_with_fields (fields 1000 500 pkh_alice) ~signatories:[ pkh_ben ]
+       ~validity_lower:1000)
+
+let test_datum_shortcut_check_agrees_with_compile _ =
+  (* pascard check and pascard compile must agree on the exact shortcut:
+     both admit when the declared record resolves both fields. *)
+  let diags = Cabol_pascard.Canonical_v2.check_source datum_swapped_record_source in
+  assert_equal ~msg:"check admits swapped-order record (no diagnostics)" []
+    diags;
+  let out = Cabol_pascard.Pascard.compile_source datum_swapped_record_source in
+  assert_bool "compile produces artifacts for swapped-order record"
+    (match out.Cabol_backend.Compile.artifacts with Some _ -> true | None -> false)
+
+let test_datum_shortcut_without_unique_record_refused _ =
+  (* D-6 backstop: with no unique declared record the shortcut must refuse
+     with a located diagnostic instead of assuming indices 0/1. *)
+  let parsed =
+    match Cabol_pascard.Canonical_v2.parse datum_swapped_record_source with
+    | Ok parsed -> parsed
+    | Error error ->
+        assert_failure
+          ("parse should succeed: "
+          ^ Cabol_pascard.Surface_bridge.error_to_string error)
+  in
+  let typed_bare =
+    {
+      parsed.Cabol_pascard.Canonical_v2.typed with
+      Cabol_pascard.V2_teaching.P.records = [];
+    }
+  in
+  let diags =
+    Cabol_pascard.Canonical_v2.check_typed ~source:datum_swapped_record_source
+      typed_bare
+  in
+  assert_bool
+    "check refuses the datum shortcut without a declared record"
+    (List.exists
+       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+       diags);
+  let out =
+    Cabol_pascard.Canonical_v2.compile_typed ~source:datum_swapped_record_source
+      typed_bare
+  in
+  assert_equal ~msg:"compile refuses without a declared record" None
+    out.Cabol_backend.Compile.artifacts
+
 let suite =
   "pascard-purpose-leg-truth"
   >::: [
@@ -1675,6 +1825,14 @@ let suite =
          >:: test_datum_duplicate_validity_e022;
          "unknown Datum.unlock_time validity is exact E022"
          >:: test_datum_unknown_validity_field_e022;
+         "DEF-H-01 swapped-order record reads declared indices"
+         >:: test_datum_swapped_record_reads_declared_indices;
+         "DEF-H-01 extra field never substitutes for deadline"
+         >:: test_datum_extra_field_reads_real_deadline;
+         "DEF-H-01 check and compile agree on exact shortcut"
+         >:: test_datum_shortcut_check_agrees_with_compile;
+         "DEF-H-01 shortcut without unique record is refused"
+         >:: test_datum_shortcut_without_unique_record_refused;
          "StartsAfter literal is exact unsupported E022"
          >:: test_starts_after_literal_unsupported;
          "accept-not-terminal is located E012 with file/CLI atomicity"

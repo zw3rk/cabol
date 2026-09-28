@@ -491,6 +491,41 @@ let exact_datum_shortcut_legs = function
       && datum_field_eq "deadline" deadline_field
   | _ -> false
 
+(** Case-insensitive field position inside a declared record (mirrors
+    Canonical_v2.record_field_index). *)
+let record_field_index (record : P.v2_record) (name : string) =
+  let rec find index = function
+    | [] -> None
+    | (field : P.v2_record_field) :: rest ->
+        if datum_field_eq field.P.name name then Some index
+        else find (index + 1) rest
+  in
+  find 0 record.P.fields
+
+(** DEF-H-01 (decision D-6): the exact datum shortcut must read its field
+    positions from the single declared record instead of assuming the
+    (beneficiary, 0) / (deadline, 1) layout. [None] records = the public
+    legs API bridge, whose fixture datum shape is fixed at
+    [beneficiary; deadline]; [Some records] = a typed program, where the
+    shortcut is only legal when exactly one record is declared and it
+    contains both shortcut fields — anything else must refuse (the caller
+    turns this into a located unsupported-teaching diagnostic), never fall
+    back to hardcoded positions. *)
+let shortcut_datum_indices ~(records : P.v2_record list option) :
+    ((string * int) * (string * int), unit) result =
+  match records with
+  | None -> Ok (("beneficiary", 0), ("deadline", 1))
+  | Some records -> (
+      match records with
+      | [ record ] -> (
+          match
+            (record_field_index record "beneficiary", record_field_index record "deadline")
+          with
+          | Some beneficiary_index, Some deadline_index ->
+              Ok (("beneficiary", beneficiary_index), ("deadline", deadline_index))
+          | _ -> Error ())
+      | _ -> Error ())
+
 (** First combination-breaking leg across both supported datum-bearing shapes:
     exact [Signer_datum beneficiary; Validity_datum deadline], and zero or more
     fixed [Signer] plus exactly one [Validity_datum deadline] in any order.
@@ -675,7 +710,8 @@ let mint_one_purpose_mismatch ~purpose (legs : located_leg list) =
           match item.leg with Mint_one -> Some item.span | _ -> None)
         legs
 
-let compile_legs ?bounds ?config ~filename ~output_file ~source
+let compile_legs ?bounds ?config ?(records : P.v2_record list option = None)
+    ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
@@ -686,8 +722,9 @@ let compile_legs ?bounds ?config ~filename ~output_file ~source
       if has_datum then
         match (purpose, exact_datum_shortcut_legs legs) with
         | Cabol_kernel.Script_context.Spending, true -> (
-            match legs with
-            | [ { span = signer_span; _ }; { span = validity_span; _ } ] ->
+            match (legs, shortcut_datum_indices ~records) with
+            | [ { span = signer_span; _ }; { span = validity_span; _ } ],
+              Ok (beneficiary, deadline) ->
                 let sites : Datum_bound_core.sites =
                   {
                     beneficiary_field =
@@ -703,8 +740,8 @@ let compile_legs ?bounds ?config ~filename ~output_file ~source
                 in
                 Datum_bound_core.compile ?bounds ?config ~filename ~output_file ~source
                   ~sites ~program_span
-                  ~beneficiary:(Some ("beneficiary", 0))
-                  ~deadline:(Some ("deadline", 1)) ()
+                  ~beneficiary:(Some beneficiary)
+                  ~deadline:(Some deadline) ()
             | _ -> unsupported_at (datum_refusal_span legs))
         | Cabol_kernel.Script_context.Spending, false -> (
             match fixed_signers_plus_deadline_datum legs with
@@ -722,7 +759,8 @@ let compile_legs ?bounds ?config ~filename ~output_file ~source
     fixed residual construction that compile always completes when the shape
     matches, so check admits it after shape gate without calling the datum
     emit path. *)
-let check_legs ?bounds ~filename ~output_file
+let check_legs ?bounds ?(records : P.v2_record list option = None)
+    ~filename ~output_file
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Diag.t list =
@@ -733,8 +771,8 @@ let check_legs ?bounds ~filename ~output_file
       if has_datum then
         match (purpose, exact_datum_shortcut_legs legs) with
         | Cabol_kernel.Script_context.Spending, true -> (
-            match legs with
-            | [ _; _ ] -> []
+            match (legs, shortcut_datum_indices ~records) with
+            | [ _; _ ], Ok _ -> []
             | _ -> (unsupported_at (datum_refusal_span legs)).diagnostics)
         | Cabol_kernel.Script_context.Spending, false -> (
             match fixed_signers_plus_deadline_datum legs with
@@ -790,8 +828,9 @@ let compile_typed ?bounds ?config
           ];
       }
   | Ok legs ->
-      compile_legs ?bounds ?config ~filename ~output_file ~source ~purpose ~accept_span
-        ~purpose_span ~program_span legs
+      compile_legs ?bounds ?config ~records:(Some program.P.records) ~filename
+        ~output_file ~source ~purpose ~accept_span ~purpose_span ~program_span
+        legs
 
 (** Static teaching admission: same routing / fragment / loc validation as
     [compile_typed], without [Compile.compile_from_cps] or artifact emit. *)
@@ -818,8 +857,8 @@ let check_typed ?bounds ?(purpose : Cabol_kernel.Script_context.purpose option =
           ~language_id ();
       ]
   | Ok legs ->
-      check_legs ?bounds ~filename ~output_file ~purpose ~accept_span ~purpose_span
-        ~program_span legs
+      check_legs ?bounds ~records:(Some program.P.records) ~filename ~output_file
+        ~purpose ~accept_span ~purpose_span ~program_span legs
 
 (** —— Installed public API compatibility bridge —— *)
 
