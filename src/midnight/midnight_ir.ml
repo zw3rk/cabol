@@ -53,7 +53,9 @@ type condition_binding = {
   condition_value : literal;
 }
 
-type synthetic_value_kind = OccursIndex
+type synthetic_value_kind =
+  | OccursIndex
+  | LoopTemp
 
 type synthetic_value = {
   synthetic_source_name : identifier;
@@ -335,6 +337,7 @@ let condition_binding_to_yojson (c : condition_binding) =
 
 let synthetic_value_kind_to_string = function
   | OccursIndex -> "occurs-index"
+  | LoopTemp -> "loop-temp"
 
 let synthetic_value_to_yojson (v : synthetic_value) =
   `Assoc
@@ -1980,6 +1983,7 @@ type privacy_env = {
   assigned_values : (string, unit) Hashtbl.t;
   snapshot_counter : int ref;
   occurs_bindings : occurs_binding list;
+  loop_temps : synthetic_value list ref;
 }
 
 type paragraph_body = {
@@ -1995,6 +1999,7 @@ let create_privacy_env declarations occurs_bindings =
   let static_array_values = Hashtbl.create 16 in
   let assigned_values = Hashtbl.create 32 in
   let snapshot_counter = ref 0 in
+  let loop_temps = ref [] in
   let has_default_initial_value decl =
     match kind_of_compact_type decl.value_type.compact_type with
     | KindUint | KindBytes _ | KindBool | KindField -> true
@@ -2051,6 +2056,7 @@ let create_privacy_env declarations occurs_bindings =
     assigned_values;
     snapshot_counter;
     occurs_bindings;
+    loop_temps;
   }
 
 let clear_static_array_values env compact_name =
@@ -3169,6 +3175,28 @@ let fresh_loop_temp env prefix =
   incr env.snapshot_counter;
   Printf.sprintf "__%s_%d" prefix !(env.snapshot_counter)
 
+(* MZK-O S2/S3: every synthetic loop/inspect temporary is registered with
+   its exact Compact type so the direct-ZKIR plan can declare it as a
+   synthetic value (working storage) instead of deferring with
+   MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE. The Compact path
+   is unaffected: it renders the Assign statements, never this registry. *)
+let register_loop_temp env loc name typ =
+  env.loop_temps :=
+    {
+      synthetic_source_name = name;
+      synthetic_compact_name = name;
+      synthetic_type = typ;
+      synthetic_storage = Working;
+      synthetic_kind = LoopTemp;
+      synthetic_loc = loc;
+    }
+    :: !(env.loop_temps)
+
+let fresh_loop_temp_typed env loc prefix typ =
+  let name = fresh_loop_temp env prefix in
+  register_loop_temp env loc name typ;
+  name
+
 let dynamic_loop_target_diagnostic loop_diagnostic loc target reason =
   loop_diagnostic loc
     (Printf.sprintf "%s cannot be conditionally updated in a bounded dynamic loop: %s"
@@ -3242,7 +3270,7 @@ let dynamic_loop_set_varying_expr env declarations loc active varying value_expr
     declarations loc active (OpIdentifier varying) value_expr
 
 let dynamic_loop_active_assign env loc previous_active until_expr =
-  let active_name = fresh_loop_temp env "perform_active" in
+  let active_name = fresh_loop_temp_typed env loc "perform_active" "Boolean" in
   let active_expr = expression active_name active_name in
   let source =
     expression
@@ -3262,19 +3290,19 @@ let dynamic_loop_and_not left right =
     (Printf.sprintf "%s AND NOT %s" left.source right.source)
     (Printf.sprintf "(%s && !(%s))" left.compact right.compact)
 
-let dynamic_loop_temp_assign env loc prefix source =
-  let temp_name = fresh_loop_temp env prefix in
+let dynamic_loop_temp_assign env loc prefix typ source =
+  let temp_name = fresh_loop_temp_typed env loc prefix typ in
   let temp_expr = expression temp_name temp_name in
   ([ Assign { target = temp_expr; source; disclosure = false; loc } ], temp_expr)
 
-let dynamic_loop_next_index env loc active current step =
+let dynamic_loop_next_index env loc index_type active current step =
   let source =
     expression
       (Printf.sprintf "%s + %s" current.source step.source)
       (Printf.sprintf "(%s ? (%s + %s) : %s)" active.compact
          current.compact step.compact current.compact)
   in
-  dynamic_loop_temp_assign env loc "perform_index" source
+  dynamic_loop_temp_assign env loc "perform_index" index_type source
 
 let dynamic_loop_zero_step_check loc step =
   [
@@ -6109,8 +6137,21 @@ let dynamic_loop_inspect_count_statements env loc target_expr target_width
     in
     ([], expression (source_desc 0) (count_from 0))
   else
+    (* MZK-O S3: memoize so every reference to position idx resolves to
+       the one binding target (previously each call minted a fresh name,
+       leaving dangling references); register the exact type. *)
+    let temp_names = Hashtbl.create 16 in
     let temp_name idx =
-      fresh_loop_temp env (Printf.sprintf "inspect_count_%d" idx)
+      match Hashtbl.find_opt temp_names idx with
+      | Some name -> name
+      | None ->
+          let name =
+            fresh_loop_temp_typed env loc
+              (Printf.sprintf "inspect_count_%d" idx)
+              "Uint<64>"
+          in
+          Hashtbl.add temp_names idx name;
+          name
     in
     let ref_at idx =
       if idx + needle_width > target_width then "0" else temp_name idx
@@ -6190,8 +6231,22 @@ let dynamic_loop_inspect_replacement_statements env loc replacing target_expr
     Printf.sprintf "INSPECT REPLACING %s from %d in %s" (mode_word mode) idx
       target_expr.source
   in
+  (* MZK-O S3: memoize so every reference to position idx resolves to
+     the one binding target (previously each call minted a fresh name,
+     leaving dangling references); register the exact type. Widths are
+     exact: callers reject search/replacement width mismatches. *)
+  let temp_names = Hashtbl.create 16 in
   let temp_name idx =
-    fresh_loop_temp env (Printf.sprintf "inspect_repl_%d" idx)
+    match Hashtbl.find_opt temp_names idx with
+    | Some name -> name
+    | None ->
+        let name =
+          fresh_loop_temp_typed env loc
+            (Printf.sprintf "inspect_repl_%d" idx)
+            (Printf.sprintf "Bytes<%d>" (target_width - idx))
+        in
+        Hashtbl.add temp_names idx name;
+        name
   in
   let temp_ref idx =
     ( expression (source_desc `All idx) (temp_name idx),
@@ -7466,7 +7521,7 @@ let dynamic_loop_body_result ?(hard_exit = false) body_stmts body_diags
 let dynamic_loop_inactive = expression "PERFORM inactive" "false"
 
 let dynamic_loop_merge_active env loc condition then_active else_active =
-  dynamic_loop_temp_assign env loc "perform_active"
+  dynamic_loop_temp_assign env loc "perform_active" "Boolean"
     (expression "PERFORM branch active"
        (Printf.sprintf "(%s ? %s : %s)" condition.compact
           then_active.compact else_active.compact))
@@ -7578,7 +7633,7 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
                condition_expr.compact)
         in
         let condition_setup, condition_snapshot =
-          dynamic_loop_temp_assign env stmt.loc "dynamic_if_condition"
+          dynamic_loop_temp_assign env stmt.loc "dynamic_if_condition" "Boolean"
             active_guarded_condition
         in
         let then_active = dynamic_loop_and active condition_snapshot in
@@ -7663,7 +7718,7 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
               in
               let condition_setup, condition_snapshot =
                 dynamic_loop_temp_assign env stmt.loc
-                  "dynamic_evaluate_condition" active_guarded_condition
+                  "dynamic_evaluate_condition" "Boolean" active_guarded_condition
               in
               let then_active = dynamic_loop_and pending condition_snapshot in
               let else_pending = dynamic_loop_and_not pending condition_snapshot in
@@ -7725,7 +7780,7 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
               in
               let condition_setup, condition_snapshot =
                 dynamic_loop_temp_assign env stmt.loc
-                  "dynamic_matching_condition" active_guarded_condition
+                  "dynamic_matching_condition" "Boolean" active_guarded_condition
               in
               let then_active = dynamic_loop_and pending condition_snapshot in
               let else_pending = dynamic_loop_and_not pending condition_snapshot in
@@ -7996,10 +8051,12 @@ let lower_runtime_perform_varying env declarations conditions loc varying
           mark_dynamic_loop_assignment env varying_decl;
           let from_setup, from_expr =
             dynamic_loop_temp_assign env loc "perform_from"
+              varying_decl.value_type.compact_type
               (expression_of_operand declarations from_op.node)
           in
           let step_setup, step_expr =
             dynamic_loop_temp_assign env loc "perform_step"
+              varying_decl.value_type.compact_type
               (expression_of_operand declarations by_op.node)
           in
           let rec build acc_stmts acc_diags previous_active current_expr
@@ -8053,8 +8110,9 @@ let lower_runtime_perform_varying env declarations conditions loc varying
                     acc_diags @ set_diags @ body_result.body_diags )
                 else
                   let next_stmts, next_expr =
-                    dynamic_loop_next_index env loc body_result.active_after
-                      current_expr step_expr
+                    dynamic_loop_next_index env loc
+                      varying_decl.value_type.compact_type
+                      body_result.active_after current_expr step_expr
                   in
                   build
                     (acc_stmts @ set_stmts
@@ -10750,8 +10808,21 @@ let runtime_inspect_count_statements env loc target_expr target_width
     in
     ([], expression (source_desc 0) (count_from 0))
   else
+    (* MZK-O S3: memoize so every reference to position idx resolves to
+       the one binding target (previously each call minted a fresh name,
+       leaving dangling references); register the exact type. *)
+    let temp_names = Hashtbl.create 16 in
     let temp_name idx =
-      fresh_loop_temp env (Printf.sprintf "inspect_count_%d" idx)
+      match Hashtbl.find_opt temp_names idx with
+      | Some name -> name
+      | None ->
+          let name =
+            fresh_loop_temp_typed env loc
+              (Printf.sprintf "inspect_count_%d" idx)
+              "Uint<64>"
+          in
+          Hashtbl.add temp_names idx name;
+          name
     in
     let ref_at idx =
       if idx + needle_width > target_width then "0" else temp_name idx
@@ -10862,8 +10933,22 @@ let runtime_inspect_replacement_statements env loc replacing target_expr
     Printf.sprintf "INSPECT REPLACING %s from %d in %s" (mode_word mode) idx
       target_expr.source
   in
+  (* MZK-O S3: memoize so every reference to position idx resolves to
+     the one binding target (previously each call minted a fresh name,
+     leaving dangling references); register the exact type. Widths are
+     exact: callers reject search/replacement width mismatches. *)
+  let temp_names = Hashtbl.create 16 in
   let temp_name idx =
-    fresh_loop_temp env (Printf.sprintf "inspect_repl_%d" idx)
+    match Hashtbl.find_opt temp_names idx with
+    | Some name -> name
+    | None ->
+        let name =
+          fresh_loop_temp_typed env loc
+            (Printf.sprintf "inspect_repl_%d" idx)
+            (Printf.sprintf "Bytes<%d>" (target_width - idx))
+        in
+        Hashtbl.add temp_names idx name;
+        name
   in
   let temp_ref idx =
     ( expression (source_desc `All idx) (temp_name idx),
@@ -14173,6 +14258,7 @@ let lower_entry declarations conditions paragraphs occurs_bindings entry =
       body;
       loc = entry.loc;
     },
+    List.rev !(env.loop_temps),
     List.concat arg_diagnostics @ diagnostics @ return_diagnostics )
 
 let type_of_expression declarations expr =
@@ -14552,13 +14638,21 @@ let validate_program_declared_references program declarations conditions
 let lower_program program =
   let declarations, conditions = collect_program_declarations program in
   let occurs_bindings = collect_occurs_bindings program in
-  let synthetic_values = collect_synthetic_search_indexes program occurs_bindings in
+  let search_index_values =
+    collect_synthetic_search_indexes program occurs_bindings
+  in
   let paragraphs = collect_paragraph_bodies program.procedure.node.paragraphs in
-  let circuits, diagnostics =
+  let circuits, loop_temp_values, diagnostics =
     program.procedure.node.entry_points
     |> List.map (lower_entry declarations conditions paragraphs occurs_bindings)
-    |> List.split
+    |> List.fold_left
+         (fun (circuits, temps, diags) (circuit, entry_temps, entry_diags) ->
+           (circuit :: circuits, entry_temps :: temps, entry_diags :: diags))
+         ([], [], [])
+    |> fun (circuits, temps, diags) ->
+      (List.rev circuits, List.concat (List.rev temps), List.rev diags)
   in
+  let synthetic_values = search_index_values @ loop_temp_values in
   let diagnostics =
     validate_declaration_initializers declarations
     @ validate_declaration_types declarations

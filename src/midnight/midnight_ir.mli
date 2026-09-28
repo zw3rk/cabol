@@ -48,7 +48,9 @@ type condition_binding = {
   field_group_path : Cabol_common.Ast.identifier list;
   condition_value : Cabol_common.Ast.literal;
 }
-type synthetic_value_kind = OccursIndex
+type synthetic_value_kind =
+  | OccursIndex
+  | LoopTemp
 type synthetic_value = {
   synthetic_source_name : Cabol_common.Ast.identifier;
   synthetic_compact_name : string;
@@ -472,6 +474,7 @@ type privacy_env = {
   assigned_values : (string, unit) Hashtbl.t;
   snapshot_counter : int ref;
   occurs_bindings : occurs_binding list;
+  loop_temps : synthetic_value list ref;
 }
 type paragraph_body = {
   paragraph_name : Cabol_common.Ast.identifier;
@@ -813,10 +816,12 @@ val dynamic_loop_and : expression -> expression -> expression
 val dynamic_loop_and_not : expression -> expression -> expression
 val dynamic_loop_temp_assign :
   privacy_env ->
-  Cabol_common.Ast.loc -> string -> expression -> statement list * expression
+  Cabol_common.Ast.loc ->
+  string -> string -> expression -> statement list * expression
 val dynamic_loop_next_index :
   privacy_env ->
   Cabol_common.Ast.loc ->
+  string ->
   expression -> expression -> expression -> statement list * expression
 val dynamic_loop_zero_step_check :
   Cabol_common.Ast.loc -> expression -> statement list
@@ -2376,7 +2381,7 @@ val lower_entry :
   paragraph_body list ->
   occurs_binding list ->
   Cabol_common.Ast.entry_point Cabol_common.Ast.node ->
-  circuit * diagnostic list
+  circuit * synthetic_value list * diagnostic list
 val type_of_expression : declaration list -> expression -> string
 val host_calls_of_statement :
   statement ->
