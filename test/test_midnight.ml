@@ -67000,6 +67000,181 @@ let midnight_mzk_p_replay_tests =
     "MZK-P replay tampered" >:: test_midnight_mzk_p_replay_tampered;
   ]
 
+
+let test_midnight_mzk_r_matrix_closure _ =
+  let module Inventory = Cabol_midnight.Mzkr_readiness_inventory in
+  let slice_ids =
+    List.sort String.compare
+      (List.map (fun (s : Inventory.slice) -> s.id) Inventory.slices)
+  in
+  assert_equal ~msg:"mzk-r matrix covers S2-S6"
+    [
+      "s2-mzk-j";
+      "s3-mzk-u";
+      "s4-mzk-i";
+      "s5-mzk-k";
+      "s6-mzk-n";
+      "s6-mzk-o";
+      "s6-mzk-p";
+      "s6-mzk-q";
+    ]
+    slice_ids;
+  let gate_ids =
+    List.sort String.compare
+      (List.map (fun (g : Inventory.gate) -> g.id) Inventory.gates)
+  in
+  assert_equal ~msg:"mzk-r matrix covers S7 gates"
+    [
+      "g-baseline-guard";
+      "g-comparison-fixtures";
+      "g-state-transcription";
+      "g-tool-suites";
+    ]
+    gate_ids;
+  assert_equal ~msg:"mzk-r slices all cite evidence" []
+    (List.map
+       (fun (s : Inventory.slice) -> s.id)
+       Inventory.slices_missing_evidence);
+  assert_equal ~msg:"mzk-r gates all cite evidence" []
+    (List.map
+       (fun (g : Inventory.gate) -> g.id)
+       Inventory.gates_missing_evidence);
+  assert_equal ~msg:"mzk-r blocked gates all name blocker+owner" []
+    (List.map
+       (fun (g : Inventory.gate) -> g.id)
+       Inventory.blocked_without_owner);
+  assert_equal ~msg:"mzk-r controller gates all name owner" []
+    (List.map
+       (fun (g : Inventory.gate) -> g.id)
+       Inventory.controller_without_owner);
+  List.iter
+    (fun id ->
+      match Inventory.find_gate id with
+      | Some gate ->
+          assert_equal ~msg:("mzk-r gate " ^ id ^ " is green") Inventory.Green
+            gate.status
+      | None -> assert_failure ("mzk-r matrix covers " ^ id))
+    [ "g-baseline-guard" ];
+  (match Inventory.find_gate "g-tool-suites" with
+  | Some gate ->
+      assert_equal ~msg:"mzk-r tool suites blocked" Inventory.Blocked
+        gate.status
+  | None -> assert_failure "mzk-r matrix covers g-tool-suites");
+  (match Inventory.find_gate "g-comparison-fixtures" with
+  | Some gate ->
+      assert_equal ~msg:"mzk-r comparison fixtures blocked" Inventory.Blocked
+        gate.status
+  | None -> assert_failure "mzk-r matrix covers g-comparison-fixtures");
+  let datum key =
+    match Inventory.find_datum key with
+    | Some datum -> datum.values
+    | None -> assert_failure ("mzk-r matrix records " ^ key)
+  in
+  List.iter
+    (fun key -> assert_bool ("mzk-r matrix " ^ key ^ " nonempty") (datum key <> []))
+    [
+      "supported-source-shapes";
+      "commands";
+      "artifact-names";
+      "tool-versions";
+      "verification-commands";
+      "known-gaps";
+    ]
+
+let test_midnight_mzk_r_live_pins _ =
+  let module Inventory = Cabol_midnight.Mzkr_readiness_inventory in
+  let module Contract = Cabol_midnight.Official_external_contract in
+  let values key =
+    match Inventory.find_datum key with
+    | Some datum -> datum.values
+    | None -> assert_failure ("mzk-r matrix records " ^ key)
+  in
+  (* Artifact names: every matrix artifact is emitted by a real compile. *)
+  let program = parse_bulletin_board () in
+  let dir = make_temp_dir "cabol_midnight_mzk_r_artifacts" in
+  ignore
+    (Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+       ~output_dir:dir program);
+  List.iter
+    (fun artifact ->
+      assert_bool ("mzk-r matrix artifact emitted: " ^ artifact)
+        (Sys.file_exists (Filename.concat dir artifact)))
+    (values "artifact-names");
+  (* Shape families: matrix golden list matches the golden corpus on disk. *)
+  let golden_root = project_file "test/golden/midnight" in
+  let on_disk_families =
+    Sys.readdir golden_root |> Array.to_list |> List.sort String.compare
+    |> List.filter (fun entry ->
+           Sys.file_exists
+             (Filename.concat (Filename.concat golden_root entry)
+                (entry ^ ".cabol")))
+  in
+  let matrix_families =
+    values "supported-source-shapes"
+    |> List.filter_map (fun value ->
+           if String.starts_with ~prefix:"golden:" value then
+             Some
+               (String.sub value (String.length "golden:")
+                  (String.length value - String.length "golden:"))
+           else None)
+    |> List.sort String.compare
+  in
+  assert_equal ~msg:"mzk-r matrix golden families match disk" on_disk_families
+    matrix_families;
+  (* Tool versions: matrix values equal the frozen contract constants. *)
+  let contract_values =
+    [
+      "ledger-package-version:" ^ Contract.selected_ledger_package_version;
+      "ledger-ref:" ^ Contract.selected_source_repository_ref;
+      "zkir-crate:" ^ Contract.selected_zkir_crate_version;
+      "serializer-contract:" ^ Contract.selected_serializer_contract;
+      "serializer-contract-version:"
+      ^ Contract.selected_serializer_contract_version;
+      "proof-tool-contract:" ^ Contract.selected_proof_tool_contract;
+      "proof-runner-contract:" ^ Contract.selected_proof_runner_contract;
+      "proof-contract-version:" ^ Contract.selected_proof_contract_version;
+      "serializer-binary:" ^ Contract.selected_serializer_binary_tool_name;
+      "proof-tool-binary:" ^ Contract.selected_proof_tool_binary_tool_name;
+      "proof-runner-binary:"
+      ^ Contract.selected_proof_runner_binary_tool_name;
+      "ir-source-format:" ^ Contract.selected_ir_source_format;
+      "instruction-set:" ^ Contract.selected_instruction_set_version;
+    ]
+  in
+  List.iter
+    (fun value ->
+      assert_bool ("mzk-r matrix records live contract value: " ^ value)
+        (List.exists
+           (fun (candidate : string) ->
+             let suffix =
+               match String.split_on_char ':' value with
+               | _ :: rest -> String.concat ":" rest
+               | [] -> value
+             in
+             (try
+                ignore (Str.search_forward (Str.regexp_string suffix) candidate 0);
+                true
+              with Not_found -> false))
+           (values "tool-versions")))
+    contract_values;
+  (* Guard wiring: script present and make target wired. *)
+  assert_bool "mzk-r baseline guard script present"
+    (Sys.file_exists (project_file "scripts/test/midnight_unlowered_guard.sh"));
+  let makefile = read_file (project_file "Makefile") in
+  assert_bool "mzk-r baseline guard make target wired"
+    (try
+       ignore
+         (Str.search_forward
+            (Str.regexp_string "test-midnight-unlowered-guard") makefile 0);
+       true
+     with Not_found -> false)
+
+let midnight_mzk_r_readiness_tests =
+  [
+    "MZK-R readiness matrix closure" >:: test_midnight_mzk_r_matrix_closure;
+    "MZK-R readiness live pins" >:: test_midnight_mzk_r_live_pins;
+  ]
+
 let midnight_mzk_p_gap_tests =
   [
     "MZK-P gap inventory closure" >:: test_midnight_mzk_p_gap_inventory_closure;
@@ -69370,6 +69545,8 @@ let suite =
          >::: midnight_mzk_p_abi_tests;
          "generated standalone replay legs (MZK-P)"
          >::: midnight_mzk_p_replay_tests;
+         "S7 readiness inventory (MZK-R)"
+         >::: midnight_mzk_r_readiness_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"

@@ -1,0 +1,309 @@
+(** MZK-R (S7): full-support release gate readiness inventory.
+
+    Three parts (MUS-R6 item 3):
+
+    - {!slices}: S2–S6 closure status with commit/gate evidence per slice
+      (sourced from lode/MIDNIGHT_NEXT.md).
+    - {!gates}: the S7 gate components (full baseline guard, official
+      tool-required suites, Compact/direct comparison fixtures) with
+      current state and blockers.
+    - {!state_data}: the exact content lode/STATE.md must record,
+      assembled as data for controller transcription.
+
+    Every prerequisite is Green (evidence), Blocked (named blocker +
+    owner), or Controller (controller-owned closeout item); zero
+    unknowns. Machine-checkable facts (artifact names, golden shape
+    families, tool versions, guard wiring) are pinned live by the
+    MZK-R test. *)
+
+type status = Green | Blocked | Controller
+
+type slice = {
+  id : string;
+  title : string;
+  status : status;
+  evidence : string;
+}
+
+type gate = {
+  id : string;
+  title : string;
+  status : status;
+  blocker : string option;
+  owner : string option;
+  evidence : string;
+}
+
+type state_datum = {
+  key : string;
+  values : string list;
+}
+
+let status_name = function
+  | Green -> "green"
+  | Blocked -> "blocked"
+  | Controller -> "controller"
+
+let slices =
+  [
+    {
+      id = "s2-mzk-j";
+      title = "S2 replay/verifier schema freeze (MZK-J)";
+      status = Green;
+      evidence =
+        "Closed e39afa3f2 (docs): freeze fixtures + semantic equality \
+         matrix (fe8ff093a), digest binding completeness (d79c7c456), \
+         frozen phase/code pins (156ecc247).";
+    };
+    {
+      id = "s3-mzk-u";
+      title = "S3 lexer/parser strictness (MZK-U)";
+      status = Green;
+      evidence =
+        "Closed per lode/MIDNIGHT_NEXT.md S3 (lexer keyword table, \
+         strict parse); strictness live-pinned by the mzk-p-source-parser \
+         golden (CABOL-SYNTAX-ERROR exact replay).";
+    };
+    {
+      id = "s4-mzk-i";
+      title = "S4 strict IR admission (MZK-I)";
+      status = Green;
+      evidence =
+        "Closed per lode/MIDNIGHT_NEXT.md S4 (strict IR admission, \
+         call-site migrations frozen); lowerer diagnostics live-pinned \
+         (MIDNIGHT-UNSTRING-001 golden exact replay). BE-009 make/CI \
+         wiring anchor not relocated in-tree; see R6 open questions.";
+    };
+    {
+      id = "s5-mzk-k";
+      title = "S5 map membership (MZK-K)";
+      status = Green;
+      evidence =
+        "Decision ABSENT filed 753a8e21e (no official map membership \
+         schema upstream); blocked state pinned 34f71c784; upstream-watch \
+         in lode/MIDNIGHT_NEXT.md S5 §3. Outcome recorded as known gap, \
+         not a blocker.";
+    };
+    {
+      id = "s6-mzk-n";
+      title = "S6 machine failure schema (MZK-N)";
+      status = Green;
+      evidence =
+        "Closed 7368cbe06 (docs): 10 R5 commits, 9-surface inventory, 31 \
+         MZK-N tests; gate green after group-22 lifecycle rerun (1290s, \
+         exit 0).";
+    };
+    {
+      id = "s6-mzk-o";
+      title = "S6 lowerer-shape inventory (MZK-O)";
+      status = Green;
+      evidence =
+        "Closed ddcedb385 (docs): generic fallbacks eliminated, S2/S3 \
+         DEFER-NAMED preconditions pinned; unlowered guard wired into \
+         make + CI (88bba6f2c).";
+    };
+    {
+      id = "s6-mzk-p";
+      title = "S6 generated property replay broadening (MZK-P)";
+      status = Green;
+      evidence =
+        "This round: gap inventory + closure pin (e828ad8d7), ABI \
+         value/output legs (df3c555c1), standalone exact-replay legs + 9 \
+         goldens (0a07e1ecf); NEEDS-PROPERTY prescriptions recorded for \
+         map read-modify scenarios + shrink integration.";
+    };
+    {
+      id = "s6-mzk-q";
+      title = "S6 target evolution buffer (MZK-Q)";
+      status = Green;
+      evidence =
+        "Explicitly out of scope (needs v3/ledger-8) per \
+         lode/MIDNIGHT_NEXT.md S6; recorded as known gap.";
+    };
+  ]
+
+let gates =
+  [
+    {
+      id = "g-baseline-guard";
+      title = "S7 full baseline guard";
+      status = Green;
+      blocker = None;
+      owner = None;
+      evidence =
+        "scripts/test/midnight_unlowered_guard.sh PASS (29 sources, no \
+         retired tokens); make test-midnight-unlowered-guard \
+         (Makefile:243); CI step (.github/workflows/ci.yml:26).";
+    };
+    {
+      id = "g-tool-suites";
+      title = "S7 official tool-required suites";
+      status = Blocked;
+      blocker =
+        Some
+          "no audited official tool binaries: compact, proof-runner and \
+           serializer invocations are all fake-harness (fail-closed by \
+           design)";
+      owner = Some "controller/upstream";
+      evidence =
+        "R5 Q4 recorded SUFFICIENT pending audited runner evidence; \
+         every toolchain test uses fake scripts (e.g. fake-compact, \
+         fake-midnight-proof-runner); real-tool suites cannot exist \
+         before audited binaries.";
+    };
+    {
+      id = "g-comparison-fixtures";
+      title = "S7 Compact/direct comparison fixtures";
+      status = Blocked;
+      blocker =
+        Some
+          "comparison render machinery tested but no fixture files exist \
+           under test/golden/midnight/ (or examples/midnight/)";
+      owner = Some "midnight implementor (in-ACL follow-up)";
+      evidence =
+        "Direct_zkir_comparison.render covered by inline-program tests; \
+         machine rows pinned (R5 1f); zero fixture files in tree.";
+    };
+    {
+      id = "g-state-transcription";
+      title = "S7 lode/STATE.md transcription";
+      status = Controller;
+      blocker = None;
+      owner = Some "controller closeout";
+      evidence =
+        "state_data below assembles the exact record (shapes, commands, \
+         artifacts, versions, verification, gaps); transcription into \
+         lode/STATE.md is controller-owned (lode/ out of implementor \
+         ACL). R5 G1/G2/G3 already closed by controller (e5a54f638, \
+         e069d0643, 666cbb893).";
+    };
+  ]
+
+let state_data =
+  [
+    {
+      key = "supported-source-shapes";
+      values =
+        [
+          "golden:disclosed_scalar_ledger_write";
+          "golden:field_public_return";
+          "golden:ledger_group_leaf_read";
+          "golden:ledger_read_abi";
+          "golden:map_insert_abi";
+          "golden:privacy_bulletin_board";
+          "golden:pure_hash_commitment";
+          "golden:scalar_public_return";
+          "golden:vector_boundary";
+          "blocked:map-lookup-selected-value-membership (MZK-K ABSENT)";
+          "blocked:map read-modify output promotion \
+           (blocked-map-output-semantics-not-lowered)";
+          "deferred:S5-undeclared-length-of (DEFER-NAMED)";
+        ];
+    };
+    {
+      key = "commands";
+      values =
+        [
+          "cabol compile [--midnight-summary-json] FILE (COMPILER-TARGET. \
+           MIDNIGHT-ZKIR-V1)";
+          "cabol replay [--replay-json] PATH (invalid-profile / \
+           proof-runner / direct-comparison artifacts)";
+        ];
+    };
+    {
+      key = "artifact-names";
+      values =
+        [
+          "contract.midnight-ir.json";
+          "contract.midnight-abi.json";
+          "contract.compact";
+          "contract.direct-zkir-plan.json";
+          "contract.direct-zkir-draft.json";
+          "contract.direct-zkir-wire-program.json";
+          "contract.direct-zkir-encoder-input.json";
+          "contract.direct-zkir-official-emitter.json";
+          "contract.direct-zkir-official-emitter.map.json";
+          "contract.direct-zkir-official-text.json";
+          "contract.direct-zkir-raw-preview.json";
+          "contract.direct-zkir-raw-encoder.json";
+          "contract.direct-zkir-raw-text.json";
+          "contract.direct-zkir-comparison.json";
+          "contract.proof-artifacts.json";
+          "contract.midnight-artifacts.json";
+        ];
+    };
+    {
+      key = "tool-versions";
+      values =
+        [
+          "ledger:@midnight-ntwrk/ledger-v8@8.0.3";
+          "ledger-ref:ledger-8:b3551952593f44e82308ca4802bfb849453ea199";
+          "zkir-crate:midnight-zkir@2.1.0";
+          "serializer-contract:midnight-zkir-ir-json-v2";
+          "serializer-contract-version:midnight-zkir-2.1.0-ledger-8-b355195";
+          "proof-tool-contract:midnight-zkir-proof-artifact-compile-v1";
+          "proof-runner-contract:midnight-zkir-proof-runner-replay-v1";
+          "proof-contract-version:ledger-v8-8.0.3-zkir-2.1.0";
+          "serializer-binary:zkir";
+          "proof-tool-binary:zkir";
+          "proof-runner-binary:midnight-proof-runner";
+          "ir-source-format:serde-json-ir-source-v2-generic";
+          "instruction-set:ir-source-v2.1";
+        ];
+    };
+    {
+      key = "verification-commands";
+      values =
+        [
+          "dune build --build-dir=_build_midnight -j 1 \
+           test/test_midnight.exe src/cabol.exe";
+          "_build_midnight/default/test/test_midnight.exe (sequential \
+           OUnit; group-22 lifecycle needs ~1300s, no shorter timeout)";
+          "bash scripts/test/midnight_unlowered_guard.sh";
+          "_build_midnight/default/src/cabol.exe replay \
+           test/golden/midnight/mzk_p_replay/<family>.json";
+          "make test-midnight-unlowered-guard";
+        ];
+    };
+    {
+      key = "known-gaps";
+      values =
+        [
+          "MZK-K ABSENT: no official map membership schema upstream \
+           (blocked-state pinned, upstream-watch filed)";
+          "MZK-Q deferred: needs v3/ledger-8";
+          "official tool-required suites absent: no audited binaries";
+          "Compact/direct comparison fixtures absent";
+          "MZK-P NEEDS-PROPERTY: broader map read-modify scenarios";
+          "MZK-P NEEDS-PROPERTY: shrink integration (6 families)";
+        ];
+    };
+  ]
+
+let find_slice id =
+  List.find_opt (fun (slice : slice) -> String.equal slice.id id) slices
+
+let find_gate id = List.find_opt (fun (gate : gate) -> String.equal gate.id id) gates
+
+let find_datum key =
+  List.find_opt (fun (datum : state_datum) -> String.equal datum.key key) state_data
+
+let slices_missing_evidence =
+  List.filter
+    (fun (slice : slice) -> String.trim slice.evidence = "")
+    slices
+
+let gates_missing_evidence =
+  List.filter (fun (gate : gate) -> String.trim gate.evidence = "") gates
+
+let blocked_without_owner =
+  List.filter
+    (fun gate ->
+      gate.status = Blocked
+      && (gate.blocker = None || gate.owner = None))
+    gates
+
+let controller_without_owner =
+  List.filter
+    (fun gate -> gate.status = Controller && gate.owner = None)
+    gates
