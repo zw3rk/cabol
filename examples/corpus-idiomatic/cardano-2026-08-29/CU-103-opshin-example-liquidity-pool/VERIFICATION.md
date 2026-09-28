@@ -10,14 +10,14 @@
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
+- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.cabol:219:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-
 
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
 - exit: 0
-- mechanical state: parsed-clean
+- mechanical state: parsed-clean (re-gated post w4-r1-revise 2026-09-28)
 - diagnostic: name: OpshinExampleLiquidityPool
 
 ## adabasic

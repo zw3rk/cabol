@@ -10,8 +10,8 @@
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.cabol:172:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.cabol:172:36: Sy
+- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.cabol:175:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.cabol:175:36: Sy
 
 ## pascard
 
@@ -31,7 +31,7 @@
 
 - command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
+- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
 - diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
 
 ## cardalog

@@ -60,7 +60,9 @@
 / fee_den^2 * old_a * old_b <= (new_a * fee_den - get_diff(new_a,
 / old_a) * swap_fee) * (new_b * fee_den - get_diff(new_b, old_b) *
 / swap_fee), where get_diff(new, old) is new - old clamped at 0
-/ (29-33): balance decreases are fee-penalized, increases are not.
+/ (29-33): balance increases are fee-penalized, decreases are not:
+/ the factor subtracts get_diff(new, old) * swap_fee exactly when
+/ the reserve grew, and the clamp zeroes the term on a decrease.
 / Any other redeemer rejects with "Invalid redeemer" (129-130).
 /
 / Mapping: the spendingValidator combinator owns the boundary -- the
@@ -91,10 +93,11 @@
 / redeemer owes is stated in the policy comments below and in the
 / lane limitations, not approximated by a surrogate.
 /
-/ Net acceptance relation: strictly weaker than the source -- the
-/ artifact admits no spend, while the source admits invariant-
-/ satisfying swap, deposit-liquidity, and withdraw-liquidity spends
-/ over a pool UTxO holding exactly one pool NFT.
+/ Net acceptance relation: strictly stronger than the source -- the
+/ artifact admits no spend (empty acceptance set, liveness loss
+/ only), while the source admits invariant-satisfying swap,
+/ deposit-liquidity, and withdraw-liquidity spends over a pool UTxO
+/ holding exactly one pool NFT.
 /
 / PoolDatumV1 (the locked module form, resolved from the installed
 / module set like the fixture's VestingDatumV1) declares PoolDatum

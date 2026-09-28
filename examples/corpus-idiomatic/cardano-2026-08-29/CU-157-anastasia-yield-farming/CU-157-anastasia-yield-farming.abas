@@ -38,10 +38,13 @@
 ' per-symbol token-name counts over the value's map).
 
 ' The expressible shell is the purpose boundary, the typed datum
-' decode, and the redeemer dispatch. The source reads the datum in
-' every branch through the typed PYieldFarmDatum, so the DIM below
-' is that boundary: a missing or malformed datum rejects before any
-' policy. Every policy leg is inexpressible. There is no
+' decode, and the redeemer dispatch. Terminate reads datum.owner
+' (:133) and Harvest decodes all three fields (:146), so for those
+' branches the DIM below is the source's decode boundary: a missing
+' or malformed datum rejects before any policy. AddRewards never
+' receives the datum (:156-157, :180-181); the eager DIM is an
+' acceptance-neutral tightening there because the arm fails closed
+' regardless. Every policy leg is inexpressible. There is no
 ' transaction-input or -output access, no indexing by the redeemer's
 ' indices, and no iteration to run ptryOwnInput (ABA-08, ABA-13); no
 ' out-ref projection from the script purpose; no value lookup,
@@ -84,8 +87,10 @@ USES YieldFarmingDatumV1
 
 VALIDATOR YieldFarm
     SPENDING CONTEXT Ctx
-    ' Decode the farm datum once, as every source branch does; a
-    ' missing or malformed datum rejects here, in every action.
+    ' Decode the farm datum once; Terminate and Harvest decode it in
+    ' the source (:133, :146) and a missing or malformed datum
+    ' rejects here -- for AddRewards (:180-181) this is a fail-closed
+    ' tightening, not a source boundary.
     DIM FarmState AS YieldFarmingDatum = Ctx.Datum
 
     SELECT CASE REDEEMER

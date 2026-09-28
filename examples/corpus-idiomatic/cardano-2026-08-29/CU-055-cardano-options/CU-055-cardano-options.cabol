@@ -5,7 +5,7 @@
       * source-path: aiken/validators/cardano-options.ak
       * source-sha256: 0b8be87670b2eb40b15b2ab7f2fae7c809502e82a193c4443239598e906867ab
       * license: Apache-2.0
-      * purpose: spending+rewarding+minting
+      * purpose: spending+rewarding+certifying+minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-28
       * lane: w4-cu-0055-cabol
@@ -175,34 +175,34 @@
           05 UP-NEW-ADDRESS         USAGE DATA.
           05 UP-DEPOSIT-INCREASE    PIC S9(18) USAGE COMP-5.
        01 WS-BIND-PROPOSAL-DATUM.
-          05 PD-PROPOSAL-BEACON-POLICY  USAGE DATA. *> 0 policy id
-          05 PD-ACTIVE-BEACON-POLICY    USAGE DATA. *> 1 policy id
-          05 PD-OFFER-ASSET             USAGE DATA. *> 2 (policy,name)
-          05 PD-OFFER-QUANTITY          USAGE DATA. *> 3 Int
-          05 PD-ASK-ASSET               USAGE DATA. *> 4 (policy,name)
-          05 PD-TRADING-PAIR-BEACON     USAGE DATA. *> 5 asset name
-          05 PD-OFFER-ASSET-BEACON      USAGE DATA. *> 6 asset name
-          05 PD-ASK-ASSET-BEACON        USAGE DATA. *> 7 asset name
-          05 PD-PREMIUM-ASSET           USAGE DATA. *> 8 (policy,name)
-          05 PD-PREMIUM-ASSET-BEACON    USAGE DATA. *> 9 asset name
-          05 PD-CONTRACT-DEPOSIT        USAGE DATA. *> 10 Int
-          05 PD-PAYMENT-ADDRESS         USAGE DATA. *> 11 Address
-          05 PD-POSSIBLE-TERMS          USAGE DATA. *> 12 Terms list
+          05 PD-PROPOSAL-BEACON-POLICY  USAGE DATA.
+          05 PD-ACTIVE-BEACON-POLICY    USAGE DATA.
+          05 PD-OFFER-ASSET             USAGE DATA.
+          05 PD-OFFER-QUANTITY          USAGE DATA.
+          05 PD-ASK-ASSET               USAGE DATA.
+          05 PD-TRADING-PAIR-BEACON     USAGE DATA.
+          05 PD-OFFER-ASSET-BEACON      USAGE DATA.
+          05 PD-ASK-ASSET-BEACON        USAGE DATA.
+          05 PD-PREMIUM-ASSET           USAGE DATA.
+          05 PD-PREMIUM-ASSET-BEACON    USAGE DATA.
+          05 PD-CONTRACT-DEPOSIT        USAGE DATA.
+          05 PD-PAYMENT-ADDRESS         USAGE DATA.
+          05 PD-POSSIBLE-TERMS          USAGE DATA.
        01 WS-BIND-ACTIVE-DATUM.
-          05 AD-PROPOSAL-BEACON-POLICY  USAGE DATA. *> 0 policy id
-          05 AD-ACTIVE-BEACON-POLICY    USAGE DATA. *> 1 policy id
-          05 AD-ADDRESS-OBSERVER-HASH   USAGE DATA. *> 2 script hash
-          05 AD-OFFER-ASSET             USAGE DATA. *> 3 (policy,name)
-          05 AD-OFFER-QUANTITY          USAGE DATA. *> 4 Int
-          05 AD-ASK-ASSET               USAGE DATA. *> 5 (policy,name)
-          05 AD-TRADING-PAIR-BEACON     USAGE DATA. *> 6 asset name
-          05 AD-OFFER-ASSET-BEACON      USAGE DATA. *> 7 asset name
-          05 AD-ASK-ASSET-BEACON        USAGE DATA. *> 8 asset name
-          05 AD-STRIKE-PRICE            USAGE DATA. *> 9 (num,den)
-          05 AD-EXPIRATION              USAGE DATA. *> 10 PosixTime
-          05 AD-CONTRACT-DEPOSIT        USAGE DATA. *> 11 Int
-          05 AD-PAYMENT-ADDRESS         USAGE DATA. *> 12 Address
-          05 AD-CONTRACT-ID             USAGE DATA. *> 13 asset name
+          05 AD-PROPOSAL-BEACON-POLICY  USAGE DATA.
+          05 AD-ACTIVE-BEACON-POLICY    USAGE DATA.
+          05 AD-ADDRESS-OBSERVER-HASH   USAGE DATA.
+          05 AD-OFFER-ASSET             USAGE DATA.
+          05 AD-OFFER-QUANTITY          USAGE DATA.
+          05 AD-ASK-ASSET               USAGE DATA.
+          05 AD-TRADING-PAIR-BEACON     USAGE DATA.
+          05 AD-OFFER-ASSET-BEACON      USAGE DATA.
+          05 AD-ASK-ASSET-BEACON        USAGE DATA.
+          05 AD-STRIKE-PRICE            USAGE DATA.
+          05 AD-EXPIRATION              USAGE DATA.
+          05 AD-CONTRACT-DEPOSIT        USAGE DATA.
+          05 AD-PAYMENT-ADDRESS         USAGE DATA.
+          05 AD-CONTRACT-ID             USAGE DATA.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]

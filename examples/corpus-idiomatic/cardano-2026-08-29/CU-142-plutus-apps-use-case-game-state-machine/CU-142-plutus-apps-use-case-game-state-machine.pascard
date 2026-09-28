@@ -11,8 +11,8 @@
    authorized exactly when the spending validator approves the same tx. The
    transition policy is what this single-program artifact renders (one program
    per file, PAS-01); note the source itself evaluates the transition's
-   TxConstraints inside the spending validator, so the mint check rendered
-   here sits in a spend-side program in the source's own shape too.
+   TxConstraints inside the spending validator, so the spend-side program is
+   the source's own shape for the transition's constraints.
 
    Datum: the source state GameState is a three-constructor variant
    Initialised mph tn s / Locked mph tn s / Finished (GameStateMachine.hs:156-165).
@@ -37,18 +37,21 @@
    (PAS-13), and the only evidenced predicate channel is Sha256, which
    consumes the guess; recipient, nextSecret and takenOut have no channel.
 
-   Expressed subset - the two legs the transition makes expressible:
-   (1) the (Initialised, MintToken) leg mints exactly 1 of the guess token
-   (Constraints.mustMintCurrency mph tn 1, GameStateMachine.hs:198-205) and
-   renders as Context.Tx.MintsExactlyOne(), the FC04 idiom in the CU-095
-   mapping (the own-policy singleton quantity-1 guard; the policy identity is
-   the script's own, never supplied);
-   (2) the (Locked, Guess) leg's checkGuess
+   Expressed subset - the one leg the transition makes expressible: the
+   (Locked, Guess) leg's checkGuess
    (HashedString actual) (ClearString gss) = actual == sha2_256 gss
    (GameStateMachine.hs:176-177) renders as Context.Redeemer.Sha256(Datum.secret_hash)
    (the FC06/CU-141 idiom): the digest lives in the datum field, the guess
    rides the redeemer payload, and the hash family is preserved (the source's
-   sha2_256 IS SHA-256), so the relation is the source's own.
+   sha2_256 IS SHA-256), so the relation is the source's own. The
+   (Initialised, MintToken) leg is not expressed: its mint-quantity guard
+   (mustMintCurrency mph tn 1, GameStateMachine.hs:198-205) has the evidenced
+   form Context.Tx.MintsExactlyOne() only under the canonical minting shell
+   (program / params / purpose minting / begin; PAS-11, FC04:3,6), while this
+   clauseless shell-1 program route-defaults to Spending - the arm is a
+   disclosed fail-open accept (PAS-19(c); the CU-005/CU-084 posture, the
+   CU-001/CU-012/CU-152/CU-153 convention) and the leg is recorded as a
+   capability gap in the unit LIMITATIONS.
 
    Recorded capability gaps (never silenced): the MintToken leg's
    Initialised-state gate and its Locked-continuation (same secret, same
@@ -93,13 +96,14 @@
 
    Net acceptance relation against the source, on the artifact's redeemer ABI:
    strictly weaker on both branches - the artifact accepts a strict superset.
-   Every source-accepted MintToken tx mints exactly the own-policy singleton
-   and so satisfies MintsExactlyOne; every source-accepted Guess tx hashes the
-   guess to the current secret digest and so satisfies the Sha256 check. The
-   artifact additionally accepts MintToken txs from the wrong state or without
-   the Locked continuation, and Guess txs with a correct guess that skip the
-   token payment, re-mint, or extract arbitrary value; it rejects nothing the
-   source accepts.
+   The MintToken arm is a disclosed fail-open accept (no mint-quantity guard:
+   see the sanction record above), so it admits every MintToken tx, including
+   ones the source rejects - wrong state, missing Locked continuation, wrong
+   mint quantity, missing token payment; every source-accepted Guess tx hashes
+   the guess to the current secret digest and so satisfies the Sha256 check.
+   The artifact additionally accepts Guess txs with a correct guess that skip
+   the token payment, re-mint, or extract arbitrary value; it rejects nothing
+   the source accepts.
 
    unit-id: CU-142-plutus-apps-use-case-game-state-machine
    corpus-row: CC-0142
@@ -124,7 +128,6 @@ type GameInput = (MintToken, Guess);
 begin
   case Context.Redeemer of
   MintToken: begin
-    require Context.Tx.MintsExactlyOne();
     accept
   end;
   Guess: begin

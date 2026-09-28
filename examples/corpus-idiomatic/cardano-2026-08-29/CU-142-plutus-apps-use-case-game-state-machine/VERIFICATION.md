@@ -17,7 +17,7 @@
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
 - exit: 0
-- mechanical state: parsed-clean
+- mechanical state: parsed-clean (re-gated post w4-r1-revise 2026-09-28)
 - diagnostic: name: PlutusAppsUseCaseGameStateMachine
 
 ## adabasic

@@ -86,8 +86,9 @@
 / constructor application exists on this surface and branching is
 / not sanctioned (KRD-07). Namespace membership and key extraction
 / use bytearray.take/drop against the prefix length (lines 783,
-/ 962-967, 1017, 1117-1121, 1174, 1298, 1377, 1446-1447, 1984-1986):
-/ no byte-array take, drop, or concatenation is attested here.
+/ 791, 962, 964, 1017, 1024, 1117, 1120, 1298, 1305, 1377, 1381,
+/ 1446, 1447, 1874, 1876, 1984, 1986): no byte-array take, drop,
+/ or concatenation is attested here.
 / Terminality compares links against None and links name successors
 / with Some(key) (lines 557, 606, 755, 758, 987, 1142, 1998): no
 / None/Some spelling exists. The callbacks (root_validator,
@@ -160,8 +161,9 @@ structuralSpendGate:{[quantities]
 / append_unordered's root arm (763), prepend_unordered (867),
 / remove's root arm (995), fold_from_root (1148),
 / spend_for_updating_elements_data's root arm (1278),
-/ get_root_element_info (1412), and insert_ordered's root arm
-/ (1846). 1b: the authenticated element is this list's root; 0b: it
+/ get_element_info's root arm (1366), get_root_element_info
+/ (1412), and insert_ordered's root arm (1846). 1b: the
+/ authenticated element is this list's root; 0b: it
 / is not. The node-side dual -- namespace membership via
 / bytearray.take -- is kept as its contract above (no take).
 rootElementMatchesKey:{[assetName;rootKey]
@@ -228,17 +230,39 @@ foldContinuationAdmissible:{[rootAddress;contAddress;rootAssetName;contAssetName
 / update must preserve the address, the NFT asset name, and the
 / link; only the Lovelace quantity and the datum data may change,
 / and exactly those two are what the dropped UpdateValidation
-/ callback decides (lines 346-354). Contract above: the one-to-one
-/ indexer call (1231 -- this repo's multi-utxo-indexer, rendered by
-/ the CU-087 sibling unit), the generic Element decode (1253), and
-/ the root/node arm dispatch (1272-1311). 1b admits the update
-/ shape; 0b rejects it.
+/ callback decides (lines 346-354). The one_to_one call's no-mint
+/ precondition is rendered below as updateExcludesStructuralMint.
+/ Contract above: the singular-utxo-indexer one_to_one call itself
+/ (import :102, call :1231; indexer machinery rendered by the
+/ CU-087 sibling unit), the generic Element decode (1253), and the
+/ root/node arm dispatch (1272-1311). 1b admits the update shape;
+/ 0b rejects it.
 updateContinuationAdmissible:{[elemAddress;contAddress;elemAssetName;contAssetName;elemLink;contLink]
   addressPreserved:contAddress=elemAddress;
   assetPreserved:contAssetName=elemAssetName;
   linkPreserved:contLink=elemLink;
   admissible:addressPreserved&assetPreserved&linkPreserved;
   admissible };
+
+/ updateExcludesStructuralMint: the update path's no-mint
+/ precondition, the exact dual of structuralSpendGate above.
+/ spend_for_updating_elements_data's contract opens "No list-policy
+/ mint/burn is allowed" (source line 1202), enforced in-file by
+/ dict.is_empty(tx_mint |> assets.tokens(list_nft_policy_id))
+/ computed at line 1237 and passed as the
+/ double_satisfaction_prevented Bool that
+/ singular_utxo_indexer.one_to_one requires True. No sanctioned
+/ view exposes the mint value, so the policy's token quantities
+/ arrive by parameter exactly as for structuralSpendGate (burn
+/ quantities negative; a token map holds no zero-quantity entries),
+/ making the empty mint exactly "zero non-zero quantities" --
+/ counted with the same threshold reduction idiom and compared
+/ against zero. 1b: no token moves under the list policy; 0b: the
+/ update carries a structural mint or burn.
+updateExcludesStructuralMint:{[quantities]
+  movedCount:+/0<>quantities;
+  noneMoved:0=movedCount;
+  noneMoved };
 
 / Net acceptance relation: no entry is registered, so the artifact
 / admits nothing on-chain -- it accepts nothing and rejects

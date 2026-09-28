@@ -220,6 +220,7 @@
       *    EVALUATE MATCHING bind targets and probe reads
       *    (the CU-213 WS-BINDS spelling).
        01 WS-BINDS.
+          05 WS-ELEM            USAGE DATA.
           05 WS-ELEM-DATA       USAGE DATA.
           05 WS-ELEM-LINK       USAGE DATA.
        01 WS-UPDATE-CHECK.
@@ -266,14 +267,18 @@
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      *    The spent element's inline datum (Maybe: Just = Constr
-      *    0 [Element] | Nothing = Constr 1 []). The payload is
-      *    the Element envelope Constr 0 [ElementData, Link] — a
-      *    single-constructor record whose fields are carried
-      *    opaque and dispatched by tag (banner wire shapes);
-      *    Nothing rejects as the source's always-inline element
-      *    datums require (the source decodes expect Element
-      *    { data, link }, 1253, 1486).
+      *    The spent element's inline datum slot is the Maybe of
+      *    SpendingScript: Just = Constr 0 [Element] | Nothing =
+      *    Constr 1 []. The EVALUATE matches at the wrapper
+      *    level, the CU-213 peel style: WHEN CONSTR 0 binds
+      *    Just's single payload — the Element envelope Constr 0
+      *    [ElementData, Link]; the envelope's two fields are
+      *    peeled in the arm with
+      *    data-constr-field-data and dispatched by tag
+      *    (banner wire shapes). Nothing is Constr 1 and falls
+      *    to WHEN OTHER, which rejects, as the source's
+      *    always-inline element datums require (the source
+      *    decodes expect Element { data, link }, 1253, 1486).
              03 SPENDING-DATUM USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
@@ -339,10 +344,18 @@
       *
       *    3. The spent element's inline datum must decode as
       *    Element = Constr 0 [ElementData, Link] (expect Element
-      *    { data, link }, 1253). Nothing, a missing datum, or any
-      *    other shape rejects (fail-closed).
+      *    { data, link }, 1253). SPENDING-DATUM is the Maybe
+      *    slot, matched at the wrapper level (the CU-213 peel
+      *    style): WHEN CONSTR 0 binds Just's single payload —
+      *    the Element envelope — and the two fields are peeled
+      *    below. Nothing, a missing datum, or any other shape
+      *    falls to WHEN OTHER and rejects (fail-closed).
            EVALUATE MATCHING SPENDING-DATUM
-               WHEN CONSTR 0 (WS-ELEM-DATA, WS-ELEM-LINK)
+               WHEN CONSTR 0 (WS-ELEM)
+                   CALL "data-constr-field-data"
+                      USING WS-ELEM 0 RETURNING WS-ELEM-DATA
+                   CALL "data-constr-field-data"
+                      USING WS-ELEM 1 RETURNING WS-ELEM-LINK
       *
       *    4. Role preservation (1273-1296): a Root continues as
       *       a Root and a Node continues as a Node. ElementData

@@ -64,12 +64,13 @@ Lane uncertainties for the reviewer: Structural template CU-010 (W4, same day) i
 - tx mint view new_minted_lp (source 74) inexpressible (KRD-15(6)); kept as contract.
 - Input/output/value traversal, pool-output inline-datum (82-88) and NoScriptHash (99-100) checks, and the datum-continuity asserts (98-105) inexpressible (KRD-15(5)); kept as contract.
 - check_swap/get_diff constant-product fee formula (source 29-48, 122-128) needs scalar * and -, unattested on this surface (corpus code record: comparisons, scalar + at CU-039:9, +/ &/ reductions), and its operands are unreachable from [tx;datum]; kept as contract, not approximated.
-- Posture fail-closed: poolLogic returns 0b, admits no spend — strictly weaker than the source, which admits invariant-satisfying swap/deposit/withdraw spends; purpose preserved (KRD-17 rung b).
+- Posture fail-closed: poolLogic returns 0b, admits no spend — strictly stronger than the source, which admits invariant-satisfying swap/deposit/withdraw spends; purpose preserved (KRD-17 rung b).
 - Datum rendered as named constrType record PoolDatum (module PoolDatumV1) instead of the source's anonymous 6-tuple; byte-string/nested-record field spellings unattested (only PubKeyHash/POSIXTime attested) — owned by the module record (CU-019/CU-103/CU-144 convention), declared for datum-shape fidelity only.
 - Source admits datum-hash-attached inputs via resolve_datum_unsafe (prelude.py:81-83); the locked combinator's required-Just decode nuance is boundary-owned — recorded.
 - No require guard is stated: the source has no signer or validity leg, and every conjunct is inexpressible — a surrogate condition would state a rule the source does not make.
 
 Lane uncertainties for the reviewer: Provenance verified: shasum -a 256 on the local source returned 8fa5826a…41c7, matching the ask. Parser check NOT run — forbidden by the ask (no parsers/compilers) and the route rejects the locked surface at the base commit (style-guide verification note); controller verifies at the wave gate. opshin's exact on-chain CBOR encoding of the bare 6-tuple datum (TupleType, type_impls.py:1042) vs my named constrType record is not claimed — shape fidelity disclosed only. Whether the locked adapter's required-Just decode covers the datum-hash-plus-tx.datums resolution the source's resolve_datum_unsafe admits (prelude.py:81-83) is adapter-owned; recorded as nuance, not asserted. The CU-103 sibling artifact (same repo/wave) appeared mid-ask from a parallel lane; I matched its conventions, both reviews pending.
+
 
 ## cardalog
 

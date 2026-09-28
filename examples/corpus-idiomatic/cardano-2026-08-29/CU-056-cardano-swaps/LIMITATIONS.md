@@ -57,7 +57,7 @@ Lane uncertainties for the reviewer: publish rendered as certifying from Aiken's
 
 ## karda
 
-- Spending face fails closed: the policy states no rule and rejects every spend (0b) — net acceptance relation strictly weaker than the source, which admits authorized, beacon-carrying, correctly priced swap spends (KRD-17(b), CU-019 posture).
+- Spending face fails closed: the policy states no rule and rejects every spend (0b) — net acceptance relation strictly stronger than the source, which admits authorized, beacon-carrying, correctly priced swap spends (KRD-17(b), CU-019 posture).
 - No redeemer reaches the policy (KRD-15(4)): the SpendWithMint/SpendWithStake/TakeAsset1/TakeAsset2 dispatch is unstatable; obligations inventoried in policy comments.
 - Staking-approval signer leg (common/utils.ak:50) has no expressible subject — the spent output's staking credential is address-derived, neither a validator parameter nor a datum field, so no KRD-19(3) relocation exists.
 - Mint/withdrawal inspection (tx.mint, withdrawals) is unstatable (KRD-15(6)): both beacon-execution legs of SpendWithMint/SpendWithStake are dropped.
@@ -70,6 +70,7 @@ Lane uncertainties for the reviewer: publish rendered as certifying from Aiken's
 - Parse gate not run — lane law L-4 forbids lane builds/parsers; the controller verifies (A6 accepted-pending-route).
 
 Lane uncertainties for the reviewer: Purpose token: the source carries four purposes; the header spells spending/minting/certifying/rewarding (rendered face first, then the beacon faces; CU-016 precedent) — the controller may normalize per the CU-037 F-2 referral. Stand-in module name SwapDatumV1 is reused from CU-097 for a different record; per-unit stand-ins are the convention and this unit's record is pinned in the banner. Datum field spellings beyond PubKeyHash/POSIXTime (byte strings, rationals, options) are module-record-owned per the adjudicated CU-011/CU-019/CU-144 convention. Helper-leg semantics are cited from the corpus snapshot's lib modules at the same pinned commit; they are context for the pinned validator file, not separately pinned rows. Parse gate NOT run (lane law L-4; locked forms are accepted-pending-route per the style guide's verification note).
+
 
 ## cardalog
 

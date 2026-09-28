@@ -89,36 +89,36 @@
 / parameter, a recorded relocation deviation as in CU-084's amounts
 / and CU-089's resolved bounds: they are produced by the
 / inexpressible fold, so the projections state the per-pair decision
-/ the fold would apply, not the walk itself. Scalar comparisons and
-/ the scalar & conjunction over short per-leg bindings are the
-/ attested family idiom (KRD-08, KRD-11); each projection returns
-/ one scalar Boolean.
+/ the fold would apply, not the walk itself. Each conjunct ships as
+/ its own require guard with a distinct message grounded in the
+/ source's ascending-orders abort, and the projection ends in the
+/ Boolean atom 1b -- the KRD-07 canonical conjunction shape.
 
 / pairAdmissibleAtPosition: one_to_one_no_redeemer's per-pair
 / condition (source line 38). Arguments are the current input's
 / position i, the previously consumed pair (in0, out0), and the
-/ candidate pair (in1, out1). 1b admits consuming the pair at this
-/ input; 0b is the source's "Input and output indices must be in
-/ ascending orders" abort (line 46) -- wrong position or a
-/ non-strictly-ascending pair.
+/ candidate pair (in1, out1). Each leg is a require guard with a
+/ distinct message grounded in the source's "Input and output
+/ indices must be in ascending orders" abort (line 46) -- the
+/ position leg fails under that same abort; the terminal 1b admits
+/ consuming the pair at this input.
 pairAdmissibleAtPosition:{[i;in0;out0;in1;out1]
-  atPosition:i=in1;
-  inAscends:in1>in0;
-  outAscends:out1>out0;
-  admissible:atPosition&inAscends&outAscends;
-  admissible
+  require["input position mismatch";i=in1];
+  require["input index must ascend";in1>in0];
+  require["output index must ascend";out1>out0];
+  1b
  };
 
 / indexPairsAscending: one_to_one_with_redeemer's per-pair condition
-/ (source line 112). 1b admits the pair; 0b is the same
-/ ascending-orders abort (line 124). The redeemer that travels with
-/ each pair, its coercer, and the stake-credential equality that
-/ filtered it (lines 81-99) are kept as their contract above.
+/ (source line 112). Each leg is a require guard grounded in the
+/ same ascending-orders abort (line 124); the terminal 1b admits
+/ the pair. The redeemer that travels with each pair, its coercer,
+/ and the stake-credential equality that filtered it (lines 81-99)
+/ are kept as their contract above.
 indexPairsAscending:{[in0;out0;in1;out1]
-  inAscends:in1>in0;
-  outAscends:out1>out0;
-  ascending:inAscends&outAscends;
-  ascending
+  require["input index must ascend";in1>in0];
+  require["output index must ascend";out1>out0];
+  1b
  };
 
 / Net acceptance relation: no entry is registered, so the artifact

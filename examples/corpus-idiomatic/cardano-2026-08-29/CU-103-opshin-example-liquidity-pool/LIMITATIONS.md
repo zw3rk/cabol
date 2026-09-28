@@ -6,9 +6,9 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- License gate (333-345) fully unexpressible: redeemer-driven input index (value-of-input-asset N is integer-literal-only, transform.ml:2686-2691), first-token-name enumeration of an input's policy map (CU-104 inner-map gap), byte slice [16:32] (no slice spelling; bytestring-to-integer unreachable), big-endian decode — add/remove/swap legs fail closed (CBL-28(b)).
+- License gate (333-345) fully unexpressible: redeemer-driven input index (value-of-input-asset N is integer-literal-only, transform.ml:2645-2648), first-token-name enumeration of an input's policy map (CU-104 inner-map gap), byte slice [16:32] (no slice spelling; bytestring-to-integer unreachable), big-endian decode — add/remove/swap legs fail closed (CBL-28(b)).
 - before_ext validity-range-before-expiry is spellable (IS BEFORE, CBL-27) but has no computable operand; not restated.
-- x-y-k and fee math (362-398, 462-489) unexpressible: reserves are own-input asset amounts at a redeemer-driven index; opshin Fraction arithmetic and floor/ceil (137-149) have no locked spelling; whole-Value add/subtract/compare (58-134, 24-32) absent (CU-104 A2 sum-substitute refusal).
+- x-y-k and fee math (362-398, 462-489) unexpressible: reserves are own-input asset amounts at a redeemer-driven index; decimals/floating point are banned (CBL-25), integer arithmetic incl. division is grammatical but has no reachable operands here; whole-Value add/subtract/compare (58-134, 24-32) absent (CU-104 A2 sum-substitute refusal).
 - LP mint exact-n (42) uncomputable (needs reserves) and single-token arity (43) is the inner-map enumeration gap; only the top-level presence census is restated.
 - Output restatement (427-437, 513-524, 584-592) unexpressible: redeemer-driven output index, address equality, SomeOutputDatum inline-datum and whole-record datum equality (CBL-25; CU-107 disclosure).
 - Upgrade tally (203-221, 527-595) unexpressible: redeemer-driven reference index, PoolUpgradeParams CONSTR 106 decode, parameter/address restatement; upgrade leg fails closed (CBL-28(b)).
@@ -16,11 +16,12 @@ deviation — never a silent simplification.
 - Zero-entry mint corner: source rejects LP-name presence with quantity 0 (name-presence test); value-of-mint-asset reads 0 for absent and zero alike — diagnostic-only, net relation unchanged.
 - Rejection precedence differs from source (expressible sign/mint guards run before the fail-closed license/tally reject; source licenses first) — diagnostic-only, acceptance empty either way.
 - check_integrity self-checks (617/619/553) not restated; the tagged boundary decode enforces datum/redeemer shape.
-- Bind targets are S9(18) COMP-5 (CBL-22) where the source uses unbounded ints — sign comparisons only (CU-010 disclosure idiom).
+- Bind targets are S9(18) COMP-5 where the source uses unbounded ints (CBL-22) — sign comparisons only.
 - Net acceptance relation (CBL-28): total rejection — strictly stronger than the source, which accepts licensed add/remove/swap and dummy upgrades; no ACCEPT path exists by policy (CU-104 shape).
 - Not run for this lane (controller owns verification): any parse/compile/build; also no git commands, per the ask.
 
 Lane uncertainties for the reviewer: (1) LP-POLICY/LP-NAME are level-06 LINKAGE leaves referenced bare inside CALL USING, following CU-012's bare DONATION-POLICY (level-04) precedent; resolution of uniquely-named deeper leaves is assumed, not exercised by an accepted artifact. (2) The typed MINT-VALUE map view inside a spending validator transplants CU-104's minting-policy declaration — FC01's profile sanctions checked views for read fields, but the spending-side combination is unexercised. (3) Line 346 is CU-104's verbatim 73-col census line; kept byte-identical to the accepted precedent rather than split. (4) I deliberately kept the expressible swap/upgrade mint probe as a live diagnostic before the fail-closed reject (CU-012 precedent); a reviewer might prefer omitting dead diagnostics — the net acceptance relation is identical either way. (5) Parse/compile was not run — forbidden for this lane; locked forms are expected to fail today's pre-lock route (A6 caveat), as CU-104/CU-112 recorded.
+
 
 ## pascard
 
@@ -34,11 +35,12 @@ Lane uncertainties for the reviewer: (1) LP-POLICY/LP-NAME are level-06 LINKAGE 
 - PoolState datum not declared: nested Token/Fraction/Option/TxOutRef fields non-declarable (PAS-15(3)/(8)/(10)); its two Integer fields feed no expressible guard; the source's own_datum_unsafe+check_integrity datum rejection is therefore not carried
 - Redeemer wire shift: source CONSTR_IDs are 1-4 (no source Constr 0), the surface binds 0-3 - every constructor shifts down one position; all mismatched landings are fail-closed; a source PoolUpgrade(4) matches no branch and rejects (mirrors :642-643)
 - Posture fail-closed (PAS-19(b), CU-106 mechanism): all four branches require SignedBy(56-zero nobody placeholder); bare-accept fail-open barred (PAS-19(c)); net acceptance relation strictly stronger - the artifact accepts nothing, a disclosed total liveness loss on swap/deposit/withdraw/upgrade paths
-- Source quirk preserved: the upgrade leg's value-non-decrease check is dead code in the source itself (missing assert, tuple expression, :593-595); nothing added in its place
+- Source quirk preserved: at :593-595 the missing `assert` removes only the outer message wrapper - the call is live, and check_greater_or_equal_value's internal per-token asserts (source :30-32) enforce output-value >= input-value on the upgrade leg (had `assert` been present, the call's None result would make the upgrade always fail); the check remains inexpressible here (PAS-15(12)) and the branch still fails closed, so nothing is added in its place
 - The source pins no signer, deadline, or literal; the nobody const is a PAS-21(3) instantiation placeholder, not a source value
 - Library plumbing untranslated: opshin imports (:6-9), fraction/interval/Value helper algebra, EMPTY_* constants, and the dead get_minting_purpose (:598-601) (PAS-15(7) family)
 
-Lane uncertainties for the reviewer: Posture: same-day W4 siblings (CU-056 swaps, CU-088 linked-list) chose bare-accept fail-open for wholly inexpressible policies, but they sit outside this ask's precedent set (pilot+W1-W3) and PAS-19(c) is restricted to no-op-ish source legs, so I followed PAS-19(b) with the reviewed CU-106 fail-closed mechanism; senior review owns the final posture call per PAS-19. The source's missing `assert` at :593-595 (upgrade value-non-decrease) was read as dead code per actual source behavior; moot here since the branch fails closed either way. The datum record was omitted rather than flattened to two Integer fields because no field feeds a guard and flattening would fabricate a datum ABI (CU-107 declares records only when fields feed guards). Parse gate NOT run (ask forbids parsers/builds): shell-2 route-register form is expected to parse; controller verifies.
+Lane uncertainties for the reviewer: Posture: same-day W4 siblings (CU-056 swaps, CU-088 linked-list) chose bare-accept fail-open for wholly inexpressible policies, but they sit outside this ask's precedent set (pilot+W1-W3) and PAS-19(c) is restricted to no-op-ish source legs, so I followed PAS-19(b) with the reviewed CU-106 fail-closed mechanism; senior review owns the final posture call per PAS-19. The source's missing `assert` at :593-595 (upgrade value-non-decrease) was initially read as dead code - corrected in review round 1: the call is live and its callee's internal per-token asserts (source :30-32) enforce the check; moot here since the branch fails closed either way. The datum record was omitted rather than flattened to two Integer fields because no field feeds a guard and flattening would fabricate a datum ABI (CU-107 declares records only when fields feed guards). Parse gate NOT run (ask forbids parsers/builds): shell-2 route-register form is expected to parse; controller verifies.
+
 
 ## adabasic
 

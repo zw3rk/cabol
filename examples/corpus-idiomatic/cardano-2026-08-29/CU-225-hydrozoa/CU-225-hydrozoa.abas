@@ -16,8 +16,8 @@
 ' compiled as PlutusV3 at :654-659). Hydrozoa is a Layer 2 state channel;
 ' this validator is the on-chain boundary of its evacuation dispute:
 ' ballot-box UTxOs form a linked list, each carrying the dispute's
-' head-beacon token as its only non-ADA asset and a VoteDatum of key,
-' link and voteStatus, where VoteStatus is AwaitingVote(pkh) |
+' token under the head policy as its only non-ADA asset and a VoteDatum
+' of key, link and voteStatus, where VoteStatus is AwaitingVote(pkh) |
 ' Voted(commitment, versionMinor) | Abstain (VoteState imports :10-12;
 ' status dispatch :188-206; field reads :375-376, :604). The redeemer
 ' DisputeRedeemer is Vote(VoteRedeemer) | Tally(TallyRedeemer =
@@ -97,10 +97,11 @@
 '   inspection are gapped.
 ' - Abstain (:586-631) re-runs the token-identity single-box bound
 '   (:591-601), requires the AwaitingVote peer to sign (:604-610), and
-'   requires exactly one continuing output of equal value and address,
-'   no reference script, an Abstain datum and key/link preserved
-'   (:614-631): the payload-carried signer, value identity and
-'   output/datum inspection are gapped.
+'   requires a continuing output of equal value and address — first
+'   matching output, no uniqueness require, unlike Vote/Tally
+'   (:614-617) — no reference script (:621-623), an Abstain datum
+'   (:625-629) and key/link preserved (:630-631): the payload-carried
+'   signer, value identity and output/datum inspection are gapped.
 '
 ' Fail-closed posture (ABA-22 rung b; CU-142/CU-145 pattern): every
 ' source accept path is guarded by the legs above, so accepting on the

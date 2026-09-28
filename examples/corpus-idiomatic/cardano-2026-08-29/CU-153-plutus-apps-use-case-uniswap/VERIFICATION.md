@@ -10,8 +10,8 @@
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.cabol:301:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-c
+- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.cabol:331:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-c
 
 ## pascard
 

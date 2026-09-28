@@ -90,10 +90,14 @@
    dropped legs (PAS-15(7)); the opshin imports (:6-9) are plumbing,
    not policy. Assert message strings are dropped (a failed require
    aborts; no reject channel, PAS-07/PAS-15(4)). Source quirk
-   recorded: the upgrade leg's value-non-decrease check is dead code
-   in the source itself - the `assert` keyword is missing, leaving a
-   tuple expression (:593-595) - so the source enforces no such
-   constraint there, and none is added.
+   recorded: at :593-595 the missing `assert` removes only the outer
+   message wrapper - the call is live, and
+   check_greater_or_equal_value's internal per-token asserts
+   (source :30-32) enforce output-value >= input-value on the
+   upgrade leg (had `assert` been present, the call's None result
+   would make the upgrade always fail). The check remains
+   inexpressible here (PAS-15(12)) and the branch still fails
+   closed, so the artifact is unchanged.
 
    Posture: every branch is load-bearing - each authorizes pool-value
    movement (swap, deposit, withdraw) or a governed parameter rewrite

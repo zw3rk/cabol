@@ -67,10 +67,11 @@
       * pair fields (the CU-011 WALLETS group-occurs idiom). The
       * purpose chain uses the shipped data-constr probes (CALL
       * registry at the base pin, src/cps/transform.ml): purpose
-      * tag 2 = Withdraw, staking-credential tag 0 = StakingHash,
-      * credential tag 1 = Script, hash = credential field 0
-      * (aiken-lang/stdlib cardano/transaction + cardano/address
-      * constructor order); the input identity is data-equals.
+      * tag 2 = Withdraw, credential tag 1 = Script, hash =
+      * credential field 0 — the Credential is the purpose's
+      * direct field (plutus-v3-abi-pin.json
+      * ScriptInfo.Rewarding.credential_idx = 0; stdlib v3.1.0
+      * Withdraw(Credential)); the input identity is data-equals.
       *
       * Capability gaps on the locked surface (CBL-26; never
       * silenced):
@@ -97,10 +98,9 @@
       *     redeemers element or purpose Constr carrying extra
       *     fields passes the field-0 reads where the source's
       *     structural equality (pair .1st, Withdraw(Script(sh)))
-      *     rejects, and a non-Constr-0 pair element slips the
-      *     element decode (the OCCURS element children carry no
-      *     TAG clause); the deep purpose checks still gate
-      *     (narrow fail-open corners).
+      *     rejects; the pair element's Constr-0 tag is pinned by
+      *     the RDMR-PAIR TAG 0 wrapper (the deep purpose checks
+      *     still gate; narrow fail-open corners).
       *   - The redeemer index is bounded by WS-DELEGATED-INDEX
       *     PIC 9(4): the source has no cap; indices above 9999
       *     truncate (extreme corner). Negative indices reject
@@ -112,10 +112,10 @@
       * keyed to the disclosed instantiation — parameter trust
       * moves to deployment via the placeholder hash and to the
       * transaction via the redeemer-carried index; it is stronger
-      * at the raw-Data input corner and weaker at the arity and
-      * pair-tag corners above; neither weaker nor stronger on
-      * in-range well-shaped entries. Non-spending purposes reject
-      * at the TAG 1 boundary (LD-C3), the locked spelling of the
+      * at the raw-Data input corner and weaker at the arity
+      * corner above; neither weaker nor stronger on in-range
+      * well-shaped entries. Non-spending purposes reject at the
+      * TAG 1 boundary (LD-C3), the locked spelling of the
       * source's own expect-based decode.
       *
        ENVIRONMENT DIVISION.
@@ -140,8 +140,6 @@
           05 WS-DELEGATED-INDEX  PIC 9(4) VALUE 0.
       *    Purpose-chain probe terms (utils.ak 18-26 decode).
           05 WS-PURPOSE-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-STAKE-CRED       USAGE DATA.
-          05 WS-CRED-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-CREDENTIAL       USAGE DATA.
           05 WS-CRED-KIND        PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-DELEGATE-HASH    PIC X(28).
@@ -171,8 +169,9 @@
       *    probed at run time below.
              03 DELEGATED-REDEEMERS
                 OCCURS DYNAMIC. *> (purpose, redeemer) pairs
-                04 PAIR-PURPOSE   USAGE DATA. *> pair field 0
-                04 PAIR-REDEEMER  USAGE DATA. *> pair field 1
+                04 RDMR-PAIR     USAGE DATA TAG 0. *> pair Constr 0
+                   05 PAIR-PURPOSE   USAGE DATA. *> pair field 0
+                   05 PAIR-REDEEMER  USAGE DATA. *> pair field 1
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
              03 FILLER         USAGE DATA. *> votes
@@ -228,12 +227,12 @@
       *    3. The entry at that index must be a withdrawal for the
       *       pinned staking validator (the row's expect
       *       Withdraw(Script(staking_validator)) == pair.1st,
-      *       utils.ak 24): purpose tag 2 = Withdraw, staking
-      *       credential tag 0 = StakingHash, credential tag 1 =
-      *       Script, then the script-hash bytes against the
-      *       deployment placeholder. Out-of-range indices fault
-      *       the subscript at run time, as the source's expect
-      *       does on None.
+      *       utils.ak 24): purpose tag 2 = Withdraw, credential
+      *       tag 1 = Script (the Credential is the purpose's
+      *       direct field), then the script-hash bytes against
+      *       the deployment placeholder. Out-of-range indices
+      *       fault the subscript at run time, as the source's
+      *       expect does on None.
            CALL "data-constr-tag"
               USING PAIR-PURPOSE (WS-DELEGATED-INDEX)
                  RETURNING WS-PURPOSE-TAG
@@ -242,16 +241,6 @@
            END-IF
            CALL "data-constr-field-data"
               USING PAIR-PURPOSE (WS-DELEGATED-INDEX) 0
-                 RETURNING WS-STAKE-CRED
-           CALL "data-constr-tag"
-              USING WS-STAKE-CRED
-                 RETURNING WS-CRED-TAG
-           IF WS-CRED-TAG IS NOT EQUAL TO 0
-               REJECT BECAUSE
-                   "STAKE CREDENTIAL IS NOT A HASH CREDENTIAL"
-           END-IF
-           CALL "data-constr-field-data"
-              USING WS-STAKE-CRED 0
                  RETURNING WS-CREDENTIAL
            CALL "data-constr-tag"
               USING WS-CREDENTIAL

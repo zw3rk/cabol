@@ -17,7 +17,7 @@ provenance; each lane re-verified independently (90/90 provenance_ok).
 ## cabol
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/CU-055-cardano-options.cabol
-- Purpose (header): spending+rewarding+minting
+- Purpose (header): spending+rewarding+certifying+minting
 - Provenance verified by lane: yes
 
 ## pascard

@@ -31,7 +31,7 @@
 
 - command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
+- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
 - diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
 
 ## cardalog

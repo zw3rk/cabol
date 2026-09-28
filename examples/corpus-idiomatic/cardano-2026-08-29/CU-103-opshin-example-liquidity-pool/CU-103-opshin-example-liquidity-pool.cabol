@@ -35,7 +35,7 @@
       *     Token = Constr 0 [policy_id, token_name]
       *   1 up_pool_params UpgradeablePoolParams = Constr 0
       *     (172-179): fee (opshin std Fraction = Constr 1
-      *     [numerator, denominator], std/fractions.py 22-25),
+      *     [numerator, denominator], std/fractions.py 31-34),
       *     auth_nft (Token), license_policy_id,
       *     last_applied_proposal_id
       *   2 global_liquidity_tokens int
@@ -108,7 +108,7 @@
       *   - License gate (333-345): all four steps are gapped —
       *     the input index is redeemer-driven and
       *     value-of-input-asset N must be an integer literal
-      *     (transform.ml 2686-2691); the first token name of an
+      *     (transform.ml 2645-2648); the first token name of an
       *     input's policy map has no enumeration spelling (the
       *     CU-104 inner-map gap); bytes 16:32 of a name have no
       *     slice spelling in the locked catalogue (CBL-25), so
@@ -121,11 +121,12 @@
       *   - x-y-k and fee math (362-398, 462-489): the reserves
       *     are the own input's token amounts (156-160) and no
       *     probe reads an asset amount at a redeemer-driven
-      *     index; opshin Fraction arithmetic and floor/ceil
-      *     (137-149) have no locked spelling (CBL-25: integers
-      *     only); whole-Value add/subtract/compare (58-134,
-      *     24-32) has no Value arithmetic (the CU-104 A2 refusal
-      *     of the sum substitute applies). Not restated.
+      *     index; decimals/floating point are banned (CBL-25);
+      *     integer arithmetic incl. division is grammatical
+      *     but has no reachable operands here; whole-Value
+      *     add/subtract/compare (58-134, 24-32) has no Value
+      *     arithmetic (the CU-104 A2 refusal of the sum
+      *     substitute applies). Not restated.
       *   - LP mint exact-n and single-token arity (35-43): the
       *     quantity depends on the uncomputable reserves; the
       *     per-policy token count is the inner-map enumeration
@@ -149,9 +150,8 @@
       *     subsumed and the remaining indexes are subsumed by
       *     the total rejection.
       *   - Surface-bound guards: bind targets are S9(18) COMP-5
-      *     (CBL-22) where the source uses unbounded ints; the
-      *     guards are sign comparisons only (the CU-010
-      *     disclosure idiom).
+      *     where the source uses unbounded ints (CBL-22); the
+      *     guards are sign comparisons only.
       *   - Zero-entry corner (diagnostic only): the source's
       *     check_mint_exactly_nothing tests name PRESENCE and
       *     rejects a hand-crafted mint map carrying the LP name

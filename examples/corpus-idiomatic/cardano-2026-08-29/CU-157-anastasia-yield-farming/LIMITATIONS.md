@@ -14,8 +14,11 @@ deviation — never a silent simplification.
 - Inline-only decode: hash-witnessed farm datums reject 'SPENDING DATUM IS REQUIRED' where the source's PTryFrom decode accepts - weaker.
 - Hash==hash OutputDatum continuation corner (153,172) accepts in the source, rejects here because the continuity probes assert inline datums - weaker.
 - Harvest accepts a continuation datum with extra trailing fields when the three probed fields match; the source's whole-datum equality rejects - weaker corner (input-datum arity IS pinned exactly at the boundary decode).
+- Address continuity rides the census pinning, which matches the payment credential only: the source's ownOutput.address #== ownInput.address (153,172) compares the full Address including the staking credential, so a Harvest continuation paid to the same script payment credential with a changed staking credential accepts here and rejects in the source - weaker corner.
+- EVALUATE MATCHING pins the redeemer tag only, not same-tag arity: a same-tag surplus-arity redeemer (e.g. Constr 1 [ownIndex, junk], or Constr 0 with surplus fields) enters the matching arm here where the source's per-arm PTryFrom decode (104; PDataRecord shapes 94-97) raises a decode error - weaker corner (WHEN OTHER still rejects other tags).
+- Boundary datum decode pins tag+arity but not field types: OWNER-ADDR/LP-CS/LP-TN decode as raw Data (USAGE DATA), so a mistyped (non-bytestring) lpCS/lpTN passes the Terminate/Harvest legs here where the source's PTryFrom field typing (75-78) fails the decode - weaker corner.
 - batcherCS/batcherTN validator parameters (183-189) relocate to WS placeholders substituted at deployment (CBL-30(3)); datum relocation was rejected as policy-changing; unresolved placeholders fail closed.
-- WS-OWN-HASH (this validator's own script hash) is a deployment placeholder; unresolved, the censuses read 0 and every arm rejects (fail-closed).
+- WS-OWN-HASH (this validator's own script hash) is a deployment placeholder; unresolved, the censuses read 0 and the census-gated arms (Harvest, AddRewards) reject; Terminate needs no hash and remains live, as in the source.
 - Staking credential of the owner address ignored - exact (the source reads only the payment credential), disclosed.
 - lpCS/lpTN are dead fields in the source logic (only datum.owner is read, 146-147); kept opaque and still probed for datum continuity.
 - Rejection precedence differs from the source's && fold order (diagnostic only; acceptance unchanged, CU-103 idiom).
@@ -23,6 +26,7 @@ deviation — never a silent simplification.
 - Parse/build not run by this lane (forbidden; controller verifies) - textual self-checks only: token order, columns, EVALUATE/IF balance, PERFORM targets, CALL spellings vs the shipped dispatch table.
 
 Lane uncertainties for the reviewer: Parser conformance NOT run: the ask forbids builds/parsers for this lane; the controller verifies. Per style-guide A6 the locked-surface lines (USAGE DATA TAG, OPTIONAL, typed usages) are expected to be rejected by the pre-lock route, like all W4 siblings. Exact-arity enforcement of the LINKAGE decode was read from transform_v3_helpers.ml validate_exact_list (lines 26-36), not exercised. value-spent-of-asset folding all spent inputs and read-output-datum-field-* probing the FIRST output at the script hash are read from the transform.ml doc comments (2758-2762, 3273-3278), not executed; census == 1 makes that output THE farm output. The lovelace-implies-value-order argument assumes both Value maps carry the ada entry (disclosed in banner). Reviewer token left 'queued' per CBL-30(1).
+
 
 ## pascard
 
@@ -46,11 +50,13 @@ Lane uncertainties for the reviewer: Harvest posture is a judgment call: I kept 
 - Out-ref projection from the script purpose (correctIdx, :171) unexpressible
 - Value predicates unexpressible: pvalueOf batcher token ==1 (:173), strict Value ordering (:172), pcountOfUniqueTokens <= 5 (:37-47,:172)
 - Raw input/output datum equality (:153,:172) unexpressible
+- Eager DIM datum decode before dispatch: for AddRewards the source never reads the datum (:156-157, :180-181) — the artifact rejects malformed datums there where the source would not; acceptance-neutral under the fail-closed posture (net relation unchanged: accepts nothing)
 - Redeemer payload fields ownIndex/authIndex not bindable — bare SELECT CASE variant selection only (ABA-20)
 - Net acceptance relation: artifact accepts nothing; strictly stronger than the source (fail-closed, ABA-22 rung b); must not be deployed in the source's place
 - Source dead code pheadSingleton (:124-127) carries no policy and is not translated
 
 Lane uncertainties for the reviewer: Disclosed judgment call: Owner is kept Address-typed rather than flattened to PaymentKeyHash, because the source pattern-matches the address's credential and fails on script credentials (:133, :150-152); CU-147's key-hash flattening precedent applied only to a genuinely PaymentPubKeyHash-typed source field (Prism StateMachine.hs:51 ucAddress :: PaymentPubKeyHash, verified). A reviewer preferring maximal expression could flatten, at the cost of dropping the script-credential-rejects leg and changing the datum shape. lpCS/lpTN are decoded but never read by any source branch; kept in the stand-in schema for faithfulness. Parse route (dune exec adabasic -- parse) NOT run by this lane per lane law (controller owns verification); every form used is fixture/authority-sanctioned (LD-A3/LD-A4) and matches same-wave precedent CU-110 (textually checked only).
+
 
 ## karda
 

@@ -24,6 +24,7 @@ Lane uncertainties for the reviewer: Parse NOT run - the work order forbids runn
 
 ## pascard
 
+- Mint-token quantity leg mustMintCurrency mph tn 1 (:199) not rendered as Context.Tx.MintsExactlyOne(): the FC04 form is evidenced only under the canonical minting shell (program / params / purpose minting / begin; PAS-11, FC04:3,6), and this clauseless shell-1 program route-defaults to Spending, where naming the mint primitive fail-closes at lowering (PASC-P5-E022) - MintToken arm is a disclosed fail-open accept (PAS-19(c); CU-005/CU-084 posture; CU-001/CU-012/CU-152/CU-153 convention; W4 r1 review F-1)
 - MintToken Initialised-state gate inexpressible (no variant datum or comparison, PAS-15(3)/(11)) - fail-open
 - MintToken Locked-continuation (same secret/value, :201-205) inexpressible (no continuing-output datum check) - fail-open
 - Guess token payment mustPayToAddress recipient (token mph tn 1) (:208) inexpressible - redeemer-payload recipient (PAS-13) plus policy-symbol singleton with no Value/token form (PAS-15(12)) - fail-open
@@ -39,7 +40,8 @@ Lane uncertainties for the reviewer: Parse NOT run - the work order forbids runn
 - Datum wire shape coarsened: GameState variant carrying mph/tn/secret flattened to a one-field record typed PaymentKeyHash (nominal coarsening at equal policy for the expressed leg)
 - Net acceptance relation: strictly weaker on both branches (accepts a strict superset; rejects nothing the source accepts); fail-open posture on unexpressed legs, remainder posture set by senior review
 
-Lane uncertainties for the reviewer: Two judgment calls a reviewer may re-adjudicate: (1) the Guess leg's token-payment recipient is a redeemer payload; I left it a gap (PAS-13 bars payload binding; PAS-21(3) relocation targets validator parameters, not redeemer payloads) rather than datum-relocating it, which would change the trust model (recipient pre-committed at lock time); (2) MintsExactlyOne appears in a spend-shaped program under clauseless shell 1 — faithful because the source checks the mint constraint inside the spending validator, but no prior accepted pascard artifact used a mint accessor outside minting purpose. Parse gate NOT run by this lane (the ask forbids parsers/builds; controller verifies); shell-1 route-register form is expected to parse but is unverified here.
+Lane uncertainties for the reviewer: Two judgment calls a reviewer may re-adjudicate: (1) the Guess leg's token-payment recipient is a redeemer payload; I left it a gap (PAS-13 bars payload binding; PAS-21(3) relocation targets validator parameters, not redeemer payloads) rather than datum-relocating it, which would change the trust model (recipient pre-committed at lock time); (2) the MintToken leg's mint-quantity guard is deliberately not written (W4 r1 review F-1): Context.Tx.MintsExactlyOne() is evidenced only under the canonical minting shell, so under this clauseless shell-1 (route-default Spending) program the arm is a disclosed fail-open accept and the leg is recorded as a gap. Precedent census, corrected per review F-3: the lone accepted artifact writing a mint accessor outside minting purpose is pilot CU-019 (explicit `purpose spending` shell 2; .pascard:39 = `purpose spending`, :43 = `require Context.Tx.MintsExactlyOne();`), which predates the W1 adjudication; the post-pilot convention (CU-001/CU-012/CU-152/CU-153) is minting-shell-only. Parse gate NOT run by this lane (the ask forbids parsers/builds; controller verifies); shell-1 route-register form is expected to parse but is unverified here.
+
 
 ## adabasic
 

@@ -25,12 +25,15 @@
 ' first requires the purpose's spent ref to equal the selfIx-th
 ' input's ref (:188-206) and reads state s0 from that input.
 ' Destroy (:214-215) allows closing once liquidity is at most
-' burnLqInitial (1000, Contracts/Pool.hs:72). Every other leg must
-' find a successor output holding exactly one pool NFT
-' (findPoolOutput, :165-175), preserve the config datum (:235-246)
-' and the script address (:258-261), keep the token count of the
-' value (:249-256) and, for swaps only, stay above the floor
-' lqBound <= reservesX * 2 (:247). Swap then requires dlq = 0 and
+' burnLqInitial (1000, Contracts/Pool.hs:72). Every other leg runs a
+' shared preamble that forces a successor output holding exactly one
+' pool NFT (findPoolOutput, :165-175, :221; error-traced) and
+' hash-carried output datums on both sides (:238-239); Swap and
+' Deposit/Redeem additionally require the config datum preserved
+' (:235-246), the script address (:258-261) and the value token count
+' (:249-256), with the lqBound <= reservesX * 2 floor for swaps only
+' (:247). ChangeStakingPool's only result conjunct is the mint check
+' (:275) -- migration is its purpose. Swap then requires dlq = 0 and
 ' the fee'd constant-product invariant, with feeNum from the config
 ' and feeDen = 1000 (PApi.hs:42): for 0 < dx it demands
 ' -dy*(rx0*feeDen+dxf) <= ry0*dxf, otherwise
@@ -82,8 +85,9 @@
 ' Net relation: this validator accepts nothing. The source accepts a
 ' spending execution exactly when the self-identity check, the
 ' successor continuity checks and the selected leg's invariant all
-' hold. Fail-closed rather than manufacture an accept; this
-' validator must not be deployed in the source's place.
+' hold (for ChangeStakingPool, only the forced successor scan and
+' the mint check). Fail-closed rather than manufacture an accept;
+' this validator must not be deployed in the source's place.
 '
 ' Schema note: USES PoolConfigDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products

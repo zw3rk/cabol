@@ -106,8 +106,9 @@
 / in the policy comments below and in the lane limitations, not
 / approximated by a surrogate.
 /
-/ Net acceptance relation: strictly weaker than the source -- the
-/ artifact admits no spend, while the source admits self-identified,
+/ Net acceptance relation: strictly stronger than the source -- the
+/ artifact admits no spend (empty acceptance set, liveness loss
+/ only), while the source admits self-identified,
 / successor-preserving deposit, redeem, swap, destroy, and
 / stake-change transitions over the pool UTxO.
 /

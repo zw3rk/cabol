@@ -179,7 +179,7 @@
           05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
       *    Compile-time parameter nft_policy_id (option.ak 131,
       *    152-156): the option NFT's minting policy id.
-       01 WS-NFT-POLICY.
+       01 WS-NFT-PARAM.
           05 WS-NFT-POLICY      PIC X(28) VALUE SPACES.
       *    Compile-time parameter fee_config_nft (option.ak 131,
       *    226-228): the fee-config UTxO's asset class; the

@@ -69,8 +69,7 @@
       * SPACES; the deployer substitutes the instance hash at
       * deployment). An unresolved placeholder makes the census
       * read 0: any non-empty index list rejects (fail closed)
-      * and only the degenerate empty-index/no-script-input
-      * transaction accepts.
+      * and only the degenerate empty-index transaction accepts.
       *
       * Rendered discipline (CBL-28(a) expressible-subset
       * default):
@@ -114,18 +113,22 @@
       *     rendered — see the subject-choice note above.
       *
       * Net acceptance relation (CBL-28): against the source
-      * helper this artifact is strictly stronger — it accepts
-      * only transactions whose script-credential input count
-      * equals the redeemer's pair count, with strictly ascending
-      * well-formed pairs, while the source additionally lets the
-      * caller's validation_logic approve or refuse each pair
-      * (that leg is absent here, so some source-acceptable
-      * transactions reject); the count and ascent laws
-      * themselves are reproduced exactly. Against the library
-      * row as a whole it renders helper 1 only — the disclosed
-      * subject choice. As shipped (WS-OWN-HASH = SPACES) it
-      * accepts nothing except the empty-index degenerate
-      * (census 0).
+      * helper one_to_one_no_redeemer, instantiated with any
+      * caller validation_logic (including always-True), this
+      * artifact is strictly WEAKER — it accepts a strict
+      * superset: the count and ascent laws are reproduced
+      * exactly, so every helper-acceptable transaction is
+      * accepted, and additionally transactions the source
+      * rejects on the three recorded gaps (caller
+      * validation_logic refusal :40, outputs[out1]
+      * non-existence :39, i == in1 position mismatch :38)
+      * are accepted here because those legs are unchecked.
+      * Against the library row as a whole no acceptance
+      * relation exists to compare (pure library; disclosed
+      * subject choice renders helper 1 on a spending
+      * boundary). As shipped (WS-OWN-HASH = SPACES) the
+      * census reads 0, so only the empty-index degenerate
+      * accepts.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.

@@ -41,8 +41,9 @@
       *   0 Terminate
       *   1 HarvestRewards  [ownIndex]
       *   2 AddRewards      [ownIndex, authIndex]
-      * other shapes fail the redeemer decode (PTryFrom, 104) —
-      * WHEN OTHER rejects (CBL-15).
+      * other tags fail the redeemer decode (PTryFrom, 104) —
+      * WHEN OTHER rejects (CBL-15); same-tag arity/typing is
+      * not checked by EVALUATE MATCHING (LIMITATIONS).
       *
       * Source policy (validator 129-175). Terminate (129-134): the
       * owner address's payment credential must be a PubKeyCredential
@@ -89,7 +90,9 @@
       * the deployer substitutes the 28-byte hash at deployment
       * (the CU-110/CU-142 spelling); VALUE SPACES defers
       * initialization, and unresolved, the censuses read 0 and
-      * every arm rejects (fail-closed). WS-BATCHER-CS /
+      * the census-gated arms (Harvest, AddRewards) reject;
+      * Terminate needs no hash and remains live, as in the
+      * source. WS-BATCHER-CS /
       * WS-BATCHER-TN are the validator parameters batcherCS /
       * batcherTN (183-189): the locked surface has no validator-
       * parameter construct, so they relocate to deployment-time
@@ -164,7 +167,11 @@
       * whose farm UTxO is the only input and the continuation the
       * only output at this script (stronger on that pinning), and
       * reject the hash-witnessed datum/continuation corners the
-      * source accepts (weaker there). AddRewards accepts nothing —
+      * source accepts (weaker there); a continuation with a
+      * changed staking credential likewise accepts here — the
+      * census matches the payment credential only, while the
+      * source's full-Address equality (153, 172) rejects it
+      * (weaker; LIMITATIONS). AddRewards accepts nothing —
       * strictly stronger than the source, which accepts batcher-
       * authorised reward additions. Overall the artifact is neither
       * uniformly weaker nor uniformly stronger than the source.

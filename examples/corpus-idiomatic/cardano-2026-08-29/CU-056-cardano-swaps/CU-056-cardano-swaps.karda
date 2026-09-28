@@ -97,19 +97,22 @@
 / pin it instead (KRD-12).
 /
 / Net acceptance relation: on the spending face the artifact is
-/ strictly weaker than the source -- it admits no spend, while the
-/ source admits properly authorized, beacon-carrying, and correctly
-/ priced swap spends; on the beacon_script faces the artifact states
-/ nothing, so no acceptance relation exists there.
+/ strictly stronger than the source -- it admits no spend (liveness
+/ loss only), while the source admits properly authorized,
+/ beacon-carrying, and correctly priced swap spends; on the
+/ beacon_script faces the artifact states nothing, so no acceptance
+/ relation exists there.
 /
 / SwapDatumV1 (the locked module form, resolved from the installed
 / module set like the fixture's VestingDatumV1) declares SwapDatum as
 / constrType tag 0 with the twelve source fields in source order
-/ (types.ak:5-20): beacon_id, asset1_id, asset2_id (policy-id byte
-/ strings), pair_beacon, asset1_name, asset1_beacon, asset2_name,
-/ asset2_beacon (asset-name byte strings), asset1_price, asset2_price
-/ (numerator/denominator rational records), prev_input (optional
-/ output reference), expiration (optional integer). Only PubKeyHash
+/ (types.ak:5-20): beacon_id (policy-id byte string), pair_beacon
+/ (asset-name byte string), asset1_id (policy-id byte string),
+/ asset1_name, asset1_beacon (asset-name byte strings), asset2_id
+/ (policy-id byte string), asset2_name, asset2_beacon (asset-name
+/ byte strings), asset1_price, asset2_price (numerator/denominator
+/ rational records), prev_input (optional output reference),
+/ expiration (optional integer). Only PubKeyHash
 / and POSIXTime field spellings are attested on the locked contract;
 / the byte-string, rational, and option spellings are owned by the
 / module record and the gaps are recorded in the lane limitations

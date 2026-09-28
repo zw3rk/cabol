@@ -24,8 +24,8 @@
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.abas:120:1: [ABAS-E2101] TARGET requires a dotted target name
+- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.abas:121:1: [ABAS-E2101] TARGET requires a dotted target name
 
 ## karda
 

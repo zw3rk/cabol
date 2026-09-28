@@ -50,7 +50,7 @@
 ' trivially, a staking pubkey must be an extra signatory, a staking
 ' script must have a withdrawal in the transaction. Every arm also
 ' discriminates the OptionsDatum sum (lib cardano-options/data/
-' datums.ak:12-90, ProposalDatum | ActiveDatum) and errors on the
+' datums.ak:12-76, ProposalDatum | ActiveDatum) and errors on the
 ' wrong variant (:56-59, :93-97, :129-133, :163-167, :204-207).
 ' - CloseOrUpdateProposal: writer approval (:63-67); and, when the
 '   spent value carries any token under the proposal beacon policy
@@ -104,7 +104,7 @@
 ' Schema note: USES OptionsDatumV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this
 ' base). The DIM type token OptionsDatum (module-minus-V1) names the
-' source's own two-variant sum OptionsDatum (datums.ak:12-90); the
+' source's own two-variant sum OptionsDatum (datums.ak:12-76); the
 ' typed decode is the one faithful leg -- the source arms take a typed
 ' OptionsDatum parameter and error on a datum that fails to decode --
 ' and a missing or malformed datum rejects at the DIM before any

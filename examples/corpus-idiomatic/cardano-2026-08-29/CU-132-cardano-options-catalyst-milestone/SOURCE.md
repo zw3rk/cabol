@@ -2,7 +2,7 @@
 
 - **Corpus row id:** CC-0132
 - **Contract:** Cardano options Catalyst milestone
-- **Category / wave:** Options / derivatives / W2
+- **Category / wave:** Options / derivatives / W4 (slide per waves/W4-selection.md)
 - **Source repo (upstream):** geniusyield/cardano-options-catalyst-m2
 - **Pinned commit:** 5becc49909e32187a59f883ccde5e55d1fd388a5
 - **Source path:** aiken/options/validators/option.ak
