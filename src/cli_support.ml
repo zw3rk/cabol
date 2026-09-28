@@ -10,6 +10,22 @@
 let chop_extension_or_identity path =
   try Filename.chop_extension path with Invalid_argument _ -> path
 
+(* DEF-F-08: recursive mkdir. [Sys.mkdir] creates a single level, so
+   [-o build/nested/out.uplc] and nested [batch --output-dir] died with
+   an uncaught Sys_error unless every parent already existed. Same shape
+   as the blaster generator's [ensure_dir]
+   (src/blaster_model_internal.ml:4-12); that module is private to
+   cabol.blaster, so the front doors share this copy instead. *)
+let rec ensure_dir dir =
+  if Sys.file_exists dir then begin
+    if not (Sys.is_directory dir) then
+      failwith (Printf.sprintf "%s exists but is not a directory" dir)
+  end else begin
+    let parent = Filename.dirname dir in
+    if parent <> dir && parent <> "." then ensure_dir parent;
+    Sys.mkdir dir 0o755
+  end
+
 let print_type_error (issue : Cabol_validation.Type_checker.warning) =
   Printf.eprintf "%s:%d:%d: error: [%s] %s\n" issue.w_loc.filename
     issue.w_loc.line_start issue.w_loc.col_start issue.w_code issue.w_message

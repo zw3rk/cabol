@@ -6,6 +6,11 @@ val chop_extension_or_identity : string -> string
 (** [Filename.chop_extension] that returns the path unchanged when it has
     no extension. *)
 
+val ensure_dir : string -> unit
+(** [ensure_dir dir] creates [dir] and any missing parents (DEF-F-08).
+    Fails with [Failure] when an existing path component is not a
+    directory. *)
+
 val print_type_error : Cabol_validation.Type_checker.warning -> unit
 (** Print one type-checker warning to stderr as an error line. *)
 

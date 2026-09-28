@@ -157,37 +157,133 @@ let compile_file_to (compile_opts : compile_options) file output_file =
   | Failure msg -> Error msg
   | e -> Error (Printexc.to_string e)
 
+(** Match a basename against a small `*`-glob: `*` matches any (possibly
+    empty) run of characters, every other character matches itself.
+    DEF-F-03: batch globs previously compiled every .cabol file under the
+    pattern's directory — the basename was never matched. *)
+let glob_matcher pattern =
+  let starts_with s prefix =
+    String.length s >= String.length prefix
+    && String.sub s 0 (String.length prefix) = prefix
+  in
+  let ends_with s suffix =
+    let s_len = String.length s and sfx_len = String.length suffix in
+    s_len >= sfx_len
+    && String.sub s (s_len - sfx_len) sfx_len = suffix
+  in
+  (* First index >= from where [seg] occurs in [name] (stdlib substring
+     search starts at an index only for chars, so this is hand-rolled). *)
+  let find_sub_from name from seg =
+    let n = String.length name and m = String.length seg in
+    if m = 0 then Some from
+    else begin
+      let rec loop i =
+        if i + m > n then None
+        else if String.sub name i m = seg then Some i
+        else loop (i + 1)
+      in
+      loop from
+    end
+  in
+  match String.split_on_char '*' pattern with
+  | [ literal ] -> (fun name -> name = literal)
+  | first :: middle_and_last ->
+      let last = List.nth middle_and_last (List.length middle_and_last - 1) in
+      (fun name ->
+        if not (starts_with name first) then false
+        else if ends_with name last
+                 && String.length name
+                    >= String.length first + String.length last then
+          (* The middle segments must still appear in order between the
+             anchored prefix and suffix. *)
+          let pos = ref (String.length first) in
+          let stop = String.length name - String.length last in
+          let rec consume = function
+            | [] -> true
+            | [ _ ] -> true  (* suffix already checked *)
+            | seg :: tl ->
+                (match find_sub_from name !pos seg with
+                 | Some i when i + String.length seg <= stop ->
+                     pos := i + String.length seg;
+                     consume tl
+                 | _ -> false)
+          in
+          consume middle_and_last
+        else false)
+  | [] -> (fun _ -> true)
+
 (** Run batch compilation *)
 let run_batch opts =
   (* Find all files matching the pattern.
      L3: a missing path used to crash with an uncaught Sys_error (from
      [Sys.is_directory]) or collapse into "No .cabol files found",
      blaming the pattern. The three cases are now distinct: missing
-     path, existing path without .cabol files, and files found. *)
+     path, existing path without .cabol files, and files found.
+     DEF-F-01: the default pattern "*.cabol" (installed by Cli_args when
+     `cabol batch` is invoked with no positional input) still crashed:
+     [Sys.is_directory "*.cabol"] raises Sys_error on OCaml 5.3 when the
+     path does not exist, so the glob fell into the directory test and
+     the whole invocation died with an unhandled exception. Globs are now
+     resolved before any existence test, guarded by
+     [Sys.file_exists && Sys.is_directory] as the packet prescribes.
+     DEF-F-03: a glob's basename is now matched against each candidate,
+     and an existing non-directory non-.cabol path is a usage error
+     instead of a silent whole-directory compile. *)
+  let rec find_files visited dir =
+    (* DEF-F-05: directories are keyed by (st_dev, st_ino) and visited at
+       most once, so a symlink cycle cannot recurse forever; results are
+       accumulated by cons and reversed once per level (the old
+       [acc @ find_files path] was quadratic); and an unreadable
+       directory warns instead of silently vanishing. [Unix.stat] keeps
+       the old follow-symlinks directory behavior. *)
+    match
+      (try
+         let st = Unix.stat dir in
+         Some (Sys.readdir dir, st.Unix.st_dev, st.Unix.st_ino)
+       with Sys_error _ | Unix.Unix_error _ -> None)
+    with
+    | None ->
+        Printf.eprintf
+          "warning: [BATCH-DIR-UNREADABLE] skipping unreadable directory: %s\n"
+          dir;
+        (visited, [])
+    | Some (_, dev, ino) when List.mem (dev, ino) visited ->
+        (visited, [])
+    | Some (entries, dev, ino) ->
+        let visited = (dev, ino) :: visited in
+        let (visited, acc) =
+          Array.fold_left (fun (visited, acc) entry ->
+            let path = Filename.concat dir entry in
+            if Sys.file_exists path && Sys.is_directory path then
+              let (visited, sub) = find_files visited path in
+              (visited, List.rev_append sub acc)
+            else if Filename.check_suffix entry ".cabol" then
+              (visited, path :: acc)
+            else
+              (visited, acc))
+            (visited, []) entries
+        in
+        (visited, List.rev acc)
+  in
+  let find dir = let (_, files) = find_files [] dir in files in
   let files =
     let pattern = opts.input_pattern in
-    let rec find_files dir =
-      try
-        let entries = Sys.readdir dir in
-        Array.fold_left (fun acc entry ->
-          let path = Filename.concat dir entry in
-          if Sys.is_directory path then
-            acc @ find_files path
-          else if Filename.check_suffix entry ".cabol" then
-            path :: acc
-          else
-            acc
-        ) [] entries
-      with Sys_error _ -> []
-    in
-    let glob = String.contains pattern '*' in
-    if (not glob) && not (Sys.file_exists pattern) then None
-    else if Sys.is_directory pattern then Some (find_files pattern)
+    if String.contains pattern '*' then
+      let dir = Filename.dirname pattern in
+      let matcher = glob_matcher (Filename.basename pattern) in
+      Some (List.filter (fun file -> matcher (Filename.basename file))
+              (find dir))
+    else if not (Sys.file_exists pattern) then None
+    else if Sys.file_exists pattern && Sys.is_directory pattern then
+      Some (find pattern)
     else if Filename.check_suffix pattern ".cabol" then Some [ pattern ]
-    else
-      (* Find in directory *)
-      let dir = if pattern = "*.cabol" then "." else Filename.dirname pattern in
-      Some (find_files dir)
+    else begin
+      Printf.eprintf
+        "error: [BATCH-PATTERN-001] input path %s is not a directory and \
+         does not end in .cabol; pass a .cabol file, a directory, or a glob\n"
+        pattern;
+      exit 1
+    end
   in
 
   let files =
@@ -203,10 +299,36 @@ let run_batch opts =
     in
   
   Printf.eprintf "Found %d files to compile\n" (List.length files);
-  
-  (* Ensure output directory exists *)
-  if not (Sys.file_exists opts.output_dir) then
-    Unix.mkdir opts.output_dir 0o755;
+
+  (* DEF-F-04: two inputs can map to one output name (a/foo.cabol and
+     b/foo.cabol both used to write <out>/foo.uplc — the second silently
+     overwriting the first while both reported Ok). Compute every output
+     path up front and refuse the batch on a collision. *)
+  let output_path file =
+    let base = Filename.basename (Filename.chop_extension file) in
+    Filename.concat opts.output_dir (base ^ ".uplc")
+  in
+  let collisions =
+    List.fold_left
+      (fun acc file ->
+         let out = output_path file in
+         match acc with
+         | (out', firsts) :: rest when out' = out -> (out, file :: firsts) :: rest
+         | _ -> (out, [ file ]) :: acc)
+      [] files
+    |> List.filter (fun (_, fs) -> List.length fs > 1)
+  in
+  (match collisions with
+   | [] -> ()
+   | (out, fs) :: _ ->
+       Printf.eprintf
+         "error: [BATCH-COLLISION-001] multiple inputs produce output %s: %s\n"
+         out (String.concat ", " (List.rev fs));
+       exit 1);
+
+  (* Ensure output directory exists (DEF-F-08: recursive mkdir — the
+     single-level Unix.mkdir died on any nested --output-dir). *)
+  Cli_support.ensure_dir opts.output_dir;
   
   (* Compile options template *)
   let compile_opts = {
@@ -231,8 +353,7 @@ let run_batch opts =
   
   (* Compile each file *)
   let results = List.map (fun file ->
-    let base = Filename.basename (Filename.chop_extension file) in
-    let output_file = Filename.concat opts.output_dir (base ^ ".uplc") in
+    let output_file = output_path file in
     
     if opts.verbose then
       Printf.eprintf "Compiling %s\n" file;
