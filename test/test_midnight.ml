@@ -66426,6 +66426,125 @@ END CONTRACT STRING-COMBINATION-CAP.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-SIZE-002" ir.diagnostics
 
+
+let test_midnight_mzk_n_comparison_terminal_states _ =
+  let cases =
+    [
+      ( "ready-for-byte-comparison",
+        "byte-mismatch",
+        "MIDNIGHT-COMPARISON-BYTE-MISMATCH" );
+      ( "waiting-for-managed-zkir-reference",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-MANAGED-ZKIR-REFERENCE-MISSING" );
+      ( "waiting-for-managed-runtime-reference",
+        "runtime-reference-unavailable",
+        "MIDNIGHT-COMPARISON-MANAGED-RUNTIME-REFERENCE-MISSING" );
+      ( "blocked-by-draft-readiness",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-DRAFT-NOT-READY" );
+      ( "blocked-by-wire-unsupported-opcodes-and-unresolved-references",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-WIRE-PROGRAM-NOT-READY" );
+      ( "blocked-by-wire-unsupported-opcodes",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-WIRE-PROGRAM-NOT-READY" );
+      ( "blocked-by-wire-unresolved-references",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-WIRE-PROGRAM-NOT-READY" );
+      ( "blocked-by-wire-validation",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-WIRE-PROGRAM-NOT-READY" );
+      ( "blocked-by-raw-preview-readiness",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-RAW-PREVIEW-NOT-READY" );
+      ( "blocked-by-raw-encoder-readiness",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-RAW-ENCODER-NOT-READY" );
+      ( "blocked-by-raw-text-candidate-readiness",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-RAW-TEXT-CANDIDATE-NOT-READY" );
+      ( "blocked-by-direct-raw-artifact-readiness",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-RAW-ARTIFACT-NOT-READY" );
+      ( "blocked-by-direct-sidecar-integrity",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-DIRECT-SIDECAR-INTEGRITY" );
+      ( "blocked-by-direct-payload-digest-integrity",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-DIRECT-PAYLOAD-DIGEST-INTEGRITY" );
+      ( "blocked-by-direct-source-instruction-ref-integrity",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-DIRECT-SOURCE-REF-INTEGRITY" );
+      ( "skipped-ineligible",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-SKIPPED-INELIGIBLE" );
+      ( "ready-for-byte-comparison",
+        "byte-comparison-unavailable",
+        "MIDNIGHT-COMPARISON-BYTE-UNAVAILABLE" );
+      ( "ready-for-runtime-comparison",
+        "runtime-reference-unavailable",
+        "MIDNIGHT-COMPARISON-RUNTIME-UNAVAILABLE" );
+    ]
+  in
+  List.iter
+    (fun (state, result, code) ->
+      let rows =
+        Cabol_midnight.Direct_zkir_comparison.comparison_machine_diagnostics
+          ~compact_name:"commit" ~source_name:(`String "commit")
+          ~comparison_state:state ~comparison_result:result
+          ~comparison_kind:"proof" ~direct_artifact_kind:"direct-raw-artifact"
+          ~managed_reference_kind:"managed-text-zkir" ~required_for_proof:true
+          ~direct_digest:(Some "direct-digest") ~managed_digest:None ()
+      in
+      let row = only_json (code ^ " single machine row") rows in
+      assert_json_string_path (code ^ " target") [ "target" ]
+        "MIDNIGHT-ZKIR-V1" row;
+      assert_json_string_path
+        (code ^ " backend mode")
+        [ "backendMode" ] "official-direct-zkir" row;
+      assert_json_string_path (code ^ " phase") [ "phase" ] "comparison" row;
+      assert_json_string_path (code ^ " layer") [ "layer" ]
+        "direct-zkir-comparison" row;
+      assert_json_string_path (code ^ " code") [ "code" ] code row;
+      assert_json_string_path
+        (code ^ " location kind")
+        [ "locationKind" ] "direct-zkir-comparison-circuit" row;
+      assert_json_string_path
+        (code ^ " location state")
+        [ "location"; "comparisonState" ] state row;
+      assert_json_string_path
+        (code ^ " location result")
+        [ "location"; "comparisonResult" ] result row;
+      assert_json_string_path
+        (code ^ " redaction")
+        [ "redactionStatus" ] "public-artifact-metadata-only" row;
+      assert_bool (code ^ " keeps human message")
+        (match json_field "humanMessage" row with
+        | `String message -> String.trim message <> ""
+        | _ -> false))
+    cases;
+  let quiet =
+    [
+      ("ready-for-byte-comparison", "byte-match");
+      ("ready-for-runtime-comparison", "runtime-reference-ready");
+    ]
+  in
+  List.iter
+    (fun (state, result) ->
+      let rows =
+        Cabol_midnight.Direct_zkir_comparison.comparison_machine_diagnostics
+          ~compact_name:"commit" ~source_name:(`String "commit")
+          ~comparison_state:state ~comparison_result:result
+          ~comparison_kind:"proof" ~direct_artifact_kind:"direct-raw-artifact"
+          ~managed_reference_kind:"managed-text-zkir" ~required_for_proof:true
+          ~direct_digest:(Some "direct-digest")
+          ~managed_digest:(Some "managed-digest") ()
+      in
+      assert_equal
+        ~msg:(Printf.sprintf "%s/%s emits no machine row" state result)
+        [] rows)
+    quiet
+
 let midnight_mzk_n_machine_schema_tests =
   [
     "MZK-N diagnostics machine rows by JSON path"
@@ -66441,6 +66560,8 @@ let midnight_mzk_n_machine_schema_tests =
     "MZK-N search-002 unmaterialized" >:: test_midnight_mzk_n_search_002;
     "MZK-N array-001 dynamic no values" >:: test_midnight_mzk_n_array_001;
     "MZK-N size-002 combination cap" >:: test_midnight_mzk_n_size_002;
+    "MZK-N comparison terminal states"
+    >:: test_midnight_mzk_n_comparison_terminal_states;
   ]
 
 let mzk_n_abi_for_family family =
