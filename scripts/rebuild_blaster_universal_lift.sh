@@ -302,7 +302,8 @@ for entry in "${RESIDUAL_BANKS[@]}"; do
   # workspace's .lake/build (captured from the log); in project-local mode it
   # lives under the project's own .lake/build.
   set +e
-  env $(runner_env | xargs -0) \
+  mapfile -d '' -t arr < <(runner_env)
+  env "${arr[@]}" \
     "$RUNNER" "$project" CabolBlaster.UniversalLift > "$log" 2>&1
   rc=$?
   set -e
