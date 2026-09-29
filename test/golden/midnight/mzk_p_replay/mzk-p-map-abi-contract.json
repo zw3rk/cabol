@@ -83,9 +83,9 @@
     },
     "officialDirectMapLookupEvidence": {
       "name": "ledger-map-lookup.official-direct-map-evidence.json",
-      "byteLength": 51201,
+      "byteLength": 52011,
       "nonEmpty": true,
-      "contentDigest": "b344e5ec9bbcb7cb4218e8f7d0d26b78ba3a2c05669965bcebd02fed84b434bb",
+      "contentDigest": "aeaf9fad48e7bb3720ede4a5241e62dc2f9ee58a107b8efcadebdb79c9c0265a",
       "digestAlgorithm": "sha256"
     }
   }
