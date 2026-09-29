@@ -1,4 +1,29 @@
-## 2026-09-29 property harness — replay-schema digestBinding.missingDigestFields at higher iteration counts — OPEN
+## 2026-09-29 property harness — replay-schema digestBinding.missingDigestFields at higher iteration counts — RESOLVED (2026-09-29, R11)
+
+- **RESOLVED by R11 commit `892b9b899`.** Root cause (mus's
+  diagnosis, controller-reviewed): harness-side stale prediction — the
+  `Static_readiness` scenario (index 0) supplies no replay input and
+  never writes `contract.proof-artifacts.json`, so the producer
+  contractually reports **4** missing digest fields including
+  `proofArtifactIndexDigest` (schema freeze MZK-J-01, `f0fa219c1`);
+  the harness prediction kept the pre-MZK-J-01 3-field list
+  (`d4e32c1ed`). Producer correct; no producer/golden/pin moves; the
+  universal exact-match assertion kept at full strength. Hidden
+  because no standard (seed, count) window covers scenario index 0.
+  Fix: prediction corrected to the contractual 4-field list in
+  producer order; regression pin executes `Static_readiness`
+  explicitly as a preamble, independent of seed/count (negative
+  control: the stale prediction fails in the pin at default seed
+  count 1). Evidence: replay-schema count 24 at seeds 51984 and 51888
+  EXIT=0 (25 ok); `--property all` count 19 (50 ok) and count 24
+  (60 ok, zero residual); controller spot-check reproduced green.
+  Report: `implementer/midnight-r11/REPORT.md`.
+- **Follow-up recorded (not R11):** a rotating-seed or sharded
+  property CI leg — most of the 119-scenario rotation stays uncovered
+  by every standard (seed, count) window (this defect is the
+  demonstrated instance). Tracked in `lode/ROADMAP.md`.
+
+<details><summary>Original OPEN entry (2026-09-29)</summary>
 
 - **MEDIUM (test tooling, correctness-suspect):** the
   `midnight-proof-runner-replay-schema` generated property fails at
@@ -13,6 +38,8 @@
   root cause not yet assigned. Surfaced by mus's R10 Item 1 evidence
   NOTE; recorded by the controller for an R11 property-harness round
   (owner: mus, ACL re-grant for test/property/ at dispatch).
+
+</details>
 
 ## 2026-09-13 defect-remediation campaign — L55 vesting cross-implementation disagreements — OPEN
 

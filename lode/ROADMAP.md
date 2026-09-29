@@ -4946,6 +4946,21 @@ dependencies.
 - **DEBT-D2 — Desugaring pass refactor.** Major refactor, low
   value at current scale.
 
+### Midnight property harness
+
+- **Rotating-seed / sharded property CI leg.** The generated
+  property runner's 119-scenario rotation is indexed by
+  `(seed + iteration) mod 119`, and every standard (seed, count)
+  window covers only a small slice — the R11
+  `digestBinding.missingDigestFields` defect sat at scenario index 0,
+  reachable from no default window (default seed 51888 needs
+  iteration 115; the R10 seed 51984 is what surfaced it). A CI leg
+  that rotates the seed per run (or shards the scenario space) would
+  give full rotation coverage over time. Suggested by mus in the R11
+  report; recorded by the controller 2026-09-29. The R11 preamble
+  pin (`Static_readiness` executed explicitly, seed/count-independent)
+  covers the demonstrated instance meanwhile.
+
 ### Recently shipped (was deferred)
 
 - **CABOL syntax UX round.** Shipped in commits `112ba2b`,
