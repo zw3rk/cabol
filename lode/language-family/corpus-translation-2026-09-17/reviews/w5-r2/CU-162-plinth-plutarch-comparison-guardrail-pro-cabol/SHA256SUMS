@@ -1,0 +1,8 @@
+b07e020d6958ca57059cff27cfe77cda72e6c9670dbb2365c7e224b29eec9f57  examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.cabol
+e1e3b05e7c923ded2158d7d978ba8c87b137fa94f4e164c2d72b4039e54db0f6  examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/SOURCE.md
+80066e09a9f58cbc110d8d61a8862dcbcdd9e00203317ee147ccec31989715f7  examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/LIMITATIONS.md
+1ec79a17ee35283f96338596e23665846fd51ca602aed833ef56d00299d2371b  examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/VERIFICATION.md
+ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc  repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Constitution/Contracts/ConstitutionSorted.hs
+77615f26ce3caac216592a0f54da79853190cac465f17b99a324c74d5422f5b4  repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Constitution/Types/ConstitutionConfig.hs
+cc221c36ba672e3f84f8bb001722f18127be0bde252d977575a3bae531840ea7  repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Constitution/Contracts/ConstitutionSortedPlinth.hs
+69b2d4b94d67e54cc63d0f1095a785fd85e07c02b980c18210109093efbfc976  repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/test/Constitution/Test/ConstitutionSorted.hs

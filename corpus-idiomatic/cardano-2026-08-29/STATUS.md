@@ -234,6 +234,18 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   per arm) flagged per cell for the reviewers.
 - Next: W5 r1 senior reviews on GLM-5.3 (70 cells), then revise loop / r2 / T-22-style gate.
 
+## Stage 6 — W5 wave (T-19..T-22) — COMPLETE 2026-09-30
+
+- Reviews: r1 54 ACCEPT / 16 REVISE / 0 REJECT (70 dossiers, GLM-5.3 throughout); revise r1
+  16/16 lanes applied every correction; r2 FINAL **16/16 ACCEPT, 0 REVISE, 0 REJECT** (16
+  dossiers, corrections verified applied exactly, fresh six-class re-score). First wave in the
+  campaign to reach r2 with zero second-round findings.
+- T-22-style wave gate PASSED (2026-09-30): 70/70 rows — digests match current bytes, parse
+  exits reproduce (54 accepted-pending-route + 16 accepted), reconciliation clean.
+- Campaign after W5: **570/570 artifacts accepted or accepted-pending-route across 114 units.**
+  Next per the plan ladder: W6 (Marlowe/formal) then the gap sweep T-25..T-28 and closure
+  T-29..T-33.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
