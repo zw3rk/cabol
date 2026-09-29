@@ -179,10 +179,32 @@ work (per-commit MZK-* history in git log):
 ## Midnight/ZKIR S7 readiness record (transcribed 2026-09-29)
 
 Machine-checkable source: `src/midnight/mzkr_readiness_inventory.ml`
-(`state_data`; pinned in-suite, zero unknowns). Readiness matrix: 12 GREEN /
-6 BLOCKED / 5 CONTROLLER rows; all S2–S6 slices GREEN with commit/gate
-evidence. **S7 does NOT close while `g-comparison-fixtures` is BLOCKED**
-(gated on managed-zkir reference toolchain availability, owner controller).
+(`state_data`; pinned in-suite, zero unknowns). Readiness matrix at R13
+close: **11 GREEN / 0 BLOCKED / 1 CONTROLLER** (all S2–S6 slices GREEN with
+commit/gate evidence; S7 gates `g-baseline-guard`, `g-tool-suites`,
+`g-comparison-fixtures` GREEN; `g-state-transcription` is controller-owned
+and closes with this transcription + the inventory flip). R12 (2026-09-29)
+resolved the last BLOCKED gates: `g-tool-suites` — zkir 2.1.0 rebuilt from
+the pinned ledger-8 rev `b3551952…` (binary sha256 `ad0ab522…`), official
+audit re-run clean at HEAD with artifacts byte-identical to 2026-08-26
+(dossier `zkir-real-tool-audit-2026-09-29`); serializer/proof-tool/
+proof-runner evidence rows all audited-executed with digests (R12 Items
+1/2/4); the proof-runner leg executes for real via the Route A in-process
+adapter 0.7.0 (binary sha256 `4cca6d37…`; full audit exit 0,
+`officialZkir:true` promotion-decided — dossier
+`zkir-proof-runner-adapter-2026-09-29`); `g-comparison-fixtures` —
+compactc 0.31.1 managed reference fixtures landed (Item 3, dossier
+`zkir-compact-toolchain-2026-09-29`), comparison executes advisory
+`byte-mismatch-present` (managed IR v2.0 vs CABOL direct v2.1 — structural
+divergence recorded, not massaged). R13 (2026-09-29/30) repaired the
+coupled replay goldens the R12 evidence flips invalidated (controller
+bisect: `cfabc0eae` PASS → `849d7e95b` FAIL via
+`propertyReplay.stableFields` binding; fixes `1eda51d4e`, `0f5984cd1`).
+Gate: full suite 709/709 (group-31 lifecycle 600s in-suite timeout =
+conventional INCONCLUSIVE; solo rerun GREEN, exit 0, 1183s);
+`midnight_cli_machine_tokens.sh` 6/6 PASS; `midnight_unlowered_guard.sh`
+PASS (39 sources); property exit codes proven both directions
+(green→0, tampered→1, empty→1).
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
@@ -221,7 +243,14 @@ evidence. **S7 does NOT close while `g-comparison-fixtures` is BLOCKED**
   `midnight-zkir-proof-runner-replay-v1` (`ledger-v8-8.0.3-zkir-2.1.0`);
   binaries `zkir` (serializer + proof tool) and `midnight-proof-runner`;
   IrSource format `serde-json-ir-source-v2-generic`; instruction set
-  `ir-source-v2.1`.
+  `ir-source-v2.1`. Audited tool instances (R12): zkir 2.1.0 binary sha256
+  `ad0ab522…` (nix-built from pinned rev `b3551952…`); proof-runner adapter
+  `cabol-midnight-proof-adapter@0.7.0` in-process Route A (binary sha256
+  `4cca6d37…`, source + `Cargo.lock` committed at
+  `src/midnight_audit/proof_adapter/`); `compactc@0.31.1` (language 0.23.0,
+  ledger-8.0.2, runtime 0.16.0; managed reference fixtures); proof-server
+  container `midnightntwrk/proof-server:8.0.3` digest-verified as
+  provenance (arm64 `sha256:0ba5c3fe…`), not used at prove time.
 - **Verification commands:** `dune build --build-dir=_build_midnight -j 1
   test/test_midnight.exe src/cabol.exe`;
   `_build_midnight/default/test/test_midnight.exe` (sequential OUnit; the
@@ -233,16 +262,15 @@ evidence. **S7 does NOT close while `g-comparison-fixtures` is BLOCKED**
   test/golden/midnight/mzk_p_replay/<family>.json`;
   `make test-midnight-unlowered-guard`; `make test-midnight-cli-tokens`.
 - **Known gaps:** MZK-K ABSENT (no official map membership schema upstream;
-  blocked-state pinned, upstream-watch filed); MZK-Q midnight-owned half
-  DONE 2026-09-29 (R8: full official-artifact navigation + truthful stale
-  state in `--midnight-summary-json`; VSCode `midnightView.ts` controller
-  half pending; matrix string "MZK-Q deferred: needs v3/ledger-8" is stale
-  and queued for a hygiene update); official tool-required suites absent
-  (no audited binaries);
-  Compact/direct comparison fixtures absent; MZK-P NEEDS-PROPERTY —
-  broader map read-modify scenarios and shrink integration (6 families),
-  both deferred with written prescriptions (owner: property-harness owner,
-  controller to assign).
+  blocked-state pinned, upstream-watch filed with decision-flip condition);
+  S6 target-evolution buffer deferred (needs IR v3 / ledger evolution;
+  MZK-Q CLI/LSP fully closed R8 + `aa838abc9`); the Compact/direct
+  comparison gate stays advisory — the required-flip is controller-owned;
+  ledger-v9 / ZKIR 2.2 retarget remains policy-frozen
+  (observed-not-selected, `official_external_contract.ml:32-37`); MZK-P
+  NEEDS-PROPERTY — broader map read-modify scenarios and shrink integration
+  (6 families), both deferred with written prescriptions (owner:
+  property-harness owner, controller to assign).
 
 ## Feature Status Legend
 
