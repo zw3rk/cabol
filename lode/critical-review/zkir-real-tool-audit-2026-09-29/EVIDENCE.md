@@ -56,9 +56,18 @@ Note: the out dir `build/midnight-official-audit` MUST be clean —
 the first 2026-09-29 attempt against the leftover 2026-08-26
 `direct-zkir/` tree was correctly refused with
 `not-invoked-stale-artifacts-present` /
-`not-run-stale-official-artifacts-present` (fail-closed staleness
-detection working as designed). The evidence below is from the clean
-re-run.
+`not-run-stale-official-artifacts-present` (skip signature:
+`externalValidationStatus = stale-official-artifacts-present`,
+`externalProofToolLifecycleStatus = not-run`). That refusal is
+evidence FOR the stale-artifact guard, not a bug: the guard
+correctly refused to promote or execute against stale 2026-08-26
+artifacts. The evidence below is from the clean re-run.
+
+Controller-ordered verification (2026-09-29, post-Item-2): the out
+dir was wiped again and the audit re-executed clean. Result:
+serializer PASS, proof-tool PASS, runner blocked, exit 1, with
+byte-identical digests to those recorded below — the dossier
+stands as written.
 
 ## Gate 1 — serializer validation + promotion: PASS
 
@@ -113,9 +122,12 @@ with `CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER` unset.
   `currentHarnessStatus = test-harness-only`,
   `publicExecutionEvidenceStatus = pending-audited-real-tool-contract`.
 - Compile stays fail-closed: `officialZkir:false`,
-  `rawZkirEmitted:false`; `diagnostics.json` carries the standing
-  `MIDNIGHT-BACKEND-MODE-UNAVAILABLE` configuration error; audit
-  exit 1.
+  `rawZkirEmitted:false`; `diagnostics.json` carries
+  `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`, which is the STANDING
+  expected posture of official-direct-zkir (backend.ml policy
+  message — present in every audit run including the passing
+  2026-08-26 one), not a failure signal and not a gate-skip
+  cause; audit exit 1.
 
 Unblock path: MUS-R12 Item 4 (proof-server adapter) or an upstream
 published runner matching the pinned
