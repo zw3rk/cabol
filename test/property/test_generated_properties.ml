@@ -191,6 +191,9 @@ let property_generated_source_syntax_models =
 let property_generated_model_map_read_modify =
   "generated-model-map-read-modify"
 
+let property_generated_model_input_shrinkers =
+  "generated-model-input-shrinkers"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -296,7 +299,8 @@ let usage () =
     ^ property_generated_model_invalid_replay_file ^ "\n  "
     ^ property_generated_model_invalid_replay_determinism ^ "\n  "
     ^ property_generated_source_syntax_models ^ "\n  "
-    ^ property_generated_model_map_read_modify ^ "\n"
+    ^ property_generated_model_map_read_modify ^ "\n  "
+    ^ property_generated_model_input_shrinkers ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -15391,12 +15395,60 @@ let assert_invalid_profile_family_coverage cases =
                 "generated invalid-profile family did not cover %s"
                 (Model.invalid_profile_family_name family)))
 
+(* MZK-P R10 P2: the harness equivalent of QCheck [Test.make ~shrink].
+   When [--shrink-limit] is positive and a generated invalid-profile
+   case fails its assertion, minimize the failing case's integer/bytes
+   inputs (preserving the failure) and report the minimized
+   counterexample before the original failure propagates. Gated off at
+   the default shrink-limit 0, so existing runs are byte-identical. *)
+let minimize_case_on_failure cfg (case : Model.invalid_profile_case)
+    assert_case =
+  if cfg.shrink_limit <= 0 then None
+  else
+    match case.payload with
+    | Model.Invalid_scenario_payload _ -> (
+        try
+          let minimized, steps =
+            Model.minimize_invalid_profile_case
+              ~still_fails:(fun candidate ->
+                try
+                  ignore (assert_case candidate);
+                  false
+                with _ -> true)
+              ~limit:cfg.shrink_limit case
+          in
+          Some (minimized, steps)
+        with _ -> None)
+    | _ -> None
+
+let run_case_with_minimize_on_failure
+    : config -> property:string -> Model.invalid_profile_case -> (Model.invalid_profile_case -> 'a) -> 'a
+    =
+ fun cfg ~property case assert_case ->
+  try assert_case case
+  with exn ->
+    (match minimize_case_on_failure cfg case assert_case with
+    | None -> ()
+    | Some (minimized, steps) ->
+        Printf.eprintf
+          "GENERATED-PROPERTY-MINIMIZED property=%s seed=%d iteration=%d \
+           family=%s shrinkSteps=%d case=%s minimizedInputs=%s\n"
+          property cfg.seed case.iteration
+          (Model.invalid_profile_family_name case.family)
+          steps case.invalid_case_id
+          (Model.minimized_case_input_summary minimized));
+    raise exn
+
 let assert_generated_model_invalid_families cfg =
   let cases =
     Model.generated_invalid_profile_cases ~seed:cfg.seed ~count:cfg.count
   in
   if cases = [] then failwith "generated invalid-profile family is empty";
-  cases |> List.iter assert_invalid_profile_family_case;
+  cases
+  |> List.iter (fun case ->
+         run_case_with_minimize_on_failure cfg
+           ~property:property_generated_model_invalid_families case
+           assert_invalid_profile_family_case);
   if cfg.count >= 13 then assert_invalid_profile_family_coverage cases;
   assert_generated_invalid_boundary_scenarios ();
   assert_duplicate_boundary_scenario ();
@@ -15888,12 +15940,242 @@ let assert_generated_model_invalid_shrinkers cfg =
   cases
   |> List.iteri (fun index case ->
          let minimized =
-           shrink_case
-             (Printf.sprintf "generated invalid shrink iteration %d" index)
-             case
+           run_case_with_minimize_on_failure cfg
+             ~property:property_generated_model_invalid_shrinkers case
+             (fun candidate ->
+               shrink_case
+                 (Printf.sprintf "generated invalid shrink iteration %d" index)
+                 candidate)
          in
          assert_invalid_profile_family_case minimized);
   assert_invalid_shrinker_locks_manual_cases ()
+
+(* MZK-P R10 P2: input-level shrinker legs. Candidate shapes are
+   pinned exactly; the greedy minimizer is pinned for full/never/zero-
+   budget/threshold predicates; case-level minimization is pinned to a
+   fixpoint on real generated scenario cases with non-scenario
+   round-trips; the runner wiring path is pinned through the same
+   [minimize_case_on_failure] helper the failure path uses. *)
+
+let generated_input_shrinker_probe_cases () =
+  Model.generated_invalid_profile_cases ~seed:0xCAB0 ~count:13
+
+let generated_input_shrinker_scenario_case () =
+  match
+    List.find_opt
+      (fun case ->
+        match case.Model.payload with
+        | Model.Invalid_scenario_payload _ -> true
+        | _ -> false)
+      (generated_input_shrinker_probe_cases ())
+  with
+  | Some case -> case
+  | None -> failwith "input shrinker legs need a generated scenario case"
+
+let generated_input_shrinker_program_case () =
+  match
+    List.find_opt
+      (fun case ->
+        match case.Model.payload with
+        | Model.Invalid_program_payload _ -> true
+        | _ -> false)
+      (generated_input_shrinker_probe_cases ())
+  with
+  | Some case -> case
+  | None -> failwith "input shrinker legs need a generated program case"
+
+let generated_input_shrinker_config shrink_limit =
+  {
+    seed = 0xCAB0;
+    count = 1;
+    shrink_limit;
+    target_filter = None;
+    backend_mode_filter = None;
+    property_filter = None;
+    replay_output_dir = None;
+    replay_input_path = None;
+  }
+
+let assert_generated_input_shrinker_candidates () =
+  let label = "generated input shrinker candidates" in
+  let assert_int_candidates n expected =
+    let observed = Model.shrink_integer_candidates n in
+    if observed <> expected then
+      failwith
+        (Printf.sprintf "%s integer %d candidates unlike expected" label n)
+  in
+  assert_int_candidates 0 [];
+  assert_int_candidates 1 [ 0 ];
+  assert_int_candidates 2 [ 0; 1 ];
+  assert_int_candidates 100 [ 0; 50; 75; 87; 93; 96; 98; 99 ];
+  assert_int_candidates (-1) [ 0 ];
+  assert_int_candidates (-100) [ 0; -50; -75; -87; -93; -96; -98; -99 ];
+  let assert_bytes_candidates bytes_hex expected =
+    let observed = Model.shrink_bytes_hex_candidates bytes_hex in
+    if observed <> expected then
+      failwith
+        (Printf.sprintf "%s bytes %S candidates unlike expected" label
+           bytes_hex)
+  in
+  assert_bytes_candidates "" [];
+  assert_bytes_candidates "00" [ "" ];
+  assert_bytes_candidates "0011" [ ""; "00" ];
+  assert_bytes_candidates "00112233" [ ""; "00"; "0011" ];
+  let assert_text_candidates integer_text expected =
+    let observed = Model.shrink_integer_text_candidates integer_text in
+    if observed <> expected then
+      failwith
+        (Printf.sprintf "%s text %S candidates unlike expected" label
+           integer_text)
+  in
+  assert_text_candidates "0" [];
+  assert_text_candidates "100"
+    [ "0"; "50"; "75"; "87"; "93"; "96"; "98"; "99" ];
+  assert_text_candidates "abc" [ "0" ];
+  assert_text_candidates "" []
+
+let assert_generated_input_shrinker_minimizer () =
+  let label = "generated input shrinker minimizer" in
+  let int_value n =
+    Model.Scenario_integer { value_id = label ^ ":int"; value = n }
+  in
+  let bytes_value bytes_hex =
+    Model.Scenario_bytes_hex
+      {
+        value_id = label ^ ":bytes";
+        bytes_hex;
+        semantic_domain = Model.Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  (match
+     Model.minimize_scenario_value
+       ~still_fails:(fun _ -> true)
+       ~limit:100 (int_value 100)
+   with
+  | Model.Scenario_integer { value = 0; _ }, 1 -> ()
+  | _ ->
+      failwith (label ^ " always-failing integer must minimize to 0 in 1 step"));
+  (match
+     Model.minimize_scenario_value
+       ~still_fails:(fun _ -> false)
+       ~limit:100 (int_value 100)
+   with
+  | Model.Scenario_integer { value = 100; _ }, 0 -> ()
+  | _ -> failwith (label ^ " never-failing integer must stay, 0 steps"));
+  (match
+     Model.minimize_scenario_value
+       ~still_fails:(fun _ -> true)
+       ~limit:0 (int_value 100)
+   with
+  | Model.Scenario_integer { value = 100; _ }, 0 -> ()
+  | _ -> failwith (label ^ " zero budget must keep the value"));
+  (match
+     Model.minimize_scenario_value
+       ~still_fails:(function
+         | Model.Scenario_integer { value; _ } -> value >= 50
+         | _ -> false)
+       ~limit:100 (int_value 100)
+   with
+  | Model.Scenario_integer { value = 50; _ }, 1 -> ()
+  | _ -> failwith (label ^ " threshold predicate must stop at 50"));
+  (match
+     Model.minimize_scenario_value
+       ~still_fails:(fun _ -> true)
+       ~limit:100
+       (bytes_value "00112233")
+   with
+  | Model.Scenario_bytes_hex { bytes_hex = ""; _ }, 1 -> ()
+  | _ -> failwith (label ^ " always-failing bytes must minimize to empty"));
+  (match
+     Model.minimize_scenario_value
+       ~still_fails:(fun _ -> true)
+       ~limit:100
+       (Model.Scenario_boolean
+          { value_id = label ^ ":bool"; value = true })
+   with
+  | Model.Scenario_boolean { value = true; _ }, 0 -> ()
+  | _ -> failwith (label ^ " booleans are outside the minimal contract"))
+
+let assert_generated_input_shrinker_cases () =
+  let label = "generated input shrinker cases" in
+  let scenario_case = generated_input_shrinker_scenario_case () in
+  let minimized, steps =
+    Model.minimize_invalid_profile_case
+      ~still_fails:(fun _ -> true)
+      ~limit:100 scenario_case
+  in
+  if steps <= 0 then
+    failwith (label ^ " scenario case must minimize under true predicate");
+  let _, resteps =
+    Model.minimize_invalid_profile_case
+      ~still_fails:(fun _ -> true)
+      ~limit:100 minimized
+  in
+  if resteps <> 0 then
+    failwith (label ^ " minimization must reach a fixpoint");
+  (match minimized.Model.payload with
+  | Model.Invalid_scenario_payload scenario ->
+      List.iter
+        (fun input ->
+          match input.Model.value with
+          | Model.Scenario_integer { value; _ } when value <> 0 ->
+              failwith (label ^ " integer inputs must minimize to 0")
+          | Model.Scenario_integer_text { integer_text; _ }
+            when not (String.equal (String.trim integer_text) "0") ->
+              failwith (label ^ " integer-text inputs must minimize to 0")
+          | Model.Scenario_field_integer_text { integer_text; _ }
+            when not (String.equal (String.trim integer_text) "0") ->
+              failwith (label ^ " field-text inputs must minimize to 0")
+          | Model.Scenario_bytes_hex { bytes_hex; _ }
+            when not (String.equal bytes_hex "") ->
+              failwith (label ^ " bytes inputs must minimize to empty")
+          | _ -> ())
+        scenario.Model.inputs
+  | _ -> failwith (label ^ " minimized case must stay a scenario case"));
+  let program_case = generated_input_shrinker_program_case () in
+  let same, program_steps =
+    Model.minimize_invalid_profile_case
+      ~still_fails:(fun _ -> true)
+      ~limit:100 program_case
+  in
+  if program_steps <> 0 then
+    failwith (label ^ " program payload must take zero steps");
+  if same != program_case then
+    failwith (label ^ " program payload must round-trip untouched")
+
+let assert_generated_input_shrinker_wiring () =
+  let label = "generated input shrinker wiring" in
+  let live_cfg = generated_input_shrinker_config 100 in
+  let gated_cfg = generated_input_shrinker_config 0 in
+  let scenario_case = generated_input_shrinker_scenario_case () in
+  let program_case = generated_input_shrinker_program_case () in
+  run_case_with_minimize_on_failure live_cfg ~property:"wiring-probe"
+    scenario_case (fun _ -> ());
+  (match
+     minimize_case_on_failure gated_cfg scenario_case (fun _ ->
+         failwith "boom")
+   with
+  | None -> ()
+  | Some _ -> failwith (label ^ " shrink-limit 0 must decline minimization"));
+  (match
+     minimize_case_on_failure live_cfg scenario_case (fun _ ->
+         failwith "boom")
+   with
+  | Some (_, steps) when steps > 0 -> ()
+  | _ -> failwith (label ^ " live failures must minimize"));
+  (match
+     minimize_case_on_failure live_cfg program_case (fun _ ->
+         failwith "boom")
+   with
+  | None -> ()
+  | Some _ -> failwith (label ^ " program payload must decline minimization"));
+  (try
+     (run_case_with_minimize_on_failure live_cfg ~property:"wiring-probe"
+        scenario_case (fun _ -> failwith "wiring-boom")
+      : unit);
+     failwith (label ^ " wrapper must propagate the original failure")
+   with Failure message when String.equal message "wiring-boom" -> ())
 
 type invalid_replay_payload_record = {
   replay_payload_kind : string;
@@ -26905,6 +27187,24 @@ let run_generated_model_map_read_modify_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_model_input_shrinkers_property cfg =
+  try
+    assert_generated_input_shrinker_candidates ();
+    assert_generated_input_shrinker_minimizer ();
+    assert_generated_input_shrinker_cases ();
+    assert_generated_input_shrinker_wiring ();
+    Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_input_shrinkers cfg.seed;
+    Printf.printf "scenario=typed-model-input-shrinkers ";
+    Printf.printf "target=mixed backend=mixed shrinkLimit=%d count=%d\n%!"
+      cfg.shrink_limit cfg.count
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_model_input_shrinkers
+      ~code:"generated-model-input-shrinker-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
@@ -26919,6 +27219,7 @@ let selected_properties cfg =
         property_generated_model_invalid_replay_determinism;
         property_generated_source_syntax_models;
         property_generated_model_map_read_modify;
+        property_generated_model_input_shrinkers;
         property_midnight_direct_comparison_machine_schema;
         property_midnight_replay_schema;
       ]
@@ -26966,6 +27267,9 @@ let selected_properties cfg =
   | Some name
     when String.equal name property_generated_model_map_read_modify ->
       [ property_generated_model_map_read_modify ]
+  | Some name
+    when String.equal name property_generated_model_input_shrinkers ->
+      [ property_generated_model_input_shrinkers ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -27026,4 +27330,7 @@ let () =
        | property
          when String.equal property property_generated_model_map_read_modify ->
            run_generated_model_map_read_modify_property cfg
+       | property
+         when String.equal property property_generated_model_input_shrinkers ->
+           run_generated_model_input_shrinkers_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))

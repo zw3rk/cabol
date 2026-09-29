@@ -18076,6 +18076,161 @@ let shrink_invalid_profile_case case =
       ];
   }
 
+(* MZK-P R10 P2: input-level integer/bytes shrinkers. Candidates run
+   smallest-first (integers toward 0, bytes hex toward empty); the
+   greedy minimizer keeps the first candidate that preserves the
+   failing predicate and recurses until no candidate fails or the step
+   budget is exhausted. Deterministic and total: no Random, no
+   exceptions on any input. This is the harness equivalent of QCheck
+   [Test.make ~shrink]: the runner calls [minimize_invalid_profile_case]
+   on its failure path behind [--shrink-limit]. Only scenario payloads
+   carry minimizable inputs; the other 6 payload families
+   (program, map-abi-contract, map-proof-spoof,
+   map-lookup-fail-closed, map-proof-output, direct-emitter) have no
+   structural minimizer in the minimal contract and round-trip
+   unchanged with zero steps. *)
+
+let shrink_integer_candidates n =
+  if n = 0 then []
+  else
+    let rec loop acc current =
+      if current = n then List.rev acc
+      else
+        let next = current + ((n - current) / 2) in
+        if next = current || next = n then List.rev acc
+        else loop (next :: acc) next
+    in
+    0 :: loop [] 0
+
+let shrink_bytes_hex_candidates bytes_hex =
+  let length = String.length bytes_hex in
+  if length = 0 then []
+  else
+    let rec prefixes acc width =
+      if width >= length then List.rev acc
+      else prefixes (String.sub bytes_hex 0 width :: acc) (width * 2)
+    in
+    "" :: prefixes [] 2
+
+let shrink_integer_text_candidates integer_text =
+  match int_of_string_opt (String.trim integer_text) with
+  | Some n ->
+      List.map string_of_int (shrink_integer_candidates n)
+  | None -> (
+      match String.trim integer_text with
+      | "" | "0" -> []
+      | _ -> [ "0" ])
+
+let minimize_scenario_value ~still_fails ~limit value =
+  let rec loop remaining used current =
+    if remaining <= 0 then (current, used)
+    else
+      let candidates =
+        match current with
+        | Scenario_integer fields ->
+            List.map
+              (fun candidate ->
+                Scenario_integer { fields with value = candidate })
+              (shrink_integer_candidates fields.value)
+        | Scenario_integer_text fields ->
+            List.map
+              (fun candidate ->
+                Scenario_integer_text
+                  { fields with integer_text = candidate })
+              (shrink_integer_text_candidates fields.integer_text)
+        | Scenario_field_integer_text fields ->
+            List.map
+              (fun candidate ->
+                Scenario_field_integer_text
+                  { fields with integer_text = candidate })
+              (shrink_integer_text_candidates fields.integer_text)
+        | Scenario_bytes_hex fields ->
+            List.map
+              (fun candidate ->
+                Scenario_bytes_hex { fields with bytes_hex = candidate })
+              (shrink_bytes_hex_candidates fields.bytes_hex)
+        | Scenario_boolean _ | Scenario_vector_elements _
+        | Scenario_map_entries _ ->
+            []
+      in
+      (match List.find_opt still_fails candidates with
+      | None -> (current, used)
+      | Some next -> loop (remaining - 1) (used + 1) next)
+  in
+  loop limit 0 value
+
+let minimize_invalid_profile_case ~still_fails ~limit case =
+  match case.payload with
+  | Invalid_scenario_payload scenario ->
+      let splice target value inputs =
+        List.map
+          (fun input ->
+            if String.equal input.input_id target then { input with value }
+            else input)
+          inputs
+      in
+      let final_scenario, used =
+        List.fold_left
+          (fun (current, used) input ->
+            let remaining = limit - used in
+            if remaining <= 0 then (current, used)
+            else
+              let minimized_value, steps =
+                minimize_scenario_value
+                  ~still_fails:(fun value ->
+                    still_fails
+                      {
+                        case with
+                        payload =
+                          Invalid_scenario_payload
+                            {
+                              current with
+                              inputs =
+                                splice input.input_id value current.inputs;
+                            };
+                      })
+                  ~limit:remaining input.value
+              in
+              ( {
+                  current with
+                  inputs =
+                    splice input.input_id minimized_value current.inputs;
+                },
+                used + steps ))
+          (scenario, 0) scenario.inputs
+      in
+      ( { case with payload = Invalid_scenario_payload final_scenario },
+        used )
+  | Invalid_program_payload _ | Invalid_map_abi_contract_payload _
+  | Invalid_map_proof_spoof_payload _
+  | Invalid_map_lookup_fail_closed_payload _
+  | Invalid_map_proof_output_payload _ | Invalid_direct_emitter_payload _ ->
+      (case, 0)
+
+let minimized_case_input_summary case =
+  match case.payload with
+  | Invalid_scenario_payload scenario ->
+      scenario.inputs
+      |> List.map (fun input ->
+             let fingerprint =
+               if input.value |> scenario_value_private_payload then "<redacted>"
+               else
+                 match input.value with
+                 | Scenario_integer { value; _ } -> string_of_int value
+                 | Scenario_integer_text { integer_text; _ }
+                 | Scenario_field_integer_text { integer_text; _ } ->
+                     String.trim integer_text
+                 | Scenario_boolean { value; _ } -> string_of_bool value
+                 | Scenario_bytes_hex { bytes_hex; _ } -> bytes_hex
+                 | Scenario_vector_elements { elements; _ } ->
+                     Printf.sprintf "<vector:%d>" (List.length elements)
+                 | Scenario_map_entries { entries; _ } ->
+                     Printf.sprintf "<map-entries:%d>" (List.length entries)
+             in
+             input.compact_name ^ "=" ^ fingerprint)
+      |> String.concat ","
+  | _ -> "<non-scenario-payload>"
+
 let rec scenario_input_has_overwide_value input =
   match input.value with
   | Scenario_bytes_hex { bytes_hex; _ } -> (

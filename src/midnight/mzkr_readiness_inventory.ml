@@ -113,7 +113,9 @@ let slices =
          map read-modify scenarios + shrink integration. R10 Item 1 \
          (P1): map-state model + generated-model-map-read-modify legs \
          ship read-after-write/missing-key coverage (read-modify output \
-         promotion still blocked, MZK-K-adjacent).";
+         promotion still blocked, MZK-K-adjacent). R10 Item 2 (P2): \
+         input-level integer/bytes shrinkers + runner wiring behind \
+         --shrink-limit ship with generated-model-input-shrinkers legs.";
     };
     {
       id = "s6-mzk-q";
@@ -284,7 +286,6 @@ let state_data =
            CLI/LSP closed R8 + aa838abc9)";
           "official tool-required suites absent: no audited binaries";
           "Compact/direct comparison fixtures absent";
-          "MZK-P NEEDS-PROPERTY: shrink integration (6 families)";
         ];
     };
   ]

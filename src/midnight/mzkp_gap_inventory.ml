@@ -115,25 +115,27 @@ let entries =
       id = "mzk-p-shrink";
       bullet = Shrink;
       finding =
-        "Invalid-profile shrinkers exist only for Invalid_scenario_payload; \
-         the other 6 payload families are identity, and no minimized \
-         failure is replayed from disk.";
+        "R10 minimal contract ships input-level integer/bytes shrinking \
+         (candidates toward 0/empty, greedy minimization preserving the \
+         failing predicate) wired into the generated-property runner \
+         failure path behind --shrink-limit with minimized-counterexample \
+         reporting; per-payload-family structural minimizers for the 6 \
+         identity families (program, map-abi-contract, map-proof-spoof, \
+         map-lookup-fail-closed, map-proof-output, direct-emitter) and \
+         minimized-failure disk replay remain beyond the minimal contract.";
       shipped_evidence =
-        "Generated_model.shrink_invalid_profile_case + \
-         shrink_scenario_input/value shrink bytes-duplicate scenarios \
-         (generated_model.ml:17755-17873); consumed only for shrink-result \
-         metadata validation (test_generated_properties.ml:15413,22454); \
-         zero shrink support in Replay_file.";
-      classification = Needs_property;
-      pin = None;
-      prescription =
-        Some
-          "test/property-owned: implement shrinkers for the 6 identity \
-           payload families over model types, render minimized cases to \
-           invalid-profile replay files via Generated_renderer, and add \
-           property legs asserting minimized failures exact-replay from \
-           disk (preserved target/backend/phase/code/source span/ABI \
-           artifact/direct digest/redaction).";
+        "R10 Item 2 (commit subject 'feat(midnight): MZK-P R10 Item 2 \
+         shrink integration (P2)'): Generated_model \
+         shrink_integer/bytes_hex/integer_text_candidates + \
+         minimize_scenario_value/minimize_invalid_profile_case; runner \
+         minimize_case_on_failure/run_case_with_minimize_on_failure in \
+         the invalid-families/invalid-shrinkers loops; \
+         generated-model-input-shrinkers property legs (candidates, \
+         minimizer, cases, wiring); GENERATED-PROPERTY-MINIMIZED \
+         reporting with redacted private inputs.";
+      classification = Shipped;
+      pin = Some "generated-model-input-shrinkers";
+      prescription = None;
     };
   ]
 
