@@ -65420,8 +65420,8 @@ let test_midnight_lowerer_shape_inventory_closed _ =
     (Option.map
        (fun (entry : Inventory.entry) -> entry.action)
        (Inventory.find "S1-unknown-reference"));
-  assert_equal ~msg:"S2 is defer-named"
-    (Some Inventory.Defer_named)
+  assert_equal ~msg:"S2 is implemented"
+    (Some Inventory.Implemented)
     (Option.map
        (fun (entry : Inventory.entry) -> entry.action)
        (Inventory.find "S2-dynamic-loop-temps"));
@@ -65756,13 +65756,43 @@ ENTRY-POINT RUN USING LIMIT-VALUE.
 END CONTRACT PROBE-DYN-UNTIL.
 |}
 
-(* MZK-O R7: the end-to-end unlowered-token path is now exercised by the
-   dyn-if deferral witness (plain dynamic UNTIL lowers since R7); the
-   positive until leg below pins the lowered side. *)
-let dynamic_if_defer_source =
+(* MZK-O R9: the end-to-end unlowered-token path is exercised by an
+   undeclared-atom witness (dynamic if/evaluate/matching all lower
+   since R9, so the R7 dyn-if witness is now a positive leg
+   elsewhere); the until/dyn-if positive legs pin the lowered side. *)
+let undeclared_atom_defer_source =
   {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. PROBE-DYN-IF.
+CONTRACT-ID. PROBE-UNDECL-ATOM.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 ACCUM PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LIMIT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT-VALUE.
+    ADD NO-SUCH-THING TO ACCUM.
+    GOBACK RETURNING ACCUM.
+
+END CONTRACT PROBE-UNDECL-ATOM.
+|}
+
+(* MZK-O R9: the dynamic-loop deferral preconditions are pinned on a
+   dynamic loop with an undeclared body statement (the R7 dyn-if
+   witness lowers since R9). Exactly one UNDECLARED-001 (the genuine
+   use; loop temps still add none) plus the plan-level named code,
+   blocked circuit and encoder gating. *)
+let dynamic_loop_undeclared_defer_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-LOOP-UNDECL.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -65782,17 +65812,18 @@ ENTRY-POINT RUN USING LIMIT-VALUE.
         IF COUNTER > 0
             ADD 1 TO ACCUM
         END-IF
+        ADD NO-SUCH-THING TO ACCUM
         ADD 1 TO COUNTER
     END-PERFORM.
     GOBACK RETURNING ACCUM.
 
-END CONTRACT PROBE-DYN-IF.
+END CONTRACT PROBE-LOOP-UNDECL.
 |}
 
 let test_midnight_unlowered_tokens_end_to_end _ =
   let program =
-    parse_source ~filename:"dynamic_if_defer_unlowered.cabol"
-      dynamic_if_defer_source
+    parse_source ~filename:"undeclared_atom_unlowered.cabol"
+      undeclared_atom_defer_source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
@@ -65869,19 +65900,22 @@ let test_midnight_site1_all_plan_ops_matched _ =
       ("display", "draft.display");
     ]
 
-(* MZK-O Item 3 (R7 split): the REMAINING S2 subshape (dynamic
-   if/evaluate/matching conditions) stays DEFER-NAMED; plain
-   __perform_* temps lowered in R7. Pin the deferral preconditions on
-   the dyn-if witness: named plan-level code, blocked circuits,
-   encoder gated, compact path unaffected, and no false
-   UNDECLARED-001 on synthesized temps. *)
+(* MZK-O Item 3 (R9 retarget): the S2 subshape (dynamic
+   if/evaluate/matching conditions) lowers since R9; the deferral
+   preconditions are pinned on a dynamic loop with an undeclared body
+   statement instead: exactly one UNDECLARED-001 (the genuine use;
+   synthesized temps still add none), named plan-level code, blocked
+   circuits, encoder gated, compact path unaffected. *)
 
 let test_midnight_s2_dynamic_loop_deferral_pinned _ =
   let program =
-    parse_source ~filename:"dynamic_if_deferred.cabol" dynamic_if_defer_source
+    parse_source ~filename:"dynamic_loop_undeclared_deferred.cabol"
+      dynamic_loop_undeclared_defer_source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_equal ~msg:"synthesized loop temps are not user references" 0
+  assert_equal
+    ~msg:"only the genuine undeclared use is reported; loop temps add none"
+    1
     (diagnostic_count "MIDNIGHT-UNDECLARED-001" ir.diagnostics);
   let plan = Cabol_midnight.Direct_zkir_plan.render ir in
   assert_contains "plan reports named unsupported-shape code"
@@ -67609,7 +67643,7 @@ let test_midnight_r7_dyn_until_projection =
 let test_midnight_r7_dyn_varying_projection =
   assert_r7_plan_projection_matches "r7_dyn_varying"
 
-let test_midnight_r7_dyn_if_defer_projection =
+let test_midnight_r7_dyn_if_projection =
   assert_r7_plan_projection_matches "r7_dyn_if_defer"
 
 let test_midnight_r7_inspect_tally_projection =
@@ -67656,12 +67690,37 @@ let test_midnight_r7_inspect_probes_lower_no_deferral _ =
       assert_equal ~msg:(name ^ " emits no diagnostic codes") [] codes)
     [ "r7_inspect_tally"; "r7_inspect_replacing" ]
 
-let test_midnight_r7_dyn_if_defer_pins_named_code _ =
-  let _ir, plan = r7_plan_of_golden "r7_dyn_if_defer" in
+(* MZK-O R9: dyn-if lowers end-to-end (the R7 deferral witness is now
+   the positive leg): plan blocks nothing with zero codes, and the
+   draft/wire/encoder/emitter renders carry no unlowered tokens with
+   the encoder ungated. *)
+let test_midnight_r7_dyn_if_lowers _ =
+  let ir, plan = r7_plan_of_golden "r7_dyn_if_defer" in
   let blocked, codes = r7_plan_codes_and_blocked plan in
-  assert_equal ~msg:"dyn-if defers its circuit" [ "run" ] blocked;
-  assert_bool "dyn-if pins compact-expression-shape deferral"
-    (List.mem "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE" codes)
+  assert_equal ~msg:"dyn-if blocks no circuit" [] blocked;
+  assert_equal ~msg:"dyn-if emits no diagnostic codes" [] codes;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_not_contains "draft emits no unlowered token for dyn-if" ".unlowered"
+    direct_draft;
+  assert_not_contains "draft emits no parametrized fallback for dyn-if"
+    "draft.expr.unsupported." direct_draft;
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "wire ungates the encoder for dyn-if"
+    {|"readyForEncoder": true|} direct_wire_program;
+  assert_not_contains "wire emits no unlowered token for dyn-if" ".unlowered"
+    direct_wire_program;
+  let direct_raw_encoder =
+    Cabol_midnight.Direct_zkir_raw_encoder.render ir
+  in
+  assert_not_contains "encoder emits no parametrized fallback for dyn-if"
+    "encode.unsupported." direct_raw_encoder
+(* NOTE: the emitter render (render_official_text, ~35s CPU over 8600
+   instructions) is deliberately not in-suite: under host contention it
+   risks the 600s per-test timeout. End-to-end emitter lowering is
+   proven by CLI evidence instead (R9 report Item 3: exit 0,
+   readyForRawEncoder=true, 8720 typed instructions, zero blockers). *)
 
 let r7_loop_temps_of_ir (ir : Cabol_midnight.Midnight_ir.t) =
   List.filter
@@ -67854,8 +67913,7 @@ let midnight_mzk_o_r7_tests =
   [
     "R7 until plan projection" >:: test_midnight_r7_dyn_until_projection;
     "R7 varying plan projection" >:: test_midnight_r7_dyn_varying_projection;
-    "R7 dyn-if deferral projection"
-    >:: test_midnight_r7_dyn_if_defer_projection;
+    "R7 dyn-if projection" >:: test_midnight_r7_dyn_if_projection;
     "R7 tally plan projection" >:: test_midnight_r7_inspect_tally_projection;
     "R7 replacing plan projection"
     >:: test_midnight_r7_inspect_replacing_projection;
@@ -67863,8 +67921,7 @@ let midnight_mzk_o_r7_tests =
     >:: test_midnight_r7_perform_temps_lower_no_deferral;
     "R7 inspect probes lower without deferral"
     >:: test_midnight_r7_inspect_probes_lower_no_deferral;
-    "R7 dyn-if pins named deferral code"
-    >:: test_midnight_r7_dyn_if_defer_pins_named_code;
+    "R7 dyn-if lowers without deferral" >:: test_midnight_r7_dyn_if_lowers;
     "R7 loop temp types exact" >:: test_midnight_r7_loop_temp_types_exact;
     "R7 inspect temps bound once" >:: test_midnight_r7_inspect_temps_bound_once;
     "R7 dynloop tally twin wires"

@@ -2,21 +2,15 @@
   "format": "midnight-direct-zkir-plan-projection",
   "version": 1,
   "contract": "r7_dyn_if_defer",
-  "blockedCircuits": [ "run" ],
-  "readyCircuits": [],
+  "blockedCircuits": [],
+  "readyCircuits": [ "run" ],
   "circuits": [
     {
       "compactName": "run",
       "allOperationsSupported": true,
-      "allExpressionsSupported": false,
-      "unsupportedReasons": [
-        "unsupported-binary-boolean-operand-type",
-        "unsupported-compact-expression-shape"
-      ],
-      "diagnosticCodes": [
-        "MIDNIGHT-DIRECT-UNSUPPORTED-BINARY-BOOLEAN-OPERAND-TYPE",
-        "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE"
-      ],
+      "allExpressionsSupported": true,
+      "unsupportedReasons": [],
+      "diagnosticCodes": [],
       "valueCount": 1539,
       "syntheticValues": [
         {

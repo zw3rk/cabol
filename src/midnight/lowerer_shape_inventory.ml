@@ -141,18 +141,18 @@ let entries =
          dynamic_loop_and";
       behavior =
         Silent_fallback "draft.expr.unsupported.compact-expression";
-      action = Defer_named;
-      code_or_token = "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE";
+      action = Implemented;
+      code_or_token = "loop-temp";
       evidence =
-        "R7 split (controller-authorized): probe r7_dyn_if_defer exits \
-         0 in 89s with emitterBlockedCircuits=[run] + named codes \
-         (BINARY-BOOLEAN-OPERAND-TYPE + COMPACT-EXPRESSION-SHAPE); \
-         1536 temps ARE declared and all assign ops are supported, but \
-         parenthesized-atom operands (__temp) do not classify, and \
-         full wiring additionally needs IrSource retry-loop \
-         convergence work (measured ~6 instrs/pass over 8600). \
-         Follow-up, not silent: pinned by the R7 deferral projection \
-         golden + named-code test.";
+        "R9: all three condition-temps lower end to end. IF: probe \
+         r7_dyn_if_defer exits 0 with blocked=[] + zero codes, 8720 \
+         typed instructions, encoder ungated (was [run] + 2 codes in \
+         R7). EVALUATE + MATCHING: same paren-atom mechanism, CLI \
+         probes blocked=[] + zero codes. Enablers: plan atomic \
+         lookups strip-and-retry (__temp resolves like temp; \
+         producer/Compact byte-identical) + dependency-driven \
+         IrSource worklist (was ~6 instrs/pass over 8600). Pinned by \
+         the flipped R7 projection golden + dyn-if positive leg.";
     };
     {
       id = "S3-inspect-temps";
