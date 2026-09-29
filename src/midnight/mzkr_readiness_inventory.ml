@@ -168,15 +168,18 @@ let gates =
     {
       id = "g-comparison-fixtures";
       title = "S7 Compact/direct comparison fixtures";
-      status = Blocked;
-      blocker =
-        Some
-          "comparison render machinery tested but no fixture files exist \
-           under test/golden/midnight/ (or examples/midnight/)";
-      owner = Some "midnight implementor (in-ACL follow-up)";
+      status = Green;
+      blocker = None;
+      owner = None;
       evidence =
-        "Direct_zkir_comparison.render covered by inline-program tests; \
-         machine rows pinned (R5 1f); zero fixture files in tree.";
+        "MUS-R12 Item 3: 12-file managed-reference family \
+         (privacy_bulletin_board/\
+         managed-reference-compact-0.31.1-ledger-8.0.2/, compactc 0.31.1 / \
+         language 0.23.0 / ledger-8.0.2; dossier \
+         lode/critical-review/zkir-compact-toolchain-2026-09-29/\
+         EVIDENCE.md); wired test executes the advisory comparison to a \
+         real byte-mismatch (not waiting-for-managed-zkir-reference). \
+         Advisory-to-required flip remains a controller decision.";
     };
     {
       id = "g-state-transcription";

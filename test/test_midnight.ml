@@ -44000,6 +44000,107 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
   assert_contains "mixed bulletin comparison records mismatch machine code"
     {|"code": "MIDNIGHT-COMPARISON-BYTE-MISMATCH"|} mixed
 
+let test_midnight_direct_comparison_uses_committed_managed_fixtures _ =
+  (* MUS-R12 Item 3: the comparison executes against genuine Compact-managed
+     fixtures (compactc 0.31.1, language 0.23.0, ledger-8.0.2) committed under
+     test/golden/midnight/privacy_bulletin_board/managed-reference-... ;
+     provenance:
+     lode/critical-review/zkir-compact-toolchain-2026-09-29/EVIDENCE.md.
+     The experimental direct raw artifacts do NOT byte-match real Compact
+     output, so the honest advisory result is byte-mismatch per circuit —
+     real, not waiting-for-managed-zkir-reference. *)
+  let program = parse_bulletin_board () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let root = make_temp_dir "cabol_midnight_managed_fixture_comparison" in
+  let out_dir = Filename.concat root "out" in
+  let managed_dir = Filename.concat root "managed" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:out_dir program
+  |> ignore;
+  let fixture_root =
+    project_file
+      (Filename.concat (midnight_golden_dir "privacy_bulletin_board")
+         "managed-reference-compact-0.31.1-ledger-8.0.2")
+  in
+  let contract_info =
+    read_file (Filename.concat fixture_root "compiler/contract-info.json")
+  in
+  assert_contains "managed fixtures self-report compact 0.31.1"
+    {|"compiler-version": "0.31.1"|} contract_info;
+  assert_contains "managed fixtures self-report language 0.23.0"
+    {|"language-version": "0.23.0"|} contract_info;
+  Unix.mkdir managed_dir 0o755;
+  Unix.mkdir (Filename.concat managed_dir "zkir") 0o755;
+  Unix.mkdir (Filename.concat managed_dir "keys") 0o755;
+  let write_binary_file path content =
+    let oc = open_out_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_out_noerr oc)
+      (fun () -> output_string oc content)
+  in
+  let stage_fixture relative =
+    let content = read_file (Filename.concat fixture_root relative) in
+    write_binary_file (Filename.concat managed_dir relative) content;
+    content
+  in
+  let post_zkir = stage_fixture "zkir/post_message.zkir" in
+  let clear_zkir = stage_fixture "zkir/clear_message.zkir" in
+  stage_fixture "zkir/post_message.bzkir" |> ignore;
+  stage_fixture "zkir/clear_message.bzkir" |> ignore;
+  stage_fixture "keys/post_message.prover" |> ignore;
+  stage_fixture "keys/post_message.verifier" |> ignore;
+  stage_fixture "keys/clear_message.prover" |> ignore;
+  stage_fixture "keys/clear_message.verifier" |> ignore;
+  let comparison =
+    Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~managed_reference_root:managed_dir
+      ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
+      ~proof_circuits:[ "post_message"; "clear_message" ]
+      ir
+  in
+  assert_contains "fixture comparison records separate managed reference root"
+    {|"managedReferenceRoot": "|} comparison;
+  assert_contains "fixture comparison records both eligible proof circuits"
+    {|"eligibleCircuits": [ "post_message", "clear_message" ]|} comparison;
+  assert_contains "fixture comparison reaches proof byte comparison state"
+    {|"comparisonState": "ready-for-byte-comparison"|} comparison;
+  assert_contains "fixture comparison surfaces byte mismatch at top status"
+    {|"status": "byte-mismatch-present"|} comparison;
+  assert_contains "fixture comparison records byte availability"
+    {|"byteComparisonAvailable": true|} comparison;
+  assert_contains "fixture comparison records proof comparison kind"
+    {|"comparisonKind": "proof-zkir-byte-reference"|} comparison;
+  assert_contains "fixture comparison records proof reference kind"
+    {|"managedReferenceKind": "proof-zkir"|} comparison;
+  assert_contains "fixture comparison records proof requirement"
+    {|"requiredForProof": true|} comparison;
+  assert_contains "fixture comparison reports real byte mismatch result"
+    {|"comparisonResult": "byte-mismatch"|} comparison;
+  assert_contains "fixture comparison reports direct artifact mismatch"
+    {|"directRawArtifactMatchesManagedTextZkir": false|} comparison;
+  assert_contains "fixture comparison counts no byte matches"
+    {|"byteComparisonMatchCount": 0|} comparison;
+  assert_contains "fixture comparison counts both byte mismatches"
+    {|"byteComparisonMismatchCount": 2|} comparison;
+  assert_contains "fixture comparison records machine diagnostics"
+    {|"machineDiagnosticCount": 2|} comparison;
+  assert_contains "fixture comparison records mismatch machine code"
+    {|"code": "MIDNIGHT-COMPARISON-BYTE-MISMATCH"|} comparison;
+  assert_contains "fixture comparison records controlled reference provenance"
+    {|"managedReferenceProvenance": "controlled-test-reference"|} comparison;
+  assert_contains "fixture comparison records controlled trust status"
+    {|"managedReferenceTrustStatus": "controlled-reference-release-ineligible"|}
+    comparison;
+  assert_contains "fixture comparison marks mismatch release-ineligible"
+    {|"releaseComparisonEligible": false|} comparison;
+  assert_contains_content_digest "fixture comparison pins post managed zkir"
+    post_zkir comparison;
+  assert_contains_content_digest "fixture comparison pins clear managed zkir"
+    clear_zkir comparison;
+  assert_not_contains "fixture comparison no longer waits for managed reference"
+    "waiting-for-managed-zkir-reference" comparison
+
 let write_managed_proof_reference root circuit zkir_text =
   Unix.mkdir root 0o755;
   Unix.mkdir (Filename.concat root "zkir") 0o755;
@@ -67417,7 +67518,7 @@ let test_midnight_mzk_r_matrix_closure _ =
   | None -> assert_failure "mzk-r matrix covers g-tool-suites");
   (match Inventory.find_gate "g-comparison-fixtures" with
   | Some gate ->
-      assert_equal ~msg:"mzk-r comparison fixtures blocked" Inventory.Blocked
+      assert_equal ~msg:"mzk-r comparison fixtures green" Inventory.Green
         gate.status
   | None -> assert_failure "mzk-r matrix covers g-comparison-fixtures");
   let datum key =
@@ -71047,6 +71148,8 @@ let suite =
          "direct zkir comparison compares bulletin proof artifacts"
          >::
          test_midnight_direct_comparison_compares_bulletin_proof_artifacts;
+         "direct zkir comparison uses committed managed fixtures"
+         >:: test_midnight_direct_comparison_uses_committed_managed_fixtures;
          "direct zkir comparison external root overrides toolchain provenance"
          >::
          test_midnight_direct_comparison_external_root_overrides_toolchain_provenance;

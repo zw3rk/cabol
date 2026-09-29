@@ -216,6 +216,25 @@ Ordered by dependency and evidence risk:
    example honestly reports `waiting-for-managed-zkir-reference`. Requires
    producing managed Compact reference artifacts reproducibly (compact on
    PATH in the audit target), then flipping advisory→required once stable.
+
+   **2026-09-29 progress (FIXTURES LANDED, ADVISORY — MZK-L.1 tail):**
+   MUS-R12 Item 3 committed the 12-file managed-reference family
+   (`test/golden/midnight/privacy_bulletin_board/
+   managed-reference-compact-0.31.1-ledger-8.0.2/`: compiler/contract-info.json,
+   contract/index.js|.d.ts|.map, zkir/*.zkir|.bzkir, keys/*.prover|.verifier
+   for post_message + clear_message), produced by compactc 0.31.1 (language
+   0.23.0, ledger-8.0.2, runtime 0.16.0) from the CABOL-emitted `.compact`
+   (byte-identical to the suite-pinned `contract.compact.golden`); dossier
+   `lode/critical-review/zkir-compact-toolchain-2026-09-29/EVIDENCE.md`.
+   The wired test executes the comparison against the fixtures to a real
+   per-circuit byte-mismatch (experimental direct artifacts vs real Compact
+   output), not `waiting-for-managed-zkir-reference`. The gate STAYS
+   advisory (`enforcedForOfficialSuccess:false`); the advisory→required
+   flip is a later controller decision. The dispatched 0.30.0 pin was
+   rejected by design (language 0.22.0 < CABOL's `>= 0.23` requirement);
+   controller ratified 0.31.1 (same ledger-8.0.2 line). S7 implication:
+   `g-comparison-fixtures` flips Blocked→Green; S7 itself stays open on
+   `g-tool-suites` + STATE.md transcription.
 2. **MZK-M completion:** promote remaining witness callback rows and the
    `clear_message` authorization assertion to private proof semantics; keep
    proof-setup validation local and replay redacted; bundled two-circuit

@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index.js",
+  "sourceRoot": "../../emit/",
+  "sources": ["contract.compact", "compiler/standard-library.compact"],
+  "names": [],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAUA;;;;;;;;;;;;;MAMA,AAAA,YAWC;;;;;cAX2B,iBAA0B;;;;;;;;;;;;;;;;;;yCAA1B,iBAA0B;;;;;;;;;8CAA1B,iBAA0B;;;OAWrD;MAED,AAAA,aAcC;;;;;;;;;;;;;;;;;;;;;;OAAA;;;;;;;;;;GA7BA;EAJD;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;IANA;;;;;;;;;yEAAqC;IACrC;;;;;;;;;yEAAyC;IACzC;;;;;;;;;yEAA2C;UAKzC,KAAY;IAAZ;;;;;;;2HAAA,KAAY;;yEAAA;IACZ;;;;;;;;;yEAAe;IACf;;;;;;;;;yEAAiB;;;;;;;GAClB;ECdD,AAAA,kBAAA;oEAAA;;;EDQA,AAAA,oBAAuC;;0DAAvC,iBAAuC;;;;;;;;;;;;;;GAAA;EAQvC,AAAA,eAWC,4BAX2B,iBAA0B;UAC9C,kBAAmD;+CACnD;;;;;;;;;;;oHAAY;;;;;UAGZ,YAA2C;UAC3C,aAA+F,2BAA9B,kBAAgB;kDAAE,YAAU;UACnG,KAAY;IAAZ;;;;;;;2HAAA,KAAY;;yEAAA;IACZ;;;;;;;2HAA2B,iBAAe;;yEAA3B;IACf;;;;;;;2HAA6B,aAAW;;yEAAvB;;GAElB;EAED,AAAA,gBAcC;UAbO,kBAAmD;+CACnD;;;;;;;;;;;oHAAY;;;;;UAGZ,YAA2C;UAC3C,aAA+F,2BAA9B,kBAAgB;kDAAE,YAAU;uBAC/F,aAAW;+CAAI;;;;;;;;;;;oHAAiB;;;;UAGpC,KAAY;IAAZ;;;;;;;2HAAA,KAAY;;yEAAA;IACZ;;;;;;;;;yEAAe;IACf;;;;;;;;;yEAAiB;;GAElB;;;;;;;;;;;;;;;;;;;;;;;;;;;;IAvCD;qCAAA;;;;;;;;;;;0GAAqC;KAAA;IACrC;qCAAA;;;;;;;;;;;0GAAyC;KAAA;IACzC;qCAAA;;;;;;;;;;;0GAA2C;KAAA;;;;;;;;;;;;"
+}
