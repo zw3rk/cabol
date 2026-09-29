@@ -4347,7 +4347,12 @@ let proof_runner_raw_expectations =
     proof_runner_expectation
       ~scenario:"static-readiness"
       ~missing_digest_fields:
-        [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
+        [
+          "replayInputDigest";
+          "proofArtifactIndexDigest";
+          "proofOutputDigest";
+          "verificationOutputDigest";
+        ]
       "PURE-HASH-COMMITMENT"
       "proof-runner-contract-ready-runtime-inputs-required" "input-adapter"
       "official-proof-runner-replay-inputs-not-supplied"
