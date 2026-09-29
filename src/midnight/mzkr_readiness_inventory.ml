@@ -146,15 +146,24 @@ let gates =
       status = Blocked;
       blocker =
         Some
-          "no audited official tool binaries: compact, proof-runner and \
-           serializer invocations are all fake-harness (fail-closed by \
-           design)";
-      owner = Some "controller/upstream";
+          "proof-runner gate has no audited binary yet (R12 Item 4 \
+           adapter pending); compact toolchain pending (R12 Item 3)";
+      owner = Some "midnight implementor (R12 Items 3-4 in flight)";
       evidence =
-        "R5 Q4 recorded SUFFICIENT pending audited runner evidence; \
-         every toolchain test uses fake scripts (e.g. fake-compact, \
-         fake-midnight-proof-runner); real-tool suites cannot exist \
-         before audited binaries.";
+        "2026-09-29 audited execution (R12 Item 1, dossier \
+         zkir-real-tool-audit-2026-09-29): zkir 2.1.0 binary sha256 \
+         ad0ab522f9f513614f21544043e55f3c17d3a8c9c6de667ffad102e64b0f702a; \
+         serializer mock-compile exit 0 (k=13, rows=2024), promoted \
+         text d7f8d21a38f4533bfc3a0305730d9efd4bedbba770af8e188561d3ea51deedf6; \
+         proof-tool compile exit 0, bzkir \
+         915bab14373d456f43ea6196618bf3a6d5220b7df76133b72569fe5b78e3ab66, \
+         prover \
+         45695a20d2bb7d85843329cb9050e198b7f4670ac537ae573338f340fc71951d, \
+         verifier \
+         873cd0a65dc702459417a9fee908b4267d18f14725fd7a078e3b91cdda6be1e5. \
+         R5 Q4 SUFFICIENT basis unchanged for toolchain tests (fake \
+         scripts); evidence rows flipped for serializer + proof-tool, \
+         runner row stays pending.";
     };
     {
       id = "g-comparison-fixtures";
@@ -284,7 +293,8 @@ let state_data =
            (blocked-state pinned, upstream-watch filed)";
           "S6 target evolution buffer deferred: needs v3/ledger-8 (MZK-Q \
            CLI/LSP closed R8 + aa838abc9)";
-          "official tool-required suites absent: no audited binaries";
+          "official proof-runner gate: no audited binary yet (R12 Item 4 \
+           pending); serializer/proof-tool audited-executed 2026-09-29";
           "Compact/direct comparison fixtures absent";
         ];
     };

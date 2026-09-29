@@ -245,8 +245,10 @@ review, and publication. See
 > the machine-pinned readiness inventory
 > (`src/midnight/mzkr_readiness_inventory.ml` known-gaps): MZK-K
 > (upstream map-membership schema absent), S6 target-evolution buffer
-> (needs v3/ledger-8), official tool-required suites + Compact/direct
-> comparison fixtures (need audited managed-zkir toolchain binaries).
+> (needs v3/ledger-8), official tool-required suites (serializer +
+> proof-tool audited-executed 2026-09-29, R12 Items 1-2; proof-runner
+> pending R12 Item 4) + Compact/direct comparison fixtures (pending
+> R12 Item 3).
 > MZK-R/S7's full-support release claim stays gated on those. The
 > mirror text below is kept verbatim for provenance.
 

@@ -3041,7 +3041,13 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"contractKind": "proof-artifact-compiler"|} official_manifest;
   assert_contains "official readiness records proof runner evidence row"
     {|"contractKind": "proof-runner-replay"|} official_manifest;
-  assert_contains "official readiness keeps audited execution pending"
+  assert_contains "official readiness records serializer/proof-tool audited execution"
+    {|"publicExecutionEvidenceStatus": "executed-with-digests-2026-09-29"|}
+    official_manifest;
+  assert_contains "official readiness records audited tool binary digest"
+    {|"auditedToolBinarySha256": "ad0ab522f9f513614f21544043e55f3c17d3a8c9c6de667ffad102e64b0f702a"|}
+    official_manifest;
+  assert_contains "official readiness keeps ledger/runner audited execution pending"
     {|"publicExecutionEvidenceStatus": "pending-audited-real-tool-contract"|}
     official_manifest;
   assert_contains "official readiness records source-backed evidence rows"

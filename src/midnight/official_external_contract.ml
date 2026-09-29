@@ -45,6 +45,10 @@ let string_list_json values =
 let selected_contract_evidence_status =
   "selected-public-contracts-structured-audited-execution-pending"
 
+(* NOTE (MUS-R12 Item 2): publicExecutionEvidenceStatus is intentionally
+   NOT a common field: each row carries its own audited-execution state.
+   Serializer + proof-tool rows record the 2026-09-29 audited execution
+   with full digests; ledger-package + proof-runner rows stay pending. *)
 let selected_evidence_common_fields =
   [
     ("selectionStatus", `String "selected-stable");
@@ -55,9 +59,11 @@ let selected_evidence_common_fields =
     ("sourceUri", `String selected_source_uri);
     ("sourceRepositoryRef", `String selected_source_repository_ref);
     ("contentDigest", `String selected_content_digest);
-    ( "publicExecutionEvidenceStatus",
-      `String "pending-audited-real-tool-contract" );
   ]
+
+let pending_execution_evidence_status = "pending-audited-real-tool-contract"
+
+let executed_execution_evidence_status = "executed-with-digests-2026-09-29"
 
 let selected_ledger_package_evidence_json =
   `Assoc
@@ -68,6 +74,8 @@ let selected_ledger_package_evidence_json =
        ("ledgerPackage", `String selected_ledger_package);
        ("ledgerPackageVersion", `String selected_ledger_package_version);
        ("runtimeFamily", `String selected_runtime_family);
+       ( "publicExecutionEvidenceStatus",
+         `String pending_execution_evidence_status );
      ]
     @ selected_evidence_common_fields)
 
@@ -95,7 +103,17 @@ let selected_serializer_evidence_json =
          string_list_json [ ".zkir"; ".zkir.map.json" ] );
        ("validationCommandTemplate", `String "zkir mock-compile <candidate>");
        ( "trustBoundary",
-         `String "pin-validation-only-until-audited-tool-evidence" );
+         `String "pin-plus-audited-tool-execution-2026-09-29" );
+       ( "publicExecutionEvidenceStatus",
+         `String executed_execution_evidence_status );
+       ( "auditedToolBinarySha256",
+         `String
+           "ad0ab522f9f513614f21544043e55f3c17d3a8c9c6de667ffad102e64b0f702a"
+       );
+       ( "auditedPromotedTextSha256",
+         `String
+           "d7f8d21a38f4533bfc3a0305730d9efd4bedbba770af8e188561d3ea51deedf6"
+       );
      ]
     @ selected_evidence_common_fields)
 
@@ -119,7 +137,25 @@ let selected_proof_tool_evidence_json =
            "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
        );
        ( "trustBoundary",
-         `String "pin-validation-only-until-audited-tool-evidence" );
+         `String "pin-plus-audited-tool-execution-2026-09-29" );
+       ( "publicExecutionEvidenceStatus",
+         `String executed_execution_evidence_status );
+       ( "auditedToolBinarySha256",
+         `String
+           "ad0ab522f9f513614f21544043e55f3c17d3a8c9c6de667ffad102e64b0f702a"
+       );
+       ( "auditedBzkirSha256",
+         `String
+           "915bab14373d456f43ea6196618bf3a6d5220b7df76133b72569fe5b78e3ab66"
+       );
+       ( "auditedProverKeySha256",
+         `String
+           "45695a20d2bb7d85843329cb9050e198b7f4670ac537ae573338f340fc71951d"
+       );
+       ( "auditedVerifierKeySha256",
+         `String
+           "873cd0a65dc702459417a9fee908b4267d18f14725fd7a078e3b91cdda6be1e5"
+       );
      ]
     @ selected_evidence_common_fields)
 
@@ -149,6 +185,8 @@ let selected_proof_runner_evidence_json =
        ( "releaseEligibility",
          `String "not-release-eligible-without-audited-runner-evidence" );
        ("currentHarnessStatus", `String "test-harness-only");
+       ( "publicExecutionEvidenceStatus",
+         `String pending_execution_evidence_status );
      ]
     @ selected_evidence_common_fields)
 

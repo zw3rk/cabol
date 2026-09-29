@@ -97,6 +97,18 @@ blocked upstream). Evidence:
 Next: watch for a public auditable `midnight-proof-runner`; until then no
 further gate on this chain can flip.
 
+**2026-09-29 progress (MUS-R12 Items 1-2):** `zkir` 2.1.0 rebuilt from
+the pinned tree (same derivation store path; binary bytes differ by
+embedded build paths only — benign, verified) and the audit re-run at
+HEAD: serializer + proof-tool gates PASS with all artifact digests
+byte-identical to 2026-08-26; runner still blocked (no upstream
+binary). `selectedContractEvidence` serializer + proof-tool rows
+flipped to `executed-with-digests-2026-09-29` with full digests
+(`official_external_contract.ml` per-row statuses; runner row keeps
+pending verbatim). Evidence:
+`lode/critical-review/zkir-real-tool-audit-2026-09-29/EVIDENCE.md`.
+Next: Item 3 (Compact pin) + Item 4 (proof-server adapter).
+
 **Risks:** real serializer may reject candidate bytes → fix the writer under
 closed semantics only (never widen by guessing). Runner availability may lag →
 record as blocked-on-upstream, not blocked-on-us.
