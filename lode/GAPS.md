@@ -1,3 +1,19 @@
+## 2026-09-29 property harness — replay-schema digestBinding.missingDigestFields at higher iteration counts — OPEN
+
+- **MEDIUM (test tooling, correctness-suspect):** the
+  `midnight-proof-runner-replay-schema` generated property fails at
+  iteration 19 when run at `--count 24`
+  (`digestBinding.missingDigestFields`). Reproduced identically on
+  pristine HEAD during the MZK-P R10 Item 1 review (mus's stashed-tree
+  control), so it is pre-existing and unrelated to R10; the midnight
+  OUnit gate and `--property all --count 19` (48 ok) are green and do
+  not include this iteration. Either the replay-input generator emits a
+  schema-invalid digestBinding shape at that draw while the leg expects
+  validity, or the schema validator wrongly rejects a legal shape —
+  root cause not yet assigned. Surfaced by mus's R10 Item 1 evidence
+  NOTE; recorded by the controller for an R11 property-harness round
+  (owner: mus, ACL re-grant for test/property/ at dispatch).
+
 ## 2026-09-13 defect-remediation campaign — L55 vesting cross-implementation disagreements — OPEN
 
 - **L55 residual**: the equivalence suite's two vesting property cases
