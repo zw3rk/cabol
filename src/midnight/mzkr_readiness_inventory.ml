@@ -90,8 +90,8 @@ let slices =
       status = Green;
       evidence =
         "Closed 7368cbe06 (docs): 10 R5 commits, 9-surface inventory, 31 \
-         MZK-N tests; gate green after group-31 lifecycle rerun (1290s, \
-         exit 0).";
+         MZK-N tests; gate green after 'official direct external proof \
+         tool lifecycle' rerun (1290s, exit 0).";
     };
     {
       id = "s6-mzk-o";
@@ -263,7 +263,8 @@ let state_data =
           "dune build --build-dir=_build_midnight -j 1 \
            test/test_midnight.exe src/cabol.exe";
           "_build_midnight/default/test/test_midnight.exe (sequential \
-           OUnit; group-31 lifecycle needs ~1300s, no shorter timeout)";
+           OUnit; 'official direct external proof tool lifecycle' needs \
+           ~1300s, no shorter timeout)";
           "bash scripts/test/midnight_unlowered_guard.sh";
           "_build_midnight/default/src/cabol.exe replay \
            test/golden/midnight/mzk_p_replay/<family>.json";
@@ -276,7 +277,8 @@ let state_data =
         [
           "MZK-K ABSENT: no official map membership schema upstream \
            (blocked-state pinned, upstream-watch filed)";
-          "MZK-Q deferred: needs v3/ledger-8";
+          "S6 target evolution buffer deferred: needs v3/ledger-8 (MZK-Q \
+           CLI/LSP closed R8 + aa838abc9)";
           "official tool-required suites absent: no audited binaries";
           "Compact/direct comparison fixtures absent";
           "MZK-P NEEDS-PROPERTY: broader map read-modify scenarios";
