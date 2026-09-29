@@ -2546,9 +2546,19 @@ let scenario_expectation = function
         "success-trusted-incomplete-replay-coverage",
         true )
 
+(* MZK-P R11: Static_readiness supplies no replay input and the flow
+   never writes contract.proof-artifacts.json, so all four digests are
+   null (MZK-J-01 added proofArtifactIndexDigest to the contractual
+   missing set; the 3-field prediction predated it). Order matches the
+   producer's missing_fields construction. *)
 let scenario_missing_digest_fields = function
   | Static_readiness ->
-      [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
+      [
+        "replayInputDigest";
+        "proofArtifactIndexDigest";
+        "proofOutputDigest";
+        "verificationOutputDigest";
+      ]
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
   | Vector_return_count_mismatch
@@ -26759,6 +26769,41 @@ let report_model_failure cfg ~property ~code ~message =
     (Option.value replay_path ~default:"<none>");
   Printf.eprintf "%s\n" message
 
+(* One replay-schema iteration: compile the scenario, run the full
+   assertion path, report ok. Exits (never raises) on failure, like
+   the loop body it was extracted from — callers get identical
+   failure diagnostics. *)
+let run_midnight_replay_schema_iteration cfg ~iteration scenario =
+  let artifact_path = ref "<not-written>" in
+  try
+    let _dir, path, json, manifest_json, proof_index_json =
+      compile_midnight_replay_scenario scenario iteration
+    in
+    artifact_path := path;
+    assert_replay_artifact scenario json;
+    assert_runner_machine_projection scenario json manifest_json
+      proof_index_json;
+    assert_bulletin_bundle_manifest_and_proof_index scenario manifest_json
+      proof_index_json;
+    let replay_file_path =
+      write_proof_runner_replay_file cfg ~iteration ~scenario
+        ~artifact_json:json ~manifest_json ~proof_index_json
+    in
+    Printf.printf
+      "generated-property-ok property=%s seed=%d iteration=%d "
+      property_midnight_replay_schema cfg.seed iteration;
+    Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d"
+      (scenario_name scenario) target_name backend_mode_name cfg.shrink_limit;
+    Option.iter
+      (fun path -> Printf.printf " replayOutput=%s" path)
+      replay_file_path;
+    Printf.printf "\n%!"
+  with exn ->
+    let message = Printexc.to_string exn in
+    report_failure cfg ~property:property_midnight_replay_schema ~iteration
+      ~scenario ~artifact_path:!artifact_path ~message;
+    exit 1
+
 let run_midnight_replay_schema_property cfg =
   let target_matches =
     match cfg.target_filter with
@@ -26793,37 +26838,15 @@ let run_midnight_replay_schema_property cfg =
          ~code:"midnight-structured-blocked-map-lookup-replay-invalid"
          ~message:(Printexc.to_string exn);
        exit 1);
+    (* MZK-P R11 regression pin: Static_readiness (scenario index 0)
+       caught a stale digestBinding prediction at seed 51984 iteration
+       19, and no standard (seed, count) window covers index 0 — so
+       the class runs explicitly here, independent of seed/count. The
+       helper exits on failure like a loop iteration. *)
+    run_midnight_replay_schema_iteration cfg ~iteration:0 Static_readiness;
     for iteration = 0 to cfg.count - 1 do
       let scenario = scenario_for_iteration cfg.seed iteration in
-      let artifact_path = ref "<not-written>" in
-      try
-        let _dir, path, json, manifest_json, proof_index_json =
-          compile_midnight_replay_scenario scenario iteration
-        in
-        artifact_path := path;
-        assert_replay_artifact scenario json;
-        assert_runner_machine_projection scenario json manifest_json
-          proof_index_json;
-        assert_bulletin_bundle_manifest_and_proof_index scenario manifest_json
-          proof_index_json;
-        let replay_file_path =
-          write_proof_runner_replay_file cfg ~iteration ~scenario
-            ~artifact_json:json ~manifest_json ~proof_index_json
-        in
-        Printf.printf
-          "generated-property-ok property=%s seed=%d iteration=%d "
-          property_midnight_replay_schema cfg.seed iteration;
-        Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d"
-          (scenario_name scenario) target_name backend_mode_name cfg.shrink_limit;
-        Option.iter
-          (fun path -> Printf.printf " replayOutput=%s" path)
-          replay_file_path;
-        Printf.printf "\n%!"
-      with exn ->
-        let message = Printexc.to_string exn in
-        report_failure cfg ~property:property_midnight_replay_schema ~iteration
-          ~scenario ~artifact_path:!artifact_path ~message;
-        exit 1
+      run_midnight_replay_schema_iteration cfg ~iteration scenario
     done)
 
 let assert_midnight_replay_determinism cfg =
