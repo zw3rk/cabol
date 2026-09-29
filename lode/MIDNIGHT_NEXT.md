@@ -426,6 +426,25 @@ Ordered by dependency and evidence risk:
    iteration-19 `digestBinding.missingDigestFields` at --count 24
    (lode/GAPS.md, `bccd8aa79`). Report:
    `implementer/midnight-r10/REPORT.md`.
+   **2026-09-29 progress (PRE-EXISTING DEFECT FIXED — MZK-P R11):**
+   commit `892b9b899` root-causes and fixes the R10-surfaced
+   replay-schema `digestBinding.missingDigestFields` iteration-19
+   failure (lode/GAPS.md entry now RESOLVED). Diagnosis before fix
+   (controller-reviewed): harness-side stale prediction predating the
+   MZK-J-01 schema freeze — `Static_readiness` (scenario index 0)
+   supplies no replay input, so the producer contractually reports 4
+   missing digest fields incl. `proofArtifactIndexDigest`; the harness
+   kept the pre-MZK-J-01 3-field list. Producer correct, zero
+   producer/golden/pin moves, universal exact-match assertion at full
+   strength. Regression pin executes `Static_readiness` explicitly as
+   a seed/count-independent preamble (negative control bites).
+   Evidence: replay-schema count 24 at seeds 51984 + 51888 EXIT=0;
+   `--property all` count 19 (50 ok) and count 24 (60 ok, zero
+   residual). Full gate: **708 tests, 707 pass + 1 INCONCLUSIVE**
+   (lifecycle; controller solo rerun OK in 1450s — Ran: 708, OK, Skip: 707; 1449.67s under load ~50, wall-inflated). Follow-up recorded in
+   lode/ROADMAP.md: rotating-seed/sharded property CI leg (most of
+   the 119-scenario rotation is uncovered by standard windows).
+   Report: `implementer/midnight-r11/REPORT.md`.
 4. **MZK-Q:** CLI summaries + LSP preview navigation for official artifacts
    (text, `.bzkir`, keys, maps, ABI, proof index, replay, stale state);
    VSCode-side wiring for `cabol.compileToMidnight` views
